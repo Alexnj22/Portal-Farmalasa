@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.29 — Conteo: el lote agregado a mano que entró después se compara con la existencia de hoy
+
+- En el recuento, un lote agregado a mano en el conteo que después entró al
+  sistema seguía con sistema 0 congelado (ENANTYUM 69001 de Bodega: 5 contados,
+  5 en sistema, decía +5 y el ajuste habría dejado 10; PEDIASURE FRESA 90691NR
+  cerrado en 0 con 6 en sistema decía 0). `conteo_sistema_del_item` lee ahora la
+  existencia viva de ese lote con el conteo en revisión, salvo que otro renglón
+  ya lo represente. Se pusieron al día los 3 recontados.
+- Gemelo: conteo_inventario — sólo la base; la pantalla y la app leen el mismo dato.
+
 ## v2.1606.28 — Conteo: corregir el lote de un renglón recontado no vacía la cantidad
 
 - En el recuento, «Confirmar lote» arrancaba con la cantidad vacía siempre

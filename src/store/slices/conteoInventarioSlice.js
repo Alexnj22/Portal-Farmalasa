@@ -50,6 +50,7 @@ const ERRORES = {
     CONTEO_NO_APROBADO: 'El ajuste solo se registra después de que el conteo esté aprobado.',
     AJUSTE_YA_APLICADO: 'Este ajuste ya figura como aplicado.',
     CONTEO_NO_ESTA_EN_REVISION: 'El recuento solo se hace entre finalizar y aprobar el conteo.',
+    PRODUCTO_SIN_CONTAR: 'Cuenta al menos un lote antes de cerrar el producto.',
     RECUENTO_MISMO_CONTADOR: 'No puedes recontar un producto que contaste tú. El recuento lo hace otra persona.',
     CANTIDAD_INVALIDA: 'La cantidad del recuento debe ser un número entero de 0 o más.',
     CAJA_REQUIERE_LOTE_EN_VIVO: 'Un conteo que ajusta el inventario se hace por lote y en vivo.',
@@ -330,6 +331,16 @@ export const createConteoInventarioSlice = (set, get) => ({
     // el usuario tiene que decidir qué son esos pendientes, no descubrirlos
     // después en el reporte (C4). Separados (2026-11-28): los lotes vacíos de
     // un producto que sí se contó no son pendientes, al finalizar quedan en 0.
+    // «Cerrar producto» (2026-11-28): sus lotes vacíos quedan en 0 ya, con la
+    // existencia de este momento. La pantalla relee el producto después.
+    cerrarProductoConteo: async (conteoId, erpProductId, isVencidos = false) => {
+        const { data, error } = await supabase.rpc('cerrar_producto_conteo', {
+            p_conteo_id: conteoId, p_erp_product_id: erpProductId, p_is_vencidos: !!isVencidos,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+
     fetchConteoPendientesAlFinalizar: async (conteoId) => {
         const { data, error } = await supabase.rpc('get_conteo_pendientes_al_finalizar', { p_conteo_id: conteoId });
         if (error) throw error;

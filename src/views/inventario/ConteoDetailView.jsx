@@ -87,6 +87,22 @@ const NuevaConsultaExistencia = lazy(() => import('../../components/inventario/N
 // Quién puede pedirlo y a dónde: la pantalla lo decide; los renglones sólo
 // muestran el botón si hay a quién llamar.
 const PedirConteoASucursales = createContext(null);
+// «Cerrar producto» (2026-11-28): sólo mientras se cuenta. Null = no se ofrece.
+const CerrarProductoCtx = createContext(null);
+
+function BotonCerrarProducto({ product, lines }) {
+    const cerrar = useContext(CerrarProductoCtx);
+    const [cerrando, setCerrando] = useState(false);
+    const parcial = product && product.contados_count > 0 && product.contados_count < product.item_count;
+    if (!cerrar || !parcial) return null;
+    return (
+        <Button variant="ghost" size="xs" icon={CheckCircle2} loading={cerrando} disabled={cerrando} className="self-start"
+            title="Los lotes vacíos de este producto quedan en 0"
+            onClick={async () => { setCerrando(true); try { await cerrar(product, lines); } finally { setCerrando(false); } }}>
+            Cerrar producto
+        </Button>
+    );
+}
 
 function BotonPedirConteo({ product }) {
     const pedir = useContext(PedirConteoASucursales);
@@ -861,7 +877,7 @@ function TotalDelProducto({ valor, enUnidades, clase = 'text-content-2', etiquet
     );
 }
 
-function ProductGroupRow({ product, index, verSistema, simple = false }) {
+function ProductGroupRow({ product, lines = null, index, verSistema, simple = false }) {
     const dif = product.diferencia_total;
     const enUnidades = !!product.total_en_unidades;
     // Todos sus lotes confirmados: la banda deja de llamar. Es la señal que se
@@ -887,6 +903,7 @@ function ProductGroupRow({ product, index, verSistema, simple = false }) {
                     {/* Qué pide el producto (regulado → lote y vence; perecedero → vence). */}
                     {rotuloDeLoQuePide(product) && <span className="text-micro font-semibold text-primary truncate">{rotuloDeLoQuePide(product)}</span>}
                     <BotonPedirConteo product={product} />
+                    <BotonCerrarProducto product={product} lines={lines} />
                 </div>
             </DataCell>
             <DataCell>
@@ -925,6 +942,9 @@ function ProductGroupRow({ product, index, verSistema, simple = false }) {
                 <span className={`text-caption font-bold tabular-nums ${completo ? 'text-success' : 'text-content-3'}`}>
                     {product.contados_count}/{product.item_count}
                 </span>
+                {product.contados_count > 0 && product.contados_count < product.item_count && (
+                    <span className="block text-micro text-content-3 whitespace-nowrap">vacío = 0</span>
+                )}
             </DataCell>
         </DataRow>
     );
@@ -1256,7 +1276,7 @@ function ListaDeConteo({
                     const soloUno = product.item_count === 1;
                     return (
                         <React.Fragment key={key}>
-                            {!soloUno && <ProductGroupRow product={product} index={i} verSistema={verSistema} simple={simple} />}
+                            {!soloUno && <ProductGroupRow product={product} lines={lines} index={i} verSistema={verSistema} simple={simple} />}
                             {!lines && (
                                 <tr><td colSpan={cols.length} className="py-4 px-6"><SkeletonText lines={2} /></td></tr>
                             )}
@@ -1298,6 +1318,7 @@ function ProductCardMovil({ product, lines, desbloqueadas, verSistema, ...rest }
             </div>
             {product.es_antibiotico && <Badge variant="danger" size="sm" className="mt-1">Bajo Receta</Badge>}
             <BotonPedirConteo product={product} />
+            <BotonCerrarProducto product={product} lines={lines} />
             {/* El total del producto, con la misma condición que la banda de grupo
                 de la tabla: solo cuando hay más de un renglón. Con uno solo, la
                 línea de abajo ya dice exactamente estos mismos tres números. */}
@@ -2253,6 +2274,24 @@ export default function ConteoDetailView() {
             await cargarPagina({ silencioso: true });
         }
     };
+    // «Cerrar producto»: la base pone en 0 sus lotes vacíos y aquí se relee el
+    // producto (en un conteo ciego, la lectura decide qué se ve).
+    const cerrarProductoConteo = useStaffStore((s) => s.cerrarProductoConteo);
+    const cerrarProducto = async (product, lines) => {
+        const pid = product.erp_product_id;
+        const vencidos = !!lines?.[0]?.is_vencidos;
+        try {
+            const r = await cerrarProductoConteo(id, pid, vencidos);
+            const filas = conNetoDelGrupo((await fetchConteoProductItems(id, pid)).filter((f) => !!f.is_vencidos === vencidos));
+            if (vencidos) { setVencidosItems((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setVencidos); }
+            else { setItemsByProduct((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setProducts); }
+            refrescarResumen();
+            const n = Number(r?.cerrados) || 0;
+            showToast('Producto cerrado', `${n} ${n === 1 ? 'lote vacío quedó' : 'lotes vacíos quedaron'} en 0.`, 'success');
+        } catch (err) {
+            showToast('No se cerró el producto', mensajeAmigable(err), 'error');
+        }
+    };
     const handleSaveItem       = bodega.guardar;
     const handleRecountItem    = bodega.recontar;
     const handleSaveVencido    = vencidas.guardar;
@@ -2563,6 +2602,7 @@ export default function ConteoDetailView() {
     return (
         <AjustaElInventario.Provider value={!!conteo?.aplica_en_caja}>
         <PedirConteoASucursales.Provider value={puedePedirConteo ? setPedirConteoDe : null}>
+        <CerrarProductoCtx.Provider value={editable && canEdit ? cerrarProducto : null}>
         <GlassViewLayout icon={ClipboardCheck} title="Conteo de inventario" filtersContent={filtersContent}>
             <div className="px-2 py-4 pb-28 md:p-6 md:pb-6 lg:p-8 space-y-6">
                 {/* ── Con el teléfono acostado, el encabezado se pliega ──────
@@ -3057,6 +3097,7 @@ export default function ConteoDetailView() {
                 </Suspense>
             )}
         </GlassViewLayout>
+        </CerrarProductoCtx.Provider>
         </PedirConteoASucursales.Provider>
         </AjustaElInventario.Provider>
     );

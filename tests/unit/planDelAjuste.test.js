@@ -78,3 +78,69 @@ describe('planDelAjuste', () => {
         expect(p.rechazos).toHaveLength(2);
     });
 });
+
+// Perecedero sin lote con fechas cambiadas (2026-11-28): sacar todo y cargar
+// por fecha, sobre lo que hay AHORA más la diferencia de cada fecha.
+import { fechasDelReemplazo, vaPorReemplazoDeFechas } from '../../supabase/functions/_shared/erp-ajuste-conteo.ts';
+
+describe('reemplazo de fechas (perecedero sin lote)', () => {
+    const cambio = [
+        { lote: 'GENERICO', vence: '2026-05-01', unidades: -10 },
+        { lote: 'GENERICO', vence: '2027-11-01', unidades: 10 },
+    ];
+    it('sólo va por reemplazo si es perecedero, sin lote y hay fechas que suben y bajan', () => {
+        expect(vaPorReemplazoDeFechas(cambio, false, true)).toBe(true);
+        expect(vaPorReemplazoDeFechas(cambio, true, true)).toBe(false);
+        expect(vaPorReemplazoDeFechas(cambio, false, false)).toBe(false);
+        expect(vaPorReemplazoDeFechas([{ vence: '2027-11-01', unidades: 3 }], false, true)).toBe(false);
+        expect(vaPorReemplazoDeFechas([...cambio, { vence: null, unidades: 1, factor_desconocido: true }], false, true)).toBe(false);
+    });
+    it('mueve la fecha: saca todo y carga en la correcta', () => {
+        const r = fechasDelReemplazo({ '2026-05-01': 10 }, cambio);
+        expect(r).toEqual({ ok: true, sacar: 10, destino: { '2027-11-01': 10 } });
+    });
+    it('lo vendido desde el conteo no se deshace: sale de la fecha más próxima', () => {
+        // Contó 10 @2027-11 (el sistema decía 10 @2026-05); se vendieron 2 → la caja tiene 8 @2026-05.
+        const r = fechasDelReemplazo({ '2026-05-01': 8 }, cambio);
+        expect(r).toEqual({ ok: true, sacar: 8, destino: { '2027-11-01': 8 } });
+    });
+    it('respeta las fechas que el conteo no tocó', () => {
+        const r = fechasDelReemplazo({ '2026-05-01': 10, '2028-01-01': 4 }, cambio);
+        expect(r).toEqual({ ok: true, sacar: 14, destino: { '2027-11-01': 10, '2028-01-01': 4 } });
+    });
+    it('lo vendido de una fecha que no estaba sale de la más próxima', () => {
+        // Contó 3 @2027-01 y 5 @2028-01; la caja tiene 6 @2026-05 (se vendieron 2 desde el conteo).
+        const r = fechasDelReemplazo({ '2026-05-01': 6 }, [
+            { vence: '2026-05-01', unidades: -8 },
+            { vence: '2027-01-01', unidades: 3 },
+            { vence: '2028-01-01', unidades: 5 },
+        ]);
+        expect(r).toEqual({ ok: true, sacar: 6, destino: { '2027-01-01': 1, '2028-01-01': 5 } });
+    });
+    it('no reemplaza si quedarían unidades sin vencimiento', () => {
+        const r = fechasDelReemplazo({ '': 3, '2026-05-01': 10 }, cambio);
+        expect(r.ok).toBe(false);
+        expect(r.error).toMatch(/sin vencimiento/);
+    });
+    it('no reemplaza si salió más de lo contado', () => {
+        const r = fechasDelReemplazo({ '2026-05-01': 2 }, [
+            { vence: '2026-05-01', unidades: -10 },
+            { vence: '2027-11-01', unidades: 1 },
+        ]);
+        expect(r.ok).toBe(false);
+    });
+    it('las líneas ya hechas no cuentan', () => {
+        const r = fechasDelReemplazo({ '2026-05-01': 10 }, cambio.map((l) => ({ ...l, hecho: true })));
+        expect(r).toEqual({ ok: true, sacar: 10, destino: { '2026-05-01': 10 } });
+    });
+});
+
+describe('reemplazo de fechas: el mes del conteo contra el día de la caja', () => {
+    it('cruza por mes y conserva la fecha de la caja', () => {
+        const r = fechasDelReemplazo({ '2026-05-31': 10, '2027-11-30': 2 }, [
+            { vence: '2026-05-01', unidades: -10 },
+            { vence: '2027-11-01', unidades: 10 },
+        ]);
+        expect(r).toEqual({ ok: true, sacar: 12, destino: { '2027-11-30': 12 } });
+    });
+});

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { estadoDelProducto, totalesDelProducto, venceDeMesAno, mesAnoDeVence, formatoMesAno } from '@nucleo/utils/conteoDeInventario';
 
 describe('la píldora de un producto en el conteo', () => {
-    it('mientras falten renglones, dice cuántos faltan (aunque ya haya diferencia)', () => {
-        expect(estadoDelProducto({ item_count: 4, contados_count: 3, diferencia_total: -1 })).toEqual({ texto: 'Faltan 1', tono: 'pendiente' });
+    it('sin nada contado, dice cuántos faltan', () => {
+        expect(estadoDelProducto({ item_count: 4, contados_count: 0, diferencia_total: null })).toEqual({ texto: 'Faltan 4', tono: 'pendiente' });
+    });
+    it('a medio contar: lo vacío cuenta como 0, y lo dice', () => {
+        expect(estadoDelProducto({ item_count: 4, contados_count: 3, diferencia_total: -1 })).toEqual({ texto: '3 de 4 · vacío = 0', tono: 'pendiente' });
     });
     it('contado entero: cuadra, sobra o falta', () => {
         expect(estadoDelProducto({ item_count: 3, contados_count: 3, diferencia_total: 0 }).texto).toBe('Cuadra');

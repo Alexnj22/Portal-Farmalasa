@@ -61,7 +61,7 @@ export const CONTEO_INVENTARIO = {
   acciones: [
     'fetchConteosInventario', 'crearConteoInventario', 'eliminarConteoInventario', 'previewMuestraCiclica',
     'fetchConteoDetalle', 'fetchConteoLaboratorios', 'fetchConteoResumen',
-    'sincronizarConteoEnVivo', 'fetchConteoProductItems', 'fetchConteoItemsForProducts', 'fetchConteoPendientesAlFinalizar',
+    'sincronizarConteoEnVivo', 'fetchConteoProductItems', 'fetchConteoItemsForProducts', 'fetchConteoPendientesAlFinalizar', 'cerrarProductoConteo',
     'editarLoteConteoItem', 'guardarConteoItem', 'recontarConteoItem', 'fetchConteoItemHistory',
     'agregarProductoManualConteo', 'finalizarConteoInventario', 'aprobarConteoInventario', 'fetchConteoCaja',
     'fetchConteoCajaPlan', 'fetchReguladosSinLote', 'reintentarConteoCaja', 'marcarAjusteErp',

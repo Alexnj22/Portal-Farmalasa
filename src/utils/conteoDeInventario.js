@@ -245,6 +245,8 @@ export function totalesDelProducto(lines = []) {
  */
 export function estadoDelProducto({ item_count = 0, contados_count = 0, diferencia_total = null } = {}) {
     const faltan = Math.max(0, Number(item_count) - Number(contados_count));
+    // Con algún lote contado, lo vacío cuenta como 0 (2026-11-28): no «falta».
+    if (faltan > 0 && Number(contados_count) > 0) return { texto: `${contados_count} de ${item_count} · vacío = 0`, tono: 'pendiente' };
     if (faltan > 0) return { texto: `Faltan ${faltan}`, tono: 'pendiente' };
     if (diferencia_total == null) return { texto: 'Contado', tono: 'ok' };
     const d = Number(diferencia_total);

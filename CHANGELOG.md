@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.18 — Conteo: cerrar producto y el vencimiento de un perecedero sin lote se corrige
+
+- **Cerrar producto** (mientras se cuenta): en un producto con algún lote
+  contado, pone en 0 sus lotes vacíos con la existencia de ese momento, y el
+  producto queda completo. Portal (banda del producto y ficha del teléfono) y
+  app. Base: `20261128141141_conteo_cerrar_producto` (`cerrar_producto_conteo`).
+- El producto a medio contar ya no dice «Faltan 3»: dice «2 de 5 · vacío = 0»
+  (`estadoDelProducto`, y «vacío = 0» bajo el avance en la tabla).
+- **Vencimiento de un perecedero sin lote**: «¿por qué no lo haces así como el
+  ajuste de inventario que se puede cambiar el vence?». Cuando el conteo cambió
+  sus fechas (una sube y otra baja), al aplicar el ajuste se saca toda la
+  existencia del producto y se carga cada fecha con lo que tiene que quedar:
+  lo que hay ahora más la diferencia de cada fecha, así lo vendido después del
+  conteo no se deshace. Antes se sumaban las líneas y la fecha quedaba mal.
+  Si falta algo al releer, el producto queda «incierto» con qué cargar a mano;
+  si no hay un destino sano (unidades sin fecha), sigue el ajuste de siempre.
+  `_shared/erp-ajuste-conteo.ts` (`vaPorReemplazoDeFechas`,
+  `fechasDelReemplazo`, pruebas en `planDelAjuste.test.js`); desplegada
+  `aplicar-conteo-caja`. Probado contra el sistema con 7 ESPÍRITUS en Bodega:
+  2 u. de 10/2028 a 10/2029 y de vuelta (concepto «CONTEO PRUEBA00 BODEGA»).
+- Gemelo: conteo_inventario — el portal y la app cambian juntos en este commit.
+
 ## v2.1606.17 — Conteo: vacío = 0, filtro Recontados y pedir conteo a sucursales
 
 Bodega, reconteo: «tiene 5 renglones un producto … hago reconteo y sólo le

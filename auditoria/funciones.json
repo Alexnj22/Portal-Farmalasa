@@ -1310,6 +1310,10 @@
    "area": "fiscal",
    "por": "código"
   },
+  "cerrar_producto_conteo": {
+   "area": "inventario",
+   "por": "código"
+  },
   "cerrar_ruta": {
    "area": "pedidos",
    "por": "código"
@@ -1783,6 +1787,10 @@
   "conteo_puede_ver_sistema": {
    "area": "permisos",
    "por": "código"
+  },
+  "conteo_sistema_del_item": {
+   "area": "inventario",
+   "por": "tablas"
   },
   "contexto_de_solicitud_minmax": {
    "area": "minmax",
@@ -3339,6 +3347,10 @@
    "por": "código"
   },
   "get_conteo_pagina": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "get_conteo_pendientes_al_finalizar": {
    "area": "inventario",
    "por": "código"
   },

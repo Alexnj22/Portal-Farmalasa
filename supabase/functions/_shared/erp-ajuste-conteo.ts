@@ -23,6 +23,7 @@ import { BASE, pedir, leerRespuesta } from "./erp-dte.ts";
 import { descartarUnaLinea } from "./erp-descarte.ts";
 import { esLoteGenerico, resolverPresentacion, traerFila, type Fila } from "./erp-traslado.ts";
 import { fechaRegistradaQueChoca, validarLoteEscrito } from "./erp-asignar-lote.ts";
+import { cargarConFecha, leerPorFecha, type PorFecha } from "./erp-corregir-vence.ts";
 
 const INGRESO = `${BASE}/ingreso_inventario.php`;
 const norm = (s: string) => String(s ?? "").replace(/\s+/g, " ").trim().toUpperCase();
@@ -116,6 +117,141 @@ export function planDelAjuste(lineas: LineaDeAjuste[], regulado: boolean, exigeV
   return plan;
 }
 
+// ── Perecedero sin lote: se reemplazan las fechas (2026-11-28) ─────────────
+// Pedido del usuario: «¿por qué no lo haces así como el ajuste de inventario
+// que se puede cambiar el vence? … que exija que si sólo es el vence confirme
+// todas las unidades». Sin lote, la caja no deja elegir de qué fecha sale un
+// descargo (siempre la más próxima, medido en `erp-corregir-vence.ts`), así
+// que sumar las líneas —lo de arriba— dejaba la fecha mal.
+//
+// El conteo ya garantiza el producto completo (lo vacío cuenta como 0), y eso
+// permite:
+//   1. Sacar TODA la existencia del producto en esa ubicación: así no importa
+//      de qué fecha la tome la caja.
+//   2. Cargar cada fecha con lo que tiene que quedar.
+// Lo que tiene que quedar es lo que hay AHORA más la diferencia de cada fecha:
+// así lo vendido entre el conteo y la aprobación no se deshace. Si se vendió de
+// una fecha que el conteo dijo que no existía, esa venta sale de las fechas más
+// próximas, que es de donde sale una venta.
+
+/** ¿Este producto va por reemplazo de fechas? Perecedero sin lote, con fechas que suben y otras que bajan. */
+export function vaPorReemplazoDeFechas(lineas: LineaDeAjuste[], regulado: boolean, exigeVence: boolean): boolean {
+  if (regulado || !exigeVence) return false;
+  const vivas = lineas.filter((l) => !l.hecho && Number(l.unidades));
+  if (!vivas.length || vivas.some((l) => l.factor_desconocido)) return false;
+  return vivas.some((l) => Number(l.unidades) > 0) && vivas.some((l) => Number(l.unidades) < 0);
+}
+
+/**
+ * Lo que tiene que quedar por fecha. Puro, para anclarlo en pruebas.
+ * `ahora`: la existencia por fecha leída de la caja ('' = sin fecha).
+ */
+export function fechasDelReemplazo(ahora: PorFecha, lineas: LineaDeAjuste[]):
+  { ok: true; sacar: number; destino: PorFecha } | { ok: false; error: string } {
+  const destino: PorFecha = {};
+  for (const [f, n] of Object.entries(ahora)) if (Number(n)) destino[dia(f)] = (destino[dia(f)] ?? 0) + Number(n);
+  const sacar = Object.values(destino).reduce((a, n) => a + n, 0);
+  // El conteo anota el mes (AAAA-MM-01) y la caja puede tener el día: se
+  // cruzan por mes, y si la caja ya tiene ese mes se usa su fecha.
+  const mes = (d: string) => d.slice(0, 7);
+  for (const l of lineas) {
+    if (l.hecho || !Number(l.unidades)) continue;
+    const v = dia(l.vence);
+    const f = v ? (Object.keys(destino).find((k) => k && mes(k) === mes(v)) ?? v) : "";
+    destino[f] = (destino[f] ?? 0) + Number(l.unidades);
+  }
+  // Lo vendido de una fecha que no estaba: de las más próximas (lo sin fecha, al final).
+  let deuda = 0;
+  for (const f of Object.keys(destino)) if (destino[f] < 0) { deuda += -destino[f]; destino[f] = 0; }
+  const orden = Object.keys(destino).sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+  for (const f of orden) {
+    if (!deuda) break;
+    const toma = Math.min(deuda, destino[f]);
+    destino[f] -= toma;
+    deuda -= toma;
+  }
+  if (deuda > 0) return { ok: false, error: `Desde el conteo salieron ${deuda} unidades más de las contadas: vuelve a contarlo.` };
+  for (const f of Object.keys(destino)) if (!destino[f]) delete destino[f];
+  if (destino[""]) return { ok: false, error: `Quedarían ${destino[""]} unidades sin vencimiento: no se pueden cargar.` };
+  return { ok: true, sacar, destino };
+}
+
+const mesAnio = (d: string) => (d ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : "sin vencimiento");
+
+/** Sacar todo y cargar por fecha. Devuelve null si no aplica y sigue el camino de siempre. */
+async function reemplazarFechas(
+  cookie: string, m: Movimiento, ubic: number, f: Fila, lineas: LineaDeAjuste[], concepto: string, nombre: string,
+): Promise<ResultadoAjuste | null> {
+  const at = new Date().toISOString();
+  let ahora: PorFecha;
+  try { ahora = await leerPorFecha(cookie, m.erp_sucursal_id!, ubic, m.erp_product_id); }
+  catch (e) { return { estado: "ERROR", lineas, error: `No se pudieron leer las fechas de ${nombre}: ${(e as Error).message}`, resultado: { at } }; }
+  const calc = fechasDelReemplazo(ahora, lineas);
+  // Sin un destino sano no se reemplaza: sigue la suma de siempre y queda anotado.
+  if (!calc.ok) return null;
+  const base = await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true });
+  if (!base) return { estado: "ERROR", lineas, error: `${nombre} no tiene presentación de una unidad: no se puede cargar.`, resultado: { at } };
+  const resultado: Record<string, unknown> = { at, concepto, regulado: false, reemplazo: { antes: ahora, destino: calc.destino } };
+  const todas = (cambio: Partial<LineaDeAjuste>) => { for (const l of lineas) if (Number(l.unidades)) Object.assign(l, cambio); };
+  const porCargar = Object.entries(calc.destino);
+  const queCargar = (lista: [string, number][]) => lista.map(([fe, n]) => `${n} u. con vencimiento ${mesAnio(fe)}`).join(", ");
+
+  // 1. Sacar todo.
+  if (calc.sacar > 0) {
+    const d = await descartarUnaLinea({
+      erpSucursal: m.erp_sucursal_id!, erpUbicacion: ubic,
+      linea: { erp_product_id: m.erp_product_id, presentacion_tipo: "", factor: 1, cantidad: calc.sacar, descripcion: nombre, lote: null },
+      concepto, iden: "DESCARTE",
+    });
+    if (!d.ok) {
+      if (d.codigo === "INCIERTO") {
+        // Hechas, para que un reintento no vuelva a sacar: se revisa a mano.
+        todas({ hecho: true, incierto: true, error: d.error });
+        return { estado: "INCIERTO", lineas, resultado,
+          error: `No se sabe si salieron las ${calc.sacar} unidades de ${nombre}. Revisa el kardex: si salieron, carga ${queCargar(porCargar)}.` };
+      }
+      return { estado: "ERROR", lineas, resultado, error: `No salió la existencia de ${nombre}: ${d.error} (no se cambió nada).` };
+    }
+    (resultado.reemplazo as Record<string, unknown>).descargo = d.aplicado;
+  }
+
+  // 2. Cargar cada fecha.
+  const fallidas: [string, number][] = [];
+  for (const [fe, n] of porCargar) {
+    try {
+      const r = await cargarConFecha({ cookie, erpProductId: m.erp_product_id, erpUbicacion: ubic, pres: base, unidades: n, fecha: fe, concepto });
+      if (!r.ok) fallidas.push([fe, n]);
+    } catch { fallidas.push([fe, n]); }
+  }
+
+  // 3. Lo que manda es la existencia releída.
+  let despues: PorFecha | null = null;
+  try { despues = await leerPorFecha(cookie, m.erp_sucursal_id!, ubic, m.erp_product_id); } catch { despues = null; }
+  (resultado.reemplazo as Record<string, unknown>).despues = despues;
+  const faltan = despues
+    ? porCargar.filter(([fe, n]) => Number(despues![fe] ?? 0) < n).map(([fe, n]) => [fe, n - Number(despues![fe] ?? 0)] as [string, number])
+    : porCargar;
+  // Más de lo que tenía que quedar: el descargo no sacó todo (o entró algo en el medio).
+  const sobra = despues
+    ? Object.values(despues).reduce((a, n) => a + Number(n || 0), 0) - porCargar.reduce((a, [, n]) => a + n, 0)
+    : 0;
+  if (despues && !faltan.length && sobra > 0) {
+    todas({ hecho: true, incierto: true });
+    return { estado: "INCIERTO", lineas, resultado,
+      error: `${nombre} quedó con ${sobra} unidades de más que lo contado: revisa el kardex.` };
+  }
+  // Ya salió todo: nada se reintenta solo, lo que falte se carga a mano.
+  if (!despues || faltan.length) {
+    todas({ hecho: true, incierto: true });
+    return { estado: "INCIERTO", lineas, resultado,
+      error: despues
+        ? `Salió la existencia de ${nombre} y faltan por cargar ${queCargar(faltan)}.`
+        : `No se pudo releer ${nombre} después de cargar: revisa que tenga ${queCargar(porCargar)}.` };
+  }
+  todas({ hecho: true });
+  return { estado: "HECHO", lineas, error: null, resultado };
+}
+
 export interface Movimiento {
   id: string;
   conteo_id: string;
@@ -154,6 +290,12 @@ export async function aplicarAjusteDeConteo(
   let f: Fila;
   try { f = await traerFila(cookie, m.erp_product_id, ubic); }
   catch (e) { return fallo(`No se pudo leer ${nombre}: ${(e as Error).message}`); }
+
+  // Perecedero sin lote con fechas cambiadas: sacar todo y cargar por fecha.
+  if (vaPorReemplazoDeFechas(lineas, f.regulado, Boolean(m.perecedero))) {
+    const r = await reemplazarFechas(cookie, m, ubic, f, lineas, concepto, nombre);
+    if (r) return r;
+  }
 
   const plan = planDelAjuste(lineas, f.regulado, Boolean(m.perecedero));
   for (const r of plan.rechazos) lineas[r.i].error = r.error;

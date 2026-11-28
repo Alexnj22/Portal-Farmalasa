@@ -98,7 +98,7 @@ export function bajasEntre(antes: PorFecha, despues: PorFecha): PorFecha {
 }
 
 /** Las fechas del producto en la ubicación, desde el reporte de inventario. */
-async function leerPorFecha(cookie: string, erpSucursal: number, erpUbicacion: number, erpProductId: number): Promise<PorFecha> {
+export async function leerPorFecha(cookie: string, erpSucursal: number, erpUbicacion: number, erpProductId: number): Promise<PorFecha> {
   const crudo = await pedir(cookie, `${REPORTE}?id_ubicacion=${erpUbicacion}&id_sucursal=${erpSucursal}`, undefined, { timeoutMs: 60_000 });
   let j: { inventario?: { id_producto: string; detalles?: { fecha_vencimiento?: string; cantidad?: string | number }[] }[] };
   try { j = JSON.parse(crudo); } catch { throw new Error("No se pudo leer el inventario de la sucursal."); }
@@ -109,6 +109,28 @@ async function leerPorFecha(cookie: string, erpSucursal: number, erpUbicacion: n
     out[f] = (out[f] ?? 0) + (Number(d.cantidad) || 0);
   }
   return out;
+}
+
+/**
+ * Una carga sin lote con su fecha, en unidades (la presentación de uno). La
+ * usa el conteo que reemplaza las fechas (`erp-ajuste-conteo.ts`). Una sola
+ * vez: una carga reenviada tras un corte carga dos veces.
+ */
+export async function cargarConFecha(opc: {
+  cookie: string; erpProductId: number; erpUbicacion: number;
+  pres: { id: string | number; costo: string | number; precio: string | number };
+  unidades: number; fecha: string; concepto: string;
+}): Promise<{ ok: boolean; msg?: string }> {
+  const o = opc;
+  return leerRespuesta(await pedir(o.cookie, INGRESO, new URLSearchParams({
+    process: "insert",
+    datos: [o.erpProductId, o.pres.costo, o.pres.precio, o.unidades, "1", o.fecha || "NULL", o.pres.id, ""].join("|") + "#",
+    cuantos: "1",
+    total: (Number(o.pres.costo || 0) * o.unidades).toFixed(4),
+    fecha: hoySV(),
+    concepto: o.concepto,
+    destino: String(o.erpUbicacion),
+  }), { extra: { Referer: INGRESO }, reintentos: 1 }));
 }
 
 export async function corregirVenceSinLote(opc: {

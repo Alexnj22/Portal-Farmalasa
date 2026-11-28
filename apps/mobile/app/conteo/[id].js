@@ -644,6 +644,18 @@ export default function Conteo() {
 
   const fetchConteoCajaPlan = useStaffStore((s) => s.fetchConteoCajaPlan);
 
+  // «Cerrar producto» (2026-11-28): sus lotes vacíos quedan en 0 ya. Gemelo del portal.
+  const cerrarProductoConteo = useStaffStore((s) => s.cerrarProductoConteo);
+  const cerrarProducto = async (p) => {
+    try {
+      const r = await cerrarProductoConteo(id, p.erp_product_id, area === 'VENCIDOS');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      const n = Number(r?.cerrados) || 0;
+      listo('Producto cerrado', `${n} ${n === 1 ? 'lote vacío quedó' : 'lotes vacíos quedaron'} en 0.`);
+      refrescarProducto(p.erp_product_id);
+    } catch (e) { fallo('No se cerró el producto', mensajeAmigable(e)); }
+  };
+
   // El que ajusta el inventario se aprueba leyendo lo que va a mover (2026-11-06).
   const aprobar = async () => {
     let mensaje = 'Queda cerrado y firmado. No puedes aprobar un conteo que finalizaste tú.';
@@ -916,6 +928,12 @@ export default function Conteo() {
                       <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>{p.product_nombre}</Text>
                       <Text style={{ color: colorSistema.texto2, fontSize: 13 }} numberOfLines={1}>{p.laboratorio_nombre}</Text>
                       {pide && !simple ? <Text style={{ color: MARCA.azulClaro, fontSize: 12, fontWeight: '700' }}>{pide}</Text> : null}
+                      {editable && p.contados_count > 0 && p.contados_count < p.item_count ? (
+                        <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
+                          onPress={() => { Haptics.selectionAsync().catch(() => {}); cerrarProducto(p); }}>
+                          <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>Cerrar producto (vacío = 0)</Text>
+                        </Pressable>
+                      ) : null}
                       {puedePedirConteo ? (
                         <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
                           onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/consulta-existencia/nueva', params: { producto: String(p.erp_product_id), nombre: p.product_nombre ?? '', motivo: `Diferencia en el conteo de ${sala ?? 'la sucursal'}` } }); }}>

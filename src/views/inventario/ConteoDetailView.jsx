@@ -530,7 +530,7 @@ function ItemRow({
     // en la respuesta de guardar_conteo_item, que en un conteo en vivo releyó la
     // existencia en el instante exacto del guardado y en uno «según la hoja»
     // devuelve la impresa, que es la que ya está en pantalla.
-    const dif = fisico !== '' && sistema != null ? Number(fisico) - sistema : null;
+    const dif = fisico !== '' && sistema != null ? Number(fisico) - sistema : (recuento && item.recontado_at ? (item.diferencia ?? null) : null);
     // El badge «Vivo» promete que ese número se sigue moviendo hasta que se
     // cuente. En un conteo «según la hoja» NO se mueve: es el impreso, y
     // anunciarlo como vivo contradice al encabezado y al papel.
@@ -549,7 +549,9 @@ function ItemRow({
 
     // El recuento se tapa al primer conteo además del sistema: si el supervisor
     // ve que decía 12, escribe 12. Se destapa recién cuando registró el suyo.
-    const tapado = recuento && !revelado;
+    // Un lote ya recontado (también el que la base dejó en 0 al recontar otro
+    // lote del producto) se destapa: su número ya es el del recuento.
+    const tapado = recuento && !revelado && !item.recontado_at;
     const puedeEscribir = recuento ? !revelado : (editable && !bloqueada);
 
     // Devuelve la celda al último valor confirmado por el servidor. Se usa en
@@ -999,13 +1001,14 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
     // Estimado inmediato con el "sistema" ya visible — el definitivo llega en la
     // respuesta de guardar_conteo_item, que en un conteo en vivo releyó la
     // existencia en el instante del guardado.
-    const dif = fisico !== '' && sistema != null ? Number(fisico) - sistema : null;
+    const dif = fisico !== '' && sistema != null ? Number(fisico) - sistema : (recuento && item.recontado_at ? (item.diferencia ?? null) : null);
     const isLive = enVivo && item.fisico_cantidad == null && !item.es_agregado_manual;
     const reacomodoDeLote = cuadraElProducto && !esReacomodo(item);
     const reacomodo = (esReacomodo(item) || cuadraElProducto) && item.fisico_cantidad != null;
     // El recuento tapa el sistema y el primer conteo hasta que el supervisor
-    // registra el suyo: si ve que decía 12, escribe 12.
-    const tapado = recuento && !revelado;
+    // registra el suyo: si ve que decía 12, escribe 12. Lo ya recontado
+    // (también lo que quedó en 0 por vacío) se destapa.
+    const tapado = recuento && !revelado && !item.recontado_at;
 
     const commit = async (valor, estado) => {
         if (saving) return;

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.19 — Conteo: el lote que queda en 0 al recontar muestra su existencia
+
+- En el recuento, los otros lotes del producto que la base deja en 0 seguían
+  tapados («…» en Sistema y Dif.) y parecían esperar un número, aunque el
+  producto ya estaba cerrado (4/4). Ahora todo lote con `recontado_at` se
+  destapa y su diferencia sale de la guardada. Lo vio el usuario en ENSURE
+  LÍQUIDO VAINILLA de Bodega.
+- Gemelo: conteo_inventario — en apps/mobile/app/conteo/[id].js (ya destapa por `recontado_at`).
+
 ## v2.1606.18 — Conteo: cerrar producto y el vencimiento de un perecedero sin lote se corrige
 
 - **Cerrar producto** (mientras se cuenta): en un producto con algún lote

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.25 — Conteo: corregir lote pide mes/año y confirmar lote no vuelve al inicio
+
+- «Corregir lote» pedía la fecha completa (día/mes/año): el vencimiento es
+  mes/año. Ahora usa `CampoMesAnio` y guarda el día 1 del mes (`venceDelMes`),
+  igual que «Confirmar lote».
+- Al guardar en «Confirmar lote», la página entera se recargaba y la lista
+  volvía al inicio (Bodega). Ahora se relee sólo ese producto.
+- Gemelo: conteo_inventario — en apps/mobile/componentes/conteos/AccionDeRenglon.js (la app ya pide mes/año y relee el producto).
+
 ## v2.1606.24 — Conteo: en el recuento se ven todos los lotes del producto
 
 - DUREX PLACER PROLONGADO de Bodega: con «Con diferencia», el recuento

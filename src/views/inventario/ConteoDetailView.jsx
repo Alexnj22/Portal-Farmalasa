@@ -15,7 +15,7 @@ import GlassViewLayout from '../../components/GlassViewLayout';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import TablePagination from '../../components/common/TablePagination';
 import LiquidSelect from '../../components/common/LiquidSelect';
-import LiquidDatePicker from '../../components/common/LiquidDatePicker';
+import CampoMesAnio from '../../components/common/CampoMesAnio';
 import LiquidModal from '../../components/common/LiquidModal';
 import ModalShell from '../../components/common/ModalShell';
 import PromptModal from '../../components/common/PromptModal';
@@ -48,7 +48,6 @@ import Contador from '../../components/common/Contador';
 import useLayoutCompacto, { useFichasEnVezDeTabla, useAltoEscaso } from '@nucleo/hooks/useLayoutCompacto';
 import usePaginaEnUrl from '../../plataforma/usePaginaEnUrl';
 import { usePestanaEnUrl } from '../../plataforma/usePestanaEnUrl';
-import { CajaFecha } from './camposDeConteo';
 import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide } from '@nucleo/utils/conteoDeInventario';
 
 // «GENERICO» es como la caja guarda lo que no tiene lote; quien cuenta lee
@@ -143,7 +142,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { hora12, fechaHora12 } from '@nucleo/utils/hora';
-import { fechaNumerica } from '@nucleo/utils/fecha';
+import { fechaNumerica, venceDelMes } from '@nucleo/utils/fecha';
 import { cantidadValida, conteoEditable, EVENTO_DE_CONTEO, FILTROS_CONTEO, guardadoDelRenglon, noUbicado } from '@nucleo/utils/conteoDeInventario';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -1649,13 +1648,14 @@ function EditLoteModal({ open, item, onClose, onSave }) {
     useEffect(() => {
         if (!open || !item) return;
         setLote(item.lote || '');
-        setFecha(item.fecha_vencimiento || '');
+        // Vencimiento = mes/año (2026-11-28): el campo trabaja con 'AAAA-MM'.
+        setFecha(item.fecha_vencimiento ? String(item.fecha_vencimiento).slice(0, 7) : '');
     }, [open, item]);
 
     const handleSave = async () => {
         setSaving(true);
         try {
-            await onSave(item.id, { lote: lote.trim() || null, fechaVencimiento: fecha || null });
+            await onSave(item.id, { lote: lote.trim() || null, fechaVencimiento: fecha ? venceDelMes(fecha) : null });
             onClose();
         } catch (err) {
             showToast('No se corrigió el lote', mensajeAmigable(err), 'error');
@@ -1688,10 +1688,7 @@ function EditLoteModal({ open, item, onClose, onSave }) {
                 {/* Mismo caso que el alta: sin envoltorio el campo se veía como
                     texto suelto debajo del de Lote, que sí tiene caja. */}
                 <div>
-                    <label className={rotuloCampo('text-content-3')}>Fecha de vencimiento</label>
-                    <CajaFecha>
-                        <LiquidDatePicker value={fecha} onChange={setFecha} />
-                    </CajaFecha>
+                    <CampoMesAnio label="Vence (mes/año)" value={fecha} onChange={setFecha} />
                 </div>
                 <Button tone="chart-9" icon={CheckCircle2} loading={saving} onClick={handleSave}>Guardar corrección</Button>
             </div>
@@ -3109,7 +3106,9 @@ export default function ConteoDetailView() {
                     <LoteRealDelRenglon open conteoId={id} item={loteRealItem} recuento={recuento}
                         hermanos={((loteRealItem.is_vencidos ? vencidosItems : itemsByProduct)[loteRealItem.erp_product_id] || []).filter((h) => String(h.presentacion ?? '').trim().toUpperCase() === String(loteRealItem.presentacion ?? '').trim().toUpperCase())}
                         onClose={() => setLoteRealItem(null)}
-                        onListo={() => { if (loteRealItem.is_vencidos) cargarVencidos(); load(); }} />
+                        // Relee SÓLO ese producto: recargar la página la desmontaba y
+                        // devolvía al inicio de la lista (Bodega, 2026-11-28).
+                        onListo={() => { releerProducto(loteRealItem.erp_product_id, !!loteRealItem.is_vencidos).catch(() => load()); refrescarResumen(); }} />
                 </Suspense>
             )}
 

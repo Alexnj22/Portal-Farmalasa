@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.24 — Conteo: en el recuento se ven todos los lotes del producto
+
+- DUREX PLACER PROLONGADO de Bodega: con «Con diferencia», el recuento
+  mostraba sólo el lote con diferencia (1 en sistema) y no los otros dos
+  (3 y 3): parecía que el sistema decía 1 y no 7, y como quedaba un solo
+  renglón, sin la banda del producto no salía «Cerrar» ni «Reabrir producto».
+  En el recuento la página trae todos los lotes del producto, y el producto
+  de un renglón también lleva los dos botones.
+- Gemelo: conteo_inventario — en apps/mobile/app/conteo/[id].js (la app ya trae todos los lotes).
+
 ## v2.1606.23 — Conteo: en el recuento el producto se cierra a mano
 
 - PEDIASURE de Bodega: el primer lote recontado ponía en 0 los otros y los

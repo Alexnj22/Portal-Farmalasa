@@ -706,6 +706,8 @@ function ItemRow({
                         <span className="text-micro text-content-3 truncate">{producto.laboratorio_nombre || 'Sin laboratorio'}</span>
                         {rotuloDeLoQuePide(producto) && <span className="text-micro font-semibold text-primary truncate">{rotuloDeLoQuePide(producto)}</span>}
                         <BotonPedirConteo product={producto} />
+                        <BotonCerrarProducto product={producto} lines={[item]} />
+                        <BotonReabrirProducto product={producto} lines={[item]} />
                     </div>
                 ) : (
                     <span className="text-content-3 text-label">↳</span>
@@ -1988,7 +1990,11 @@ export default function ConteoDetailView() {
                 page, pageSize: tamPagina, search: searchDiferido, filtro,
                 laboratorioId, area: 'NORMAL',
                 orderBy: orden.key ? (ORDEN_SERVIDOR[orden.key] ?? orden.key) : null,
-                orderDir: orden.dir, lotesConBusqueda: true,
+                // En el recuento se recuenta el PRODUCTO: van todos sus lotes,
+                // no sólo los que tienen diferencia (Durex de Bodega mostraba un
+                // lote de 1 con 7 en el sistema, y sin la banda no había cómo
+                // cerrarlo ni reabrirlo).
+                orderDir: orden.dir, lotesConBusqueda: !recuento,
             });
             setProducts(productsPage.rows);
             setTotal(productsPage.total);
@@ -2000,7 +2006,7 @@ export default function ConteoDetailView() {
         } finally {
             if (!silencioso) setLoading(false);
         }
-    }, [id, page, tamPagina, searchDiferido, filtro, laboratorioId, orden, fetchConteoPagina, showToast]);
+    }, [id, page, tamPagina, searchDiferido, filtro, laboratorioId, orden, recuento, fetchConteoPagina, showToast]);
 
     // El área de vencidos. Va en su propia vuelta y no dentro de `cargarPagina`
     // porque no comparte paginación con la bodega: si compartiera la vuelta,

@@ -37,7 +37,9 @@ export default function LoteReal({ conteoId, item, hermanos = [], recuento = fal
   // cuántas había. Antes se tomaba 0 y la hoja decía «había 0» y precalculaba
   // «Sin lote impreso» con ese 0.
   // En el recuento tampoco: es ciego, quien recuenta escribe todo lo que ve.
-  const conocido = !recuento && (item?.fisico_cantidad != null || (item?.ver_sistema && item?.sistema_cantidad != null));
+  // Salvo un renglón ya recontado: corregir su lote no obliga a volver a contar.
+  const conocido = (recuento ? !!item?.recontado_at && item?.fisico_cantidad != null
+    : (item?.fisico_cantidad != null || (item?.ver_sistema && item?.sistema_cantidad != null)));
   const total = conocido ? Number(item.fisico_cantidad ?? item.sistema_cantidad) || 0 : null;
 
   useEffect(() => {

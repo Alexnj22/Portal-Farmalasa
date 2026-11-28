@@ -59,7 +59,9 @@ export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = []
         if (!open || !item) return;
         setLotes(sinLote
             ? [loteVacio()]
-            : [{ lote: item.lote, vence: aMes(item.fecha_vencimiento), cantidad: recuento ? '' : String(total) }]);
+            // En el recuento arranca vacío (a ciegas), salvo que el renglón ya se
+            // haya recontado: ahí corregir el lote no obliga a volver a contar.
+            : [{ lote: item.lote, vence: aMes(item.fecha_vencimiento), cantidad: recuento && !item.recontado_at ? '' : String(total) }]);
         setSinLoteEscrito(null);
         let vivo = true;
         fetchReglaDeLoteDelProducto(item.erp_product_id).then(({ data, error }) => {

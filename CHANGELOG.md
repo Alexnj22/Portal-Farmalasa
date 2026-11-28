@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.28 — Conteo: corregir el lote de un renglón recontado no vacía la cantidad
+
+- En el recuento, «Confirmar lote» arrancaba con la cantidad vacía siempre
+  (es a ciegas), así que corregir sólo el lote de un renglón ya recontado
+  (BISMUTO de Bodega) obligaba a volver a contarlo. Ahora, si el renglón ya
+  se recontó, trae su cantidad.
+- Gemelo: conteo_inventario — el portal y la app cambian juntos en este commit.
+
 ## v2.1606.27 — Conteo: corregir lote pide sólo lo que pide el producto
 
 - «Corregir lote» del portal pedía lote y vence a todo producto. Ahora sigue

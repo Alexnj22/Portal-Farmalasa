@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.22 — Conteo: al prender el recuento la lista no vuelve a «Todos»
+
+- Al prender «Modo recuento», si entraban lotes nuevos, la lista se recargaba
+  con la `cargarPagina` del render anterior —filtro «Todos»— y pisaba la de
+  «Con diferencia»: Bodega veía productos que cuadran (ENSURE ADVANCE FRESA,
+  cambio de lote) con 168 productos de verdad en el filtro. Ahora recarga con
+  la última (`cargarPaginaRef`).
+- Gemelo: conteo_inventario — en apps/mobile/app/conteo/[id].js (la app no recarga la lista ahí, relee cada producto).
+
 ## v2.1606.21 — Compras: COFARSAL vuelve a traer el lote
 
 - COFARSAL escribe el salto de línea como texto (`\rLote: I5075 …`, barra y

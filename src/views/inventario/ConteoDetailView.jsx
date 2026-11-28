@@ -2051,6 +2051,8 @@ export default function ConteoDetailView() {
         cargarCabecera().catch((err) => showToast('No se cargó el conteo', mensajeAmigable(err), 'error'));
     }, [cargarCabecera, showToast]);
     useEffect(() => { cargarPagina(); }, [cargarPagina]);
+    const cargarPaginaRef = useRef(cargarPagina);
+    useEffect(() => { cargarPaginaRef.current = cargarPagina; }, [cargarPagina]);
     useEffect(() => { cargarVencidos(); }, [cargarVencidos]);
 
     // ── Lo que llegó a la sala DESPUÉS de crear el conteo ────────────────
@@ -2347,10 +2349,13 @@ export default function ConteoDetailView() {
     // Al entrar al recuento: lo que entró después del conteo a un producto ya
     // recontado se agrega (en 0), así el sistema es el de hoy.
     const conteoRecuentoLotesNuevos = useStaffStore((s) => s.conteoRecuentoLotesNuevos);
+    // Se recarga con la ÚLTIMA `cargarPagina`: la de este render todavía tiene
+    // el filtro de antes de prender el recuento, y recargaba «Todos» encima de
+    // «Con diferencia» (Bodega, 2026-11-28).
     const traerLotesNuevos = async () => {
         try {
             const r = await conteoRecuentoLotesNuevos(id);
-            if (Number(r?.agregados) > 0) await cargarPagina({ silencioso: true });
+            if (Number(r?.agregados) > 0) await cargarPaginaRef.current({ silencioso: true });
         } catch (err) { showToast('No se leyeron los lotes nuevos', mensajeAmigable(err), 'error'); }
     };
     const handleSaveItem       = bodega.guardar;

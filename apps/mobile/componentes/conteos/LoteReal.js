@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, Text, View } from 'react-native';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { esLoteGenerico, planDeLotesReales, reglaDeLoteYVence, unidadDeConteo } from '@nucleo/utils/conteoDeInventario';
+import { esLoteGenerico, planDeLotesReales, reglaDeLoteYVence, unidadDeConteo, lotesDelSistema } from '@nucleo/utils/conteoDeInventario';
+import SugerenciaDeLote from './SugerenciaDeLote';
 import { fetchReglaDeLoteDelProducto } from '@nucleo/data/conteoInventario';
 import { venceDelMes } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -55,6 +56,7 @@ export default function LoteReal({ conteoId, item, hermanos = [], recuento = fal
 
   const anotado = lotes.reduce((t, l) => t + (Number(l.cantidad) || 0), 0);
   const sinLoteValor = sinLoteEscrito ?? (total == null ? '' : String(Math.max(0, total - anotado)));
+  const conocidos = useMemo(() => lotesDelSistema(hermanos), [hermanos]);
   const plan = useMemo(() => (item ? planDeLotesReales({
     item,
     lotes: lotes.map((l) => ({ lote: l.lote, vence: l.vence ? venceDelMes(l.vence) : null, cantidad: l.cantidad })),
@@ -103,6 +105,7 @@ export default function LoteReal({ conteoId, item, hermanos = [], recuento = fal
                   <Campo multiline={false} value={l.lote} placeholder="Ej. 260412" autoCapitalize="characters" autoCorrect={false}
                     onChangeText={(v) => cambiar(i, 'lote', v)} />
                 ) : null}
+                {regla.pideLote ? <SugerenciaDeLote valor={l.lote} conocidos={conocidos} onUsar={(c) => cambiar(i, 'lote', c)} /> : null}
                 {regla.pideVence ? <MesAnio valor={l.vence} onCambiar={(v) => cambiar(i, 'vence', v)} /> : null}
                 <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', marginBottom: -4, marginLeft: 2 }}>{`Cantidad (${unidad.nombre})`}</Text>
                 <Campo multiline={false} keyboardType="number-pad" value={l.cantidad} onChangeText={(v) => cambiar(i, 'cantidad', v.replace(/[^\d]/g, ''))}

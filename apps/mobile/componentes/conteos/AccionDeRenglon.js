@@ -16,7 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { cantidadValida, esLoteGenerico, formatoMesAno, mesAnoDeVence, reglaDeLoteYVence, venceDeMesAno } from '@nucleo/utils/conteoDeInventario';
+import { cantidadValida, esLoteGenerico, formatoMesAno, mesAnoDeVence, reglaDeLoteYVence, venceDeMesAno, loteParecido, lotesDelSistema } from '@nucleo/utils/conteoDeInventario';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import * as Haptics from 'expo-haptics';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -137,6 +137,11 @@ export default function AccionDeRenglon({ item, modo, aCiegas = false, hermanos 
                     placeholder={esLoteGenerico(item?.lote) ? 'Escribe el lote' : `Ahora: ${item?.lote}`}
                     autoCapitalize="characters" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit"
                     onSubmitEditing={() => campoVence.current?.focus()} style={{ fontSize: 20, fontWeight: '700' }} />
+                  {loteParecido(lote, lotesDelSistema(hermanos)) ? (
+                    <Pressable onPress={() => setLote(loteParecido(lote, lotesDelSistema(hermanos)))} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Text style={{ color: MARCA.ambar, fontSize: 15, fontWeight: '700' }}>{`¿Es el lote ${loteParecido(lote, lotesDelSistema(hermanos))}? Toca para usarlo.`}</Text>
+                    </Pressable>
+                  ) : null}
                 </Seccion>
                 {sugerencias.length ? (
                   <Seccion titulo="Ya registrados">

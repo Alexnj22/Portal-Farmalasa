@@ -18,6 +18,9 @@ export const FILTROS_CONTEO = [
     { key: 'SIN_UBICAR', label: 'No ubicados', soloConSistema: true },
     // Productos con algún lote recontado. Sólo existe con el conteo finalizado.
     { key: 'RECONTADOS', label: 'Recontados', soloEnRevision: true },
+    // Con diferencia y todavía sin cerrar en el recuento (2026-11-28): lo que
+    // queda por hacer. «Con diferencia» sigue mostrando también lo ya cerrado.
+    { key: 'POR_RECONTAR', label: 'Por recontar', soloConSistema: true, soloEnRevision: true },
 ];
 
 /** Un conteo se puede contar mientras está en borrador o en progreso. */
@@ -350,6 +353,8 @@ export const PROBLEMA_DE_AJUSTE = {
     FALTA_VENCE: 'Falta vencimiento',
     SIN_FACTOR: 'Presentación sin contenido',
     VENTA_CERCA: 'Venta al contar',
+    LOTE_ENTRO_DESPUES: 'Lote que entró después',
+    LOTE_PARECIDO: 'Lote parecido',
 };
 
 /**
@@ -428,4 +433,57 @@ export function planDeLotesReales({ item, lotes = [], sinLote = 0, hermanos = []
         else nuevos.push({ lote: regla.pideLote ? lote : null, vence, cantidad: cant });
     }
     return { original: enOriginal, aHermanos, nuevos };
+}
+
+/**
+ * Recuento (2026-11-28): una fila sin existencia hoy y sin nada contado sólo
+ * estorba (en Bodega eran 222 «Sin lote» que quedaron en 0 cuando a esa
+ * mercadería se le puso su lote). Se pliegan en una línea que se abre; al
+ * cerrar el producto cuentan como 0 igual que antes. Si todas están vacías,
+ * se muestran todas. Lo usan el portal y la app.
+ */
+export const filaVaciaDelRecuento = (l) => !Number(l?.sistema_cantidad) && !Number(l?.fisico_cantidad) && !Number(l?.fisico_primer_conteo);
+export function partirFilasVacias(lines, recuento, abiertas) {
+    if (!recuento || abiertas || !lines?.length) return { ver: lines, vacias: 0 };
+    const vacias = lines.filter(filaVaciaDelRecuento).length;
+    if (!vacias || vacias === lines.length) return { ver: lines, vacias: 0 };
+    return { ver: lines.filter((l) => !filaVaciaDelRecuento(l)), vacias };
+}
+export const rotuloFilasVacias = (n) => `${n} ${n === 1 ? 'fila' : 'filas'} sin existencia ni conteo · Ver`;
+
+// ── Lote escrito contra los lotes del sistema (2026-11-28) ─────────────────
+// En Bodega, de 948 lotes escritos a mano, 27 diferían de uno del sistema en
+// una letra de más o de menos —casi siempre la «L» del lote impreso
+// (SVF11391 / LSVF11391)—. Al aprobar, cada uno crea un lote que no existe.
+// Gemelo de `conteo_lote_a_una_letra` en la base: una letra CAMBIADA no cuenta
+// (101436 / 101437 son lotes vecinos, no un error).
+const normLote = (l) => String(l ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function aUnaLetra(a, b) {
+    if (Math.abs(a.length - b.length) !== 1) return false;
+    const [largo, corto] = a.length > b.length ? [a, b] : [b, a];
+    for (let k = 0; k < largo.length; k++) if (largo.slice(0, k) + largo.slice(k + 1) === corto) return true;
+    return false;
+}
+/** Los lotes con nombre de las filas del sistema (no las agregadas a mano), sin repetir. */
+export function lotesDelSistema(filas) {
+    const vistos = new Map();
+    for (const f of filas ?? []) {
+        if (f?.es_agregado_manual || esLoteGenerico(f?.lote)) continue;
+        const k = normLote(f.lote);
+        if (k && !vistos.has(k)) vistos.set(k, f.lote);
+    }
+    return [...vistos.values()];
+}
+/**
+ * El lote del sistema que el escrito parece querer decir, o null. Igual sin
+ * guiones ni espacios pero escrito distinto, o a una letra de más o de menos.
+ */
+export function loteParecido(escrito, conocidos) {
+    const a = normLote(escrito);
+    if (a.length < 4) return null;
+    for (const c of conocidos ?? []) {
+        const b = normLote(c);
+        if (b === a) return String(c) === String(escrito).trim().toUpperCase() ? null : c;
+    }
+    return (conocidos ?? []).find((c) => aUnaLetra(a, normLote(c))) ?? null;
 }

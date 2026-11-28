@@ -49,7 +49,9 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
     const lineas = productos.flatMap((p) => p.lineas ?? []);
     const entra = lineas.reduce((n, l) => n + Math.max(0, Number(l.unidades) || 0), 0);
     const sale = lineas.reduce((n, l) => n + Math.max(0, -(Number(l.unidades) || 0)), 0);
-    const avisos = problemas.filter((p) => !p.bloquea);
+    const avisos = problemas;
+    // Un lote que entró después del conteo sin recontar: la base no deja aprobar.
+    const frena = problemas.some((p) => p.tipo === 'LOTE_ENTRO_DESPUES');
 
     return (
         <LiquidModal open={open} onClose={onClose} maxWidth="max-w-2xl" ariaLabel="Aprobar y ajustar el inventario">
@@ -76,7 +78,8 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         </p>
                         {avisos.length > 0 && (
                             <Notice variant="warning" icon={AlertTriangle}>
-                                {avisos.length === 1 ? 'Hay un producto' : `Hay ${avisos.length} productos`} para revisar antes de aprobar (están marcados abajo). Si se vendió mientras se contaba, vuelve a contarlo.
+                                {avisos.length === 1 ? 'Hay un producto' : `Hay ${avisos.length} productos`} para revisar antes de aprobar (están marcados abajo).
+                                {frena ? ' Los marcados en rojo hay que recontarlos: sin eso no se puede aprobar.' : ' Si se vendió mientras se contaba, vuelve a contarlo.'}
                             </Notice>
                         )}
                         <ul className="flex flex-col gap-2">
@@ -89,8 +92,8 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                                             <span className="text-body font-bold text-content">{p.producto ?? `Producto ${p.erp_product_id}`}</span>
                                             {p.is_vencidos && <Badge variant="neutral" size="sm" uppercase={false}>Área de vencidos</Badge>}
                                             {p.a_medio_contar && <Badge variant="danger" size="sm" uppercase={false} icon={PackageX}>No se ajusta. Faltan lotes por contar</Badge>}
-                                            {suyos.filter((q) => !q.bloquea).map((q) => (
-                                                <Badge key={q.tipo} variant="warning" size="sm" uppercase={false}>{PROBLEMA_DE_AJUSTE[q.tipo] ?? q.tipo}</Badge>
+                                            {suyos.map((q) => (
+                                                <Badge key={q.tipo} variant={q.bloquea ? 'danger' : 'warning'} size="sm" uppercase={false}>{PROBLEMA_DE_AJUSTE[q.tipo] ?? q.tipo}</Badge>
                                             ))}
                                         </div>
                                         <ul className="text-caption text-content-2 tabular-nums">
@@ -100,8 +103,8 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                                                 </li>
                                             ))}
                                         </ul>
-                                        {suyos.filter((q) => !q.bloquea).map((q) => (
-                                            <p key={`${q.tipo}-d`} className="text-micro text-content-3">{q.detalle}</p>
+                                        {suyos.map((q, k) => (
+                                            <p key={`${q.tipo}-${k}`} className="text-micro text-content-3">{q.detalle}</p>
                                         ))}
                                     </li>
                                 );
@@ -120,7 +123,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
 
             <div className="flex-none px-6 py-4 border-t border-border-card flex flex-wrap items-center justify-end gap-2 relative z-base">
                 <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-                <Button tone="success" icon={ShieldCheck} loading={busy} disabled={busy || !plan}
+                <Button tone="success" icon={ShieldCheck} loading={busy} disabled={busy || !plan || frena}
                     onClick={() => onConfirm(nota)}>
                     {productos.length ? 'Aprobar y ajustar' : 'Aprobar'}
                 </Button>
@@ -134,15 +137,18 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
  * más sin lote, o de más sin vencimiento. Se muestra en vez de finalizar, para
  * que se resuelva mientras quien contó sigue frente al estante.
  */
-export function ProblemasDelAjuste({ open, problemas, onClose, onIr }) {
-    const lista = (problemas ?? []).filter((p) => p.bloquea);
+export function ProblemasDelAjuste({ open, problemas, onClose, onIr, titulo = 'Antes de finalizar', todos = false }) {
+    // `todos`: también los avisos que no frenan (la revisión antes de aprobar).
+    const lista = (problemas ?? []).filter((p) => todos || p.bloquea);
     return (
-        <LiquidModal open={open} onClose={onClose} maxWidth="max-w-lg" ariaLabel="Antes de finalizar">
+        <LiquidModal open={open} onClose={onClose} maxWidth="max-w-lg" ariaLabel={titulo}>
             <div className="flex-none bg-transparent px-6 py-5 border-b border-border-card flex items-center justify-between gap-3 relative z-base">
                 <div className="min-w-0">
-                    <TituloDeSeccion nivel="tarjeta">Antes de finalizar</TituloDeSeccion>
+                    <TituloDeSeccion nivel="tarjeta">{titulo}</TituloDeSeccion>
                     <p className="text-caption text-content-3">
-                        {lista.length === 1 ? 'Un producto no se podría ajustar' : `${lista.length} productos no se podrían ajustar`} así como están.
+                        {todos
+                            ? (lista.length === 0 ? 'No hay nada que revisar.' : lista.length === 1 ? 'Un producto para revisar.' : `${lista.length} productos para revisar.`)
+                            : `${lista.length === 1 ? 'Un producto no se podría ajustar' : `${lista.length} productos no se podrían ajustar`} así como están.`}
                     </p>
                 </div>
                 <Button variant="ghost" size="sm" icon={X} iconOnly aria-label="Cerrar" onClick={onClose} />
@@ -155,7 +161,7 @@ export function ProblemasDelAjuste({ open, problemas, onClose, onIr }) {
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-body font-bold text-content">{p.producto ?? `Producto ${p.erp_product_id}`}</span>
                                 {p.is_vencidos && <Badge variant="neutral" size="sm" uppercase={false}>Área de vencidos</Badge>}
-                                <Badge variant="danger" size="sm" uppercase={false}>{PROBLEMA_DE_AJUSTE[p.tipo] ?? p.tipo}</Badge>
+                                <Badge variant={p.bloquea ? 'danger' : 'warning'} size="sm" uppercase={false}>{PROBLEMA_DE_AJUSTE[p.tipo] ?? p.tipo}</Badge>
                             </div>
                             <p className="text-caption text-content-2">{p.detalle}</p>
                             {onIr && (

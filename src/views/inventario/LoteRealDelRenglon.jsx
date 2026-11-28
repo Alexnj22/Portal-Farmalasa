@@ -12,9 +12,9 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { venceDelMes } from '@nucleo/utils/fecha';
-import { esLoteGenerico, reglaDeLoteYVence, planDeLotesReales, unidadDeConteo } from '@nucleo/utils/conteoDeInventario';
+import { esLoteGenerico, reglaDeLoteYVence, planDeLotesReales, unidadDeConteo, lotesDelSistema, loteParecido } from '@nucleo/utils/conteoDeInventario';
 import { fetchReglaDeLoteDelProducto } from '@nucleo/data/conteoInventario';
-import { Campo } from './camposDeConteo';
+import { Campo, SugerenciaDeLote } from './camposDeConteo';
 
 /**
  * «Lote y vence» de un renglón del sistema, en un conteo que ajusta el
@@ -85,6 +85,8 @@ export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = []
         regla,
     }), [item, lotes, sinLoteValor, hermanos, regla]);
 
+    const conocidos = useMemo(() => lotesDelSistema(hermanos), [hermanos]);
+
     if (!item) return null;
     const unidad = unidadDeConteo(item);
 
@@ -135,6 +137,8 @@ export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = []
                                         <PortalInput aria-label={`Lote ${i + 1}`} type="text" value={l.lote} placeholder="Ej. 260412"
                                             onChange={(e) => cambiar(i, 'lote', e.target.value)} inputClassName="text-body-xl uppercase" />
                                     </Campo>
+                                    <SugerenciaDeLote valor={l.lote} conocidos={conocidos} parecido={loteParecido(l.lote, conocidos)}
+                                        onUsar={(c) => cambiar(i, 'lote', c)} />
                                 </div>
                             )}
                             {regla.pideVence && (

@@ -38,3 +38,36 @@ export function CajaFecha({ inerte, titulo, children }) {
         </div>
     );
 }
+
+/**
+ * Debajo del campo de lote (2026-11-28): los lotes que el sistema ya tiene de
+ * este producto, para tocar en vez de escribir, y el aviso «¿Es el lote X?»
+ * cuando lo escrito difiere de uno de ellos en una letra (la «L» del lote
+ * impreso, un dígito comido). Escrito mal, al aprobar se crea un lote que no
+ * existe. La regla vive en `loteParecido` (gemela de la base).
+ */
+export function SugerenciaDeLote({ valor, conocidos, parecido, onUsar }) {
+    const escrito = String(valor ?? '').trim().toUpperCase();
+    const otros = (conocidos ?? []).filter((c) => String(c).toUpperCase() !== escrito);
+    if (!parecido && (!otros.length || escrito)) return null;
+    return (
+        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            {parecido ? (
+                <button type="button" onClick={() => onUsar(parecido)}
+                    className="text-label font-bold text-warning-text underline underline-offset-2 min-h-[var(--tap-min)] text-left">
+                    ¿Es el lote {parecido}? Toca para usarlo.
+                </button>
+            ) : (
+                <>
+                    <span className="text-micro text-content-3">Lotes de este producto:</span>
+                    {otros.slice(0, 6).map((c) => (
+                        <button key={c} type="button" onClick={() => onUsar(c)} data-interactive
+                            className="text-label font-bold text-content rounded-full border border-line bg-surface-2 px-2.5 py-1 active:scale-[0.97]">
+                            {c}
+                        </button>
+                    ))}
+                </>
+            )}
+        </div>
+    );
+}

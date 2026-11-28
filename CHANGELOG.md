@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1607.0 — Conteo: recuento más fácil (por recontar, filas vacías plegadas, lotes sugeridos, revisar antes de aprobar)
+
+Auditoría del recuento de Bodega (2026-11-28), puntos 2, 3, 4 y 7.
+
+- **Por recontar** (filtro nuevo, sólo en revisión): con diferencia y sin
+  cerrar. Entrar al modo recuento lo pone solo. «Con diferencia» seguía
+  mostrando los 112 productos, también los cerrados (76 por recontar).
+- **Filas vacías plegadas en el recuento**: sin existencia hoy y sin nada
+  contado se pliegan en «N filas sin existencia ni conteo · Ver»
+  (`partirFilasVacias`, portal y app). Al cerrar el producto cuentan 0 igual.
+- **Lotes sugeridos**: debajo del campo de lote salen los lotes que el sistema
+  tiene del producto para tocarlos, y «¿Es el lote X?» si lo escrito difiere
+  en una letra de más o de menos (`loteParecido`, gemelo de
+  `conteo_lote_a_una_letra`). En Bodega había 27, casi todos la «L» del lote
+  impreso (SVF11391 / LSVF11391).
+- **Revisar antes de aprobar**: botón en la revisión con la lista entera de
+  `conteo_caja_problemas_de`, que suma LOTE_ENTRO_DESPUES (frena: lote
+  agregado a mano que entró al sistema después y no se recontó; el ajuste lo
+  sumaría dos veces) y LOTE_PARECIDO (avisa). La vista previa de aprobar
+  muestra también los que frenan y no deja aprobar con LOTE_ENTRO_DESPUES;
+  `aprobar_conteo_inventario` lo frena en la base (portal y app).
+- Gemelo: conteo_inventario — la app tiene filtro, filas plegadas y lotes sugeridos; «Revisar antes de aprobar» en la app sale en el mensaje de aprobar (Alert con todos los problemas).
+
 ## v2.1606.29 — Conteo: el lote agregado a mano que entró después se compara con la existencia de hoy
 
 - En el recuento, un lote agregado a mano en el conteo que después entró al

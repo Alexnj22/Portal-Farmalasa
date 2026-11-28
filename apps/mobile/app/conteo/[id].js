@@ -29,7 +29,7 @@ import { FiltrosActivos, MenuDeFiltros } from '../../componentes/Filtros';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { ALCANCE_CONTEO, cantidadValida, conteoEditable, ESTADO_CONTEO, FILTROS_CONTEO, faltaAjusteDelConteo, guardadoDelRenglon, noUbicado, unidadDeConteo, esLoteGenerico, rotuloDeAjuste, PROBLEMA_DE_AJUSTE, avanceSinLote, estadoDelProducto, totalesDelProducto, faltaDelRenglon, reglaDeLoteYVence, rotuloDeLoQuePide } from '@nucleo/utils/conteoDeInventario';
+import { ALCANCE_CONTEO, cantidadValida, conteoEditable, ESTADO_CONTEO, FILTROS_CONTEO, faltaAjusteDelConteo, guardadoDelRenglon, noUbicado, unidadDeConteo, esLoteGenerico, rotuloDeAjuste, PROBLEMA_DE_AJUSTE, avanceSinLote, estadoDelProducto, totalesDelProducto, faltaDelRenglon, reglaDeLoteYVence, rotuloDeLoQuePide, partirFilasVacias, rotuloFilasVacias } from '@nucleo/utils/conteoDeInventario';
 import { avisoDeConteoParcial } from '@nucleo/utils/conteoPapel';
 import Interruptor from '../../componentes/Interruptor';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -283,6 +283,8 @@ export default function Conteo() {
   const [area, setArea] = useState('NORMAL');
   const [orden, setOrden] = useState('');
   const [recuento, setRecuento] = useState(false);
+  // Filas vacías plegadas en el recuento, por producto (gemelo del portal).
+  const [vaciasAbiertas, setVaciasAbiertas] = useState({});
   const pedido = useRef(0);
   // La lista se pide SIEMPRE por estante, sin esperar al resumen: en un conteo
   // sin área de vencidos, «inventario» es todo. Esperar a saberlo (v2.1554.10,
@@ -693,7 +695,8 @@ export default function Conteo() {
       try {
         const plan = await fetchConteoCajaPlan(id);
         const productos = plan?.productos ?? [];
-        const avisos = (plan?.problemas ?? []).filter((p) => !p.bloquea);
+        // Todos, también los que frenan (un lote que entró después: la base no deja aprobar).
+        const avisos = plan?.problemas ?? [];
         const lineas = productos.slice(0, 12).map((p) => `${p.producto ?? p.erp_product_id}${p.a_medio_contar ? ' (no se ajusta, faltan lotes por contar)' : ''}\n${(p.lineas ?? []).map((l) => `  ${rotuloDeAjuste(l)}`).join('\n')}`);
         mensaje = productos.length
           ? `Se ajustan ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
@@ -854,7 +857,7 @@ export default function Conteo() {
                   cuadraron es lo que detecta al que copió el número. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                 <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>Modo recuento</Text>
-                <Interruptor value={recuento} onValueChange={(v) => { setRecuento(v); if (v) { setFiltro('DIFERENCIA'); setOrden(''); traerLotesNuevos(); } }} />
+                <Interruptor value={recuento} onValueChange={(v) => { setRecuento(v); if (v) { setFiltro('POR_RECONTAR'); setOrden(''); traerLotesNuevos(); } }} />
               </View>
               {recuento ? <Aviso tono="nota" texto={`Vuelve a contar los productos con diferencia, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Recuenta los lotes que tiene y después usa «Cerrar producto»: lo vacío queda en 0 y el producto se bloquea. Para corregirlo, «Reabrir producto».${recontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}`} /> : null}
             </View>
@@ -990,7 +993,7 @@ export default function Conteo() {
                   <View style={{ paddingHorizontal: 14, paddingBottom: 6 }}>
                     {!items[p.erp_product_id] ? <Indicador style={{ marginVertical: 10 }} />
                       : !items[p.erp_product_id].length ? <Text style={{ color: colorSistema.texto2, fontSize: 13, paddingVertical: 10 }}>Sin lotes en este estante.</Text>
-                      : items[p.erp_product_id].map((it) => <Renglon key={it.id} it={it} producto={simple ? null : p} editable={editable} aCiegas={recuento} onGuardado={alGuardar(p.erp_product_id)} onHistorial={setHistorial}
+                      : partirFilasVacias(items[p.erp_product_id], recuento, vaciasAbiertas[p.erp_product_id]).ver.map((it) => <Renglon key={it.id} it={it} producto={simple ? null : p} editable={editable} aCiegas={recuento} onGuardado={alGuardar(p.erp_product_id)} onHistorial={setHistorial}
                         registrar={registrar} onEnCurso={anotarEnCurso} onSiguiente={siguienteCampo} onEnfocar={enfocar}
                         // En un conteo que ajusta, el lote de un renglón del sistema no se
                         // corrige (la base lo rechaza): se agrega el lote real y aquí se cuenta 0.
@@ -1008,6 +1011,13 @@ export default function Conteo() {
                         vacioEsCero={items[p.erp_product_id].length > 1 && items[p.erp_product_id].some((h) => (recuento ? h.recontado_at : h.fisico_cantidad != null))}
                         cerrado={recuento && items[p.erp_product_id].every((h) => h.recontado_at)}
                         onRecontar={puedeRecontar ? (x) => setAccion({ item: x, modo: 'recuento' }) : null} />)}
+                    {items[p.erp_product_id]?.length && partirFilasVacias(items[p.erp_product_id], recuento, vaciasAbiertas[p.erp_product_id]).vacias > 0 ? (
+                      <Pressable onPress={() => setVaciasAbiertas((v) => ({ ...v, [p.erp_product_id]: true }))} hitSlop={8} style={{ paddingVertical: 10 }}>
+                        <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>
+                          {rotuloFilasVacias(partirFilasVacias(items[p.erp_product_id], recuento, false).vacias)}
+                        </Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </Vidrio>
               </View>

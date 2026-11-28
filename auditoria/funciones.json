@@ -1800,6 +1800,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "conteo_lote_a_una_letra": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_sistema_del_item": {
    "area": "inventario",
    "por": "tablas"

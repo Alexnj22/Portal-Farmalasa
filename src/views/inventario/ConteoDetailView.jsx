@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef, lazy, Suspense, createContext, useContext } from 'react';
+import React, { useEffect, useState, useCallback, useRef, lazy, Suspense, createContext, useContext, useMemo } from 'react';
 import AvisoParecidos from '../../components/common/AvisoParecidos';
 import HojaMovil from '../../components/common/HojaMovil';
 import AsaHoja from '../../components/common/AsaHoja';
@@ -8,7 +8,7 @@ import Badge from '../../components/common/Badge';
 import { SkeletonText } from '../../components/common/StateViews';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-    ClipboardCheck, ChevronLeft, Printer, CheckCircle2, ShieldCheck, Plus, X, Package, FlaskConical, Radio, Pencil, PackageX, EyeOff, RotateCcw, FileSpreadsheet, Download, PackagePlus, Trash2, Clock, AlertTriangle, ChevronUp, ScanSearch,
+    ClipboardCheck, ChevronLeft, Printer, CheckCircle2, ShieldCheck, Plus, X, Package, FlaskConical, Radio, Pencil, PackageX, EyeOff, RotateCcw, FileSpreadsheet, Download, PackagePlus, Trash2, Clock, AlertTriangle, ChevronUp, ScanSearch, ListChecks,
 } from 'lucide-react';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import GlassViewLayout from '../../components/GlassViewLayout';
@@ -44,11 +44,12 @@ const LectorDeCodigo = lazy(() => import('../../components/common/LectorDeCodigo
 const AddManualItemForm = lazy(() => import('./AddManualItemForm'));
 import LiquidTooltip from '../../components/common/LiquidTooltip';
 import FilterBar from '../../components/common/FilterBar';
+import { SugerenciaDeLote } from './camposDeConteo';
 import Contador from '../../components/common/Contador';
 import useLayoutCompacto, { useFichasEnVezDeTabla, useAltoEscaso } from '@nucleo/hooks/useLayoutCompacto';
 import usePaginaEnUrl from '../../plataforma/usePaginaEnUrl';
 import { usePestanaEnUrl } from '../../plataforma/usePestanaEnUrl';
-import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide, reglaDeLoteYVence } from '@nucleo/utils/conteoDeInventario';
+import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide, reglaDeLoteYVence, partirFilasVacias, rotuloFilasVacias, lotesDelSistema, loteParecido } from '@nucleo/utils/conteoDeInventario';
 
 // «GENERICO» es como la caja guarda lo que no tiene lote; quien cuenta lee
 // «Sin lote».
@@ -1286,6 +1287,7 @@ function ListaDeConteo({
     enFichas, loading, products, itemsByProduct, verSistema, simple, columnas: cols,
     orden, onSort, vacio, ...fila
 }) {
+    const [vaciasAbiertas, setVaciasAbiertas] = useState({});
     if (enFichas) {
         return (
             <div className="space-y-2">
@@ -1330,13 +1332,14 @@ function ListaDeConteo({
                     // con `lines.length` haría aparecer y desaparecer la
                     // banda de grupo cuando termina de cargar.
                     const soloUno = product.item_count === 1;
+                    const { ver, vacias } = partirFilasVacias(lines, fila.recuento, vaciasAbiertas[key]);
                     return (
                         <React.Fragment key={key}>
                             {!soloUno && <ProductGroupRow product={product} lines={lines} index={i} verSistema={verSistema} simple={simple} />}
                             {!lines && (
                                 <tr><td colSpan={cols.length} className="py-4 px-6"><SkeletonText lines={2} /></td></tr>
                             )}
-                            {lines && lines.map((item, j) => (
+                            {ver && ver.map((item, j) => (
                                 <ItemRow
                                     key={item.id}
                                     item={item}
@@ -1353,6 +1356,13 @@ function ListaDeConteo({
                                     onRecount={(itemId, payload) => fila.onRecount(itemId, payload, key)}
                                 />
                             ))}
+                            {vacias > 0 && (
+                                <tr><td colSpan={cols.length} className="py-1 px-6">
+                                    <Button variant="ghost" size="sm" onClick={() => setVaciasAbiertas((v) => ({ ...v, [key]: true }))}>
+                                        {rotuloFilasVacias(vacias)}
+                                    </Button>
+                                </td></tr>
+                            )}
                         </React.Fragment>
                     );
                 })}
@@ -1362,6 +1372,8 @@ function ListaDeConteo({
 }
 
 function ProductCardMovil({ product, lines, desbloqueadas, verSistema, ...rest }) {
+    const [vaciasAbiertas, setVaciasAbiertas] = useState(false);
+    const { ver, vacias } = partirFilasVacias(lines, rest.recuento, vaciasAbiertas);
     const completo = product.item_count > 0 && product.contados_count >= product.item_count;
     return (
         <div data-surface="card" className={`p-3 ${completo ? 'bg-success/10' : ''}`}>
@@ -1410,12 +1422,15 @@ function ProductCardMovil({ product, lines, desbloqueadas, verSistema, ...rest }
                 </div>
             )}
             {lines
-                ? lines.map((it) => (
+                ? ver.map((it) => (
                     <LoteMovil key={it.id} item={it} desbloqueada={!!desbloqueadas[it.id]}
                         cuadraElProducto={verSistema && productoCuadra(product)}
                         vacioEsCero={vacioEsCeroEn(lines, rest.recuento)} cerrado={!!rest.recuento && cerradoEnRecuento(lines)} {...rest} />
                 ))
                 : <div className="mt-2"><SkeletonText lines={2} /></div>}
+            {vacias > 0 && (
+                <Button variant="ghost" size="sm" className="mt-1" onClick={() => setVaciasAbiertas(true)}>{rotuloFilasVacias(vacias)}</Button>
+            )}
         </div>
     );
 }
@@ -1656,7 +1671,8 @@ function ItemHistoryModal({ open, item, onClose, simple = false }) {
     );
 }
 
-function EditLoteModal({ open, item, onClose, onSave }) {
+function EditLoteModal({ open, item, onClose, onSave, hermanos = [] }) {
+    const conocidos = useMemo(() => lotesDelSistema(hermanos), [hermanos]);
     // Sólo lo que el producto pide: un no regulado no guarda lote (2026-11-28).
     const regla = useContext(ReglaDelProducto)(item?.erp_product_id) ?? { pideLote: true, pideVence: true };
     const { showToast } = useToastStore();
@@ -1711,6 +1727,7 @@ function EditLoteModal({ open, item, onClose, onSave }) {
                         onChange={(e) => setLote(e.target.value)}
                         inputClassName="text-body-xl"
                     />
+                    <SugerenciaDeLote valor={lote} conocidos={conocidos} parecido={loteParecido(lote, conocidos)} onUsar={setLote} />
                 </div>)}
                 {/* Mismo caso que el alta: sin envoltorio el campo se veía como
                     texto suelto debajo del de Lote, que sí tiene caja. */}
@@ -1938,6 +1955,8 @@ export default function ConteoDetailView() {
     // El conteo que ajusta el inventario: qué frena el finalizar y qué se
     // aplica al aprobar (2026-11-06).
     const [problemasAjuste, setProblemasAjuste] = useState(null);
+    // «Revisar antes de aprobar» (2026-11-28): la lista entera, avisos incluidos.
+    const [revisarAntes, setRevisarAntes] = useState(null);
     const [vistaAjusteOpen, setVistaAjusteOpen] = useState(false);
     const fetchConteoCajaPlan = useStaffStore((s) => s.fetchConteoCajaPlan);
     const [promptAjusteOpen, setPromptAjusteOpen] = useState(false);
@@ -2442,6 +2461,15 @@ export default function ConteoDetailView() {
         return false;
     };
 
+    const abrirRevisarAntes = async () => {
+        try {
+            const plan = await fetchConteoCajaPlan(id);
+            setRevisarAntes(plan?.problemas ?? []);
+        } catch (err) {
+            showToast('No se pudo revisar el conteo', mensajeAmigable(err), 'error');
+        }
+    };
+
     const handleFinalizar = async () => {
         if (conteo?.aplica_en_caja) {
             try {
@@ -2940,15 +2968,18 @@ export default function ConteoDetailView() {
                         </CarrilCards>
                     )}
                     <div className="flex flex-wrap items-center justify-end gap-3 min-w-0">
+                    {puedeRecontar && conteo?.aplica_en_caja && (
+                        <Button variant="secondary" size="sm" icon={ListChecks} onClick={abrirRevisarAntes}>Revisar antes de aprobar</Button>
+                    )}
                     {puedeRecontar && (
                         <label className="flex items-center gap-2 cursor-pointer select-none">
-                            {/* Entrar al recuento deja la vista en "Con diferencia": es lo
+                            {/* Entrar al recuento deja la vista en "Por recontar": es lo
                                 que se recuenta. Queda como filtro y no como candado para no
                                 perder el sondeo de control — verificar unas líneas que
                                 cuadraron es lo que detecta al que copió el número. */}
                             <Switch
                                 checked={recuento}
-                                onChange={(v) => { setRecuento(v); if (v) { cambiarFiltro('DIFERENCIA'); traerLotesNuevos(); } }}
+                                onChange={(v) => { setRecuento(v); if (v) { cambiarFiltro('POR_RECONTAR'); traerLotesNuevos(); } }}
                                 size="sm" variant="chart-1" label="Modo recuento" />
                             <span className="text-label font-bold text-content-2 flex items-center gap-1">
                                 <ShieldCheck size={12} strokeWidth={2.5} /> Modo recuento
@@ -3129,6 +3160,7 @@ export default function ConteoDetailView() {
             <EditLoteModal
                 open={editLoteOpen}
                 item={editLoteItem}
+                hermanos={editLoteItem ? ((editLoteItem.is_vencidos ? vencidosItems : itemsByProduct)[editLoteItem.erp_product_id] || []) : []}
                 onClose={() => setEditLoteOpen(false)}
                 onSave={(itemId, payload) => handleEditLote(itemId, payload, editLoteItem?.erp_product_id)}
             />
@@ -3179,6 +3211,18 @@ export default function ConteoDetailView() {
                         busy={busy}
                         onClose={() => setVistaAjusteOpen(false)}
                         onConfirm={confirmAprobar}
+                    />
+                </Suspense>
+            )}
+            {revisarAntes && (
+                <Suspense fallback={null}>
+                    <ProblemasDelAjuste
+                        open
+                        todos
+                        titulo="Revisar antes de aprobar"
+                        problemas={revisarAntes}
+                        onClose={() => setRevisarAntes(null)}
+                        onIr={(p) => { setRevisarAntes(null); cambiarFiltro('TODOS'); cambiarBusqueda(p.producto || ''); }}
                     />
                 </Suspense>
             )}

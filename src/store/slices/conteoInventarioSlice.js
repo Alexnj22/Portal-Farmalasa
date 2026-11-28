@@ -52,6 +52,7 @@ const ERRORES = {
     CONTEO_NO_ESTA_EN_REVISION: 'El recuento solo se hace entre finalizar y aprobar el conteo.',
     PRODUCTO_SIN_CONTAR: 'Cuenta al menos un lote antes de cerrar el producto.',
     PRODUCTO_SIN_RECONTAR: 'Recuenta al menos un lote antes de cerrar el producto.',
+    LOTE_ENTRO_DESPUES_SIN_RECONTAR: 'Hay lotes que entraron al sistema después del conteo. Recuéntalos antes de aprobar (están en «Revisar antes de aprobar»).',
     RECUENTO_MISMO_CONTADOR: 'No puedes recontar un producto que contaste tú. El recuento lo hace otra persona.',
     CANTIDAD_INVALIDA: 'La cantidad del recuento debe ser un número entero de 0 o más.',
     CAJA_REQUIERE_LOTE_EN_VIVO: 'Un conteo que ajusta el inventario se hace por lote y en vivo.',

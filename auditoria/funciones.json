@@ -22,6 +22,10 @@
    "por": "manual",
    "manual": true
   },
+  "_conteo_cerrar_recuento": {
+   "area": "inventario",
+   "por": "llamada"
+  },
   "_destinatarios_bodega_y": {
    "area": "traslados",
    "por": "manual",
@@ -1311,6 +1315,10 @@
    "por": "código"
   },
   "cerrar_producto_conteo": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "cerrar_producto_recuento": {
    "area": "inventario",
    "por": "código"
   },

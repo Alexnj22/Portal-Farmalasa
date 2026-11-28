@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.23 — Conteo: en el recuento el producto se cierra a mano
+
+- PEDIASURE de Bodega: el primer lote recontado ponía en 0 los otros y los
+  marcaba recontados, y la pantalla los bloqueaba: no se podía anotar el
+  segundo lote. Ahora el producto queda ABIERTO mientras se recuenta (cada
+  lote se recuenta y se corrige) y se cierra con «Cerrar producto»: lo no
+  recontado pasa a 0 con la existencia de ahora y el producto se bloquea;
+  «Reabrir producto» lo vuelve a abrir. Si se aprueba con un producto
+  recontado a medias, se cierra solo (vacío = 0) para que su primer conteo
+  no entre al ajuste.
+- El lote que entró después del conteo entra pendiente al primer recuento (se
+  cuenta) y en 0 sólo si el producto ya está cerrado.
+- Base: `20261128152708_conteo_recuento_cerrar_producto_a_mano`
+  (`cerrar_producto_recuento`, `_conteo_cerrar_recuento`, y
+  `recontar_conteo_item`, `conteo_recuento_lotes_nuevos`,
+  `aprobar_conteo_inventario` desde su definición viva).
+- Gemelo: conteo_inventario — el portal y la app cambian juntos en este commit.
+
 ## v2.1606.22 — Conteo: al prender el recuento la lista no vuelve a «Todos»
 
 - Al prender «Modo recuento», si entraban lotes nuevos, la lista se recargaba

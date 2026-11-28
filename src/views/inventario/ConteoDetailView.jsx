@@ -92,10 +92,15 @@ const CerrarProductoCtx = createContext(null);
 // «Reabrir producto» (2026-11-28): en el recuento, lo recontado queda cerrado.
 const ReabrirProductoCtx = createContext(null);
 
+// En el recuento, un producto está CERRADO cuando todos sus lotes se recontaron
+// (a mano o con «Cerrar producto»): ahí se bloquea y se reabre.
+const cerradoEnRecuento = (lines) => !!lines?.length && lines.every((l) => l.recontado_at);
+const recontadoAMedias = (lines) => !!lines?.some((l) => l.recontado_at) && !cerradoEnRecuento(lines);
+
 function BotonReabrirProducto({ product, lines }) {
     const reabrir = useContext(ReabrirProductoCtx);
     const [abriendo, setAbriendo] = useState(false);
-    if (!reabrir || !lines?.some((l) => l.recontado_at)) return null;
+    if (!reabrir || !cerradoEnRecuento(lines)) return null;
     return (
         <Button variant="ghost" size="xs" icon={RotateCcw} loading={abriendo} disabled={abriendo} className="self-start"
             title="Vuelve a abrir el producto para recontarlo"
@@ -106,10 +111,13 @@ function BotonReabrirProducto({ product, lines }) {
 }
 
 function BotonCerrarProducto({ product, lines }) {
-    const cerrar = useContext(CerrarProductoCtx);
+    const ctx = useContext(CerrarProductoCtx);
     const [cerrando, setCerrando] = useState(false);
-    const parcial = product && product.contados_count > 0 && product.contados_count < product.item_count;
-    if (!cerrar || !parcial) return null;
+    const parcial = ctx?.modo === 'recuento'
+        ? recontadoAMedias(lines)
+        : product && product.contados_count > 0 && product.contados_count < product.item_count;
+    if (!ctx || !parcial) return null;
+    const cerrar = ctx.fn;
     return (
         <Button variant="ghost" size="xs" icon={CheckCircle2} loading={cerrando} disabled={cerrando} className="self-start"
             title="Los lotes vacíos de este producto quedan en 0"
@@ -499,6 +507,7 @@ function ItemRow({
     // Otro lote del producto ya tiene número (en el recuento: ya se recontó).
     // Entonces este, vacío, cuenta como 0, y se dice.
     vacioEsCero = false,
+    cerrado = false,
 }) {
     const { showToast } = useToastStore();
     const ajusta = useContext(AjustaElInventario);
@@ -569,7 +578,8 @@ function ItemRow({
     // Un lote ya recontado (también el que la base dejó en 0 al recontar otro
     // lote del producto) se destapa: su número ya es el del recuento.
     const tapado = recuento && !revelado && !item.recontado_at;
-    const puedeEscribir = recuento ? !revelado : (editable && !bloqueada);
+    // Recuento: se escribe (y se corrige) hasta cerrar el producto.
+    const puedeEscribir = recuento ? !cerrado : (editable && !bloqueada);
 
     // Devuelve la celda al último valor confirmado por el servidor. Se usa en
     // todo camino de fallo: dejar el número tecleado en pantalla haría que el
@@ -584,7 +594,8 @@ function ItemRow({
     // lo haga quien contó la línea y preserva el primer conteo.
     const commitRecuento = async () => {
         const valor = fisico === '' ? null : Number(fisico);
-        if (valor === null) return;
+        if (valor === null || cerrado) return;
+        if (item.recontado_at && valor === item.fisico_cantidad) return;
         if (!Number.isInteger(valor) || valor < 0) {
             showToast('Cantidad inválida', 'El recuento debe ser un número entero de 0 o más.', 'error');
             setFisico('');
@@ -976,7 +987,7 @@ function ProductGroupRow({ product, lines = null, index, verSistema, simple = fa
 // pasillo: una tarjeta por PRODUCTO con sus lotes adentro (el producto repetido
 // por lote se leía como dos productos distintos), campo de 56px y todo objetivo
 // táctil en 44px o más.
-function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, onRecount, onShowHistory, onEditLote, onLoteEnLinea, currentUser, simple = false, enVivo = false, cuadraElProducto = false, vacioEsCero = false }) {
+function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, onRecount, onShowHistory, onEditLote, onLoteEnLinea, currentUser, simple = false, enVivo = false, cuadraElProducto = false, vacioEsCero = false, cerrado = false }) {
     const ajusta = useContext(AjustaElInventario);
     const unidad = unidadDeConteo(item);
     const { showToast } = useToastStore();
@@ -1038,6 +1049,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
             return;
         }
         if (!recuento && guardado.current === valor && estado === estadoItem) return;
+        if (recuento && (cerrado || (item.recontado_at && valor === item.fisico_cantidad))) return;
         setSaving(true);
         try {
             const res = recuento
@@ -1147,7 +1159,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
                             // contar sin cerrar el teclado.
                             enterKeyHint="next"
                             placeholder={recuento ? (vacioEsCero ? '0' : 'Recontar') : (vacioEsCero && fisico === '' ? '0' : unidad.nombre)}
-                            readOnly={!editable && !recuento}
+                            readOnly={recuento ? cerrado : !editable}
                             data-fisico-input="true"
                             alto
                             className="flex-1 min-w-0"
@@ -1311,6 +1323,7 @@ function ListaDeConteo({
                                     producto={soloUno ? product : null}
                                     cuadraElProducto={verSistema && productoCuadra(product)}
                                     vacioEsCero={vacioEsCeroEn(lines, fila.recuento)}
+                                    cerrado={!!fila.recuento && cerradoEnRecuento(lines)}
                                     verSistema={verSistema}
                                     simple={simple}
                                     {...fila}
@@ -1379,7 +1392,7 @@ function ProductCardMovil({ product, lines, desbloqueadas, verSistema, ...rest }
                 ? lines.map((it) => (
                     <LoteMovil key={it.id} item={it} desbloqueada={!!desbloqueadas[it.id]}
                         cuadraElProducto={verSistema && productoCuadra(product)}
-                        vacioEsCero={vacioEsCeroEn(lines, rest.recuento)} {...rest} />
+                        vacioEsCero={vacioEsCeroEn(lines, rest.recuento)} cerrado={!!rest.recuento && cerradoEnRecuento(lines)} {...rest} />
                 ))
                 : <div className="mt-2"><SkeletonText lines={2} /></div>}
         </div>
@@ -2272,7 +2285,7 @@ export default function ConteoDetailView() {
             });
             // Un lote que entró después del conteo llega en `en_cero` sin estar
             // en pantalla: se relee el producto (uno solo) para que se vea.
-            if (enCero.size) {
+            if (enCero.size || result.releer) {
                 const venc = setItems === setVencidosItems;
                 fetchConteoProductItems(id, erpProductId).then((filas) => {
                     const lines = conNetoDelGrupo(filas.filter((f) => !!f.is_vencidos === venc));
@@ -2335,6 +2348,19 @@ export default function ConteoDetailView() {
         else { setItemsByProduct((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setProducts); }
     };
     const reabrirProductoRecuento = useStaffStore((s) => s.reabrirProductoRecuento);
+    const cerrarProductoRecuento = useStaffStore((s) => s.cerrarProductoRecuento);
+    const cerrarProductoEnRecuento = async (product, lines) => {
+        const vencidos = !!lines?.[0]?.is_vencidos;
+        try {
+            const r = await cerrarProductoRecuento(id, product.erp_product_id, vencidos);
+            await releerProducto(product.erp_product_id, vencidos);
+            refrescarResumen();
+            const n = Number(r?.cerrados) || 0;
+            showToast('Producto cerrado', n ? `${n} ${n === 1 ? 'lote vacío quedó' : 'lotes vacíos quedaron'} en 0.` : 'Todos sus lotes estaban recontados.', 'success');
+        } catch (err) {
+            showToast('No se cerró el producto', mensajeAmigable(err), 'error');
+        }
+    };
     const reabrirProducto = async (product, lines) => {
         const vencidos = !!lines?.[0]?.is_vencidos;
         try {
@@ -2668,7 +2694,8 @@ export default function ConteoDetailView() {
     return (
         <AjustaElInventario.Provider value={!!conteo?.aplica_en_caja}>
         <PedirConteoASucursales.Provider value={puedePedirConteo ? setPedirConteoDe : null}>
-        <CerrarProductoCtx.Provider value={editable && canEdit ? cerrarProducto : null}>
+        <CerrarProductoCtx.Provider value={editable && canEdit ? { modo: 'conteo', fn: cerrarProducto }
+            : (recuento && puedeRecontar ? { modo: 'recuento', fn: cerrarProductoEnRecuento } : null)}>
         <ReabrirProductoCtx.Provider value={recuento && puedeRecontar ? reabrirProducto : null}>
         <GlassViewLayout icon={ClipboardCheck} title="Conteo de inventario" filtersContent={filtersContent}>
             <div className="px-2 py-4 pb-28 md:p-6 md:pb-6 lg:p-8 space-y-6">
@@ -2911,7 +2938,7 @@ export default function ConteoDetailView() {
 
                 {recuento && (
                     <Notice variant="info" icon={ShieldCheck}>
-                        Vuelve a contar los productos <strong>con diferencia</strong>, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Al recontar un producto, el lote que dejes vacío queda en 0 y el producto queda cerrado. Para corregirlo, usa «Reabrir producto».{canRecontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}
+                        Vuelve a contar los productos <strong>con diferencia</strong>, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Recuenta los lotes que tiene y después usa «Cerrar producto»: lo vacío queda en 0 y el producto se bloquea. Para corregirlo, «Reabrir producto».{canRecontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}
                     </Notice>
                 )}
 

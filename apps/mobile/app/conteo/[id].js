@@ -74,7 +74,7 @@ const TONO = { ok: () => MARCA.verde, sobra: () => MARCA.ambar, falta: () => MAR
 const renglonesPorGuardar = new Set();
 const guardarRenglonesPendientes = () => { renglonesPorGuardar.forEach((fn) => fn()); };
 
-function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacioEsCero = false, onGuardado, onHistorial, onLote, onLoteReal, onRecontar, registrar, onSiguiente, onEnfocar, onEnCurso }) {
+function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacioEsCero = false, cerrado = false, onGuardado, onHistorial, onLote, onLoteReal, onRecontar, registrar, onSiguiente, onEnfocar, onEnCurso }) {
   const guardarConteoItem = useStaffStore((s) => s.guardarConteoItem);
   const [valor, setValor] = useState(it.fisico_cantidad ?? '');
   const [abierto, setAbierto] = useState(it.estado_item === 'PENDIENTE');
@@ -212,7 +212,7 @@ function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacio
         {puedeEscribir && it.ver_sistema && it.sistema_cantidad > 0 ? enlace('No lo encuentro', MARCA.ambar, () => guardar(noUbicado(it.nota))) : null}
         {onLoteReal ? enlace(esLoteGenerico(it.lote) ? 'Anotar lote' : ajusta ? 'Lote y vence' : '+ Lote', MARCA.azulClaro, () => onLoteReal(it)) : null}
         {onLote && textoCorregir ? enlace(textoCorregir, falta ? MARCA.ambar : MARCA.azulClaro, () => onLote(it)) : null}
-        {onRecontar && !it.recontado_at ? enlace('Recontar', MARCA.ambar, () => onRecontar(it)) : null}
+        {onRecontar && !cerrado ? enlace(it.recontado_at ? 'Corregir recuento' : 'Recontar', MARCA.ambar, () => onRecontar(it)) : null}
       </View>
       {it.recontado_at ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`Recontado${it.fisico_primer_conteo != null ? ` · primer conteo ${it.fisico_primer_conteo}` : ''}`}</Text> : null}
     </View>
@@ -655,6 +655,16 @@ export default function Conteo() {
       if (Number(r?.agregados) > 0) { cargarConteo(); Object.keys(items).forEach((erp) => refrescarProducto(Number(erp))); }
     } catch (e) { fallo('No se leyeron los lotes nuevos', mensajeAmigable(e)); }
   };
+  const cerrarProductoRecuento = useStaffStore((s) => s.cerrarProductoRecuento);
+  const cerrarEnRecuento = async (p) => {
+    try {
+      const r = await cerrarProductoRecuento(id, p.erp_product_id, area === 'VENCIDOS');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      const n = Number(r?.cerrados) || 0;
+      listo('Producto cerrado', n ? `${n} ${n === 1 ? 'lote vacío quedó' : 'lotes vacíos quedaron'} en 0.` : 'Todos sus lotes estaban recontados.');
+      refrescarProducto(p.erp_product_id);
+    } catch (e) { fallo('No se cerró el producto', mensajeAmigable(e)); }
+  };
   const reabrirProducto = async (p) => {
     try {
       await reabrirProductoRecuento(id, p.erp_product_id, area === 'VENCIDOS');
@@ -846,7 +856,7 @@ export default function Conteo() {
                 <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>Modo recuento</Text>
                 <Interruptor value={recuento} onValueChange={(v) => { setRecuento(v); if (v) { setFiltro('DIFERENCIA'); setOrden(''); traerLotesNuevos(); } }} />
               </View>
-              {recuento ? <Aviso tono="nota" texto={`Vuelve a contar los productos con diferencia, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Al recontar un producto, el lote que dejes vacío queda en 0 y el producto queda cerrado. Para corregirlo, usa «Reabrir producto».${recontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}`} /> : null}
+              {recuento ? <Aviso tono="nota" texto={`Vuelve a contar los productos con diferencia, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Recuenta los lotes que tiene y después usa «Cerrar producto»: lo vacío queda en 0 y el producto se bloquea. Para corregirlo, «Reabrir producto».${recontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}`} /> : null}
             </View>
           ) : null}
           {/* El conteo firma la diferencia; el stock se corrige afuera. Hasta que
@@ -954,7 +964,15 @@ export default function Conteo() {
                           <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>Cerrar producto (vacío = 0)</Text>
                         </Pressable>
                       ) : null}
-                      {recuento && puedeRecontar && (items[p.erp_product_id] || []).some((h) => h.recontado_at) ? (
+                      {recuento && puedeRecontar && (items[p.erp_product_id] || []).some((h) => h.recontado_at)
+                        && !(items[p.erp_product_id] || []).every((h) => h.recontado_at) ? (
+                        <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
+                          onPress={() => { Haptics.selectionAsync().catch(() => {}); cerrarEnRecuento(p); }}>
+                          <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>Cerrar producto (vacío = 0)</Text>
+                        </Pressable>
+                      ) : null}
+                      {recuento && puedeRecontar && (items[p.erp_product_id] || []).length > 0
+                        && (items[p.erp_product_id] || []).every((h) => h.recontado_at) ? (
                         <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
                           onPress={() => { Haptics.selectionAsync().catch(() => {}); reabrirProducto(p); }}>
                           <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>Reabrir producto</Text>
@@ -988,6 +1006,7 @@ export default function Conteo() {
                         ajusta={!!conteo?.aplica_en_caja}
                         // Vacío = 0 (2026-11-28): otro lote del producto ya tiene número.
                         vacioEsCero={items[p.erp_product_id].length > 1 && items[p.erp_product_id].some((h) => (recuento ? h.recontado_at : h.fisico_cantidad != null))}
+                        cerrado={recuento && items[p.erp_product_id].every((h) => h.recontado_at)}
                         onRecontar={puedeRecontar ? (x) => setAccion({ item: x, modo: 'recuento' }) : null} />)}
                   </View>
                 </Vidrio>

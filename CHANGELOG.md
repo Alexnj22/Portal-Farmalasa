@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.27 — Conteo: corregir lote pide sólo lo que pide el producto
+
+- «Corregir lote» del portal pedía lote y vence a todo producto. Ahora sigue
+  la regla del producto (`reglaDeLoteYVence`): regulado → lote y vence;
+  perecedero → sólo vence («Corregir vencimiento»); ni lo uno ni lo otro → no
+  sale el lápiz. Lo que el producto no pide se guarda como estaba.
+- Gemelo: conteo_inventario — en apps/mobile/componentes/conteos/AccionDeRenglon.js (la app ya seguía la regla).
+
 ## v2.1606.26 — Conteo: Enter avanza al siguiente lote del mismo producto
 
 - Enter buscaba el primer campo vacío de TODA la página, desde arriba: en el

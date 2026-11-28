@@ -48,7 +48,7 @@ import Contador from '../../components/common/Contador';
 import useLayoutCompacto, { useFichasEnVezDeTabla, useAltoEscaso } from '@nucleo/hooks/useLayoutCompacto';
 import usePaginaEnUrl from '../../plataforma/usePaginaEnUrl';
 import { usePestanaEnUrl } from '../../plataforma/usePestanaEnUrl';
-import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide } from '@nucleo/utils/conteoDeInventario';
+import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide, reglaDeLoteYVence } from '@nucleo/utils/conteoDeInventario';
 
 // «GENERICO» es como la caja guarda lo que no tiene lote; quien cuenta lee
 // «Sin lote».
@@ -88,6 +88,10 @@ const NuevaConsultaExistencia = lazy(() => import('../../components/inventario/N
 const PedirConteoASucursales = createContext(null);
 // «Cerrar producto» (2026-11-28): sólo mientras se cuenta. Null = no se ofrece.
 const CerrarProductoCtx = createContext(null);
+// Lo que pide cada producto (lote y vence / sólo vence / sólo cantidad), por id.
+// Null = no se sabe (datos viejos) y se ofrece todo, como antes.
+const ReglaDelProducto = createContext(() => null);
+const reglaConocida = (p) => (p && (p.regulado != null || p.perecedero != null) ? reglaDeLoteYVence(p) : null);
 // «Reabrir producto» (2026-11-28): en el recuento, lo recontado queda cerrado.
 const ReabrirProductoCtx = createContext(null);
 
@@ -517,6 +521,9 @@ function ItemRow({
 }) {
     const { showToast } = useToastStore();
     const ajusta = useContext(AjustaElInventario);
+    // «Solo cantidad»: no hay lote ni vence que corregir, el lápiz no sale.
+    const reglaP = useContext(ReglaDelProducto)(item.erp_product_id);
+    const soloCantidad = !!reglaP && !reglaP.pideLote && !reglaP.pideVence;
     const unidad = unidadDeConteo(item);
     const verSistema = !!item.ver_sistema;
     // En recuento el campo arranca VACÍO: precargarlo con el primer conteo
@@ -742,7 +749,7 @@ function ItemRow({
                             recuenta ve la caja y es quien encuentra el lote mal
                             anotado. Ahí sale aunque diga «Sin lote»: no tiene
                             filas en línea, y el diálogo anota los lotes reales. */}
-                        {(editable || recuento) && !simple && (
+                        {(editable || recuento) && !simple && !soloCantidad && (
                             vaPorLoteReal(ajusta, item) && esLoteGenerico(item.lote) && !recuento ? null : (
                                 <Button variant="ghost" icon={Pencil} disabled={saving} iconOnly
                                     title={vaPorLoteReal(ajusta, item) ? 'Confirmar o corregir lote/vencimiento' : 'Corregir lote/vencimiento'}
@@ -999,6 +1006,8 @@ function ProductGroupRow({ product, lines = null, index, verSistema, simple = fa
 // táctil en 44px o más.
 function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, onRecount, onShowHistory, onEditLote, onLoteEnLinea, currentUser, simple = false, enVivo = false, cuadraElProducto = false, vacioEsCero = false, cerrado = false }) {
     const ajusta = useContext(AjustaElInventario);
+    const reglaP = useContext(ReglaDelProducto)(item.erp_product_id);
+    const soloCantidad = !!reglaP && !reglaP.pideLote && !reglaP.pideVence;
     const unidad = unidadDeConteo(item);
     const { showToast } = useToastStore();
     // La existencia del sistema la decide la RPC renglón por renglón, igual que
@@ -1125,7 +1134,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
                         `max(…, var(--tap-min))`, que en un dedo son 44px. Escribirlo
                         acá era pelearle al canónico con una clase que puede perder o
                         ganar según el orden del CSS generado. */}
-                    {(editable || recuento) && onEditLote && !simple && (
+                    {(editable || recuento) && onEditLote && !simple && !soloCantidad && (
                         vaPorLoteReal(ajusta, item) && esLoteGenerico(item.lote) && !recuento ? null : (
                             <Button variant="ghost" icon={Pencil} iconOnly disabled={saving}
                                 className="shrink-0"
@@ -1648,6 +1657,8 @@ function ItemHistoryModal({ open, item, onClose, simple = false }) {
 }
 
 function EditLoteModal({ open, item, onClose, onSave }) {
+    // Sólo lo que el producto pide: un no regulado no guarda lote (2026-11-28).
+    const regla = useContext(ReglaDelProducto)(item?.erp_product_id) ?? { pideLote: true, pideVence: true };
     const { showToast } = useToastStore();
     const [lote, setLote] = useState('');
     const [fecha, setFecha] = useState('');
@@ -1666,7 +1677,10 @@ function EditLoteModal({ open, item, onClose, onSave }) {
     const handleSave = async () => {
         setSaving(true);
         try {
-            await onSave(item.id, { lote: lote.trim() || null, fechaVencimiento: fecha ? venceDelMes(fecha) : null });
+            await onSave(item.id, {
+                lote: regla.pideLote ? (lote.trim() || null) : (item.lote ?? null),
+                fechaVencimiento: regla.pideVence ? (fecha ? venceDelMes(fecha) : null) : (item.fecha_vencimiento ?? null),
+            });
             onClose();
         } catch (err) {
             showToast('No se corrigió el lote', mensajeAmigable(err), 'error');
@@ -1679,14 +1693,16 @@ function EditLoteModal({ open, item, onClose, onSave }) {
         <LiquidModal open={open} onClose={onClose} maxWidth="max-w-sm" ariaLabel={`Corregir lote · ${item?.product_nombre || ''}`}>
             <div className="flex-none bg-transparent px-6 py-5 border-b border-border-card flex items-center justify-between relative z-base">
                 <div>
-                    <TituloDeSeccion nivel="tarjeta">Corregir lote</TituloDeSeccion>
+                    <TituloDeSeccion nivel="tarjeta">{regla.pideLote ? 'Corregir lote' : 'Corregir vencimiento'}</TituloDeSeccion>
                     <p className="text-caption text-content-3 uppercase tracking-widest font-black truncate max-w-[220px]">{item?.product_nombre}</p>
                 </div>
                 <Button variant="ghost" size="sm" icon={X} iconOnly onClick={onClose} />
             </div>
             <div className="px-6 py-5 flex flex-col gap-3 relative z-base">
-                <p className="text-label text-content-3">Úsalo cuando el lote que encontraste no es el de esta fila, por ejemplo un lote nuevo. Solo corrige este conteo. No cambia la existencia.</p>
-                <div>
+                <p className="text-label text-content-3">{regla.pideLote
+                    ? 'Úsalo cuando el lote que encontraste no es el de esta fila, por ejemplo un lote nuevo. Solo corrige este conteo. No cambia la existencia.'
+                    : 'Úsalo cuando el vencimiento que encontraste no es el de esta fila. Solo corrige este conteo. No cambia la existencia.'}</p>
+                {regla.pideLote && (<div>
                     <label className={rotuloCampo('text-content-3')}>Lote</label>
                     <PortalInput
                         aria-label="Lote"
@@ -1695,12 +1711,12 @@ function EditLoteModal({ open, item, onClose, onSave }) {
                         onChange={(e) => setLote(e.target.value)}
                         inputClassName="text-body-xl"
                     />
-                </div>
+                </div>)}
                 {/* Mismo caso que el alta: sin envoltorio el campo se veía como
                     texto suelto debajo del de Lote, que sí tiene caja. */}
-                <div>
+                {regla.pideVence && (<div>
                     <CampoMesAnio label="Vence (mes/año)" value={fecha} onChange={setFecha} />
-                </div>
+                </div>)}
                 <Button tone="chart-9" icon={CheckCircle2} loading={saving} onClick={handleSave}>Guardar corrección</Button>
             </div>
         </LiquidModal>
@@ -1943,6 +1959,9 @@ export default function ConteoDetailView() {
     const abrirHistorial = useCallback((item) => { setHistoryItem(item); setHistoryOpen(true); }, []);
     const [loteRealItem, setLoteRealItem] = useState(null);
     const ajustaConteo = !!conteo?.aplica_en_caja;
+    const reglaDe = useCallback((pid) => reglaConocida(
+        products.find((p) => p.erp_product_id === pid) ?? vencidos.find((p) => p.erp_product_id === pid)),
+    [products, vencidos]);
     const abrirEditLote  = useCallback((item) => {
         if (vaPorLoteReal(ajustaConteo, item)) { setLoteRealItem(item); return; }
         setEditLoteItem(item); setEditLoteOpen(true);
@@ -2707,6 +2726,7 @@ export default function ConteoDetailView() {
 
     return (
         <AjustaElInventario.Provider value={!!conteo?.aplica_en_caja}>
+        <ReglaDelProducto.Provider value={reglaDe}>
         <PedirConteoASucursales.Provider value={puedePedirConteo ? setPedirConteoDe : null}>
         <CerrarProductoCtx.Provider value={editable && canEdit ? { modo: 'conteo', fn: cerrarProducto }
             : (recuento && puedeRecontar ? { modo: 'recuento', fn: cerrarProductoEnRecuento } : null)}>
@@ -3210,6 +3230,7 @@ export default function ConteoDetailView() {
         </ReabrirProductoCtx.Provider>
         </CerrarProductoCtx.Provider>
         </PedirConteoASucursales.Provider>
+        </ReglaDelProducto.Provider>
         </AjustaElInventario.Provider>
     );
 }

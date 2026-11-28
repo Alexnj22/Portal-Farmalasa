@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.26 — Conteo: Enter avanza al siguiente lote del mismo producto
+
+- Enter buscaba el primer campo vacío de TODA la página, desde arriba: en el
+  recuento (donde todo lo no recontado está vacío) mandaba al final de la
+  lista. Ahora busca hacia adelante, salta lo bloqueado y, en el recuento, se
+  queda en el mismo producto; si no hay más, se queda donde está.
+- BOLSA SOLUCIÓN SALINA 500ML DELMED (id 400) marcado «regulado» (lleva lote)
+  en el sistema de la caja con `scripts/erp/regulado-masivo.mjs`, a pedido del
+  usuario; `products.regulado` puesto al día sin esperar la sincronización.
+- Gemelo: conteo_inventario — en apps/mobile/app/conteo/[id].js (la app avanza con su propio «siguiente»).
+
 ## v2.1606.25 — Conteo: corregir lote pide mes/año y confirmar lote no vuelve al inicio
 
 - «Corregir lote» pedía la fecha completa (día/mes/año): el vencimiento es

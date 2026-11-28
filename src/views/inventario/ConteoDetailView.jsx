@@ -361,7 +361,14 @@ const buscadorDelConteo = () => Array.from(document.querySelectorAll('input[aria
 function alTeclearEnCaptura(e) {
     if (e.key === 'Enter') {
         e.preventDefault();
-        const pendiente = camposDeCaptura().find((el) => el !== e.currentTarget && el.value === '');
+        // Hacia ADELANTE, nunca desde el principio de la lista; y en el recuento,
+        // sólo dentro del mismo producto (Bodega, 2026-11-28: el Enter mandaba
+        // hasta el final de la página, al primer vacío de otro producto).
+        const actual = e.currentTarget;
+        const campos = camposDeCaptura().filter((el) => !el.readOnly);
+        const siguientes = campos.slice(campos.indexOf(actual) + 1)
+            .filter((el) => actual.dataset.recuento !== 'true' || el.dataset.producto === actual.dataset.producto);
+        const pendiente = siguientes.find((el) => el.value === '');
         // Se enfoca el siguiente DIRECTAMENTE, sin `blur()` previo: enfocar ya
         // dispara el blur del actual —o sea el guardado— y en un teléfono el
         // blur explícito cierra el teclado para volver a abrirlo un cuadro
@@ -826,6 +833,8 @@ function ItemRow({
                                     readOnly={!puedeEscribir}
                                     compact
                                     data-fisico-input="true"
+                                    data-producto={item.erp_product_id}
+                                    data-recuento={recuento ? 'true' : undefined}
                                     inputClassName="text-center text-body-xl font-bold"
                                     // 56px y no 64: los últimos 8px que le faltaban a la
                                     // tabla para entrar sin scroll a 1440 con el menú
@@ -1162,6 +1171,8 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
                             placeholder={recuento ? (vacioEsCero ? '0' : 'Recontar') : (vacioEsCero && fisico === '' ? '0' : unidad.nombre)}
                             readOnly={recuento ? cerrado : !editable}
                             data-fisico-input="true"
+                            data-producto={item.erp_product_id}
+                            data-recuento={recuento ? 'true' : undefined}
                             alto
                             className="flex-1 min-w-0"
                             inputClassName="text-center"

@@ -1788,6 +1788,10 @@
    "area": "permisos",
    "por": "código"
   },
+  "conteo_recuento_lotes_nuevos": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_sistema_del_item": {
    "area": "inventario",
    "por": "tablas"
@@ -5767,6 +5771,10 @@
   },
   "reabrir_periodo_fiscal": {
    "area": "fiscal",
+   "por": "código"
+  },
+  "reabrir_producto_recuento": {
+   "area": "inventario",
    "por": "código"
   },
   "reactivar_promocion": {

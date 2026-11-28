@@ -14,6 +14,11 @@ describe('variosLotesEnTexto', () => {
             { lote: '2509184A', vence: '2029-03-01', cantidad: 6 },
         ]);
     });
+    it('COFARSAL con el salto ESCRITO (barra + r), como llega de verdad', () => {
+        const real = String.raw`PHARMEDIC|DAPAZIN 10 x 30 Tab PHARMEDIC \rLote: I5075 Cant.: 1. Fecha Exp.: 01/09/2027`;
+        expect(deTextoLibre(real, 2026)).toEqual({ lote: 'I5075', vence: '2027-09-01' });
+        expect(variosLotesEnTexto(COFARSAL.replaceAll('\r', '\\r'), 2026)).toHaveLength(2);
+    });
     it('COFARSAL: Lote / Cant. / Fecha Exp.', () => {
         expect(variosLotesEnTexto(COFARSAL, 2026)).toEqual([
             { lote: '0045895', vence: '2029-11-01', cantidad: 11 },

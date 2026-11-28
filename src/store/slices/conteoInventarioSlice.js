@@ -341,6 +341,23 @@ export const createConteoInventarioSlice = (set, get) => ({
         return data;
     },
 
+    // Recuento (2026-11-28): lotes que entraron después del conteo a productos
+    // recontados, y reabrir un producto recontado.
+    conteoRecuentoLotesNuevos: async (conteoId, erpProductId = null) => {
+        const { data, error } = await supabase.rpc('conteo_recuento_lotes_nuevos', {
+            p_conteo_id: conteoId, p_erp_product_id: erpProductId,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    reabrirProductoRecuento: async (conteoId, erpProductId, isVencidos = false) => {
+        const { data, error } = await supabase.rpc('reabrir_producto_recuento', {
+            p_conteo_id: conteoId, p_erp_product_id: erpProductId, p_is_vencidos: !!isVencidos,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+
     fetchConteoPendientesAlFinalizar: async (conteoId) => {
         const { data, error } = await supabase.rpc('get_conteo_pendientes_al_finalizar', { p_conteo_id: conteoId });
         if (error) throw error;

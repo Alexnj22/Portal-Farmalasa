@@ -212,7 +212,7 @@ function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacio
         {puedeEscribir && it.ver_sistema && it.sistema_cantidad > 0 ? enlace('No lo encuentro', MARCA.ambar, () => guardar(noUbicado(it.nota))) : null}
         {onLoteReal ? enlace(esLoteGenerico(it.lote) ? 'Anotar lote' : ajusta ? 'Lote y vence' : '+ Lote', MARCA.azulClaro, () => onLoteReal(it)) : null}
         {onLote && textoCorregir ? enlace(textoCorregir, falta ? MARCA.ambar : MARCA.azulClaro, () => onLote(it)) : null}
-        {onRecontar ? enlace(it.recontado_at ? 'Recontar otra vez' : 'Recontar', MARCA.ambar, () => onRecontar(it)) : null}
+        {onRecontar && !it.recontado_at ? enlace('Recontar', MARCA.ambar, () => onRecontar(it)) : null}
       </View>
       {it.recontado_at ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`Recontado${it.fisico_primer_conteo != null ? ` · primer conteo ${it.fisico_primer_conteo}` : ''}`}</Text> : null}
     </View>
@@ -644,6 +644,26 @@ export default function Conteo() {
 
   const fetchConteoCajaPlan = useStaffStore((s) => s.fetchConteoCajaPlan);
 
+  // Recuento (2026-11-28), gemelo del portal: lo recontado queda cerrado y se
+  // reabre por producto; al entrar, los lotes que entraron después del conteo
+  // a un producto recontado se agregan en 0 (el sistema es el de hoy).
+  const conteoRecuentoLotesNuevos = useStaffStore((s) => s.conteoRecuentoLotesNuevos);
+  const reabrirProductoRecuento = useStaffStore((s) => s.reabrirProductoRecuento);
+  const traerLotesNuevos = async () => {
+    try {
+      const r = await conteoRecuentoLotesNuevos(id);
+      if (Number(r?.agregados) > 0) { cargarConteo(); Object.keys(items).forEach((erp) => refrescarProducto(Number(erp))); }
+    } catch (e) { fallo('No se leyeron los lotes nuevos', mensajeAmigable(e)); }
+  };
+  const reabrirProducto = async (p) => {
+    try {
+      await reabrirProductoRecuento(id, p.erp_product_id, area === 'VENCIDOS');
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      listo('Producto reabierto', 'Recuenta sus lotes. Vacío = 0.');
+      refrescarProducto(p.erp_product_id);
+    } catch (e) { fallo('No se reabrió el producto', mensajeAmigable(e)); }
+  };
+
   // «Cerrar producto» (2026-11-28): sus lotes vacíos quedan en 0 ya. Gemelo del portal.
   const cerrarProductoConteo = useStaffStore((s) => s.cerrarProductoConteo);
   const cerrarProducto = async (p) => {
@@ -824,9 +844,9 @@ export default function Conteo() {
                   cuadraron es lo que detecta al que copió el número. */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                 <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>Modo recuento</Text>
-                <Interruptor value={recuento} onValueChange={(v) => { setRecuento(v); if (v) { setFiltro('DIFERENCIA'); setOrden(''); } }} />
+                <Interruptor value={recuento} onValueChange={(v) => { setRecuento(v); if (v) { setFiltro('DIFERENCIA'); setOrden(''); traerLotesNuevos(); } }} />
               </View>
-              {recuento ? <Aviso tono="nota" texto={`Vuelve a contar los productos con diferencia, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Al recontar un producto, el lote que dejes vacío queda en 0.${recontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}`} /> : null}
+              {recuento ? <Aviso tono="nota" texto={`Vuelve a contar los productos con diferencia, en orden de estante (por laboratorio). No verás el primer conteo ni el sistema hasta guardar el tuyo. Al recontar un producto, el lote que dejes vacío queda en 0 y el producto queda cerrado. Para corregirlo, usa «Reabrir producto».${recontarPropio ? ' Puedes recontar también lo que contaste tú.' : ' No puedes recontar lo que contaste tú.'}`} /> : null}
             </View>
           ) : null}
           {/* El conteo firma la diferencia; el stock se corrige afuera. Hasta que
@@ -932,6 +952,12 @@ export default function Conteo() {
                         <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
                           onPress={() => { Haptics.selectionAsync().catch(() => {}); cerrarProducto(p); }}>
                           <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>Cerrar producto (vacío = 0)</Text>
+                        </Pressable>
+                      ) : null}
+                      {recuento && puedeRecontar && (items[p.erp_product_id] || []).some((h) => h.recontado_at) ? (
+                        <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
+                          onPress={() => { Haptics.selectionAsync().catch(() => {}); reabrirProducto(p); }}>
+                          <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>Reabrir producto</Text>
                         </Pressable>
                       ) : null}
                       {puedePedirConteo ? (

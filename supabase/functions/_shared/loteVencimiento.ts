@@ -17,7 +17,11 @@
 // convención muerta). Así que el día que imprime el proveedor es ruido:
 // `01/01/2030`, `31/10/2027`, `04/2028` y `(V-12-27)` terminan todos igual.
 
-export const norm = (s: string) => (s ?? "").replace(/\s+/g, " ").trim();
+// COFARSAL manda el salto de línea ESCRITO —barra y `r`, dos caracteres—, no
+// el carácter: `…PHARMEDIC \rLote: I5075 …`. Entre `r` y `L` no hay límite de
+// palabra, así que `\blote\b` no veía el rótulo: se leía el vencimiento y el
+// lote no (factura 7828, 2026-11-28). Se trata como el espacio que quiso ser.
+export const norm = (s: string) => (s ?? "").replace(/\\[rnt]/g, " ").replace(/\s+/g, " ").trim();
 export const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const MES_ES = /^(0?[1-9]|1[0-2])$/;

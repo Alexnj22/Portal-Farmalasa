@@ -21,6 +21,34 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1606.21 — Compras: COFARSAL vuelve a traer el lote
+
+- COFARSAL escribe el salto de línea como texto (`\rLote: I5075 …`, barra y
+  `r`). Entre la `r` y la `L` no hay límite de palabra, así que el lector veía
+  el vencimiento y no el lote: la factura de $109.68 (doc 7828) frenaba con
+  «lleva lote y la factura no lo trae». `norm` de `_shared/loteVencimiento.ts`
+  convierte `\r`/`\n`/`\t` escritos en espacio. También destraba el desglose
+  de varios lotes de COFARSAL. Desplegadas `cargar-compra-erp` y `leer-dte-json`.
+- Gemelo: compras — sólo lector del servidor, sin pantalla.
+- Novedades: no — corrección interna del lector, la pantalla no cambia.
+
+## v2.1606.20 — Conteo: el recuento ve los lotes de hoy, lo recontado queda cerrado y se reabre
+
+- ENSURE LÍQUIDO VAINILLA de Bodega: el recuento decía +28 (32 / 60) porque el
+  lote 89900RR (30) entró después del conteo y no era renglón; la existencia
+  real es 62. Ahora, al recontar un producto y al entrar al modo recuento, los
+  lotes vivos que el conteo no tiene entran como renglón (en 0, el producto ya
+  se recontó): el sistema del recuento es el de hoy. Sólo en productos
+  recontados: uno que no se recontó vale a la hora de su conteo y lo que entró
+  después se respeta. `conteo_recuento_lotes_nuevos`; al primer recuento, el 0
+  alcanza también al renglón sin cantidad.
+- Lo recontado queda cerrado: muestra su número y no se edita. «Reabrir
+  producto» (`reabrir_producto_recuento`) le quita la marca y se vuelve a
+  recontar. En la app sale «Reabrir producto» y ya no «Recontar otra vez».
+- Base: `20261128150902_conteo_recuento_lotes_nuevos_y_reabrir`,
+  `20261128150927_conteo_recuento_lotes_nuevos_solo_recontados`.
+- Gemelo: conteo_inventario — el portal y la app cambian juntos en este commit.
+
 ## v2.1606.19 — Conteo: el lote que queda en 0 al recontar muestra su existencia
 
 - En el recuento, los otros lotes del producto que la base deja en 0 seguían

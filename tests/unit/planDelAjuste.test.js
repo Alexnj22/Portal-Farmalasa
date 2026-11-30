@@ -144,3 +144,68 @@ describe('reemplazo de fechas: el mes del conteo contra el día de la caja', () 
         expect(r).toEqual({ ok: true, sacar: 12, destino: { '2027-11-30': 12 } });
     });
 });
+
+// Con lote: lo que salió después del conteo (2026-11-30). «Supón que sale lo
+// que vence primero».
+import { descontarLoQueYaSalio, stockPorLote } from '../../supabase/functions/_shared/erp-ajuste-conteo.ts';
+describe('descontarLoQueYaSalio', () => {
+    const conteo = planDelAjuste([
+        { lote: 'A', vence: '2027-03-01', unidades: 4 },
+        { lote: 'B', vence: '2027-06-01', unidades: 2 },
+        { lote: 'C', vence: '2027-09-01', unidades: 2 },
+        { lote: 'GENERICO', vence: null, unidades: -8 },
+    ], true);
+    it('el ejemplo: se contaron 4+2+2 sin lote, salieron 5, quedan 3', () => {
+        const r = descontarLoQueYaSalio(conteo, stockPorLote([{ numero: 'GENERICO', stock: 3 }]));
+        expect(r.ok).toBe(true);
+        expect(r.yaSalio).toBe(5);
+        expect(r.plan.descargos).toEqual([{ is: [3], lote: 'GENERICO', unidades: 3 }]);
+        expect(r.plan.cargas).toEqual([
+            { is: [1], lote: 'B', vence: '2027-06-01', unidades: 1 },
+            { is: [2], lote: 'C', vence: '2027-09-01', unidades: 2 },
+        ]);
+        expect(r.saldadas).toEqual([0]);
+        // Lo que queda en el sistema = lo que hay en el estante.
+        const queda = 3 - 3 + r.plan.cargas.reduce((n, c) => n + c.unidades, 0);
+        expect(queda).toBe(3);
+    });
+    it('si nada salió, el plan no cambia', () => {
+        const r = descontarLoQueYaSalio(conteo, { GENERICO: 8 });
+        expect(r).toEqual({ ok: true, plan: conteo, yaSalio: 0, saldadas: [] });
+    });
+    it('si entró más, igual se saca sólo lo del conteo', () => {
+        const r = descontarLoQueYaSalio(conteo, { GENERICO: 20 });
+        expect(r.ok && r.plan.descargos[0].unidades).toBe(8);
+    });
+    it('si salió todo, no se carga nada y no se descarga nada', () => {
+        const r = descontarLoQueYaSalio(conteo, {});
+        expect(r.ok).toBe(true);
+        expect(r.ok && r.plan.cargas).toEqual([]);
+        expect(r.ok && r.plan.descargos).toEqual([]);
+    });
+    it('si salió más de lo que se puede cubrir, no se toca y se recuenta', () => {
+        const solo = planDelAjuste([{ lote: 'X', vence: '2028-01-01', unidades: -4 }], true);
+        const r = descontarLoQueYaSalio(solo, { X: 3 });
+        expect(r.ok).toBe(false);
+        expect(!r.ok && r.error).toMatch(/vuelve a contarlo/);
+    });
+    it('el lote con L renombrado y traslados después (AMOXICILINA)', () => {
+        const p = planDelAjuste([
+            { lote: '6A5013', vence: '2028-01-01', unidades: 8130 },
+            { lote: 'L6A5013', vence: '2028-01-01', unidades: -8130 },
+        ], true);
+        const r = descontarLoQueYaSalio(p, stockPorLote([{ numero: 'l6a5013', stock: 7830 }]));
+        expect(r.ok && r.plan.descargos[0].unidades).toBe(7830);
+        expect(r.ok && r.plan.cargas[0].unidades).toBe(7830);
+    });
+    it('dos descargos del mismo lote comparten lo que hay', () => {
+        const p = planDelAjuste([
+            { lote: 'N', vence: '2028-01-01', unidades: 5 },
+            { lote: 'V', vence: '2027-01-01', unidades: -3 },
+            { lote: 'V', vence: '2027-02-01', unidades: -2 },
+        ], true);
+        const r = descontarLoQueYaSalio(p, { V: 4 });
+        expect(r.ok && r.plan.descargos.reduce((n, d) => n + d.unidades, 0)).toBe(4);
+        expect(r.ok && r.plan.cargas[0].unidades).toBe(4);
+    });
+});

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1611.1 — Conteo con lote: lo que salió después del conteo se descuenta de lo que vence primero
+
+- Al aplicar un conteo que ajusta la caja, en un producto con lote se lee primero cuánto tiene hoy cada lote. De cada lote sale sólo lo que tiene; lo que ya había salido después del conteo se resta de lo que se iba a cargar, empezando por lo que vence primero. Si salió más de lo que se puede cubrir, el producto no se toca y pide recuento.
+- Antes, las cargas entraban enteras y el descargo se rechazaba: el producto quedaba con existencia de más (AMOXICILINA 500 MK en Bodega: 15,960 contra 7,830). En el conteo total de Bodega pasaba en 222 productos (3,547 unidades); con la regla nueva los 222 se ajustan solos.
+- Función `aplicar-conteo-caja` desplegada (v12).
+- Novedades: no — corrige cómo se aplica el ajuste en la caja, no cambia ninguna pantalla.
+- Gemelo: conteo_inventario — sólo la función que aplica el ajuste, no toca pantallas.
+
 ## v2.1611.0 — Ajuste de inventario: la caja trae otro lote al descargar
 
 Pedido del usuario, después del de traslados (v2.1610.0): «si quiero hacer

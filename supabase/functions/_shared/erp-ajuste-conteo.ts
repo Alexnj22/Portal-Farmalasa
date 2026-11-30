@@ -117,6 +117,80 @@ export function planDelAjuste(lineas: LineaDeAjuste[], regulado: boolean, exigeV
   return plan;
 }
 
+// ── Con lote: lo que ya salió después del conteo (2026-11-30) ──────────────
+// Medido en el conteo total de Bodega: en 193 productos con lote, lo que había
+// que descargar de un lote era más de lo que ese lote tenía al aprobar (unas
+// 2,800 unidades). Entre el conteo y la aprobación salieron traslados, y el
+// sistema los descontó del lote que TENÍA (casi siempre «sin lote» o el lote
+// con L), no de las cajas que el conteo encontró. Como las cargas van primero,
+// entraban enteras y el descargo se rechazaba: el producto quedaba con todo lo
+// contado MÁS lo que el descargo no pudo sacar (AMOXICILINA 500 MK: 15,960
+// contra 7,830).
+//
+// Decidido por el usuario: «supón que sale lo que vence primero». Así:
+//   1. De cada lote se descarga lo que tiene HOY, no más.
+//   2. Lo que faltó es lo que ya salió: se resta de las cargas, empezando por
+//      la que vence primero (de donde sale una venta o un traslado).
+//   3. Si salió más de lo que hay por cargar, el producto no se toca y se
+//      recuenta: el conteo ya no describe el estante.
+// El total siempre queda igual al estante; el reparto entre lotes supone FEFO.
+
+/** Lo que tiene hoy cada lote del sistema, por número normalizado. */
+export function stockPorLote(lotes: { numero: string; stock: number }[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const l of lotes) {
+    const k = esLoteGenerico(l.numero) ? "GENERICO" : norm(l.numero);
+    r[k] = (r[k] ?? 0) + Number(l.stock || 0);
+  }
+  return r;
+}
+
+/**
+ * Ajusta el plan de un producto con lote a lo que hay hoy. Puro.
+ * `hoy`: unidades base por lote (`stockPorLote`).
+ * Devuelve el plan corregido, cuánto ya había salido, y las líneas que quedan
+ * saldadas (nada que mover); o un error si salió más de lo que se puede cubrir.
+ */
+export function descontarLoQueYaSalio(plan: Plan, hoy: Record<string, number>):
+  { ok: true; plan: Plan; yaSalio: number; saldadas: number[] } | { ok: false; yaSalio: number; error: string } {
+  const disponible = { ...hoy };
+  let yaSalio = 0;
+  const saldadas: number[] = [];
+  const descargos: Plan["descargos"] = [];
+  for (const d of plan.descargos) {
+    const k = esLoteGenerico(d.lote) ? "GENERICO" : norm(d.lote);
+    const hay = Math.max(0, disponible[k] ?? 0);
+    const sale = Math.min(d.unidades, hay);
+    disponible[k] = hay - sale;
+    yaSalio += d.unidades - sale;
+    if (sale > 0) descargos.push({ ...d, unidades: sale });
+    else saldadas.push(...d.is);
+  }
+  if (!yaSalio) return { ok: true, plan, yaSalio: 0, saldadas: [] };
+
+  const porCargar = plan.cargas.reduce((n, c) => n + c.unidades, 0);
+  if (yaSalio > porCargar) {
+    return { ok: false, yaSalio,
+      error: `Desde el conteo salieron ${yaSalio} unidades más de las que se pueden cubrir: vuelve a contarlo.` };
+  }
+  // Lo que ya salió, de lo que vence primero.
+  let deuda = yaSalio;
+  const orden = plan.cargas.map((c, k) => ({ c, k })).sort((a, b) => a.c.vence.localeCompare(b.c.vence) || a.k - b.k);
+  const queda = new Map<number, number>();
+  for (const { c, k } of orden) {
+    const toma = Math.min(deuda, c.unidades);
+    deuda -= toma;
+    queda.set(k, c.unidades - toma);
+  }
+  const cargas: Plan["cargas"] = [];
+  plan.cargas.forEach((c, k) => {
+    const u = queda.get(k) ?? c.unidades;
+    if (u > 0) cargas.push({ ...c, unidades: u });
+    else saldadas.push(...c.is);
+  });
+  return { ok: true, yaSalio, saldadas, plan: { ...plan, cargas, descargos } };
+}
+
 // ── Perecedero sin lote: se reemplazan las fechas (2026-11-28) ─────────────
 // Pedido del usuario: «¿por qué no lo haces así como el ajuste de inventario
 // que se puede cambiar el vence? … que exija que si sólo es el vence confirme
@@ -297,11 +371,25 @@ export async function aplicarAjusteDeConteo(
     if (r) return r;
   }
 
-  const plan = planDelAjuste(lineas, f.regulado, Boolean(m.perecedero));
+  let plan = planDelAjuste(lineas, f.regulado, Boolean(m.perecedero));
   for (const r of plan.rechazos) lineas[r.i].error = r.error;
   for (const i of plan.saldadas) lineas[i].hecho = true;
   const marcar = (is: number[], cambio: Partial<LineaDeAjuste>) => { for (const i of is) Object.assign(lineas[i], cambio); };
   const resultado: Record<string, unknown> = { at: new Date().toISOString(), concepto, regulado: f.regulado };
+
+  // Con lote: lo que salió después del conteo se descuenta antes de mover nada.
+  if (f.regulado && plan.descargos.length) {
+    const aj = descontarLoQueYaSalio(plan, stockPorLote(f.lotes));
+    if (!aj.ok) {
+      for (const l of lineas) if (Number(l.unidades) && !l.hecho) l.error = aj.error;
+      return { estado: "ERROR", lineas, error: aj.error, resultado: { ...resultado, ya_salio: aj.yaSalio } };
+    }
+    if (aj.yaSalio) {
+      plan = aj.plan;
+      for (const i of aj.saldadas) lineas[i].hecho = true;
+      resultado.ya_salio = aj.yaSalio;
+    }
+  }
 
   // ── 1. Cargas ──────────────────────────────────────────────────────────
   if (plan.cargas.length) {

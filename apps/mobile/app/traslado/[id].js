@@ -23,7 +23,8 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchApprovalRequestById } from '@nucleo/data/requests';
 import { despacharTraslado, fetchDisponibilidadTraslado, fetchExigenciasDe, fetchLotesDeSalaEnUnidades, MOTIVOS_RECHAZO, rechazarTraslado, recibirTraslado } from '@nucleo/data/traslados';
-import { eleccionEfectiva, opcionesDeLote, pedidosQueNoEstan, venceMasCortoQueLoPedido } from '@nucleo/utils/loteDeEnvio';
+import { correccionDeCaja, eleccionEfectiva, motivoDeCorreccionEnTraslado, opcionesDeLote, pedidosQueNoEstan, venceMasCortoQueLoPedido } from '@nucleo/utils/loteDeEnvio';
+import { corregirLoteEnSala } from '@nucleo/data/inventoryMovements';
 import { esLoteGenerico } from '@nucleo/utils/unidadesInventario';
 import { construirTicketDeTraslado } from '@nucleo/utils/trasladoTicket';
 import { hoySV } from '@nucleo/utils/fecha';
@@ -142,6 +143,10 @@ export default function Traslado() {
   const [eleccion, setEleccion] = useState({});    // { [posicion]: { lote, vence, sinAsignar } }
   // «Cambiar lote» a mano: el sistema dice que el lote está y en el estante no.
   const [cambiando, setCambiando] = useState(() => new Set());
+  // La caja trae un lote que no está en la sala (portal, 2026-11-30): se copia
+  // en `cajas['O|pos']` y al enviar se corrige el inventario antes de despachar.
+  // `corregidos` guarda lo ya corregido, para no repetirlo en un reintento.
+  const [corregidos, setCorregidos] = useState({});  // { [posicion]: { lote, vence } }
   const [propuestaLocal, setPropuestaLocal] = useState(null);
   const [lotesSala, setLotesSala] = useState({});  // { [erp]: lotesEnUnidades | null }
   const [ocupado, setOcupado] = useState(false);
@@ -269,28 +274,48 @@ export default function Traslado() {
   }).filter(Boolean)).filter((x) => seVa(x.posicion));
   const hoy = hoySV();
   const cortosAhora = lineasLote.filter((x) => x.abierto && x.valor && venceMasCortoQueLoPedido(
-    x.valor.sinAsignar ? cajas[`L|${x.pos}`]?.envio?.vence : x.valor.vence, items[x.pos], hoy));
+    x.valor.sinAsignar ? cajas[`L|${x.pos}`]?.envio?.vence : (cajas[`O|${x.pos}`]?.envio?.vence ?? x.valor.vence), items[x.pos], hoy));
   const sinAceptar = cajaEnUnidades.find((c) => !aceptaUnidades.has(c.posicion));
   // Lo que falta, UNO y en orden, como el portal (`faltaParaConfirmar`).
   const faltaEnVarios = pidenLote.map((x) => (variosLotes[x.posicion]
     ? { x, falta: faltaEnVariosLotes(variosLotes[x.posicion], x.unidades) } : null)).find((v) => v?.falta);
   const sinCaja = pidenLote.find((x) => !variosLotes[x.posicion] && !cajas[`L|${x.posicion}`]?.envio);
   const sinElegir = lineasLote.find((x) => x.abierto && !x.valor);
+  const sinCajaOtro = lineasLote.find((x) => x.abierto && x.valor && !x.valor.sinAsignar && cajas[`O|${x.pos}`] && !cajas[`O|${x.pos}`].envio);
   const sinVence = pidenVence.find((x) => !cajas[`V|${x.posicion}`]?.envio);
   const faltaParaEnviar = faltaEnVarios ? `${faltaEnVarios.x.producto}: ${faltaEnVarios.falta}`
     : sinCaja ? `Copia el lote y el vencimiento de la caja de ${sinCaja.producto}.`
     : sinElegir ? `Elige el lote que sale de ${sinElegir.producto}.`
+    : sinCajaOtro ? `Copia el lote y el vencimiento de la caja de ${sinCajaOtro.producto}.`
     : sinVence ? `Copia el vencimiento de la caja de ${sinVence.producto}.`
     : esperandoRespuesta ? `Espera la respuesta de ${salaQuePide} o cambia el lote.`
     : sinAceptar ? `Decide si ${sinAceptar.producto ?? 'el producto'} sale en unidades.` : null;
 
   const enviar = async () => {
     setOcupado(true); trabajando('Enviando traslado…');
+    // Lo que la caja trae distinto se corrige ANTES de despachar (portal:
+    // `DecisionTraslado` › `confirmar`). La que falla frena el envío.
+    const elegidos = new Map([...conEleccion.values()].map((x) => [x.pos, { lote: x.valor.lote, vence: x.valor.vence }]));
+    for (const x of conEleccion.values()) {
+      const c = correccionDeCaja(x.valor, cajas[`O|${x.pos}`]?.envio, x.paquetes * x.factor);
+      if (!c) continue;
+      const { resultado, error: e } = await corregirLoteEnSala({
+        erpSucursalId: origenErp, erpProductId: x.erp, descripcion: x.producto,
+        lote: c.lote, vence: c.vence, unidades: c.unidades, loteNuevo: c.loteNuevo, venceNuevo: c.venceNuevo,
+        motivo: motivoDeCorreccionEnTraslado(m.branch_name, c.loteNuevo),
+      });
+      if (e) { setOcupado(false); fallo('No se pudo poner el lote de la caja', `${x.producto}: ${e}`); return; }
+      const nuevo = { lote: resultado?.lote ?? c.loteNuevo, vence: String(resultado?.vence ?? c.venceNuevo).slice(0, 10) };
+      elegidos.set(x.pos, nuevo);
+      setCorregidos((v) => ({ ...v, [x.pos]: nuevo }));
+      setEleccion((v) => ({ ...v, [x.pos]: { ...nuevo, sinAsignar: false } }));
+      setCajas((v) => { const n = { ...v }; delete n[`O|${x.pos}`]; return n; });
+    }
     const r = await despacharTraslado(fila.id, recortado ? porQue.trim() : '', recortado ? aceptadas : null,
       pidenLote.flatMap((x) => (variosLotes[x.posicion]
         ? variosLotesParaEnviar(x.posicion, variosLotes[x.posicion])
         : [{ posicion: x.posicion, ...cajas[`L|${x.posicion}`].envio }])),
-      [...conEleccion.values()].map((x) => ({ posicion: x.pos, lote: x.valor.lote, vence: x.valor.vence })),
+      [...elegidos].map(([posicion, v]) => ({ posicion, lote: v.lote, vence: v.vence })),
       [...aceptaUnidades],
       pidenVence.map((x) => ({ posicion: x.posicion, vence: cajas[`V|${x.posicion}`].envio.vence })));
     setOcupado(false);
@@ -544,18 +569,43 @@ export default function Traslado() {
                       ))}
                     </View>
                   )}
-                  {x.valor ? (
+                  {x.valor && !cajas[`O|${x.pos}`] ? (
                     <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '600' }}>
-                      {x.valor.sinAsignar ? 'Sale sin lote asignado. Copia abajo el lote de la caja.' : `Sale el lote ${x.valor.lote} (vence ${mesAnio(x.valor.vence)}).`}
+                      {x.valor.sinAsignar ? 'Sale sin lote asignado. Copia abajo el lote de la caja.'
+                        : corregidos[x.pos] ? `Sale el lote ${corregidos[x.pos].lote} (vence ${mesAnio(corregidos[x.pos].vence)}). Ya se corrigió en tu inventario.`
+                        : `Sale el lote ${x.valor.lote} (vence ${mesAnio(x.valor.vence)}).`}
                     </Text>
-                  ) : (x.opciones?.length ?? 0) > 1 ? (
+                  ) : !x.valor && (x.opciones?.length ?? 0) > 1 ? (
                     <Text style={{ color: MARCA.ambar, fontSize: 13 }}>{`Hay ${x.opciones.length} lotes: toca el que vas a mandar.`}</Text>
                   ) : null}
-                  {!x.pedidosNo.length && cambiando.has(x.pos) ? (
+                  {/* La caja trae un lote que no está: se copia y al enviar se corrige el inventario. */}
+                  {x.valor && !x.valor.sinAsignar && !corregidos[x.pos] && origenErp ? (cajas[`O|${x.pos}`] ? (
+                    <View style={{ gap: 6 }}>
+                      <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '600' }}>
+                        {`Copia el lote y el vencimiento de la caja. Al enviar, ${x.paquetes * x.factor} ${x.paquetes * x.factor === 1 ? 'unidad' : 'unidades'} del lote ${x.valor.lote} pasan en tu inventario al lote de la caja.`}
+                      </Text>
+                      <LoteDeLaCaja erpProductId={x.erp} producto={x.producto} valor={cajas[`O|${x.pos}`]}
+                        excluir={{ lote: x.valor.lote, fecha: x.valor.vence }} permitirOtraFecha
+                        onChange={(v) => setCajas((c) => ({ ...c, [`O|${x.pos}`]: v }))} />
+                      <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setCajas((c) => { const n = { ...c }; delete n[`O|${x.pos}`]; return n; }); }}
+                        accessibilityRole="button"
+                        style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                        <Text style={{ color: colorSistema.texto2, fontSize: 14, fontWeight: '600' }}>{`Mandar el lote ${x.valor.lote}`}</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setCajas((c) => ({ ...c, [`O|${x.pos}`]: LOTE_DE_CAJA_VACIO })); }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '700' }}>La caja trae otro lote</Text>
+                    </Pressable>
+                  )) : null}
+                  {!x.pedidosNo.length && cambiando.has(x.pos) && !corregidos[x.pos] ? (
                     <Pressable onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
                       setCambiando((c) => { const n = new Set(c); n.delete(x.pos); return n; });
                       setEleccion((e) => { const n = { ...e }; delete n[x.pos]; return n; });
+                      setCajas((c) => { const n = { ...c }; delete n[`O|${x.pos}`]; return n; });
                     }} accessibilityRole="button"
                       style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
                       <Text style={{ color: colorSistema.texto2, fontSize: 14, fontWeight: '600' }}>Dejar el lote pedido</Text>

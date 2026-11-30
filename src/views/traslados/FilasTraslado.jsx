@@ -27,7 +27,8 @@ import LoteDeLaCaja from './LoteDeLaCaja';
 import VariosLotesDeLaCaja from './VariosLotesDeLaCaja';
 import ElegirLoteDeEnvio from './ElegirLoteDeEnvio';
 import CajaEnUnidades from './CajaEnUnidades';
-import { opcionesDeLote, pedidosQueNoEstan, eleccionEfectiva, venceMasCortoQueLoPedido } from '@nucleo/utils/loteDeEnvio';
+import { opcionesDeLote, pedidosQueNoEstan, eleccionEfectiva, venceMasCortoQueLoPedido, correccionDeCaja, motivoDeCorreccionEnTraslado } from '@nucleo/utils/loteDeEnvio';
+import { corregirLoteEnSala } from '@nucleo/data/inventoryMovements';
 import Notice from '../../components/common/Notice';
 import AvisoDeFalta from '../../components/common/AvisoDeFalta';
 import { irAlCampo } from '../../plataforma/irAlCampo';
@@ -314,6 +315,11 @@ export function DecisionTraslado({ fila, onHecho }) {
     const [lotesSala,      setLotesSala]      = useState({});          // { [erp]: lotesEnUnidades | null }
     const [eleccion,       setEleccion]       = useState({});          // { [posicion]: { lote, vence, sinAsignar } }
     const [cambiando,      setCambiando]      = useState(() => new Set());
+    /* La caja trae un lote que no está en la sala (2026-11-30): { [posicion]:
+     * valor de LoteDeLaCaja }. Al enviar se corrige el inventario y sale ése.
+     * `corregidos` guarda lo ya corregido, para no repetirlo en un reintento. */
+    const [cajaOtro,       setCajaOtro]       = useState({});
+    const [corregidos,     setCorregidos]     = useState({});          // { [posicion]: { lote, vence } }
     /* Una caja que ningún lote completa sale en unidades base (2026-11-05): el
      * servidor la ofrece (`CAJA_EN_UNIDADES`) y quien despacha la confirma. */
     const [cajaEnUnidades, setCajaEnUnidades] = useState([]);
@@ -396,7 +402,8 @@ export function DecisionTraslado({ fila, onHecho }) {
     const conEleccion = new Map(lineasLote.filter(x => x.abierto && x.valor).map(x => [x.pos, x]));
     // ¿Lo elegido vence antes que lo pedido? Se avisa ANTES de apretar.
     const hoy = hoySV();
-    const venceDeEleccion = (x) => (x.valor?.sinAsignar ? loteCaja[x.pos]?.envio?.vence : x.valor?.vence);
+    const venceDeEleccion = (x) => (x.valor?.sinAsignar ? loteCaja[x.pos]?.envio?.vence
+        : (cajaOtro[x.pos]?.envio?.vence ?? x.valor?.vence));
     const cortosAhora = lineasLote.filter(x => x.abierto && x.valor
         && venceMasCortoQueLoPedido(venceDeEleccion(x), items[x.pos], hoy));
     // Esperando respuesta y sin haber cambiado nada: apretar sólo repetiría la pregunta.
@@ -429,6 +436,31 @@ export function DecisionTraslado({ fila, onHecho }) {
 
     const confirmar = async () => {
         setError(''); setOcupado(true);
+        /* Lo que la caja trae distinto, se corrige ANTES de despachar: el
+         * servidor lee los lotes del sistema, así que en cuanto la corrección
+         * entra el lote de la caja ya está para salir. Una por renglón; la que
+         * falla frena el envío y dice por qué. */
+        const elegidos = new Map([...conEleccion.values()].map(x => [x.pos, { lote: x.valor.lote, vence: x.valor.vence }]));
+        for (const x of conEleccion.values()) {
+            const c = correccionDeCaja(x.valor, cajaOtro[x.pos]?.envio, x.paquetes * x.factor);
+            if (!c) continue;
+            const { resultado, error: e } = await corregirLoteEnSala({
+                erpSucursalId: origenErp, erpProductId: x.erp, descripcion: x.producto,
+                lote: c.lote, vence: c.vence, unidades: c.unidades,
+                loteNuevo: c.loteNuevo, venceNuevo: c.venceNuevo,
+                motivo: motivoDeCorreccionEnTraslado(meta.branch_name, c.loteNuevo),
+            });
+            if (e) {
+                setOcupado(false);
+                setError(`${x.producto}: no se pudo poner el lote de la caja. ${e}`);
+                return;
+            }
+            const nuevo = { lote: resultado?.lote ?? c.loteNuevo, vence: String(resultado?.vence ?? c.venceNuevo).slice(0, 10) };
+            elegidos.set(x.pos, nuevo);
+            setCorregidos(m => ({ ...m, [x.pos]: nuevo }));
+            setEleccion(m => ({ ...m, [x.pos]: { ...nuevo, sinAsignar: false } }));
+            setCajaOtro(m => { const n = { ...m }; delete n[x.pos]; return n; });
+        }
         const r = await despacharTraslado(
             fila.id,
             recortado ? porQue.trim() : '',
@@ -438,7 +470,7 @@ export function DecisionTraslado({ fila, onHecho }) {
             pidenLote.flatMap(x => (variosLotes[x.posicion]
                 ? variosLotesParaEnviar(x.posicion, variosLotes[x.posicion])
                 : [{ posicion: x.posicion, ...loteCaja[x.posicion].envio }])),
-            [...conEleccion.values()].map(x => ({ posicion: x.pos, lote: x.valor.lote, vence: x.valor.vence })),
+            [...elegidos].map(([posicion, v]) => ({ posicion, lote: v.lote, vence: v.vence })),
             [...aceptaUnidades],
             pidenVence.map(x => ({ posicion: x.posicion, vence: venceCaja[x.posicion].envio.vence })),
         );
@@ -569,6 +601,8 @@ export function DecisionTraslado({ fila, onHecho }) {
         if (sinCaja) return { texto: `Copia el lote y el vencimiento de la caja de ${sinCaja.producto}.`, campo: `loteCaja-${sinCaja.posicion}` };
         const sinElegir = lineasLote.find(x => x.abierto && !x.valor);
         if (sinElegir) return { texto: `Elige el lote que sale de ${sinElegir.producto}.`, campo: `loteSale-${sinElegir.pos}` };
+        const sinCajaOtro = lineasLote.find(x => x.abierto && x.valor && !x.valor.sinAsignar && cajaOtro[x.pos] && !cajaOtro[x.pos].envio);
+        if (sinCajaOtro) return { texto: `Copia el lote y el vencimiento de la caja de ${sinCajaOtro.producto}.`, campo: `loteSale-${sinCajaOtro.pos}` };
         const sinVence = pidenVence.find(x => !venceCaja[x.posicion]?.envio);
         if (sinVence) return { texto: `Copia el vencimiento de la caja de ${sinVence.producto}.`, campo: `venceCaja-${sinVence.posicion}` };
         if (esperandoRespuesta) return { texto: `Espera la respuesta de ${salaQuePide} o cambia el lote.`, campo: null };
@@ -734,9 +768,17 @@ export function DecisionTraslado({ fila, onHecho }) {
                         producto={lineasLote.length > 1 || items.length > 1 ? x.producto : null}
                         pedidos={x.pedidosNo} opciones={x.opciones} valor={x.valor}
                         onElegir={v => setEleccion(e => ({ ...e, [x.pos]: v }))}
-                        onCerrar={x.pedidosNo.length ? null : () => {
+                        erpProductId={x.erp} nombreProducto={x.producto} unidades={x.paquetes * x.factor}
+                        caja={cajaOtro[x.pos] ?? null} corregido={corregidos[x.pos] ?? null}
+                        onCaja={origenErp ? v => setCajaOtro(m => {
+                            const n = { ...m };
+                            if (v) n[x.pos] = v; else delete n[x.pos];
+                            return n;
+                        }) : null}
+                        onCerrar={x.pedidosNo.length || corregidos[x.pos] ? null : () => {
                             setCambiando(c => { const n = new Set(c); n.delete(x.pos); return n; });
                             setEleccion(e => { const n = { ...e }; delete n[x.pos]; return n; });
+                            setCajaOtro(m => { const n = { ...m }; delete n[x.pos]; return n; });
                         }}
                     />
                 </div>

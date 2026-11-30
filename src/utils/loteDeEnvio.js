@@ -88,3 +88,32 @@ export function venceMasCortoQueLoPedido(vence, item, hoy) {
     const pedido = lotesRealesPedidos(item).map((p) => p.vence).filter(Boolean).sort()[0];
     return Boolean(pedido) && v < pedido && v <= seisMesesDesde(hoy);
 }
+
+/**
+ * La caja trae un lote que no está entre los de la sala (2026-11-30). Pedido
+ * del usuario: «si no tengo el lote que me pide debo poder poner el que mando»,
+ * y corregirlo ahí mismo, sin pasar antes por Ajuste de inventario.
+ *
+ * Quien despacha elige de cuál lote registrado sale (`valor`) y copia el de la
+ * caja (`envio`: `{ lote, vence: 'AAAA-MM-DD' }` de `LoteDeLaCaja`). Antes de
+ * despachar se corrige ESE tramo con `corregirLoteEnSala` —la misma corrección
+ * de Ajuste de inventario, con su bitácora— y el traslado sale con el lote de
+ * la caja, que el servidor ya lee del sistema.
+ *
+ * Devuelve lo que hay que corregir, o null si no hay nada (sin caja escrita,
+ * sin lote registrado elegido, «sin lote asignado» —ése ya pide la caja por su
+ * lado— o la caja dice exactamente lo mismo que el registrado).
+ */
+export function correccionDeCaja(valor, envio, unidades) {
+    if (!valor || valor.sinAsignar || esLoteGenerico(valor.lote) || !envio?.lote || !envio?.vence) return null;
+    const lote = norm(valor.lote);
+    const loteNuevo = norm(envio.lote);
+    const venceNuevo = dia(envio.vence);
+    if (lote === loteNuevo && dia(valor.vence) === venceNuevo) return null;
+    return { lote, vence: dia(valor.vence) || null, unidades: Number(unidades) || 0, loteNuevo, venceNuevo };
+}
+
+/** El motivo que queda en la bitácora y en el kardex de la corrección. */
+export function motivoDeCorreccionEnTraslado(destino, loteNuevo) {
+    return `Traslado a ${destino || 'otra sucursal'}: la caja trae el lote ${loteNuevo}`;
+}

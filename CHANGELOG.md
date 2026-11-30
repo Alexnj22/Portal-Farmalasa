@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1610.0 — Traslados: la caja trae otro lote, se corrige al enviar
+
+Pedido del usuario (Salud 2, ANARA X 50 SOBRES): «si no tengo el lote que me
+pide debo poder poner el que mando», y corregirlo ahí mismo.
+
+- En «¿Qué lote mandas?», con un lote registrado elegido, aparece **La caja
+  trae otro lote**: se copia el lote y el vencimiento de la caja.
+- Al confirmar, antes de despachar, se corrige ese tramo en el inventario de la
+  sucursal con la misma corrección de Ajuste de inventario
+  (`corregirLoteEnSala` → `corregir-lote-inventario`, con su bitácora y el
+  motivo «Traslado a <sucursal>: la caja trae el lote X»). El traslado sale con
+  el lote de la caja, que el servidor ya lee del sistema.
+- Un reintento no corrige dos veces (`corregidos`). Si la corrección falla,
+  no se envía y se dice por qué.
+- Cuenta compartida en `src/utils/loteDeEnvio.js` (`correccionDeCaja`), anclada
+  en `tests/unit/correccionDeCaja.test.js`. Portal y app del personal.
+
+Novedades: no — gate:novedades --valorar: 0 de 4, nada que preguntar.
+
 ## v2.1609.1 — conteo: un lote agregado a mano toma la existencia de su vencimiento
 
 - En el recuento, un lote agregado a mano dos veces con distinto vencimiento ya no toma la existencia del sistema en las dos filas: cada fila toma la de su vencimiento, y lo que está en otra fecha va a una sola fila. NUTRILON 1 Premium en Bodega mostraba 10 en sistema contra 6 reales, y al aprobar habría descargado 4 latas de más. Corregido también ese renglón del conteo (migración `20261130153852`).

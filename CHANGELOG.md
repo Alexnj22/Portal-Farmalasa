@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.6 — Enlace de pago desde la sucursal para las cuentas de prueba
+
+_(pendiente de redactar)_
+
 ## v2.1615.5 — Asignar lote: la caja partida en sin lote ya no deja existencia de más
 
 - 13-nov, traslado Bodega → Salud 2 de DOLO ULTRAESTRÉS: lo sin lote (GENERICO) estaba en dos registros (12 + 68 unidades) y el producto no tiene presentación de una unidad, sólo SOBRE (4) y CAJA (80). La carga al lote 1593141 entró, el descargo de GENERICO se rechazó («ya no tiene la presentación (1)») y deshacer falló igual: 80 unidades de más en Bodega (las corrige el conteo, decisión del usuario).

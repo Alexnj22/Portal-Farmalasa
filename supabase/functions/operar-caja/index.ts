@@ -589,7 +589,11 @@ Deno.serve(async (req) => {
       if (!apartado) return json({ ok: false, error: "Falta qué se aparta." }, 400);
       if (!(monto > 0)) return json({ ok: false, error: "Falta cuánto se cobra." }, 400);
       // En preparación (2026-11-10): sin llave de n1co no se aparta nada.
-      if (!pasarelaLista()) return json({ ok: false, error: EN_PREPARACION }, 503);
+      // (2026-11-30) Mientras el pago en línea está abierto sólo a algunas
+      // cuentas (`N1CO_CUENTAS_PRUEBA`), el enlace se puede crear para esos
+      // clientes: así se prueba desde la sucursal con dinero real.
+      const clienteDelApartado = Number((apartado as Record<string, unknown>).customer_id) || null;
+      if (!pasarelaLista(clienteDelApartado)) return json({ ok: false, error: EN_PREPARACION }, 503);
       const { data: prep, error: errPrep } = await supabase.rpc("apartado_enlace_preparar", {
         p_branch_id: sala, p_apartado: apartado, p_monto: monto, p_employee: quien.id,
       });

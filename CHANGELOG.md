@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1614.1 — Pago en línea de prueba sólo para cuentas elegidas
+
+- n1co entregó las llaves de Sandbox. Para probar el cobro en línea sin que lo vea nadie más: en el ambiente de pruebas, si el secreto `N1CO_CUENTAS_PRUEBA` lista ids de `customers`, sólo esas cuentas ven «Pagar en línea»; el resto sigue como antes (sin botón). La caja de la sala no ofrece enlaces mientras se prueba. En producción (`N1CO_AMBIENTE=produccion`) la lista no se mira.
+- `pasarelaLista(customerId)` en `_shared/n1co.ts`; `app-clientes` le pasa el cliente de la sesión.
+- Novedades: no — sólo lo ven dos cuentas de prueba.
+- Gemelo: app-clientes — cambio sólo de servidor, la app ya lee `pago_preparar`.
+
 ## v2.1614.0 — Puntos: el cupón de regalo sortea premios y se raspa en el Inicio
 
 - El cupón POPULAR26 (miércoles 2-dic, 5:00 a 10:00 p. m.) sortea premios: 10 blísteres de Acetaminofén 500 mg (MK), 5 paletas de La Nevería y 2 Neurobion 25,000 ampolla. Los demás reciben 100 puntos. Por suerte, sin cuidar la hora: por canje, blíster 12 %, paleta 6 %, Neurobion 2.5 % mientras quede cupo (el usuario espera 50-100 personas).

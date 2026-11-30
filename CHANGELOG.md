@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.3 — Pago en línea: la lista de cuentas vale también en producción
+
+- `N1CO_CUENTAS_PRUEBA` ahora se respeta en los dos ambientes: el primer cobro con dinero real lo hace sólo la cuenta del dueño (decisión del usuario: probar un producto y un crédito de verdad antes de abrirlo). Para abrir el pago en línea a todos los clientes se borra ese secreto.
+- Novedades: no — sigue visible sólo para cuentas elegidas.
+- Gemelo: app-clientes — cambio sólo de servidor.
+
 ## v2.1615.2 — Pago en línea: si no entró, la app pregunta al instante
 
 - El usuario probó: rechazado o cancelado en la página de n1co, la app tardaba varios segundos en decir «No se completó el pago». Esperaba a ciegas (6 lecturas de 1.5 s) porque no sabía qué había pasado. Ahora `public/pago.html` devuelve el resultado en el enlace de vuelta (`puntossalud://reservas?estado=pendiente`) y la app (`estadoDeVuelta` en `lib/pagoEnLinea.js`) con «pendiente» mira una sola vez y pregunta; con «recibido» espera la confirmación como antes; con la hoja cerrada a mano, dos lecturas.

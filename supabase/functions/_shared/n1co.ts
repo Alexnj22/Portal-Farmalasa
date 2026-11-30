@@ -50,15 +50,14 @@ async function api(metodo: string, ruta: string, cuerpo?: unknown) {
  *  el pago en línea está «en preparación» (2026-11-10: Wompi se quitó antes de
  *  tener las credenciales de n1co).
  *
- *  Probar sin que lo vea nadie (2026-11-30): en el ambiente de PRUEBAS, si
- *  `N1CO_CUENTAS_PRUEBA` tiene ids de `customers` separados por coma, sólo esas
- *  cuentas ven el cobro en línea; para el resto sigue «en preparación». Sin
- *  `customerId` (la sala mandando un enlace desde la caja) tampoco: en pruebas
- *  la caja no ofrece links que llevan a la página de pruebas. En producción la
- *  lista no se mira: hay pasarela para todos. */
+ *  Probar sin que lo vea nadie (2026-11-30): si `N1CO_CUENTAS_PRUEBA` tiene
+ *  ids de `customers` separados por coma, sólo esas cuentas ven el cobro en
+ *  línea; para el resto sigue «en preparación». Sin `customerId` (la sala
+ *  mandando un enlace desde la caja) tampoco. Vale en los DOS ambientes: el
+ *  primer cobro con dinero real también se hace sólo con la cuenta del dueño.
+ *  Para abrirlo a todos se BORRA el secreto. */
 export const pasarelaLista = (customerId?: number | null) => {
   if (!Deno.env.get("N1CO_SECRET_KEY")) return false;
-  if (esProduccion()) return true;
   const lista = (Deno.env.get("N1CO_CUENTAS_PRUEBA") ?? "").split(",").map((s) => Number(s.trim())).filter((n) => n > 0);
   if (!lista.length) return true;
   return customerId != null && lista.includes(Number(customerId));

@@ -76,6 +76,7 @@ const PayrollView = lazy(IMPORTADORES.PayrollView);
 const VentasView = lazy(IMPORTADORES.VentasView);
 const CortesView = lazy(IMPORTADORES.CortesView);
 const CuentasPorCobrarView = lazy(IMPORTADORES.CuentasPorCobrarView);
+const PagosEnLineaView = lazy(IMPORTADORES.PagosEnLineaView);
 const BolsasView = lazy(IMPORTADORES.BolsasView);
 const ProductosView = lazy(IMPORTADORES.ProductosView);
 const FotosProductosView = lazy(IMPORTADORES.FotosProductosView);
@@ -992,6 +993,7 @@ function MainApp() {
                                         Quien tiene uno solo entra y ve lo suyo. */}
                                     <Route path="caja" element={<PermissionGuard moduleKey={['caja_vales', 'cortes_caja']}><CortesView /></PermissionGuard>} />
                                     <Route path="cuentas-por-cobrar" element={<PermissionGuard moduleKey="cuentas_por_cobrar"><CuentasPorCobrarView /></PermissionGuard>} />
+                                    <Route path="pagos-en-linea" element={<PermissionGuard moduleKey="pagos_en_linea"><PagosEnLineaView /></PermissionGuard>} />
                                     <Route path="facturacion" element={<PermissionGuard moduleKey="facturacion"><FacturacionView /></PermissionGuard>} />
                                     <Route path="cotizaciones" element={<PermissionGuard moduleKey="cotizaciones"><CotizacionesView /></PermissionGuard>} />
                                     {/* La distribuidora se mudó a `/torogoz`: estas llevan allá. */}
@@ -1208,6 +1210,7 @@ const ROUTE_TITLES = {
     '/bolsas':            'Bolsas de efectivo',
     '/caja':              'Efectivo',
     '/cuentas-por-cobrar': 'Cuentas por cobrar',
+    '/pagos-en-linea': 'Pagos en línea',
     '/facturacion':       'Facturación',
     '/cotizaciones':      'Cotizaciones',
     // La distribuidora (`/torogoz`): su marca en la pestaña del navegador.

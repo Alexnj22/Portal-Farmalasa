@@ -2712,7 +2712,12 @@ export type Database = {
           credito_id: number | null
           customer_id: number | null
           detalle: Json | null
+          devolucion_iniciada_at: string | null
+          devolucion_respuesta: Json | null
           devolver_monto: number | null
+          devuelto_at: string | null
+          devuelto_motivo: string | null
+          devuelto_por: string | null
           encargo_id: number | null
           enlace_codigo: string | null
           enlace_id: number | null
@@ -2750,7 +2755,12 @@ export type Database = {
           credito_id?: number | null
           customer_id?: number | null
           detalle?: Json | null
+          devolucion_iniciada_at?: string | null
+          devolucion_respuesta?: Json | null
           devolver_monto?: number | null
+          devuelto_at?: string | null
+          devuelto_motivo?: string | null
+          devuelto_por?: string | null
           encargo_id?: number | null
           enlace_codigo?: string | null
           enlace_id?: number | null
@@ -2788,7 +2798,12 @@ export type Database = {
           credito_id?: number | null
           customer_id?: number | null
           detalle?: Json | null
+          devolucion_iniciada_at?: string | null
+          devolucion_respuesta?: Json | null
           devolver_monto?: number | null
+          devuelto_at?: string | null
+          devuelto_motivo?: string | null
+          devuelto_por?: string | null
           encargo_id?: number | null
           enlace_codigo?: string | null
           enlace_id?: number | null
@@ -35529,7 +35544,12 @@ export type Database = {
           credito_id: number | null
           customer_id: number | null
           detalle: Json | null
+          devolucion_iniciada_at: string | null
+          devolucion_respuesta: Json | null
           devolver_monto: number | null
+          devuelto_at: string | null
+          devuelto_motivo: string | null
+          devuelto_por: string | null
           encargo_id: number | null
           enlace_codigo: string | null
           enlace_id: number | null
@@ -39720,6 +39740,124 @@ export type Database = {
       novedades_marcar_vistas: { Args: { p_claves: string[] }; Returns: number }
       nuevo_folio_de_bolsa: { Args: { p_branch_id: number }; Returns: string }
       numeros_de_caja: { Args: { p: Json }; Returns: string }
+      pago_en_linea_bloqueo: {
+        Args: { p: Database["public"]["Tables"]["app_reservas_pagos"]["Row"] }
+        Returns: string
+      }
+      pago_en_linea_devolucion_cerrar: {
+        Args: {
+          p_employee: string
+          p_motivo: string
+          p_pago_id: number
+          p_respuesta: Json
+        }
+        Returns: Json
+      }
+      pago_en_linea_devolucion_soltar: {
+        Args: { p_pago_id: number }
+        Returns: undefined
+      }
+      pago_en_linea_devolucion_tomar: {
+        Args: { p_pago_id: number }
+        Returns: Json
+      }
+      pago_en_linea_reservas: {
+        Args: { p: Database["public"]["Tables"]["app_reservas_pagos"]["Row"] }
+        Returns: {
+          ajuste_de: number | null
+          anticipo: number
+          avisado_at: string | null
+          avisado_por: string | null
+          avisado_via: string | null
+          bajo_receta: boolean
+          branch_id: number
+          cantidad: number
+          cerrada_at: string | null
+          cerrada_por: string | null
+          constancia_url: string | null
+          costo_envio: number
+          created_at: string
+          customer_id: number
+          datos_fiscales: Json | null
+          devolucion_entregada_at: string | null
+          devolucion_movimiento: number | null
+          devolucion_pedida_at: string | null
+          devolucion_pedida_motivo: string | null
+          devolucion_pedida_por: string | null
+          devolucion_sin_autorizar: string | null
+          direccion_entrega: string | null
+          documento: string
+          entrega: string
+          estado: string
+          factor: number
+          id: number
+          lista_at: string | null
+          lista_precio: string | null
+          oferta_fin: string | null
+          oferta_id: string | null
+          oferta_titulo: string | null
+          origen: string
+          pagado_at: string | null
+          pago_estado: string
+          pago_metodo: string
+          pago_prueba: boolean
+          pedido: string | null
+          pendiente_at: string | null
+          precio_normal: number | null
+          precio_unitario: number | null
+          preparada_por: string | null
+          preventa_id: number | null
+          producto_id: number
+          producto_nombre: string
+          prorroga_dias: number | null
+          prorrogada_at: string | null
+          prorrogada_por: string | null
+          receta_escalada_at: string | null
+          receta_estado: string | null
+          receta_fotos: number
+          receta_motivo: string | null
+          receta_revisada_at: string | null
+          receta_revisada_por: string | null
+          receta_ruta: string | null
+          receta_subida_at: string | null
+          responsable_at: string | null
+          responsable_id: string | null
+          saldo_favor: number | null
+          saldo_favor_devuelto_at: string | null
+          saldo_favor_devuelto_monto: number | null
+          saldo_favor_devuelto_motivo: string | null
+          saldo_favor_devuelto_por: string | null
+          saldo_favor_inicial: number | null
+          saldo_favor_origen: string | null
+          saldo_favor_usado_at: string | null
+          saldo_favor_usado_branch: number | null
+          saldo_favor_usado_por: string | null
+          saldo_favor_vence: string | null
+          saldo_incluye_envio: boolean
+          terminos_version: string
+          traslado_cambio_at: string | null
+          traslado_desde: number | null
+          traslado_estado: string | null
+          traslado_llegaron: number
+          traslado_nota: string | null
+          traslado_por_llegar: number
+          traslado_request_id: string | null
+          updated_at: string
+          vence_at: string | null
+          vencida_motivo: string | null
+          venta_amarrada_id: number | null
+        }[]
+        SetofOptions: {
+          from: "app_reservas_pagos"
+          to: "app_reservas"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      pagos_en_linea_listar: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: Json
+      }
       par_min_max_convertido: {
         Args: { p_max: number; p_min: number; p_razon: number }
         Returns: number[]

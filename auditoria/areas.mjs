@@ -862,8 +862,8 @@ export const AREAS = [
         resumen: 'La app del cliente: entra con documento + teléfono una sola vez (sesión por token, sólo su huella en la base), ve su saldo y movimientos de puntos, las ofertas publicadas (las exclusivas sólo para socios), las inyecciones que pagó y le faltan aplicar, sus permisos y avisos, y puede borrar su cuenta. Quien no tiene ficha deja un pre-registro que se vincula solo cuando la sala lo registra con el mismo documento y teléfono.',
         // `reclamos_clientes` (2026-10-24): los reclamos de los tres programas
         // del cliente (puntos, reservas, mayorista) viven con ellos.
-        modulos: ['ofertas_clientes', 'mayoristas', 'chat_clientes', 'reservas', 'reclamos_clientes', 'preventa'],
-        rutas: ['/ofertas-clientes', '/mayoristas', '/chat-clientes', '/reservas', '/reclamos-clientes', '/preventa'],
+        modulos: ['ofertas_clientes', 'mayoristas', 'chat_clientes', 'reservas', 'reclamos_clientes', 'preventa', 'pagos_en_linea'],
+        rutas: ['/ofertas-clientes', '/mayoristas', '/chat-clientes', '/reservas', '/reclamos-clientes', '/preventa', '/pagos-en-linea'],
         archivos: [
             'apps/clientes/',
             // La misma app publicada en el navegador (app.farmasalud.lat, 2026-11-14).
@@ -930,6 +930,10 @@ export const AREAS = [
             'supabase/functions/_shared/imagenesPase.ts',
             'supabase/functions/_shared/consentimientoPuntos.ts',
             'supabase/functions/n1co-pagos/',
+            // La lista de cobros con tarjeta y anularlos, para admin (2026-11-30).
+            'supabase/functions/pagos-en-linea/',
+            'src/views/PagosEnLineaView.jsx',
+            'src/data/pagosEnLinea.js',
             'supabase/functions/_shared/n1co.ts',
             // Código por WhatsApp al entrar desde un teléfono nuevo (2026-11-11).
             'supabase/functions/_shared/whatsapp.ts',
@@ -967,7 +971,7 @@ export const AREAS = [
                  'app_actualizaciones',
                  // Teléfonos de cada cliente y códigos por WhatsApp al entrar desde uno nuevo (2026-11-11).
                  'app_cliente_dispositivos', 'app_cliente_codigos_entrada'],
-        edge: ['app-clientes', 'avisos-clientes', 'wallet-pases', 'n1co-pagos', 'preventa-caja', 'purgar-chat-clientes', 'app-actualizaciones'],
+        edge: ['app-clientes', 'avisos-clientes', 'wallet-pases', 'n1co-pagos', 'pagos-en-linea', 'preventa-caja', 'purgar-chat-clientes', 'app-actualizaciones'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'mayoristas-resumen-diario', 'purge-app-errores-diario',

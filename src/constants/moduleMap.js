@@ -58,6 +58,10 @@ export const MODULE_MAP = {
     /* Vista propia y no una pestaña de Efectivo: Efectivo contesta «¿cuadra el
      * dinero de HOY?» y esto «¿quién nos debe de los últimos dos años?». */
     cuentas_por_cobrar:{ path: '/cuentas-por-cobrar', label: 'Cuentas por cobrar',      icono: 'HandCoins'  },
+    /* Los cobros con tarjeta de la app y de los enlaces de pago, y anularlos
+     * (2026-11-30). Va con el dinero y no con Reservas: también lista los
+     * créditos pagados desde la app, y anular es devolver plata. */
+    pagos_en_linea:    { path: '/pagos-en-linea',   label: 'Pagos en línea',          icono: 'CreditCard' },
     caja_vales:        { path: '/caja',             label: 'Efectivo',                 icono: 'Wallet'     },
     metas:             { path: '/metas',            label: 'Metas',                    icono: 'Target'     },
     facturacion:       { path: '/facturacion',      label: 'Facturación',              icono: 'FileText'   },

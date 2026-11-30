@@ -81,7 +81,7 @@ export const MENU_GROUPS = [
     // cartera es la pregunta que se hace después. Ojo al contar la posición:
     // `caja_vales` y `cortes_caja` se funden en UNA entrada, así que las cuatro
     // claves de abajo pintan tres renglones.
-    { key: 'cortes',       label: 'Efectivo',      icono: 'Wallet',       modules: ['caja_vales', 'cortes_caja', 'bolsas', 'cuentas_por_cobrar'] },
+    { key: 'cortes',       label: 'Efectivo',      icono: 'Wallet',       modules: ['caja_vales', 'cortes_caja', 'bolsas', 'cuentas_por_cobrar', 'pagos_en_linea'] },
     // Inyecciones en grupo PROPIO (usuario, 2026-10-02): «aparte, porque no es
     // solo venta ni dinero». Con un módulo se pinta plano, a un click.
     { key: 'inyecciones',  label: 'Inyecciones',   icono: 'Syringe',      modules: ['inyecciones'] },

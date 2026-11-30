@@ -432,6 +432,13 @@
     "corregir-lote-inventario": {
       "guarda": "alcance",
       "motivo": "La sala corrige el lote o el vencimiento de su existencia, directo (2026-11-16). Exige `dash_inv_movement` y la sala propia, la que cubre ahora (`salas_que_cubre_ahora`) o alcance de todas — la regla de `validar_solicitud_movimiento_inventario`."
+    },
+    "pagos-en-linea": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "pagos_en_linea"
+      ],
+      "motivo": "Anular (devolver) un pago en línea de n1co. Sólo cargos de toda la red (Gerente General y Administrador): no recibe sala, el pago se relee de la base por su id."
     }
   },
   "rpc": {

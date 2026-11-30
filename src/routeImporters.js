@@ -40,6 +40,7 @@ export const IMPORTADORES = {
     CortesView: () => import("./views/CortesView"),
     BolsasView: () => import("./views/BolsasView"),
     CuentasPorCobrarView: () => import("./views/CuentasPorCobrarView"),
+    PagosEnLineaView: () => import("./views/PagosEnLineaView"),
     MiCajaView: () => import("./views/MiCajaView"),
     /* «Efectivo» son DOS chunks y el segundo no se puede descubrir solo.
      *
@@ -214,6 +215,7 @@ export const IMPORTADOR_POR_RUTA = {
     'cortes': IMPORTADORES.CortesView,
     'bolsas': IMPORTADORES.BolsasView,
     'cuentas-por-cobrar': IMPORTADORES.CuentasPorCobrarView,
+    'pagos-en-linea': IMPORTADORES.PagosEnLineaView,
     // «Efectivo» ES `CortesView` desde v2.914.0 — `MiCajaView` es su pestaña
     // «Hoy» y viaja adentro. Precargar la ruta tiene que traer LAS DOS: con el
     // anfitrión solo, el chunk de la pestaña esperaba a que éste terminara de

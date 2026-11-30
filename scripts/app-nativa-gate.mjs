@@ -27,6 +27,7 @@ const APP = join(RAIZ, 'apps/mobile/app');
 // Sin motivo no se declara: se le hace su pantalla nativa.
 const EXCEPCIONES = {
   entrevistas: 'el portal muestra «próximamente»: no hay nada que pasar a nativo',
+  pagos_en_linea: 'sólo Gerente General y Administrador, para anular cobros con tarjeta: decisión del usuario (2026-11-30) «que esté en el portal, para admin»',
 };
 
 const fuente = readFileSync(join(RAIZ, 'apps/mobile/pantallas.js'), 'utf8');

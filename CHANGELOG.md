@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1617.0 — Pagos en línea: la lista de cobros con tarjeta y anularlos
+
+- Vista nueva **Efectivo → Pagos en línea** (`/pagos-en-linea`, módulo `pagos_en_linea`, otorgado a Gerente General y Administrador): los cobros de n1co de la app y de los enlaces de pago por periodo, con totales cobrado/devuelto. Cada fila trae de la base por qué NO se puede anular (`pago_en_linea_bloqueo`: ya devuelto, abonado a créditos, entregado y facturado, saldo a favor ya usado).
+- **Anular** devuelve el pago completo con la Integration API de n1co (`POST /api/v3/Refunds`, token con `N1CO_CLIENT_ID`/`N1CO_CLIENT_SECRET`), desde la edge function nueva `pagos-en-linea` (JWT). Probado en producción con la orden 10682666 ($0.50). Tres pasos: `pago_en_linea_devolucion_tomar` (candado), n1co, `…_cerrar` (pago `devuelto`, reservas canceladas con `pago_estado = 'devuelto'` y sin saldo a favor) o `…_soltar`.
+- Migración `20261130215143`: estado `devuelto` en `app_reservas_pagos` y columnas de la devolución.
+- Novedades: pagos-en-linea
+
 ## v2.1616.0 — Descarte: si el lote no alcanza, se reparte en los otros con un toque
 
 - Pedido del usuario: «si pongo 3, me selecciona los 3 lotes y me los muestra? así no tengo que hacer solicitud por solicitud». Al descargar, si la cantidad pasa lo que tiene el lote elegido y los otros lotes de la sucursal alcanzan, el formulario muestra el reparto (primero el lote elegido, después del que vence antes) y el botón «Repartir en otros lotes» lo agrega como una línea por lote. Se cambia o se quita en la lista antes de enviar. Nunca reparte solo: el lote dice qué cajas salen de verdad.

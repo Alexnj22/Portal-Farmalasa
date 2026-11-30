@@ -58,6 +58,23 @@ export const TANDAS = [
         hasta: '2026-11-16',
         novedades: [
             {
+                id: 'pagos-en-linea', modulo: 'pagos_en_linea', nuevo: true, tema: 'vender', icono: 'CreditCard', media: null,
+                ruta: '/pagos-en-linea',
+                titulo: 'Anula pagos con tarjeta desde el portal',
+                resumen: 'Los cobros con tarjeta de la app y de los enlaces de pago, en una lista. Desde ahí devuelves un pago.',
+                para: 'Devolverle el dinero a un cliente sin entrar a otro sistema.',
+                pasos: [
+                    'Entra a Efectivo → Pagos en línea.',
+                    'Busca el pago y toca Anular.',
+                    'Escribe el motivo y confirma: el dinero vuelve a la tarjeta y la reserva se cancela.',
+                ],
+                ojo: [
+                    'No se puede deshacer.',
+                    'Un pedido ya entregado o un pago de créditos no se anula desde aquí: la fila te dice por qué.',
+                ],
+                donde: 'Efectivo → Pagos en línea',
+            },
+            {
                 id: 'app-personal', modulo: null, nuevo: true, tema: 'app', especial: 'app-personal',
                 icono: 'Smartphone', media: M('app-personal.jpg', 'icono'),
                 titulo: 'Instala Portal Farmasalud, la app del personal',

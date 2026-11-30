@@ -207,6 +207,7 @@ const GRUPOS_CRUDOS = [
                 { key: 'inyecciones_confirmar', label: 'Confirmar en la bitácora las aplicaciones que hizo (enfermería)', tipo: 'cap' },
                 { key: 'inyecciones_ver_todas', label: 'Ver también las aplicaciones que enfermería no confirmó', tipo: 'cap' },
             ]},
+            { key: 'pagos_en_linea', label: 'Pagos en línea', desc: 'Los cobros con tarjeta de la app Puntos Salud y de los enlaces de pago. Ver es mirar la lista; editar es ANULAR un pago: la pasarela le devuelve el dinero a la tarjeta del cliente y la reserva se cancela. No se puede deshacer', icono: 'CreditCard', hasApprove: false, hasScope: false },
             { key: 'cuentas_por_cobrar', label: 'Cuentas por cobrar', desc: 'Quién debe, desde cuándo y cuánto, en las seis sucursales. Ver es mirar la cartera y el plazo del mes; editar es abonar. El efectivo entra a la caja, cuenta para el corte del día y no se puede deshacer', icono: 'HandCoins', hasApprove: false, hasScope: true },
             { key: 'bolsas',        label: 'Bolsas de efectivo', desc: 'El efectivo que la sucursal guarda al confirmar un corte: cuánto hay en la sucursal, cuántos días lleva esperando el retiro, la etiqueta que va pegada a cada bolsa, y marcarlas como entregadas', icono: 'Package', hasApprove: false, hasScope: true, sub: [
                 // Módulo aparte y no una capacidad de `bolsas` porque son dos

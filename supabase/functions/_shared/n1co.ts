@@ -19,6 +19,9 @@
 //   N1CO_ACEPTA_PRUEBAS  "1" para que un pago de pruebas marque el cobro como
 //                        pagado (con `prueba: true`). Se borra al pasar a
 //                        producción.
+//   N1CO_CLIENT_ID /     credenciales de la Integration API (portal de n1co →
+//   N1CO_CLIENT_SECRET   Apps, roles «Pasarela de pagos» y «Administrador de
+//                        links de pago»). Sólo las usa `devolverOrden`.
 //
 // ── El pago se cree SÓLO a la API ───────────────────────────────────────────
 // Ni el aviso ni la vuelta del navegador marcan nada por sí solos: sirven para
@@ -149,4 +152,54 @@ export async function avisoAutentico(cuerpo: string, firma: string | null): Prom
   let dif = 0;
   for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recibido.charCodeAt(i);
   return dif === 0;
+}
+
+// ── Devolver un pago (2026-11-30) ──────────────────────────────────────────
+// La llave del Link de Checkout no devuelve: la devolución es de la
+// Integration API, que entra con un token de `POST /Token` (clientId +
+// clientSecret). Probado en producción el 2026-11-30 con la orden 10682666
+// (un pago de link): `orderId` es el `orderId` que devolvió el checkout, que
+// guardamos en `app_reservas_pagos.enlace_id`. Respuesta:
+// {success, message, orderId, status: "SUCCEEDED", amount, currency}.
+const API_INTEGRACION = () => esProduccion() ? "https://api.n1co.com/api/v3" : "https://api-sandbox.n1co.shop/api/v3";
+
+async function tokenIntegracion(): Promise<string> {
+  const clientId = Deno.env.get("N1CO_CLIENT_ID");
+  const clientSecret = Deno.env.get("N1CO_CLIENT_SECRET");
+  if (!clientId || !clientSecret) throw new Error("n1co: faltan N1CO_CLIENT_ID / N1CO_CLIENT_SECRET");
+  const r = await fetch(`${API_INTEGRACION()}/Token`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ clientId, clientSecret }), signal: AbortSignal.timeout(20_000),
+  });
+  const texto = await r.text();
+  if (!r.ok) throw new Error(`n1co Token ${r.status}: ${texto.slice(0, 200)}`);
+  const token = JSON.parse(texto)?.accessToken;
+  if (!token) throw new Error("n1co: el token vino vacío");
+  return String(token);
+}
+
+export type Devolucion = { ok: boolean; mensaje: string; estado: string | null; monto: number | null; crudo: unknown };
+
+/** Le pide a n1co que anule la orden y devuelva el pago completo. No lanza por
+ *  un «no» de n1co: lo devuelve con `ok: false` y su mensaje. Sí lanza si no
+ *  hubo respuesta (red, plazo): ahí NO se sabe si devolvió. */
+export async function devolverOrden(orderId: number, motivo: string): Promise<Devolucion> {
+  const token = await tokenIntegracion();
+  const r = await fetch(`${API_INTEGRACION()}/Refunds`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ orderId: String(orderId), cancellationReason: motivo.slice(0, 250) }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const texto = await r.text();
+  let j: Record<string, unknown> | null = null;
+  try { j = texto ? JSON.parse(texto) : null; } catch { /* texto plano */ }
+  const ok = r.ok && j?.success === true && String(j?.status ?? "").toUpperCase() === "SUCCEEDED";
+  return {
+    ok,
+    mensaje: String(j?.message ?? j?.title ?? texto.slice(0, 200) ?? `HTTP ${r.status}`),
+    estado: j?.status == null ? null : String(j.status),
+    monto: j?.amount == null ? null : Number(j.amount),
+    crudo: j ?? { http: r.status, texto: texto.slice(0, 500) },
+  };
 }

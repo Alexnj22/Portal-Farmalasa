@@ -152,13 +152,31 @@ export { unidadesEnSala };
  */
 function excedeLaExistencia(l) {
     const cant = Number(l.cantidad);
-    if (l.unidadesEnSala != null) return cant * (Number(l.factor) || 1) > Number(l.unidadesEnSala);
+    const disponibles = unidadesDisponibles(l);
+    if (disponibles != null) return cant * (Number(l.factor) || 1) > disponibles;
     return l.existencia != null && cant > Number(l.existencia);
+}
+
+/**
+ * Las unidades de las que puede salir la línea: las del LOTE elegido si se
+ * sabe (`unidadesDelLote`, lo pone el formulario al elegirlo), y si no las de
+ * la sala. Nace el 2026-11-30: un descarte de 3 cajas del lote 55137A en
+ * Salud 3 pasaba porque la sala tenía 3 —una en cada uno de tres lotes— y el
+ * servidor lo frenaba recién al aprobarlo. Un lote nuevo (carga) no tiene tope.
+ */
+function unidadesDisponibles(l) {
+    const sala = l.unidadesEnSala != null ? Number(l.unidadesEnSala) : null;
+    const lote = !l.loteNuevo && l.unidadesDelLote != null && String(l.lote ?? '').trim()
+        ? Number(l.unidadesDelLote) : null;
+    if (sala == null) return lote;
+    if (lote == null) return sala;
+    return Math.min(sala, lote);
 }
 
 /** El tope de la línea en SU presentación, o `null` si no se sabe. */
 export function topeDeLinea(l) {
-    if (l.unidadesEnSala != null) return Math.floor(Number(l.unidadesEnSala) / (Number(l.factor) || 1));
+    const disponibles = unidadesDisponibles(l);
+    if (disponibles != null) return Math.floor(disponibles / (Number(l.factor) || 1));
     return l.existencia ?? null;
 }
 

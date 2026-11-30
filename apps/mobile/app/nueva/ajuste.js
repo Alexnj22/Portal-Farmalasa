@@ -330,7 +330,7 @@ export default function Ajuste() {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {opcionesLote.map((lt) => (
                       <Pastilla key={`${lt.lote}|${lt.vence}`} texto={lt.sinAsignar ? 'Sin lote asignado' : `${lt.lote}${lt.vence ? ` · ${fechaNumerica(lt.vence, { anio: 'corto' })}` : ''}`}
-                        activa={borrador.lote === lt.lote && borrador.vence === (lt.vence ?? '')} onPress={() => setBorrador((b) => ({ ...b, lote: lt.lote, vence: lt.vence ?? '', otroLote: null }))} />
+                        activa={borrador.lote === lt.lote && borrador.vence === (lt.vence ?? '')} onPress={() => setBorrador((b) => ({ ...b, lote: lt.lote, vence: lt.vence ?? '', otroLote: null, unidadesDelLote: esCarga ? null : (lt.unidades ?? null) }))} />
                     ))}
                   </View>
                 </View>

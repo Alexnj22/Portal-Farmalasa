@@ -243,11 +243,18 @@ export async function fetchLotesDeProducto({ erpProductId, erpSucursalId }) {
     for (const r of reales) {
         const clave = `${r.lote}|${r.fecha_vencimiento ?? ''}`;
         const previo = porClave.get(clave);
-        if (previo) previo.presentaciones.push({ presentacion: r.presentacion, cantidad: r.cantidad });
-        else porClave.set(clave, {
+        if (previo) {
+            previo.presentaciones.push({ presentacion: r.presentacion, cantidad: r.cantidad });
+            previo.unidades += unidadesDe(r);
+        } else porClave.set(clave, {
             lote: r.lote,
             vence: r.fecha_vencimiento,
             presentaciones: [{ presentacion: r.presentacion, cantidad: r.cantidad }],
+            // (2026-11-30) Lo que tiene ESTE lote, en unidades: es el tope de un
+            // descarte que lo elige. Con el del producto, Salud 3 pidió 3 cajas
+            // del 55137A (que tenía 1) porque la sala tenía 3 en tres lotes, y
+            // la solicitud se trabó recién al aprobarla.
+            unidades: unidadesDe(r),
         });
     }
     /* (2026-11-13) Lo que el formulario necesita para pedir lo que falta al

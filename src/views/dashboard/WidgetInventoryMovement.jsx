@@ -835,9 +835,12 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                                     value={borrador.loteNuevo ? LOTE_NUEVO
                                         : (borrador.lote ? `${borrador.lote}|${borrador.vence ?? ''}` : '')}
                                     onChange={v => {
-                                        if (v === LOTE_NUEVO) { editarBorrador({ loteNuevo: true, lote: '', vence: '', otroLote: null }); return; }
+                                        if (v === LOTE_NUEVO) { editarBorrador({ loteNuevo: true, lote: '', vence: '', otroLote: null, unidadesDelLote: null }); return; }
                                         const [lote, vence] = String(v).split('|');
-                                        editarBorrador({ loteNuevo: false, lote, vence, otroLote: null });
+                                        // Al descargar, el tope es lo que tiene ESE lote.
+                                        const elegido = opcionesBorrador.find(x => `${x.lote}|${x.vence ?? ''}` === v);
+                                        editarBorrador({ loteNuevo: false, lote, vence, otroLote: null,
+                                            unidadesDelLote: esCarga ? null : (elegido?.unidades ?? null) });
                                     }}
                                     options={[
                                         ...opcionesBorrador.map(x => ({
@@ -1108,9 +1111,11 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                                             nano clearable={false}
                                             value={l.loteNuevo ? LOTE_NUEVO : `${l.lote}|${l.vence ?? ''}`}
                                             onChange={v => {
-                                                if (v === LOTE_NUEVO) { editar(l.id, { loteNuevo: true, lote: '', vence: '' }); return; }
+                                                if (v === LOTE_NUEVO) { editar(l.id, { loteNuevo: true, lote: '', vence: '', unidadesDelLote: null }); return; }
                                                 const [lote, vence] = String(v).split('|');
-                                                editar(l.id, { loteNuevo: false, lote, vence });
+                                                const elegido = lotes.find(x => `${x.lote}|${x.vence ?? ''}` === v);
+                                                editar(l.id, { loteNuevo: false, lote, vence,
+                                                    unidadesDelLote: esCarga ? null : (elegido?.unidades ?? null) });
                                             }}
                                             options={[
                                                 ...lotes.map(x => ({

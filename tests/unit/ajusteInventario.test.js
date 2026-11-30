@@ -64,6 +64,15 @@ describe('la existencia de un descargo se cuenta en unidades', () => {
         expect(problemasDeLinea(l, { llevaLote: false, esCarga: false })).toContain('sin existencia');
         expect(topeDeLinea(l)).toBe(2);
     });
+    it('el tope de un descarte con lote es lo que tiene ESE lote (PROSTAMOL, Salud 3)', () => {
+        // 3 cajas en la sala, una por lote: pedir 3 del 55137A no alcanza.
+        const l = { cantidad: 3, factor: 1, unidadesEnSala: 3, lote: '55137A', unidadesDelLote: 1, tipo: 'CAJA' };
+        expect(problemasDeLinea(l, { llevaLote: true, esCarga: false })).toContain('sin existencia');
+        expect(topeDeLinea(l)).toBe(1);
+        expect(problemasDeLinea({ ...l, cantidad: 1 }, { llevaLote: true, esCarga: false })).toEqual([]);
+        // Sin lote elegido, vuelve al tope de la sala.
+        expect(topeDeLinea({ ...l, lote: '' })).toBe(3);
+    });
     it('la solicitud anota las unidades', () => {
         const op = OPERACIONES_AJUSTE.find(o => o.movimiento !== 'CARGA');
         const s = solicitudDeAjuste({ op, motivo: Object.keys({})[0], causa: 'x', lineas: [{ erp_product_id: 7, tipo: 'UNIDAD', factor: 1, cantidad: '3', unidadesEnSala: 60 }], usuarioId: 'u', sala: { branchId: 1, nombre: 'S', erpSucursalId: 1 } });

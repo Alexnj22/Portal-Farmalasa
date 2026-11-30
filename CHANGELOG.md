@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.4 — Un descarte no puede pedir más de lo que tiene el lote elegido
+
+- Salud 3 pidió descartar 3 cajas de PROSTAMOL del lote 55137A, que tenía 1. El formulario la dejó pasar porque comparaba contra la existencia de la sucursal (3, una caja por lote), y la solicitud se trabó recién al aprobarla («El lote 55137A … tiene 1 unidades, y se pidieron 3»).
+- Ahora `fetchLotesDeProducto` trae las unidades de cada lote, el formulario las anota al elegir el lote (`unidadesDelLote`) y `topeDeLinea`/`problemasDeLinea` usan lo que tiene ese lote: «no alcanza la existencia · alcanza para 1». Portal (`WidgetInventoryMovement`) y app (`nueva/ajuste.js`).
+- Gemelo: requests — en apps/mobile/app/nueva/ajuste.js
+
 ## v2.1615.3 — Pago en línea: la lista de cuentas vale también en producción
 
 - `N1CO_CUENTAS_PRUEBA` ahora se respeta en los dos ambientes: el primer cobro con dinero real lo hace sólo la cuenta del dueño (decisión del usuario: probar un producto y un crédito de verdad antes de abrirlo). Para abrir el pago en línea a todos los clientes se borra ese secreto.

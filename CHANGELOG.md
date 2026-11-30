@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1608.0 — Consultas de existencia de varios productos en una sola solicitud
+
+- **Base:** una consulta de existencia puede pedir **varios productos en una sola solicitud** (`consulta_existencia_crear_grupo`, tabla `consultas_existencia_grupos`). Cada producto sigue siendo una consulta normal (conteo a ciegas, un reconteo, ajuste), pero cada sucursal recibe **un solo aviso** y el resumen sale **una vez**, cuando todo el grupo terminó. Con un conteo de origen, la base elige los productos con diferencia y guarda su diferencia en unidades.
+- **El informe del grupo** (`consulta_existencia_grupo_informe`): por producto, la diferencia del conteo de origen, lo que contó cada sucursal, si parece un cruce, un envío que no salió de Bodega o una diferencia de Bodega, y los ajustes de inventario (carga o descarte) desde que empezó el conteo, con si ya se aplicaron. La pantalla viene en la próxima versión.
+- Se usó el 30-nov para pedir a las 6 sucursales, con aviso urgente, el conteo de 61 productos.
+- `conteo_diferencia_por_producto`: la diferencia de un conteo en unidades usa el factor de cada presentación (con `mult`, un blíster de 10 contado solo valía 1).
+- Novedades: no — todavía sin pantalla; la novedad va con el informe.
+
 ## v2.1607.0 — Conteo: recuento más fácil (por recontar, filas vacías plegadas, lotes sugeridos, revisar antes de aprobar)
 
 Auditoría del recuento de Bodega (2026-11-28), puntos 2, 3, 4 y 7.

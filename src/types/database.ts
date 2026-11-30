@@ -8861,6 +8861,7 @@ export type Database = {
       consultas_existencia: {
         Row: {
           cerrada_at: string | null
+          grupo_id: string | null
           created_at: string
           erp_product_id: number
           id: string
@@ -8871,6 +8872,7 @@ export type Database = {
         }
         Insert: {
           cerrada_at?: string | null
+          grupo_id?: string | null
           created_at?: string
           erp_product_id: number
           id?: string
@@ -8881,6 +8883,7 @@ export type Database = {
         }
         Update: {
           cerrada_at?: string | null
+          grupo_id?: string | null
           created_at?: string
           erp_product_id?: number
           id?: string
@@ -8926,6 +8929,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      consultas_existencia_grupos: {
+        Row: {
+          cerrado_at: string | null
+          conteo_id: string | null
+          created_at: string
+          id: string
+          motivo: string | null
+          pedido_desde: number | null
+          pedido_por: string | null
+          referencia: Json
+          urgente: boolean
+        }
+        Insert: {
+          cerrado_at?: string | null
+          conteo_id?: string | null
+          created_at?: string
+          id?: string
+          motivo?: string | null
+          pedido_desde?: number | null
+          pedido_por?: string | null
+          referencia?: Json
+          urgente?: boolean
+        }
+        Update: {
+          cerrado_at?: string | null
+          conteo_id?: string | null
+          created_at?: string
+          id?: string
+          motivo?: string | null
+          pedido_desde?: number | null
+          pedido_por?: string | null
+          referencia?: Json
+          urgente?: boolean
+        }
+        Relationships: []
       }
       consultas_existencia_salas: {
         Row: {
@@ -35022,6 +35061,20 @@ export type Database = {
         }
         Returns: string
       }
+      consulta_existencia_crear_grupo: {
+        Args: {
+          p_conteo?: string
+          p_motivo?: string
+          p_productos?: number[]
+          p_salas: number[]
+          p_urgente?: boolean
+        }
+        Returns: Json
+      }
+      consulta_existencia_grupo_informe: {
+        Args: { p_grupo: string }
+        Returns: Json
+      }
       consulta_existencia_para_contar: { Args: { p_id: string }; Returns: Json }
       consulta_existencia_resolver: {
         Args: {
@@ -35032,6 +35085,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      consultas_existencia_grupos_lista: { Args: never; Returns: Json }
       consultas_existencia_lista: { Args: never; Returns: Json }
       consumir_vale_de_identidad: {
         Args: { p_persona: string; p_vale: string }

@@ -1055,6 +1055,8 @@ export const AREAS = [
                  'ventas_perdidas', 'traslados_erp_linea', 'productos_sin_venta_avisados',
                  // Consultas de existencia (2026-10-29): una sala cuenta un producto a ciegas.
                  'consultas_existencia', 'consultas_existencia_salas',
+                 // Varios productos en una sola solicitud (2026-11-30).
+                 'consultas_existencia_grupos',
                  // El conteo que corrige la caja (2026-11-05): la cola de lo que se aplica.
                  'conteo_caja_movimiento'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',

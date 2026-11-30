@@ -31,6 +31,9 @@ const MENSAJES = {
     SIN_DESCUADRE:          'Esta sucursal ya no tiene un descuadre pendiente.',
     NOTA_REQUERIDA:         'Escribe por qué no se ajusta.',
     SIN_SOLICITUD:          'No se creó ninguna solicitud de ajuste.',
+    SIN_PRODUCTOS:          'No hay productos para pedir.',
+    DEMASIADOS_PRODUCTOS:   'Son demasiados productos para un solo pedido (hasta 300).',
+    CONTEO_NO_ENCONTRADO:   'No se encontró el conteo.',
 };
 
 function conMensaje(error) {
@@ -58,6 +61,62 @@ export async function crearConsultaExistencia({ producto, salas, motivo = null, 
         p_producto: producto, p_salas: salas, p_motivo: motivo, p_origen: origen,
     });
     return { data, error: conMensaje(error) };
+}
+
+/**
+ * Varios productos en UNA solicitud (2026-11-30): cada producto sigue siendo una
+ * consulta normal, pero cada sucursal recibe un solo aviso y el resumen sale
+ * una vez, cuando todo el grupo terminó. Con `conteo` y sin `productos`, la
+ * base elige los productos con diferencia de ese conteo.
+ */
+export async function crearGrupoDeConsultas({ salas, productos = null, motivo = null, urgente = false, conteo = null }) {
+    const { data, error } = await supabase.rpc('consulta_existencia_crear_grupo', {
+        p_salas: salas, p_productos: productos, p_motivo: motivo, p_urgente: urgente, p_conteo: conteo,
+    });
+    return { data, error: conMensaje(error) };
+}
+
+/** Los pedidos de varios productos de los últimos 60 días, con su avance. */
+export async function fetchGruposDeConsultas() {
+    const { data, error } = await supabase.rpc('consultas_existencia_grupos_lista');
+    return { data: Array.isArray(data) ? data : [], error: conMensaje(error) };
+}
+
+/**
+ * El informe de un pedido: por producto, la diferencia del conteo de origen, lo
+ * que contó cada sucursal, qué parece haber pasado y los ajustes aplicados.
+ */
+export async function fetchInformeDeGrupo(grupo) {
+    const { data, error } = await supabase.rpc('consulta_existencia_grupo_informe', { p_grupo: grupo });
+    return { data, error: conMensaje(error) };
+}
+
+/** Qué parece haber pasado con un producto del informe, dicho para quien lo lee. */
+export const VEREDICTOS = {
+    pendiente: { texto: 'Falta que cuenten', variant: 'neutral' },
+    cruce:     { texto: 'Cruce',             variant: 'warning' },
+    no_salio:  { texto: 'No salió de Bodega', variant: 'warning' },
+    bodega:    { texto: 'Diferencia de Bodega', variant: 'danger' },
+    cuadra:    { texto: 'Cuadra',            variant: 'success' },
+    revisar:   { texto: 'Revisar',           variant: 'danger' },
+};
+
+/** La frase del veredicto, con las sucursales que lo explican. */
+export function explicarVeredicto(p) {
+    switch (p?.veredicto) {
+        case 'cruce':
+            return `Lo que falta en Bodega está en ${p.salas_sobran}${p.coincide ? ', y cuadra completo' : ', pero no cuadra completo'}.`;
+        case 'no_salio':
+            return `Sobra en Bodega y falta en ${p.salas_faltan}: se registró el envío y no salió${p.coincide ? '. Cuadra completo' : ''}.`;
+        case 'bodega':
+            return 'Las sucursales cuadran: la diferencia es solo de Bodega.';
+        case 'cuadra':
+            return 'Cuadra en todas las sucursales.';
+        case 'revisar':
+            return 'La diferencia de las sucursales no explica la de Bodega.';
+        default:
+            return 'Todavía no cuentan todas las sucursales.';
+    }
 }
 
 /** El producto, sus presentaciones y —si es regulado— sus lotes. Sin cantidades. */

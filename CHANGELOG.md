@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1616.0 — Descarte: si el lote no alcanza, se reparte en los otros con un toque
+
+- Pedido del usuario: «si pongo 3, me selecciona los 3 lotes y me los muestra? así no tengo que hacer solicitud por solicitud». Al descargar, si la cantidad pasa lo que tiene el lote elegido y los otros lotes de la sucursal alcanzan, el formulario muestra el reparto (primero el lote elegido, después del que vence antes) y el botón «Repartir en otros lotes» lo agrega como una línea por lote. Se cambia o se quita en la lista antes de enviar. Nunca reparte solo: el lote dice qué cajas salen de verdad.
+- `repartirEnLotes` en `utils/ajusteInventario.js` (sólo lotes reales; lo «sin lote asignado» no se propone; no repite un lote que ya va en la solicitud). Portal (`WidgetInventoryMovement`) y app (`nueva/ajuste.js`).
+- Gemelo: requests — en apps/mobile/app/nueva/ajuste.js
+
 ## v2.1615.7 — CHANGELOG de v2.1615.6
 
 - Sólo redacta la entrada de v2.1615.6, que salió sin texto porque otra sesión subió la versión en el medio.

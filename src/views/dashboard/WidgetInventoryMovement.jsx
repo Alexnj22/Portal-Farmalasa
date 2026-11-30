@@ -26,7 +26,7 @@ import CampoMesAnio from '../../components/common/CampoMesAnio';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
 import { diasEntre, fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
-import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote } from '@nucleo/utils/ajusteInventario';
+import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote, repartirEnLotes } from '@nucleo/utils/ajusteInventario';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import Notice from '../../components/common/Notice';
 import PasarAVencidosBodega from './PasarAVencidosBodega';
@@ -534,9 +534,10 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
     const loteBorrador = borrador
         ? llevaControlDeLote(borrador, { esCarga, lotes: lotesBorrador })
         : null;
-    const opcionesBorrador = esCarga || !borrador
+    const opcionesBorrador = useMemo(() => (esCarga || !borrador
         ? (lotesBorrador ?? [])
-        : lotesParaDescargar(lotesBorrador, { regulado: borrador.exige?.regulado, sinLote: borrador.sinLote });
+        : lotesParaDescargar(lotesBorrador, { regulado: borrador.exige?.regulado, sinLote: borrador.sinLote })),
+    [esCarga, borrador, lotesBorrador]);
 
     const faltaBorrador = useMemo(() => {
         if (!borrador || lotesBorrador === null || borrador.exige === null) return ['cargando'];
@@ -560,6 +561,30 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         setBusqueda('');
         setTimeout(() => buscadorRef.current?.focus(), 0);
     }, [borrador, faltaBorrador, loteRepetido]);
+
+    // ── El lote elegido no alcanza: proponer el reparto (2026-11-30) ──────
+    // Se propone y se confirma con un toque; nunca se reparte solo. Las partes
+    // entran como líneas del banco, donde se pueden cambiar o quitar.
+    const reparto = useMemo(() => {
+        if (esCarga || !borrador || loteRepetido || !faltaBorrador.includes('sin existencia')) return null;
+        const yaUsados = lineas.filter(l => l.erp_product_id === borrador.erp_product_id)
+            .map(l => `${l.lote}|${l.vence ?? ''}`);
+        return repartirEnLotes(borrador, opcionesBorrador, { yaUsados });
+    }, [esCarga, borrador, loteRepetido, faltaBorrador, lineas, opcionesBorrador]);
+
+    const repartirBorrador = useCallback(() => {
+        if (!borrador || !reparto) return;
+        setLineas(prev => [...prev, ...reparto.map(p => ({
+            id: `l${++contador}`, ...borrador,
+            lote: p.lote, vence: p.vence, cantidad: String(p.cantidad),
+            unidadesDelLote: p.unidadesDelLote, loteNuevo: false, otroLote: null,
+        }))]);
+        setUltimo(borrador.descripcion);
+        pedidoLotes.current++;
+        setBorrador(null); setLotesBorrador(null);
+        setBusqueda('');
+        setPestana('banco');
+    }, [borrador, reparto]);
 
     const incompletas = faltantes.filter(f => f.problemas.length > 0);
     // El motivo es obligatorio donde existe; la foto, donde se pide. Y el texto
@@ -972,6 +997,20 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                             {faltaBorrador.includes('sin existencia') && topeDeLinea(borrador) != null
                                 && ` · alcanza para ${topeDeLinea(borrador)} ${borrador.tipo}`}
                         </p>
+                    )}
+
+                    {reparto && (
+                        <Notice variant="info" bloque compact>
+                            <span className="block">Ese lote no alcanza. Se puede repartir así:</span>
+                            {reparto.map(p => (
+                                <span key={`${p.lote}|${p.vence}`} className="block tabular-nums">
+                                    {p.cantidad} {borrador.tipo} · {rotuloLote(p)}
+                                </span>
+                            ))}
+                            <Button variant="secondary" size="sm" className="w-full mt-2" onClick={repartirBorrador}>
+                                Repartir en otros lotes
+                            </Button>
+                        </Notice>
                     )}
 
                     <div className="flex items-center gap-2 pt-1">

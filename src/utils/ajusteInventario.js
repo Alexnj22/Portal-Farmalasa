@@ -173,6 +173,49 @@ function unidadesDisponibles(l) {
     return Math.min(sala, lote);
 }
 
+/**
+ * Reparte un descarte que no cabe en el lote elegido entre los demás lotes de
+ * la sala (2026-11-30, pedido del usuario: «si pongo 3, me selecciona los 3
+ * lotes y me los muestra»). Primero el lote que se eligió, después los otros
+ * del que vence antes al que vence después. Sólo lotes REALES: lo «sin lote
+ * asignado» pide el lote de la caja y no se puede proponer solo.
+ *
+ * No se aplica solo: el formulario lo PROPONE y la persona lo confirma, porque
+ * el lote dice qué cajas salen de verdad.
+ *
+ * @param yaUsados  claves `lote|vence` que ya van en la solicitud para este
+ *                  producto (no se repiten).
+ * @returns `[{ lote, vence, cantidad, unidadesDelLote }]` (dos o más partes),
+ *          o `null` si no hace falta repartir o los lotes no alcanzan.
+ */
+export function repartirEnLotes(l, opciones, { yaUsados = [] } = {}) {
+    const factor = Number(l?.factor) || 1;
+    const pedida = Number(l?.cantidad);
+    if (!(pedida > 0) || l?.loteNuevo) return null;
+    const clave = x => `${x.lote}|${x.vence ?? ''}`;
+    const usados = new Set(yaUsados);
+    const elegido = String(l.lote ?? '').trim() ? `${l.lote}|${l.vence ?? ''}` : null;
+    const reales = (opciones ?? [])
+        .filter(x => !x.sinAsignar && !esLoteGenerico(x.lote) && Number(x.unidades) > 0)
+        .filter(x => clave(x) === elegido || !usados.has(clave(x)));
+    const orden = [
+        ...reales.filter(x => clave(x) === elegido),
+        ...reales.filter(x => clave(x) !== elegido)
+            .sort((a, b) => String(a.vence ?? '9999').localeCompare(String(b.vence ?? '9999'))),
+    ];
+    const partes = [];
+    let falta = pedida;
+    for (const x of orden) {
+        const cabe = Math.floor(Number(x.unidades) / factor);
+        if (cabe <= 0) continue;
+        const n = Math.min(cabe, falta);
+        partes.push({ lote: x.lote, vence: x.vence ?? '', cantidad: n, unidadesDelLote: Number(x.unidades) });
+        falta -= n;
+        if (falta === 0) break;
+    }
+    return falta === 0 && partes.length > 1 ? partes : null;
+}
+
 /** El tope de la línea en SU presentación, o `null` si no se sabe. */
 export function topeDeLinea(l) {
     const disponibles = unidadesDisponibles(l);

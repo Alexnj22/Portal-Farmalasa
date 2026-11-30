@@ -21,7 +21,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario, corregirLotesDeCaja } from '@nucleo/data/inventoryMovements';
-import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, solicitudDeAjuste } from '@nucleo/utils/ajusteInventario';
+import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, repartirEnLotes, solicitudDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
 import { venceNormal } from '@nucleo/utils/cobroDeAplicacion';
 import LoteDeLaCaja, { LOTE_DE_CAJA_VACIO } from '../../componentes/LoteDeLaCaja';
@@ -179,6 +179,23 @@ export default function Ajuste() {
     llevaLote: llevaControlDeLote(borrador, { esCarga, lotes: lotesBorrador }), esCarga, esPerecedero: perecederos.has(borrador.erp_product_id),
   });
   const loteRepetido = !!borrador && lineas.some((l) => l.erp_product_id === borrador.erp_product_id && String(l.lote).trim() === String(borrador.lote).trim());
+
+  // El lote elegido no alcanza: se propone el reparto y se confirma con un
+  // toque (portal: `WidgetInventoryMovement` › `reparto`, 2026-11-30).
+  const reparto = !esCarga && borrador && !loteRepetido && faltaBorrador.includes('sin existencia')
+    ? repartirEnLotes(borrador, opcionesLote, {
+      yaUsados: lineas.filter((l) => l.erp_product_id === borrador.erp_product_id).map((l) => `${l.lote}|${l.vence ?? ''}`),
+    })
+    : null;
+  const repartir = () => {
+    if (!reparto) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setLineas((l) => [...l, ...reparto.map((p) => ({
+      id: `l${++contador}`, ...borrador, lote: p.lote, vence: p.vence, cantidad: String(p.cantidad),
+      unidadesDelLote: p.unidadesDelLote, otroLote: null,
+    }))]);
+    setBorrador(null); setTexto('');
+  };
 
   const agregar = () => {
     if (faltaBorrador.length || loteRepetido) return;
@@ -377,6 +394,15 @@ export default function Ajuste() {
                 <Aviso tono="cuidado" texto={`Falta: ${faltaBorrador.map((f) => FALTA[f] ?? f).join(', ')}.`} />
               ) : null}
               {loteRepetido ? <Aviso tono="cuidado" texto="Ese producto con ese lote ya está en la lista." /> : null}
+              {reparto ? (
+                <View style={{ gap: 8 }}>
+                  <Aviso tono="info" texto={`Ese lote no alcanza. Se puede repartir así:\n${reparto.map((p) => `${p.cantidad} ${borrador.tipo} · ${p.lote}${p.vence ? ` · ${fechaNumerica(p.vence, { anio: 'corto' })}` : ''}`).join('\n')}`} />
+                  <Pressable onPress={repartir} accessibilityRole="button"
+                    style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                    <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '700' }}>Repartir en otros lotes</Text>
+                  </Pressable>
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}><BotonGrande texto="Cancelar" color={colorSistema.texto2} borde onPress={() => setBorrador(null)} /></View>
                 <View style={{ flex: 1 }}><BotonGrande texto="Agregar" color={MARCA.verde} deshabilitado={!!faltaBorrador.length || loteRepetido} onPress={agregar} /></View>

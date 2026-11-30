@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { solicitudDeMinMax, mensajeDeMinMax } from '@nucleo/utils/minmaxSolicitud';
-import { problemasDeLinea, llevaControlDeLote, causaObligatoria, solicitudDeAjuste, OPERACIONES_AJUSTE, unidadesEnSala, topeDeLinea } from '@nucleo/utils/ajusteInventario';
+import { problemasDeLinea, llevaControlDeLote, causaObligatoria, solicitudDeAjuste, OPERACIONES_AJUSTE, unidadesEnSala, topeDeLinea, repartirEnLotes } from '@nucleo/utils/ajusteInventario';
 
 describe('ajusteInventario', () => {
     it('una carga sin saber si lleva lote EXIGE el lote (AVAMYS)', () => {
@@ -72,6 +72,33 @@ describe('la existencia de un descargo se cuenta en unidades', () => {
         expect(problemasDeLinea({ ...l, cantidad: 1 }, { llevaLote: true, esCarga: false })).toEqual([]);
         // Sin lote elegido, vuelve al tope de la sala.
         expect(topeDeLinea({ ...l, lote: '' })).toBe(3);
+    });
+    describe('repartirEnLotes', () => {
+        const lotes = [
+            { lote: '45130A', vence: '2027-11-01', unidades: 1 },
+            { lote: '65140A', vence: '2029-01-01', unidades: 1 },
+            { lote: '55137A', vence: '2028-07-01', unidades: 1 },
+            { lote: 'GENERICO', vence: null, sinAsignar: true, unidades: 5 },
+        ];
+        const l = { cantidad: '3', factor: 1, lote: '55137A', vence: '2028-07-01' };
+        it('primero el elegido, después del que vence antes', () => {
+            expect(repartirEnLotes(l, lotes).map(p => [p.lote, p.cantidad]))
+                .toEqual([['55137A', 1], ['45130A', 1], ['65140A', 1]]);
+        });
+        it('si los lotes no alcanzan, no propone (lo sin lote no cuenta)', () => {
+            expect(repartirEnLotes({ ...l, cantidad: 4 }, lotes)).toBeNull();
+        });
+        it('si el elegido alcanza, no hay reparto', () => {
+            expect(repartirEnLotes({ ...l, cantidad: 1 }, lotes)).toBeNull();
+        });
+        it('no repite un lote que ya va en la solicitud', () => {
+            expect(repartirEnLotes({ ...l, cantidad: 2 }, lotes, { yaUsados: ['45130A|2027-11-01'] }).map(p => p.lote))
+                .toEqual(['55137A', '65140A']);
+        });
+        it('en cajas cuenta cajas enteras por lote', () => {
+            const cajas = [{ lote: 'A', vence: '2027-01-01', unidades: 45 }, { lote: 'B', vence: '2028-01-01', unidades: 30 }];
+            expect(repartirEnLotes({ cantidad: 2, factor: 30, lote: 'A', vence: '2027-01-01' }, cajas).map(p => p.cantidad)).toEqual([1, 1]);
+        });
     });
     it('la solicitud anota las unidades', () => {
         const op = OPERACIONES_AJUSTE.find(o => o.movimiento !== 'CARGA');

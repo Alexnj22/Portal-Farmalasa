@@ -120,7 +120,7 @@ export default function LoteReal({ conteoId, item, hermanos = [], recuento = fal
             <BotonGrande texto="Otro lote" borde onPress={() => setLotes((p) => [...p, loteVacio()])} />
             {sinLote ? (
               <Seccion titulo={`Sin lote impreso (${unidad.nombre})`}>
-                <Campo multiline={false} keyboardType="number-pad" value={sinLoteValor} onChangeText={(v) => setSinLoteEscrito(v.replace(/[^\d]/g, ''))}
+                <Campo multiline={false} keyboardType="number-pad" placeholder="0" value={sinLoteValor} onChangeText={(v) => setSinLoteEscrito(v.replace(/[^\d]/g, ''))}
                   style={{ fontSize: 20, fontWeight: '700' }} />
               </Seccion>
             ) : null}

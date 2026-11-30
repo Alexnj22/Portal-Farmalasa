@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1610.1 — Conteo: «Sin lote impreso» vacío cuenta como 0
+
+- Al anotar lotes sobre una fila «Sin lote» (portal y app), el campo **Sin lote impreso** ya no es obligatorio: vacío cuenta como 0. Antes no dejaba confirmar hasta escribir el 0.
+- Gemelo: conteo_inventario — el mismo cambio en `LoteRealDelRenglon.jsx` y `apps/mobile/componentes/conteos/LoteReal.js`.
+
 ## v2.1610.0 — Traslados: la caja trae otro lote, se corrige al enviar
 
 Pedido del usuario (Salud 2, ANARA X 50 SOBRES): «si no tengo el lote que me

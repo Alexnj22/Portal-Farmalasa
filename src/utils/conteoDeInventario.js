@@ -406,8 +406,12 @@ export function planDeLotesReales({ item, lotes = [], sinLote = 0, hermanos = []
     const claveOriginal = claveDeLote(item?.lote, item?.fecha_vencimiento || null);
     let enOriginal = 0;
     if (original) {
-        const resto = entero(sinLote);
-        if (resto == null) return { error: 'Escribe cuántas no traen lote impreso (0 si ninguna).', campo: 'sinLote' };
+        // Vacío = 0 (2026-11-30, pedido del usuario: obligar a escribir el 0
+        // estorbaba en web y app). Es la misma regla del recuento, que cierra
+        // como 0 lo que queda vacío. Lo que sí se rechaza es un número inválido.
+        const vacio = sinLote === '' || sinLote === null || sinLote === undefined;
+        const resto = vacio ? 0 : entero(sinLote);
+        if (resto == null) return { error: 'Escribe cuántas no traen lote impreso (0 o más).', campo: 'sinLote' };
         enOriginal = resto;
     }
     const vistos = new Set();

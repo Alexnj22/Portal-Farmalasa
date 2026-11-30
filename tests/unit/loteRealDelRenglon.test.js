@@ -24,7 +24,9 @@ describe('planDeLotesReales', () => {
     });
     it('lo que de verdad no trae lote queda en el renglón original', () => {
         expect(planDeLotesReales({ item: sinLote, sinLote: '1', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).original).toBe(1);
-        expect(planDeLotesReales({ item: sinLote, sinLote: '', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).error).toMatch(/no traen lote/);
+        // Vacío = 0 (2026-11-30).
+        expect(planDeLotesReales({ item: sinLote, sinLote: '', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).original).toBe(0);
+        expect(planDeLotesReales({ item: sinLote, sinLote: '-1', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).error).toMatch(/no traen lote/);
     });
     it('un lote repetido es un error, no dos renglones', () => {
         expect(planDeLotesReales({ item: sinLote, regla: regulado,
@@ -67,7 +69,7 @@ describe('rotuloDeAjuste en lo contado', () => {
 
 describe('planDeLotesReales · el campo que falta (2026-11-14)', () => {
     it('cada error dice en qué campo se arregla', () => {
-        expect(planDeLotesReales({ item: sinLote, sinLote: '', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).campo).toBe('sinLote');
+        expect(planDeLotesReales({ item: sinLote, sinLote: '2.5', lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 4 }], regla: regulado }).campo).toBe('sinLote');
         expect(planDeLotesReales({ item: sinLote, lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: 1 }, { lote: '', vence: '2028-01-01', cantidad: 1 }], regla: regulado }).campo).toBe('lote-1');
         expect(planDeLotesReales({ item: sinLote, lotes: [{ lote: 'A1', vence: null, cantidad: 5 }], regla: regulado }).campo).toBe('vence-0');
         expect(planDeLotesReales({ item: sinLote, lotes: [{ lote: 'A1', vence: '2028-01-01', cantidad: '' }], regla: regulado }).campo).toBe('cantidad-0');

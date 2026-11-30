@@ -159,7 +159,7 @@ export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = []
                 <Button variant="secondary" size="sm" icon={Plus} onClick={() => setLotes((prev) => [...prev, loteVacio()])}>Otro lote</Button>
                 {sinLote && (
                     <Campo label={`Sin lote impreso (${unidad.nombre})`}>
-                        <PortalInput name="sinLote" aria-label="Sin lote impreso" type="number" inputMode="numeric" min="0"
+                        <PortalInput name="sinLote" aria-label="Sin lote impreso" type="number" inputMode="numeric" min="0" placeholder="0"
                             value={sinLoteValor} onChange={(e) => setSinLoteEscrito(e.target.value)} inputClassName="text-body-xl tabular-nums" />
                     </Campo>
                 )}

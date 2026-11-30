@@ -391,27 +391,45 @@ export async function aplicarAjusteDeConteo(
     }
   }
 
-  // ── 1. Cargas ──────────────────────────────────────────────────────────
-  if (plan.cargas.length) {
-    const base = await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true });
-    if (!base) {
-      for (const c of plan.cargas) marcar(c.is, { error: `${nombre} no tiene presentación de una unidad: no se puede cargar.` });
-    } else {
-      const validas: typeof plan.cargas = [];
-      for (const c of plan.cargas) {
-        if (f.regulado) {
-          const existe = f.lotes.some((x) => norm(x.numero) === c.lote && dia(x.vence) === c.vence);
-          if (!existe) {
-            const v = validarLoteEscrito(c.lote, c.vence, { aceptarVencido: Boolean(m.is_vencidos) });
-            if (!v.ok) { marcar(c.is, { error: v.error }); continue; }
-            let choca: string | null = null;
-            try { choca = await fechaRegistradaQueChoca(sb, m.erp_product_id, v.lote, v.vence); }
-            catch (e) { marcar(c.is, { error: (e as Error).message }); continue; }
-            if (choca) { marcar(c.is, { error: `El lote ${c.lote} ya está registrado con vencimiento ${choca}.` }); continue; }
-          }
-        }
-        validas.push(c);
+  // ── 0. Nada a medias (2026-11-30) ──────────────────────────────────────
+  // Si una carga no puede entrar (vencimiento pasado, lote ya registrado con
+  // otra fecha, sin presentación de una unidad) o el plan rechazó una línea,
+  // el producto NO se toca: antes la carga se saltaba y el descargo igual
+  // salía, y el producto perdía esas unidades (21 productos del conteo total
+  // de Bodega, p. ej. TORASEMIDA con vence 24/11/2026).
+  const base = plan.cargas.length ? await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true }) : null;
+  const trabas: string[] = plan.rechazos.map((r) => r.error);
+  if (plan.cargas.length && !base) {
+    const e = `${nombre} no tiene presentación de una unidad: no se puede cargar.`;
+    for (const c of plan.cargas) marcar(c.is, { error: e });
+    trabas.push(e);
+  }
+  if (base && f.regulado) {
+    for (const c of plan.cargas) {
+      const existe = f.lotes.some((x) => norm(x.numero) === c.lote && dia(x.vence) === c.vence);
+      if (existe) continue;
+      const v = validarLoteEscrito(c.lote, c.vence, { aceptarVencido: Boolean(m.is_vencidos) });
+      let e: string | null = v.ok ? null : v.error;
+      if (v.ok) {
+        try {
+          const choca = await fechaRegistradaQueChoca(sb, m.erp_product_id, v.lote, v.vence);
+          if (choca) e = `El lote ${c.lote} ya está registrado con vencimiento ${choca}.`;
+        } catch (err) { e = (err as Error).message; }
       }
+      if (e) { marcar(c.is, { error: e }); trabas.push(e); }
+    }
+  }
+  if (trabas.length) {
+    for (const l of lineas) if (Number(l.unidades) && !l.hecho && !l.error) l.error = "No se movió nada de este producto: primero corrige lo marcado.";
+    return { estado: "ERROR", lineas, resultado: { ...resultado, sin_mover: true },
+      error: `No se movió nada de ${nombre}: ${[...new Set(trabas)].join(" · ")}` };
+  }
+
+  // ── 1. Cargas ──────────────────────────────────────────────────────────
+  let cargasCompletas = true;
+  if (plan.cargas.length && base) {
+    {
+      const validas = plan.cargas;
       if (validas.length) {
         const previo = (c: { lote: string; vence: string }, fila: Fila) => f.regulado
           ? fila.lotes.filter((x) => norm(x.numero) === c.lote && dia(x.vence) === c.vence)
@@ -445,6 +463,7 @@ export async function aplicarAjusteDeConteo(
           }
           marcar(c.is, { error: `El sistema no aceptó la carga: ${resp.msg || "sin detalle"}` });
         });
+        cargasCompletas = validas.every((c) => lineas[c.is[0]]?.hecho);
         resultado.carga = { msg: resp.msg, renglones: validas.length };
       }
     }
@@ -452,7 +471,12 @@ export async function aplicarAjusteDeConteo(
 
   // ── 2. Descargos, de a un lote ─────────────────────────────────────────
   const descargos: unknown[] = [];
-  for (const d of plan.descargos) {
+  // Si una carga no entró completa, no se descarga: mejor que sobre (y quede
+  // marcado) a que falte.
+  if (!cargasCompletas) {
+    for (const d of plan.descargos) marcar(d.is, { error: "No se descargó: una carga de este producto no entró completa. Revisa y reintenta." });
+  }
+  for (const d of cargasCompletas ? plan.descargos : []) {
     const r = await descartarUnaLinea({
       erpSucursal: m.erp_sucursal_id, erpUbicacion: ubic,
       linea: { erp_product_id: m.erp_product_id, presentacion_tipo: "", factor: 1, cantidad: d.unidades,

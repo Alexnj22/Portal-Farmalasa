@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1611.3 — Conteo: si una carga no puede entrar, el producto no se toca
+
+- Al aplicar un conteo que ajusta la caja, antes de mover nada se revisa que todas las cargas del producto puedan entrar (vencimiento futuro, lote no registrado con otra fecha, presentación de una unidad). Si una no puede, o el plan rechazó una línea, el producto no se toca y queda marcado para corregir. Antes la carga se saltaba y el descargo igual salía: el producto perdía esas unidades. En el conteo total de Bodega eran 21 productos (p. ej. TORASEMIDA con vence 24/11/2026).
+- Si una carga no entra completa en el sistema, ya no se hacen los descargos de ese producto.
+- Función `aplicar-conteo-caja` desplegada (v13).
+- Novedades: no — corrige cómo se aplica el ajuste en la caja, no cambia ninguna pantalla.
+- Gemelo: conteo_inventario — sólo la función que aplica el ajuste, no toca pantallas.
+
+## v2.1611.2 — Promociones: el 2x1 sólo se vigila en la caja, no en la pastilla suelta
+
+- El control de ventas de un 2x1 mira sólo la presentación más grande del producto (la caja). La pastilla suelta no tiene promoción y ya no genera aviso (Tramafen tab a $0.50 se marcaba contra $0.58). Pedido del usuario.
+- Migración `20261130172644_promocion_2x1_solo_la_caja` (`promocion_control_hallazgos`). Se borraron los 2 avisos de pastilla suelta del 29-nov (Salud 1).
+
 ## v2.1611.1 — Conteo con lote: lo que salió después del conteo se descuenta de lo que vence primero
 
 - Al aplicar un conteo que ajusta la caja, en un producto con lote se lee primero cuánto tiene hoy cada lote. De cada lote sale sólo lo que tiene; lo que ya había salido después del conteo se resta de lo que se iba a cargar, empezando por lo que vence primero. Si salió más de lo que se puede cubrir, el producto no se toca y pide recuento.

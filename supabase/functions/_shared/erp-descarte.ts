@@ -118,6 +118,20 @@ export function lotesDelDescargo(
   return { renglones, faltan: resto };
 }
 
+/**
+ * Las presentaciones más chicas que `unidad` con las que se arman justo
+ * `enUnidades`, de la más grande a la más chica. El factor sale de la
+ * etiqueta «TIPO (N)»; quien la usa lo vuelve a comprobar con el sistema.
+ */
+export function presentacionesMenores<T extends { etiqueta: string }>(
+  presentaciones: T[], unidad: number, enUnidades: number,
+): (T & { f: number })[] {
+  return presentaciones
+    .map((p) => ({ ...p, f: Number(p.etiqueta.match(/\((\d+)\)\s*$/)?.[1] ?? 0) }))
+    .filter((p) => p.f >= 1 && p.f < unidad && enUnidades % p.f === 0)
+    .sort((a, b) => b.f - a.f);
+}
+
 export type ResultadoDescarte =
   | { ok: true; aplicado: Record<string, unknown> }
   | { ok: false; codigo: string; error: string };
@@ -128,6 +142,8 @@ export async function descartarUnaLinea(opc: {
   linea: LineaDescarte;
   concepto: string;
   iden?: string;                 // el tipo de descargo del sistema
+  /** Hace todas las lecturas y comprobaciones y NO envía (ver abajo). */
+  soloRevisar?: boolean;
 }): Promise<ResultadoDescarte> {
   const { erpSucursal, erpUbicacion, linea: l, concepto } = opc;
   const iden = opc.iden ?? "DESCARTE";
@@ -221,22 +237,33 @@ export async function descartarUnaLinea(opc: {
   if (regulado) {
     let r = lotesDelDescargo(lotes, cantidad, Number(unidad), l.lote, l.lote ? l.vence : null);
     if (r.faltan > 0 && Number(unidad) > 1) {
-      const base = presentaciones.find((p) => p.etiqueta.endsWith("(1)"));
-      const enU = lotesDelDescargo(lotes, enUnidades, 1, l.lote, l.lote ? l.vence : null);
-      if (base && enU.faltan === 0) {
+      // Una presentación MÁS CHICA que arme lo mismo (2026-11-30). Hasta ese
+      // día sólo se probaba la de una unidad, y un producto sin ella —DOLO
+      // ULTRAESTRÉS: SOBRE (4) y CAJA (80)— con la caja partida en dos
+      // registros GENERICO (12 + 68) no se podía descargar aunque alcanzara:
+      // 3 + 17 sobres eran justo la caja. Ese rechazo, en medio de una
+      // asignación de lote, dejó 80 unidades de más en Bodega.
+      // De la más grande a la más chica: menos renglones, menos paquetes
+      // abiertos. El factor de la etiqueta sólo elige candidatas; el que manda
+      // es el de `getpresentacion`.
+      const candidatas = presentacionesMenores(presentaciones, Number(unidad), enUnidades);
+      for (const p of candidatas) {
+        const enP = lotesDelDescargo(lotes, enUnidades / p.f, p.f, l.lote, l.lote ? l.vence : null);
+        if (enP.faltan > 0) continue;
         try {
           const jb = JSON.parse(await pedir(cookie, DESCARGO, new URLSearchParams({
-            process: "getpresentacion", id_presentacion: base.id,
+            process: "getpresentacion", id_presentacion: p.id,
           }), { extra: { Referer: DESCARGO } }));
-          if (Number(jb?.unidad) !== 1) throw new Error("factor");
-          costo = String(jb.costo); precio = String(jb.precio); unidad = "1";
+          if (Number(jb?.unidad) !== p.f) continue;
+          costo = String(jb.costo); precio = String(jb.precio); unidad = String(p.f);
         } catch {
-          return { ok: false, codigo: "PRESENTACION_ILEGIBLE", error: `No se pudo leer la presentación de una unidad de ${nombre}.` };
+          return { ok: false, codigo: "PRESENTACION_ILEGIBLE", error: `No se pudo leer la presentación ${p.etiqueta} de ${nombre}.` };
         }
-        avisos.push(`ningún lote completaba ${l.presentacion_tipo} (${l.factor}): salió en ${enUnidades} unidades`);
-        presId = base.id;
-        cantidad = enUnidades;
-        r = enU;
+        avisos.push(`ningún lote completaba ${l.presentacion_tipo} (${l.factor}): salió en ${enUnidades / p.f} de ${p.etiqueta}`);
+        presId = p.id;
+        cantidad = enUnidades / p.f;
+        r = enP;
+        break;
       }
     }
     if (r.faltan > 0) {
@@ -246,6 +273,12 @@ export async function descartarUnaLinea(opc: {
     }
     renglones = r.renglones;
   }
+
+  // Sólo revisar: todo lo de arriba es lectura. Quien va a escribir ANTES
+  // otra cosa que depende de este descargo —la carga de una asignación de
+  // lote— pregunta primero si va a poder, para no dejar nada a medias.
+  if (opc.soloRevisar)
+    return { ok: true, aplicado: { revisado: true, id_presentacion_erp: presId, cantidad, unidad, avisos } };
 
   const datos = renglones.map((r) =>
     [l.erp_product_id, costo, precio, r.cantidad, unidad, "", presId, r.idLote].join("|")).join("#") + "#";

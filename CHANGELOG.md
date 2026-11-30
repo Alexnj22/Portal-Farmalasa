@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.5 — Asignar lote: la caja partida en sin lote ya no deja existencia de más
+
+- 13-nov, traslado Bodega → Salud 2 de DOLO ULTRAESTRÉS: lo sin lote (GENERICO) estaba en dos registros (12 + 68 unidades) y el producto no tiene presentación de una unidad, sólo SOBRE (4) y CAJA (80). La carga al lote 1593141 entró, el descargo de GENERICO se rechazó («ya no tiene la presentación (1)») y deshacer falló igual: 80 unidades de más en Bodega (las corrige el conteo, decisión del usuario).
+- `descartarUnaLinea`: si ningún registro completa la presentación, prueba las más chicas que arman justo esa cantidad (`presentacionesMenores`, de mayor a menor), no sólo la de una unidad. El caso sale en 3 + 17 sobres.
+- `descartarUnaLinea({ soloRevisar })` hace todas las lecturas sin enviar, y `asignarLoteAGenerico` lo pregunta ANTES de la carga: si el descargo no va a poder salir, no se escribe nada. Se quitó el camino por trozos de una unidad (`trozosDeGenerico`), que asumía esa presentación.
+- Afecta al descarte en todas las funciones que lo usan (traslados, conteos, devoluciones, premios, compras); redesplegadas.
+
 ## v2.1615.4 — Un descarte no puede pedir más de lo que tiene el lote elegido
 
 - Salud 3 pidió descartar 3 cajas de PROSTAMOL del lote 55137A, que tenía 1. El formulario la dejó pasar porque comparaba contra la existencia de la sucursal (3, una caja por lote), y la solicitud se trabó recién al aprobarla («El lote 55137A … tiene 1 unidades, y se pidieron 3»).

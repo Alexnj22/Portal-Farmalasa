@@ -22,7 +22,9 @@
 //      ese número y fecha, se SUMA a él — verificado el 2026-08-06).
 //   2. DESCARGO de los mismos N paquetes del lote GENERICO
 //      (`descargo_inventario.php`, por `descartarUnaLinea`).
-// El total de la sala no cambia y ningún otro lote se toca.
+// El total de la sala no cambia y ningún otro lote se toca. Antes de los dos,
+// el descargo se REVISA sin enviar (paso 0): lo que no va a poder salir de
+// GENERICO no se carga.
 //
 // El ORDEN es a propósito: si algo se corta en el medio, es mejor que sobre
 // mercadería (una carga sin su descargo) que que falte. Y si el descargo falla
@@ -110,22 +112,6 @@ export type ResultadoAsignacion =
     descuadre?: string;
   };
 
-/**
- * Los trozos en que sale `total` de varios renglones GENERICO: del mayor al
- * menor, cada uno hasta lo que tiene ese renglón. Puro, para poder anclarlo.
- */
-export function trozosDeGenerico(stocks: number[], total: number): number[] {
-  let resto = Math.max(0, Number(total) || 0);
-  const trozos: number[] = [];
-  for (const s of [...stocks].map(Number).filter((n) => n > 0).sort((a, b) => b - a)) {
-    if (resto <= 0) break;
-    const t = Math.min(s, resto);
-    trozos.push(t);
-    resto -= t;
-  }
-  return resto > 0 ? [] : trozos;
-}
-
 export async function asignarLoteAGenerico(opc: {
   /** Sesión YA abierta en la sucursal de origen. */
   cookie: string;
@@ -158,21 +144,13 @@ export async function asignarLoteAGenerico(opc: {
   // número y fecha (la carga se le suma), así que lo que se compara es su
   // stock, no su aparición.
   const antes = await traerFila(o.cookie, o.erpProductId, o.erpUbicacion);
-  // Si UN renglón GENERICO alcanza, el descargo sale de él en la presentación
-  // del traslado, como siempre. Si no, pero la SUMA sí (2026-11-05: FOLIMEN
-  // 5 mg en Bodega, una caja partida en dos GENERICO de 2 blísteres), sale en
-  // trozos por unidad base, uno por renglón (`trozosDeGenerico`).
   const genericos = antes.lotes.filter((x) => esLoteGenerico(x.numero));
-  const mayor = Math.max(0, ...genericos.map((x) => x.stock));
   const suma = genericos.reduce((n, x) => n + Number(x.stock || 0), 0);
   if (suma < enUnidades)
     return {
       ok: false, codigo: "GENERICO_NO_ALCANZA",
       error: `${nombre}: sin lote asignado hay ${suma} unidades y salen ${enUnidades}.`,
     };
-  const trozos = mayor >= enUnidades ? null : trozosDeGenerico(genericos.map((x) => x.stock), enUnidades);
-  if (trozos && !trozos.length)
-    return { ok: false, codigo: "GENERICO_NO_ALCANZA", error: `${nombre}: no se pudo repartir lo sin lote asignado.` };
   // El mismo número con otra fecha, en ESTA sala, según el sistema mismo.
   const otraFecha = antes.lotes.find((x) =>
     norm(x.numero) === norm(o.lote) && dia(x.vence) !== o.vence);
@@ -182,6 +160,27 @@ export async function asignarLoteAGenerico(opc: {
       error: `${nombre}: el lote ${o.lote} ya está registrado con vencimiento ${dia(otraFecha.vence)}. Revisa la caja.`,
     };
   const previo = delLote(antes.lotes)?.stock ?? 0;
+
+  // ── 0. ¿El descargo de GENERICO va a poder salir? ───────────────────────
+  // ANTES de cargar nada (2026-11-30). La caja de DOLO ULTRAESTRÉS en Bodega
+  // estaba partida en dos GENERICO (12 + 68): la carga entró, el descargo se
+  // rechazó por la presentación y deshacer falló por lo mismo — 80 unidades de
+  // más en el lote nuevo, y GENERICO intacto. El descargo arma la caja con
+  // varios registros y, si ninguno completa la presentación, con una más chica
+  // (`descartarUnaLinea`); lo que esa revisión no logra, no se intenta.
+  const linea = {
+    erp_product_id: o.erpProductId, presentacion_tipo: o.presentacionTipo,
+    factor: Number(o.factor), cantidad: Number(o.paquetes), descripcion: o.descripcion,
+  };
+  const revision = await descartarUnaLinea({
+    erpSucursal: o.erpSucursal, erpUbicacion: o.erpUbicacion,
+    linea: { ...linea, lote: "GENERICO" }, concepto, iden: "DESCARTE", soloRevisar: true,
+  });
+  if (!revision.ok)
+    return {
+      ok: false, codigo: "GENERICO_NO_SE_PUEDE_DESCARGAR",
+      error: `${nombre}: no se puede sacar de lo sin lote asignado (${revision.error}). No se cambió nada.`,
+    };
 
   // ── 1. La carga, con el lote de la caja ─────────────────────────────────
   const vence = o.vence;
@@ -217,51 +216,8 @@ export async function asignarLoteAGenerico(opc: {
   }
 
   // ── 2. El descargo de GENERICO, por lo mismo ────────────────────────────
-  const linea = {
-    erp_product_id: o.erpProductId, presentacion_tipo: o.presentacionTipo,
-    factor: Number(o.factor), cantidad: Number(o.paquetes), descripcion: o.descripcion,
-  };
-  if (trozos) {
-    // Por unidad base (presentación de factor 1), un trozo por renglón: el
-    // descargo elige el GENERICO que alcanza, y con los trozos del tamaño de
-    // cada renglón —del mayor al menor— siempre hay uno.
-    let salieron = 0;
-    for (const t of trozos) {
-      const d = await descartarUnaLinea({
-        erpSucursal: o.erpSucursal, erpUbicacion: o.erpUbicacion,
-        linea: { erp_product_id: o.erpProductId, presentacion_tipo: "", factor: 1, cantidad: t,
-                 descripcion: o.descripcion, lote: "GENERICO" },
-        concepto, iden: "DESCARTE",
-      });
-      if (d.ok) { salieron += t; continue; }
-      if (d.codigo === "INCIERTO")
-        return {
-          ok: false, codigo: "DESCARGO_INCIERTO", error: `${nombre}: ${d.error}`,
-          descuadre: `Se cargaron ${enUnidades} unidades al lote ${o.lote} de ${nombre}; de GENERICO salieron `
-            + `${salieron} seguro y ${t} no se sabe. Revisar el kardex antes de volver a intentar.`,
-        };
-      // Rechazo claro: se saca del lote nuevo lo que NO salió de GENERICO.
-      const falta = enUnidades - salieron;
-      const des = await descartarUnaLinea({
-        erpSucursal: o.erpSucursal, erpUbicacion: o.erpUbicacion,
-        linea: { erp_product_id: o.erpProductId, presentacion_tipo: "", factor: 1, cantidad: falta,
-                 descripcion: o.descripcion, lote: o.lote },
-        concepto: conceptoDe([`DESHACE ASIGNACION LOTE ${o.lote}`, o.referencia]), iden: "DESCARTE",
-      });
-      if (des.ok && salieron === 0)
-        return { ok: false, codigo: "DESCARGO_RECHAZADO", error: `${nombre}: ${d.error} (no se cambió nada).` };
-      return {
-        ok: false, codigo: "DESCARGO_RECHAZADO", error: `${nombre}: ${d.error}`,
-        descuadre: des.ok
-          ? `De GENERICO salieron ${salieron} de ${enUnidades} unidades de ${nombre}: esas ${salieron} quedaron `
-            + `en el lote ${o.lote} (vence ${o.vence}) y lo demás se deshizo. Revisar si se quiere así.`
-          : `Quedaron ${falta} unidades DE MÁS en el lote ${o.lote} (vence ${o.vence}) de ${nombre}: `
-            + `no salieron de GENERICO y deshacerlas falló (${des.error}).`,
-      };
-    }
-    return { ok: true, idLote: nuevo!.id, lote: o.lote, vence: o.vence, paquetes: o.paquetes, concepto };
-  }
-
+  // Uno solo: arma la presentación con los registros GENERICO que haga falta
+  // (o con una más chica), igual que en la revisión del paso 0.
   const desc = await descartarUnaLinea({
     erpSucursal: o.erpSucursal, erpUbicacion: o.erpUbicacion,
     linea: { ...linea, lote: "GENERICO" }, concepto, iden: "DESCARTE",

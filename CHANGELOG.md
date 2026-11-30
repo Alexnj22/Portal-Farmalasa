@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1609.1 — conteo: un lote agregado a mano toma la existencia de su vencimiento
+
+- En el recuento, un lote agregado a mano dos veces con distinto vencimiento ya no toma la existencia del sistema en las dos filas: cada fila toma la de su vencimiento, y lo que está en otra fecha va a una sola fila. NUTRILON 1 Premium en Bodega mostraba 10 en sistema contra 6 reales, y al aprobar habría descargado 4 latas de más. Corregido también ese renglón del conteo (migración `20261130153852`).
+- Novedades: no — corrección interna del cálculo, no cambia cómo se usa la pantalla.
+- Gemelo: conteo_inventario — sólo base de datos, no toca pantallas.
+
 ## v2.1609.0 — Consultas: informe de los pedidos de varios productos
 
 - **Conteo de inventario → Consultas** tiene la sección **«Pedidos de varios productos»**: cada pedido con cuántos productos lleva, quién lo pidió, si es urgente y su avance. **Ver informe** abre, por producto, lo que falta o sobra en Bodega, lo que contó cada sucursal, qué parece haber pasado (cruce, no salió de Bodega, diferencia de Bodega o revisar) y los ajustes de inventario desde el conteo de origen, con si ya se aplicaron. Filtro arriba: Todos · Cruce o no salió · De Bodega · Revisar · Falta contar.

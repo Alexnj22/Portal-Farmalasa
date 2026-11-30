@@ -43,7 +43,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, fechaTexto } from '@nucleo/utils/fecha';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
-import { fetchPuntosCliente, ajustarPuntos, fetchPromocionesDePuntos, regalarPromocionDePuntos, fetchUnionesDeCuenta, fetchObservacionDeCliente, cerrarObservacion, fetchTipoDePersona, guardarTipoDePersona } from '@nucleo/data/puntos';
+import { fetchPuntosCliente, ajustarPuntos, fetchUnionesDeCuenta, fetchObservacionDeCliente, cerrarObservacion, fetchTipoDePersona, guardarTipoDePersona } from '@nucleo/data/puntos';
 import { claveDeMovimiento, detalleDeMovimiento, montoDeVenta, rotuloDeMovimiento, valeTexto, MOTIVOS_DE_AJUSTE_PUNTOS } from '@nucleo/utils/puntosTexto';
 import { FILTROS_DE_MOVIMIENTO, mesesDeCuenta, movimientoPasaFiltro, repartoDeCuenta } from '@nucleo/utils/puntosCuenta';
 import CodigoDeAcceso from './CodigoDeAcceso';
@@ -134,15 +134,6 @@ function Cuerpo({ customerId, puedeEditarFicha, puedeAjustar, enPortal, onEditar
     const hecho = () => { setAccion(null); setVersion((v) => v + 1); };
     // Si esta cuenta se unió a otra, o reunió otras (2026-10-15).
     const { fusionadaEn, recibidas } = useUnionesDeCuenta(customerId, version);
-    // Las promociones de puntos que se pueden dar hoy (2026-11-30). Sin
-    // permiso o sin promoción vigente, la lista viene vacía y no hay botón.
-    const [promociones, setPromociones] = useState([]);
-    useEffect(() => {
-        if (!puedeAjustar || !enPortal) { setPromociones([]); return undefined; }
-        let vivo = true;
-        fetchPromocionesDePuntos(customerId).then((r) => { if (vivo) setPromociones(r); });
-        return () => { vivo = false; };
-    }, [customerId, puedeAjustar, enPortal, version]);
 
     useEffect(() => {
         let vivo = true;
@@ -316,18 +307,6 @@ function Cuerpo({ customerId, puedeEditarFicha, puedeAjustar, enPortal, onEditar
                                         aria-pressed={accion === 'unir'} onClick={() => alternar('unir')}>
                                         Unir con otra cuenta
                                     </Button>
-                                    {promociones.map((p) => (p.recibido_el ? (
-                                        <span key={p.clave} className="inline-flex items-center gap-1.5 text-caption text-content-3 min-h-[var(--tap-min)]">
-                                            <Gift size={14} className="shrink-0" />
-                                            {`Ya recibió el ${p.nombre.toLowerCase()} (${fechaTexto(p.recibido_el, { day: 'numeric', month: 'short' })})`}
-                                        </span>
-                                    ) : (
-                                        <Button key={p.clave} size="sm" icon={Gift}
-                                            variant={accion === `regalo:${p.clave}` ? 'primary' : 'secondary'}
-                                            aria-pressed={accion === `regalo:${p.clave}`} onClick={() => alternar(`regalo:${p.clave}`)}>
-                                            {`Regalar ${pts(p.puntos)} puntos`}
-                                        </Button>
-                                    )))}
                                 </div>
                             ) : (
                                 <p className="md:col-span-2 text-caption text-content-3 flex items-center gap-2 pt-4 border-t border-divider">
@@ -342,11 +321,6 @@ function Cuerpo({ customerId, puedeEditarFicha, puedeAjustar, enPortal, onEditar
                                 saldo={Number(cuenta?.saldo) || 0}
                                 onCerrar={() => setAccion(null)} onHecho={hecho} />
                         )}
-                        {promociones.filter((p) => accion === `regalo:${p.clave}` && !p.recibido_el).map((p) => (
-                            <RegalarPromocion key={p.clave} customerId={cliente.id} nombre={cliente.nombre}
-                                promocion={p} saldo={Number(cuenta?.saldo) || 0}
-                                onCerrar={() => setAccion(null)} onHecho={hecho} />
-                        ))}
                         {accion === 'unir' && (
                             <UnirCuentas customerId={cliente.id} nombre={cliente.nombre}
                                 onCerrar={() => setAccion(null)} onHecho={hecho} />
@@ -585,49 +559,6 @@ function AjustarPuntos({ customerId, nombre, saldo, onCerrar, onHecho }) {
                         {sentido === 'dar' ? 'Dar puntos' : 'Quitar puntos'}
                     </Button>
                 </div>
-            </div>
-        </section>
-    );
-}
-
-/**
- * El regalo de una promoción de puntos (2026-11-30): una cantidad fija, una
- * vez por persona y con su propio vencimiento. La base decide si se puede
- * (`puntos_regalar_promocion`); acá sólo se confirma lo que va a pasar.
- */
-function RegalarPromocion({ customerId, nombre, promocion, saldo, onCerrar, onHecho }) {
-    const showToast = useToastStore((s) => s.showToast);
-    const [guardando, setGuardando] = useState(false);
-    const vence = fechaTexto(promocion.vence_el, { weekday: 'long', day: 'numeric', month: 'long' });
-
-    const regalar = async () => {
-        setGuardando(true);
-        try {
-            const r = await regalarPromocionDePuntos({ customerId, clave: promocion.clave }, { nombre });
-            showToast('Puntos regalados',
-                `Ahora tiene ${pts(r?.saldo)} puntos. Los ${pts(r?.puntos)} del regalo vencen el ${fechaTexto(r?.vence_el, { weekday: 'long', day: 'numeric', month: 'long' })}.`, 'success');
-            onHecho?.();
-        } catch (e) {
-            showToast('No se pudo regalar', mensajeAmigable(e), 'error');
-        } finally {
-            setGuardando(false);
-        }
-    };
-
-    return (
-        <section data-surface="card" className="p-4 md:p-5 flex flex-col gap-4 min-w-0">
-            <Titulo icono={Gift}>{promocion.nombre}</Titulo>
-            <p className="text-body text-content-2">
-                {`Se le darán ${pts(promocion.puntos)} puntos (${dolares(promocion.puntos)}). Quedará con ${pts(saldo + promocion.puntos)}.`}
-                {' '}
-                <span className="text-content-1 font-semibold">{`Puede usarlos hasta el ${vence}.`}</span>
-                {' Después vencen.'}
-            </p>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button variant="ghost" size="sm" onClick={onCerrar} disabled={guardando}>Cancelar</Button>
-                <Button variant="primary" size="sm" icon={Gift} onClick={regalar} disabled={guardando} loading={guardando}>
-                    Regalar puntos
-                </Button>
             </div>
         </section>
     );

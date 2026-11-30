@@ -249,30 +249,14 @@ export const ajustarPuntos = async ({ customerId, puntos, motivo, nota = null },
 };
 
 /**
- * Las promociones de puntos que se pueden dar HOY a este cliente (2026-11-30),
- * cada una con `vence_el` (si se diera ahora) y `recibido_el` (si ya la tiene,
- * en esta ficha o en otra con su DUI). Vacío si no hay ninguna o si quien
- * pregunta no tiene `puntos_ajustar`. No lanza: el botón sólo no aparece.
+ * El control de los cupones de regalo (2026-11-30): por promoción, su código,
+ * la ventana en que se puede canjear y cuántos se canjearon, con los puntos
+ * dados, usados, vencidos y vigentes. Los canjea el cliente en la app
+ * (`puntos_canjear_codigo`); aquí sólo se cuentan. Permiso `puntos`.
  */
-export const fetchPromocionesDePuntos = async (customerId) => {
-    try {
-        const r = await rpc('puntos_promociones_de', { p_customer_id: customerId });
-        return Array.isArray(r) ? r : [];
-    } catch (e) {
-        console.error('puntos_promociones_de:', e?.message ?? e);
-        return [];
-    }
-};
-
-/**
- * Dar el regalo de una promoción (`puntos_promocion`). La base decide todo:
- * que esté vigente hoy, una vez por persona, que la ficha pueda recibir puntos
- * y que nadie se lo dé a sí mismo. Devuelve `{ puntos, vence_el, saldo }`.
- */
-export const regalarPromocionDePuntos = async ({ customerId, clave, nota = null }, contexto = {}) => {
-    const r = await rpc('puntos_regalar_promocion', { p_customer_id: customerId, p_clave: clave, p_nota: nota?.trim() || null });
-    anotar('PUNTOS_REGALO_PROMOCION', customerId, { ...contexto, clave, puntos: r?.puntos, vence_el: r?.vence_el, saldo: r?.saldo });
-    return r;
+export const fetchCanjesDePromociones = async () => {
+    const r = await rpc('puntos_promocion_canjes');
+    return Array.isArray(r) ? r : [];
 };
 
 /**

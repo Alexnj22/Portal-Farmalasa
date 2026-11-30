@@ -57,6 +57,7 @@ import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Resumen, { COLOR_PUNTOS, COLOR_CANJEADO } from '../componentes/puntos/Resumen';
+import CuponesDeRegalo from '../componentes/puntos/CuponesDeRegalo';
 
 const COLOR = { danger: MARCA.rojo, warning: MARCA.ambar, get info() { return MARCA.azulClaro; } };
 
@@ -287,7 +288,7 @@ export default function Puntos() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={() => { setRecargando(true); setLlave((k) => k + 1); setTimeout(() => setRecargando(false), 600); }} />}>
         <FiltrosActivos grupos={grupos} />
         {!pestana ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto="Tu cargo no tiene acceso a Puntos." /></View>
-          : pestana === 'resumen' ? <Resumen key={llave} onIrA={(p) => { if (pestanas.some((x) => x.id === p)) setPestana(p); }} />
+          : pestana === 'resumen' ? (<><CuponesDeRegalo key={`c${llave}`} /><Resumen key={llave} onIrA={(p) => { if (pestanas.some((x) => x.id === p)) setPestana(p); }} /></>)
             : pestana === 'consulta' ? (<><EscanearTarjeta /><Consulta key={llave} busqueda={busqueda} orden={ordenCol} dir={ordenDir} masRef={masConsulta} /></>)
               : pestana === 'por_asignar' ? <PorAsignar key={llave} busqueda={busqueda} motivo={motivo} />
                 : pestana === 'niveles' ? <Niveles key={llave} puedeEditar={hasPermission('puntos_tab_niveles', 'can_edit')} />

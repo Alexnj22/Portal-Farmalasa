@@ -72,6 +72,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import AsignarCuentaModal from './puntos/AsignarCuentaModal';
 import ClientePuntosModal from './puntos/ClientePuntosModal';
 import TraspasosPendientes from './puntos/TraspasosPendientes';
+import CuponesDeRegalo from './puntos/CuponesDeRegalo';
 import EscanearCliente from './puntos/EscanearCliente';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -257,6 +258,7 @@ export default function PuntosView({ openModal }) {
                 {pestana === 'resumen' && (
                     <>
                         <AvisosDelPrograma resumen={resumen} cargando={cargando} />
+                        <CuponesDeRegalo version={version} />
                         <Resumen resumen={resumen} serie={serie} tablero={tablero} cargando={cargando}
                             irA={setPestana} veTarjetas={veTarjetas} onAbrirCliente={setClienteAbierto} />
                     </>

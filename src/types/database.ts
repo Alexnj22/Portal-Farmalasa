@@ -27316,30 +27316,39 @@ export type Database = {
       puntos_promocion: {
         Row: {
           clave: string
+          codigo: string | null
           created_at: string
           desde: string
           dias_vigencia: number
           hasta: string
+          inicia_at: string | null
           nombre: string
           puntos: number
+          termina_at: string | null
         }
         Insert: {
           clave: string
+          codigo?: string | null
           created_at?: string
           desde: string
           dias_vigencia: number
           hasta: string
+          inicia_at?: string | null
           nombre: string
           puntos: number
+          termina_at?: string | null
         }
         Update: {
           clave?: string
+          codigo?: string | null
           created_at?: string
           desde?: string
           dias_vigencia?: number
           hasta?: string
+          inicia_at?: string | null
           nombre?: string
           puntos?: number
+          termina_at?: string | null
         }
         Relationships: []
       }
@@ -40228,6 +40237,10 @@ export type Database = {
         Returns: Json
       }
       puntos_cambios_pendientes: { Args: never; Returns: Json }
+      puntos_canjear_codigo: {
+        Args: { p_codigo: string; p_customer_id: number }
+        Returns: Json
+      }
       puntos_cliente_por_documento: {
         Args: { p_documento: string; p_telefono?: string }
         Returns: {
@@ -40296,6 +40309,10 @@ export type Database = {
         Returns: Json
       }
       puntos_estado_cuenta: { Args: { p_customer_id: number }; Returns: Json }
+      puntos_fecha_y_hora_sv: {
+        Args: { p: string; p_parte: string }
+        Returns: string
+      }
       puntos_fuente: { Args: never; Returns: string }
       puntos_fusionar_cuentas: {
         Args: {
@@ -40488,12 +40505,8 @@ export type Database = {
         Returns: Json
       }
       puntos_premios_validos: { Args: { p_premios: Json }; Returns: string }
-      puntos_promociones_de: { Args: { p_customer_id: number }; Returns: Json }
+      puntos_promocion_canjes: { Args: never; Returns: Json }
       puntos_raspable_usado: { Args: { p_mes: string }; Returns: number }
-      puntos_regalar_promocion: {
-        Args: { p_clave: string; p_customer_id: number; p_nota?: string }
-        Returns: Json
-      }
       puntos_registrar_canje: {
         Args: { p_invoice_id: number; p_simular?: boolean }
         Returns: Json

@@ -5415,6 +5415,10 @@
    "area": "ventas",
    "por": "código"
   },
+  "puntos_canjear_codigo": {
+   "area": "ventas",
+   "por": "código"
+  },
   "puntos_cliente_por_documento": {
    "area": "facturacion-dte",
    "por": "código"
@@ -5490,6 +5494,10 @@
   },
   "puntos_estado_cuenta": {
    "area": "app-clientes",
+   "por": "código"
+  },
+  "puntos_fecha_y_hora_sv": {
+   "area": "ventas",
    "por": "código"
   },
   "puntos_fuente": {
@@ -5657,7 +5665,7 @@
    "area": "ventas",
    "por": "código"
   },
-  "puntos_promociones_de": {
+  "puntos_promocion_canjes": {
    "area": "ventas",
    "por": "código"
   },
@@ -5672,10 +5680,6 @@
   "puntos_redirigir_libro": {
    "area": "ventas",
    "por": "trigger"
-  },
-  "puntos_regalar_promocion": {
-   "area": "ventas",
-   "por": "código"
   },
   "puntos_registrar_canje": {
    "area": "ventas",

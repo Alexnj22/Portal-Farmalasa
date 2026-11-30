@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1613.0 — Puntos: cupón de regalo con código en la app de clientes
+
+- La promoción del miércoles 2-dic ya no se da a mano: el cliente escribe el código **POPULAR26** en su app (Android, o la web en iPhone), le sale un raspable y descubre 100 puntos. Se puede usar sólo ese día de 5:00 a 10:00 p. m. y vence a los 7 días contados desde el día siguiente (hasta el 9-dic inclusive).
+- En la app de clientes, Puntos tiene «¿Tienes un cupón?»: se escribe el código y aparece el cupón de regalo con su raspable y su fecha de vencimiento. En movimientos sale como «Cupón de regalo».
+- La base decide (`puntos_canjear_codigo`, sólo la llama el servidor de la app): la hora, una vez por persona (también con otra ficha del mismo DUI), sólo personas, y quien no acumula o salió del programa no lo recibe. Una sesión abierta con el código del ticket no puede canjearlo: pide DUI y teléfono.
+- Se quitó el botón «Regalar 100 puntos» del portal y de la app del personal.
+- Control en Puntos → Resumen (portal y app del personal): cuántas personas lo canjearon, puntos dados, usados, por usar y vencidos (`puntos_promocion_canjes`).
+- Migración `20261130180038`, probada en el entorno de pruebas. Función `app-clientes` desplegada (v147).
+- Novedades: no — lo avisa el usuario directamente.
+- Gemelo: puntos — el control de canjes está en los dos lados (`src/views/puntos/CuponesDeRegalo.jsx` y `apps/mobile/componentes/puntos/CuponesDeRegalo.js`).
+
 ## v2.1612.1 — Conteo: lo saldado por una salida se marca hecho sólo si las cargas entraron
 
 - Revisión del ajuste de conteo con lote: las líneas que quedaban saldadas por lo que salió después del conteo se marcaban hechas antes de saber si el producto se iba a mover. Si el producto se frenaba (vencimiento pasado, lote con otra fecha) o una carga fallaba, el reintento las saltaba: la carga absorbida no volvía a calcularse y la cuenta quedaba corrida. Ahora se marcan sólo cuando las cargas entraron.

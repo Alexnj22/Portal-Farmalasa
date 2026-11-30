@@ -72,7 +72,7 @@ const CON_CODIGO = new Set([
 // pinte tarjetas de reservas, chat, créditos ni inyecciones.
 const RESUMEN_CON_CODIGO = [
   "ok", "pendiente", "nombre", "cumpleanos", "wallet_serial", "google_wallet", "nivel", "empleado", "prueba",
-  "cupon", "regalo_cumpleanos", "codigo", "socio_desde", "saldo", "equivale", "acumulados", "canjeados",
+  "cupon", "cupones_regalo", "regalo_cumpleanos", "codigo", "socio_desde", "saldo", "equivale", "acumulados", "canjeados",
   "vencimientos", "movimientos", "movimientos_total", "consentimiento", "acepta_avisos",
   // La escalera y los beneficios del programa (frente de niveles): es lo mismo
   // para todos, no dato de la persona.
@@ -93,7 +93,12 @@ const POR_PAGINA = 20;
 // la app tiene que decirlo. Se reconoce por el motivo que escribe
 // `puntos_dar_cupones` («Cupón <nivel> del mes»).
 // deno-lint-ignore no-explicit-any
-const tipoDeMovimiento = (m: any) => (m.tipo === "compra" && /^Cup[oó]n .* del mes$/.test(String(m.motivo ?? "")) ? "cupon" : m.tipo);
+// Y el cupón de regalo (2026-11-30): un grupo `ajuste` marcado con su
+// promoción, cuyo motivo escribe `puntos_canjear_codigo` («Cupón de regalo · CÓDIGO»).
+const tipoDeMovimiento = (m: any) => (
+  m.tipo === "compra" && /^Cup[oó]n .* del mes$/.test(String(m.motivo ?? "")) ? "cupon"
+    : m.tipo === "ajuste" && Number(m.puntos) > 0 && /^Cup[oó]n de regalo/.test(String(m.motivo ?? "")) ? "regalo"
+    : m.tipo);
 
 // Las condiciones de la reserva, tal como las lee el cliente. Cambiar el texto
 // exige cambiar la `version`: la app vuelve a pedir que las acepte y cada
@@ -1861,10 +1866,27 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         if (ePr) throw ePr;
         return json({ ok: true });
       }
-      const { error } = await admin.from("puntos_lote").update({ raspado_el: new Date().toISOString() })
-        .eq("id", id).eq("customer_id", customerId).eq("origen", "cupon").is("raspado_el", null);
+      // El cupón de regalo de una promoción (2026-11-30): grupo marcado con `promocion`.
+      const consulta = admin.from("puntos_lote").update({ raspado_el: new Date().toISOString() })
+        .eq("id", id).eq("customer_id", customerId).is("raspado_el", null);
+      const { error } = await (body?.clase === "regalo" ? consulta.not("promocion", "is", null) : consulta.eq("origen", "cupon"));
       if (error) throw error;
       return json({ ok: true });
+    }
+
+    // Canjear el código de un cupón de regalo (2026-11-30). Se reparte un solo
+    // código para todos: la base decide la ventana (el miércoles 2-dic de 5 a
+    // 10 p. m.), una vez por persona (también por DUI) y quién puede recibir
+    // puntos (`puntos_canjear_codigo`). Pide sesión COMPLETA —no está en
+    // CON_CODIGO—: con el código del ticket cualquiera canjearía por otro.
+    if (accion === "cupon_codigo") {
+      if (!customerId) {
+        return json({ ok: false, mensaje: "Cuando la farmacia confirme tu cuenta podrás usar el cupón." });
+      }
+      const codigo = String(body?.codigo ?? "").slice(0, 40);
+      const { data, error } = await admin.rpc("puntos_canjear_codigo", { p_customer_id: customerId, p_codigo: codigo });
+      if (error) throw error;
+      return json(data ?? { ok: false, mensaje: "No se pudo usar el cupón. Inténtalo otra vez." });
     }
 
     // Dónde retirar el premio del raspable (2026-10-19). Las salas de farmacia,
@@ -4592,6 +4614,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, nivel, vence_el, raspado_el, branch_id, estado, entregado_at, reserva_branch, espera_envio")
         .eq("customer_id", customerId).eq("mes", inicioMes).maybeSingle();
       if (ePm) throw ePm;
+      // Los cupones de regalo canjeados con código (2026-11-30): se muestran
+      // mientras duran, con su raspable. Son pocos por persona (uno por promoción).
+      const { data: regalos, error: eReg } = await admin.from("puntos_lote")
+        .select("id, puntos, restantes, vence_el, raspado_el, promocion")
+        .eq("customer_id", customerId).not("promocion", "is", null).gte("vence_el", hoySV())
+        .order("ganado_el", { ascending: false }).limit(5);
+      if (eReg) throw eReg;
       if (eCfg) console.error("no se pudo leer la configuración:", eCfg.message);
       const cumpleanos = String(c.fecha_nacimiento ?? "").slice(5, 10) === hoyMD || muestras.cumpleanos.length > 0;
       if (eRA) console.error("no se pudieron leer las reservas:", eRA.message);
@@ -4638,6 +4667,10 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         creditos,
         // Cuenta de prueba: la app ofrece el «modo de prueba» en Cuenta.
         prueba: muestras.prueba,
+        cupones_regalo: (regalos ?? []).map((r: any) => ({
+          id: r.id, clase: "regalo", puntos: Number(r.puntos), restantes: Number(r.restantes),
+          vence: r.vence_el, titulo: "Cupón de regalo", raspado: !!r.raspado_el,
+        })),
         cupon: cup ? { id: cup.id, puntos: Number(cup.puntos), restantes: Number(cup.restantes), vence: cup.vence_el, titulo: cup.motivo, raspado: !!cup.raspado_el }
           : premioMes ? {
             id: premioMes.id, clase: "premio", puntos: 0, restantes: 0, vence: premioMes.vence_el,

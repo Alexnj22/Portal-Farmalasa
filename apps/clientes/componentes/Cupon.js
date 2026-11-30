@@ -88,6 +88,9 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
   // del talón con un tirón, se inclina un poco y cae el sello. Si se abre la
   // app con el cupón ya usado, se ve cortado y quieto.
   const premio = cupon?.premio ?? null;
+  // El cupón de regalo de una promoción (2026-11-30): se canjea con un código,
+  // dice PUNTOS (no dólares) y vence en días, no con el mes.
+  const regalo = cupon?.clase === 'regalo';
   const usadoAhora = !!cupon && (premio ? !!premio.entregado : cupon.restantes <= 0);
   const [medida, setMedida] = useState(null);
   const corte = useSharedValue(usadoAhora ? 1 : 0);
@@ -172,7 +175,7 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
             <Icono sf={usado ? 'checkmark.seal.fill' : 'ticket.fill'} respaldo="🎟" tam={24} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, gap: 2, borderLeftWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)', paddingLeft: 16 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 }}>TU CUPÓN DEL MES</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '800', letterSpacing: 1.5 }}>{regalo ? 'CUPÓN DE REGALO' : 'TU CUPÓN DEL MES'}</Text>
             <Animated.View style={[{ alignSelf: 'flex-start' }, estiloSalto]}>
               {premio ? (
                 <Text style={{ color: '#FFFFFF', fontSize: 21, fontWeight: '900', textDecorationLine: usado ? 'line-through' : 'none' }}>
@@ -180,14 +183,16 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
                 </Text>
               ) : (
               <Text style={{ color: '#FFFFFF', fontSize: 28, fontWeight: '900', fontVariant: ['tabular-nums'], textDecorationLine: usado ? 'line-through' : 'none' }}>
-                {cupon.descuento ? `${cupon.descuento}% OFF` : dolares((parcial ? cupon.restantes : cupon.puntos) / 100)}
+                {regalo ? `${parcial ? cupon.restantes : cupon.puntos} puntos`
+                  : cupon.descuento ? `${cupon.descuento}% OFF` : dolares((parcial ? cupon.restantes : cupon.puntos) / 100)}
               </Text>
               )}
             </Animated.View>
             <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
               {premio ? (usado ? 'Ya lo retiraste. ¡El próximo mes llega otro!'
                 : 'Retíralo en cualquier sucursal: muestra este código en caja.')
-                : usado ? 'Ya lo usaste. ¡El próximo mes llega otro!'
+                : usado ? (regalo ? 'Ya lo usaste.' : 'Ya lo usaste. ¡El próximo mes llega otro!')
+                : regalo && parcial ? `Te quedan ${cupon.restantes} de ${cupon.puntos} puntos`
                 : cupon.descuento ? `En una compra, hasta ${dolares(cupon.tope)}`
                 : parcial ? `Te quedan ${dolares(cupon.restantes / 100)} de ${dolares(cupon.puntos / 100)}`
                   // Aclaración (2026-10-09): el premio YA está sumado al saldo;
@@ -203,7 +208,9 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
                 backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
                 <Icono sf="clock.fill" respaldo="⏰" tam={12} color="#FFFFFF" />
                 <Text style={{ flexShrink: 1, color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                  {premio ? `Vence el ${fechaLarga(cupon.vence)}. Retíralo este mes` : `Sólo dura este mes: vence el ${fechaLarga(cupon.vence)}`}
+                  {premio ? `Vence el ${fechaLarga(cupon.vence)}. Retíralo este mes`
+                    : regalo ? `Úsalos hasta el ${fechaLarga(cupon.vence)}`
+                    : `Sólo dura este mes: vence el ${fechaLarga(cupon.vence)}`}
                 </Text>
               </View>
             ) : null}

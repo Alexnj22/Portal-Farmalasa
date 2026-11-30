@@ -22,7 +22,7 @@ import { colorSistema } from '../componentes/sistema';
 import Presionable from '../componentes/Presionable';
 import Icono from '../componentes/Icono';
 import { useSesion } from '../lib/sesion';
-import { abrirPago, usePagoEnLinea } from '../lib/pagoEnLinea';
+import { abrirPago, estadoDeVuelta, usePagoEnLinea } from '../lib/pagoEnLinea';
 import { dolares, fecha } from '../lib/formato';
 import { navegar } from '../lib/navegar';
 import { suave, useTema } from '../tema/tema';
@@ -86,12 +86,15 @@ export default function Creditos() {
         ? await pedir('pagar_credito', { id: lista[0].id })
         : await pedir('pagar_creditos', { ids: lista.map((c) => c.id) });
       if (!res?.ok) { Alert.alert('No se pudo abrir el pago', res?.mensaje ?? 'Revisa tu conexión e intenta de nuevo.'); await cargar(); return; }
+      let vuelta = null;
       try {
-        await sinBloquear(() => abrirPago(res.url, 'puntossalud://creditos'));
+        vuelta = estadoDeVuelta(await sinBloquear(() => abrirPago(res.url, 'puntossalud://creditos')));
       } catch {
         Alert.alert('No se pudo abrir el pago', 'Intenta de nuevo en un momento.');
         return;
       }
+      // Rechazado o cancelado (2026-11-30): no hay nada que esperar.
+      if (vuelta === 'pendiente') { Alert.alert('No se completó el pago', 'Tus créditos siguen igual. Puedes intentar de nuevo.'); await cargar(); return; }
       if (res.prueba) Alert.alert('Cobro de prueba', 'Este cobro fue de prueba: no se cargó dinero y tus créditos siguen igual.');
       const ids = new Set(lista.map((c) => c.id));
       for (let i = 0; i < 6; i++) {

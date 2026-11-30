@@ -61,3 +61,14 @@ export async function abrirPago(url, regreso) {
   });
   return { type: 'dismiss' };
 }
+
+/**
+ * Qué dijo la página de vuelta (2026-11-30): `recibido`, `prueba` o
+ * `pendiente` (rechazado o cancelado en n1co); null si la persona cerró la hoja
+ * a mano o si es el navegador (no hay enlace de vuelta). Con `pendiente` no
+ * hace falta esperar: el pago no entró.
+ */
+export function estadoDeVuelta(resultado) {
+  const m = /[?&]estado=([a-z]+)/.exec(String(resultado?.url ?? ''));
+  return m ? m[1] : null;
+}

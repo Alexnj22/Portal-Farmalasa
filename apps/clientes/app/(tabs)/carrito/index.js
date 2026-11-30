@@ -34,7 +34,7 @@ import CodigoReserva from '../../../componentes/CodigoReserva';
 import { useCarrito, MAX_UNIDADES } from '../../../lib/carrito';
 import { useCuenta } from '../../../lib/cuenta';
 import { useConCodigo, useSesion } from '../../../lib/sesion';
-import { abrirPago, usePagoEnLinea } from '../../../lib/pagoEnLinea';
+import { abrirPago, estadoDeVuelta, usePagoEnLinea } from '../../../lib/pagoEnLinea';
 import { dolares } from '../../../lib/formato';
 import { nombreProducto } from '../../../lib/catalogo';
 import { suave, useTema } from '../../../tema/tema';
@@ -247,12 +247,16 @@ function Carrito() {
         let url = r.pago?.url ?? null;
         for (;;) {
           if (url) {
-            try { await sinBloquear(() => abrirPago(url, 'puntossalud://reservas')); } catch { /* no abrió: se pregunta abajo */ }
-            for (let i = 0; i < 6 && !pagado; i++) {
+            let vuelta = null;
+            try { vuelta = estadoDeVuelta(await sinBloquear(() => abrirPago(url, 'puntossalud://reservas'))); } catch { /* no abrió: se pregunta abajo */ }
+            // Rechazado o cancelado: una sola mirada y se pregunta. Pagado: se
+            // espera a que se confirme. Hoja cerrada a mano: un par de miradas.
+            const intentos = vuelta === 'pendiente' ? 1 : vuelta ? 6 : 2;
+            for (let i = 0; i < intentos && !pagado; i++) {
               const mr = await pedir('mis_reservas');
               const delPedido = (mr?.reservas ?? []).filter((x) => x.pedido === r.pedido);
               if (delPedido.length && delPedido.every((x) => x.pago_estado === 'pagado')) pagado = true;
-              else await new Promise((ok) => setTimeout(ok, 1500));
+              else if (i < intentos - 1) await new Promise((ok) => setTimeout(ok, 1500));
             }
             if (pagado) break;
           }

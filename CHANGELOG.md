@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.2 — Pago en línea: si no entró, la app pregunta al instante
+
+- El usuario probó: rechazado o cancelado en la página de n1co, la app tardaba varios segundos en decir «No se completó el pago». Esperaba a ciegas (6 lecturas de 1.5 s) porque no sabía qué había pasado. Ahora `public/pago.html` devuelve el resultado en el enlace de vuelta (`puntossalud://reservas?estado=pendiente`) y la app (`estadoDeVuelta` en `lib/pagoEnLinea.js`) con «pendiente» mira una sola vez y pregunta; con «recibido» espera la confirmación como antes; con la hoja cerrada a mano, dos lecturas.
+- Mis créditos: con «pendiente» avisa al instante y no se queda esperando.
+- Novedades: no — el pago en línea sólo lo ven dos cuentas de prueba.
+- Gemelo: app-clientes — es la app de clientes; `pago.html` es la página de vuelta del cobro, no una pantalla del portal.
+
 ## v2.1615.1 — Mis créditos: sin barra de color y toda la tarjeta elige
 
 - App de clientes, Mis créditos: se quita la barra de color del costado de cada tarjeta (lo pidió el usuario); el estado ya lo dice la pastilla.

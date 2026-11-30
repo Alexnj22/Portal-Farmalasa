@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.1 — Mis créditos: sin barra de color y toda la tarjeta elige
+
+- App de clientes, Mis créditos: se quita la barra de color del costado de cada tarjeta (lo pidió el usuario); el estado ya lo dice la pastilla.
+- El usuario no encontraba cómo pagar sólo algunos créditos («o pago 1 solo o pago todos»): elegir ya existía, pero sólo la fila del título marcaba. Ahora toda la tarjeta marca o desmarca, y abajo dice «Toca un crédito para quitarlo o agregarlo».
+- Novedades: no — el pago en línea de créditos sólo lo ven dos cuentas de prueba.
+- Gemelo: app-clientes — es la app de clientes; el portal y la app del personal no cambian.
+
 ## v2.1615.0 — Pagar en línea: el pedido nace al pagar
 
 - Antes, «Pagar en línea» creaba el pedido y después abría el cobro: si la persona cerraba sin pagar, quedaba «¡Pedido reservado!» con pago pendiente y la sucursal ya lo veía. Ahora (decisión del usuario) el pedido viaja como borrador en la fila del cobro (`app_reservas_pagos.borrador`) y nace con `app_pedido_de_borrador`: cuando n1co aprueba el pago (`n1co-pagos`, justo antes de confirmar) o cuando, sin haber pagado, la persona elige «Pagar en la sucursal» (acción nueva `pedido_a_sucursal`). Si después llega el pago, lo paga como a cualquier pedido. Candado + `borrador_creado_at`: el aviso y la vuelta juntos lo crean una vez (probado en una transacción deshecha).

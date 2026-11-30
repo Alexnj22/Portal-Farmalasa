@@ -173,14 +173,16 @@ export default function Creditos() {
         const marcado = puede && !fuera.has(c.id);
         return (
           <Entrada key={c.id} indice={Math.min(i + 1, 6)}>
-            <Tarjeta estilo={{ flexDirection: 'row', gap: 14, padding: 0 }}>
-              {/* La barra de acento: el color del estado. */}
-              <View style={{ width: 6, backgroundColor: color }} />
-              <View style={{ flex: 1, paddingVertical: 16, paddingRight: 16, gap: 8 }}>
-                <Presionable disabled={!puede} onPress={() => alternar(c.id)} accessibilityRole="checkbox"
-                  accessibilityState={{ checked: marcado, disabled: !puede }}
-                  accessibilityLabel={`${ROTULO_DOC[c.tipo] ?? 'Factura'}${c.numero ? ` ${c.numero}` : ''}, saldo ${dolares(c.saldo)}`}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, opacity: pressed ? 0.7 : 1 })}>
+            {/* Sin barra de color al costado (2026-11-30, lo pidió el usuario): el
+                estado ya lo dice la pastilla. Toda la tarjeta marca o desmarca el
+                crédito: antes sólo la fila del título, y no se notaba que se
+                podían elegir algunos. */}
+            <Tarjeta estilo={{ padding: 0 }}>
+              <Presionable disabled={!puede} onPress={() => alternar(c.id)} accessibilityRole="checkbox"
+                accessibilityState={{ checked: marcado, disabled: !puede }}
+                accessibilityLabel={`${ROTULO_DOC[c.tipo] ?? 'Factura'}${c.numero ? ` ${c.numero}` : ''}, saldo ${dolares(c.saldo)}`}
+                style={({ pressed }) => ({ padding: 16, gap: 8, opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                   {puede ? (
                     <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
                       borderWidth: 2, borderColor: marcado ? t.color.magenta : colorSistema.texto3, backgroundColor: marcado ? t.color.magenta : 'transparent' }}>
@@ -198,7 +200,7 @@ export default function Creditos() {
                   <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: color }}>
                     <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 12, fontWeight: '800', color: textoDe(c.estado) }}>{ROTULO_ESTADO[c.estado] ?? ''}</Text>
                   </View>
-                </Presionable>
+                </View>
 
                 <Dato rotulo="Monto original" valor={dolares(c.total)} />
                 {pagado > 0.004 ? <Dato rotulo="Abonado" valor={dolares(pagado)} /> : null}
@@ -211,7 +213,7 @@ export default function Creditos() {
                     <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: t.color.verdeTexto }}>Pago recibido. Se está aplicando a tu crédito.</Text>
                   </View>
                 ) : null}
-              </View>
+              </Presionable>
             </Tarjeta>
           </Entrada>
         );
@@ -238,7 +240,7 @@ export default function Creditos() {
                     : elegidos.length === 1 ? `Pagar ${dolares(totalElegido)}` : `Pagar ${elegidos.length} créditos · ${dolares(totalElegido)}`}
               </Text>
             </Presionable>
-            <Texto nivel={3} estilo={{ fontSize: 13, textAlign: 'center' }}>Con tarjeta, en un solo cobro. Cada crédito se abona solo al aprobarse.</Texto>
+            <Texto nivel={3} estilo={{ fontSize: 13, textAlign: 'center' }}>{pagables.length > 1 ? 'Toca un crédito para quitarlo o agregarlo. ' : ''}Con tarjeta, en un solo cobro. Cada crédito se abona solo al aprobarse.</Texto>
           </View>
         </Entrada>
       ) : null}

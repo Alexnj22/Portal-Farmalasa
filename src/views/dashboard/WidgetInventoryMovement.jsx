@@ -18,14 +18,15 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import {
     buscarConExistencia, buscarEnCatalogo, fetchPresentaciones, fetchLotesDeProducto,
-    fetchPerecederos, insertMovimientoInventario, fetchSucursalEnConteo,
+    fetchPerecederos, insertMovimientoInventario, fetchSucursalEnConteo, corregirLotesDeCaja,
 } from '@nucleo/data/inventoryMovements';
+import { LOTE_DE_CAJA_VACIO } from '@nucleo/utils/loteDeCaja';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
 import CampoMesAnio from '../../components/common/CampoMesAnio';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
 import { diasEntre, fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
-import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar } from '@nucleo/utils/ajusteInventario';
+import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote } from '@nucleo/utils/ajusteInventario';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import Notice from '../../components/common/Notice';
 import PasarAVencidosBodega from './PasarAVencidosBodega';
@@ -606,9 +607,15 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                 setSubiendo(false);
             }
 
+            // La caja que trae otro lote: se corrige el inventario ANTES de
+            // crear la solicitud, para que ésta nombre el lote que sale.
+            const corr = await corregirLotesDeCaja({ erpSucursalId, lineas, etiqueta: op.label });
+            setLineas(corr.lineas);
+            if (corr.error) throw new Error(corr.error);
+
             const target = findTargetEmployee(employees);
             const { error: errIns } = await insertMovimientoInventario(solicitudDeAjuste({
-                op, motivo, causa, evidencia, lineas,
+                op, motivo, causa, evidencia, lineas: corr.lineas,
                 usuarioId: user?.id, aprobador: target,
                 sala: { branchId, nombre: branchName, erpSucursalId, erpUbicacionId },
             }), { lineas: totales.lineas, fotos: evidencia.length });
@@ -828,9 +835,9 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                                     value={borrador.loteNuevo ? LOTE_NUEVO
                                         : (borrador.lote ? `${borrador.lote}|${borrador.vence ?? ''}` : '')}
                                     onChange={v => {
-                                        if (v === LOTE_NUEVO) { editarBorrador({ loteNuevo: true, lote: '', vence: '' }); return; }
+                                        if (v === LOTE_NUEVO) { editarBorrador({ loteNuevo: true, lote: '', vence: '', otroLote: null }); return; }
                                         const [lote, vence] = String(v).split('|');
-                                        editarBorrador({ loteNuevo: false, lote, vence });
+                                        editarBorrador({ loteNuevo: false, lote, vence, otroLote: null });
                                     }}
                                     options={[
                                         ...opcionesBorrador.map(x => ({
@@ -909,6 +916,34 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                             value={borrador.vence ?? ''}
                             onChange={vence => editarBorrador({ vence })}
                         />
+                    )}
+
+                    {/* La caja trae un lote que no está (2026-11-30): se copia, y al
+                        enviar se corrige el inventario y la solicitud sale con él. */}
+                    {puedeTraerOtroLote(borrador, { esCarga }) && !borrador.loteNuevo && (
+                        borrador.otroLote ? (
+                            <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2">
+                                <p className="text-micro font-semibold text-content leading-snug">
+                                    Copia el lote y el vencimiento de la caja. Al enviar, esas unidades del lote {borrador.lote} pasan
+                                    en tu inventario al lote de la caja.
+                                </p>
+                                <LoteDeLaCaja
+                                    erpProductId={borrador.erp_product_id} producto={borrador.descripcion}
+                                    valor={borrador.otroLote} onChange={otroLote => editarBorrador({ otroLote })}
+                                    excluir={{ lote: borrador.lote, fecha: borrador.vence }} permitirOtraFecha
+                                />
+                                <div>
+                                    <Button size="sm" variant="ghost" onClick={() => editarBorrador({ otroLote: null })}>
+                                        Dejar el lote {borrador.lote}
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <button type="button" onClick={() => editarBorrador({ otroLote: LOTE_DE_CAJA_VACIO })}
+                                className="self-start min-h-[var(--tap-min)] text-micro font-bold text-brand-text underline underline-offset-2 active:scale-[0.97]">
+                                La caja trae otro lote
+                            </button>
+                        )
                     )}
 
                     {/* Lo que no trae lote o fecha lo dice la caja (2026-11-13). */}
@@ -1013,6 +1048,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                                                 {l.cantidad || 0} × {presLabel}
                                                 {l.lote && ` · Lote ${l.lote}`}
                                                 {l.vence && ` · Vence ${fmtFecha(l.vence)}`}
+                                                {l.otroLote?.envio && ` · La caja trae ${l.otroLote.envio.lote}`}
                                             </p>
                                         )}
                                     </div>

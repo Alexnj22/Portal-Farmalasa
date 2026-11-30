@@ -91,7 +91,20 @@ export function problemasDeLinea(l, { llevaLote, esCarga, esPerecedero }) {
     // Al DESCARGAR, lo que no trae lote o fecha lo dice la caja (2026-11-13).
     const pide = cajaQuePide(l, { esCarga });
     if (pide && !l.caja?.envio) problemas.push(pide === 'lote' ? 'lote de la caja' : 'vence de la caja');
+    // «La caja trae otro lote» abierto y sin copiar (2026-11-30).
+    if (l.otroLote && !l.otroLote.envio && puedeTraerOtroLote(l, { esCarga })) problemas.push('lote de la caja');
     return problemas;
+}
+
+/**
+ * ¿Ofrecer «La caja trae otro lote» al DESCARGAR? (2026-11-30, pedido del
+ * usuario: «si quiero hacer descarte y no corresponde el lote»). Sólo con un
+ * lote registrado elegido de un regulado: lo «sin lote asignado» ya pide la
+ * caja por su lado (`cajaQuePide`). Al enviar, el tramo se corrige en el
+ * inventario (`corregirLotesDeCaja`) y la solicitud sale con el lote de la caja.
+ */
+export function puedeTraerOtroLote(l, { esCarga }) {
+    return !esCarga && Boolean(l?.exige?.regulado) && Boolean(String(l?.lote ?? '').trim()) && !esLoteGenerico(l.lote);
 }
 
 /**

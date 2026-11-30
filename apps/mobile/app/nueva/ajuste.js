@@ -20,11 +20,11 @@ import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario } from '@nucleo/data/inventoryMovements';
-import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, solicitudDeAjuste } from '@nucleo/utils/ajusteInventario';
+import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario, corregirLotesDeCaja } from '@nucleo/data/inventoryMovements';
+import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, solicitudDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
 import { venceNormal } from '@nucleo/utils/cobroDeAplicacion';
-import LoteDeLaCaja from '../../componentes/LoteDeLaCaja';
+import LoteDeLaCaja, { LOTE_DE_CAJA_VACIO } from '../../componentes/LoteDeLaCaja';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
 import { BRANCH_A_ERP, ERP_ORDEN, ERP_UBICACION_POR_SUCURSAL } from '@nucleo/constants/erp';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
@@ -195,9 +195,14 @@ export default function Ajuste() {
     setEnviando(true); trabajando(fotos.length ? 'Subiendo las fotos…' : 'Enviando la solicitud…');
     try {
       const evidencia = fotos.length ? await subirFotos(fotos, { bucket: BUCKET_EVIDENCIA, carpeta: `${branchId ?? 'sin-sala'}/${user?.id ?? 'anon'}` }) : [];
+      // La caja que trae otro lote: se corrige el inventario ANTES de crear la
+      // solicitud (portal: `WidgetInventoryMovement` › `enviar`).
+      const corr = await corregirLotesDeCaja({ erpSucursalId, lineas, etiqueta: op.label });
+      setLineas(corr.lineas);
+      if (corr.error) throw new Error(corr.error);
       const aprobador = supervisorQueResuelve(empleados || []);
       const { error } = await insertMovimientoInventario(solicitudDeAjuste({
-        op, motivo, causa, evidencia, lineas, usuarioId: user?.id, aprobador,
+        op, motivo, causa, evidencia, lineas: corr.lineas, usuarioId: user?.id, aprobador,
         sala: { branchId, nombre: nombreSala, erpSucursalId, erpUbicacionId },
       }), { lineas: lineas.length, fotos: evidencia.length });
       if (error) throw error;
@@ -281,7 +286,7 @@ export default function Ajuste() {
                 <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }} numberOfLines={2}>{l.descripcion}</Text>
-                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{l.cantidad} {l.tipo}{l.lote ? ` · lote ${l.lote}` : ''}{l.vence ? ` · vence ${fechaNumerica(l.vence, { anio: 'corto' })}` : ''}</Text>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{l.cantidad} {l.tipo}{l.lote ? ` · lote ${l.lote}` : ''}{l.vence ? ` · vence ${fechaNumerica(l.vence, { anio: 'corto' })}` : ''}{l.otroLote?.envio ? ` · la caja trae ${l.otroLote.envio.lote}` : ''}</Text>
                   </View>
                   <Pressable onPress={() => setLineas((x) => x.filter((y) => y.id !== l.id))} hitSlop={8}>
                     <Text style={{ color: MARCA.rojo, fontSize: 14, fontWeight: '600' }}>Quitar</Text>
@@ -325,7 +330,7 @@ export default function Ajuste() {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {opcionesLote.map((lt) => (
                       <Pastilla key={`${lt.lote}|${lt.vence}`} texto={lt.sinAsignar ? 'Sin lote asignado' : `${lt.lote}${lt.vence ? ` · ${fechaNumerica(lt.vence, { anio: 'corto' })}` : ''}`}
-                        activa={borrador.lote === lt.lote && borrador.vence === (lt.vence ?? '')} onPress={() => setBorrador((b) => ({ ...b, lote: lt.lote, vence: lt.vence ?? '' }))} />
+                        activa={borrador.lote === lt.lote && borrador.vence === (lt.vence ?? '')} onPress={() => setBorrador((b) => ({ ...b, lote: lt.lote, vence: lt.vence ?? '', otroLote: null }))} />
                     ))}
                   </View>
                 </View>
@@ -342,6 +347,27 @@ export default function Ajuste() {
                   </View>
                 </>
               ) : null}
+              {/* La caja trae un lote que no está (portal, 2026-11-30): se copia y al
+                  enviar se corrige el inventario; la solicitud sale con ese lote. */}
+              {puedeTraerOtroLote(borrador, { esCarga }) ? (borrador.otroLote ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '600' }}>
+                    {`Copia el lote y el vencimiento de la caja. Al enviar, esas unidades del lote ${borrador.lote} pasan en tu inventario al lote de la caja.`}
+                  </Text>
+                  <LoteDeLaCaja erpProductId={borrador.erp_product_id} producto={borrador.descripcion} valor={borrador.otroLote}
+                    excluir={{ lote: borrador.lote, fecha: borrador.vence }} permitirOtraFecha
+                    onChange={(otroLote) => setBorrador((b) => (b ? { ...b, otroLote } : b))} />
+                  <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setBorrador((b) => (b ? { ...b, otroLote: null } : b)); }}
+                    accessibilityRole="button" style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 14, fontWeight: '600' }}>{`Dejar el lote ${borrador.lote}`}</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setBorrador((b) => (b ? { ...b, otroLote: LOTE_DE_CAJA_VACIO } : b)); }}
+                  accessibilityRole="button" style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '700' }}>La caja trae otro lote</Text>
+                </Pressable>
+              )) : null}
               {pideCaja ? (
                 <LoteDeLaCaja erpProductId={borrador.erp_product_id} producto={borrador.descripcion}
                   valor={borrador.caja ?? undefined} soloVence={pideCaja === 'vence'}

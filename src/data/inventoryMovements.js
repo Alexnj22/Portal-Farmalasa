@@ -5,6 +5,7 @@ import { hoySV, relojSV, sumarDias } from '../utils/fecha';
 import { sumaUnidades, unidadesDe, unidadesEnSala, lotesEnUnidades } from '../utils/unidadesInventario';
 import { anotar } from './audit';
 import { fetchAllRows } from '../utils/supabaseUtils';
+import { correccionDeCaja } from '../utils/loteDeEnvio';
 
 // Datos del widget de cargas y descartes de inventario.
 //
@@ -394,6 +395,37 @@ export async function fetchLotesEnUnidades({ erpProductId, erpSucursalId }) {
  * ver `supabase/functions/_shared/erp-corregir-lote.ts`. Queda en la bitácora
  * salga bien o mal.
  */
+/**
+ * Las líneas de un ajuste cuya caja trae otro lote (`l.otroLote.envio`), se
+ * corrigen en el inventario ANTES de crear la solicitud (2026-11-30): la
+ * corrección no necesita aprobación y la solicitud tiene que nombrar el lote
+ * que de verdad sale. Una por línea, y la primera que falla frena: devuelve
+ * las líneas como quedaron (las ya corregidas con su lote nuevo y sin
+ * `otroLote`, para que un reintento no las corrija dos veces) y el error.
+ */
+export async function corregirLotesDeCaja({ erpSucursalId, lineas, etiqueta }) {
+    const salida = [...lineas];
+    for (let i = 0; i < salida.length; i++) {
+        const l = salida[i];
+        const c = correccionDeCaja({ lote: l.lote, vence: l.vence, sinAsignar: false }, l.otroLote?.envio,
+            (Number(l.cantidad) || 0) * (Number(l.factor) || 1));
+        if (!c) {
+            if (l.otroLote) { const { otroLote: _o, ...resto } = l; salida[i] = resto; }
+            continue;
+        }
+        const { resultado, error } = await corregirLoteEnSala({
+            erpSucursalId, erpProductId: l.erp_product_id, descripcion: l.descripcion,
+            lote: c.lote, vence: c.vence, unidades: c.unidades,
+            loteNuevo: c.loteNuevo, venceNuevo: c.venceNuevo,
+            motivo: `${etiqueta || 'Ajuste de inventario'}: la caja trae el lote ${c.loteNuevo}`,
+        });
+        if (error) return { lineas: salida, error: `${l.descripcion}: no se pudo poner el lote de la caja. ${error}` };
+        const { otroLote: _o, ...resto } = l;
+        salida[i] = { ...resto, lote: resultado?.lote ?? c.loteNuevo, vence: String(resultado?.vence ?? c.venceNuevo).slice(0, 10) };
+    }
+    return { lineas: salida, error: null };
+}
+
 export async function corregirLoteEnSala({ erpSucursalId, erpProductId, descripcion, lote, vence, unidades, loteNuevo, venceNuevo, motivo }) {
     const { data, error } = await supabase.functions.invoke('corregir-lote-inventario', {
         body: {

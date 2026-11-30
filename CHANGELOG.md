@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1611.0 — Ajuste de inventario: la caja trae otro lote al descargar
+
+Pedido del usuario, después del de traslados (v2.1610.0): «si quiero hacer
+descarte, etc, y no corresponde el lote».
+
+- Al descargar un producto con control de lote (descarte y toda descarga del
+  Ajuste), con un lote registrado elegido aparece **La caja trae otro lote**:
+  se copia el lote y el vencimiento de la caja.
+- Al enviar, ANTES de crear la solicitud, se corrige ese tramo en el inventario
+  (`corregirLotesDeCaja` → `corregirLoteEnSala`, sin aprobación, con bitácora y
+  el motivo «<operación>: la caja trae el lote X»). La solicitud sale con el
+  lote de la caja. Si la aprobación se rechaza, la corrección queda: era el
+  lote real.
+- Si una corrección falla, no se crea la solicitud y se dice cuál; las ya
+  corregidas quedan con su lote nuevo para no repetirlas.
+- Reglas en `utils/ajusteInventario` (`puedeTraerOtroLote`, falta «lote de la
+  caja» en `problemasDeLinea`), anclado en `tests/unit/corregirLotesDeCaja.test.js`.
+  Portal y app del personal.
+
+Novedades: no — gate:novedades --valorar: 0 de 4, nada que preguntar.
+
 ## v2.1610.1 — Conteo: «Sin lote impreso» vacío cuenta como 0
 
 - Al anotar lotes sobre una fila «Sin lote» (portal y app), el campo **Sin lote impreso** ya no es obligatorio: vacío cuenta como 0. Antes no dejaba confirmar hasta escribir el 0.

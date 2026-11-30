@@ -43,6 +43,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import Grafica, { BarraDePartes } from '../../componentes/metas/Graficas';
 import { COLOR_PUNTOS, COLOR_CANJEADO, ejeDe, etiquetaMes } from '../../componentes/puntos/Resumen';
 import CodigoDeAcceso from '../../componentes/puntos/CodigoDeAcceso';
+import RegalarPromocion from '../../componentes/puntos/RegalarPromocion';
 import AjustarPuntos from '../../componentes/puntos/AjustarPuntos';
 import UnirCuentas, { AvisoDeUniones, useUnionesDeCuenta } from '../../componentes/puntos/UnirCuentas';
 import VentaDelAviso from '../../componentes/puntos/VentaDelAviso';
@@ -251,6 +252,7 @@ export default function PuntosCliente() {
             ) : null}
             {d?.cliente?.id != null && hasPermission('puntos_ajustar', 'can_view') && !fusionadaEn ? (
               <>
+                <RegalarPromocion customerId={d.cliente.id} nombre={d.cliente.nombre || ''} version={d} onHecho={cargar} />
                 <AjustarPuntos customerId={d.cliente.id} nombre={d.cliente.nombre || ''} saldo={saldo} onHecho={cargar} />
                 {uniendo ? (
                   <UnirCuentas customerId={d.cliente.id} nombre={d.cliente.nombre || ''} onCerrar={() => setUniendo(false)}

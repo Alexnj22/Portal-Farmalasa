@@ -8861,9 +8861,9 @@ export type Database = {
       consultas_existencia: {
         Row: {
           cerrada_at: string | null
-          grupo_id: string | null
           created_at: string
           erp_product_id: number
+          grupo_id: string | null
           id: string
           motivo: string | null
           origen: string
@@ -8872,9 +8872,9 @@ export type Database = {
         }
         Insert: {
           cerrada_at?: string | null
-          grupo_id?: string | null
           created_at?: string
           erp_product_id: number
+          grupo_id?: string | null
           id?: string
           motivo?: string | null
           origen?: string
@@ -8883,9 +8883,9 @@ export type Database = {
         }
         Update: {
           cerrada_at?: string | null
-          grupo_id?: string | null
           created_at?: string
           erp_product_id?: number
+          grupo_id?: string | null
           id?: string
           motivo?: string | null
           origen?: string
@@ -8905,6 +8905,13 @@ export type Database = {
             columns: ["erp_product_id"]
             isOneToOne: false
             referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_existencia_grupo_id_fkey"
+            columns: ["grupo_id"]
+            isOneToOne: false
+            referencedRelation: "consultas_existencia_grupos"
             referencedColumns: ["id"]
           },
           {
@@ -8964,7 +8971,36 @@ export type Database = {
           referencia?: Json
           urgente?: boolean
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "consultas_existencia_grupos_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: false
+            referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_existencia_grupos_pedido_desde_fkey"
+            columns: ["pedido_desde"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_existencia_grupos_pedido_por_fkey"
+            columns: ["pedido_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultas_existencia_grupos_pedido_por_fkey"
+            columns: ["pedido_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       consultas_existencia_salas: {
         Row: {
@@ -26844,6 +26880,7 @@ export type Database = {
           motivo: string | null
           nivel: string | null
           origen: string
+          promocion: string | null
           puntos: number
           puntos_base: number | null
           raspado_el: string | null
@@ -26863,6 +26900,7 @@ export type Database = {
           motivo?: string | null
           nivel?: string | null
           origen: string
+          promocion?: string | null
           puntos: number
           puntos_base?: number | null
           raspado_el?: string | null
@@ -26882,6 +26920,7 @@ export type Database = {
           motivo?: string | null
           nivel?: string | null
           origen?: string
+          promocion?: string | null
           puntos?: number
           puntos_base?: number | null
           raspado_el?: string | null
@@ -26945,6 +26984,13 @@ export type Database = {
             columns: ["nivel"]
             isOneToOne: false
             referencedRelation: "puntos_niveles"
+            referencedColumns: ["clave"]
+          },
+          {
+            foreignKeyName: "puntos_lote_promocion_fkey"
+            columns: ["promocion"]
+            isOneToOne: false
+            referencedRelation: "puntos_promocion"
             referencedColumns: ["clave"]
           },
         ]
@@ -27264,6 +27310,36 @@ export type Database = {
           created_at?: string
           motivo?: string
           product_id?: number
+        }
+        Relationships: []
+      }
+      puntos_promocion: {
+        Row: {
+          clave: string
+          created_at: string
+          desde: string
+          dias_vigencia: number
+          hasta: string
+          nombre: string
+          puntos: number
+        }
+        Insert: {
+          clave: string
+          created_at?: string
+          desde: string
+          dias_vigencia: number
+          hasta: string
+          nombre: string
+          puntos: number
+        }
+        Update: {
+          clave?: string
+          created_at?: string
+          desde?: string
+          dias_vigencia?: number
+          hasta?: string
+          nombre?: string
+          puntos?: number
         }
         Relationships: []
       }
@@ -33252,6 +33328,15 @@ export type Database = {
         }[]
       }
       _carne_a_empleado: { Args: { p_valor: string }; Returns: Json }
+      _conteo_cerrar_recuento: {
+        Args: {
+          p_conteo_id: string
+          p_erp_product_id: number
+          p_is_vencidos: boolean
+          p_nota: string
+        }
+        Returns: number
+      }
       _destinatarios_bodega_y: { Args: { p_extra: string }; Returns: string[] }
       _docs_sin_numero_control: {
         Args: { p_alcance?: string }
@@ -34691,6 +34776,22 @@ export type Database = {
         Args: { p_declarado_real?: number; p_nota?: string; p_periodo: string }
         Returns: Json
       }
+      cerrar_producto_conteo: {
+        Args: {
+          p_conteo_id: string
+          p_erp_product_id: number
+          p_is_vencidos?: boolean
+        }
+        Returns: Json
+      }
+      cerrar_producto_recuento: {
+        Args: {
+          p_conteo_id: string
+          p_erp_product_id: number
+          p_is_vencidos?: boolean
+        }
+        Returns: Json
+      }
       cerrar_ruta: {
         Args: { p_motivo?: string; p_ruta_id: string }
         Returns: Json
@@ -35040,6 +35141,10 @@ export type Database = {
         Args: { p_consulta: string }
         Returns: undefined
       }
+      consulta_existencia_avisar_resumen_grupo: {
+        Args: { p_grupo: string }
+        Returns: undefined
+      }
       consulta_existencia_comparar: {
         Args: { p_conteo: Json; p_producto: number; p_sucursal: number }
         Returns: Json
@@ -35146,6 +35251,13 @@ export type Database = {
         Args: { p_presentacion: string; p_product_id: number }
         Returns: number
       }
+      conteo_diferencia_por_producto: {
+        Args: { p_conteo: string }
+        Returns: {
+          erp_product_id: number
+          unidades: number
+        }[]
+      }
       conteo_grupo_key: {
         Args: { p_presentacion: string; p_product_id: number }
         Returns: string
@@ -35162,11 +35274,20 @@ export type Database = {
           neto_grupo: number
         }[]
       }
+      conteo_lote_a_una_letra: {
+        Args: { a: string; b: string }
+        Returns: boolean
+      }
       conteo_lote_es_generico: { Args: { p_lote: string }; Returns: boolean }
       conteo_puede_ver_sistema: {
         Args: { p_conteo_id: string }
         Returns: boolean
       }
+      conteo_recuento_lotes_nuevos: {
+        Args: { p_conteo_id: string; p_erp_product_id?: number }
+        Returns: Json
+      }
+      conteo_sistema_del_item: { Args: { p_item_id: string }; Returns: number }
       contexto_de_solicitud_minmax: {
         Args: { p_erp_product_id: number; p_erp_sucursal_id: number }
         Returns: Json
@@ -37023,6 +37144,10 @@ export type Database = {
           p_order_dir?: string
           p_search?: string
         }
+        Returns: Json
+      }
+      get_conteo_pendientes_al_finalizar: {
+        Args: { p_conteo_id: string }
         Returns: Json
       }
       get_conteo_products_count: {
@@ -40363,7 +40488,12 @@ export type Database = {
         Returns: Json
       }
       puntos_premios_validos: { Args: { p_premios: Json }; Returns: string }
+      puntos_promociones_de: { Args: { p_customer_id: number }; Returns: Json }
       puntos_raspable_usado: { Args: { p_mes: string }; Returns: number }
+      puntos_regalar_promocion: {
+        Args: { p_clave: string; p_customer_id: number; p_nota?: string }
+        Returns: Json
+      }
       puntos_registrar_canje: {
         Args: { p_invoice_id: number; p_simular?: boolean }
         Returns: Json
@@ -40513,6 +40643,14 @@ export type Database = {
       }
       reabrir_periodo_fiscal: {
         Args: { p_motivo: string; p_periodo: string }
+        Returns: Json
+      }
+      reabrir_producto_recuento: {
+        Args: {
+          p_conteo_id: string
+          p_erp_product_id: number
+          p_is_vencidos?: boolean
+        }
         Returns: Json
       }
       reactivar_promocion: {

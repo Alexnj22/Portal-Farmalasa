@@ -378,6 +378,11 @@ export async function aplicarAjusteDeConteo(
   const resultado: Record<string, unknown> = { at: new Date().toISOString(), concepto, regulado: f.regulado };
 
   // Con lote: lo que salió después del conteo se descuenta antes de mover nada.
+  // Las líneas que quedan saldadas por eso se marcan hechas SÓLO cuando las
+  // cargas entraron: si el producto se frena o una carga falla, un reintento
+  // tiene que volver a calcularlas con la existencia de ese momento (marcadas
+  // antes, la carga absorbida se perdía o se descontaba dos veces).
+  let saldadasPorSalida: number[] = [];
   if (f.regulado && plan.descargos.length) {
     const aj = descontarLoQueYaSalio(plan, stockPorLote(f.lotes));
     if (!aj.ok) {
@@ -386,7 +391,7 @@ export async function aplicarAjusteDeConteo(
     }
     if (aj.yaSalio) {
       plan = aj.plan;
-      for (const i of aj.saldadas) lineas[i].hecho = true;
+      saldadasPorSalida = aj.saldadas;
       resultado.ya_salio = aj.yaSalio;
     }
   }
@@ -468,6 +473,8 @@ export async function aplicarAjusteDeConteo(
       }
     }
   }
+
+  if (cargasCompletas) for (const i of saldadasPorSalida) lineas[i].hecho = true;
 
   // ── 2. Descargos, de a un lote ─────────────────────────────────────────
   const descargos: unknown[] = [];

@@ -533,7 +533,7 @@ export const AREAS = [
                  // dos actos aparte —migrar los saldos y crear el cron— que
                  // todavía no se hicieron. Ver
                  // docs/planes-cerrados/PLAN-PUNTOS-EN-SUPABASE-2026-09-01.md
-                 'puntos_cuenta', 'puntos_lote', 'puntos_niveles', 'puntos_salida', 'puntos_salida_lote',
+                 'puntos_cuenta', 'puntos_lote', 'puntos_promocion', 'puntos_niveles', 'puntos_salida', 'puntos_salida_lote',
                  'puntos_vencimiento_log', 'puntos_config',
                  // Lo que el Cliente Mayorista recibe por rango (cumpleaños y
                  // raspable) y el historial de cada cambio de la pestaña

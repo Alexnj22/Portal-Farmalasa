@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1612.1 — Conteo: lo saldado por una salida se marca hecho sólo si las cargas entraron
+
+- Revisión del ajuste de conteo con lote: las líneas que quedaban saldadas por lo que salió después del conteo se marcaban hechas antes de saber si el producto se iba a mover. Si el producto se frenaba (vencimiento pasado, lote con otra fecha) o una carga fallaba, el reintento las saltaba: la carga absorbida no volvía a calcularse y la cuenta quedaba corrida. Ahora se marcan sólo cuando las cargas entraron.
+- Función `aplicar-conteo-caja` desplegada (v14).
+- Novedades: no — corrección interna del ajuste, no cambia ninguna pantalla.
+- Gemelo: conteo_inventario — sólo la función que aplica el ajuste, no toca pantallas.
+
+## v2.1612.0 — Puntos: regalo de promoción con su propio vencimiento
+
+- En la cuenta de puntos del cliente, quien puede dar o quitar puntos ve «Regalar 100 puntos» mientras haya una promoción vigente. La primera es el miércoles 2-dic: 100 puntos por persona que vencen a los 7 días contados desde el día siguiente (dados el 2, se usan hasta el 9 inclusive).
+- La base decide todo (`puntos_regalar_promocion`): sólo en las fechas de la promoción, una vez por persona (también si tiene otra ficha con el mismo DUI), nunca a consumidor final, empresas, quien no acumula o salió del programa, y nadie se lo puede dar a sí mismo.
+- Las promociones viven en `puntos_promocion`: la próxima es una fila, no código.
+- El canje gasta primero los puntos que vencen antes. Antes gastaba los más viejos, y el regalo de 7 días se vencía aunque el cliente canjeara en la semana. En los puntos de 12 meses el orden no cambia.
+- El vigilante de irregularidades ya no anota cada regalo como «puntos dados a mano».
+- Migración `20261130173504`, probada en el entorno de pruebas antes de aplicarla.
+- Novedades: no — lo avisa el usuario directamente.
+
 ## v2.1611.3 — Conteo: si una carga no puede entrar, el producto no se toca
 
 - Al aplicar un conteo que ajusta la caja, antes de mover nada se revisa que todas las cargas del producto puedan entrar (vencimiento futuro, lote no registrado con otra fecha, presentación de una unidad). Si una no puede, o el plan rechazó una línea, el producto no se toca y queda marcado para corregir. Antes la carga se saltaba y el descargo igual salía: el producto perdía esas unidades. En el conteo total de Bodega eran 21 productos (p. ej. TORASEMIDA con vence 24/11/2026).

@@ -1788,6 +1788,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "conteo_lote_a_una_letra": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_lote_es_generico": {
    "area": "inventario",
    "por": "llamada"
@@ -1797,10 +1801,6 @@
    "por": "código"
   },
   "conteo_recuento_lotes_nuevos": {
-   "area": "inventario",
-   "por": "código"
-  },
-  "conteo_lote_a_una_letra": {
    "area": "inventario",
    "por": "código"
   },
@@ -5657,6 +5657,10 @@
    "area": "ventas",
    "por": "código"
   },
+  "puntos_promociones_de": {
+   "area": "ventas",
+   "por": "código"
+  },
   "puntos_raspable_usado": {
    "area": "ventas",
    "por": "tablas"
@@ -5668,6 +5672,10 @@
   "puntos_redirigir_libro": {
    "area": "ventas",
    "por": "trigger"
+  },
+  "puntos_regalar_promocion": {
+   "area": "ventas",
+   "por": "código"
   },
   "puntos_registrar_canje": {
    "area": "ventas",

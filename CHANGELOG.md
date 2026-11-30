@@ -21,9 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.7 — CHANGELOG de v2.1615.6
+
+- Sólo redacta la entrada de v2.1615.6, que salió sin texto porque otra sesión subió la versión en el medio.
+- Novedades: no — documentación.
+- Gemelo: app-clientes — sin pantallas.
+
 ## v2.1615.6 — Enlace de pago desde la sucursal para las cuentas de prueba
 
-_(pendiente de redactar)_
+- `operar-caja` (`enlace_apartado`) le pasa a `pasarelaLista` el cliente del apartado: mientras `N1CO_CUENTAS_PRUEBA` existe, la sucursal puede crear el enlace de pago para esos clientes y probarlo con dinero real. Para los demás sigue «estará disponible muy pronto». Un cobro de «Por cobrar» sin `customer_id` en el apartado sigue cerrado hasta abrirlo para todos.
+- Novedades: no — sólo para cuentas de prueba.
+- Gemelo: app-clientes — cambio sólo de servidor.
 
 ## v2.1615.5 — Asignar lote: la caja partida en sin lote ya no deja existencia de más
 

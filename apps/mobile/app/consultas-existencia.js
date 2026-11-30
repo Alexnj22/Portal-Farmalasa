@@ -12,6 +12,10 @@
 //     ajuste» con su porqué. Si la existencia cambió desde el conteo, ofrece
 //     pedir otro conteo, igual que el portal.
 //
+//   · «Pedidos de varios productos» (2026-11-30): un pedido que abarca muchos
+//     productos a la vez, con su avance; tocarlo abre
+//     `consulta-existencia/grupo/[id]` (el informe por producto).
+//
 // «Pedir conteo» (con `conteo_inventario` · editar) abre `consulta-existencia/nueva`.
 // Las reglas y los textos de la base salen del núcleo (`consultasExistencia`).
 import { useCallback, useMemo, useState } from 'react';
@@ -28,7 +32,7 @@ import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
 import { aplicarMovimientoInventarioEnErp } from '@nucleo/data/requests';
 import {
   agruparPorProducto, ajusteNecesitaVence, crearConsultaExistencia, efectoDeCorreccion, enPresentaciones,
-  fetchAjusteDeConsulta, fetchConsultasExistencia, pedirAjusteDeConsulta, resolverConsulta, textoDeDiferencia,
+  fetchAjusteDeConsulta, fetchConsultasExistencia, fetchGruposDeConsultas, pedirAjusteDeConsulta, resolverConsulta, textoDeDiferencia,
 } from '@nucleo/data/consultasExistencia';
 import Refrescar from '../componentes/Refrescar';
 import Tocable, { Presionable as Pressable } from '../componentes/Tocable';
@@ -113,14 +117,16 @@ export default function ConsultasExistencia() {
   const puedePedir = hasPermission('conteo_inventario', 'can_edit');
   const puedeAjustar = hasPermission('requests_inventario', 'can_approve');
   const [consultas, setConsultas] = useState(null);
+  const [pedidos, setPedidos] = useState([]);
   const [error, setError] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const cargar = useCallback(async () => {
-    const { data, error: e } = await fetchConsultasExistencia();
+    const [{ data, error: e }, g] = await Promise.all([fetchConsultasExistencia(), fetchGruposDeConsultas()]);
     setError(e ? mensajeAmigable(e) : null);
     setConsultas(data);
+    if (!g.error) setPedidos(g.data);
   }, []);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
@@ -248,6 +254,36 @@ export default function ConsultasExistencia() {
                 })}
               </View>
             ))}
+          </Seccion>
+        ) : null}
+
+        {pedidos.length ? (
+          <Seccion titulo={`Pedidos de varios productos · ${formatQty(pedidos.length)}`}>
+            {pedidos.map((g, gi) => {
+              const quien = empleado(g.pedido_por);
+              const terminado = Boolean(g.cerrado_at);
+              return (
+                <Pressable key={g.id}
+                  onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/consulta-existencia/grupo/[id]', params: { id: String(g.id) } }); }}
+                  style={({ pressed }) => ({ gap: 5, minHeight: 44, paddingTop: gi ? 9 : 0, borderTopWidth: gi ? 0.5 : 0, borderTopColor: colorSistema.separador, opacity: pressed ? 0.6 : 1 })}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{`Conteo de ${formatQty(g.productos)} productos`}</Text>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {quien ? <Avatar empleado={quien} tamano={20} /> : null}
+                    <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{`${quien ? shortEmployeeName(quien) : 'Sistema'} · ${fechaNumerica(g.created_at)}`}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {g.urgente ? <Pildora texto="Urgente" color={MARCA.rojo} /> : null}
+                    <Pildora color={terminado ? MARCA.verde : colorSistema.texto2}
+                      texto={terminado ? 'Terminado' : `${formatQty(g.contados)} de ${formatQty(g.conteos)} conteos`} />
+                    {g.descuadres ? <Pildora color={MARCA.rojo} texto={`${formatQty(g.descuadres)} con descuadre`} /> : null}
+                  </View>
+                  {g.motivo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{g.motivo}</Text> : null}
+                </Pressable>
+              );
+            })}
           </Seccion>
         ) : null}
 

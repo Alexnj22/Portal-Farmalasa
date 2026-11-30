@@ -222,6 +222,7 @@
         "src/views/inventario/**"
       ],
       "app": [
+        "apps/mobile/app/consulta-existencia/grupo/[id].js",
         "apps/mobile/app/consultas-existencia.js",
         "apps/mobile/app/conteo/**",
         "apps/mobile/app/conteos.js",

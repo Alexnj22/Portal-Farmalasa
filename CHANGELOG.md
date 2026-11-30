@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1609.0 — Consultas: informe de los pedidos de varios productos
+
+- **Conteo de inventario → Consultas** tiene la sección **«Pedidos de varios productos»**: cada pedido con cuántos productos lleva, quién lo pidió, si es urgente y su avance. **Ver informe** abre, por producto, lo que falta o sobra en Bodega, lo que contó cada sucursal, qué parece haber pasado (cruce, no salió de Bodega, diferencia de Bodega o revisar) y los ajustes de inventario desde el conteo de origen, con si ya se aplicaron. Filtro arriba: Todos · Cruce o no salió · De Bodega · Revisar · Falta contar.
+- «Te toca contar» sigue primero: las sucursales cuentan igual que siempre.
+- **App del personal**: lo mismo en Consultas de existencia; tocar un pedido abre su informe con el mismo filtro fijo arriba.
+- Novedades: no — lo decidió el usuario.
+
 ## v2.1608.0 — Consultas de existencia de varios productos en una sola solicitud
 
 - **Base:** una consulta de existencia puede pedir **varios productos en una sola solicitud** (`consulta_existencia_crear_grupo`, tabla `consultas_existencia_grupos`). Cada producto sigue siendo una consulta normal (conteo a ciegas, un reconteo, ajuste), pero cada sucursal recibe **un solo aviso** y el resumen sale **una vez**, cuando todo el grupo terminó. Con un conteo de origen, la base elige los productos con diferencia y guarda su diferencia en unidades.

@@ -9,6 +9,7 @@ import AvatarConEstado from '../../components/common/AvatarConEstado';
 import { SkeletonText } from '../../components/common/StateViews';
 import NuevaConsultaExistencia from '../../components/inventario/NuevaConsultaExistencia';
 import ContarExistencia from '../../components/inventario/ContarExistencia';
+import InformeGrupoExistencia from '../../components/inventario/InformeGrupoExistencia';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -19,7 +20,7 @@ import { formatQty } from '@nucleo/utils/formatNumber';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
 import { aplicarMovimientoInventarioEnErp } from '@nucleo/data/requests';
 import {
-    crearConsultaExistencia, fetchAjusteDeConsulta, fetchConsultasExistencia,
+    crearConsultaExistencia, fetchAjusteDeConsulta, fetchConsultasExistencia, fetchGruposDeConsultas,
     agruparPorProducto, efectoDeCorreccion, enPresentaciones, pedirAjusteDeConsulta, resolverConsulta, textoDeDiferencia, ajusteNecesitaVence,
 } from '@nucleo/data/consultasExistencia';
 
@@ -56,10 +57,15 @@ export default function TabConsultasExistencia() {
     const [sinAjuste, setSinAjuste] = useState(null); // { consulta, sala }
     const [trabajando, setTrabajando] = useState(false);
 
+    // Los pedidos de varios productos en una sola solicitud (2026-11-30), con su informe.
+    const [pedidos, setPedidos] = useState([]);
+    const [informe, setInforme] = useState(null);
     const cargar = useCallback(async () => {
-        const { data, error } = await fetchConsultasExistencia();
+        const [{ data, error }, g] = await Promise.all([fetchConsultasExistencia(), fetchGruposDeConsultas()]);
         if (error) useToastStore.getState().showToast('Error', mensajeAmigable(error), 'error');
         setConsultas(data);
+        if (g.error) console.error('TabConsultasExistencia: pedidos', g.error);
+        setPedidos(g.data ?? []);
     }, []);
     useEffect(() => { cargar(); }, [cargar]);
 
@@ -189,6 +195,49 @@ export default function TabConsultasExistencia() {
                 </section>
             )}
 
+            {pedidos.length > 0 && (
+                <section className="space-y-2">
+                    <TituloDeSeccion nivel="seccion">
+                        Pedidos de varios productos <span className="tabular-nums">· {formatQty(pedidos.length)}</span>
+                    </TituloDeSeccion>
+                    <ul className="grid gap-2 lg:grid-cols-2">
+                        {pedidos.map((g) => {
+                            const quien = empleado(g.pedido_por);
+                            const terminado = Boolean(g.cerrado_at);
+                            return (
+                                <li key={g.id} data-surface="card" className="px-3.5 py-3 space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <p className="text-body-sm font-black text-content">Conteo de {formatQty(g.productos)} productos</p>
+                                            <p className="text-label font-bold text-content-3 flex items-center gap-1.5 min-w-0">
+                                                {quien && <AvatarConEstado emp={quien} px={20} marco="" />}
+                                                <span className="truncate">
+                                                    {quien ? shortEmployeeName(quien) : 'Sistema'} · {fechaNumerica(g.created_at)}
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <div className="flex flex-wrap justify-end gap-1">
+                                            {g.urgente && <Badge size="sm" uppercase={false} variant="danger">Urgente</Badge>}
+                                            <Badge size="sm" uppercase={false} variant={terminado ? 'success' : 'neutral'}
+                                                icon={terminado ? CheckCircle2 : Clock}>
+                                                {terminado ? 'Terminado' : `${formatQty(g.contados)} de ${formatQty(g.conteos)} conteos`}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                    {g.motivo && <p className="text-label font-bold text-content-2">{g.motivo}</p>}
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-label text-content-3">
+                                            {g.descuadres ? `${formatQty(g.descuadres)} con descuadre` : 'Sin descuadres por ahora'}
+                                        </p>
+                                        <Button size="sm" variant="secondary" icon={ClipboardCheck} onClick={() => setInforme(g)}>Ver informe</Button>
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
+
             <section className="space-y-2">
                 <TituloDeSeccion nivel="seccion">Consultas</TituloDeSeccion>
                 {consultas == null ? (
@@ -246,6 +295,7 @@ export default function TabConsultasExistencia() {
 
             {nueva && <NuevaConsultaExistencia onCerrar={() => setNueva(false)} onCreada={cargar} />}
             {contando && <ContarExistencia salaId={contando} onCerrar={() => setContando(null)} onContada={cargar} />}
+            {informe && <InformeGrupoExistencia grupo={informe} onCerrar={() => setInforme(null)} />}
 
             {ajuste && (ajuste.datos?.cambio || !ajuste.datos?.exacto) ? (
                 <ConfirmModal isOpen onClose={() => setAjuste(null)} isDestructive={false} isProcessing={trabajando}

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1613.1 — App de clientes: el cupón de regalo vive en Cuenta, no en el Inicio
+
+- «Usar un cupón» pasa a Cuenta → Mis puntos (pedido del usuario: en el Inicio no). Al escribir el código, el cupón de regalo con su raspable aparece en Cuenta, arriba de Mis puntos.
+- El Inicio ya no muestra «¿Tienes un cupón?» ni el cupón de regalo.
+- Novedades: no — lo avisa el usuario directamente.
+- Gemelo: puntos — sólo la app de clientes, que no tiene gemelo en el portal.
+
 ## v2.1613.0 — Puntos: cupón de regalo con código en la app de clientes
 
 - La promoción del miércoles 2-dic ya no se da a mano: el cliente escribe el código **POPULAR26** en su app (Android, o la web en iPhone), le sale un raspable y descubre 100 puntos. Se puede usar sólo ese día de 5:00 a 10:00 p. m. y vence a los 7 días contados desde el día siguiente (hasta el 9-dic inclusive).

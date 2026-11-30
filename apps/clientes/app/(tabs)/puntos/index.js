@@ -17,7 +17,6 @@ import AvatarInicio from '../../../componentes/AvatarInicio';
 import Nivel from '../../../componentes/Nivel';
 import Mayorista, { BeneficiosEquipo, Equipo, rangoDePrueba, rangoReal } from '../../../componentes/Mayorista';
 import Cupon from '../../../componentes/Cupon';
-import CanjearCuponHoja from '../../../componentes/CanjearCuponHoja';
 import SubisteDeNivel from '../../../componentes/SubisteDeNivel';
 import Vencimientos from '../../../componentes/Vencimientos';
 import Cumpleanos from '../../../componentes/Cumpleanos';
@@ -68,8 +67,6 @@ export default function Puntos() {
   const demo = useDemo();
   // Antes de cualquier `return`: es un hook.
   const sesionDeCodigo = useConCodigo();
-  // La hoja para escribir el código de un cupón de regalo (2026-11-30).
-  const [canjeandoCupon, setCanjeandoCupon] = useState(false);
   const real = useMemo(() => resumenConDemo(crudo, demo), [crudo, demo]);
   // Modo de prueba (sólo la cuenta de prueba): se ve como el nivel elegido.
   // Sólo lo que esta pantalla lee, con `useShallow` (2026-11-04): con la
@@ -294,34 +291,6 @@ export default function Puntos() {
             </Tarjeta>
           </Tocable>
         </Entrada>
-      ) : null}
-
-      {/* Los cupones de regalo canjeados con un código (2026-11-30): cada uno
-          con su raspable, mientras duran. */}
-      {(resumen.cupones_regalo ?? []).map((c) => (
-        <Entrada key={`regalo-${c.id}`} indice={2}>
-          <Cupon cupon={c} nivel={mayorista ?? resumen.nivel?.clave} activa={visible} fondo={Platform.OS === 'android' ? colorSistema.fondo : (t.oscuro ? '#0A090E' : '#F5F4F8')} alCambiar={() => cargar({ forzar: true })} />
-        </Entrada>
-      ))}
-
-      {/* Usar un cupón (2026-11-30): se escribe el código y aparece el raspable. */}
-      <Entrada indice={2}>
-        <Tocable alTocar={() => setCanjeandoCupon(true)}>
-          <Tarjeta estilo={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: suave(t.color.magenta, t.oscuro ? 0.26 : 0.11) }}>
-              <Icono sf="ticket.fill" respaldo="🎟" tam={19} color={t.color.magentaTexto} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ fontSize: 16, fontWeight: '800', color: colorSistema.texto }}>¿Tienes un cupón?</Text>
-              <Text style={{ fontSize: 14, color: colorSistema.texto2 }}>Escribe el código y raspa tu premio.</Text>
-            </View>
-            <Icono sf="chevron.right" respaldo="›" tam={14} color={colorSistema.texto2} />
-          </Tarjeta>
-        </Tocable>
-      </Entrada>
-      {canjeandoCupon ? (
-        <CanjearCuponHoja alCerrar={() => setCanjeandoCupon(false)}
-          alCanjear={() => { setCanjeandoCupon(false); cargar({ forzar: true }); }} />
       ) : null}
 
       {/* El cupón del mes (Platino): saldo de regalo que vence a fin de mes. */}

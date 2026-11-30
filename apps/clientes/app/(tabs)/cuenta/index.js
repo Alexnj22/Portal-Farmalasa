@@ -54,6 +54,8 @@ import { PARA_QUE_FOTO, refrescarFotoPerfil, subirFotoPerfil, useFotoPerfil } fr
 import { QUE_ES_MAYORISTA, rangoReal } from '../../../componentes/Mayorista';
 import { usarVistaPreviaFoto } from '../../../componentes/VistaPreviaFoto';
 import { usePresentacion } from '../../../lib/novedades';
+import Cupon from '../../../componentes/Cupon';
+import CanjearCuponHoja from '../../../componentes/CanjearCuponHoja';
 
 
 // La letra de las filas, la misma de `FilaTexto` (componentes/sistema.js):
@@ -152,6 +154,8 @@ export default function Cuenta() {
   const demo = useDemo();
   const resumen = useMemo(() => resumenConDemo(crudo, demo), [crudo, demo]);
   const [mensaje, setMensaje] = useState(null);
+  // La hoja para escribir el código de un cupón de regalo (2026-11-30).
+  const [canjeandoCupon, setCanjeandoCupon] = useState(false);
   const [biometria, setBiometria] = useState(null);
   const bloqueoActivo = useBloqueo((x) => x.activo);
   const encenderBloqueo = useBloqueo((x) => x.encender);
@@ -435,9 +439,24 @@ export default function Cuenta() {
         </Grupo>
       ) : null}
 
+      {/* El cupón de regalo canjeado con un código (2026-11-30): aquí, en
+          Cuenta, y no en el Inicio (pedido del usuario). Con su raspable. */}
+      {conFicha ? (resumen?.cupones_regalo ?? []).map((cu) => (
+        <View key={`regalo-${cu.id}`} style={{ marginHorizontal: 16, marginBottom: 12 }}>
+          <Cupon cupon={cu} nivel={materialAvatar ?? undefined} fondo={colorSistema.fondo} alCambiar={() => cargar({ forzar: true })} />
+        </View>
+      )) : null}
+      {canjeandoCupon ? (
+        <CanjearCuponHoja alCerrar={() => setCanjeandoCupon(false)}
+          alCanjear={() => { setCanjeandoCupon(false); cargar({ forzar: true }); }} />
+      ) : null}
+
       {/* Mis puntos: el programa, invitar, mayoreo y la tarjeta en Wallet. */}
       {conFicha ? (
         <Grupo titulo="Mis puntos">
+          {/* Usar un cupón (2026-11-30): se escribe el código y aparece el raspable arriba. */}
+          <FilaAccion sf="ticket.fill" tinte={t.color.magenta} texto="Usar un cupón"
+            detalle="Escribe el código y raspa tu premio" alTocar={() => setCanjeandoCupon(true)} />
           <FilaAccion sf="star.fill" tinte={t.acentos.naranja.fuerte} texto="Movimientos de puntos"
             detalle={`${entero(Number(resumen?.saldo ?? 0))} puntos · lo que ganaste y usaste`} alTocar={() => navegar('/movimientos')} />
           <FilaAccion sf="person.2.fill" tinte={t.acentos.verde.fuerte} texto="Invitar a un amigo"

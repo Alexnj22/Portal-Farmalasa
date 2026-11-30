@@ -2702,6 +2702,8 @@ export type Database = {
           abono_estado: string | null
           abono_intentos: number
           abono_tomado_at: string | null
+          borrador: Json | null
+          borrador_creado_at: string | null
           codigo_autorizacion: string | null
           creado_por: string | null
           created_at: string
@@ -2738,6 +2740,8 @@ export type Database = {
           abono_estado?: string | null
           abono_intentos?: number
           abono_tomado_at?: string | null
+          borrador?: Json | null
+          borrador_creado_at?: string | null
           codigo_autorizacion?: string | null
           creado_por?: string | null
           created_at?: string
@@ -2774,6 +2778,8 @@ export type Database = {
           abono_estado?: string | null
           abono_intentos?: number
           abono_tomado_at?: string | null
+          borrador?: Json | null
+          borrador_creado_at?: string | null
           codigo_autorizacion?: string | null
           creado_por?: string | null
           created_at?: string
@@ -33990,6 +33996,7 @@ export type Database = {
           nombre: string
         }[]
       }
+      app_pedido_de_borrador: { Args: { p_pago_id: number }; Returns: Json }
       app_precios_para_cobro: { Args: { p_ids: number[] }; Returns: Json }
       app_preregistro_completar_ficha: {
         Args: { p_pre: string }
@@ -35512,6 +35519,8 @@ export type Database = {
           abono_estado: string | null
           abono_intentos: number
           abono_tomado_at: string | null
+          borrador: Json | null
+          borrador_creado_at: string | null
           codigo_autorizacion: string | null
           creado_por: string | null
           created_at: string

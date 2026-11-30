@@ -3014,16 +3014,20 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // `reservas` (2026-10-19): los renglones que este cobro cubre. Si uno se
     // cierra antes de que llegue el pago, lo suyo queda a favor; uno que no
     // estaba en la lista no entró en el monto (`app_reserva_pago_confirmar`).
-    async function enlaceDePago({ pedido, total, branchId, descripcion, reservas }: { pedido: string; total: number; branchId: any; descripcion: string; reservas: number[] }) {
+    // `borrador` (2026-11-30): el pedido que TODAVÍA NO EXISTE — nace al pagar
+    // o al elegir pagar en la sucursal (`app_pedido_de_borrador`).
+    // `items`: cada producto en su renglón de la página de n1co.
+    async function enlaceDePago({ pedido, total, branchId, descripcion, reservas, borrador, items }: { pedido: string; total: number; branchId: any; descripcion: string; reservas: number[]; borrador?: unknown[]; items?: { nombre: string; precio: number; cantidad: number }[] }) {
       // En preparación: el pedido queda reservado y se paga al retirar.
       if (!pasarelaLista(customerId)) return null;
-      const vigente = await enlaceVigente("pedido", pedido, total);
+      const vigente = borrador ? null : await enlaceVigente("pedido", pedido, total);
       if (vigente) return { url: vigente.url, total, prueba: vigente.prueba, reutilizado: true };
       const identificador = `${pedido}-${Date.now().toString(36)}`;
       // En paralelo (2026-10-08): la sala y la fila del pago.
       const [{ data: salaFila, error: eS }, { error: eP }] = await Promise.all([
         admin.from("branches").select("name").eq("id", branchId).maybeSingle(),
-        admin.from("app_reservas_pagos").insert({ pedido, identificador, monto: total, reservas_ids: reservas.length ? reservas : null }),
+        admin.from("app_reservas_pagos").insert({ pedido, identificador, monto: total, reservas_ids: reservas.length ? reservas : null,
+          ...(borrador ? { borrador, customer_id: customerId } : {}) }),
       ]);
       if (eS) throw eS;
       if (eP) throw eP;
@@ -3032,7 +3036,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         const enlace = await crearEnlace({
           identificador, monto: total, producto: `Pedido ${pedido} (${descripcion})`,
           descripcion: `Pedido ${pedido} · retiro en ${sucursal(salaFila?.name) ?? "sucursal"}`,
-          urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30,
+          urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30, items,
         });
         const url = enlace.url;
         // Anotar el enlace no hace esperar al cliente: el pago se reconoce por el identificador.
@@ -4159,15 +4163,47 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const pedido = "P-" + Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => ABC[n % ABC.length]).join("");
       const subtotal = Math.round(filas.reduce((s, f) => s + f.precio_unitario * f.cantidad, 0) * 100) / 100;
       const envio = aDomicilio && envioCfg ? costoDeEnvio(envioCfg, subtotal) : 0;
+      const total = Math.round((subtotal + envio) * 100) / 100;
+      // Pagar en línea (2026-11-30, decisión del usuario): el pedido NO se crea
+      // antes de pagar. Viaja como borrador en la fila del cobro y nace cuando
+      // n1co aprueba el pago (`n1co-pagos`) o cuando la persona, sin haber
+      // pagado, elige pagar en la sucursal (`pedido_a_sucursal`). Mientras
+      // tanto la sala no ve nada y no se aparta nada. Si n1co no crea el enlace,
+      // `pago` va en null y la app ofrece pagar en la sucursal.
+      if (pagoEnLinea && !conReceta && total > 0 && pasarelaLista(customerId)) {
+        const items = filas.map((f) => ({ nombre: f.producto_nombre, precio: f.precio_unitario, cantidad: f.cantidad }));
+        if (envio > 0) items.push({ nombre: "Envío a domicilio", precio: envio, cantidad: 1 });
+        const pago = await enlaceDePago({
+          pedido, total, branchId, descripcion: `${filas.length} productos`, reservas: [],
+          borrador: filas.map((f) => ({ ...f, pedido, costo_envio: envio })), items,
+        });
+        return json({ ok: true, pedido, reservas: [], total, envio, pago, receta: false, por_pagar: true });
+      }
       const { data: nuevas, error: eI } = await admin.from("app_reservas").insert(filas.map((f) => ({ ...f, pedido, costo_envio: envio }))).select("id");
       if (eI) throw eI;
-      const total = Math.round((subtotal + envio) * 100) / 100;
       // Pagar en línea: UN cobro por todo el pedido. Si n1co no responde, el
       // pedido queda igual (se paga al retirar o luego desde Mis reservas).
       let pago = null;
       if (pagoEnLinea && !conReceta && total > 0) pago = await enlaceDePago({ pedido, total, branchId, descripcion: `${filas.length} productos`, reservas: (nuevas ?? []).map((n: any) => Number(n.id)) });
       // `reservas[0]` es la que se usa para subir la receta de todo el pedido.
       return json({ ok: true, pedido, reservas: (nuevas ?? []).map((n: any) => n.id), total, envio, pago, receta: conReceta });
+    }
+
+    // No pagó en línea y elige pagar en la sucursal (2026-11-30): ahí recién
+    // nace el pedido, sin pagar, con lo que se validó al armarlo. Si después
+    // llega el pago de ese mismo enlace, lo paga como a cualquier pedido.
+    if (accion === "pedido_a_sucursal") {
+      const pedidoB = String(body?.pedido ?? "").slice(0, 20);
+      if (!customerId || !/^P-[A-Z0-9]{6}$/.test(pedidoB)) return json({ ok: false, mensaje: "No encontramos ese pedido." });
+      const { data: cobros, error: eB } = await admin.from("app_reservas_pagos").select("id")
+        .eq("pedido", pedidoB).eq("customer_id", customerId).not("borrador", "is", null)
+        .order("created_at", { ascending: false }).limit(1);
+      if (eB) throw eB;
+      if (!cobros?.length) return json({ ok: false, mensaje: "No encontramos ese pedido. Revisa tu carrito e intenta de nuevo." });
+      const { data: hecho, error: eH } = await admin.rpc("app_pedido_de_borrador", { p_pago_id: Number(cobros[0].id) });
+      if (eH) throw eH;
+      if (!hecho?.ok) return json({ ok: false, mensaje: "No pudimos reservar tu pedido. Intenta de nuevo." });
+      return json({ ok: true, pedido: pedidoB, reservas: hecho.reservas ?? [] });
     }
 
     if (accion === "cancelar_reserva") {
@@ -4275,7 +4311,9 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         const totalP = Math.round((filasP.reduce((t: number, f: any) => t + Number(f.precio_unitario ?? 0) * Number(f.cantidad), 0) + envioP) * 100) / 100;
         const faltanP = await sinExistenciaParaCobrar(filasP);
         if (faltanP.length) return json(SIN_EXISTENCIA_PAGO(faltanP));
-        const pagoP = await enlaceDePago({ pedido: r.pedido, total: totalP, branchId: r.branch_id, descripcion: `${filasP.length} productos`, reservas: filasP.map((f: any) => Number(f.id)) });
+        const itemsP = filasP.map((f: any) => ({ nombre: String(f.producto_nombre ?? "Producto"), precio: Number(f.precio_unitario ?? 0), cantidad: Number(f.cantidad) }));
+        if (envioP > 0) itemsP.push({ nombre: "Envío a domicilio", precio: envioP, cantidad: 1 });
+        const pagoP = await enlaceDePago({ pedido: r.pedido, total: totalP, branchId: r.branch_id, descripcion: `${filasP.length} productos`, reservas: filasP.map((f: any) => Number(f.id)), items: itemsP });
         return json(pagoP ? { ok: true, ...pagoP } : { ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato o paga al retirar." });
       }
       if (!r || !["pendiente", "lista"].includes(r.estado)) return json({ ok: false, mensaje: "Esta reserva ya no se puede pagar." });

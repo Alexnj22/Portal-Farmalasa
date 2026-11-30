@@ -71,16 +71,31 @@ export type EnlaceNuevo = { idEnlace: number; codigo: string; url: string; prueb
 export async function crearEnlace(p: {
   identificador: string; monto: number; producto: string; descripcion: string;
   urlVuelta: string; minutos: number;
+  // Cada producto en su renglón (2026-11-30, lo pidió el usuario: la página de
+  // n1co y el correo mostraban un solo concepto «Pedido P-… (3 productos)»).
+  items?: { nombre: string; precio: number; cantidad: number }[];
 }): Promise<EnlaceNuevo> {
   const monto = Math.round(Number(p.monto) * 100) / 100;
   if (!(monto > 0)) throw new Error("n1co: monto inválido");
+  // n1co calcula el total con los renglones, y `n1co-pagos` exige que el
+  // pagado sea EXACTAMENTE el monto guardado. Si un precio trae más de dos
+  // decimales o la suma no da el monto al centavo, va el monto solo: un
+  // renglón de menos en la página es mejor que un pago que no confirma.
+  const centavos = (n: number) => Math.round(n * 100);
+  const items = (p.items ?? []).filter((x) => x.cantidad > 0);
+  const cuadran = items.length > 0 && items.length <= 50
+    && items.every((x) => Number.isInteger(x.cantidad) && Math.abs(x.precio * 100 - centavos(x.precio)) < 1e-6 && x.precio > 0)
+    && items.reduce((s, x) => s + centavos(x.precio) * x.cantidad, 0) === centavos(monto);
+  const cobro = cuadran
+    ? { lineItems: items.map((x) => ({ product: { name: x.nombre.slice(0, 255), price: centavos(x.precio) / 100 }, quantity: x.cantidad })) }
+    : { amount: monto };
   const r = await api("POST", "/paymentlink/checkout", {
     // `orderReference` es NUESTRO identificador: viaja en el aviso y en la
     // orden, y `n1co-pagos` lo compara con la fila antes de confirmar.
     orderReference: p.identificador.slice(0, 255),
     orderName: p.producto.slice(0, 255),
     orderDescription: p.descripcion.slice(0, 2048),
-    amount: monto,
+    ...cobro,
     successUrl: p.urlVuelta,
     // Cancelar también vuelve por el mismo camino: la función mira la orden y
     // dice «pendiente», y la app vuelve a leer el estado.

@@ -236,6 +236,52 @@ function Carrito() {
         return;
       }
       if (!r?.ok) { setEnviando(false); Alert.alert('No se pudo reservar', r?.mensaje ?? 'Revisa tu conexión e intenta de nuevo.'); return; }
+      // Pagar en línea (2026-11-30, decisión del usuario): el pedido todavía NO
+      // existe. Nace cuando el pago se confirma o cuando la persona elige pagar
+      // en la sucursal. Mientras tanto el carrito no se vacía: si cancela, lo
+      // encuentra como lo dejó.
+      if (r.por_pagar) {
+        const sala_ = salas?.find((s) => s.id === sala)?.sala;
+        const prueba = !!r.pago?.prueba;
+        let pagado = false;
+        let url = r.pago?.url ?? null;
+        for (;;) {
+          if (url) {
+            try { await sinBloquear(() => abrirPago(url, 'puntossalud://reservas')); } catch { /* no abrió: se pregunta abajo */ }
+            for (let i = 0; i < 6 && !pagado; i++) {
+              const mr = await pedir('mis_reservas');
+              const delPedido = (mr?.reservas ?? []).filter((x) => x.pedido === r.pedido);
+              if (delPedido.length && delPedido.every((x) => x.pago_estado === 'pagado')) pagado = true;
+              else await new Promise((ok) => setTimeout(ok, 1500));
+            }
+            if (pagado) break;
+          }
+          const eleccion = await new Promise((listo) => {
+            Alert.alert(url ? 'No se completó el pago' : 'No pudimos abrir el pago',
+              'Tu pedido todavía no está reservado. ¿Quieres reservarlo y pagar en la sucursal?', [
+                { text: 'Cancelar', style: 'cancel', onPress: () => listo('cancelar') },
+                ...(url ? [{ text: 'Intentar de nuevo', onPress: () => listo('otra_vez') }] : []),
+                { text: 'Pagar en la sucursal', onPress: () => listo('sucursal') },
+              ], { cancelable: true, onDismiss: () => listo('cancelar') });
+          });
+          if (eleccion === 'otra_vez') continue;
+          if (eleccion !== 'sucursal') return;
+          const s = await pedir('pedido_a_sucursal', { pedido: r.pedido });
+          if (!s?.ok) { Alert.alert('No se pudo reservar', s?.mensaje ?? 'Revisa tu conexión e intenta de nuevo.'); return; }
+          break;
+        }
+        setHecho({
+          pedido: r.pedido, total: r.total, sala: sala_, enLinea: false, porConfirmar: false, domicilio: aDomicilio,
+          receta: false, recetaPendiente: null, verificando: false,
+          pagado: pagado && !prueba, prueba: pagado && prueba,
+          productos: items.map((x) => ({ nombre: nombreProducto(x.nombre), cantidad: x.cantidad })),
+        });
+        vaciar();
+        useCuenta.getState().cargar({ forzar: true }).catch(() => {});
+        setDireccion('');
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        return;
+      }
       // La receta se sube ya creado el pedido (contra su primer renglón).
       let recetaPendiente = null;
       if (r.receta && fotoReceta?.uri && r.reservas?.[0]) {

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1615.0 — Pagar en línea: el pedido nace al pagar
+
+- Antes, «Pagar en línea» creaba el pedido y después abría el cobro: si la persona cerraba sin pagar, quedaba «¡Pedido reservado!» con pago pendiente y la sucursal ya lo veía. Ahora (decisión del usuario) el pedido viaja como borrador en la fila del cobro (`app_reservas_pagos.borrador`) y nace con `app_pedido_de_borrador`: cuando n1co aprueba el pago (`n1co-pagos`, justo antes de confirmar) o cuando, sin haber pagado, la persona elige «Pagar en la sucursal» (acción nueva `pedido_a_sucursal`). Si después llega el pago, lo paga como a cualquier pedido. Candado + `borrador_creado_at`: el aviso y la vuelta juntos lo crean una vez (probado en una transacción deshecha).
+- En la app de clientes el carrito no se vacía hasta que el pedido existe. Si no se pagó: «Tu pedido todavía no está reservado. ¿Quieres reservarlo y pagar en la sucursal?» con Cancelar / Intentar de nuevo / Pagar en la sucursal.
+- A n1co se le mandan los productos uno por uno (`lineItems`, más «Envío a domicilio»), no un solo concepto. Si un precio tiene más de dos decimales o la suma no da el total al centavo, va el monto solo, para que el pago siempre confirme.
+- Migración `20261130190322_pedido_en_linea_nace_al_pagar`.
+- Novedades: no — el pago en línea sólo lo ven dos cuentas de prueba.
+- Gemelo: app-clientes — es la app de clientes; el portal y la app del personal no cambian.
+
 ## v2.1614.1 — Pago en línea de prueba sólo para cuentas elegidas
 
 - n1co entregó las llaves de Sandbox. Para probar el cobro en línea sin que lo vea nadie más: en el ambiente de pruebas, si el secreto `N1CO_CUENTAS_PRUEBA` lista ids de `customers`, sólo esas cuentas ven «Pagar en línea»; el resto sigue como antes (sin botón). La caja de la sala no ofrece enlaces mientras se prueba. En producción (`N1CO_AMBIENTE=produccion`) la lista no se mira.

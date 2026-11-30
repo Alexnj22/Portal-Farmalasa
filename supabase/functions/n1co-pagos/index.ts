@@ -47,7 +47,7 @@ function abonarSiEsCredito(admin: any, r: any) {
 
 // deno-lint-ignore no-explicit-any
 async function confirmar(admin: any, filtro: { identificador?: string; ordenId?: number }) {
-  let q = admin.from("app_reservas_pagos").select("identificador, enlace_id, enlace_codigo, pasarela");
+  let q = admin.from("app_reservas_pagos").select("id, identificador, enlace_id, enlace_codigo, pasarela, monto, borrador_creado_at, tiene_borrador:borrador");
   if (filtro.identificador) q = q.eq("identificador", filtro.identificador);
   else if (Number.isFinite(filtro.ordenId)) q = q.eq("enlace_id", filtro.ordenId).eq("pasarela", "n1co");
   else return { ok: false, motivo: "incompleto" };
@@ -64,6 +64,16 @@ async function confirmar(admin: any, filtro: { identificador?: string; ordenId?:
   if (!orden.esReal && !aceptaPruebas()) {
     console.warn("[n1co] pago de PRUEBA ignorado:", identificador, orden.orderId);
     return { ok: false, motivo: "prueba" };
+  }
+
+  // Un pedido que todavía no existe (2026-11-30): nace ahora, ya pagado, y la
+  // confirmación de abajo lo marca. Sólo si el monto es el del cobro —si no,
+  // la confirmación lo rechaza y no hay que crear un pedido sin pagar—. Si el
+  // aviso y la vuelta llegan juntos, la base lo crea una sola vez (candado).
+  if (fila.tiene_borrador && !fila.borrador_creado_at && Math.abs(Number(orden.total) - Number(fila.monto)) < 0.005) {
+    const { data: nacio, error: eB } = await admin.rpc("app_pedido_de_borrador", { p_pago_id: Number(fila.id) });
+    if (eB) throw eB;
+    if (!nacio?.ok) console.error("[n1co] no se creó el pedido del borrador:", identificador, JSON.stringify(nacio));
   }
 
   // Varios créditos en un cobro (identificador «CL-…», 2026-11-05) tienen su

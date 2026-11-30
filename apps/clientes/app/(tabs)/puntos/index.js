@@ -293,6 +293,19 @@ export default function Puntos() {
         </Entrada>
       ) : null}
 
+      {/* Los cupones de regalo canjeados con un código (2026-11-30): en el
+          lugar del cupón del mes (pedido del usuario: al canjear en Cuenta, la
+          app vuelve aquí y el cupón aparece para rasparlo). Puntos o un
+          producto que se retira en la sucursal. */}
+      {(resumen.cupones_regalo ?? []).map((cu) => (
+        <Entrada key={`regalo-${cu.clase}-${cu.id}`} indice={2}>
+          <Cupon cupon={cu} nivel={mayorista ?? resumen.nivel?.clave} activa={visible} fondo={Platform.OS === 'android' ? colorSistema.fondo : (t.oscuro ? '#0A090E' : '#F5F4F8')} alCambiar={() => cargar({ forzar: true })} />
+          <Text style={{ fontSize: 12, lineHeight: 16, color: colorSistema.texto3, textAlign: 'center', marginTop: 8, marginHorizontal: 12 }}>
+            Beneficio del programa Puntos Salud, sin costo y sujeto a su reglamento. Apple y Google no patrocinan ni participan en esta promoción.
+          </Text>
+        </Entrada>
+      ))}
+
       {/* El cupón del mes (Platino): saldo de regalo que vence a fin de mes. */}
       {resumen.cupon ? (
         <Entrada indice={2}>

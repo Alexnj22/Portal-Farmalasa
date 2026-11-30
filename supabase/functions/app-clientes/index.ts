@@ -1897,7 +1897,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (!customerId) return json({ ok: false, mensaje: "Completa tu registro en una sucursal." });
       const id = Number(body?.id);
       const { data: pr, error: ePr } = await admin.from("puntos_premios")
-        .select("id, tipo, product_id, factor, cantidad, promocional_id, estado, vence_el, branch_id, reserva_branch")
+        .select("id, tipo, product_id, factor, cantidad, promocional_id, estado, vence_el, branch_id, reserva_branch, alternativas")
         .eq("id", id).eq("customer_id", customerId).maybeSingle();
       if (ePr) throw ePr;
       if (!pr) return json({ ok: false, mensaje: "Ese premio no es tuyo." }, 404);
@@ -1931,7 +1931,14 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const { data: salas, error: eS } = await salasDeLaRed(admin);
       if (eS) throw eS;
       let hay = new Map<number, number>();
-      if (pr.tipo === "producto") {
+      if (pr.tipo === "producto" && Array.isArray(pr.alternativas) && pr.alternativas.length) {
+        // «Según disponibilidad» (la paleta del cupón de regalo, 2026-11-30):
+        // una sala lo tiene si tiene CUALQUIERA de las posibles.
+        const porProducto = await unidadesPorSala(admin, pr.alternativas.map(Number));
+        for (const salas of porProducto.values()) {
+          for (const [b, n] of salas) hay.set(b, Math.max(hay.get(b) ?? 0, n));
+        }
+      } else if (pr.tipo === "producto") {
         hay = (await unidadesPorSala(admin, [Number(pr.product_id)])).get(Number(pr.product_id)) ?? new Map();
       } else {
         // Lo LIBRE de cada sala (lo que hay menos lo apartado para otros); la
@@ -4621,6 +4628,14 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         .eq("customer_id", customerId).not("promocion", "is", null).gte("vence_el", hoySV())
         .order("ganado_el", { ascending: false }).limit(5);
       if (eReg) throw eReg;
+      // Los premios de producto de un cupón de regalo (2026-11-30): el blíster,
+      // la paleta o el Neurobion. Se ven mientras se pueden retirar, y el día
+      // que se retiraron (para ver el cupón cortado).
+      const { data: premiosRegalo, error: ePR } = await admin.from("puntos_premios")
+        .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, vence_el, raspado_el, estado, entregado_at, alternativas")
+        .eq("customer_id", customerId).not("promocion", "is", null).gte("vence_el", hoySV())
+        .order("created_at", { ascending: false }).limit(5);
+      if (ePR) throw ePR;
       if (eCfg) console.error("no se pudo leer la configuración:", eCfg.message);
       const cumpleanos = String(c.fecha_nacimiento ?? "").slice(5, 10) === hoyMD || muestras.cumpleanos.length > 0;
       if (eRA) console.error("no se pudieron leer las reservas:", eRA.message);
@@ -4667,10 +4682,23 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         creditos,
         // Cuenta de prueba: la app ofrece el «modo de prueba» en Cuenta.
         prueba: muestras.prueba,
-        cupones_regalo: (regalos ?? []).map((r: any) => ({
-          id: r.id, clase: "regalo", puntos: Number(r.puntos), restantes: Number(r.restantes),
-          vence: r.vence_el, titulo: "Cupón de regalo", raspado: !!r.raspado_el,
-        })),
+        cupones_regalo: [
+          ...((premiosRegalo ?? []) as any[]).map((r) => ({
+            id: r.id, clase: "premio", regalo: true, puntos: 0, restantes: 0,
+            vence: r.vence_el, titulo: "Cupón de regalo", raspado: !!r.raspado_el,
+            premio: {
+              tipo: r.tipo, nombre: r.nombre, cantidad: Number(r.cantidad), codigo: r.codigo,
+              // La paleta se entrega según lo que haya: no se dice sabor ni presentación.
+              presentacion: r.tipo === "producto" && !(r.alternativas?.length) ? `${r.presentacion_tipo} (${r.factor})` : null,
+              branch_id: null, sala: null, apartado: false, pedido: false,
+              entregado: r.estado === "ENTREGADO", entregado_at: r.entregado_at,
+            },
+          })),
+          ...(regalos ?? []).map((r: any) => ({
+            id: r.id, clase: "regalo", puntos: Number(r.puntos), restantes: Number(r.restantes),
+            vence: r.vence_el, titulo: "Cupón de regalo", raspado: !!r.raspado_el,
+          })),
+        ],
         cupon: cup ? { id: cup.id, puntos: Number(cup.puntos), restantes: Number(cup.restantes), vence: cup.vence_el, titulo: cup.motivo, raspado: !!cup.raspado_el }
           : premioMes ? {
             id: premioMes.id, clase: "premio", puntos: 0, restantes: 0, vence: premioMes.vence_el,

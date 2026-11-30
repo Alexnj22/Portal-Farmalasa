@@ -8,7 +8,7 @@
  * también (`puntos_promocion_canjes`): esta pantalla no suma nada.
  */
 import React, { useEffect, useState } from 'react';
-import { Ticket, Coins, ShoppingBag, CalendarX, Wallet } from 'lucide-react';
+import { Ticket, Coins, ShoppingBag, CalendarX, Wallet, Gift } from 'lucide-react';
 import StatCard from '../../components/common/StatCard';
 import CarrilCards from '../../components/common/CarrilCards';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -44,7 +44,7 @@ export default function CuponesDeRegalo({ version = 0 }) {
                     </div>
                     <CarrilCards ariaLabel={`Canjes del cupón ${p.codigo}`}>
                         <StatCard icon={Ticket} iconBg="bg-brand/10" iconCls="text-brand-text"
-                            label="Canjeados" value={pts(p.canjeados)} sub="Personas" />
+                            label="Canjeados" value={pts(p.canjeados)} sub={p.premios?.length ? `${pts(p.con_puntos)} con puntos` : 'Personas'} />
                         <StatCard icon={Coins} iconBg="bg-success/10" iconCls="text-success-text"
                             label="Puntos dados" value={pts(p.puntos_dados)} sub={`Valen ${formatMoney((Number(p.puntos_dados) || 0) / 100)}`} />
                         <StatCard icon={ShoppingBag} iconBg="bg-brand/10" iconCls="text-brand-text"
@@ -54,6 +54,17 @@ export default function CuponesDeRegalo({ version = 0 }) {
                         <StatCard icon={CalendarX} iconBg="bg-danger/10" iconCls="text-danger-text"
                             label="Vencidos" value={pts(p.puntos_vencidos)} sub="No se usaron a tiempo" />
                     </CarrilCards>
+                    {/* Los premios del sorteo (2026-11-30): cuántos salieron de su
+                        cupo y cuántos ya se retiraron en una sucursal. */}
+                    {p.premios?.length ? (
+                        <CarrilCards ariaLabel={`Premios del cupón ${p.codigo}`}>
+                            {p.premios.map((pr) => (
+                                <StatCard key={pr.nombre} icon={Gift} iconBg="bg-brand/10" iconCls="text-brand-text"
+                                    label={pr.nombre} value={`${pts(pr.salieron)} de ${pts(pr.cupo)}`}
+                                    sub={`${pts(pr.entregados)} retirados`} />
+                            ))}
+                        </CarrilCards>
+                    ) : null}
                 </div>
             ))}
         </section>

@@ -27164,6 +27164,7 @@ export type Database = {
       }
       puntos_premios: {
         Row: {
+          alternativas: number[] | null
           branch_id: number | null
           cantidad: number
           codigo: string | null
@@ -27180,11 +27181,12 @@ export type Database = {
           factor: number | null
           ganado_el: string
           id: number
-          mes: string
+          mes: string | null
           nivel: string | null
           nombre: string
           presentacion_tipo: string | null
           product_id: number | null
+          promocion: string | null
           promocional_id: number | null
           raspado_el: string | null
           reserva_branch: number | null
@@ -27193,6 +27195,7 @@ export type Database = {
           vence_el: string
         }
         Insert: {
+          alternativas?: number[] | null
           branch_id?: number | null
           cantidad?: number
           codigo?: string | null
@@ -27209,11 +27212,12 @@ export type Database = {
           factor?: number | null
           ganado_el: string
           id?: number
-          mes: string
+          mes?: string | null
           nivel?: string | null
           nombre: string
           presentacion_tipo?: string | null
           product_id?: number | null
+          promocion?: string | null
           promocional_id?: number | null
           raspado_el?: string | null
           reserva_branch?: number | null
@@ -27222,6 +27226,7 @@ export type Database = {
           vence_el: string
         }
         Update: {
+          alternativas?: number[] | null
           branch_id?: number | null
           cantidad?: number
           codigo?: string | null
@@ -27238,11 +27243,12 @@ export type Database = {
           factor?: number | null
           ganado_el?: string
           id?: number
-          mes?: string
+          mes?: string | null
           nivel?: string | null
           nombre?: string
           presentacion_tipo?: string | null
           product_id?: number | null
+          promocion?: string | null
           promocional_id?: number | null
           raspado_el?: string | null
           reserva_branch?: number | null
@@ -27278,6 +27284,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "branches"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_premios_promocion_fkey"
+            columns: ["promocion"]
+            isOneToOne: false
+            referencedRelation: "puntos_promocion"
+            referencedColumns: ["clave"]
           },
           {
             foreignKeyName: "puntos_premios_promocional_id_fkey"
@@ -27323,8 +27336,10 @@ export type Database = {
           hasta: string
           inicia_at: string | null
           nombre: string
+          premios: Json | null
           puntos: number
           termina_at: string | null
+          una_vez: boolean
         }
         Insert: {
           clave: string
@@ -27335,8 +27350,10 @@ export type Database = {
           hasta: string
           inicia_at?: string | null
           nombre: string
+          premios?: Json | null
           puntos: number
           termina_at?: string | null
+          una_vez?: boolean
         }
         Update: {
           clave?: string
@@ -27347,8 +27364,10 @@ export type Database = {
           hasta?: string
           inicia_at?: string | null
           nombre?: string
+          premios?: Json | null
           puntos?: number
           termina_at?: string | null
+          una_vez?: boolean
         }
         Relationships: []
       }

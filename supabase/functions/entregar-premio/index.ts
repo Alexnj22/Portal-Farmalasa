@@ -78,6 +78,28 @@ Deno.serve(async (req) => {
         tomado = null;
         return json({ ok: false, error: "Esta sucursal no tiene ubicación de inventario configurada." }, 422);
       }
+      // «Según disponibilidad» (la paleta del cupón de regalo, 2026-11-30): de
+      // las posibles, se descarga la que más haya en ESTA sucursal.
+      if (Array.isArray(p.alternativas) && p.alternativas.length) {
+        const { data: inv, error: invErr } = await admin.from("inventory")
+          .select("erp_product_id, cantidad").eq("erp_sucursal_id", Number(mapa.erp_sucursal_id))
+          .in("erp_product_id", p.alternativas.map(Number)).gt("cantidad", 0).not("is_vencidos", "is", true)
+          .order("cantidad", { ascending: false }).limit(50);
+        if (invErr) throw invErr;
+        const hay = (inv ?? []).find((x: { cantidad: number }) => Number(x.cantidad) >= Number(p.cantidad) * Number(p.factor || 1));
+        if (!hay) {
+          const { error: errEscritura } = await admin.rpc("puntos_premio_soltar", { p_id: id });
+          if (errEscritura) console.error("[entregar-premio] puntos_premio_soltar:", errEscritura.message);
+          tomado = null;
+          return json({ ok: false, error: `En esta sucursal no hay ${p.nombre}.` }, 409);
+        }
+        const { data: prod, error: prodErr } = await admin.from("products").select("nombre").eq("id", hay.erp_product_id).maybeSingle();
+        if (prodErr) throw prodErr;
+        const { error: eUp } = await admin.from("puntos_premios").update({ product_id: hay.erp_product_id }).eq("id", id);
+        if (eUp) throw eUp;
+        p.product_id = hay.erp_product_id;
+        p.nombre = prod?.nombre ?? p.nombre;
+      }
       const concepto = conceptoDe(["PREMIO PUNTOS SALUD", p.codigo, p.cliente, `Entrega: ${quien.name}`]);
       const r = await descartarUnaLinea({
         erpSucursal: Number(mapa.erp_sucursal_id), erpUbicacion: Number(ubic.id), concepto,

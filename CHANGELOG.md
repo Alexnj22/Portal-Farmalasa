@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1614.0 — Puntos: el cupón de regalo sortea premios y se raspa en el Inicio
+
+- El cupón POPULAR26 (miércoles 2-dic, 5:00 a 10:00 p. m.) sortea premios: 10 blísteres de Acetaminofén 500 mg (MK), 5 paletas de La Nevería y 2 Neurobion 25,000 ampolla. Los demás reciben 100 puntos. Por suerte, sin cuidar la hora: por canje, blíster 12 %, paleta 6 %, Neurobion 2.5 % mientras quede cupo (el usuario espera 50-100 personas).
+- El premio de producto se retira en cualquier sucursal con el mismo flujo de los premios del raspable del mes (código en el cupón, se entrega en Puntos → Premios). Dura 7 días desde el día siguiente. La paleta se entrega según lo que haya: al entregarla se descarga la que más haya en esa sucursal.
+- App de clientes: al usar el cupón en Cuenta, la app vuelve al Inicio y el cupón aparece para rasparlo, en el lugar del cupón del mes.
+- Control en Puntos → Resumen (portal y app del personal): cuántos premios salieron de su cupo y cuántos se retiraron.
+- Migración `20261130184454`, probada en el entorno de pruebas (cupos 10/5/2 respetados en 400 canjes, una vez por persona, al llenarse los cupos da puntos). Funciones `app-clientes` y `entregar-premio` desplegadas.
+- Novedades: no — lo avisa el usuario directamente.
+- Gemelo: puntos — el control está en los dos lados (`src/views/puntos/CuponesDeRegalo.jsx` y `apps/mobile/componentes/puntos/CuponesDeRegalo.js`).
+
 ## v2.1613.1 — App de clientes: el cupón de regalo vive en Cuenta, no en el Inicio
 
 - «Usar un cupón» pasa a Cuenta → Mis puntos (pedido del usuario: en el Inicio no). Al escribir el código, el cupón de regalo con su raspable aparece en Cuenta, arriba de Mis puntos.

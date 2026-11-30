@@ -34,6 +34,10 @@ export default function CuponesDeRegalo() {
           <Dato rotulo="Usados" valor={pts(p.puntos_usados)} />
           <Dato rotulo="Por usar" valor={pts(p.puntos_vigentes)} />
           <Dato rotulo="Vencidos" valor={pts(p.puntos_vencidos)} />
+          {/* Los premios del sorteo (2026-11-30): salieron de su cupo y retirados. */}
+          {(p.premios ?? []).map((pr) => (
+            <Dato key={pr.nombre} rotulo={pr.nombre} valor={`${pts(pr.salieron)} de ${pts(pr.cupo)} · ${pts(pr.entregados)} retirados`} />
+          ))}
         </Seccion>
       ))}
     </View>

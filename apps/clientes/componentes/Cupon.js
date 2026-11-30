@@ -90,7 +90,8 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
   const premio = cupon?.premio ?? null;
   // El cupón de regalo de una promoción (2026-11-30): se canjea con un código,
   // dice PUNTOS (no dólares) y vence en días, no con el mes.
-  const regalo = cupon?.clase === 'regalo';
+  // Con `regalo: true` también un PREMIO de producto (blíster, paleta…).
+  const regalo = cupon?.clase === 'regalo' || !!cupon?.regalo;
   const usadoAhora = !!cupon && (premio ? !!premio.entregado : cupon.restantes <= 0);
   const [medida, setMedida] = useState(null);
   const corte = useSharedValue(usadoAhora ? 1 : 0);
@@ -189,7 +190,7 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
               )}
             </Animated.View>
             <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 13 }}>
-              {premio ? (usado ? 'Ya lo retiraste. ¡El próximo mes llega otro!'
+              {premio ? (usado ? (regalo ? 'Ya lo retiraste.' : 'Ya lo retiraste. ¡El próximo mes llega otro!')
                 : 'Retíralo en cualquier sucursal: muestra este código en caja.')
                 : usado ? (regalo ? 'Ya lo usaste.' : 'Ya lo usaste. ¡El próximo mes llega otro!')
                 : regalo && parcial ? `Te quedan ${cupon.restantes} de ${cupon.puntos} puntos`
@@ -208,7 +209,8 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
                 backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
                 <Icono sf="clock.fill" respaldo="⏰" tam={12} color="#FFFFFF" />
                 <Text style={{ flexShrink: 1, color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                  {premio ? `Vence el ${fechaLarga(cupon.vence)}. Retíralo este mes`
+                  {premio && regalo ? `Retíralo hasta el ${fechaLarga(cupon.vence)}`
+                    : premio ? `Vence el ${fechaLarga(cupon.vence)}. Retíralo este mes`
                     : regalo ? `Úsalos hasta el ${fechaLarga(cupon.vence)}`
                     : `Sólo dura este mes: vence el ${fechaLarga(cupon.vence)}`}
                 </Text>

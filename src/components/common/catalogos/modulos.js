@@ -74,6 +74,7 @@ import {
     Thermometer,
     Star,
     Syringe,
+    CreditCard,
 } from 'lucide-react';
 import { MODULE_MAP as BASE } from '@nucleo/constants/moduleMap';
 import { MENU_GROUPS as GRUPOS } from '@nucleo/constants/menuGroups';
@@ -148,6 +149,7 @@ const ICONOS = {
     X,
     Star,
     Syringe,
+    CreditCard,
 };
 
 // Le agrega `.icon` a todo objeto del catálogo que tenga `icono`, a cualquier

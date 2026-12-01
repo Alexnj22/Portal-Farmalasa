@@ -93,6 +93,7 @@ import {
     Star,
     Tag,
     UserPlus,
+    CreditCard,
 } from 'lucide-react';
 import { MODULE_GROUPS as GRUPOS, MODULE_INFO as INFO } from '@nucleo/constants/permissionModules';
 
@@ -183,6 +184,7 @@ const ICONOS = {
     X,
     Zap,
     Star,
+    CreditCard,
 };
 
 // Le agrega `.icon` a todo objeto del catálogo que tenga `icono`, a cualquier

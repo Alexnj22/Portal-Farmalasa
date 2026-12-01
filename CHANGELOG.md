@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1617.1 — El portal vuelve a abrir: faltaba el ícono de Pagos en línea
+
+- v2.1617.0 declaró `icono: 'CreditCard'` en `moduleMap.js` y `permissionModules.js`, pero los catálogos que traducen el nombre a componente (`catalogos/modulos.js` y `catalogos/permisos.js`) no lo tenían: `icon` quedaba `undefined` y React lanzaba el error #130 al pintar el menú, así que el portal no abría para nadie. Se agrega `CreditCard` a los dos. Verificado recorriendo `MODULE_MAP`, `MENU_GROUPS` y `MODULE_GROUPS`: ningún `icono` queda sin componente.
+- Novedades: no — arreglo de una caída, no cambia nada que el personal tenga que aprender.
+
 ## v2.1617.0 — Pagos en línea: la lista de cobros con tarjeta y anularlos
 
 - Vista nueva **Efectivo → Pagos en línea** (`/pagos-en-linea`, módulo `pagos_en_linea`, otorgado a Gerente General y Administrador): los cobros de n1co de la app y de los enlaces de pago por periodo, con totales cobrado/devuelto. Cada fila trae de la base por qué NO se puede anular (`pago_en_linea_bloqueo`: ya devuelto, abonado a créditos, entregado y facturado, saldo a favor ya usado).

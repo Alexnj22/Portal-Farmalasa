@@ -93,7 +93,7 @@ function PanelTraslados({ porConfirmar, porRecibir, envios, error, onCambio }) {
      * así que si cada pantalla lo resolviera por su cuenta terminarían mostrando
      * estados distintos del mismo envío. */
     const porMomento = useMemo(() => {
-        const g = { por_decidir: [], por_despachar: [], en_camino: [], por_recibir_devolucion: [] };
+        const g = { confirmar_sobrante: [], por_decidir: [], por_despachar: [], en_camino: [], por_recibir_devolucion: [] };
         for (const e of envios ?? []) {
             const m = momentoDelEnvio(e, miBranch);
             if (g[m]) g[m].push(e);
@@ -315,6 +315,21 @@ function PanelTraslados({ porConfirmar, porRecibir, envios, error, onCambio }) {
                 El orden es el de la urgencia: lo que espera una decisión tuya,
                 lo que se te quedó a medio salir, lo que te devuelven, y al final
                 lo que sólo hay que mirar. */}
+            {!cargando && porMomento.confirmar_sobrante.length > 0 && (
+                <div className="flex flex-col gap-2">
+                    <p className="text-caption font-black text-content-2 uppercase tracking-widest px-1">
+                        Confirma lo que llegó de más
+                    </p>
+                    <Suspense fallback={null}>
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                            {porMomento.confirmar_sobrante.map(e => (
+                                <FilaSobrantePorConfirmar key={e.id} envio={e} onHecho={onCambio} ahora={ahora} />
+                            ))}
+                        </div>
+                    </Suspense>
+                </div>
+            )}
+
             {!cargando && porMomento.por_decidir.length > 0 && (
                 <div className="flex flex-col gap-2">
                     <p className="text-caption font-black text-content-2 uppercase tracking-widest px-1">
@@ -407,6 +422,8 @@ const FilaEnvioPorDespachar = lazy(() =>
     import('../traslados/FilasEnvio').then(m => ({ default: m.FilaEnvioPorDespachar })));
 const FilaEnvioEnCamino = lazy(() =>
     import('../traslados/FilasEnvio').then(m => ({ default: m.FilaEnvioEnCamino })));
+const FilaSobrantePorConfirmar = lazy(() =>
+    import('../traslados/FilasEnvio').then(m => ({ default: m.FilaSobrantePorConfirmar })));
 const FilaDevolucionPorRecibir = lazy(() =>
     import('../traslados/FilasEnvio').then(m => ({ default: m.FilaDevolucionPorRecibir })));
 const EnviarProductoModal = lazy(() => import('./EnviarProductoModal'));
@@ -490,7 +507,7 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
      * no miraste. Lo que está en camino no cuenta —no hay nada que hacer con
      * ello— y por eso vive en el detalle. */
     const porDecidir = useMemo(
-        () => (envios ?? []).filter(e => momentoDelEnvio(e, miBranch) === 'por_decidir').length,
+        () => (envios ?? []).filter(e => ['por_decidir', 'confirmar_sobrante'].includes(momentoDelEnvio(e, miBranch))).length,
         [envios, miBranch],
     );
     const enVuelo = useMemo(() => {

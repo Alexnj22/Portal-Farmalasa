@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1619.0 — Lo que llegó de más lo confirma la sucursal que envió
+
+- Decisión del usuario (2026-12-01), que cambia el punto 5 de la auditoría de traslados del 2026-11-12. Antes, la sucursal que recibía declaraba «vino de más» y el sistema le sacaba la existencia a la de origen sin preguntar. Pasó el 30-nov: Bodega declaró 10 SEGURA PLUS de más en E00532 que nunca llegaron y a Salud 1 le sacaron otras 10 (EV73AD8C78-L0).
+- `declarar_sobrantes` deja el envío del sobrante en `sobrante_estado = 'por_confirmar'` y le avisa a la sucursal de origen y a supervisión (`pedir_confirmacion_sobrante`). El cron (`envios_por_continuar`) y `enviar-producto-erp` no lo despachan mientras esté así.
+- `confirmar_sobrante(envio, confirma, nota)`: confirma la sucursal de origen o supervisión, nunca quien lo declaró. Confirmar lo pasa con la sesión de quien confirmó (despacha y recibe en el papel). Rechazar exige qué pasó, cancela sin mover nada y le avisa a la sucursal que recibió.
+- Portal: tarjeta «Confirma lo que llegó de más» en Traslados y en el tablero. Al recibir con algo de más, el texto dice que queda esperando la confirmación. `envios_json` trae `sobrante_de`, `sobrante_estado` y `sobrante_bolsa`.
+Gemelo: traslados — en apps/mobile/app/traslados.js
+Gemelo: overview — en la app la confirmación vive en la pantalla de traslados y en el detalle del envío, no en el inicio
+- Novedades: no — el gate valoró que no hace falta preguntar; el aviso al origen explica qué hacer.
+
 ## v2.1618.1 — Respaldo de existencia por lote
 
 - Tabla `respaldo_existencia` y función `respaldar_existencia(erp_sucursal_id, etiqueta)` (sólo `service_role`): la foto de la existencia de una sucursal, lote por lote, tomada de `inventory`. Nace para aplicar el conteo total de Bodega por fases: cada fase se verifica contra la foto y, si un producto falla, el movimiento al revés sale de ahí. RLS con lectura para quien ve Conteo de inventario; sin escritura desde el cliente. Historia de negocio: no se purga.

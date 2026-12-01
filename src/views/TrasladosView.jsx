@@ -56,6 +56,8 @@ const FilaEnvioPorDespachar = lazy(() =>
     import('./traslados/FilasEnvio').then(m => ({ default: m.FilaEnvioPorDespachar })));
 const FilaEnvioEnCamino = lazy(() =>
     import('./traslados/FilasEnvio').then(m => ({ default: m.FilaEnvioEnCamino })));
+const FilaSobrantePorConfirmar = lazy(() =>
+    import('./traslados/FilasEnvio').then(m => ({ default: m.FilaSobrantePorConfirmar })));
 const FilaDevolucionPorRecibir = lazy(() =>
     import('./traslados/FilasEnvio').then(m => ({ default: m.FilaDevolucionPorRecibir })));
 // Diferido, igual que en la baldosa del tablero (`WidgetTransferRequests`), que
@@ -434,7 +436,7 @@ export default function TrasladosView() {
                  ...(e.lineas ?? []).map(l => l.descripcion)].filter(Boolean).join(' '),
             ]).results
             : todos;
-        const g = { por_decidir: [], por_despachar: [], en_camino: [], por_recibir_devolucion: [] };
+        const g = { confirmar_sobrante: [], por_decidir: [], por_despachar: [], en_camino: [], por_recibir_devolucion: [] };
         for (const e of base) {
             const m = momentoDelEnvio(e, miBranch);
             if (g[m]) g[m].push(e);
@@ -660,6 +662,7 @@ export default function TrasladosView() {
                     )}
 
                     {[
+                        { clave: 'confirmar_sobrante',     titulo: 'Confirma lo que llegó de más', Fila: FilaSobrantePorConfirmar },
                         { clave: 'por_decidir',            titulo: 'Te enviaron',        Fila: FilaEnvioPorDecidir },
                         { clave: 'por_despachar',          titulo: 'Sin salir de tu sucursal', Fila: FilaEnvioPorDespachar },
                         { clave: 'por_recibir_devolucion', titulo: 'Te devuelven',       Fila: FilaDevolucionPorRecibir },

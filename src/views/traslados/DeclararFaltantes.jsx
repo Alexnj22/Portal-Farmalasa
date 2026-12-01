@@ -36,7 +36,8 @@ import PortalTextarea from '../../components/common/PortalTextarea';
  * @param modo   `'faltante'` (lo de siempre) o `'sobrante'`: lo que vino DE MÁS
  *               (decisión del usuario, 2026-11-12). Es el mismo formulario —
  *               cuántos, de cuál renglón, y una nota— con otras palabras: el
- *               sobrante lo pasa la base de la sala de origen a ésta.
+ *               sobrante lo confirma la sala de origen y recién ahí se pasa a ésta
+ *               (2026-12-01).
  */
 const TEXTOS = {
     faltante: {
@@ -50,7 +51,7 @@ const TEXTOS = {
     sobrante: {
         abrir: 'Vino algo de más',
         titulo: 'Qué vino de más',
-        ayuda: (origen) => `Escribe cuántos vinieron de más, en la misma presentación. Se descuentan de ${origen}, se suman a tu sucursal y se le avisa.`,
+        ayuda: (origen) => `Escribe cuántos vinieron de más, en la misma presentación. ${origen} tiene que confirmarlo. Cuando lo confirme, se suman a tu sucursal.`,
         campo: 'demas',
         aria: 'Cuántos vinieron de más de',
         cerrar: 'No vino nada de más',

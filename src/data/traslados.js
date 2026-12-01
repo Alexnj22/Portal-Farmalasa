@@ -4,7 +4,7 @@ import { conBitacora } from './audit';
 import { rangoDeSemana } from '../utils/semana';
 import { lotesConocidosDeInventario } from '../utils/loteDeCaja';
 import { lotesEnUnidades } from '../utils/unidadesInventario';
-import { pasarSobrante } from './envios';
+import { conSobrantePorConfirmar } from './envios';
 
 // Datos del traslado entre salas.
 //
@@ -447,8 +447,9 @@ export async function recibirTraslado(requestId, faltantes = [], sobrantes = [])
         ...(sobrantes.length ? { sobrantes } : {}),
     });
     // Lo de más (2026-11-12): la base armó el envío que lo pasa de la sala de
-    // origen a ésta; se despacha y se acepta acá mismo. Ver `pasarSobrante`.
-    return r?.ok && r.sobrante_envio_id ? { ...r, ...(await pasarSobrante(r.sobrante_envio_id)) } : r;
+    // origen a ésta. Desde el 2026-12-01 queda por confirmar: lo confirma la
+    // sucursal que envió. Ver `confirmarSobrante`.
+    return r?.ok ? conSobrantePorConfirmar(r) : r;
 }
 
 /**

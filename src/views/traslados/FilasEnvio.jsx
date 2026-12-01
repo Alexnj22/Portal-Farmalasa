@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Ban, Check, CornerUpLeft, Info, PackageCheck, PackageX, Printer, Send } from 'lucide-react';
+import { Ban, Check, CornerUpLeft, Info, PackageCheck, PackageX, Printer, Send, X } from 'lucide-react';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import { Trayecto, PildoraEspera } from './PiezasTraslado';
 import Badge from '../../components/common/Badge';
@@ -9,7 +9,7 @@ import PortalInput from '../../components/common/PortalInput';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import EvidenciaFotos from '../../components/common/EvidenciaFotos';
 import {
-    DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, decidirEnvio,
+    DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, confirmarSobrante, decidirEnvio,
     despacharEnvio, explicarSinVence, quitarRenglonesSinSalir, recibirDevolucion, renglonSinVence,
 } from '@nucleo/data/envios';
 import { imprimirTicketDeEnvio } from '@nucleo/utils/imprimirTraslado';
@@ -17,6 +17,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { fmtCuando, fmtFechaLarga } from '@nucleo/utils/trasladoTexto';
 import { desdeHace } from '@nucleo/utils/movimientoTexto';
 import Notice from '../../components/common/Notice';
+import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 
 // Las tarjetas del envío, en un solo lugar.
 //
@@ -32,6 +33,9 @@ import Notice from '../../components/common/Notice';
 //   por decidir    · quien recibe, con la caja enfrente
 //   en camino      · quien envía, esperando la respuesta
 //   por recibir    · quien envía, cuando le devolvieron algo
+//
+// Y una quinta (2026-12-01): lo que la otra sucursal dice que le llegó DE MÁS,
+// que la sucursal que envió confirma o rechaza antes de que se mueva nada.
 
 const ESTADO_ROTULO = {
     por_enviar: 'sin salir',
@@ -698,6 +702,80 @@ export function FilaDevolucionPorRecibir({ envio, onHecho, ahora = null }) {
                     onClick={recibir} disabled={enviando}>
                     {enviando ? 'Recibiendo…' : 'Ya está de vuelta en mi sucursal'}
                 </Button>
+            </Pie>
+        </Tarjeta>
+    );
+}
+
+/* ─── Lo que la otra sucursal dice que le llegó de más ────────────────────────
+ *
+ * Hasta el 2026-12-01 esto se movía solo: quien recibía declaraba «vino de más»
+ * y la existencia salía de esta sucursal sin que nadie de acá lo confirmara. Le
+ * pasó a Salud 1 con 10 SEGURA PLUS que nunca viajaron. Ahora nada se mueve
+ * hasta que alguien de acá (o supervisión) diga que sí lo mandó. Rechazar pide
+ * qué pasó, porque eso es lo que le llega a la otra sucursal. */
+export function FilaSobrantePorConfirmar({ envio, onHecho, ahora = null }) {
+    const [enviando, setEnviando] = useState(false);
+    const [error, setError] = useState('');
+    const [rechazando, setRechazando] = useState(false);
+    const [nota, setNota] = useState('');
+    const recibio = envio.branch_name ?? 'La otra sucursal';
+
+    const contestar = async (confirma) => {
+        if (!confirma && !nota.trim()) return;
+        setEnviando(true);
+        setError('');
+        const r = await confirmarSobrante(envio.id, confirma, nota);
+        setEnviando(false);
+        if (!r.ok) { setError(r.error ?? 'No se pudo guardar.'); return; }
+        useStaff.getState().appendAuditLog(confirma ? 'SOBRANTE_CONFIRMADO' : 'SOBRANTE_RECHAZADO', envio.id, {
+            bolsa: envio.sobrante_bolsa ?? null, sala: recibio, nota: nota.trim() || null,
+        });
+        if (r.sobrante?.ok === false) { setError(r.sobrante.error); onHecho?.(); return; }
+        onHecho?.();
+    };
+
+    return (
+        <Tarjeta>
+            <Cabecera envio={envio} tono="warning" ahora={ahora} />
+            <Notice variant="warning">
+                {recibio} dice que le llegó esto de más
+                {envio.sobrante_bolsa ? ` en el paquete ${envio.sobrante_bolsa}` : ''}.
+                {' '}Si lo mandaste, confírmalo y se pasa a {recibio}. Si no, recházalo y tu existencia no cambia.
+            </Notice>
+            <ListaRenglones lineas={envio.lineas ?? []} />
+            {rechazando && (
+                <PortalTextarea value={nota} onChange={e => setNota(e.target.value)} rows={2}
+                    placeholder={`¿Qué pasó? Se lo avisamos a ${recibio}.`}
+                    aria-label="Qué pasó" disabled={enviando} />
+            )}
+            {error && <Notice variant="danger">{error}</Notice>}
+            <Pie>
+                {rechazando ? (
+                    <>
+                        <Button size="sm" variant="ghost" className="min-h-[var(--tap-min)]"
+                            onClick={() => { setRechazando(false); setNota(''); }} disabled={enviando}>
+                            Volver
+                        </Button>
+                        <Button size="sm" tone="danger" soft icon={X} loading={enviando}
+                            className="min-h-[var(--tap-min)] w-full sm:w-auto sm:ml-auto"
+                            onClick={() => contestar(false)} disabled={enviando || !nota.trim()}>
+                            No lo mandé
+                        </Button>
+                    </>
+                ) : (
+                    <>
+                        <Button size="sm" variant="ghost" icon={X} className="min-h-[var(--tap-min)]"
+                            onClick={() => setRechazando(true)} disabled={enviando}>
+                            No lo mandé
+                        </Button>
+                        <Button size="sm" tone="success" soft icon={Check} loading={enviando}
+                            className="min-h-[var(--tap-min)] w-full sm:w-auto sm:ml-auto"
+                            onClick={() => contestar(true)} disabled={enviando}>
+                            {enviando ? 'Guardando…' : 'Sí, lo mandé'}
+                        </Button>
+                    </>
+                )}
             </Pie>
         </Tarjeta>
     );

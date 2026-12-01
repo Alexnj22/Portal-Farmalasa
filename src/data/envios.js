@@ -335,32 +335,66 @@ export async function decidirEnvio(requestId, decisiones, nota = '', sobrantes =
         request_id: requestId, accion: 'decidir', decisiones, nota,
         ...(sobrantes.length ? { sobrantes } : {}),
     });
-    return r?.sobrante_envio_id ? { ...r, ...(await pasarSobrante(r.sobrante_envio_id)) } : r;
+    return conSobrantePorConfirmar(r);
+}
+
+/**
+ * Lo que vino de más ya NO se pasa al recibir (2026-12-01): la base lo deja por
+ * confirmar y le pide la confirmación a la sucursal que envió. Acá sólo se
+ * traduce la respuesta a lo que la pantalla dice: `{ sobrante: { pendiente, origen } }`.
+ */
+export function conSobrantePorConfirmar(r) {
+    if (!r?.sobrante_envio_id) return r;
+    return { ...r, sobrante: { ok: true, pendiente: true, origen: r.sobrante_origen ?? null } };
+}
+
+/** El texto que acompaña a lo de más recién declarado. */
+export const textoSobrantePorConfirmar = (origen) =>
+    `Lo que vino de más queda esperando que ${origen ?? 'la sucursal que lo envió'} lo confirme. Tu existencia cambia cuando lo confirmen.`;
+
+/**
+ * La sucursal que envió contesta si mandó lo de más (2026-12-01).
+ *
+ * Confirmar lo deja listo y lo pasa enseguida (`pasarSobrante`) con la sesión
+ * de quien confirmó; si eso se corta, el cron lo despacha y la sucursal que lo
+ * recibió lo encuentra en «Te enviaron». Rechazar lo cancela sin mover nada y
+ * le avisa a la otra sucursal. Nunca lanza.
+ */
+export async function confirmarSobrante(envioId, confirma, nota = '') {
+    const { data, error } = await supabase.rpc('confirmar_sobrante', {
+        p_envio: envioId, p_confirma: Boolean(confirma), p_nota: nota?.trim() || null,
+    });
+    if (error) return { ok: false, error: error.message };
+    if (!data?.ok) return { ok: false, error: data?.error ?? 'No se pudo guardar.' };
+    if (!confirma) return { ok: true, estado: 'rechazado' };
+    const pasado = await pasarSobrante(envioId);
+    return { ok: true, estado: 'confirmado', ...pasado };
 }
 
 /**
  * Lo que vino DE MÁS en una bolsa, pasado del inventario de la sala de origen
- * al de la que recibió (decisión del usuario, 2026-11-12).
+ * al de la que recibió (decisión del usuario, 2026-11-12; desde el 2026-12-01,
+ * sólo después de que el origen lo confirma).
  *
  * La base lo declara al recibir (`declarar_sobrantes`) y arma un ENVÍO desde la
- * sala de origen marcado como sobrante: el producto ya está acá, lo que falta
- * es el papel. Acá se despacha (con el permiso de recibir: `sobrante: true`) y
- * se acepta enseguida, que es el mismo circuito probado de cualquier envío.
+ * sala de origen marcado como sobrante: el producto ya está allá, lo que falta
+ * es el papel. Lo despacha (`sobrante: true`) y lo acepta quien lo confirmó,
+ * que es el mismo circuito probado de cualquier envío.
  *
- * Nunca lanza. Si algo se corta, el envío queda en la lista de la sala —el
- * despacho lo retoma el cron— y se dice: `{ sobrante: { ok, error } }`.
+ * Nunca lanza. Si algo se corta, el despacho lo retoma el cron y la sucursal
+ * que recibió lo acepta en «Te enviaron»: `{ sobrante: { ok, error } }`.
  */
 export async function pasarSobrante(envioId) {
     const salida = await invocar({ request_id: envioId, accion: 'despachar', sobrante: true });
     if (!salida?.ok && salida?.codigo !== 'NADA_QUE_ENVIAR') {
-        return { sobrante: { ok: false, error: `Lo que vino de más no se pudo pasar todavía: ${salida?.error ?? 'sin detalle'}. Queda en tus envíos por recibir.` } };
+        return { sobrante: { ok: false, error: `Quedó confirmado, pero no se pudo pasar todavía: ${salida?.error ?? 'sin detalle'}. Se intenta solo en unos minutos.` } };
     }
     // Las posiciones se leen del envío (una que no existe rebota la decisión
     // entera); las que no salieron la función las saltea: sólo decide `enviada`.
     const { data: lineas, error } = await supabase
         .from('envio_linea').select('posicion').eq('request_id', envioId);
     if (error || !lineas?.length) {
-        return { sobrante: { ok: false, error: 'Lo que vino de más salió de la otra sucursal, pero no se pudo recibir todavía. Recíbelo en tus traslados por recibir.' } };
+        return { sobrante: { ok: false, error: 'Quedó confirmado, pero no se pudo terminar de pasar. La otra sucursal lo puede recibir en «Te enviaron».' } };
     }
     const posiciones = lineas.map(l => l.posicion);
     const llegada = await invocar({
@@ -368,7 +402,7 @@ export async function pasarSobrante(envioId) {
         decisiones: posiciones.map(i => ({ i, decision: 'aceptar' })),
     });
     if (!llegada?.ok && !(llegada?.decididas > 0)) {
-        return { sobrante: { ok: false, error: `Lo que vino de más salió de la otra sucursal, pero no se pudo recibir: ${llegada?.error ?? 'sin detalle'}. Recíbelo en tus traslados por recibir.` } };
+        return { sobrante: { ok: false, error: `Quedó confirmado, pero no se pudo terminar de pasar: ${llegada?.error ?? 'sin detalle'}. La otra sucursal lo puede recibir en «Te enviaron».` } };
     }
     return { sobrante: { ok: true, productos: llegada?.decididas ?? 0 } };
 }
@@ -545,6 +579,13 @@ export function momentoDelEnvio(envio, miBranch) {
      * aparecían por ninguna parte. Para ese caso el momento es el de la acción
      * que está pendiente, sea de quien sea. */
     const ajeno = !soyOrigen && !soyDestino;
+
+    /* Lo que llegó de más, por confirmar (2026-12-01): le toca a la sucursal
+     * que lo envió (o a supervisión). Para la que lo declaró no hay nada que
+     * hacer hasta que contesten. */
+    if (envio?.sobrante_estado === 'por_confirmar') {
+        return (soyOrigen || ajeno) ? 'confirmar_sobrante' : 'sobrante_esperando';
+    }
 
     /* La sala que recibe decide lo que YA salió aunque otro renglón del mismo
      * envío haya fallado (2026-11-13). Antes un solo renglón en `error` volvía

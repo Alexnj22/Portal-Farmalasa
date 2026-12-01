@@ -1268,7 +1268,7 @@ export function FilaPorRecibir({ fila, onHecho, ahora = null, personaPor = null 
                     onClick={recibir} className="w-full sm:w-auto sm:ml-auto">
                     {ocupado ? 'Recibiendo…'
                         : (faltaron.length ? 'Recibir y anotar faltante'
-                            : sobraron.length ? 'Recibir y pasar lo de más' : 'Recibir')}
+                            : sobraron.length ? 'Recibir y avisar lo de más' : 'Recibir')}
                 </Button>
             </div>
         </div>
@@ -1353,7 +1353,7 @@ function ModalTraslado({ fila, piezas, lotes, salio, quienPidio, quienEnvio, aho
                     <Button icon={PackageCheck} loading={ocupado} disabled={ocupado} onClick={onRecibir}>
                         {ocupado ? 'Recibiendo…'
                             : (faltaron.length ? 'Recibir y anotar lo que faltó'
-                                : sobraron.length ? 'Recibir y pasar lo de más' : 'Ya llegó, recibir')}
+                                : sobraron.length ? 'Recibir y avisar lo de más' : 'Ya llegó, recibir')}
                     </Button>
                     {/* Sólo con número: sin él no hay código de barras, así que
                         el papel no sería el mismo — y ese traslado se confirma a

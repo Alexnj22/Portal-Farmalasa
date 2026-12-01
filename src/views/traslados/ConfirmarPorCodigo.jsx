@@ -7,6 +7,7 @@ import Notice from '../../components/common/Notice';
 import { SkeletonText } from '../../components/common/StateViews';
 import useCapturaDeCarne from '../../plataforma/useCapturaDeCarne';
 import { fetchTrasladoPorCodigo, recibirTraslado } from '@nucleo/data/traslados';
+import { textoSobrantePorConfirmar } from '@nucleo/data/envios';
 import { fetchBolsaAjena, reportarBolsaPorError } from '@nucleo/data/rutaBolsas';
 import DeclararFaltantes from './DeclararFaltantes';
 import { declararFaltanteTardio, HORAS_PARA_DECLARAR_TARDE, renglonesDeLaBolsa as renglonesDeLaBolsaDe, sePuedeDeclararTarde } from '@nucleo/data/faltantes';
@@ -162,7 +163,7 @@ export default function ConfirmarPorCodigo({ abierto, onCerrar, onHecho }) {
         const aparte = [r?.faltante_error, r?.sobrante_error, r?.sobrante?.ok === false ? r.sobrante.error : null]
             .filter(Boolean);
         if (aparte.length) setError(aparte.join(' · '));
-        setListo({ ...hallado, faltaron: faltaron.length, sobraron: r?.sobrante?.ok ? sobraron.length : 0 });
+        setListo({ ...hallado, faltaron: faltaron.length, sobraron: r?.sobrante?.ok ? sobraron.length : 0, origenSobrante: r?.sobrante?.origen ?? null });
         setHallado(null);
         setFaltaron([]);
         setSobraron([]);
@@ -210,7 +211,7 @@ export default function ConfirmarPorCodigo({ abierto, onCerrar, onHecho }) {
                         <Button icon={PackageCheck} loading={ocupado} disabled={ocupado} onClick={confirmar}>
                             {ocupado ? 'Confirmando…'
                                 : (faltaron.length ? 'Recibir y anotar lo que faltó'
-                                    : sobraron.length ? 'Recibir y pasar lo de más' : 'Sí, llegó completa')}
+                                    : sobraron.length ? 'Recibir y avisar lo de más' : 'Sí, llegó completa')}
                         </Button>
                     )}
                     {puedeTarde && tarde.length > 0 && (
@@ -236,7 +237,7 @@ export default function ConfirmarPorCodigo({ abierto, onCerrar, onHecho }) {
                                   + ` Ya le avisamos a ${listo.origen ?? 'la otra sucursal'}.`
                                 : ' Escanea el siguiente paquete cuando quieras.'}
                             {listo.sobraron
-                                ? ` Lo que vino de más ya está en tu inventario y se le avisó a ${listo.origen ?? 'la otra sucursal'}.`
+                                ? ` ${textoSobrantePorConfirmar(listo.origenSobrante ?? listo.origen)}`
                                 : ''}
                         </Notice>
                     )}

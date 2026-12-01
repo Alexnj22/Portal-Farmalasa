@@ -530,6 +530,7 @@ Deno.serve(async (req) => {
         // ésta, y la pantalla lo despacha y lo acepta con el número que vuelve.
         let sobranteEnvio: string | null = null;
         let sobranteError: string | null = null;
+        let sobranteOrigen: string | null = null;
         if (sobrantesPedidos.length > 0) {
           const { data: sb, error: sErr } = await admin.rpc("declarar_sobrantes", {
             p_request_id: sol.id,
@@ -542,7 +543,7 @@ Deno.serve(async (req) => {
             sobranteError = "El traslado entró, pero no se pudo pasar lo que vino de más: "
               + (r?.error ?? sErr?.message ?? "sin detalle");
           } else {
-            sobranteEnvio = r.envio_id ?? null;
+            sobranteEnvio = r.envio_id ?? null; sobranteOrigen = (r as { origen?: string | null }).origen ?? null;
           }
         }
 
@@ -551,7 +552,7 @@ Deno.serve(async (req) => {
           recibido,
           faltantes: faltantesPedidos.length,
           ...(faltanteError ? { faltante_error: faltanteError } : {}),
-          ...(sobranteEnvio ? { sobrante_envio_id: sobranteEnvio } : {}),
+          ...(sobranteEnvio ? { sobrante_envio_id: sobranteEnvio, sobrante_origen: sobranteOrigen } : {}),
           ...(sobranteError ? { sobrante_error: sobranteError } : {}),
         });
       };

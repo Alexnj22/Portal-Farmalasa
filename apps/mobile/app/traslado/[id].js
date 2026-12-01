@@ -23,6 +23,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchApprovalRequestById } from '@nucleo/data/requests';
 import { despacharTraslado, fetchDisponibilidadTraslado, fetchExigenciasDe, fetchLotesDeSalaEnUnidades, MOTIVOS_RECHAZO, rechazarTraslado, recibirTraslado } from '@nucleo/data/traslados';
+import { textoSobrantePorConfirmar } from '@nucleo/data/envios';
 import { correccionDeCaja, eleccionEfectiva, motivoDeCorreccionEnTraslado, opcionesDeLote, pedidosQueNoEstan, venceMasCortoQueLoPedido } from '@nucleo/utils/loteDeEnvio';
 import { corregirLoteEnSala } from '@nucleo/data/inventoryMovements';
 import { esLoteGenerico } from '@nucleo/utils/unidadesInventario';
@@ -408,10 +409,10 @@ export default function Traslado() {
     if (!r?.ok && r?.codigo !== 'YA_RECIBIDO') { fallo('No se pudo recibir', r?.error ?? 'Inténtalo de nuevo.'); return; }
     const errSobrante = r?.sobrante_error ?? (r?.sobrante?.ok === false ? r.sobrante.error : null);
     if (r?.faltante_error) fallo('Recibido, pero sin anotar lo que faltó', r.faltante_error);
-    else if (errSobrante) fallo('Recibido, pero lo de más no pasó', errSobrante);
+    else if (errSobrante) fallo('Recibido, pero lo de más no se pudo avisar', errSobrante);
     else listo(r?.codigo === 'YA_RECIBIDO' ? 'Ya estaba recibido' : 'Recibido',
       [faltantes.length ? `Se avisó a ${m.origen_branch_name ?? 'la otra sucursal'} lo que faltó.` : '',
-       r?.sobrante?.ok ? `Lo que vino de más ya está en tu inventario y se le avisó a ${m.origen_branch_name ?? 'la otra sucursal'}.` : '']
+       r?.sobrante?.ok ? textoSobrantePorConfirmar(r.sobrante.origen ?? m.origen_branch_name) : '']
         .filter(Boolean).join(' ') || undefined);
     router.back();
   };
@@ -681,7 +682,7 @@ export default function Traslado() {
                     onCambiar={(v) => setFaltan((f) => ({ ...f, [l.posicion]: v }))} />
                 </View>
               ))}
-              <Text style={{ color: colorSistema.texto2, fontSize: 13, marginTop: 6 }}>¿Vino algo de más? Escribe cuántos, en la misma presentación. Se descuentan de {m.origen_branch_name ?? 'la sucursal que envió'} y se suman a tu sucursal.</Text>
+              <Text style={{ color: colorSistema.texto2, fontSize: 13, marginTop: 6 }}>¿Vino algo de más? Escribe cuántos, en la misma presentación. {m.origen_branch_name ?? 'La sucursal que envió'} tiene que confirmarlo. Cuando lo confirme, se suman a tu sucursal.</Text>
               {llegaron.map((l) => (
                 <View key={`demas-${l.posicion}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1 }}>
@@ -693,7 +694,7 @@ export default function Traslado() {
                 </View>
               ))}
               {faltantes.length || sobrantes.length ? <Campo value={notaFalta} onChangeText={setNotaFalta} placeholder="¿Qué pasó? (se le avisa a la sucursal que envió)" /> : null}
-              <BotonGrande texto={faltantes.length ? 'Recibir y anotar lo que faltó' : sobrantes.length ? 'Recibir y pasar lo de más' : 'Ya llegó, recibir'} color={MARCA.verde}
+              <BotonGrande texto={faltantes.length ? 'Recibir y anotar lo que faltó' : sobrantes.length ? 'Recibir y avisar lo de más' : 'Ya llegó, recibir'} color={MARCA.verde}
                 deshabilitado={ocupado} onPress={recibir} />
             </Bloque>
           ) : null}

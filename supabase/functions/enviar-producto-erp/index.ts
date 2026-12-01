@@ -543,6 +543,17 @@ Deno.serve(async (req) => {
       const esDeSobrante = Boolean(meta.sobrante_de);
       if (sobrante === true && !esDeSobrante)
         return json({ ok: false, error: "Ese traslado no es de un sobrante." }, 422);
+      /* Lo que llegó de más lo confirma la sucursal de origen ANTES de moverse
+       * (2026-12-01, `confirmar_sobrante`). Por confirmar, nadie lo despacha:
+       * ni la pantalla de quien lo declaró, ni el cron, ni el origen con el
+       * botón de reenviar. */
+      if (esDeSobrante && meta.sobrante_estado === "por_confirmar")
+        return json({
+          ok: false, codigo: "SOBRANTE_POR_CONFIRMAR",
+          error: `Falta que ${meta.origen_branch_name ?? "la sucursal que lo envió"} confirme que lo mandó.`,
+        }, 409);
+      if (esDeSobrante && meta.sobrante_estado === "rechazado")
+        return json({ ok: false, error: "La sucursal que lo envió dijo que no lo mandó." }, 409);
       if (!(await puedeObrarPor(branchOrigen))
           && !(esDeSobrante && sobrante === true && await puedeObrarPor(branchDestino)))
         return json({ ok: false, error: "Este traslado lo despacha la sucursal de la que sale el producto." }, 403);
@@ -1010,7 +1021,21 @@ Deno.serve(async (req) => {
             ? `Tu sucursal (${erpDestino}) no tiene área de vencidos.`
             : `No se conoce la ubicación de tu sucursal (${erpDestino}).`,
         }, 422);
-      if (!(await puedeObrarPor(branchDestino)))
+      /* Un sobrante ya confirmado (2026-12-01) lo recibe en el papel quien lo
+       * confirmó, aunque sea de la sucursal de origen: el producto ya está en
+       * la otra, y confirmar fue su acto. Sólo se puede aceptar. */
+      const recibeQuienConfirmo = Boolean(meta.sobrante_de)
+        && meta.sobrante_estado === "confirmado"
+        && meta.sobrante_confirmado_por === actor.id;
+      if (meta.sobrante_de && meta.sobrante_estado === "por_confirmar")
+        return json({
+          ok: false, codigo: "SOBRANTE_POR_CONFIRMAR",
+          error: `Falta que ${meta.origen_branch_name ?? "la sucursal que lo envió"} confirme que lo mandó.`,
+        }, 409);
+      if (recibeQuienConfirmo
+          && (Array.isArray(decisiones) ? decisiones : []).some((d: { decision?: string }) => d?.decision !== "aceptar"))
+        return json({ ok: false, error: "Lo que llegó de más sólo se puede recibir." }, 422);
+      if (!recibeQuienConfirmo && !(await puedeObrarPor(branchDestino)))
         return json({ ok: false, error: "Este traslado lo decide la sucursal a la que llegó el producto." }, 403);
 
       /* Las decisiones viajan como POSICIONES, nunca como renglones. Con
@@ -1340,6 +1365,7 @@ Deno.serve(async (req) => {
        * acepta con el número que vuelve. Tampoco tumba la decisión. */
       let sobranteEnvio: string | null = null;
       let sobranteError: string | null = null;
+      let sobranteOrigen: string | null = null;
       const sobrantesPedidos = (Array.isArray(sobrantes) ? sobrantes : [])
         .map((x: { posicion?: unknown; cantidad?: unknown; nota?: unknown }) => ({
           posicion: Number(x?.posicion), cantidad: Number(x?.cantidad),
@@ -1358,7 +1384,7 @@ Deno.serve(async (req) => {
           console.error("[enviar-producto-erp] declarar_sobrantes:", sErr?.message ?? r?.error);
           sobranteError = "No se pudo pasar lo que vino de más: " + (r?.error ?? sErr?.message ?? "sin detalle");
         } else {
-          sobranteEnvio = r.envio_id ?? null;
+          sobranteEnvio = r.envio_id ?? null; sobranteOrigen = (r as { origen?: string | null }).origen ?? null;
         }
       }
 
@@ -1432,7 +1458,7 @@ Deno.serve(async (req) => {
       return json({
         ok: fallos.length === 0 && cortadoEn < 0,
         decididas: hechas.length, hechas, fallos, cerrado,
-        ...(sobranteEnvio ? { sobrante_envio_id: sobranteEnvio } : {}),
+        ...(sobranteEnvio ? { sobrante_envio_id: sobranteEnvio, sobrante_origen: sobranteOrigen } : {}),
         ...(sobranteError ? { sobrante_error: sobranteError } : {}),
         ...(cortadoEn >= 0
           ? {

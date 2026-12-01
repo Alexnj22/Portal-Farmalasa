@@ -35997,6 +35997,10 @@ export type Database = {
         Returns: undefined
       }
       confirmar_metas_lote: { Args: { p_items: Json }; Returns: number }
+      confirmar_sobrante: {
+        Args: { p_confirma: boolean; p_envio: string; p_nota?: string }
+        Returns: Json
+      }
       congelar_metas_mes: {
         Args: { p_forzar?: boolean; p_year_month: string }
         Returns: number
@@ -40859,6 +40863,10 @@ export type Database = {
         Returns: string
       }
       paso_de_monto: { Args: { p_monto: number }; Returns: number }
+      pedir_confirmacion_sobrante: {
+        Args: { p_envio: string }
+        Returns: number
+      }
       pedir_dato_a_la_sala: {
         Args: {
           p_campo?: string

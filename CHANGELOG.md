@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1618.1 — Respaldo de existencia por lote
+
+- Tabla `respaldo_existencia` y función `respaldar_existencia(erp_sucursal_id, etiqueta)` (sólo `service_role`): la foto de la existencia de una sucursal, lote por lote, tomada de `inventory`. Nace para aplicar el conteo total de Bodega por fases: cada fase se verifica contra la foto y, si un producto falla, el movimiento al revés sale de ahí. RLS con lectura para quien ve Conteo de inventario; sin escritura desde el cliente. Historia de negocio: no se purga.
+- Migración `20261201180135`. `src/types/database.ts` regenerado.
+- Gemelo: inventario — no tiene pantalla, sólo base.
+
 ## v2.1618.0 — Freno de Bodega para aplicar el conteo total
 
 - Pedido del usuario antes de aplicar en la caja el conteo total de Bodega (1,316 productos): congelar todo ingreso, egreso y traslado de Bodega. Pedidos, devoluciones, sobrantes y anulaciones ya tenían su freno en `traslado_interruptor`, y Cargar compra el suyo en `compra_pausa`; los que no tenían ninguno ahora consultan la fila nueva `traslado_interruptor.accion = 'bodega'` (`_shared/bodega-en-pausa.ts`): `aplicar-movimiento-inventario` (cargas y descartes), `aplicar-traslado-inventario` (traslados entre sucursales, en los dos pasos), `enviar-producto-erp` y `corregir-lote-inventario`. Sólo frenan si una de las sucursales del movimiento es Bodega; si no se puede leer el freno, no escriben (código `BODEGA_EN_PAUSA`, 423).

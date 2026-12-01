@@ -1062,7 +1062,9 @@ export const AREAS = [
                  // Varios productos en una sola solicitud (2026-11-30).
                  'consultas_existencia_grupos',
                  // El conteo que corrige la caja (2026-11-05): la cola de lo que se aplica.
-                 'conteo_caja_movimiento'],
+                 'conteo_caja_movimiento',
+                 // Foto de la existencia lote por lote antes de aplicar un conteo (2026-12-01).
+                 'respaldo_existencia'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',
                // La sala corrige lote/vencimiento directo (2026-11-16).
                'corregir-lote-inventario'],

@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { BASE, login, pedir, leerRespuesta } from "../_shared/erp-dte.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
+import { bodegaEnPausa } from "../_shared/bodega-en-pausa.ts";
 import { asignarLoteAGenerico, fechaRegistradaQueChoca, validarLoteEscrito } from "../_shared/erp-asignar-lote.ts";
 import { fijarCosto, habilitarProducto } from "../_shared/erp-regulado.ts";
 
@@ -575,6 +576,11 @@ Deno.serve(async (req) => {
     const erpUbicacion = Number(meta.erp_ubicacion_id);
     if (!erpSucursal || !erpUbicacion)
       return json({ ok: false, error: "La solicitud no trae la sucursal o la ubicación." }, 422);
+
+    // El freno de Bodega (2026-12-01, `_shared/bodega-en-pausa.ts`): antes de
+    // abrir la sesión, y la solicitud sigue pendiente para cuando se libere.
+    const pausaBodega = await bodegaEnPausa(admin, [erpSucursal]);
+    if (pausaBodega) return json({ ok: false, codigo: "BODEGA_EN_PAUSA", error: pausaBodega }, 423);
 
     // ── El concepto: causa, quién pide y quién aprueba ────────────────────
     // Es lo único que viaja al asiento del ERP, así que carga la trazabilidad

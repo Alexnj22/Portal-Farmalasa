@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, type PermisoModulo } from "../_shared/security.ts";
 import { descontarYCerrar, soltarAjuste, tomarAjusteFaltante } from "../_shared/faltante-ajuste.ts";
 import { BASE, login, pedir, leerRespuesta } from "../_shared/erp-dte.ts";
+import { bodegaEnPausa } from "../_shared/bodega-en-pausa.ts";
 
 // Aplica el traslado entre salas que la sala de ORIGEN confirmó. Quinta pieza de
 // la familia de `aplicar-solicitud-facturacion`, y por eso reusa
@@ -272,6 +273,11 @@ Deno.serve(async (req) => {
 
     if (!erpOrigen || !erpDestino)
       return json({ ok: false, error: "La solicitud no trae la sucursal de origen o la de destino." }, 422);
+
+    // El freno de Bodega (2026-12-01, `_shared/bodega-en-pausa.ts`): sale o
+    // entra de Bodega, en cualquiera de los dos pasos.
+    const pausaBodega = await bodegaEnPausa(admin, [erpOrigen, erpDestino]);
+    if (pausaBodega) return json({ ok: false, codigo: "BODEGA_EN_PAUSA", error: pausaBodega }, 423);
 
     // ── El registro de salas, de una sola vez ─────────────────────────────
     // Son 7 filas. Antes se pedía dos veces —origen y destino— y ahora hace

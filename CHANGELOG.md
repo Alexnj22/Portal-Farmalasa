@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1618.0 — Freno de Bodega para aplicar el conteo total
+
+- Pedido del usuario antes de aplicar en la caja el conteo total de Bodega (1,316 productos): congelar todo ingreso, egreso y traslado de Bodega. Pedidos, devoluciones, sobrantes y anulaciones ya tenían su freno en `traslado_interruptor`, y Cargar compra el suyo en `compra_pausa`; los que no tenían ninguno ahora consultan la fila nueva `traslado_interruptor.accion = 'bodega'` (`_shared/bodega-en-pausa.ts`): `aplicar-movimiento-inventario` (cargas y descartes), `aplicar-traslado-inventario` (traslados entre sucursales, en los dos pasos), `enviar-producto-erp` y `corregir-lote-inventario`. Sólo frenan si una de las sucursales del movimiento es Bodega; si no se puede leer el freno, no escriben (código `BODEGA_EN_PAUSA`, 423).
+- Migración `20261201175644`: amplía el CHECK de `traslado_interruptor` y siembra la fila **apagada**. Se enciende desde Mantenimiento («Mover la existencia de Bodega», rótulo en `src/utils/mantenimiento.js`, que leen la vista y la app).
+- Funciones desplegadas con su `verify_jwt` vivo (las tres de navegador con JWT; `enviar-producto-erp` sin, como estaba).
+- Gemelo: mantenimiento — el rótulo vive en `src/utils/mantenimiento.js`, que ya leen `MaintenanceView` y `apps/mobile/app/mantenimiento.js`.
+
 ## v2.1617.1 — El portal vuelve a abrir: faltaba el ícono de Pagos en línea
 
 - v2.1617.0 declaró `icono: 'CreditCard'` en `moduleMap.js` y `permissionModules.js`, pero los catálogos que traducen el nombre a componente (`catalogos/modulos.js` y `catalogos/permisos.js`) no lo tenían: `icon` quedaba `undefined` y React lanzaba el error #130 al pintar el menú, así que el portal no abría para nadie. Se agrega `CreditCard` a los dos. Verificado recorriendo `MODULE_MAP`, `MENU_GROUPS` y `MODULE_GROUPS`: ningún `icono` queda sin componente.

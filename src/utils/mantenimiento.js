@@ -61,6 +61,15 @@ export const INTERRUPTOR = {
         pausa:   'No se van a poder anular cajas que no llegaron: quedan pendientes.',
         reanuda: 'Bodega ya puede anular las cajas que no va a reenviar.',
     },
+    // El freno de Bodega (2026-12-01): cargas, descartes, traslados entre
+    // sucursales, envío de producto y corrección de lote que tocan Bodega.
+    // Pedidos, devoluciones y compras tienen su propio freno.
+    bodega: {
+        titulo:  'Mover la existencia de Bodega',
+        detalle: 'Cargas, descartes, traslados y correcciones de lote de Bodega.',
+        pausa:   'Nadie va a poder mover la existencia de Bodega hasta que lo reanudes.',
+        reanuda: 'Bodega ya puede mover su existencia.',
+    },
 };
 
 // Un interruptor que no está en el mapa es un olvido de quien lo agregó, no un

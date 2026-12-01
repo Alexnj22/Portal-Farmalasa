@@ -3,6 +3,7 @@ import {
   type ClienteAdmin, checkCronSecret, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser,
 } from "../_shared/security.ts";
 import { BASE, login, pedir, leerRespuesta } from "../_shared/erp-dte.ts";
+import { bodegaEnPausa } from "../_shared/bodega-en-pausa.ts";
 import {
   anotar,
   armarConcepto,
@@ -354,6 +355,10 @@ Deno.serve(async (req) => {
     const branchDestino = Number(meta.branch_id);
     if (!erpOrigen || !erpDestino)
       return json({ ok: false, error: "El traslado no dice de qué sucursal sale o a cuál va." }, 422);
+
+    // El freno de Bodega (2026-12-01, `_shared/bodega-en-pausa.ts`).
+    const pausaBodega = await bodegaEnPausa(admin, [erpOrigen, erpDestino]);
+    if (pausaBodega) return json({ ok: false, codigo: "BODEGA_EN_PAUSA", error: pausaBodega }, 423);
 
     const { data: mapaSalas, error: mapaErr } = await admin
       .from("erp_sucursal_map").select("erp_sucursal_id, branch_id, codigo, inv_ubicaciones, nombre");

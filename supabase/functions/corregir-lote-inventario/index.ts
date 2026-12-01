@@ -5,6 +5,7 @@ import { validarLoteEscrito } from "../_shared/erp-asignar-lote.ts";
 import { esLoteGenerico, nombreCorto, sesionEn } from "../_shared/erp-traslado.ts";
 import { corregirVenceSinLote, validarVenceEscrito } from "../_shared/erp-corregir-vence.ts";
 import { login } from "../_shared/erp-dte.ts";
+import { bodegaEnPausa } from "../_shared/bodega-en-pausa.ts";
 
 // La sala corrige el lote o el vencimiento de su existencia, directo y sin
 // aprobación (2026-11-16, decisión del usuario). La lógica contra el sistema
@@ -54,6 +55,10 @@ Deno.serve(async (req) => {
     if (v && !v.ok) return json({ ok: false, codigo: "LOTE_NUEVO_INVALIDO", error: v.error }, 422);
     const vv = soloVence ? validarVenceEscrito(vence_nuevo) : null;
     if (vv && !vv.ok) return json({ ok: false, codigo: "VENCE_INVALIDO", error: vv.error }, 422);
+
+    // El freno de Bodega (2026-12-01, `_shared/bodega-en-pausa.ts`).
+    const pausaBodega = await bodegaEnPausa(admin, [erpSucursal]);
+    if (pausaBodega) return json({ ok: false, codigo: "BODEGA_EN_PAUSA", error: pausaBodega }, 423);
 
     // ── La sala ─────────────────────────────────────────────────────────
     const { data: mapa, error: mapaErr } = await admin.from("erp_sucursal_map")

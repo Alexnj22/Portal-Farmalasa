@@ -33,6 +33,56 @@ function hoySV(): string {
   return new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+type PresDeCarga = { id: string; costo: string; precio: string; unidad: string };
+
+/**
+ * La presentación con la que se carga (2026-12-01). Puro, para anclarlo.
+ * La de una unidad si existe; si no, la más chica que divida exacto cada
+ * cantidad (ASMONT sólo tiene «BOLSA X 30» y «CAJA X 90»: 30 unidades entran
+ * como 1 bolsa). Si ninguna divide, null: cargar redondeando movería otra
+ * cantidad.
+ */
+export function elegirPresentacionDeCarga(opciones: PresDeCarga[], cantidades: number[]): PresDeCarga | null {
+  const validas = opciones.filter((o) => Number(o.unidad) > 0);
+  const uno = validas.find((o) => Number(o.unidad) === 1);
+  if (uno) return uno;
+  return validas
+    .filter((o) => cantidades.every((n) => Number.isInteger(n / Number(o.unidad))))
+    .sort((a, b) => Number(a.unidad) - Number(b.unidad))[0] ?? null;
+}
+
+/**
+ * Con qué presentación cargar. Primero la fila de la ubicación (la de
+ * siempre); si el producto no está en la ubicación —Bodega vendió lo que
+ * quedaba entre el conteo y la aprobación— la fila llega SIN presentaciones,
+ * y se le preguntan a la pantalla de cargas, que las da aunque no haya
+ * existencia. Medido en el conteo total de Bodega del 2026-12-01: 72 productos
+ * frenados con «no tiene presentación de una unidad» por esto.
+ */
+async function presentacionDeCarga(
+  cookie: string, f: Fila, erpProductId: number, cantidades: number[],
+): Promise<PresDeCarga | null> {
+  const enFila = await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true });
+  if (enFila) return enFila;
+  let sel = "";
+  try {
+    const j = JSON.parse(await pedir(cookie, INGRESO, new URLSearchParams({
+      process: "consultar_stock", tipo: "D", id_producto: String(erpProductId),
+    }), { extra: { Referer: INGRESO } }));
+    sel = String(j?.select ?? "");
+  } catch { return null; }
+  const opciones: PresDeCarga[] = [];
+  for (const m of sel.matchAll(/<option value='(\d+)'>[^<]*</g)) {
+    try {
+      const jp = JSON.parse(await pedir(cookie, INGRESO, new URLSearchParams({
+        process: "getpresentacion", id_presentacion: m[1],
+      }), { extra: { Referer: INGRESO } }));
+      if (Number(jp?.unidad) > 0) opciones.push({ id: m[1], costo: String(jp.costo ?? 0), precio: String(jp.precio ?? 0), unidad: String(jp.unidad) });
+    } catch { /* la siguiente */ }
+  }
+  return elegirPresentacionDeCarga(opciones, cantidades);
+}
+
 export interface LineaDeAjuste {
   lote: string;
   vence: string | null;
@@ -263,8 +313,10 @@ async function reemplazarFechas(
   const calc = fechasDelReemplazo(ahora, lineas);
   // Sin un destino sano no se reemplaza: sigue la suma de siempre y queda anotado.
   if (!calc.ok) return null;
+  // Las cargas por fecha van en la presentación de una unidad. Sin ella no se
+  // reemplaza: sigue la suma de siempre.
   const base = await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true });
-  if (!base) return { estado: "ERROR", lineas, error: `${nombre} no tiene presentación de una unidad: no se puede cargar.`, resultado: { at } };
+  if (!base) return null;
   const resultado: Record<string, unknown> = { at, concepto, regulado: false, reemplazo: { antes: ahora, destino: calc.destino } };
   const todas = (cambio: Partial<LineaDeAjuste>) => { for (const l of lineas) if (Number(l.unidades)) Object.assign(l, cambio); };
   const porCargar = Object.entries(calc.destino);
@@ -364,6 +416,14 @@ export async function aplicarAjusteDeConteo(
   let f: Fila;
   try { f = await traerFila(cookie, m.erp_product_id, ubic); }
   catch (e) { return fallo(`No se pudo leer ${nombre}: ${(e as Error).message}`); }
+  // Un producto que no está en la ubicación llega sin el <select> de lotes, y
+  // la fila dice «no regulado» aunque lo sea: un regulado se trataría como sin
+  // lote. Lo dice el catálogo.
+  if (!f.encontrado) {
+    const { data, error } = await sb.from("products").select("regulado").eq("id", m.erp_product_id).maybeSingle();
+    if (error) return fallo(`No se pudo leer si ${nombre} lleva lote: ${error.message}`);
+    f = { ...f, regulado: Boolean(data?.regulado) };
+  }
 
   // Perecedero sin lote con fechas cambiadas: sacar todo y cargar por fecha.
   if (vaPorReemplazoDeFechas(lineas, f.regulado, Boolean(m.perecedero))) {
@@ -402,10 +462,12 @@ export async function aplicarAjusteDeConteo(
   // el producto NO se toca: antes la carga se saltaba y el descargo igual
   // salía, y el producto perdía esas unidades (21 productos del conteo total
   // de Bodega, p. ej. TORASEMIDA con vence 24/11/2026).
-  const base = plan.cargas.length ? await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true }) : null;
+  const base = plan.cargas.length
+    ? await presentacionDeCarga(cookie, f, m.erp_product_id, plan.cargas.map((c) => c.unidades))
+    : null;
   const trabas: string[] = plan.rechazos.map((r) => r.error);
   if (plan.cargas.length && !base) {
-    const e = `${nombre} no tiene presentación de una unidad: no se puede cargar.`;
+    const e = `${nombre} no tiene una presentación con la que cargar esas unidades.`;
     for (const c of plan.cargas) marcar(c.is, { error: e });
     trabas.push(e);
   }
@@ -441,12 +503,14 @@ export async function aplicarAjusteDeConteo(
             .reduce((n, x) => n + Number(x.stock || 0), 0)
           : Number(fila.existencia || 0);
         const antes = validas.map((c) => previo(c, f));
+        // La cantidad va en la presentación elegida (de 1, o la que divide exacto).
+        const enPres = (c: { unidades: number }) => c.unidades / Number(base.unidad || 1);
         const crudo = await pedir(cookie, INGRESO, new URLSearchParams({
           process: "insert",
-          datos: validas.map((c) => [m.erp_product_id, base.costo, base.precio, c.unidades, base.unidad,
+          datos: validas.map((c) => [m.erp_product_id, base.costo, base.precio, enPres(c), base.unidad,
             c.vence, base.id, f.regulado ? c.lote : ""].join("|")).join("#") + "#",
           cuantos: String(validas.length),
-          total: validas.reduce((s, c) => s + Number(base.costo || 0) * c.unidades, 0).toFixed(4),
+          total: validas.reduce((s, c) => s + Number(base.costo || 0) * enPres(c), 0).toFixed(4),
           fecha: hoySV(),
           concepto,
           destino: String(ubic),

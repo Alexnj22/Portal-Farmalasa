@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1619.1 — Conteo que corrige la caja: presentación para cargar y fechas en unidades
+
+Tres fallos de `_shared/erp-ajuste-conteo.ts`, medidos al aplicar el conteo
+total de Bodega (2026-12-01, 1,321 productos por fases y verificados contra el
+respaldo `bodega-antes-conteo-2026-12-01`):
+
+- **«No tiene presentación de una unidad» (72 productos).** Si Bodega vendió lo
+  que quedaba entre el conteo y la aprobación, la fila de la ubicación llega sin
+  presentaciones. Ahora se le piden a la pantalla de cargas (`consultar_stock`),
+  y si el producto no tiene presentación de 1 se carga en la más chica que
+  divida exacto (`elegirPresentacionDeCarga`).
+- **Un regulado ausente de la ubicación se trataba como sin lote**: la fila
+  vacía dice «no regulado». Lo decide el catálogo (`products.regulado`).
+- **Las fechas se leían en cajas** (`leerPorFecha`, también en corregir
+  vencimiento): ahora en unidades base (`porFechaDelReporte`). El reacomodo de
+  fechas dejó 12 productos con las fechas mal repartidas (el total, bien).
+
+Gemelo: inventario — sólo funciones del servidor, sin pantalla.
+Novedades: no — corrige cómo se aplica un conteo; no cambia nada que el personal vea.
+
 ## v2.1619.0 — Lo que llegó de más lo confirma la sucursal que envió
 
 - Decisión del usuario (2026-12-01), que cambia el punto 5 de la auditoría de traslados del 2026-11-12. Antes, la sucursal que recibía declaraba «vino de más» y el sistema le sacaba la existencia a la de origen sin preguntar. Pasó el 30-nov: Bodega declaró 10 SEGURA PLUS de más en E00532 que nunca llegaron y a Salud 1 le sacaron otras 10 (EV73AD8C78-L0).

@@ -97,18 +97,36 @@ export function bajasEntre(antes: PorFecha, despues: PorFecha): PorFecha {
   return out;
 }
 
-/** Las fechas del producto en la ubicación, desde el reporte de inventario. */
-export async function leerPorFecha(cookie: string, erpSucursal: number, erpUbicacion: number, erpProductId: number): Promise<PorFecha> {
-  const crudo = await pedir(cookie, `${REPORTE}?id_ubicacion=${erpUbicacion}&id_sucursal=${erpSucursal}`, undefined, { timeoutMs: 60_000 });
-  let j: { inventario?: { id_producto: string; detalles?: { fecha_vencimiento?: string; cantidad?: string | number }[] }[] };
-  try { j = JSON.parse(crudo); } catch { throw new Error("No se pudo leer el inventario de la sucursal."); }
-  const p = (j.inventario ?? []).find((x) => Number(x.id_producto) === erpProductId);
+/**
+ * Las fechas de un producto en el reporte, en UNIDADES BASE: cada fila del
+ * reporte viene en su presentación («CAJA 1x100»: `cantidad` 3 son 300), así que
+ * se multiplica por el factor del `detalle`. Hasta el 2026-12-01 se sumaba la
+ * cantidad cruda, y el conteo total de Bodega reacomodó fechas mezclando cajas
+ * con unidades en 12 productos (jeringas, curas, condones): el total quedó bien
+ * de casualidad —se sacaba y se cargaba el mismo número— pero las fechas no.
+ */
+export function porFechaDelReporte(payload: unknown, erpProductId: number): PorFecha {
+  const factorDe = (detalle: unknown): number => {
+    const n = Number(String(detalle ?? "").match(/^\s*1\s*[xX]\s*(\d+)\s*$/)?.[1] ?? 1);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  };
+  const filas = (payload as { inventario?: unknown })?.inventario;
+  const p = (Array.isArray(filas) ? filas as Record<string, unknown>[] : [])
+    .find((x) => Number(x?.id_producto) === erpProductId);
   const out: PorFecha = {};
-  for (const d of p?.detalles ?? []) {
-    const f = dia(d.fecha_vencimiento);
-    out[f] = (out[f] ?? 0) + (Number(d.cantidad) || 0);
+  for (const d of (Array.isArray(p?.detalles) ? p.detalles as Record<string, unknown>[] : [])) {
+    const f = dia(String(d?.fecha_vencimiento ?? ""));
+    out[f] = (out[f] ?? 0) + (Number(d?.cantidad) || 0) * factorDe(d?.detalle);
   }
   return out;
+}
+
+/** Las fechas del producto en la ubicación, desde el reporte de inventario, en unidades base. */
+export async function leerPorFecha(cookie: string, erpSucursal: number, erpUbicacion: number, erpProductId: number): Promise<PorFecha> {
+  const crudo = await pedir(cookie, `${REPORTE}?id_ubicacion=${erpUbicacion}&id_sucursal=${erpSucursal}`, undefined, { timeoutMs: 60_000 });
+  let j: unknown;
+  try { j = JSON.parse(crudo); } catch { throw new Error("No se pudo leer el inventario de la sucursal."); }
+  return porFechaDelReporte(j, erpProductId);
 }
 
 /**

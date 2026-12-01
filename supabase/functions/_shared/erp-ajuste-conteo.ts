@@ -89,6 +89,12 @@ export interface LineaDeAjuste {
   /** + entra, − sale; en unidades base. */
   unidades: number;
   factor_desconocido?: boolean;
+  /**
+   * Quien contó confirmó esa fecha aunque el número ya exista con otra (2026-12-01:
+   * VAGINSOL 039825 está en físico con dos fechas). Salta SÓLO el freno de
+   * «lote ya registrado con otra fecha».
+   */
+  fecha_confirmada?: boolean;
   hecho?: boolean;
   incierto?: boolean;
   error?: string | null;
@@ -485,7 +491,8 @@ export async function aplicarAjusteDeConteo(
       if (existe) continue;
       const v = validarLoteEscrito(c.lote, c.vence, { aceptarVencido: Boolean(m.is_vencidos) });
       let e: string | null = v.ok ? null : v.error;
-      if (v.ok) {
+      const confirmada = c.is.some((i) => lineas[i]?.fecha_confirmada);
+      if (v.ok && !confirmada) {
         try {
           const choca = await fechaRegistradaQueChoca(sb, m.erp_product_id, v.lote, v.vence);
           if (choca) e = `El lote ${c.lote} ya está registrado con vencimiento ${choca}.`;

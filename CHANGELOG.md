@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1619.3 — Conteo que corrige la caja: fecha confirmada por quien contó
+
+Una línea del ajuste puede llevar `fecha_confirmada`: quien contó afirma esa
+fecha aunque el número de lote ya exista con otra, y se salta SÓLO ese freno.
+Nació con el recuento de Bodega del 2026-12-01: VAGINSOL 039825 está en físico
+con dos fechas, y Agua destilada, Aprovel y Paracetamol Denk tenían el lote con
+otra fecha en una sucursal y el usuario confirmó la de Bodega.
+
+Gemelo: inventario — sólo funciones del servidor, sin pantalla.
+Novedades: no — corrige cómo se aplica un conteo; no cambia nada que el personal vea.
+
 ## v2.1619.2 — Conteo que corrige la caja: el descargo sale en la misma presentación que la carga
 
 Lo de v2.1619.1 cargaba en la presentación que divide exacto («CAJA X 60») pero

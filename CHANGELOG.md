@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1619.2 — Conteo que corrige la caja: el descargo sale en la misma presentación que la carga
+
+Lo de v2.1619.1 cargaba en la presentación que divide exacto («CAJA X 60») pero
+el descargo seguía pidiendo la de 1, que ese producto no tiene: 12 productos de
+Bodega quedaron con la carga adentro y el descargo afuera. Ahora carga y
+descargo van en la misma presentación, y antes de cargar se revisa
+(`soloRevisar`) que cada descargo pueda salir; si uno no puede, no se mueve
+nada.
+
+Gemelo: inventario — sólo funciones del servidor, sin pantalla.
+Novedades: no — corrige cómo se aplica un conteo; no cambia nada que el personal vea.
+
 ## v2.1619.1 — Conteo que corrige la caja: presentación para cargar y fechas en unidades
 
 Tres fallos de `_shared/erp-ajuste-conteo.ts`, medidos al aplicar el conteo

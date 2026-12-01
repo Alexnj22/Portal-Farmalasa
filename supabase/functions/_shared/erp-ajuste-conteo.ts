@@ -462,9 +462,17 @@ export async function aplicarAjusteDeConteo(
   // el producto NO se toca: antes la carga se saltaba y el descargo igual
   // salía, y el producto perdía esas unidades (21 productos del conteo total
   // de Bodega, p. ej. TORASEMIDA con vence 24/11/2026).
-  const base = plan.cargas.length
-    ? await presentacionDeCarga(cookie, f, m.erp_product_id, plan.cargas.map((c) => c.unidades))
-    : null;
+  // Una sola presentación para cargas Y descargos: si el producto no tiene la
+  // de 1, las dos van en la misma que divide exacto. Hasta el 2026-12-01 la
+  // carga entraba en «CAJA X 60» y el descargo pedía la de 1 —que no existe—:
+  // 12 productos quedaron con la carga dentro y el descargo afuera.
+  const cantidades = [...plan.cargas, ...plan.descargos].map((x) => x.unidades);
+  const base = cantidades.length ? await presentacionDeCarga(cookie, f, m.erp_product_id, cantidades) : null;
+  const factorMov = Number(base?.unidad || 1);
+  const lineaDeDescargo = (d: { lote: string; unidades: number }) => ({
+    erp_product_id: m.erp_product_id, presentacion_tipo: "", factor: factorMov, cantidad: d.unidades / factorMov,
+    descripcion: nombre, lote: f.regulado ? (d.lote || null) : null,
+  });
   const trabas: string[] = plan.rechazos.map((r) => r.error);
   if (plan.cargas.length && !base) {
     const e = `${nombre} no tiene una presentación con la que cargar esas unidades.`;
@@ -484,6 +492,16 @@ export async function aplicarAjusteDeConteo(
         } catch (err) { e = (err as Error).message; }
       }
       if (e) { marcar(c.is, { error: e }); trabas.push(e); }
+    }
+  }
+  // Antes de cargar, que cada descargo pueda salir: una carga hecha con su
+  // descargo rechazado deja unidades de más.
+  if (!trabas.length && plan.cargas.length) {
+    for (const d of plan.descargos) {
+      const r = await descartarUnaLinea({
+        erpSucursal: m.erp_sucursal_id, erpUbicacion: ubic, linea: lineaDeDescargo(d), concepto, iden: "DESCARTE", soloRevisar: true,
+      });
+      if (!r.ok) { marcar(d.is, { error: r.error }); trabas.push(r.error); }
     }
   }
   if (trabas.length) {
@@ -549,10 +567,7 @@ export async function aplicarAjusteDeConteo(
   }
   for (const d of cargasCompletas ? plan.descargos : []) {
     const r = await descartarUnaLinea({
-      erpSucursal: m.erp_sucursal_id, erpUbicacion: ubic,
-      linea: { erp_product_id: m.erp_product_id, presentacion_tipo: "", factor: 1, cantidad: d.unidades,
-               descripcion: nombre, lote: f.regulado ? (d.lote || null) : null },
-      concepto, iden: "DESCARTE",
+      erpSucursal: m.erp_sucursal_id, erpUbicacion: ubic, linea: lineaDeDescargo(d), concepto, iden: "DESCARTE",
     });
     if (r.ok) { marcar(d.is, { hecho: true }); descargos.push(r.aplicado); continue; }
     marcar(d.is, { error: r.error, ...(r.codigo === "INCIERTO" ? { incierto: true } : {}) });

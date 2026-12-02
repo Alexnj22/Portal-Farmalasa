@@ -26,7 +26,7 @@ import {
     ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
-    hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras,
+    hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -249,6 +249,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     // La nota de descuento que la revisión encontró NO es de esta factura.
     const [sinNota, setSinNota] = useState(false);
     const [notaProducto, setNotaProducto] = useState(null);
+    // Unidades bonificadas que la factura no trae (ver `bonificacionDeCarga`).
+    const [bonif, setBonif] = useState('');
     // La última revisión que llegó, aunque después se haya tocado algo: sus
     // costos siguen valiendo para los renglones que NO cambiaron. Sin esto,
     // confirmar un producto borraba el costo de todos los demás.
@@ -306,12 +308,13 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         setUso(b?.uso ?? 'venta');
         setSinNota(b?.sinNota === true);
         setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
+        setBonif(b?.bonif ?? '');
         setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
     }, [doc.document_id, doc.manual_id, claveBorrador]);
 
     useEffect(() => {
-        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, huella: huellaDe(p.renglones) });
-    }, [p, ajustes, uso, dias, sinNota, notaProducto, claveBorrador]);
+        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) });
+    }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
     useEffect(() => { cargar(); }, [cargar]);
@@ -422,7 +425,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
 
     // Lo que se revisa y lo que se manda es esta MISMA firma.
-    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto });
+    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif) : null });
 
     // Manda EXACTAMENTE lo revisado: la función lo vuelve a armar y se niega si
     // algo cambió, así que acá se le pasan las mismas decisiones.
@@ -751,6 +754,25 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                             puedeEditar={puedeEditar && !yaMandada && !revisando} sinNota={sinNota}
                             onSinNota={(v) => revisar(v)} onCambio={() => revisar()}
                             onProducto={(i) => revisar(sinNota, i)} />
+                    )}
+
+                    {uso === 'venta' && p.bonificacion_sugerida && (
+                        <Notice variant="info" icon={PackagePlus}>
+                            <div className="flex flex-col gap-2">
+                                <span>
+                                    Esta factura no trae bonificación. La última vez vino <b>{p.bonificacion_sugerida.producto}</b>
+                                    {p.bonificacion_sugerida.ultima_cantidad ? ` (${p.bonificacion_sugerida.ultima_cantidad})` : ''}.
+                                    {' '}¿Cuánto es bonificado en esta compra? Entra con la compra y queda por llegar hasta que lo marques como llegó.
+                                </span>
+                                <div className="max-w-[12rem]">
+                                    <PortalInput compact labelDenso label="Unidades bonificadas" inputMode="numeric"
+                                        value={bonif} disabled={!puedeEditar || yaMandada}
+                                        hasError={bonif !== '' && !bonificacionDeCarga(p.bonificacion_sugerida, bonif)}
+                                        errorMessage="Un número entero"
+                                        onChange={e => { setBonif(e.target.value.replace(/[^\d]/g, '')); setRes(null); }} />
+                                </div>
+                            </div>
+                        </Notice>
                     )}
 
                     {/* Lo que hay que mirar antes de nada. */}

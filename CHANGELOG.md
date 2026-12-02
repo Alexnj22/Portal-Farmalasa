@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1622.0 — Compras: la bonificación que no vino en la factura entra por llegar
+
+- **«¿Cuánto es bonificado?»** (usuario, 2026-12-02). Steiner bonifica 108
+  PROMOCIONAL ELECTROLIT MORA AZUL repartidos en dos facturas del 1-dic: la de
+  $2,421.22 trae 62 y la de $2,421.21 ninguno; los 46 llegan después, sólo en
+  físico. Si el proveedor ya bonificó en una compra cargada y esta factura no
+  trae regalo, la propuesta trae `bonificacion_sugerida` (el producto de la
+  última vez, de `compra_registro`) y la pantalla pregunta las unidades.
+- **Cómo entra:** `cargar-compra-erp` agrega un renglón de regalo a $0 con ese
+  producto. El costo se reparte como el de un PROMOCIONAL de la factura
+  (`repartirRegalos`) y el total del documento no cambia. Va con «llegaron 0»:
+  queda entero en «por llegar», la carga no lo manda a las sucursales, y
+  «llegó» sólo cierra el pendiente (decisión del usuario: entra a existencia
+  con la compra).
+- Va en el portal y en la app (`bonificacionDeCarga` en `src/utils/cargaDeCompra.js`).
+- Novedades: no — el gate valoró que no hace falta preguntar; la pregunta sale sola en la carga.
+
 ## v2.1621.5 — La rifa en persona: el cupón dura 5 minutos
 
 El cupón del bolso y de la hielera de la rifa dura 5 minutos desde que sale:

@@ -53,6 +53,20 @@ export const conBorrador = (inicial, guardado) => {
     return r;
 };
 
+// Bonificación que no vino en la factura (Steiner, 2026-12-02). La propuesta
+// trae `bonificacion_sugerida` cuando el proveedor ya bonificó antes y esta
+// factura no trae regalo; la persona escribe cuántas unidades. Vacío o 0 =
+// no hay. Entra con la compra y queda «por llegar» (cargar-compra-erp).
+export const bonificacionDeCarga = (sugerida, unidades) => {
+    const n = Number(unidades);
+    if (!sugerida?.product_id || !Number.isInteger(n) || n <= 0) return null;
+    return {
+        product_id: Number(sugerida.product_id), unidades: n,
+        codigo_proveedor: sugerida.codigo_proveedor ?? null,
+        descripcion: sugerida.descripcion ?? sugerida.producto ?? '',
+    };
+};
+
 // La viñeta que tiene hoy Bodega para la presentación con que entraría: la de
 // la revisión si ya se revisó, si no la de la propuesta (misma regla que el
 // servidor: la presentación del tamaño del factor, si no la de 1).

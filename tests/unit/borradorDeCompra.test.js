@@ -21,3 +21,18 @@ describe('conBorrador', () => {
         expect(r.cargar).toBeUndefined();
     });
 });
+
+import { bonificacionDeCarga } from '@nucleo/utils/cargaDeCompra';
+
+describe('bonificacionDeCarga', () => {
+    const sug = { product_id: 2812, producto: 'ELECTROLIT MORA AZUL 625 ML', codigo_proveedor: '021217', descripcion: 'PROMOCIONAL ELECTROLIT MORA AZUL 625ML' };
+    it('Steiner $2,421.21: 108 entre las dos, la otra trae 62 → 46 por llegar', () => {
+        expect(bonificacionDeCarga(sug, '46')).toEqual({ product_id: 2812, unidades: 46, codigo_proveedor: '021217', descripcion: 'PROMOCIONAL ELECTROLIT MORA AZUL 625ML' });
+    });
+    it('vacío, 0, partido o sin sugerencia: no hay bonificación', () => {
+        expect(bonificacionDeCarga(sug, '')).toBeNull();
+        expect(bonificacionDeCarga(sug, '0')).toBeNull();
+        expect(bonificacionDeCarga(sug, '4.5')).toBeNull();
+        expect(bonificacionDeCarga(null, '46')).toBeNull();
+    });
+});

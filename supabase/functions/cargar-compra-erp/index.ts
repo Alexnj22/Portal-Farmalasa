@@ -2800,6 +2800,31 @@ Deno.serve(async (req: Request) => {
     items.forEach((it, i) => {
       if (it?._parte) decisiones[String(i)] = { ...(decisiones[String(i)] ?? {}), product_id: it._parte.product_id, factor: 1 };
     });
+    // Bonificación que NO vino en la factura (Steiner, 2026-12-02): 108 de
+    // regalo repartidos en dos facturas, una trae 62 y la otra ninguna; los 46
+    // llegan después, sólo en físico. Entra como un renglón más de regalo a $0
+    // —el costo se reparte igual que un PROMOCIONAL de la factura
+    // (`repartirRegalos`)— con «llegaron 0»: queda entero en «por llegar» y la
+    // carga no lo manda a las sucursales. El total del documento no cambia.
+    const bf = body?.bonificacion_faltante;
+    if (bf != null && uso === "venta") {
+      const pid = Number(bf.product_id), n = Number(bf.unidades);
+      if (!(pid > 0) || !Number.isInteger(n) || n <= 0 || n > 100000) {
+        problemas.push({ renglon: null, texto: "La bonificación que no vino tiene que tener producto y un número entero de unidades." });
+      } else {
+        const idx = items.length;
+        items.push({
+          codigo: String(bf.codigo_proveedor ?? "").trim() || null,
+          descripcion: `BONIFICACIÓN POR LLEGAR | ${String(bf.descripcion ?? "").slice(0, 150)}`,
+          cantidad: n, precioUni: 0, montoDescu: 0, ventaGravada: 0, ventaExenta: 0, ventaNoSuj: 0,
+          _origen: -1, _bonifFaltante: true,
+        });
+        decisiones[String(idx)] = {
+          product_id: pid, factor: 1, llegaron: "0",
+          ...(bf.lote ? { lote: String(bf.lote) } : {}), ...(bf.vence ? { vence: String(bf.vence) } : {}),
+        } as any;
+      }
+    }
 
     // ── El sistema: sólo lecturas ────────────────────────────────────────────
     const cookie = await sesionEn(ERP_BODEGA, login);

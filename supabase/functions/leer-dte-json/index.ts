@@ -686,8 +686,31 @@ Deno.serve(async (req: Request) => {
           r.falta = ["confirmar producto", ...(r.falta as string[]).filter((f) => f !== "confirmar producto")];
         }
 
+        // ── ¿Bonifica y esta vez no lo trae? (Steiner, 2026-12-02) ──────────
+        //
+        // Si el proveedor ya mandó regalo a $0 en una compra cargada y esta
+        // factura no trae ninguno, la pantalla pregunta cuánto es bonificado.
+        // Se propone el producto de la última vez; la cantidad la dice Bodega.
+        let bonificacionSugerida: Record<string, unknown> | null = null;
+        if (d.emisor_nit && !(renglones as any[]).some((r) => Number(r.costo) === 0)) {
+          const { data: ult, error: eUlt } = await admin.from("compra_registro")
+            .select("erp_product_id, producto, codigo_proveedor, descripcion_proveedor, cantidad, cargado_at")
+            .eq("proveedor_nit", d.emisor_nit).eq("precio_lista", 0).not("erp_product_id", "is", null)
+            .order("cargado_at", { ascending: false }).limit(1);
+          if (eUlt) console.error("[leer-dte-json] última bonificación:", eUlt.message);
+          const u = ult?.[0];
+          if (u) {
+            bonificacionSugerida = {
+              product_id: Number(u.erp_product_id), producto: u.producto,
+              codigo_proveedor: u.codigo_proveedor ?? null, descripcion: u.descripcion_proveedor ?? u.producto,
+              ultima_cantidad: Number(u.cantidad) || null, ultima_fecha: u.cargado_at,
+            };
+          }
+        }
+
         salida.push({
           particion_firma: particionFirma,
+          bonificacion_sugerida: bonificacionSugerida,
           documento: {
             id: d.id, manual_id: d.manual_id ?? null, codigo_generacion: d.codigo_generacion,
             numero_control: dte?.identificacion?.numeroControl ?? null,

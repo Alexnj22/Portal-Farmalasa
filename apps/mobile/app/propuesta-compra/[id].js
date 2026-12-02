@@ -22,7 +22,7 @@ import {
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
-  productoDelRenglon, tamanoAprendible, vencesDeDecision,
+  productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -119,6 +119,7 @@ export default function PropuestaDeCompra() {
   // La nota de descuento que encontró la revisión NO es de esta factura.
   const [sinNota, setSinNota] = useState(false);
   const [notaProducto, setNotaProducto] = useState(null);
+  const [bonif, setBonif] = useState('');   // unidades bonificadas que la factura no trae
   const [error, setError] = useState('');
   const [elegidos, setEleg] = useState({});
   const [buscando, setBusc] = useState(null);
@@ -164,10 +165,11 @@ export default function PropuestaDeCompra() {
     setUso(b?.uso ?? 'venta');
     setSinNota(b?.sinNota === true);
     setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
+    setBonif(b?.bonif ?? '');
     setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
   }, [doc.document_id, doc.manual_id, claveBorrador]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
-  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, claveBorrador]);
+  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
   useEffect(() => {
     fetchPausaDeCompras().then(({ estado }) => setPausa(estado));
     if (papel) return;
@@ -224,7 +226,7 @@ export default function PropuestaDeCompra() {
   };
   const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
   const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
-  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto });
+  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif) : null });
 
   const revisar = async (sinNotaAhora = sinNota, productoAhora = notaProducto) => {
     if (sinNotaAhora !== sinNota) setSinNota(sinNotaAhora);
@@ -393,6 +395,14 @@ export default function PropuestaDeCompra() {
                 <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar} value={dias} placeholder={p.encabezado.dias_credito != null ? String(p.encabezado.dias_credito) : '—'}
                   onChangeText={(v) => { setDias(v.replace(/[^\d]/g, '')); setRes(null); }} />
               </Seccion>
+              {uso === 'venta' && p.bonificacion_sugerida ? (
+                <Seccion titulo="Bonificación">
+                  <Aviso texto={`Esta factura no trae bonificación. La última vez vino ${p.bonificacion_sugerida.producto}${p.bonificacion_sugerida.ultima_cantidad ? ` (${p.bonificacion_sugerida.ultima_cantidad})` : ''}. ¿Cuánto es bonificado en esta compra? Entra con la compra y queda por llegar hasta que lo marques como llegó.`} />
+                  <Rotulo>Unidades bonificadas</Rotulo>
+                  <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={bonif} placeholder="0"
+                    onChangeText={(v) => { setBonif(v.replace(/[^\d]/g, '')); setRes(null); }} />
+                </Seccion>
+              ) : null}
               {uso === 'consumo' ? <Aviso texto="Se registra en el libro de compras como gasto. No suma existencias y cada producto entra con su descripción. No se reparte a las sucursales." /> : null}
 
               {envio ? (envio.enviada === true ? (

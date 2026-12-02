@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1620.1 — Trazabilidad: el selector de bitácora no se borra
+
+- El selector «Bitácora: …» de `/trazabilidad` ya no muestra la X de borrar: siempre hay un área elegida.
+- Novedades: no — el usuario lo decidió (2026-12-02).
+
 ## v2.1620.0 — Trazabilidad: el informe de un lote para auditoría, desde el portal
 
 - Vista nueva **Compras → Trazabilidad** (`/trazabilidad`, módulo `trazabilidad`, sólo ver; otorgado a Gerente General, Administrador, Talento Humano, Supervisor/a de Ventas y Jefe/a de Compras y Logística — decisión del usuario «admin, y compras»). Se busca el producto (buscador único) o el producto erróneo de proveedor (por la descripción de su factura), se elige la compra y sale el papel carta que antes se armaba a mano (DICLO K 2026-11-17, Frenaler forte jarabe 2026-12-02): datos, recepción con el documento sellado, movimientos (repartos, traslados, ventas del lote, existencia) o el registro del erróneo, bitácora de temperatura día por día y conclusión. Sin firmas.

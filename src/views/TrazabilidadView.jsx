@@ -174,6 +174,7 @@ const TrazabilidadView = () => {
                                         onChange={(v) => setAreaId(v ? Number(v) : null)}
                                         options={armado.areas.map((a) => ({ value: a.id, label: `Bitácora: ${a.nombre}` }))}
                                         placeholder="Área de la bitácora"
+                                        clearable={false}
                                     />
                                 </div>
                             )}

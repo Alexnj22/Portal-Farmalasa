@@ -1052,7 +1052,10 @@ Deno.serve(async (req) => {
     // Son 14 caracteres sobre los 200 del concepto y es el único sitio donde
     // ese dato queda del lado del sistema de origen.
     const { concepto, recortado: conceptoRecortado, completo: conceptoCompleto } = armarConcepto(
-      `PIDE ${conSala(solicitante, codigoDeBranch(solicitante?.branch_id))}`
+      // Quien pide va con la sala que PIDIÓ (`meta.branch_id`, la que recibe),
+      // no con la de su ficha: un auxiliar de Bodega cubriendo Salud 4 salía
+      // «(BO)» en un traslado a Salud 4 (2026-12-02, traslado 72127).
+      `PIDE ${conSala(solicitante, codigoDeBranch(meta.branch_id ?? solicitante?.branch_id))}`
       + ` ENV ${conSala({ ...emp, name: quien.name }, codigoDespacha)}`
       + (origenVencidos ? ' AREA VENCIDOS' : ''),
     );

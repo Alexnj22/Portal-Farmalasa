@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1620.2 — traslados: quien pide sale con la sucursal que pidió
+
+- `aplicar-traslado-inventario`: el «PIDE …» del concepto usaba la sucursal de la
+  ficha de quien pidió, no la de la solicitud. Fernando Oliva (ficha en Bodega,
+  trabajando en Salud 4) salió «(BO)» en el traslado 72127 Salud 5 → Salud 4.
+  Ahora usa `metadata.branch_id` (la sucursal que pide) y sólo cae a la ficha si
+  falta. Desplegada (v94, con JWT como estaba).
+- Novedades: no — es el texto interno del traslado, el personal no lo ve en el portal.
+- Gemelo: traslados — sólo edge function, sin pantalla.
+
 ## v2.1620.1 — Trazabilidad: el selector de bitácora no se borra
 
 - El selector «Bitácora: …» de `/trazabilidad` ya no muestra la X de borrar: siempre hay un área elegida.

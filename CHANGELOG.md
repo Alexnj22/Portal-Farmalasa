@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.5 — La rifa en persona: el cupón dura 5 minutos
+
+El cupón del bolso y de la hielera de la rifa dura 5 minutos desde que sale:
+se entrega ahí y se quita.
+
+- Base (`20261202212604`): `puntos_premios.vence_at` y `minutos: 5` en los dos
+  regalos de la lista; el canje lo fija con `now()`.
+- `app-clientes` ya no lista un premio con `vence_at` pasado. La app de
+  clientes dice «Muéstralo ya: vence a las h:mm» y quita el cupón al vencer.
+
 ## v2.1621.4 — Rifa del cupón de regalo: bolsos Griin Skin y hieleras, entregados en persona
 
 Para la rifa de hoy desde el cupón de regalo (código POPULAR26) entran 13 bolsos

@@ -4670,8 +4670,10 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       // la paleta o el Neurobion. Se ven mientras se pueden retirar, y el día
       // que se retiraron (para ver el cupón cortado).
       const { data: premiosRegalo, error: ePR } = await admin.from("puntos_premios")
-        .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, vence_el, raspado_el, estado, entregado_at, alternativas, en_persona")
+        .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, vence_el, raspado_el, estado, entregado_at, alternativas, en_persona, vence_at")
         .eq("customer_id", customerId).not("promocion", "is", null).gte("vence_el", hoySV())
+        // El de minutos (la rifa en persona) se quita apenas vence.
+        .or(`vence_at.is.null,vence_at.gt.${new Date().toISOString()}`)
         .order("created_at", { ascending: false }).limit(5);
       if (ePR) throw ePR;
       if (eCfg) console.error("no se pudo leer la configuración:", eCfg.message);
@@ -4732,6 +4734,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
               // El bolso y la hielera de la rifa (2026-12-02): se entregan en persona,
               // fuera de las sucursales. La app no ofrece dónde retirarlo.
               en_persona: !!r.en_persona,
+              vence_at: r.vence_at ?? null,
               entregado: r.estado === "ENTREGADO", entregado_at: r.entregado_at,
             },
           })),

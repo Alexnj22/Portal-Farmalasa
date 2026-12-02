@@ -42,7 +42,31 @@ const textoPremio = (p) => `${Number(p.cantidad) > 1 ? `${p.cantidad} × ` : ''}
 
 // `demo` (modo de prueba): cada vez que cambia, el cupón se tapa y se raspa
 // solo, para ver la animación completa sin gastar el del mes.
-export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, activa = true, demo = 0, alCambiar }) {
+// Un premio de minutos (la rifa en persona, 2026-12-02: «que el cupón dure
+// solo 5 min, así se entrega y se quita»): al vencer desaparece y se pide la
+// lista de nuevo, que ya no lo trae.
+const SV = 6 * 3600_000;
+function horaSV(iso) {
+  const d = new Date(Date.parse(iso) - SV);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h >= 12 ? 'p. m.' : 'a. m.'}`;
+}
+
+export default function Cupon(props) {
+  const venceAt = props.cupon?.premio?.vence_at ?? null;
+  const [, setTic] = useState(0);
+  const { alCambiar } = props;
+  useEffect(() => {
+    // Ya vencido: no se vuelve a pedir (alCambiar cambia en cada render).
+    if (!venceAt || Date.now() >= Date.parse(venceAt)) return undefined;
+    const t = setTimeout(() => { setTic((n) => n + 1); alCambiar?.(); }, Math.max(0, Date.parse(venceAt) - Date.now()) + 500);
+    return () => clearTimeout(t);
+  }, [venceAt, alCambiar]);
+  if (venceAt && Date.now() >= Date.parse(venceAt)) return null;
+  return <CuponVigente {...props} />;
+}
+
+function CuponVigente({ cupon, nivel: nivelDado = 'platino', fondo, activa = true, demo = 0, alCambiar }) {
   const nivel = nivelDado === 'vip' ? 'bronce' : nivelDado;
   const [raspado, setRaspado] = useState(null); // null = leyendo
   // Sólo los cupones reales (id numérico) se anotan en el servidor; los de prueba no.
@@ -209,7 +233,8 @@ export default function Cupon({ cupon, nivel: nivelDado = 'platino', fondo, acti
                 backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
                 <Icono sf="clock.fill" respaldo="⏰" tam={12} color="#FFFFFF" />
                 <Text style={{ flexShrink: 1, color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                  {premio && regalo ? `Retíralo hasta el ${fechaLarga(cupon.vence)}`
+                  {premio?.vence_at ? `Muéstralo ya: vence a las ${horaSV(premio.vence_at)}`
+                    : premio && regalo ? `Retíralo hasta el ${fechaLarga(cupon.vence)}`
                     : premio ? `Vence el ${fechaLarga(cupon.vence)}. Retíralo este mes`
                     : regalo ? `Úsalos hasta el ${fechaLarga(cupon.vence)}`
                     : `Sólo dura este mes: vence el ${fechaLarga(cupon.vence)}`}

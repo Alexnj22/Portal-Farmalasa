@@ -27719,6 +27719,7 @@ export type Database = {
           reserva_branch: number | null
           tipo: string
           tomado_at: string | null
+          vence_at: string | null
           vence_el: string
         }
         ComputedFields: never
@@ -27752,6 +27753,7 @@ export type Database = {
           reserva_branch?: number | null
           tipo: string
           tomado_at?: string | null
+          vence_at?: string | null
           vence_el: string
         }
         Update: {
@@ -27784,6 +27786,7 @@ export type Database = {
           reserva_branch?: number | null
           tipo?: string
           tomado_at?: string | null
+          vence_at?: string | null
           vence_el?: string
         }
         Relationships: [

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.4 — Rifa del cupón de regalo: bolsos Griin Skin y hieleras, entregados en persona
+
+Para la rifa de hoy desde el cupón de regalo (código POPULAR26) entran 13 bolsos
+Griin Skin y 3 hieleras, con la misma proporción que los otros premios
+(bolso 15.5 %, hielera 3.5 %; un premio sale ahora en ~39.5 % de los canjes).
+
+- Base (`20261202211619`): los dos regalos en `promocionales`, agregados a la
+  lista del sorteo, y `puntos_canjear_codigo` aprende a entregar un regalo
+  promocional (antes sólo productos: un promocional caía a puntos).
+  `puntos_premios.en_persona`: se entrega en persona, fuera del flujo de
+  sucursal (no descuenta existencias).
+- `app-clientes` y la app de clientes: un premio en persona dice «Te lo
+  entregamos en persona» en vez de buscar sucursales.
+
 ## v2.1621.3 — Compras: una propuesta nueva le gana al borrador viejo
 
 - **Lo tecleado en «Cantidad a cargar» deja de ganarle a una propuesta nueva**

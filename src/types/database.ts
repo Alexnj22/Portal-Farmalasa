@@ -27698,6 +27698,7 @@ export type Database = {
           created_at: string
           cupo_sala: number | null
           customer_id: number
+          en_persona: boolean
           entregado_at: string | null
           entregado_branch: number | null
           entregado_por: string | null
@@ -27730,6 +27731,7 @@ export type Database = {
           created_at?: string
           cupo_sala?: number | null
           customer_id: number
+          en_persona?: boolean
           entregado_at?: string | null
           entregado_branch?: number | null
           entregado_por?: string | null
@@ -27761,6 +27763,7 @@ export type Database = {
           created_at?: string
           cupo_sala?: number | null
           customer_id?: number
+          en_persona?: boolean
           entregado_at?: string | null
           entregado_branch?: number | null
           entregado_por?: string | null

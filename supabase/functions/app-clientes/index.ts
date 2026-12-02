@@ -4670,7 +4670,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       // la paleta o el Neurobion. Se ven mientras se pueden retirar, y el día
       // que se retiraron (para ver el cupón cortado).
       const { data: premiosRegalo, error: ePR } = await admin.from("puntos_premios")
-        .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, vence_el, raspado_el, estado, entregado_at, alternativas")
+        .select("id, codigo, tipo, nombre, cantidad, presentacion_tipo, factor, vence_el, raspado_el, estado, entregado_at, alternativas, en_persona")
         .eq("customer_id", customerId).not("promocion", "is", null).gte("vence_el", hoySV())
         .order("created_at", { ascending: false }).limit(5);
       if (ePR) throw ePR;
@@ -4729,6 +4729,9 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
               // La paleta se entrega según lo que haya: no se dice sabor ni presentación.
               presentacion: r.tipo === "producto" && !(r.alternativas?.length) ? `${r.presentacion_tipo} (${r.factor})` : null,
               branch_id: null, sala: null, apartado: false, pedido: false,
+              // El bolso y la hielera de la rifa (2026-12-02): se entregan en persona,
+              // fuera de las sucursales. La app no ofrece dónde retirarlo.
+              en_persona: !!r.en_persona,
               entregado: r.estado === "ENTREGADO", entregado_at: r.entregado_at,
             },
           })),

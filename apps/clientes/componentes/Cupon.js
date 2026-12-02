@@ -564,11 +564,11 @@ function DondeHay({ premio, id, pedir, alCambiar }) {
   const [salas, setSalas] = useState(null);
   const [apartando, setApartando] = useState(false);
   useEffect(() => {
-    if (premio.apartado || premio.pedido) return undefined;
+    if (premio.apartado || premio.pedido || premio.en_persona) return undefined;
     let vivo = true;
     pedir('premio_salas', { id }).then((r) => { if (vivo) setSalas(r?.ok ? (r.sucursales ?? []) : []); }).catch(() => { if (vivo) setSalas([]); });
     return () => { vivo = false; };
-  }, [id, premio.apartado, premio.pedido, pedir]);
+  }, [id, premio.apartado, premio.pedido, premio.en_persona, pedir]);
   const fila = (sf, texto, color = t.color.texto2) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
       backgroundColor: 'rgba(120,120,128,0.12)' }}>
@@ -576,6 +576,8 @@ function DondeHay({ premio, id, pedir, alCambiar }) {
       <Text style={{ fontSize: 13, fontWeight: '600', color, flexShrink: 1 }}>{texto}</Text>
     </View>
   );
+  // Se entrega en persona, fuera de las sucursales (la rifa, 2026-12-02).
+  if (premio.en_persona) return <View style={{ marginTop: 10 }}>{fila('gift.fill', 'Te lo entregamos en persona')}</View>;
   if (premio.apartado && premio.sala) return <View style={{ marginTop: 10 }}>{fila('checkmark.circle.fill', `Apartado en ${premio.sala}: te espera`, t.color.exitoTexto)}</View>;
   if (premio.pedido && premio.sala) return <View style={{ marginTop: 10 }}>{fila('shippingbox.fill', `Pedido a ${premio.sala}: te avisamos cuando llegue`)}</View>;
   if (salas == null) return null;

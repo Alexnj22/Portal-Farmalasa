@@ -88,6 +88,7 @@ const MinMaxView = lazy(IMPORTADORES.MinMaxView);
 const TrasladosView = lazy(IMPORTADORES.TrasladosView);
 const VentasPperdidasView = lazy(IMPORTADORES.VentasPperdidasView);
 const ComprasView = lazy(IMPORTADORES.ComprasView);
+const TrazabilidadView = lazy(IMPORTADORES.TrazabilidadView);
 const CuentasPorPagarView = lazy(IMPORTADORES.CuentasPorPagarView);
 const CargarCompraView = lazy(IMPORTADORES.CargarCompraView);
 const FacturasCompraView = lazy(IMPORTADORES.FacturasCompraView);
@@ -1013,6 +1014,7 @@ function MainApp() {
                                     <Route path="traslados" element={<PermissionGuard moduleKey="traslados"><TrasladosView /></PermissionGuard>} />
                                     <Route path="ventas-perdidas" element={<PermissionGuard moduleKey="ventas_perdidas"><VentasPperdidasView /></PermissionGuard>} />
                                     <Route path="compras" element={<PermissionGuard moduleKey="compras"><ComprasView /></PermissionGuard>} />
+                                    <Route path="trazabilidad" element={<PermissionGuard moduleKey="trazabilidad"><TrazabilidadView /></PermissionGuard>} />
                                     <Route path="cuentas-por-pagar" element={<PermissionGuard moduleKey="cuentas_por_pagar"><CuentasPorPagarView /></PermissionGuard>} />
                                     <Route path="cargar-compra" element={<PermissionGuard moduleKey="cargar_compra"><CargarCompraView /></PermissionGuard>} />
                                     <Route path="facturas-compra" element={<PermissionGuard moduleKey="facturas_compra"><FacturasCompraView openModal={openModal} /></PermissionGuard>} />
@@ -1260,6 +1262,7 @@ const ROUTE_TITLES = {
     '/encuesta':          'Clima organizacional',
     '/encuesta-admin':    'Gestión de encuestas',
     '/compras':           'Compras (Bodega)',
+    '/trazabilidad':      'Trazabilidad',
     '/facturas-compra':   'Facturas de compra',
     '/cuentas-por-pagar': 'Cuentas por pagar',
     '/cargar-compra':     'Cargar compra',

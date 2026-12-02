@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1620.0 — Trazabilidad: el informe de un lote para auditoría, desde el portal
+
+- Vista nueva **Compras → Trazabilidad** (`/trazabilidad`, módulo `trazabilidad`, sólo ver; otorgado a Gerente General, Administrador, Talento Humano, Supervisor/a de Ventas y Jefe/a de Compras y Logística — decisión del usuario «admin, y compras»). Se busca el producto (buscador único) o el producto erróneo de proveedor (por la descripción de su factura), se elige la compra y sale el papel carta que antes se armaba a mano (DICLO K 2026-11-17, Frenaler forte jarabe 2026-12-02): datos, recepción con el documento sellado, movimientos (repartos, traslados, ventas del lote, existencia) o el registro del erróneo, bitácora de temperatura día por día y conclusión. Sin firmas.
+- La bitácora distingue «no había que leer» (domingo, feriado nacional, sábado por la tarde según el horario de la sucursal) de «nadie leyó», y marca con * la lectura anotada fuera de su horario. Lo que hay que revisar antes de entregar (sin quién recibió, motivo del erróneo vacío, calibración sin cargar, lecturas faltantes) va en pantalla, no en el papel.
+- Lote y vencimiento salen del renglón de la factura (el inventario guarda el día 1 del mes, y el erróneo entra como genérico 5307 con lote GENERICO).
+- Migraciones `20261202155859` (`trazabilidad_buscar`, `trazabilidad_informe`, ambas DEFINER con el módulo) y `20261202160005` (orden del UNION del buscador).
+- Novedades: no — el usuario lo decidió (2026-12-02).
+
 ## v2.1619.4 — Traslados: lo de más va detrás de un botón y pide confirmar
 
 Al recibir un envío, la casilla «¿Vino de más?» aparecía suelta debajo de «Me

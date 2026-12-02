@@ -75,6 +75,7 @@ import {
     Star,
     Syringe,
     CreditCard,
+    Route,
 } from 'lucide-react';
 import { MODULE_MAP as BASE } from '@nucleo/constants/moduleMap';
 import { MENU_GROUPS as GRUPOS } from '@nucleo/constants/menuGroups';
@@ -150,6 +151,7 @@ const ICONOS = {
     Star,
     Syringe,
     CreditCard,
+    Route,
 };
 
 // Le agrega `.icon` a todo objeto del catálogo que tenga `icono`, a cualquier

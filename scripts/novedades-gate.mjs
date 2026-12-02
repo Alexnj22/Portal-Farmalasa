@@ -122,8 +122,14 @@ for (const n of todas) {
 const widgets = [...leer('src/views/DashboardView.jsx').matchAll(/\{\s*id:\s*'[a-z_]+',[^}]*?permission:\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
 const vigilados = new Set([...Object.keys(MODULE_MAP), ...widgets]);
 const base = new Set(BASE.sin_novedad);
+// Módulos nuevos que el USUARIO decidió no anunciar. No es el baseline (ése es
+// lo que existía antes del gate y sólo baja): cada entrada lleva la respuesta
+// del usuario, porque Novedades lo decide él y no la sesión (CLAUDE.md).
+const SIN_NOVEDAD_POR_DECISION = {
+    trazabilidad: 'el usuario, al pedirlo (2026-12-02): «3. no» — informe para auditoría, sólo admin y Compras',
+};
 for (const k of [...vigilados].sort()) {
-    if (cubiertos.has(k) || base.has(k)) continue;
+    if (cubiertos.has(k) || base.has(k) || SIN_NOVEDAD_POR_DECISION[k]) continue;
     errores.push(`C · «${k}» es nuevo y no tiene novedad. Agrégala en src/constants/novedades.js (con su modulo: '${k}').`);
 }
 for (const k of base) {

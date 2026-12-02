@@ -1187,9 +1187,9 @@ export const AREAS = [
         modulos: ['compras', 'compras_tab_facturas', 'compras_tab_productos', 'compras_ver_montos',
                   'cargar_compra', 'cuentas_por_pagar',
                   'proveedores', 'facturas_compra', 'facturas_compra_abrir', 'facturas_compra_descargar',
-                  'facturas_compra_ver_montos'],
+                  'facturas_compra_ver_montos', 'trazabilidad'],
         rutas: ['/compras', '/cuentas-por-pagar', '/cargar-compra', '/facturas-compra',
-                '/proveedores'],
+                '/proveedores', '/trazabilidad'],
         archivos: [
             'src/views/ComprasView.jsx', 'src/views/purchases/',
             'src/data/compras.js', 'src/data/cargarCompra.js', 'src/data/cuentasPorPagar.js',
@@ -1197,6 +1197,9 @@ export const AREAS = [
             'src/utils/deducibilidadPorRegla.js', 'src/utils/venceCorto.js', 'src/data/venceCorto.js',
             'src/components/forms/FormProveedorDetail.jsx', 'src/components/forms/FormPurchaseDteViewer.jsx',
             'src/components/forms/FormRegisterPayment.jsx',
+            // El informe de trazabilidad de un lote (2026-12-02).
+            'src/views/TrazabilidadView.jsx', 'src/data/trazabilidad.js',
+            'src/utils/trazabilidad.js', 'src/utils/trazabilidadPapel.js', 'tests/unit/trazabilidad.test.js',
         ],
         tablas: ['purchase_receipts', 'purchase_receipt_items', 'purchase_sync_log',
                  'purchase_dte_documents', 'purchase_dte_claims', 'purchase_dte_processed_messages',

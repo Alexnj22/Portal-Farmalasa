@@ -118,6 +118,9 @@ export const MODULE_MAP = {
     minmax:            { path: '/minmax',           label: 'Mín/Máx',                  icono: 'BarChart2'     },
     ventas_perdidas:   { path: '/ventas-perdidas',  label: 'Ventas perdidas',          icono: 'PackageMinus'  },
     compras:           { path: '/compras',           label: 'Compras',                  icono: 'ShoppingCart'  },
+    /* El informe de un lote para una auditoría: de dónde vino, dónde estuvo y
+     * en qué condiciones (2026-12-02). Vista propia por decisión del usuario. */
+    trazabilidad:      { path: '/trazabilidad',      label: 'Trazabilidad',             icono: 'Route'         },
     cuentas_por_pagar: { path: '/cuentas-por-pagar', label: 'Cuentas por pagar',        icono: 'Landmark'      },
     cargar_compra:     { path: '/cargar-compra',      label: 'Cargar compra',            icono: 'PackagePlus'   },
     facturas_compra:   { path: '/facturas-compra',    label: 'Facturas de compra',       icono: 'Mail'          },

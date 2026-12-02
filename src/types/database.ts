@@ -43326,6 +43326,11 @@ export type Database = {
         Args: { p_product_id: number }
         Returns: number
       }
+      trazabilidad_buscar: { Args: { p_q: string }; Returns: Json }
+      trazabilidad_informe: {
+        Args: { p_id: number; p_tipo: string }
+        Returns: Json
+      }
       turno_del_dia: { Args: { p_dia: Json; p_turno?: Json }; Returns: Json }
       unblock_employee: { Args: { p_employee_id: string }; Returns: boolean }
       unidad_de_despacho: {

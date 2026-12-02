@@ -330,7 +330,8 @@ const EXCEPTIONS = {
   // tooltip de análisis. Adorno, no espera.
   'src/views/branch-tabs/TabExpediente.jsx': ['color', 'cargando-a-mano'],
   // Mapas/canvas/PDF — colores hex directos por naturaleza de la tecnología
-  'src/utils/cotizacionPapel.js': ['hex'],   // el papel de la cotización (se mudó de CotizacionesView): no tiene tema
+  'src/utils/cotizacionPapel.js': ['hex'],
+  'src/utils/trazabilidadPapel.js': ['hex'],   // el informe de trazabilidad impreso: papel, sin tema; el morado es el de la marca (como el informe aprobado a mano)   // el papel de la cotización (se mudó de CotizacionesView): no tiene tema
   'src/views/pedidos/CrearRutaModal.jsx': ['white', 'hex', 'inline-color'], // marcadores Leaflet (L.divIcon HTML)
   // La boleta y la planilla se imprimen con estilos propios (color, hex). Su
   // dinero pasa por `formatMoney` desde el 2026-09-25, con separador de miles

@@ -59,6 +59,8 @@
     "modulo:ios_test": "diagnóstico del dispositivo: el portal prueba el navegador y la app prueba el teléfono; cada lado mide lo suyo",
     "src/components/asistencia/PorDecidirPanel.jsx": "las decisiones de pago (horas de más a pago o banco, pérdida del descanso semanal) las toma Talento Humano en el portal, junto a la planilla; la app sólo consulta la auditoría",
     "src/views/SoloComputadoraView.jsx": "la pantalla que en un teléfono manda del portal a la app: en la app no tiene sentido",
+    "modulo:trazabilidad": "informe impreso para auditoría, en hoja carta: sólo admin y Compras, en el portal (decisión del usuario 2026-12-02)",
+    "src/views/TrazabilidadView.jsx": "módulo trazabilidad: sólo en el portal (decisión del usuario 2026-12-02)",
     "modulo:pagos_en_linea": "sólo Gerente General y Administrador, para anular cobros con tarjeta: decisión del usuario (2026-11-30) «que esté en el portal, para admin»",
     "src/views/PagosEnLineaView.jsx": "módulo pagos_en_linea: sólo en el portal, para admin (decisión del usuario 2026-11-30)"
   },

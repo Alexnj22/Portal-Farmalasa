@@ -363,6 +363,7 @@ const GRUPOS_CRUDOS = [
             { key: 'ventas_perdidas', label: 'Ventas perdidas', desc: 'Registro de productos solicitados sin existencia; alertas de compra para logística con seguimiento de estado', icono: 'PackageMinus', hasApprove: false, sub: [
                 { key: 'ventas_perdidas_descargar', label: 'Descargar el registro (CSV)', tipo: 'cap' },
             ]},
+            { key: 'trazabilidad', label: 'Trazabilidad', desc: 'El informe de un lote para una auditoría: de qué compra vino, quién lo recibió, a dónde se movió, la bitácora de temperatura de los días que estuvo y la conclusión. Sólo ver: el informe se imprime o se guarda como PDF', icono: 'Route', hasApprove: false, hasScope: false },
             { key: 'compras', label: 'Compras', desc: 'Historial de facturas de compra de Bodega: facturas por fecha y proveedor, detalle de productos y resumen por producto', icono: 'ShoppingCart', hasApprove: false, sub: [
                 { key: 'compras_tab_facturas',  label: 'Facturas',   tipo: 'tab' },
                 { key: 'compras_tab_productos', label: 'Productos',  tipo: 'tab' },

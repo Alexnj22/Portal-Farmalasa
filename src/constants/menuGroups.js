@@ -128,7 +128,7 @@ export const MENU_GROUPS = [
     // factura tomada haya quedado cargada como compra trabaja en este grupo, no
     // en el de los documentos que llegan por correo. Decisión del usuario
     // 2026-08-07 («agregalo en compras, no en contabilidad»).
-    { key: 'compras',      label: 'Compras',       icono: 'ShoppingCart',  modules: ['compras', 'cargar_compra', 'cuentas_por_pagar', 'proveedores'] },
+    { key: 'compras',      label: 'Compras',       icono: 'ShoppingCart',  modules: ['compras', 'cargar_compra', 'cuentas_por_pagar', 'proveedores', 'trazabilidad'] },
     // Datos Contables (2026-07-31, pedido del usuario). Facturas de Compra sale
     // de "Compras": el documento de compra se sincroniza para CONTABILIDAD —el
     // DTE, su JSON/PDF y el proveedor fiscal—, no para decidir qué reponer, que

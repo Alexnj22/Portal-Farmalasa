@@ -1,0 +1,23 @@
+// El borrador de «Cargar compra» frente a una propuesta que cambió (2026-12-02).
+import { describe, it, expect } from 'vitest';
+import { ajusteInicial, conBorrador } from '@nucleo/utils/cargaDeCompra';
+
+const renglon = (f) => ({ cantidad: 1, factor_proveedor: f, lote: null, vence: null });
+
+describe('conBorrador', () => {
+    it('lo tecleado contra la MISMA propuesta se respeta', () => {
+        const guardado = { ...ajusteInicial(renglon(480)), factor: '500', cargar: '500' };
+        expect(conBorrador(ajusteInicial(renglon(480)), guardado)).toMatchObject({ factor: '500', cargar: '500' });
+    });
+    it('Erica del Carmen: probado con 1, la propuesta ahora dice 480 → manda 480', () => {
+        const guardado = { ...ajusteInicial(renglon(425)), factor: '1', cargar: '1' };
+        const r = conBorrador(ajusteInicial(renglon(480)), guardado);
+        expect(r.factor).toBe('480');
+        expect(r.cargar).toBeUndefined();
+    });
+    it('un borrador de antes del campo `propuesto` no le gana a la propuesta', () => {
+        const r = conBorrador(ajusteInicial(renglon(480)), { factor: '1', cargar: '1', lote: '6147', vence: '2029-05' });
+        expect(r).toMatchObject({ factor: '480', lote: '6147', vence: '2029-05' });
+        expect(r.cargar).toBeUndefined();
+    });
+});

@@ -12,6 +12,8 @@ import { calcMargin, marginLabel } from './preciosDeProducto';
 // lote y vencimiento. Arranca con lo que trae la propuesta.
 export const ajusteInicial = (r) => ({
     factor: String(r.factor_proveedor ?? 1),
+    // Lo que propuso la factura cuando se escribió el borrador (ver `conBorrador`).
+    propuesto: String(r.factor_proveedor ?? 1),
     lote: r.lote ?? '',
     vence: r.vence ? r.vence.slice(0, 7) : '',
     // La factura ya dice los lotes y cuántas trae cada uno (VIJOSA, COFARSAL):
@@ -36,7 +38,17 @@ export const conBorrador = (inicial, guardado) => {
     const r = { ...inicial, ...guardado };
     if (!guardado.lote) r.lote = inicial.lote;
     if (!guardado.vence) r.vence = inicial.vence;
-    if (guardado.cargar == null) r.factor = inicial.factor;
+    // Lo tecleado en «Cantidad a cargar» vale contra la MISMA propuesta. Si la
+    // propuesta cambió desde entonces —el lector aprendió algo—, manda la
+    // nueva (2026-12-02): «40 DOCENAS» de Erica del Carmen se había probado
+    // con 1, y tras el arreglo la pantalla seguía restaurando ese 1. Un
+    // borrador de antes de este campo no sabe qué se le propuso: manda la
+    // propuesta.
+    if (guardado.cargar == null || guardado.propuesto !== inicial.propuesto) {
+        r.factor = inicial.factor;
+        r.propuesto = inicial.propuesto;
+        delete r.cargar;
+    }
     if (guardado.servicio == null) r.servicio = inicial.servicio;
     return r;
 };

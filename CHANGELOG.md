@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.3 — Compras: una propuesta nueva le gana al borrador viejo
+
+- **Lo tecleado en «Cantidad a cargar» deja de ganarle a una propuesta nueva**
+  (usuario, 2026-12-02). La factura de Erica del Carmen se había probado con 1;
+  después del arreglo de v2.1621.2 el portal proponía 480, pero el borrador
+  guardado traía `cargar: '1'` y la pantalla lo restauraba. Ahora el borrador
+  recuerda qué se le propuso (`propuesto`) y, si la propuesta cambió, manda la
+  nueva. Lote, vence y lo demás del borrador se conservan. Portal y app usan la
+  misma regla (`conBorrador` en `src/utils/cargaDeCompra.js`).
+- Gemelo: compras — la regla vive en `src/utils/cargaDeCompra.js`, que leen las dos pantallas.
+
 ## v2.1621.2 — Compras: «40 DOCENAS» facturado como 1 entra como 480 unidades
 
 - **La factura que dice docenas propone el tamaño correcto** (usuario,

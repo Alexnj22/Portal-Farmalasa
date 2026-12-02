@@ -24,7 +24,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { cancelarEnvio, quitarRenglonesSinSalir, DECISIONES_ENVIO, decidirEnvio, despacharEnvio, explicarSinVence, MOTIVO_CANCELAR_SIN_VENCE, renglonSinVence, fetchEnviosHistorial, fetchEnviosVivos, momentoDelEnvio, MOTIVOS_RECHAZO_ENVIO, recibirDevolucion, TOPE_ENVIOS_CERRADOS, textoSobrantePorConfirmar, confirmarSobrante } from '@nucleo/data/envios';
+import { cancelarEnvio, quitarRenglonesSinSalir, DECISIONES_ENVIO, decidirEnvio, despacharEnvio, explicarSinVence, MOTIVO_CANCELAR_SIN_VENCE, renglonSinVence, fetchEnviosHistorial, fetchEnviosVivos, momentoDelEnvio, MOTIVOS_RECHAZO_ENVIO, recibirDevolucion, TOPE_ENVIOS_CERRADOS, textoSobrantePorConfirmar, confirmarSobrante, demasSospechoso } from '@nucleo/data/envios';
 import { buscadorDePersonas, desdeHace } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
@@ -94,7 +94,10 @@ export default function Envio() {
 
   const decisiones = porDecidir.map((l) => ({ i: l.posicion, ...(decision[l.posicion] || {}) })).filter((d) => d.decision);
   const falta = porDecidir.length - decisiones.length;
-  const incompleta = decisiones.some((d) => d.decision === DECISIONES_ENVIO.devolver && (!d.motivo || (d.motivo === 'Otro' && !d.nota?.trim())));
+  // Lo de más igual o mayor que lo enviado pide confirmarlo aparte (2026-12-02).
+  const enDuda = (l, d) => Boolean(d?.conDemas) && demasSospechoso(l.cantidad, d.demas);
+  const incompleta = decisiones.some((d) => d.decision === DECISIONES_ENVIO.devolver && (!d.motivo || (d.motivo === 'Otro' && !d.nota?.trim())))
+    || porDecidir.some((l) => decision[l.posicion]?.decision === DECISIONES_ENVIO.aceptar && enDuda(l, decision[l.posicion]) && !decision[l.posicion].demasSeguro);
   const elegir = (pos, cambios) => { Haptics.selectionAsync().catch(() => {}); setDecision((d) => ({ ...d, [pos]: { ...(d[pos] || {}), ...cambios } })); };
 
   const terminar = (titulo, texto) => { usePorDecidir.getState().quitar(`envio:${envio.id}`); listo(titulo, texto); router.back(); };
@@ -103,7 +106,7 @@ export default function Envio() {
     setOcupado(true); trabajando('Guardando lo que decidiste…');
     // Lo que vino DE MÁS (2026-11-12), sólo sobre lo que se queda.
     const sobrantes = lista
-      .filter((d) => d.decision === DECISIONES_ENVIO.aceptar && Number(decision[d.i]?.demas) > 0)
+      .filter((d) => d.decision === DECISIONES_ENVIO.aceptar && decision[d.i]?.conDemas && Number(decision[d.i]?.demas) > 0)
       .map((d) => ({ posicion: d.i, cantidad: Number(decision[d.i].demas) }));
     const r = await decidirEnvio(envio.id, lista.map((d) => ({ i: d.i, decision: d.decision, motivo: d.motivo ?? null, nota: d.nota?.trim() ?? '' })), '', sobrantes);
     setOcupado(false);
@@ -292,14 +295,43 @@ export default function Envio() {
                         placeholder={d.motivo === 'Otro' ? '¿Cuál es el motivo? (obligatorio)' : 'Nota (opcional)'} />
                     </View>
                   ) : null}
-                  {decide && d.decision === DECISIONES_ENVIO.aceptar ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>¿Vino de más? Cuántos {l.presentacion_tipo ?? ''} de más</Text>
-                      <TextInput value={String(d.demas ?? '')} onChangeText={(t) => setDecision((x) => ({ ...x, [l.posicion]: { ...(x[l.posicion] || {}), demas: t.replace(/\D/g, '') } }))}
-                        keyboardType="number-pad" placeholder="0" placeholderTextColor={colorSistema.texto2}
-                        accessibilityLabel={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}
-                        style={{ width: 56, minHeight: 44, textAlign: 'center', color: colorSistema.texto, fontSize: 18, fontWeight: '700',
-                          borderRadius: 10, backgroundColor: 'rgba(127,127,127,0.15)' }} />
+                  {/* Lo de más va detrás de un botón (2026-12-02): la casilla suelta se leía como «¿cuántos recibiste?». */}
+                  {decide && d.decision === DECISIONES_ENVIO.aceptar && !d.conDemas ? (
+                    <Pressable onPress={() => elegir(l.posicion, { conDemas: true })} style={{ alignSelf: 'flex-start' }}>
+                      <View style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+                        <Text style={{ color: MARCA.azul, fontSize: 14, fontWeight: '600' }}>Llegó de más</Text>
+                      </View>
+                    </Pressable>
+                  ) : null}
+                  {decide && d.decision === DECISIONES_ENVIO.aceptar && d.conDemas ? (
+                    <View style={{ gap: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>Llegaron {l.cantidad} y además ¿cuántos {l.presentacion_tipo ?? ''} de más?</Text>
+                        <TextInput value={String(d.demas ?? '')} onChangeText={(t) => setDecision((x) => ({ ...x, [l.posicion]: { ...(x[l.posicion] || {}), demas: t.replace(/\D/g, ''), demasSeguro: false } }))}
+                          keyboardType="number-pad" placeholder="0" placeholderTextColor={colorSistema.texto2}
+                          accessibilityLabel={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}
+                          style={{ width: 56, minHeight: 44, textAlign: 'center', color: colorSistema.texto, fontSize: 18, fontWeight: '700',
+                            borderRadius: 10, backgroundColor: 'rgba(127,127,127,0.15)' }} />
+                        <Pressable onPress={() => elegir(l.posicion, { conDemas: false, demas: '', demasSeguro: false })} accessibilityLabel="No llegó de más">
+                          <View style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={{ color: colorSistema.texto2, fontSize: 18, fontWeight: '700' }}>✕</Text>
+                          </View>
+                        </Pressable>
+                      </View>
+                      {Number(d.demas) > 0 ? (
+                        <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Te quedas con {l.cantidad} + {Number(d.demas)} = <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{l.cantidad + Number(d.demas)}</Text> {l.presentacion_tipo ?? ''}.</Text>
+                      ) : null}
+                      {enDuda(l, d) ? (
+                        <View style={{ gap: 8 }}>
+                          <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>¿Seguro? Escribe aquí sólo lo que llegó además de los {l.cantidad} enviados.</Text>
+                          <Pressable onPress={() => elegir(l.posicion, { demasSeguro: !d.demasSeguro })} style={{ alignSelf: 'flex-start' }}>
+                            <View style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center',
+                              backgroundColor: d.demasSeguro ? MARCA.verde : 'rgba(127,127,127,0.2)' }}>
+                              <Text style={{ color: d.demasSeguro ? '#fff' : colorSistema.texto, fontSize: 14, fontWeight: '700' }}>Sí, llegaron {l.cantidad + Number(d.demas)} en total</Text>
+                            </View>
+                          </Pressable>
+                        </View>
+                      ) : null}
                     </View>
                   ) : null}
                   {decide && d.decision === DECISIONES_ENVIO.noLlego ? (

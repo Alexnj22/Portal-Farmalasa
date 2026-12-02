@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1619.4 — Traslados: lo de más va detrás de un botón y pide confirmar
+
+Al recibir un envío, la casilla «¿Vino de más?» aparecía suelta debajo de «Me
+la quedo» y se leía como «¿cuántos recibiste?». El 2026-12-02 pasó dos veces:
+Salud 3 declaró 1 Vaselina de más sobre 1 enviada (E00540) y Salud 1 declaró
+10 Segura Plus de más sobre 10 (E00539). Bodega rechazó la primera; la segunda
+la rechazó Soporte (E00543). No se movió existencia.
+
+Ahora, en el portal y en la app:
+- La casilla sale sólo al tocar «Llegó de más», y dice «Llegaron N y además…».
+- Se ve el total: «Te quedas con 10 + 10 = 20».
+- Si lo de más es igual o mayor que lo enviado (`demasSospechoso`, en
+  `src/data/envios.js`), no se puede confirmar sin tocar «Sí, llegaron 20 en
+  total».
+
+Gemelo: traslados — en apps/mobile/app/envio/[id].js
+
 ## v2.1619.3 — Conteo que corrige la caja: fecha confirmada por quien contó
 
 Una línea del ajuste puede llevar `fecha_confirmada`: quien contó afirma esa

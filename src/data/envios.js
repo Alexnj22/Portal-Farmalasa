@@ -349,6 +349,15 @@ export function conSobrantePorConfirmar(r) {
 }
 
 /** El texto que acompaña a lo de más recién declarado. */
+/**
+ * Lo de más igual o mayor que lo enviado casi siempre es lo RECIBIDO escrito en
+ * la casilla equivocada (2026-12-02: Vaselina 1 de 1 en Salud 3, Segura Plus
+ * 10 de 10 en Salud 1). La pantalla pide una segunda confirmación con el total
+ * a la vista; no se prohíbe porque puede pasar de verdad.
+ */
+export const demasSospechoso = (enviado, demas) =>
+    Number(demas) > 0 && Number(demas) >= Number(enviado ?? 0);
+
 export const textoSobrantePorConfirmar = (origen) =>
     `Lo que vino de más queda esperando que ${origen ?? 'la sucursal que lo envió'} lo confirme. Tu existencia cambia cuando lo confirmen.`;
 

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Ban, Check, CornerUpLeft, Info, PackageCheck, PackageX, Printer, Send, X } from 'lucide-react';
+import { Ban, Check, CornerUpLeft, Info, PackageCheck, PackagePlus, PackageX, Printer, Send, X } from 'lucide-react';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import { Trayecto, PildoraEspera } from './PiezasTraslado';
 import Badge from '../../components/common/Badge';
@@ -9,7 +9,7 @@ import PortalInput from '../../components/common/PortalInput';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import EvidenciaFotos from '../../components/common/EvidenciaFotos';
 import {
-    DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, confirmarSobrante, decidirEnvio,
+    DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, confirmarSobrante, decidirEnvio, demasSospechoso,
     despacharEnvio, explicarSinVence, quitarRenglonesSinSalir, recibirDevolucion, renglonSinVence,
 } from '@nucleo/data/envios';
 import { imprimirTicketDeEnvio } from '@nucleo/utils/imprimirTraslado';
@@ -245,6 +245,9 @@ function Cabecera({ envio, tono = 'brand', ahora = null }) {
     );
 }
 
+/** Lo de más igual o mayor que lo enviado: casi siempre es lo recibido escrito en la casilla equivocada. */
+const demasEnDuda = (l, d) => Boolean(d?.conDemas) && demasSospechoso(l?.cantidad, d?.demas);
+
 /* ─── Lo que te enviaron y hay que decidir ────────────────────────────────────
  *
  * Producto por producto, y sin ninguno marcado de antemano.
@@ -288,6 +291,11 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
         }
         // «No llegó» no pide motivo de la lista: los seis hablan de un producto
         // que SÍ llegó. La nota es opcional y es para decir qué se vio.
+        // Lo de más igual o mayor que lo enviado casi siempre es lo RECIBIDO
+        // escrito en la casilla equivocada (2026-12-02: Vaselina 1 de 1 en
+        // Salud 3, Segura Plus 10 de 10 en Salud 1): pide una segunda
+        // confirmación con el total a la vista.
+        if (d.que === DECISIONES_ENVIO.aceptar && demasEnDuda(l, d)) return Boolean(d.demasSeguro);
         return true;
     };
     const completa = decididasL.length > 0 && decididasL.every(valida);
@@ -307,7 +315,7 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
             '',
             // Lo que vino DE MÁS (2026-11-12), sólo sobre lo que se queda.
             decididasL
-                .filter(l => decision[l.posicion].que === DECISIONES_ENVIO.aceptar && Number(decision[l.posicion].demas) > 0)
+                .filter(l => decision[l.posicion].que === DECISIONES_ENVIO.aceptar && decision[l.posicion].conDemas && Number(decision[l.posicion].demas) > 0)
                 .map(l => ({ posicion: l.posicion, cantidad: Number(decision[l.posicion].demas) })),
         );
         if (!r?.ok && !(r?.decididas > 0)) {
@@ -398,22 +406,53 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
                                 </div>
                             )}
                             {/* Vino DE MÁS (2026-11-12): sólo sobre lo que se
-                                queda. Se descuenta de la sala que envió y se
-                                suma a la tuya al confirmar. */}
-                            {d.que === DECISIONES_ENVIO.aceptar && (
-                                <label className="flex items-center gap-2">
-                                    {/* Fila de texto + campo, no el rótulo de un campo: la letra va en el texto. */}
-                                    <span className="flex-1 text-caption text-content-2 font-semibold">¿Vino de más? Cuántos {l.presentacion_tipo ?? ''} de más</span>
-                                    <PortalInput
-                                        name={`demas-${l.posicion}`}
-                                        value={d.demas ?? ''}
-                                        onChange={e => marcar(l.posicion, { demas: String(e.target.value ?? '').replace(/[^\d]/g, '') })}
-                                        inputMode="numeric"
-                                        placeholder="0"
-                                        aria-label={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}
-                                        className="w-20"
-                                    />
-                                </label>
+                                queda. Detrás de un botón desde el 2026-12-02:
+                                la casilla suelta debajo de «Me la quedo» se
+                                leía como «¿cuántos recibiste?» y la gente
+                                escribía lo que llegó. */}
+                            {d.que === DECISIONES_ENVIO.aceptar && !d.conDemas && (
+                                <Button size="xs" variant="ghost" icon={PackagePlus} className="self-start"
+                                    onClick={() => marcar(l.posicion, { conDemas: true })}>
+                                    Llegó de más
+                                </Button>
+                            )}
+                            {d.que === DECISIONES_ENVIO.aceptar && d.conDemas && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="flex items-center gap-2">
+                                        {/* Fila de texto + campo, no el rótulo de un campo: la letra va en el texto. */}
+                                        <span className="flex-1 text-caption text-content-2 font-semibold">
+                                            Llegaron {l.cantidad} y además ¿cuántos {l.presentacion_tipo ?? ''} de más?
+                                        </span>
+                                        <PortalInput
+                                            name={`demas-${l.posicion}`}
+                                            value={d.demas ?? ''}
+                                            onChange={e => marcar(l.posicion, { demas: String(e.target.value ?? '').replace(/[^\d]/g, ''), demasSeguro: false })}
+                                            inputMode="numeric"
+                                            placeholder="0"
+                                            aria-label={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}
+                                            className="w-20"
+                                        />
+                                        <Button size="xs" variant="ghost" icon={X}
+                                            aria-label="No llegó de más"
+                                            onClick={() => marcar(l.posicion, { conDemas: false, demas: '', demasSeguro: false })} />
+                                    </label>
+                                    {Number(d.demas) > 0 && (
+                                        <p className="text-caption text-content-2 tabular-nums">
+                                            Te quedas con {l.cantidad} + {Number(d.demas)} = <b className="text-content">{l.cantidad + Number(d.demas)}</b> {l.presentacion_tipo ?? ''}.
+                                        </p>
+                                    )}
+                                    {demasEnDuda(l, d) && (
+                                        <Notice variant="warning">
+                                            ¿Seguro? Escribe aquí sólo lo que llegó además de los {l.cantidad} enviados.
+                                            <span className="block mt-1.5">
+                                                <Button size="xs" variant={d.demasSeguro ? 'primary' : 'secondary'} icon={Check}
+                                                    onClick={() => marcar(l.posicion, { demasSeguro: !d.demasSeguro })}>
+                                                    Sí, llegaron {l.cantidad + Number(d.demas)} en total
+                                                </Button>
+                                            </span>
+                                        </Notice>
+                                    )}
+                                </div>
                             )}
                             {d.que === DECISIONES_ENVIO.noLlego && (
                                 <PortalTextarea

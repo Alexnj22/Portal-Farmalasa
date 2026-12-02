@@ -151,3 +151,32 @@ describe('descargar lo que no trae lote o fecha (2026-11-13)', async () => {
         expect(problemasDeLinea({ ...l, vence: '2028-03-01' }, { llevaLote: true, esCarga: true })).toEqual([]);
     });
 });
+
+// 2026-12-02 · Bodega descarta desde su área de vencidos, y por vencimiento
+// pide la foto de la hoja del proveedor en vez de la del empaque.
+import { fotoDeAjuste, ubicacionDeAjuste, tieneAreaDeVencidos, puedeTraerOtroLote } from '@nucleo/utils/ajusteInventario';
+describe('ajuste desde el área de vencidos de Bodega', () => {
+    it('Bodega por vencimiento pide la hoja del proveedor; las salas, la fecha del empaque', () => {
+        expect(fotoDeAjuste('VENCIMIENTO', '', { erpSucursalId: 6 }).titulo).toBe('Foto de la hoja del proveedor');
+        expect(fotoDeAjuste('VENCIMIENTO', '', { erpSucursalId: 1 }).titulo).toBe('Foto del vencimiento');
+        expect(fotoDeAjuste('VENCIMIENTO', '').titulo).toBe('Foto del vencimiento');
+        expect(fotoDeAjuste('PRODUCTO DAÑADO', '', { erpSucursalId: 6 }).titulo).toBe('Foto del daño');
+    });
+    it('la ubicación sale del lugar elegido', () => {
+        expect(tieneAreaDeVencidos(6)).toBe(true);
+        expect(tieneAreaDeVencidos(1)).toBe(false);
+        expect(ubicacionDeAjuste(6)).toBe(1);
+        expect(ubicacionDeAjuste(6, { desdeVencidos: true })).toBe(2);
+        expect(ubicacionDeAjuste(1, { desdeVencidos: true })).toBe(null);
+    });
+    it('la solicitud lo dice, y desde vencidos no se ofrece corregir el lote de la caja', () => {
+        const op = OPERACIONES_AJUSTE.find(o => o.key === 'VENCIMIENTO');
+        const s = solicitudDeAjuste({ op, causa: 'vencido', lineas: [{ erp_product_id: 1, tipo: 'UNIDAD', factor: 1, cantidad: 1 }],
+            usuarioId: 'u', sala: { branchId: 30, nombre: 'Bodega', erpSucursalId: 6, erpUbicacionId: 2 }, desdeVencidos: true });
+        expect(s.metadata.erp_ubicacion_id).toBe(2);
+        expect(s.metadata.origen_vencidos).toBe(true);
+        const l = { exige: { regulado: true }, lote: 'L1' };
+        expect(puedeTraerOtroLote(l, { esCarga: false })).toBe(true);
+        expect(puedeTraerOtroLote(l, { esCarga: false, desdeVencidos: true })).toBe(false);
+    });
+});

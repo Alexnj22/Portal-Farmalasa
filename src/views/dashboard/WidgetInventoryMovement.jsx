@@ -26,7 +26,7 @@ import CampoMesAnio from '../../components/common/CampoMesAnio';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
 import { diasEntre, fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
-import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote, repartirEnLotes } from '@nucleo/utils/ajusteInventario';
+import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote, repartirEnLotes, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import Notice from '../../components/common/Notice';
 import PasarAVencidosBodega from './PasarAVencidosBodega';
@@ -238,6 +238,10 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
     const employees = useStaffStore(s => s.employees);
 
     const [opKey, setOpKey] = useState(null);      // null = paso 1
+    // Bodega descarta también desde su ÁREA DE VENCIDOS (2026-12-02): lo
+    // vencido se aparta primero ahí, y descartarlo desde la existencia normal
+    // restaba de lo que se vende. Una solicitud sale de UN solo lugar.
+    const [desdeVencidos, setDesdeVencidos] = useState(false);
     const [busqueda, setBusqueda] = useState('');
 
     const [candidatos, setCandidatos] = useState([]);
@@ -318,8 +322,12 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
     const op = OPERACIONES.find(o => o.key === opKey) ?? null;
     const esCarga = op?.movimiento === 'CARGA';
     const motivos = MOTIVOS[opKey] ?? null;
-    const textoFoto = fotoDeAjuste(opKey, motivo);
+    const textoFoto = fotoDeAjuste(opKey, motivo, { erpSucursalId });
     const pideFoto = !!textoFoto;
+    const conAreaDeVencidos = !esCarga && tieneAreaDeVencidos(erpSucursalId);
+    const deVencidos = conAreaDeVencidos && desdeVencidos;
+    // De dónde sale: la ubicación de operación o la del área de vencidos.
+    const ubicacion = deVencidos ? ubicacionDeAjuste(erpSucursalId, { desdeVencidos: true }) : erpUbicacionId;
     // Si se cambia a un motivo que no pide foto, las ya tomadas no viajan
     // escondidas en la solicitud.
     useEffect(() => { if (!pideFoto && fotos.length) setFotos([]); }, [pideFoto, fotos.length]);
@@ -328,7 +336,23 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         setOpKey(null); setLineas([]); setCausa(''); setBusqueda(''); setError('');
         setMotivo(''); setFotos([]); setPestana('agregar');
         setBorrador(null); setLotesBorrador(null); setUltimo('');
+        setDesdeVencidos(false);
     }, []);
+
+    // Cambiar de dónde sale vacía lo armado: los lotes de un lugar no son los
+    // del otro, y una solicitud no puede mezclar los dos.
+    const cambiarOrigen = useCallback((v) => {
+        const sig = v === 'vencidos';
+        if (sig === desdeVencidos) return;
+        pedidoLotes.current++;
+        setDesdeVencidos(sig);
+        setLineas([]); setCandidatos([]); setBusqueda('');
+        setBorrador(null); setLotesBorrador(null); setUltimo('');
+        setLotesPorProducto(new Map());
+        unidadesPorProducto.current = new Map();
+        extraPorProducto.current = new Map();
+        setPestana('agregar');
+    }, [desdeVencidos]);
 
     useEffect(() => { volver(); }, [erpSucursalId, volver]);
 
@@ -348,7 +372,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
      * no está. Se vuelven a adjuntar. */
     const claveBorrador = erpSucursalId ? `ajuste_inv_${erpSucursalId}` : null;
     const { recuperado, descartar } = useBorrador(
-        claveBorrador, { opKey, lineas, causa, motivo, pestana }, { activo: !!opKey },
+        claveBorrador, { opKey, lineas, causa, motivo, pestana, desdeVencidos }, { activo: !!opKey },
     );
 
     // Se repone al elegir la operación, y sólo si el borrador es de ESA misma
@@ -363,6 +387,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         if (recuperado.causa) setCausa(recuperado.causa);
         if (recuperado.motivo) setMotivo(recuperado.motivo);
         if (recuperado.pestana) setPestana(recuperado.pestana);
+        if (recuperado.desdeVencidos) setDesdeVencidos(true);
     }, [opKey, recuperado]);
 
     // ── El buscador, para TODAS las operaciones ───────────────────────────
@@ -382,7 +407,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         setCargando(true);
         const buscar = esCarga ? buscarEnCatalogo : buscarConExistencia;
         const t = setTimeout(() => {
-            buscar({ erpSucursalId, texto: q }).then(r => {
+            buscar({ erpSucursalId, texto: q, vencidos: deVencidos }).then(r => {
                 if (cancelado) return;
                 setSonParecidos(!!r.aproximado);
                 // Un producto por fila: el lote se elige después, y verlo
@@ -397,7 +422,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
             });
         }, 300);
         return () => { cancelado = true; clearTimeout(t); };
-    }, [busqueda, erpSucursalId, op, esCarga]);
+    }, [busqueda, erpSucursalId, op, esCarga, deVencidos]);
 
     useEffect(() => {
         const ids = candidatos.map(f => f.erp_product_id);
@@ -468,7 +493,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         }
         setLotesBorrador(null);
         const { lotes, unidades, sinLote, conVence } = await fetchLotesDeProducto({
-            erpProductId: fila.erp_product_id, erpSucursalId,
+            erpProductId: fila.erp_product_id, erpSucursalId, vencidos: deVencidos,
         });
         unidadesPorProducto.current.set(fila.erp_product_id, unidades ?? null);
         extraPorProducto.current.set(fila.erp_product_id, { sinLote: sinLote ?? 0, conVence: conVence ?? null });
@@ -478,7 +503,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                 ? { ...b, unidadesEnSala: unidades ?? null, sinLote: sinLote ?? 0, conVence: conVence ?? null } : b));
             setLotesBorrador(lotes);
         }
-    }, [presPorProducto, lotesPorProducto, erpSucursalId, esCarga]);
+    }, [presPorProducto, lotesPorProducto, erpSucursalId, esCarga, deVencidos]);
 
     const cerrarBorrador = useCallback(() => {
         pedidoLotes.current++;
@@ -601,7 +626,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         && (!motivos || Boolean(motivo))
         && (!detalleObligatorio || causa.trim().length > 0)
         && (!pideFoto || fotos.length > 0)
-        && Boolean(erpSucursalId && erpUbicacionId);
+        && Boolean(erpSucursalId && ubicacion);
 
     const enviar = async () => {
         setError('');
@@ -641,8 +666,8 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
             const target = findTargetEmployee(employees);
             const { error: errIns } = await insertMovimientoInventario(solicitudDeAjuste({
                 op, motivo, causa, evidencia, lineas: corr.lineas,
-                usuarioId: user?.id, aprobador: target,
-                sala: { branchId, nombre: branchName, erpSucursalId, erpUbicacionId },
+                usuarioId: user?.id, aprobador: target, desdeVencidos: deVencidos,
+                sala: { branchId, nombre: branchName, erpSucursalId, erpUbicacionId: ubicacion },
             }), { lineas: totales.lineas, fotos: evidencia.length });
             // La bitácora la anota la capa de datos (`<TIPO>_CREATED`, con la
             // metadata de la solicitud). Acá se anotaba además una segunda
@@ -742,6 +767,25 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                 para buscar y «En la solicitud» toda para revisar, editar y
                 quitar. El contador en la pestaña es el que dice que el banco
                 existe sin tener que ir a mirarlo. */}
+            {/* De dónde sale el descarte: sólo en Bodega, que tiene área de
+                vencidos. Se elige antes de agregar productos. */}
+            {conAreaDeVencidos && (
+                <div className="shrink-0 flex flex-col gap-1">
+                    <p className="text-caption font-black text-content-2 uppercase tracking-widest px-1">Sale de</p>
+                    <SegmentedControl
+                        value={deVencidos ? 'vencidos' : 'existencia'}
+                        onChange={cambiarOrigen}
+                        options={[
+                            { value: 'existencia', label: 'Existencia' },
+                            { value: 'vencidos',   label: 'Área de vencidos' },
+                        ]}
+                    />
+                    {lineas.length > 0 && (
+                        <p className="text-micro text-content-3 font-semibold px-1">Si cambias de lugar, se vacía la solicitud.</p>
+                    )}
+                </div>
+            )}
+
             <div className="shrink-0">
                 <SegmentedControl
                     value={pestana}
@@ -948,7 +992,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
 
                     {/* La caja trae un lote que no está (2026-11-30): se copia, y al
                         enviar se corrige el inventario y la solicitud sale con él. */}
-                    {puedeTraerOtroLote(borrador, { esCarga }) && !borrador.loteNuevo && (
+                    {puedeTraerOtroLote(borrador, { esCarga, desdeVencidos: deVencidos }) && !borrador.loteNuevo && (
                         borrador.otroLote ? (
                             <div className="flex flex-col gap-1.5 rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-2">
                                 <p className="text-micro font-semibold text-content leading-snug">

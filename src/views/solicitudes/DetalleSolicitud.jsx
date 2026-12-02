@@ -289,6 +289,8 @@ const CabeceraMovimiento = ({ req, meta, unidadesAplicadas = null }) => {
                     <Rotulo>{esTraslado ? 'Recorrido' : esCarga ? 'Se carga en' : 'Se descarga de'}</Rotulo>
                     <p className="text-body-sm font-bold text-content-2">
                         {esTraslado ? `${origen ?? 'Otra sucursal'} → ${sala ?? 'destino'}` : (sala ?? 'Sin sucursal')}
+                        {/* Un descarte de Bodega que sale de su área de vencidos. */}
+                        {!esTraslado && !esCarga && meta?.origen_vencidos === true && ' · Área de vencidos'}
                     </p>
                     {motivo && <p className="text-caption text-content-2 mt-0.5">{motivo}</p>}
                 </div>

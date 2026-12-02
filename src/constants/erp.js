@@ -29,6 +29,14 @@ export const BRANCH_A_ERP = { 2: 5, 4: 1, 25: 2, 27: 3, 28: 4, 29: 7, 30: 6 };
 export const ERP_UBICACION_POR_SUCURSAL = { 1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 1, 7: 8 };
 
 /**
+ * El ÁREA DE VENCIDOS de las sucursales que la tienen (espejo de
+ * `erp_sucursal_map.inv_ubicaciones` con `isVencidos: true`). Hoy sólo Bodega.
+ * Desde el 2026-12-02 un descarte de Bodega puede salir de ahí: lo vencido se
+ * aparta primero en esa área y después se descarta desde ella.
+ */
+export const ERP_UBICACION_VENCIDOS_POR_SUCURSAL = { 6: 2 };
+
+/**
  * El código corto con que cada sala se nombra donde no cabe el nombre: el
  * código del pedido impreso en la hoja de despacho (`03-120826-2-S5`) y la
  * clave del traslado en el kardex (`P102-S5-H1-I71445`).

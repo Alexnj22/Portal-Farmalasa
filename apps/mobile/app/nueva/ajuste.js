@@ -21,7 +21,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario, corregirLotesDeCaja } from '@nucleo/data/inventoryMovements';
-import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, repartirEnLotes, solicitudDeAjuste } from '@nucleo/utils/ajusteInventario';
+import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, repartirEnLotes, solicitudDeAjuste, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
 import { venceNormal } from '@nucleo/utils/cobroDeAplicacion';
 import LoteDeLaCaja, { LOTE_DE_CAJA_VACIO } from '../../componentes/LoteDeLaCaja';
@@ -97,24 +97,37 @@ export default function Ajuste() {
   const unidadesPorProducto = useRef(new Map());
   const [borrador, setBorrador] = useState(null);
   const [enviando, setEnviando] = useState(false);
+  // Bodega descarta también desde su área de vencidos (portal:
+  // `WidgetInventoryMovement` › `desdeVencidos`). Una solicitud, un lugar.
+  const [desdeVencidos, setDesdeVencidos] = useState(false);
 
   const op = OPERACIONES_AJUSTE.find((o) => o.key === opKey);
   const esCarga = op?.movimiento === 'CARGA';
   const motivos = opKey ? MOTIVOS_AJUSTE[opKey] : null;
-  const textoFoto = fotoDeAjuste(opKey, motivo);
+  const textoFoto = fotoDeAjuste(opKey, motivo, { erpSucursalId });
   const pideFoto = !!textoFoto;
+  const conAreaDeVencidos = !!op && !esCarga && tieneAreaDeVencidos(erpSucursalId);
+  const deVencidos = conAreaDeVencidos && desdeVencidos;
+  const ubicacion = deVencidos ? ubicacionDeAjuste(erpSucursalId, { desdeVencidos: true }) : erpUbicacionId;
+  // Cambiar de lugar vacía lo armado: los lotes de uno no son los del otro.
+  const cambiarOrigen = (v) => {
+    const sig = v === 'vencidos';
+    if (sig === desdeVencidos) return;
+    setDesdeVencidos(sig); setLineas([]); setBorrador(null); setCandidatos([]); setTexto('');
+    setLotes(new Map()); extraPorProducto.current = new Map(); unidadesPorProducto.current = new Map();
+  };
   useEffect(() => { if (!pideFoto && fotos.length) setFotos([]); }, [pideFoto, fotos.length]);
 
   // El borrador de la sala: al volver, se sigue donde se dejó.
   useEffect(() => {
     const b = loadDraft(claveBorrador);
-    if (b?.opKey) { setOpKey(b.opKey); setLineas(b.lineas || []); setCausa(b.causa || ''); setMotivo(b.motivo || null); }
+    if (b?.opKey) { setOpKey(b.opKey); setLineas(b.lineas || []); setCausa(b.causa || ''); setMotivo(b.motivo || null); setDesdeVencidos(!!b.desdeVencidos); }
   }, [claveBorrador]);
   useEffect(() => {
     if (!opKey) return undefined;
-    const t = setTimeout(() => saveDraft(claveBorrador, { opKey, lineas, causa, motivo }), 800);
+    const t = setTimeout(() => saveDraft(claveBorrador, { opKey, lineas, causa, motivo, desdeVencidos }), 800);
     return () => clearTimeout(t);
-  }, [claveBorrador, opKey, lineas, causa, motivo]);
+  }, [claveBorrador, opKey, lineas, causa, motivo, desdeVencidos]);
 
   // El freno es por PRODUCTO (2026-10-15): `en_conteo` = la sala entera
   // frenada (conteo abierto sin renglones); `productos` = los que se cuentan.
@@ -125,13 +138,13 @@ export default function Ajuste() {
     const q = aplicado.trim();
     if (!op || q.length < 2) { setCandidatos([]); return undefined; }
     let vivo = true;
-    (esCarga ? buscarEnCatalogo : buscarConExistencia)({ erpSucursalId, texto: q }).then((r) => {
+    (esCarga ? buscarEnCatalogo : buscarConExistencia)({ erpSucursalId, texto: q, vencidos: deVencidos }).then((r) => {
       if (!vivo) return;
       const vistos = new Set();
       setCandidatos((r.filas ?? []).filter((f) => (vistos.has(f.erp_product_id) ? false : vistos.add(f.erp_product_id))));
     });
     return () => { vivo = false; };
-  }, [aplicado, op, esCarga, erpSucursalId]);
+  }, [aplicado, op, esCarga, erpSucursalId, deVencidos]);
 
   useEffect(() => {
     const ids = candidatos.map((f) => f.erp_product_id);
@@ -162,14 +175,14 @@ export default function Ajuste() {
       });
     }
     if (!lotesPorProducto.has(fila.erp_product_id)) {
-      const { lotes, unidades, sinLote, conVence } = await fetchLotesDeProducto({ erpProductId: fila.erp_product_id, erpSucursalId });
+      const { lotes, unidades, sinLote, conVence } = await fetchLotesDeProducto({ erpProductId: fila.erp_product_id, erpSucursalId, vencidos: deVencidos });
       unidadesPorProducto.current.set(fila.erp_product_id, unidades ?? null);
       const extra = { sinLote: sinLote ?? 0, conVence: conVence ?? null };
       extraPorProducto.current.set(fila.erp_product_id, extra);
       if (!esCarga) setBorrador((b) => (mismo(b) ? { ...b, unidadesEnSala: unidades ?? null, ...extra } : b));
       setLotes((m) => new Map(m).set(fila.erp_product_id, lotes));
     }
-  }, [presPorProducto, lotesPorProducto, erpSucursalId, esCarga]);
+  }, [presPorProducto, lotesPorProducto, erpSucursalId, esCarga, deVencidos]);
 
   const lotesBorrador = borrador ? lotesPorProducto.get(borrador.erp_product_id) : null;
   const opcionesLote = esCarga || !borrador ? (lotesBorrador || [])
@@ -206,7 +219,7 @@ export default function Ajuste() {
 
   const lineasEnConteo = lineas.filter((l) => enElConteo.has(l.erp_product_id));
   const puedeEnviar = lineas.length > 0 && !lineasEnConteo.length && (!motivos || !!motivo) && (!causaObligatoria(opKey, motivo) || causa.trim())
-    && (!pideFoto || fotos.length > 0) && erpSucursalId != null && erpUbicacionId != null;
+    && (!pideFoto || fotos.length > 0) && erpSucursalId != null && ubicacion != null;
 
   const enviar = async () => {
     setEnviando(true); trabajando(fotos.length ? 'Subiendo las fotos…' : 'Enviando la solicitud…');
@@ -219,8 +232,8 @@ export default function Ajuste() {
       if (corr.error) throw new Error(corr.error);
       const aprobador = supervisorQueResuelve(empleados || []);
       const { error } = await insertMovimientoInventario(solicitudDeAjuste({
-        op, motivo, causa, evidencia, lineas: corr.lineas, usuarioId: user?.id, aprobador,
-        sala: { branchId, nombre: nombreSala, erpSucursalId, erpUbicacionId },
+        op, motivo, causa, evidencia, lineas: corr.lineas, usuarioId: user?.id, aprobador, desdeVencidos: deVencidos,
+        sala: { branchId, nombre: nombreSala, erpSucursalId, erpUbicacionId: ubicacion },
       }), { lineas: lineas.length, fotos: evidencia.length });
       if (error) throw error;
       clearDraft(claveBorrador);
@@ -292,9 +305,18 @@ export default function Ajuste() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-          <Pressable onPress={() => { setOpKey(null); setLineas([]); setMotivo(null); clearDraft(claveBorrador); }}>
+          <Pressable onPress={() => { setOpKey(null); setLineas([]); setMotivo(null); setDesdeVencidos(false); clearDraft(claveBorrador); }}>
             <Text style={{ color: colorSistema.acento, fontSize: 15, marginHorizontal: 4 }}>‹ Cambiar lo que vas a hacer</Text>
           </Pressable>
+
+          {/* De dónde sale: sólo Bodega, que tiene área de vencidos. */}
+          {conAreaDeVencidos ? (
+            <Seccion titulo="Sale de">
+              <Opciones opciones={[{ id: 'existencia', label: 'Existencia' }, { id: 'vencidos', label: 'Área de vencidos' }]}
+                valor={deVencidos ? 'vencidos' : 'existencia'} onCambiar={cambiarOrigen} />
+              {lineas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Si cambias de lugar, se vacía la solicitud.</Text> : null}
+            </Seccion>
+          ) : null}
 
           {/* Lo que va */}
           {lineas.length ? (
@@ -366,7 +388,7 @@ export default function Ajuste() {
               ) : null}
               {/* La caja trae un lote que no está (portal, 2026-11-30): se copia y al
                   enviar se corrige el inventario; la solicitud sale con ese lote. */}
-              {puedeTraerOtroLote(borrador, { esCarga }) ? (borrador.otroLote ? (
+              {puedeTraerOtroLote(borrador, { esCarga, desdeVencidos: deVencidos }) ? (borrador.otroLote ? (
                 <View style={{ gap: 6 }}>
                   <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '600' }}>
                     {`Copia el lote y el vencimiento de la caja. Al enviar, esas unidades del lote ${borrador.lote} pasan en tu inventario al lote de la caja.`}

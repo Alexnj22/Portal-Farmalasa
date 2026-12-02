@@ -100,7 +100,7 @@ export function detalleDeSolicitud(s) {
         case 'INVENTORY_TRANSFER_PUSH':
             return { contexto: `${m.origen_branch_name ?? 'Otra sucursal'} envía a ${sala}`, renglones: renglonesDeItems(m.items, m), pie: m.reason ? `Motivo: ${m.reason}` : undefined };
         case 'INVENTORY_DISCARD_REQUEST':
-            return { contexto: `Descarte en ${sala}`, renglones: renglonesDeItems(m.items), pie: m.motivo_label ?? m.reason };
+            return { contexto: `Descarte en ${sala}${m.origen_vencidos === true ? ' · Área de vencidos' : ''}`, renglones: renglonesDeItems(m.items), pie: m.motivo_label ?? m.reason };
         case 'INVENTORY_LOAD_REQUEST':
             return { contexto: `Carga en ${sala}`, renglones: renglonesDeItems(m.items), pie: m.reason };
         case 'ANNULMENT_REQUEST':

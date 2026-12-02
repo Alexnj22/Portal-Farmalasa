@@ -220,13 +220,14 @@ export async function fetchPresentaciones(productIds) {
  * lectura pudo quedar cortada: un tope inventado es peor que ninguno.
  */
 const TOPE_FILAS_DE_PRODUCTO = 200;
-export async function fetchLotesDeProducto({ erpProductId, erpSucursalId }) {
+export async function fetchLotesDeProducto({ erpProductId, erpSucursalId, vencidos = false }) {
     const { data, error } = await supabase
         .from('v_inventario_lotes')
         .select('erp_product_id, lote, fecha_vencimiento, presentacion, detalle, factor, cantidad')
         .eq('erp_product_id', Number(erpProductId))
         .eq('erp_sucursal_id', Number(erpSucursalId))
-        .eq('is_vencidos', false)
+        // `vencidos`: el área de vencidos de Bodega, para descartar desde ahí.
+        .eq('is_vencidos', vencidos === true)
         .gt('cantidad', 0)
         .order('fecha_vencimiento', { ascending: true })
         .range(0, TOPE_FILAS_DE_PRODUCTO);

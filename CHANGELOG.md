@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.0 — Ajuste: Bodega descarta desde su área de vencidos
+
+- **Bodega elige de dónde sale el descarte** (usuario, 2026-12-02: un hilo
+  dental del área de vencidos no se podía descartar; el formulario sólo ofrecía
+  las 4 unidades de la existencia normal). En Ajuste de inventario, los
+  descargos de Bodega muestran «Sale de: Existencia / Área de vencidos». Con
+  área de vencidos, el buscador y los lotes leen `is_vencidos = true` y la
+  solicitud viaja con `erp_ubicacion_id = 2` (`ERP_UBICACION_VENCIDOS_POR_SUCURSAL`,
+  espejo de `erp_sucursal_map.inv_ubicaciones`) y `origen_vencidos: true`.
+  `aplicar-movimiento-inventario` ya descargaba desde la ubicación de la
+  solicitud: no cambia. Cambiar de lugar vacía lo armado (una solicitud, un
+  lugar), y desde vencidos no se ofrece «la caja trae otro lote» (corrige la
+  existencia de operación). Quien aprueba ve «· Área de vencidos» en la tarjeta
+  y en el detalle.
+- **Bodega por vencimiento pide la foto de la hoja del proveedor**, no la del
+  empaque (usuario: «que anexe la hoja del proveedor, siempre por foto»).
+  `fotoDeAjuste(op, motivo, { erpSucursalId })`.
+- Portal y app del personal (`apps/mobile/app/nueva/ajuste.js`) en el mismo
+  commit. Gemelo: solicitudes — el detalle de la app lee la tarjeta de
+  `tarjetaDeSolicitud.js`, que ya lo dice.
+
 ## v2.1620.2 — traslados: quien pide sale con la sucursal que pidió
 
 - `aplicar-traslado-inventario`: el «PIDE …» del concepto usaba la sucursal de la

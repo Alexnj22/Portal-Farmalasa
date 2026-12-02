@@ -6,6 +6,7 @@
  * Puras: no conocen ni React ni el navegador. Los íconos van por NOMBRE.
  */
 import { esLoteGenerico, unidadesEnSala } from './unidadesInventario';
+import { ERP_UBICACION_POR_SUCURSAL, ERP_UBICACION_VENCIDOS_POR_SUCURSAL } from '../constants/erp';
 
 export const OPERACIONES_AJUSTE = [
     { key: 'VENCIMIENTO',     movimiento: 'DESCARTE', icono: 'CalendarX2',    tono: 'peligro',
@@ -61,9 +62,39 @@ const FOTO_POR_MOTIVO = {
     'DESCARTE': { 'MAL_ESTADO': FOTO_DANO },
 };
 
-/** Los textos de la foto si esta operación —y este motivo— la exigen; si no, `null`. */
-export function fotoDeAjuste(opKey, motivo) {
+// Bodega descarta por vencimiento con la HOJA DEL PROVEEDOR, no con la foto
+// del empaque (usuario, 2026-12-02: «que no pida foto desde bodega por
+// vencimiento, sino que anexe la hoja del proveedor. Siempre por foto»).
+const FOTO_HOJA_PROVEEDOR = {
+    titulo: 'Foto de la hoja del proveedor', alt: 'Hoja del proveedor',
+    app: 'Foto de la hoja del proveedor (obligatorio)',
+    falta: 'Falta la foto de la hoja del proveedor.',
+};
+const ERP_BODEGA = 6;
+
+/**
+ * Los textos de la foto si esta operación —y este motivo— la exigen; si no,
+ * `null`. `erpSucursalId` decide el caso de Bodega por vencimiento.
+ */
+export function fotoDeAjuste(opKey, motivo, { erpSucursalId } = {}) {
+    if (opKey === 'VENCIMIENTO' && Number(erpSucursalId) === ERP_BODEGA) return FOTO_HOJA_PROVEEDOR;
     return FOTO_DE_AJUSTE[opKey] ?? FOTO_POR_MOTIVO[opKey]?.[motivo] ?? null;
+}
+
+/** Si la sucursal tiene área de vencidos (de donde también se puede descartar). */
+export const tieneAreaDeVencidos = (erpSucursalId) =>
+    ERP_UBICACION_VENCIDOS_POR_SUCURSAL[Number(erpSucursalId)] != null;
+
+/**
+ * La ubicación de la que sale (o a la que entra) un ajuste. Un descarte desde
+ * el área de vencidos sale de la ubicación de vencidos; todo lo demás, de la de
+ * operación. `null` si no se conoce: el formulario no deja enviar.
+ */
+export function ubicacionDeAjuste(erpSucursalId, { desdeVencidos = false } = {}) {
+    const erp = Number(erpSucursalId);
+    return (desdeVencidos
+        ? ERP_UBICACION_VENCIDOS_POR_SUCURSAL[erp]
+        : ERP_UBICACION_POR_SUCURSAL[erp]) ?? null;
 }
 export const BUCKET_EVIDENCIA = 'inventario-evidencia';
 export const MAX_FOTOS_AJUSTE = 3;
@@ -103,8 +134,10 @@ export function problemasDeLinea(l, { llevaLote, esCarga, esPerecedero }) {
  * caja por su lado (`cajaQuePide`). Al enviar, el tramo se corrige en el
  * inventario (`corregirLotesDeCaja`) y la solicitud sale con el lote de la caja.
  */
-export function puedeTraerOtroLote(l, { esCarga }) {
-    return !esCarga && Boolean(l?.exige?.regulado) && Boolean(String(l?.lote ?? '').trim()) && !esLoteGenerico(l.lote);
+export function puedeTraerOtroLote(l, { esCarga, desdeVencidos = false }) {
+    // Desde el área de vencidos no: la corrección del lote actúa sobre la
+    // existencia de operación, no sobre esa área.
+    return !esCarga && !desdeVencidos && Boolean(l?.exige?.regulado) && Boolean(String(l?.lote ?? '').trim()) && !esLoteGenerico(l.lote);
 }
 
 /**
@@ -252,7 +285,7 @@ export const causaObligatoria = () => true;
  * compositor: `{ erp_product_id, descripcion, tipo, factor, cantidad, lote,
  * vence, existencia }`. A Supervisión le avisa la base, no quien llama.
  */
-export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, usuarioId, sala, aprobador }) {
+export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, usuarioId, sala, aprobador, desdeVencidos = false }) {
     const esCarga = op.movimiento === 'CARGA';
     const items = lineas.map(l => ({
         erp_product_id:    l.erp_product_id,
@@ -288,6 +321,8 @@ export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, u
             branch_name: sala.nombre,
             erp_sucursal_id: sala.erpSucursalId,
             erp_ubicacion_id: sala.erpUbicacionId,
+            // Sale del área de vencidos (sólo un descarte de Bodega): quien aprueba lo ve.
+            ...(desdeVencidos && !esCarga ? { origen_vencidos: true } : {}),
             items,
             total_unidades: items.reduce((s, i) => s + (Number(i.cantidad) || 0), 0),
             notified_employee_id: aprobador?.id ?? null,

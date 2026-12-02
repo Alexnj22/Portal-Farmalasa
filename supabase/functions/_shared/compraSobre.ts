@@ -579,6 +579,26 @@ export function factorEnLaDescripcion(t: string): number | null {
 }
 
 /**
+ * Docenas (2026-12-02): «40 DOCENAS CREMAS COMB 20 G FUNIVER» de Erica del
+ * Carmen Quinteros viene facturado como 1 a $314.16, y el producto se vende
+ * de a 1. Sin esto el precio proponía 425 (la unidad salió 11 % más barata
+ * que el costo de Bodega, que venía con IVA de una factura de consumidor
+ * final) y entraban 425 en vez de 480.
+ *
+ * «N DOCENAS» con N distinto de la cantidad facturada: cada una trae N × 12.
+ * Si N es la cantidad («40 DOCENAS» × 40) o no hay número («DOCENA»), cada
+ * una es una docena: 12.
+ */
+export function docenasEnLaDescripcion(t: string, cantidad: number): number | null {
+  const s = String(t ?? "");
+  const m = /\b(?:(\d{1,3})\s*)?(?:DOCENAS?|DZ|DZN)\b\.?/i.exec(s);
+  if (!m) return null;
+  const n = m[1] ? Number(m[1]) : null;
+  const f = n && n !== Number(cantidad) ? n * 12 : 12;
+  return f >= 2 && f <= 1000 ? f : null;
+}
+
+/**
  * Un tamaño que el documento sugiere pero no afirma: «DISP. X 50 TAB.»
  * (MONTREAL, GRIPE-MED, 2026-11-05). «X 50 TAB» puede ser lo que trae el
  * producto o cuántos trae el display, así que `elegirFactor` sólo lo acepta si

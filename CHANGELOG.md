@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.2 — Compras: «40 DOCENAS» facturado como 1 entra como 480 unidades
+
+- **La factura que dice docenas propone el tamaño correcto** (usuario,
+  2026-12-02). Erica del Carmen Quinteros factura «40 DOCENAS CREMAS COMB 20 G
+  FUNIVER» como 1 a $314.16, y la crema se vende de a 1. Nada leía «docenas»,
+  así que el tamaño salía del precio: 425 (la unidad salió 11 % más barata que
+  el costo guardado, que venía con IVA de una factura de consumidor final). Ahora
+  `docenasEnLaDescripcion` lo lee como lo que dice el documento: «N DOCENAS»
+  con N distinto de la cantidad facturada → N × 12; si N es la cantidad o no hay
+  número → 12. Prueba en `tests/unit/elegirFactor.test.js`.
+- Gemelo: compras — sólo cambia la función `leer-dte-json`; las dos pantallas leen la misma propuesta.
+- Novedades: no — corrige una propuesta automática, no cambia cómo se usa la pantalla.
+
 ## v2.1621.1 — compras y traslados: el código de barras no entra como lote, y el lote dice cajas
 
 - **El código de barras no se guarda como lote** (usuario, 2026-12-02). DERMA 3

@@ -1,8 +1,17 @@
 // Cuántas unidades trae cada una del proveedor, con el precio como juez (2026-11-05).
 import { describe, it, expect } from 'vitest';
-import { elegirFactor, empaqueEnLaDescripcion, envaseUnitarioEnLaDescripcion, tamanoDeCajaEnLaDescripcion, factorDebilEnLaDescripcion, tamanosEnLaDescripcion } from '../../supabase/functions/_shared/compraSobre.ts';
+import { elegirFactor, empaqueEnLaDescripcion, envaseUnitarioEnLaDescripcion, tamanoDeCajaEnLaDescripcion, factorDebilEnLaDescripcion, tamanosEnLaDescripcion, docenasEnLaDescripcion } from '../../supabase/functions/_shared/compraSobre.ts';
 
 describe('elegirFactor', () => {
+    it('Erica del Carmen «40 DOCENAS» × 1 a $314.16: entran 480, no las 425 del precio', () => {
+        const d = '40 DOCENAS CREMAS COMB 20 G FUNIVER';
+        expect(docenasEnLaDescripcion(d, 1)).toBe(480);
+        expect(docenasEnLaDescripcion(d, 40)).toBe(12);
+        expect(docenasEnLaDescripcion('CREMA COMB DOCENA', 3)).toBe(12);
+        expect(docenasEnLaDescripcion('DOCUSATO X 30 CAPS', 1)).toBeNull();
+        expect(elegirFactor({ delDoc: docenasEnLaDescripcion(d, 1), aprendido: 1, costoNeto: 314.1593, costoUnidad: 0.7396, presentaciones: [1] }))
+            .toEqual({ factor: 480, origen: 'documento' });
+    });
     it('NOR-GEROM «X 60TAB» (pieza pegada): el costo subió 8 % y es la caja de 60, no 65', () => {
         const d = 'NOR-GEROM FORTE 75 MG X 60TAB LSVF11598 V. 01-10-2027 1';
         expect(tamanosEnLaDescripcion(d)).toEqual([60]);

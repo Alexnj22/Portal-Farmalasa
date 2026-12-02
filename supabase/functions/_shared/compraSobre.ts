@@ -1,4 +1,4 @@
-import { loteCompuesto } from "./loteVencimiento.ts";
+import { esCodigoDeBarras, loteCompuesto } from "./loteVencimiento.ts";
 
 // ── El formulario de una compra, armado desde el documento (2026-10-29) ─────
 //
@@ -171,6 +171,7 @@ export function lineaDelSobre(
   const tecleado = String(d.lote ?? "").trim();
   const lote = p.regulado ? (loteCompuesto(tecleado) ?? tecleado) : "";
   if (p.regulado && !lote) problemas.push({ renglon: i, texto: `«${p.nombre}» lleva lote y la factura no lo trae.` });
+  if (lote && esCodigoDeBarras(lote)) problemas.push({ renglon: i, texto: `«${p.nombre}»: ${lote} es el código de barras, no el lote. Escribe el lote de la caja.` });
 
   return {
     linea: {

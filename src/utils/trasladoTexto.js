@@ -101,8 +101,26 @@ export function piezasDe(meta) {
  */
 export function lotesPedidos(meta) {
     return (Array.isArray(meta?.items) ? meta.items : [])
-        .flatMap(i => (Array.isArray(i.lotes) ? i.lotes : []))
+        .flatMap(i => (Array.isArray(i.lotes) ? i.lotes : [])
+            .map(l => l && ({ ...l, presentacion_tipo: i.presentacion_tipo, factor: i.factor })))
         .filter(l => l && (l.lote || l.vence));
+}
+
+/**
+ * Cuántas trae un lote, dicho en lo que se cuenta (usuario, 2026-12-02).
+ *
+ * El lote guarda UNIDADES de inventario. En un producto que se maneja por caja
+ * entera (factor 1, «CAJA (1)») una unidad ES una caja, y «PROPAL 10MG X 50 ·
+ * 1 unidad» se leía como una tableta. Con factor 1 y una presentación con
+ * nombre, se dice la presentación: «1 caja», «2 frascos». Si no, unidades.
+ */
+export function cuentaDeLote(n, item) {
+    const num = Number(n) || 0;
+    const tipo = String(item?.presentacion_tipo ?? item?.presentacion ?? '').trim().toLowerCase();
+    const enUnidades = !tipo || /^unidad/.test(tipo) || (Number(item?.factor) || 1) > 1;
+    const palabra = enUnidades ? 'unidad' : tipo;
+    if (num === 1) return `1 ${palabra}`;
+    return `${num} ${/[aeiou]$/.test(palabra) ? `${palabra}s` : `${palabra}es`}`;
 }
 
 /** El texto sobre el que busca la vista: producto, salas, quién y por qué. */
@@ -139,6 +157,7 @@ export function renglonesDe(meta) {
         nombre: i.descripcion ?? `#${i.erp_product_id ?? '?'}`,
         cantidad: Number(i.cantidad) || 0,
         presentacion: i.presentacion_tipo ?? '',
+        factor: Number(i.factor) || 1,
         lotes: (Array.isArray(i.lotes) ? i.lotes : []).filter(l => l && (l.lote || l.vence)),
     }));
 }

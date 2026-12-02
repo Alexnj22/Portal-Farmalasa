@@ -12,7 +12,7 @@ import {
 } from '@nucleo/data/traslados';
 import { esLoteGenerico, rotuloDeLote } from '@nucleo/utils/unidadesInventario';
 import { loQueSeManda, nombreDeLinea, paquetesQueSalen, sugerenciaDeRechazo } from '@nucleo/utils/decisionTraslado';
-import { fmtCuando, fmtFechaLarga, resumenItems, lotesPedidos, loQueLlego, loQueNoSalio, metaDelEnvio, piezasDe, renglonesDe } from '@nucleo/utils/trasladoTexto';
+import { cuentaDeLote, fmtCuando, fmtFechaLarga, resumenItems, lotesPedidos, loQueLlego, loQueNoSalio, metaDelEnvio, piezasDe, renglonesDe } from '@nucleo/utils/trasladoTexto';
 import DeclararFaltantes from './DeclararFaltantes';
 import { desdeHace, cuantoTardo } from '@nucleo/utils/movimientoTexto';
 import { ChipPersona, FichaPersona } from '../solicitudes/PersonasSolicitud';
@@ -81,7 +81,7 @@ function ChipsDeLote({ lote: l }) {
                 </span>
             )}
             <span className="tabular-nums text-content-3">
-                {l.unidades} {l.unidades === 1 ? 'unidad' : 'unidades'}
+                {cuentaDeLote(l.unidades, l)}
             </span>
         </span>
     );
@@ -141,7 +141,7 @@ function ListaRenglones({ renglones, tope = null }) {
                         <p key={i} className="pl-3 flex items-baseline justify-between gap-2 text-micro font-semibold text-content-3">
                             <LoteEnLinea lote={l.lote} vence={l.vence} />
                             <span className="shrink-0 tabular-nums">
-                                {l.unidades} {l.unidades === 1 ? 'unidad' : 'unidades'}
+                                {cuentaDeLote(l.unidades, r)}
                             </span>
                         </p>
                     ))}
@@ -998,7 +998,7 @@ export function FilaPorConfirmar({ fila, nombrePor, onHecho, miBranch = null }) 
                                 <p key={i} className="flex items-baseline justify-between gap-2 text-micro text-content-2 font-semibold">
                                     <LoteEnLinea lote={l.lote} vence={l.vence} />
                                     <span className="shrink-0 tabular-nums">
-                                        {l.unidades} {l.unidades === 1 ? 'unidad' : 'unidades'}
+                                        {cuentaDeLote(l.unidades, l)}
                                     </span>
                                 </p>
                             ))}
@@ -1401,7 +1401,7 @@ function ModalTraslado({ fila, piezas, lotes, salio, quienPidio, quienEnvio, aho
                                     <p key={i} className="flex items-baseline justify-between gap-2 text-label text-content-2 font-semibold">
                                         <LoteEnLinea lote={l.lote} vence={l.vence} />
                                         <span className="shrink-0 tabular-nums">
-                                            {l.unidades} {l.unidades === 1 ? 'unidad' : 'unidades'}
+                                            {cuentaDeLote(l.unidades, l)}
                                         </span>
                                     </p>
                                 ))}

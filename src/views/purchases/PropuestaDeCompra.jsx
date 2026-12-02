@@ -26,7 +26,7 @@ import {
     ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
-    hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes,
+    hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -498,10 +498,11 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const resumen = p && {
         renglones: p.renglones.length,
         sin_producto: contar('sin_producto'), a_confirmar: contar('a_confirmar'),
-        sin_lote: contar('sin_lote'), sin_vencimiento: contar('sin_vencimiento'),
+        sin_lote: contar('sin_lote'), lote_codigo_barras: contar('lote_codigo_barras'),
+        sin_vencimiento: contar('sin_vencimiento'),
         lotes_sin_cuadrar: contar('lotes_sin_cuadrar'),
     };
-    const faltan = estado.filter(e => e.sin_producto || e.a_confirmar || e.sin_lote || e.sin_vencimiento || e.lotes_sin_cuadrar).length;
+    const faltan = estado.filter(e => e.sin_producto || e.a_confirmar || e.sin_lote || e.lote_codigo_barras || e.sin_vencimiento || e.lotes_sin_cuadrar).length;
     const revision = resultado?.revision;
     // Si la nueva revisión falla o todavía no llega, se queda la nota anterior
     // (sin editar mientras revisa): el panel no se desmonta.
@@ -763,6 +764,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                 [resumen.sin_producto,    'sin producto'],
                                 [resumen.a_confirmar,     'con el producto por confirmar'],
                                 [resumen.sin_lote,        'sin lote'],
+                                [resumen.lote_codigo_barras, 'con el código de barras como lote'],
                                 [resumen.sin_vencimiento, 'sin vencimiento'],
                                 [resumen.lotes_sin_cuadrar, 'con los lotes sin cuadrar'],
                             ].filter(([n]) => n > 0).map(([n, texto], i, arr) => (
@@ -917,6 +919,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                     );
                                                 })() : null} />}
                                             <PortalInput compact labelDenso label="Lote" value={aj.lote}
+                                                hasError={loteEsCodigoDeBarras(aj.lote)}
+                                                errorMessage="Es el código de barras"
                                                 onChange={e => ajustar(i, 'lote', e.target.value)} />
                                             <CampoMesAnio compact label="Vence" value={aj.vence} onChange={v => ajustar(i, 'vence', v)} />
                                             {(() => {

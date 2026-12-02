@@ -11,7 +11,7 @@ import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
   unidadesQueEntran, unidadesQueLlegaron, vinetaActual,
-  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, problemaDeLotes, vencesDeDecision,
+  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision,
 } from '@nucleo/utils/cargaDeCompra';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -167,6 +167,7 @@ function OtrosLotes({ r, aj, onChange, puedeEditar }) {
             <View style={{ flex: 1, gap: 4 }}><Rotulo>Vence</Rotulo><CampoVence editable={puedeEditar} valor={l.vence} onCambiar={(v) => poner(k, { vence: v })} /></View>
             <View style={{ flex: 0.8, gap: 4 }}><Rotulo>Unidades</Rotulo><Campo multiline={false} keyboardType="number-pad" editable={puedeEditar} value={l.unidades} onChangeText={(v) => poner(k, { unidades: v.replace(/[^\d]/g, '') })} /></View>
           </View>
+          {loteEsCodigoDeBarras(l.lote) ? <Nota color={colorSistema.rojo}>Es el código de barras. Escribe el lote de la caja.</Nota> : null}
         </View>
       ))}
       {problema ? <Nota color={MARCA.rojo}>{problema}</Nota> : null}
@@ -311,6 +312,7 @@ export default function RenglonDeCarga(props) {
               <View style={{ flex: 1, gap: 4 }}><Rotulo>Lote</Rotulo><Campo multiline={false} editable={puedeEditar} autoCapitalize="characters" value={aj.lote} onChangeText={(v) => props.onAjustar('lote', v)} /></View>
               <View style={{ flex: 1, gap: 4 }}><Rotulo>Vence</Rotulo><CampoVence editable={puedeEditar} valor={aj.vence} onCambiar={(v) => props.onAjustar('vence', v)} /></View>
             </View>
+            {loteEsCodigoDeBarras(aj.lote) ? <Nota color={colorSistema.rojo}>Es el código de barras. Escribe el lote de la caja.</Nota> : null}
             <View style={{ gap: 4 }}>
               <Rotulo>Precio regular ($)</Rotulo>
               <Campo multiline={false} keyboardType="decimal-pad" editable={puedeEditar && !aj.erroneo} placeholder={actual != null ? actual.toFixed(2) : 'sin cambio'}

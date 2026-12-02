@@ -309,8 +309,8 @@ export default function PropuestaDeCompra() {
   // El aviso se cuenta con lo que la persona ya resolvió en pantalla.
   const estado = (p?.renglones ?? []).map((r, i) => faltaDelRenglon(r, ajustes[i], !!elegidos[claveDe(r, i)]));
   const contar = (k) => estado.filter((e) => e[k]).length;
-  const resumen = p && { renglones: p.renglones.length, sin_producto: contar('sin_producto'), a_confirmar: contar('a_confirmar'), sin_lote: contar('sin_lote'), sin_vencimiento: contar('sin_vencimiento'), lotes_sin_cuadrar: contar('lotes_sin_cuadrar') };
-  const faltan = estado.filter((e) => e.sin_producto || e.a_confirmar || e.sin_lote || e.sin_vencimiento || e.lotes_sin_cuadrar).length;
+  const resumen = p && { renglones: p.renglones.length, sin_producto: contar('sin_producto'), a_confirmar: contar('a_confirmar'), sin_lote: contar('sin_lote'), lote_codigo_barras: contar('lote_codigo_barras'), sin_vencimiento: contar('sin_vencimiento'), lotes_sin_cuadrar: contar('lotes_sin_cuadrar') };
+  const faltan = estado.filter((e) => e.sin_producto || e.a_confirmar || e.sin_lote || e.lote_codigo_barras || e.sin_vencimiento || e.lotes_sin_cuadrar).length;
   const revision = resultado?.revision;
   const revisionVigente = !!(p && resultado?.firma && resultado.firma === firmaActual());
   const yaMandada = envio?.enviada === true || envio?.enviada === null || ['enviando', 'sin_verificar', 'verificada'].includes(estadoCarga?.estado);
@@ -429,7 +429,7 @@ export default function PropuestaDeCompra() {
               ) : null}
 
               {!revision && uso === 'venta' && faltan > 0 ? (
-                <Aviso tono="cuidado" texto={`${faltan} de ${resumen.renglones} productos necesitan revisión: ${[[resumen.sin_producto, 'sin producto'], [resumen.a_confirmar, 'con el producto por confirmar'], [resumen.sin_lote, 'sin lote'], [resumen.sin_vencimiento, 'sin vencimiento'], [resumen.lotes_sin_cuadrar, 'con los lotes sin cuadrar']].filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(' · ')}.`} />
+                <Aviso tono="cuidado" texto={`${faltan} de ${resumen.renglones} productos necesitan revisión: ${[[resumen.sin_producto, 'sin producto'], [resumen.a_confirmar, 'con el producto por confirmar'], [resumen.sin_lote, 'sin lote'], [resumen.lote_codigo_barras, 'con el código de barras como lote'], [resumen.sin_vencimiento, 'sin vencimiento'], [resumen.lotes_sin_cuadrar, 'con los lotes sin cuadrar']].filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`).join(' · ')}.`} />
               ) : null}
               {uso === 'venta' && !papel ? (
                 <PedirFechas documentId={doc.document_id} salas={salasReparto} puedeEditar={puedeEditar}

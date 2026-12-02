@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1621.1 — compras y traslados: el código de barras no entra como lote, y el lote dice cajas
+
+- **El código de barras no se guarda como lote** (usuario, 2026-12-02). DERMA 3
+  CREMA entró el 8-oct con lote `7410061200098`, que es su código de barras, y
+  ese «lote» viajó en tres pedidos de Bodega. En las existencias hay 5 productos
+  así. `esCodigoDeBarras` (`_shared/loteVencimiento.ts`, gemelo
+  `loteEsCodigoDeBarras` en `cargaDeCompra.js`): sólo dígitos, de 12 a 14, con
+  el dígito de control de un GTIN. Frena en `lineaDelSobre` (servidor), el
+  lector de la factura ya no lo toma como lote (`loteValido`), y en Cargar
+  compra el campo se marca y el renglón cuenta como pendiente. Desplegadas
+  `cargar-compra-erp` (v105) y `leer-dte-json` (v87), con JWT como estaban.
+- **El lote dice cajas cuando el producto va por caja entera**. «PROPAL 10MG X
+  50 · 1 unidad» se leía como una tableta: con factor 1, una unidad ES la caja.
+  `cuentaDeLote` (`trasladoTexto.js`) dice «1 caja», «2 frascos»; con factor
+  mayor sigue en unidades. En las filas «1 × CAJA · 1 unidad» ya no repite la
+  cuenta. Portal (traslados) y app (detalle del traslado).
+  En la app, el mismo aviso en Cargar compra (campo y resumen).
+
 ## v2.1621.0 — Ajuste: Bodega descarta desde su área de vencidos
 
 - **Bodega elige de dónde sale el descarte** (usuario, 2026-12-02: un hilo

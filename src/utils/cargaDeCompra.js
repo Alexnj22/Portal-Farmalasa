@@ -256,14 +256,29 @@ export const vencesDeDecision = (x) => (Array.isArray(x?.lotes) ? x.lotes.map(l 
 export const productoDelRenglon = (r, elegido) => elegido?.product_id
     ?? (['codigo_barras', 'aprendido'].includes(r.match_origen) && !r.numeros_distintos?.length ? r.producto_id : null);
 
+/**
+ * ¿Es un código de barras y no un lote? Sólo dígitos, 12 a 14, con el dígito
+ * de control de un GTIN. Gemelo de `esCodigoDeBarras` en
+ * `supabase/functions/_shared/loteVencimiento.ts` (allá frena la carga; acá lo
+ * avisa antes de mandarla). Ver la historia allá.
+ */
+export function loteEsCodigoDeBarras(lote) {
+    const d = String(lote ?? '').trim();
+    if (!/^\d{12,14}$/.test(d)) return false;
+    let suma = 0;
+    for (let i = d.length - 2, peso = 3; i >= 0; i--, peso = 4 - peso) suma += Number(d[i]) * peso;
+    return (10 - (suma % 10)) % 10 === Number(d[d.length - 1]);
+}
+
 /** Qué le falta a un renglón para quedar completo (el aviso de arriba). */
 export const faltaDelRenglon = (r, aj, confirmado) => {
-    if (aj?.servicio) return { sin_producto: false, a_confirmar: false, sin_lote: false, sin_vencimiento: false, lotes_sin_cuadrar: false };
+    if (aj?.servicio) return { sin_producto: false, a_confirmar: false, sin_lote: false, lote_codigo_barras: false, sin_vencimiento: false, lotes_sin_cuadrar: false };
     const otros = lotesDelRenglon(r, aj) ? aj.otrosLotes : [];
     return {
         sin_producto: !r.producto_id && !confirmado,
         a_confirmar: !!r.producto_id && !r.seguro && !confirmado,
         sin_lote: !aj?.lote || otros.some(l => !l.lote),
+        lote_codigo_barras: loteEsCodigoDeBarras(aj?.lote) || otros.some(l => loteEsCodigoDeBarras(l.lote)),
         sin_vencimiento: !mesValido(aj?.vence) || otros.some(l => !mesValido(l.vence)),
         lotes_sin_cuadrar: !!problemaDeLotes(r, aj),
     };

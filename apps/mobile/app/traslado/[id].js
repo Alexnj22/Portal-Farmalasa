@@ -31,7 +31,7 @@ import { construirTicketDeTraslado } from '@nucleo/utils/trasladoTicket';
 import { hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { loQueSeManda, nombreDeLinea, paquetesQueSalen, sugerenciaDeRechazo } from '@nucleo/utils/decisionTraslado';
-import { loQueLlego, loQueNoSalio, metaDelEnvio, renglonesDe } from '@nucleo/utils/trasladoTexto';
+import { cuentaDeLote, loQueLlego, loQueNoSalio, metaDelEnvio, renglonesDe } from '@nucleo/utils/trasladoTexto';
 import { buscadorDePersonas, desdeHace, motivoDeRechazo } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fmtVence } from '@nucleo/utils/pedirTraslado';
@@ -466,7 +466,7 @@ export default function Traslado() {
                     {editar ? <Cantidad valor={cuantos[r.idx] ?? ''} max={r.cantidad} etiqueta={nombreDeLinea(l, items)} onCambiar={(v) => setCuantos((c) => ({ ...c, [r.idx]: v }))} /> : null}
                   </View>
                   {r.lotes.map((lt, j) => (
-                    <Text key={j} style={{ color: colorSistema.texto2, fontSize: 12 }}>Lote {lt.lote || '—'}{lt.vence ? ` · vence ${fmtVence(lt.vence)}` : ''}{lt.unidades ? ` · ${lt.unidades} u.` : ''}</Text>
+                    <Text key={j} style={{ color: colorSistema.texto2, fontSize: 12 }}>Lote {lt.lote || '—'}{lt.vence ? ` · vence ${fmtVence(lt.vence)}` : ''}{lt.unidades ? ` · ${cuentaDeLote(lt.unidades, r)}` : ''}</Text>
                   ))}
                   {/* El mínimo INFORMA, no impide (decisión del usuario, 2026-08-06). */}
                   {editar && sale > 0 && (l.minimo ?? 0) > 0 && queda < l.minimo ? (

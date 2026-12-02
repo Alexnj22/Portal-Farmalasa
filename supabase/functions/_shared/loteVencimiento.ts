@@ -106,8 +106,28 @@ const MESES: Record<string, number> = {
  * el guion como número de lote: un dato que parece válido y no lo es entra al
  * inventario sin que nada avise.
  */
+/**
+ * ¿Es un código de barras y no un lote? (usuario, 2026-12-02: «no se debe
+ * guardar el código de barras como lote»). Cinco productos entraron así en
+ * compras de enero a octubre —DERMA 3 CREMA con `7410061200098`— y el «lote»
+ * viajó en los pedidos de Bodega a las sucursales.
+ *
+ * Un GTIN: sólo dígitos, 12 a 14 (UPC-A, EAN-13, GTIN-14) y el dígito de
+ * control bueno. Medido contra las existencias: los únicos lotes de 12 a 14
+ * dígitos eran esos cinco códigos; los lotes numéricos reales tienen 4 a 10.
+ * Gemelo: `loteEsCodigoDeBarras` en `src/utils/cargaDeCompra.js`.
+ */
+export function esCodigoDeBarras(s: string | null | undefined): boolean {
+  const d = String(s ?? "").trim();
+  if (!/^\d{12,14}$/.test(d)) return false;
+  let suma = 0;
+  for (let i = d.length - 2, peso = 3; i >= 0; i--, peso = 4 - peso) suma += Number(d[i]) * peso;
+  return (10 - (suma % 10)) % 10 === Number(d[d.length - 1]);
+}
+
 export const loteValido = (s: string | null): string | null =>
   s && s.replace(/[^A-Za-z0-9]/g, "").length >= 2
+    && !esCodigoDeBarras(s)
     // INCOFA rotula DESPUÉS del valor («26F194 05/2029Lote Vence»): leído
     // como «Lote: X», X era la palabra «Vence».
     && !/^(vence|venc|vencimiento|fecha|caducidad|exp)$/i.test(s) ? s : null;

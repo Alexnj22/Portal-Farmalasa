@@ -396,7 +396,7 @@ function DialogoEnvio({ envio, personaPor, onCerrar }) {
                                             </p>
                                             <p className="text-micro text-content-3">
                                                 {l.cantidad} × {l.presentacion_tipo}
-                                                {Number.isFinite(Number(l.unidades))
+                                                {Number.isFinite(Number(l.unidades)) && Number(l.unidades) !== Number(l.cantidad)
                                                     ? ` · ${l.unidades} ${Number(l.unidades) === 1 ? 'unidad' : 'unidades'}`
                                                     : ''}
                                             </p>

@@ -11,7 +11,7 @@ import SegmentedControl from '../../components/common/SegmentedControl';
 import AvisoParecidos from '../../components/common/AvisoParecidos';
 import { buscarProductos } from '@nucleo/data/cargarCompra';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
-import { cambiarOtroLote, lotesDelRenglon, problemaDeLotes } from '@nucleo/utils/cargaDeCompra';
+import { cambiarOtroLote, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes } from '@nucleo/utils/cargaDeCompra';
 
 /**
  * ¿Llegó todo lo facturado? Lo normal es que sí, así que es un interruptor y
@@ -107,6 +107,7 @@ export function LotesDelRenglon({ r, aj, puedeEditar, onCambiar }) {
             {aj.otrosLotes.map((l, k) => (
                 <div key={k} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-2 items-end">
                     <PortalInput compact labelDenso label={`Lote ${k + 2}`} readOnly={!puedeEditar} value={l.lote}
+                        hasError={loteEsCodigoDeBarras(l.lote)} errorMessage="Es el código de barras"
                         onChange={e => poner(k, { lote: e.target.value })} />
                     <CampoMesAnio compact label="Vence" value={l.vence} onChange={v => poner(k, { vence: v })} />
                     <PortalInput compact labelDenso label="Unidades" inputMode="numeric" readOnly={!puedeEditar} value={l.unidades}

@@ -117,7 +117,8 @@ function ListaRenglones({ lineas, conEstado = false, conMotivo = false }) {
                         </p>
                         <p className="text-caption font-semibold text-content-2 tabular-nums">
                             {l.cantidad} × {l.presentacion_tipo}
-                            {l.unidades != null && ` · ${l.unidades} ${l.unidades === 1 ? 'unidad' : 'unidades'}`}
+                            {/* «1 × CAJA · 1 unidad» con factor 1 dice dos veces lo mismo, y se leía como una tableta. */}
+                            {l.unidades != null && Number(l.unidades) !== Number(l.cantidad) && ` · ${l.unidades} ${l.unidades === 1 ? 'unidad' : 'unidades'}`}
                         </p>
                         {(conMotivo || conEstado) && l.motivo_rechazo && (
                             <p className="text-caption text-content-3 leading-snug mt-0.5">
@@ -353,8 +354,8 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
                                         {l.descripcion ?? `Producto ${l.erp_product_id}`}
                                     </p>
                                     <p className="text-caption text-content-2 font-semibold tabular-nums">
-                                        {l.cantidad} × {l.presentacion_tipo} · {l.unidades}{' '}
-                                        {l.unidades === 1 ? 'unidad' : 'unidades'}
+                                        {l.cantidad} × {l.presentacion_tipo}
+                                        {Number(l.unidades) !== Number(l.cantidad) && ` · ${l.unidades} ${l.unidades === 1 ? 'unidad' : 'unidades'}`}
                                     </p>
                                 </div>
                                 {/* ── Una de tres, y ninguna marcada ─────────

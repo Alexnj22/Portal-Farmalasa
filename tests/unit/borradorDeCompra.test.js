@@ -47,12 +47,19 @@ describe('bonificacionDeCarga', () => {
         expect(bonificacionDeCarga(sug, b({ estado: 'ninguna' })).carga).toMatchObject({ unidades: 108, llegaron: 0 });
         expect(bonificacionDeCarga(con62, b({ estado: 'ninguna' })).carga).toMatchObject({ unidades: 46, llegaron: 0 });
     });
+    it('lo que no ha llegado no pide vencimiento; lo recibido sí, en una o varias fechas', () => {
+        expect(bonificacionDeCarga(sug, b({ estado: 'ninguna', vence: '' })).carga).toMatchObject({ llegaron: 0, recibidos: [] });
+        expect(bonificacionDeCarga(con62, b({ estado: 'pendiente', recibidas: '62', vence: '' })).carga).toMatchObject({ llegaron: 0, recibidos: [] });
+        expect(bonificacionDeCarga(sug, b({ estado: 'pendiente', recibidas: '60', otros: [{ unidades: '20', vence: '2027-03' }] })).carga.recibidos)
+            .toEqual([{ unidades: 40, vence: '2028-07' }, { unidades: 20, vence: '2027-03' }]);
+        expect(bonificacionDeCarga(sug, b({ estado: 'completa', otros: [{ unidades: '108', vence: '2027-03' }] })).carga).toBeNull();
+    });
     it('sin vencimiento no se carga', () => {
         expect(bonificacionDeCarga(sug, b({ estado: 'completa', vence: '' })).falta).toMatch(/vence/);
     });
 });
 
-import { bonificacionEsperada } from '../../supabase/functions/_shared/compraSobre.ts';
+import { bonificacionEsperada, vencesDeBonificacion } from '../../supabase/functions/_shared/compraSobre.ts';
 
 describe('bonificacionEsperada', () => {
     it('Steiner: 108 por cada 1,200; una compra que vino corta no cambia la regla', () => {
@@ -73,5 +80,20 @@ describe('el lote sólo se pide en un regulado', () => {
     });
     it('manda el producto elegido, no el propuesto', () => {
         expect(faltaDelRenglon({ producto_id: 1, regulado: false }, aj, true, { product_id: 2, regulado: true }).sin_lote).toBe(true);
+    });
+});
+
+describe('vencesDeBonificacion (servidor)', () => {
+    it('no llegó nada: todo con el provisional', () => {
+        expect(vencesDeBonificacion(108, 0, [], '2029-05-01')).toEqual({ vence: '2029-05', lotes: null, problema: null });
+    });
+    it('una parte: lo que falta va con el más próximo de lo recibido y todo suma 108', () => {
+        const r = vencesDeBonificacion(108, 60, [{ unidades: 40, vence: '2028-07' }, { unidades: 20, vence: '2027-03' }], null);
+        expect(r.vence).toBe('2027-03');
+        expect(r.lotes).toEqual([{ lote: null, vence: '2027-03', unidades: 68 }, { lote: null, vence: '2028-07', unidades: 40 }]);
+    });
+    it('completa exige el vencimiento y que cuadre', () => {
+        expect(vencesDeBonificacion(108, null, [], null).problema).toBeTruthy();
+        expect(vencesDeBonificacion(108, null, [{ unidades: 100, vence: '2028-07' }], null).problema).toMatch(/suman 100/);
     });
 });

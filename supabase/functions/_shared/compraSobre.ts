@@ -1052,3 +1052,31 @@ export function partirEnLotes(
   }
   return { lineas, problemas };
 }
+
+/**
+ * Los vencimientos con que entra la bonificación del pedido (2026-12-03). Lo
+ * recibido lleva los que se escribieron; lo que falta por llegar, uno automático:
+ * el más próximo de lo recibido o `provisional`. El bueno se pone al recibirlo
+ * (`recibirPorLlegar`). `recibidas` null = llegaron las `n`.
+ */
+export function vencesDeBonificacion(
+  n: number, recibidas: number | null, filas: { unidades: unknown; vence: unknown }[], provisional: string | null,
+): { vence: string | null; lotes: { lote: null; vence: string; unidades: number }[] | null; problema: string | null } {
+  const r = recibidas ?? n;
+  const mal = (problema: string) => ({ vence: null, lotes: null, problema });
+  const porMes = new Map<string, number>();
+  for (const f of r > 0 ? filas : []) {
+    const mes = /^\d{4}-\d{2}/.exec(String(f?.vence ?? ""))?.[0], u = Number(f?.unidades);
+    if (!mes) return mal("Escribe cuándo vence la bonificación.");
+    if (!Number.isInteger(u) || u <= 0) return mal("Las unidades de cada vencimiento tienen que ser un número entero.");
+    porMes.set(mes, (porMes.get(mes) ?? 0) + u);
+  }
+  const suma = [...porMes.values()].reduce((a, u) => a + u, 0);
+  if (r > 0 && !porMes.size) return mal("Escribe cuándo vence la bonificación.");
+  if (suma !== r) return mal(`Los vencimientos de la bonificación suman ${suma} unidades y se recibieron ${r}.`);
+  const primero = [...porMes.keys()].sort()[0] ?? provisional?.slice(0, 7) ?? null;
+  if (!primero) return mal("Escribe cuándo vence la bonificación.");
+  if (n > r) porMes.set(primero, (porMes.get(primero) ?? 0) + n - r);
+  const lotes = [...porMes].sort(([a], [b]) => a.localeCompare(b)).map(([vence, unidades]) => ({ lote: null, vence, unidades }));
+  return { vence: primero, lotes: lotes.length > 1 ? lotes : null, problema: null };
+}

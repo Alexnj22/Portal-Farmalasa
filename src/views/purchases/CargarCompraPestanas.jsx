@@ -21,7 +21,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import TablePagination, { PAGE_SIZE_OPTIONS } from '../../components/common/TablePagination';
-import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante } from '@nucleo/data/cargarCompra';
+import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante } from '@nucleo/data/cargarCompra';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -29,8 +29,8 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { ORIGEN } from './cargarCompraComun';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel } from '@nucleo/utils/cargaDeCompra';
-import { Llegaron, BuscadorProducto } from './CargarCompraPiezas';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido } from '@nucleo/utils/cargaDeCompra';
+import { Llegaron, BuscadorProducto, VencesDeLoRecibido } from './CargarCompraPiezas';
 
 const ESTADO_POR_LLEGAR = {
     por_llegar:   { label: 'Por llegar',        variant: 'warning' },
@@ -284,6 +284,31 @@ export function TabRegistro({ busca }) {
     );
 }
 
+/** «Llegó»: cuántas y con qué vencimiento. Si llega una parte, el resto sigue por llegar. */
+function RecibirPendiente({ fila, guardando, onCancelar, onRecibir }) {
+    const faltan = Number(fila.faltan);
+    const [n, setN] = useState(String(faltan));
+    const [v, setV] = useState({ vence: '', otros: [] });
+    const llegan = Number(n) || 0;
+    const mal = !llegan || llegan > faltan ? `Escribe cuántas llegaron, hasta ${faltan}.` : null;
+    const r = fila.pide_vence ? vencesDeLoRecibido(llegan, v) : { falta: null, filas: [{ unidades: llegan }] };
+    const falta = mal ?? r.falta;
+    return (
+        <div className="mt-2 flex flex-col gap-2">
+            <div className="flex flex-wrap items-end gap-3">
+                <PortalInput compact labelDenso label="Llegaron" inputMode="numeric" value={n} onChange={e => setN(e.target.value.replace(/[^\d]/g, ''))} />
+                {fila.pide_vence && <VencesDeLoRecibido unidades={llegan} valor={v} onCambiar={setV} />}
+            </div>
+            {falta ? <p className="text-micro text-content-3">{falta}</p>
+                : llegan < faltan && <p className="text-micro text-content-3">Quedan {faltan - llegan} por llegar.</p>}
+            <div className="flex gap-1">
+                <Button size="xs" loading={guardando} disabled={!!falta} onClick={() => onRecibir(r.filas)}>Confirmar</Button>
+                <Button size="xs" variant="ghost" disabled={guardando} onClick={onCancelar}>Cancelar</Button>
+            </div>
+        </div>
+    );
+}
+
 // Lo que el proveedor facturó y no mandó («Llegaron menos» al cargar). La
 // factura entró completa; esto es la cuenta de lo que todavía se le espera.
 // Si en vez de mandarlo manda la nota de crédito, se adjunta como en los
@@ -295,6 +320,7 @@ export function TabPorLlegar({ puedeEditar, busca }) {
     const [guardando, setG] = useState(null);
     const [elegida, setEleg] = useState({});      // {id: nota}
     const [enPapel, setEnPapel] = useState(null); // id con el formulario abierto
+    const [recibiendo, setRecib] = useState(null); // id que se está recibiendo
     const [confirmaSalida, setConfSal] = useState(null);
     const cargar = useCallback(async () => {
         const { filas: f, error: e } = await fetchPorLlegar();
@@ -375,17 +401,20 @@ export function TabPorLlegar({ puedeEditar, busca }) {
                             <Badge size="sm" variant={viejo ? 'danger' : est.variant}>{viejo ? `${f.dias} días: reclamar` : est.label}</Badge>
                             {puedeEditar && esperando && (
                                 <div className="flex gap-1 flex-wrap">
-                                    <Button size="xs" loading={guardando === f.id} onClick={() => marcar(f, 'llego')}>Llegó</Button>
+                                    <Button size="xs" loading={guardando === f.id} onClick={() => setRecib(f.id)}>Llegó</Button>
                                     {f.estado === 'por_llegar' && (
                                         <Button size="xs" variant="secondary" disabled={guardando === f.id} onClick={() => marcar(f, 'reclamar')}>Pedir nota de crédito</Button>
                                     )}
                                 </div>
                             )}
-                            {puedeEditar && f.estado === 'llego' && (
+                            {puedeEditar && f.estado === 'llego' && !f.recibido?.some(x => x.cambio) && (
                                 <Button size="xs" variant="ghost" disabled={guardando === f.id} onClick={() => marcar(f, 'por_llegar')}>Deshacer</Button>
                             )}
                         </div>
-                        {tieneNota ? (
+                        {puedeEditar && esperando && recibiendo === f.id ? (
+                            <RecibirPendiente fila={f} guardando={guardando === f.id} onCancelar={() => setRecib(null)}
+                                onRecibir={async (filas) => { await accion(f, () => recibirPorLlegar(f.id, filas)); setRecib(null); }} />
+                        ) : tieneNota ? (
                             <div className="mt-2 flex items-center gap-2 flex-wrap">
                                 <p className="text-micro text-content">
                                     Nota de crédito{f.nota_papel ? ' en papel' : ''}{' '}

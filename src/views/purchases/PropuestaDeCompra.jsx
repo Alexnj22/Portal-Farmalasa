@@ -27,12 +27,12 @@ import {
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
-    textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion,
+    textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { ORIGEN, OTRA, ESTADO_CARGA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
-import { Llegaron, BuscadorProducto, LotesDelRenglon } from './CargarCompraPiezas';
+import { Llegaron, BuscadorProducto, LotesDelRenglon, VencesDeLoRecibido } from './CargarCompraPiezas';
 import PartirRenglon from './PartirRenglon';
 import NotaDeDescuento from './NotaDeDescuento';
 import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
@@ -428,6 +428,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
 
     const bonificacion = bonificacionDeCarga(uso === 'venta' ? p?.bonificacion_sugerida : null, bonif);
+    const recibidasBonif = unidadesRecibidas(p?.bonificacion_sugerida, bonif);
     const ponerBonif = (campo, v) => { setBonif(b => ({ ...b, [campo]: v })); setRes(null); };
     // Lo que se revisa y lo que se manda es esta MISMA firma.
     const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: bonificacion.carga });
@@ -784,12 +785,15 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                 value={bonif.recibidas} disabled={!puedeEditar || yaMandada}
                                                 onChange={e => ponerBonif('recibidas', e.target.value.replace(/[^\d]/g, ''))} />
                                         )}
-                                        <CampoMesAnio compact label="Vence" value={bonif.vence} onChange={v => ponerBonif('vence', v)} />
+                                        {recibidasBonif > 0 && (
+                                            <VencesDeLoRecibido unidades={recibidasBonif} valor={bonif} puedeEditar={puedeEditar && !yaMandada}
+                                                onCambiar={v => { setBonif(v); setRes(null); }} />
+                                        )}
                                     </div>
                                 )}
                                 {bonificacion.falta && <span className="font-bold text-warning-text">{bonificacion.falta}</span>}
                                 {bonificacion.carga?.llegaron != null && (
-                                    <span>Quedan por llegar <b>{bonificacion.carga.unidades - bonificacion.carga.llegaron}</b> unidades.</span>
+                                    <span>Quedan por llegar <b>{bonificacion.carga.unidades - bonificacion.carga.llegaron}</b> unidades. Su vencimiento lo pones cuando lleguen.</span>
                                 )}
                             </div>
                         </Notice>

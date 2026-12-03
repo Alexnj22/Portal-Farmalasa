@@ -8,14 +8,14 @@ import { useFocusEffect } from 'expo-router';
 import {
   adjuntarNotaAFaltante, adjuntarNotaDeCredito, adjuntarNotaEnPapel, adjuntarNotaEnPapelAFaltante, comprobarSalidaErroneo,
   comprobarSalidaFaltante, darSalidaErroneo, darSalidaFaltante, deshacerErroneo, erroneoYaEnVencidos, fetchErroneos,
-  fetchPorLlegar, fetchRegistroDeCompras, marcarPorLlegar,
+  fetchPorLlegar, fetchRegistroDeCompras, marcarPorLlegar, recibirPorLlegar,
 } from '@nucleo/data/cargarCompra';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
-import { lotesDelRegistro, lotesDelRegistroParaCsv } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido } from '@nucleo/utils/cargaDeCompra';
 import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -26,7 +26,7 @@ import { Pildora } from '../avisos/Piezas';
 import { compartirCsv } from '../fiscal/csv';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo, trabajando, cerrarProgreso } from '../Progreso';
-import { Accion, Cuenta, Rotulo, colorDe } from './carga';
+import { Accion, Cuenta, Rotulo, VencesDeLoRecibido, colorDe } from './carga';
 
 const POR_PAGINA = 40;
 const DIAS_PARA_RECLAMAR = 15;
@@ -228,6 +228,29 @@ export function PestanaErroneos({ puedeEditar, pausada }) {
 }
 
 /* ─── Por llegar ─────────────────────────────────────────────────────────── */
+/** «Llegó»: cuántas y con qué vencimiento. Si llega una parte, el resto sigue por llegar. */
+function RecibirPendiente({ fila, ocupado, onCancelar, onRecibir }) {
+  const faltan = Number(fila.faltan);
+  const [n, setN] = useState(String(faltan));
+  const [v, setV] = useState({ vence: '', otros: [] });
+  const llegan = Number(n) || 0;
+  const mal = !llegan || llegan > faltan ? `Escribe cuántas llegaron, hasta ${faltan}.` : null;
+  const r = fila.pide_vence ? vencesDeLoRecibido(llegan, v) : { falta: null, filas: [{ unidades: llegan }] };
+  const falta = mal ?? r.falta;
+  return (
+    <View style={{ gap: 8 }}>
+      <Rotulo>Llegaron</Rotulo>
+      <Campo multiline={false} keyboardType="number-pad" value={n} onChangeText={(t) => setN(t.replace(/[^\d]/g, ''))} />
+      {fila.pide_vence ? <VencesDeLoRecibido unidades={llegan} valor={v} onCambiar={setV} /> : null}
+      {falta ? <Linea>{falta}</Linea> : llegan < faltan ? <Linea>{`Quedan ${faltan - llegan} por llegar.`}</Linea> : null}
+      <View style={{ flexDirection: 'row', gap: 16 }}>
+        <Accion texto="Confirmar" color={MARCA.verde} ocupado={ocupado} deshabilitado={!!falta} onPress={() => onRecibir(r.filas)} />
+        <Accion texto="Cancelar" color={colorSistema.texto2} deshabilitado={ocupado} onPress={onCancelar} />
+      </View>
+    </View>
+  );
+}
+
 export function PestanaPorLlegar({ puedeEditar, pausada, busca }) {
   const [filas, setFilas] = useState(null);
   const [error, setError] = useState('');
@@ -248,6 +271,7 @@ export function PestanaPorLlegar({ puedeEditar, pausada, busca }) {
     cargar();
   };
   const marcar = (f, estado) => accion(f, () => marcarPorLlegar(f.id, estado));
+  const [recibiendo, setRecib] = useState(null); // id que se está recibiendo
   const darSalida = (f) => Alert.alert('Dar salida', `Se registra la nota de crédito ${f.nota_numero} en el libro de compras y se descargan ${Number(f.faltan)} unidades de «${f.producto ?? f.descripcion_proveedor}» de Bodega. No se puede deshacer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Dar salida', onPress: async () => {
@@ -292,13 +316,16 @@ export function PestanaPorLlegar({ puedeEditar, pausada, busca }) {
                 <Linea>{`${shortEmployeeName(f.cambiado_por_nombre ?? '')} · ${fechaNumerica(String(f.cambiado_at).slice(0, 10))}`}</Linea>
               </View>
             ) : null}
-            {puedeEditar && esperando ? (
+            {puedeEditar && esperando && recibiendo === f.id ? (
+              <RecibirPendiente fila={f} ocupado={ocupado} onCancelar={() => setRecib(null)}
+                onRecibir={async (filas) => { await accion(f, () => recibirPorLlegar(f.id, filas)); setRecib(null); }} />
+            ) : puedeEditar && esperando ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-                <Accion texto="Llegó" color={MARCA.verde} ocupado={ocupado} onPress={() => marcar(f, 'llego')} />
+                <Accion texto="Llegó" color={MARCA.verde} ocupado={ocupado} deshabilitado={pausada} onPress={() => setRecib(f.id)} />
                 {f.estado === 'por_llegar' ? <Accion texto="Pedir nota de crédito" deshabilitado={ocupado} onPress={() => marcar(f, 'reclamar')} /> : null}
               </View>
             ) : null}
-            {puedeEditar && f.estado === 'llego' ? <Accion texto="Deshacer" color={colorSistema.texto2} deshabilitado={ocupado} onPress={() => marcar(f, 'por_llegar')} /> : null}
+            {puedeEditar && f.estado === 'llego' && !f.recibido?.some((x) => x.cambio) ? <Accion texto="Deshacer" color={colorSistema.texto2} deshabilitado={ocupado} onPress={() => marcar(f, 'por_llegar')} /> : null}
             {(f.nota_credito_document_id || f.nota_papel_id) ? (
               <View style={{ gap: 2 }}>
                 <NotaAdjunta f={f} />

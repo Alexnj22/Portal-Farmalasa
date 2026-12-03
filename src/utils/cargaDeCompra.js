@@ -58,7 +58,7 @@ export const conBorrador = (inicial, guardado) => {
 // trae `bonificacion_sugerida` cuando falta, y quien recibe responde:
 // `completa`, `pendiente` (cuántas recibió), `ninguna` (toda por llegar) o `no`
 // (este pedido no la da: no entra nada).
-export const BONIF_VACIA = { estado: '', total: null, recibidas: '', vence: '' };
+export const BONIF_VACIA = { estado: '', total: null, recibidas: '', vence: '', otros: [] };
 export const BONIF_OPCIONES = [
     { value: 'completa', label: 'Llegó completa' },
     { value: 'pendiente', label: 'Llegó una parte' },
@@ -67,6 +67,28 @@ export const BONIF_OPCIONES = [
 ];
 export const totalDeBonificacion = (s, b) => b?.total ?? String((s?.trae ?? 0) + (s?.falta ?? 0));
 const entero = (v) => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
+/** De lo que la factura no trae, cuántas se recibieron: las que llevan vencimiento. */
+export function unidadesRecibidas(s, b) {
+    if (b?.estado !== 'completa' && b?.estado !== 'pendiente') return 0;
+    const n = entero(b.estado === 'completa' ? totalDeBonificacion(s, b) : b.recibidas);
+    return Math.max((n ?? 0) - (Number(s?.trae) || 0), 0);
+}
+
+/**
+ * Lo recibido, en uno o varios vencimientos. El primero (`vence`) se queda con el
+ * resto de las unidades, así siempre cuadra con lo que llegó.
+ */
+export function vencesDeLoRecibido(unidades, { vence, otros = [] } = {}) {
+    const mal = (falta) => ({ falta, filas: [], resto: null });
+    if (!(unidades > 0)) return { falta: null, filas: [], resto: 0 };
+    const us = otros.map(o => entero(o.unidades));
+    if (us.some(x => !x)) return mal('Escribe las unidades de cada vencimiento.');
+    const resto = unidades - us.reduce((a, x) => a + x, 0);
+    if (resto <= 0) return mal(`Los otros vencimientos suman ${unidades - resto} y llegaron ${unidades}.`);
+    const filas = [{ unidades: resto, vence }, ...otros.map((o, k) => ({ unidades: us[k], vence: o.vence }))];
+    if (filas.some(x => !/^\d{4}-\d{2}$/.test(x.vence ?? ''))) return { falta: 'Escribe cuándo vence lo que llegó.', filas: [], resto };
+    return { falta: null, filas, resto };
+}
 
 /** `falta`: qué responder antes de cargar. `carga`: lo que viaja (null = nada que agregar). */
 export function bonificacionDeCarga(s, b) {
@@ -84,10 +106,12 @@ export function bonificacionDeCarga(s, b) {
         llegaron = r - trae;
     }
     if (total === trae) return nada;
-    if (!/^\d{4}-\d{2}$/.test(b.vence ?? '')) return { falta: 'Escribe cuándo vence la bonificación.', carga: null };
+    // Lo que no ha llegado toma un vencimiento automático; el bueno se pone al recibirlo.
+    const v = vencesDeLoRecibido(llegaron ?? total - trae, b);
+    if (v.falta) return { falta: v.falta, carga: null };
     return { falta: null, carga: {
         product_id: Number(s.product_id), unidades: total - trae, llegaron,
-        codigo_proveedor: s.codigo_proveedor ?? null, descripcion: s.descripcion ?? s.producto ?? '', vence: b.vence,
+        codigo_proveedor: s.codigo_proveedor ?? null, descripcion: s.descripcion ?? s.producto ?? '', recibidos: v.filas,
     } };
 }
 export const textoDeBonificacion = (s) =>

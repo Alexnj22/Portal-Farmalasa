@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.0 — Compras: lo que está por llegar se recibe con su vencimiento
+
+- **Lo que no ha llegado no pide vencimiento** (usuario, 2026-12-03). Entra con
+  uno automático: el más próximo que ese producto ya tiene en Bodega.
+- **«Llegó» pregunta cuántas y con qué vencimiento**, uno para todo o varios, y
+  lo cambia en la existencia de Bodega. Si llega una parte, el resto sigue en
+  «Por llegar». Si no se puede cambiar, queda la nota para hacerlo a mano.
+- Al cargar, lo recibido de la bonificación también puede llevar varios
+  vencimientos.
+
 ## v2.1623.1 — Compras: el costo no se muestra sin contar la bonificación
 
 - **El costo subía 9 % sin ser cierto** (usuario, 2026-12-03). La revisión que

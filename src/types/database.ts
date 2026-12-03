@@ -8130,6 +8130,7 @@ export type Database = {
           nota: string | null
           nota_credito_document_id: number | null
           nota_papel_id: number | null
+          recibido: NonNullable<Json>
           registro_id: number
           salida: Json | null
           updated_at: string | null
@@ -8146,6 +8147,7 @@ export type Database = {
           nota?: string | null
           nota_credito_document_id?: number | null
           nota_papel_id?: number | null
+          recibido?: NonNullable<Json>
           registro_id: number
           salida?: Json | null
           updated_at?: string | null
@@ -8161,6 +8163,7 @@ export type Database = {
           nota?: string | null
           nota_credito_document_id?: number | null
           nota_papel_id?: number | null
+          recibido?: NonNullable<Json>
           registro_id?: number
           salida?: Json | null
           updated_at?: string | null

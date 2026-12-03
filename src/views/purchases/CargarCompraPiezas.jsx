@@ -11,7 +11,7 @@ import SegmentedControl from '../../components/common/SegmentedControl';
 import AvisoParecidos from '../../components/common/AvisoParecidos';
 import { buscarProductos } from '@nucleo/data/cargarCompra';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
-import { cambiarOtroLote, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes } from '@nucleo/utils/cargaDeCompra';
+import { cambiarOtroLote, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeLoRecibido } from '@nucleo/utils/cargaDeCompra';
 
 /**
  * ¿Llegó todo lo facturado? Lo normal es que sí, así que es un interruptor y
@@ -119,6 +119,35 @@ export function LotesDelRenglon({ r, aj, puedeEditar, onCambiar }) {
                 </div>
             ))}
             {problema && <Notice variant="danger">{problema}</Notice>}
+        </div>
+    );
+}
+
+/** El vencimiento de lo que llegó: uno para todo, o varios con sus unidades. */
+export function VencesDeLoRecibido({ unidades, valor, puedeEditar = true, onCambiar }) {
+    const otros = valor.otros ?? [];
+    const { resto } = vencesDeLoRecibido(unidades, valor);
+    const poner = (k, cambio) => onCambiar({ ...valor, otros: otros.map((o, j) => (j === k ? { ...o, ...cambio } : o)) });
+    return (
+        <div className="flex flex-wrap items-end gap-3" data-campo="vences">
+            <CampoMesAnio compact label={otros.length && resto > 0 ? `Vence (${resto})` : 'Vence'} value={valor.vence ?? ''}
+                onChange={v => onCambiar({ ...valor, vence: v })} />
+            {otros.map((o, k) => (
+                <div key={k} className="flex items-end gap-2">
+                    <PortalInput compact labelDenso label="Unidades" inputMode="numeric" readOnly={!puedeEditar} value={o.unidades}
+                        onChange={e => poner(k, { unidades: e.target.value.replace(/[^\d]/g, '') })} />
+                    <CampoMesAnio compact label="Vence" value={o.vence} onChange={v => poner(k, { vence: v })} />
+                    {puedeEditar && (
+                        <Button size="xs" variant="ghost" icon={X} aria-label="Quitar este vencimiento"
+                            onClick={() => onCambiar({ ...valor, otros: otros.filter((_, j) => j !== k) })} />
+                    )}
+                </div>
+            ))}
+            {puedeEditar && otros.length < 5 && (
+                <Button size="xs" variant="ghost" onClick={() => onCambiar({ ...valor, otros: [...otros, { unidades: '', vence: '' }] })}>
+                    Otro vencimiento
+                </Button>
+            )}
         </div>
     );
 }

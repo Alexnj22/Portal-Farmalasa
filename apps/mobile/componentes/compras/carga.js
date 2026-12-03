@@ -10,6 +10,7 @@ import { venceNormal } from '@nucleo/utils/cobroDeAplicacion';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { cambiarPausaDeCompras } from '@nucleo/data/cargarCompra';
+import { vencesDeLoRecibido } from '@nucleo/utils/cargaDeCompra';
 import { Presionable as Pressable } from '../Tocable';
 import ConAurora from '../ConAurora';
 import EncabezadoDeHoja from '../EncabezadoDeHoja';
@@ -132,6 +133,27 @@ export function CampoVence({ valor, onCambiar, editable = true }) {
         const v = venceNormal(limpio);
         onCambiar(/^\d{4}-\d{2}$/.test(v) ? v : limpio);
       }} />
+  );
+}
+
+/** El vencimiento de lo que llegó: uno para todo, o varios con sus unidades. */
+export function VencesDeLoRecibido({ unidades, valor, editable = true, onCambiar }) {
+  const otros = valor.otros ?? [];
+  const { resto } = vencesDeLoRecibido(unidades, valor);
+  const poner = (k, cambio) => onCambiar({ ...valor, otros: otros.map((o, j) => (j === k ? { ...o, ...cambio } : o)) });
+  return (
+    <View style={{ gap: 8 }}>
+      <Rotulo>{otros.length && resto > 0 ? `Vence (${resto})` : 'Vence'}</Rotulo>
+      <CampoVence editable={editable} valor={valor.vence ?? ''} onCambiar={(v) => onCambiar({ ...valor, vence: v })} />
+      {otros.map((o, k) => (
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View style={{ flex: 1, gap: 4 }}><Rotulo>Unidades</Rotulo><Campo multiline={false} keyboardType="number-pad" editable={editable} value={o.unidades} onChangeText={(v) => poner(k, { unidades: v.replace(/[^\d]/g, '') })} /></View>
+          <View style={{ flex: 1, gap: 4 }}><Rotulo>Vence</Rotulo><CampoVence editable={editable} valor={o.vence} onCambiar={(v) => poner(k, { vence: v })} /></View>
+          {editable ? <Accion texto="Quitar" color={colorSistema.texto2} onPress={() => onCambiar({ ...valor, otros: otros.filter((_, j) => j !== k) })} /> : null}
+        </View>
+      ))}
+      {editable && otros.length < 5 ? <Accion texto="Otro vencimiento" onPress={() => onCambiar({ ...valor, otros: [...otros, { unidades: '', vence: '' }] })} /> : null}
+    </View>
   );
 }
 

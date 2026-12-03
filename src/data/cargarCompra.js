@@ -587,6 +587,21 @@ export async function marcarPorLlegar(id, estado, nota = null) {
     return { error: error ? (error.message === 'FORBIDDEN' ? 'No tienes permiso.' : error.message) : null };
 }
 
+/**
+ * Llegó lo que estaba por llegar, todo o una parte. `recibidos`: [{unidades, vence}].
+ * Cambia el vencimiento en Bodega; `aviso` dice si no se pudo.
+ */
+export async function recibirPorLlegar(id, recibidos) {
+    const { data, error } = await supabase.functions.invoke('cargar-compra-erp', { body: { accion: 'por_llegar_recibir', id, recibidos } });
+    let msg = null;
+    if (error) {
+        msg = error.message;
+        try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* sin cuerpo */ }
+    } else if (data?.error) msg = data.error;
+    anotar('COMPRA_POR_LLEGAR_RECIBIDO', String(id), { recibidos, quedan: data?.quedan ?? null, error: msg });
+    return { error: msg ?? data?.aviso ?? null };
+}
+
 /* ── Faltante con nota de crédito (2026-11-04) ───────────────────────────────
  * La nota se adjunta como en los erróneos; «Dar salida» la registra en el libro
  * de compras y descarga lo que faltó del estante de Bodega. */

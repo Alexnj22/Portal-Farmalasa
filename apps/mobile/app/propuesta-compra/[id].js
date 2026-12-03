@@ -23,7 +23,7 @@ import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
   productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
-  BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion,
+  BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -36,7 +36,7 @@ import Indicador from '../../componentes/Indicador';
 import { Pildora } from '../../componentes/avisos/Piezas';
 import { MARCA } from '../../componentes/inicio/marca';
 import { avisar, fallo, listo, trabajando, cerrarProgreso } from '../../componentes/Progreso';
-import { Accion, CampoVence, PausaDeCompras, Rotulo, avisarSacada, colorDe, estadoDeCarga, fmtFecha } from '../../componentes/compras/carga';
+import { Accion, VencesDeLoRecibido, PausaDeCompras, Rotulo, avisarSacada, colorDe, estadoDeCarga, fmtFecha } from '../../componentes/compras/carga';
 import RenglonDeCarga from '../../componentes/compras/RenglonDeCarga';
 import PedirFechas from '../../componentes/compras/PedirFechas';
 import NuevoProducto from '../../componentes/compras/NuevoProducto';
@@ -228,6 +228,7 @@ export default function PropuestaDeCompra() {
   const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
   const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
   const bonificacion = bonificacionDeCarga(uso === 'venta' ? p?.bonificacion_sugerida : null, bonif);
+  const recibidasBonif = unidadesRecibidas(p?.bonificacion_sugerida, bonif);
   const ponerBonif = (campo, v) => { setBonif((b) => ({ ...b, [campo]: v })); setRes(null); };
   const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: bonificacion.carga });
 
@@ -423,12 +424,14 @@ export default function PropuestaDeCompra() {
                             onChangeText={(v) => ponerBonif('recibidas', v.replace(/[^\d]/g, ''))} />
                         </>
                       ) : null}
-                      <Rotulo>Vence</Rotulo>
-                      <CampoVence editable={puedeEditar && !yaMandada} valor={bonif.vence} onCambiar={(v) => ponerBonif('vence', v)} />
+                      {recibidasBonif > 0 ? (
+                        <VencesDeLoRecibido unidades={recibidasBonif} valor={bonif} editable={puedeEditar && !yaMandada}
+                          onCambiar={(v) => { setBonif(v); setRes(null); }} />
+                      ) : null}
                     </>
                   ) : null}
                   {bonificacion.falta ? <Aviso tono="cuidado" texto={bonificacion.falta} /> : null}
-                  {bonificacion.carga?.llegaron != null ? <Aviso texto={`Quedan por llegar ${bonificacion.carga.unidades - bonificacion.carga.llegaron} unidades.`} /> : null}
+                  {bonificacion.carga?.llegaron != null ? <Aviso texto={`Quedan por llegar ${bonificacion.carga.unidades - bonificacion.carga.llegaron} unidades. Su vencimiento lo pones cuando lleguen.`} /> : null}
                 </Seccion>
               ) : null}
               {uso === 'consumo' ? <Aviso texto="Se registra en el libro de compras como gasto. No suma existencias y cada producto entra con su descripción. No se reparte a las sucursales." /> : null}

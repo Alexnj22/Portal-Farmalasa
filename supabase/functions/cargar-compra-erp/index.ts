@@ -22,6 +22,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
 import { BASE, login, pedir } from "../_shared/erp-dte.ts";
 import { descartarUnaLinea } from "../_shared/erp-descarte.ts";
+import { corregirVenceSinLote, validarVenceEscrito } from "../_shared/erp-corregir-vence.ts";
+import { bodegaEnPausa } from "../_shared/bodega-en-pausa.ts";
 import { dteDeManual, validarManual } from "../_shared/compraManual.ts";
 
 // Global del runtime de Supabase: termina un trabajo después de responder.
@@ -31,7 +33,7 @@ import {
   sesionEn, existenciasDeUbicacion, estadoDeRecepcion, traerFila, resolverPresentacion, pendientesDeOrigen, pendientesDeOrigenONulo, contenidoDeTraslado, norm, identificarTrasladoNuevo, armarConcepto, hoySV,
   TRASLADO, RECIBIR, VER, buscarTrasladoHuerfano, direccionesPorSucursal,
 } from "../_shared/erp-traslado.ts";
-import {
+import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
   lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, repartirRegalos, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
@@ -2323,7 +2325,7 @@ async function faltanteDeBodega(admin: any, id: number) {
   if (eF) throw eF;
   if (!f) return null;
   const { data: g, error: eG } = await admin.from("compra_registro")
-    .select("erp_product_id, producto, descripcion_proveedor, lote, erp_compra_id, document_id, manual_id, proveedor_nombre, numero_documento")
+    .select("erp_product_id, producto, descripcion_proveedor, lote, vence, erp_compra_id, document_id, manual_id, proveedor_nombre, numero_documento")
     .eq("id", f.registro_id).maybeSingle();
   if (eG) throw eG;
   return g ? { f, g } : null;
@@ -2429,6 +2431,108 @@ async function comprobarFaltante(admin: any, id: number, quien: string) {
   if (!estante) return { error: "No se conoce el estante de Bodega." };
   const cookie = await sesionEn(ERP_BODEGA, login);
   return await comprobarSalidaDeFaltante(admin, cookie, id, Number(x.g.erp_product_id), Number(x.f.faltan), estante, antes, quien);
+}
+
+/**
+ * Con qué vencimiento entra lo que todavía no llega: el más próximo que ese
+ * producto ya tiene en Bodega (así no abre una fecha nueva y al recibirlo se
+ * puede corregir), o el de su última compra, o un año. Nunca uno por vencer.
+ */
+async function venceProvisional(admin: any, producto: number): Promise<string> {
+  const desde = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+  const { data: inv, error: eI } = await admin.from("inventory").select("fecha_vencimiento")
+    .eq("erp_sucursal_id", ERP_BODEGA).eq("erp_product_id", producto).eq("is_vencidos", false)
+    .gt("cantidad", 0).gte("fecha_vencimiento", desde).order("fecha_vencimiento").limit(1);
+  if (eI) throw eI;
+  if (inv?.[0]) return String(inv[0].fecha_vencimiento);
+  const { data: reg, error: eR } = await admin.from("compra_registro").select("vence")
+    .eq("erp_product_id", producto).gte("vence", desde).order("cargado_at", { ascending: false }).limit(1);
+  if (eR) throw eR;
+  return String(reg?.[0]?.vence ?? new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10));
+}
+
+/**
+ * Llegó (todo o una parte de) lo que estaba «por llegar» (2026-12-03). Las
+ * unidades ya están en Bodega desde la carga, con un vencimiento automático:
+ * acá se cambia por el de la caja. Primero se anota lo recibido —así un segundo
+ * toque no lo repite— y después se corrige la fecha; si no se puede, queda la
+ * nota para hacerlo a mano.
+ */
+async function recibirPorLlegar(admin: any, id: number, recibidos: unknown, quien: { id: string; name?: string }) {
+  const x = Number.isFinite(id) ? await faltanteDeBodega(admin, id) : null;
+  if (!x) return { error: "Ese pendiente no existe." };
+  const { f, g } = x;
+  if (!["por_llegar", "reclamar"].includes(f.estado)) return { error: "Ese pendiente ya no está por llegar." };
+  const { data: prod, error: eP } = await admin.from("products").select("perecedero, regulado").eq("id", g.erp_product_id).maybeSingle();
+  if (eP) throw eP;
+  // El de un producto con lote viene con su lote en la factura: acá no se cambia.
+  const pideVence = prod?.perecedero === true && prod?.regulado === false;
+  const filas: { unidades: number; vence: string | null }[] = [];
+  for (const r of Array.isArray(recibidos) ? recibidos.slice(0, 6) : []) {
+    const u = Number(r?.unidades);
+    if (!Number.isInteger(u) || u <= 0) return { error: "Las unidades tienen que ser un número entero." };
+    if (!pideVence) { filas.push({ unidades: u, vence: null }); continue; }
+    const v = validarVenceEscrito(`${String(r?.vence ?? "").slice(0, 7)}-01`);
+    if (!v.ok) return { error: v.error };
+    const igual = filas.find((z) => z.vence === v.vence);
+    if (igual) igual.unidades += u; else filas.push({ unidades: u, vence: v.vence });
+  }
+  const faltan = Number(f.faltan), llegan = filas.reduce((a, r) => a + r.unidades, 0);
+  if (llegan <= 0) return { error: "Escribe cuántas llegaron." };
+  if (llegan > faltan) return { error: `Faltaban ${faltan} y escribiste ${llegan}.` };
+
+  const provisional = g.vence ? String(g.vence).slice(0, 10) : null;
+  // De la fecha más lejana a la más próxima: el sistema descuenta primero la más próxima.
+  const cambios = filas.filter((r) => r.vence && r.vence !== provisional).sort((a, b) => b.vence!.localeCompare(a.vence!));
+  const estante = cambios.length ? await ubicacionDeBodega(admin, false) : null;
+  if (cambios.length) {
+    if (!estante) return { error: "No se conoce el estante de Bodega." };
+    const enPausa = await bodegaEnPausa(admin, [ERP_BODEGA]);
+    if (enPausa) return { error: enPausa };
+    const { data: conteo, error: eC } = await admin.rpc("sucursal_en_conteo", { p_branch_id: BODEGA_BRANCH_ID });
+    if (eC) throw eC;
+    if (conteo?.en_conteo || (Array.isArray(conteo?.productos) && conteo.productos.map(Number).includes(Number(g.erp_product_id)))) {
+      return { error: "Ese producto se está contando en Bodega: recíbelo cuando se cierre el conteo." };
+    }
+  }
+
+  const t = new Date().toISOString(), quedan = faltan - llegan;
+  const estado = quedan > 0 ? f.estado : "llego";
+  const { data: tomada, error: eT } = await admin.from("compra_por_llegar").update({
+    estado, faltan: quedan > 0 ? quedan : faltan, cambiado_por: quien.id, cambiado_at: t, updated_at: t,
+    recibido: [...(Array.isArray(f.recibido) ? f.recibido : []),
+      ...filas.map((r) => ({ ...r, cambio: cambios.includes(r), por: quien.id, at: t }))],
+    nota: cambios.length ? "Falta confirmar el cambio de vencimiento en Bodega." : null,
+  }).eq("id", id).eq("estado", f.estado).eq("faltan", f.faltan).select("id");
+  if (eT) throw eT;
+  if (!tomada?.length) return { error: "Otra persona lo acaba de cambiar. Vuelve a abrirlo." };
+
+  const fallas: string[] = [];
+  for (const c of cambios) {
+    try {
+      const r = await corregirVenceSinLote({
+        cookie: await sesionEn(ERP_BODEGA, login), erpSucursal: ERP_BODEGA, erpUbicacion: estante!,
+        erpProductId: Number(g.erp_product_id), descripcion: String(g.producto ?? ""),
+        venceViejo: provisional, unidades: c.unidades, venceNuevo: c.vence!,
+        referencia: `LLEGO PENDIENTE COMPRA ${g.erp_compra_id ?? ""} - ${quien.name ?? ""}`,
+      });
+      if (!r.ok) {
+        if (r.descuadre) console.error(`[cargar-compra-erp] DESCUADRE por llegar ${id}: ${r.descuadre}`);
+        fallas.push(`${c.unidades} unidades con vencimiento ${c.vence!.slice(5, 7)}/${c.vence!.slice(0, 4)}: ${r.error}${r.descuadre ? ` ${r.descuadre}` : ""}`);
+      }
+    } catch (e) {
+      fallas.push(`${c.unidades} unidades: se cortó al cambiar el vencimiento (${(e as Error)?.message ?? e}). Revisa la existencia.`);
+    }
+  }
+  const nota = fallas.length ? `El vencimiento no se cambió en Bodega. ${fallas.join(" ")}` : null;
+  if (cambios.length) {
+    const { error } = await admin.from("compra_por_llegar").update({ nota }).eq("id", id);
+    if (error) console.error("[cargar-compra-erp] nota del pendiente", id, error.message);
+  }
+  const { error: eL } = await admin.from("compra_por_llegar_log").insert({ por_llegar_id: id, estado, por: quien.id,
+    nota: `llegaron ${llegan} de ${faltan}${nota ? `. ${nota}` : ""}` });
+  if (eL) console.error("[cargar-compra-erp] historial del pendiente", id, eL.message);
+  return { ok: true, quedan, aviso: nota };
 }
 
 async function productoNuevo(admin: any, body: any, creaQuien: string | null = null) {
@@ -2616,7 +2720,7 @@ Deno.serve(async (req: Request) => {
   // no el de cargar compras, así que va antes de ese freno.
   const cuerpo = await req.clone().json().catch(() => ({}));
   const escribe = cuerpo?.enviar === true || cuerpo?.accion === "reparto_recibir" || cuerpo?.accion === "reparto_reintentar"
-    || cuerpo?.accion === "erroneo_salida" || cuerpo?.accion === "erroneo_deshacer" || cuerpo?.accion === "faltante_salida" || cuerpo?.accion === "estante_a_vencidos" || cuerpo?.accion === "vencidos_a_estante" || (cuerpo?.accion === "producto_nuevo" && cuerpo?.crear === true);
+    || cuerpo?.accion === "erroneo_salida" || cuerpo?.accion === "erroneo_deshacer" || cuerpo?.accion === "faltante_salida" || cuerpo?.accion === "por_llegar_recibir" || cuerpo?.accion === "estante_a_vencidos" || cuerpo?.accion === "vencidos_a_estante" || (cuerpo?.accion === "producto_nuevo" && cuerpo?.crear === true);
   if (escribe) {
     const p = await pausa(admin);
     if (p) return responder({ error: p, pausada: true }, 409);
@@ -2671,6 +2775,7 @@ Deno.serve(async (req: Request) => {
       return responder(r, "error" in r ? 409 : 200);
     }
     if (body?.accion === "erroneo_comprobar") return responder(await comprobarErroneo(admin, Number(body?.id)));
+    if (body?.accion === "por_llegar_recibir") return responder(await recibirPorLlegar(admin, Number(body?.id), body?.recibidos, quien));
     if (body?.accion === "faltante_salida") return responder(await darSalidaFaltante(admin, Number(body?.id), quien.id));
     if (body?.accion === "faltante_comprobar") return responder(await comprobarFaltante(admin, Number(body?.id), quien.id));
     if (body?.accion === "erroneo_ya_en_vencidos") return responder(await erroneoYaEnVencidos(admin, Number(body?.id)));
@@ -2822,9 +2927,14 @@ Deno.serve(async (req: Request) => {
           cantidad: n, precioUni: 0, montoDescu: 0, ventaGravada: 0, ventaExenta: 0, ventaNoSuj: 0,
           _origen: -1, _bonifFaltante: true,
         });
+        // `recibidos`: [{unidades, vence}]. Una pantalla vieja manda un solo `vence`.
+        const filas = Array.isArray(bf.recibidos) ? bf.recibidos : bf.vence ? [{ unidades: recibidas ?? n, vence: bf.vence }] : [];
+        const v = vencesDeBonificacion(n, recibidas, filas,
+          recibidas === 0 ? (bf.vence ? String(bf.vence) : await venceProvisional(admin, pid)) : null);
+        if (v.problema) problemas.push({ renglon: null, texto: v.problema });
         decisiones[String(idx)] = {
           product_id: pid, factor: 1, ...(recibidas === null ? {} : { llegaron: String(recibidas) }),
-          ...(bf.lote ? { lote: String(bf.lote) } : {}), ...(bf.vence ? { vence: String(bf.vence) } : {}),
+          ...(bf.lote ? { lote: String(bf.lote) } : {}), ...(v.vence ? { vence: v.vence } : {}), ...(v.lotes ? { lotes: v.lotes } : {}),
         } as any;
       }
     }
@@ -2991,7 +3101,7 @@ Deno.serve(async (req: Request) => {
       // El renglón de la bonificación no está en la factura: sus avisos van sin
       // número. Y lleva vencimiento: sin él el sistema rechaza la compra entera.
       problemas.push(...((it as any)?._bonifFaltante ? res.problemas.map((x) => ({ ...x, renglon: null })) : res.problemas));
-      if ((it as any)?._bonifFaltante && res.linea?.vence === "") {
+      if ((it as any)?._bonifFaltante && res.linea?.vence === "" && !problemas.some((x) => /bonificaci/.test(x.texto))) {
         problemas.push({ renglon: null, texto: "Escribe cuándo vence la bonificación." });
       }
       // El bonificado lo cobra el renglón y lo devuelve el pie: entra en $0 y

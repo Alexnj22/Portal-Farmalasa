@@ -2985,7 +2985,12 @@ Deno.serve(async (req: Request) => {
         };
       }
       const res = lineaDelSobre(i, r, dec);
-      problemas.push(...res.problemas);
+      // El renglón de la bonificación no está en la factura: sus avisos van sin
+      // número. Y lleva vencimiento: sin él el sistema rechaza la compra entera.
+      problemas.push(...((it as any)?._bonifFaltante ? res.problemas.map((x) => ({ ...x, renglon: null })) : res.problemas));
+      if ((it as any)?._bonifFaltante && res.linea?.vence === "") {
+        problemas.push({ renglon: null, texto: "Escribe cuándo vence la bonificación por llegar." });
+      }
       // El bonificado lo cobra el renglón y lo devuelve el pie: entra en $0 y
       // `repartirBonificados` le da el costo de su producto.
       if (bonifPie && res.linea && res.linea.bandera === "PRODUCTO") { res.linea.compra = "0.0000"; res.linea.compra_fin = "0.0000"; }

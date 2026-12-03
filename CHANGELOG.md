@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1622.1 — Compras: el lote sólo se pide en regulados y la bonificación lleva vencimiento
+
+- **La bonificación por llegar lleva su vencimiento** (usuario, 2026-12-03). La
+  compra de Steiner de $2,421.21 se rechazó (carga 739): el renglón agregado en
+  v2.1622.0 iba sin fecha, y el sistema la exige en un perecedero. Ahora se
+  escribe en el mismo aviso, y la revisión la pide antes de mandar.
+- **Cuánto falta de bonificación.** Steiner da 108 por cada 100 fardos (1,200
+  unidades). `bonificacionEsperada` saca la regla de las compras cargadas. El
+  aviso sale también cuando la factura trae menos de lo que toca.
+- **El lote sólo se pide en un producto regulado.** La pantalla lo contaba como
+  faltante en todos; Electrolit no lo lleva. Queda como «Lote (opcional)».
+
 ## v2.1622.0 — Compras: la bonificación que no vino en la factura entra por llegar
 
 - **«¿Cuánto es bonificado?»** (usuario, 2026-12-02). Steiner bonifica 108

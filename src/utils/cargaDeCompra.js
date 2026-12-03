@@ -57,15 +57,25 @@ export const conBorrador = (inicial, guardado) => {
 // trae `bonificacion_sugerida` cuando el proveedor ya bonificó antes y esta
 // factura no trae regalo; la persona escribe cuántas unidades. Vacío o 0 =
 // no hay. Entra con la compra y queda «por llegar» (cargar-compra-erp).
-export const bonificacionDeCarga = (sugerida, unidades) => {
+export const bonificacionDeCarga = (sugerida, unidades, vence = '') => {
     const n = Number(unidades);
     if (!sugerida?.product_id || !Number.isInteger(n) || n <= 0) return null;
     return {
         product_id: Number(sugerida.product_id), unidades: n,
         codigo_proveedor: sugerida.codigo_proveedor ?? null,
         descripcion: sugerida.descripcion ?? sugerida.producto ?? '',
+        vence: /^\d{4}-\d{2}$/.test(vence ?? '') ? vence : null,
     };
 };
+export const textoDeBonificacion = (s) => [
+    s.trae > 0 ? `Esta factura trae ${s.trae} unidades bonificadas.` : 'Esta factura no trae bonificación.',
+    s.falta > 0 ? `Por cada ${s.por} unidades dan ${s.regalo}: faltan ${s.falta} de ${s.producto}.` : `La última vez vino ${s.producto}.`,
+    'Si van a llegar después, escribe cuántas son y cuándo vencen. Entran con la compra y quedan por llegar.',
+].join(' ');
+
+// ¿Este renglón lleva lote? Sólo un producto regulado (Electrolit no).
+export const llevaLote = (r, elegido = null) =>
+    (elegido && elegido.product_id !== r?.producto_id ? elegido.regulado : r?.regulado) !== false;
 
 // La viñeta que tiene hoy Bodega para la presentación con que entraría: la de
 // la revisión si ya se revisó, si no la de la propuesta (misma regla que el
@@ -297,13 +307,13 @@ export function loteEsCodigoDeBarras(lote) {
 }
 
 /** Qué le falta a un renglón para quedar completo (el aviso de arriba). */
-export const faltaDelRenglon = (r, aj, confirmado) => {
+export const faltaDelRenglon = (r, aj, confirmado, elegido = null) => {
     if (aj?.servicio) return { sin_producto: false, a_confirmar: false, sin_lote: false, lote_codigo_barras: false, sin_vencimiento: false, lotes_sin_cuadrar: false };
     const otros = lotesDelRenglon(r, aj) ? aj.otrosLotes : [];
     return {
         sin_producto: !r.producto_id && !confirmado,
         a_confirmar: !!r.producto_id && !r.seguro && !confirmado,
-        sin_lote: !aj?.lote || otros.some(l => !l.lote),
+        sin_lote: llevaLote(r, elegido) && (!aj?.lote || otros.some(l => !l.lote)),
         lote_codigo_barras: loteEsCodigoDeBarras(aj?.lote) || otros.some(l => loteEsCodigoDeBarras(l.lote)),
         sin_vencimiento: !mesValido(aj?.vence) || otros.some(l => !mesValido(l.vence)),
         lotes_sin_cuadrar: !!problemaDeLotes(r, aj),

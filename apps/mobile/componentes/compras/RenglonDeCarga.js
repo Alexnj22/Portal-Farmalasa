@@ -11,7 +11,7 @@ import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
   unidadesQueEntran, unidadesQueLlegaron, vinetaActual,
-  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision,
+  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote,
 } from '@nucleo/utils/cargaDeCompra';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -309,7 +309,7 @@ export default function RenglonDeCarga(props) {
               ) : <Accion texto={`Siempre así: ${Number(aj.factor)} por cada una`} ocupado={guardando} onPress={raro ? props.onDudar : props.onRecordar} />
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1, gap: 4 }}><Rotulo>Lote</Rotulo><Campo multiline={false} editable={puedeEditar} autoCapitalize="characters" value={aj.lote} onChangeText={(v) => props.onAjustar('lote', v)} /></View>
+              <View style={{ flex: 1, gap: 4 }}><Rotulo>{llevaLote(r, elegido) ? 'Lote' : 'Lote (opcional)'}</Rotulo><Campo multiline={false} editable={puedeEditar} autoCapitalize="characters" value={aj.lote} onChangeText={(v) => props.onAjustar('lote', v)} /></View>
               <View style={{ flex: 1, gap: 4 }}><Rotulo>Vence</Rotulo><CampoVence editable={puedeEditar} valor={aj.vence} onCambiar={(v) => props.onAjustar('vence', v)} /></View>
             </View>
             {loteEsCodigoDeBarras(aj.lote) ? <Nota color={colorSistema.rojo}>Es el código de barras. Escribe el lote de la caja.</Nota> : null}

@@ -374,6 +374,22 @@ export function repartirRegalos(lineas: LineaSobre[], cobrado: number[] = []): n
 }
 
 /**
+ * Cuántas unidades bonifica el proveedor por lo que cobra ESTA factura
+ * (Steiner, 2026-12-03: 108 por cada 100 fardos de 12). La regla sale de lo
+ * cargado: la compra donde más regaló por unidad pagada (1,200 → 108). Una
+ * compra a la que le faltó bonificación da menos, así que no la tuerce. Sólo
+ * cuentan los tramos completos. Es una sugerencia: la cantidad la dice Bodega.
+ */
+export function bonificacionEsperada(
+  cargas: { pagadas: number; regalo: number }[], pagadas: number,
+): { esperada: number; por: number; regalo: number } | null {
+  const mejor = cargas.filter((c) => c.pagadas > 0 && c.regalo > 0)
+    .sort((a, b) => b.regalo / b.pagadas - a.regalo / a.pagadas)[0];
+  if (!mejor) return null;
+  return { esperada: Math.floor(pagadas / mejor.pagadas + 1e-9) * mejor.regalo, por: mejor.pagadas, regalo: mejor.regalo };
+}
+
+/**
  * Regalías que llegan en NOTA DE CRÉDITO (Vijosa, 2026-11-25). El laboratorio
  * factura todas las unidades al precio lleno —30 Dexa, 120 Mesygest— y el
  * mismo día manda una nota de «Descuentos comerciales» con el valor de las de

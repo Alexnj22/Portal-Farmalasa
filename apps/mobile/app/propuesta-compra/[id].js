@@ -22,7 +22,7 @@ import {
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
-  productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga,
+  productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -35,7 +35,7 @@ import Indicador from '../../componentes/Indicador';
 import { Pildora } from '../../componentes/avisos/Piezas';
 import { MARCA } from '../../componentes/inicio/marca';
 import { avisar, fallo, listo, trabajando, cerrarProgreso } from '../../componentes/Progreso';
-import { Accion, PausaDeCompras, Rotulo, avisarSacada, colorDe, estadoDeCarga, fmtFecha } from '../../componentes/compras/carga';
+import { Accion, CampoVence, PausaDeCompras, Rotulo, avisarSacada, colorDe, estadoDeCarga, fmtFecha } from '../../componentes/compras/carga';
 import RenglonDeCarga from '../../componentes/compras/RenglonDeCarga';
 import PedirFechas from '../../componentes/compras/PedirFechas';
 import NuevoProducto from '../../componentes/compras/NuevoProducto';
@@ -119,6 +119,7 @@ export default function PropuestaDeCompra() {
   // La nota de descuento que encontró la revisión NO es de esta factura.
   const [sinNota, setSinNota] = useState(false);
   const [notaProducto, setNotaProducto] = useState(null);
+  const [bonifVence, setBonifVence] = useState('');
   const [bonif, setBonif] = useState('');   // unidades bonificadas que la factura no trae
   const [error, setError] = useState('');
   const [elegidos, setEleg] = useState({});
@@ -166,10 +167,11 @@ export default function PropuestaDeCompra() {
     setSinNota(b?.sinNota === true);
     setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
     setBonif(b?.bonif ?? '');
+    setBonifVence(b?.bonifVence ?? '');
     setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
   }, [doc.document_id, doc.manual_id, claveBorrador]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
-  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
+  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, claveBorrador]);
   useEffect(() => {
     fetchPausaDeCompras().then(({ estado }) => setPausa(estado));
     if (papel) return;
@@ -197,12 +199,12 @@ export default function PropuestaDeCompra() {
     const llave = renglon.llave || renglon.codigo_proveedor;
     const intacto = ajustes[i]?.cargar == null && String(ajustes[i]?.factor) === String(renglon.factor_proveedor ?? 1);
     let factor = ajustes[i]?.factor;
-    let vinetas = null; let saldo; let numeros; let costoUnidadAntes;
+    let vinetas = null; let saldo; let numeros; let costoUnidadAntes; let regulado;
     if (producto.id !== renglon.producto_id) {
       setG(k);
       const r = await factorParaProducto({ productId: producto.id, costoNeto: renglon.costo_neto, descripcion: renglon.descripcion, cantidad: renglon.cantidad, emisor: p.documento.emisor });
       setG(null);
-      vinetas = r.presentaciones; saldo = r.saldo; numeros = r.numeros; costoUnidadAntes = r.costoUnidadAntes;
+      vinetas = r.presentaciones; saldo = r.saldo; numeros = r.numeros; costoUnidadAntes = r.costoUnidadAntes; regulado = r.regulado;
       if (intacto && !['documento', 'aprendido'].includes(renglon.factor_origen)) factor = r.factor ? String(r.factor) : '1';
     }
     if (factor !== ajustes[i]?.factor) setAjustes((a) => ({ ...a, [i]: { ...a[i], factor } }));
@@ -215,7 +217,7 @@ export default function PropuestaDeCompra() {
       setG(null);
       if (e) { fallo('No se pudo confirmar', String(e?.message ?? e)); return; }
     }
-    setEleg((x) => ({ ...x, [k]: { product_id: producto.id, nombre: producto.nombre, factor, ...(vinetas ? { vinetas } : {}), ...(saldo !== undefined ? { saldo } : {}), ...(numeros?.length ? { numeros } : {}), ...(costoUnidadAntes !== undefined ? { costoUnidadAntes } : {}) } }));
+    setEleg((x) => ({ ...x, [k]: { product_id: producto.id, nombre: producto.nombre, factor, ...(vinetas ? { vinetas } : {}), ...(saldo !== undefined ? { saldo } : {}), ...(numeros?.length ? { numeros } : {}), ...(costoUnidadAntes !== undefined ? { costoUnidadAntes } : {}), ...(regulado !== undefined ? { regulado } : {}) } }));
     setBusc(null); setRes(null);
   };
 
@@ -226,7 +228,7 @@ export default function PropuestaDeCompra() {
   };
   const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
   const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
-  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif) : null });
+  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif, bonifVence) : null });
 
   const revisar = async (sinNotaAhora = sinNota, productoAhora = notaProducto) => {
     if (sinNotaAhora !== sinNota) setSinNota(sinNotaAhora);
@@ -309,7 +311,7 @@ export default function PropuestaDeCompra() {
   };
 
   // El aviso se cuenta con lo que la persona ya resolvió en pantalla.
-  const estado = (p?.renglones ?? []).map((r, i) => faltaDelRenglon(r, ajustes[i], !!elegidos[claveDe(r, i)]));
+  const estado = (p?.renglones ?? []).map((r, i) => faltaDelRenglon(r, ajustes[i], !!elegidos[claveDe(r, i)], elegidos[claveDe(r, i)]));
   const contar = (k) => estado.filter((e) => e[k]).length;
   const resumen = p && { renglones: p.renglones.length, sin_producto: contar('sin_producto'), a_confirmar: contar('a_confirmar'), sin_lote: contar('sin_lote'), lote_codigo_barras: contar('lote_codigo_barras'), sin_vencimiento: contar('sin_vencimiento'), lotes_sin_cuadrar: contar('lotes_sin_cuadrar') };
   const faltan = estado.filter((e) => e.sin_producto || e.a_confirmar || e.sin_lote || e.lote_codigo_barras || e.sin_vencimiento || e.lotes_sin_cuadrar).length;
@@ -397,10 +399,15 @@ export default function PropuestaDeCompra() {
               </Seccion>
               {uso === 'venta' && p.bonificacion_sugerida ? (
                 <Seccion titulo="Bonificación">
-                  <Aviso texto={`Esta factura no trae bonificación. La última vez vino ${p.bonificacion_sugerida.producto}${p.bonificacion_sugerida.ultima_cantidad ? ` (${p.bonificacion_sugerida.ultima_cantidad})` : ''}. ¿Cuánto es bonificado en esta compra? Entra con la compra y queda por llegar hasta que lo marques como llegó.`} />
-                  <Rotulo>Unidades bonificadas</Rotulo>
+                  <Aviso texto={textoDeBonificacion(p.bonificacion_sugerida)} />
+                  <Rotulo>Unidades por llegar</Rotulo>
                   <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={bonif} placeholder="0"
                     onChangeText={(v) => { setBonif(v.replace(/[^\d]/g, '')); setRes(null); }} />
+                  {p.bonificacion_sugerida.falta > 0 && bonif === '' && puedeEditar && !yaMandada ? (
+                    <Ficha texto={`Usar ${p.bonificacion_sugerida.falta}`} onPress={() => { setBonif(String(p.bonificacion_sugerida.falta)); setRes(null); }} />
+                  ) : null}
+                  <Rotulo>Vence</Rotulo>
+                  <CampoVence editable={puedeEditar && !yaMandada} valor={bonifVence} onCambiar={(v) => { setBonifVence(v); setRes(null); }} />
                 </Seccion>
               ) : null}
               {uso === 'consumo' ? <Aviso texto="Se registra en el libro de compras como gasto. No suma existencias y cada producto entra con su descripción. No se reparte a las sucursales." /> : null}

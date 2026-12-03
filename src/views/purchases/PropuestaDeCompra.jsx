@@ -27,6 +27,7 @@ import {
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
+    textoDeBonificacion, llevaLote,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -251,6 +252,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const [notaProducto, setNotaProducto] = useState(null);
     // Unidades bonificadas que la factura no trae (ver `bonificacionDeCarga`).
     const [bonif, setBonif] = useState('');
+    const [bonifVence, setBonifVence] = useState('');
     // La última revisión que llegó, aunque después se haya tocado algo: sus
     // costos siguen valiendo para los renglones que NO cambiaron. Sin esto,
     // confirmar un producto borraba el costo de todos los demás.
@@ -309,12 +311,13 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         setSinNota(b?.sinNota === true);
         setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
         setBonif(b?.bonif ?? '');
+        setBonifVence(b?.bonifVence ?? '');
         setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
     }, [doc.document_id, doc.manual_id, claveBorrador]);
 
     useEffect(() => {
-        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) });
-    }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
+        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, huella: huellaDe(p.renglones) });
+    }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, claveBorrador]);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
     useEffect(() => { cargar(); }, [cargar]);
@@ -373,6 +376,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         let saldo;
         let numeros;
         let costoUnidadAntes;
+        let regulado;
         if (producto.id !== renglon.producto_id) {
             setG(k);
             const r = await factorParaProducto({
@@ -384,6 +388,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
             saldo = r.saldo;
             numeros = r.numeros;
             costoUnidadAntes = r.costoUnidadAntes;
+            regulado = r.regulado;
             if (intacto && !['documento', 'aprendido'].includes(renglon.factor_origen)) factor = r.factor ? String(r.factor) : '1';
         }
         if (factor !== ajustes[i]?.factor) setAjustes(a => ({ ...a, [i]: { ...a[i], factor } }));
@@ -402,7 +407,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
             setG(null);
             if (e) { setError(e); return; }
         }
-        setEleg(x => ({ ...x, [k]: { product_id: producto.id, nombre: producto.nombre, factor, ...(vinetas ? { vinetas } : {}), ...(saldo !== undefined ? { saldo } : {}), ...(numeros?.length ? { numeros } : {}), ...(costoUnidadAntes !== undefined ? { costoUnidadAntes } : {}) } }));
+        setEleg(x => ({ ...x, [k]: { product_id: producto.id, nombre: producto.nombre, factor, ...(vinetas ? { vinetas } : {}), ...(saldo !== undefined ? { saldo } : {}), ...(numeros?.length ? { numeros } : {}), ...(costoUnidadAntes !== undefined ? { costoUnidadAntes } : {}), ...(regulado !== undefined ? { regulado } : {}) } }));
         setBusc(null);
         setRes(null);
     };
@@ -425,7 +430,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
 
     // Lo que se revisa y lo que se manda es esta MISMA firma.
-    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif) : null });
+    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif, bonifVence) : null });
 
     // Manda EXACTAMENTE lo revisado: la función lo vuelve a armar y se niega si
     // algo cambió, así que acá se le pasan las mismas decisiones.
@@ -496,7 +501,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     // (lo confirmado y el lote/vencimiento tecleados). El `resumen` del
     // servidor es la foto de cuando se abrió: con él, dos renglones recién
     // confirmados seguían saliendo «por confirmar» junto a su sello verde.
-    const estado = (p?.renglones ?? []).map((r, i) => faltaDelRenglon(r, ajustes[i], !!elegidos[claveDe(r, i)]));
+    const estado = (p?.renglones ?? []).map((r, i) => faltaDelRenglon(r, ajustes[i], !!elegidos[claveDe(r, i)], elegidos[claveDe(r, i)]));
     const contar = (k) => estado.filter(e => e[k]).length;
     const resumen = p && {
         renglones: p.renglones.length,
@@ -759,17 +764,19 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                     {uso === 'venta' && p.bonificacion_sugerida && (
                         <Notice variant="info" icon={PackagePlus}>
                             <div className="flex flex-col gap-2">
-                                <span>
-                                    Esta factura no trae bonificación. La última vez vino <b>{p.bonificacion_sugerida.producto}</b>
-                                    {p.bonificacion_sugerida.ultima_cantidad ? ` (${p.bonificacion_sugerida.ultima_cantidad})` : ''}.
-                                    {' '}¿Cuánto es bonificado en esta compra? Entra con la compra y queda por llegar hasta que lo marques como llegó.
-                                </span>
-                                <div className="max-w-[12rem]">
-                                    <PortalInput compact labelDenso label="Unidades bonificadas" inputMode="numeric"
+                                <span>{textoDeBonificacion(p.bonificacion_sugerida)}</span>
+                                <div className="flex flex-wrap items-end gap-3">
+                                    <PortalInput compact labelDenso label="Unidades por llegar" inputMode="numeric"
                                         value={bonif} disabled={!puedeEditar || yaMandada}
                                         hasError={bonif !== '' && !bonificacionDeCarga(p.bonificacion_sugerida, bonif)}
                                         errorMessage="Un número entero"
                                         onChange={e => { setBonif(e.target.value.replace(/[^\d]/g, '')); setRes(null); }} />
+                                    <CampoMesAnio compact label="Vence" value={bonifVence} onChange={v => { setBonifVence(v); setRes(null); }} />
+                                    {p.bonificacion_sugerida.falta > 0 && bonif === '' && puedeEditar && !yaMandada && (
+                                        <Button size="xs" variant="secondary" onClick={() => { setBonif(String(p.bonificacion_sugerida.falta)); setRes(null); }}>
+                                            Usar {p.bonificacion_sugerida.falta}
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
                         </Notice>
@@ -940,7 +947,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                         </Button>
                                                     );
                                                 })() : null} />}
-                                            <PortalInput compact labelDenso label="Lote" value={aj.lote}
+                                            <PortalInput compact labelDenso label={llevaLote(r, elegido) ? 'Lote' : 'Lote (opcional)'} value={aj.lote}
                                                 hasError={loteEsCodigoDeBarras(aj.lote)}
                                                 errorMessage="Es el código de barras"
                                                 onChange={e => ajustar(i, 'lote', e.target.value)} />

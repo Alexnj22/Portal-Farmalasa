@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { extractText, getDocumentProxy } from "npm:unpdf@1.6.2";
 import { cargosYSalaDelDia, requireInvokeSecret, requireActiveEmployeeUser, getCorsHeaders, secretoDeCircuito } from "../_shared/security.ts";
 import { loteYVence, nombreLimpio, variosLotesEnTexto } from "../_shared/loteVencimiento.ts";
-import { elegirFactor, esFleteOServicio, factorEnLaDescripcion, docenasEnLaDescripcion, factorDebilEnLaDescripcion, tamanosEnLaDescripcion, empaqueEnLaDescripcion, envaseUnitarioEnLaDescripcion, tamanoDeCajaEnLaDescripcion, factorDescuentoDeFactura } from "../_shared/compraSobre.ts";
+import { bonificacionEsperada, elegirFactor, esFleteOServicio, factorEnLaDescripcion, docenasEnLaDescripcion, factorDebilEnLaDescripcion, tamanosEnLaDescripcion, empaqueEnLaDescripcion, envaseUnitarioEnLaDescripcion, tamanoDeCajaEnLaDescripcion, factorDescuentoDeFactura } from "../_shared/compraSobre.ts";
 import { dteDeManual } from "../_shared/compraManual.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
 import { diferenciasDeNumeros } from "../_shared/numerosDelNombre.ts";
@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
       const presentaciones = (pp ?? []).map((x) => ({
         factor: Number(x.factor), vineta: Number(x.vineta), nombre: (x as any).presentaciones?.tipo ?? null,
       }));
-      const { data: prod, error: errProd } = await admin.from("products").select("nombre").eq("id", pid).maybeSingle();
+      const { data: prod, error: errProd } = await admin.from("products").select("nombre, regulado").eq("id", pid).maybeSingle();
       if (errProd) console.error("[leer-dte-json] producto:", errProd.message);
       const cant = Number(body?.cantidad) || 0;
       const saldo = cant > 0 ? await saldoSugerido(admin, {
@@ -231,7 +231,7 @@ Deno.serve(async (req: Request) => {
       // El costo de UNA unidad antes de esta compra (2026-11-07): la pantalla
       // lo compara con el de la factura para saber si la caja cambió de tamaño
       // (`juzgarPresentacion`). Es el mismo «antes» que ya muestra la revisión.
-      return new Response(JSON.stringify({ factor: f.factor, origen: f.origen, presentaciones, saldo_sugerido: saldo, numeros_distintos: numeros, costo_unidad_antes: cu }), { headers: cors });
+      return new Response(JSON.stringify({ factor: f.factor, origen: f.origen, presentaciones, saldo_sugerido: saldo, numeros_distintos: numeros, costo_unidad_antes: cu, regulado: prod?.regulado !== false }), { headers: cors });
     }
 
     // ── `barrido`: armar la lista de preguntas distintas ────────────────────
@@ -626,10 +626,23 @@ Deno.serve(async (req: Request) => {
             vinetas.set(x.product_id, l);
           }
         }
+        // El lote sólo lo exige el sistema en un REGULADO (Electrolit no lo es,
+        // 2026-12-03). Sin el dato se sigue pidiendo.
+        const regulado = new Map<number, boolean>();
+        for (let k = 0; k < ids.length; k += 200) {
+          const { data: pr, error: errR } = await admin.from("products").select("id, regulado").in("id", ids.slice(k, k + 200));
+          if (errR) throw errR;
+          for (const x of pr ?? []) regulado.set(x.id, x.regulado !== false);
+        }
         // El descuento al pie también baja el costo que se compara (RONASA 35 %).
         const dsc = factorDescuentoDeFactura(dte?.resumen, dte?.cuerpoDocumento);
         for (const r of renglones) {
           (r as any).vinetas = r.producto_id ? (vinetas.get(r.producto_id) ?? []) : [];
+          (r as any).regulado = r.producto_id ? (regulado.get(r.producto_id) ?? true) : true;
+          if (!(r as any).regulado) {
+            r.falta = (r.falta as string[]).filter((f) => f !== "lote");
+            r.listo = !!(r.seguro && r.vence);
+          }
           const cant = Number(r.cantidad);
           const descUnidad = cant > 0 ? Number(r.descuento ?? 0) / cant : 0;
           const neto = (Number(r.costo) - descUnidad) * (r.exento ? dsc.exenta : dsc.gravada);
@@ -686,25 +699,38 @@ Deno.serve(async (req: Request) => {
           r.falta = ["confirmar producto", ...(r.falta as string[]).filter((f) => f !== "confirmar producto")];
         }
 
-        // ── ¿Bonifica y esta vez no lo trae? (Steiner, 2026-12-02) ──────────
+        // ── ¿Bonifica y falta bonificación? (Steiner, 2026-12-02) ───────────
         //
         // Si el proveedor ya mandó regalo a $0 en una compra cargada y esta
-        // factura no trae ninguno, la pantalla pregunta cuánto es bonificado.
-        // Se propone el producto de la última vez; la cantidad la dice Bodega.
+        // factura no lo trae, o trae menos de lo que toca, la pantalla pregunta
+        // cuánto falta. Propone el producto de la última vez.
         let bonificacionSugerida: Record<string, unknown> | null = null;
-        if (d.emisor_nit && !(renglones as any[]).some((r) => Number(r.costo) === 0)) {
-          const { data: ult, error: eUlt } = await admin.from("compra_registro")
-            .select("erp_product_id, producto, codigo_proveedor, descripcion_proveedor, cantidad, cargado_at")
-            .eq("proveedor_nit", d.emisor_nit).eq("precio_lista", 0).not("erp_product_id", "is", null)
-            .order("cargado_at", { ascending: false }).limit(1);
-          if (eUlt) console.error("[leer-dte-json] última bonificación:", eUlt.message);
-          const u = ult?.[0];
+        if (d.emisor_nit) {
+          const { data: hist, error: eH } = await admin.from("compra_registro")
+            .select("carga_id, tipo, erp_product_id, producto, codigo_proveedor, descripcion_proveedor, unidades")
+            .eq("proveedor_nit", d.emisor_nit).in("tipo", ["producto", "regalo"])
+            .order("cargado_at", { ascending: false }).limit(500);
+          if (eH) console.error("[leer-dte-json] bonificaciones anteriores:", eH.message);
+          const u = (hist ?? []).find((x: any) => x.tipo === "regalo" && x.erp_product_id);
           if (u) {
-            bonificacionSugerida = {
-              product_id: Number(u.erp_product_id), producto: u.producto,
-              codigo_proveedor: u.codigo_proveedor ?? null, descripcion: u.descripcion_proveedor ?? u.producto,
-              ultima_cantidad: Number(u.cantidad) || null, ultima_fecha: u.cargado_at,
-            };
+            const porCarga = new Map<number, { pagadas: number; regalo: number }>();
+            for (const x of hist ?? []) {
+              const c = porCarga.get(x.carga_id) ?? { pagadas: 0, regalo: 0 };
+              c[x.tipo === "regalo" ? "regalo" : "pagadas"] += Number(x.unidades) || 0;
+              porCarga.set(x.carga_id, c);
+            }
+            const suma = (regalo: boolean) => (renglones as any[]).filter((r) => !r.servicio_sugerido && (Number(r.costo) === 0) === regalo)
+              .reduce((a, r) => a + (Number(r.cantidad) || 0) * (Number(r.factor_proveedor) || 1), 0);
+            const trae = suma(true);
+            const regla = bonificacionEsperada([...porCarga.values()], suma(false));
+            const falta = Math.max(0, (regla?.esperada ?? 0) - trae);
+            if (trae === 0 || falta > 0) {
+              bonificacionSugerida = {
+                product_id: Number(u.erp_product_id), producto: u.producto,
+                codigo_proveedor: u.codigo_proveedor ?? null, descripcion: u.descripcion_proveedor ?? u.producto,
+                trae, falta, por: regla?.por ?? null, regalo: regla?.regalo ?? null,
+              };
+            }
           }
         }
 
@@ -742,7 +768,7 @@ Deno.serve(async (req: Request) => {
             // contarlos acá hacía que una factura sin lote —SUIZOS no lo
             // manda— dijera «6 a confirmar» con los 6 productos resueltos.
             a_confirmar: renglones.filter((r) => r.producto_id && !r.seguro).length,
-            sin_lote: renglones.filter((r) => !r.lote).length,
+            sin_lote: renglones.filter((r) => !r.lote && (r as any).regulado !== false).length,
             sin_vencimiento: renglones.filter((r) => !r.vence).length,
           },
           renglones: renglones.slice(0, Math.min(Number(max_items) || MAX_ITEMS, 300)),

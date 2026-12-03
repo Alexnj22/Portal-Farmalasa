@@ -724,7 +724,7 @@ Deno.serve(async (req: Request) => {
             const trae = suma(true);
             const regla = bonificacionEsperada([...porCarga.values()], suma(false));
             const falta = Math.max(0, (regla?.esperada ?? 0) - trae);
-            if (trae === 0 || falta > 0) {
+            if (falta > 0) {
               bonificacionSugerida = {
                 product_id: Number(u.erp_product_id), producto: u.producto,
                 codigo_proveedor: u.codigo_proveedor ?? null, descripcion: u.descripcion_proveedor ?? u.producto,

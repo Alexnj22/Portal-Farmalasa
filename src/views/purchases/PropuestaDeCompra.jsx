@@ -27,7 +27,7 @@ import {
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
-    textoDeBonificacion, llevaLote,
+    textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -250,9 +250,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     // La nota de descuento que la revisión encontró NO es de esta factura.
     const [sinNota, setSinNota] = useState(false);
     const [notaProducto, setNotaProducto] = useState(null);
-    // Unidades bonificadas que la factura no trae (ver `bonificacionDeCarga`).
-    const [bonif, setBonif] = useState('');
-    const [bonifVence, setBonifVence] = useState('');
+    // Lo que se respondió de la bonificación del pedido (ver `bonificacionDeCarga`).
+    const [bonif, setBonif] = useState(BONIF_VACIA);
     // La última revisión que llegó, aunque después se haya tocado algo: sus
     // costos siguen valiendo para los renglones que NO cambiaron. Sin esto,
     // confirmar un producto borraba el costo de todos los demás.
@@ -310,14 +309,13 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         setUso(b?.uso ?? 'venta');
         setSinNota(b?.sinNota === true);
         setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
-        setBonif(b?.bonif ?? '');
-        setBonifVence(b?.bonifVence ?? '');
+        setBonif({ ...BONIF_VACIA, ...(typeof b?.bonif === 'object' ? b.bonif : null) });
         setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
     }, [doc.document_id, doc.manual_id, claveBorrador]);
 
     useEffect(() => {
-        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, huella: huellaDe(p.renglones) });
-    }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, claveBorrador]);
+        if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) });
+    }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
     useEffect(() => { cargar(); }, [cargar]);
@@ -429,8 +427,10 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
 
     const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
 
+    const bonificacion = bonificacionDeCarga(uso === 'venta' ? p?.bonificacion_sugerida : null, bonif);
+    const ponerBonif = (campo, v) => { setBonif(b => ({ ...b, [campo]: v })); setRes(null); };
     // Lo que se revisa y lo que se manda es esta MISMA firma.
-    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif, bonifVence) : null });
+    const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: bonificacion.carga });
 
     // Manda EXACTAMENTE lo revisado: la función lo vuelve a armar y se niega si
     // algo cambió, así que acá se le pasan las mismas decisiones.
@@ -535,7 +535,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         revisar();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dispara una vez, cuando la propuesta está completa
     }, [p, faltan, ajustes, puedeEditar, yaMandada]);
-    const lista = !!(p && faltan === 0);
+    const lista = !!(p && faltan === 0 && !bonificacion.falta);
     // Lo que se muestra por renglón: la revisión vigente, o la última que llegó
     // para los renglones cuya decisión es la MISMA que se revisó.
     const decisionesAhora = p ? JSON.stringify({ uso, r: decisiones() }) : '';
@@ -765,19 +765,27 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                         <Notice variant="info" icon={PackagePlus}>
                             <div className="flex flex-col gap-2">
                                 <span>{textoDeBonificacion(p.bonificacion_sugerida)}</span>
-                                <div className="flex flex-wrap items-end gap-3">
-                                    <PortalInput compact labelDenso label="Unidades por llegar" inputMode="numeric"
-                                        value={bonif} disabled={!puedeEditar || yaMandada}
-                                        hasError={bonif !== '' && !bonificacionDeCarga(p.bonificacion_sugerida, bonif)}
-                                        errorMessage="Un número entero"
-                                        onChange={e => { setBonif(e.target.value.replace(/[^\d]/g, '')); setRes(null); }} />
-                                    <CampoMesAnio compact label="Vence" value={bonifVence} onChange={v => { setBonifVence(v); setRes(null); }} />
-                                    {p.bonificacion_sugerida.falta > 0 && bonif === '' && puedeEditar && !yaMandada && (
-                                        <Button size="xs" variant="secondary" onClick={() => { setBonif(String(p.bonificacion_sugerida.falta)); setRes(null); }}>
-                                            Usar {p.bonificacion_sugerida.falta}
-                                        </Button>
-                                    )}
-                                </div>
+                                {puedeEditar && !yaMandada && (
+                                    <SegmentedControl size="sm" label="¿Llegó completa?" value={bonif.estado}
+                                        onChange={v => ponerBonif('estado', v)} options={BONIF_OPCIONES} />
+                                )}
+                                {['completa', 'pendiente'].includes(bonif.estado) && (
+                                    <div className="flex flex-wrap items-end gap-3">
+                                        <PortalInput compact labelDenso label="Unidades del pedido" inputMode="numeric"
+                                            value={totalDeBonificacion(p.bonificacion_sugerida, bonif)} disabled={!puedeEditar || yaMandada}
+                                            onChange={e => ponerBonif('total', e.target.value.replace(/[^\d]/g, ''))} />
+                                        {bonif.estado === 'pendiente' && (
+                                            <PortalInput compact labelDenso label="Recibidas" inputMode="numeric" placeholder="0"
+                                                value={bonif.recibidas} disabled={!puedeEditar || yaMandada}
+                                                onChange={e => ponerBonif('recibidas', e.target.value.replace(/[^\d]/g, ''))} />
+                                        )}
+                                        <CampoMesAnio compact label="Vence" value={bonif.vence} onChange={v => ponerBonif('vence', v)} />
+                                    </div>
+                                )}
+                                {bonificacion.falta && <span className="font-bold text-warning-text">{bonificacion.falta}</span>}
+                                {bonificacion.carga?.llegaron != null && (
+                                    <span>Quedan por llegar <b>{bonificacion.carga.unidades - bonificacion.carga.llegaron}</b> unidades.</span>
+                                )}
                             </div>
                         </Notice>
                     )}
@@ -1206,7 +1214,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                         <Button size="sm" variant={revision?.listo && revisionVigente ? 'ghost' : 'primary'} loading={revisando}
                             disabled={enviando} onClick={() => revisar()}>Revisar carga</Button>
                     )}
-                    {puedeEditar && !yaMandada && revision?.listo && revisionVigente && resultado?.carga_id && (
+                    {puedeEditar && !yaMandada && revision?.listo && revisionVigente && !bonificacion.falta && resultado?.carga_id && (
                         <Button size="sm" onClick={() => setConf(true)} disabled={revisando}>Cargar en Bodega</Button>
                     )}
                 </div>

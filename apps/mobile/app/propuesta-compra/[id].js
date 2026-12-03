@@ -23,6 +23,7 @@ import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
   productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
+  BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -119,8 +120,7 @@ export default function PropuestaDeCompra() {
   // La nota de descuento que encontró la revisión NO es de esta factura.
   const [sinNota, setSinNota] = useState(false);
   const [notaProducto, setNotaProducto] = useState(null);
-  const [bonifVence, setBonifVence] = useState('');
-  const [bonif, setBonif] = useState('');   // unidades bonificadas que la factura no trae
+  const [bonif, setBonif] = useState(BONIF_VACIA);   // la bonificación del pedido: ¿llegó completa?
   const [error, setError] = useState('');
   const [elegidos, setEleg] = useState({});
   const [buscando, setBusc] = useState(null);
@@ -166,12 +166,11 @@ export default function PropuestaDeCompra() {
     setUso(b?.uso ?? 'venta');
     setSinNota(b?.sinNota === true);
     setNotaProducto(Number.isInteger(b?.notaProducto) ? b.notaProducto : null);
-    setBonif(b?.bonif ?? '');
-    setBonifVence(b?.bonifVence ?? '');
+    setBonif({ ...BONIF_VACIA, ...(typeof b?.bonif === 'object' ? b.bonif : null) });
     setDias(b?.dias ?? (propuesta.encabezado.dias_credito != null ? String(propuesta.encabezado.dias_credito) : ''));
   }, [doc.document_id, doc.manual_id, claveBorrador]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
-  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, bonifVence, claveBorrador]);
+  useEffect(() => { if (p) saveDraft(claveBorrador, { ajustes, uso, dias, sinNota, notaProducto, bonif, huella: huellaDe(p.renglones) }); }, [p, ajustes, uso, dias, sinNota, notaProducto, bonif, claveBorrador]);
   useEffect(() => {
     fetchPausaDeCompras().then(({ estado }) => setPausa(estado));
     if (papel) return;
@@ -228,7 +227,9 @@ export default function PropuestaDeCompra() {
   };
   const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
   const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
-  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: uso === 'venta' ? bonificacionDeCarga(p?.bonificacion_sugerida, bonif, bonifVence) : null });
+  const bonificacion = bonificacionDeCarga(uso === 'venta' ? p?.bonificacion_sugerida : null, bonif);
+  const ponerBonif = (campo, v) => { setBonif((b) => ({ ...b, [campo]: v })); setRes(null); };
+  const firmaActual = () => JSON.stringify({ uso, renglones: decisiones(), diasCredito: dias === '' ? null : Number(dias), particionFirma: p?.particion_firma ?? '', sinNotaDescuento: sinNota, notaProducto, bonificacionFaltante: bonificacion.carga });
 
   const revisar = async (sinNotaAhora = sinNota, productoAhora = notaProducto) => {
     if (sinNotaAhora !== sinNota) setSinNota(sinNotaAhora);
@@ -400,14 +401,29 @@ export default function PropuestaDeCompra() {
               {uso === 'venta' && p.bonificacion_sugerida ? (
                 <Seccion titulo="Bonificación">
                   <Aviso texto={textoDeBonificacion(p.bonificacion_sugerida)} />
-                  <Rotulo>Unidades por llegar</Rotulo>
-                  <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={bonif} placeholder="0"
-                    onChangeText={(v) => { setBonif(v.replace(/[^\d]/g, '')); setRes(null); }} />
-                  {p.bonificacion_sugerida.falta > 0 && bonif === '' && puedeEditar && !yaMandada ? (
-                    <Ficha texto={`Usar ${p.bonificacion_sugerida.falta}`} onPress={() => { setBonif(String(p.bonificacion_sugerida.falta)); setRes(null); }} />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {BONIF_OPCIONES.map((o) => (
+                      <Ficha key={o.value} texto={o.label} activa={bonif.estado === o.value} deshabilitada={!puedeEditar || yaMandada} onPress={() => ponerBonif('estado', o.value)} />
+                    ))}
+                  </View>
+                  {['completa', 'pendiente'].includes(bonif.estado) ? (
+                    <>
+                      <Rotulo>Unidades del pedido</Rotulo>
+                      <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={totalDeBonificacion(p.bonificacion_sugerida, bonif)}
+                        onChangeText={(v) => ponerBonif('total', v.replace(/[^\d]/g, ''))} />
+                      {bonif.estado === 'pendiente' ? (
+                        <>
+                          <Rotulo>Recibidas</Rotulo>
+                          <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={bonif.recibidas} placeholder="0"
+                            onChangeText={(v) => ponerBonif('recibidas', v.replace(/[^\d]/g, ''))} />
+                        </>
+                      ) : null}
+                      <Rotulo>Vence</Rotulo>
+                      <CampoVence editable={puedeEditar && !yaMandada} valor={bonif.vence} onCambiar={(v) => ponerBonif('vence', v)} />
+                    </>
                   ) : null}
-                  <Rotulo>Vence</Rotulo>
-                  <CampoVence editable={puedeEditar && !yaMandada} valor={bonifVence} onCambiar={(v) => { setBonifVence(v); setRes(null); }} />
+                  {bonificacion.falta ? <Aviso tono="cuidado" texto={bonificacion.falta} /> : null}
+                  {bonificacion.carga?.llegaron != null ? <Aviso texto={`Quedan por llegar ${bonificacion.carga.unidades - bonificacion.carga.llegaron} unidades.`} /> : null}
                 </Seccion>
               ) : null}
               {uso === 'consumo' ? <Aviso texto="Se registra en el libro de compras como gasto. No suma existencias y cada producto entra con su descripción. No se reparte a las sucursales." /> : null}
@@ -487,10 +503,10 @@ export default function PropuestaDeCompra() {
               })}
 
               {pausada && puedeEditar ? <Aviso tono="cuidado" texto="Con las compras en pausa puedes revisar, pero no cargar." /> : null}
-              {lista && revision?.listo && revisionVigente && !yaMandada
+              {lista && revision?.listo && revisionVigente && !bonificacion.falta && !yaMandada
                 ? <Aviso texto="Lista: todo emparejado y revisado. Sólo falta «Cargar en Bodega»." />
                 : <Aviso texto="«Revisar carga» compara la compra con la factura. Se registra solo con «Cargar en Bodega»." />}
-              {puedeEditar && !yaMandada && revision?.listo && revisionVigente && resultado?.carga_id
+              {puedeEditar && !yaMandada && revision?.listo && revisionVigente && !bonificacion.falta && resultado?.carga_id
                 ? <BotonGrande texto={enviando ? 'Cargando…' : 'Cargar en Bodega'} deshabilitado={revisando || enviando || pausada} onPress={preguntarEnviar} /> : null}
               {puedeEditar && !yaMandada
                 ? <BotonGrande texto={revisando ? 'Revisando…' : 'Revisar carga'} borde={!!(revision?.listo && revisionVigente)} deshabilitado={enviando || revisando} onPress={() => revisar()} /> : null}

@@ -378,12 +378,13 @@ export function repartirRegalos(lineas: LineaSobre[], cobrado: number[] = []): n
  * (Steiner, 2026-12-03: 108 por cada 100 fardos de 12). La regla sale de lo
  * cargado: la compra donde más regaló por unidad pagada (1,200 → 108). Una
  * compra a la que le faltó bonificación da menos, así que no la tuerce. Sólo
- * cuentan los tramos completos. Es una sugerencia: la cantidad la dice Bodega.
+ * cuentan los tramos completos. Un regalo de menos de 12 no es bonificación de
+ * pedido: Imberton y Nova mandan unidades sueltas de un producto.
  */
 export function bonificacionEsperada(
   cargas: { pagadas: number; regalo: number }[], pagadas: number,
 ): { esperada: number; por: number; regalo: number } | null {
-  const mejor = cargas.filter((c) => c.pagadas > 0 && c.regalo > 0)
+  const mejor = cargas.filter((c) => c.pagadas > 0 && c.regalo >= 12)
     .sort((a, b) => b.regalo / b.pagadas - a.regalo / a.pagadas)[0];
   if (!mejor) return null;
   return { esperada: Math.floor(pagadas / mejor.pagadas + 1e-9) * mejor.regalo, por: mejor.pagadas, regalo: mejor.regalo };

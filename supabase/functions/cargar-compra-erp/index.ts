@@ -2804,23 +2804,26 @@ Deno.serve(async (req: Request) => {
     // regalo repartidos en dos facturas, una trae 62 y la otra ninguna; los 46
     // llegan después, sólo en físico. Entra como un renglón más de regalo a $0
     // —el costo se reparte igual que un PROMOCIONAL de la factura
-    // (`repartirRegalos`)— con «llegaron 0»: queda entero en «por llegar» y la
+    // (`repartirRegalos`)—. Lo que no se ha recibido queda «por llegar» y la
     // carga no lo manda a las sucursales. El total del documento no cambia.
     const bf = body?.bonificacion_faltante;
     if (bf != null && uso === "venta") {
       const pid = Number(bf.product_id), n = Number(bf.unidades);
+      // `llegaron`: null = se recibió completa; un número = el resto queda «por
+      // llegar». Sin el campo (pantalla vieja) no ha llegado nada.
+      const recibidas = bf.llegaron === undefined ? 0 : bf.llegaron === null ? null : Number(bf.llegaron);
       if (!(pid > 0) || !Number.isInteger(n) || n <= 0 || n > 100000) {
-        problemas.push({ renglon: null, texto: "La bonificación que no vino tiene que tener producto y un número entero de unidades." });
+        problemas.push({ renglon: null, texto: "La bonificación tiene que tener producto y un número entero de unidades." });
       } else {
         const idx = items.length;
         items.push({
           codigo: String(bf.codigo_proveedor ?? "").trim() || null,
-          descripcion: `BONIFICACIÓN POR LLEGAR | ${String(bf.descripcion ?? "").slice(0, 150)}`,
+          descripcion: `BONIFICACIÓN DEL PEDIDO | ${String(bf.descripcion ?? "").slice(0, 150)}`,
           cantidad: n, precioUni: 0, montoDescu: 0, ventaGravada: 0, ventaExenta: 0, ventaNoSuj: 0,
           _origen: -1, _bonifFaltante: true,
         });
         decisiones[String(idx)] = {
-          product_id: pid, factor: 1, llegaron: "0",
+          product_id: pid, factor: 1, ...(recibidas === null ? {} : { llegaron: String(recibidas) }),
           ...(bf.lote ? { lote: String(bf.lote) } : {}), ...(bf.vence ? { vence: String(bf.vence) } : {}),
         } as any;
       }
@@ -2989,7 +2992,7 @@ Deno.serve(async (req: Request) => {
       // número. Y lleva vencimiento: sin él el sistema rechaza la compra entera.
       problemas.push(...((it as any)?._bonifFaltante ? res.problemas.map((x) => ({ ...x, renglon: null })) : res.problemas));
       if ((it as any)?._bonifFaltante && res.linea?.vence === "") {
-        problemas.push({ renglon: null, texto: "Escribe cuándo vence la bonificación por llegar." });
+        problemas.push({ renglon: null, texto: "Escribe cuándo vence la bonificación." });
       }
       // El bonificado lo cobra el renglón y lo devuelve el pie: entra en $0 y
       // `repartirBonificados` le da el costo de su producto.

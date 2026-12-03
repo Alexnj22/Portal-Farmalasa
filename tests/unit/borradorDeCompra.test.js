@@ -25,16 +25,26 @@ describe('conBorrador', () => {
 import { bonificacionDeCarga, faltaDelRenglon } from '@nucleo/utils/cargaDeCompra';
 
 describe('bonificacionDeCarga', () => {
-    const sug = { product_id: 2812, producto: 'ELECTROLIT MORA AZUL 625 ML', codigo_proveedor: '021217', descripcion: 'PROMOCIONAL ELECTROLIT MORA AZUL 625ML' };
-    it('Steiner $2,421.21: 108 entre las dos, la otra trae 62 → 46 por llegar', () => {
-        expect(bonificacionDeCarga(sug, '46')).toEqual({ product_id: 2812, unidades: 46, codigo_proveedor: '021217', descripcion: 'PROMOCIONAL ELECTROLIT MORA AZUL 625ML', vence: null });
-        expect(bonificacionDeCarga(sug, '46', '2028-07').vence).toBe('2028-07');
+    const sug = { product_id: 2812, producto: 'ELECTROLIT MORA AZUL 625 ML', trae: 0, falta: 108, por: 1200, regalo: 108 };
+    const con62 = { ...sug, trae: 62, falta: 46 };
+    const b = (x) => ({ estado: '', total: null, recibidas: '', vence: '2028-07', ...x });
+    it('sin responder no se carga; «No trae» y sin sugerencia no agregan nada', () => {
+        expect(bonificacionDeCarga(sug, b()).falta).toBeTruthy();
+        expect(bonificacionDeCarga(sug, b({ estado: 'no' }))).toEqual({ falta: null, carga: null });
+        expect(bonificacionDeCarga(null, b())).toEqual({ falta: null, carga: null });
     });
-    it('vacío, 0, partido o sin sugerencia: no hay bonificación', () => {
-        expect(bonificacionDeCarga(sug, '')).toBeNull();
-        expect(bonificacionDeCarga(sug, '0')).toBeNull();
-        expect(bonificacionDeCarga(sug, '4.5')).toBeNull();
-        expect(bonificacionDeCarga(null, '46')).toBeNull();
+    it('completa: entran las 108 (o las 46 que la factura no trae) sin pendiente', () => {
+        expect(bonificacionDeCarga(sug, b({ estado: 'completa' })).carga).toMatchObject({ unidades: 108, llegaron: null });
+        expect(bonificacionDeCarga(con62, b({ estado: 'completa' })).carga).toMatchObject({ unidades: 46, llegaron: null });
+    });
+    it('pendiente: lo recibido se cuenta sobre el total del pedido', () => {
+        expect(bonificacionDeCarga(sug, b({ estado: 'pendiente', recibidas: '0' })).carga).toMatchObject({ unidades: 108, llegaron: 0 });
+        expect(bonificacionDeCarga(sug, b({ estado: 'pendiente', recibidas: '60' })).carga).toMatchObject({ unidades: 108, llegaron: 60 });
+        expect(bonificacionDeCarga(con62, b({ estado: 'pendiente', recibidas: '62' })).carga).toMatchObject({ unidades: 46, llegaron: 0 });
+        for (const recibidas of ['', '108', '50']) expect(bonificacionDeCarga(con62, b({ estado: 'pendiente', recibidas })).carga).toBeNull();
+    });
+    it('sin vencimiento no se carga', () => {
+        expect(bonificacionDeCarga(sug, b({ estado: 'completa', vence: '' })).falta).toMatch(/vence/);
     });
 });
 
@@ -46,7 +56,7 @@ describe('bonificacionEsperada', () => {
         expect(bonificacionEsperada(h, 1200).esperada).toBe(108);
         expect(bonificacionEsperada(h, 2400).esperada).toBe(216);
         expect(bonificacionEsperada(h, 1100).esperada).toBe(0);
-        expect(bonificacionEsperada([{ pagadas: 50, regalo: 0 }], 1200)).toBeNull();
+        expect(bonificacionEsperada([{ pagadas: 50, regalo: 0 }, { pagadas: 35, regalo: 1 }], 1200)).toBeNull();
     });
 });
 

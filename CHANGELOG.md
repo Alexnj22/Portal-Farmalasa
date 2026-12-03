@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1623.0 — Compras: al recibir se dice si la bonificación llegó completa
+
+- **«¿Llegó completa la bonificación?»** (usuario, 2026-12-03). El pedido impreso
+  de Steiner dice 1,200 y 108 de promocional, pero la factura puede traer menos
+  o nada. Al cargar se responde: llegó completa, quedó pendiente (y cuántas se
+  recibieron) o no trae. Lo recibido entra normal; el resto queda «por llegar».
+  Sin responder no aparece «Cargar en Bodega».
+- Sale sólo con proveedores que bonifican por pedido (12 o más unidades):
+  Imberton y Nova regalan unidades sueltas y también veían el aviso.
+
 ## v2.1622.1 — Compras: el lote sólo se pide en regulados y la bonificación lleva vencimiento
 
 - **La bonificación por llegar lleva su vencimiento** (usuario, 2026-12-03). La

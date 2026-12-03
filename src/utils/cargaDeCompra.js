@@ -53,25 +53,43 @@ export const conBorrador = (inicial, guardado) => {
     return r;
 };
 
-// Bonificación que no vino en la factura (Steiner, 2026-12-02). La propuesta
-// trae `bonificacion_sugerida` cuando el proveedor ya bonificó antes y esta
-// factura no trae regalo; la persona escribe cuántas unidades. Vacío o 0 =
-// no hay. Entra con la compra y queda «por llegar» (cargar-compra-erp).
-export const bonificacionDeCarga = (sugerida, unidades, vence = '') => {
-    const n = Number(unidades);
-    if (!sugerida?.product_id || !Number.isInteger(n) || n <= 0) return null;
-    return {
-        product_id: Number(sugerida.product_id), unidades: n,
-        codigo_proveedor: sugerida.codigo_proveedor ?? null,
-        descripcion: sugerida.descripcion ?? sugerida.producto ?? '',
-        vence: /^\d{4}-\d{2}$/.test(vence ?? '') ? vence : null,
-    };
-};
-export const textoDeBonificacion = (s) => [
-    s.trae > 0 ? `Esta factura trae ${s.trae} unidades bonificadas.` : 'Esta factura no trae bonificación.',
-    s.falta > 0 ? `Por cada ${s.por} unidades dan ${s.regalo}: faltan ${s.falta} de ${s.producto}.` : `La última vez vino ${s.producto}.`,
-    'Si van a llegar después, escribe cuántas son y cuándo vencen. Entran con la compra y quedan por llegar.',
-].join(' ');
+// La bonificación del pedido (Steiner, 2026-12-03). El pedido impreso dice 1,200
+// y 108 de promocional, pero la factura puede traer menos o nada. La propuesta
+// trae `bonificacion_sugerida` cuando falta, y quien recibe responde:
+// `completa`, `pendiente` (cuántas recibió) o `no` (este pedido no la da).
+export const BONIF_VACIA = { estado: '', total: null, recibidas: '', vence: '' };
+export const BONIF_OPCIONES = [
+    { value: 'completa', label: 'Llegó completa' },
+    { value: 'pendiente', label: 'Quedó pendiente' },
+    { value: 'no', label: 'No trae' },
+];
+export const totalDeBonificacion = (s, b) => b?.total ?? String((s?.trae ?? 0) + (s?.falta ?? 0));
+const entero = (v) => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
+
+/** `falta`: qué responder antes de cargar. `carga`: lo que viaja (null = nada que agregar). */
+export function bonificacionDeCarga(s, b) {
+    const nada = { falta: null, carga: null };
+    if (!s?.product_id || b?.estado === 'no') return nada;
+    if (!b?.estado) return { falta: 'Di si la bonificación llegó completa.', carga: null };
+    const trae = Number(s.trae) || 0, total = entero(totalDeBonificacion(s, b));
+    if (!total || total < trae) return { falta: 'Revisa las unidades del pedido.', carga: null };
+    let llegaron = null;
+    if (b.estado === 'pendiente') {
+        const r = entero(b.recibidas);
+        if (r == null || r >= total) return { falta: `Escribe cuántas recibiste, menos de ${total}.`, carga: null };
+        // Las de la factura son su propio renglón: ahí se dice si faltó alguna.
+        if (r < trae) return { falta: `La factura ya trae ${trae}. Si recibiste menos, escribe ${trae} aquí y marca el resto en «Llegaron menos» de ese producto.`, carga: null };
+        llegaron = r - trae;
+    }
+    if (total === trae) return nada;
+    if (!/^\d{4}-\d{2}$/.test(b.vence ?? '')) return { falta: 'Escribe cuándo vence la bonificación.', carga: null };
+    return { falta: null, carga: {
+        product_id: Number(s.product_id), unidades: total - trae, llegaron,
+        codigo_proveedor: s.codigo_proveedor ?? null, descripcion: s.descripcion ?? s.producto ?? '', vence: b.vence,
+    } };
+}
+export const textoDeBonificacion = (s) =>
+    `Por cada ${s.por} unidades dan ${s.regalo} de ${s.producto}. La factura ${s.trae > 0 ? `trae ${s.trae}` : 'no las trae'}. ¿Llegó completa la bonificación?`;
 
 // ¿Este renglón lleva lote? Sólo un producto regulado (Electrolit no).
 export const llevaLote = (r, elegido = null) =>

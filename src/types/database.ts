@@ -38510,6 +38510,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_historial_precios_con_costo: {
+        Args: { p_product_id: number }
+        Returns: Json
+      }
       get_horas_de_practicantes: {
         Args: Record<PropertyKey, never>
         Returns: Json

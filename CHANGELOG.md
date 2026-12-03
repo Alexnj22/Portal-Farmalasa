@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.1 — El historial de precios vuelve a abrir para quien ve costos
+
+- A quien puede ver costos le fallaba el historial de precios de la ficha del
+  producto: la columna `costo` ya no la lee `authenticated` desde el 2026-09-23.
+  Ahora va por `get_historial_precios_con_costo`, con la misma guarda que
+  `get_precios_con_costo`. Sin permiso de costos, la consulta es la de antes.
+
 ## v2.1624.0 — Compras: lo que está por llegar se recibe con su vencimiento
 
 - **Lo que no ha llegado no pide vencimiento** (usuario, 2026-12-03). Entra con

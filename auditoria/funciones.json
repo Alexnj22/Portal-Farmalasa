@@ -3530,6 +3530,10 @@
    "area": "traslados",
    "por": "código"
   },
+  "get_historial_precios_con_costo": {
+   "area": "productos",
+   "por": "código"
+  },
   "get_horas_de_practicantes": {
    "area": "personal",
    "por": "código"

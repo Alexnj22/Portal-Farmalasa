@@ -404,11 +404,14 @@ export function fetchProductDetail(productId, priceSelect, canSeeCosts) {
         // acumula una fila por corrida del sync aunque el precio no cambie
         // (write-churn preexistente, fuera de alcance tocar el sync acá) —
         // el dedupe de snapshots idénticos se hace en la UI, no en la query.
-        supabase.from('product_precios_history')
-            .select(`id_presentacion, valid_from, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7${canSeeCosts ? ', costo' : ''}, presentaciones(tipo)`)
-            .eq('product_id', productId)
-            .order('id_presentacion', { ascending: true })
-            .order('valid_from', { ascending: true }),
+        // Con costo va por función: la columna no la lee `authenticated`.
+        canSeeCosts
+            ? supabase.rpc('get_historial_precios_con_costo', { p_product_id: productId })
+            : supabase.from('product_precios_history')
+                .select('id_presentacion, valid_from, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7, presentaciones(tipo)')
+                .eq('product_id', productId)
+                .order('id_presentacion', { ascending: true })
+                .order('valid_from', { ascending: true }),
     ]);
 }
 

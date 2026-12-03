@@ -56,12 +56,14 @@ export const conBorrador = (inicial, guardado) => {
 // La bonificación del pedido (Steiner, 2026-12-03). El pedido impreso dice 1,200
 // y 108 de promocional, pero la factura puede traer menos o nada. La propuesta
 // trae `bonificacion_sugerida` cuando falta, y quien recibe responde:
-// `completa`, `pendiente` (cuántas recibió) o `no` (este pedido no la da).
+// `completa`, `pendiente` (cuántas recibió), `ninguna` (toda por llegar) o `no`
+// (este pedido no la da: no entra nada).
 export const BONIF_VACIA = { estado: '', total: null, recibidas: '', vence: '' };
 export const BONIF_OPCIONES = [
     { value: 'completa', label: 'Llegó completa' },
-    { value: 'pendiente', label: 'Quedó pendiente' },
-    { value: 'no', label: 'No trae' },
+    { value: 'pendiente', label: 'Llegó una parte' },
+    { value: 'ninguna', label: 'No llegó' },
+    { value: 'no', label: 'Este pedido no la da' },
 ];
 export const totalDeBonificacion = (s, b) => b?.total ?? String((s?.trae ?? 0) + (s?.falta ?? 0));
 const entero = (v) => (/^\d+$/.test(String(v ?? '')) ? Number(v) : null);
@@ -73,7 +75,7 @@ export function bonificacionDeCarga(s, b) {
     if (!b?.estado) return { falta: 'Di si la bonificación llegó completa.', carga: null };
     const trae = Number(s.trae) || 0, total = entero(totalDeBonificacion(s, b));
     if (!total || total < trae) return { falta: 'Revisa las unidades del pedido.', carga: null };
-    let llegaron = null;
+    let llegaron = b.estado === 'ninguna' ? 0 : null;
     if (b.estado === 'pendiente') {
         const r = entero(b.recibidas);
         if (r == null || r >= total) return { falta: `Escribe cuántas recibiste, menos de ${total}.`, carga: null };

@@ -43,6 +43,10 @@ describe('bonificacionDeCarga', () => {
         expect(bonificacionDeCarga(con62, b({ estado: 'pendiente', recibidas: '62' })).carga).toMatchObject({ unidades: 46, llegaron: 0 });
         for (const recibidas of ['', '108', '50']) expect(bonificacionDeCarga(con62, b({ estado: 'pendiente', recibidas })).carga).toBeNull();
     });
+    it('no llegó: entran las 108 (bajan el costo) y quedan todas por llegar', () => {
+        expect(bonificacionDeCarga(sug, b({ estado: 'ninguna' })).carga).toMatchObject({ unidades: 108, llegaron: 0 });
+        expect(bonificacionDeCarga(con62, b({ estado: 'ninguna' })).carga).toMatchObject({ unidades: 46, llegaron: 0 });
+    });
     it('sin vencimiento no se carga', () => {
         expect(bonificacionDeCarga(sug, b({ estado: 'completa', vence: '' })).falta).toMatch(/vence/);
     });

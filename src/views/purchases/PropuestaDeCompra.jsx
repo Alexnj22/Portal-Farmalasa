@@ -539,26 +539,31 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     // Lo que se muestra por renglón: la revisión vigente, o la última que llegó
     // para los renglones cuya decisión es la MISMA que se revisó.
     const decisionesAhora = p ? JSON.stringify({ uso, r: decisiones() }) : '';
+    const bonifUnidades = bonificacion.carga?.unidades ?? 0;
     const entraComo = useMemo(() => {
         if (revision) return new Map((revision.renglones ?? []).map(x => [x.renglon, x]));
         if (!ultimaRev?.revision || !decisionesAhora) return new Map();
         const antes = JSON.parse(ultimaRev.firma), ahora = JSON.parse(decisionesAhora);
         if (antes.uso !== ahora.uso) return new Map();
+        // La bonificación cambia el costo de TODOS: con otra cantidad, lo revisado no vale.
+        if ((antes.bonificacionFaltante?.unidades ?? 0) !== bonifUnidades) return new Map();
         return new Map((ultimaRev.revision.renglones ?? [])
             .filter(x => JSON.stringify(antes.renglones?.[x.renglon]) === JSON.stringify(ahora.r?.[x.renglon]))
             .map(x => [x.renglon, x]));
-    }, [revision, ultimaRev, decisionesAhora]);
+    }, [revision, ultimaRev, decisionesAhora, bonifUnidades]);
     // El costo que trae ESTA factura contra el que tiene Bodega, y el margen
     // con el precio de venta actual (la misma regla del catálogo). Sale de la
     // revisión: `linea.compra` ya lleva el descuento y el reparto de regalos.
+    const bonifSinResponder = !!bonificacion.falta;
     const costos = useMemo(() => {
         const m = new Map();
+        if (bonifSinResponder) return m; // sin la bonificación el costo sale más alto del real
         for (const x of entraComo.values()) {
             const c = costoDeLaRevision(x);
             if (c) m.set(x.renglon, c);
         }
         return m;
-    }, [entraComo]);
+    }, [entraComo, bonifSinResponder]);
     const subenDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio >= 0.5).length;
     const bajanDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio <= -0.5).length;
     const conMargenMalo = [...costos.values()].filter(c => c.alerta).length;
@@ -769,7 +774,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                     <SegmentedControl size="sm" label="¿Llegó completa?" value={bonif.estado}
                                         onChange={v => ponerBonif('estado', v)} options={BONIF_OPCIONES} />
                                 )}
-                                {['completa', 'pendiente'].includes(bonif.estado) && (
+                                {['completa', 'pendiente', 'ninguna'].includes(bonif.estado) && (
                                     <div className="flex flex-wrap items-end gap-3">
                                         <PortalInput compact labelDenso label="Unidades del pedido" inputMode="numeric"
                                             value={totalDeBonificacion(p.bonificacion_sugerida, bonif)} disabled={!puedeEditar || yaMandada}

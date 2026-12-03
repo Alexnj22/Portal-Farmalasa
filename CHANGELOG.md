@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1623.1 — Compras: el costo no se muestra sin contar la bonificación
+
+- **El costo subía 9 % sin ser cierto** (usuario, 2026-12-03). La revisión que
+  corre sola al abrir no lleva la bonificación, y la pantalla seguía mostrando
+  esos costos después de responderla. Ahora no se muestran hasta responder, y si
+  cambia la cantidad bonificada hay que volver a revisar.
+- **«No llegó»** es una respuesta: las 108 entran y quedan por llegar. «No trae»
+  se confundía con eso y pasa a «Este pedido no la da».
+
 ## v2.1623.0 — Compras: al recibir se dice si la bonificación llegó completa
 
 - **«¿Llegó completa la bonificación?»** (usuario, 2026-12-03). El pedido impreso

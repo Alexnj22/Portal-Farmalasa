@@ -329,18 +329,23 @@ export default function PropuestaDeCompra() {
     revisar(); // eslint-disable-line react-hooks/set-state-in-effect -- revisa sola una vez al abrir, como el portal
   }, [p, faltan, ajustes, puedeEditar, yaMandada]); // eslint-disable-line react-hooks/exhaustive-deps -- dispara una vez
   const decisionesAhora = p ? JSON.stringify({ uso, r: decisiones() }) : '';
+  const bonifUnidades = bonificacion.carga?.unidades ?? 0;
   const entraComo = useMemo(() => {
     if (revision) return new Map((revision.renglones ?? []).map((x) => [x.renglon, x]));
     if (!ultimaRev?.revision || !decisionesAhora) return new Map();
     const antes = JSON.parse(ultimaRev.firma), ahora = JSON.parse(decisionesAhora);
     if (antes.uso !== ahora.uso) return new Map();
+    // La bonificación cambia el costo de TODOS: con otra cantidad, lo revisado no vale.
+    if ((antes.bonificacionFaltante?.unidades ?? 0) !== bonifUnidades) return new Map();
     return new Map((ultimaRev.revision.renglones ?? []).filter((x) => JSON.stringify(antes.renglones?.[x.renglon]) === JSON.stringify(ahora.r?.[x.renglon])).map((x) => [x.renglon, x]));
-  }, [revision, ultimaRev, decisionesAhora]);
+  }, [revision, ultimaRev, decisionesAhora, bonifUnidades]);
+  const bonifSinResponder = !!bonificacion.falta;
   const costos = useMemo(() => {
     const m = new Map();
+    if (bonifSinResponder) return m; // sin la bonificación el costo sale más alto del real
     for (const x of entraComo.values()) { const c = costoDeLaRevision(x); if (c) m.set(x.renglon, c); }
     return m;
-  }, [entraComo]);
+  }, [entraComo, bonifSinResponder]);
   const subenDeCosto = [...costos.values()].filter((c) => c.cambio != null && c.cambio >= 0.5).length;
   const bajanDeCosto = [...costos.values()].filter((c) => c.cambio != null && c.cambio <= -0.5).length;
   const conMargenMalo = [...costos.values()].filter((c) => c.alerta).length;
@@ -406,7 +411,7 @@ export default function PropuestaDeCompra() {
                       <Ficha key={o.value} texto={o.label} activa={bonif.estado === o.value} deshabilitada={!puedeEditar || yaMandada} onPress={() => ponerBonif('estado', o.value)} />
                     ))}
                   </View>
-                  {['completa', 'pendiente'].includes(bonif.estado) ? (
+                  {['completa', 'pendiente', 'ninguna'].includes(bonif.estado) ? (
                     <>
                       <Rotulo>Unidades del pedido</Rotulo>
                       <Campo multiline={false} keyboardType="number-pad" editable={puedeEditar && !yaMandada} value={totalDeBonificacion(p.bonificacion_sugerida, bonif)}

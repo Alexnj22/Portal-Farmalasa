@@ -544,7 +544,7 @@ Deno.serve(async (req: Request) => {
         const { items: itemsP, firma: particionFirma } = await aplicarParticiones(admin, items, d.emisor_nit, d.manual_id ? null : d.id);
         for (let i = 0; i < itemsP.length; i += 8) pares.push(...await Promise.all(itemsP.slice(i, i + 8).map(emparejar)));
         const txtPdfP = await pdfP;
-        const renglones = [];
+        const renglones: any[] = [];
         for (const { it, llave, match } of pares) {
           const lv = loteYVence(txtPdfP, it, undefined, itemsP.map((x: any) => String(x?.descripcion ?? "")));
           // Varios lotes con su cantidad en la propia descripción (VIJOSA,

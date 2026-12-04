@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.2 — Función para guardar la fecha de nacimiento de un cliente
+
+En la base: `cliente_nacimiento_guardar` guarda la fecha de nacimiento de un
+cliente y la deja en su historial. Todavía no la usa ninguna pantalla.
+
 ## v2.1624.1 — El historial de precios vuelve a abrir para quien ve costos
 
 - A quien puede ver costos le fallaba el historial de precios de la ficha del

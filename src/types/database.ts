@@ -35722,6 +35722,10 @@ export type Database = {
       cliente_es_generico: { Args: { p_customer: number }; Returns: boolean }
       cliente_expediente: { Args: { p_customer_id: number }; Returns: Json }
       cliente_foto_quitar: { Args: { p_customer: number }; Returns: Json }
+      cliente_nacimiento_guardar: {
+        Args: { p_fecha: string; p_id: number }
+        Returns: Json
+      }
       cliente_necesita_alta_erp: {
         Args: {
           c: Omit<

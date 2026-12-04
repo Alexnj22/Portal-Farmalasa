@@ -32,6 +32,8 @@ const ESTILOS = {
   historia: ['sparkles', '✦', 'magenta'],
   // 2026-10-12: la receta revisada y la respuesta del chat.
   receta: ['doc.text.fill', '•', 'magenta'],
+  // 2026-12-04: el equipo quitó la foto de perfil porque no cumplía las normas.
+  perfil: ['person.crop.circle', '•', 'magenta'],
   chat: ['bubble.left.and.bubble.right.fill', '•', 'magenta'],
 };
 const GENERICO = ['bell.fill', '•', 'magenta'];

@@ -177,7 +177,8 @@ Deno.serve(async (req) => {
         // (2026-10-19) Más los de reservas que escribe la base —venció,
         // la sala la canceló, quedó saldo a favor—: tipo `reserva` con ref
         // `base:…`. Los demás `reserva` los inserta esta misma función.
-        .or("tipo.in.(receta,chat),and(tipo.eq.reserva,ref.like.base:*)").eq("enviado", false)
+        // (2026-12-04) Y `perfil`: el equipo le quitó la foto (`cliente_foto_quitar`).
+        .or("tipo.in.(receta,chat,perfil),and(tipo.eq.reserva,ref.like.base:*)").eq("enviado", false)
         .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString())
         .order("id", { ascending: true });
       if (ePd) console.error("no se pudieron leer los avisos pendientes:", ePd.message);

@@ -230,7 +230,10 @@ export function factorDescuentoDeFactura(resumen: any, cuerpo: any[] = []): { gr
  * BONIF*. Tomado como descuento de la factura, bajaba 2.44 % a Epacor, Similac
  * y todo lo demás, y los bonificados entraban como pagados.
  *
- * Sólo se reconoce si los renglones BONIF* suman EXACTAMENTE el descuento al
+ * Droguería Americana los marca sólo con un asterisco: «*SUEROX SABOR COCO»
+ * (CCF del 2-dic-2026, $123.20).
+ *
+ * Sólo se reconoce si los renglones marcados suman EXACTAMENTE el descuento al
  * pie y el documento lo resta (`subTotal`). Si no cuadra, no es esta forma y
  * todo sigue como antes. Devuelve los índices de esos renglones en `cuerpo`.
  */
@@ -244,7 +247,7 @@ export function bonificadosAlPie(cuerpo: any[], resumen: any): Set<number> {
   const idx = new Set<number>();
   let suma = 0;
   cuerpo.forEach((c, i) => {
-    if (/^\s*BONIF/i.test(String(c?.descripcion ?? "")) && n(c?.ventaGravada) > 0) { idx.add(i); suma += n(c.ventaGravada); }
+    if (/^\s*(BONIF|\*)/i.test(String(c?.descripcion ?? "")) && n(c?.ventaGravada) > 0) { idx.add(i); suma += n(c.ventaGravada); }
   });
   return idx.size && Math.abs(suma - dG) <= 0.02 ? idx : vacio;
 }

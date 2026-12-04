@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.13 — Cargar compra: los bonificados con asterisco de Droguería Americana
+
+Vienen a precio completo y se restan al pie. Se tomaban como descuento de toda la
+factura y la pagada quedaba a otro costo que la bonificada. Ahora cada sabor
+reparte lo suyo.
+
 ## v2.1624.12 — Cargar compra: un pack de Diszasa pregunta si se separa o se vende así
 
 Un pack sin decidir pregunta «¿Este pack se separa o se vende así?» y la respuesta

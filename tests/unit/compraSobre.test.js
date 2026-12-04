@@ -284,6 +284,29 @@ describe('bonificados cobrados en el renglón y restados al pie', () => {
     });
 });
 
+describe('bonificados con asterisco (Droguería Americana, 2-dic-2026)', () => {
+    // [producto, cantidad, cobrado, bonificado]
+    const F = [['coco', 120, 171.86], ['coco', 24, 36.96, 1], ['fresa', 100, 143.22], ['fresa', 20, 30.8, 1], ['rojos', 37, 52.99],
+        ['rojos', 9, 13.86, 1], ['rojos', 8, 11.46], ['manzana', 25, 35.81], ['manzana', 5, 7.7, 1], ['mora', 55, 78.77], ['mora', 11, 16.94, 1],
+        ['naranja', 25, 35.81], ['naranja', 5, 7.7, 1], ['uva', 30, 42.97], ['uva', 6, 9.24, 1]];
+    const cuerpo = F.map(([p, cantidad, ventaGravada, b]) => ({ descripcion: `${b ? '*' : ''}SUEROX ${p}`, cantidad, ventaGravada }));
+    const resumen = { totalGravada: 696.09, subTotalVentas: 696.09, descuGravada: 123.2, subTotal: 572.89 };
+    it('los reconoce y no los toma como descuento de toda la factura', () => {
+        expect(bonificadosAlPie(cuerpo, resumen).size).toBe(7);
+        expect(factorDescuentoDeFactura(resumen, cuerpo)).toEqual({ gravada: 1, exenta: 1 });
+    });
+    it('pagadas y bonificadas quedan al mismo costo: $1.19', () => {
+        const lineas = F.map(([p, c, v, b]) => ({
+            id_producto: p, compra: (b ? 0 : v / c).toFixed(4), compra_fin: '0', venta: '2', cant: String(c), unidad: '1', vence: '',
+            id_presentacion: '1', exento: 0, bandera: 'PRODUCTO', descripcion_ser: '-', numero_lote: '',
+        }));
+        const cobrado = F.map(([, , v, b]) => (b ? 0 : v));
+        expect(repartirBonificados(lineas, cobrado, F.map(x => !!x[3]))).toBe(7);
+        for (const x of lineas) expect(Math.abs(Number(x.compra) - 1.1935)).toBeLessThanOrEqual(0.0003);
+        expect(Math.abs(lineas.reduce((a, x) => a + Number(x.compra) * Number(x.cant), 0) - 572.89)).toBeLessThanOrEqual(0.02);
+    });
+});
+
 describe('regalo con 100 % de descuento (Pharmalat, 3-dic-2026)', () => {
     const l = (id, cant, compra, unidad = 1) => ({
         id_producto: id, compra: compra.toFixed(4), compra_fin: compra.toFixed(4), venta: '5', cant: String(cant),

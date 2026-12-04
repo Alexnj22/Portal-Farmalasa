@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.6 — SRS: el reporte sólo lleva productos con existencia
+
+Una fila por producto y farmacia donde hay existencia; sin existencia no se declara.
+
+_(pendiente de redactar)_
+
 ## v2.1624.5 — SRS: Sitocura se declara en caja de 15 sobres
 
 En el reporte de datos de mercado, según la presentación que se homologó.

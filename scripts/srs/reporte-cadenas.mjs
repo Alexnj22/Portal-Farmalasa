@@ -5,7 +5,7 @@
 //   . ~/.config/portal-farmalasa/srs.env
 //   node scripts/srs/reporte-cadenas.mjs --salida reporte.csv
 //
-// Una fila por SKU y farmacia (Ejemplo 1 de la SRS). La existencia y el precio
+// Una fila por SKU y farmacia con existencia (Ejemplo 1 de la SRS). La existencia y el precio
 // van en la presentación que se homologó, con IVA: viñeta = consumidor,
 // descuento 1 = con descuento (lo decidió el usuario el 2026-12-04). Se genera
 // el mismo día que se manda.
@@ -86,7 +86,9 @@ for (const par of base.pares) {
             r = { ok: true, existencia: r2(chicas / u), precio, conDescuento: Math.min(precio, r2(Number(p.descuento_1) * e) || precio) };
         } else r = convertir({ producto, pareja: par, precios, inventario });
         if (!r.ok || !Number.isFinite(r.existencia) || !(r.precio > 0)) { faltan.push(`${id} ${producto.nombre} ${codigo}: ${r.motivo ?? 'número inválido'}`); continue; }
-        filas.push([id, r.existencia, r.precio, r.conDescuento, codigo]);
+        // Sin existencia en esa farmacia no se declara (usuario, 2026-12-04).
+        if (r.existencia > 0) filas.push([id, r.existencia, r.precio, r.conDescuento, codigo]);
+        else if (inventario.some(x => Number(x.cantidad) > 0)) faltan.push(`${id} ${producto.nombre} ${codigo}: tiene existencia y salió en 0`);
         const c = control[codigo] ??= { skus: 0, conExistencia: 0, reporte: 0, portal: 0 };
         c.skus++; if (r.existencia > 0) c.conExistencia++;
         const portal = inventario.reduce((s, x) => s + Number(x.cantidad) * Number((precios.find(p => p.descripcion === x.detalle) ?? precios.find(p => Number(p.factor) === factorDeDetalle(x.detalle)))?.vineta ?? 0), 0);

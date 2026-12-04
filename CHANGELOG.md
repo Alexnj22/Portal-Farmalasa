@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.3 — SRS: reporte de existencias y precios del proceso de cadenas
+
+`scripts/srs/reporte-cadenas.mjs` genera el archivo que se manda a la SRS: una fila por SKU y farmacia, en la presentación homologada. Herramienta manual, sólo lee.
+
+_(pendiente de redactar)_
+
 ## v2.1624.2 — Función para guardar la fecha de nacimiento de un cliente
 
 En la base: `cliente_nacimiento_guardar` guarda la fecha de nacimiento de un

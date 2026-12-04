@@ -3074,6 +3074,9 @@ Deno.serve(async (req: Request) => {
         dec = { tipo: "servicio" };
       } else {
         const x = decisiones[String(i)] ?? {};
+        if ((it as any)?._packPorConfirmar && (x as any).erroneo !== true) {
+          problemas.push({ renglon: i, texto: `«${r.descripcion}» es un paquete que cambió desde la última compra. Di qué trae.` });
+        }
         // Error del proveedor: entra igual (la factura lo cobra) y después se
         // pasa a vencidos. Sin producto propio, como el genérico.
         const erroneo = (x as any).erroneo === true;

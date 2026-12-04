@@ -8794,32 +8794,38 @@ export type Database = {
         Row: {
           creado_por: string | null
           created_at: string
+          descripcion: string | null
           document_id: number | null
           emisor_nit: string
           id: number
           llave: string
           partes: NonNullable<Json>
+          precio: number | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           creado_por?: string | null
           created_at?: string
+          descripcion?: string | null
           document_id?: number | null
           emisor_nit: string
           id?: never
           llave: string
           partes: NonNullable<Json>
+          precio?: number | null
           updated_at?: string
         }
         Update: {
           creado_por?: string | null
           created_at?: string
+          descripcion?: string | null
           document_id?: number | null
           emisor_nit?: string
           id?: never
           llave?: string
           partes?: NonNullable<Json>
+          precio?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -39687,10 +39693,12 @@ export type Database = {
       }
       guardar_particion_renglon: {
         Args: {
+          p_descripcion?: string
           p_document_id?: number
           p_emisor_nit: string
           p_llave: string
           p_partes: Json
+          p_precio?: number
         }
         Returns: undefined
       }

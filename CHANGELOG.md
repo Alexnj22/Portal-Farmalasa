@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.10 — Cargar compra: pregunta si un pack que cambió sigue trayendo lo mismo
+
+Diszasa repite el código de un pack con otra cantidad adentro (3+3, 6+6, 9+9) o
+le cambia el código de barras. Si el código de barras, la descripción o el precio
+cambian, el pack no se separa solo: pregunta «¿Sigue trayendo lo mismo?» y la
+compra no se carga hasta responder. Portal y app del personal.
+
+Novedades: no — gate:novedades --valorar: 3 de 4, nada que preguntar.
+
 ## v2.1624.9 — SRS: Cetradol se declara en cajas completas
 
 Su existencia «1X1» es la caja de 10, no la tableta suelta.

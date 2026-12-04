@@ -6,6 +6,7 @@
 //
 // Nada de esto lee ni escribe: son cuentas sobre la propuesta (`fetchPropuesta`)
 // y la revisión (`simularCarga`).
+import { formatMoney } from './formatNumber';
 import { calcMargin, marginLabel } from './preciosDeProducto';
 
 // Lo que la persona ajustó en un renglón: unidades por cada una del proveedor,
@@ -350,13 +351,28 @@ export function loteEsCodigoDeBarras(lote) {
     return (10 - (suma % 10)) % 10 === Number(d[d.length - 1]);
 }
 
+/** La pregunta de un pack que cambió desde la última vez (`packPorConfirmar`). */
+export function preguntaDePack(r) {
+    const k = r?.pack_por_confirmar;
+    if (!k) return null;
+    const trajo = k.partes.map(x => `${x.unidades} de ${x.producto ?? 'un producto'}`).join(' y ');
+    const cambio = k.cambios.includes('precio')
+        ? `El precio cambió: antes ${formatMoney(k.precio_antes)}, ahora ${formatMoney(r.costo)}.`
+        : k.cambios.includes('descripcion') ? 'La descripción cambió.' : 'El código de barras cambió.';
+    return `La última vez cada uno traía ${trajo}. ${cambio}`;
+}
+
+/** Lo que se guarda al responder «Sí, trae lo mismo». */
+export const partesDePack = (r) => (r?.pack_por_confirmar?.partes ?? [])
+    .map(x => ({ product_id: x.product_id, unidades: x.unidades, porcentaje: x.porcentaje }));
+
 /** Qué le falta a un renglón para quedar completo (el aviso de arriba). */
 export const faltaDelRenglon = (r, aj, confirmado, elegido = null) => {
     if (aj?.servicio) return { sin_producto: false, a_confirmar: false, sin_lote: false, lote_codigo_barras: false, sin_vencimiento: false, lotes_sin_cuadrar: false };
     const otros = lotesDelRenglon(r, aj) ? aj.otrosLotes : [];
     return {
         sin_producto: !r.producto_id && !confirmado,
-        a_confirmar: !!r.producto_id && !r.seguro && !confirmado,
+        a_confirmar: (!!r.pack_por_confirmar && !aj?.erroneo) || (!!r.producto_id && !r.seguro && !confirmado),
         sin_lote: llevaLote(r, elegido) && (!aj?.lote || otros.some(l => !l.lote)),
         lote_codigo_barras: loteEsCodigoDeBarras(aj?.lote) || otros.some(l => loteEsCodigoDeBarras(l.lote)),
         sin_vencimiento: !mesValido(aj?.vence) || otros.some(l => !mesValido(l.vence)),

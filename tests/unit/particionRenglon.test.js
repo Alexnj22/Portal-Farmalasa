@@ -63,3 +63,34 @@ describe('expandirRenglones', () => {
         expect(reglaQueManda([], L, 9)).toBe(null);
     });
 });
+
+describe('packPorConfirmar: un pack que cambió no se separa solo', () => {
+    const partes = [{ product_id: 1615, unidades: 9, porcentaje: 50 }, { product_id: 1617, unidades: 9, porcentaje: 50 }];
+    const regla = { llave: L, document_id: null, partes, descripcion: PACK.descripcion, precio: 64.86 };
+    const ver = (it, reglas = [regla], doc = 7) => expandirRenglones([it], [it.codigo], reglas, doc).items;
+    it('igual que la última vez: se separa solo', () => {
+        expect(ver({ ...PACK, descripcion: 'PACK OFF FAMILY 60 OZ  + OFF SPRAY 177ML' })).toHaveLength(2);
+        expect(ver({ ...PACK, precioUni: 66 })).toHaveLength(2);
+    });
+    it('mismo código y descripción a otro precio (era de 9+9, vino de 6+6): pregunta', () => {
+        const r = ver({ ...PACK, precioUni: 44.07 });
+        expect(r).toHaveLength(1);
+        expect(r[0]._packPorConfirmar).toMatchObject({ cambios: ['precio'], precio_antes: 64.86 });
+    });
+    it('otro código de barras u otra descripción: pregunta', () => {
+        expect(ver({ ...PACK, codigo: '130129|0000000000001' })[0]._packPorConfirmar.cambios).toEqual(['codigo']);
+        expect(ver({ ...PACK, descripcion: 'PACK OFF KIDS' })[0]._packPorConfirmar.cambios).toEqual(['descripcion']);
+    });
+    it('lo decidido para esta factura manda, también «entero»', () => {
+        const it2 = { ...PACK, precioUni: 44.07 };
+        expect(ver(it2, [regla, { llave: L, document_id: 7, partes: [] }])).toEqual([it2]);
+    });
+    it('otro código de Diszasa y otros proveedores: nada', () => {
+        expect(ver(BABY)).toEqual([BABY]);
+        const otro = { ...PACK, codigo: 'ABC', precioUni: 1 };
+        expect(ver(otro, [{ ...regla, llave: 'ABC' }])).toHaveLength(2);
+    });
+    it('una regla guardada sin precio ni descripción se aplica como antes', () => {
+        expect(ver({ ...PACK, precioUni: 44.07 }, [{ llave: L, document_id: null, partes }])).toHaveLength(2);
+    });
+});

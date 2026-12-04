@@ -543,6 +543,14 @@ Deno.serve(async (req: Request) => {
         // Los packs se parten ANTES de emparejar: lo mismo hace `cargar-compra-erp`.
         const { items: itemsP, firma: particionFirma } = await aplicarParticiones(admin, items, d.emisor_nit, d.manual_id ? null : d.id);
         for (let i = 0; i < itemsP.length; i += 8) pares.push(...await Promise.all(itemsP.slice(i, i + 8).map(emparejar)));
+        // Packs que cambiaron desde la última vez: la pantalla pregunta con nombres.
+        const idsPack = [...new Set(itemsP.flatMap((x: any) => (x?._packPorConfirmar?.partes ?? []).map((q: any) => Number(q.product_id))))];
+        const nombrePack = new Map<number, string>();
+        if (idsPack.length) {
+          const { data: np, error: errNP } = await admin.from("products").select("id, nombre").in("id", idsPack);
+          if (errNP) throw errNP;
+          for (const x of np ?? []) nombrePack.set(x.id, x.nombre);
+        }
         const txtPdfP = await pdfP;
         const renglones: any[] = [];
         for (const { it, llave, match } of pares) {
@@ -560,6 +568,10 @@ Deno.serve(async (req: Request) => {
             codigo_proveedor: it?.codigo ?? null,
             llave,
             parte: it?._parte ?? null,
+            pack_por_confirmar: it?._packPorConfirmar ? {
+              ...it._packPorConfirmar,
+              partes: it._packPorConfirmar.partes.map((q: any) => ({ ...q, producto: nombrePack.get(Number(q.product_id)) ?? null })),
+            } : null,
             descripcion: it?.descripcion ?? null,
             cantidad: it?.cantidad ?? null,
             costo: it?.precioUni ?? null,

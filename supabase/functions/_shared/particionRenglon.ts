@@ -14,7 +14,13 @@ import { nombreLimpio } from "./loteVencimiento.ts";
 import { expandirLotes } from "./lotesEnRenglon.ts";
 
 export type ParteRegla = { product_id: number; unidades: number; porcentaje: number };
-export type ReglaParticion = { llave: string; document_id: number | null; partes: ParteRegla[] };
+export type ReglaParticion = {
+  llave: string; document_id: number | null; partes: ParteRegla[];
+  descripcion?: string | null; precio?: number | string | null;
+};
+export type PackPorConfirmar = {
+  partes: ParteRegla[]; cambios: ("codigo" | "descripcion" | "precio")[]; precio_antes: number | null;
+};
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const r6 = (n: number) => Math.round(n * 1e6) / 1e6;
@@ -24,6 +30,34 @@ export function reglaQueManda(reglas: ReglaParticion[], llave: string, documentI
   const deLlave = reglas.filter((r) => r.llave === llave);
   return (documentId != null ? deLlave.find((r) => r.document_id === documentId) : null)
     ?? deLlave.find((r) => r.document_id == null) ?? null;
+}
+
+/** Diszasa manda «130170|7411200607136»: su código y el de barras. Null en otra forma. */
+const codigoBase = (llave: string) => llave.match(/^(\d+)\|\d+$/)?.[1] ?? null;
+const soloTexto = (t: unknown) => String(t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * ¿La regla recordada vale para ESTE renglón, o hay que preguntar? (2026-12-04)
+ * Diszasa le cambia el código de barras al mismo pack, y con el MISMO código y
+ * la misma descripción lo mandó de 3+3, de 6+6 y de 9+9: ahí sólo el precio lo
+ * delata. Con algo distinto no se separa solo: la pantalla pregunta y la carga
+ * se frena. Null = no hay nada que preguntar.
+ */
+export function packPorConfirmar(it: any, llave: string, reglas: ReglaParticion[], documentId: number | null): PackPorConfirmar | null {
+  const base = codigoBase(llave);
+  if (!base) return null;
+  // Lo decidido para esta factura no se discute.
+  if (documentId != null && reglas.some((r) => r.llave === llave && r.document_id === documentId)) return null;
+  const generales = reglas.filter((r) => r.document_id == null && r.partes?.length);
+  const exacta = generales.find((r) => r.llave === llave);
+  const regla = exacta ?? generales.find((r) => codigoBase(r.llave) === base);
+  if (!regla) return null;
+  const antes = Number(regla.precio) > 0 ? Number(regla.precio) : null;
+  const cambios: PackPorConfirmar["cambios"] = [];
+  if (!exacta) cambios.push("codigo");
+  if (regla.descripcion && soloTexto(regla.descripcion) !== soloTexto(it?.descripcion)) cambios.push("descripcion");
+  if (antes != null && Math.abs(Number(it?.precioUni) - antes) / antes > 0.05) cambios.push("precio");
+  return cambios.length ? { partes: regla.partes, cambios, precio_antes: antes } : null;
 }
 
 /** Reparte un monto en centavos; el último se queda con el redondeo, para que
@@ -49,7 +83,7 @@ export function partirRenglon(it: any, partes: ParteRegla[], llave: string): any
     precioUni: r6(Number(it?.precioUni ?? 0) * (p.porcentaje / 100) / p.unidades),
     ventaGravada: gravada[k], ventaExenta: exenta[k], ventaNoSuj: noSuj[k],
     montoDescu: descu[k], ivaItem: iva[k],
-    _parte: { product_id: p.product_id, unidades: p.unidades, porcentaje: p.porcentaje, indice: k + 1, total: partes.length, llave, cantidad_factura: cant },
+    _parte: { product_id: p.product_id, unidades: p.unidades, porcentaje: p.porcentaje, indice: k + 1, total: partes.length, llave, cantidad_factura: cant, precio_factura: Number(it?.precioUni ?? 0) },
   }));
 }
 
@@ -61,6 +95,8 @@ export function expandirRenglones(
   const aplicadas: string[] = [];
   items.forEach((it, i) => {
     const llave = llaves[i];
+    const duda = llave && Number(it?.cantidad) > 0 ? packPorConfirmar(it, llave, reglas, documentId) : null;
+    if (duda) { salida.push({ ...it, _packPorConfirmar: duda }); return; }
     const regla = llave ? reglaQueManda(reglas, llave, documentId) : null;
     if (!regla?.partes?.length || !(Number(it?.cantidad) > 0)) { salida.push(it); return; }
     salida.push(...partirRenglon(it, regla.partes, llave!));
@@ -82,7 +118,8 @@ export async function aplicarParticiones(
   // partirse no mande decisiones corridas de posición.
   const { items, firma: firmaLotes } = expandirLotes(crudos);
   const { data, error } = await admin.from("compra_renglon_particion")
-    .select("llave, document_id, partes").eq("emisor_nit", emisorNit);
+    .select("llave, document_id, partes, descripcion, precio").eq("emisor_nit", emisorNit)
+    .order("updated_at", { ascending: false });
   if (error) throw error;
   const reglas = (data ?? []) as ReglaParticion[];
   if (!reglas.length) return { items, firma: firmaLotes };

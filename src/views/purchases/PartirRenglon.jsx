@@ -31,10 +31,14 @@ const FILA = { producto: null, unidades: '1', porcentaje: '' };
 
 export default function PartirRenglon({ renglon, partesActuales, llave, emisorNit, documentId, proveedor, onCerrar, onGuardado }) {
     const yaPartido = partesActuales.length > 0;
+    // Un pack que cambió desde la última vez: se parte de lo que traía.
+    const anteriores = yaPartido ? [] : (renglon.pack_por_confirmar?.partes ?? []);
     const [filas, setFilas] = useState(() => (yaPartido
         ? partesActuales.map(x => ({ producto: { id: x.parte.product_id, nombre: x.producto }, unidades: String(x.parte.unidades), porcentaje: String(x.parte.porcentaje) }))
-        : parejo([{ ...FILA }, { ...FILA }])));
-    const [aMano, setAMano] = useState(yaPartido);
+        : anteriores.length
+            ? anteriores.map(x => ({ producto: { id: x.product_id, nombre: x.producto }, unidades: String(x.unidades), porcentaje: String(x.porcentaje) }))
+            : parejo([{ ...FILA }, { ...FILA }])));
+    const [aMano, setAMano] = useState(yaPartido || anteriores.length > 0);
     const [recordar, setRecordar] = useState(true);
     const [buscando, setBuscando] = useState(null);
     const [guardando, setGuardando] = useState(false);
@@ -71,6 +75,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
         setGuardando(true); setError('');
         const { error: e } = await guardarParticion({
             emisorNit, llave, partes, documentId: recordar ? null : documentId,
+            descripcion: renglon.descripcion, precio: renglon.parte?.precio_factura ?? renglon.costo,
             contexto: { proveedor, descripcion: renglon.descripcion, documento: documentId },
         });
         setGuardando(false);
@@ -140,7 +145,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
             </LiquidModal.Body>
             <LiquidModal.Footer>
                 <div className="flex items-center gap-2 w-full flex-wrap">
-                    {yaPartido && (
+                    {(yaPartido || anteriores.length > 0) && (
                         <Button variant="ghost" loading={guardando} onClick={() => guardar([])}>Dejar entero</Button>
                     )}
                     {queFalta && !guardando && <AvisoDeFalta motivo={queFalta.texto} onIr={queFalta.campo ? () => irAlCampo(queFalta.campo) : null} />}

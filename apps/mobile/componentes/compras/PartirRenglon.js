@@ -33,10 +33,14 @@ const FILA = { producto: null, unidades: '1', porcentaje: '' };
 
 export default function PartirRenglon({ renglon, partesActuales, llave, emisorNit, documentId, proveedor, onCerrar, onGuardado }) {
   const yaPartido = partesActuales.length > 0;
+  // Un pack que cambió desde la última vez: se parte de lo que traía.
+  const anteriores = yaPartido ? [] : (renglon.pack_por_confirmar?.partes ?? []);
   const [filas, setFilas] = useState(() => (yaPartido
     ? partesActuales.map((x) => ({ producto: { id: x.parte.product_id, nombre: x.producto }, unidades: String(x.parte.unidades), porcentaje: String(x.parte.porcentaje) }))
-    : parejo([{ ...FILA }, { ...FILA }])));
-  const [aMano, setAMano] = useState(yaPartido);
+    : anteriores.length
+      ? anteriores.map((x) => ({ producto: { id: x.product_id, nombre: x.producto }, unidades: String(x.unidades), porcentaje: String(x.porcentaje) }))
+      : parejo([{ ...FILA }, { ...FILA }])));
+  const [aMano, setAMano] = useState(yaPartido || anteriores.length > 0);
   const [recordar, setRecordar] = useState(true);
   const [buscando, setBuscando] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -58,6 +62,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
     setGuardando(true); trabajando('Guardando…');
     const { error } = await guardarParticion({
       emisorNit, llave, partes, documentId: recordar ? null : documentId,
+      descripcion: renglon.descripcion, precio: renglon.parte?.precio_factura ?? renglon.costo,
       contexto: { proveedor, descripcion: renglon.descripcion, documento: documentId, desde: 'app' },
     });
     setGuardando(false);
@@ -109,7 +114,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
             {problema && !guardando ? <Aviso tono="cuidado" texto={problema} /> : null}
             <BotonGrande texto={guardando ? 'Guardando…' : 'Guardar'} deshabilitado={!!problema || guardando}
               onPress={() => guardar(filas.map((f) => ({ product_id: f.producto.id, unidades: Number(f.unidades), porcentaje: Number(f.porcentaje) })))} />
-            {yaPartido ? <BotonGrande texto="Dejar entero" borde deshabilitado={guardando} onPress={() => guardar([])} /> : null}
+            {yaPartido || anteriores.length ? <BotonGrande texto="Dejar entero" borde deshabilitado={guardando} onPress={() => guardar([])} /> : null}
           </ScrollView>
         </KeyboardAvoidingView>
       </ConAurora>

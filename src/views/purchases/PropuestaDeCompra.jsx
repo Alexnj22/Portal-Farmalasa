@@ -34,6 +34,7 @@ import { useToastStore } from '@nucleo/store/toastStore';
 import { ORIGEN, OTRA, ESTADO_CARGA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
 import { Llegaron, BuscadorProducto, LotesDelRenglon, VencesDeLoRecibido } from './CargarCompraPiezas';
 import PartirRenglon from './PartirRenglon';
+import PackPorConfirmar from './PackPorConfirmar';
 import NotaDeDescuento from './NotaDeDescuento';
 import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
@@ -904,6 +905,11 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                     </Notice>
                                                 );
                                             })()}
+                                            {uso === 'venta' && !aj.servicio && !aj.erroneo && r.pack_por_confirmar && (
+                                                <PackPorConfirmar renglon={r} emisorNit={p.documento.emisor_nit} documentId={doc.document_id ?? null}
+                                                    proveedor={doc.emisor_nombre} puedeEditar={puedeEditar && !yaMandada}
+                                                    onCambio={() => setPartiendo(i)} onGuardado={cargar} />
+                                            )}
                                             {uso === 'venta' && aj.servicio && (
                                                 <p className="mt-0.5 text-caption text-content-2 font-bold">
                                                     Flete / servicio: suma al costo de la compra y a su total. No entra al inventario.

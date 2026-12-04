@@ -17,13 +17,13 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   confirmarProducto, enviarCarga, factorParaProducto, fetchEstadosDeCarga, fetchFacturasEnPapel, fetchPausaDeCompras,
-  fetchPistasSinCargar, fetchPropuesta, refrescarCatalogo, resolverDocumento, simularCarga,
+  fetchPistasSinCargar, fetchPropuesta, guardarParticion, refrescarCatalogo, resolverDocumento, simularCarga,
 } from '@nucleo/data/cargarCompra';
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
   productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
-  BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
+  partesDePack, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -193,6 +193,19 @@ export default function PropuestaDeCompra() {
 
   // Se aprende por la llave del diccionario. Elegir otro producto trae SUS
   // presentaciones y recalcula el tamaño si nadie tocó la cantidad.
+  // «Sí, trae lo mismo» de un pack que cambió desde la última compra.
+  const packIgual = async (r, i) => {
+    setG(claveDe(r, i)); trabajando('Guardando…');
+    const { error: e } = await guardarParticion({
+      emisorNit: p.documento.emisor_nit, llave: r.llave, partes: partesDePack(r), descripcion: r.descripcion, precio: r.costo,
+      contexto: { proveedor: doc.emisor_nombre, descripcion: r.descripcion, documento: doc.document_id ?? null, confirmado: true, desde: 'app' },
+    });
+    setG(null);
+    if (e) { fallo('No se pudo guardar', e); return; }
+    listo('Separado en productos');
+    cargar();
+  };
+
   const confirmar = async (renglon, i, producto, { explicito = false } = {}) => {
     const k = claveDe(renglon, i);
     const llave = renglon.llave || renglon.codigo_proveedor;
@@ -504,7 +517,7 @@ export default function PropuestaDeCompra() {
                     onDudar={() => setDuda(k)} onSinDuda={() => setDuda(null)}
                     onRecordar={() => { setDuda(null); confirmar(r, i, { id: productoDe(r, i), nombre: elegido?.nombre ?? r.producto }, { explicito: true }); }}
                     onEsCorrecto={() => confirmar(r, i, { id: r.producto_id, nombre: r.producto })}
-                    onEsNuevo={() => setCreando(i)} onPartir={() => setPartiendo(i)}
+                    onEsNuevo={() => setCreando(i)} onPartir={() => setPartiendo(i)} onPackIgual={() => packIgual(r, i)}
                     onBuscar={() => setBusc(buscando === k ? null : k)} onElegir={(prod) => confirmar(r, i, prod)}
                     onErroneo={() => (aj.erroneo ? ajustar(i, 'erroneo', false) : marcarErroneo(i, elegido?.nombre ?? r.producto ?? r.descripcion))} />
                 );

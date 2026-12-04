@@ -111,10 +111,12 @@ export function adelantarPropuesta(documentId) {
 /**
  * Cómo se parte un renglón (pack) de ese proveedor. `partes` vacío = entero.
  * Con `documentId` vale sólo para esa factura; sin él, se recuerda.
+ * `descripcion` y `precio` son los de la factura: si cambian, se vuelve a preguntar.
  */
-export async function guardarParticion({ emisorNit, llave, partes, documentId = null, contexto = {} }) {
+export async function guardarParticion({ emisorNit, llave, partes, documentId = null, descripcion = null, precio = null, contexto = {} }) {
     const { error } = await supabase.rpc('guardar_particion_renglon', {
         p_emisor_nit: emisorNit, p_llave: llave, p_partes: partes, p_document_id: documentId,
+        p_descripcion: descripcion, p_precio: precio,
     });
     if (!error) anotar('COMPRA_RENGLON_PARTIDO', llave, { partes, solo_esta_factura: documentId != null, ...contexto });
     return { error: error?.message ?? null };

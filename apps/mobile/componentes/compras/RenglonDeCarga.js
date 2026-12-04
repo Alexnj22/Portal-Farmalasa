@@ -11,7 +11,7 @@ import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
   unidadesQueEntran, unidadesQueLlegaron, vinetaActual,
-  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote,
+  LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote, preguntaDePack,
 } from '@nucleo/utils/cargaDeCompra';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -288,6 +288,17 @@ export default function RenglonDeCarga(props) {
           </Nota>
         ) : null}
         {venta && !aj.servicio && !aj.erroneo && difs?.length ? <Nota color={MARCA.ambar}>{`¿Es el mismo producto? ${difs.join(' · ')}.${!elegido ? ' Confírmalo o elige el correcto.' : ''}`}</Nota> : null}
+        {venta && !aj.servicio && !aj.erroneo && r.pack_por_confirmar ? (
+          <View style={{ gap: 4 }}>
+            <Nota color={MARCA.ambar}>{`¿Sigue trayendo lo mismo? ${preguntaDePack(r)}`}</Nota>
+            {puedeEditar ? (
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                <Accion texto="Sí, trae lo mismo" color={MARCA.verde} ocupado={guardando} onPress={props.onPackIgual} />
+                <Accion texto="Cambió" onPress={props.onPartir} />
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {venta && aj.servicio ? <Nota>Flete / servicio: suma al costo de la compra y a su total. No entra al inventario.</Nota> : null}
         {venta && !aj.servicio && !aj.erroneo && !conProducto && !r.producto_id ? <Nota color={MARCA.ambar}>No está en Bodega: ¿es nuevo, o es uno que ya tenemos con otro nombre? ¿O vino por error?</Nota> : null}
         {venta && aj.erroneo ? <Nota color={MARCA.rojo}>Error del proveedor: entra con la compra y pasa a Bodega de vencidos hasta que llegue la nota de crédito.</Nota> : null}

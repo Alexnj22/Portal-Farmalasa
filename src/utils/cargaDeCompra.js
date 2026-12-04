@@ -381,6 +381,17 @@ export function preguntaDePack(r) {
     };
 }
 
+/**
+ * Cuántas unidades de cada producto trae un pack, por lo que cuestan sueltos. Un
+ * pack sale un poco más barato: se redondea hacia arriba. Probado con las facturas
+ * de Diszasa de 3+3, 6+6 y 9+9. Null si falta un costo o no hay nada que separar.
+ */
+export function unidadesPorCosto(precioPack, costos) {
+    if (!costos.length || !(precioPack > 0) || costos.some(c => !(c > 0))) return null;
+    const n = Math.ceil(precioPack / costos.reduce((a, c) => a + c, 0) - 0.15);
+    return n >= (costos.length === 1 ? 2 : 1) ? n : null;
+}
+
 /** Con qué abre «Separar en productos» un pack por decidir. */
 export function filasDePack(r) {
     const fila = (id, nombre, unidades, porcentaje) => ({ producto: id ? { id, nombre } : null, unidades: String(unidades), porcentaje: String(porcentaje) });

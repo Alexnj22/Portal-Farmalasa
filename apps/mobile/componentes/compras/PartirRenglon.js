@@ -2,11 +2,11 @@
 // `PartirRenglon` del portal: el pack de dos productos distintos que el
 // proveedor factura en uno, o el «2 PACK» que se carga por unidad. Lo guarda
 // el núcleo (`guardarParticion`), con la misma bitácora.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
-import { guardarParticion } from '@nucleo/data/cargarCompra';
+import { fetchCostosPorUnidad, guardarParticion } from '@nucleo/data/cargarCompra';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { filasDePack } from '@nucleo/utils/cargaDeCompra';
+import { filasDePack, unidadesPorCosto } from '@nucleo/utils/cargaDeCompra';
 import ConAurora from '../ConAurora';
 import EncabezadoDeHoja from '../EncabezadoDeHoja';
 import Interruptor from '../Interruptor';
@@ -52,6 +52,19 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
   const poner = (k, cambio) => setFilas((l) => { const n = l.map((f, j) => (j === k ? { ...f, ...cambio } : f)); return aMano ? n : parejo(n); });
   const suma = Math.round(filas.reduce((a, f) => a + (Number(f.porcentaje) || 0), 0) * 100) / 100;
   const ids = filas.map((f) => f.producto?.id).filter(Boolean);
+  // Lo que costó cada producto la última vez: dice cuántas unidades trae el pack.
+  const [costos, setCostos] = useState({});
+  const claveIds = ids.join(',');
+  useEffect(() => {
+    if (!claveIds) return undefined;
+    let vivo = true;
+    fetchCostosPorUnidad(claveIds.split(',').map(Number)).then((x) => { if (vivo && !x.error) setCostos(x.costos); });
+    return () => { vivo = false; };
+  }, [claveIds]);
+  const porCosto = ids.length === filas.length ? unidadesPorCosto(cobrado / (facturadas || 1), ids.map((id) => costos[id])) : null;
+  const sugerir = porCosto && filas.some((f) => Number(f.unidades) !== porCosto);
+  const textoPorCosto = `Por lo que cuestan, cada pack trae ${porCosto}${filas.length > 1 ? ' de cada producto' : ''}.`;
+  const usarPorCosto = () => { setAMano(false); setFilas((l) => parejo(l.map((f) => ({ ...f, unidades: String(porCosto) })))); };
   const problema = filas.some((f) => !f.producto) ? 'Elige el producto de cada parte.'
     : new Set(ids).size !== ids.length ? 'El mismo producto está dos veces. Súmalo en una sola parte.'
     : filas.some((f) => !Number.isInteger(Number(f.unidades)) || Number(f.unidades) < 1) ? 'Las unidades tienen que ser números enteros.'
@@ -97,7 +110,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
                       <View style={{ flex: 1, gap: 4 }}><Rotulo>% del costo</Rotulo>
                         <Campo multiline={false} keyboardType="decimal-pad" value={f.porcentaje} onChangeText={(v) => { setAMano(true); setFilas((l) => l.map((x, j) => (j === k ? { ...x, porcentaje: v.replace(/[^\d.]/g, '') } : x))); }} /></View>
                     </View>
-                    <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{`Entran ${entran} a ${formatMoney(costo)}`}</Text>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{`Entran ${entran} a ${formatMoney(costo)}${costos[f.producto?.id] > 0 ? ` · Último costo ${formatMoney(costos[f.producto.id])}` : ''}`}</Text>
                   </View>
                 </Vidrio>
               );
@@ -106,6 +119,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
               {filas.length < 6 ? <Accion texto="Otro producto" onPress={() => setFilas((l) => { const n = [...l, { ...FILA }]; return aMano ? n : parejo(n); })} /> : null}
               <Accion texto="Repartir parejo" onPress={() => { setAMano(false); setFilas(parejo); }} />
             </View>
+            {sugerir ? <><Aviso texto={textoPorCosto} /><Accion texto={`Usar ${porCosto}`} onPress={usarPorCosto} /></> : null}
             {documentId != null ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Interruptor value={recordar} onValueChange={setRecordar} />

@@ -280,6 +280,13 @@ export async function buscarProductos(texto, limite = 12) {
     return { filas: data ?? [], error: null, aproximado };
 }
 
+/** El último costo por unidad de cada producto: `{ id: costo }`. Vacío sin permiso de costos. */
+export async function fetchCostosPorUnidad(ids) {
+    const { data, error } = await supabase.rpc('get_precios_con_costo', { p_product_ids: ids, p_solo_activos: true });
+    const filas = /** @type {any[]} */ (data ?? []).filter(p => Number(p.factor) === 1 && Number(p.costo) > 0);
+    return { costos: Object.fromEntries(filas.map(p => [p.product_id, Number(p.costo)])), error };
+}
+
 /**
  * Armar la compra como la recibiría el otro sistema y revisarla, SIN mandarla.
  *

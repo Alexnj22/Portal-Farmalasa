@@ -2,16 +2,16 @@
 // dos productos distintos que el proveedor factura en uno, o el «2 PACK» que
 // aquí se separa y se carga por unidad.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Split, Plus, X } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Checkbox from '../../components/common/Checkbox';
 import LiquidModal from '../../components/common/LiquidModal';
 import Notice from '../../components/common/Notice';
 import PortalInput from '../../components/common/PortalInput';
-import { guardarParticion } from '@nucleo/data/cargarCompra';
+import { fetchCostosPorUnidad, guardarParticion } from '@nucleo/data/cargarCompra';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { filasDePack } from '@nucleo/utils/cargaDeCompra';
+import { filasDePack, unidadesPorCosto } from '@nucleo/utils/cargaDeCompra';
 import { BuscadorProducto } from './CargarCompraPiezas';
 import AvisoDeFalta from '../../components/common/AvisoDeFalta';
 import { irAlCampo } from '../../plataforma/irAlCampo';
@@ -56,6 +56,19 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
     });
     const suma = Math.round(filas.reduce((a, f) => a + (Number(f.porcentaje) || 0), 0) * 100) / 100;
     const ids = filas.map(f => f.producto?.id).filter(Boolean);
+    // Lo que costó cada producto la última vez: dice cuántas unidades trae el pack.
+    const [costos, setCostos] = useState({});
+    const claveIds = ids.join(',');
+    useEffect(() => {
+        if (!claveIds) return undefined;
+        let vivo = true;
+        fetchCostosPorUnidad(claveIds.split(',').map(Number)).then((x) => { if (vivo && !x.error) setCostos(x.costos); });
+        return () => { vivo = false; };
+    }, [claveIds]);
+    const porCosto = ids.length === filas.length ? unidadesPorCosto(cobrado / (facturadas || 1), ids.map((id) => costos[id])) : null;
+    const sugerir = porCosto && filas.some((f) => Number(f.unidades) !== porCosto);
+    const textoPorCosto = `Por lo que cuestan, cada pack trae ${porCosto}${filas.length > 1 ? ' de cada producto' : ''}.`;
+    const usarPorCosto = () => { setAMano(false); setFilas((l) => parejo(l.map((f) => ({ ...f, unidades: String(porCosto) })))); };
     // Lo que falta y en qué parte (2026-11-14): el aviso del pie lleva hasta ella.
     const enParte = (k, que) => (k < 0 ? null : `parte-${k}${que ? `-${que}` : ''}`);
     const repetida = filas.findIndex((f, k) => f.producto && filas.findIndex(x => x.producto?.id === f.producto.id) !== k);
@@ -123,6 +136,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
                                         onChange={e => { setAMano(true); setFilas(l => l.map((x, j) => (j === k ? { ...x, porcentaje: e.target.value.replace(/[^\d.]/g, '') } : x))); }} />
                                     <p className="col-span-2 sm:col-span-1 text-caption text-content-2 tabular-nums">
                                         Entran <b>{entran}</b> a {formatMoney(costo)}
+                                        {costos[f.producto?.id] > 0 && <span className="block text-content-3">Último costo {formatMoney(costos[f.producto.id])}</span>}
                                     </p>
                                 </div>
                             </div>
@@ -137,6 +151,11 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
                     )}
                     <Button size="xs" variant="ghost" onClick={() => { setAMano(false); setFilas(parejo); }}>Repartir parejo</Button>
                 </div>
+                {sugerir && (
+                    <Notice variant="info" className="mt-3">
+                        {textoPorCosto} <Button size="xs" variant="secondary" onClick={usarPorCosto}>Usar {porCosto}</Button>
+                    </Notice>
+                )}
                 {documentId != null && (
                     <div className="mt-4">
                         <Checkbox size="sm" label="Recordar para las próximas facturas de este producto" checked={recordar} onChange={() => setRecordar(r => !r)} />

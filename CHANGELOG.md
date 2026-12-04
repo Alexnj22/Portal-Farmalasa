@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.14 — Cargar compra: el costo de cada producto dice cuántos trae el pack
+
+Al separar un pack se ve el último costo de cada producto y el portal sugiere las
+unidades que salen de ahí. Portal y app.
+
 ## v2.1624.13 — Cargar compra: los bonificados con asterisco de Droguería Americana
 
 Vienen a precio completo y se restan al pie. Se tomaban como descuento de toda la

@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.9 — SRS: Cetradol se declara en cajas completas
+
+Su existencia «1X1» es la caja de 10, no la tableta suelta.
+
 ## v2.1624.8 — SRS: el reporte declara el precio que se usa al vender
 
 Con dos precios activos del mismo tamaño se declara el que más se usó en 60 días.

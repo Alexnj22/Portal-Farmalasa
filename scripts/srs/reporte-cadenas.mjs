@@ -43,6 +43,10 @@ const PRECIO_POR_CORREGIR = new Set([3062]);
 // pareja en el portal. Su presentación va en UNIDADES.
 const AGREGADOS = { 4345: 'ACIDO FUCIDICO 2% CREMA MK' };
 
+// Cetradol: su «1X1» con existencia es la presentación CAJA de 10, no la tableta
+// suelta (revisado 2026-12-04; si vuelve a haber UNIDAD 1X1, quitarlo de aquí).
+const UNO_ES_CAJA = { 5131: '1X10' };
+
 const i = process.argv.indexOf('--salida');
 const salida = i > 0 ? process.argv[i + 1] : 'reporte-srs.csv';
 const u = process.argv.indexOf('--uso');
@@ -66,6 +70,7 @@ async function datos(erp) {
 const porFarmacia = {};
 for (const [codigo, erp] of Object.entries(FARMACIAS)) {
     const d = await datos(erp);
+    for (const x of d.inventario) if (UNO_ES_CAJA[x.erp_product_id]) x.detalle = UNO_ES_CAJA[x.erp_product_id];
     porFarmacia[codigo] = { pares: d.pares, precios: agrupar(d.precios, 'product_id'), inventario: agrupar(d.inventario, 'erp_product_id') };
 }
 const base = Object.values(porFarmacia)[0];

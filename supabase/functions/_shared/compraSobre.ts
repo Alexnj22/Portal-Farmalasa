@@ -250,6 +250,19 @@ export function bonificadosAlPie(cuerpo: any[], resumen: any): Set<number> {
 }
 
 /**
+ * ¿El regalo es de su propio producto? (Pharmalat, CCF del 3-dic-2026: 12
+ * Artrosil y 3 más con 100 % de descuento). Entra en $0 y vale lo que costó su
+ * producto, como lo carga Bodega a mano: 15 a $12.488. Repartido entre toda la
+ * factura, la caja de Royaline de regalo salía a $32.46. El de
+ * Steiner es del pedido completo y sigue en `repartirRegalos`: esa regla es
+ * sólo suya, cada proveedor bonifica a su manera (usuario, 2026-12-04).
+ */
+const NIT_STEINER = "06140409670019";
+export function regaloDeSuProducto(linea: LineaSobre | null | undefined, emisorNit: string | null | undefined): boolean {
+  return linea?.bandera === "PRODUCTO" && Number(linea.compra) === 0 && emisorNit !== NIT_STEINER;
+}
+
+/**
  * El bonificado vale lo que costó su MISMO producto, no el promedio de la
  * factura: así lo carga Bodega a mano con Imberton (compra del 28-ago: 12
  * Pedialyte coco pagados + 2 de regalo = 14 a $3.4057 = $47.68 ÷ 14). Los

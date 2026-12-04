@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, montosDelDocumento } from '../../supabase/functions/_shared/compraSobre.ts';
+import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento } from '../../supabase/functions/_shared/compraSobre.ts';
 
 /* Presentaciones reales de Bodega, leídas el 2026-10-29 con `consultar_stock`
  * + `getpresentacion` (sólo lectura). */
@@ -281,6 +281,27 @@ describe('bonificados cobrados en el renglón y restados al pie', () => {
         const lineas = [l(1, 0.01), l(12, 3.53)];
         expect(repartirBonificados(lineas, [0.01, 42.36], [true, false])).toBe(1);
         for (const x of lineas) expect(['3.2592', '3.2593']).toContain(x.compra);   // 42.37 ÷ 13
+    });
+});
+
+describe('regalo con 100 % de descuento (Pharmalat, 3-dic-2026)', () => {
+    const l = (id, cant, compra, unidad = 1) => ({
+        id_producto: id, compra: compra.toFixed(4), compra_fin: compra.toFixed(4), venta: '5', cant: String(cant),
+        unidad: String(unidad), vence: '', id_presentacion: '1', exento: 0, bandera: 'PRODUCTO', descripcion_ser: '-', numero_lote: '',
+    });
+    it('cada regalo vale lo que costó su producto, como lo carga Bodega', () => {
+        const lineas = [l('2626', 12, 15.61), l('2626', 3, 0), l('2631', 6, 7.36, 30), l('2631', 1, 0, 30), l('4420', 6, 3.26), l('4420', 1, 0)];
+        const cobrado = [187.32, 0, 44.16, 0, 19.56, 0];
+        const bonif = lineas.map(x => regaloDeSuProducto(x, '06140106011026'));
+        expect(bonif).toEqual([false, true, false, true, false, true]);
+        expect(repartirBonificados(lineas, cobrado, bonif)).toBe(3);
+        expect(repartirRegalos(lineas, cobrado)).toBe(0);
+        const c = lineas.map(x => Number(x.compra));
+        [12.488, 12.488, 6.3086, 6.3086, 2.7943, 2.7943].forEach((v, i) => expect(Math.abs(c[i] - v)).toBeLessThanOrEqual(0.00011));
+        expect(Math.abs(lineas.reduce((a, x) => a + Number(x.compra) * Number(x.cant), 0) - 251.04)).toBeLessThanOrEqual(0.005);
+    });
+    it('el regalo de Steiner es del pedido completo', () => {
+        expect(regaloDeSuProducto(l('2812', 108, 0), '06140409670019')).toBe(false);
     });
 });
 

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.11 — Cargar compra: el regalo vale lo que costó su propio producto
+
+Pharmalat regala unidades del mismo producto con 100 % de descuento. Su costo se
+repartía entre toda la factura (Royaline de regalo a $32.46). Ahora se reparte
+sólo entre las unidades de ese producto, como lo carga Bodega a mano.
+La regla de Steiner (regalo del pedido completo) queda sólo para Steiner.
+
 ## v2.1624.10 — Cargar compra: pregunta si un pack que cambió sigue trayendo lo mismo
 
 Diszasa repite el código de un pack con otra cantidad adentro (3+3, 6+6, 9+9) o

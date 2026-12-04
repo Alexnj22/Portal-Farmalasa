@@ -35,7 +35,7 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
-  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, repartirRegalos, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
+  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
 import { coincideConControl, fechaCercana } from "../_shared/numeroDeControl.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
@@ -3230,7 +3230,8 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      if (delRenglon.length === 1) { lineas.push(delRenglon[0]); cobrado.push(Number(r.subtotal) || 0); bonifLinea.push(esBonif); deLinea.push({ renglon: i, descripcion: r.descripcion }); }
+      const deSuProducto = esBonif || (!(it as any)?._bonifFaltante && regaloDeSuProducto(res.linea, d.emisor_nit));
+      if (delRenglon.length === 1) { lineas.push(delRenglon[0]); cobrado.push(Number(r.subtotal) || 0); bonifLinea.push(deSuProducto); deLinea.push({ renglon: i, descripcion: r.descripcion }); }
       else if (delRenglon.length > 1) {
         // Lo cobrado se reparte por unidades; el último lote se queda con el redondeo.
         const total = Number(r.subtotal) || 0, todas = delRenglon.reduce((a, l) => a + Number(l.cant), 0);
@@ -3239,7 +3240,7 @@ Deno.serve(async (req: Request) => {
           const parte = j === delRenglon.length - 1 ? queda : Math.round(total * Number(l.cant) / todas * 100) / 100;
           queda -= parte;
           if (bonifPie) { l.compra = "0.0000"; l.compra_fin = "0.0000"; }
-          lineas.push(l); cobrado.push(parte); bonifLinea.push(esBonif); deLinea.push({ renglon: i, descripcion: `${r.descripcion} (lote ${j + 1})` });
+          lineas.push(l); cobrado.push(parte); bonifLinea.push(deSuProducto); deLinea.push({ renglon: i, descripcion: `${r.descripcion} (lote ${j + 1})` });
         });
         partidos.push([delRenglon[0], res.linea!]);
       }

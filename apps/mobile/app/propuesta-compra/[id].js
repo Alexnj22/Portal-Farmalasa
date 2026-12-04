@@ -23,7 +23,7 @@ import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
   productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
-  partesDePack, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
+  preguntaDePack, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import { venceCorto } from '@nucleo/utils/venceCorto';
@@ -193,16 +193,17 @@ export default function PropuestaDeCompra() {
 
   // Se aprende por la llave del diccionario. Elegir otro producto trae SUS
   // presentaciones y recalcula el tamaño si nadie tocó la cantidad.
-  // «Sí, trae lo mismo» de un pack que cambió desde la última compra.
+  // La respuesta de un pack por decidir (`preguntaDePack`).
   const packIgual = async (r, i) => {
+    const { partes } = preguntaDePack(r);
     setG(claveDe(r, i)); trabajando('Guardando…');
     const { error: e } = await guardarParticion({
-      emisorNit: p.documento.emisor_nit, llave: r.llave, partes: partesDePack(r), descripcion: r.descripcion, precio: r.costo,
+      emisorNit: p.documento.emisor_nit, llave: r.llave, partes, descripcion: r.descripcion, precio: r.costo,
       contexto: { proveedor: doc.emisor_nombre, descripcion: r.descripcion, documento: doc.document_id ?? null, confirmado: true, desde: 'app' },
     });
     setG(null);
     if (e) { fallo('No se pudo guardar', e); return; }
-    listo('Separado en productos');
+    listo(partes.length ? 'Separado en productos' : 'Queda entero');
     cargar();
   };
 

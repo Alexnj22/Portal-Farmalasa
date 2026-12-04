@@ -20,6 +20,7 @@ export type ReglaParticion = {
 };
 export type PackPorConfirmar = {
   partes: ParteRegla[]; cambios: ("codigo" | "descripcion" | "precio")[]; precio_antes: number | null;
+  propuesta: ParteRegla[] | null;
 };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -36,28 +37,61 @@ export function reglaQueManda(reglas: ReglaParticion[], llave: string, documentI
 const codigoBase = (llave: string) => llave.match(/^(\d+)\|\d+$/)?.[1] ?? null;
 const soloTexto = (t: unknown) => String(t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+/** «2PACK», «2 PACK», «2PK», «PACK»… en la descripción de Diszasa. `unidades`:
+ *  cuántas trae si es un solo producto; null si son varios («A + B») o no lo dice. */
+export function packEnLaDescripcion(descripcion: unknown): { unidades: number | null } | null {
+  const t = String(descripcion ?? "");
+  const m = t.match(/(?:^|\s)(\d{1,2})?\s*(?:PACK|PK)(?=\s|$)/i);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return { unidades: !t.includes("+") && n >= 2 ? n : null };
+}
+
+/** Las unidades que tocan por el precio nuevo: el pack de 6+6 a $44.07 que viene
+ *  a $64.86 trae 9+9. Null si no da parejo o no cambia. */
+function unidadesPorPrecio(partes: ParteRegla[], antes: number, ahora: number): ParteRegla[] | null {
+  const k = ahora / antes;
+  const nuevas = partes.map((p) => ({ ...p, unidades: Math.round(p.unidades * k) }));
+  const parejo = nuevas.every((p, i) => p.unidades >= 1 && Math.abs(p.unidades - partes[i].unidades * k) <= 0.25);
+  return parejo && nuevas.some((p, i) => p.unidades !== partes[i].unidades) ? nuevas : null;
+}
+
 /**
  * ¿La regla recordada vale para ESTE renglón, o hay que preguntar? (2026-12-04)
- * Diszasa le cambia el código de barras al mismo pack, y con el MISMO código y
- * la misma descripción lo mandó de 3+3, de 6+6 y de 9+9: ahí sólo el precio lo
- * delata. Con algo distinto no se separa solo: la pantalla pregunta y la carga
- * se frena. Null = no hay nada que preguntar.
+ * Sólo Diszasa: los packs de otros proveedores se venden enteros (Neurobion 3
+ * Pack, Pedialyte). Le cambia el código de barras al mismo pack, y con el MISMO
+ * código y la misma descripción lo mandó de 3+3, de 6+6 y de 9+9: ahí sólo el
+ * precio lo delata. Con algo distinto no se separa solo: la pantalla pregunta y
+ * la carga se frena. Un pack sin decidir (`nuevo`) también pregunta.
+ * Null = no hay nada que preguntar.
  */
-export function packPorConfirmar(it: any, llave: string, reglas: ReglaParticion[], documentId: number | null): PackPorConfirmar | null {
+export function packPorConfirmar(
+  it: any, llave: string, reglas: ReglaParticion[], documentId: number | null,
+): { cambio: PackPorConfirmar } | { nuevo: { unidades: number | null } } | null {
   const base = codigoBase(llave);
   if (!base) return null;
   // Lo decidido para esta factura no se discute.
   if (documentId != null && reglas.some((r) => r.llave === llave && r.document_id === documentId)) return null;
-  const generales = reglas.filter((r) => r.document_id == null && r.partes?.length);
+  const generales = reglas.filter((r) => r.document_id == null);
   const exacta = generales.find((r) => r.llave === llave);
   const regla = exacta ?? generales.find((r) => codigoBase(r.llave) === base);
-  if (!regla) return null;
+  const otraDescripcion = !!regla?.descripcion && soloTexto(regla.descripcion) !== soloTexto(it?.descripcion);
+  // Sin regla, o «se vende así» de otra descripción: si es un pack, se pregunta.
+  if (!regla?.partes?.length) {
+    const pack = regla && !otraDescripcion ? null : packEnLaDescripcion(it?.descripcion);
+    return pack ? { nuevo: pack } : null;
+  }
   const antes = Number(regla.precio) > 0 ? Number(regla.precio) : null;
+  const ahora = Number(it?.precioUni);
   const cambios: PackPorConfirmar["cambios"] = [];
   if (!exacta) cambios.push("codigo");
-  if (regla.descripcion && soloTexto(regla.descripcion) !== soloTexto(it?.descripcion)) cambios.push("descripcion");
-  if (antes != null && Math.abs(Number(it?.precioUni) - antes) / antes > 0.05) cambios.push("precio");
-  return cambios.length ? { partes: regla.partes, cambios, precio_antes: antes } : null;
+  if (otraDescripcion) cambios.push("descripcion");
+  if (antes != null && Math.abs(ahora - antes) / antes > 0.05) cambios.push("precio");
+  if (!cambios.length) return null;
+  return { cambio: {
+    partes: regla.partes, cambios, precio_antes: antes,
+    propuesta: antes != null && cambios.includes("precio") ? unidadesPorPrecio(regla.partes, antes, ahora) : null,
+  } };
 }
 
 /** Reparte un monto en centavos; el último se queda con el redondeo, para que
@@ -96,7 +130,7 @@ export function expandirRenglones(
   items.forEach((it, i) => {
     const llave = llaves[i];
     const duda = llave && Number(it?.cantidad) > 0 ? packPorConfirmar(it, llave, reglas, documentId) : null;
-    if (duda) { salida.push({ ...it, _packPorConfirmar: duda }); return; }
+    if (duda) { salida.push({ ...it, ...("nuevo" in duda ? { _packNuevo: duda.nuevo } : { _packPorConfirmar: duda.cambio }) }); return; }
     const regla = llave ? reglaQueManda(reglas, llave, documentId) : null;
     if (!regla?.partes?.length || !(Number(it?.cantidad) > 0)) { salida.push(it); return; }
     salida.push(...partirRenglon(it, regla.partes, llave!));
@@ -122,7 +156,6 @@ export async function aplicarParticiones(
     .order("updated_at", { ascending: false });
   if (error) throw error;
   const reglas = (data ?? []) as ReglaParticion[];
-  if (!reglas.length) return { items, firma: firmaLotes };
   const hayPorNombre = reglas.some((r) => r.llave.startsWith("#"));
   const llaves = await Promise.all(items.map(async (it) => {
     const codigo = String(it?.codigo ?? "").trim();

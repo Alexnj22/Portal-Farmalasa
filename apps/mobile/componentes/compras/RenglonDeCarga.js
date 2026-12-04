@@ -252,6 +252,7 @@ export default function RenglonDeCarga(props) {
   const { r, aj, elegido, uso, puedeEditar, conProducto, vinetas, juicio, sim, costo, salas, guardando, buscando, duda, factorCambio } = props;
   const o = ORIGEN[elegido ? 'aprendido' : r.match_origen] ?? null;
   const venta = uso === 'venta';
+  const pack = preguntaDePack(r);
   const total = unidadesQueEntran(r, aj);
   const llegan = unidadesQueLlegaron(r, aj);
   const pres = presDelCatalogo(vinetas);
@@ -288,13 +289,13 @@ export default function RenglonDeCarga(props) {
           </Nota>
         ) : null}
         {venta && !aj.servicio && !aj.erroneo && difs?.length ? <Nota color={MARCA.ambar}>{`¿Es el mismo producto? ${difs.join(' · ')}.${!elegido ? ' Confírmalo o elige el correcto.' : ''}`}</Nota> : null}
-        {venta && !aj.servicio && !aj.erroneo && r.pack_por_confirmar ? (
+        {venta && !aj.servicio && !aj.erroneo && pack ? (
           <View style={{ gap: 4 }}>
-            <Nota color={MARCA.ambar}>{`¿Sigue trayendo lo mismo? ${preguntaDePack(r)}`}</Nota>
+            <Nota color={MARCA.ambar}>{`${pack.titulo} ${pack.texto}`}</Nota>
             {puedeEditar ? (
               <View style={{ flexDirection: 'row', gap: 16 }}>
-                <Accion texto="Sí, trae lo mismo" color={MARCA.verde} ocupado={guardando} onPress={props.onPackIgual} />
-                <Accion texto="Cambió" onPress={props.onPartir} />
+                <Accion texto={pack.guardar} color={MARCA.verde} ocupado={guardando} onPress={props.onPackIgual} />
+                <Accion texto={pack.separar} onPress={props.onPartir} />
               </View>
             ) : null}
           </View>

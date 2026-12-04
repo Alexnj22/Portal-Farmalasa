@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { guardarParticion } from '@nucleo/data/cargarCompra';
 import { formatMoney } from '@nucleo/utils/formatNumber';
+import { filasDePack } from '@nucleo/utils/cargaDeCompra';
 import ConAurora from '../ConAurora';
 import EncabezadoDeHoja from '../EncabezadoDeHoja';
 import Interruptor from '../Interruptor';
@@ -33,12 +34,12 @@ const FILA = { producto: null, unidades: '1', porcentaje: '' };
 
 export default function PartirRenglon({ renglon, partesActuales, llave, emisorNit, documentId, proveedor, onCerrar, onGuardado }) {
   const yaPartido = partesActuales.length > 0;
-  // Un pack que cambió desde la última vez: se parte de lo que traía.
-  const anteriores = yaPartido ? [] : (renglon.pack_por_confirmar?.partes ?? []);
+  // Un pack por decidir abre con lo que traía o con las unidades que dice.
+  const anteriores = yaPartido ? [] : filasDePack(renglon);
   const [filas, setFilas] = useState(() => (yaPartido
     ? partesActuales.map((x) => ({ producto: { id: x.parte.product_id, nombre: x.producto }, unidades: String(x.parte.unidades), porcentaje: String(x.parte.porcentaje) }))
     : anteriores.length
-      ? anteriores.map((x) => ({ producto: { id: x.product_id, nombre: x.producto }, unidades: String(x.unidades), porcentaje: String(x.porcentaje) }))
+      ? anteriores
       : parejo([{ ...FILA }, { ...FILA }])));
   const [aMano, setAMano] = useState(yaPartido || anteriores.length > 0);
   const [recordar, setRecordar] = useState(true);
@@ -114,7 +115,7 @@ export default function PartirRenglon({ renglon, partesActuales, llave, emisorNi
             {problema && !guardando ? <Aviso tono="cuidado" texto={problema} /> : null}
             <BotonGrande texto={guardando ? 'Guardando…' : 'Guardar'} deshabilitado={!!problema || guardando}
               onPress={() => guardar(filas.map((f) => ({ product_id: f.producto.id, unidades: Number(f.unidades), porcentaje: Number(f.porcentaje) })))} />
-            {yaPartido || anteriores.length ? <BotonGrande texto="Dejar entero" borde deshabilitado={guardando} onPress={() => guardar([])} /> : null}
+            {yaPartido || anteriores.length || renglon.pack_nuevo ? <BotonGrande texto="Dejar entero" borde deshabilitado={guardando} onPress={() => guardar([])} /> : null}
           </ScrollView>
         </KeyboardAvoidingView>
       </ConAurora>

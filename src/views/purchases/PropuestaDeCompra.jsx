@@ -905,7 +905,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                     </Notice>
                                                 );
                                             })()}
-                                            {uso === 'venta' && !aj.servicio && !aj.erroneo && r.pack_por_confirmar && (
+                                            {uso === 'venta' && !aj.servicio && !aj.erroneo && (r.pack_por_confirmar || r.pack_nuevo) && (
                                                 <PackPorConfirmar renglon={r} emisorNit={p.documento.emisor_nit} documentId={doc.document_id ?? null}
                                                     proveedor={doc.emisor_nombre} puedeEditar={puedeEditar && !yaMandada}
                                                     onCambio={() => setPartiendo(i)} onGuardado={cargar} />

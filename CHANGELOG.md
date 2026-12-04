@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.12 — Cargar compra: un pack de Diszasa pregunta si se separa o se vende así
+
+Un pack sin decidir pregunta «¿Este pack se separa o se vende así?» y la respuesta
+se recuerda. Si el precio cambió, propone las unidades que tocan (de 6+6 a 9+9).
+Sólo Diszasa: los packs de otros proveedores se venden enteros. Portal y app.
+
+Novedades: no — gate:novedades --valorar: nada que preguntar.
+
 ## v2.1624.11 — Cargar compra: el regalo vale lo que costó su propio producto
 
 Pharmalat regala unidades del mismo producto con 100 % de descuento. Su costo se

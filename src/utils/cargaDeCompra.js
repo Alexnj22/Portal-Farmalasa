@@ -351,20 +351,43 @@ export function loteEsCodigoDeBarras(lote) {
     return (10 - (suma % 10)) % 10 === Number(d[d.length - 1]);
 }
 
-/** La pregunta de un pack que cambió desde la última vez (`packPorConfirmar`). */
+/**
+ * La pregunta de un pack (`packPorConfirmar`, sólo Diszasa): uno sin decidir, o
+ * uno que cambió desde la última vez. `si` guarda `partes`; `no` abre la
+ * separación. Null si no hay nada que preguntar.
+ */
 export function preguntaDePack(r) {
+    const limpias = (l) => l.map(x => ({ product_id: x.product_id, unidades: x.unidades, porcentaje: x.porcentaje }));
+    if (r?.pack_nuevo) {
+        const n = r.pack_nuevo.unidades;
+        return {
+            titulo: '¿Este pack se separa o se vende así?',
+            texto: n ? `Si se separa, entran ${Number(r.cantidad) * n} a ${formatMoney(Number(r.costo) / n)} cada una. Si se vende así, entran ${r.cantidad} a ${formatMoney(r.costo)}.`
+                : 'Si se separa, di qué productos trae.',
+            partes: [], guardar: 'Se vende así', separar: 'Se separa',
+        };
+    }
     const k = r?.pack_por_confirmar;
     if (!k) return null;
-    const trajo = k.partes.map(x => `${x.unidades} de ${x.producto ?? 'un producto'}`).join(' y ');
+    const lista = (l) => l.map(x => `${x.unidades} de ${x.producto ?? 'un producto'}`).join(' y ');
     const cambio = k.cambios.includes('precio')
         ? `El precio cambió: antes ${formatMoney(k.precio_antes)}, ahora ${formatMoney(r.costo)}.`
         : k.cambios.includes('descripcion') ? 'La descripción cambió.' : 'El código de barras cambió.';
-    return `La última vez cada uno traía ${trajo}. ${cambio}`;
+    return {
+        titulo: k.propuesta ? `¿Ahora trae ${lista(k.propuesta)}?` : '¿Sigue trayendo lo mismo?',
+        texto: `La última vez cada uno traía ${lista(k.partes)}. ${cambio}`,
+        partes: limpias(k.propuesta ?? k.partes),
+        guardar: k.propuesta ? 'Sí, trae eso' : 'Sí, trae lo mismo', separar: 'No, trae otra cosa',
+    };
 }
 
-/** Lo que se guarda al responder «Sí, trae lo mismo». */
-export const partesDePack = (r) => (r?.pack_por_confirmar?.partes ?? [])
-    .map(x => ({ product_id: x.product_id, unidades: x.unidades, porcentaje: x.porcentaje }));
+/** Con qué abre «Separar en productos» un pack por decidir. */
+export function filasDePack(r) {
+    const fila = (id, nombre, unidades, porcentaje) => ({ producto: id ? { id, nombre } : null, unidades: String(unidades), porcentaje: String(porcentaje) });
+    const k = r?.pack_por_confirmar;
+    if (k) return (k.propuesta ?? k.partes).map(x => fila(x.product_id, x.producto, x.unidades, x.porcentaje));
+    return r?.pack_nuevo?.unidades ? [fila(r.producto_id, r.producto, r.pack_nuevo.unidades, 100)] : [];
+}
 
 /** Qué le falta a un renglón para quedar completo (el aviso de arriba). */
 export const faltaDelRenglon = (r, aj, confirmado, elegido = null) => {
@@ -372,7 +395,7 @@ export const faltaDelRenglon = (r, aj, confirmado, elegido = null) => {
     const otros = lotesDelRenglon(r, aj) ? aj.otrosLotes : [];
     return {
         sin_producto: !r.producto_id && !confirmado,
-        a_confirmar: (!!r.pack_por_confirmar && !aj?.erroneo) || (!!r.producto_id && !r.seguro && !confirmado),
+        a_confirmar: ((!!r.pack_por_confirmar || !!r.pack_nuevo) && !aj?.erroneo) || (!!r.producto_id && !r.seguro && !confirmado),
         sin_lote: llevaLote(r, elegido) && (!aj?.lote || otros.some(l => !l.lote)),
         lote_codigo_barras: loteEsCodigoDeBarras(aj?.lote) || otros.some(l => loteEsCodigoDeBarras(l.lote)),
         sin_vencimiento: !mesValido(aj?.vence) || otros.some(l => !mesValido(l.vence)),

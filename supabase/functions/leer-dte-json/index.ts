@@ -551,6 +551,7 @@ Deno.serve(async (req: Request) => {
           if (errNP) throw errNP;
           for (const x of np ?? []) nombrePack.set(x.id, x.nombre);
         }
+        const conNombre = (q: any) => ({ ...q, producto: nombrePack.get(Number(q.product_id)) ?? null });
         const txtPdfP = await pdfP;
         const renglones: any[] = [];
         for (const { it, llave, match } of pares) {
@@ -570,8 +571,10 @@ Deno.serve(async (req: Request) => {
             parte: it?._parte ?? null,
             pack_por_confirmar: it?._packPorConfirmar ? {
               ...it._packPorConfirmar,
-              partes: it._packPorConfirmar.partes.map((q: any) => ({ ...q, producto: nombrePack.get(Number(q.product_id)) ?? null })),
+              partes: it._packPorConfirmar.partes.map(conNombre),
+              propuesta: it._packPorConfirmar.propuesta?.map(conNombre) ?? null,
             } : null,
+            pack_nuevo: it?._packNuevo ?? null,
             descripcion: it?.descripcion ?? null,
             cantidad: it?.cantidad ?? null,
             costo: it?.precioUni ?? null,

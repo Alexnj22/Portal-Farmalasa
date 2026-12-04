@@ -3077,6 +3077,9 @@ Deno.serve(async (req: Request) => {
         if ((it as any)?._packPorConfirmar && (x as any).erroneo !== true) {
           problemas.push({ renglon: i, texto: `«${r.descripcion}» es un paquete que cambió desde la última compra. Di qué trae.` });
         }
+        if ((it as any)?._packNuevo && (x as any).erroneo !== true) {
+          problemas.push({ renglon: i, texto: `«${r.descripcion}» es un pack. Di si se separa o se vende así.` });
+        }
         // Error del proveedor: entra igual (la factura lo cobra) y después se
         // pasa a vencidos. Sin producto propio, como el genérico.
         const erroneo = (x as any).erroneo === true;

@@ -37,7 +37,7 @@ describe('expandirRenglones', () => {
     const partes = [{ product_id: 1615, unidades: 9, porcentaje: 50 }, { product_id: 1617, unidades: 9, porcentaje: 50 }];
     it('sin regla no toca nada y la firma es vacía', () => {
         const items = [PACK, BABY];
-        const r = expandirRenglones(items, [L, BABY.codigo], [], 7);
+        const r = expandirRenglones(items, ['ABC', BABY.codigo], [], 7);
         expect(r.items).toEqual(items);
         expect(r.firma).toBe('');
     });
@@ -76,6 +76,7 @@ describe('packPorConfirmar: un pack que cambió no se separa solo', () => {
         const r = ver({ ...PACK, precioUni: 44.07 });
         expect(r).toHaveLength(1);
         expect(r[0]._packPorConfirmar).toMatchObject({ cambios: ['precio'], precio_antes: 64.86 });
+        expect(r[0]._packPorConfirmar.propuesta.map(x => x.unidades)).toEqual([6, 6]);
     });
     it('otro código de barras u otra descripción: pregunta', () => {
         expect(ver({ ...PACK, codigo: '130129|0000000000001' })[0]._packPorConfirmar.cambios).toEqual(['codigo']);
@@ -92,5 +93,29 @@ describe('packPorConfirmar: un pack que cambió no se separa solo', () => {
     });
     it('una regla guardada sin precio ni descripción se aplica como antes', () => {
         expect(ver({ ...PACK, precioUni: 44.07 }, [{ llave: L, document_id: null, partes }])).toHaveLength(2);
+    });
+});
+
+describe('un pack de Diszasa sin decidir pregunta', () => {
+    const DOS = { codigo: '130170|7411200607136', descripcion: 'FARMA 2PACK OFF CREMA ALOE VERA200ML 1/1', cantidad: 3, precioUni: 8.6, ventaGravada: 25.8 };
+    const ver = (it, reglas = []) => expandirRenglones([it], [it.codigo], reglas, 7).items;
+    it('la factura 265155: el pack pregunta, los sueltos no', () => {
+        expect(ver(DOS)[0]._packNuevo).toEqual({ unidades: 2 });
+        expect(ver(BABY)).toEqual([BABY]);
+    });
+    it('dos productos distintos: no dice cuántos', () => {
+        expect(ver({ ...PACK })[0]._packNuevo).toEqual({ unidades: null });
+        expect(ver({ ...PACK, descripcion: '2PK FAR OFF FAMILY 6 OZ+KIDS CREMA 6/100' })[0]._packNuevo).toEqual({ unidades: null });
+    });
+    it('«se vende así» se recuerda, también con otras barras; con otra descripción vuelve a preguntar', () => {
+        const asi = { llave: DOS.codigo, document_id: null, partes: [], descripcion: DOS.descripcion, precio: 8.6 };
+        expect(ver(DOS, [asi])).toEqual([DOS]);
+        const barras = { ...DOS, codigo: '130170|0000000000001' };
+        expect(ver(barras, [asi])).toEqual([barras]);
+        expect(ver({ ...DOS, descripcion: 'FARMA 3PACK OFF' }, [asi])[0]._packNuevo).toEqual({ unidades: 3 });
+    });
+    it('otro proveedor: su pack se vende entero y no pregunta', () => {
+        const neuro = { codigo: '7501298224466', descripcion: 'P&G|NEUROBION 25,000 3 PACK x 3 Jga', cantidad: 10, precioUni: 9 };
+        expect(ver(neuro)).toEqual([neuro]);
     });
 });

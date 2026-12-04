@@ -23,7 +23,7 @@ const SIN_HOMOLOGAR = new Set([155, 159, 161, 169, 170, 285, 286, 939, 945, 947,
 const UNIDADES = {
     // Nuestra unidad ya es la presentación completa.
     186: 1, 191: 1, 193: 1, 820: 1, 840: 1, 955: 1, 1003: 1, 1895: 1, 2049: 1, 2173: 1, 2501: 1, 2579: 1, 2656: 1, 3144: 1, 3243: 1, 3325: 1,
-    3369: 1, 3531: 1, 3586: 1, 3640: 1, 3644: 1, 3658: 1, 3718: 1, 3723: 1, 4058: 1, 4390: 1, 4505: 1, 4789: 1,
+    3369: 1, 3531: 1, 3586: 1, 3640: 1, 3644: 1, 3658: 1, 3718: 1, 3723: 1, 4058: 1, 4345: 1, 4390: 1, 4505: 1, 4789: 1,
     // Se homologaron a la presentación que vendemos, no a la caja que decía la guía.
     123: 1, 2058: 1, 2111: 1, 2129: 1, 2506: 1, 3178: 1, 3596: 1, 3650: 1, 3699: 1, 3716: 1, 4439: 1, 4646: 1, 4753: 1,
     // Nosotros vendemos una parte de la caja.
@@ -33,6 +33,10 @@ const UNIDADES = {
 // La viñeta está mal en el portal ($5 la unidad, se vende a $1): no se declara
 // hasta corregirla. Sin existencia en ninguna farmacia al 2026-12-04.
 const PRECIO_POR_CORREGIR = new Set([3062]);
+
+// Agregados a mano en el catálogo de la SRS después de enviarlo: no tienen
+// pareja en el portal. Su presentación va en UNIDADES.
+const AGREGADOS = { 4345: 'ACIDO FUCIDICO 2% CREMA MK' };
 
 const i = process.argv.indexOf('--salida');
 const salida = i > 0 ? process.argv[i + 1] : 'reporte-srs.csv';
@@ -67,7 +71,9 @@ function ordenarPrecios(id) {
 }
 
 const filas = []; const faltan = []; const dobles = []; const control = {};
-for (const par of base.pares) {
+const yaEstan = new Set(base.pares.map(p => p.product_id));
+const agregados = Object.entries(AGREGADOS).map(([id, nombre]) => ({ product_id: Number(id), products: { nombre } })).filter(p => !yaEstan.has(p.product_id));
+for (const par of [...base.pares, ...agregados]) {
     const id = par.product_id;
     if (SIN_HOMOLOGAR.has(id) || PRECIO_POR_CORREGIR.has(id)) continue;
     const precios = ordenarPrecios(id);

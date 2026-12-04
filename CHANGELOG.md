@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1624.8 — SRS: el reporte declara el precio que se usa al vender
+
+Con dos precios activos del mismo tamaño se declara el que más se usó en 60 días.
+
 ## v2.1624.7 — El reporte para la SRS incluye un producto agregado a mano
 
 El ácido fusídico se agregó en el catálogo de la SRS después de enviarlo y no tiene pareja en el portal.

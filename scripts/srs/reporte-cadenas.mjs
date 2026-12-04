@@ -3,7 +3,12 @@
 // (2026-12-04). Sólo lee el portal; no toca la página de la SRS.
 //
 //   . ~/.config/portal-farmalasa/srs.env
-//   node scripts/srs/reporte-cadenas.mjs --salida reporte.csv
+//   node scripts/srs/reporte-cadenas.mjs --salida reporte.csv --uso uso.json
+//
+// `uso.json` = { "<producto>:<factor>": viñeta }: con dos listas activas del
+// mismo tamaño, la que más se usó al vender en 60 días (la línea de venta cuyo
+// precio sólo está en una de las dos). Sin él se elige por existencia, y el
+// 2026-12-04 eso declaraba la lista en desuso en 129 productos.
 //
 // Una fila por SKU y farmacia con existencia (Ejemplo 1 de la SRS). La existencia y el precio
 // van en la presentación que se homologó, con IVA: viñeta = consumidor,
@@ -40,6 +45,9 @@ const AGREGADOS = { 4345: 'ACIDO FUCIDICO 2% CREMA MK' };
 
 const i = process.argv.indexOf('--salida');
 const salida = i > 0 ? process.argv[i + 1] : 'reporte-srs.csv';
+const u = process.argv.indexOf('--uso');
+const enUso = u > 0 ? JSON.parse(fs.readFileSync(process.argv[u + 1], 'utf8')) : {};
+if (u < 0) console.warn('⚠ Sin --uso: los productos con dos precios pueden salir con la lista en desuso.');
 const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split('\n').map(l => l.match(/^(\w+)=(.*)$/)).filter(Boolean).map(m => [m[1], m[2].trim()]));
 const r2 = (n) => Math.round(n * 100) / 100;
 const agrupar = (filas, k) => { const m = new Map(); for (const f of filas) { if (!m.has(f[k])) m.set(f[k], []); m.get(f[k]).push(f); } return m; };
@@ -63,11 +71,13 @@ for (const [codigo, erp] of Object.entries(FARMACIAS)) {
 const base = Object.values(porFarmacia)[0];
 
 // Hay productos con dos presentaciones activas del mismo tamaño y distinto
-// precio («1x1» y «1X1»). Manda la que tiene existencia; sin existencia, la más nueva.
+// precio («1x1» y «1X1»). Manda la que se usa al vender; sin ventas, la que
+// tiene existencia; sin existencia, la más nueva.
 function ordenarPrecios(id) {
     const hay = {};
     for (const f of Object.values(porFarmacia)) for (const x of f.inventario.get(id) ?? []) hay[x.detalle] = (hay[x.detalle] ?? 0) + Number(x.cantidad);
-    return [...(base.precios.get(id) ?? [])].reverse().sort((a, b) => (hay[b.descripcion] ?? 0) - (hay[a.descripcion] ?? 0));
+    const usada = (p) => Number(enUso[`${id}:${Number(p.factor)}`] === Number(p.vineta));
+    return [...(base.precios.get(id) ?? [])].reverse().sort((a, b) => usada(b) - usada(a) || (hay[b.descripcion] ?? 0) - (hay[a.descripcion] ?? 0));
 }
 
 const filas = []; const faltan = []; const dobles = []; const control = {};

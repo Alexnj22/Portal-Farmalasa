@@ -5,6 +5,7 @@ import { dec, num, mul, div, aCentavos, fijo } from '../../supabase/functions/_s
 import { calcularRenglon, calcularResumen } from '../../supabase/functions/_shared/dte/calculos.ts';
 import {
     armarFactura, armarCreditoFiscal, armarNotaRemision, armarNotaCredito, armarNotaDebito,
+    armarSujetoExcluido,
 } from '../../supabase/functions/_shared/dte/documentos.ts';
 import { numeroControl, fechaHoraSV } from '../../supabase/functions/_shared/dte/identificacion.ts';
 import { totalEnLetras } from '../../supabase/functions/_shared/dte/letras.ts';
@@ -17,6 +18,7 @@ import esqCcf from '../../supabase/functions/_shared/dte/esquemas/fe-ccf-v4.json
 import esqNr from '../../supabase/functions/_shared/dte/esquemas/fe-nr-v4.json';
 import esqNc from '../../supabase/functions/_shared/dte/esquemas/fe-nc-v4.json';
 import esqNd from '../../supabase/functions/_shared/dte/esquemas/fe-nd-v4.json';
+import esqFse from '../../supabase/functions/_shared/dte/esquemas/fe-fse-v2.json';
 
 // El motor de DTE de la S.A.S. de rutas.
 //
@@ -253,6 +255,52 @@ describe('los documentos armados cumplen el esquema OFICIAL', () => {
             documentoRelacionado: [relacionado], renglones: devolucion, ahora: AHORA,
         });
         expect(validar(esqNd, n.json)).toEqual([]);
+    });
+});
+
+describe('Factura de Sujeto Excluido v2: la farmacia le compra a quien no está inscrito', () => {
+    const VENDEDOR = {
+        tipoDocumento: '13', numDocumento: '01234567-8', nrc: null, nombre: 'JUAN PÉREZ',
+        codActividad: null, descActividad: null, direccion: DIR, telefono: '77778888', correo: null,
+    };
+    const servicio = [
+        { codigo: null, descripcion: 'REPARACIÓN DE PUERTA DE SUCURSAL', cantidad: 1, precio: '150.00', precioIncluyeIva: false, tipoItem: 2 },
+        { codigo: null, descripcion: 'BISAGRAS', cantidad: 4, precio: '2.35', descuento: '0.40', precioIncluyeIva: false },
+    ];
+
+    it('cumple el esquema oficial, con retención de renta y pago', () => {
+        const f = armarSujetoExcluido({
+            ambiente: '00', emisor: EMISOR, correlativo: 1, receptor: VENDEDOR, renglones: servicio,
+            condicion: 1, retencionRenta: '15.00', pagos: [{ codigo: '01', monto: '144.00' }],
+            ahora: AHORA, codigoGeneracion: CODIGO,
+        });
+        expect(validar(esqFse, f.json)).toEqual([]);
+        expect(f.numeroControl).toBe('DTE-14-B001P001-000000000000001');
+        // 150.00 + (4 × 2.35 − 0.40 = 9.00) = 159.00 ; − renta 15.00 = 144.00
+        expect(f.json.cuerpoDocumento[1].compra).toBe(9);
+        expect(f.json.resumen.totalCompra).toBe(159);
+        expect(f.json.resumen.totalDescu).toBe(0.4);
+        expect(f.json.resumen.reteRenta).toBe(15);
+        expect(f.json.resumen.totalPagar).toBe(144);
+        expect(f.json.resumen.totalLetras).toBe('CIENTO CUARENTA Y CUATRO 00/100 DÓLARES');
+    });
+
+    it('sin pagos detallados y con descuento global', () => {
+        const f = armarSujetoExcluido({
+            ambiente: '00', emisor: EMISOR, correlativo: 2, receptor: VENDEDOR, renglones: servicio,
+            condicion: 1, descuentoGlobal: '9.00', ahora: AHORA,
+        });
+        expect(validar(esqFse, f.json)).toEqual([]);
+        expect(f.json.resumen.subTotal).toBe(150);
+        expect(f.json.resumen.totalDescu).toBe(9.4);
+        expect(f.json.resumen.pagos).toBeNull();
+    });
+
+    it('se niega a lo que no cuadra', () => {
+        const base = { ambiente: '00', emisor: EMISOR, correlativo: 3, receptor: VENDEDOR, condicion: 1, ahora: AHORA };
+        expect(() => armarSujetoExcluido({ ...base, renglones: [{ ...servicio[0], precioIncluyeIva: true }] })).toThrow(/no lleva IVA/);
+        expect(() => armarSujetoExcluido({ ...base, renglones: servicio, retencionRenta: '500' })).toThrow(/retención de renta/);
+        expect(() => armarSujetoExcluido({ ...base, renglones: servicio, receptor: { ...VENDEDOR, nombre: null } })).toThrow(/sujeto excluido exige/);
     });
 });
 

@@ -8,13 +8,15 @@
 // equivocado NO falla en el esquema — el esquema sólo pide «integer» o «string
 // de 2» — sino en Hacienda, con un rechazo, o peor, pasa y dice otra cosa.
 
-/** CAT-002 — tipos de documento que emite la S.A.S. */
+/** CAT-002 — tipos de documento que arma el motor. */
 export const TIPO_DTE = {
   FACTURA: "01",
   CCF: "03",
   NOTA_REMISION: "04",
   NOTA_CREDITO: "05",
   NOTA_DEBITO: "06",
+  /** La farmacia COMPRA a quien no está inscrito en IVA (autorizada desde 2025-04-29). */
+  SUJETO_EXCLUIDO: "14",
 } as const;
 export type TipoDte = typeof TIPO_DTE[keyof typeof TIPO_DTE];
 
@@ -25,6 +27,7 @@ export const VERSION: Record<TipoDte, number> = {
   "04": 4,
   "05": 4,
   "06": 4,
+  "14": 2,
 };
 
 /** CAT-001 */

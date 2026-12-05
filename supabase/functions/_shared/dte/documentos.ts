@@ -1,6 +1,7 @@
-// Arma el JSON de cada DTE que emite la venta en ruta, en DTE 2.0:
-// Factura v2 (01), Crédito Fiscal v4 (03), Nota de Remisión v4 (04), Nota de
-// Crédito v4 (05) y Nota de Débito v4 (06).
+// Arma el JSON de cada DTE en DTE 2.0: Factura v2 (01), Crédito Fiscal v4
+// (03), Nota de Remisión v4 (04), Nota de Crédito v4 (05), Nota de Débito v4
+// (06) y Sujeto Excluido v2 (14). Nació para la venta en ruta y es el motor
+// que va a emitir la farmacia (docs/hacienda/README.md).
 //
 // ── Una sola regla de forma: TODAS las claves, siempre ─────────────────────
 // Los esquemas oficiales tienen `additionalProperties: false` y declaran
@@ -551,5 +552,105 @@ function armarNota(tipo: typeof TIPO_DTE.NOTA_CREDITO | typeof TIPO_DTE.NOTA_DEB
 
 export const armarNotaCredito = (d: DatosNota) => armarNota(TIPO_DTE.NOTA_CREDITO, d);
 export const armarNotaDebito = (d: DatosNota) => armarNota(TIPO_DTE.NOTA_DEBITO, d);
+
+// ── 14 · Factura de Sujeto Excluido (la farmacia le COMPRA a quien no está
+// inscrito en IVA) ──────────────────────────────────────────────────────────
+//
+// Aquí el emisor es quien compra y el receptor es quien vende. No lleva IVA:
+// cada renglón es `compra = cantidad × precioUni − montoDescu`. El resumen
+// (Manual Funcional v2.0, representación gráfica §10): total de operaciones,
+// descuento global, subtotal, retención de renta y total a pagar.
+
+export interface DatosSujetoExcluido extends Omit<Comunes, "opciones"> {
+  /** Quien vende: sin NRC; DUI, NIT, pasaporte… (CAT-022). */
+  receptor: Receptor;
+  condicion: number;
+  /** Si se omite, el documento va sin detalle de pagos (`null`). */
+  pagos?: Pago[] | null;
+  /** Descuento global sobre el total de operaciones, en dólares. */
+  descuentoGlobal?: number | string;
+  /** Retención de renta, en dólares, ya calculada por quien compra. */
+  retencionRenta?: number | string;
+}
+
+export function armarSujetoExcluido(d: DatosSujetoExcluido): DteArmado {
+  const r = d.receptor;
+  if (!r.tipoDocumento || !r.numDocumento || !r.nombre || !r.direccion) {
+    throw new Error("un sujeto excluido exige tipo y número de documento, nombre y dirección de quien vende");
+  }
+  if (d.renglones.length === 0) throw new Error("un documento sin renglones no se emite");
+  if (d.renglones.length > 2000) throw new Error("un DTE admite como mucho 2000 renglones");
+  const filas = d.renglones.map((ren) => {
+    if (ren.precioIncluyeIva) throw new Error("una compra a sujeto excluido no lleva IVA: el precio va sin IVA");
+    const cantidad = dec(ren.cantidad);
+    if (cantidad <= 0n) throw new Error("la cantidad de un renglón tiene que ser mayor que cero");
+    const precioUni = dec(ren.precio);
+    if (precioUni < 0n) throw new Error("un precio no puede ser negativo");
+    const montoDescu = dec(ren.descuento ?? 0);
+    const bruto = mul(cantidad, precioUni);
+    if (montoDescu < 0n || montoDescu > bruto) {
+      throw new Error("el descuento de un renglón no puede ser negativo ni mayor que su importe");
+    }
+    return { ren, cantidad, precioUni, montoDescu, compra: bruto - montoDescu };
+  });
+  const totalCompra = aCentavos(suma(...filas.map((f) => f.compra)));
+  const descu = aCentavos(dec(d.descuentoGlobal ?? 0));
+  if (descu < 0n || descu > totalCompra) {
+    throw new Error("el descuento global no puede ser negativo ni mayor que el total de operaciones");
+  }
+  const subTotal = totalCompra - descu;
+  const reteRenta = aCentavos(dec(d.retencionRenta ?? 0));
+  if (reteRenta < 0n || reteRenta > subTotal) {
+    throw new Error("la retención de renta no puede ser negativa ni mayor que el subtotal");
+  }
+  const totalPagar = subTotal - reteRenta;
+  const totalDescu = aCentavos(suma(descu, ...filas.map((f) => f.montoDescu)));
+  const json = {
+    identificacion: identificacion(TIPO_DTE.SUJETO_EXCLUIDO, d),
+    emisor: (() => {
+      const { nombreComercial: _n, ...e } = emisorCompleto(d.emisor);
+      return {
+        nit: e.nit, nrc: e.nrc || null, nombre: e.nombre, codActividad: e.codActividad,
+        descActividad: e.descActividad, direccion: e.direccion, telefono: e.telefono,
+        codEstable: e.codEstable, codPuntoVenta: e.codPuntoVenta, correo: e.correo,
+      };
+    })(),
+    receptor: {
+      tipoDocumento: r.tipoDocumento,
+      numDocumento: r.tipoDocumento === DOC_IDENTIFICACION.NIT ? soloDigitos(r.numDocumento) : r.numDocumento,
+      nombre: r.nombre,
+      codActividad: r.codActividad ?? null,
+      descActividad: r.descActividad ?? null,
+      direccion: { ...r.direccion },
+      telefono: r.telefono ?? null,
+      correo: r.correo ?? null,
+    },
+    cuerpoDocumento: filas.map((f, i) => ({
+      numItem: i + 1,
+      tipoItem: f.ren.tipoItem ?? TIPO_ITEM.BIEN,
+      cantidad: num(f.cantidad),
+      codigo: f.ren.codigo ?? null,
+      uniMedida: f.ren.uniMedida ?? UNIDAD.UNIDAD,
+      descripcion: f.ren.descripcion,
+      precioUni: num(f.precioUni),
+      montoDescu: num(f.montoDescu),
+      compra: num(f.compra),
+    })),
+    resumen: {
+      totalCompra: num(totalCompra),
+      descu: num(descu),
+      totalDescu: num(totalDescu),
+      subTotal: num(subTotal),
+      reteRenta: num(reteRenta),
+      totalPagar: num(totalPagar),
+      totalLetras: totalEnLetras(totalPagar / 1_000_000n),
+      condicionOperacion: d.condicion,
+      pagos: d.pagos?.length ? pagosDe(d.pagos, d.condicion, totalPagar) : null,
+      observaciones: d.observaciones ?? null,
+    },
+    apendice: null,
+  };
+  return armado(TIPO_DTE.SUJETO_EXCLUIDO, json, totalPagar);
+}
 
 export { AMBIENTE };

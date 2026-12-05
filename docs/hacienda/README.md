@@ -33,6 +33,13 @@ como sistema único»). Fuentes: <https://factura.gob.sv/normativa/> y
   evento. Cambiar de sistema sin cambiar de plataforma no aparece: confirmar
   con la mesa de servicio de Hacienda qué opción elegir.
 - **Solo cuentan las pruebas con sello de recepción.**
+- **Las cajas no se autorizan una por una.** En el esquema 2.0, `codEstable` y
+  `codPuntoVenta` son «asignado[s] por el contribuyente», y desaparecieron los
+  campos `codEstableMH`/`codPuntoVentaMH` que asignaba Hacienda. El número de
+  control (manual funcional §XI) lo arma el emisor: establecimiento
+  (M/B/S/P + 3 dígitos), punto de venta (P + 3 dígitos) y un correlativo que no
+  se repite en el año. Una caja nueva es un código nuevo, sin trámite. Lo que se
+  autoriza es el emisor y cada tipo de DTE.
 
 ## Pruebas mínimas que le tocan a la farmacia
 

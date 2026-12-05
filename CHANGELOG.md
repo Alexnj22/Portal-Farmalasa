@@ -21,6 +21,34 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1627.0 — La farmacia puede emitir sus documentos en el ambiente de pruebas de Hacienda
+
+Paso 2 de la migración del portal a sistema único. Edge function nueva
+`emision-dte` (sesión obligatoria, permiso de edición de Facturación y chequeo
+de sucursal con `puedeObrarPor`), fija al ambiente de pruebas (00) por la
+constante `AMBIENTES_PERMITIDOS`. Usa el motor `_shared/dte/` con el emisor de
+la farmacia (`emision_*`).
+
+- `emitir`: factura, crédito fiscal, nota de crédito (sobre un CCF sellado) y
+  sujeto excluido. Arma primero con un número de prueba para no gastar un
+  correlativo en un documento que no se puede armar; después numera, firma,
+  guarda y transmite.
+- `transmitir`: reintenta uno sin firmar o sin enviar. Pasados 25 minutos avisa
+  que tiene que ir por contingencia.
+- `invalidar`: arma, firma y manda el evento v3.
+- Falta: el aviso de contingencia y armar el documento desde una venta del
+  portal.
+
+Migración `20261205175522_emision_codigos_mh_para_eventos`: los eventos de
+invalidación y contingencia siguen exigiendo los códigos que Hacienda asignó al
+establecimiento y a la caja (`codEstableMH`/`codPuntoVentaMH`), aunque los
+documentos ya no. Se corrigió `docs/hacienda/README.md`.
+
+Secretos que faltan cargar (los de PRUEBAS): `FARM_MH_USUARIO`,
+`FARM_MH_CLAVE_API`, `FARM_MH_CERT`, `FARM_MH_CERT_CLAVE`.
+
+Gemelo: facturacion — sin pantalla.
+
 ## v2.1626.0 — El portal tiene dónde emitir sus propios documentos electrónicos
 
 Paso 1 de la migración del portal a sistema único de la farmacia

@@ -40,6 +40,13 @@ como sistema único»). Fuentes: <https://factura.gob.sv/normativa/> y
   (M/B/S/P + 3 dígitos), punto de venta (P + 3 dígitos) y un correlativo que no
   se repite en el año. Una caja nueva es un código nuevo, sin trámite. Lo que se
   autoriza es el emisor y cada tipo de DTE.
+- **Pero los eventos sí piden los códigos de Hacienda.** El evento de
+  invalidación (v3) y el aviso de contingencia (v4) siguen exigiendo
+  `codEstableMH` y `codPuntoVentaMH` (4 caracteres). Son los que Hacienda
+  asignó al registrar cada establecimiento; viven en
+  `emision_establecimientos.cod_estable_mh` y
+  `emision_puntos_venta.cod_punto_venta_mh`. Sin ellos se emite, pero no se
+  invalida ni se avisa una contingencia.
 
 ## Pruebas mínimas que le tocan a la farmacia
 

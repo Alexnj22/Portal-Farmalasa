@@ -802,7 +802,9 @@ export const AREAS = [
                'backfill-dte-related-docs', 'leer-dte-json', 'cargar-compra-erp', 'mis-puntos',
                // La dispara una sala desde Inicio, pero el EFECTO es fiscal:
                // escribe el correo en la ficha de origen y retransmite el DTE.
-               'responder-dato-pedido'],
+               'responder-dato-pedido',
+               // El portal EMITIENDO los DTE de la farmacia (2026-12-05).
+               'emision-dte'],
         crons: ['regularizar-dte-2230-sv', 'reenviar-ccf-10min', 'sincronizar-fichas-clientes-2130-sv', 'drain-cliente-erp-queue',
                 'alta-cliente-erp-10min',
                 'ccf-repaso-22h-sv', 'alerta-barrido-dte-8am-sv', 'sync-numero-control-daily', 'sync-numero-control-inyecciones',

@@ -157,6 +157,10 @@
       "guarda": "sin-sala",
       "motivo": "Opera con el cliente del usuario (auth_can_edit_any): decide el RLS."
     },
+    "emision-dte": {
+      "guarda": "alcance",
+      "motivo": "La farmacia emitiendo sus DTE: cada acción compara la sucursal del documento (o la pedida) contra la de quien llama con puedeObrarPor."
+    },
     "distribucion-dte": {
       "guarda": "sin-sala",
       "motivo": "Opera con el cliente del usuario (auth_can_edit_any): decide el RLS."

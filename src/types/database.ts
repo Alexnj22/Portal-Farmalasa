@@ -16759,6 +16759,7 @@ export type Database = {
       emision_establecimientos: {
         Row: {
           branch_id: number
+          cod_estable_mh: string | null
           codigo: string
           complemento: string
           created_at: string
@@ -16774,6 +16775,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           branch_id: number
+          cod_estable_mh?: string | null
           codigo: string
           complemento: string
           created_at?: string
@@ -16788,6 +16790,7 @@ export type Database = {
         }
         Update: {
           branch_id?: number
+          cod_estable_mh?: string | null
           codigo?: string
           complemento?: string
           created_at?: string
@@ -16892,6 +16895,7 @@ export type Database = {
       emision_puntos_venta: {
         Row: {
           activo: boolean
+          cod_punto_venta_mh: string | null
           codigo: string
           created_at: string
           establecimiento_id: number
@@ -16901,6 +16905,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activo?: boolean
+          cod_punto_venta_mh?: string | null
           codigo: string
           created_at?: string
           establecimiento_id: number
@@ -16909,6 +16914,7 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          cod_punto_venta_mh?: string | null
           codigo?: string
           created_at?: string
           establecimiento_id?: number

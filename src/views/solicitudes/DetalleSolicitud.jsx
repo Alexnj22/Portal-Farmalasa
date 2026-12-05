@@ -1123,7 +1123,10 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                                 {meta.numero_boleta ? ` · comprobante ${meta.numero_boleta}` : ''}
                             </p>
                         </div>
-                        <span className="text-body font-black tabular-nums text-content">{formatMoney(meta.monto)}</span>
+                        {/* Con su signo: de un vistazo se ve si sale o entra (2026-12-05). */}
+                        <span className={`text-body font-black tabular-nums ${meta.sentido === 'SALIDA' ? 'text-danger-text' : 'text-success-text'}`}>
+                            {meta.sentido === 'SALIDA' ? '−' : '+'}{formatMoney(meta.monto)}
+                        </span>
                     </div>
                 </Caja>
                 {meta.reenvio && meta.rechazo_anterior && (
@@ -1132,9 +1135,14 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                         <p className="text-body-sm text-content-2 leading-snug">{meta.rechazo_anterior}</p>
                     </Caja>
                 )}
+                {/* La frase sigue al sentido (2026-12-05): una salida en efectivo
+                    decía «este dinero no entra a la caja, apruébalo si llegó»,
+                    que es la frase de un ingreso con tarjeta. */}
                 <p className="text-micro text-content-3 leading-snug px-1">
-                    Este dinero no entra a la caja. Apruébalo si el dinero sí llegó. Si no, recházalo
-                    y escribe qué prueba falta para que la sucursal lo mande de nuevo.
+                    {meta.sentido === 'SALIDA'
+                        ? 'El dinero ya salió. Apruébalo si la salida está bien. Si la rechazas, se anula y el dinero vuelve a contar donde estaba.'
+                        : `${meta.forma_pago === 'TRANSFERENCIA' || meta.forma_pago === 'TARJETA'
+                            ? 'Este dinero no entra a la caja.' : 'Este dinero entró a la caja sin comprobante.'} Apruébalo si el dinero sí llegó. Si no, recházalo y escribe qué prueba falta para que la sucursal lo mande de nuevo.`}
                 </p>
                 <EvidenciaFotos urls={meta.foto_url ? [meta.foto_url] : null} />
             </div>
@@ -1374,7 +1382,7 @@ export default function DetalleSolicitud({ req, employeesById, seleccion, onTogg
 
             {req.note && !enCampana && (
                 <div>
-                    <Rotulo>Motivo de quien la envió</Rotulo>
+                    <Rotulo>{req.type === 'CAJA_INGRESO_AUTORIZACION' ? 'Por qué no hay comprobante' : 'Motivo de quien la envió'}</Rotulo>
                     <p data-surface="card" className="text-body-sm text-content-2 p-3 leading-relaxed">{req.note}</p>
                 </div>
             )}

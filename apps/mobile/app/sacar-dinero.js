@@ -38,6 +38,9 @@ import {
 } from '@nucleo/data/bolsas';
 import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
+import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
+import Motivos from '../componentes/formulario/Motivos';
+const ICONO_MOTIVO = { NO_DIERON: 'Receipt', LLEGA_DESPUES: 'Clock', ANTICIPO: 'HandCoins', SE_PERDIO: 'SearchX', OTRO: 'MasOpciones' };
 import { disponibles, elegirOrigen, totalDisponible } from '@nucleo/utils/bolsasReparto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
@@ -97,6 +100,9 @@ export default function SacarDinero() {
   const [tiposCaja, setTiposCaja] = useState([]);
   const [conceptos, setConceptos] = useState([]);
   const [motivoSinFoto, setMotivoSinFoto] = useState('');
+  // El porqué se ELIGE (2026-12-05, `utils/sinComprobante`); el texto es el detalle.
+  const [motivoCodigo, setMotivoCodigo] = useState('');
+  const [sentidoConfirmado, setSentidoConfirmado] = useState(null);
   const [clave] = useState(() => `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   /* La salida a medio escribir se guarda sola, como en el portal
@@ -203,6 +209,8 @@ export default function SacarDinero() {
   // Bolsa primero y la caja el resto (`elegirOrigen`): dos escrituras ligadas.
   const mixta = eleccion.origen === 'MIXTO';
   const esOtro = TIPOS_OTRO.includes(t?.caja_tipo);
+  // ¿La nota suena a dinero que ENTRA? Se confirma antes de sacarlo (2026-12-05).
+  const avisoSentido = (esOtro || sinComprobante) ? avisoDeSentido('SALIDA', `${nota} ${motivoSinFoto}`) : null;
   const avisoOtro = esOtro ? vaEnOtroLado(conceptos, 'SALIDA', nota) : null;
   // Sin foto en un tipo que la pide como prueba: sale igual (cajón o bolsa) y queda pendiente de autorización.
   const sinComprobante = !!tiposCaja.find((c) => c.codigo === t?.caja_tipo)?.sin_comprobante_autoriza && !fotos.length;
@@ -251,7 +259,8 @@ export default function SacarDinero() {
               : t.foto === 'OBLIGATORIA' && !fotos.length ? 'Falta la foto del comprobante.'
                 : esOtro && !detalleSuficiente(nota) ? 'En «Otro» escribe de qué fue, con detalle.'
                 : avisoOtro ? avisoOtro
-                : sinComprobante && motivoSinFoto.trim().length < 5 ? 'Sin foto del comprobante, explica por qué. Quedará pendiente de autorización.'
+                : sinComprobante && faltaEnMotivo('SALIDA', motivoCodigo, motivoSinFoto) ? faltaEnMotivo('SALIDA', motivoCodigo, motivoSinFoto)
+                : avisoSentido && sentidoConfirmado !== nota.trim() ? 'Confirma que el dinero sale.'
                 : problemaDeLaFoto?.bloquea ? problemaDeLaFoto.texto
                 : problemaDeLaBoleta?.bloquea ? problemaDeLaBoleta.texto
                 : t.pide_receptor && !identidad ? 'Falta identificar a quien se lo lleva.'
@@ -272,7 +281,7 @@ export default function SacarDinero() {
           boleta: boleta.trim() || null, fotoUrl,
           recibidoPor: t.pide_receptor ? identidad?.persona?.id : null, vale: t.pide_receptor ? identidad?.vale : null,
           recibe: t.pide_receptor ? '' : entidad.trim(), clave,
-          motivoSinComprobante: sinComprobante ? motivoSinFoto.trim() : '',
+          motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
           lectura: fotoUrl ? lectura : null,
         });
         if (r?.error) { if (t.pide_receptor) setIdentidad(null); throw r.error; }
@@ -291,7 +300,7 @@ export default function SacarDinero() {
           tipo: t.codigo, monto: mixta ? eleccion.deBolsas : n, repartos: eleccion.repartos.map(({ bolsa_id, monto: m }) => ({ bolsa_id, monto: m })),
           entidad, numeroBoleta: boleta, fotoUrl, nota,
           recibidoPor: t.pide_receptor ? identidad?.persona?.id : null, vale: t.pide_receptor ? identidad?.vale : null,
-          motivoSinComprobante: sinComprobante ? motivoSinFoto.trim() : '',
+          motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
         });
         if (error) { if (t.pide_receptor) setIdentidad(null); throw error; }
         descartar(); // el dinero ya salió: el borrador se va
@@ -400,10 +409,23 @@ export default function SacarDinero() {
               {problemaDeLaBoleta && !problemaDeLaBoleta.bloquea ? <Aviso tono="cuidado" texto={problemaDeLaBoleta.texto} /> : null}
               {t.foto && t.foto !== 'NO' && !laFotoManda ? <Fotos fotos={fotos} onCambiar={setFotos} max={1} documento /> : null}
               <Campo value={nota} onChangeText={setNota} placeholder={esOtro ? 'De qué fue: qué se pagó, a quién y quién lo autorizó' : 'Nota (opcional)'} />
+              {avisoSentido ? (
+                sentidoConfirmado === nota.trim() ? <Aviso texto="Confirmaste que sale de la caja." /> : (
+                  <>
+                    <Aviso tono="cuidado" texto={avisoSentido} />
+                    <BotonGrande texto="Sí, es una salida" borde onPress={() => setSentidoConfirmado(nota.trim())} />
+                  </>
+                )
+              ) : null}
               {sinComprobante ? (
                 <>
                   <Aviso tono="cuidado" texto="Sin foto del comprobante, esta salida queda pendiente de autorización." />
-                  <Campo value={motivoSinFoto} onChangeText={setMotivoSinFoto} placeholder="Por qué no hay comprobante" />
+                  <Motivos titulo="Por qué no hay comprobante" valor={motivoCodigo} onCambiar={setMotivoCodigo}
+                    opciones={motivosDe('SALIDA').map((m) => ({ id: m.codigo, label: m.texto, icono: ICONO_MOTIVO[m.codigo] }))} />
+                  {motivoCodigo ? (
+                    <Campo value={motivoSinFoto} onChangeText={setMotivoSinFoto}
+                      placeholder={motivosDe('SALIDA').find((m) => m.codigo === motivoCodigo)?.detalle ? 'Cuéntalo' : 'Algo más (opcional)'} />
+                  ) : null}
                 </>
               ) : null}
             </Seccion>

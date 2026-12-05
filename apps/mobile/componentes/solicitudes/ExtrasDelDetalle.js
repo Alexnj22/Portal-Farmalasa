@@ -137,7 +137,8 @@ export function QueSignificaDecidir({ req }) {
     <Text style={{ color: colorSistema.texto2, fontSize: 13, lineHeight: 18, marginHorizontal: 4 }}>
       {sale
         ? 'El dinero ya salió. Apruébalo si la salida está bien. Si la rechazas, se anula y el dinero vuelve a contar donde estaba.'
-        : 'Este dinero no entra a la caja. Apruébalo si el dinero sí llegó. Si no, recházalo y escribe qué prueba falta para que la sucursal lo mande de nuevo.'}
+        : `${req.metadata?.forma_pago === 'TRANSFERENCIA' || req.metadata?.forma_pago === 'TARJETA'
+          ? 'Este dinero no entra a la caja.' : 'Este dinero entró a la caja sin comprobante.'} Apruébalo si el dinero sí llegó. Si no, recházalo y escribe qué prueba falta para que la sucursal lo mande de nuevo.`}
     </Text>
   );
 }

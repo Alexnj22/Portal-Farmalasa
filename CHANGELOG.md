@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1625.0 — Movimientos sin comprobante: el porqué se elige y la salida no se confunde con un ingreso
+
+Una salida sin comprobante (gasto urgente, pago sin foto) se avisaba como
+«Ingreso sin comprobante» y el detalle decía «este dinero no entra a la caja,
+apruébalo si llegó». Pasó en 460 avisos.
+
+- El aviso dice «Salida sin comprobante» cuando es una salida, y los avisos ya
+  enviados se corrigieron (migración `20261205154307`).
+- Al decidir, el monto lleva su signo (−/+) y el texto explica qué significa
+  aprobar una salida. El motivo se rotula «Por qué no hay comprobante».
+- El porqué ya no se escribe libre («NO HAY»): se elige de una lista corta
+  (no dieron factura, llega después, es un anticipo, se perdió, otro motivo) y
+  se puede agregar algo más. Con «Otro motivo» hay que escribirlo.
+- Si lo escrito suena al otro sentido («pago de gasolina» anotado como
+  ingreso), se pide confirmar antes de anotar. El botón dice «Anotar ingreso» o
+  «Anotar salida».
+- Las reglas viven en `src/utils/sinComprobante.js`, iguales en el portal
+  (caja y salida de bolsa) y en la app (meter y sacar dinero).
+
+Gemelo: cortes_caja — en apps/mobile/app/meter-dinero.js y sacar-dinero.js
+Gemelo: requests — en apps/mobile/componentes/solicitudes/ExtrasDelDetalle.js
+Novedades: no — lo decidió el usuario (2026-12-05)
+
 ## v2.1624.14 — Cargar compra: el costo de cada producto dice cuántos trae el pack
 
 Al separar un pack se ve el último costo de cada producto y el portal sugiere las

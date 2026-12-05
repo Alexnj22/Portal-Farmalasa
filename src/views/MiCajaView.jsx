@@ -72,6 +72,7 @@ import FormaDePago from '../components/caja/FormaDePago';
 import VouchersDelDia from '../components/caja/VouchersDelDia';
 import { datosDeFormaDePago, estadoDeFormaDePago, FORMA_DE_PAGO_INICIAL, FORMAS_DE_PAGO, nombreDelComprobante } from '@nucleo/utils/formaDePago';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
+import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
 import { ordenarTiposPorUso } from '@nucleo/utils/tiposPorUso';
 import { construirComprobanteDeAbono } from '@nucleo/utils/abonoTicket';
 import { construirComprobanteDeCorte } from '@nucleo/utils/corteTicket';
@@ -2662,6 +2663,13 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
      * lista es la MISMA con la que frena el servidor; acá sólo avisa antes. */
     const [conceptos, setConceptos] = useState([]);
     const [motivoSinFoto, setMotivoSinFoto] = useState('');
+    /* El porqué se ELIGE (2026-12-05): escrito a mano salía «NO HAY». El
+     * texto de arriba queda como detalle, obligatorio sólo con «Otro motivo». */
+    const [motivoCodigo, setMotivoCodigo] = useState('');
+    /* Lo escrito suena al otro sentido («pago de gasolina» como ingreso): se
+     * pregunta una vez y quien anota confirma. La clave es lo que se confirmó,
+     * así que cambiar el texto vuelve a preguntar. */
+    const [sentidoConfirmado, setSentidoConfirmado] = useState(null);
     useEffect(() => {
         let vivo = true;
         fetchConceptosDeOtroLado().then((l) => { if (vivo) setConceptos(l); });
@@ -2699,6 +2707,13 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
     // En efectivo y sin foto, un tipo que la pide como prueba se anota igual y
     // queda pendiente de autorización. Lo que no es efectivo ya tiene lo suyo.
     const efectivoSinComprobante = !!tipo?.sin_comprobante_autoriza && !noEfectivo && !foto;
+    // ¿Suena al otro sentido? Sólo lo escrito a mano —el rótulo del tipo ya es
+    // del sentido correcto («Pago de recibo» es un ingreso del POS)— y sólo
+    // donde se puede equivocar: en «Otro» y en lo que va sin comprobante.
+    const textoDelSentido = [concepto, recibe, motivoSinFoto].filter(Boolean).join(' ');
+    const avisoSentido = tipo && (TIPOS_OTRO.includes(tipo.codigo) || efectivoSinComprobante)
+        ? avisoDeSentido(entra ? 'ENTRADA' : 'SALIDA', textoDelSentido) : null;
+    const claveSentido = `${tipo?.codigo}|${concepto.trim()}|${recibe.trim()}`;
     // La foto sólo manda la vuelta del cuadro cuando el tipo la pide. Con
     // `foto: 'NO'` —la aplicación, la glucosa— los campos salen directo: pedir
     // una boleta que no existe es lo que hacía que se escribiera a mano.
@@ -2721,7 +2736,9 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
         : exigeDetalle && concepto.trim().length <= 2 ? faltaDato('Escribe el detalle.', 'movDetalle')
         : avisoOtro ? faltaDato(avisoOtro, 'movDetalle')
         : esOtro && !detalleSuficiente(concepto) ? faltaDato('En «Otro» escribe de qué fue, con detalle.', 'movDetalle')
-        : efectivoSinComprobante && motivoSinFoto.trim().length < 5 ? faltaDato('Escribe por qué no hay comprobante.', 'movMotivo')
+        : efectivoSinComprobante && faltaEnMotivo(entra ? 'ENTRADA' : 'SALIDA', motivoCodigo, motivoSinFoto)
+            ? faltaDato(faltaEnMotivo(entra ? 'ENTRADA' : 'SALIDA', motivoCodigo, motivoSinFoto), motivoCodigo ? 'movMotivo' : 'movMotivoCual')
+        : avisoSentido && sentidoConfirmado !== claveSentido ? faltaDato(entra ? 'Confirma que el dinero entra a la caja.' : 'Confirma que el dinero sale de la caja.', 'movSentido')
         : tipo.pide_persona && !identifica && recibe.trim().length <= 1
             ? faltaDato(entra ? 'Escribe de quién es.' : 'Escribe quién recibe.', 'movRecibe')
         : null;
@@ -2922,7 +2939,7 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
             // Cómo se pagó. Con tarjeta o transferencia pisa la boleta y la
             // lectura: el respaldo es el comprobante del pago.
             ...(conFormaDePago ? datosDeFormaDePago(pago, fotoUrl) : {}),
-            ...(efectivoSinComprobante ? { motivoSinComprobante: motivoSinFoto.trim() } : {}),
+            ...(efectivoSinComprobante ? { motivoSinComprobante: notaSinComprobante(entra ? 'ENTRADA' : 'SALIDA', motivoCodigo, motivoSinFoto) } : {}),
         }, tipo, identifica ? persona : null))
             .then((r) => {
                 if (fotoPendiente && r && !r.error) {
@@ -2995,7 +3012,7 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
                 <Button variant="primary" loading={enviando}
                     disabled={ocupado || leyendo || !valido || (!noEfectivo && !!problemaDeLaBoleta?.bloquea) || !!frenoMonto?.bloquea}
                     onClick={() => (identifica ? setPaso('IDENTIDAD') : guardar())}>
-                    {identifica ? 'Continuar' : (enviando ? 'Anotando…' : 'Anotar')}
+                    {identifica ? 'Continuar' : (enviando ? 'Anotando…' : (entra ? 'Anotar ingreso' : 'Anotar salida'))}
                 </Button>
             </>}
         >
@@ -3093,6 +3110,20 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
                         onChange={(e) => setConcepto(e.target.value)}
                         placeholder={PISTA_DE_DETALLE[tipo.codigo] || (entra ? 'de qué se trata' : 'en qué se gastó')} />
                     {avisoOtro && <Notice variant="danger" compact>{avisoOtro}</Notice>}
+                    {avisoSentido && (
+                        <div data-campo="movSentido">
+                            <Notice variant={sentidoConfirmado === claveSentido ? 'info' : 'warning'} compact>
+                                <span className="flex flex-wrap items-center justify-between gap-2">
+                                    <span>{sentidoConfirmado === claveSentido ? (entra ? 'Confirmaste que entra a la caja.' : 'Confirmaste que sale de la caja.') : avisoSentido}</span>
+                                    {sentidoConfirmado !== claveSentido && (
+                                        <Button variant="secondary" size="sm" onClick={() => setSentidoConfirmado(claveSentido)}>
+                                            {entra ? 'Sí, es un ingreso' : 'Sí, es una salida'}
+                                        </Button>
+                                    )}
+                                </span>
+                            </Notice>
+                        </div>
+                    )}
                     {esOtro && !avisoOtro && concepto.trim() && !detalleSuficiente(concepto) && (
                         <Notice variant="info" compact>En «Otro» escribe de qué fue, con detalle.</Notice>
                     )}
@@ -3101,9 +3132,17 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
                             <Notice variant="warning" compact>
                                 Sin foto del comprobante, este movimiento queda pendiente de autorización.
                             </Notice>
-                            <PortalInput name="movMotivo" label="Por qué no hay comprobante" value={motivoSinFoto} maxLength={200}
-                                onChange={(e) => setMotivoSinFoto(e.target.value)}
-                                placeholder="Ej.: el cliente no trajo recibo" />
+                            <div data-campo="movMotivoCual">
+                                <LiquidSelect name="movMotivoCual" label="Por qué no hay comprobante" placeholder="Elige el motivo"
+                                    value={motivoCodigo} onChange={setMotivoCodigo} clearable={false}
+                                    options={motivosDe(entra ? 'ENTRADA' : 'SALIDA').map((m) => ({ value: m.codigo, label: m.texto }))} />
+                            </div>
+                            {motivoCodigo && (
+                                <PortalInput name="movMotivo" value={motivoSinFoto} maxLength={200}
+                                    label={motivosDe(entra ? 'ENTRADA' : 'SALIDA').find((m) => m.codigo === motivoCodigo)?.detalle ? 'Cuéntalo' : 'Algo más (opcional)'}
+                                    onChange={(e) => setMotivoSinFoto(e.target.value)}
+                                    placeholder={entra ? 'Ej.: el cliente no trajo recibo' : 'Ej.: el proveedor manda la factura mañana'} />
+                            )}
                         </>
                     )}
                     {/* Con identidad no hay campo: el nombre sale de quien

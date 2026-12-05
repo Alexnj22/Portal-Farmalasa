@@ -18,6 +18,7 @@ import {
     guardarLecturaDeBoleta, leerBoleta, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
+import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
 import { disponibles, elegirOrigen, totalDisponible } from '@nucleo/utils/bolsasReparto';
 import {
     avisoDeLaFoto as avisoDeLaFotoSalida, fechaCorta, juntarConY, loQuePoneLaFoto,
@@ -180,6 +181,9 @@ export default function SalidaDeBolsa({
     const [tiposCaja, setTiposCaja] = useState([]);
     const [conceptos, setConceptos] = useState([]);
     const [motivoSinFoto, setMotivoSinFoto] = useState('');
+    // El porqué se ELIGE (2026-12-05, `utils/sinComprobante`); el texto es el detalle.
+    const [motivoCodigo, setMotivoCodigo] = useState('');
+    const [sentidoConfirmado, setSentidoConfirmado] = useState(null);
     /* La clave de ESTE envío, una para todos sus reintentos: si la respuesta se
      * pierde y se vuelve a mandar, el servidor contesta con la salida que ya
      * escribió en vez de sacar el dinero dos veces. Hasta el 2026-10-21 la
@@ -417,6 +421,8 @@ export default function SalidaDeBolsa({
     // una bolsa— y queda pendiente de autorización (2026-10-22).
     const pideComprobante = !!tipoCaja?.sin_comprobante_autoriza;
     const sinComprobante = pideComprobante && !foto;
+    // ¿La nota suena a dinero que entra? Sólo en «Otro» y sin comprobante.
+    const avisoSentido = (esOtro || sinComprobante) ? avisoDeSentido('SALIDA', `${nota} ${motivoSinFoto}`) : null;
     // Bolsa primero y el cajón el resto (2026-10-02). Ver `elegirOrigen`.
     const mixta = eleccion.origen === 'MIXTO';
     /* Si el cajón siquiera se consultó. Distinto de `delCajon`: acá la pregunta
@@ -730,9 +736,11 @@ export default function SalidaDeBolsa({
             const aviso = vaEnOtroLado(conceptos, 'SALIDA', nota);
             if (aviso) return aviso;
         }
-        if (sinComprobante && motivoSinFoto.trim().length < 5) {
-            return 'Sin foto del comprobante, explica por qué: quedará pendiente de autorización.';
+        if (sinComprobante && faltaEnMotivo('SALIDA', motivoCodigo, motivoSinFoto)) {
+            return `Sin foto del comprobante: ${faltaEnMotivo('SALIDA', motivoCodigo, motivoSinFoto).toLowerCase()}`;
         }
+        // Lo escrito suena a dinero que ENTRA: se confirma antes de sacarlo.
+        if (avisoSentido && sentidoConfirmado !== nota.trim()) return 'Confirma que el dinero sale.';
         // Decisión del usuario (2026-08-20): sin una boleta que cuadre, no se
         // registra. Va acá y no en un aviso aparte para que sea la MISMA lista
         // que ya frena el botón — un segundo camino para frenar se olvida de
@@ -744,7 +752,7 @@ export default function SalidaDeBolsa({
         return null;
     }, [t, n, eleccion, lista, entidad, boleta, foto, bloqueoDeLaFoto, problemaDeLaBoleta,
         laFotoManda, puedeSalirDelCajon, lectura, leyendo, esOtro, nota, conceptos,
-        sinComprobante, motivoSinFoto]);
+        sinComprobante, motivoSinFoto, motivoCodigo, avisoSentido, sentidoConfirmado]);
 
     const faltaDeIdentidad = 'Falta identificar a quien se lo lleva.';
     const falta = useMemo(() => {
@@ -763,7 +771,8 @@ export default function SalidaDeBolsa({
         if (falta === 'Falta cuánto.' || /alcanza/.test(falta)) return 'monto';
         if (falta === 'Falta el número de boleta.' || falta === problemaDeLaBoleta?.texto) return 'boleta';
         if (/^En «Otro»/.test(falta) || (esOtro && falta === vaEnOtroLado(conceptos, 'SALIDA', nota))) return 'nota';
-        if (/^Sin foto del comprobante/.test(falta)) return 'motivoSinFoto';
+        if (/^Sin foto del comprobante/.test(falta)) return motivoCodigo ? 'motivoSinFoto' : 'motivoCual';
+        if (falta === 'Confirma que el dinero sale.') return 'sentido';
         return null;
     })();
 
@@ -851,7 +860,7 @@ export default function SalidaDeBolsa({
                     conceptoCompleto: [t.etiqueta, entidadDicha, nota.trim()]
                         .filter(Boolean).join(' · '),
                     clave: claveDeEnvio.current,
-                    motivoSinComprobante: sinComprobante ? motivoSinFoto.trim() : '',
+                    motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
                     boleta: boleta.trim() || null,
                     fotoUrl,
                     recibidoPor: t.pide_receptor ? persona?.id : null,
@@ -900,7 +909,7 @@ export default function SalidaDeBolsa({
                 entidad, numeroBoleta: boleta, fotoUrl, nota,
                 recibidoPor: t.pide_receptor ? persona?.id : null,
                 vale: t.pide_receptor ? vale : null,
-                motivoSinComprobante: sinComprobante ? motivoSinFoto.trim() : '',
+                motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
             });
             if (err) {
                 // El vale se gasta en el servidor y vive 5 minutos: si algo
@@ -968,7 +977,7 @@ export default function SalidaDeBolsa({
         }
     }, [falta, guardando, foto, eleccion, bolsas, user, t, n, entidad, boleta, nota,
         persona, vale, lectura, olvidarLaIdentidad, showToast, onHecho, onClose, descartar,
-        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto]);
+        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo]);
 
     const enIdentidad = paso === 'IDENTIDAD' && !!t?.pide_receptor;
 
@@ -1504,6 +1513,18 @@ export default function SalidaDeBolsa({
                                         : 'Cualquier cosa que ayude a entenderlo después'}
                             />
                         )}
+                        {!!t && avisoSentido && (
+                            <div data-campo="sentido">
+                                <Notice variant={sentidoConfirmado === nota.trim() ? 'info' : 'warning'} compact>
+                                    <span className="flex flex-wrap items-center justify-between gap-2">
+                                        <span>{sentidoConfirmado === nota.trim() ? 'Confirmaste que sale de la caja.' : avisoSentido}</span>
+                                        {sentidoConfirmado !== nota.trim() && (
+                                            <Button variant="secondary" size="sm" onClick={() => setSentidoConfirmado(nota.trim())}>Sí, es una salida</Button>
+                                        )}
+                                    </span>
+                                </Notice>
+                            </div>
+                        )}
 
                         {/* Sin comprobante sale igual y queda pendiente de
                             autorización: del cajón desde el 2026-10-21, de una
@@ -1514,11 +1535,19 @@ export default function SalidaDeBolsa({
                                 <Notice variant="warning" compact>
                                     Sin foto del comprobante, esta salida queda pendiente de autorización.
                                 </Notice>
-                                <PortalTextarea
-                                    label="Por qué no hay comprobante" name="motivoSinFoto" rows={2}
-                                    value={motivoSinFoto} onChange={(e) => setMotivoSinFoto(e.target.value)}
-                                    placeholder="Ej.: el proveedor no dio factura"
-                                />
+                                <div data-campo="motivoCual">
+                                    <LiquidSelect name="motivoCual" label="Por qué no hay comprobante" placeholder="Elige el motivo"
+                                        value={motivoCodigo} onChange={setMotivoCodigo} clearable={false}
+                                        options={motivosDe('SALIDA').map((m) => ({ value: m.codigo, label: m.texto }))} />
+                                </div>
+                                {motivoCodigo && (
+                                    <PortalTextarea
+                                        label={motivosDe('SALIDA').find((m) => m.codigo === motivoCodigo)?.detalle ? 'Cuéntalo' : 'Algo más (opcional)'}
+                                        name="motivoSinFoto" rows={2}
+                                        value={motivoSinFoto} onChange={(e) => setMotivoSinFoto(e.target.value)}
+                                        placeholder="Ej.: el proveedor manda la factura mañana"
+                                    />
+                                )}
                             </>
                         )}
                     </>

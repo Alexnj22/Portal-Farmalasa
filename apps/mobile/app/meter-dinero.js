@@ -28,6 +28,8 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { anotarIngreso, boletaYaEnCaja, fetchConceptosDeOtroLado, fetchTiposDeMovimiento, fetchUsoDeTipos, leerBoleta, posDeLaLectura } from '@nucleo/data/bolsas';
 import { ordenarTiposPorUso } from '@nucleo/utils/tiposPorUso';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
+import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
+const ICONO_MOTIVO = { NO_DIERON: 'Receipt', LLEGA_DESPUES: 'Clock', ANTICIPO: 'HandCoins', SE_PERDIO: 'SearchX', OTRO: 'MasOpciones' };
 import { choqueDeSentido, frenoDelMonto, lecturaDeBoleta, PISTA_DE_DETALLE, problemaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -96,6 +98,9 @@ export default function MeterDinero() {
   // Lo que no va en «Otro» y por qué no hay comprobante: las reglas del servidor.
   const [conceptos, setConceptos] = useState([]);
   const [motivoSinFoto, setMotivoSinFoto] = useState('');
+  // El porqué se ELIGE (2026-12-05, `utils/sinComprobante`); el texto es el detalle.
+  const [motivoCodigo, setMotivoCodigo] = useState('');
+  const [sentidoConfirmado, setSentidoConfirmado] = useState(null);
   const [clave] = useState(() => `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   useEffect(() => {
@@ -187,6 +192,9 @@ export default function MeterDinero() {
   const esOtro = !!tipo && TIPOS_OTRO.includes(tipo.codigo);
   const avisoOtro = esOtro ? vaEnOtroLado(conceptos, 'ENTRADA', detalle) : null;
   const efectivoSinComprobante = !!tipo?.sin_comprobante_autoriza && !noEfectivo && !fotos.length;
+  // ¿Lo escrito suena a dinero que SALE? Se confirma antes de anotarlo (2026-12-05).
+  const avisoSentido = (esOtro || efectivoSinComprobante) ? avisoDeSentido('ENTRADA', `${detalle} ${persona} ${motivoSinFoto}`) : null;
+  const claveSentido = `${detalle.trim()}|${persona.trim()}`;
   const falta = !tipo ? 'Elige el motivo.'
     : leyendo ? 'Leyendo la foto…'
       : !noEfectivo && tipo.foto === 'OBLIGATORIA' && !fotos.length ? 'Falta la foto del comprobante.'
@@ -194,7 +202,8 @@ export default function MeterDinero() {
           : exigeDetalle && detalle.trim().length < 3 ? 'Escribe el detalle.'
             : esOtro && !detalleSuficiente(detalle) ? 'En «Otro» escribe de qué fue, con detalle.'
             : avisoOtro ? avisoOtro
-            : efectivoSinComprobante && motivoSinFoto.trim().length < 5 ? 'Sin foto del comprobante, explica por qué. Quedará pendiente de autorización.'
+            : avisoSentido && sentidoConfirmado !== claveSentido ? 'Confirma que el dinero entra.'
+            : efectivoSinComprobante && faltaEnMotivo('ENTRADA', motivoCodigo, motivoSinFoto) ? faltaEnMotivo('ENTRADA', motivoCodigo, motivoSinFoto)
             : !noEfectivo && tipo.pide_boleta && !boleta.trim() ? 'Falta el número de boleta.'
               : !noEfectivo && problema?.bloquea ? problema.texto
                 : frenoMonto?.bloquea ? (frenoMonto.paso === 'OTRA_FOTO' ? 'Falta otra foto de la boleta.' : 'Falta comparar el monto con el papel.')
@@ -219,7 +228,7 @@ export default function MeterDinero() {
         montoCotejado: frenoMonto?.paso === 'COTEJAR' && cotejado,
         ...(tipo.pide_persona ? { vendedor: persona.trim() } : {}),
         ...(conFormaDePago ? datosDeFormaDePago(pago, fotoUrl) : {}),
-        ...(efectivoSinComprobante ? { motivoSinComprobante: motivoSinFoto.trim() } : {}),
+        ...(efectivoSinComprobante ? { motivoSinComprobante: notaSinComprobante('ENTRADA', motivoCodigo, motivoSinFoto) } : {}),
       });
       if (r?.error) throw r.error;
       const papel = r?.movimiento ? await comprobanteDelMovimiento(r.movimiento, {
@@ -295,10 +304,23 @@ export default function MeterDinero() {
               {tipo.pide_persona ? <Campo multiline={false} value={persona} onChangeText={setPersona} placeholder="Quién lo trae" autoCapitalize="words" /> : null}
               <Campo value={detalle} editable={!cerrado('concepto')} onChangeText={setDetalle}
                 placeholder={`Detalle${exigeDetalle ? '' : ' (opcional)'}${PISTA_DE_DETALLE[tipo.codigo] ? ` (p. ej. ${PISTA_DE_DETALLE[tipo.codigo]})` : ''}`} />
+              {avisoSentido ? (
+                sentidoConfirmado === claveSentido ? <Aviso texto="Confirmaste que entra a la caja." /> : (
+                  <>
+                    <Aviso tono="cuidado" texto={avisoSentido} />
+                    <BotonGrande texto="Sí, es un ingreso" borde onPress={() => setSentidoConfirmado(claveSentido)} />
+                  </>
+                )
+              ) : null}
               {efectivoSinComprobante ? (
                 <>
                   <Aviso tono="cuidado" texto="Sin foto del comprobante, este ingreso queda pendiente de autorización." />
-                  <Campo value={motivoSinFoto} onChangeText={setMotivoSinFoto} placeholder="Por qué no hay comprobante" />
+                  <Motivos titulo="Por qué no hay comprobante" valor={motivoCodigo} onCambiar={setMotivoCodigo}
+                    opciones={motivosDe('ENTRADA').map((m) => ({ id: m.codigo, label: m.texto, icono: ICONO_MOTIVO[m.codigo] }))} />
+                  {motivoCodigo ? (
+                    <Campo value={motivoSinFoto} onChangeText={setMotivoSinFoto}
+                      placeholder={motivosDe('ENTRADA').find((m) => m.codigo === motivoCodigo)?.detalle ? 'Cuéntalo' : 'Algo más (opcional)'} />
+                  ) : null}
                 </>
               ) : null}
               {/* La foto puede leer mal: un botón, no los campos siempre abiertos (portal, MiCajaView). */}

@@ -2653,6 +2653,16 @@
    "area": "inventario",
    "por": "código"
   },
+  "emision_iniciar_contador": {
+   "area": "facturacion-dte",
+   "por": "manual",
+   "manual": true
+  },
+  "emision_siguiente_correlativo": {
+   "area": "facturacion-dte",
+   "por": "manual",
+   "manual": true
+  },
   "emitir_carne_temporal": {
    "area": "acceso",
    "por": "código"

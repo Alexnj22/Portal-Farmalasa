@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1626.0 — El portal tiene dónde emitir sus propios documentos electrónicos
+
+Paso 1 de la migración del portal a sistema único de la farmacia
+(`docs/hacienda/README.md`). Migración `20261205174342_emision_propia_esquema`:
+siete tablas `emision_*` (emisor, establecimientos, cajas, contador, documentos,
+intentos con Hacienda y token), vacías. Nadie las ve todavía: sólo lectura con
+Facturación y escritura del servidor.
+
+- La numeración es una por establecimiento y año (Normativa DTE v2.0, regla
+  7.1.2), compartida por tipos y cajas.
+- En producción el contador no numera hasta que la sucursal tenga su corte
+  (`emite_desde`) y se haya iniciado con `emision_iniciar_contador`, que parte
+  del mayor número que la caja usó ese año y nunca baja. Así el portal no puede
+  repetir un número del sistema actual.
+- Purga mensual de los intentos de más de 2 años (`purgar-emision-intentos-mensual`).
+- Probada antes en el entorno de pruebas.
+
+Gemelo: facturacion — sin pantalla.
+
 ## v2.1625.0 — Movimientos sin comprobante: el porqué se elige y la salida no se confunde con un ingreso
 
 Una salida sin comprobante (gasto urgente, pago sin foto) se avisaba como

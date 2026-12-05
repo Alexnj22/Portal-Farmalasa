@@ -789,7 +789,11 @@ export const AREAS = [
                  'dte_mh_intentos', 'sales_dte_documents', 'espejo_conflictos',
                  'puntos_consulta_intentos', 'dte_rechazos_avisados',
                  // Reponer con una venta de hoy una de un mes ya declarado (2026-11-25).
-                 'solventaciones'],
+                 'solventaciones',
+                 // El portal EMITIENDO sus propios DTE (2026-12-05): emisor,
+                 // sucursales, cajas, contador, documentos, intentos y token.
+                 'emision_emisor', 'emision_establecimientos', 'emision_puntos_venta',
+                 'emision_correlativos', 'emision_documentos', 'emision_intentos', 'emision_mh_token'],
         edge: ['regularizar-dte', 'dte-para-cliente', 'solventar-venta', 'sincronizar-fichas-clientes', 'push-cliente-erp',
                'alta-cliente-erp',
                // La lista entera de la caja contra el portal (2026-11-15).
@@ -805,7 +809,8 @@ export const AREAS = [
                 'refresh-customer-activity-daily', 'avisar-rechazos-mh-8am-sv', 'avisar-ventas-sin-sello-8am-sv',
                 // Vigila que las ventas reconozcan al cliente y que no queden
                 // puntos partidos entre dos fichas (2026-11-05).
-                'clientes-sin-reconocer'],
+                'clientes-sin-reconocer',
+                'purgar-emision-intentos-mensual'],
         docs: ['docs/RETOMAR-FACTURACION-Y-DTE-2026-08-09.md',
                'docs/planes-cerrados/RETOMAR-CLIENTES-2026-08-01.md'],
     },

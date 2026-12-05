@@ -16538,6 +16538,393 @@ export type Database = {
           },
         ]
       }
+      emision_correlativos: {
+        Row: {
+          ambiente: string
+          anio: number
+          created_at: string
+          establecimiento_id: number
+          ultimo: number
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente: string
+          anio: number
+          created_at?: string
+          establecimiento_id: number
+          ultimo?: number
+        }
+        Update: {
+          ambiente?: string
+          anio?: number
+          created_at?: string
+          establecimiento_id?: number
+          ultimo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_correlativos_establecimiento_id_fkey"
+            columns: ["establecimiento_id"]
+            isOneToOne: false
+            referencedRelation: "emision_establecimientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emision_documentos: {
+        Row: {
+          ambiente: string
+          codigo_generacion: string
+          codigo_msg: string | null
+          creado_por: string | null
+          created_at: string
+          descripcion_msg: string | null
+          es_prueba_certificacion: boolean
+          establecimiento_id: number
+          estado: string
+          fec_emi: string
+          fh_procesamiento: string | null
+          firmado: string | null
+          hor_emi: string
+          id: number
+          intentos: number
+          invalidacion_json: Json | null
+          invalidado_at: string | null
+          json: NonNullable<Json>
+          numero_control: string
+          observaciones_mh: NonNullable<Json>
+          punto_venta_id: number
+          relacionado_id: number | null
+          sello_recibido: string | null
+          tipo: string
+          total_pagar: number
+          ultimo_intento_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente: string
+          codigo_generacion: string
+          codigo_msg?: string | null
+          creado_por?: string | null
+          created_at?: string
+          descripcion_msg?: string | null
+          es_prueba_certificacion?: boolean
+          establecimiento_id: number
+          estado: string
+          fec_emi: string
+          fh_procesamiento?: string | null
+          firmado?: string | null
+          hor_emi: string
+          id?: never
+          intentos?: number
+          invalidacion_json?: Json | null
+          invalidado_at?: string | null
+          json: NonNullable<Json>
+          numero_control: string
+          observaciones_mh?: NonNullable<Json>
+          punto_venta_id: number
+          relacionado_id?: number | null
+          sello_recibido?: string | null
+          tipo: string
+          total_pagar: number
+          ultimo_intento_at?: string | null
+        }
+        Update: {
+          ambiente?: string
+          codigo_generacion?: string
+          codigo_msg?: string | null
+          creado_por?: string | null
+          created_at?: string
+          descripcion_msg?: string | null
+          es_prueba_certificacion?: boolean
+          establecimiento_id?: number
+          estado?: string
+          fec_emi?: string
+          fh_procesamiento?: string | null
+          firmado?: string | null
+          hor_emi?: string
+          id?: never
+          intentos?: number
+          invalidacion_json?: Json | null
+          invalidado_at?: string | null
+          json?: NonNullable<Json>
+          numero_control?: string
+          observaciones_mh?: NonNullable<Json>
+          punto_venta_id?: number
+          relacionado_id?: number | null
+          sello_recibido?: string | null
+          tipo?: string
+          total_pagar?: number
+          ultimo_intento_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_documentos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_documentos_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_documentos_establecimiento_id_fkey"
+            columns: ["establecimiento_id"]
+            isOneToOne: false
+            referencedRelation: "emision_establecimientos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_documentos_punto_venta_id_fkey"
+            columns: ["punto_venta_id"]
+            isOneToOne: false
+            referencedRelation: "emision_puntos_venta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_documentos_relacionado_id_fkey"
+            columns: ["relacionado_id"]
+            isOneToOne: false
+            referencedRelation: "emision_documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emision_emisor: {
+        Row: {
+          activo: boolean
+          ambiente: string
+          cod_actividad: string
+          complemento: string
+          correo: string
+          created_at: string
+          departamento: string
+          desc_actividad: string
+          distrito: string
+          id: number
+          municipio: string
+          nit: string
+          nombre: string
+          nombre_comercial: string | null
+          nrc: string
+          telefono: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          ambiente?: string
+          cod_actividad: string
+          complemento: string
+          correo: string
+          created_at?: string
+          departamento: string
+          desc_actividad: string
+          distrito: string
+          id?: never
+          municipio: string
+          nit: string
+          nombre: string
+          nombre_comercial?: string | null
+          nrc: string
+          telefono: string
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          ambiente?: string
+          cod_actividad?: string
+          complemento?: string
+          correo?: string
+          created_at?: string
+          departamento?: string
+          desc_actividad?: string
+          distrito?: string
+          id?: never
+          municipio?: string
+          nit?: string
+          nombre?: string
+          nombre_comercial?: string | null
+          nrc?: string
+          telefono?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      emision_establecimientos: {
+        Row: {
+          branch_id: number
+          codigo: string
+          complemento: string
+          created_at: string
+          departamento: string
+          distrito: string
+          emisor_id: number
+          emite_desde: string | null
+          id: number
+          municipio: string
+          telefono: string | null
+          tipo_establecimiento: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          codigo: string
+          complemento: string
+          created_at?: string
+          departamento: string
+          distrito: string
+          emisor_id: number
+          emite_desde?: string | null
+          id?: never
+          municipio: string
+          telefono?: string | null
+          tipo_establecimiento: string
+        }
+        Update: {
+          branch_id?: number
+          codigo?: string
+          complemento?: string
+          created_at?: string
+          departamento?: string
+          distrito?: string
+          emisor_id?: number
+          emite_desde?: string | null
+          id?: never
+          municipio?: string
+          telefono?: string | null
+          tipo_establecimiento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_establecimientos_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_establecimientos_emisor_id_fkey"
+            columns: ["emisor_id"]
+            isOneToOne: false
+            referencedRelation: "emision_emisor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emision_intentos: {
+        Row: {
+          created_at: string
+          documento_id: number | null
+          error: string | null
+          http: number | null
+          id: number
+          operacion: string
+          respuesta: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          documento_id?: number | null
+          error?: string | null
+          http?: number | null
+          id?: never
+          operacion: string
+          respuesta?: Json | null
+        }
+        Update: {
+          created_at?: string
+          documento_id?: number | null
+          error?: string | null
+          http?: number | null
+          id?: never
+          operacion?: string
+          respuesta?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_intentos_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "emision_documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emision_mh_token: {
+        Row: {
+          ambiente: string
+          created_at: string
+          emisor_id: number
+          obtenido_at: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente: string
+          created_at?: string
+          emisor_id: number
+          obtenido_at: string
+          token: string
+        }
+        Update: {
+          ambiente?: string
+          created_at?: string
+          emisor_id?: number
+          obtenido_at?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_mh_token_emisor_id_fkey"
+            columns: ["emisor_id"]
+            isOneToOne: false
+            referencedRelation: "emision_emisor"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emision_puntos_venta: {
+        Row: {
+          activo: boolean
+          codigo: string
+          created_at: string
+          establecimiento_id: number
+          id: number
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          codigo: string
+          created_at?: string
+          establecimiento_id: number
+          id?: never
+          nombre: string
+        }
+        Update: {
+          activo?: boolean
+          codigo?: string
+          created_at?: string
+          establecimiento_id?: number
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_puntos_venta_establecimiento_id_fkey"
+            columns: ["establecimiento_id"]
+            isOneToOne: false
+            referencedRelation: "emision_establecimientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employee_auth_accounts: {
         Row: {
           auth_user_id: string
@@ -37216,6 +37603,14 @@ export type Database = {
       eliminar_conteo_inventario: {
         Args: { p_conteo_id: string }
         Returns: Json
+      }
+      emision_iniciar_contador: {
+        Args: { p_anio: number; p_establecimiento: number; p_minimo?: number }
+        Returns: number
+      }
+      emision_siguiente_correlativo: {
+        Args: { p_ambiente: string; p_anio: number; p_establecimiento: number }
+        Returns: number
       }
       emitir_carne_temporal: {
         Args: {

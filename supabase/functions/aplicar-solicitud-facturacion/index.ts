@@ -5,6 +5,7 @@ import {
   RechazoMH, leerFicha,
 } from "../_shared/erp-dte.ts";
 import { creditosDeLaSala, borrarCreditoDelOrigen } from "../_shared/creditos.ts";
+import { esDeMesCerrado } from "../_shared/mesCerrado.ts";
 
 // Aplica en el ERP la solicitud que el supervisor acaba de aprobar.
 //
@@ -271,6 +272,13 @@ Deno.serve(async (req) => {
     // y pendiente ante Hacienda, que es justo el caso que hay que terminar.
     if (estaAnulada(factura.estado) && !esAnulacion)
       return json({ ok: false, error: "La factura ya está anulada." }, 409);
+
+    // Una venta de un mes anterior no se modifica (2026-12-04): ese mes ya se
+    // declaró. Frena también la solicitud pedida el 31 y aprobada el 1. La
+    // anulación que ya quedó a medias (anulada, pendiente ante Hacienda) sí se
+    // termina: no es un cambio nuevo.
+    if (esDeMesCerrado(factura.fecha) && !(esAnulacion && estaAnulada(factura.estado)))
+      return json({ ok: false, codigo: "MES_ANTERIOR", error: "Esa venta es de un mes anterior. Ya no se puede modificar." }, 409);
 
     const erpId = String(factura.erp_invoice_id);
 

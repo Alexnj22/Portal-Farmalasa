@@ -16538,6 +16538,80 @@ export type Database = {
           },
         ]
       }
+      emision_contingencias: {
+        Row: {
+          ambiente: string
+          codigo_generacion: string
+          creado_por: string | null
+          created_at: string
+          desde: string
+          establecimiento_id: number
+          estado: string
+          firmado: string
+          hasta: string
+          id: number
+          json: NonNullable<Json>
+          respuesta: Json | null
+          sello: string | null
+          tipo: number
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente: string
+          codigo_generacion: string
+          creado_por?: string | null
+          created_at?: string
+          desde: string
+          establecimiento_id: number
+          estado: string
+          firmado: string
+          hasta: string
+          id?: never
+          json: NonNullable<Json>
+          respuesta?: Json | null
+          sello?: string | null
+          tipo: number
+        }
+        Update: {
+          ambiente?: string
+          codigo_generacion?: string
+          creado_por?: string | null
+          created_at?: string
+          desde?: string
+          establecimiento_id?: number
+          estado?: string
+          firmado?: string
+          hasta?: string
+          id?: never
+          json?: NonNullable<Json>
+          respuesta?: Json | null
+          sello?: string | null
+          tipo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emision_contingencias_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_contingencias_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "emision_contingencias_establecimiento_id_fkey"
+            columns: ["establecimiento_id"]
+            isOneToOne: false
+            referencedRelation: "emision_establecimientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       emision_correlativos: {
         Row: {
           ambiente: string
@@ -16576,6 +16650,7 @@ export type Database = {
           ambiente: string
           codigo_generacion: string
           codigo_msg: string | null
+          contingencia_id: number | null
           creado_por: string | null
           created_at: string
           descripcion_msg: string | null
@@ -16605,6 +16680,7 @@ export type Database = {
           ambiente: string
           codigo_generacion: string
           codigo_msg?: string | null
+          contingencia_id?: number | null
           creado_por?: string | null
           created_at?: string
           descripcion_msg?: string | null
@@ -16633,6 +16709,7 @@ export type Database = {
           ambiente?: string
           codigo_generacion?: string
           codigo_msg?: string | null
+          contingencia_id?: number | null
           creado_por?: string | null
           created_at?: string
           descripcion_msg?: string | null
@@ -16658,6 +16735,13 @@ export type Database = {
           ultimo_intento_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "emision_documentos_contingencia_id_fkey"
+            columns: ["contingencia_id"]
+            isOneToOne: false
+            referencedRelation: "emision_contingencias"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "emision_documentos_creado_por_fkey"
             columns: ["creado_por"]

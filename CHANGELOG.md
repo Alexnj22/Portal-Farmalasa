@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1628.0 — Aviso de contingencia y el script de las 250 pruebas de Hacienda
+
+Paso 3 de la migración del portal a sistema único.
+
+- `emision-dte` suma la contingencia: un documento puede nacer en contingencia
+  (modelo diferido); uno sin sello que pasa los 25 minutos, o al que Hacienda
+  no le responde, pasa solo a contingencia (antes se le pregunta a Hacienda si
+  ya lo tenía); y `enviar_contingencia` manda el aviso v4 de una sucursal, uno
+  por tipo, y con el aviso recibido transmite cada documento.
+- Sin pagos, factura y crédito fiscal de contado se cobran en efectivo por el
+  total. Sin responsable, la invalidación la firma quien la pide, con su ficha.
+- Migración `20261207160010_emision_contingencias`: la tabla de avisos y el
+  documento atado a su aviso.
+- `scripts/certificacion-dte.mjs`: las 250 pruebas mínimas (90 FE, 75 CCF,
+  50 NC, 25 FSE, 5 invalidaciones, 5 contingencias). Cuenta lo ya sellado y
+  manda sólo lo que falta; se detiene en el primer problema.
+- `tests/unit/certificacionDte.test.js` arma cada uno de esos pedidos como lo
+  hace la función y lo pasa por el esquema oficial. Cazó una nota de crédito
+  que devolvía más que su crédito fiscal cuando el renglón llevaba descuento.
+
+Gemelo: facturacion — sin pantalla.
+
 ## v2.1627.0 — La farmacia puede emitir sus documentos en el ambiente de pruebas de Hacienda
 
 Paso 2 de la migración del portal a sistema único. Edge function nueva

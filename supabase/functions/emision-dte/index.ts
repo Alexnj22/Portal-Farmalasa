@@ -16,11 +16,23 @@
 //       → valida, numera, firma, guarda y transmite.
 //   { accion: "transmitir", documento_id }   reintenta uno sin firmar o sin enviar
 //   { accion: "invalidar", documento_id, tipo, motivo?, reemplazo_id?,
-//     responsable: {nombre, tipoDocumento, numDocumento},
-//     solicita:    {nombre, tipoDocumento, numDocumento} }
+//     responsable?: {nombre, tipoDocumento, numDocumento},  (sin él, quien llama)
+//     solicita?:    {nombre, tipoDocumento, numDocumento} } (sin él, el responsable)
+//   { accion: "emitir", ..., contingencia: { tipo, motivo? } }
+//       → el documento nace en contingencia (modelo diferido): se guarda
+//         firmado y sale con el próximo aviso.
+//   { accion: "enviar_contingencia", branch_id }
+//       → el aviso de contingencia (evento v4) de esa sucursal, uno por tipo
+//         de contingencia y hasta 1000 documentos; con el aviso RECIBIDO,
+//         transmite cada documento.
 //
-// Todavía NO: el aviso de contingencia (lo exige la certificación, 5 pruebas)
-// y armar el documento desde una venta del portal. En esta etapa el que llama
+// Un documento sin sello que pasa los 25 minutos (Hacienda acepta la vía
+// normal ±30 min) pasa solo a contingencia al reintentarlo: se re-arma en
+// modelo diferido con la misma hora, número y código, y se re-firma. Si ya se
+// había intentado mandar, antes se le PREGUNTA a Hacienda, porque una
+// respuesta perdida puede esconder uno que sí entró.
+//
+// Todavía NO: armar el documento desde una venta del portal. En esta etapa el que llama
 // trae los renglones con sus precios: sirve para las pruebas en el ambiente 00,
 // nunca para producción, donde los precios saldrán de la base.
 //
@@ -35,15 +47,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import {
-  armarCreditoFiscal, armarFactura, armarNotaCredito, armarSujetoExcluido,
+  armarCreditoFiscal, armarFactura, armarNotaCredito, armarSujetoExcluido, totalAPagar,
   type DteArmado, type Emisor, type Pago, type Receptor, type Renglon,
 } from "../_shared/dte/documentos.ts";
-import { TIPO_DTE, VERSION, type Ambiente, type TipoDte } from "../_shared/dte/catalogos.ts";
+import { CONDICION, CONTINGENCIA, DOC_IDENTIFICACION, FORMA_PAGO, MODELO, OPERACION, TIPO_DTE, VERSION, type Ambiente, type TipoDte } from "../_shared/dte/catalogos.ts";
 import { claveCoincide, firmarDte, importarLlavePrivada, leerCertificadoMH } from "../_shared/dte/firma.ts";
-import { armarInvalidacion, type Persona } from "../_shared/dte/eventos.ts";
+import { armarContingencia, armarInvalidacion, type Persona } from "../_shared/dte/eventos.ts";
 import { codigoGeneracion as nuevoCodigo, fechaHoraSV } from "../_shared/dte/identificacion.ts";
 import {
-  autenticar, ErrorHacienda, invalidar, tokenVigente, transmitirConReintentos,
+  autenticar, consultar, ErrorHacienda, invalidar, reportarContingencia, tokenVigente, transmitirConReintentos,
   type RespuestaRecepcion, type Token,
 } from "../_shared/dte/hacienda.ts";
 
@@ -111,11 +123,12 @@ interface Contexto {
   emisor: Emisor;
   codEstableMH: string | null;
   codPuntoVentaMH: string | null;
+  tipoEstablecimiento: string;
 }
 
 async function contextoDe(admin: Admin, filtro: { branchId?: number; establecimientoId?: number; puntoVentaId?: number }): Promise<Contexto> {
   let q = admin.from("emision_establecimientos")
-    .select("id, codigo, cod_estable_mh, departamento, municipio, distrito, complemento, telefono, emisor:emision_emisor!inner(*), cajas:emision_puntos_venta(id, codigo, cod_punto_venta_mh, activo)");
+    .select("id, codigo, cod_estable_mh, tipo_establecimiento, departamento, municipio, distrito, complemento, telefono, emisor:emision_emisor!inner(*), cajas:emision_puntos_venta(id, codigo, cod_punto_venta_mh, activo)");
   q = filtro.branchId != null ? q.eq("branch_id", filtro.branchId) : q.eq("id", filtro.establecimientoId!);
   const { data: est, error } = await q.maybeSingle();
   if (error) throw new Error(`leer la sucursal: ${error.message}`);
@@ -137,6 +150,7 @@ async function contextoDe(admin: Admin, filtro: { branchId?: number; establecimi
     puntoVentaId: caja.id,
     codEstableMH: est.cod_estable_mh,
     codPuntoVentaMH: caja.cod_punto_venta_mh,
+    tipoEstablecimiento: est.tipo_establecimiento,
     emisor: {
       nit: e.nit, nrc: e.nrc, nombre: e.nombre, codActividad: e.cod_actividad, descActividad: e.desc_actividad,
       nombreComercial: e.nombre_comercial,
@@ -191,6 +205,12 @@ async function emitir(admin: Admin, c: any, empleadoId: string) {
     relacionado = data;
   }
 
+  const contingencia = c.contingencia
+    ? { tipo: Number(c.contingencia.tipo), motivo: c.contingencia.motivo ?? null }
+    : null;
+  if (contingencia && !Object.values(CONTINGENCIA).includes(contingencia.tipo as 1)) {
+    throw new ErrorUsuario("Tipo de contingencia inválido.");
+  }
   const ahora = new Date();
   const codigo = nuevoCodigo();
   const renglones: Renglon[] = (c.renglones as Renglon[]).map((r) =>
@@ -201,11 +221,18 @@ async function emitir(admin: Admin, c: any, empleadoId: string) {
     renglones,
     receptor: (c.receptor ?? null) as Receptor | null,
     condicion: c.condicion,
-    pagos: (c.pagos ?? []) as Pago[],
+    // Sin pagos, factura y crédito fiscal de contado se cobran en efectivo por
+    // el total; el sujeto excluido va sin detalle de pagos.
+    pagos: (c.pagos ?? (
+      (tipo === TIPO_DTE.FACTURA || tipo === TIPO_DTE.CCF) && c.condicion === CONDICION.CONTADO
+        ? [{ codigo: FORMA_PAGO.EFECTIVO, monto: totalAPagar(tipo, c.renglones as Renglon[], c.opciones) }]
+        : tipo === TIPO_DTE.SUJETO_EXCLUIDO ? null : []
+    )) as Pago[],
     opciones: c.opciones ?? undefined,
     observaciones: c.observaciones ?? null,
     codigoGeneracion: codigo,
     ahora,
+    contingencia,
     documentoRelacionado: relacionado
       ? [{ tipoDocumento: TIPO_DTE.CCF, numeroDocumento: relacionado.codigo_generacion, fechaEmision: relacionado.fec_emi }]
       : undefined,
@@ -233,12 +260,15 @@ async function emitir(admin: Admin, c: any, empleadoId: string) {
     establecimiento_id: ctx.establecimientoId, punto_venta_id: ctx.puntoVentaId, ambiente: ctx.ambiente,
     tipo, codigo_generacion: doc.codigoGeneracion, numero_control: doc.numeroControl,
     fec_emi: doc.fecEmi, hor_emi: doc.horEmi, relacionado_id: relacionado?.id ?? null,
-    total_pagar: doc.totalPagar, json: doc.json, firmado, estado: firmado ? "firmado" : "sin_firmar",
+    total_pagar: doc.totalPagar, json: doc.json, firmado,
+    estado: !firmado ? "sin_firmar" : contingencia ? "contingencia" : "firmado",
     es_prueba_certificacion: c.prueba_certificacion === true, creado_por: empleadoId,
   }).select("id").single();
   if (eIns) throw new Error(`guardar el documento: ${eIns.message}`);
 
-  const envio = await transmitir(admin, ins.id);
+  const envio = contingencia && firmado
+    ? { estado: "contingencia", aviso: "Emitido en contingencia. Sale con el próximo aviso de contingencia." }
+    : await transmitir(admin, ins.id);
   return { documento_id: ins.id, tipo, numero_control: doc.numeroControl, codigo_generacion: doc.codigoGeneracion, total: doc.totalPagar, ...envio };
 }
 
@@ -257,16 +287,22 @@ function minutosDesdeEmision(d: { fec_emi: string; hor_emi: string }) {
 
 async function transmitir(admin: Admin, documentoId: number) {
   const { data: d, error } = await admin.from("emision_documentos")
-    .select("id, establecimiento_id, ambiente, tipo, codigo_generacion, json, firmado, estado, intentos, fec_emi, hor_emi, establecimiento:emision_establecimientos!inner(emisor_id)")
+    .select("id, establecimiento_id, ambiente, tipo, codigo_generacion, json, firmado, estado, intentos, fec_emi, hor_emi, contingencia_id, establecimiento:emision_establecimientos!inner(emisor_id)")
     .eq("id", documentoId).single();
   if (error) throw new Error(`leer el documento: ${error.message}`);
   if (d.estado === "sellado" || d.estado === "invalidado") return { estado: d.estado };
   if (d.estado === "rechazado") throw new ErrorUsuario("Este documento fue rechazado. Emite uno nuevo.", 409);
   if (!AMBIENTES_PERMITIDOS.includes(d.ambiente as Ambiente)) throw new ErrorUsuario("El portal todavía no emite en producción.", 409);
-  // Hacienda acepta la vía normal sólo ±30 min desde la emisión; pasado eso va
-  // por contingencia, que todavía no está.
-  if (minutosDesdeEmision(d) > 25) {
-    return { estado: d.estado, aviso: "Pasaron más de 25 minutos desde la emisión. Este documento tiene que ir por contingencia." };
+  const emisorId = (d as any).establecimiento.emisor_id as number;
+  if (d.estado === "contingencia" && !d.contingencia_id) {
+    return { estado: "contingencia", aviso: "Emitido en contingencia. Sale con el próximo aviso de contingencia." };
+  }
+  // Hacienda acepta la vía normal sólo ±30 min desde la emisión; pasado eso
+  // (o si nació en contingencia sin firma) va por contingencia.
+  const nacioEnContingencia = (d.json as any)?.identificacion?.tipoOperacion === OPERACION.CONTINGENCIA;
+  if (d.estado !== "contingencia" && (nacioEnContingencia || minutosDesdeEmision(d) > 25)) {
+    return await pasarAContingencia(admin, d, emisorId,
+      d.intentos > 0 ? CONTINGENCIA.MH_NO_DISPONIBLE : CONTINGENCIA.EMISOR_NO_DISPONIBLE);
   }
 
   let firmado = d.firmado as string | null;
@@ -279,7 +315,6 @@ async function transmitir(admin: Admin, documentoId: number) {
   }
 
   const ambiente = d.ambiente as Ambiente;
-  const emisorId = (d as any).establecimiento.emisor_id as number;
   const token = await tokenHacienda(admin, emisorId, ambiente).catch(async (e) => {
     await registrarIntento(admin, documentoId, "auth", e instanceof ErrorHacienda ? e.http : null, e?.respuesta ?? null, String(e.message));
     throw e;
@@ -298,6 +333,13 @@ async function transmitir(admin: Admin, documentoId: number) {
     const { error: eInt } = await admin.from("emision_documentos")
       .update({ intentos: d.intentos + 1, ultimo_intento_at: new Date().toISOString() }).eq("id", documentoId);
     if (eInt) throw new Error(`anotar el intento: ${eInt.message}`);
+    if (d.estado === "contingencia") {
+      return { estado: "contingencia", aviso: `El Ministerio de Hacienda no respondió (${e.message}). Se reintenta después.` };
+    }
+    // Hacienda no disponible: pasa a contingencia (ya se consultó y reintentó).
+    if (e.sinRespuesta || (e.http ?? 0) >= 500) {
+      return await pasarAContingencia(admin, { ...d, intentos: d.intentos + 1, firmado }, emisorId, CONTINGENCIA.MH_NO_DISPONIBLE, true);
+    }
     return { estado: "firmado", aviso: `El Ministerio de Hacienda no respondió (${e.message}). Queda pendiente de enviar.` };
   }
   await registrarIntento(admin, documentoId, "transmitir", r.http, r.cruda, null);
@@ -318,6 +360,144 @@ async function transmitir(admin: Admin, documentoId: number) {
   return { estado: cambios.estado, sello: cambios.sello_recibido, mensaje: r.descripcionMsg, observaciones: r.observaciones };
 }
 
+// ── Contingencia ────────────────────────────────────────────────────────────
+
+/**
+ * Re-arma un documento que Hacienda NO tiene en modelo diferido, con la misma
+ * hora, número y código, y lo re-firma. Si ya se intentó mandar, antes se le
+ * pregunta a Hacienda: si lo tiene, queda sellado.
+ */
+async function pasarAContingencia(admin: Admin, d: any, emisorId: number, tipo: number, yaConsultado = false) {
+  const ambiente = d.ambiente as Ambiente;
+  if (d.intentos > 0 && !yaConsultado) {
+    const token = await tokenHacienda(admin, emisorId, ambiente).catch(() => null);
+    if (token) {
+      try {
+        const ya = await consultar(ambiente, token, {
+          tipoDte: d.tipo as TipoDte, codigoGeneracion: d.codigo_generacion, nitEmisor: (d.json as any).emisor.nit,
+        });
+        if (ya?.selloRecibido?.length === 40) {
+          const { error } = await admin.from("emision_documentos")
+            .update({ estado: "sellado", sello_recibido: ya.selloRecibido, fh_procesamiento: ya.fhProcesamiento }).eq("id", d.id);
+          if (error) throw new Error(`guardar sello: ${error.message}`);
+          return { estado: "sellado", sello: ya.selloRecibido, aviso: "El Ministerio de Hacienda sí lo tenía. Quedó sellado." };
+        }
+      } catch (e) {
+        if (!(e instanceof ErrorHacienda)) throw e;
+      }
+    }
+  }
+  const json = structuredClone(d.json) as any;
+  if (json.identificacion.tipoOperacion !== OPERACION.CONTINGENCIA) {
+    json.identificacion.tipoModelo = MODELO.DIFERIDO;
+    json.identificacion.tipoOperacion = OPERACION.CONTINGENCIA;
+    json.identificacion.tipoContingencia = tipo;
+    json.identificacion.motivoContin = null;
+  }
+  const llave = await llaveDeFirma();
+  const firmado = llave ? await firmarDte(json, llave) : null;
+  const { error } = await admin.from("emision_documentos").update({
+    json, firmado, estado: firmado ? "contingencia" : "sin_firmar", contingencia_id: null,
+  }).eq("id", d.id).in("estado", ["sin_firmar", "firmado"]);
+  if (error) throw new Error(`pasar a contingencia: ${error.message}`);
+  if (!firmado) return { estado: "sin_firmar", aviso: "Falta el certificado de firma. El documento quedó guardado sin firmar." };
+  return { estado: "contingencia", aviso: "El Ministerio de Hacienda no lo recibió a tiempo. Quedó en contingencia y sale con el próximo aviso." };
+}
+
+/**
+ * El aviso de contingencia de UNA sucursal: un evento por tipo, hasta 1000
+ * documentos cada uno, firmado y reportado; con el aviso RECIBIDO cada
+ * documento se transmite. También reintenta los de un aviso ya recibido.
+ */
+async function enviarContingencia(admin: Admin, branchId: number, empleadoId: string) {
+  const ctx = await contextoDe(admin, { branchId });
+  if (!ctx.codEstableMH || !ctx.codPuntoVentaMH) {
+    throw new ErrorUsuario("Faltan los códigos que Hacienda asignó a esta sucursal y su caja. Sin ellos no se puede avisar la contingencia.", 409);
+  }
+  const { data: emp, error: eEmp } = await admin.from("employees").select("name, dui").eq("id", empleadoId).single();
+  if (eEmp) throw new Error(`leer tu ficha: ${eEmp.message}`);
+  if (!emp?.dui) throw new ErrorUsuario("A tus datos les falta el DUI. El Ministerio de Hacienda lo pide a quien reporta la contingencia.");
+  const llave = await llaveDeFirma();
+  if (!llave) throw new ErrorUsuario("Falta el certificado de firma.", 409);
+  const token = await tokenHacienda(admin, ctx.emisorId, ctx.ambiente);
+  if (!token) throw new ErrorUsuario("Faltan las credenciales del Ministerio de Hacienda.", 409);
+
+  const { data: docs, error: eD } = await admin.from("emision_documentos")
+    .select("id, tipo, codigo_generacion, fec_emi, hor_emi, json")
+    .eq("establecimiento_id", ctx.establecimientoId).eq("ambiente", ctx.ambiente)
+    .eq("estado", "contingencia").is("contingencia_id", null).order("id")
+    // Tandas bajo el techo de 1000 de PostgREST: si hay más, la próxima llamada sigue.
+    .limit(999);
+  if (eD) throw new Error(`leer documentos: ${eD.message}`);
+  const porTipo = new Map<number, any[]>();
+  for (const d of docs ?? []) {
+    const t = Number((d.json as any).identificacion.tipoContingencia) || CONTINGENCIA.MH_NO_DISPONIBLE;
+    if (!porTipo.has(t)) porTipo.set(t, []);
+    porTipo.get(t)!.push(d);
+  }
+  const responsable = { nombre: emp.name, tipoDocumento: DOC_IDENTIFICACION.DUI, numDocumento: emp.dui };
+  const avisos: { tipo: number; documentos: number; estado: string; mensaje?: string | null }[] = [];
+  for (const [tipo, tanda] of porTipo) {
+    const fechas = tanda.map((d: any) => new Date(`${d.fec_emi}T${String(d.hor_emi).slice(0, 8)}-06:00`).getTime());
+    const desde = new Date(Math.min(...fechas));
+    const hasta = new Date();
+    let evento;
+    try {
+      evento = armarContingencia({
+        ambiente: ctx.ambiente,
+        emisor: {
+          nit: ctx.emisor.nit, nombre: ctx.emisor.nombre, telefono: ctx.emisor.telefono, correo: ctx.emisor.correo,
+          codEstableMH: ctx.codEstableMH, codPuntoVentaMH: ctx.codPuntoVentaMH, tipoEstablecimiento: ctx.tipoEstablecimiento,
+        },
+        responsable,
+        documentos: tanda.map((d: any) => ({ tipoDte: d.tipo as TipoDte, codigoGeneracion: String(d.codigo_generacion).toUpperCase() })),
+        desde, hasta, tipo,
+      });
+    } catch (err) {
+      throw new ErrorUsuario((err as Error).message);
+    }
+    const firmado = await firmarDte(evento, llave);
+    let r;
+    try {
+      r = await reportarContingencia(ctx.ambiente, token, { nit: ctx.emisor.nit.replace(/\D/g, ""), firmado });
+    } catch (e) {
+      if (!(e instanceof ErrorHacienda)) throw e;
+      await registrarIntento(admin, null, "contingencia", e.http, e.respuesta, e.message);
+      throw new ErrorUsuario(`El Ministerio de Hacienda no respondió al aviso (${e.message}). Intenta de nuevo.`, 502);
+    }
+    await registrarIntento(admin, null, "contingencia", r.http, r.cruda, null);
+    const recibido = String(r.estado ?? "").toUpperCase().includes("RECIBIDO");
+    const { data: ins, error: eI } = await admin.from("emision_contingencias").insert({
+      establecimiento_id: ctx.establecimientoId, ambiente: ctx.ambiente,
+      codigo_generacion: evento.identificacion.codigoGeneracion, tipo,
+      desde: desde.toISOString(), hasta: hasta.toISOString(), json: evento, firmado,
+      estado: recibido ? "recibido" : "rechazado", sello: r.sello, respuesta: r.cruda, creado_por: empleadoId,
+    }).select("id").single();
+    if (eI) throw new Error(`guardar el aviso: ${eI.message}`);
+    if (recibido) {
+      const { error: eU } = await admin.from("emision_documentos").update({ contingencia_id: ins.id }).in("id", tanda.map((d: any) => d.id));
+      if (eU) throw new Error(`atar documentos al aviso: ${eU.message}`);
+    }
+    avisos.push({ tipo, documentos: tanda.length, estado: recibido ? "recibido" : "rechazado",
+      mensaje: recibido ? null : [r.mensaje, ...(r.observaciones ?? [])].filter(Boolean).join(" ") });
+  }
+
+  // Con el aviso recibido, cada documento se transmite.
+  const { data: listos, error: eL } = await admin.from("emision_documentos")
+    .select("id, aviso:emision_contingencias!inner(estado)")
+    .eq("establecimiento_id", ctx.establecimientoId).eq("estado", "contingencia")
+    .eq("aviso.estado", "recibido").limit(999);
+  if (eL) throw new Error(`leer documentos con aviso: ${eL.message}`);
+  const resultado = { sellados: 0, rechazados: 0, pendientes: 0 };
+  for (const d of listos ?? []) {
+    const r = await transmitir(admin, (d as any).id);
+    if (r.estado === "sellado") resultado.sellados += 1;
+    else if (r.estado === "rechazado") resultado.rechazados += 1;
+    else resultado.pendientes += 1;
+  }
+  return { avisos, ...resultado };
+}
+
 // ── Invalidar ───────────────────────────────────────────────────────────────
 
 function persona(p: any, quien: string): Persona {
@@ -325,7 +505,7 @@ function persona(p: any, quien: string): Persona {
   return { nombre: String(p.nombre), tipoDocumento: String(p.tipoDocumento), numDocumento: String(p.numDocumento) };
 }
 
-async function invalidarDocumento(admin: Admin, c: any) {
+async function invalidarDocumento(admin: Admin, c: any, empleadoId: string) {
   const { data: d, error } = await admin.from("emision_documentos")
     .select("id, establecimiento_id, punto_venta_id, ambiente, tipo, codigo_generacion, numero_control, fec_emi, estado, sello_recibido, json, invalidacion_json")
     .eq("id", c.documento_id).single();
@@ -346,6 +526,16 @@ async function invalidarDocumento(admin: Admin, c: any) {
   if (!ctx.codEstableMH || !ctx.codPuntoVentaMH) {
     throw new ErrorUsuario("Faltan los códigos que Hacienda asignó a esta sucursal y su caja. Sin ellos no se puede invalidar.", 409);
   }
+  // Sin decir quién responde, responde quien invalida, con su ficha.
+  let quienResponde: Persona;
+  if (c.responsable) {
+    quienResponde = persona(c.responsable, "quien responde");
+  } else {
+    const { data: emp, error: eEmp } = await admin.from("employees").select("name, dui").eq("id", empleadoId).single();
+    if (eEmp) throw new Error(`leer tu ficha: ${eEmp.message}`);
+    if (!emp?.dui) throw new ErrorUsuario("A tus datos les falta el DUI. El Ministerio de Hacienda lo pide a quien invalida.");
+    quienResponde = { nombre: emp.name, tipoDocumento: DOC_IDENTIFICACION.DUI, numDocumento: emp.dui };
+  }
   const rec = (d.json as any).receptor ?? (d.json as any).sujetoExcluido ?? null;
   const tipoDoc = rec?.tipoDocumento ?? (rec?.nit ? "36" : null);
   const numDoc = rec?.numDocumento ?? rec?.nit ?? null;
@@ -364,8 +554,8 @@ async function invalidarDocumento(admin: Admin, c: any) {
     tipo: Number(c.tipo),
     motivo: c.motivo ?? null,
     codigoGeneracionReemplazo: reemplazo,
-    responsable: persona(c.responsable, "quien responde"),
-    solicita: persona(c.solicita, "quien lo pide"),
+    responsable: quienResponde,
+    solicita: c.solicita ? persona(c.solicita, "quien lo pide") : quienResponde,
   });
 
   const llave = await llaveDeFirma();
@@ -437,6 +627,11 @@ Deno.serve(async (req) => {
       if (!(await puedeObrarPor(cuerpo.branch_id))) return sinPermisoDeSucursal();
       return json(req, 200, await emitir(admin, cuerpo, empleado.id));
     }
+    if (cuerpo?.accion === "enviar_contingencia") {
+      if (!Number.isInteger(cuerpo.branch_id)) throw new ErrorUsuario("Falta la sucursal.");
+      if (!(await puedeObrarPor(cuerpo.branch_id))) return sinPermisoDeSucursal();
+      return json(req, 200, await enviarContingencia(admin, cuerpo.branch_id, empleado.id));
+    }
     if (Number.isInteger(cuerpo?.documento_id) && !(await puedeObrarPor(await sucursalDelDocumento(cuerpo.documento_id)))) {
       return sinPermisoDeSucursal();
     }
@@ -444,7 +639,7 @@ Deno.serve(async (req) => {
       return json(req, 200, { documento_id: cuerpo.documento_id, ...(await transmitir(admin, cuerpo.documento_id)) });
     }
     if (cuerpo?.accion === "invalidar" && Number.isInteger(cuerpo.documento_id)) {
-      return json(req, 200, { documento_id: cuerpo.documento_id, ...(await invalidarDocumento(admin, cuerpo)) });
+      return json(req, 200, { documento_id: cuerpo.documento_id, ...(await invalidarDocumento(admin, cuerpo, empleado.id)) });
     }
     return json(req, 400, { error: "acción desconocida" });
   } catch (e) {

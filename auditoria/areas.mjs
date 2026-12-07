@@ -778,6 +778,8 @@ export const AREAS = [
             // La pantalla del CLIENTE, sin sesión. Va acá y no en Ventas porque
             // lo que muestra es el dato de una persona, y su puerta es la ficha.
             'src/views/MisPuntosView.jsx', 'src/data/misPuntos.js',
+            // La certificación de la farmacia como emisor desde el portal (2026-12-07).
+            'scripts/certificacion-dte.mjs', 'scripts/certificacion-dte/', 'tests/unit/certificacionDte.test.js',
         ],
         tablas: ['customers', 'customers_changelog', 'customer_activity', 'clientes_por_revisar',
                  // El alta en la caja de los clientes que nacen en el portal (2026-11-15).
@@ -793,7 +795,8 @@ export const AREAS = [
                  // El portal EMITIENDO sus propios DTE (2026-12-05): emisor,
                  // sucursales, cajas, contador, documentos, intentos y token.
                  'emision_emisor', 'emision_establecimientos', 'emision_puntos_venta',
-                 'emision_correlativos', 'emision_documentos', 'emision_intentos', 'emision_mh_token'],
+                 'emision_correlativos', 'emision_documentos', 'emision_intentos', 'emision_mh_token',
+                 'emision_contingencias'],
         edge: ['regularizar-dte', 'dte-para-cliente', 'solventar-venta', 'sincronizar-fichas-clientes', 'push-cliente-erp',
                'alta-cliente-erp',
                // La lista entera de la caja contra el portal (2026-11-15).

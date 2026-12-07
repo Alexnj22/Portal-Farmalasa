@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1628.1 — Contingencia sólo después de reintentar, como pide el manual
+
+Decisión del usuario (2026-12-07). En `emision-dte` se quita el paso
+automático a contingencia a los 25 minutos: venía de la distribuidora y el
+Manual Funcional v2.0 no lo dice. Ahora un envío que falla deja el documento
+pendiente y se reintenta por la vía normal; sólo después de 3 envíos seguidos
+sin respuesta de Hacienda (cada uno con la política de reintentos completa)
+pasa a contingencia. Acción nueva `reintentar_pendientes`: reintenta los de una
+sucursal y, si hay documentos en contingencia, manda el aviso. Es lo que hará
+un cron cuando el portal venda en producción.
+
+Gemelo: facturacion — sin pantalla.
+
 ## v2.1628.0 — Aviso de contingencia y el script de las 250 pruebas de Hacienda
 
 Paso 3 de la migración del portal a sistema único.

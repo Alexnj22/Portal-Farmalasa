@@ -26,11 +26,20 @@
 //         de contingencia y hasta 1000 documentos; con el aviso RECIBIDO,
 //         transmite cada documento.
 //
-// Un documento sin sello que pasa los 25 minutos (Hacienda acepta la vía
-// normal ±30 min) pasa solo a contingencia al reintentarlo: se re-arma en
-// modelo diferido con la misma hora, número y código, y se re-firma. Si ya se
-// había intentado mandar, antes se le PREGUNTA a Hacienda, porque una
-// respuesta perdida puede esconder uno que sí entró.
+//   { accion: "reintentar_pendientes", branch_id }
+//       → reintenta por la vía normal los documentos de la sucursal que no
+//         salieron y, si quedaron en contingencia, manda el aviso.
+//
+// ── Cuándo un documento pasa a contingencia (decisión del usuario, 2026-12-07) ──
+// El Manual Funcional v2.0 manda aplicar primero la política de reintentos y
+// SÓLO si con ella no se logra la transmisión, operar en contingencia. Por eso:
+// un envío que falla deja el documento pendiente y se reintenta por la vía
+// normal; recién cuando `INTENTOS_ANTES_DE_CONTINGENCIA` envíos seguidos no
+// obtienen respuesta de Hacienda, el documento se re-arma en modelo diferido
+// (misma hora, número y código), se re-firma y sale con el aviso. Antes de
+// re-armarlo se le PREGUNTA a Hacienda, porque una respuesta perdida puede
+// esconder uno que sí entró. Ya no hay un límite de minutos: el de 25 venía
+// de la distribuidora y no aparece en el manual.
 //
 // Todavía NO: armar el documento desde una venta del portal. En esta etapa el que llama
 // trae los renglones con sus precios: sirve para las pruebas en el ambiente 00,
@@ -63,6 +72,10 @@ type Admin = ClienteAdmin;
 
 /** La llave de paso a producción. Se cambia a mano, no por configuración. */
 const AMBIENTES_PERMITIDOS: readonly Ambiente[] = ["00"];
+/** Envíos seguidos sin respuesta de Hacienda antes de operar en contingencia.
+ *  Cada envío ya hace la política de reintentos completa (manda, consulta y
+ *  reenvía hasta 2 veces), así que son hasta 9 intentos. */
+const INTENTOS_ANTES_DE_CONTINGENCIA = 3;
 const TIPOS = [TIPO_DTE.FACTURA, TIPO_DTE.CCF, TIPO_DTE.NOTA_CREDITO, TIPO_DTE.SUJETO_EXCLUIDO] as const;
 
 const json = (req: Request, status: number, body: unknown) =>
@@ -279,12 +292,6 @@ async function registrarIntento(admin: Admin, documentoId: number | null, operac
   if (e) console.error("emision-dte: no se pudo anotar el intento", e.message);
 }
 
-/** Minutos desde la emisión (fec_emi + hor_emi, hora de El Salvador, UTC−6). */
-function minutosDesdeEmision(d: { fec_emi: string; hor_emi: string }) {
-  const emitido = new Date(`${d.fec_emi}T${String(d.hor_emi).slice(0, 8)}-06:00`).getTime();
-  return (Date.now() - emitido) / 60_000;
-}
-
 async function transmitir(admin: Admin, documentoId: number) {
   const { data: d, error } = await admin.from("emision_documentos")
     .select("id, establecimiento_id, ambiente, tipo, codigo_generacion, json, firmado, estado, intentos, fec_emi, hor_emi, contingencia_id, establecimiento:emision_establecimientos!inner(emisor_id)")
@@ -297,12 +304,10 @@ async function transmitir(admin: Admin, documentoId: number) {
   if (d.estado === "contingencia" && !d.contingencia_id) {
     return { estado: "contingencia", aviso: "Emitido en contingencia. Sale con el próximo aviso de contingencia." };
   }
-  // Hacienda acepta la vía normal sólo ±30 min desde la emisión; pasado eso
-  // (o si nació en contingencia sin firma) va por contingencia.
+  // Uno que nació en contingencia y quedó sin firmar: sólo le falta la firma.
   const nacioEnContingencia = (d.json as any)?.identificacion?.tipoOperacion === OPERACION.CONTINGENCIA;
-  if (d.estado !== "contingencia" && (nacioEnContingencia || minutosDesdeEmision(d) > 25)) {
-    return await pasarAContingencia(admin, d, emisorId,
-      d.intentos > 0 ? CONTINGENCIA.MH_NO_DISPONIBLE : CONTINGENCIA.EMISOR_NO_DISPONIBLE);
+  if (d.estado !== "contingencia" && nacioEnContingencia) {
+    return await pasarAContingencia(admin, d, emisorId, Number((d.json as any).identificacion.tipoContingencia));
   }
 
   let firmado = d.firmado as string | null;
@@ -336,11 +341,12 @@ async function transmitir(admin: Admin, documentoId: number) {
     if (d.estado === "contingencia") {
       return { estado: "contingencia", aviso: `El Ministerio de Hacienda no respondió (${e.message}). Se reintenta después.` };
     }
-    // Hacienda no disponible: pasa a contingencia (ya se consultó y reintentó).
-    if (e.sinRespuesta || (e.http ?? 0) >= 500) {
+    // Hacienda sin respuesta en varios envíos seguidos: se opera en contingencia.
+    const sinRespuesta = e.sinRespuesta || (e.http ?? 0) >= 500;
+    if (sinRespuesta && d.intentos + 1 >= INTENTOS_ANTES_DE_CONTINGENCIA) {
       return await pasarAContingencia(admin, { ...d, intentos: d.intentos + 1, firmado }, emisorId, CONTINGENCIA.MH_NO_DISPONIBLE, true);
     }
-    return { estado: "firmado", aviso: `El Ministerio de Hacienda no respondió (${e.message}). Queda pendiente de enviar.` };
+    return { estado: "firmado", aviso: `El Ministerio de Hacienda no respondió (${e.message}). Se reintenta en unos minutos.` };
   }
   await registrarIntento(admin, documentoId, "transmitir", r.http, r.cruda, null);
 
@@ -498,6 +504,43 @@ async function enviarContingencia(admin: Admin, branchId: number, empleadoId: st
   return { avisos, ...resultado };
 }
 
+/**
+ * Lo que una sucursal tiene sin terminar: reintenta por la vía normal los que
+ * no salieron (en orden, el más viejo primero) y, si hay documentos en
+ * contingencia sin aviso, manda el aviso. Es lo que hará un cron cuando el
+ * portal venda en producción; hoy se llama a mano.
+ */
+async function reintentarPendientes(admin: Admin, branchId: number, empleadoId: string) {
+  const ctx = await contextoDe(admin, { branchId });
+  const { data: pend, error } = await admin.from("emision_documentos")
+    .select("id").eq("establecimiento_id", ctx.establecimientoId).eq("ambiente", ctx.ambiente)
+    .in("estado", ["sin_firmar", "firmado"]).order("id").limit(200);
+  if (error) throw new Error(`leer pendientes: ${error.message}`);
+  const reintentos = { sellados: 0, rechazados: 0, pendientes: 0, contingencia: 0 };
+  for (const p of pend ?? []) {
+    const r = await transmitir(admin, p.id);
+    if (r.estado === "sellado") reintentos.sellados += 1;
+    else if (r.estado === "rechazado") reintentos.rechazados += 1;
+    else if (r.estado === "contingencia") reintentos.contingencia += 1;
+    else reintentos.pendientes += 1;
+    // Hacienda sigue sin responder: no tiene caso seguir golpeando.
+    if (r.estado === "firmado" || r.estado === "contingencia") break;
+  }
+  const { count, error: eC } = await admin.from("emision_documentos")
+    .select("id", { count: "exact", head: true })
+    .eq("establecimiento_id", ctx.establecimientoId).eq("estado", "contingencia").is("contingencia_id", null);
+  if (eC) throw new Error(`contar contingencia: ${eC.message}`);
+  if (!count || reintentos.pendientes > 0) return { reintentos, aviso: null };
+  // Hay documentos en contingencia y Hacienda volvió (o nadie lo ha probado):
+  // el aviso se intenta; si Hacienda sigue caída, queda para la próxima vuelta.
+  try {
+    return { reintentos, aviso: await enviarContingencia(admin, branchId, empleadoId) };
+  } catch (e) {
+    if (e instanceof ErrorUsuario) return { reintentos, aviso: { error: e.message } };
+    throw e;
+  }
+}
+
 // ── Invalidar ───────────────────────────────────────────────────────────────
 
 function persona(p: any, quien: string): Persona {
@@ -626,6 +669,11 @@ Deno.serve(async (req) => {
       if (!Number.isInteger(cuerpo.branch_id)) throw new ErrorUsuario("Falta la sucursal.");
       if (!(await puedeObrarPor(cuerpo.branch_id))) return sinPermisoDeSucursal();
       return json(req, 200, await emitir(admin, cuerpo, empleado.id));
+    }
+    if (cuerpo?.accion === "reintentar_pendientes") {
+      if (!Number.isInteger(cuerpo.branch_id)) throw new ErrorUsuario("Falta la sucursal.");
+      if (!(await puedeObrarPor(cuerpo.branch_id))) return sinPermisoDeSucursal();
+      return json(req, 200, await reintentarPendientes(admin, cuerpo.branch_id, empleado.id));
     }
     if (cuerpo?.accion === "enviar_contingencia") {
       if (!Number.isInteger(cuerpo.branch_id)) throw new ErrorUsuario("Falta la sucursal.");

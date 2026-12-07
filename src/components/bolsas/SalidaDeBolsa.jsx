@@ -1536,7 +1536,8 @@ export default function SalidaDeBolsa({
                                     Sin foto del comprobante, esta salida queda pendiente de autorización.
                                 </Notice>
                                 <div data-campo="motivoCual">
-                                    <LiquidSelect name="motivoCual" label="Por qué no hay comprobante" placeholder="Elige el motivo"
+                                    <span className="text-caption font-black uppercase tracking-widest text-content-3 ml-1 mb-1.5 block">Por qué no hay comprobante</span>
+                                    <LiquidSelect name="motivoCual" ariaLabel="Por qué no hay comprobante" placeholder="Elige el motivo"
                                         value={motivoCodigo} onChange={setMotivoCodigo} clearable={false}
                                         options={motivosDe('SALIDA').map((m) => ({ value: m.codigo, label: m.texto }))} />
                                 </div>

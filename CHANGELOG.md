@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1630.1 — Caja: el motivo sin comprobante con su rótulo
+
+El selector «Por qué no hay comprobante» (v2.1627, salida de bolsa y movimiento
+de caja) se armó con `<LiquidSelect label=…>`, y `LiquidSelect` no tiene esa
+prop: en pantalla salía «Elige el motivo» sin decir de qué, y sin nombre
+accesible. Ahora lleva el rótulo encima (como los demás selectores de la
+salida) y `ariaLabel`. Lo cazó `salidaDeBolsaMotivos.test.jsx`, que además
+seguía escribiendo el motivo a mano: se puso al día con la lista.
+
+Gemelo: cortes_caja — en la app el motivo es un selector nativo con su título
+
 ## v2.1630.0 — Mín·Máx: el recálculo deja a revisión sólo lo necesario
 
 Pedido del usuario (2026-12-07): revisar menos productos del recálculo mensual.

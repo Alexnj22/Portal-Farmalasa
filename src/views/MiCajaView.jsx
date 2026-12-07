@@ -3133,7 +3133,8 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
                                 Sin foto del comprobante, este movimiento queda pendiente de autorización.
                             </Notice>
                             <div data-campo="movMotivoCual">
-                                <LiquidSelect name="movMotivoCual" label="Por qué no hay comprobante" placeholder="Elige el motivo"
+                                <span className="text-caption font-black uppercase tracking-widest text-content-3 ml-1 mb-1.5 block">Por qué no hay comprobante</span>
+                                <LiquidSelect name="movMotivoCual" ariaLabel="Por qué no hay comprobante" placeholder="Elige el motivo"
                                     value={motivoCodigo} onChange={setMotivoCodigo} clearable={false}
                                     options={motivosDe(entra ? 'ENTRADA' : 'SALIDA').map((m) => ({ value: m.codigo, label: m.texto }))} />
                             </div>

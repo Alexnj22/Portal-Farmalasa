@@ -191,12 +191,18 @@ describe('SalidaDeBolsa — el catálogo decide qué se pide', () => {
             fireEvent.click(screen.getByRole('button', { name: /Registrar e imprimir/i }));
             await act(async () => {});
             expect(registrarSalida).not.toHaveBeenCalled();
-            // Con el motivo, sale y el motivo viaja a la base.
-            fireEvent.change(screen.getByLabelText('Por qué no hay comprobante'), { target: { value: 'El proveedor no dio factura' } });
+            // Con el motivo, sale y el motivo viaja a la base. Desde el
+            // 2026-12-05 el porqué se ELIGE de una lista (`utils/sinComprobante`)
+            // y lo escrito es el detalle.
+            fireEvent.click(screen.getByLabelText('Por qué no hay comprobante'));
+            await act(async () => {});
+            fireEvent.click(screen.getByText('No dieron factura ni recibo'));
+            await act(async () => {});
+            fireEvent.change(screen.getByLabelText(/Algo más/), { target: { value: 'la manda mañana' } });
             fireEvent.click(screen.getByRole('button', { name: /Registrar e imprimir/i }));
             await act(async () => {});
             expect(registrarSalida).toHaveBeenCalledTimes(1);
-            expect(registrarSalida.mock.calls[0][0].motivoSinComprobante).toBe('El proveedor no dio factura');
+            expect(registrarSalida.mock.calls[0][0].motivoSinComprobante).toBe('No dieron factura ni recibo: la manda mañana');
         } finally {
             TIPOS.splice(0, TIPOS.length, ...antes);
             TIPOS_CAJA = [];

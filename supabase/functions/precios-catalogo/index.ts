@@ -19,6 +19,11 @@
 //   { accion: "vista_previa", product_id, cambios }     → cómo quedaría, sin guardar
 //   { accion: "guardar", product_id, cambios }          → guarda y escribe en el ERP
 //       cambios: [{ id_presentacion, regular?, manuales?: { vip: 1.5, … } }]
+//       regla_producto?: { descuento_1: 10, vip: null, … } — el % de descuento
+//         sobre el Regular de ESTE producto. Con él, la vista previa calcula con
+//         esa regla y `guardar` la guarda junto con los precios (2026-12-07:
+//         «lo que se pone no es el precio sino el % de descuento sobre la
+//         viñeta»).
 //   { accion: "regla", laboratorio_id | product_id, regla, aplicar }
 //       → sin `aplicar`, cuántos productos cambian y cuáles se saltan por
 //         pérdida; con `aplicar`, guarda la regla y los precios.
@@ -89,6 +94,29 @@ async function reglasDe(admin: Admin, productId: number) {
   const deProducto = reglaDeFila(rs?.find((r: any) => r.product_id === productId));
   const deLaboratorio = reglaDeFila(rs?.find((r: any) => r.laboratorio_id != null));
   return { producto: p, deProducto, deLaboratorio, efectiva: reglaEfectiva(deProducto, deLaboratorio) };
+}
+
+/** Los porcentajes que manda la pantalla: vacío o null = sin regla en esa lista. */
+function leerRegla(obj: any): Regla {
+  const regla: Regla = Object.fromEntries(LISTAS_CON_REGLA.map((l) => {
+    const v = obj?.[l];
+    return [l, v === "" || v == null ? null : Number(v)];
+  }));
+  const errores = validarRegla(regla);
+  if (errores.length) throw new ErrorUsuario(errores.join(" "));
+  return regla;
+}
+
+const mismaRegla = (a: Regla | null, b: Regla | null) =>
+  LISTAS_CON_REGLA.every((l) => (a?.[l] ?? null) === (b?.[l] ?? null));
+
+/** Guarda la regla de un laboratorio o de un producto; todas vacías = se quita. */
+async function guardarRegla(admin: Admin, clave: { laboratorio_id: number } | { product_id: number }, regla: Regla, empleadoId: string) {
+  const { error: eD } = await admin.from("precio_reglas").delete().match(clave);
+  if (eD) throw new Error(`quitar la regla anterior: ${eD.message}`);
+  if (LISTAS_CON_REGLA.every((l) => regla[l] == null)) return;
+  const { error: eR } = await admin.from("precio_reglas").insert({ ...clave, ...regla, actualizado_por: empleadoId });
+  if (eR) throw new Error(`guardar la regla: ${eR.message}`);
 }
 
 // ── Calcular ────────────────────────────────────────────────────────────────
@@ -289,12 +317,16 @@ Deno.serve(async (req) => {
       const cambios: Cambio[] = Array.isArray(cuerpo.cambios) ? cuerpo.cambios : [];
       const [pres, reglas] = await Promise.all([presentacionesDe(admin, productId), reglasDe(admin, productId)]);
       if (!pres.length) throw new ErrorUsuario("El producto no tiene presentaciones activas.");
-      const r = calcular(pres, reglas.efectiva, cambios);
-      if (cuerpo.accion === "vista_previa") return json(req, 200, r);
+      // La regla del producto que se está escribiendo, si la pantalla la manda.
+      const reglaProducto = cuerpo.regla_producto !== undefined ? leerRegla(cuerpo.regla_producto) : reglas.deProducto;
+      const reglaCambia = cuerpo.regla_producto !== undefined && !mismaRegla(reglaProducto, reglas.deProducto);
+      const r = calcular(pres, reglaEfectiva(reglaProducto, reglas.deLaboratorio), cambios);
+      if (cuerpo.accion === "vista_previa") return json(req, 200, { ...r, regla_cambia: reglaCambia });
       if (r.bloquea) return json(req, 422, { error: "Hay precios que dejan pérdida. Corrígelos antes de guardar.", ...r });
-      if (!r.diferencias.length) return json(req, 200, { ...r, guardado: false, mensaje: "No hay cambios." });
+      if (!r.diferencias.length && !reglaCambia) return json(req, 200, { ...r, guardado: false, mensaje: "No hay cambios." });
+      if (reglaCambia) await guardarRegla(admin, { product_id: productId }, reglaProducto ?? {}, empleado.id);
       const conectado = await erpConectado(admin);
-      await registrar(admin, productId, r.diferencias, "manual", crypto.randomUUID(), empleado.id, conectado);
+      await registrar(admin, productId, r.diferencias, reglaCambia ? "regla_producto" : "manual", crypto.randomUUID(), empleado.id, conectado);
       const erp = conectado ? await empujarProducto(admin, await entrarAlSistema(), productId) : null;
       return json(req, 200, { ...r, guardado: true, erp });
     }
@@ -303,12 +335,7 @@ Deno.serve(async (req) => {
       const lab = cuerpo.laboratorio_id != null ? Number(cuerpo.laboratorio_id) : null;
       const prod = cuerpo.product_id != null ? productId : null;
       if ((lab == null) === (prod == null)) throw new ErrorUsuario("La regla es de un laboratorio o de un producto.");
-      const regla: Regla = Object.fromEntries(LISTAS_CON_REGLA.map((l) => {
-        const v = cuerpo.regla?.[l];
-        return [l, v === "" || v == null ? null : Number(v)];
-      }));
-      const errores = validarRegla(regla);
-      if (errores.length) throw new ErrorUsuario(errores.join(" "));
+      const regla = leerRegla(cuerpo.regla);
 
       const productos = lab != null ? await productosDeLaboratorio(admin, lab) : [prod!];
       // Cómo quedaría cada producto con la regla nueva puesta en su lugar.
@@ -330,15 +357,7 @@ Deno.serve(async (req) => {
       }
       if (!cuerpo.aplicar) return json(req, 200, { ...resultado, productos: productos.length });
 
-      // Guardar la regla (todas vacías = se quita).
-      const vacia = LISTAS_CON_REGLA.every((l) => regla[l] == null);
-      const clave = lab != null ? { laboratorio_id: lab } : { product_id: prod };
-      const { error: eD } = await admin.from("precio_reglas").delete().match(clave);
-      if (eD) throw new Error(`quitar la regla anterior: ${eD.message}`);
-      if (!vacia) {
-        const { error: eR } = await admin.from("precio_reglas").insert({ ...clave, ...regla, actualizado_por: empleado.id });
-        if (eR) throw new Error(`guardar la regla: ${eR.message}`);
-      }
+      await guardarRegla(admin, lab != null ? { laboratorio_id: lab } : { product_id: prod! }, regla, empleado.id);
       const conectado = await erpConectado(admin);
       const lote = crypto.randomUUID();
       for (const g of aGuardar)

@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1630.0 — Mín·Máx: el recálculo deja a revisión sólo lo necesario
+
+Pedido del usuario (2026-12-07): revisar menos productos del recálculo mensual.
+El 1-dic quedaron 1,228 a revisión y sólo 563 lo necesitaban. `calculate_stock_params`
+(migración `20261207223726`, probada en el entorno de pruebas contra la versión
+anterior) ahora:
+
+- respeta la regla de despacho de Bodega: un MÁX bajo el 40% del paquete sube
+  solo al mínimo despachable si el producto vende (330 que nunca llegaban);
+- aplica solo lo que sale con los mismos paquetes (150);
+- respeta una solicitud aprobada mientras la venta no cambie más de 40% (83);
+- frena una baja por quiebre sólo con sala vacía o más del 20% de días en cero;
+- divide la venta entre los días con existencia (tope 1.5×);
+- no sube solo nada en campaña o en los 30 días siguientes;
+- cuenta bien lo que quedó pendiente (la notificación decía 10,360).
+
+En pantalla, una solicitud aprobada ya no sale «En conflicto» sólo porque el
+cálculo dé otro número (`estadoAjuste`, núcleo compartido con la app).
+
+Gemelo: minmax — en apps/mobile/app/minmax-sala.js (mismo núcleo)
+
 ## v2.1629.4 — Precios: Premium no se revisa
 
 Decisión del usuario (2026-12-07): «en caja llega hasta Mayoreo Plus» y

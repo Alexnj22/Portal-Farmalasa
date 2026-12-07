@@ -67,10 +67,17 @@ describe('estadoAjuste', () => {
         expect(estadoAjuste(r)).toBe('respetado');
     });
 
-    it('marca conflicto cuando el último cálculo propone otro número', () => {
+    it('marca conflicto cuando el último cálculo contradice un motivo declarado', () => {
         // El caso OMEPRAZOL: alguien puso 30 y el cálculo quiere 289.
-        const r = { ...base, ...SELLADO, effective_max: 30, calc_min: 10, calc_max: 289 };
+        const r = { ...base, _manual_at: '2026-07-01T10:00:00Z', _manual_motivo: 'lo_buscan', effective_max: 30, calc_min: 10, calc_max: 289 };
         expect(estadoAjuste(r)).toBe('en_conflicto');
+    });
+
+    it('una solicitud aprobada se respeta aunque el cálculo dé otro número', () => {
+        // La base decide (2026-12-07): mientras la venta no cambie, no deja
+        // borrador. Sin borrador, el número distinto del cálculo no es conflicto.
+        const r = { ...base, ...SELLADO, effective_max: 30, calc_min: 10, calc_max: 289 };
+        expect(estadoAjuste(r)).toBe('respetado');
     });
 
     it('marca conflicto cuando hay un borrador sin publicar que difiere', () => {
@@ -142,6 +149,7 @@ describe('estadoAjuste', () => {
         // sello se compara igual que cualquier otra sellada.
         const tecleado = { ...base, _manual_at: '2026-07-01T10:00:00Z', calc_min: 10, calc_max: 289 };
         expect(estadoAjuste(tecleado)).toBe('a_mano');
-        expect(estadoAjuste({ ...tecleado, ...SELLADO })).toBe('en_conflicto');
+        expect(estadoAjuste({ ...tecleado, ...SELLADO })).toBe('respetado');
+        expect(estadoAjuste({ ...tecleado, ...SELLADO, draft_status: 'pending', draft_min: 10, draft_max: 289 })).toBe('en_conflicto');
     });
 });

@@ -50,7 +50,7 @@ export const ESTADOS_DE_AJUSTE = [
     { key: 'a_mano',           label: 'A mano',
       ayuda: 'Este número lo escribió una persona en la revisión del mes. El cálculo del mes que viene lo va a reemplazar.' },
     { key: 'en_conflicto',     label: 'En conflicto',
-      ayuda: 'Se aprobó una solicitud con este número y el cálculo propone otro. Hay que decidir cuál queda.' },
+      ayuda: 'La venta cambió desde que se aprobó este número y el cálculo propone otro. Decide cuál queda.' },
     { key: 'volvio_a_moverse', label: 'Volvió a moverse',
       ayuda: 'Se marcó como «ya no rota» y volvió a venderse. El motivo dejó de ser cierto.' },
     { key: 'respetado',        label: 'Respetado',

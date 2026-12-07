@@ -45,7 +45,12 @@ export const estadoAjuste = (r) => {
         && (r.draft_min !== r.effective_min || r.draft_max !== r.effective_max);
     const calculoDistinto = r.calc_min != null
         && (r.calc_min !== r.effective_min || r.calc_max !== r.effective_max);
-    if (hayBorradorDistinto || calculoDistinto) return 'en_conflicto';
+    // Una solicitud aprobada (sin motivo) la juzga la base: desde el
+    // 2026-12-07 el cálculo la respeta mientras la venta no cambie, y sólo
+    // cuando cambió deja un borrador pendiente. Que el cálculo dé otro número
+    // ya no es conflicto: era el número que la sucursal pidió a propósito.
+    const soloSolicitud = !!r._ajuste_solicitud_id && !r._manual_motivo;
+    if (hayBorradorDistinto || (calculoDistinto && !soloSolicitud)) return 'en_conflicto';
 
     return 'respetado';
 };

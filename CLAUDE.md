@@ -514,12 +514,20 @@ Detalle con montos e incidentes: `docs/reglas/caja-creditos-y-cierre.md` (y
 
 ## MIN·MAX: ABC/XYZ son SOLO clasificación (decisión, no bug)
 
-Para todo producto: `MIN = floor(velocidad × 25)`, `MAX = ceil(velocidad × cycle_days)`.
-ABC y XYZ no intervienen en ningún número. **No cambiar la fórmula ni la
-config** — si una auditoría lo levanta como bug, ésta es la respuesta. Cambiar
-`cycle_days` o `reorder_*_days` reescribe el MIN/MAX de todo el catálogo a la
-vez (uno de los motivos del candado de mantenimiento). Detalle:
-`docs/reglas/minmax.md`.
+Para todo producto: `MIN = floor(velocidad × reorder_*_days)`, `MAX = ceil(velocidad × cycle_days)`
+(los días viven en `stock_config`; los tres `reorder_*` son iguales). ABC y XYZ
+no intervienen en ningún número. **No cambiar la fórmula ni la config** — si una
+auditoría lo levanta como bug, ésta es la respuesta. Cambiar `cycle_days` o
+`reorder_*_days` reescribe el MIN/MAX de todo el catálogo a la vez (uno de los
+motivos del candado de mantenimiento).
+
+**El recálculo del día 1 deja a revisión sólo lo que cambia el pedido**
+(2026-12-07, decisión del usuario): respeta la regla de despacho de Bodega (un
+MÁX bajo el 40% del paquete sube solo al mínimo despachable si el producto
+vende), aplica solo lo que sale con los mismos paquetes, respeta una solicitud
+aprobada mientras la venta no cambie, y no sube solo nada en campaña. Al tocar
+`calculate_stock_params` o el 40% de `get_pedido_preview`, los dos se mueven
+juntos. Detalle: `docs/reglas/minmax.md`.
 
 ## REGLA CRÍTICA: el teléfono no es la pantalla chica (canon móvil)
 

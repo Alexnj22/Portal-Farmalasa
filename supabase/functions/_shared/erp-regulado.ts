@@ -15,7 +15,7 @@
 
 import { BASE, pedir } from "./erp-dte.ts";
 
-const EDITAR = `${BASE}/editar_producto.php`;
+export const EDITAR = `${BASE}/editar_producto.php`;
 
 const des = (s: string | null | undefined) => String(s ?? "")
   .replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
@@ -94,7 +94,7 @@ export function leerFicha(id: number, html: string): Ficha {
 }
 
 /** El mismo sobre que arma `senddata()` con process=edited. */
-function sobreDeEdicion(f: Ficha, regulado: boolean): URLSearchParams {
+export function sobreDeEdicion(f: Ficha, regulado: boolean): URLSearchParams {
   const casilla = (b: boolean) => (b ? "1" : "undefined");
   const num = (t: string) => (Number.isNaN(parseFloat(t)) ? 0 : t);
   const lista = f.presentaciones.map((p) =>

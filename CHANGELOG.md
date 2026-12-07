@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1631.0 — Ficha de producto: el servidor para crear y editar todo el producto
+
+Primera fase de la ficha completa (`docs/PLAN-FICHA-DE-PRODUCTO-2026-12-07.md`):
+crear un producto con varias presentaciones y cambiar cualquier dato —nombre,
+código, marca, uso, laboratorio, proveedor, banderas, presentaciones y códigos—
+desde el portal, escribiendo en el sistema mientras siga conectado.
+
+- `_shared/erp-ficha.ts`: `editarFicha` (relee y compara campo por campo;
+  cualquier diferencia lanza), `agregarPresentacion` (se niega a un tipo
+  repetido), `ocultarPresentacion` (nunca se borra), `crearProductoCompleto`.
+- Función `ficha-producto` (con JWT): opciones, ver, revisar, guardar, crear,
+  presentaciones y códigos. Capacidad nueva `productos_editar_datos`, sembrada
+  a los mismos cargos que cambian precios.
+- `producto_codigos`: varios códigos por producto; `productos_por_codigo` los
+  busca también. `producto_ficha`: marca, uso, exento, fracción y proveedor,
+  que la copia del catálogo no trae.
+
+La pantalla va en la 2.0.
+
+Gemelo: productos — la pantalla de la ficha nace en la 2.0, que todavía no se publica.
+Novedades: no — todavía no hay pantalla que la use.
+
 ## v2.1630.1 — Caja: el motivo sin comprobante con su rótulo
 
 El selector «Por qué no hay comprobante» (v2.1627, salida de bolsa y movimiento

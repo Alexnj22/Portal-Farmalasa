@@ -428,6 +428,13 @@
       ],
       "motivo": "Los precios son del catálogo de toda la red: sólo cargos de toda la red tienen el módulo. El drenaje entra con el secreto del circuito sync."
     },
+    "ficha-producto": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "productos_editar_datos"
+      ],
+      "motivo": "Los datos del producto son del catálogo de toda la red: crear y editar exige el módulo, que sólo tienen cargos de toda la red. Leer la ficha exige productos."
+    },
     "preventa-caja": {
       "guarda": "alcance",
       "motivo": "Editar reservas (permisoDeModulo) y la sala de la RESERVA —no la del navegador— igual a la del empleado salvo alcance ALL; preventa_preparar lo vuelve a comprobar en la base."

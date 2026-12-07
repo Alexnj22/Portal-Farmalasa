@@ -11,7 +11,9 @@ async function llamar(cuerpo) {
     if (!error) return { data, error: null };
     let detalle = null;
     try { detalle = await error.context.json(); } catch { /* sin cuerpo */ }
-    return { data: detalle, error: detalle?.error ?? error.message ?? 'No se pudo completar.' };
+    // Sin respuesta del servidor (red caída), el mensaje de la librería está en
+    // inglés y no dice nada útil a quien lo lee.
+    return { data: detalle, error: detalle?.error ?? 'No se pudo conectar. Revisa la conexión e intenta de nuevo.' };
 }
 
 /** Presentaciones, reglas, lo que falta escribir y los avisos de un producto. */

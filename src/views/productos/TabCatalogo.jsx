@@ -10,8 +10,10 @@ import {
     Package, FlaskConical, Check,
     ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, Info,
     Camera, TrendingDown, ShieldAlert, Plus, X, Building2, Tag,
-    Sparkles, History, MapPin, Search, Eye, RotateCcw, Ban, EyeOff, Smartphone, PackageSearch, ImagePlus,
+    Sparkles, History, MapPin, Search, Eye, RotateCcw, Ban, EyeOff, Smartphone, PackageSearch, ImagePlus, Pencil, Percent,
 } from 'lucide-react';
+import LiquidModal from '../../components/common/LiquidModal';
+import { EditorDePrecios, ReglaDePreciosLaboratorio } from './EditorDePrecios';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import FilterBar from '../../components/common/FilterBar';
 import StatCard from '../../components/common/StatCard';
@@ -710,8 +712,16 @@ function PriceHistorySection({ history, allowedPriceFields, comoPanel = false, c
 // fueran dos componentes, el día que alguien agregue una sección la agregaría en
 // uno solo — que es exactamente cómo este proyecto acumuló las cuatro copias de
 // la fila expandida que v2.62.4 tuvo que reunificar.
-export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, onPrinciplesUpdated, onReintentarPrincipios, onCategoryUpdated, onClose, categories, onCategoryCreated, comoPanel = false }) {
+// `enModal` (2026-12-07): el mismo cuerpo dentro del panel de costado de
+// escritorio. Sin fila de tabla, como `comoPanel`, pero con la tabla de precios
+// de escritorio y no la escalera del teléfono.
+export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, onPrinciplesUpdated, onReintentarPrincipios, onCategoryUpdated, onClose, categories, onCategoryCreated, comoPanel = false, enModal = false, onPreciosGuardados }) {
     const { maxPriceLevel, hasPermission } = useAuth();
+    const sinFila = comoPanel || enModal;
+    // Cambiar precios desde la ficha (2026-12-07): en escritorio, para quien
+    // tiene la capacidad. La tabla de solo lectura se cambia por el editor.
+    const puedeCambiarPrecios = hasPermission('productos_editar_precios') && !comoPanel;
+    const [editandoPrecios, setEditandoPrecios] = useState(false);
     const canSeeCosts = hasPermission('productos_ver_costos');
 
     // ── Expanded-row theme tokens ────────────────────────────────────────────
@@ -840,7 +850,7 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
         const cargando = (
             <LoadingState variant="inline" label="Cargando detalle…" />
         );
-        if (comoPanel) return <div className="px-5 py-6">{cargando}</div>;
+        if (sinFila) return <div className="px-5 py-6">{cargando}</div>;
         return (
             <tr className={xk.loadingRow}>
                 <td colSpan={5} className="px-5 py-4">{cargando}</td>
@@ -986,9 +996,17 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
                                 {hasChanges && (
                                     <Badge variant="warning" size="sm" icon={AlertTriangle} uppercase={false}>cambios</Badge>
                                 )}
+                                {puedeCambiarPrecios && !editandoPrecios && precios.length > 0 && (
+                                    <Button variant="secondary" size="sm" icon={Pencil} className="ml-auto normal-case tracking-normal"
+                                        onClick={() => setEditandoPrecios(true)}>Cambiar precios</Button>
+                                )}
                             </p>
 
-                            {precios.length === 0 ? (
+                            {editandoPrecios ? (
+                                <EditorDePrecios producto={product}
+                                    onGuardado={() => onPreciosGuardados?.(product.id)}
+                                    onCerrar={() => setEditandoPrecios(false)} />
+                            ) : precios.length === 0 ? (
                                 <div className={`flex items-center gap-2 text-label py-3 px-3 rounded-xl border ${xk.emptyPresentaciones}`}>
                                     <Info size={12} className="shrink-0 opacity-60" />
                                     Sin presentaciones registradas.
@@ -1125,7 +1143,7 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
                                     })}
                                 </DataTable>
                             )}
-                            {inactiveCount > 0 && (
+                            {inactiveCount > 0 && !editandoPrecios && (
                                 <Button variant="ghost" size="xs" icon={Eye} className="mt-2"
                                     onClick={() => setShowInactive(v => !v)}>
                                     {showInactive ? 'Ocultar inactivas' : `Mostrar ${inactiveCount} inactiva${inactiveCount !== 1 ? 's' : ''}`}
@@ -1252,7 +1270,7 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
         </>
     );
 
-    if (comoPanel) return <>{cuerpo}{flotantes}</>;
+    if (sinFila) return <>{cuerpo}{flotantes}</>;
 
     return (
         <>
@@ -1315,6 +1333,9 @@ export default function TabCatalogo({
     const { enTelefono, abierto: productoAbierto } = useExpedienteMovil(products, expandedId);
     const [expandedCache, setExpandedCache] = useState({});
     const [loadingExpandedId, setLoadingExpandedId] = useState(null);
+    const productoEnPanel = useMemo(() => products.find(p => p.id === expandedId) ?? null, [products, expandedId]);
+    const [verReglaLab, setVerReglaLab] = useState(false);
+    const nombreLabFiltrado = labOptions.find(o => String(o.value) === String(filterLab))?.label ?? 'el laboratorio';
 
     // Margin filter (controlled by stat cards in body)
     const [filterMargin, setFilterMargin] = useState('all');
@@ -1530,6 +1551,18 @@ export default function TabCatalogo({
         } finally { setLoadingExpandedId(null); }
     }, [expandedId, expandedCache, cancelPrefetch, canSeeCosts]);
 
+    // Tras guardar precios, la ficha vuelve a leer su detalle (precios,
+    // cambios e historial) para mostrar lo nuevo.
+    const recargarDetalle = useCallback(async (productId) => {
+        try {
+            const results = await fetchProductDetail(productId, PRICE_SELECT, canSeeCosts);
+            const firstErr = results.find(r => r.error)?.error;
+            if (firstErr) { console.error('recargarDetalle:', firstErr.message); return; }
+            const [{ data: precios }, { data: changelog }, { data: prodLog }, { data: principles }, { data: purchases }, { data: precioHistory }] = results;
+            setExpandedCache(c => ({ ...c, [productId]: { precios: precios || [], changelog: changelog || [], prodLog: prodLog || [], principles: principles || [], principlesError: !!results[3]?.error, purchases: purchases || [], precioHistory: precioHistory || [] } }));
+        } catch (e) { console.error('recargarDetalle:', e); }
+    }, [canSeeCosts]);
+
     const handlePhotoUpdated = useCallback((productId, url) => {
         setProducts(ps => ps.map(p => p.id === productId ? { ...p, foto_url: url } : p));
     }, []);
@@ -1666,6 +1699,9 @@ export default function TabCatalogo({
                     </FilterBar>
 
                     {/* Acción, fuera de la barra de filtros (§17) */}
+                    {filterLab && hasPermission('productos_editar_precios') && (
+                        <Button variant="secondary" icon={Percent} onClick={() => setVerReglaLab(true)}>Precios del laboratorio</Button>
+                    )}
                     <Button tone="chart-3" icon={FlaskConical} onClick={() => setShowEnriquecer(true)}>Enriquecer SRS</Button>
                 </div>
             </div>
@@ -1772,26 +1808,54 @@ export default function TabCatalogo({
                                         }
                                     </DataCell>
                                 </DataRow>
-                                {isExpanded && !enTelefono && (
-                                    <ExpandedProductRow
-                                        product={p}
-                                        data={expandedCache[p.id]}
-                                        loadingRow={isLoadingThis && !expandedCache[p.id]}
-                                        branches={branches}
-                                        onPhotoUpdated={handlePhotoUpdated}
-                                        onPrinciplesUpdated={handlePrinciplesUpdated}
-                                        onReintentarPrincipios={handleReintentarPrincipios}
-                                        onCategoryUpdated={handleCategoryUpdated}
-                                        onClose={() => setExpandedId(null)}
-                                        categories={catOptions.map(o => o.value)}
-                                        onCategoryCreated={onCategoryCreated}
-                                    />
-                                )}
                             </React.Fragment>
                         );
                     })}
                 </DataTable>
             )}
+
+            {/* ── En escritorio, el producto se abre en un panel de costado ──
+                Pedido del usuario (2026-12-07): «que no abra ahí, sino en un
+                modal a un lado». Antes la fila se expandía dentro de la tabla y
+                empujaba la lista hacia abajo; de costado la lista queda a la
+                vista y se pasa de un producto a otro sin perder el lugar. Es el
+                MISMO `ExpandedProductRow`, con `enModal`. */}
+            <LiquidModal open={!!expandedId && !enTelefono && !!productoEnPanel} deCostado maxWidth="max-w-6xl"
+                onClose={() => setExpandedId(null)} ariaLabel={productoEnPanel?.nombre ?? 'Producto'}>
+                {productoEnPanel && (
+                    <>
+                        <LiquidModal.Header icono={Package} tono="brand" titulo={productoEnPanel.nombre}
+                            subtitulo={productoEnPanel.laboratorios?.nombre} onClose={() => setExpandedId(null)} />
+                        <LiquidModal.Body relleno={false}>
+                            <ExpandedProductRow
+                                enModal
+                                product={productoEnPanel}
+                                data={expandedCache[productoEnPanel.id]}
+                                loadingRow={loadingExpandedId === productoEnPanel.id && !expandedCache[productoEnPanel.id]}
+                                branches={branches}
+                                onPhotoUpdated={handlePhotoUpdated}
+                                onPrinciplesUpdated={handlePrinciplesUpdated}
+                                onReintentarPrincipios={handleReintentarPrincipios}
+                                onCategoryUpdated={handleCategoryUpdated}
+                                onPreciosGuardados={recargarDetalle}
+                                onClose={() => setExpandedId(null)}
+                                categories={catOptions.map(o => o.value)}
+                                onCategoryCreated={onCategoryCreated}
+                            />
+                        </LiquidModal.Body>
+                    </>
+                )}
+            </LiquidModal>
+
+            {/* La regla de precios del laboratorio filtrado (2026-12-07). */}
+            <LiquidModal open={!!verReglaLab && !!filterLab} onClose={() => setVerReglaLab(false)} maxWidth="max-w-4xl"
+                ariaLabel="Precios del laboratorio">
+                <LiquidModal.Header icono={Percent} tono="brand" titulo={`Precios de ${nombreLabFiltrado}`}
+                    subtitulo="Cada lista, un porcentaje menos que el Regular" onClose={() => setVerReglaLab(false)} />
+                <LiquidModal.Body>
+                    {filterLab && <ReglaDePreciosLaboratorio laboratorioId={filterLab} nombre={nombreLabFiltrado} />}
+                </LiquidModal.Body>
+            </LiquidModal>
 
             {/* El expediente, con el envase canónico: `ExpedienteMovil` pone
                 el `ModalShell` a pantalla completa, su barra y el corte. Acá

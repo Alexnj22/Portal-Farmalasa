@@ -748,7 +748,13 @@ export default function ModalShell({
             // la lista de atrás contra el borde de la pantalla. El área segura va
             // sobre el CONTENIDO, adentro de la hoja, para que el material siga
             // llegando al filo.
-            ? 'h-full w-[47%] max-w-[420px] min-w-[280px]'
+            //
+            // PEDIDO de costado (`align="side"`, 2026-12-07) es otra cosa: un
+            // expediente de escritorio que se abre al lado de la lista —el
+            // producto del catálogo, pedido del usuario—. Ahí manda el ancho
+            // que pide quien lo abre (`maxWidthClass`, de la escala), no la
+            // media pantalla del teléfono acostado.
+            ? (alignPedido === "side" ? `h-full w-full ${maxWidthClass}` : 'h-full w-[47%] max-w-[420px] min-w-[280px]')
             // A pantalla completa el envoltorio SÍ pinta. En las demás
             // posiciones es transparente a propósito —la superficie la pone el
             // hijo, que es una tarjeta flotando sobre la vista—, pero una

@@ -21,6 +21,33 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1629.2 — Precios dentro del catálogo y producto de costado
+
+Pedido del usuario: «eso debe estar en el mismo catálogo, no en pestaña aparte»
+y «que no abra ahí, sino en un modal a un lado».
+
+- En escritorio, el producto del catálogo se abre en un **panel de costado**
+  (`LiquidModal deCostado`) en vez de expandir la fila dentro de la tabla. Es
+  el mismo `ExpandedProductRow` (`enModal`). En el teléfono sigue el expediente.
+- **Cambiar precios** vive en la sección «Presentaciones y precios» de ese panel,
+  para quien tiene `productos_editar_precios`. Al guardar, la ficha relee su
+  detalle y el historial.
+- **Precios del laboratorio**: botón junto al filtro de laboratorio; abre la regla
+  de ese laboratorio. Los productos que quedarían con pérdida salen con su nombre
+  y «Aplicar» se apaga si nada cambia.
+- Se quitó la pestaña «Precios» (`TabPrecios.jsx` → `EditorDePrecios.jsx`).
+- `precios-catalogo`: presentaciones en orden estable (factor, id).
+- Migración `20261207174949_precios_permisos_explicitos`: permisos de las tablas
+  de precios escritos; el entorno de pruebas las había creado sin ellos. En
+  producción no cambia nada.
+
+Verificado en el entorno de pruebas: panel, bloqueo por pérdida, guardado
+(`precio_cambios` con `erp_aplica = false`, ERP cortado ahí) y vista previa de la
+regla de laboratorio.
+
+Gemelo: productos — cambiar precios es trabajo de escritorio; la app del personal no edita precios.
+Novedades: no — lo decidió el usuario («no va a novedades»).
+
 ## v2.1629.1 — La pestaña Precios de Productos
 
 Productos → Precios, para quien tiene «Cambiar precios» (jefe de compras y

@@ -827,7 +827,7 @@
         "src/components/srs/SrsEnriquecerModal.jsx",
         "src/views/ProductosView.jsx",
         "src/views/productos/TabCatalogo.jsx",
-        "src/views/productos/TabPrecios.jsx",
+        "src/views/productos/EditorDePrecios.jsx",
         "src/views/productos/TabPresentaciones.jsx",
         "src/views/productos/TabRentabilidad.jsx",
         "src/views/productos/TabRevisionFactor.jsx"

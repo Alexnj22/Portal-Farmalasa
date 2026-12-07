@@ -1012,7 +1012,7 @@ export const AREAS = [
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
             // Precios desde el portal (2026-12-07): reglas por laboratorio o
             // producto, sin pérdidas, escritos también en el ERP hasta la 3.0.
-            'src/views/productos/TabPrecios.jsx', 'src/data/precios.js',
+            'src/views/productos/EditorDePrecios.jsx', 'src/data/precios.js',
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.

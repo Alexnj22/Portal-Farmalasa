@@ -4,12 +4,9 @@ import Notice from '../../components/common/Notice';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import PortalInput from '../../components/common/PortalInput';
-import LiquidSelect from '../../components/common/LiquidSelect';
-import SegmentedControl from '../../components/common/SegmentedControl';
-import BuscadorDeProducto from '../../components/common/BuscadorDeProducto';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import {
-    verPrecios, vistaPreviaPrecios, guardarPrecios, reglaDePrecios, reglaDeLaboratorio, laboratoriosParaReglas,
+    verPrecios, vistaPreviaPrecios, guardarPrecios, reglaDePrecios, reglaDeLaboratorio,
 } from '@nucleo/data/precios';
 import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -18,30 +15,23 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 // Precios desde el portal (2026-12-07). Decisiones del usuario: las listas van
 // por laboratorio o por producto (el producto gana), ningún precio deja
 // pérdida, y quien tiene el permiso los cambia directo. La cuenta y la
-// validación las hace el servidor; esta pantalla pide la vista previa y
-// muestra lo que contesta.
+// validación las hace el servidor; esto pide la vista previa y muestra lo que
+// contesta.
+//
+// Vive DENTRO del catálogo, no en una pestaña aparte (pedido del usuario el
+// mismo día): `EditorDePrecios` reemplaza la tabla de precios en la ficha del
+// producto, y `ReglaDePreciosLaboratorio` se abre desde el filtro de
+// laboratorio.
 
 const LISTAS = NIVELES_DE_PRECIO.filter((n) => n.key !== 'precio_7');
 const CON_REGLA = LISTAS.filter((n) => n.key !== 'vineta');
-const MODOS = [
-    { value: 'producto', label: 'Por producto' },
-    { value: 'laboratorio', label: 'Por laboratorio' },
-];
-
-export default function TabPrecios() {
-    const [modo, setModo] = useState('producto');
-    return (
-        <div className="p-5 md:p-6 space-y-4">
-            <SegmentedControl size="sm" label="Cambiar" value={modo} onChange={setModo} options={MODOS} />
-            {modo === 'producto' ? <PreciosDeProducto /> : <ReglaDeLaboratorio />}
-        </div>
-    );
-}
-
 // ── Por producto ────────────────────────────────────────────────────────────
 
-function PreciosDeProducto() {
-    const [producto, setProducto] = useState(null);
+/**
+ * Los precios de un producto, editables. `onGuardado` avisa para que la ficha
+ * relea; `onCerrar` vuelve a la tabla de solo lectura.
+ */
+export function EditorDePrecios({ producto, onGuardado, onCerrar }) {
     const [datos, setDatos] = useState(null);
     const [error, setError] = useState(null);
     // Lo que escribió quien edita: { [id_presentacion]: { regular, manuales: { lista: valor } } }
@@ -50,13 +40,20 @@ function PreciosDeProducto() {
     const [guardando, setGuardando] = useState(false);
     const [resultado, setResultado] = useState(null);
 
-    const cargar = async (p) => {
-        setDatos(null); setError(null); setEdicion({}); setPrevia(null); setResultado(null);
-        const { data, error: e } = await verPrecios(p.id);
+    const cargar = async () => {
+        setError(null); setEdicion({}); setPrevia(null);
+        const { data, error: e } = await verPrecios(producto.id);
         if (e) { setError(e); return; }
         setDatos(data);
     };
-    const elegir = (p) => { setProducto(p); cargar(p); };
+    useEffect(() => {
+        let vivo = true;
+        verPrecios(producto.id).then(({ data, error: e }) => {
+            if (!vivo) return;
+            if (e) setError(e); else setDatos(data);
+        });
+        return () => { vivo = false; };
+    }, [producto.id]);
 
     const cambios = useMemo(() => Object.entries(edicion).map(([id, c]) => ({
         id_presentacion: Number(id),
@@ -66,7 +63,7 @@ function PreciosDeProducto() {
 
     // La vista previa se pide sola al escribir (con una pausa corta).
     useEffect(() => {
-        if (!producto || !cambios.length) { setPrevia(null); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect -- sin cambios no hay vista previa
+        if (!cambios.length) { setPrevia(null); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect -- sin cambios no hay vista previa
         const t = setTimeout(async () => {
             const { data, error: e } = await vistaPreviaPrecios(producto.id, cambios);
             if (e) setError(e); else { setError(null); setPrevia(data); }
@@ -94,21 +91,12 @@ function PreciosDeProducto() {
         if (e) { setError(e); if (data?.hallazgos) setPrevia(data); return; }
         useStaff.getState().appendAuditLog('PRECIOS_CAMBIO', String(producto.id), { nombre: producto.nombre, precios: data.diferencias?.length ?? 0 });
         setResultado(data);
-        await cargar(producto);
+        await cargar();
+        onGuardado?.();
     };
 
     return (
         <div className="space-y-4">
-            {!producto ? (
-                <BuscadorDeProducto placeholder="¿Qué producto?" onElegir={elegir}
-                    invitacion={{ icono: Tag, texto: 'Busca el producto para cambiar sus precios.' }} />
-            ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2 font-semibold text-content-1"><Package size={16} />{producto.nombre}</div>
-                    <Button variant="ghost" size="sm" onClick={() => setProducto(null)}>Elegir otro</Button>
-                </div>
-            )}
-
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
             {resultado?.guardado && (
@@ -124,16 +112,24 @@ function PreciosDeProducto() {
                 </Notice>
             )}
 
+            {!datos && !error && <p className="text-label text-content-3">Cargando precios…</p>}
+            {!datos && error && (
+                <div className="flex justify-end"><Button variant="ghost" onClick={() => onCerrar?.()}>Volver</Button></div>
+            )}
+
             {datos && (
                 <>
                     <ReglaVigente regla={datos.regla} />
-                    <DataTable dense loading={false}
+                    {/* `movil={false}` con su motivo: es una planilla de captura
+                        (presentación × lista), no un registro por fila. Sólo se
+                        abre en escritorio: en el teléfono la ficha no ofrece
+                        «Cambiar precios». */}
+                    <DataTable dense loading={false} plano minWidth="720px" movil={false}
                         columns={[
                             { key: 'pres', label: 'Presentación', align: 'left' },
                             { key: 'costo', label: 'Costo', align: 'right' },
                             ...LISTAS.map((n) => ({ key: n.key, label: n.label, align: 'right' })),
                         ]}
-                        movil={{ identidad: 'pres', ancla: 'vineta' }}
                         empty={{ icon: Package, message: 'El producto no tiene presentaciones activas' }}>
                         {filas.map((p, i) => (
                             <DataRow key={p.id_presentacion} index={i}>
@@ -177,7 +173,9 @@ function PreciosDeProducto() {
                     )}
 
                     <div className="flex justify-end gap-2">
-                        <Button variant="ghost" disabled={!cambios.length || guardando} onClick={() => { setEdicion({}); setPrevia(null); }}>Descartar</Button>
+                        <Button variant="ghost" disabled={guardando} onClick={() => { setEdicion({}); setPrevia(null); onCerrar?.(); }}>
+                            {cambios.length ? 'Descartar' : 'Listo'}
+                        </Button>
                         <Button variant="primary" loading={guardando} disabled={!hayCambios || bloquea} onClick={guardar}>
                             Guardar precios
                         </Button>
@@ -209,9 +207,9 @@ function ReglaVigente({ regla }) {
 
 const REGLA_VACIA = Object.fromEntries(CON_REGLA.map((n) => [n.key, '']));
 
-function ReglaDeLaboratorio() {
-    const [labs, setLabs] = useState([]);
-    const [lab, setLab] = useState(null);
+/** La regla de un laboratorio: porcentajes, «Ver qué cambia» y aplicar. */
+export function ReglaDePreciosLaboratorio({ laboratorioId, nombre }) {
+    const lab = laboratorioId;
     const [regla, setRegla] = useState(REGLA_VACIA);
     const [previa, setPrevia] = useState(null);
     const [error, setError] = useState(null);
@@ -219,14 +217,11 @@ function ReglaDeLaboratorio() {
     const [hecho, setHecho] = useState(null);
 
     useEffect(() => {
-        laboratoriosParaReglas().then(setLabs).catch((e) => setError(e.message));
-    }, []);
-    useEffect(() => {
-        if (!lab) return;
-        setPrevia(null); setHecho(null); setError(null); // eslint-disable-line react-hooks/set-state-in-effect -- otro laboratorio, otra regla
+        let vivo = true;
         reglaDeLaboratorio(Number(lab))
-            .then((r) => setRegla(r ? Object.fromEntries(CON_REGLA.map((n) => [n.key, r[n.key] ?? ''])) : REGLA_VACIA))
-            .catch((e) => setError(e.message));
+            .then((r) => { if (vivo) setRegla(r ? Object.fromEntries(CON_REGLA.map((n) => [n.key, r[n.key] ?? ''])) : REGLA_VACIA); })
+            .catch((e) => { if (vivo) setError(e.message); });
+        return () => { vivo = false; };
     }, [lab]);
 
     const revisar = async () => {
@@ -240,7 +235,6 @@ function ReglaDeLaboratorio() {
         const { data, error: e } = await reglaDePrecios({ laboratorio_id: Number(lab) }, regla, true);
         setTrabajando(false);
         if (e) { setError(e); return; }
-        const nombre = labs.find((l) => String(l.id) === String(lab))?.nombre ?? lab;
         useStaff.getState().appendAuditLog('PRECIOS_REGLA_LABORATORIO', String(lab), { nombre, regla, productos: data.cambian });
         setHecho(data); setPrevia(null);
     };
@@ -250,11 +244,7 @@ function ReglaDeLaboratorio() {
             <Notice variant="info" icon={FlaskConical}>
                 Cada lista es un porcentaje menos que el Regular. Vale para todos los productos del laboratorio, salvo los que tienen su propia regla. Un producto que quedaría con pérdida no se cambia.
             </Notice>
-            <div className="max-w-md">
-                <LiquidSelect value={lab} onChange={setLab} placeholder="¿Qué laboratorio?" clearable={false}
-                    options={labs.map((l) => ({ value: String(l.id), label: l.nombre }))} />
-            </div>
-            {lab && (
+            {(
                 <>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                         {CON_REGLA.map((n) => (
@@ -265,7 +255,7 @@ function ReglaDeLaboratorio() {
                     </div>
                     <div className="flex justify-end gap-2">
                         <Button variant="secondary" loading={trabajando && !previa} onClick={revisar}>Ver qué cambia</Button>
-                        <Button variant="primary" loading={trabajando && !!previa} disabled={!previa} onClick={aplicar}>
+                        <Button variant="primary" loading={trabajando && !!previa} disabled={!previa?.cambian} onClick={aplicar}>
                             Aplicar a {previa?.cambian ?? 0} producto(s)
                         </Button>
                     </div>
@@ -278,7 +268,7 @@ function ReglaDeLaboratorio() {
                     {previa.saltados.length > 0 && <>, y {previa.saltados.length} no se cambian porque quedarían con pérdida</>}.
                     {previa.saltados.length > 0 && (
                         <ul className="mt-2 list-disc pl-5 text-body">
-                            {previa.saltados.slice(0, 15).map((s) => <li key={s.product_id}>{s.motivo}</li>)}
+                            {previa.saltados.slice(0, 15).map((s) => <li key={s.product_id}><span className="font-semibold">{s.nombre}</span> · {s.motivo}</li>)}
                             {previa.saltados.length > 15 && <li>y {previa.saltados.length - 15} más</li>}
                         </ul>
                     )}

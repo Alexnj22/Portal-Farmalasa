@@ -78,13 +78,19 @@ export default function LiquidModal({
     className = '',
     ariaLabel,
     soloConBoton = false,
+    // `deCostado` (2026-12-07): en escritorio el panel entra por la DERECHA, a
+    // alto completo y con el ancho de `maxWidth`, y la lista queda a la vista.
+    // Para un expediente que se recorre (el producto del catálogo), no para un
+    // formulario. En táctil no cambia nada: sigue siendo hoja.
+    deCostado = false,
     children,
 }) {
     const enTactil = useMediaQuery('(hover: none)');
     // Acostado, `ModalShell` ancla el panel al costado. El cuerpo tiene que
     // enterarse o sigue calculando su alto contra `88dvh` dentro de un panel que
     // ya mide 100%, y pone el radio en un borde que no está a la vista.
-    const lateral = usePanelLateral();
+    const ladoPedido = deCostado && !enTactil;
+    const lateral = usePanelLateral() || ladoPedido;
     // ── El asa ARRASTRA, también acá ──────────────────────────────────────
     // Era decorativa: `AsaHoja` se rendeaba sin las props del gesto, así que
     // TODOS los modales de este canónico —y por él pasa `UnifiedModal`, o sea
@@ -113,6 +119,7 @@ export default function LiquidModal({
             open={open}
             onClose={onClose}
             maxWidthClass={maxWidth}
+            align={ladoPedido ? 'side' : undefined}
             zClass={zClass}
             ariaLabel={ariaLabel}
             closeOnBackdrop={!soloConBoton}
@@ -161,7 +168,7 @@ export default function LiquidModal({
                         // formulario en vez del asa y el arrastre no arrancaba
                         // nunca. Medido: el `pointerdown` aterrizaba en el cuerpo.
                         // Y `pr` para el área segura, que acostado se come ~59px.
-                        ? 'pl-6 pr-[var(--sa-right)]'
+                        ? (ladoPedido ? className : 'pl-6 pr-[var(--sa-right)]')
                         : className}`}
             >
                 {enTactil && !soloConBoton && (

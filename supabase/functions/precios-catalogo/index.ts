@@ -67,7 +67,7 @@ const preciosDe = (r: any): Precios =>
 async function presentacionesDe(admin: Admin, productId: number): Promise<Fila[]> {
   const { data, error } = await admin.from("product_precios")
     .select("product_id, id_presentacion, descripcion, factor, activo, costo, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7")
-    .eq("product_id", productId).eq("activo", true).order("factor");
+    .eq("product_id", productId).eq("activo", true).order("factor").order("id_presentacion");
   if (error) throw new Error(`leer presentaciones: ${error.message}`);
   return (data ?? []).map((r: any) => ({
     id_presentacion: r.id_presentacion, descripcion: r.descripcion ?? `Presentación ${r.id_presentacion}`,

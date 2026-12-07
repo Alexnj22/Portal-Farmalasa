@@ -291,12 +291,21 @@ export async function fijarVineta(
  * Mayoreo, Mayoreo Plus, Premium, Precio 7); un `null` deja ese precio como
  * está. Mismo sobre y misma verificación que `fijarVineta`: todo lo que no se
  * pidió cambiar tiene que quedar idéntico, o lanza.
+ *
+ * `descuentos` (opcional, 7 valores en el orden `desc0`…`desc6`) son los % de
+ * «Precios automáticos» de la ficha; `null` deja el que tiene. Se escriben para
+ * que el ERP y el portal digan lo mismo: el ERP no recalcula nada al guardar
+ * (lo hace su navegador), así que mandarlos no mueve ningún precio.
  */
 export async function fijarPreciosDeProducto(
   cookie: string, id: number,
   cambios: { idPp: number; precios: (number | null)[] }[],
+  descuentos: (number | null)[] = [],
 ): Promise<Ficha> {
-  if (!cambios.length) throw new Error("No hay precios que cambiar.");
+  const tocaDescuentos = descuentos.some((d) => d != null);
+  if (!cambios.length && !tocaDescuentos) throw new Error("No hay precios que cambiar.");
+  for (const d of descuentos)
+    if (d != null && (!(d >= 0) || d >= 100)) throw new Error(`Descuento fuera de rango: ${d}.`);
   const antes = await leerFichaDe(cookie, id);
   if (antes.conUbi) throw new Error(`Los datos del producto ${id} traen campos que el portal no conoce.`);
 
@@ -319,6 +328,7 @@ export async function fijarPreciosDeProducto(
       if (ci === undefined) return p;
       return { ...p, precios: p.precios.map((x, j) => (cambios[ci].precios[j] == null ? x : cambios[ci].precios[j]!.toFixed(4))) };
     }),
+    descuentos: antes.descuentos.map((x, k) => (descuentos[k] == null ? x : String(descuentos[k]))),
   };
 
   let resp = "";
@@ -337,8 +347,14 @@ export async function fijarPreciosDeProducto(
         throw new Error(`El sistema no guardó los precios de ${antes.nombre}: ${(j?.msg ?? resp.slice(0, 160)) || "sin respuesta"}`);
     });
   }
+  descuentos.forEach((d, k) => {
+    if (d != null && Math.abs(parseFloat(despues.descuentos[k]) - d) > 0.00005)
+      throw new Error(`El sistema no guardó los descuentos de ${antes.nombre}: ${(j?.msg ?? resp.slice(0, 160)) || "sin respuesta"}`);
+  });
   const sinLosPedidos = (f: Ficha) => JSON.stringify({
-    ...f, presentaciones: f.presentaciones.map((p, i) => {
+    ...f,
+    descuentos: f.descuentos.map((x, k) => (descuentos[k] == null ? x : "")),
+    presentaciones: f.presentaciones.map((p, i) => {
       const ci = filas.get(i);
       return ci === undefined ? p : { ...p, precios: p.precios.map((x, k) => (cambios[ci].precios[k] == null ? x : "")) };
     }),

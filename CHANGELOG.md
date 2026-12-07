@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1629.3 — Precios: los % de descuento salen del ERP
+
+Pedido del usuario: «¿no puedes sacar el dato del ERP? ahí están los montos de
+descuento de cada uno». La ficha del ERP tiene «Precios automáticos (base
+precio de viñeta)»: un % por lista (`desc1`…`desc5`; 0 = no calcular).
+
+- `precios-catalogo` `ver` lee esos % de la ficha (mientras el ERP siga
+  conectado) y los devuelve como `regla_sistema`: el editor arranca con ellos.
+  Si la ficha no se puede leer, sigue con los del portal y lo avisa.
+- El precio de cada lista se redondea como el ERP: al centavo y después hacia
+  arriba a $0.05 (`precioConDescuento`). Medido en 13 fichas: con sus % el
+  portal da exactamente los precios que tienen (43.48 − 18% = 35.65; sin el
+  paso del centavo daría 35.70).
+- Al escribir en el ERP, los % de la regla que aplica viajan también a la
+  ficha (`fijarPreciosDeProducto(…, descuentos)`), con la misma relectura que
+  los precios. Una lista sin regla deja el % que el ERP tenga.
+
+Gemelo: productos — sólo servidor; la pantalla de precios vive en la 2.0
+
 ## v2.1629.2 — Precios dentro del catálogo y producto de costado
 
 Pedido del usuario: «eso debe estar en el mismo catálogo, no en pestaña aparte»

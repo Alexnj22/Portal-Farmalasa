@@ -58,6 +58,32 @@ export function reglaEfectiva(deProducto: Regla | null, deLaboratorio: Regla | n
 
 const r2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100;
 
+/**
+ * El precio de una lista con su porcentaje, redondeado COMO EL ERP: al centavo
+ * y después hacia arriba al siguiente múltiplo de $0.05. Medido el 2026-12-07
+ * en 9 fichas («Precios automáticos (base precio de viñeta)»), p. ej.
+ * 43.48 − 18% = 35.6536 → 35.65 (al centavo primero; sin ese paso daría 35.70)
+ * y 4.78 − 12% = 4.2064 → 4.25. Así lo que calcula el portal coincide con lo
+ * que ya tiene el catálogo y no aparecen diferencias de centavos.
+ */
+export function precioConDescuento(regular: number, pct: number): number {
+  const centavos = Math.round(r2(regular * (1 - pct / 100)) * 100);
+  return Math.ceil(centavos / 5) * 5 / 100;
+}
+
+/**
+ * Los porcentajes de la ficha del ERP (`desc1`…`desc5`) como regla. En el ERP
+ * el 0 quiere decir «no calcular»: esa lista no tiene regla.
+ */
+export function reglaDesdeErp(descuentos: string[]): Regla {
+  const r: Regla = {};
+  LISTAS_CON_REGLA.forEach((l, i) => {
+    const v = parseFloat(descuentos[i + 1] ?? "");
+    r[l] = Number.isFinite(v) && v > 0 && v < 100 ? v : null;
+  });
+  return r;
+}
+
 export function validarRegla(r: Regla): string[] {
   const e: string[] = [];
   for (const l of LISTAS_CON_REGLA) {
@@ -82,7 +108,7 @@ export function calcularPrecios(
   const out = { ...actuales, ...manuales, vineta: r2(regular) } as Precios;
   for (const l of LISTAS_CON_REGLA) {
     const pct = regla[l];
-    if (pct != null) out[l] = r2(regular * (1 - pct / 100));
+    if (pct != null) out[l] = precioConDescuento(regular, pct);
   }
   return out;
 }

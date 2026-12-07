@@ -40,7 +40,7 @@ import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarPreciosDeProducto, leerFichaDe } from "../_shared/erp-regulado.ts";
 import {
   bloquea, calcularPrecios, LISTAS, LISTAS_CON_REGLA, type Lista, type Precios, type Presentacion,
-  type Regla, reglaEfectiva, revisarPrecios, validarRegla,
+  type Regla, reglaDesdeErp, reglaEfectiva, revisarPrecios, validarRegla,
 } from "../_shared/precios.ts";
 
 type Admin = ClienteAdmin;
@@ -196,12 +196,18 @@ async function registrar(
  * lista de cada presentación, en una sola edición de la ficha. Si sale bien,
  * marca las filas y copia al espejo; si no, suma el intento y guarda el error.
  */
-async function empujarProducto(admin: Admin, cookie: string, productId: number) {
+async function empujarProducto(admin: Admin, cookie: string, productId: number, soloDescuentos = false) {
   const { data: pend, error } = await admin.from("precio_cambios")
     .select("id, id_presentacion, lista, despues, erp_intentos")
     .eq("product_id", productId).eq("erp_aplica", true).is("erp_enviado_at", null).order("id");
   if (error) throw new Error(`leer la cola: ${error.message}`);
-  if (!pend?.length) return { product_id: productId, enviado: false, motivo: "nada pendiente" };
+  if (!pend?.length && !soloDescuentos) return { product_id: productId, enviado: false, motivo: "nada pendiente" };
+
+  // Los % de la regla que aplica viajan con los precios, a los «Precios
+  // automáticos» de la ficha (desc1…desc5): así el ERP dice lo mismo que el
+  // portal. Una lista sin regla deja el % que el ERP tenga.
+  const { efectiva } = await reglasDe(admin, productId);
+  const descuentos = [null, ...LISTAS_CON_REGLA.map((l) => efectiva[l] ?? null), null];
 
   const ultimo = new Map<number, Partial<Record<Lista, number>>>();
   for (const r of pend as any[]) ultimo.set(r.id_presentacion, { ...(ultimo.get(r.id_presentacion) ?? {}), [r.lista]: Number(r.despues) });
@@ -209,7 +215,7 @@ async function empujarProducto(admin: Admin, cookie: string, productId: number) 
   try {
     await fijarPreciosDeProducto(cookie, productId, [...ultimo].map(([idPp, v]) => ({
       idPp, precios: LISTAS.map((l) => (v[l] == null ? null : v[l]!)),
-    })));
+    })), descuentos);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 500);
     // Suma un intento a cada fila pendiente (son pocas y van por id).
@@ -299,6 +305,20 @@ Deno.serve(async (req) => {
     const productId = Number(cuerpo?.product_id);
 
     if (cuerpo?.accion === "ver") {
+      // Mientras el ERP siga conectado, los % del producto son los de su ficha
+      // («Precios automáticos»): la pantalla arranca con ésos. Si no se pueden
+      // leer, se sigue con los del portal y se dice.
+      const conectado = await erpConectado(admin);
+      let reglaSistema: Regla | null = null;
+      let avisoSistema: string | null = null;
+      if (conectado && Number.isInteger(productId)) {
+        try {
+          reglaSistema = reglaDesdeErp((await leerFichaDe(await entrarAlSistema(), productId)).descuentos);
+        } catch (e) {
+          console.error("precios-catalogo ver: ficha", e);
+          avisoSistema = "No se pudieron leer los descuentos guardados de este producto. Se muestran los del portal.";
+        }
+      }
       const [pres, reglas, pend] = await Promise.all([
         presentacionesDe(admin, productId), reglasDe(admin, productId),
         admin.from("precio_cambios").select("id_presentacion, lista, despues, erp_intentos, erp_error, created_at")
@@ -308,7 +328,8 @@ Deno.serve(async (req) => {
       return json(req, 200, {
         producto: reglas.producto, presentaciones: pres.map(({ raw: _r, ...p }) => p),
         regla: { producto: reglas.deProducto, laboratorio: reglas.deLaboratorio, efectiva: reglas.efectiva },
-        pendientes: pend.data, hallazgos: revisarPrecios(pres), erp_conectado: await erpConectado(admin),
+        pendientes: pend.data, hallazgos: revisarPrecios(pres), erp_conectado: conectado,
+        regla_sistema: reglaSistema, aviso_sistema: avisoSistema,
       });
     }
 
@@ -327,7 +348,7 @@ Deno.serve(async (req) => {
       if (reglaCambia) await guardarRegla(admin, { product_id: productId }, reglaProducto ?? {}, empleado.id);
       const conectado = await erpConectado(admin);
       await registrar(admin, productId, r.diferencias, reglaCambia ? "regla_producto" : "manual", crypto.randomUUID(), empleado.id, conectado);
-      const erp = conectado ? await empujarProducto(admin, await entrarAlSistema(), productId) : null;
+      const erp = conectado ? await empujarProducto(admin, await entrarAlSistema(), productId, reglaCambia && !r.diferencias.length) : null;
       return json(req, 200, { ...r, guardado: true, erp });
     }
 

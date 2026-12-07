@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     reglaEfectiva, calcularPrecios, revisarPrecios, validarRegla, bloquea,
+    precioConDescuento, reglaDesdeErp,
 } from '../../supabase/functions/_shared/precios.ts';
 
 // Las reglas de precio que pidió el usuario (2026-12-07): por laboratorio o por
@@ -35,8 +36,19 @@ describe('calcular precios', () => {
         expect(p.clinica).toBe(8.2);   // sin regla: como estaba
         expect(p.precio_7).toBe(0.01); // nunca la toca
     });
-    it('redondea a centavos', () => {
+    it('redondea como el ERP: al centavo y arriba a $0.05', () => {
         expect(calcularPrecios(1.35, { vip: 15 }, actuales).vip).toBe(1.15);
+        // Fichas reales del ERP (2026-12-07): precio de viñeta, %, lo que tiene.
+        expect(precioConDescuento(43.48, 18)).toBe(35.65);
+        expect(precioConDescuento(43.48, 12)).toBe(38.3);
+        expect(precioConDescuento(4.78, 12)).toBe(4.25);
+        expect(precioConDescuento(5.4, 8)).toBe(5);
+        expect(precioConDescuento(5.61, 1)).toBe(5.55);
+        expect(precioConDescuento(13, 22)).toBe(10.15);
+        expect(precioConDescuento(15, 28)).toBe(10.8);
+    });
+    it('lee los % de la ficha del ERP: el 0 es «no calcular»', () => {
+        expect(reglaDesdeErp(['0', '1', '5', '8', '10', '0', '0'])).toEqual({ descuento_1: 1, vip: 5, clinica: 8, mayoreo: 10, premium: null });
     });
     it('lo escrito a mano entra donde no hay regla, y la regla le gana', () => {
         const p = calcularPrecios(20, { vip: 15 }, actuales, { clinica: 16, vip: 1 });

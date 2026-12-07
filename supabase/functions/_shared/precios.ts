@@ -13,6 +13,10 @@
 // El «Precio 7» queda fuera de la regla y de la validación: vale $0.01 en
 // 6,648 de 6,848 presentaciones (medido el 2026-12-07) y no se sabe para qué
 // se usa. Se conserva como esté hasta que el usuario lo defina.
+//
+// El «Premium» tampoco se revisa (2026-12-07): «en caja llega hasta Mayoreo
+// Plus» y «no se usará en la 2.0». Está en $0 o bajo el costo en cientos de
+// productos, y revisarlo impedía guardar cualquier cambio en esos productos.
 
 export const LISTAS = ["vineta", "descuento_1", "vip", "clinica", "mayoreo", "premium", "precio_7"] as const;
 export type Lista = typeof LISTAS[number];
@@ -138,7 +142,7 @@ export function revisarPrecios(pres: Presentacion[]): Hallazgo[] {
       continue;
     }
     for (const l of LISTAS) {
-      if (l === "precio_7") continue;
+      if (l === "precio_7" || l === "premium") continue;
       const v = p.precios[l];
       if (p.costo > 0 && v < p.costo - 0.000001) {
         h.push({

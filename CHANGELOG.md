@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1629.4 — Precios: Premium no se revisa
+
+Decisión del usuario (2026-12-07): «en caja llega hasta Mayoreo Plus» y
+Premium «no se usará en la 2.0». `revisarPrecios` deja fuera a Premium (como
+al Precio 7): está en $0 en 665 productos y bajo el costo en 160, y por eso
+cualquier cambio de precio en esos productos quedaba bloqueado por «pérdida».
+
+Gemelo: productos — sólo servidor
+
 ## v2.1629.3 — Precios: los % de descuento salen del ERP
 
 Pedido del usuario: «¿no puedes sacar el dato del ERP? ahí están los montos de

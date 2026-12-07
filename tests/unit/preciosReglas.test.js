@@ -61,20 +61,24 @@ describe('revisar precios', () => {
     const pres = (precios, costo = 5, factor = 1, id = 1) => ({ id_presentacion: id, descripcion: `P${id}`, factor, costo, precios: { ...actuales, ...precios } });
 
     it('una lista debajo del costo bloquea', () => {
-        const h = revisarPrecios([pres({ premium: 4.99 })]);
+        const h = revisarPrecios([pres({ mayoreo: 4.99 })]);
         expect(bloquea(h)).toBe(true);
-        expect(h.find((x) => x.nivel === 'bloquea').lista).toBe('premium');
+        expect(h.find((x) => x.nivel === 'bloquea').lista).toBe('mayoreo');
     });
     it('el Precio 7 no se revisa', () => {
         expect(bloquea(revisarPrecios([pres({})]))).toBe(false);
+    });
+    it('el Premium no se revisa: no se usa en caja', () => {
+        expect(revisarPrecios([pres({ premium: 0 })])).toEqual([]);
+        expect(revisarPrecios([pres({ premium: 1 })])).toEqual([]);
     });
     it('el Regular en cero bloquea', () => {
         expect(bloquea(revisarPrecios([pres({ vineta: 0 })]))).toBe(true);
     });
     it('margen menor al 10% avisa, no bloquea', () => {
-        const h = revisarPrecios([pres({ premium: 5.4 })]);
+        const h = revisarPrecios([pres({ mayoreo: 5.4 })]);
         expect(bloquea(h)).toBe(false);
-        expect(h.some((x) => x.nivel === 'avisa' && x.lista === 'premium')).toBe(true);
+        expect(h.some((x) => x.nivel === 'avisa' && x.lista === 'mayoreo')).toBe(true);
     });
     it('la caja más cara que sus unidades sueltas avisa', () => {
         const h = revisarPrecios([
@@ -85,6 +89,6 @@ describe('revisar precios', () => {
         expect(bloquea(h)).toBe(false);
     });
     it('sin costo no se puede juzgar la pérdida', () => {
-        expect(bloquea(revisarPrecios([pres({ premium: 0.5 }, 0)]))).toBe(false);
+        expect(bloquea(revisarPrecios([pres({ mayoreo: 0.5 }, 0)]))).toBe(false);
     });
 });

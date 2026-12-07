@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import { useSearchParams } from 'react-router-dom';
-import { Package, LayoutList, Boxes, Scale, TrendingDown } from 'lucide-react';
+import { Package, LayoutList, Boxes, Scale, TrendingDown, Tag } from 'lucide-react';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ViewTabBar      from '../components/common/ViewTabBar';
 import TabCatalogo     from './productos/TabCatalogo';
 import TabPresentaciones from './productos/TabPresentaciones';
 import TabRevisionFactor from './productos/TabRevisionFactor';
 import TabRentabilidad from './productos/TabRentabilidad';
+import TabPrecios      from './productos/TabPrecios';
 import { useAuth }     from '@nucleo/context/AuthContext';
 import { fetchLaboratoriosBasic } from '@nucleo/data/laboratorios';
 import { fetchProductCategories } from '@nucleo/data/inventarioTab';
@@ -25,6 +26,9 @@ const TABS = [
     { key: 'revision',       label: 'Revisión de factor', icon: Scale, permiso: 'presentaciones' },
     // Margen de la viñeta sobre el costo (2026-10-31): exige ver costos.
     { key: 'rentabilidad',   label: 'Rentabilidad', icon: TrendingDown, permiso: 'catalogo', costos: true },
+    // Cambiar precios desde el portal (2026-12-07): exige la capacidad propia,
+    // no una pestaña — la tiene quien puede cambiarlos, no quien ve el catálogo.
+    { key: 'precios',        label: 'Precios', icon: Tag, cap: true },
 ];
 
 export default function ProductosView() {
@@ -32,7 +36,7 @@ export default function ProductosView() {
     const { hasPermission } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
     const VALID        = new Set(TABS.map(t => t.key));
-    const allowedTabs  = TABS.filter(t => hasPermission(`productos_tab_${t.permiso ?? t.key}`)
+    const allowedTabs  = TABS.filter(t => (t.cap ? hasPermission('productos_editar_precios') : hasPermission(`productos_tab_${t.permiso ?? t.key}`))
         && (!t.costos || hasPermission('productos_ver_costos')));
     const defaultTab   = allowedTabs[0]?.key ?? 'catalogo';
     const rawTab       = searchParams.get('tab');
@@ -97,7 +101,7 @@ export default function ProductosView() {
             onTabChange={setActiveTab}
             searchValue={rawSearch}
             // La revisión no tiene qué buscar: son pocas filas y todas importan.
-            onSearchChange={activeTab === 'revision' ? undefined : setRawSearch}
+            onSearchChange={activeTab === 'revision' || activeTab === 'precios' ? undefined : setRawSearch}
             placeholder={searchPlaceholder}
         />
     );
@@ -128,6 +132,11 @@ export default function ProductosView() {
             {visitadas.has('rentabilidad') && (
                 <div className={activeTab === 'rentabilidad' ? '' : 'hidden'}>
                     <TabRentabilidad searchTerm={debouncedSearch} />
+                </div>
+            )}
+            {visitadas.has('precios') && (
+                <div className={activeTab === 'precios' ? '' : 'hidden'}>
+                    <TabPrecios />
                 </div>
             )}
             {visitadas.has('revision') && (

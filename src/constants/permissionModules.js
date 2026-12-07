@@ -334,6 +334,10 @@ const GRUPOS_CRUDOS = [
                 // purchase_receipt_items_select) — se actualizaron en la misma
                 // migración que renombró las filas.
                 { key: 'productos_ver_costos',     label: 'Ver costos de compra', tipo: 'cap' },
+                // Precios desde el portal (2026-12-07): cambiar precios y las
+                // reglas por laboratorio o producto. Lo pidió el usuario para
+                // el jefe de compras y logística y la administración.
+                { key: 'productos_editar_precios', label: 'Cambiar precios', tipo: 'cap' },
             ]},
             // La cola para completar foto y principio activo (2026-10-30). Editar
             // deja escribir SÓLO esas dos cosas, no la ficha: para dárselo a una

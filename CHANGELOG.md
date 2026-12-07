@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1629.1 — La pestaña Precios de Productos
+
+Productos → Precios, para quien tiene «Cambiar precios» (jefe de compras y
+logística, Gerente General, Administrador, Talento Humano y Supervisor/a de
+Ventas). Por producto: se escribe el Regular, las listas con regla se
+calculan solas y las demás se escriben a mano; lo que deja pérdida no deja
+guardar. Por laboratorio: los porcentajes de cada lista, «Ver qué cambia» y
+aplicar; los productos que quedarían con pérdida se saltan y se listan.
+
+Novedades: no — lo decidió el usuario (2026-12-07).
+Gemelo: productos — cambiar precios es trabajo de escritorio de logística y administración; la app no lo lleva.
+
 ## v2.1629.0 — Los precios se cambian en el portal
 
 Fase 1 del portal como sistema único (2026-12-07). Decisiones del usuario: las

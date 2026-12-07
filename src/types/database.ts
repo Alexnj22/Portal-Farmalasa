@@ -24314,6 +24314,166 @@ export type Database = {
           },
         ]
       }
+      precio_cambios: {
+        Row: {
+          antes: number | null
+          created_at: string
+          despues: number
+          empleado_id: string
+          erp_aplica: boolean
+          erp_enviado_at: string | null
+          erp_error: string | null
+          erp_intentos: number
+          id: number
+          id_presentacion: number
+          lista: string
+          lote: string | null
+          origen: string
+          product_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          antes?: number | null
+          created_at?: string
+          despues: number
+          empleado_id: string
+          erp_aplica?: boolean
+          erp_enviado_at?: string | null
+          erp_error?: string | null
+          erp_intentos?: number
+          id?: never
+          id_presentacion: number
+          lista: string
+          lote?: string | null
+          origen: string
+          product_id: number
+        }
+        Update: {
+          antes?: number | null
+          created_at?: string
+          despues?: number
+          empleado_id?: string
+          erp_aplica?: boolean
+          erp_enviado_at?: string | null
+          erp_error?: string | null
+          erp_intentos?: number
+          id?: never
+          id_presentacion?: number
+          lista?: string
+          lote?: string | null
+          origen?: string
+          product_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_cambios_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_cambios_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_cambios_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_cambios_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      precio_reglas: {
+        Row: {
+          actualizado_por: string | null
+          clinica: number | null
+          created_at: string
+          descuento_1: number | null
+          id: number
+          laboratorio_id: number | null
+          mayoreo: number | null
+          premium: number | null
+          product_id: number | null
+          updated_at: string
+          vip: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_por?: string | null
+          clinica?: number | null
+          created_at?: string
+          descuento_1?: number | null
+          id?: never
+          laboratorio_id?: number | null
+          mayoreo?: number | null
+          premium?: number | null
+          product_id?: number | null
+          updated_at?: string
+          vip?: number | null
+        }
+        Update: {
+          actualizado_por?: string | null
+          clinica?: number | null
+          created_at?: string
+          descuento_1?: number | null
+          id?: never
+          laboratorio_id?: number | null
+          mayoreo?: number | null
+          premium?: number | null
+          product_id?: number | null
+          updated_at?: string
+          vip?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_reglas_actualizado_por_fkey"
+            columns: ["actualizado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_reglas_actualizado_por_fkey"
+            columns: ["actualizado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_reglas_laboratorio_id_fkey"
+            columns: ["laboratorio_id"]
+            isOneToOne: false
+            referencedRelation: "laboratorios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_reglas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_reglas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       presentaciones: {
         Row: {
           id: number
@@ -31979,6 +32139,34 @@ export type Database = {
           },
         ]
       }
+      sistema_unico: {
+        Row: {
+          circuito: string
+          cortado_at: string | null
+          created_at: string
+          erp_conectado: boolean
+          nota: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          circuito: string
+          cortado_at?: string | null
+          created_at?: string
+          erp_conectado?: boolean
+          nota?: string | null
+          updated_at?: string
+        }
+        Update: {
+          circuito?: string
+          cortado_at?: string | null
+          created_at?: string
+          erp_conectado?: boolean
+          nota?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       solicitudes_datos: {
         Row: {
           anio: number
@@ -38119,6 +38307,7 @@ export type Database = {
           request_id: string
         }[]
       }
+      erp_conectado: { Args: { p_circuito: string }; Returns: boolean }
       es_busqueda_de_codigo: { Args: { p_search: string }; Returns: boolean }
       es_cliente_mostrador: {
         Args: { p_erp_id: string; p_name: string }

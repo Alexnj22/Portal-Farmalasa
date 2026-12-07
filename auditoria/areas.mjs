@@ -1004,12 +1004,16 @@ export const AREAS = [
         nombre: 'Productos, presentaciones y laboratorios',
         resumen: 'El catálogo: ficha del producto, presentaciones, principios activos, precios y su historial, laboratorios y política de vencimiento.',
         modulos: ['productos', 'productos_tab_catalogo', 'productos_tab_presentaciones',
-                  'productos_ver_costos', 'laboratorios', 'fotos_productos'],
+                  'productos_ver_costos', 'productos_editar_precios', 'laboratorios', 'fotos_productos'],
         rutas: ['/productos', '/laboratorios', '/fotos-productos'],
         archivos: [
             'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',
             'src/views/productos/TabLaboratorios.jsx', 'src/components/common/CargadorDeFoto.jsx', 'src/views/productos/TabPresentaciones.jsx',
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
+            // Precios desde el portal (2026-12-07): reglas por laboratorio o
+            // producto, sin pérdidas, escritos también en el ERP hasta la 3.0.
+            'src/views/productos/TabPrecios.jsx', 'src/data/precios.js',
+            'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.
             'src/views/productos/TabRevisionFactor.jsx', 'src/data/revisionFactor.js',
@@ -1029,13 +1033,14 @@ export const AREAS = [
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
-                 'producto_carga_tomas', 'producto_carga_log'],
-        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto'],
+                 'producto_carga_tomas', 'producto_carga_log',
+                 'precio_reglas', 'precio_cambios', 'sistema_unico'],
+        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',
-                'avisar-factores-sospechosos'],
+                'avisar-factores-sospechosos', 'empujar-precios-erp'],
         docs: ['docs/PRODUCTOS-LA-PRESENTACION-Y-EL-FACTOR-2026-08-24.md'],
     },
     {

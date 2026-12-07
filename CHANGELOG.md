@@ -21,6 +21,31 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1629.0 — Los precios se cambian en el portal
+
+Fase 1 del portal como sistema único (2026-12-07). Decisiones del usuario: las
+listas de precio van por laboratorio o por producto (el producto gana), ningún
+precio puede dejar pérdida, y el jefe de compras y logística y la
+administración los cambian directo. «Se empieza usando el portal y migra del
+portal al ERP, así como clientes; en la 3.0 se corta la conexión».
+
+- Migración `precios_desde_el_portal`: `precio_reglas` (por laboratorio o
+  producto), `precio_cambios` (quién cambió qué, y la cola hacia el ERP),
+  `sistema_unico` con `erp_conectado('catalogo')` (el interruptor de la 3.0),
+  la capacidad `productos_editar_precios` y el cron `empujar-precios-erp`
+  (sólo llama con cola y con el ERP conectado).
+- `_shared/precios.ts`: la regla y la validación (12 pruebas).
+- `fijarPreciosDeProducto` en `_shared/erp-regulado.ts`: los 7 precios de
+  varias presentaciones en una escritura, verificada releyendo. El orden de
+  los precios y la presentación se comprobaron contra la ficha real (sólo
+  lectura, 3 productos).
+- Función `precios-catalogo`: ver, vista previa, guardar, regla, drenar. El
+  espejo se actualiza cuando el ERP aceptó; así el sync no revierte nada.
+
+La pantalla va en la versión siguiente.
+
+Gemelo: productos — sin pantalla en esta versión.
+
 ## v2.1628.1 — Contingencia sólo después de reintentar, como pide el manual
 
 Decisión del usuario (2026-12-07). En `emision-dte` se quita el paso

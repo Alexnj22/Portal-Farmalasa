@@ -861,6 +861,14 @@ const CRONS = [
           + 'afuera. Con algo en cola: login + lectura + envío + relectura por ficha, hasta 5.',
   },
   {
+    job: 'empujar-precios-erp', slug: 'precios-catalogo', cadencia: '5,15,25,35,45,55 * * * *',
+    corridasDia: 144, sistema: 0,
+    motivo: 'La red de los precios cambiados en el portal (2026-12-07): escribe en el sistema lo que el '
+          + 'envío inmediato no pudo. El propio cron no llama si la cola está vacía (`WHERE EXISTS` en el '
+          + 'comando) ni con el circuito cortado (`erp_conectado`), así que con la cola vacía cuesta 0. '
+          + 'Con cola: login + lectura + envío + relectura por producto, hasta 25 por pasada.',
+  },
+  {
     job: 'alta-cliente-erp-10min', slug: 'alta-cliente-erp', cadencia: '7,17,27,37,47,57 * * * *',
     corridasDia: 144, sistema: 0,
     motivo: 'Da de alta en la caja los clientes nacidos en el portal que el alta inmediata no pudo '

@@ -280,3 +280,70 @@ export async function fijarVineta(
     throw new Error(`Los datos de ${antes.nombre} quedaron distintos en algo más que el precio.`);
   return despues;
 }
+
+/**
+ * Pone los precios de UNA O VARIAS presentaciones de un producto en una sola
+ * escritura, y lo VERIFICA releyendo (2026-12-07, precios desde el portal).
+ *
+ * `idPp` es la presentación del catálogo (`product_precios.id_presentacion`),
+ * no la fila de la ficha: se busca la fila visible con ese id. `precios` va en
+ * el orden de la ficha (precio0…precio6 = Regular, Público, Preferente,
+ * Mayoreo, Mayoreo Plus, Premium, Precio 7); un `null` deja ese precio como
+ * está. Mismo sobre y misma verificación que `fijarVineta`: todo lo que no se
+ * pidió cambiar tiene que quedar idéntico, o lanza.
+ */
+export async function fijarPreciosDeProducto(
+  cookie: string, id: number,
+  cambios: { idPp: number; precios: (number | null)[] }[],
+): Promise<Ficha> {
+  if (!cambios.length) throw new Error("No hay precios que cambiar.");
+  const antes = await leerFichaDe(cookie, id);
+  if (antes.conUbi) throw new Error(`Los datos del producto ${id} traen campos que el portal no conoce.`);
+
+  const filas = new Map<number, number>();   // índice de la fila → índice del cambio
+  cambios.forEach((c, ci) => {
+    const k = antes.presentaciones.map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.exis && Number(p.id_pp) === c.idPp);
+    if (k.length !== 1)
+      throw new Error(`${antes.nombre}: la presentación ${c.idPp} aparece ${k.length} veces en los datos del producto.`);
+    if (c.precios.length !== 7) throw new Error("Van los 7 precios (null = sin cambio).");
+    for (const v of c.precios)
+      if (v != null && (!(v >= 0) || v > 99999.99)) throw new Error(`Precio fuera de rango: ${v}.`);
+    filas.set(k[0].i, ci);
+  });
+
+  const nueva: Ficha = {
+    ...antes,
+    presentaciones: antes.presentaciones.map((p, i) => {
+      const ci = filas.get(i);
+      if (ci === undefined) return p;
+      return { ...p, precios: p.precios.map((x, j) => (cambios[ci].precios[j] == null ? x : cambios[ci].precios[j]!.toFixed(4))) };
+    }),
+  };
+
+  let resp = "";
+  try {
+    resp = await pedir(cookie, EDITAR, sobreDeEdicion(nueva, antes.regulado),
+      { extra: { Referer: `${BASE}/admin_producto.php` }, reintentos: 1 });
+  } catch { /* se decide abajo con la relectura */ }
+  let j: { typeinfo?: string; msg?: string } | null = null;
+  try { j = JSON.parse(resp); } catch { /* idem */ }
+
+  const despues = await leerFichaDe(cookie, id);
+  for (const [i, ci] of filas) {
+    const quedo = despues.presentaciones[i];
+    cambios[ci].precios.forEach((v, k) => {
+      if (v != null && (!quedo || Math.abs(parseFloat(quedo.precios[k]) - v) > 0.00005))
+        throw new Error(`El sistema no guardó los precios de ${antes.nombre}: ${(j?.msg ?? resp.slice(0, 160)) || "sin respuesta"}`);
+    });
+  }
+  const sinLosPedidos = (f: Ficha) => JSON.stringify({
+    ...f, presentaciones: f.presentaciones.map((p, i) => {
+      const ci = filas.get(i);
+      return ci === undefined ? p : { ...p, precios: p.precios.map((x, k) => (cambios[ci].precios[k] == null ? x : "")) };
+    }),
+  });
+  if (sinLosPedidos(despues) !== sinLosPedidos(antes))
+    throw new Error(`Los datos de ${antes.nombre} quedaron distintos en algo más que los precios.`);
+  return despues;
+}

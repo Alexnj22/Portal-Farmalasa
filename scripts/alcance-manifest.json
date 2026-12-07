@@ -421,6 +421,13 @@
       "guarda": "alcance",
       "motivo": "Entrega un premio del raspable y, si es producto, lo descarga del inventario. Pregunta COMO el usuario `promocionales_puede_en_sala(branch del premio)`: la sala entrega sólo los suyos; quien edita los niveles, en cualquiera."
     },
+    "precios-catalogo": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "productos_editar_precios"
+      ],
+      "motivo": "Los precios son del catálogo de toda la red: sólo cargos de toda la red tienen el módulo. El drenaje entra con el secreto del circuito sync."
+    },
     "preventa-caja": {
       "guarda": "alcance",
       "motivo": "Editar reservas (permisoDeModulo) y la sala de la RESERVA —no la del navegador— igual a la del empleado salvo alcance ALL; preventa_preparar lo vuelve a comprobar en la base."

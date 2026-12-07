@@ -1,0 +1,147 @@
+// Las listas de precio de un producto: cómo se calculan y qué no se permite.
+//
+// Decisiones del usuario (2026-12-07):
+//   - Las listas NO son un porcentaje fijo para todo el catálogo: van por
+//     LABORATORIO o por PRODUCTO. El del producto gana sobre el del
+//     laboratorio; sin ninguno, la lista se escribe a mano.
+//   - Ningún precio puede dejar pérdida: toda lista va en o sobre el costo.
+//   - Los cambios los hacen directo el jefe de logística y la administración.
+//
+// Un solo lugar para la regla: la pantalla pide la vista previa al servidor
+// (que usa este archivo) en vez de tener una copia en el navegador.
+//
+// El «Precio 7» queda fuera de la regla y de la validación: vale $0.01 en
+// 6,648 de 6,848 presentaciones (medido el 2026-12-07) y no se sabe para qué
+// se usa. Se conserva como esté hasta que el usuario lo defina.
+
+export const LISTAS = ["vineta", "descuento_1", "vip", "clinica", "mayoreo", "premium", "precio_7"] as const;
+export type Lista = typeof LISTAS[number];
+
+/** Las que se calculan desde el Regular con un porcentaje. */
+export const LISTAS_CON_REGLA = ["descuento_1", "vip", "clinica", "mayoreo", "premium"] as const;
+export type ListaConRegla = typeof LISTAS_CON_REGLA[number];
+
+/** Los nombres que ve el personal (los mismos de `src/utils/preciosDeProducto.js`). */
+export const NOMBRE_LISTA: Record<Lista, string> = {
+  vineta: "Regular",
+  descuento_1: "Público",
+  vip: "Preferente",
+  clinica: "Mayoreo",
+  mayoreo: "Mayoreo Plus",
+  premium: "Premium",
+  precio_7: "Precio 7",
+};
+
+/** Porcentaje DEBAJO del Regular para cada lista (15 = 15% menos). */
+export type Regla = Partial<Record<ListaConRegla, number | null>>;
+
+export type Precios = Record<Lista, number>;
+
+export interface Presentacion {
+  id_presentacion: number;
+  descripcion: string;
+  factor: number;
+  costo: number;
+  precios: Precios;
+}
+
+/** La regla que aplica: lista por lista, la del producto y si no, la del laboratorio. */
+export function reglaEfectiva(deProducto: Regla | null, deLaboratorio: Regla | null): Regla {
+  const r: Regla = {};
+  for (const l of LISTAS_CON_REGLA) {
+    const p = deProducto?.[l];
+    const lab = deLaboratorio?.[l];
+    r[l] = p != null ? p : lab != null ? lab : null;
+  }
+  return r;
+}
+
+const r2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100;
+
+export function validarRegla(r: Regla): string[] {
+  const e: string[] = [];
+  for (const l of LISTAS_CON_REGLA) {
+    const v = r[l];
+    if (v == null) continue;
+    if (!Number.isFinite(v) || v < 0 || v >= 100) e.push(`${NOMBRE_LISTA[l]}: el porcentaje va de 0 a 99.99.`);
+  }
+  return e;
+}
+
+/**
+ * Los 7 precios de una presentación con un Regular nuevo (o el mismo) y la
+ * regla: cada lista con porcentaje se calcula; la que no tiene, queda como
+ * estaba (o como la escribió quien edita, en `manuales`).
+ */
+export function calcularPrecios(
+  regular: number,
+  regla: Regla,
+  actuales: Precios,
+  manuales: Partial<Precios> = {},
+): Precios {
+  const out = { ...actuales, ...manuales, vineta: r2(regular) } as Precios;
+  for (const l of LISTAS_CON_REGLA) {
+    const pct = regla[l];
+    if (pct != null) out[l] = r2(regular * (1 - pct / 100));
+  }
+  return out;
+}
+
+export interface Hallazgo {
+  id_presentacion: number;
+  lista?: Lista;
+  /** `bloquea`: no se guarda. `avisa`: se guarda, pero se muestra. */
+  nivel: "bloquea" | "avisa";
+  mensaje: string;
+}
+
+/** Margen bajo el que se avisa (sobre el precio de venta). */
+export const MARGEN_MINIMO_AVISO = 0.10;
+
+/**
+ * Lo que no se permite y lo que conviene mirar en los precios de un producto.
+ *   - bloquea: Regular en cero; una lista por debajo del costo (pérdida).
+ *   - avisa:   margen menor al 10%; una presentación grande que sale más cara
+ *              que comprar sus unidades sueltas.
+ */
+export function revisarPrecios(pres: Presentacion[]): Hallazgo[] {
+  const h: Hallazgo[] = [];
+  for (const p of pres) {
+    if (!(p.precios.vineta > 0)) {
+      h.push({ id_presentacion: p.id_presentacion, lista: "vineta", nivel: "bloquea", mensaje: `${p.descripcion}: el precio Regular no puede ir en cero.` });
+      continue;
+    }
+    for (const l of LISTAS) {
+      if (l === "precio_7") continue;
+      const v = p.precios[l];
+      if (p.costo > 0 && v < p.costo - 0.000001) {
+        h.push({
+          id_presentacion: p.id_presentacion, lista: l, nivel: "bloquea",
+          mensaje: `${p.descripcion}: ${NOMBRE_LISTA[l]} ($${v.toFixed(2)}) queda debajo del costo ($${p.costo.toFixed(2)}).`,
+        });
+      } else if (p.costo > 0 && v > 0 && (v - p.costo) / v < MARGEN_MINIMO_AVISO) {
+        h.push({
+          id_presentacion: p.id_presentacion, lista: l, nivel: "avisa",
+          mensaje: `${p.descripcion}: ${NOMBRE_LISTA[l]} deja menos del 10% de margen.`,
+        });
+      }
+    }
+  }
+  // La presentación grande contra la de una unidad del mismo producto.
+  const unidad = pres.find((p) => p.factor === 1 && p.precios.vineta > 0);
+  if (unidad) {
+    for (const p of pres) {
+      if (p.factor <= 1 || !(p.precios.vineta > 0)) continue;
+      const sueltas = r2(unidad.precios.vineta * p.factor);
+      if (p.precios.vineta > sueltas + 0.005) {
+        h.push({
+          id_presentacion: p.id_presentacion, lista: "vineta", nivel: "avisa",
+          mensaje: `${p.descripcion} ($${p.precios.vineta.toFixed(2)}) sale más cara que ${p.factor} unidades sueltas ($${sueltas.toFixed(2)}).`,
+        });
+      }
+    }
+  }
+  return h;
+}
+
+export const bloquea = (h: Hallazgo[]) => h.some((x) => x.nivel === "bloquea");

@@ -7052,5 +7052,10 @@
    "area": "minmax",
    "por": "código"
   }
+ },
+ "erp_conectado": {
+  "area": "productos",
+  "por": "manual",
+  "manual": true
  }
 }

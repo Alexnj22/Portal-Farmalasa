@@ -1,0 +1,365 @@
+// precios-catalogo — los precios se cambian en el PORTAL (2026-12-07).
+//
+// Fase 1 del portal como sistema único. Decisiones del usuario:
+//   - Las listas van por laboratorio o por producto (el producto gana); la
+//     regla y la validación viven en `_shared/precios.ts`.
+//   - Ningún precio deja pérdida: lo que queda bajo el costo NO se guarda.
+//   - Lo cambian directo quienes tienen `productos_editar_precios` (jefe de
+//     compras y logística y los cuatro cargos de administración).
+//   - «Se empieza usando el portal y migra del portal al ERP, así como
+//     clientes»: cada cambio entra a `precio_cambios` (la cola) y se escribe
+//     en el ERP en el momento; lo que falle lo levanta el cron
+//     `empujar-precios-erp`. El espejo `product_precios` se toca recién cuando
+//     el ERP lo aceptó — así el sync de productos nunca revierte un precio del
+//     portal. Con `erp_conectado('catalogo') = false` (la 3.0) el portal
+//     escribe directo y no le habla al ERP.
+//
+// Acciones (POST):
+//   { accion: "ver", product_id }                       → presentaciones, reglas, pendientes
+//   { accion: "vista_previa", product_id, cambios }     → cómo quedaría, sin guardar
+//   { accion: "guardar", product_id, cambios }          → guarda y escribe en el ERP
+//       cambios: [{ id_presentacion, regular?, manuales?: { vip: 1.5, … } }]
+//   { accion: "regla", laboratorio_id | product_id, regla, aplicar }
+//       → sin `aplicar`, cuántos productos cambian y cuáles se saltan por
+//         pérdida; con `aplicar`, guarda la regla y los precios.
+//   { accion: "comparar", product_ids }                 → la ficha del ERP contra
+//         el espejo, sólo lectura (para verificar el orden de los precios)
+//   { accion: "drenar" } + secreto del circuito sync     → el cron
+//
+// OJO AL REDESPLEGAR: va con `--no-verify-jwt` porque el cron manda el
+// secreto del circuito, que no es un JWT. La función valida la sesión sola.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, requireInvokeSecret } from "../_shared/security.ts";
+import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
+import { fijarPreciosDeProducto, leerFichaDe } from "../_shared/erp-regulado.ts";
+import {
+  bloquea, calcularPrecios, LISTAS, LISTAS_CON_REGLA, type Lista, type Precios, type Presentacion,
+  type Regla, reglaEfectiva, revisarPrecios, validarRegla,
+} from "../_shared/precios.ts";
+
+type Admin = ClienteAdmin;
+
+const json = (req: Request, status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+  });
+
+class ErrorUsuario extends Error {
+  constructor(msg: string, readonly status = 400) { super(msg); }
+}
+
+/** Productos que se escriben en el ERP en la misma llamada; el resto, el cron. */
+const EN_EL_MOMENTO = 5;
+/** Productos por pasada del cron (≈3 peticiones al ERP cada uno). */
+const POR_PASADA = 25;
+const MAX_INTENTOS = 10;
+
+// ── Lectura ─────────────────────────────────────────────────────────────────
+
+interface Fila extends Presentacion { activo: boolean; raw: Record<string, unknown> }
+
+const num = (x: unknown) => (x == null ? 0 : Number(x));
+const preciosDe = (r: any): Precios =>
+  Object.fromEntries(LISTAS.map((l) => [l, num(r[l])])) as Precios;
+
+async function presentacionesDe(admin: Admin, productId: number): Promise<Fila[]> {
+  const { data, error } = await admin.from("product_precios")
+    .select("product_id, id_presentacion, descripcion, factor, activo, costo, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7")
+    .eq("product_id", productId).eq("activo", true).order("factor");
+  if (error) throw new Error(`leer presentaciones: ${error.message}`);
+  return (data ?? []).map((r: any) => ({
+    id_presentacion: r.id_presentacion, descripcion: r.descripcion ?? `Presentación ${r.id_presentacion}`,
+    factor: num(r.factor), costo: num(r.costo), precios: preciosDe(r), activo: r.activo, raw: r,
+  }));
+}
+
+const reglaDeFila = (r: any): Regla | null =>
+  r ? Object.fromEntries(LISTAS_CON_REGLA.map((l) => [l, r[l] == null ? null : Number(r[l])])) as Regla : null;
+
+async function reglasDe(admin: Admin, productId: number) {
+  const { data: p, error } = await admin.from("products").select("id, nombre, laboratorio_id, activo").eq("id", productId).maybeSingle();
+  if (error) throw new Error(`leer producto: ${error.message}`);
+  if (!p) throw new ErrorUsuario("El producto no existe.", 404);
+  const { data: rs, error: e2 } = await admin.from("precio_reglas")
+    .select("laboratorio_id, product_id, descuento_1, vip, clinica, mayoreo, premium")
+    .or(`product_id.eq.${productId}${p.laboratorio_id ? `,laboratorio_id.eq.${p.laboratorio_id}` : ""}`);
+  if (e2) throw new Error(`leer reglas: ${e2.message}`);
+  const deProducto = reglaDeFila(rs?.find((r: any) => r.product_id === productId));
+  const deLaboratorio = reglaDeFila(rs?.find((r: any) => r.laboratorio_id != null));
+  return { producto: p, deProducto, deLaboratorio, efectiva: reglaEfectiva(deProducto, deLaboratorio) };
+}
+
+// ── Calcular ────────────────────────────────────────────────────────────────
+
+interface Cambio { id_presentacion: number; regular?: number; manuales?: Partial<Precios> }
+
+function calcular(pres: Fila[], regla: Regla, cambios: Cambio[]) {
+  const porId = new Map(cambios.map((c) => [Number(c.id_presentacion), c]));
+  for (const c of cambios)
+    if (!pres.some((p) => p.id_presentacion === Number(c.id_presentacion)))
+      throw new ErrorUsuario(`La presentación ${c.id_presentacion} no está activa en este producto.`);
+  const nuevas: Presentacion[] = pres.map((p) => {
+    const c = porId.get(p.id_presentacion);
+    // Sin cambio pedido, la presentación igual se recalcula con la regla: así
+    // una regla nueva alcanza a todas las presentaciones del producto.
+    const regular = c?.regular != null ? Number(c.regular) : p.precios.vineta;
+    if (!(regular >= 0) || regular > 99999.99) throw new ErrorUsuario("El precio va de $0.01 a $99,999.99.");
+    const manuales = Object.fromEntries(Object.entries(c?.manuales ?? {})
+      .filter(([l]) => (LISTAS as readonly string[]).includes(l) && l !== "vineta")
+      .map(([l, v]) => [l, Math.round(Number(v) * 100) / 100])) as Partial<Precios>;
+    return { ...p, precios: calcularPrecios(regular, regla, p.precios, manuales) };
+  });
+  const hallazgos = revisarPrecios(nuevas);
+  const diferencias: { id_presentacion: number; lista: Lista; antes: number; despues: number }[] = [];
+  nuevas.forEach((n, i) => {
+    for (const l of LISTAS) {
+      const a = pres[i].precios[l], d = n.precios[l];
+      if (Math.abs(a - d) > 0.00005) diferencias.push({ id_presentacion: n.id_presentacion, lista: l, antes: a, despues: d });
+    }
+  });
+  return {
+    presentaciones: nuevas.map((n, i) => ({
+      id_presentacion: n.id_presentacion, descripcion: n.descripcion, factor: n.factor, costo: n.costo,
+      antes: pres[i].precios, despues: n.precios,
+    })),
+    hallazgos, diferencias, bloquea: bloquea(hallazgos),
+  };
+}
+
+// ── Guardar y escribir en el ERP ────────────────────────────────────────────
+
+async function erpConectado(admin: Admin): Promise<boolean> {
+  const { data, error } = await admin.rpc("erp_conectado", { p_circuito: "catalogo" });
+  if (error) throw new Error(`leer el interruptor: ${error.message}`);
+  return data !== false;
+}
+
+/** Copia al espejo los precios ya aceptados (por el ERP, o por el portal tras la 3.0). */
+async function alEspejo(admin: Admin, productId: number, valores: Map<number, Partial<Precios>>) {
+  const pres = await presentacionesDe(admin, productId);
+  const filas = pres.filter((p) => valores.has(p.id_presentacion))
+    .map((p) => ({ ...p.raw, ...valores.get(p.id_presentacion) }));
+  if (!filas.length) return;
+  const { error } = await admin.rpc("upsert_product_precios_batch", { p_rows: filas });
+  if (error) throw new Error(`actualizar el catálogo: ${error.message}`);
+}
+
+async function registrar(
+  admin: Admin, productId: number, difs: { id_presentacion: number; lista: Lista; antes: number; despues: number }[],
+  origen: string, lote: string, empleadoId: string, conectado: boolean,
+) {
+  if (!difs.length) return;
+  const { error } = await admin.from("precio_cambios").insert(difs.map((d) => ({
+    product_id: productId, id_presentacion: d.id_presentacion, lista: d.lista, antes: d.antes, despues: d.despues,
+    origen, lote, empleado_id: empleadoId, erp_aplica: conectado,
+  })));
+  if (error) throw new Error(`guardar el cambio: ${error.message}`);
+  if (!conectado) {
+    const v = new Map<number, Partial<Precios>>();
+    for (const d of difs) v.set(d.id_presentacion, { ...(v.get(d.id_presentacion) ?? {}), [d.lista]: d.despues });
+    await alEspejo(admin, productId, v);
+  }
+}
+
+/**
+ * Escribe en el ERP lo pendiente de UN producto: el último valor de cada
+ * lista de cada presentación, en una sola edición de la ficha. Si sale bien,
+ * marca las filas y copia al espejo; si no, suma el intento y guarda el error.
+ */
+async function empujarProducto(admin: Admin, cookie: string, productId: number) {
+  const { data: pend, error } = await admin.from("precio_cambios")
+    .select("id, id_presentacion, lista, despues, erp_intentos")
+    .eq("product_id", productId).eq("erp_aplica", true).is("erp_enviado_at", null).order("id");
+  if (error) throw new Error(`leer la cola: ${error.message}`);
+  if (!pend?.length) return { product_id: productId, enviado: false, motivo: "nada pendiente" };
+
+  const ultimo = new Map<number, Partial<Record<Lista, number>>>();
+  for (const r of pend as any[]) ultimo.set(r.id_presentacion, { ...(ultimo.get(r.id_presentacion) ?? {}), [r.lista]: Number(r.despues) });
+  const ids = (pend as any[]).map((r) => r.id);
+  try {
+    await fijarPreciosDeProducto(cookie, productId, [...ultimo].map(([idPp, v]) => ({
+      idPp, precios: LISTAS.map((l) => (v[l] == null ? null : v[l]!)),
+    })));
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e).slice(0, 500);
+    // Suma un intento a cada fila pendiente (son pocas y van por id).
+    for (const r of pend as any[]) {
+      const { error: eU } = await admin.from("precio_cambios")
+        .update({ erp_error: msg, erp_intentos: Number(r.erp_intentos) + 1 }).eq("id", r.id);
+      if (eU) throw new Error(`anotar el error: ${eU.message}`);
+    }
+    return { product_id: productId, enviado: false, error: msg };
+  }
+  const { error: eM } = await admin.from("precio_cambios")
+    .update({ erp_enviado_at: new Date().toISOString(), erp_error: null }).in("id", ids);
+  if (eM) throw new Error(`marcar enviado: ${eM.message}`);
+  await alEspejo(admin, productId, ultimo as Map<number, Partial<Precios>>);
+  return { product_id: productId, enviado: true };
+}
+
+// ── Reglas ──────────────────────────────────────────────────────────────────
+
+/** Los productos activos de un laboratorio, paginados (el techo es 1000). */
+async function productosDeLaboratorio(admin: Admin, lab: number): Promise<number[]> {
+  const ids: number[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await admin.from("products").select("id")
+      .eq("laboratorio_id", lab).eq("activo", true).order("id").range(desde, desde + 999);
+    if (error) throw new Error(`leer productos del laboratorio: ${error.message}`);
+    ids.push(...(data ?? []).map((r: any) => r.id));
+    if ((data ?? []).length < 1000) return ids;
+  }
+}
+
+/** La ficha del ERP junto al espejo, sólo lectura. */
+async function comparar(admin: Admin, productIds: unknown) {
+  const ids: number[] = (Array.isArray(productIds) ? productIds : []).map(Number).filter(Number.isInteger).slice(0, 10);
+  const cookie = await entrarAlSistema();
+  const out = [];
+  for (const id of ids) {
+    const [ficha, pres] = await Promise.all([leerFichaDe(cookie, id), presentacionesDe(admin, id)]);
+    out.push({
+      id, nombre: ficha.nombre,
+      ficha: ficha.presentaciones.map((p) => ({ id_pp: p.id_pp, des: p.des, unidad: p.unidad, exis: p.exis, oculta: p.oculta, costo: p.costo, precios: p.precios })),
+      portal: pres.map((p) => ({ id_presentacion: p.id_presentacion, descripcion: p.descripcion, factor: p.factor, costo: p.costo, precios: p.precios })),
+    });
+  }
+  return { productos: out };
+}
+
+// ── Entrada ─────────────────────────────────────────────────────────────────
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: getCorsHeaders(req) });
+  if (req.method !== "POST") return json(req, 405, { error: "método no permitido" });
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  let cuerpo: any;
+  try { cuerpo = await req.json(); } catch { return json(req, 400, { error: "cuerpo inválido" }); }
+
+  try {
+    // El cron: drena la cola. Sólo con el secreto de su circuito.
+    if (cuerpo?.accion === "drenar") {
+      if (!requireInvokeSecret(req, "sync")) return json(req, 401, { error: "sin credenciales" });
+      if (!(await erpConectado(admin))) return json(req, 200, { drenaje: false, motivo: "el ERP está cortado" });
+      const { data, error } = await admin.from("precio_cambios").select("product_id")
+        .eq("erp_aplica", true).is("erp_enviado_at", null).lt("erp_intentos", MAX_INTENTOS).order("id").limit(500);
+      if (error) throw new Error(`leer la cola: ${error.message}`);
+      const productos = [...new Set((data ?? []).map((r: any) => r.product_id as number))].slice(0, POR_PASADA);
+      if (!productos.length) return json(req, 200, { drenaje: true, procesados: 0 });
+      const cookie = await entrarAlSistema();
+      const inicio = Date.now();
+      const resultados = [];
+      for (const p of productos) {
+        if (Date.now() - inicio > 110_000) break;   // el techo de la función es 150 s
+        resultados.push(await empujarProducto(admin, cookie, p));
+      }
+      return json(req, 200, { drenaje: true, procesados: resultados.length, resultados });
+    }
+
+    // Sólo lectura: también con el secreto, para verificar sin una sesión.
+    const porSecreto = cuerpo?.accion === "comparar" && requireInvokeSecret(req, "sync");
+    const empleado = porSecreto ? null : await requireActiveEmployeeUser(req, admin);
+    if (porSecreto) return json(req, 200, await comparar(admin, cuerpo.product_ids));
+    if (!empleado) return json(req, 401, { error: "Sesión inválida o empleado inactivo" });
+    const permiso = await permisoDeModulo(admin, empleado.id, "productos_editar_precios", "can_view");
+    if (permiso.roto) return json(req, 503, { error: permiso.roto });
+    if (!permiso.puede) return json(req, 403, { error: "No tienes permiso para cambiar precios." });
+
+    const productId = Number(cuerpo?.product_id);
+
+    if (cuerpo?.accion === "ver") {
+      const [pres, reglas, pend] = await Promise.all([
+        presentacionesDe(admin, productId), reglasDe(admin, productId),
+        admin.from("precio_cambios").select("id_presentacion, lista, despues, erp_intentos, erp_error, created_at")
+          .eq("product_id", productId).eq("erp_aplica", true).is("erp_enviado_at", null).order("id"),
+      ]);
+      if (pend.error) throw new Error(`leer pendientes: ${pend.error.message}`);
+      return json(req, 200, {
+        producto: reglas.producto, presentaciones: pres.map(({ raw: _r, ...p }) => p),
+        regla: { producto: reglas.deProducto, laboratorio: reglas.deLaboratorio, efectiva: reglas.efectiva },
+        pendientes: pend.data, hallazgos: revisarPrecios(pres), erp_conectado: await erpConectado(admin),
+      });
+    }
+
+    if (cuerpo?.accion === "vista_previa" || cuerpo?.accion === "guardar") {
+      if (!Number.isInteger(productId)) throw new ErrorUsuario("Falta el producto.");
+      const cambios: Cambio[] = Array.isArray(cuerpo.cambios) ? cuerpo.cambios : [];
+      const [pres, reglas] = await Promise.all([presentacionesDe(admin, productId), reglasDe(admin, productId)]);
+      if (!pres.length) throw new ErrorUsuario("El producto no tiene presentaciones activas.");
+      const r = calcular(pres, reglas.efectiva, cambios);
+      if (cuerpo.accion === "vista_previa") return json(req, 200, r);
+      if (r.bloquea) return json(req, 422, { error: "Hay precios que dejan pérdida. Corrígelos antes de guardar.", ...r });
+      if (!r.diferencias.length) return json(req, 200, { ...r, guardado: false, mensaje: "No hay cambios." });
+      const conectado = await erpConectado(admin);
+      await registrar(admin, productId, r.diferencias, "manual", crypto.randomUUID(), empleado.id, conectado);
+      const erp = conectado ? await empujarProducto(admin, await entrarAlSistema(), productId) : null;
+      return json(req, 200, { ...r, guardado: true, erp });
+    }
+
+    if (cuerpo?.accion === "regla") {
+      const lab = cuerpo.laboratorio_id != null ? Number(cuerpo.laboratorio_id) : null;
+      const prod = cuerpo.product_id != null ? productId : null;
+      if ((lab == null) === (prod == null)) throw new ErrorUsuario("La regla es de un laboratorio o de un producto.");
+      const regla: Regla = Object.fromEntries(LISTAS_CON_REGLA.map((l) => {
+        const v = cuerpo.regla?.[l];
+        return [l, v === "" || v == null ? null : Number(v)];
+      }));
+      const errores = validarRegla(regla);
+      if (errores.length) throw new ErrorUsuario(errores.join(" "));
+
+      const productos = lab != null ? await productosDeLaboratorio(admin, lab) : [prod!];
+      // Cómo quedaría cada producto con la regla nueva puesta en su lugar.
+      const resultado = { cambian: 0, sin_cambio: 0, saltados: [] as { product_id: number; nombre: string; motivo: string }[], ejemplos: [] as unknown[] };
+      const aGuardar: { product_id: number; difs: any[] }[] = [];
+      for (const pid of productos) {
+        const [pres, reglas] = await Promise.all([presentacionesDe(admin, pid), reglasDe(admin, pid)]);
+        if (!pres.length) continue;
+        const efectiva = lab != null ? reglaEfectiva(reglas.deProducto, regla) : reglaEfectiva(regla, reglas.deLaboratorio);
+        const r = calcular(pres, efectiva, []);
+        if (r.bloquea) {
+          resultado.saltados.push({ product_id: pid, nombre: reglas.producto.nombre, motivo: r.hallazgos.find((h) => h.nivel === "bloquea")!.mensaje });
+          continue;
+        }
+        if (!r.diferencias.length) { resultado.sin_cambio += 1; continue; }
+        resultado.cambian += 1;
+        if (resultado.ejemplos.length < 5) resultado.ejemplos.push({ product_id: pid, nombre: reglas.producto.nombre, presentaciones: r.presentaciones });
+        aGuardar.push({ product_id: pid, difs: r.diferencias });
+      }
+      if (!cuerpo.aplicar) return json(req, 200, { ...resultado, productos: productos.length });
+
+      // Guardar la regla (todas vacías = se quita).
+      const vacia = LISTAS_CON_REGLA.every((l) => regla[l] == null);
+      const clave = lab != null ? { laboratorio_id: lab } : { product_id: prod };
+      const { error: eD } = await admin.from("precio_reglas").delete().match(clave);
+      if (eD) throw new Error(`quitar la regla anterior: ${eD.message}`);
+      if (!vacia) {
+        const { error: eR } = await admin.from("precio_reglas").insert({ ...clave, ...regla, actualizado_por: empleado.id });
+        if (eR) throw new Error(`guardar la regla: ${eR.message}`);
+      }
+      const conectado = await erpConectado(admin);
+      const lote = crypto.randomUUID();
+      for (const g of aGuardar)
+        await registrar(admin, g.product_id, g.difs, lab != null ? "regla_laboratorio" : "regla_producto", lote, empleado.id, conectado);
+      let enviados: unknown[] = [];
+      if (conectado && aGuardar.length) {
+        const cookie = await entrarAlSistema();
+        for (const g of aGuardar.slice(0, EN_EL_MOMENTO)) enviados.push(await empujarProducto(admin, cookie, g.product_id));
+      } else enviados = [];
+      return json(req, 200, {
+        ...resultado, productos: productos.length, guardado: true,
+        en_cola: conectado ? Math.max(0, aGuardar.length - EN_EL_MOMENTO) : 0, erp: enviados,
+      });
+    }
+
+    if (cuerpo?.accion === "comparar") return json(req, 200, await comparar(admin, cuerpo.product_ids));
+
+    return json(req, 400, { error: "acción desconocida" });
+  } catch (e) {
+    if (e instanceof ErrorUsuario) return json(req, e.status, { error: e.message });
+    console.error("precios-catalogo:", e);
+    return json(req, 500, { error: String((e as Error)?.message ?? e) });
+  }
+});

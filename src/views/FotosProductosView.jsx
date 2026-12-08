@@ -28,7 +28,8 @@ import SrsBuscadorWidget from '../components/srs/SrsBuscadorWidget';
 import { buscarEnSrsParaProducto } from '@nucleo/data/srs';
 import { resultadoDeSrs } from '@nucleo/utils/srs';
 import { SRS_AUTO_MIN, decidirSrs, principiosDeSrs } from '@nucleo/utils/enriquecerSrs';
-import { buscarParaCarga, fetchColaDeCarga, fetchNombresDePrincipios, fetchRecientesDeCarga, fetchResumenDeCarga, guardarCarga, tomarProducto } from '@nucleo/data/fotosProductos';
+import { anotarMedidaDeFoto, buscarParaCarga, fetchColaDeCarga, fetchNombresDePrincipios, fetchRecientesDeCarga, fetchResumenDeCarga, guardarCarga, tomarProducto } from '@nucleo/data/fotosProductos';
+import { medirHaloDeFoto } from '@plataforma/fotoDeProducto';
 import { UNIDADES, corregirConElNombre, escribirConcentracion, leerConcentracion, normalizarConcentracion, normalizarPrincipio } from '@nucleo/utils/concentracion';
 import LiquidSelect from '../components/common/LiquidSelect';
 import FotoMiniatura from '../components/common/FotoMiniatura';
@@ -465,6 +466,8 @@ function FichaDeCarga({ producto, puedeEditar, nombres, quedan, corrigiendo = fa
             }
             await guardarCarga(producto.id, { fotoUrl, principios: principiosValidos },
                 { producto: producto.nombre, ...(deSrs?.noregistro ? { registro_sanitario: deSrs.noregistro } : {}) });
+            // El orden de la revisión: más halo primero. No frena el guardado.
+            if (fotoUrl) medirHaloDeFoto(fotoNueva).then((h) => (h == null ? null : anotarMedidaDeFoto(producto.id, fotoUrl, h)));
             avisar('Guardado', producto.nombre, 'success');
             onGuardado();
         } catch (err) {

@@ -3,7 +3,7 @@
 // sólo se mide y se dibuja.
 
 import { esFondoBlanco, combinarConFondoBlanco } from '@nucleo/utils/fondoBlanco';
-import { limpiarBorde } from '@nucleo/utils/limpiarBorde';
+import { limpiarBorde, medirHalo } from '@nucleo/utils/limpiarBorde';
 
 function cargar(src) {
     return new Promise((resolve, reject) => {
@@ -267,4 +267,24 @@ export function precargarQuitarFondo() {
             .catch((err) => { precargado = null; console.warn('precargarQuitarFondo', err); });
     }
     return precargado;
+}
+
+/**
+ * Cuánto halo claro tiene una foto (0 a 1), medido a 600 px de lado mayor
+ * para que sea rápido. Ver `medirHalo`. Si no se puede leer, null.
+ */
+export async function medirHaloDeFoto(blob) {
+    try {
+        const url = URL.createObjectURL(blob);
+        const img = await cargar(url).finally(() => URL.revokeObjectURL(url));
+        const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        return medirHalo(ctx.getImageData(0, 0, c.width, c.height));
+    } catch {
+        return null;
+    }
 }

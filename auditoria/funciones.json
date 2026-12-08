@@ -4775,6 +4775,11 @@
    "por": "manual",
    "manual": true
   },
+  "medir_foto_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "merge_purchase_dte_documents": {
    "area": "compras",
    "por": "código"

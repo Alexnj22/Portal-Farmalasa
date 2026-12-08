@@ -1034,7 +1034,7 @@ export const AREAS = [
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
-                 'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision',
+                 'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision', 'producto_foto_medida',
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha',
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',

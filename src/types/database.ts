@@ -25822,6 +25822,46 @@ export type Database = {
           },
         ]
       }
+      producto_foto_medida: {
+        Row: {
+          created_at: string
+          foto_url: string
+          halo: number
+          product_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          foto_url: string
+          halo: number
+          product_id: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          foto_url?: string
+          halo?: number
+          product_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_foto_medida_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_foto_medida_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_insumo: {
         Row: {
           created_at: string
@@ -41628,6 +41668,10 @@ export type Database = {
       mayoristas_vigilar_plazos: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      medir_foto_producto: {
+        Args: { p_foto_url: string; p_halo: number; p_product_id: number }
+        Returns: undefined
       }
       merge_purchase_dte_documents: {
         Args: { p_source_id: number; p_target_id: number }

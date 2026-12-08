@@ -50,6 +50,8 @@ import {
     clasificarCompras, comprasOrdenadas, historialDePreciosSinRepetir,
 } from '@nucleo/utils/preciosDeProducto';
 import { subirFotoDeCatalogo } from '@plataforma/fotoConMiniatura';
+import { medirHaloDeFoto } from '@plataforma/fotoDeProducto';
+import { anotarMedidaDeFoto } from '@nucleo/data/fotosProductos';
 import { LoadingState } from '../../components/common/StateViews';
 import FotoMiniatura from '../../components/common/FotoMiniatura';
 
@@ -841,6 +843,7 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
         const publicUrl = await subirFotoDeCatalogo(`${product.id}.jpg`, blob);
         const cacheBust = `${publicUrl}?t=${Date.now()}`;
         conError(await updateProductFoto(product.id, cacheBust, { producto: product.nombre }));
+        medirHaloDeFoto(blob).then((h) => (h == null ? null : anotarMedidaDeFoto(product.id, cacheBust, h)));
         setLocalFoto(cacheBust);
         onPhotoUpdated(product.id, cacheBust);
         useToastStore.getState().showToast('Foto guardada', 'Imagen actualizada.', 'success');

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1638.0 — Revisión de fotos: primero las de más halo
+
+La revisión de Completados muestra primero las fotos con más halo: el filo blanco que se ve sobre negro y que no es parte del producto (una caja blanca no cuenta). Las que todavía tienen el fondo pegado van primero. La medida se toma sola al guardar una foto, desde Fotos de productos o desde la ficha del producto, y ya se midieron las 1,300 fotos actuales: 26 tienen halo marcado.
+
+Gemelo: fotos_productos — la revisión de Completados sólo existe en el portal
+Gemelo: productos — la foto del catálogo sólo se mide en el portal; la app no la sube
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1637.0 — Retoque de fotos: modelo completo, rectas, varita y pincel suave
 
 «Quitar fondo» usa el modelo completo (unos 170 MB la primera vez en cada computadora; después queda guardado). Si la foto está sobre blanco liso, se combina con el blanco pegado al borde, así una caja blanca no sale mordida: probado con 12 cajas blancas, el modelo solo las dejaba semitransparentes.

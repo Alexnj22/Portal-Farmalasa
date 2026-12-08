@@ -38,3 +38,25 @@ describe('limpiarBorde', () => {
         expect(alfa(2, 2)).toBe(0);
     });
 });
+
+describe('medirHalo', () => {
+    // Un cuadrado de 14×14 de `relleno` con un filo de 1 px de `filo`, en un lienzo de 20×20.
+    const figura = (relleno, filo) => {
+        const f = lienzo(20, 20);
+        for (let y = 3; y <= 16; y++) for (let x = 3; x <= 16; x++) {
+            f.pinta(x, y, x === 3 || x === 16 || y === 3 || y === 16 ? filo : relleno);
+        }
+        return f.img;
+    };
+    it('sin transparencia vale 1', async () => {
+        const { medirHalo } = await import('@nucleo/utils/limpiarBorde');
+        const lleno = lienzo(6, 6); for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) lleno.pinta(x, y, [255, 255, 255, 255]);
+        expect(medirHalo(lleno.img)).toBe(1);
+    });
+    it('filo blanco alrededor de algo con color: halo; caja blanca: no', async () => {
+        const { medirHalo } = await import('@nucleo/utils/limpiarBorde');
+        expect(medirHalo(figura([20, 120, 60, 255], [250, 250, 250, 255]))).toBeGreaterThan(0.9);
+        expect(medirHalo(figura([245, 245, 245, 255], [250, 250, 250, 255]))).toBe(0);
+        expect(medirHalo(figura([20, 120, 60, 255], [20, 120, 60, 255]))).toBe(0);
+    });
+});

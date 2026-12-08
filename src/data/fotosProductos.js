@@ -109,8 +109,8 @@ export async function fetchRecientesDeCarga({ limite = 60 } = {}) {
 }
 
 /**
- * Revisar lo completado (2026-12-07): los que falta confirmar, el último
- * guardado primero, ya con su ficha. Un producto vuelve a salir si alguien lo
+ * Revisar lo completado (2026-12-07): los que falta confirmar, primero los de
+ * más halo (2026-12-08) y después el último guardado, ya con su ficha. Un producto vuelve a salir si alguien lo
  * guarda de nuevo después de confirmarlo. `saltar` = los que se dejaron para
  * después en esta visita.
  */
@@ -122,7 +122,23 @@ export async function fetchColaDeRevision({ limite = 30, saltar = [] } = {}) {
     if (error) throw error;
     const r = /** @type {{ pendientes: number, confirmados: number, ids: number[] }} */ (data);
     const filas = r.ids?.length ? await fetchColaDeCarga({ ids: r.ids, limite: r.ids.length }) : [];
+    // El orden lo decide la base (más halo primero); la ficha llega en otro orden.
+    const orden = new Map((r.ids || []).map((id, i) => [Number(id), i]));
+    filas.sort((a, b) => (orden.get(Number(a.id)) ?? 0) - (orden.get(Number(b.id)) ?? 0));
     return { pendientes: r.pendientes ?? 0, confirmados: r.confirmados ?? 0, filas };
+}
+
+/**
+ * Anota cuánto halo claro tiene la foto recién guardada (0 a 1), para que la
+ * revisión muestre primero las peores. No lanza: si falla, la foto ya quedó
+ * guardada y sólo se pierde el orden.
+ */
+export async function anotarMedidaDeFoto(productId, fotoUrl, halo) {
+    if (!fotoUrl || !Number.isFinite(halo)) return;
+    const { error } = await supabase.rpc('medir_foto_producto', {
+        p_product_id: Number(productId), p_foto_url: fotoUrl, p_halo: Math.min(1, Math.max(0, halo)),
+    });
+    if (error) console.warn('anotarMedidaDeFoto', error);
 }
 
 /** «Se ve bien»: confirma el producto tal como quedó. */

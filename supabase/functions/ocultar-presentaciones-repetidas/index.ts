@@ -35,10 +35,10 @@ const num = (s: string) => {
 
 type Pres = Ficha["presentaciones"][number];
 
-// El tipo se compara por NOMBRE, no por id: el catálogo de tipos tiene «CAJA»
-// cuatro veces (9, 38, 194, 227) y «UNIDAD» otras cuatro, así que una caja
-// repetida suele venir con otro id de tipo y el mismo nombre.
+// El tipo se compara por el del catálogo del portal, no por id: el del sistema
+// de origen tiene «CAJA» cuatro veces y «CAJA X 30 TAB», «LATA X 850 G»…
 let tipos = new Map<string, string>();
+let canonicos = new Set<string>();
 const tipoDe = (idPp: string) => tipos.get(idPp) ?? `#${idPp}`;
 
 const clave = (p: Pres) => [
@@ -72,6 +72,7 @@ function planDe(f: Ficha): { ocultar: Plan[]; saltados: string[] } {
     const orden = [...g].sort((a, b) =>
       (tiene(b) ? 1 : 0) - (tiene(a) ? 1 : 0)
       || (/\.0+$/.test(a.bar.trim()) ? 1 : 0) - (/\.0+$/.test(b.bar.trim()) ? 1 : 0)
+      || (canonicos.has(b.id_pp) ? 1 : 0) - (canonicos.has(a.id_pp) ? 1 : 0)
       || Number(a.id_prp) - Number(b.id_prp));
     const queda = orden[0];
     for (const p of orden.slice(1)) ocultar.push({ id_prp: p.id_prp, queda: queda.id_prp, tipo: tipoDe(p.id_pp), des: p.des });
@@ -95,9 +96,14 @@ Deno.serve(async (req) => {
   if (errCon) return json(500, { error: `leer el interruptor: ${errCon.message}` });
   if (conectado === false) return json(409, { error: "el catálogo está desconectado del sistema" });
 
-  const { data: cat, error: errCat } = await admin.from("presentaciones").select("id, tipo");
+  // Desde 2026-12-08 el tipo es el del catálogo del portal (`presentacion_tipos`):
+  // «LATA X 850 G» y «LATA» son la misma Lata. De cada grupo se queda, a igual
+  // código, la que usa el id del tipo con que el portal escribe (`erp_id`).
+  const { data: cat, error: errCat } = await admin.from("presentacion_tipo_erp")
+    .select("erp_id, presentacion_tipos!inner(nombre, erp_id)");
   if (errCat) return json(500, { error: `leer los tipos: ${errCat.message}` });
-  tipos = new Map((cat ?? []).map((t: any) => [String(t.id), String(t.tipo ?? "").trim().toUpperCase().replace(/\s+/g, " ")]));
+  tipos = new Map((cat ?? []).map((t: any) => [String(t.erp_id), String(t.presentacion_tipos.nombre)]));
+  canonicos = new Set((cat ?? []).map((t: any) => String(t.presentacion_tipos.erp_id)));
 
   const inicio = Date.now();
   const cookie = await entrarAlSistema();

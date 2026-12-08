@@ -144,3 +144,14 @@ una sola (gana la última). Además, después de la limpieza la copia todavía
 muestra 84 productos con presentaciones repetidas que en vivo ya no lo están.
 La copia necesita la clave propia de cada presentación (`id_prp`) antes de
 construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
+
+## Paso 1 hecho (2026-12-08)
+
+- 22 tipos del portal; los 232 del sistema de origen mapeados.
+- Copia de las 4,411 fichas activas (`producto_presentaciones`, 6,426
+  presentaciones visibles). Con la copia buena aparecieron 93 productos más con
+  repetidas («LATA X 850 G» + «LATA»): 89 ocultas, 0 fallos. Para la jefa de
+  logística se suman 2404, 2406, 2994 y 2009 (códigos distintos).
+- Lo que mide la copia: **693 productos con dos o más viñetas de la misma
+  presentación; en 640 las viñetas no tienen código propio** (el cajero elige a
+  ojo). 240 presentaciones visibles sin código de barras.

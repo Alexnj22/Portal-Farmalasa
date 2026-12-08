@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1634.2 — Repetidas por el tipo del catálogo nuevo
+
+`ocultar-presentaciones-repetidas` compara por el tipo del catálogo del portal («LATA X 850 G» y «LATA» son la misma Lata) y, a igual código, deja la del id con que escribe el portal. 89 repetidas más ocultas, 0 fallos. Resultado del paso 1 en el plan.
+
 ## v2.1634.1 — Tipos de la base: catálogo de presentaciones
 
 `npm run tipos:base` después de `catalogo_de_tipos_y_copia_de_presentaciones` (salen además dos tablas temporales que ya no existen).

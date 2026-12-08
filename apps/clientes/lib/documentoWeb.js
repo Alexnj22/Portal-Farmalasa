@@ -216,8 +216,15 @@ function sinDesenfoque(raiz) {
 // pasa por debajo de las dos. Ahí se oculta: el fondo de la página
 // (public/index.html) ya trae las mismas manchas de la aurora. En la
 // computadora se queda como está.
+//
+// Sólo el FONDO: algo que se toca no es decoración (2026-12-08). La alerta de
+// la web (componentes/AlertaWeb) y la hoja de opciones también son capas fijas
+// que tapan la pantalla, y se ocultaban igual: en el iPhone ninguna
+// confirmación salía — «Pagar» en Mis créditos no hacía nada.
+const SE_TOCA = '[role="alertdialog"],[role="dialog"],[aria-modal],[role="button"],button,a[href],input,textarea';
 function fondoEnLaPagina(v) {
   if (!IPHONE_SAFARI) return;
+  if (v.matches(SE_TOCA) || v.querySelector(SE_TOCA)) return;
   const r = v.getBoundingClientRect();
   if (r.width < window.innerWidth * 0.9 || r.height < window.innerHeight * 0.8) return;
   guardarYPoner(v, { display: 'none' });

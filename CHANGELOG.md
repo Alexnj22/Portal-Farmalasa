@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.2 — Puntos Salud web: en el iPhone vuelven a salir las confirmaciones (pagar créditos)
+
+- **Síntoma**: en app.farmasalud.lat desde el iPhone, «Pagar» en Mis créditos
+  no hacía nada; el pago nunca llegaba al servidor.
+- **Causa**: `fondoEnLaPagina` (`apps/clientes/lib/documentoWeb.js`) oculta en
+  Safari del iPhone toda capa fija que tape la pantalla, pensada para la
+  aurora del fondo. También ocultaba la alerta de la web (`AlertaWeb`) y la
+  hoja de opciones: ninguna confirmación salía en el iPhone.
+- **Arreglo**: sólo se oculta lo que no se toca; una capa con diálogo, botón,
+  enlace o campo se queda. Verificado con WebKit emulando un iPhone 15 y
+  respuestas simuladas: la confirmación se ve y «Pagar» llega a
+  `pagar_creditos`; el fondo del Inicio se sigue ocultando igual.
+- Gemelo: app-clientes — sólo la web (documentoWeb no corre en la app nativa).
+
 ## v2.1644.1 — La app Android ya no se cierra al abrir un traslado
 
 - **Causa**: tocar un traslado (pedido o envío) abría la pantalla genérica

@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1632.2 — Presentaciones repetidas ocultas y plan de viñetas, lotes y precios
+
+Pedido del usuario: «si tiene el mismo tipo, precio, y todo, ocultalos».
+`ocultar-presentaciones-repetidas` (herramienta a mano, ADMIN_INVOKE_SECRET)
+relee cada producto en vivo y oculta —nunca borra— la presentación repetida:
+mismo tipo por nombre (el catálogo de tipos tiene CAJA ×4 y UNIDAD ×4), mismas
+unidades, costo, 7 precios y descripción. 337 ocultas, 0 fallos, firmadas en
+`audit_logs`; 28 con códigos de barra distintos quedan para revisión.
+Distinto Regular con el mismo costo = viñetas distintas: se quedan.
+
+Plan del modelo (catálogo de tipos del portal, viñetas, viñeta por lote,
+límites de precio, asistente para cambiar cómo se vende):
+`docs/PLAN-PRESENTACIONES-VINETAS-Y-PRECIOS-2026-12-07.md`. Hallazgo abierto:
+la copia del catálogo usa `producto + id de tipo` como clave y no distingue dos
+presentaciones del mismo tipo.
+
 ## v2.1632.1 — Fotos de productos: la vista oscura como la ve el cliente
 
 El panel «Fondo oscuro» ponía la foto sobre negro pelado. Como el catálogo

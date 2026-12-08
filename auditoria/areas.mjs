@@ -1037,7 +1037,7 @@ export const AREAS = [
                  'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision',
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha'],
-        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto'],
+        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',

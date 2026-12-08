@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.4 — Traslados: el envío de una compra que quedó sin número ya se puede comprobar
+
+- Salud 3 no podía recibir el ibuprofeno de la compra 6884 (reparto 58): el
+  traslado salió de Bodega pero el portal no identificó su número y quedó
+  «Por comprobar» sin ningún botón. `RepartosDeCompra.jsx` exigía
+  `erp_traslado_id` para mostrar «Comprobar», y justo sin número es el caso
+  que `comprobarReparto` resuelve solo (`trasladoDelEnvioCortado`). Ahora el
+  botón sale siempre que el envío esté por comprobar.
+- Gemelo: traslados — la app no muestra los envíos de compras.
+- Novedades: no — arreglo de un botón que faltaba.
+
 ## v2.1644.3 — Promoción Iren Forte 2x1: control con precio propio y aviso de oferta sin nombre de farmacia
 
 - **Promoción #45 «PROMOCION IREN FORTE 2X1 $25»** (8-dic → 15-ene, todas las

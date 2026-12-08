@@ -258,7 +258,9 @@ function Envio({ fila, puedeRecibir, puedeReintentar, onHecho, onAviso }) {
                         Reintentar
                     </Button>
                 )}
-                {fila.estado === 'sin_verificar' && puedeRecibir && fila.erp_traslado_id && (
+                {/* Sin número también: el servidor lo busca solo (`trasladoDelEnvioCortado`).
+                    Exigir el número dejaba la tarjeta sin ningún botón. */}
+                {fila.estado === 'sin_verificar' && puedeRecibir && (
                     <Button size="sm" variant="secondary" className="min-h-[var(--tap-min)]" loading={recibiendo} onClick={comprobar}>
                         Comprobar
                     </Button>

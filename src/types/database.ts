@@ -41423,6 +41423,7 @@ export type Database = {
       lote_normal: { Args: { p: string }; Returns: string }
       lotes_al_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       lotes_cierre_del_dia: { Args: { p_fecha?: string }; Returns: Json }
+      lotes_de_compras: { Args: { p_ids?: number[] }; Returns: number }
       lotes_de_renglon_de_traslado: {
         Args: { idx: number; meta: Json }
         Returns: Json

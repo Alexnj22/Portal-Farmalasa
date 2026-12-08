@@ -46,10 +46,19 @@ describe('lotes en pantalla', () => {
 
     it('viaja con la lista de lotes sólo si hay más de uno', () => {
         const d = decisionDeRenglon(aj, 1, r);
-        expect(d.lotes).toEqual([{ lote: 'A1', vence: '2027-05', unidades: 40 }, { lote: 'B2', vence: '2026-12', unidades: 20 }]);
+        expect(d.lotes).toEqual([{ lote: 'A1', vence: '2027-05', unidades: 40, venta: null }, { lote: 'B2', vence: '2026-12', unidades: 20, venta: null }]);
         expect(vencesDeDecision(d).sort()[0]).toBe('2026-12');
         expect('lotes' in decisionDeRenglon({ ...aj, otrosLotes: undefined }, 1, r)).toBe(false);
         expect('lotes' in decisionDeRenglon({ ...aj, erroneo: true }, 1, r)).toBe(false);
+    });
+
+    it('cada lote lleva su viñeta: vacía = la del renglón, y frena si no es precio', () => {
+        const conVineta = { ...aj, venta: '3.50', otrosLotes: [{ lote: 'B2', vence: '2026-12', unidades: '20', venta: '3.75' }] };
+        expect(decisionDeRenglon(conVineta, 1, r).lotes.map(l => l.venta)).toEqual([3.5, 3.75]);
+        expect(decisionDeRenglon({ ...conVineta, otrosLotes: [{ ...conVineta.otrosLotes[0], venta: '' }] }, 1, r).lotes.map(l => l.venta)).toEqual([3.5, null]);
+        expect(problemaDeLotes(r, { ...aj, otrosLotes: [{ lote: 'B2', vence: '2026-12', unidades: '20', venta: '.' }] })).toMatch(/viñeta del lote 2/);
+        const { linea } = lineaDelSobre(0, RENGLON, dec('A1', '2027-05'));
+        expect(partirEnLotes(0, RENGLON, dec('A1', '2027-05'), linea, [{ lote: 'A1', vence: '2027-05', unidades: 40 }, { lote: 'B2', vence: '2028-01', unidades: 20, venta: 'x' }]).problemas[0].texto).toMatch(/viñeta del lote 2/);
     });
 
     it('si el documento trae lote y vence, no se parte', () => {

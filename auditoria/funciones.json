@@ -7083,6 +7083,16 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lotes_de_compras": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "compra_registro_crea_lotes": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

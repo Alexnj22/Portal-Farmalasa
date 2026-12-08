@@ -248,7 +248,7 @@ export const unidadesQueLlegaron = (r, aj) => (aj.llegaron !== '' && aj.llegaron
 const mesValido = (v) => /^\d{4}-\d{2}$/.test(v ?? '');
 // Un erróneo o un servicio entra en un solo lote, aunque queden lotes escritos.
 export const hayVariosLotes = (aj) => !aj?.erroneo && !aj?.servicio && Array.isArray(aj?.otrosLotes) && aj.otrosLotes.length > 0;
-export const LOTE_VACIO = { lote: '', vence: '', unidades: '' };
+export const LOTE_VACIO = { lote: '', vence: '', unidades: '', venta: '' };
 // Sólo cuando el documento NO trae lote o vence (usuario, 2026-11-24): si el
 // proveedor los manda, la factura ya dice qué lote es y no se parte a mano.
 export const puedeLlevarVariosLotes = (r) => !(r?.lote && r?.vence) || (r?.lotes_factura?.length ?? 0) > 1;
@@ -280,9 +280,10 @@ export const cambiarOtroLote = (lotes, k, cambio) => lotes.map((l, j) => {
 /** Los lotes del renglón con sus unidades, o null si es uno solo. */
 export function lotesDelRenglon(r, aj) {
     if (!hayVariosLotes(aj) || !puedeLlevarVariosLotes(r)) return null;
-    const otros = aj.otrosLotes.map(l => ({ lote: l.lote ?? '', vence: l.vence ?? '', unidades: Number(l.unidades) || 0 }));
+    // Cada lote lleva su viñeta (2026-12-08): vacía = la del renglón.
+    const otros = aj.otrosLotes.map(l => ({ lote: l.lote ?? '', vence: l.vence ?? '', unidades: Number(l.unidades) || 0, venta: l.venta ?? '' }));
     const resto = unidadesQueEntran(r, aj) - otros.reduce((a, l) => a + l.unidades, 0);
-    return [{ lote: aj.lote ?? '', vence: aj.vence ?? '', unidades: resto }, ...otros];
+    return [{ lote: aj.lote ?? '', vence: aj.vence ?? '', unidades: resto, venta: aj.venta ?? '' }, ...otros];
 }
 
 /** Qué está mal en los lotes, o null. Las unidades de cada lote, enteras y > 0. */
@@ -291,6 +292,8 @@ export function problemaDeLotes(r, aj) {
     if (!lotes) return null;
     const malo = aj.otrosLotes.findIndex(l => !/^\d+$/.test(String(l.unidades ?? '')) || Number(l.unidades) <= 0);
     if (malo >= 0) return `Escribe cuántas unidades trae el lote ${malo + 2}.`;
+    const vinetaMala = aj.otrosLotes.findIndex(l => String(l.venta ?? '') !== '' && !(Number(l.venta) > 0));
+    if (vinetaMala >= 0) return `La viñeta del lote ${vinetaMala + 2} no es un precio.`;
     const total = unidadesQueEntran(r, aj);
     if (lotes[0].unidades <= 0) return `Los otros lotes suman ${total - lotes[0].unidades} y entran ${total}. Al primer lote no le queda nada.`;
     return null;
@@ -321,6 +324,7 @@ export const decisionDeRenglon = (aj, productId, r = null) => ({
     ...(r && lotesDelRenglon(r, aj) ? {
         lotes: lotesDelRenglon(r, aj).map(l => ({
             lote: l.lote || null, vence: mesValido(l.vence) ? l.vence : null, unidades: l.unidades,
+            venta: Number(l.venta) > 0 ? Number(l.venta) : null,
         })),
     } : {}),
 });

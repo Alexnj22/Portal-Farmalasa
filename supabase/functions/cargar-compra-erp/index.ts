@@ -3262,7 +3262,9 @@ Deno.serve(async (req: Request) => {
         // El sistema sólo recibe el lote de un regulado; el registro lo guarda siempre.
         lote_leido: dec.tipo === "producto" ? (String(dec.lote ?? "").trim() || null) : null,
         lotes: delRenglon.length > 1
-          ? delRenglon.map((l, j) => ({ lote: String(pideLotes[j]?.lote ?? "").trim() || null, vence: l.vence === "NULL" || !l.vence ? null : l.vence, unidades: Number(l.cant) * (Number(l.unidad) || 1) }))
+          ? delRenglon.map((l, j) => ({ lote: String(pideLotes[j]?.lote ?? "").trim() || null, vence: l.vence === "NULL" || !l.vence ? null : l.vence, unidades: Number(l.cant) * (Number(l.unidad) || 1),
+              // La viñeta impresa de este lote; sin escribir, la del renglón.
+              vineta: Number(pideLotes[j]?.venta) > 0 ? Number(pideLotes[j].venta) : (Number(l.venta) > 0 ? Number(l.venta) : null) }))
           : null,
       });
     }

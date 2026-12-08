@@ -46,7 +46,7 @@ describe('la pantalla arranca con los lotes de la factura', () => {
         expect(puedeLlevarVariosLotes(r)).toBe(true);
         expect(lotesDelRenglon(r, aj).map(l => l.unidades)).toEqual([24, 6]);
         expect(decisionDeRenglon(aj, 1, r).lotes).toEqual([
-            { lote: '2602054A', vence: '2029-08', unidades: 24 }, { lote: '2509184A', vence: '2029-03', unidades: 6 },
+            { lote: '2602054A', vence: '2029-08', unidades: 24, venta: null }, { lote: '2509184A', vence: '2029-03', unidades: 6, venta: null },
         ]);
     });
     it('si cambia el factor, los lotes de la factura se recalculan', () => {

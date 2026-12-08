@@ -167,6 +167,8 @@ function OtrosLotes({ r, aj, onChange, puedeEditar }) {
             <View style={{ flex: 1, gap: 4 }}><Rotulo>Vence</Rotulo><CampoVence editable={puedeEditar} valor={l.vence} onCambiar={(v) => poner(k, { vence: v })} /></View>
             <View style={{ flex: 0.8, gap: 4 }}><Rotulo>Unidades</Rotulo><Campo multiline={false} keyboardType="number-pad" editable={puedeEditar} value={l.unidades} onChangeText={(v) => poner(k, { unidades: v.replace(/[^\d]/g, '') })} /></View>
           </View>
+          {/* Cada lote trae su viñeta impresa (2026-12-08); vacía = la del renglón. */}
+          <View style={{ gap: 4 }}><Rotulo>{`Regular${Number(aj.venta) > 0 ? ` (vacío = $${Number(aj.venta).toFixed(2)})` : ' (vacío = la del renglón)'}`}</Rotulo><Campo multiline={false} keyboardType="decimal-pad" editable={puedeEditar} value={l.venta ?? ''} onChangeText={(v) => poner(k, { venta: v.replace(/[^\d.]/g, '') })} /></View>
           {loteEsCodigoDeBarras(l.lote) ? <Nota color={colorSistema.rojo}>Es el código de barras. Escribe el lote de la caja.</Nota> : null}
         </View>
       ))}

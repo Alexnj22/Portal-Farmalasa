@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1639.0 — Lotes: nacen con la compra y cada lote con su viñeta
+
+Paso 3 del plan de presentaciones, viñetas y precios.
+
+- Cargar compra: cuando un producto viene en varios lotes, cada lote lleva su viñeta (campo «Regular» en cada lote extra; vacío = la del renglón). Al sistema de origen va la del renglón; la de cada lote queda en el registro de compras (`lotes[].vineta`) y en `lotes`.
+- El lote nace al guardar la compra (disparador `compra_registro_crea_lotes` → `lotes_de_compras`), con su viñeta, costo, proveedor y compra. Nunca frena la carga.
+- Producto que entra sin lote: lote interno del portal, uno por entrada (`E<registro>`); al sistema de origen sigue como GENERICO.
+- `lotes_al_dia` usa la misma función. Primera pasada: 83 lotes internos y 310 lotes de compras que todavía no estaban en la existencia.
+
+Novedades: no — el gate no lo pide (0 de 4)
+Gemelo: cargar_compra — en apps/mobile/componentes/compras/RenglonDeCarga.js
+
 ## v2.1638.0 — Revisión de fotos: primero las de más halo
 
 La revisión de Completados muestra primero las fotos con más halo: el filo blanco que se ve sobre negro y que no es parte del producto (una caja blanca no cuenta). Las que todavía tienen el fondo pegado van primero. La medida se toma sola al guardar una foto, desde Fotos de productos o desde la ficha del producto, y ya se midieron las 1,300 fotos actuales: 26 tienen halo marcado.

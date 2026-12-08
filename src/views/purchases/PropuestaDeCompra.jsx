@@ -1004,6 +1004,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                     )}
                                     {uso === 'venta' && !aj.servicio && !aj.erroneo && (
                                         <LotesDelRenglon r={r} aj={aj} puedeEditar={puedeEditar}
+                                            vinetaDelRenglon={vinetaActual(r, aj, sim, vinetasDe(r, i))}
                                             onCambiar={l => ajustar(i, 'otrosLotes', l.length ? l : undefined)} />
                                     )}
                                     {uso === 'venta' && conProducto && !aj.erroneo && !aj.servicio && aj.vencidos && (

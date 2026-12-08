@@ -93,7 +93,7 @@ export function BuscadorProducto({ onElegir, onCancelar }) {
  * los campos Lote/Vence de arriba y se queda con el resto de las unidades: el
  * total siempre cuadra con la factura.
  */
-export function LotesDelRenglon({ r, aj, puedeEditar, onCambiar }) {
+export function LotesDelRenglon({ r, aj, puedeEditar, onCambiar, vinetaDelRenglon = null }) {
     const lotes = lotesDelRenglon(r, aj);
     if (!lotes) return null;
     const problema = problemaDeLotes(r, aj);
@@ -105,13 +105,18 @@ export function LotesDelRenglon({ r, aj, puedeEditar, onCambiar }) {
                 Lote 1{aj.lote ? ` (${aj.lote})` : ''}: <b>{Math.max(lotes[0].unidades, 0)}</b> unidades, el resto de las {total}.
             </p>
             {aj.otrosLotes.map((l, k) => (
-                <div key={k} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-2 items-end">
+                <div key={k} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_auto] gap-2 items-end">
                     <PortalInput compact labelDenso label={`Lote ${k + 2}`} readOnly={!puedeEditar} value={l.lote}
                         hasError={loteEsCodigoDeBarras(l.lote)} errorMessage="Es el código de barras"
                         onChange={e => poner(k, { lote: e.target.value })} />
                     <CampoMesAnio compact label="Vence" value={l.vence} onChange={v => poner(k, { vence: v })} />
                     <PortalInput compact labelDenso label="Unidades" inputMode="numeric" readOnly={!puedeEditar} value={l.unidades}
                         onChange={e => poner(k, { unidades: e.target.value.replace(/[^\d]/g, '') })} />
+                    {/* Cada lote trae su viñeta impresa; vacía = la del renglón. */}
+                    <PortalInput compact labelDenso label="Regular" inputMode="decimal" prefix="$" readOnly={!puedeEditar}
+                        placeholder={Number(aj.venta) > 0 ? Number(aj.venta).toFixed(2) : vinetaDelRenglon != null ? Number(vinetaDelRenglon).toFixed(2) : 'igual'}
+                        value={l.venta ?? ''}
+                        onChange={e => poner(k, { venta: e.target.value.replace(/[^\d.]/g, '') })} />
                     {puedeEditar && (
                         <Button size="xs" variant="ghost" icon={X} aria-label={`Quitar el lote ${k + 2}`}
                             onClick={() => onCambiar(aj.otrosLotes.filter((_, j) => j !== k))} />

@@ -1030,7 +1030,10 @@ export function pistasDeDiferencia(x: {
  * `linea` es la del renglón entero (`lineaDelSobre` con el primer lote): sus
  * problemas ya están contados, así que acá sólo se suman los de los demás.
  */
-export type LotePedido = { lote?: string | null; vence?: string | null; unidades?: number | string | null };
+// `venta`: la viñeta impresa de ESE lote (2026-12-08). Vacía = la del renglón.
+// Al sistema de origen va la del renglón en todas las líneas: la viñeta por lote
+// vive en el registro de compras y en `lotes` del portal.
+export type LotePedido = { lote?: string | null; vence?: string | null; unidades?: number | string | null; venta?: number | string | null };
 
 export function partirEnLotes(
   i: number, r: RenglonDoc, d: Extract<Decision, { tipo: "producto" }>, linea: LineaSobre, lotes: LotePedido[],
@@ -1043,6 +1046,8 @@ export function partirEnLotes(
   const us = lotes.map((l) => Number(l?.unidades));
   const malo = us.findIndex((u) => !Number.isInteger(u) || u <= 0);
   if (malo >= 0) return { lineas: null, problemas: [{ renglon: i, texto: `«${nombre}»: el lote ${malo + 1} tiene que llevar un número entero de unidades.` }] };
+  const vinetaMala = lotes.findIndex((l) => l?.venta != null && l.venta !== "" && !(Number(l.venta) > 0 && Number(l.venta) < 100000));
+  if (vinetaMala >= 0) return { lineas: null, problemas: [{ renglon: i, texto: `«${nombre}»: la viñeta del lote ${vinetaMala + 1} no es un precio.` }] };
   const suma = us.reduce((a, u) => a + u, 0);
   if (Math.abs(suma - entran) > 1e-6) {
     return { lineas: null, problemas: [{ renglon: i, texto: `«${nombre}»: los lotes suman ${suma} unidades y entran ${entran}. Tienen que cuadrar.` }] };

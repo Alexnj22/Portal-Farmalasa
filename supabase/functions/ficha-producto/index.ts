@@ -33,6 +33,7 @@ import {
   agregarPresentacion, codigoSeguro, crearProductoCompleto, editarFicha, ErrorCreadoSinVerificar,
   ocultarPresentacion, opcionesDeFicha, type ProductoNuevo, textoSeguro,
 } from "../_shared/erp-ficha.ts";
+import { guardarCopiaDeFicha } from "../_shared/ficha-copia.ts";
 import { calcularPrecios, LISTAS, LISTAS_CON_REGLA, type Precios, type Regla, reglaDesdeErp } from "../_shared/precios.ts";
 
 type Admin = ClienteAdmin;
@@ -133,22 +134,21 @@ async function duplicados(admin: Admin, productId: number | null, nombre: string
 }
 
 /** El espejo del portal después de que el ERP aceptó (o, en la 3.0, solo). */
-async function alEspejo(admin: Admin, f: ReturnType<typeof deFicha>) {
+async function alEspejo(admin: Admin, crudo: Ficha) {
+  const f = deFicha(crudo);
   const { error } = await admin.from("products").update({
     nombre: f.nombre, codigo_barras: f.barcode || null, laboratorio_id: Number(f.laboratorio.value) || null,
     es_antibiotico: f.antibiotico, regulado: f.regulado, perecedero: f.perecedero,
   }).eq("id", f.id);
   if (error) throw new Error(`actualizar el producto: ${error.message}`);
-  await guardarExtra(admin, f);
+  await guardarExtra(admin, crudo);
 }
 
-async function guardarExtra(admin: Admin, f: ReturnType<typeof deFicha>) {
-  const { error } = await admin.from("producto_ficha").upsert({
-    product_id: f.id, marca: f.marca || null, composicion: f.composicion || null, exento: f.exento,
-    venta_decimal: f.decimal, proveedor_erp: f.proveedor.value || null, proveedor_nombre: f.proveedor.label || null,
-    categoria_erp: f.categoria_erp.value || null, leido_el: new Date().toISOString(),
-  });
-  if (error) console.error("ficha-producto: producto_ficha", error.message);
+/** La copia de la ficha (datos de más y cada presentación con su clave). Que
+ *  falle no frena lo que el usuario pidió: queda en el log. */
+async function guardarExtra(admin: Admin, f: Ficha) {
+  try { await guardarCopiaDeFicha(admin, f); }
+  catch (e) { console.error("ficha-producto: copia", (e as Error).message); }
 }
 
 async function codigosDe(admin: Admin, productId: number) {
@@ -212,8 +212,9 @@ Deno.serve(async (req) => {
     if (accion === "ver") {
       conId();
       if (!conectado) throw new ErrorUsuario("Con el sistema desconectado, los datos se leen del catálogo.", 409);
-      const f = deFicha(await leerFichaDe(await sistema(), productId));
-      await guardarExtra(admin, f);
+      const crudo = await leerFichaDe(await sistema(), productId);
+      await guardarExtra(admin, crudo);
+      const f = deFicha(crudo);
       return json(req, 200, { ficha: f, codigos: await codigosDe(admin, productId), erp_conectado: conectado });
     }
 
@@ -251,7 +252,7 @@ Deno.serve(async (req) => {
         return f;
       });
       const f = deFicha(despues);
-      await alEspejo(admin, f);
+      await alEspejo(admin, despues);
       return json(req, 200, { ficha: f, cambio: JSON.stringify(deFicha(antes)) !== JSON.stringify(f) });
     }
 
@@ -273,12 +274,15 @@ Deno.serve(async (req) => {
       });
       const precios = preciosNuevos(regular, reglaDeFicha(ficha));
       const f2 = await fijarPreciosDeProducto(c, productId, [{ idPp: Number(p.id_presentacion), precios }]);
-      return json(req, 200, { ficha: deFicha(f2 ?? await leerFichaDe(c, productId)) });
+      const fin = f2 ?? await leerFichaDe(c, productId);
+      await guardarExtra(admin, fin);
+      return json(req, 200, { ficha: deFicha(fin) });
     }
 
     if (accion === "presentacion_ocultar") {
       conId();
       const f = await ocultarPresentacion(await sistema(), productId, String(cuerpo?.id_prp ?? ""), cuerpo?.ocultar !== false);
+      await guardarExtra(admin, f);
       return json(req, 200, { ficha: deFicha(f) });
     }
 
@@ -358,8 +362,7 @@ Deno.serve(async (req) => {
         await marcar("creado", { erp_product_id: id });
         const { error: eP } = await admin.rpc("upsert_products_minimal", { p_rows: [{ id, nombre: ficha.nombre }] });
         if (eP) throw eP;
-        const f = deFicha(ficha);
-        await alEspejo(admin, f);
+        await alEspejo(admin, ficha);
         if (cuerpo?.datos?.categoria) {
           const { error: eC } = await admin.from("products").update({ tipo_medicamento: String(cuerpo.datos.categoria) }).eq("id", id);
           if (eC) console.error("ficha-producto: categoría", eC.message);
@@ -370,7 +373,7 @@ Deno.serve(async (req) => {
           const { error: eX } = await admin.from("producto_codigos").insert({ product_id: id, codigo: cod, creado_por: empleado.id });
           if (eX) console.error("ficha-producto: código extra", eX.message);
         }
-        return json(req, 200, { creado: true, ficha: f });
+        return json(req, 200, { creado: true, ficha: deFicha(ficha) });
       } catch (e) {
         if (e instanceof ErrorCreadoSinVerificar) {
           await marcar("sin_verificar", { erp_product_id: e.id || null, error: e.message });

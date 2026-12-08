@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1634.0 — Catálogo de tipos de presentación y copia de cada presentación
+
+Paso 1 de `docs/PLAN-PRESENTACIONES-VINETAS-Y-PRECIOS-2026-12-07.md`.
+
+- `presentacion_tipos`: 22 tipos del portal (Caja, Unidad, Frasco, Blíster…)
+  en lugar de los 232 del sistema de origen; `presentacion_tipo_erp` dice a qué
+  tipo va cada uno y qué traía de más el nombre («X 30 TAB»). Cada tipo escribe
+  en el sistema de origen con un solo id, el más usado.
+- `producto_presentaciones`: cada presentación con SU clave (`id_prp`), su
+  código de barras, sus 7 precios y si está oculta. `product_precios` usa
+  «producto + id de tipo» y no distingue dos viñetas de la misma caja.
+  `guardar_copia_presentaciones` escribe sólo lo que cambió y nunca borra.
+- `leer-fichas-productos` (herramienta / cron, ADMIN_INVOKE_SECRET) lee fichas
+  de a una y guarda la copia; `ficha-producto` la guarda cada vez que lee o
+  escribe. Lógica común en `_shared/ficha-copia.ts`.
+- Carga inicial con un cron temporal (`leer-fichas-carga-inicial`, cada 2 min,
+  200 fichas) que se quita al terminar.
+
 ## v2.1633.1 — Plan: lotes, kardex y precio por viñeta
 
 Rehecho el modelo de `docs/PLAN-PRESENTACIONES-VINETAS-Y-PRECIOS-2026-12-07.md`

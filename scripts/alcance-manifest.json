@@ -460,6 +460,9 @@
     },
     "ocultar-presentaciones-repetidas": {
       "guarda": "cron"
+    },
+    "leer-fichas-productos": {
+      "guarda": "cron"
     }
   },
   "rpc": {

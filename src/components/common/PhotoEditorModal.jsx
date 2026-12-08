@@ -169,6 +169,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
 
     // Background removal state
     const [bgRemoving, setBgRemoving] = useState(false);
+    const [descarga, setDescarga]     = useState(null);     // 0..1 mientras baja el modelo, o null
     const [bgRemoved, setBgRemoved]   = useState(false);
     const [bgError, setBgError]       = useState(null);     // texto del motivo, o null
     // Calidad de la imagen ORIGINAL: el recorte no le agrega píxeles.
@@ -328,7 +329,8 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
         setBgRemoving(true);
         setBgError(null);
         try {
-            const resultBlob = await quitarFondo(src);
+            setDescarga(null);
+            const resultBlob = await quitarFondo(src, { alProgreso: (p) => setDescarga(p < 0.999 ? p : null) });
             const newUrl = URL.createObjectURL(resultBlob);
             setImageSrc(prev => { if (prev !== originalUrl.current) URL.revokeObjectURL(prev); return newUrl; });
             setBgRemoved(true);
@@ -344,6 +346,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                 : 'No se pudo quitar el fondo en este navegador. Prueba «Encuadrar» o usa una foto con fondo blanco.');
         } finally {
             setBgRemoving(false);
+            setDescarga(null);
         }
     };
 
@@ -1125,11 +1128,20 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                                 <Notice key={p.clave} variant={p.bloquea ? 'danger' : 'warning'} compact>{p.texto}</Notice>
                             ))}
 
-                            {bgRemoving && (
-                                <p className="text-caption text-content-3 text-center -mt-1">
-                                    Quitando el fondo… la primera vez en esta computadora tarda más.
+                            {bgRemoving && (descarga != null ? (
+                                <div className="space-y-1 -mt-1" role="status">
+                                    <div className="h-1.5 rounded-full bg-surface-card-hover overflow-hidden">
+                                        <div className="h-full bg-brand transition-[width] duration-[var(--dur-base)]" style={{ width: `${Math.round(descarga * 100)}%` }} />
+                                    </div>
+                                    <p className="text-caption text-content-3 text-center">
+                                        Preparando la herramienta: {Math.round(descarga * 100)}%. Sólo la primera vez en esta computadora.
+                                    </p>
+                                </div>
+                            ) : (
+                                <p className="text-caption text-content-3 text-center -mt-1" role="status">
+                                    Quitando el fondo…
                                 </p>
-                            )}
+                            ))}
                         </>
                     )}
                 </div>

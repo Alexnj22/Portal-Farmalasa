@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1642.3 — Quitar fondo: modelo más liviano y avance de la descarga
+
+Con el modelo completo (176 MB) la primera vez en una computadora el editor quedaba en «Procesando…» varios minutos sin avisar nada, y a veces se cortaba a los 180 s. Ahora usa `isnet_fp16` (88 MB, mismo recorte en las pruebas con Fixim), muestra una barra con el porcentaje de la descarga y el tope de 90 s cuenta desde el último avance, así una conexión lenta no corta una descarga que sigue.
+
+Gemelo: fotos_productos — el editor de fotos sólo existe en el portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1642.2 — Precios: con dos presentaciones del mismo tamaño no se retiene
 
 - El precio sigue al lote, corrección (el usuario lo señaló con la leche NAN 1): cuando el producto tiene otra presentación visible del mismo tamaño, el precio viejo vive en ésa (así se manejan hoy dos viñetas: una presentación por precio). Ahí la carga ya no retiene el precio, y el aviso no dice «sube solo».

@@ -198,9 +198,10 @@ export async function encuadrarProducto(src, { margen = 0.08, ladoMaximo = 1600,
 
 // ── Quitar el fondo con el modelo (@imgly), en un worker ─────────────────────
 // Ver `fondoWorker.js`: en la página la CSP del portal lo bloquea, a propósito.
-// El modelo COMPLETO (isnet) desde el 2026-12-08, en CPU: con WebGPU se colgó
-// sin error. Tope de 180 s — la primera vez incluye bajar ~170 MB.
-const TOPE_MS = 180_000;
+// El modelo `isnet_fp16` (ver `fondoWorker.js`), en CPU. Tope de 90 s SIN
+// NOTICIAS: cada aviso de avance de la descarga vuelve a contar, así una
+// conexión lenta no corta una descarga que sigue avanzando.
+const TOPE_MS = 90_000;
 let trabajador = null;
 let siguiente = 0;
 const pendientes = new Map();
@@ -211,6 +212,12 @@ function elTrabajador() {
         trabajador.onmessage = ({ data }) => {
             const p = pendientes.get(data.id);
             if (!p) return;
+            if (data.progreso != null) {
+                clearTimeout(p.reloj);
+                p.reloj = setTimeout(p.vencer, TOPE_MS);
+                p.alProgreso?.(data.progreso);
+                return;
+            }
             pendientes.delete(data.id);
             clearTimeout(p.reloj);
             if (data.ok) p.resolve(data.blob ?? null); else p.reject(new Error(data.error || 'fallo'));
@@ -226,17 +233,21 @@ function elTrabajador() {
     return trabajador;
 }
 
-function pedir(mensaje) {
+function pedir(mensaje, alProgreso = null) {
     const id = ++siguiente;
     return new Promise((resolve, reject) => {
-        const reloj = setTimeout(() => { pendientes.delete(id); reject(new Error('tardo')); }, TOPE_MS);
-        pendientes.set(id, { resolve, reject, reloj });
+        const vencer = () => { pendientes.delete(id); reject(new Error('tardo')); };
+        const reloj = setTimeout(vencer, TOPE_MS);
+        pendientes.set(id, { resolve, reject, reloj, vencer, alProgreso });
         elTrabajador().postMessage({ id, ...mensaje });
     });
 }
 
-/** `src` (URL o blob:) → Blob PNG sin fondo. */
-export async function quitarFondo(src) {
+/**
+ * `src` (URL o blob:) → Blob PNG sin fondo. `alProgreso(0..1)` recibe el
+ * avance de la descarga del modelo (sólo la primera vez en la computadora).
+ */
+export async function quitarFondo(src, { alProgreso = null } = {}) {
     // Por un lienzo y no por `fetch(src)`: la CSP del portal no deja leer
     // `blob:` con fetch (connect-src), y no hace falta abrirla para esto.
     const img = await cargar(src);
@@ -244,7 +255,7 @@ export async function quitarFondo(src) {
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('lienzo'))), 'image/png'));
-    const recorte = await pedir({ tipo: 'quitar', blob });
+    const recorte = await pedir({ tipo: 'quitar', blob }, alProgreso);
     // Foto sobre fondo liso (blanco, gris, negro): se combina con lo de ese
     // color pegado al borde, para que una caja no salga mordida ni
     // semitransparente (ver `fondoBlanco.js`).

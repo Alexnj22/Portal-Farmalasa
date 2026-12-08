@@ -8,13 +8,28 @@
 // en la página, falla en los dos.
 import { preload, removeBackground } from '@imgly/background-removal';
 
-// Modelo COMPLETO (`isnet`, ~170 MB la primera vez; después queda en caché).
-// Lo pidió el usuario el 2026-12-08: el chico (`isnet_quint8`) dejaba bordes
-// blandos y halos. Sigue en CPU: con WebGPU se colgó sin error.
-const CONFIG = { model: 'isnet', device: 'cpu', output: { format: 'image/png', quality: 1 } };
+// Modelo `isnet_fp16` (88 MB la primera vez; después queda en caché). El
+// completo (`isnet`, 176 MB) se probó el 2026-12-08 y la primera descarga tardó
+// minutos sin avisar nada: el editor parecía colgado. fp16 recorta igual con la
+// mitad del peso. Sigue en CPU: con WebGPU se colgó sin error.
+//
+// Avisa el avance de la descarga: `{ id, progreso: 0..1 }`.
+let actual = null;
+const partes = new Map();
+const CONFIG = {
+    model: 'isnet_fp16', device: 'cpu', output: { format: 'image/png', quality: 1 },
+    progress: (clave, hecho, total) => {
+        if (actual == null || !String(clave).startsWith('fetch:') || !total) return;
+        partes.set(clave, [hecho, total]);
+        let h = 0, t = 0;
+        for (const [a, b] of partes.values()) { h += a; t += b; }
+        self.postMessage({ id: actual, progreso: t ? h / t : 0 });
+    },
+};
 
 self.onmessage = async ({ data }) => {
     const { id, tipo, blob } = data;
+    actual = id;
     try {
         if (tipo === 'precargar') { await preload(CONFIG); self.postMessage({ id, ok: true }); return; }
         const out = await removeBackground(blob, CONFIG);

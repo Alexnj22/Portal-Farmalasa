@@ -1041,7 +1041,7 @@ export const AREAS = [
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha',
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
-                 'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas'],
+                 'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
@@ -1065,7 +1065,7 @@ export const AREAS = [
             'src/views/ConteoInventarioView.jsx', 'src/views/inventario/',
             'src/views/VentasPperdidasView.jsx',
             'src/components/inventario/',
-            'src/data/inventory.js', 'src/data/inventarioTab.js', 'src/data/inventoryMovements.js',
+            'src/data/inventory.js', 'src/data/inventarioTab.js', 'src/data/vencimientos.js', 'src/data/inventoryMovements.js',
             // La subida de la evidencia fotográfica: la usan el descargue por daño,
             // la devolución de un pedido y el envío por avería. Va acá porque el
             // depósito es `inventario-evidencia` y de acá salieron sus reglas.

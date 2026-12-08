@@ -89,7 +89,8 @@ export async function lotesDePreventa(branchId, ids) {
     const { data, error } = await supabase.rpc('preventa_lotes', { p_branch: Number(branchId), p_ids: unicos });
     if (error) throw error;
     const filas = /** @type {Array<{ producto_id: number, lotes?: any[] }>} */ (data ?? []);
-    return new Map(filas.map((p) => [Number(p.producto_id), p.lotes ?? []]));
+    // Un lote bloqueado (retiro o vencido) no se ofrece: la caja tampoco lo usa.
+    return new Map(filas.map((p) => [Number(p.producto_id), (p.lotes ?? []).filter((l) => !l.bloqueado)]));
 }
 
 /**

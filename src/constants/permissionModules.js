@@ -353,7 +353,13 @@ const GRUPOS_CRUDOS = [
             // mismo que heredan de haber sido pestañas de `productos`, que
             // tampoco lo declara.
             { key: 'gestion_stock', label: 'Gestión de existencias', desc: 'Qué se está vendiendo sin parámetros de reposición y qué existencia lleva medio año sin moverse, con la sugerencia de qué hacer con cada caso', icono: 'Activity', hasApprove: false },
-            { key: 'inventario', label: 'Inventario', desc: 'Existencia por sucursal en tiempo real con desglose de lotes, vencimientos y productos ya vencidos', icono: 'Boxes', hasApprove: false },
+            { key: 'inventario', label: 'Inventario', desc: 'Existencia por sucursal en tiempo real con desglose de lotes, vencimientos y productos ya vencidos', icono: 'Boxes', hasApprove: false, sub: [
+                // Paso 7 de lotes (2026-12-08): qué lote mandar a Bodega o
+                // devolver al proveedor, y bloquear un lote (sale de la
+                // preventa y de la caja).
+                { key: 'inventario_tab_vencimientos', label: 'Vencimientos', tipo: 'tab' },
+                { key: 'inventario_bloquear_lote',    label: 'Bloquear lotes', tipo: 'cap' },
+            ]},
             { key: 'minmax', label: 'Mín/Máx', desc: 'Análisis de mínimo y máximo por sucursal, clasificación ABC, variabilidad de demanda y ajuste manual de parámetros. Aprobar = publicar cambios y resolver solicitudes de ajuste', icono: 'BarChart2', hasApprove: true, hasScope: true, sub: [
                 { key: 'minmax_tab_sucursal',    label: 'Sucursal',    tipo: 'tab' },
                 { key: 'minmax_tab_agotados',    label: 'Agotados',    tipo: 'tab' },

@@ -7153,6 +7153,16 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lote_bloquear": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "vencimientos_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

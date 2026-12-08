@@ -308,7 +308,16 @@ export async function buscarPreventaEnLaCaja(
 /** Centavos: el precio que se manda es el mismo que vio quien vende. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export async function enviarPreventaALaCaja(http: Http, venta: Venta, opc: { idFactura?: string | null } = {}): Promise<ResultadoCaja> {
+/** El nombre de un lote como lo guarda el portal (`public.lote_normal`). */
+export const loteNormal = (s: string | null | undefined) => {
+  const t = String(s ?? "").trim().toUpperCase();
+  return t === "" || t === "GENERICO" ? "INICIAL" : t;
+};
+
+export async function enviarPreventaALaCaja(
+  http: Http, venta: Venta,
+  opc: { idFactura?: string | null; bloqueados?: Map<number, Set<string>> } = {},
+): Promise<ResultadoCaja> {
   const avisos: string[] = [];
   const fecha = await fechaDeLaCaja(http);
 
@@ -362,6 +371,17 @@ export async function enviarPreventaALaCaja(http: Http, venta: Venta, opc: { idF
     let partes: { id: string; cantidad: number }[] = [{ id: "0", cantidad: r.cantidad }];
     let sueltas: { id: string; cantidad: number }[] = [];
     if (fila.regulado) {
+      // Un lote bloqueado (retiro o vencido, paso 7 de lotes) no sale: se
+      // saca de la lista antes de repartir.
+      const bloq = opc.bloqueados?.get(Number(r.producto_id));
+      if (bloq?.size) {
+        const antes = fila.lotes.length;
+        fila.lotes = fila.lotes.filter((l) => !bloq.has(loteNormal(l.nombre)));
+        if (fila.lotes.length < antes) {
+          const quedan = fila.lotes.reduce((t, l) => t + l.stock, 0);
+          if (quedan + 1e-9 < necesarias) throw new Error(`«${r.nombre}»: hay lotes bloqueados y lo que queda (${quedan}) no completa ${necesarias}.`);
+        }
+      }
       const orden = ponerPrimeroElLote(fila.lotes, r.lote);
       if (!orden.hallado) avisos.push(`«${r.nombre}»: el lote ${r.lote?.nombre} ya no está en caja; sale en el orden de caja.`);
       const rep = repartirCajaEnUnidades(orden.lotes, r.cantidad, unidades);

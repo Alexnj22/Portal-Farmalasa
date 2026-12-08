@@ -41,6 +41,26 @@ const MENSAJES: Record<string, string> = {
   FORBIDDEN: "No puedes enviar preventas de esa sucursal.",
 };
 
+/**
+ * Los lotes bloqueados (retiro o vencido) de los productos de la venta: la
+ * caja no los usa. Si no se puede leer, no se manda — un lote retirado no
+ * puede salir por un error de lectura.
+ */
+// deno-lint-ignore no-explicit-any
+async function lotesBloqueados(admin: any, venta: { renglones: { producto_id: number }[] }) {
+  const ids = [...new Set(venta.renglones.map((r) => Number(r.producto_id)).filter(Boolean))];
+  const mapa = new Map<number, Set<string>>();
+  if (!ids.length) return mapa;
+  const { data, error } = await admin.from("lotes").select("product_id, lote").in("product_id", ids).not("bloqueado_at", "is", null);
+  if (error) throw new Error(`No se pudieron revisar los lotes bloqueados: ${error.message}`);
+  for (const l of data ?? []) {
+    const s = mapa.get(Number(l.product_id)) ?? new Set<string>();
+    s.add(String(l.lote));
+    mapa.set(Number(l.product_id), s);
+  }
+  return mapa;
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -103,7 +123,7 @@ Deno.serve(async (req) => {
     try {
       const { username, password } = getCortesCreds();
       const http = await sesionDeCaja(username, password, Number(datos.erp_sucursal));
-      resultado = await enviarPreventaALaCaja(http, venta);
+      resultado = await enviarPreventaALaCaja(http, venta, { bloqueados: await lotesBloqueados(admin, venta) });
     } catch (e) {
       const m = (e as Error).message;
       console.error("[preventa-caja] envío:", m);
@@ -343,7 +363,7 @@ async function directa(
       }
     }
     try {
-      resultado = await enviarPreventaALaCaja(http, venta, { idFactura: datos.externo_id ?? null });
+      resultado = await enviarPreventaALaCaja(http, venta, { idFactura: datos.externo_id ?? null, bloqueados: await lotesBloqueados(admin, venta) });
     } catch (e) {
       await deshacer();
       throw e;

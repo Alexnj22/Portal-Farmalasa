@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.0 — Inventario: vencimientos por lote y bloqueo de lotes
+
+- Paso 7 del plan de lotes: pestaña **Inventario → Vencimientos**. Por lote y sucursal dice qué hacer según la política de devolución del proveedor (`get_product_vencimiento_policy`): mandar a Bodega antes del límite de envío, devolver al proveedor (Bodega), fuera de plazo, vencido, no devolutivo o por vencer (`src/utils/vencimientos.js`, con prueba). Base: `vencimientos_json` (lote impreso = existencia de la copia; lote en GENERICO = reparto por sucursal, marcado «aprox.»).
+- **Bloquear un lote** (`lote_bloquear`, historial en `lote_bloqueos`, permiso `inventario_bloquear_lote` para Gerencia, Administración, Compras y Logística y Supervisión de Ventas): el lote deja de ofrecerse en la preventa (`preventa_lotes` devuelve `bloqueado`) y la caja no lo usa (`preventa-caja` lo saca de la lista antes de repartir; si no puede leer los bloqueos, no manda la venta).
+
+Novedades: no — el usuario la quiere revisar antes de anunciarla
+Gemelo: conteo_inventario — la app del personal todavía no tiene la pestaña Vencimientos; va en el siguiente paso
+Gemelo: inventario — la app del personal todavía no tiene la pestaña Vencimientos; va en el siguiente paso
+
 ## v2.1643.3 — Lotes: traslados por lote y existencia por sucursal
 
 - Paso 4 del plan de lotes: cada traslado queda anotado por lote (`lote_traslados`, cron `lotes-traslados` cada 30 min). Lo que viaja sin lote recibe el que vence primero en el origen (decisión del usuario); la recepción sigue por cantidades. El reparto del GENERICO pasa a ser por sucursal (`lote_existencias_calculadas`). Sólo base; `src/types/database.ts` regenerado.

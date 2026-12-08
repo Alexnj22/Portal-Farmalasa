@@ -20325,6 +20325,56 @@ export type Database = {
         }
         Relationships: []
       }
+      lote_bloqueos: {
+        Row: {
+          accion: string
+          created_at: string
+          empleado_id: string
+          id: number
+          lote_id: number
+          motivo: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          created_at?: string
+          empleado_id: string
+          id?: never
+          lote_id: number
+          motivo?: string | null
+        }
+        Update: {
+          accion?: string
+          created_at?: string
+          empleado_id?: string
+          id?: never
+          lote_id?: number
+          motivo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_bloqueos_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_bloqueos_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_bloqueos_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lote_existencias: {
         Row: {
           created_at: string
@@ -20501,6 +20551,9 @@ export type Database = {
       }
       lotes: {
         Row: {
+          bloqueado_at: string | null
+          bloqueado_por: string | null
+          bloqueo_motivo: string | null
           compra_registro_id: number | null
           costo_confirmado: boolean
           costo_unidad: number | null
@@ -20525,6 +20578,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bloqueado_at?: string | null
+          bloqueado_por?: string | null
+          bloqueo_motivo?: string | null
           compra_registro_id?: number | null
           costo_confirmado?: boolean
           costo_unidad?: number | null
@@ -20548,6 +20604,9 @@ export type Database = {
           vineta_unidades?: number | null
         }
         Update: {
+          bloqueado_at?: string | null
+          bloqueado_por?: string | null
+          bloqueo_motivo?: string | null
           compra_registro_id?: number | null
           costo_confirmado?: boolean
           costo_unidad?: number | null
@@ -20571,6 +20630,20 @@ export type Database = {
           vineta_unidades?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "lotes_bloqueado_por_fkey"
+            columns: ["bloqueado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lotes_bloqueado_por_fkey"
+            columns: ["bloqueado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "lotes_compra_registro_id_fkey"
             columns: ["compra_registro_id"]
@@ -41682,6 +41755,10 @@ export type Database = {
         Args: { p_ip: string; p_tope_red?: boolean }
         Returns: number
       }
+      lote_bloquear: {
+        Args: { p_bloquear: boolean; p_lote_id: number; p_motivo?: string }
+        Returns: Json
+      }
       lote_normal: { Args: { p: string }; Returns: string }
       lotes_al_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       lotes_cierre_del_dia: { Args: { p_fecha?: string }; Returns: Json }
@@ -44951,6 +45028,10 @@ export type Database = {
       vencer_impresiones_atrasadas: {
         Args: { p_branch_id?: number }
         Returns: number
+      }
+      vencimientos_json: {
+        Args: { p_erp_sucursal?: number; p_meses?: number }
+        Returns: Json
       }
       venta_fiscal: {
         Args: { p_estado: string; p_recibido_mh: string }

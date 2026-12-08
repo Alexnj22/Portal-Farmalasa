@@ -21,13 +21,12 @@ import { confirmarRevision, fetchColaDeCarga, fetchColaDeRevision, fetchMismoPri
 // Pedido del usuario: en «Completados», pasar uno por uno y decir «este está
 // bien» o abrirlo para corregir, y saber cuáles quedaron confirmados.
 //
-// La foto del catálogo es JPG (sin transparencia): se guarda SOBRE BLANCO, y
-// la app de clientes la pinta siempre dentro de una tarjeta blanca
-// (`apps/clientes/componentes/FotoProducto.js`), también en modo oscuro. La
-// primera versión la ponía sobre negro pelado y el blanco del JPG se leía como
-// un defecto: el usuario mandó a corregir una foto que estaba bien
-// (2026-12-07). Ahora se muestra como la ve el cliente; lo que delata un
-// problema es un recuadro gris o crema DENTRO del blanco.
+// La foto del catálogo se guarda con transparencia (v2.1633.0). Una versión
+// intermedia imitaba la tarjeta blanca de la app de clientes en el panel
+// oscuro, y ese blanco se leía como un fondo pegado: el usuario corrigió una
+// foto que ya estaba bien (2026-12-08). Ahora el panel oscuro es negro pelado:
+// una foto transparente se ve limpia, y un JPG con el fondo pegado se delata
+// como un recuadro blanco.
 //
 // La foto y el principio activo sirven para buscar alternativas, confirmar en
 // sala que el producto es el correcto, y para las apps (sobre todo la de
@@ -274,7 +273,7 @@ const TarjetaDeRevision = React.forwardRef(function TarjetaDeRevision(
     );
 });
 
-// ── La foto sobre blanco y como la ve el cliente en modo oscuro ──────────────
+// ── La foto sobre blanco y sobre negro ────────────────────────────────────────
 // Los fondos son FIJOS a propósito (excepción en design-gate): lo que se
 // revisa es cómo queda la foto donde se usa, no sobre el tema de quien mira.
 export function FotoEnDosFondos({ src, nombre, compacta = false }) {
@@ -299,22 +298,18 @@ export function FotoEnDosFondos({ src, nombre, compacta = false }) {
                 </figure>
                 <figure className="space-y-1 min-w-0">
                     <div className={`bg-black ${alto} rounded-[var(--card-radius)] border border-divider flex items-center justify-center p-3 overflow-hidden`}>
-                        <div className="bg-white h-full w-full rounded-2xl flex items-center justify-center p-2.5 overflow-hidden">
-                            {foto(`${nombre} en la app de clientes con modo oscuro`)}
-                        </div>
+                        {foto(`${nombre} sobre negro`)}
                     </div>
-                    <figcaption className="text-micro text-content-3">En la app, modo oscuro</figcaption>
+                    <figcaption className="text-micro text-content-3">Sobre negro</figcaption>
                 </figure>
             </div>
             {!compacta && (
                 <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-micro text-content-3">Miniatura de listas y de la app:</span>
                     <span className="bg-black rounded-lg p-1.5">
-                        <span className="block bg-white rounded-md p-1">
-                            <FotoMiniatura src={src} lado={44} alt="" className="object-contain" />
-                        </span>
+                        <FotoMiniatura src={src} lado={44} alt="" className="object-contain" />
                     </span>
-                    <span className="text-micro text-content-3">Si se nota un recuadro gris dentro del blanco, corrígela.</span>
+                    <span className="text-micro text-content-3">Si se ve un recuadro blanco sobre el negro, corrígela.</span>
                 </div>
             )}
         </div>

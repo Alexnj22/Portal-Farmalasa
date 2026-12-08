@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1634.3 — Revisión de fotos: el panel oscuro muestra la foto sobre negro
+
+En Fotos de productos → Completados, el segundo panel ya no imita la tarjeta blanca de la app de clientes: pinta la foto directo sobre negro, igual que la miniatura. Una foto transparente se ve limpia y un fondo pegado se nota como un recuadro blanco. Antes el blanco de la tarjeta parecía fondo pegado y llevaba a corregir fotos que estaban bien.
+
+Gemelo: fotos_productos — la revisión de Completados sólo existe en el portal
+Novedades: no — el usuario pidió que esta función no vaya a novedades
+
 ## v2.1634.2 — Repetidas por el tipo del catálogo nuevo
 
 `ocultar-presentaciones-repetidas` compara por el tipo del catálogo del portal («LATA X 850 G» y «LATA» son la misma Lata) y, a igual código, deja la del id con que escribe el portal. 89 repetidas más ocultas, 0 fallos. Resultado del paso 1 en el plan.

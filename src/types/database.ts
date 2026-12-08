@@ -20412,6 +20412,8 @@ export type Database = {
           costo_confirmado: boolean
           costo_unidad: number | null
           created_at: string
+          en_generico: boolean
+          existencia_calculada: number | null
           id: number
           lote: string
           origen: string
@@ -20419,6 +20421,7 @@ export type Database = {
           product_id: number
           proveedor_nit: string | null
           proveedor_nombre: string | null
+          unidades_entrada: number | null
           updated_at: string
           vence: string | null
           vineta: number | null
@@ -20432,6 +20435,8 @@ export type Database = {
           costo_confirmado?: boolean
           costo_unidad?: number | null
           created_at?: string
+          en_generico?: boolean
+          existencia_calculada?: number | null
           id?: never
           lote: string
           origen: string
@@ -20439,6 +20444,7 @@ export type Database = {
           product_id: number
           proveedor_nit?: string | null
           proveedor_nombre?: string | null
+          unidades_entrada?: number | null
           updated_at?: string
           vence?: string | null
           vineta?: number | null
@@ -20451,6 +20457,8 @@ export type Database = {
           costo_confirmado?: boolean
           costo_unidad?: number | null
           created_at?: string
+          en_generico?: boolean
+          existencia_calculada?: number | null
           id?: never
           lote?: string
           origen?: string
@@ -20458,6 +20466,7 @@ export type Database = {
           product_id?: number
           proveedor_nit?: string | null
           proveedor_nombre?: string | null
+          unidades_entrada?: number | null
           updated_at?: string
           vence?: string | null
           vineta?: number | null
@@ -29038,6 +29047,153 @@ export type Database = {
           una_vez?: boolean
         }
         Relationships: []
+      }
+      puntos_receta_medica: {
+        Row: {
+          branch_id: number | null
+          creado_por: string | null
+          created_at: string
+          customer_id: number
+          foto_url: string
+          id: number
+          invoice_id: number
+          lote_id: number
+          puntos: number
+          recetario_id: number
+          revertida_el: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id?: number | null
+          creado_por?: string | null
+          created_at?: string
+          customer_id: number
+          foto_url: string
+          id?: number
+          invoice_id: number
+          lote_id: number
+          puntos: number
+          recetario_id: number
+          revertida_el?: string | null
+        }
+        Update: {
+          branch_id?: number | null
+          creado_por?: string | null
+          created_at?: string
+          customer_id?: number
+          foto_url?: string
+          id?: number
+          invoice_id?: number
+          lote_id?: number
+          puntos?: number
+          recetario_id?: number
+          revertida_el?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "puntos_receta_medica_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "sales_invoice_nulls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "ventas_sin_producto"
+            referencedColumns: ["invoice_id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: true
+            referencedRelation: "puntos_lote"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "puntos_receta_medica_recetario_id_fkey"
+            columns: ["recetario_id"]
+            isOneToOne: false
+            referencedRelation: "puntos_recetario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      puntos_recetario: {
+        Row: {
+          activo: boolean
+          created_at: string
+          id: number
+          medico_id: number | null
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          id?: number
+          medico_id?: number | null
+          nombre: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          id?: number
+          medico_id?: number | null
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "puntos_recetario_medico_id_fkey"
+            columns: ["medico_id"]
+            isOneToOne: false
+            referencedRelation: "medicos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       puntos_salida: {
         Row: {
@@ -41428,6 +41584,10 @@ export type Database = {
         Args: { idx: number; meta: Json }
         Returns: Json
       }
+      lotes_repartir_generico: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       mapfre_cotizar: {
         Args: { p_branch_id: number; p_invoice_id: number }
         Returns: Json
@@ -42908,6 +43068,20 @@ export type Database = {
         Returns: Json
       }
       puntos_raspable_usado: { Args: { p_mes: string }; Returns: number }
+      puntos_receta_asignar: {
+        Args: {
+          p_foto_url: string
+          p_invoice_id: number
+          p_recetario_id: number
+        }
+        Returns: Json
+      }
+      puntos_receta_buscar: { Args: { p_numero: string }; Returns: Json }
+      puntos_receta_lista: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: Json
+      }
+      puntos_receta_revertir: { Args: { p_invoice_id: number }; Returns: Json }
       puntos_registrar_canje: {
         Args: { p_invoice_id: number; p_simular?: boolean }
         Returns: Json

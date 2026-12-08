@@ -7093,6 +7093,11 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lotes_repartir_generico": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

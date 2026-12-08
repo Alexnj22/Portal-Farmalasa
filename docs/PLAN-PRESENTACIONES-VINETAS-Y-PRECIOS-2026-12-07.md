@@ -178,3 +178,19 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
   fuente de la existencia sin lote; se corrige en el paso 3 (recepción por lote).
 - Medido en la primera carga: 1,983 lotes con viñeta confirmada por la compra;
   **562 productos tienen hoy en existencia lotes con viñetas distintas**.
+
+## Paso 3 (en curso, 2026-12-08)
+
+- Cargar compra: viñeta por lote al partir un renglón (vacía = la del renglón);
+  el lote nace al guardar la compra (`compra_registro_crea_lotes`); entrada sin
+  lote = lote interno `E<registro>`, sólo en el portal.
+- Reparto del GENERICO (`lotes_repartir_generico`, dentro de `lotes_al_dia`):
+  el ERP sólo da el total; se reparte por cadena entre las entradas que lo
+  forman (lotes internos y lotes impresos que el ERP recibió como GENERICO).
+  Sale primero lo que vence antes y, a igual vencimiento, lo que entró primero;
+  un vencimiento distinto separa como un lote. Lo que sobra queda en INICIAL.
+  Es un cálculo (`existencia_calculada`), no un conteo. Primera pasada: 250
+  productos, 287 entradas, 11,549 de 13,122 unidades repartidas; 1,573 siguen
+  en INICIAL.
+- Falta: aviso de viñetas que conviven al cargar; conteo cíclico que asigna el
+  lote real a GENERICO (sólo productos con lote y vence).

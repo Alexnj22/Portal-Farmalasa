@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1639.2 — Lotes: reparto del GENERICO entre las entradas
+
+`lotes_repartir_generico` reparte el total de GENERICO de la cadena entre las entradas que lo forman: sale primero lo que vence antes y, a igual vencimiento, lo que entró primero; lo que sobra queda en el lote INICIAL. Nuevas columnas `lotes.unidades_entrada`, `en_generico` y `existencia_calculada`. Corre dentro de `lotes_al_dia`. Primera pasada: 250 productos, 11,549 de 13,122 unidades repartidas. Solo servidor.
+
+Novedades: no — solo servidor
+Gemelo: productos — solo servidor, sin pantalla
+
 ## v2.1639.1 — Retoque de fotos: dos dedos mueven y el borde limpio queda suave
 
 En «Retocar», dos dedos en el panel táctil vuelven a mover la foto; el zoom es pellizcar (o ⌘ + rueda), continuo y hacia el punto del mouse. Antes toda rueda hacía zoom por niveles y el pellizco saltaba de 1× a 4× y de vuelta. «Limpiar borde» además suaviza el contorno y le quita el color del fondo viejo: antes quedaba en escalones al hacer zoom.

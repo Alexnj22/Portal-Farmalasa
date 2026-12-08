@@ -15,7 +15,7 @@
 // Ojo: la pestaña «Avisos» de la app son las NOTIFICACIONES; esto es otra cosa
 // (en el portal, `/mis-avisos`).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
 import { Stack } from 'expo-router';
@@ -24,7 +24,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   TIPO_DE_CONSTANCIA, aplicarFiltroDeLeidos, comunicadosDeLaPersona, comunicadosDeLaPestana,
-  destinoDelComunicado, filtrosDeLeidos, hayLeidosViejos, loLeyoAntesDeEditarse, yaLoLeyo,
+  destinoDelComunicado, filtrosDeLeidos, hayLeidosViejos, imagenDelComunicado, loLeyoAntesDeEditarse, yaLoLeyo,
 } from '@nucleo/utils/misComunicados';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -90,6 +90,10 @@ function Tarjeta({ a, userId, onLeer }) {
             <Text style={{ color: leido ? colorSistema.texto2 : colorSistema.texto, fontSize: 18, fontWeight: '700' }}>{a.title}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 15, lineHeight: 21 }}>{a.message}</Text>
           </View>
+          {imagenDelComunicado(a) ? (
+            <Image source={{ uri: imagenDelComunicado(a) }} resizeMode="contain" accessibilityIgnoresInvertColors
+              style={{ width: '100%', height: 180, borderRadius: 12 }} />
+          ) : null}
           <DetalleDeSolicitud meta={a.metadata} />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 12, flex: 1 }}>

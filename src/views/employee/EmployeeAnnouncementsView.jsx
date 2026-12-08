@@ -11,7 +11,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import { smartFilter } from '@nucleo/utils/searchUtils';
-import { comunicadosDeLaPersona, comunicadosDeLaPestana, filtrosDeLeidos, aplicarFiltroDeLeidos, hayLeidosViejos, yaLoLeyo, loLeyoAntesDeEditarse, TIPO_DE_CONSTANCIA } from '@nucleo/utils/misComunicados';
+import { comunicadosDeLaPersona, comunicadosDeLaPestana, filtrosDeLeidos, aplicarFiltroDeLeidos, hayLeidosViejos, yaLoLeyo, loLeyoAntesDeEditarse, TIPO_DE_CONSTANCIA, imagenDelComunicado } from '@nucleo/utils/misComunicados';
 import { clickable } from '@nucleo/utils/clickable';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { EmptyState } from '../../components/common/StateViews';
@@ -74,6 +74,9 @@ const AnnouncementCard = memo(({ ann, userId, onRead }) => {
                     {ann.message}
                 </p>
             </div>
+            {imagenDelComunicado(ann) && (
+                <img src={imagenDelComunicado(ann)} alt={ann.title} loading="lazy" className="w-full max-h-64 object-contain rounded-2xl" />
+            )}
 
             {/* Detalle del metadata según tipo de solicitud */}
             {meta?.requestType && (
@@ -450,6 +453,9 @@ const UnreadStack = memo(({ list, onRead }) => {
                                     {current.message}
                                 </p>
                             </div>
+                            {imagenDelComunicado(current) && (
+                                <img src={imagenDelComunicado(current)} alt={current.title} className="w-full max-h-72 object-contain rounded-2xl" />
+                            )}
 
                             {/* Metadata solicitud */}
                             {meta?.requestType && (

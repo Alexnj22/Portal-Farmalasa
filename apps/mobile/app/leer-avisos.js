@@ -11,13 +11,13 @@
 //
 // Lo abre `useAvisosAlEntrar` (app/(tabs)/_layout.js) una vez por sesión.
 import { useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Image, ScrollView, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { comunicadosDeLaPersona, destinoDelComunicado, yaLoLeyo } from '@nucleo/utils/misComunicados';
+import { comunicadosDeLaPersona, destinoDelComunicado, imagenDelComunicado, yaLoLeyo } from '@nucleo/utils/misComunicados';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import Vidrio from '../componentes/Vidrio';
 import Boton from '../componentes/Boton';
@@ -83,6 +83,10 @@ export default function LeerAvisos() {
                 <Etiqueta texto={destinoDelComunicado(a)} color={MARCA.violeta} />
               </View>
               <Text style={{ color: colorSistema.texto, fontSize: 21, fontWeight: '700' }}>{a.title}</Text>
+              {imagenDelComunicado(a) ? (
+                <Image source={{ uri: imagenDelComunicado(a) }} resizeMode="contain" accessibilityIgnoresInvertColors
+                  style={{ width: '100%', height: 220, borderRadius: 14 }} />
+              ) : null}
               <Text style={{ color: colorSistema.texto, fontSize: 17, lineHeight: 24 }}>{a.message}</Text>
               {fecha ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{fecha}</Text> : null}
             </View>

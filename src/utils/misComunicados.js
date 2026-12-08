@@ -87,3 +87,13 @@ export const destinoDelComunicado = (a) => ({ GLOBAL: 'Global', BRANCH: 'Sucursa
 
 /** Las constancias, por su código. */
 export const TIPO_DE_CONSTANCIA = { LABORAL: 'Constancia Laboral', SALARIO: 'Constancia de Salario', BANCARIA: 'Constancia Bancaria' };
+
+/**
+ * La foto del aviso (2026-12-08, usuario: «agrega la foto del producto para
+ * verlo»): `metadata.imagen`, una dirección https de un bucket PÚBLICO
+ * (product-photos/photos) — no se firma. Cualquier otra cosa no se pinta.
+ */
+export const imagenDelComunicado = (a) => {
+    const url = a?.metadata?.imagen;
+    return typeof url === 'string' && url.startsWith('https://') ? url : null;
+};

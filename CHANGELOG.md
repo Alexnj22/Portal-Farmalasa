@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.5 — Avisos: con la foto del producto
+
+Un aviso puede llevar una foto (`metadata.imagen`, dirección https de un bucket
+público; helper `imagenDelComunicado` en `misComunicados.js`). Se ve en Mis
+avisos del portal (tarjeta y mazo) y en la app del personal (al entrar y en
+Comunicados). Primer uso: el aviso urgente de Iren Forte 2x1, con la foto del
+producto.
+
+Gemelo: notificaciones — el portal no tiene pantalla de avisos al entrar; la foto va en Mis avisos (EmployeeAnnouncementsView).
+
 ## v2.1644.4 — Traslados: el envío de una compra que quedó sin número ya se puede comprobar
 
 - Salud 3 no podía recibir el ibuprofeno de la compra 6884 (reparto 58): el

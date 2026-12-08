@@ -37,7 +37,59 @@ export function limpiarBorde(imagen, { pasadas = 2 } = {}) {
         for (const i of borrar) data[i + 3] = 0;
         quitados += borrar.length;
     }
-    return quitados;
+    return quitados + suavizarBorde(imagen);
+}
+
+/**
+ * Deja el contorno suave en vez de en escalones (2026-12-08: pelado a secas,
+ * el borde quedaba pixeleado al hacer zoom). Dos cosas sobre la franja de 1 px
+ * que toca lo transparente: el alfa pasa a ser el promedio de su vecindad de
+ * 3×3 (sólo baja, nunca sube) y el color se toma de los vecinos de ADENTRO,
+ * para que el semitransparente no conserve el blanco del fondo viejo.
+ * Devuelve cuántos píxeles cambió.
+ */
+export function suavizarBorde({ data, width: w, height: h }) {
+    const n = w * h;
+    const franja = new Uint8Array(n);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const p = y * w + x;
+            if (data[p * 4 + 3] === 0) continue;
+            if (x === 0 || y === 0 || x === w - 1 || y === h - 1
+                || data[(p - 1) * 4 + 3] === 0 || data[(p + 1) * 4 + 3] === 0
+                || data[(p - w) * 4 + 3] === 0 || data[(p + w) * 4 + 3] === 0) franja[p] = 1;
+        }
+    }
+    const cambios = [];
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const p = y * w + x;
+            if (!franja[p]) continue;
+            let sa = 0, c = 0, sr = 0, sg = 0, sb = 0, ci = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                const yy = y + dy;
+                if (yy < 0 || yy >= h) { c += 3; continue; }   // fuera = transparente
+                for (let dx = -1; dx <= 1; dx++) {
+                    const xx = x + dx;
+                    c++;
+                    if (xx < 0 || xx >= w) continue;
+                    const q = yy * w + xx, j = q * 4;
+                    sa += data[j + 3];
+                    if (!franja[q] && data[j + 3] === 255) { sr += data[j]; sg += data[j + 1]; sb += data[j + 2]; ci++; }
+                }
+            }
+            const i = p * 4;
+            const alfa = Math.min(data[i + 3], Math.round(sa / c));
+            cambios.push([i, alfa, ci ? [sr / ci, sg / ci, sb / ci] : null]);
+        }
+    }
+    let n2 = 0;
+    for (const [i, alfa, color] of cambios) {
+        if (alfa !== data[i + 3] || color) n2++;
+        data[i + 3] = alfa;
+        if (color) { data[i] = color[0]; data[i + 1] = color[1]; data[i + 2] = color[2]; }
+    }
+    return n2;
 }
 
 /**

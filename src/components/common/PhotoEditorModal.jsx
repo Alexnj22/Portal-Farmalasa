@@ -112,7 +112,10 @@ const CHECKER = {
     backgroundSize: '18px 18px',
 };
 
-const ZOOM_LEVELS = [1, 1.5, 2, 3, 4];
+const ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6];
+const ZOOM_MIN = ZOOM_LEVELS[0];
+const ZOOM_MAX = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+const zoomAcotado = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
 // Fondo de la vista previa (2026-12-08). Sobre cuadros un halo blanco casi no
 // se nota; sobre negro salta a la vista, y la app de clientes tiene modo
@@ -555,12 +558,13 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
     // ── Brush zoom ─────────────────────────────────────────────────────────────
     // `ancla`: el punto bajo el mouse (fracción del lienzo) queda bajo el mouse
     // después de acercar con la rueda.
+    // Los botones saltan al nivel siguiente; el pellizco es continuo.
     const cambiarZoom = useCallback((dir, ancla = null) => {
         setBrushZoom((z) => {
-            const i = ZOOM_LEVELS.indexOf(z);
-            const j = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, i + dir));
-            if (j !== i) anclaRef.current = ancla;
-            return ZOOM_LEVELS[j];
+            const sig = dir > 0 ? ZOOM_LEVELS.find((l) => l > z + 0.01) : [...ZOOM_LEVELS].reverse().find((l) => l < z - 0.01);
+            const n = sig ?? z;
+            if (n !== z) anclaRef.current = ancla;
+            return n;
         });
         setCursorPos(null);
     }, []);
@@ -580,24 +584,51 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
         cont.scrollTop  += (rect.top + a.fy * rect.height) - (cr.top + a.my);
     }, [brushZoom]);
 
-    // Rueda = zoom (sin pasiva, para que no desplace la página).
+    // Dos dedos en el panel táctil = mover (el desplazamiento normal del área).
+    // Pellizcar llega como rueda con Ctrl, y ⌘/Ctrl + rueda también: eso es
+    // zoom, continuo y hacia el punto bajo el mouse. Antes toda rueda hacía zoom
+    // por niveles, y el pellizco saltaba de 1× a 4× y de vuelta (2026-12-08).
     useEffect(() => {
         const cont = brushAreaRef.current;
         if (!brushMode || !cont) return undefined;
         const alGirar = (e) => {
+            if (!e.ctrlKey && !e.metaKey) return;
             e.preventDefault();
             const canvas = brushCanvasRef.current;
             if (!canvas) return;
             const rect = canvas.getBoundingClientRect();
             const cr = cont.getBoundingClientRect();
-            cambiarZoom(e.deltaY < 0 ? 1 : -1, {
+            const ancla = {
                 fx: (e.clientX - rect.left) / rect.width, fy: (e.clientY - rect.top) / rect.height,
                 mx: e.clientX - cr.left, my: e.clientY - cr.top,
+            };
+            const factor = Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.01);
+            setBrushZoom((z) => {
+                const n = zoomAcotado(z * factor);
+                if (n !== z) anclaRef.current = ancla;
+                return n;
             });
+            setCursorPos(null);
+        };
+        // Safari no manda la rueda con Ctrl al pellizcar: manda gestos.
+        let base = 1;
+        const gInicio = (e) => { e.preventDefault(); base = 1; };
+        const gCambio = (e) => {
+            e.preventDefault();
+            const f = e.scale / base;
+            base = e.scale;
+            setBrushZoom((z) => zoomAcotado(z * f));
+            setCursorPos(null);
         };
         cont.addEventListener('wheel', alGirar, { passive: false });
-        return () => cont.removeEventListener('wheel', alGirar);
-    }, [brushMode, cambiarZoom]);
+        cont.addEventListener('gesturestart', gInicio);
+        cont.addEventListener('gesturechange', gCambio);
+        return () => {
+            cont.removeEventListener('wheel', alGirar);
+            cont.removeEventListener('gesturestart', gInicio);
+            cont.removeEventListener('gesturechange', gCambio);
+        };
+    }, [brushMode]);
 
     // Atajos del retoque: ⌘Z / Ctrl+Z deshace, [ y ] cambian el tamaño,
     // Espacio sostenido + arrastrar mueve, Retroceso quita el último punto.
@@ -931,11 +962,11 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                                 {/* Zoom */}
                                 <div className="ml-auto flex items-center gap-1">
                                     <span className="text-caption font-bold text-content-3 shrink-0 mr-1">Zoom</span>
-                                    <Button variant="secondary" size="xs" icon={Minus} disabled={brushZoom === ZOOM_LEVELS[0]} iconOnly onClick={handleZoomOut} />
+                                    <Button variant="secondary" size="xs" icon={Minus} disabled={brushZoom <= ZOOM_MIN + 0.01} iconOnly onClick={handleZoomOut} />
                                     <span className="text-label font-black text-content-2 w-8 text-center tabular-nums">
-                                        {brushZoom}×
+                                        {Number(brushZoom.toFixed(1))}×
                                     </span>
-                                    <Button variant="secondary" size="xs" icon={Plus} disabled={brushZoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} iconOnly onClick={handleZoomIn} />
+                                    <Button variant="secondary" size="xs" icon={Plus} disabled={brushZoom >= ZOOM_MAX - 0.01} iconOnly onClick={handleZoomIn} />
                                 </div>
                             </div>
 
@@ -1005,14 +1036,14 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                             {herramienta !== 'pincel' && (
                                 <div className="flex items-center gap-1 justify-end">
                                     <span className="text-caption font-bold text-content-3 shrink-0 mr-1">Zoom</span>
-                                    <Button variant="secondary" size="xs" icon={Minus} disabled={brushZoom === ZOOM_LEVELS[0]} iconOnly onClick={handleZoomOut} />
-                                    <span className="text-label font-black text-content-2 w-8 text-center tabular-nums">{brushZoom}×</span>
-                                    <Button variant="secondary" size="xs" icon={Plus} disabled={brushZoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]} iconOnly onClick={handleZoomIn} />
+                                    <Button variant="secondary" size="xs" icon={Minus} disabled={brushZoom <= ZOOM_MIN + 0.01} iconOnly onClick={handleZoomOut} />
+                                    <span className="text-label font-black text-content-2 w-8 text-center tabular-nums">{Number(brushZoom.toFixed(1))}×</span>
+                                    <Button variant="secondary" size="xs" icon={Plus} disabled={brushZoom >= ZOOM_MAX - 0.01} iconOnly onClick={handleZoomIn} />
                                 </div>
                             )}
 
                             <p className="text-micro text-content-3 hidden md:block">
-                                Rueda: zoom · Espacio + arrastrar: mover · ⌘Z: deshacer · [ ]: tamaño del pincel
+                                Dos dedos: mover · Pellizcar o ⌘ + rueda: zoom · ⌘Z: deshacer · [ ]: tamaño del pincel
                             </p>
                         </>
                     ) : (

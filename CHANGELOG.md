@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1639.1 — Retoque de fotos: dos dedos mueven y el borde limpio queda suave
+
+En «Retocar», dos dedos en el panel táctil vuelven a mover la foto; el zoom es pellizcar (o ⌘ + rueda), continuo y hacia el punto del mouse. Antes toda rueda hacía zoom por niveles y el pellizco saltaba de 1× a 4× y de vuelta. «Limpiar borde» además suaviza el contorno y le quita el color del fondo viejo: antes quedaba en escalones al hacer zoom.
+
+Gemelo: fotos_productos — el editor de fotos con retoque sólo existe en el portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1639.0 — Lotes: nacen con la compra y cada lote con su viñeta
 
 Paso 3 del plan de presentaciones, viñetas y precios.

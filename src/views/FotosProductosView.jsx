@@ -32,6 +32,7 @@ import { buscarParaCarga, fetchColaDeCarga, fetchNombresDePrincipios, fetchRecie
 import { UNIDADES, corregirConElNombre, escribirConcentracion, leerConcentracion, normalizarConcentracion, normalizarPrincipio } from '@nucleo/utils/concentracion';
 import LiquidSelect from '../components/common/LiquidSelect';
 import FotoMiniatura from '../components/common/FotoMiniatura';
+import RevisarCompletados, { FotoEnDosFondos } from './fotosProductos/RevisarCompletados';
 
 const LectorDeCodigo = lazy(() => import('../components/common/LectorDeCodigo'));
 
@@ -69,6 +70,12 @@ const PESTANAS = [
     { key: 'hechos', label: 'Completados', icon: History },
 ];
 
+// Dentro de Completados: revisar uno por uno (tarjeta) o la lista (2026-12-07).
+const MODOS_HECHOS = [
+    { key: 'revisar', label: 'Revisar uno por uno' },
+    { key: 'lista', label: 'Lista' },
+];
+
 const avisar = (titulo, texto, tipo = 'error') => useToastStore.getState().showToast(titulo, texto, tipo);
 
 export default function FotosProductosView() {
@@ -93,6 +100,9 @@ export default function FotosProductosView() {
     const enHechos = falta === 'hechos';
     const [recientes, setRecientes] = useState(null);
     const [ultimoGuardado, setUltimoGuardado] = useState(null);   // { id, nombre }
+    const [modoHechos, setModoHechos] = usePestanaEnUrl(MODOS_HECHOS, 'revisar', 'modo');
+    const revisando = enHechos && modoHechos === 'revisar';
+    const [recienCorregido, setRecienCorregido] = useState(null);  // id que vuelve a la tarjeta tras corregirlo
 
     const cargarRecientes = useCallback(() => {
         fetchRecientesDeCarga().then(setRecientes)
@@ -171,6 +181,7 @@ export default function FotosProductosView() {
     const alGuardar = (producto) => {
         setUltimoGuardado({ id: producto.id, nombre: producto.nombre });
         if (enHechos) cargarRecientes();
+        if (revisando) setRecienCorregido(producto.id);
         const id = producto.id;
         cargarResumen();
         setBusqueda('');
@@ -232,7 +243,21 @@ export default function FotosProductosView() {
                             <Notice variant="warning">Puedes ver la cola, pero no tienes permiso para guardar fotos ni principios activos.</Notice>
                         )}
 
-                        {ultimoGuardado && actual?.id !== ultimoGuardado.id && (
+                        {enHechos && (
+                            <SegmentedControl size="sm" label="Cómo ver los completados" value={modoHechos}
+                                onChange={(v) => { if (v) { setElegido(null); setModoHechos(v); } }}
+                                options={MODOS_HECHOS.map((o) => ({ value: o.key, label: o.label }))} />
+                        )}
+
+                        {/* Se queda montada mientras se corrige uno: al volver sigue donde iba. */}
+                        {revisando && (
+                            <div className={elegido ? 'hidden' : undefined}>
+                                <RevisarCompletados puedeEditar={puedeEditar} recienGuardado={recienCorregido}
+                                    onCorregir={(p) => { setRecienCorregido(null); setElegido(p); }} />
+                            </div>
+                        )}
+
+                        {!revisando && ultimoGuardado && actual?.id !== ultimoGuardado.id && (
                             <div className="flex items-center gap-2 flex-wrap">
                                 <Button variant="ghost" size="sm" icon={Undo2} onClick={() => abrirDeNuevo(ultimoGuardado.id)}>
                                     Volver al anterior
@@ -241,7 +266,7 @@ export default function FotosProductosView() {
                             </div>
                         )}
 
-                        {enHechos && !elegido ? (
+                        {revisando && !elegido ? null : enHechos && !elegido ? (
                             <section data-surface="card" className="p-3 md:p-4 space-y-1">
                                 <p className="text-label font-semibold text-content-2 px-1 pb-1">Lo último que se completó. Ábrelo para corregirlo.</p>
                                 {recientes == null ? <SkeletonText lines={6} /> : recientes.length === 0 ? (
@@ -253,7 +278,12 @@ export default function FotosProductosView() {
                                             leading={<Miniatura src={r.foto_url} />}
                                             title={r.nombre}
                                             subtitle={[r.principio_activo || 'Sin principio activo', quien && shortEmployeeName(quien), cuandoFue(r.hecho_el)].filter(Boolean).join(' · ')}
-                                            trailing={<Faltas p={r} />}
+                                            trailing={(
+                                                <span className="flex flex-wrap gap-1 justify-end">
+                                                    <Faltas p={r} />
+                                                    {r.revisado && <Badge variant="info" icon={CheckCircle2}>Confirmado</Badge>}
+                                                </span>
+                                            )}
                                             onClick={() => setElegido(r)} />
                                     );
                                 })}
@@ -262,7 +292,7 @@ export default function FotosProductosView() {
                             <section data-surface="card" className="p-5"><SkeletonText lines={6} /></section>
                         ) : actual ? (
                             <FichaDeCarga key={actual.id} producto={actual} puedeEditar={puedeEditar} nombres={nombres}
-                                quedan={elegido ? null : cola.length}
+                                quedan={elegido ? null : cola.length} corrigiendo={enHechos}
                                 onGuardado={() => alGuardar(actual)}
                                 onSaltar={() => (enHechos ? setElegido(null) : pasar(actual.id, { saltar: true }))} />
                         ) : (
@@ -366,7 +396,7 @@ const opcionesDeUnidad = (actual) =>
 //  · en la computadora la foto entra pegándola (Ctrl+V), arrastrándola, o
 //    buscándola en internet con el nombre ya escrito;
 //  · ⌘/Ctrl+Enter guarda y pasa al siguiente.
-function FichaDeCarga({ producto, puedeEditar, nombres, quedan, onGuardado, onSaltar }) {
+function FichaDeCarga({ producto, puedeEditar, nombres, quedan, corrigiendo = false, onGuardado, onSaltar }) {
     const esTactil = useCoarsePointer();
     const [fotoNueva, setFotoNueva] = useState(null);     // Blob recortado, listo para subir
     const vistaNueva = useMemo(() => (fotoNueva ? URL.createObjectURL(fotoNueva) : null), [fotoNueva]);
@@ -479,6 +509,9 @@ function FichaDeCarga({ producto, puedeEditar, nombres, quedan, onGuardado, onSa
                         etiqueta={`Foto de ${producto.nombre}`}
                         busqueda={[producto.nombre, producto.laboratorio].filter(Boolean).join(' ')}
                         onFoto={setFotoNueva} onDescartar={() => setFotoNueva(null)} />
+                    {(vistaNueva || producto.foto_url) && (
+                        <FotoEnDosFondos src={vistaNueva || producto.foto_url} nombre={producto.nombre} compacta />
+                    )}
                 </div>
 
                 {/* ── Principio activo ── */}
@@ -558,12 +591,12 @@ function FichaDeCarga({ producto, puedeEditar, nombres, quedan, onGuardado, onSa
             </div>
 
             <footer className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                {!esTactil && puedeEditar && <span className="text-micro text-content-3 mr-auto">⌘/Ctrl + Enter guarda y pasa al siguiente</span>}
-                <Button variant="ghost" icon={SkipForward} onClick={onSaltar} disabled={guardando}>Saltar</Button>
+                {!esTactil && puedeEditar && <span className="text-micro text-content-3 mr-auto">{corrigiendo ? '⌘/Ctrl + Enter guarda' : '⌘/Ctrl + Enter guarda y pasa al siguiente'}</span>}
+                <Button variant="ghost" icon={corrigiendo ? Undo2 : SkipForward} onClick={onSaltar} disabled={guardando}>{corrigiendo ? 'Volver' : 'Saltar'}</Button>
                 {puedeEditar && (
                     <Button variant="primary" icon={guardando ? Loader2 : CheckCircle2} loading={guardando}
                         disabled={!hayCambios} onClick={guardar}>
-                        Guardar y siguiente
+                        {corrigiendo ? 'Guardar' : 'Guardar y siguiente'}
                     </Button>
                 )}
             </footer>

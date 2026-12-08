@@ -1505,6 +1505,11 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "cola_revision_carga": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "como_va_la_sala_hoy": {
    "area": "plataforma",
    "por": "código"
@@ -6356,6 +6361,11 @@
   "retiro_soltar": {
    "area": "traslados",
    "por": "código"
+  },
+  "revisar_carga_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "revision_de_presentaciones": {
    "area": "productos",

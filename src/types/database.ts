@@ -14,6 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      _tmp_repetidas: {
+        Row: {
+          product_id: number
+          tanda: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          product_id: number
+          tanda?: number | null
+        }
+        Update: {
+          product_id?: number
+          tanda?: number | null
+        }
+        Relationships: []
+      }
+      _tmp_repetidas_req: {
+        Row: {
+          req: number
+          tanda: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          req: number
+          tanda?: number | null
+        }
+        Update: {
+          req?: number
+          tanda?: number | null
+        }
+        Relationships: []
+      }
       abonos_de_cliente: {
         Row: {
           abonado: number
@@ -25399,6 +25431,57 @@ export type Database = {
           },
         ]
       }
+      producto_carga_revision: {
+        Row: {
+          created_at: string
+          employee_id: string
+          id: number
+          product_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          id?: never
+          product_id: number
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          id?: never
+          product_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_carga_revision_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_carga_revision_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_carga_revision_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_carga_revision_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_carga_tomas: {
         Row: {
           created_at: string
@@ -25432,6 +25515,110 @@ export type Database = {
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto_codigos: {
+        Row: {
+          codigo: string
+          creado_por: string | null
+          created_at: string
+          id: number
+          id_presentacion: number | null
+          nota: string | null
+          origen: string
+          product_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          creado_por?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion?: number | null
+          nota?: string | null
+          origen?: string
+          product_id: number
+        }
+        Update: {
+          codigo?: string
+          creado_por?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion?: number | null
+          nota?: string | null
+          origen?: string
+          product_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_codigos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_codigos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto_ficha: {
+        Row: {
+          categoria_erp: string | null
+          composicion: string | null
+          created_at: string
+          exento: boolean | null
+          leido_el: string
+          marca: string | null
+          product_id: number
+          proveedor_erp: string | null
+          proveedor_nombre: string | null
+          venta_decimal: boolean | null
+        }
+        ComputedFields: never
+        Insert: {
+          categoria_erp?: string | null
+          composicion?: string | null
+          created_at?: string
+          exento?: boolean | null
+          leido_el?: string
+          marca?: string | null
+          product_id: number
+          proveedor_erp?: string | null
+          proveedor_nombre?: string | null
+          venta_decimal?: boolean | null
+        }
+        Update: {
+          categoria_erp?: string | null
+          composicion?: string | null
+          created_at?: string
+          exento?: boolean | null
+          leido_el?: string
+          marca?: string | null
+          product_id?: number
+          proveedor_erp?: string | null
+          proveedor_nombre?: string | null
+          venta_decimal?: boolean | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_ficha_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ficha_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products_with_lab"
             referencedColumns: ["id"]
           },
         ]
@@ -36466,6 +36653,10 @@ export type Database = {
         Returns: Json
       }
       cola_espejo_portal_erp: { Args: { p_limite?: number }; Returns: Json }
+      cola_revision_carga: {
+        Args: { p_limite?: number; p_saltar?: number[] }
+        Returns: Json
+      }
       como_va_la_sala_hoy: { Args: { p_branch_id: number }; Returns: Json }
       compactar_busqueda: { Args: { p: string }; Returns: string }
       completar_dispensacion: {
@@ -43525,6 +43716,7 @@ export type Database = {
         Returns: Json
       }
       retiro_soltar: { Args: { p_request_id: string }; Returns: Json }
+      revisar_carga_producto: { Args: { p_product_id: number }; Returns: Json }
       revision_de_presentaciones: {
         Args: Record<PropertyKey, never>
         Returns: Json

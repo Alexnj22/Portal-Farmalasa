@@ -1020,6 +1020,7 @@ export const AREAS = [
             'src/views/LaboratoriosView.jsx',
             // Fotos de productos (2026-10-30): la cola para completar foto y principio activo.
             'src/views/FotosProductosView.jsx', 'src/data/fotosProductos.js',
+            'src/views/fotosProductos/RevisarCompletados.jsx',   // revisar lo completado, una tarjeta por producto
             'src/utils/calidadDeFoto.js', 'src/plataforma/fotoDeProducto.js', // ¿sirve la foto? y encuadre del producto
             // 2026-11-10: la foto del catálogo sube con su copia chica (sin el render que cobra).
             'src/plataforma/fotoConMiniatura.js', 'scripts/miniaturas-catalogo.py',
@@ -1033,7 +1034,7 @@ export const AREAS = [
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
-                 'producto_carga_tomas', 'producto_carga_log',
+                 'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision',
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto'],

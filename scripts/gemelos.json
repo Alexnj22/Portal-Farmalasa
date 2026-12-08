@@ -443,7 +443,8 @@
     "fotos_productos": {
       "web": [
         "src/components/srs/SrsBuscadorWidget.jsx",
-        "src/views/FotosProductosView.jsx"
+        "src/views/FotosProductosView.jsx",
+        "src/views/fotosProductos/RevisarCompletados.jsx"
       ],
       "app": [
         "apps/mobile/app/fotos-productos.js"

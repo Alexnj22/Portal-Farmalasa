@@ -108,6 +108,46 @@ export async function fetchRecientesDeCarga({ limite = 60 } = {}) {
         .map((r) => ({ ...porId.get(r.product_id), hecho_por: r.employee_id, hecho_el: r.created_at }));
 }
 
+/**
+ * Revisar lo completado (2026-12-07): los que falta confirmar, el último
+ * guardado primero, ya con su ficha. Un producto vuelve a salir si alguien lo
+ * guarda de nuevo después de confirmarlo. `saltar` = los que se dejaron para
+ * después en esta visita.
+ */
+export async function fetchColaDeRevision({ limite = 30, saltar = [] } = {}) {
+    const { data, error } = await supabase.rpc('cola_revision_carga', {
+        p_limite: limite,
+        p_saltar: saltar.length ? saltar.map(Number) : null,
+    });
+    if (error) throw error;
+    const r = /** @type {{ pendientes: number, confirmados: number, ids: number[] }} */ (data);
+    const filas = r.ids?.length ? await fetchColaDeCarga({ ids: r.ids, limite: r.ids.length }) : [];
+    return { pendientes: r.pendientes ?? 0, confirmados: r.confirmados ?? 0, filas };
+}
+
+/** «Se ve bien»: confirma el producto tal como quedó. */
+export async function confirmarRevision(productId, contexto = {}) {
+    const { error } = await supabase.rpc('revisar_carga_producto', { p_product_id: Number(productId) });
+    if (error) throw error;
+    anotar('PRODUCTO_CARGA_REVISADA', productId, { origen: 'fotos_productos', ...contexto });
+}
+
+/**
+ * Los otros productos activos con el MISMO principio activo escrito: lo que el
+ * portal y la app de clientes ofrecen como alternativa. Al revisar se ve si la
+ * molécula quedó agrupada con lo que corresponde. Tope deliberado de 8.
+ */
+export async function fetchMismoPrincipio(productId, principioActivo) {
+    const texto = (principioActivo || '').trim();
+    if (!texto || PRINCIPIO_PRESETS.includes(texto)) return { filas: [], total: 0 };
+    const { data, error, count } = await supabase.from('products')
+        .select('id, nombre, foto_url', { count: 'exact' })
+        .eq('activo', true).eq('principio_activo', texto).neq('id', Number(productId))
+        .order('nombre').limit(8);
+    if (error) throw error;
+    return { filas: data || [], total: count ?? (data || []).length };
+}
+
 /** Cuánto falta y cuánto hizo cada persona hoy y en los últimos 7 días. */
 export async function fetchResumenDeCarga() {
     const { data, error } = await supabase.rpc('resumen_carga_productos');

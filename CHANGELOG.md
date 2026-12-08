@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1632.0 — Fotos de productos: revisar lo completado una por una
+
+En Fotos de productos → Completados, la vista nueva «Revisar uno por uno»
+pasa una tarjeta por producto: «Se ve bien» (→ o deslizar a la derecha),
+«Corregir» (← o a la izquierda; abre la ficha y al guardar vuelve a la
+tarjeta) y «Después» (↓). La lista de siempre sigue en «Lista», ahora con la
+marca «Confirmado».
+
+- La foto se ve sobre fondo blanco y negro fijos, más la copia chica de las
+  listas y la app. La ficha de corrección también los muestra.
+- La tarjeta enseña los otros productos con el mismo principio activo: las
+  alternativas que salen en el portal y en la app de clientes.
+- Base (`20261208020009`): tabla `producto_carga_revision` (sólo lectura por
+  RLS; se escribe por `revisar_carga_producto`), `cola_revision_carga` y
+  `cola_carga_productos` con `revisado`. Una confirmación vence si el producto
+  se vuelve a guardar.
+
+Gemelo: fotos_productos — la app del personal no tiene la pestaña Completados; revisar se hace en la computadora.
+Novedades: no — lo decidió el usuario (2026-12-07): herramienta interna de quien carga fotos
+
 ## v2.1631.0 — Ficha de producto: el servidor para crear y editar todo el producto
 
 Primera fase de la ficha completa (`docs/PLAN-FICHA-DE-PRODUCTO-2026-12-07.md`):

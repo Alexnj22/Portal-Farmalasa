@@ -122,6 +122,12 @@ const EXCEPTIONS = {
   //
   // Documentado en DESIGN.md §6 junto al resto de las excepciones de color.
   'src/components/common/LectorDeCodigo.jsx': ['white', 'shadow-literal'],
+  // Revisar fotos del catálogo (2026-12-07): la foto se pinta sobre un fondo
+  // BLANCO y uno NEGRO fijos, pedido del usuario. Es lo que se revisa —cómo
+  // queda el recorte sobre cualquier fondo de la app de clientes o del portal—,
+  // así que no puede seguir al tema de quien mira: un token lo pintaría gris
+  // en un tema y escondería justo el borde que se busca.
+  'src/views/fotosProductos/RevisarCompletados.jsx': ['white'],
   // El editor de documentos es una pantalla de trabajo, no un diálogo: pide el
   // ancho de la ventana hasta 1600px. Ningún escalón de `ancho-de-modal` lo es.
   'src/components/common/EditorDeDocumento.jsx': ['ancho-de-modal'],

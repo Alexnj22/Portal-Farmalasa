@@ -511,8 +511,8 @@ export async function entregarPremio(id, sala = null) {
 
 // ── Doble punto por receta médica (2026-12-08) ──────────────────────────────
 //
-// Un médico entrega recetarios con un desprendible. La caja busca la venta de
-// HOY por el número del ticket, elige el médico y sube la foto del
+// Un médico entrega recetarios con un desprendible. La caja elige la venta de
+// HOY de la lista de su sucursal y sube la foto de la receta con el
 // desprendible; la base da tantos puntos extra como dio la compra. Las reglas
 // (una vez por venta, sólo hoy, la venta con puntos) las decide
 // `puntos_receta_asignar`; aquí sólo se llama. Si la venta se anula, el extra
@@ -522,7 +522,7 @@ export async function entregarPremio(id, sala = null) {
 export const BUCKET_RECETARIO = 'recetario-medico';
 
 /**
- * Sube la foto del desprendible. La ruta lleva sucursal y mes (una carpeta
+ * Sube la foto de la receta con el desprendible. La ruta lleva sucursal y mes (una carpeta
  * plana con miles de fotos no se puede revisar). Devuelve la URL formato-public:
  * es el identificador que se guarda; `openStoredFile` la firma al mostrarla.
  */
@@ -533,16 +533,19 @@ export async function subirFotoDeDesprendible(archivo, branchId, { nombre = arch
     return subirArchivo(BUCKET_RECETARIO, path, archivo, { contentType: tipo });
 }
 
-/** Los médicos con convenio de recetario, activos, por nombre. */
+/**
+ * Los médicos con convenio de recetario, activos, por nombre, con la sucursal
+ * donde vale cada uno (`branch_id` null = todas; por ahora La Popular).
+ */
 export async function fetchRecetarios() {
     const { data, error } = await supabase.from('puntos_recetario')
-        .select('id, nombre').eq('activo', true).order('nombre');
+        .select('id, nombre, branch_id, sucursal:branches(name)').eq('activo', true).order('nombre');
     if (error) throw error;
-    return data ?? [];
+    return (data ?? []).map((r) => ({ id: r.id, nombre: r.nombre, branch_id: r.branch_id, sucursal: r.sucursal?.name ?? null }));
 }
 
-/** Las ventas de hoy con ese número de ticket (puede haber una por sucursal). */
-export const buscarVentaParaReceta = (numero) => rpc('puntos_receta_buscar', { p_numero: numero });
+/** Las ventas de hoy de una sucursal (sin ella, la de quien pregunta), la más nueva primero. */
+export const fetchVentasParaReceta = (branchId = null) => rpc('puntos_receta_ventas', { p_branch_id: branchId });
 
 /** Las recetas asignadas en el rango, la más nueva primero. */
 export const fetchRecetasMedicas = (desde, hasta) =>

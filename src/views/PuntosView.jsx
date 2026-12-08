@@ -282,7 +282,8 @@ export default function PuntosView({ openModal }) {
                 )}
 
                 {pestana === 'receta' && (
-                    <RecetaMedica miSala={user?.branchId ?? user?.branch_id ?? null} />
+                    <RecetaMedica miSala={user?.branchId ?? user?.branch_id ?? null}
+                        puedeVerOtras={hasPermission('puntos_ajustar', 'can_view')} />
                 )}
 
                 {pestana === 'escanear' && (

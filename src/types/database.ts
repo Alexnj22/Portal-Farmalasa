@@ -29171,6 +29171,7 @@ export type Database = {
       puntos_recetario: {
         Row: {
           activo: boolean
+          branch_id: number | null
           created_at: string
           id: number
           medico_id: number | null
@@ -29179,6 +29180,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activo?: boolean
+          branch_id?: number | null
           created_at?: string
           id?: number
           medico_id?: number | null
@@ -29186,12 +29188,20 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          branch_id?: number | null
           created_at?: string
           id?: number
           medico_id?: number | null
           nombre?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "puntos_recetario_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "puntos_recetario_medico_id_fkey"
             columns: ["medico_id"]
@@ -43099,12 +43109,12 @@ export type Database = {
         }
         Returns: Json
       }
-      puntos_receta_buscar: { Args: { p_numero: string }; Returns: Json }
       puntos_receta_lista: {
         Args: { p_desde: string; p_hasta: string }
         Returns: Json
       }
       puntos_receta_revertir: { Args: { p_invoice_id: number }; Returns: Json }
+      puntos_receta_ventas: { Args: { p_branch_id?: number }; Returns: Json }
       puntos_registrar_canje: {
         Args: { p_invoice_id: number; p_simular?: boolean }
         Returns: Json

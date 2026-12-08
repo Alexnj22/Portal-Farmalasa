@@ -1,14 +1,16 @@
 // El doble punto por receta médica, NATIVO — `puntos/RecetaMedica` del portal
-// (2026-12-08). La caja quita el desprendible de la receta, le anota el número
-// del ticket, busca aquí la venta de HOY, elige el médico y le toma la foto:
-// el cliente recibe los mismos puntos de su compra otra vez. Abajo, las de hoy
-// o del mes, con quién las asignó. Las reglas (una vez por venta, sólo hoy, la
-// venta con puntos) las decide la base (`puntos_receta_asignar`).
+// (2026-12-08). La caja elige la venta de HOY de la lista de su sucursal y le
+// toma la foto a la receta con el desprendible: el cliente recibe los mismos
+// puntos de su compra otra vez. Por ahora el recetario vale en una sucursal
+// (`puntos_recetario.branch_id`, La Popular); en otra se dice dónde vale.
+// Abajo, las de hoy o del mes, con quién las asignó. Las reglas (una vez por
+// venta, sólo hoy, la venta con puntos, la sucursal) las decide la base
+// (`puntos_receta_asignar`).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { useAuth } from '@nucleo/context/AuthContext';
 import {
-  asignarRecetaMedica, buscarVentaParaReceta, fetchRecetarios, fetchRecetasMedicas, subirFotoDeDesprendible,
+  asignarRecetaMedica, fetchRecetarios, fetchRecetasMedicas, fetchVentasParaReceta, subirFotoDeDesprendible,
 } from '@nucleo/data/puntos';
 import { puntosTexto } from '@nucleo/utils/puntosTexto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -16,6 +18,7 @@ import { hora12, fechaHora12 } from '@nucleo/utils/hora';
 import { hoySV, mesSV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
+import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Campo, Dato, Opciones, Seccion } from '../formulario/Piezas';
@@ -31,8 +34,8 @@ export default function RecetaMedica() {
   const { user } = useAuth();
   const miSala = user?.branchId ?? user?.branch_id ?? null;
   const [medicos, setMedicos] = useState(null);
-  const [numero, setNumero] = useState('');
   const [ventas, setVentas] = useState(null);
+  const [filtro, setFiltro] = useState('');
   const [elegida, setElegida] = useState(null);
   const [medico, setMedico] = useState(null);
   const [fotos, setFotos] = useState([]);
@@ -42,9 +45,23 @@ export default function RecetaMedica() {
 
   useEffect(() => {
     fetchRecetarios()
-      .then((m) => { setMedicos(m); if (m.length === 1) setMedico(String(m[0].id)); })
+      .then(setMedicos)
       .catch((e) => { setMedicos([]); console.error('puntos_recetario:', e?.message ?? e); });
   }, []);
+
+  const valeAqui = (r) => r.branch_id == null || Number(r.branch_id) === Number(miSala);
+  const medicosDeSala = (medicos ?? []).filter(valeAqui);
+  const sala = miSala != null && medicosDeSala.length > 0 ? miSala : null;
+  const medicoElegido = medico ?? (medicosDeSala.length === 1 ? String(medicosDeSala[0].id) : null);
+  const dondeVale = [...new Set((medicos ?? []).map((r) => r.sucursal).filter(Boolean))].join(' y ');
+
+  const cargarVentas = useCallback(() => {
+    if (!sala) return;
+    fetchVentasParaReceta(sala)
+      .then((r) => setVentas(Array.isArray(r) ? r : []))
+      .catch((e) => { setVentas([]); fallo('No se pudo cargar', mensajeAmigable(e)); });
+  }, [sala]);
+  useEffect(() => { cargarVentas(); }, [cargarVentas]);
 
   const cargarLista = useCallback(() => {
     const hasta = hoySV();
@@ -54,34 +71,25 @@ export default function RecetaMedica() {
   }, [periodo]);
   useEffect(() => { cargarLista(); }, [cargarLista]);
 
-  const buscar = async () => {
-    if (!numero.trim()) return;
-    setOcupado(true); setElegida(null); setFotos([]);
-    try {
-      const filas = (await buscarVentaParaReceta(numero.trim())) ?? [];
-      setVentas(filas);
-      const posibles = filas.filter((v) => !v.no_se_puede);
-      if (filas.length === 1 && posibles.length === 1) setElegida(posibles[0]);
-    } catch (e) {
-      fallo('No se pudo buscar', mensajeAmigable(e));
-    } finally {
-      setOcupado(false);
-    }
-  };
+  const ventasVisibles = useMemo(() => {
+    const q = filtro.trim();
+    return (ventas ?? []).filter((v) => !q || tokenMatch(q, v.cliente, numeroDeTicket(v.correlativo)));
+  }, [ventas, filtro]);
 
   const asignar = async () => {
-    if (!elegida || !medico || !fotos[0]) return;
+    if (!elegida || !medicoElegido || !fotos[0]) return;
     setOcupado(true); trabajando('Asignando…');
     try {
       const f = fotos[0];
       const datos = await (await fetch(f.uri)).arrayBuffer();
-      const fotoUrl = await subirFotoDeDesprendible(datos, elegida.branch_id ?? miSala, { nombre: f.nombre, tipo: f.tipo });
+      const fotoUrl = await subirFotoDeDesprendible(datos, elegida.branch_id ?? sala, { nombre: f.nombre, tipo: f.tipo });
       const r = await asignarRecetaMedica(
-        { invoiceId: elegida.invoice_id, recetarioId: Number(medico), fotoUrl },
+        { invoiceId: elegida.invoice_id, recetarioId: Number(medicoElegido), fotoUrl },
         { ticket: elegida.correlativo, cliente: elegida.cliente },
       );
       listo('Doble punto asignado', `${elegida.cliente} recibió ${pts(r?.puntos)} puntos más. Ahora tiene ${pts(r?.saldo)}.`);
-      setNumero(''); setVentas(null); setElegida(null); setFotos([]);
+      setElegida(null); setFotos([]);
+      cargarVentas();
       cargarLista();
     } catch (e) {
       fallo('No se pudo asignar', mensajeAmigable(e));
@@ -95,46 +103,66 @@ export default function RecetaMedica() {
     if (firmada) Linking.openURL(firmada).catch(() => {});
   };
 
-  const opcionesMedico = useMemo(() => (medicos ?? []).map((m) => ({ id: String(m.id), label: m.nombre })), [medicos]);
+  const opcionesMedico = medicosDeSala.map((m) => ({ id: String(m.id), label: m.nombre }));
   const vigentes = lista.filter((r) => !r.revertida_el);
   const sinMedicos = medicos !== null && medicos.length === 0;
 
   return (
     <View style={{ marginHorizontal: 16, gap: 14 }}>
       <Seccion titulo="Dar doble punto por receta"
-        pie="Quita el desprendible de la receta y anótale el número del ticket. El cliente recibe los mismos puntos de su compra otra vez.">
+        pie="Elige la venta, toma la foto de la receta con su desprendible y confírmalo. El cliente recibe los mismos puntos de su compra otra vez.">
         {sinMedicos ? <Aviso tono="cuidado" texto="Aún no hay médicos registrados para el doble punto. Pídele a Soporte que lo agregue." /> : null}
-        <Campo multiline={false} value={numero} onChangeText={(t) => setNumero(t.slice(0, 30))}
-          placeholder="Número de ticket" keyboardType="number-pad" onSubmitEditing={buscar} />
-        <BotonGrande texto={ocupado && !elegida ? 'Buscando…' : 'Buscar'} borde onPress={buscar} deshabilitado={!numero.trim() || ocupado} />
-        {ventas && ventas.length === 0
-          ? <Aviso texto="No hay una venta de hoy con ese número. Revisa el número o espera un minuto si acabas de cobrarla." />
+        {!sinMedicos && medicos !== null && !sala
+          ? <Aviso texto={`Por ahora el doble punto por receta solo está en ${dondeVale || 'otra sucursal'}.`} />
           : null}
+        {sala && !elegida ? (
+          <Campo multiline={false} value={filtro} onChangeText={(t) => setFiltro(t.slice(0, 60))}
+            placeholder="Buscar por cliente o ticket" />
+        ) : null}
       </Seccion>
 
-      {(ventas ?? []).map((v) => {
-        const esta = elegida?.invoice_id === v.invoice_id;
-        return (
-          <Seccion key={v.invoice_id} titulo={`Ticket ${numeroDeTicket(v.correlativo)} · ${v.sucursal ?? '—'}`}>
-            <Dato primero rotulo="Cliente" valor={v.cliente ?? 'Sin cliente'} fuerte />
-            <Dato rotulo="Hora" valor={hora12(v.hora)} />
-            <Dato rotulo="Total" valor={formatMoney(v.total)} />
-            {v.puntos_venta != null ? <Dato rotulo="Ganó" valor={`${pts(v.puntos_venta)} puntos`} /> : null}
-            {v.no_se_puede ? <Aviso tono="cuidado" texto={v.no_se_puede} />
-              : !esta ? <BotonGrande texto="Elegir esta venta" borde onPress={() => { setElegida(v); setFotos([]); }} /> : null}
-            {esta ? (
-              <View style={{ gap: 10 }}>
-                <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>¿De qué médico es la receta?</Text>
-                <Opciones opciones={opcionesMedico} valor={medico} onCambiar={setMedico} />
-                <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Foto del desprendible, con el número del ticket escrito</Text>
-                <Fotos fotos={fotos} onCambiar={setFotos} max={1} documento />
-                <BotonGrande texto={`Dar ${pts(v.puntos_venta)} puntos más`} color={MARCA.verde}
-                  onPress={asignar} deshabilitado={!medico || !fotos[0] || ocupado} />
-              </View>
-            ) : null}
-          </Seccion>
-        );
-      })}
+      {elegida ? (
+        <Seccion titulo={`Ticket ${numeroDeTicket(elegida.correlativo)}`}>
+          <Dato primero rotulo="Cliente" valor={elegida.cliente ?? '—'} fuerte />
+          <Dato rotulo="Hora" valor={hora12(elegida.hora)} />
+          <Dato rotulo="Total" valor={formatMoney(elegida.total)} />
+          {medicosDeSala.length > 1 ? (
+            <>
+              <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>¿De qué médico es la receta?</Text>
+              <Opciones opciones={opcionesMedico} valor={medicoElegido} onCambiar={setMedico} />
+            </>
+          ) : <Dato rotulo="Médico" valor={medicosDeSala[0]?.nombre ?? '—'} />}
+          <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Foto de la receta con el desprendible</Text>
+          <Fotos fotos={fotos} onCambiar={setFotos} max={1} documento />
+          <BotonGrande texto={`Dar ${pts(elegida.puntos_venta)} puntos más`} color={MARCA.verde}
+            onPress={asignar} deshabilitado={!medicoElegido || !fotos[0] || ocupado} />
+          <BotonGrande texto="Cambiar venta" borde onPress={() => { setElegida(null); setFotos([]); }} deshabilitado={ocupado} />
+        </Seccion>
+      ) : null}
+
+      {sala && !elegida ? (
+        <Seccion titulo="Ventas de hoy">
+          {ventas === null ? <Aviso texto="Cargando…" />
+            : ventasVisibles.length === 0 ? <Aviso texto={filtro.trim() ? 'Sin coincidencias.' : 'Hoy todavía no hay ventas en esta sucursal.'} />
+            : ventasVisibles.map((v, i) => (
+              <Pressable key={v.invoice_id} disabled={!!v.no_se_puede}
+                onPress={() => { setElegida(v); setFotos([]); }}
+                style={({ pressed }) => ({
+                  gap: 2, minHeight: 44, paddingTop: i ? 10 : 0, opacity: pressed ? 0.6 : 1,
+                  borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador,
+                })}>
+                <Text style={{ color: v.no_se_puede ? colorSistema.texto2 : colorSistema.texto, fontSize: 15, fontWeight: '700' }}>
+                  {v.cliente ?? 'Sin cliente'}
+                </Text>
+                <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
+                  {hora12(v.hora)} · Ticket {numeroDeTicket(v.correlativo)} · {formatMoney(v.total)}
+                  {' · '}{v.no_se_puede ?? `${pts(v.puntos_venta)} puntos`}
+                </Text>
+              </Pressable>
+            ))}
+          <BotonGrande texto="Actualizar" borde onPress={() => { setVentas(null); cargarVentas(); }} />
+        </Seccion>
+      ) : null}
 
       <Seccion titulo="Ver">
         <Opciones opciones={[{ id: 'hoy', label: 'Hoy' }, { id: 'mes', label: 'Este mes' }]} valor={periodo} onCambiar={setPeriodo} />

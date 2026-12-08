@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1643.0 — Receta médica: lista de ventas de la sucursal
+
+Pedido del usuario el mismo día. En **Puntos → Receta médica** ya no se escribe el número del ticket: sale la lista de las ventas de hoy de la sucursal, la más nueva primero, con un buscador por cliente o ticket. Se toca la venta, se toma la foto de la receta con el desprendible y se confirma. Las ventas que no pueden (anulada, sin cliente, sin puntos todavía, ya recibió) se ven pero no se eligen.
+
+- Por ahora solo en La Popular: `puntos_recetario.branch_id` dice dónde vale el recetario, y `puntos_receta_asignar` rechaza otra sucursal. En las demás la pestaña lo dice.
+- `puntos_receta_ventas(p_branch_id)` reemplaza a `puntos_receta_buscar` (borrada). Otra sucursal que la propia sólo con `puntos_ajustar`.
+- Migración `20261208173714`, probada en el entorno de pruebas (lista, guarda de sucursal y asignación).
+- Gemelo: puntos — en apps/mobile/componentes/puntos/RecetaMedica.js
+- Novedades: no — decisión del usuario (2026-12-08) para la receta médica: se avisa a la caja en persona.
+
 ## v2.1642.3 — Quitar fondo: modelo más liviano y avance de la descarga
 
 Con el modelo completo (176 MB) la primera vez en una computadora el editor quedaba en «Procesando…» varios minutos sin avisar nada, y a veces se cortaba a los 180 s. Ahora usa `isnet_fp16` (88 MB, mismo recorte en las pruebas con Fixim), muestra una barra con el porcentaje de la descarga y el tope de 90 s cuenta desde el último avance, así una conexión lenta no corta una descarga que sigue.

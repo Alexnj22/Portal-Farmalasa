@@ -178,7 +178,7 @@ export default function Buscar() {
                 {i ? <Separador /> : null}
                 <Renglon titulo={REQUEST_TYPES[r.type]?.label ?? 'Solicitud'} detalle={shortEmployeeName(r.employee)}
                   izquierda={<Avatar empleado={r.employee} tamano={36} />}
-                  onPress={() => abrirSolicitud(r.id)} />
+                  onPress={() => abrirSolicitud(r.id, r.type)} />
               </View>
             ))}
           </Grupo>

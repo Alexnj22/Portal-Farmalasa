@@ -139,7 +139,18 @@ export function destinoComoTexto(d) {
   return resto.length ? `${camino}?${resto.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}` : camino;
 }
 
+// Los tipos que tienen pantalla propia (contestar con cantidades, recibir).
+// Se abren DIRECTO: pasar por `solicitud/[id]` y reemplazarla al cargar
+// tumbaba la app en Android (2026-12-08, «ScreenStackFragment added into a
+// non-stack container»: la barra se actualizaba sobre la pantalla que salía).
+export const PANTALLA_PROPIA = {
+  INVENTORY_TRANSFER_REQUEST: '/traslado/[id]',
+  INVENTORY_TRANSFER_PUSH: '/envio/[id]',
+};
+
 // Una solicitud nombrada por un aviso: la pantalla nativa donde se decide.
-export function abrirSolicitud(id) {
-  router.push({ pathname: '/solicitud/[id]', params: { id: String(id) } });
+// `tipo`, si se sabe, manda los traslados a su pantalla sin escala.
+export function abrirSolicitud(id, tipo) {
+  const propia = PANTALLA_PROPIA[tipo];
+  router.push({ pathname: propia ?? '/solicitud/[id]', params: { id: String(id) } });
 }

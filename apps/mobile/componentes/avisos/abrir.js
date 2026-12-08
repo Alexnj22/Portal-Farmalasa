@@ -24,7 +24,7 @@ export function abrirAviso(n, { conservar = false } = {}) {
     return router.push({ pathname: '/mayorista/[id]', params: { id: String(n.metadata.customer_id) } });
   }
   const id = n.metadata?.request_id;
-  if (id) return abrirSolicitud(esAvisoDeMinMax(n) ? `minmax:${id}` : id);
+  if (id) return abrirSolicitud(esAvisoDeMinMax(n) ? `minmax:${id}` : id, n.metadata?.request_type);
   if (n.link) return abrirRuta(n.link);
   return null;
 }

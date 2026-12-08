@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.1 — La app Android ya no se cierra al abrir un traslado
+
+- **Causa**: tocar un traslado (pedido o envío) abría la pantalla genérica
+  `solicitud/[id]`, que al cargar lo veía traslado y hacía `router.replace` a
+  `/traslado/[id]`. En el mismo pintado cambiaba el título de la barra, y en
+  Android react-native-screens actualizaba la barra de la pantalla que se
+  estaba yendo: `ScreenStackFragment added into a non-stack container`,
+  pantalla negra y la app se cerraba. Reproducido en el emulador.
+- **Arreglo**: `abrirSolicitud(id, tipo)` manda los traslados directo a su
+  pantalla (`PANTALLA_PROPIA` en `apps/mobile/pantallas.js`) desde la lista,
+  el buscador, el Inicio, «por decidir» y los avisos. La redirección queda de
+  red para el aviso del teléfono (sin tipo), y mientras redirige no cambia ni
+  el título ni el cuerpo. Verificado en el emulador por los dos caminos.
+- Gemelo: requests — falla nativa de Android al navegar; el portal no pasa por esa pantalla.
+- Gemelo: notificaciones — falla nativa de Android al navegar; el portal no pasa por esa pantalla.
+- Gemelo: overview — falla nativa de Android al navegar; el portal no pasa por esa pantalla.
+
 ## v2.1644.0 — Inventario: vencimientos por lote y bloqueo de lotes
 
 - Paso 7 del plan de lotes: pestaña **Inventario → Vencimientos**. Por lote y sucursal dice qué hacer según la política de devolución del proveedor (`get_product_vencimiento_policy`): mandar a Bodega antes del límite de envío, devolver al proveedor (Bodega), fuera de plazo, vencido, no devolutivo o por vencer (`src/utils/vencimientos.js`, con prueba). Base: `vencimientos_json` (lote impreso = existencia de la copia; lote en GENERICO = reparto por sucursal, marcado «aprox.»).

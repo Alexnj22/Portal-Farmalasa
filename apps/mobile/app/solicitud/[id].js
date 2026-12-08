@@ -43,6 +43,7 @@ import {
 import { nombreDelIconoDeTipo } from '@nucleo/constants/tipoIconos';
 import { ERP_NAMES } from '@nucleo/constants/erp';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
+import { PANTALLA_PROPIA } from '../../pantallas';
 import { colorSistema } from '../../componentes/Formulario';
 import { Campo, Cargando, Vacio } from '../../componentes/formulario/Piezas';
 import { usePorDecidir } from '../../componentes/porDecidir';
@@ -101,11 +102,15 @@ export default function Solicitud() {
   useEffect(() => { cargar(); }, [cargar]);
 
   // Un traslado tiene su propia pantalla (contestar con cantidades, recibir
-  // anotando lo que faltó): ésta sólo sabría «enviar todo».
+  // anotando lo que faltó): ésta sólo sabría «enviar todo». Quien sabe el tipo
+  // ya abre esa pantalla directo (`abrirSolicitud`); esto es la red para quien
+  // no lo sabe (un aviso del teléfono). Mientras se va, NO cambia nada de lo
+  // pintado —ni el título de la barra—: en Android, actualizar la barra de la
+  // pantalla que se está reemplazando tumba la app.
+  const redirige = fila ? PANTALLA_PROPIA[fila.type] ?? null : null;
   useEffect(() => {
-    if (fila?.type === 'INVENTORY_TRANSFER_REQUEST') router.replace({ pathname: '/traslado/[id]', params: { id: String(fila.id) } });
-    if (fila?.type === 'INVENTORY_TRANSFER_PUSH') router.replace({ pathname: '/envio/[id]', params: { id: String(fila.id) } });
-  }, [fila]);
+    if (redirige) router.replace({ pathname: redirige, params: { id: String(fila.id) } });
+  }, [redirige, fila]);
 
   // Las dos personas pueden no estar en el maestro (los cargos `is_su` no se
   // listan): se piden aparte, sólo las que falten.
@@ -194,7 +199,7 @@ export default function Solicitud() {
     setAjuste({ ...vigente, cantidades: m });
   };
 
-  const titulo = REQUEST_TYPES[tipo]?.label ?? (esMinMax ? 'Ajuste de Mín/Máx' : 'Solicitud');
+  const titulo = redirige ? 'Solicitud' : (REQUEST_TYPES[tipo]?.label ?? (esMinMax ? 'Ajuste de Mín/Máx' : 'Solicitud'));
   const colorEstado = COLOR_ESTADO[estado] ?? MARCA.gris;
   const rotuloEstado = req && esParcial(req) ? 'Aprobada en parte' : (REQUEST_STATUS[estado]?.label ?? estado);
 
@@ -205,7 +210,7 @@ export default function Solicitud() {
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setVuelta((v) => v + 1); setRecargando(false); }} />}>
-        {fila === undefined ? (
+        {fila === undefined || redirige ? (
           <Cargando />
         ) : !req ? (
           <Vacio titulo={error ?? 'Esta solicitud ya no está disponible.'} icono="Info" />

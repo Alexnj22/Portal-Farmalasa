@@ -62,7 +62,7 @@ function describir(item, persona) {
     default: {
       const d = detalleDeSolicitud(f);
       return { tipo: REQUEST_TYPES[f.type]?.label ?? 'Solicitud', icono: nombreDelIconoDeTipo(f.type), quien: persona(f.employee_id),
-        contexto: d?.contexto, renglones: d?.renglones, pie: d?.pie, abrir: () => abrirSolicitud(f.id) };
+        contexto: d?.contexto, renglones: d?.renglones, pie: d?.pie, abrir: () => abrirSolicitud(f.id, f.type) };
     }
   }
 }

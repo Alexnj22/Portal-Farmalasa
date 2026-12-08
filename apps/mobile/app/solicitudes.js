@@ -393,7 +393,7 @@ export default function Solicitudes() {
           </Pressable>
         )}
         renderItem={({ item: r }) => (
-          <Tarjeta r={r} detalle={detalleDe(r)} teToca={teToca(r)} porId={porId} ahora={ahora} onAbrir={() => abrirSolicitud(r.id)} />
+          <Tarjeta r={r} detalle={detalleDe(r)} teToca={teToca(r)} porId={porId} ahora={ahora} onAbrir={() => abrirSolicitud(r.id, r.type)} />
         )}
         ListEmptyComponent={!cargado ? <Cargando /> : vacio ? (
           <Vacio tono={!busqueda && estado === 'PENDING' ? 'bien' : 'neutro'}

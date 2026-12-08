@@ -184,7 +184,7 @@ export function SolicitudesPendientes({ ctx }) {
         return (
           <Renglon key={r.id} primero={!i} titulo={shortEmployeeName(e)} detalle={rotuloDeSolicitud(r.type)}
             izquierda={<Avatar empleado={e} tamano={28} />} derecha={cuandoLlego(r.created_at)}
-            onPress={() => ctx.abrirSolicitud(r.id)} />
+            onPress={() => ctx.abrirSolicitud(r.id, r.type)} />
         );
       }) : <Vacio texto="Sin solicitudes pendientes" bien />}
     </Widget>

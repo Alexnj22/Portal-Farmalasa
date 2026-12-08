@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1636.0 — Retoque de fotos: fondo negro, limpiar borde y deshacer
+
+En el editor de fotos, «Retocar» arranca con la foto sobre negro y deja cambiar a blanco o cuadros, porque sobre cuadros un halo blanco casi no se nota. Suma «Limpiar borde», que quita de un clic el halo blanco o gris pegado al contorno sin comerse lo que tiene color (se puede apretar más de una vez), y «Deshacer» para los trazos del pincel. Después de quitar el fondo, la vista previa también deja elegir el fondo.
+
+Gemelo: fotos_productos — el editor de fotos con retoque sólo existe en el portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1635.0 — Lotes: existencia por lote y kardex
 
 Paso 2 del plan de presentaciones, viñetas y precios. Tablas `lotes`, `lote_existencias` y `lote_kardex`; funciones `lotes_al_dia` (cron cada 5 min, copia la existencia por lote y sucursal y completa viñeta y costo desde la carga de compras) y `lotes_cierre_del_dia` (cron 00:20 SV, kardex del día). GENERICO pasa a ser el lote INICIAL de cada producto. Primera carga: 6,799 lotes, 74,171 unidades, igual que el inventario. Solo servidor; ninguna pantalla todavía.

@@ -1,15 +1,17 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import Button from './Button';
+import SegmentedControl from './SegmentedControl';
 import Cropper from 'react-easy-crop';
 import ModalShell from './ModalShell';
 import useMediaQuery from '../../plataforma/useMediaQuery';
 import { encuadrarProducto, medirFoto, quitarFondo } from '../../plataforma/fotoDeProducto';
 import { revisarCalidad } from '@nucleo/utils/calidadDeFoto';
+import { limpiarBorde } from '@nucleo/utils/limpiarBorde';
 import Notice from './Notice';
 import ComponerFotos from './ComponerFotos';
 import {
     X, ZoomIn, ZoomOut, Scissors, Loader2, Check, Focus, ImageOff,
-    RotateCcw, RotateCw, Eraser, Paintbrush, ChevronLeft, Plus, Minus, Layers,
+    RotateCcw, RotateCw, Eraser, Paintbrush, ChevronLeft, Plus, Minus, Layers, Undo2, Sparkles,
 } from 'lucide-react';
 
 // ── Canvas helpers ─────────────────────────────────────────────────────────────
@@ -111,6 +113,16 @@ const CHECKER = {
 
 const ZOOM_LEVELS = [1, 1.5, 2, 3, 4];
 
+// Fondo de la vista previa (2026-12-08). Sobre cuadros un halo blanco casi no
+// se nota; sobre negro salta a la vista, y la app de clientes tiene modo
+// oscuro. Por eso arranca en negro. Colores FIJOS: es la foto, no el tema.
+const FONDOS = {
+    negro:   { label: 'Negro',  style: { backgroundColor: '#000' } },
+    blanco:  { label: 'Blanco', style: { backgroundColor: '#fff' } },
+    cuadros: { label: 'Cuadros', style: CHECKER },
+};
+const MAX_DESHACER = 25;
+
 // ── Cursor preview ─────────────────────────────────────────────────────────────
 // Renders the brush shape at the cursor position as an overlay on the canvas.
 // Positioned in display pixels relative to the canvas element's top-left.
@@ -169,6 +181,10 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
     const [brushShape, setBrushShape] = useState('round');  // 'round' | 'h' | 'v'
     const [brushSize, setBrushSize]   = useState(24);
     const [brushZoom, setBrushZoom]   = useState(1);
+    const [fondoVista, setFondoVista] = useState('negro');
+    const [pasos, setPasos]           = useState(0);        // cuántos se pueden deshacer
+    const [limpiezaVacia, setLimpiezaVacia] = useState(false);
+    const historialRef = useRef([]);                        // ImageData antes de cada trazo
     const [baseScale, setBaseScale]   = useState(1);        // scale so image fits 340px at zoom=1
     const [canvasDims, setCanvasDims] = useState({ w: 0, h: 0 });
     const [cursorPos, setCursorPos]   = useState(null);     // {x,y} relative to canvas el, display px
@@ -243,6 +259,9 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0);
+            historialRef.current = [];
+            setPasos(0);
+            setLimpiezaVacia(false);
         };
         img.src = imageSrc;
     }, [brushMode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -367,11 +386,43 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
         ctx.restore();
     }, [brushType, brushSize, brushShape]);
 
+    // Guarda el lienzo antes de cambiarlo, para «Deshacer».
+    const guardarPaso = useCallback(() => {
+        const canvas = brushCanvasRef.current;
+        if (!canvas || !canvas.width) return;
+        const h = historialRef.current;
+        h.push(canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height));
+        if (h.length > MAX_DESHACER) h.shift();
+        setPasos(h.length);
+    }, []);
+
+    const deshacer = () => {
+        const canvas = brushCanvasRef.current;
+        const previo = historialRef.current.pop();
+        if (canvas && previo) canvas.getContext('2d').putImageData(previo, 0, 0);
+        setPasos(historialRef.current.length);
+        setLimpiezaVacia(false);
+    };
+
+    const limpiarElBorde = () => {
+        const canvas = brushCanvasRef.current;
+        if (!canvas || !canvas.width) return;
+        const ctx = canvas.getContext('2d');
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        guardarPaso();
+        const n = limpiarBorde(img);
+        if (n) ctx.putImageData(img, 0, 0);
+        else { historialRef.current.pop(); setPasos(historialRef.current.length); }
+        setLimpiezaVacia(n === 0);
+    };
+
     const onBrushStart = useCallback((e) => {
         e.preventDefault();
+        guardarPaso();
+        setLimpiezaVacia(false);
         isDrawingRef.current = true;
         drawBrush(e);
-    }, [drawBrush]);
+    }, [drawBrush, guardarPaso]);
 
     const onBrushMove = useCallback((e) => {
         e.preventDefault();
@@ -429,6 +480,15 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
     if (!imageSrc) return null;
 
     const bloquea = producto && calidad?.some((p) => p.bloquea);
+
+    const selectorDeFondo = (
+        <div className="flex items-center gap-2">
+            <span className="text-caption font-bold text-content-3 shrink-0">Fondo</span>
+            <SegmentedControl size="sm" label="Fondo para revisar el recorte" value={fondoVista}
+                onChange={(v) => v && setFondoVista(v)}
+                options={Object.entries(FONDOS).map(([value, f]) => ({ value, label: f.label }))} />
+        </div>
+    );
 
     if (roto) {
         return (
@@ -489,7 +549,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                             {componiendo
                                 ? 'Agrega fotos encima, muévelas y cambia su tamaño'
                                 : brushMode
-                                ? 'Pinta para borrar o restaurar áreas · usa zoom para precisión'
+                                ? 'Revisa el borde sobre negro. Limpia el borde y repasa con el pincel.'
                                 : medidas ? `Original ${medidas.ancho}×${medidas.alto} px · ajusta el encuadre` : 'Ajusta el encuadre y aplica ediciones'}
                         </p>
                     </div>
@@ -506,7 +566,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                     style={{
                         height: 340,
                         overflow: brushMode ? 'auto' : 'hidden',
-                        ...(brushMode ? CHECKER : {}),
+                        ...(brushMode ? FONDOS[fondoVista].style : {}),
                     }}
                 >
                     {brushMode ? (
@@ -559,7 +619,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                                 // la foto del catálogo se guarda transparente, así que
                                 // esto es lo que queda (antes se pintaba blanco).
                                 className={`absolute inset-0 ${bgRemoved ? '' : 'bg-[#111]'}`}
-                                style={bgRemoved ? CHECKER : undefined}
+                                style={bgRemoved ? FONDOS[fondoVista].style : undefined}
                             />
                             <Cropper
                                 image={imageSrc}
@@ -581,6 +641,21 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                 <div className="px-5 py-4 flex flex-col gap-3 shrink-0">
                     {brushMode ? (
                         <>
+                            {/* Fondo + Limpiar borde + Deshacer (2026-12-08) */}
+                            <div className="flex items-center gap-2 flex-wrap">
+                                {selectorDeFondo}
+                                <div className="ml-auto flex items-center gap-2">
+                                    <Button variant="secondary" size="sm" icon={Sparkles} onClick={limpiarElBorde}
+                                        title="Quita el halo blanco o gris pegado al contorno. Puedes apretarlo más de una vez.">
+                                        Limpiar borde
+                                    </Button>
+                                    <Button variant="secondary" size="sm" icon={Undo2} disabled={!pasos} onClick={deshacer}>Deshacer</Button>
+                                </div>
+                            </div>
+                            {limpiezaVacia && (
+                                <p className="text-caption text-content-3">El borde ya está limpio. Lo que quede, bórralo con el pincel.</p>
+                            )}
+
                             {/* Row 1: Erase / Restore + Listo */}
                             <div className="flex items-center gap-2">
                                 <div className="flex rounded-2xl border border-divider p-0.5 gap-0.5">
@@ -695,6 +770,8 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                                     <span className="ml-auto text-caption font-bold text-brand-text">{rotation}°</span>
                                 )}
                             </div>
+
+                            {bgRemoved && selectorDeFondo}
 
                             {/* Background removal */}
                             <div className="flex gap-2">

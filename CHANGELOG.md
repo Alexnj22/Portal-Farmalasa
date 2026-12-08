@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1642.1 — Quitar fondo: las cajas sobre fondo liso ya no salen cortadas
+
+Con una foto sobre fondo de un solo color (blanco, gris, negro), el editor borraba ese color sin usar el modelo, y el lado blanco de una caja se iba con el fondo (pasó con Fixim sobre gris claro). Ahora siempre corre el modelo y se combina con lo del color del fondo pegado al borde: la caja sale entera. Probado con tres fotos de cefixima; sólo una foto ya transparente se encuadra sin el modelo.
+
+Gemelo: fotos_productos — el editor de fotos sólo existe en el portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1642.0 — Precios: el precio sigue al lote
 
 - El precio sigue al lote (camino «a» del usuario). Al cargar una compra con una viñeta MÁS CARA mientras queda existencia más barata en la cadena, el precio se queda como está (`cargar-compra-erp` manda la línea con el precio de hoy y guarda la viñeta impresa y `precio_retenido` en el registro y en el lote). Cuando se acaba lo barato, el cron `precio-sigue-al-lote` (cada 15 min, sólo llama si hay algo) sube el Regular a la viñeta del lote con las listas de su regla, por la cola de `precio_cambios` (origen `lote`, firmado por quien cargó). Si alguien cambia el precio a mano antes, la subida se cancela.

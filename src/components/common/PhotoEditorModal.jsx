@@ -224,13 +224,14 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                 setMedidas(m);
                 const problemas = revisarCalidad(m);
                 setCalidad(problemas);
-                // Automático en el catálogo: con fondo de UN color (blanco,
-                // negro) o ya transparente, se limpia y encuadra al instante sin
-                // modelo; con un fondo real (una mesa, una mano) corre el modelo
-                // y después se encuadra. Una imagen que no se va a poder
-                // guardar no gasta el modelo.
+                // Automático en el catálogo: ya transparente, sólo se encuadra.
+                // Si no, corre el modelo (con fondo liso, combinado con el color
+                // del fondo) y después se encuadra. Hasta el 2026-12-08 el fondo
+                // liso se borraba por color sin el modelo, y el lado blanco de
+                // una caja sobre gris se iba con el fondo. Una imagen que no se
+                // va a poder guardar no gasta el modelo.
                 if (producto && !problemas.some((p) => p.bloquea)) {
-                    autoRef.current = m.fondoPlano ? 'limpiar' : 'fondo';
+                    autoRef.current = m.yaTransparente ? 'limpiar' : 'fondo';
                     setAutoPaso(autoRef.current);
                 }
             })

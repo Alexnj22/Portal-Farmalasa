@@ -2,7 +2,7 @@
 // La decisión de qué es «muy pequeña» vive en `utils/calidadDeFoto.js`; acá
 // sólo se mide y se dibuja.
 
-import { esFondoBlanco, combinarConFondoBlanco } from '@nucleo/utils/fondoBlanco';
+import { fondoDelBorde, combinarConFondoBlanco } from '@nucleo/utils/fondoBlanco';
 import { limpiarBorde, medirHalo } from '@nucleo/utils/limpiarBorde';
 
 function cargar(src) {
@@ -79,6 +79,9 @@ export async function medirFoto(src) {
         // Fondo de UN color (blanco, negro, gris…) o ya transparente: se limpia
         // al instante con `encuadrarProducto`, sin el modelo.
         fondoPlano: db < 10 || transparentes > w * 0.5,
+        // Ya sin fondo: basta encuadrar. Un fondo liso, en cambio, pasa por el
+        // modelo combinado con su color (ver `quitarFondo`, 2026-12-08).
+        yaTransparente: transparentes > w * 0.5,
     };
 }
 
@@ -242,10 +245,12 @@ export async function quitarFondo(src) {
     c.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('lienzo'))), 'image/png'));
     const recorte = await pedir({ tipo: 'quitar', blob });
-    // Foto sobre blanco liso: se combina con el blanco pegado al borde, para
-    // que una caja blanca no salga mordida (ver `fondoBlanco.js`).
+    // Foto sobre fondo liso (blanco, gris, negro): se combina con lo de ese
+    // color pegado al borde, para que una caja no salga mordida ni
+    // semitransparente (ver `fondoBlanco.js`).
     const original = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-    if (!recorte || !esFondoBlanco(original)) return recorte;
+    const fondo = fondoDelBorde(original);
+    if (!recorte || !fondo.liso) return recorte;
     const ri = await cargar(URL.createObjectURL(recorte));
     if (ri.naturalWidth !== c.width || ri.naturalHeight !== c.height) return recorte;
     const rc = document.createElement('canvas');
@@ -254,7 +259,7 @@ export async function quitarFondo(src) {
     rctx.drawImage(ri, 0, 0);
     URL.revokeObjectURL(ri.src);
     const datos = rctx.getImageData(0, 0, rc.width, rc.height);
-    combinarConFondoBlanco(datos, original);
+    combinarConFondoBlanco(datos, original, fondo.color);
     limpiarBorde(datos, { pasadas: 1 });
     rctx.putImageData(datos, 0, 0);
     return new Promise((resolve) => rc.toBlob((b) => resolve(b || recorte), 'image/png'));

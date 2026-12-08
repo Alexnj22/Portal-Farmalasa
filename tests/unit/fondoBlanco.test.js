@@ -35,3 +35,18 @@ describe('fondoBlanco', () => {
         expect(alfa(recorte, 0, 0)).toBe(200);        // lo del fondo queda como dijo el modelo
     });
 });
+
+describe('fondo liso de otro color', () => {
+    it('reconoce un gris liso y recupera la caja blanca encima', async () => {
+        const { fondoDelBorde, combinarConFondoBlanco } = await import('@nucleo/utils/fondoBlanco');
+        const original = lienzo(9, 9, [215, 215, 215, 255]);                       // gris claro
+        for (let y = 2; y <= 6; y++) for (let x = 2; x <= 6; x++) pinta(original, x, y, [252, 252, 252, 255]); // caja blanca
+        const f = fondoDelBorde(original);
+        expect(f.liso).toBe(true);
+        expect(f.color).toEqual([215, 215, 215]);
+        const recorte = lienzo(9, 9, [0, 0, 0, 0]);                                // el modelo no vio la caja
+        combinarConFondoBlanco(recorte, original, f.color);
+        expect(alfa(recorte, 4, 4)).toBe(255);
+        expect(alfa(recorte, 0, 0)).toBe(0);
+    });
+});

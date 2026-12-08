@@ -24,10 +24,20 @@
 //      a la fecha de donde salieron y se avisa. Nada queda cambiado.
 //   3. CARGA de N unidades con la fecha correcta.
 // Cargar primero fallaría si la fecha correcta es MÁS PRÓXIMA que la mala: el
-// descargo saldría justo de lo recién cargado. Por eso sólo se puede corregir
-// la fecha más próxima de la sucursal (`revisarVenceSinLote`), y la pantalla lo
-// adelanta. Si el paso 3 se corta, faltan unidades y se dice cuántas y con qué
-// fecha cargarlas.
+// descargo saldría justo de lo recién cargado. Si el paso 3 se corta, faltan
+// unidades y se dice cuántas y con qué fecha cargarlas.
+//
+// ── Cualquier fecha, no sólo la más próxima (2026-12-08) ──────────────────
+// Hasta ese día sólo se podía corregir la fecha más próxima. Bodega no pudo
+// ponerle fecha a 33 KISS CHOCOLATE sin vencimiento porque tenía 200 u. con
+// 05/2027: el descargo salió de las de 05/2027 (seis intentos, todos
+// devueltos). Medido así: lo SIN fecha va DESPUÉS de todas las fechas. El
+// usuario: «se debe poder seleccionar cuál se quiere corregir».
+// Entonces el descargo se agranda con lo que el sistema toma ANTES de la fecha
+// elegida (`delante`), y en el paso 3 eso vuelve a entrar con SU fecha. La
+// relectura del paso 2 exige que haya bajado exactamente eso; si no, se
+// devuelve todo. Lo que vuelve entra por la presentación de uno: una bolsa
+// x50 que estaba delante queda como 50 unidades (el total no cambia).
 import { BASE, pedir, leerRespuesta } from "./erp-dte.ts";
 import { descartarUnaLinea, conceptoDe } from "./erp-descarte.ts";
 import { resolverPresentacion, traerFila } from "./erp-traslado.ts";
@@ -62,13 +72,13 @@ export function validarVenceEscrito(vence: unknown): { ok: true; vence: string }
 
 /**
  * Lo que se pide, revisado antes de tocar nada. Puro, para anclarlo en
- * pruebas. Sólo se corrige la fecha más próxima: es la que el descargo toma.
- * Lo sin fecha se deja pasar (no se midió dónde lo ordena el sistema) y lo
- * cuida la relectura del paso 2.
+ * pruebas. Devuelve `delante`: lo que el sistema descuenta antes de llegar a
+ * la fecha elegida (las fechas más próximas y, para lo sin fecha, todas), que
+ * se saca y se vuelve a cargar con su misma fecha.
  */
 export function revisarVenceSinLote(opc: {
   filas: PorFecha; venceViejo: string | null; unidades: number; venceNuevo: string;
-}): { ok: true } | { ok: false; codigo: string; error: string } {
+}): { ok: true; delante: PorFecha } | { ok: false; codigo: string; error: string } {
   const viejo = dia(opc.venceViejo);
   const n = opc.unidades;
   if (!Number.isInteger(n) || n <= 0) return { ok: false, codigo: "SIN_UNIDADES", error: "Indica cuántas unidades se corrigen." };
@@ -76,15 +86,12 @@ export function revisarVenceSinLote(opc: {
   const hay = Number(opc.filas[viejo] ?? 0);
   if (hay <= 0) return { ok: false, codigo: "FECHA_NO_EXISTE", error: `Ya no hay existencia con vencimiento ${mesAnio(viejo)}.` };
   if (n > hay) return { ok: false, codigo: "NO_ALCANZA", error: `Con vencimiento ${mesAnio(viejo)} hay ${hay} unidades y se piden ${n}.` };
-  if (viejo) {
-    const antes = Object.keys(opc.filas).filter((f) => f && f < viejo && Number(opc.filas[f]) > 0).sort();
-    if (antes.length)
-      return {
-        ok: false, codigo: "OTRA_FECHA_PRIMERO",
-        error: `Primero corrige el vencimiento ${mesAnio(antes[0])}: el sistema descuenta primero la fecha más próxima.`,
-      };
+  const delante: PorFecha = {};
+  for (const f of Object.keys(opc.filas)) {
+    const u = Number(opc.filas[f]) || 0;
+    if (f && u > 0 && (!viejo || f < viejo)) delante[f] = u;
   }
-  return { ok: true };
+  return { ok: true, delante };
 }
 
 /** Cuánto bajó cada fecha entre dos lecturas (sólo las que bajaron). */
@@ -177,6 +184,9 @@ export async function corregirVenceSinLote(opc: {
   const antes = await leerPorFecha(o.cookie, o.erpSucursal, o.erpUbicacion, o.erpProductId);
   const rev = revisarVenceSinLote({ filas: antes, venceViejo: viejo, unidades: o.unidades, venceNuevo });
   if (!rev.ok) return { ...rev, error: `${nombre}: ${rev.error}` };
+  const delante = rev.delante;
+  const deDelante = Object.values(delante).reduce((a, b) => a + b, 0);
+  const total = deDelante + o.unidades;
 
   const concepto = conceptoDe([`CORRIGE VENCE ${viejo || "SIN FECHA"} A ${venceNuevo}`, o.referencia]);
   const cargar = async (n: number, fecha: string, conc: string) => leerRespuesta(await pedir(o.cookie, INGRESO, new URLSearchParams({
@@ -190,26 +200,29 @@ export async function corregirVenceSinLote(opc: {
     // Una sola vez: una carga reenviada tras un corte carga dos veces.
   }), { extra: { Referer: INGRESO }, reintentos: 1 }));
 
-  // ── 1. El descargo: el sistema lo toma de la fecha más próxima ──────────
+  // ── 1. El descargo: lo de delante y, detrás, lo que se corrige ──────────
   const desc = await descartarUnaLinea({
     erpSucursal: o.erpSucursal, erpUbicacion: o.erpUbicacion,
-    linea: { erp_product_id: o.erpProductId, presentacion_tipo: "", factor: 1, cantidad: o.unidades, descripcion: nombre },
+    linea: { erp_product_id: o.erpProductId, presentacion_tipo: "", factor: 1, cantidad: total, descripcion: nombre },
     concepto, iden: "DESCARTE",
   });
   if (!desc.ok) {
     if (desc.codigo === "INCIERTO")
       return {
         ok: false, codigo: "DESCARGO_INCIERTO", error: `${nombre}: ${desc.error}`,
-        descuadre: `No se sabe si salieron ${o.unidades} unidades de ${nombre}. Revisar el kardex antes de reintentar.`,
+        descuadre: `No se sabe si salieron ${total} unidades de ${nombre}. Revisar el kardex antes de reintentar.`,
       };
     return { ok: false, codigo: "DESCARGO_RECHAZADO", error: `${nombre}: ${desc.error} (no se cambió nada).` };
   }
 
-  // ── 2. ¿Salieron de la fecha que se corrige? ────────────────────────────
+  // ── 2. ¿Salió exactamente lo esperado? ──────────────────────────────────
   const medio = await leerPorFecha(o.cookie, o.erpSucursal, o.erpUbicacion, o.erpProductId);
   const bajas = bajasEntre(antes, medio);
+  const esperado: PorFecha = { ...delante, [viejo]: o.unidades };
   const fechas = Object.keys(bajas);
-  if (!(fechas.length === 1 && fechas[0] === viejo && bajas[viejo] === o.unidades)) {
+  const comoSeEsperaba = fechas.length === Object.keys(esperado).length
+    && fechas.every((f) => bajas[f] === esperado[f]);
+  if (!comoSeEsperaba) {
     const fallidas: string[] = [];
     for (const f of fechas) {
       const r = await cargar(bajas[f], f, conceptoDe([`DESHACE CORRECCION VENCE ${venceNuevo}`, o.referencia]));
@@ -221,16 +234,24 @@ export async function corregirVenceSinLote(opc: {
       : { ok: false, codigo: "FECHA_EQUIVOCADA", error };
   }
 
-  // ── 3. La carga, con la fecha correcta ──────────────────────────────────
-  const carga = await cargar(o.unidades, venceNuevo, concepto);
+  // ── 3. Las cargas: lo de delante con su fecha, lo corregido con la nueva ─
+  const cargas: PorFecha = { ...delante };
+  cargas[venceNuevo] = (cargas[venceNuevo] ?? 0) + o.unidades;
+  const msgs: string[] = [];
+  for (const f of Object.keys(cargas)) {
+    const r = await cargar(cargas[f], f, f === venceNuevo ? concepto
+      : conceptoDe([`DEVUELVE VENCE ${f} (CORRIGE ${viejo || "SIN FECHA"})`, o.referencia]));
+    if (r.msg) msgs.push(r.msg);
+  }
   const despues = await leerPorFecha(o.cookie, o.erpSucursal, o.erpUbicacion, o.erpProductId);
-  const subio = Number(despues[venceNuevo] ?? 0) - Number(medio[venceNuevo] ?? 0);
-  if (subio < o.unidades)
+  const faltan = Object.keys(cargas)
+    .map((f) => ({ f, falta: cargas[f] - Math.max(0, Number(despues[f] ?? 0) - Number(medio[f] ?? 0)) }))
+    .filter((x) => x.falta > 0);
+  if (faltan.length)
     return {
       ok: false, codigo: "CARGA_INCOMPLETA",
-      error: `${nombre}: no entró la existencia con vencimiento ${mesAnio(venceNuevo)}${carga.msg ? `: ${carga.msg}` : ""}.`,
-      descuadre: `Salieron ${o.unidades} unidades de ${nombre} con vencimiento ${mesAnio(viejo)} y entraron ${Math.max(0, subio)} `
-        + `con ${mesAnio(venceNuevo)}. Faltan ${o.unidades - Math.max(0, subio)}.`,
+      error: `${nombre}: no entró toda la existencia${msgs.length ? `: ${msgs[0]}` : ""}.`,
+      descuadre: `Faltan por cargar ${faltan.map((x) => `${x.falta} u. con vencimiento ${mesAnio(x.f)}`).join(" y ")} de ${nombre}.`,
     };
   return { ok: true, lote: "", vence: venceNuevo, unidades: o.unidades, concepto, avisos: [] };
 }

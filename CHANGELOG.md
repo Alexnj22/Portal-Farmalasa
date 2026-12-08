@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1643.2 — Corregir vencimiento: se elige cualquier fecha, también lo sin vencimiento
+
+Pedido del usuario. En Bodega no se podía poner fecha a 33 KISS CHOCOLATE sin vencimiento porque había 200 u. con 05/2027: la caja descuenta primero la fecha más próxima (y lo sin fecha va al final), así que el descargo salía de las de 05/2027 y el portal lo devolvía (seis intentos, ninguno descuadró).
+
+- `corregirVenceSinLote` (`_shared/erp-corregir-vence.ts`) ya no exige la fecha más próxima: descarga también lo que va delante, comprueba que bajó exactamente eso y lo vuelve a cargar con su misma fecha. Si no bajó lo esperado, devuelve todo como antes.
+- `filasACorregir` ya no bloquea ninguna fecha. Desplegadas `corregir-lote-inventario` y `cargar-compra-erp`.
+- Gemelo: inventario — el cambio está en el núcleo (`src/utils/corregirLote.js`), que usan las dos pantallas.
+
 ## v2.1643.1 — Receta médica: la venta se elige en un modal
 
 Pedido del usuario. La pestaña **Puntos → Receta médica** queda con una tarjeta y el botón **Dar doble punto**, y debajo el registro. El botón abre un modal: primero la lista de las ventas de hoy de la sucursal con su buscador; al tocar una, el modal pasa a la venta (hora, total, puntos), el médico y la foto de la receta, con la flecha para volver a la lista.

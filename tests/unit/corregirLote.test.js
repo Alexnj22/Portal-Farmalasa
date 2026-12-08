@@ -78,19 +78,24 @@ describe('par: un lote en varios renglones', () => {
 
 // ── Perecedero SIN control de lote (2026-11-27): NUT CLUB SUPER MIX ───────
 // Medido ese día en Bodega: el descargo sin lote sale de la fecha más
-// próxima, así que sólo esa se puede corregir.
+// próxima, y lo sin fecha va al final. Desde el 2026-12-08 se corrige
+// cualquier fecha: lo que va delante se saca y se vuelve a cargar.
 import { revisarVenceSinLote, bajasEntre } from '../../supabase/functions/_shared/erp-corregir-vence.ts';
 import { filasACorregir, modoDeCorreccion } from '@nucleo/utils/corregirLote';
 
 describe('revisarVenceSinLote', () => {
     const filas = { '2026-05-01': 96, '2027-11-01': 4 };
-    it('corrige la fecha más próxima, también una parte', () => {
-        expect(revisarVenceSinLote({ filas, venceViejo: '2026-05-01', unidades: 96, venceNuevo: '2027-05-01' }).ok).toBe(true);
-        expect(revisarVenceSinLote({ filas, venceViejo: '2026-05-01', unidades: 10, venceNuevo: '2027-05-01' }).ok).toBe(true);
+    it('la fecha más próxima no lleva nada delante, también una parte', () => {
+        expect(revisarVenceSinLote({ filas, venceViejo: '2026-05-01', unidades: 96, venceNuevo: '2027-05-01' })).toEqual({ ok: true, delante: {} });
+        expect(revisarVenceSinLote({ filas, venceViejo: '2026-05-01', unidades: 10, venceNuevo: '2027-05-01' })).toEqual({ ok: true, delante: {} });
     });
-    it('frena una fecha que no es la más próxima', () => {
+    it('una fecha posterior lleva delante las más próximas', () => {
         expect(revisarVenceSinLote({ filas, venceViejo: '2027-11-01', unidades: 4, venceNuevo: '2028-01-01' }))
-            .toMatchObject({ ok: false, codigo: 'OTRA_FECHA_PRIMERO' });
+            .toEqual({ ok: true, delante: { '2026-05-01': 96 } });
+    });
+    it('lo sin fecha lleva delante todas las fechas (KISS CHOCOLATE, Bodega)', () => {
+        expect(revisarVenceSinLote({ filas: { '': 33, '2027-05-01': 200 }, venceViejo: null, unidades: 33, venceNuevo: '2027-05-01' }))
+            .toEqual({ ok: true, delante: { '2027-05-01': 200 } });
     });
     it('frena lo que no cambia, no alcanza o ya no existe', () => {
         expect(revisarVenceSinLote({ filas, venceViejo: '2026-05-01', unidades: 1, venceNuevo: '2026-05-01' }))
@@ -116,10 +121,10 @@ describe('filasACorregir', () => {
         { clave: 'a', lote: 'GENERICO', vence: '2026-05-01', unidades: 96 },
         { clave: 'b', lote: 'GENERICO', vence: '2027-11-01', unidades: 4 },
     ];
-    it('un perecedero sin lote ofrece sus fechas y bloquea las que no van primero', () => {
-        const r = filasACorregir(lotes, modoDeCorreccion({ regulado: false, perecedero: true }));
-        expect(r.map(l => !!l.bloqueo)).toEqual([false, true]);
-        expect(r[1].bloqueo).toContain('05/2026');
+    it('un perecedero sin lote ofrece todas sus fechas, también lo sin vencimiento', () => {
+        const r = filasACorregir([...lotes, { clave: 'c', lote: 'GENERICO', vence: null, unidades: 33 }],
+            modoDeCorreccion({ regulado: false, perecedero: true }));
+        expect(r.map(l => !!l.bloqueo)).toEqual([false, false, false]);
     });
     it('sin lote ni vencimiento no ofrece lo sin lote asignado', () => {
         expect(filasACorregir(lotes, modoDeCorreccion({ regulado: false, perecedero: false }))).toEqual([]);

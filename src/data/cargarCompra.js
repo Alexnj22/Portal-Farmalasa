@@ -712,3 +712,17 @@ export async function fetchRegaliasDeProveedor(nit) {
     if (error) return { productos: [], historial: [], error: error.message };
     return { productos: data?.productos ?? [], historial: data?.historial ?? [], error: null };
 }
+
+/**
+ * Lotes con existencia de unos productos, por producto (2026-12-08). Para el
+ * aviso de viñetas que conviven al cargar. Nunca lanza: sin datos, sin aviso.
+ */
+export async function fetchLotesEnExistencia(productIds) {
+    const ids = [...new Set((productIds ?? []).map(Number).filter(n => n > 0))];
+    if (!ids.length) return { porProducto: {}, error: null };
+    const { data, error } = await supabase.rpc('lotes_en_existencia_json', { p_product_ids: ids });
+    if (error) return { porProducto: {}, error: error.message };
+    const porProducto = {};
+    for (const l of data ?? []) (porProducto[l.product_id] ??= []).push(l);
+    return { porProducto, error: null };
+}

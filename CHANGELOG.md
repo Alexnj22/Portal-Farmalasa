@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1640.0 — Compras: aviso de viñetas que conviven; el conteo cíclico corrige la existencia
+
+- Cargar compra (portal y app): si la viñeta que se carga es distinta a la de lotes que ya están en existencia, avisa «Van a convivir dos precios», cuánto hay a cada precio, cuándo vence y cuál se vende primero (el que vence antes, sin importar el precio). Datos: `lotes_en_existencia_json`; texto: `avisoDeVinetas`.
+- El conteo cíclico programado (`crear_conteos_ciclicos_programados`) nace por lote, en vivo y con «corrige la existencia» (decisión del usuario, opción B): al aprobarse le pone su lote real a lo contado en GENERICO y ajusta lo que sobra o falta, igual que el conteo total. Se salta una sucursal con un ajuste todavía por aplicar. Primer efecto: el del 15 de diciembre.
+
+Novedades: no — el gate no lo pide (0 de 4)
+Gemelo: cargar_compra — en apps/mobile/componentes/compras/RenglonDeCarga.js
+
 ## v2.1639.3 — Fotos de productos: la foto en grande y los botones ordenados
 
 Al cargar o corregir un producto, la foto se ve en grande con el fondo elegible (negro, blanco o cuadros) en vez de un cuadro chico y dos miniaturas aparte. Los botones van en dos grupos, «Revisar» y «Cambiar la foto», en vez de siete en columna. Si la foto todavía tiene el fondo pegado, lo avisa y ofrece «Quitar fondo» directo.

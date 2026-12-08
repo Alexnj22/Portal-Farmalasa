@@ -16,7 +16,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
-  confirmarProducto, enviarCarga, factorParaProducto, fetchEstadosDeCarga, fetchFacturasEnPapel, fetchPausaDeCompras,
+  confirmarProducto, enviarCarga, factorParaProducto, fetchLotesEnExistencia, fetchEstadosDeCarga, fetchFacturasEnPapel, fetchPausaDeCompras,
   fetchPistasSinCargar, fetchPropuesta, guardarParticion, refrescarCatalogo, resolverDocumento, simularCarga,
 } from '@nucleo/data/cargarCompra';
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
@@ -240,6 +240,16 @@ export default function PropuestaDeCompra() {
     return !e || e.product_id === r.producto_id ? (r.vinetas ?? []) : [];
   };
   const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
+  // Lotes en existencia de los productos de la factura: aviso de viñetas que conviven (2026-12-08).
+  const idsConLotes = (p?.renglones ?? []).map((r, i) => productoDe(r, i)).filter(Boolean)
+    .map(Number).filter((n, k, x) => x.indexOf(n) === k).sort((x, y) => x - y).join(',');
+  const [lotesEx, setLotesEx] = useState({});
+  useEffect(() => {
+    if (!idsConLotes) return undefined;
+    let vivo = true;
+    fetchLotesEnExistencia(idsConLotes.split(',').map(Number)).then(({ porProducto }) => { if (vivo) setLotesEx(porProducto); });
+    return () => { vivo = false; };
+  }, [idsConLotes]);
   const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
   const bonificacion = bonificacionDeCarga(uso === 'venta' ? p?.bonificacion_sugerida : null, bonif);
   const recibidasBonif = unidadesRecibidas(p?.bonificacion_sugerida, bonif);
@@ -511,7 +521,7 @@ export default function PropuestaDeCompra() {
                 });
                 return (
                   <RenglonDeCarga key={`${r.codigo_proveedor}-${i}`} r={r} i={i} aj={aj} elegido={elegido} uso={uso} puedeEditar={puedeEditar}
-                    conProducto={conProducto} vinetas={vinetas} juicio={juicio} sim={entraComo.get(i)} costo={costos.get(i)} salas={salasReparto}
+                    conProducto={conProducto} vinetas={vinetas} juicio={juicio} lotesEnExistencia={lotesEx[productoDe(r, i)]} sim={entraComo.get(i)} costo={costos.get(i)} salas={salasReparto}
                     guardando={guardando === k} buscando={buscando === k} duda={duda === k}
                     factorCambio={!r.parte && conProducto && (r.llave || r.codigo_proveedor) && Number(aj.factor) !== Number(elegido?.factor ?? r.factor_proveedor ?? 1)}
                     onAjustar={(campo, v) => ajustar(i, campo, v)} onCargar={(v) => ajustarCarga(i, r, v)}

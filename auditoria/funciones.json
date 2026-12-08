@@ -7098,6 +7098,11 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lotes_en_existencia_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

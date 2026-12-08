@@ -10,7 +10,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
-  unidadesQueEntran, unidadesQueLlegaron, vinetaActual,
+  unidadesQueEntran, unidadesQueLlegaron, vinetaActual, avisoDeVinetas,
   LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote, preguntaDePack,
 } from '@nucleo/utils/cargaDeCompra';
 import Vidrio from '../Vidrio';
@@ -251,7 +251,7 @@ function ComoEntra({ sim, costo }) {
  * y las acciones de la pantalla (`on*`).
  */
 export default function RenglonDeCarga(props) {
-  const { r, aj, elegido, uso, puedeEditar, conProducto, vinetas, juicio, sim, costo, salas, guardando, buscando, duda, factorCambio } = props;
+  const { r, aj, elegido, uso, puedeEditar, conProducto, vinetas, juicio, sim, costo, salas, guardando, buscando, duda, factorCambio, lotesEnExistencia } = props;
   const o = ORIGEN[elegido ? 'aprendido' : r.match_origen] ?? null;
   const venta = uso === 'venta';
   const pack = preguntaDePack(r);
@@ -264,6 +264,8 @@ export default function RenglonDeCarga(props) {
   const actual = vinetaActual(r, aj, sim, vinetas);
   const nueva = Number(aj.venta);
   const cambiaVineta = nueva > 0 && actual != null && Math.abs(nueva - actual) >= 0.005;
+  // Viñetas que conviven (2026-12-08): lo mismo que en el portal.
+  const avisoVinetas = avisoDeVinetas(lotesEnExistencia, { venta: aj.venta, factor: aj.factor, vence: aj.vence });
   const saldo = elegido && 'saldo' in elegido ? elegido.saldo : (elegido && elegido.product_id !== r.producto_id ? null : r.saldo_sugerido);
   const sospecha = sim?.linea ? cantidadSospechosa(sim, costo) : null;
   const raro = !tamanoAprendible(aj.factor, vinetas, r);
@@ -332,6 +334,7 @@ export default function RenglonDeCarga(props) {
               <Campo multiline={false} keyboardType="decimal-pad" editable={puedeEditar && !aj.erroneo} placeholder={actual != null ? actual.toFixed(2) : 'sin cambio'}
                 value={aj.venta ?? ''} onChangeText={(v) => props.onAjustar('venta', v.replace(/[^\d.]/g, ''))} />
               {cambiaVineta ? <Nota color={nueva > actual ? MARCA.ambar : MARCA.verde}>{`${nueva > actual ? 'Sube' : 'Baja'} ${Math.abs((nueva - actual) / actual * 100).toFixed(1)} % · antes ${formatMoney(actual)}`}</Nota> : null}
+              {avisoVinetas ? <Nota color={MARCA.ambar}>{['Van a convivir dos precios.', ...avisoVinetas.lineas, avisoVinetas.cierre].join('\n')}</Nota> : null}
             </View>
             {!aj.erroneo ? <OtrosLotes r={r} aj={aj} puedeEditar={puedeEditar} onChange={(v) => props.onAjustar('otrosLotes', v)} /> : null}
             {!aj.erroneo ? <Llegaron puedeEditar={puedeEditar} total={total} valor={aj.llegaron} onChange={(v) => props.onAjustar('llegaron', v)} /> : null}

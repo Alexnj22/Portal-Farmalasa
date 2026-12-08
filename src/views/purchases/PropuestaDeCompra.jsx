@@ -17,13 +17,13 @@ import Checkbox from '../../components/common/Checkbox';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
-import { factorParaProducto, resolverDocumento, fetchPropuesta, confirmarProducto, simularCarga, simularProductoNuevo, crearProductoNuevo, enviarCarga, fetchPedidosDeVence, pedirVencesASala, cancelarPedidoDeVence, refrescarCatalogo } from '@nucleo/data/cargarCompra';
+import { fetchLotesEnExistencia, factorParaProducto, resolverDocumento, fetchPropuesta, confirmarProducto, simularCarga, simularProductoNuevo, crearProductoNuevo, enviarCarga, fetchPedidosDeVence, pedirVencesASala, cancelarPedidoDeVence, refrescarCatalogo } from '@nucleo/data/cargarCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
 import CampoMesAnio from '../../components/common/CampoMesAnio';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
-    ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
+    avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
@@ -425,6 +425,18 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     // Un aprendido cuya concentración o tamaño no coincide con la factura
     // (`numeros_distintos`) tampoco viaja solo: hay que confirmarlo.
     const productoDe = (r, i) => productoDelRenglon(r, elegidos[claveDe(r, i)]);
+
+    // Lotes en existencia de los productos de la factura: para avisar cuando la
+    // viñeta que se carga va a convivir con otra (2026-12-08).
+    const idsConLotes = (p?.renglones ?? []).map((r, i) => productoDe(r, i)).filter(Boolean)
+        .map(Number).filter((n, k, a) => a.indexOf(n) === k).sort((a, b) => a - b).join(',');
+    const [lotesEx, setLotesEx] = useState({});
+    useEffect(() => {
+        if (!idsConLotes) return undefined;
+        let vivo = true;
+        fetchLotesEnExistencia(idsConLotes.split(',').map(Number)).then(({ porProducto }) => { if (vivo) setLotesEx(porProducto); });
+        return () => { vivo = false; };
+    }, [idsConLotes]);
 
     const decisiones = () => Object.fromEntries(p.renglones.map((r, i) => [i, decisionDeRenglon(ajustes[i], productoDe(r, i), r)]));
 
@@ -991,6 +1003,16 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                                 {nueva > actual ? 'Sube' : 'Baja'} {Math.abs((nueva - actual) / actual * 100).toFixed(1)} % · antes {formatMoney(actual)}
                                                             </p>
                                                         )}
+                                                        {(() => {
+                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence });
+                                                            return av ? (
+                                                                <div className="mt-1 text-caption text-warning-text tabular-nums" data-aviso="vinetas">
+                                                                    <p className="font-bold">Van a convivir dos precios</p>
+                                                                    {av.lineas.map(t => <p key={t}>{t}</p>)}
+                                                                    <p className="font-bold">{av.cierre}</p>
+                                                                </div>
+                                                            ) : null;
+                                                        })()}
                                                     </div>
                                                 );
                                             })()}

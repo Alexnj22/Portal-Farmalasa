@@ -495,3 +495,44 @@ export function lotesDelRegistroParaCsv(f) {
         ls.map(l => l.vence ?? '').join(' / '),
     ];
 }
+
+/**
+ * Aviso de viñetas que conviven (2026-12-08). Al cargar un producto con una
+ * viñeta distinta a la de lotes que ya están en existencia, dice cuánto hay a
+ * cada precio, cuándo vence, y cuál se vende primero: el que vence antes, sin
+ * importar el precio (la regla de la preventa).
+ * `lotes`: de `lotes_en_existencia_json` (viñeta del empaque + sus unidades).
+ * `venta`: la viñeta que se está cargando, de la presentación de `factor` unidades.
+ * `vence`: 'AAAA-MM' del lote que se carga, si ya se escribió.
+ * Devuelve { lineas: string[], cierre: string } o null si no hay otro precio.
+ */
+export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
+    const nueva = Number(venta), f = Number(factor) || 1;
+    if (!(nueva > 0) || !Array.isArray(lotes) || !lotes.length) return null;
+    const mes = (v) => (v ? `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}` : null);
+    const grupos = new Map();
+    for (const l of lotes) {
+        const v = Number(l.vineta), u = Number(l.vineta_unidades), ex = Number(l.existencia) || 0;
+        if (!(v > 0) || !(u > 0) || ex <= 0) continue;
+        const precio = Math.round((v / u) * f * 100) / 100;
+        if (Math.abs(precio - nueva) < 0.005) continue;
+        const g = grupos.get(precio) ?? { precio, unidades: 0, vence: null };
+        g.unidades += ex;
+        const lv = l.vence ? String(l.vence).slice(0, 7) : null;
+        if (lv && (!g.vence || lv < g.vence)) g.vence = lv;
+        grupos.set(precio, g);
+    }
+    if (!grupos.size) return null;
+    const lista = [...grupos.values()].sort((a, b) => (a.vence ?? '9999').localeCompare(b.vence ?? '9999'));
+    const lineas = lista.map(g => `En existencia: ${g.unidades} u. a $${g.precio.toFixed(2)}${g.vence ? ` · vence ${mes(g.vence)}` : ''}`);
+    const propio = /^\d{4}-\d{2}$/.test(vence ?? '') ? vence : null;
+    lineas.push(`Este lote: $${nueva.toFixed(2)}${propio ? ` · vence ${mes(propio)}` : ''}`);
+    const primero = lista[0];
+    let cierre = 'Primero se vende el que vence antes.';
+    if (propio && primero.vence) {
+        cierre = propio < primero.vence
+            ? `Primero se vende este lote de $${nueva.toFixed(2)}: vence antes.`
+            : `Primero se vende el de $${primero.precio.toFixed(2)}: vence antes.`;
+    }
+    return { lineas, cierre };
+}

@@ -41584,6 +41584,10 @@ export type Database = {
         Args: { idx: number; meta: Json }
         Returns: Json
       }
+      lotes_en_existencia_json: {
+        Args: { p_product_ids: number[] }
+        Returns: Json
+      }
       lotes_repartir_generico: {
         Args: Record<PropertyKey, never>
         Returns: number

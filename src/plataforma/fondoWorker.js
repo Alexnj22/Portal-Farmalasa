@@ -8,7 +8,10 @@
 // en la página, falla en los dos.
 import { preload, removeBackground } from '@imgly/background-removal';
 
-const CONFIG = { model: 'small', device: 'cpu', output: { format: 'image/png', quality: 1 } };
+// Modelo COMPLETO (`isnet`, ~170 MB la primera vez; después queda en caché).
+// Lo pidió el usuario el 2026-12-08: el chico (`isnet_quint8`) dejaba bordes
+// blandos y halos. Sigue en CPU: con WebGPU se colgó sin error.
+const CONFIG = { model: 'isnet', device: 'cpu', output: { format: 'image/png', quality: 1 } };
 
 self.onmessage = async ({ data }) => {
     const { id, tipo, blob } = data;

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1637.0 — Retoque de fotos: modelo completo, rectas, varita y pincel suave
+
+«Quitar fondo» usa el modelo completo (unos 170 MB la primera vez en cada computadora; después queda guardado). Si la foto está sobre blanco liso, se combina con el blanco pegado al borde, así una caja blanca no sale mordida: probado con 12 cajas blancas, el modelo solo las dejaba semitransparentes.
+
+En «Retocar»: el pincel une el trazo (antes un trazo rápido dejaba huecos) y tiene suavidad del borde; «Rectas» marca las esquinas con clics y borra lo de afuera o lo de adentro; «Varita» borra de un clic el resto de fondo pegado con ese color; el fondo «Lo borrado» muestra en rojo lo quitado. La rueda hace zoom hacia el mouse, Espacio + arrastrar mueve, ⌘Z deshace y [ ] cambia el tamaño.
+
+Gemelo: fotos_productos — el editor de fotos con retoque sólo existe en el portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1636.1 — Pedidos: el lote que vence antes va a la sucursal que recibe el pedido
 
 En la distribución global, `get_pedido_preview` repartía los lotes de Bodega por orden de despacho entre TODAS las sucursales del cálculo, aunque el pedido saliera sólo para algunas. Salud 5 va última: en el pedido 289, Neurobion 25,000 DC le tocó el lote M61992 (abr-2028) porque el M61259 (feb-2028) quedó apartado para sucursales que no recibían nada. Ahora el reparto por vencimiento (FEFO) sólo cuenta a las sucursales que reciben el pedido. Las cantidades no cambian. Verificado contra producción: con las 6 sucursales elegidas, resultado idéntico (3,019 renglones); con sólo Salud 5, 4 de 199 cambian de lote, 3 a uno que vence antes y ninguno a uno que vence después.

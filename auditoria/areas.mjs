@@ -1021,7 +1021,7 @@ export const AREAS = [
             // Fotos de productos (2026-10-30): la cola para completar foto y principio activo.
             'src/views/FotosProductosView.jsx', 'src/data/fotosProductos.js',
             'src/views/fotosProductos/RevisarCompletados.jsx',   // revisar lo completado, una tarjeta por producto
-            'src/utils/calidadDeFoto.js', 'src/plataforma/fotoDeProducto.js', 'src/utils/limpiarBorde.js', // ¿sirve la foto? y encuadre del producto
+            'src/utils/calidadDeFoto.js', 'src/plataforma/fotoDeProducto.js', 'src/utils/limpiarBorde.js', 'src/utils/fondoBlanco.js', 'src/utils/varita.js', // ¿sirve la foto? y encuadre del producto
             // 2026-11-10: la foto del catálogo sube con su copia chica (sin el render que cobra).
             'src/plataforma/fotoConMiniatura.js', 'scripts/miniaturas-catalogo.py',
             'src/utils/concentracion.js',   // nombre y concentración de un principio, escritos de una forma

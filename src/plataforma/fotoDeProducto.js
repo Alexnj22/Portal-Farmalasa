@@ -2,6 +2,9 @@
 // La decisión de qué es «muy pequeña» vive en `utils/calidadDeFoto.js`; acá
 // sólo se mide y se dibuja.
 
+import { esFondoBlanco, combinarConFondoBlanco } from '@nucleo/utils/fondoBlanco';
+import { limpiarBorde } from '@nucleo/utils/limpiarBorde';
+
 function cargar(src) {
     return new Promise((resolve, reject) => {
         const img = new Image();
@@ -192,9 +195,9 @@ export async function encuadrarProducto(src, { margen = 0.08, ladoMaximo = 1600,
 
 // ── Quitar el fondo con el modelo (@imgly), en un worker ─────────────────────
 // Ver `fondoWorker.js`: en la página la CSP del portal lo bloquea, a propósito.
-// El modelo CHICO (isnet_quint8), en CPU: con WebGPU se colgó sin error. Tope
-// de 90 s — la primera vez incluye bajar el modelo (~25 s medidos).
-const TOPE_MS = 90_000;
+// El modelo COMPLETO (isnet) desde el 2026-12-08, en CPU: con WebGPU se colgó
+// sin error. Tope de 180 s — la primera vez incluye bajar ~170 MB.
+const TOPE_MS = 180_000;
 let trabajador = null;
 let siguiente = 0;
 const pendientes = new Map();
@@ -238,7 +241,23 @@ export async function quitarFondo(src) {
     c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('lienzo'))), 'image/png'));
-    return pedir({ tipo: 'quitar', blob });
+    const recorte = await pedir({ tipo: 'quitar', blob });
+    // Foto sobre blanco liso: se combina con el blanco pegado al borde, para
+    // que una caja blanca no salga mordida (ver `fondoBlanco.js`).
+    const original = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    if (!recorte || !esFondoBlanco(original)) return recorte;
+    const ri = await cargar(URL.createObjectURL(recorte));
+    if (ri.naturalWidth !== c.width || ri.naturalHeight !== c.height) return recorte;
+    const rc = document.createElement('canvas');
+    rc.width = c.width; rc.height = c.height;
+    const rctx = rc.getContext('2d');
+    rctx.drawImage(ri, 0, 0);
+    URL.revokeObjectURL(ri.src);
+    const datos = rctx.getImageData(0, 0, rc.width, rc.height);
+    combinarConFondoBlanco(datos, original);
+    limpiarBorde(datos, { pasadas: 1 });
+    rctx.putImageData(datos, 0, 0);
+    return new Promise((resolve) => rc.toBlob((b) => resolve(b || recorte), 'image/png'));
 }
 
 let precargado = null;

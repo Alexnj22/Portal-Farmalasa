@@ -81,6 +81,33 @@ export function costoNeto(r: RenglonDoc): number {
 }
 
 /**
+ * El proveedor factura SUELTO lo que Bodega vende en paquete (2026-12-08,
+ * Helios: «PROPILTIOURACILO PL 50 MG TAB UNID BLS X 10», 100 tabletas a $0.22
+ * que en Bodega son 10 blísteres). El factor es 1/k: cada una de la factura es
+ * una k-ésima parte de la unidad de Bodega.
+ *
+ * Se acepta sólo si las cuentas son exactas (k entero, y la cantidad facturada
+ * se reparte en paquetes enteros) Y el costo que resulta queda cerca del de
+ * antes (±35 %). Lo segundo es lo que lo separa del faltante que el freno de
+ * abajo existe para cazar: «llegaron 25 de 50» también da 1/2, pero dejaría
+ * cada una al DOBLE del costo de antes. Sin costo de antes, no se puede
+ * distinguir y no se acepta.
+ *
+ * Gemelo en el navegador: `fraccionDePaquete` de `src/utils/cargaDeCompra.js`.
+ */
+export function fraccionDePaquete(factor: number, cantidad: number, costoProveedor: number, costoAntesUno: number | null | undefined): number | null {
+  if (!(factor > 0 && factor < 1 && cantidad > 0 && costoProveedor > 0)) return null;
+  const k = Math.round(1 / factor);
+  if (k < 2 || Math.abs(1 / factor - k) > 1e-6) return null;
+  const paquetes = cantidad / k;
+  if (Math.abs(paquetes - Math.round(paquetes)) > 1e-6) return null;
+  const antes = Number(costoAntesUno);
+  if (!(antes > 0)) return null;
+  const razon = (costoProveedor * k) / antes;
+  return razon >= 0.65 && razon <= 1.35 ? k : null;
+}
+
+/**
  * Un renglón del documento → un renglón del formulario.
  *
  * `factor` es cuántas unidades del producto trae CADA unidad que factura el
@@ -113,7 +140,9 @@ export function lineaDelSobre(
   // Un factor partido sale de escribir en «Cantidad a cargar» menos de lo
   // facturado —45 de 50 dan 0.9—, y sin este freno entraban 45 unidades a
   // $6.26 en vez de 50 a $5.63: el faltante se escondía en un costo inflado.
-  if (!Number.isInteger(Math.round(factor * 1e6) / 1e6)) {
+  const uno = p.presentaciones.find((x) => x.unidad === 1) ?? null;
+  const fraccion = fraccionDePaquete(factor, r.cantidad, costo, uno?.costo);
+  if (!fraccion && !Number.isInteger(Math.round(factor * 1e6) / 1e6)) {
     const unidades = r4(r.cantidad * factor);
     problemas.push({
       renglon: i,

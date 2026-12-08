@@ -166,9 +166,30 @@ export const cargarDe = (r, factor) => {
     const n = Number(r.cantidad) * Number(factor || 1);
     return Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : '';
 };
+/**
+ * El proveedor factura suelto lo que Bodega vende en paquete (Helios, 100
+ * tabletas = 10 blísteres): factor 1/k. Gemelo de `fraccionDePaquete` en
+ * `supabase/functions/_shared/compraSobre.ts` —la misma regla, porque el
+ * servidor rechaza lo que ésta no deje pasar—. Pide el costo de antes de la
+ * unidad de Bodega (`costo_unidad_antes`) y el del proveedor (`costo_neto`):
+ * sin ellos no se distingue de un faltante y no pasa.
+ */
+export function fraccionDePaquete(factor, cantidad, costoProveedor, costoAntesUno) {
+    const f = Number(factor), cant = Number(cantidad), costo = Number(costoProveedor), antes = Number(costoAntesUno);
+    if (!(f > 0 && f < 1 && cant > 0 && costo > 0 && antes > 0)) return null;
+    const k = Math.round(1 / f);
+    if (k < 2 || Math.abs(1 / f - k) > 1e-6) return null;
+    if (Math.abs(cant / k - Math.round(cant / k)) > 1e-6) return null;
+    const razon = (costo * k) / antes;
+    return razon >= 0.65 && razon <= 1.35 ? k : null;
+}
+export const fraccionDelRenglon = (r, factor) => fraccionDePaquete(factor, r?.cantidad, r?.costo_neto, r?.costo_unidad_antes);
+
 export const cargarAyuda = (r, aj) => {
     const cant = Number(r.cantidad), f = Number(aj.factor);
     if (!(f > 0)) return 'Escribe cuántas unidades entran en total.';
+    const k = fraccionDelRenglon(r, f);
+    if (k) return `Cada ${k} de la factura hacen 1 de Bodega.`;
     if (!Number.isInteger(Math.round(f * 1000) / 1000)) {
         const abajo = Math.floor(f) * cant, arriba = Math.ceil(f) * cant;
         return `${aj.cargar ?? cargarDe(r, f)} no se reparte entre las ${cant} de la factura (saldrían ${Math.round(f * 100) / 100} por cada una). `

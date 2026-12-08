@@ -24,7 +24,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
-    cargarDe, cargarAyuda, conCarga, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
+    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
@@ -960,7 +960,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                             {r.parte ? <Dato titulo="Entran" valor={`${r.cantidad} unidades`} nota={`${r.parte.unidades} por cada una de la factura`} /> : <SeCargaComo r={r} aj={aj} puedeEditar={puedeEditar} juicio={juicio}
                                                 presentaciones={[...new Map(vinetasDe(r, i).map(x => [x.factor, x])).values()]}
                                                 onCargar={v => ajustarCarga(i, r, v)}
-                                                recordar={factorCambio && puedeEditar && Number.isInteger(Number(aj.factor)) ? (() => {
+                                                recordar={factorCambio && puedeEditar && (Number.isInteger(Number(aj.factor)) || fraccionDelRenglon(r, aj.factor)) ? (() => {
                                                     // Guarda «cada una de este proveedor trae N» para que la
                                                     // próxima factura ya venga así. Sólo con un número parejo,
                                                     // y si Bodega no vende de a N, pregunta dos veces.
@@ -1595,7 +1595,18 @@ function SeCargaComo({ r, aj, presentaciones, juicio, puedeEditar, onCargar, rec
                 // Mismo freno que el servidor (`lineaDelSobre`): cada una de la
                 // factura trae un número ENTERO de unidades. Si llegó menos, eso
                 // no se escribe acá —escondería el faltante en un costo inflado—:
-                // va en «¿Llegó todo? → Faltó».
+                // va en «¿Llegó todo? → Faltó». La excepción: el proveedor
+                // factura suelto lo que Bodega vende en paquete (100 tabletas =
+                // 10 blísteres) y el costo lo confirma (`fraccionDelRenglon`).
+                const k = fraccionDelRenglon(r, f);
+                const suelta1 = pres.find(x => x.factor === 1);
+                if (k && suelta1) {
+                    return (
+                        <p className="mt-1 text-caption text-content-2 tabular-nums">
+                            Entran <b className="text-content">{u} × {nombreDe(suelta1)}</b> · cada {k} de la factura hacen 1
+                        </p>
+                    );
+                }
                 if (!Number.isInteger(r3(f))) {
                     const abajo = Math.floor(f) * cant, arriba = Math.ceil(f) * cant;
                     return (

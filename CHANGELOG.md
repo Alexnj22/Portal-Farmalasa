@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.7 — Carga de compra: lo facturado suelto entra en paquetes de Bodega
+
+- Helios factura «PROPILTIOURACILO PL 50 MG TAB UNID BLS X 10» por tableta
+  (100 × $0.22) y Bodega lo vende por blíster de 10. El aviso «¿Entran 10 y
+  no 100?» proponía «Cargar 10», pero el freno de factor entero lo rechazaba
+  («La factura cobra 100: se cargan las 100»): no había forma de cargarlo.
+- `fraccionDePaquete` (`_shared/compraSobre.ts`, gemelo en
+  `src/utils/cargaDeCompra.js`): acepta factor 1/k si la cantidad da paquetes
+  enteros y el costo del paquete queda a ±35 % del de antes. «Llegaron 50 de
+  100» sigue frenado (el costo saldría al doble) y sin costo de antes no pasa.
+  Entra como 10 × BLISTER(1) a $2.2360. Se puede guardar para el proveedor
+  («recordar»): `confirmar_alias_producto` ya admite factor < 1.
+- Pruebas en `tests/unit/compraSobre.test.js`. Redesplegar `cargar-compra-erp`.
+- Gemelo: cargar_compra — la carga de compras no está en la app.
+- Novedades: no — arreglo de un caso que antes no se podía cargar.
+
 ## v2.1644.6 — Push de avisos: abre Comunicados en la app, no el portal web
 
 - El push de un aviso llevaba `/my-announcements` (ruta vieja). La app no la

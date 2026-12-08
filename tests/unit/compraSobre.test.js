@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento } from '../../supabase/functions/_shared/compraSobre.ts';
+import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
+import { fraccionDePaquete as fraccionNavegador } from '@nucleo/utils/cargaDeCompra';
 
 /* Presentaciones reales de Bodega, leídas el 2026-10-29 con `consultar_stock`
  * + `getpresentacion` (sólo lectura). */
@@ -356,6 +357,35 @@ describe('cantidad a cargar que no da parejo', () => {
     it('un factor entero sigue entrando', () => {
         const res = lineaDelSobre(0, r, { tipo: 'producto', producto: CONO, factor: 2, lote: null, vence: '2028-03' });
         expect(res.linea?.cant).toBe('100');
+    });
+});
+
+// Helios, 2026-12-08: «PROPILTIOURACILO PL 50 MG TAB UNID BLS X 10», 100
+// tabletas a $0.2236 netas; en Bodega la unidad es el blíster de 10 a $2.0127.
+describe('el proveedor factura suelto lo que Bodega vende en paquete', () => {
+    const PTU = {
+        id: 2001, nombre: 'PROPILTIOURACILO 50MG BLISTER X 10 TAB', perecedero: true, regulado: true,
+        presentaciones: [{ id: '5001', unidad: 1, costo: 2.0127, precio: 3.5 }],
+    };
+    const r = { descripcion: 'PROPILTIOURACILO PL 50 MG TAB UNID BLS X 10', cantidad: 100, precio: 0.2236, descuento: 0, exento: false, subtotal: 22.36 };
+    it('100 tabletas entran como 10 blísteres al costo del blíster', () => {
+        const res = lineaDelSobre(0, r, { tipo: 'producto', producto: PTU, factor: 0.1, lote: '0045178', vence: '2029-09' });
+        expect(res.problemas).toEqual([]);
+        expect(res.linea).toMatchObject({ id_presentacion: '5001', unidad: '1', cant: '10', compra: '2.2360' });
+    });
+    it('«llegaron 50 de 100» sigue frenando: el costo saldría al doble', () => {
+        const res = lineaDelSobre(0, r, { tipo: 'producto', producto: { ...PTU, presentaciones: [{ ...PTU.presentaciones[0], costo: 0.2236 }] }, factor: 0.5, lote: '0045178', vence: '2029-09' });
+        expect(res.linea).toBeNull();
+    });
+    it('sin costo de antes no se puede distinguir de un faltante', () => {
+        expect(fraccionDePaquete(0.1, 100, 0.2236, null)).toBeNull();
+        expect(fraccionDePaquete(0.1, 105, 0.2236, 2.0127)).toBeNull();   // no da paquetes enteros
+        expect(fraccionDePaquete(0.1, 100, 0.2236, 2.0127)).toBe(10);
+    });
+    it('el gemelo del navegador dice lo mismo', () => {
+        for (const caso of [[0.1, 100, 0.2236, 2.0127], [0.5, 100, 0.2236, 0.2236], [0.1, 100, 0.2236, null], [0.9, 50, 5.63, 0.665]]) {
+            expect(fraccionNavegador(...caso)).toBe(fraccionDePaquete(...caso));
+        }
     });
 });
 

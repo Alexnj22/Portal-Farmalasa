@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1632.1 — Fotos de productos: la vista oscura como la ve el cliente
+
+El panel «Fondo oscuro» ponía la foto sobre negro pelado. Como el catálogo
+guarda JPG sobre blanco, toda foto se veía dentro de un recuadro blanco y
+parecía mal recortada: el usuario mandó a corregir una que estaba bien. La app
+de clientes siempre la pinta en una tarjeta blanca, también en modo oscuro;
+ahora el panel muestra eso («En la app, modo oscuro»), igual que la miniatura.
+Lo que hay que corregir es un recuadro gris o crema dentro del blanco.
+
+Gemelo: fotos_productos — la app del personal no tiene la pestaña Completados.
+Novedades: no — ajuste de una herramienta interna; el usuario no la quiso en Novedades (2026-12-07).
+
 ## v2.1632.0 — Fotos de productos: revisar lo completado una por una
 
 En Fotos de productos → Completados, la vista nueva «Revisar uno por uno»

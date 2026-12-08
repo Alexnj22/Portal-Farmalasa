@@ -19,9 +19,15 @@ import { confirmarRevision, fetchColaDeCarga, fetchColaDeRevision, fetchMismoPri
 // Revisar lo completado (2026-12-07) — una tarjeta por producto.
 //
 // Pedido del usuario: en «Completados», pasar uno por uno y decir «este está
-// bien» o abrirlo para corregir, y saber cuáles quedaron confirmados. La foto
-// se ve sobre fondo claro Y oscuro: el recorte que en blanco no se nota (un
-// borde gris, una sombra pegada) salta sobre negro, y al revés.
+// bien» o abrirlo para corregir, y saber cuáles quedaron confirmados.
+//
+// La foto del catálogo es JPG (sin transparencia): se guarda SOBRE BLANCO, y
+// la app de clientes la pinta siempre dentro de una tarjeta blanca
+// (`apps/clientes/componentes/FotoProducto.js`), también en modo oscuro. La
+// primera versión la ponía sobre negro pelado y el blanco del JPG se leía como
+// un defecto: el usuario mandó a corregir una foto que estaba bien
+// (2026-12-07). Ahora se muestra como la ve el cliente; lo que delata un
+// problema es un recuadro gris o crema DENTRO del blanco.
 //
 // La foto y el principio activo sirven para buscar alternativas, confirmar en
 // sala que el producto es el correcto, y para las apps (sobre todo la de
@@ -257,10 +263,9 @@ const TarjetaDeRevision = React.forwardRef(function TarjetaDeRevision(
     );
 });
 
-// ── La foto sobre blanco y sobre negro, más la copia chica de las listas y la app ──
-// Los dos fondos son FIJOS a propósito (excepción en design-gate): lo que se
-// revisa es cómo se ve la foto sobre cualquier fondo, no sobre el tema de quien
-// la mira.
+// ── La foto sobre blanco y como la ve el cliente en modo oscuro ──────────────
+// Los fondos son FIJOS a propósito (excepción en design-gate): lo que se
+// revisa es cómo queda la foto donde se usa, no sobre el tema de quien mira.
 export function FotoEnDosFondos({ src, nombre, compacta = false }) {
     const alto = compacta ? 'h-36' : 'h-56 md:h-72';
     if (!src) {
@@ -271,29 +276,34 @@ export function FotoEnDosFondos({ src, nombre, compacta = false }) {
             </div>
         );
     }
-    const panel = (fondo, rotulo, texto) => (
-        <figure className="space-y-1 min-w-0">
-            <div className={`${fondo} ${alto} rounded-[var(--card-radius)] border border-divider flex items-center justify-center p-3 overflow-hidden`}>
-                <img src={src} alt={`${nombre} sobre fondo ${rotulo}`} className="max-h-full max-w-full object-contain" draggable={false} />
-            </div>
-            <figcaption className={`text-micro ${texto}`}>{`Fondo ${rotulo}`}</figcaption>
-        </figure>
-    );
+    const foto = (alt) => <img src={src} alt={alt} className="max-h-full max-w-full object-contain" draggable={false} />;
     return (
         <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
-                {panel('bg-white', 'claro', 'text-content-3')}
-                {panel('bg-black', 'oscuro', 'text-content-3')}
+                <figure className="space-y-1 min-w-0">
+                    <div className={`bg-white ${alto} rounded-[var(--card-radius)] border border-divider flex items-center justify-center p-3 overflow-hidden`}>
+                        {foto(`${nombre} sobre blanco`)}
+                    </div>
+                    <figcaption className="text-micro text-content-3">Sobre blanco</figcaption>
+                </figure>
+                <figure className="space-y-1 min-w-0">
+                    <div className={`bg-black ${alto} rounded-[var(--card-radius)] border border-divider flex items-center justify-center p-3 overflow-hidden`}>
+                        <div className="bg-white h-full w-full rounded-2xl flex items-center justify-center p-2.5 overflow-hidden">
+                            {foto(`${nombre} en la app de clientes con modo oscuro`)}
+                        </div>
+                    </div>
+                    <figcaption className="text-micro text-content-3">En la app, modo oscuro</figcaption>
+                </figure>
             </div>
             {!compacta && (
-                <div className="flex items-center gap-2">
-                    <span className="text-micro text-content-3">En listas y en la app:</span>
-                    <span className="bg-white rounded-lg border border-divider p-1">
-                        <FotoMiniatura src={src} lado={44} alt="" className="object-contain" />
+                <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-micro text-content-3">Miniatura de listas y de la app:</span>
+                    <span className="bg-black rounded-lg p-1.5">
+                        <span className="block bg-white rounded-md p-1">
+                            <FotoMiniatura src={src} lado={44} alt="" className="object-contain" />
+                        </span>
                     </span>
-                    <span className="bg-black rounded-lg border border-divider p-1">
-                        <FotoMiniatura src={src} lado={44} alt="" className="object-contain" />
-                    </span>
+                    <span className="text-micro text-content-3">Si se nota un recuadro gris dentro del blanco, corrígela.</span>
                 </div>
             )}
         </div>

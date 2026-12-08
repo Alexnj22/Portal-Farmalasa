@@ -21,6 +21,7 @@ export const PANTALLAS_DE_LA_APP = {
   '/objetos-huerfanos': true,
   '/prueba-ios': true, // diagnóstico del teléfono
   '/mis-avisos': '/comunicados', // los comunicados (Sin leer / Leídos); las notificaciones son la pestaña `/avisos`
+  '/my-announcements': '/comunicados', // la ruta vieja que llevaron los push de avisos hasta 2026-12-08: sin esto abría el portal web
   '/bitacoras': true,
   '/traslados': true,
   '/ventas-hoy': true,   // no existe en el portal: es la pantalla nativa de «Ventas de hoy»

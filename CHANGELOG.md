@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.6 — Push de avisos: abre Comunicados en la app, no el portal web
+
+- El push de un aviso llevaba `/my-announcements` (ruta vieja). La app no la
+  conocía y abría el portal web adentro, que en el teléfono pide descargar la
+  app: el aviso no se veía. `enviar_push_de_aviso` manda ahora `/mis-avisos`
+  (migración `20261208205132`), y la app traduce también la ruta vieja a
+  Comunicados para los push ya enviados.
+
+Gemelo: notificaciones — es sólo el ruteo del push en la app; el portal no cambia.
+
 ## v2.1644.5 — Avisos: con la foto del producto
 
 Un aviso puede llevar una foto (`metadata.imagen`, dirección https de un bucket

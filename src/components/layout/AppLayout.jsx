@@ -42,6 +42,7 @@ import { salyAyudaParaMi } from '@nucleo/utils/salyAyudaAcceso';
  * y sólo si los avisos están apagados), así que nada de la pantalla espera
  * por él. `lazy` para que no viaje en el arranque (2026-10-24). */
 const AvisosApagadosDialog = React.lazy(() => import('../common/AvisosApagadosDialog'));
+const AvisosAlLlegar = React.lazy(() => import('../common/AvisosAlLlegar'));
 
 /** El sitio que la campana va a ocupar, para que nada se corra al llegar. */
 const HuecoDeCampana = () => <div className="w-11 h-11 shrink-0" aria-hidden="true" />;
@@ -1564,6 +1565,9 @@ const AppLayout = ({ children, handleLogout }) => {
 
             <React.Suspense fallback={null}>
                 <AvisosApagadosDialog />
+            </React.Suspense>
+            <React.Suspense fallback={null}>
+                <AvisosAlLlegar />
             </React.Suspense>
             <OfflineBanner />
 

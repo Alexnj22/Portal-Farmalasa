@@ -17,7 +17,7 @@ import * as Haptics from 'expo-haptics';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { comunicadosDeLaPersona, destinoDelComunicado, imagenDelComunicado, yaLoLeyo } from '@nucleo/utils/misComunicados';
+import { avisosParaConfirmar, destinoDelComunicado, imagenDelComunicado } from '@nucleo/utils/misComunicados';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import Vidrio from '../componentes/Vidrio';
 import Boton from '../componentes/Boton';
@@ -25,15 +25,9 @@ import ConAurora from '../componentes/ConAurora';
 import { colorSistema } from '../componentes/Formulario';
 import { MARCA } from '../componentes/inicio/marca';
 
-export function avisosSinLeer(comunicados, user, roles) {
-  if (!user) return [];
-  // Sólo los que escribió una PERSONA (2026-11-11, usuario: «no debe haber
-  // aviso nuevo, mejor notificación»): lo que genera el sistema va a la campana
-  // y no obliga. `createdBy === null` es el sistema; undefined (la consulta no
-  // lo trajo) se muestra, por las dudas.
-  return comunicadosDeLaPersona(comunicados || [], user, roles || [])
-    .filter((a) => a.createdBy !== null && !yaLoLeyo(a, user.id));
-}
+// La regla vive en el núcleo (`avisosParaConfirmar`, 2026-12-08): la misma
+// decide qué aviso obliga en el portal (`AvisosAlLlegar.jsx`).
+export const avisosSinLeer = avisosParaConfirmar;
 
 export default function LeerAvisos() {
   const { user } = useAuth();

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.8 — Portal: los avisos salen en pantalla y se confirman al llegar
+
+Pedido del usuario: un aviso escrito por una persona se abre en pantalla en el
+portal web al entrar y cuando llega con la sesión abierta, y no se cierra hasta
+tocar «Entendido» (que lo marca leído). Urgentes primero, con su foto.
+`AvisosAlLlegar.jsx`, montado en `AppLayout`. La regla de qué aviso obliga es
+una sola, `avisosParaConfirmar` (`misComunicados.js`), y la usa también la app
+(`leer-avisos.js`).
+
+Gemelo: notificaciones — en apps/mobile/app/leer-avisos.js
+
 ## v2.1644.7 — Carga de compra: lo facturado suelto entra en paquetes de Bodega
 
 - Helios factura «PROPILTIOURACILO PL 50 MG TAB UNID BLS X 10» por tableta

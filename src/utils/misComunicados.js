@@ -97,3 +97,16 @@ export const imagenDelComunicado = (a) => {
     const url = a?.metadata?.imagen;
     return typeof url === 'string' && url.startsWith('https://') ? url : null;
 };
+
+/**
+ * Los avisos que hay que CONFIRMAR para seguir (2026-12-08): sin leer y
+ * escritos por una PERSONA. Lo que genera el sistema (`createdBy === null`) va
+ * a la campana y no obliga; `undefined` (la consulta no lo trajo) se muestra,
+ * por las dudas. Es la regla de la app (`leer-avisos.js`) y la usa también la
+ * pantalla del portal (`AvisosAlLlegar.jsx`): urgentes primero.
+ */
+export function avisosParaConfirmar(comunicados, user, roles) {
+    if (!user) return [];
+    return comunicadosDeLaPersona(comunicados || [], user, roles || [])
+        .filter((a) => a.createdBy !== null && !yaLoLeyo(a, user.id));
+}

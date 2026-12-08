@@ -33,7 +33,7 @@ import { medirHaloDeFoto } from '@plataforma/fotoDeProducto';
 import { UNIDADES, corregirConElNombre, escribirConcentracion, leerConcentracion, normalizarConcentracion, normalizarPrincipio } from '@nucleo/utils/concentracion';
 import LiquidSelect from '../components/common/LiquidSelect';
 import FotoMiniatura from '../components/common/FotoMiniatura';
-import RevisarCompletados, { FotoEnDosFondos } from './fotosProductos/RevisarCompletados';
+import RevisarCompletados from './fotosProductos/RevisarCompletados';
 
 const LectorDeCodigo = lazy(() => import('../components/common/LectorDeCodigo'));
 
@@ -504,17 +504,17 @@ function FichaDeCarga({ producto, puedeEditar, nombres, quedan, corrigiendo = fa
                 </div>
             </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5">
+            {/* La foto en grande, con su fondo elegible, y los botones agrupados
+                (2026-12-08): antes eran siete botones en columna debajo de un
+                cuadro chico, y dos miniaturas más para ver negro y blanco. */}
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,360px)_1fr] gap-6">
                 {/* ── Foto ── */}
                 <div className="space-y-2">
                     <p className="text-label font-semibold text-content-2 flex items-center gap-1.5"><Camera size={14} /> Foto</p>
-                    <CargadorDeFoto foto={vistaNueva || producto.foto_url} nueva={!!vistaNueva} puedeEditar={puedeEditar}
+                    <CargadorDeFoto amplio foto={vistaNueva || producto.foto_url} nueva={!!vistaNueva} puedeEditar={puedeEditar}
                         etiqueta={`Foto de ${producto.nombre}`}
                         busqueda={[producto.nombre, producto.laboratorio].filter(Boolean).join(' ')}
                         onFoto={setFotoNueva} onDescartar={() => setFotoNueva(null)} />
-                    {(vistaNueva || producto.foto_url) && (
-                        <FotoEnDosFondos src={vistaNueva || producto.foto_url} nombre={producto.nombre} compacta />
-                    )}
                 </div>
 
                 {/* ── Principio activo ── */}

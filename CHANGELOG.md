@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1639.3 — Fotos de productos: la foto en grande y los botones ordenados
+
+Al cargar o corregir un producto, la foto se ve en grande con el fondo elegible (negro, blanco o cuadros) en vez de un cuadro chico y dos miniaturas aparte. Los botones van en dos grupos, «Revisar» y «Cambiar la foto», en vez de siete en columna. Si la foto todavía tiene el fondo pegado, lo avisa y ofrece «Quitar fondo» directo.
+
+Gemelo: fotos_productos — en la app la foto se toma con la cámara; el fondo elegible y «Quitar fondo» son del editor del portal
+Novedades: no — el usuario pidió que lo de la revisión de fotos no vaya a novedades
+
 ## v2.1639.2 — Lotes: reparto del GENERICO entre las entradas
 
 `lotes_repartir_generico` reparte el total de GENERICO de la cadena entre las entradas que lo forman: sale primero lo que vence antes y, a igual vencimiento, lo que entró primero; lo que sobra queda en el lote INICIAL. Nuevas columnas `lotes.unidades_entrada`, `en_generico` y `existencia_calculada`. Corre dentro de `lotes_al_dia`. Primera pasada: 250 productos, 11,549 de 13,122 unidades repartidas. Solo servidor.

@@ -552,6 +552,9 @@ const EXCEPTIONS = {
   // La sombra de las fotos de encima se PINTA en la imagen que se guarda
   // (canvas): es un píxel de la foto, no un color de tema.
   'src/components/common/ComponerFotos.jsx': ['hex', 'inline-color'],
+  // El cuadro de la foto del catálogo se revisa sobre negro, blanco o damero
+  // (2026-12-08): es cómo queda la foto donde se usa, no el tema de quien mira.
+  'src/components/common/CargadorDeFoto.jsx': ['hex', 'inline-color'],
   'src/views/productos/tabminmax/RowActions.jsx': ['z-index'],
   'src/views/pedidos/RecepcionModal.jsx': ['z-index'],
   'src/views/pedidos/RutaMapModal.jsx': ['hex', 'inline-color'],

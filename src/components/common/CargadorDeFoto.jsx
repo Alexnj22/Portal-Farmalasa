@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Camera, ClipboardPaste, Eye, Globe, ImagePlus, Loader2, Scissors, Smartphone, Trash2, X } from 'lucide-react';
+import { Camera, ClipboardPaste, Eye, Globe, ImagePlus, Loader2, Scissors, Smartphone, Trash2, Wand2, X } from 'lucide-react';
 import Badge from './Badge';
 import Button from './Button';
+import Notice from './Notice';
 import PhotoLightbox from './PhotoLightbox';
 import useFotoDelTelefono from './useFotoDelTelefono';
 import useCoarsePointer from '../../plataforma/useCoarsePointer';
@@ -14,6 +15,18 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const PhotoEditorModal = lazy(() => import('./PhotoEditorModal'));
 
 const LADO_GUARDADO = 800;
+
+// Fondo del cuadro de la foto (2026-12-08). Colores FIJOS: lo que se revisa es
+// cómo queda la foto, no el tema de quien mira. Sobre negro se nota un filo
+// blanco; sobre blanco, una sombra o un recuadro gris.
+const FONDOS = {
+    negro:   { label: 'Negro',   style: { backgroundColor: '#000' } },
+    blanco:  { label: 'Blanco',  style: { backgroundColor: '#fff' } },
+    cuadros: { label: 'Cuadros', style: { backgroundImage: 'repeating-conic-gradient(#d0d0d0 0% 25%, #f8f8f8 0% 50%)', backgroundSize: '16px 16px' } },
+};
+
+// JPG = sin transparencia: el fondo de la foto vieja sigue pegado.
+const conFondoPegado = (url) => typeof url === 'string' && /\.jpe?g(\?|$)/i.test(url);
 const CALIDAD_GUARDADO = 0.85;
 
 /**
@@ -38,11 +51,15 @@ const CALIDAD_GUARDADO = 0.85;
  * @param {boolean} [horizontal]     cuadro chico con los botones al lado
  * @param {boolean} [redondo]        se muestra en círculo: cuadro y recorte
  *                                   redondos, y encuadra para que no se corte
+ * @param {boolean} [amplio]         cuadro grande, con el fondo elegible
+ *                                   (negro / blanco / cuadros) y los botones en
+ *                                   dos grupos: revisar y cambiar la foto
  */
 export default function CargadorDeFoto({
     foto: imagen = null, nueva = false, busqueda = '', etiqueta = 'Foto', puedeEditar = true,
-    onFoto, onDescartar, onQuitar, redondo = false, horizontal = false,
+    onFoto, onDescartar, onQuitar, redondo = false, horizontal = false, amplio = false,
 }) {
+    const [fondo, setFondo] = useState('negro');
     const forma = redondo ? 'rounded-full' : 'rounded-2xl';
     const esTactil = useCoarsePointer();
     const archivoRef = useRef(null);
@@ -124,7 +141,8 @@ export default function CargadorDeFoto({
         try {
             const r = await fetch(imagen, { signal: AbortSignal.timeout(15000) });
             if (!r.ok) throw new Error('No se pudo abrir la foto guardada.');
-            setPendiente(new File([await r.blob()], 'foto.jpg', { type: 'image/jpeg' }));
+            const b = await r.blob();
+            setPendiente(new File([b], 'foto', { type: b.type || 'image/jpeg' }));
         } catch (err) {
             avisar('Foto', mensajeAmigable(err));
         } finally {
@@ -159,15 +177,16 @@ export default function CargadorDeFoto({
         <div className={horizontal ? 'flex flex-col sm:flex-row sm:items-center gap-4 min-w-0' : 'space-y-2 min-w-0'}>
             <input ref={archivoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={elegirArchivo} />
             <input ref={camaraRef} type="file" {...PROPS_CAMARA} className="hidden" aria-hidden="true" tabIndex={-1} onChange={elegirArchivo} />
-            <div className={`relative w-full shrink-0 ${horizontal ? 'max-w-[176px]' : 'max-w-[240px]'}`}>
+            <div className={`relative w-full shrink-0 ${horizontal ? 'max-w-[176px]' : amplio ? 'max-w-[360px]' : 'max-w-[240px]'}`}>
                 <button type="button" disabled={!puedeEditar}
                     onClick={() => (esTactil ? camaraRef : archivoRef).current?.click()}
                     onDragOver={(e) => { e.preventDefault(); if (!encima) setEncima(true); }}
                     onDragLeave={() => setEncima(false)}
                     onDrop={puedeEditar ? soltar : undefined}
-                    className={`relative w-full aspect-square max-w-[240px] ${forma} border-2 border-dashed overflow-hidden bg-surface-card active:scale-[0.97] transition-[transform,border-color] ${encima ? 'border-brand' : 'border-divider'}`}>
+                    style={amplio && imagen ? FONDOS[fondo].style : undefined}
+                    className={`relative w-full aspect-square ${amplio ? '' : 'max-w-[240px]'} ${forma} border-2 overflow-hidden active:scale-[0.97] transition-[transform,border-color] ${amplio && imagen ? (encima ? 'border-brand' : 'border-divider border-solid') : `border-dashed bg-surface-card ${encima ? 'border-brand' : 'border-divider'}`}`}>
                     {imagen ? (
-                        <img src={imagen} alt="" className="w-full h-full object-contain p-2" />
+                        <img src={imagen} alt="" className={`w-full h-full object-contain ${amplio ? 'p-4' : 'p-2'}`} />
                     ) : (
                         <span className="w-full h-full flex flex-col items-center justify-center gap-2 px-4 text-center text-content-3">
                             <ImagePlus size={32} />
@@ -202,7 +221,63 @@ export default function CargadorDeFoto({
                         onInput={(e) => { e.currentTarget.textContent = ''; }} />
                 )}
             </div>
-            {puedeEditar && (
+            {amplio && imagen && (
+                <div className="flex items-center gap-2 max-w-[360px]">
+                    <span className="text-caption font-bold text-content-3 shrink-0">Fondo</span>
+                    <div className="flex rounded-xl border border-divider p-0.5 gap-0.5" role="radiogroup" aria-label="Fondo para revisar la foto">
+                        {Object.entries(FONDOS).map(([k, f]) => (
+                            <button key={k} type="button" role="radio" aria-checked={fondo === k} onClick={() => setFondo(k)}
+                                className={`flex items-center gap-1.5 px-2.5 min-h-[var(--tap-min)] rounded-lg text-caption font-bold transition-colors ${fondo === k ? 'bg-surface-card-hover text-content' : 'text-content-3 hover:text-content-2'}`}>
+                                <span className="w-3 h-3 rounded-full border border-divider" style={f.style} />
+                                {f.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            {amplio && puedeEditar && imagen && !nueva && conFondoPegado(imagen) && (
+                <div className="max-w-[360px] space-y-2">
+                    <Notice variant="warning" compact>Esta foto tiene el fondo pegado. Quítalo y revisa el borde sobre negro.</Notice>
+                    <Button variant="primary" icon={Wand2} loading={abriendo} disabled={ocupado} onClick={editarActual} className="w-full">Quitar fondo</Button>
+                </div>
+            )}
+            {puedeEditar && amplio && (
+                <div className="space-y-3 max-w-[360px]">
+                    {imagen && (
+                        <div className="space-y-1.5">
+                            <p className="text-micro font-black uppercase tracking-widest text-content-3">Revisar</p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                <Button variant="secondary" size="sm" icon={Scissors} loading={abriendo} disabled={ocupado} onClick={editarActual}>Editar foto</Button>
+                                <Button variant="secondary" size="sm" icon={Eye} onClick={() => setVerGrande(true)}>Ver grande</Button>
+                                {nueva && onDescartar && <Button variant="ghost" size="sm" icon={X} onClick={onDescartar}>Descartar</Button>}
+                                {!nueva && onQuitar && <Button variant="ghost" size="sm" icon={Trash2} disabled={ocupado} onClick={quitar}>Quitar</Button>}
+                            </div>
+                        </div>
+                    )}
+                    <div className="space-y-1.5">
+                        <p className="text-micro font-black uppercase tracking-widest text-content-3">{imagen ? 'Cambiar la foto' : 'Poner la foto'}</p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                            {esTactil && <Button variant="ghost" size="sm" icon={Camera} onClick={() => camaraRef.current?.click()}>Tomar foto</Button>}
+                            {!esTactil && (
+                                <Button variant="ghost" size="sm" icon={Smartphone}
+                                    loading={fotoDelTelefono.pidiendo} disabled={fotoDelTelefono.esperando}
+                                    onClick={fotoDelTelefono.pedir}>
+                                    {fotoDelTelefono.esperando ? 'Esperando…' : 'Con el teléfono'}
+                                </Button>
+                            )}
+                            {!esTactil && <Button variant="ghost" size="sm" icon={ClipboardPaste} onClick={pegarImagen}>Pegar imagen</Button>}
+                            {busqueda && (
+                                <Button variant="ghost" size="sm" icon={Globe} onClick={buscarEnInternet}
+                                    title="Abre la búsqueda de imágenes. Copia una y pégala aquí.">
+                                    Buscar en internet
+                                </Button>
+                            )}
+                            <Button variant="ghost" size="sm" icon={ImagePlus} onClick={() => archivoRef.current?.click()}>Elegir archivo</Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {puedeEditar && !amplio && (
                 <div className="flex flex-wrap gap-1.5">
                     {esTactil && <Button variant="secondary" size="sm" icon={Camera} onClick={() => camaraRef.current?.click()}>Tomar foto</Button>}
                     {!esTactil && (

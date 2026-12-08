@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1644.3 — Promoción Iren Forte 2x1: control con precio propio y aviso de oferta sin nombre de farmacia
+
+- **Promoción #45 «PROMOCION IREN FORTE 2X1 $25»** (8-dic → 15-ene, todas las
+  sucursales, paga $25 y lleva 2; sin descuento en caja). Su regla de control
+  `precio_2x1` lleva `precio = 25`.
+- `promocion_reglas.precio` (migraciones `20261208200059` y `20261208200226`):
+  un 2x1 puede juzgarse contra un precio por par en vez de la viñeta. El juez
+  exige `floor(u/2) × precio` más la caja suelta al precio más bajo cobrado;
+  una sola caja a precio normal no es falta. Sin `precio`, igual que antes.
+- `avisos-clientes`: el aviso de oferta nueva dice «Nueva oferta. Mírala en la
+  app.» (antes nombraba «Farmacia Salud», y el cliente puede ser de La Popular).
+- Oferta, historia y banner de la app publicados desde el portal; foto del
+  producto 5315 cargada en Fotos de productos.
+
 ## v2.1644.2 — Puntos Salud web: en el iPhone vuelven a salir las confirmaciones (pagar créditos)
 
 - **Síntoma**: en app.farmasalud.lat desde el iPhone, «Pagar» en Mis créditos

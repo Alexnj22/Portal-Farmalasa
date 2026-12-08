@@ -683,7 +683,7 @@ Deno.serve(async (req) => {
         candidatos.push({
           customer_id: c.id, tipo: "oferta", ref: `oferta:${o.id}`,
           titulo: o.etiqueta ? `${o.etiqueta} · ${o.titulo}` : o.titulo,
-          cuerpo: o.exclusiva ? "Oferta exclusiva para socios. Mírala en la app." : "Nueva oferta en Farmacia Salud. Mírala en la app.",
+          cuerpo: o.exclusiva ? "Oferta exclusiva para socios. Mírala en la app." : "Nueva oferta. Mírala en la app.",
           url: `/oferta/${o.id}`,
         });
       }

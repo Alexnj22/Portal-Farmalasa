@@ -34,55 +34,95 @@ lista (Público, Mayoreo…) y los lotes vienen unidos («A_B»).
   `audit_logs`. Las que tienen códigos de barra distintos se dejaron para
   revisión.
 
-## El modelo
+## Mediciones que decidieron el modelo (2026-12-07)
 
-1. **Catálogo de tipos del portal**, corto y sin cantidades: Caja, Blíster,
-   Unidad, Frasco, Sobre, Tubo, Bote, Lata, Ampolla, Paquete… La cantidad va en
-   unidades. Cada tipo del portal mapea a UN id del ERP mientras siga conectado.
-2. **Un producto = una unidad base + presentaciones** (tipo + unidades). No
-   puede haber dos activas con el mismo tipo, unidades y Regular.
-3. **Viñetas**: una presentación puede tener varias viñetas (precio impreso),
-   cada una con sus precios y su código. «Oferta» del laboratorio es una viñeta
-   marcada así. En el ERP siguen siendo presentaciones aparte.
-4. **Lote = costo + viñeta + vence + existencia por sucursal.** El costo sale de
-   la compra; la viñeta se anota al recibir (Recepción pide «precio impreso»
-   cuando el producto tiene más de una viñeta o cuando no coincide con la
-   vigente). Con eso: cuántas quedan con la viñeta Y, su costo y su margen.
-   Cuando una viñeta se queda sin lotes con existencia, se oculta sola.
-5. **Cambiar cómo se vende** (1x1 → 1x30 o al revés): asistente que muestra la
-   existencia por sucursal y lote convertida, ajusta todas a la vez, crea las
-   presentaciones nuevas, oculta las viejas y anota el cambio de base (para que
-   venta histórica, Mín/Máx y pedidos se lean en la unidad nueva).
+- Ventas de 30 días: **25,142 de 35,970 productos vendidos (70%) con lote «GENERICO»**.
+  En las sucursales, 1,740 de 3,272 productos con existencia tienen lote
+  GENERICO; 1,644 de ellos están marcados «lleva lote».
+- Compras: el 99.99% de los renglones trae lote y costo. **El lote se pierde
+  después de la compra**, no antes.
+- Viñetas: desde mayo de 2026, 609 productos cambiaron de viñeta (503 subieron).
+- Costo: 2,025 de 3,524 productos comprados en 12 meses entraron con más de un costo.
 
-## Límites de precio (uno solo, en la base)
+## Lo que dicen la ley, los estándares y otros sistemas
 
-- **Techo = la viñeta del lote**: nunca se cobra por encima del precio impreso.
-- **Piso = costo del lote** (aviso bajo costo, como hoy en precios).
-- Las listas (Público, Preferente, Mayoreo, Mayoreo Plus) salen del Regular con
-  los % de la ficha y quedan siempre entre piso y techo.
-- Promociones (2x1, combo, regalo, precio por cantidad) se validan contra el
-  mismo piso: una promoción que deja la unidad bajo costo pide confirmación de
-  quien la crea y queda anotada.
+- Ley de Medicamentos: el precio máximo de venta va impreso en el empaque; la
+  SRS publica el listado oficial. Cobrar menos siempre es legal; más, nunca.
+- GS1: cambiar el precio impreso exige un código de barras (GTIN) nuevo. No
+  todos los laboratorios lo cumplen; cuando lo cumplen, el código identifica la
+  viñeta. GS1 DataMatrix trae producto, lote y vencimiento en el mismo código.
+- Sistemas de farmacia: lote y vencimiento para FEFO, retiros y libros; precio
+  por producto; costo promedio por producto y sucursal (SAP comercio minorista)
+  o costo real por lote cuando el negocio lo necesita.
+- Código Tributario: exige registro de control de inventarios (movimiento,
+  valoración y descripción); métodos de valuación admitidos incluyen PEPS y
+  costo promedio. El método oficial lo decide el contador; el portal calcula
+  los dos.
 
-## Cómo se conecta con lo que ya existe
+## El modelo: el portal define el proceso
 
-| Pieza existente | Qué recibe |
-|---|---|
-| Ficha de producto (2.0) | tipos del catálogo nuevo, viñetas agrupadas, regla de repetidas |
-| Precios / Cambiar precios | precios por viñeta; piso y techo |
-| Recepción de compras | anota viñeta por lote |
-| Inventario por lote | existencia por viñeta |
-| Promociones (`promociones`, `promocion_reglas`) | validación contra piso; muestra viñeta y margen |
-| Caja | al escanear, el código lleva a la viñeta correcta; badge «Oferta» |
-| Mín/Máx y pedidos | leen la unidad base después del asistente |
+Como el portal hace la recepción, los traslados y, en la 3.0, la venta, puede
+exigir lo que el ERP no exigía.
+
+**Piezas**
+1. **Producto**: identidad y datos regulatorios (registro SRS, principio activo,
+   receta).
+2. **Presentación**: tipo del catálogo limpio + unidades de la base. La base no
+   se edita: se cambia con el asistente.
+3. **Código**: varios por presentación. Si un código es de una viñeta (GTIN
+   nuevo por precio impreso), queda ligado a esa viñeta.
+4. **Lote**: nace en cada entrada a bodega. Lleva lote del laboratorio (o el
+   número de la entrada si no trae), vencimiento, costo real, viñeta impresa,
+   proveedor y compra. **Toda unidad en existencia pertenece a un lote**.
+5. **Kardex**: cada movimiento (entrada, traslado, venta, devolución, ajuste,
+   vencido, descarte) se anota por lote y ubicación. Es la trazabilidad y el
+   registro de control de inventarios.
+
+**Proceso**
+- **Recepción (bodega)**: los auxiliares verifican y anotan lote, vencimiento,
+  viñeta y cantidad (desde la app, con escaneo); el jefe de logística revisa y
+  carga la compra (en el ERP mientras siga conectado).
+- **Traslado**: bodega despacha por FEFO; el portal sugiere el lote y el
+  auxiliar lo confirma escaneando. La sucursal recibe por lote.
+- **Venta**:
+  - DataMatrix leído → lote exacto.
+  - Bajo receta / libro → el cajero confirma el lote (lista FEFO de la sucursal).
+  - Resto → el portal asigna FEFO; los conteos corrigen la diferencia.
+- **Precio vigente** por presentación y sucursal: Regular = la viñeta MÁS BAJA
+  entre los lotes con existencia ahí; listas por %. Cuando se acaban los lotes
+  de esa viñeta, sube sola. Si el código escaneado es de una viñeta, se cobra
+  esa. Mientras el ERP tenga un solo precio por producto, se usa la más baja de
+  toda la red.
+- **Costo**: real por lote (margen exacto de cada venta) y promedio ponderado.
+- **Vencimientos y retiros**: por lote: dónde está, quién lo compró.
+
+**Lo que el portal NO permite**
+- Existencia sin lote; «GENERICO».
+- Lote de un producto que lleva lote sin vencimiento.
+- Viñeta nueva sin una entrada que la traiga.
+- Precio por encima de la viñeta vigente.
+- Duplicar una presentación para una viñeta.
+- Cambiar las unidades de una presentación existente o borrarla.
+
+**Ofertas del laboratorio**: si llegan como empaque distinto con su propio
+código, son una presentación aparte; si no, son un lote con viñeta más baja.
+
+## Transición desde hoy
+
+Lo GENERICO se convierte en un «lote inicial» por producto y ubicación, con el
+costo promedio y la viñeta vigente, y el vencimiento «por confirmar»; el
+próximo conteo lo confirma. Mientras la caja sea la del ERP, las ventas entran
+al kardex con asignación FEFO hecha por el portal.
 
 ## Orden
 
-1. Catálogo de tipos del portal y su mapeo al ERP (sin tocar productos).
-2. Viñetas en la ficha + regla de repetidas al guardar.
-3. Viñeta por lote en Recepción + «quedan N con viñeta Y».
-4. Límites de precio en la base, usados por precios, promociones y caja.
-5. Asistente para cambiar cómo se vende (probar con un producto elegido).
+1. Copia de presentaciones con su propia clave y catálogo de tipos limpio.
+2. Lotes y kardex en el portal, con el lote inicial.
+3. Recepción por lote en bodega (auxiliares + jefe de logística).
+4. Traslados por lote.
+5. Precio vigente por viñeta y su escritura en el ERP.
+6. Venta con lote (FEFO, confirmación en receta, DataMatrix).
+7. Asistente para cambiar cómo se vende; vencimientos y retiros.
 
 ## Resultado de la limpieza (2026-12-07)
 

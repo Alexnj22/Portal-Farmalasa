@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1633.1 — Plan: lotes, kardex y precio por viñeta
+
+Rehecho el modelo de `docs/PLAN-PRESENTACIONES-VINETAS-Y-PRECIOS-2026-12-07.md`
+después de medir (70% de las ventas de 30 días con lote GENERICO; el lote se
+pierde después de la compra) y de revisar la ley, GS1 y otros sistemas: toda
+existencia en un lote nacido en la recepción, kardex por lote y ubicación,
+precio vigente = la viñeta más baja en existencia, costo real por lote.
+
 ## v2.1633.0 — Fotos del catálogo con transparencia
 
 El editor quitaba el fondo pero el último paso (encuadre) pintaba blanco y

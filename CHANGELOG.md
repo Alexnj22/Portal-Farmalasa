@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1635.0 — Lotes: existencia por lote y kardex
+
+Paso 2 del plan de presentaciones, viñetas y precios. Tablas `lotes`, `lote_existencias` y `lote_kardex`; funciones `lotes_al_dia` (cron cada 5 min, copia la existencia por lote y sucursal y completa viñeta y costo desde la carga de compras) y `lotes_cierre_del_dia` (cron 00:20 SV, kardex del día). GENERICO pasa a ser el lote INICIAL de cada producto. Primera carga: 6,799 lotes, 74,171 unidades, igual que el inventario. Solo servidor; ninguna pantalla todavía.
+
+Novedades: no — solo servidor, el personal no ve nada nuevo
+Gemelo: productos — solo servidor, sin pantalla
+
 ## v2.1634.3 — Revisión de fotos: el panel oscuro muestra la foto sobre negro
 
 En Fotos de productos → Completados, el segundo panel ya no imita la tarjeta blanca de la app de clientes: pinta la foto directo sobre negro, igual que la miniatura. Una foto transparente se ve limpia y un fondo pegado se nota como un recuadro blanco. Antes el blanco de la tarjeta parecía fondo pegado y llevaba a corregir fotos que estaban bien.

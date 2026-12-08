@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1641.0 — Doble punto por receta médica
+
+Un médico entrega recetarios con un desprendible. Al comprar con esa receta, la
+caja quita el desprendible, le anota el número del ticket y en **Puntos → Receta
+médica** busca la venta de hoy, elige el médico y sube la foto. El cliente
+recibe otra vez los puntos de su compra.
+
+- Base (`20261208161835_puntos_receta_medica_doble_punto`): `puntos_recetario`
+  (médicos con convenio), `puntos_receta_medica` (una fila por venta: el «1 por
+  receta»), bucket privado `recetario-medico`, y las funciones
+  `puntos_receta_buscar`, `puntos_receta_asignar`, `puntos_receta_lista` y
+  `puntos_receta_revertir`. El extra entra como lote de ajuste con su motivo.
+- `puntos_anular_venta` (desde su definición viva) quita también el extra
+  cuando la venta se anula.
+- Decisiones del usuario: sin folio (el control es la foto y una vez por
+  venta), lo asigna cualquiera con la pestaña Consulta, sólo ventas de hoy.
+- Probado en el entorno de pruebas: asignar (25→50), repetir rechazado, la
+  lista, y anular (50→0 con el extra revertido).
+- Pendiente: el nombre del médico (va como fila en `puntos_recetario`).
+- Novedades: no — decisión del usuario (2026-12-08): se avisa a la caja en persona.
+
 ## v2.1640.0 — Compras: aviso de viñetas que conviven; el conteo cíclico corrige la existencia
 
 - Cargar compra (portal y app): si la viñeta que se carga es distinta a la de lotes que ya están en existencia, avisa «Van a convivir dos precios», cuánto hay a cada precio, cuándo vence y cuál se vende primero (el que vence antes, sin importar el precio). Datos: `lotes_en_existencia_json`; texto: `avisoDeVinetas`.

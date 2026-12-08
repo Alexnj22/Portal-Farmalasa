@@ -1,5 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
+import { subirArchivo } from '../utils/storageFiles';
+import { hoySV } from '../utils/fecha';
 
 /**
  * Los puntos, del lado del portal.
@@ -506,3 +508,51 @@ export async function entregarPremio(id, sala = null) {
     anotar('PUNTOS_PREMIO_ENTREGADO', data.premio?.codigo ?? String(id), { premio: data.premio, erp: data.erp ?? null });
     return data;
 }
+
+// ── Doble punto por receta médica (2026-12-08) ──────────────────────────────
+//
+// Un médico entrega recetarios con un desprendible. La caja busca la venta de
+// HOY por el número del ticket, elige el médico y sube la foto del
+// desprendible; la base da tantos puntos extra como dio la compra. Las reglas
+// (una vez por venta, sólo hoy, la venta con puntos) las decide
+// `puntos_receta_asignar`; aquí sólo se llama. Si la venta se anula, el extra
+// se quita solo con la anulación.
+
+/** El bucket privado de las fotos del desprendible. */
+export const BUCKET_RECETARIO = 'recetario-medico';
+
+/**
+ * Sube la foto del desprendible. La ruta lleva sucursal y mes (una carpeta
+ * plana con miles de fotos no se puede revisar). Devuelve la URL formato-public:
+ * es el identificador que se guarda; `openStoredFile` la firma al mostrarla.
+ */
+// En la app llega un ArrayBuffer, que no trae nombre ni tipo: van en `nombre`/`tipo`.
+export async function subirFotoDeDesprendible(archivo, branchId, { nombre = archivo?.name, tipo = archivo?.type } = {}) {
+    const ext = (nombre?.split('.').pop() || 'jpg').toLowerCase();
+    const path = `${branchId ?? 'sin-sala'}/${hoySV().slice(0, 7)}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    return subirArchivo(BUCKET_RECETARIO, path, archivo, { contentType: tipo });
+}
+
+/** Los médicos con convenio de recetario, activos, por nombre. */
+export async function fetchRecetarios() {
+    const { data, error } = await supabase.from('puntos_recetario')
+        .select('id, nombre').eq('activo', true).order('nombre');
+    if (error) throw error;
+    return data ?? [];
+}
+
+/** Las ventas de hoy con ese número de ticket (puede haber una por sucursal). */
+export const buscarVentaParaReceta = (numero) => rpc('puntos_receta_buscar', { p_numero: numero });
+
+/** Las recetas asignadas en el rango, la más nueva primero. */
+export const fetchRecetasMedicas = (desde, hasta) =>
+    rpc('puntos_receta_lista', { p_desde: desde, p_hasta: hasta });
+
+/** Da el doble punto. `fotoUrl` es la URL formato-public del bucket. */
+export const asignarRecetaMedica = async ({ invoiceId, recetarioId, fotoUrl }, contexto = {}) => {
+    const r = await rpc('puntos_receta_asignar', {
+        p_invoice_id: invoiceId, p_recetario_id: recetarioId, p_foto_url: fotoUrl,
+    });
+    anotar('PUNTOS_RECETA_MEDICA', String(invoiceId), { ...contexto, puntos: r?.puntos, saldo: r?.saldo });
+    return r;
+};

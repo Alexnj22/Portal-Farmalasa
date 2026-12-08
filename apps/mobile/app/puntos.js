@@ -22,6 +22,8 @@
 //   · Por asignar: las cuentas del sistema anterior que no pasaron solas; tocar
 //     una abre `asignar-cuenta`. En Avisos, arriba, los traspasos de puntos de
 //     los cambios de cliente que quedaron a medias (reintentar o resolver a mano).
+//   · Receta médica (2026-12-08): el doble punto por el desprendible del
+//     recetario de un médico (`componentes/puntos/RecetaMedica`).
 // Cada pestaña con su permiso, como en el portal; la base lo vuelve a comprobar.
 // Los rótulos salen del núcleo (`puntosTexto`).
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -58,6 +60,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Resumen, { COLOR_PUNTOS, COLOR_CANJEADO } from '../componentes/puntos/Resumen';
 import CuponesDeRegalo from '../componentes/puntos/CuponesDeRegalo';
+import RecetaMedica from '../componentes/puntos/RecetaMedica';
 
 const COLOR = { danger: MARCA.rojo, warning: MARCA.ambar, get info() { return MARCA.azulClaro; } };
 
@@ -246,6 +249,8 @@ export default function Puntos() {
     // regalos promocionales: el mismo permiso que Consulta, que es quien atiende.
     hasPermission('puntos_tab_niveles', 'can_view') && { id: 'niveles', label: 'Niveles' },
     hasPermission('puntos_tab_consulta', 'can_view') && { id: 'premios', label: 'Premios' },
+    // El doble punto por receta médica (2026-12-08): quien atiende, como Consulta.
+    hasPermission('puntos_tab_consulta', 'can_view') && { id: 'receta', label: 'Receta médica' },
   ].filter(Boolean), [hasPermission]);
   const [elegida, setPestana] = useState(null);
   const pestana = elegida && pestanas.some((p) => p.id === elegida) ? elegida : pestanas[0]?.id;
@@ -293,6 +298,7 @@ export default function Puntos() {
               : pestana === 'por_asignar' ? <PorAsignar key={llave} busqueda={busqueda} motivo={motivo} />
                 : pestana === 'niveles' ? <Niveles key={llave} puedeEditar={hasPermission('puntos_tab_niveles', 'can_edit')} />
                 : pestana === 'premios' ? <Premios key={llave} busqueda={busqueda} puedeAdministrar={hasPermission('puntos_tab_niveles', 'can_edit')} />
+                : pestana === 'receta' ? <RecetaMedica key={llave} />
                 : (<><Traspasos key={`t${llave}`} puedeResolver={hasPermission('puntos_ajustar', 'can_view')} /><Avisos key={llave} /></>)}
       </ScrollView>
     </>

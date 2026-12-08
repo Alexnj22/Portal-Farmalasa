@@ -43,7 +43,7 @@
  */
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Star, Search, ScanLine, LayoutDashboard, Trophy, Wallet, ChevronRight, AlertTriangle, UserSearch, Coins, TrendingUp, Gift, Inbox, CalendarClock, Store, Users, Crown } from 'lucide-react';
+import { Star, Search, ScanLine, LayoutDashboard, Trophy, Wallet, ChevronRight, AlertTriangle, UserSearch, Coins, TrendingUp, Gift, Inbox, CalendarClock, Store, Users, Crown, Stethoscope } from 'lucide-react';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ViewTabBar from '../components/common/ViewTabBar';
 import FilterBar from '../components/common/FilterBar';
@@ -71,6 +71,7 @@ import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import AsignarCuentaModal from './puntos/AsignarCuentaModal';
 import ClientePuntosModal from './puntos/ClientePuntosModal';
+import RecetaMedica from './puntos/RecetaMedica';
 import TraspasosPendientes from './puntos/TraspasosPendientes';
 import CuponesDeRegalo from './puntos/CuponesDeRegalo';
 import EscanearCliente from './puntos/EscanearCliente';
@@ -106,6 +107,9 @@ const PESTANAS = [
     // regalos promocionales (2026-10-19). La sala entrega aquí: mismo permiso
     // que Consulta, que es quien atiende al cliente con su tarjeta.
     { key: 'premios',     label: 'Premios',             icon: Gift },
+    // El doble punto por receta médica (2026-12-08). Lo asigna quien atiende:
+    // mismo permiso que Consulta, y la base lo vuelve a exigir.
+    { key: 'receta',      label: 'Receta médica',       icon: Stethoscope },
 ];
 
 // 100 puntos = US$1.00 (cláusula 4 del reglamento).
@@ -141,6 +145,7 @@ export default function PuntosView({ openModal }) {
         por_asignar: hasPermission('puntos_tab_por_asignar', 'can_view'),
         niveles:     hasPermission('puntos_tab_niveles', 'can_view'),
         premios:     hasPermission('puntos_tab_consulta', 'can_view'),
+        receta:      hasPermission('puntos_tab_consulta', 'can_view'),
     };
     // Cambiar un nivel, el raspable o un interruptor: la base lo vuelve a exigir.
     const puedeEditarNiveles = hasPermission('puntos_tab_niveles', 'can_edit');
@@ -245,7 +250,7 @@ export default function PuntosView({ openModal }) {
             searchValue={pestana === 'consulta' ? busquedaClientes : busqueda}
             // Resumen no tiene lista que buscar, y Escanear tiene su propio
             // campo (el del lector): sin la lupa.
-            onSearchChange={pestana === 'resumen' || pestana === 'escanear' || pestana === 'niveles' ? undefined : buscar}
+            onSearchChange={pestana === 'resumen' || pestana === 'escanear' || pestana === 'niveles' || pestana === 'receta' ? undefined : buscar}
             placeholder={pestana === 'avisos' ? 'Buscar por cliente, documento o vendedor…'
                 : pestana === 'consulta' ? 'Buscar cliente por nombre, DUI o teléfono…'
                 : 'Buscar por nombre, DUI o teléfono…'}
@@ -274,6 +279,10 @@ export default function PuntosView({ openModal }) {
                     <Suspense fallback={null}>
                         <PremiosDelPrograma puedeAdministrar={puedeEditarNiveles} miSala={user?.branchId ?? user?.branch_id ?? null} />
                     </Suspense>
+                )}
+
+                {pestana === 'receta' && (
+                    <RecetaMedica miSala={user?.branchId ?? user?.branch_id ?? null} />
                 )}
 
                 {pestana === 'escanear' && (

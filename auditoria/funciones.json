@@ -7103,6 +7103,26 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "puntos_receta_asignar": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_buscar": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_lista": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_revertir": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

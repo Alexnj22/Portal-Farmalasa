@@ -559,6 +559,9 @@ export const AREAS = [
                  'puntos_cambio_pendiente',
                  // Cada unión de dos cuentas de la misma persona (2026-10-15).
                  'puntos_fusion',
+                 // El doble punto por receta médica: los médicos con recetario
+                 // y cada receta asignada (2026-12-08).
+                 'puntos_recetario', 'puntos_receta_medica',
                  // Aplicaciones de inyección pagadas: el control, el precio y
                  // cuántas trae cada presentación (2026-10-02).
                  'inyeccion_aplicaciones', 'inyeccion_precios', 'inyeccion_dosis_producto',

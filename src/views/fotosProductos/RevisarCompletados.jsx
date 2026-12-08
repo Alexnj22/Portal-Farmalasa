@@ -44,6 +44,11 @@ import { confirmarRevision, fetchColaDeCarga, fetchColaDeRevision, fetchMismoPri
 const avisar = (titulo, texto, tipo = 'error') => useToastStore.getState().showToast(titulo, texto, tipo);
 const UMBRAL = 120;   // px de arrastre para decidir
 
+// Una foto JPG no tiene transparencia: el fondo blanco quedó pegado. Desde el
+// 2026-12-07 se guardan en WebP/PNG, y el lote de esa noche le quitó el blanco
+// a las que pudo; las que no, siguen en JPG y se corrigen a mano.
+const conFondoPegado = (url) => typeof url === 'string' && /\.jpe?g(\?|$)/i.test(url);
+
 export default function RevisarCompletados({ puedeEditar, onCorregir, recienGuardado }) {
     const esTactil = useCoarsePointer();
     const m = useMotionConfig();
@@ -235,6 +240,12 @@ const TarjetaDeRevision = React.forwardRef(function TarjetaDeRevision(
             </header>
 
             <FotoEnDosFondos src={producto.foto_url} nombre={producto.nombre} />
+
+            {conFondoPegado(producto.foto_url) && (
+                <Notice variant="warning" compact>
+                    Esta foto todavía tiene el fondo blanco pegado. Ábrela con Corregir, usa «Quitar fondo» y guárdala.
+                </Notice>
+            )}
 
             <Principios producto={producto} />
 

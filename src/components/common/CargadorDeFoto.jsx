@@ -25,7 +25,7 @@ const CALIDAD_GUARDADO = 0.85;
  * teléfono; y siempre pasa por el editor en modo automático: limpia el fondo,
  * encuadra y no deja guardar una imagen vacía o diminuta.
  *
- * `onFoto(blob)` recibe la foto ya lista para subir (JPEG de 800 px). Quien
+ * `onFoto(blob)` recibe la foto ya lista para subir (800 px; WebP o PNG transparente, 2026-12-07). Quien
  * llama sólo decide dónde se guarda; un cambio al mecanismo se hace acá.
  *
  * @param {string|null} foto         lo que se muestra en el cuadro

@@ -136,6 +136,9 @@ function recuadroSinMargen(img) {
     };
 }
 
+// Transparente desde el 2026-12-07: sin pintar blanco, en WebP (o PNG si el
+// navegador no sabe escribir WebP). Una foto con fondo sigue con su fondo;
+// una a la que se le quitó, queda sin él y se ve bien sobre claro y oscuro.
 export async function fotoDeCatalogo(archivo, ladoMaximo = 800, calidad = 0.85) {
     const img = await abrirImagen(archivo);
     const r = recuadroSinMargen(img);
@@ -144,10 +147,17 @@ export async function fotoDeCatalogo(archivo, ladoMaximo = 800, calidad = 0.85) 
     c.width = Math.max(1, Math.round(r.ancho * escala));
     c.height = Math.max(1, Math.round(r.alto * escala));
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, r.x, r.y, r.ancho, r.alto, 0, 0, c.width, c.height);
+    return lienzoATransparente(c, calidad);
+}
+
+/** El lienzo en WebP con transparencia; si el navegador no escribe WebP, PNG. */
+export function lienzoATransparente(c, calidad = 0.85) {
     return new Promise((resolve, reject) => {
-        c.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No se pudo preparar la foto.'))), 'image/jpeg', calidad);
+        c.toBlob((blob) => {
+            if (!blob) { reject(new Error('No se pudo preparar la foto.')); return; }
+            if (blob.type === 'image/webp') { resolve(blob); return; }
+            c.toBlob((png) => (png ? resolve(png) : reject(new Error('No se pudo preparar la foto.'))), 'image/png');
+        }, 'image/webp', calidad);
     });
 }

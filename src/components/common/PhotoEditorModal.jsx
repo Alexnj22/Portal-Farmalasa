@@ -24,7 +24,12 @@ function loadImage(src) {
     });
 }
 
-async function getCroppedBlob(imageSrc, cropPx, rotation = 0) {
+// `transparente` (2026-12-07): la foto del catálogo conserva la transparencia
+// de «Quitar fondo». Antes este paso pintaba blanco y guardaba JPG, así que lo
+// que se veía transparente al editar quedaba con el blanco pegado y sobre un
+// fondo oscuro salía un recuadro. Sale en PNG (sin pérdida): quien la sube
+// la achica y la pasa a WebP (`fotoDeCatalogo`).
+async function getCroppedBlob(imageSrc, cropPx, rotation = 0, { transparente = false } = {}) {
     const img = await loadImage(imageSrc);
     const rad = (rotation * Math.PI) / 180;
     const cos = Math.abs(Math.cos(rad));
@@ -45,12 +50,15 @@ async function getCroppedBlob(imageSrc, cropPx, rotation = 0) {
     canvas.width  = cropPx.width;
     canvas.height = cropPx.height;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!transparente) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     ctx.drawImage(rotCanvas, cropPx.x, cropPx.y, cropPx.width, cropPx.height, 0, 0, cropPx.width, cropPx.height);
 
     return new Promise((resolve, reject) =>
-        canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/jpeg', 0.88)
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')),
+            transparente ? 'image/png' : 'image/jpeg', transparente ? undefined : 0.88)
     );
 }
 
@@ -411,7 +419,7 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
         if (!cropPx || confirming) return;
         setConfirming(true);
         try {
-            const blob = await getCroppedBlob(imageSrc, cropPx, rotation);
+            const blob = await getCroppedBlob(imageSrc, cropPx, rotation, { transparente: producto });
             onConfirm(blob);
         } catch {
             setConfirming(false);
@@ -547,11 +555,11 @@ export default function PhotoEditorModal({ file, onConfirm, onCancel, producto =
                     ) : (
                         <>
                             <div
-                                // En el catálogo, sin fondo se ve sobre BLANCO: es como se
-                                // guarda y como sale en la app. Sobre oscuro parecía que
-                                // el fondo seguía ahí (reportado el 2026-10-30).
-                                className={`absolute inset-0 ${bgRemoved ? (producto ? 'bg-[#fff]' : '') : 'bg-[#111]'}`}
-                                style={bgRemoved && !producto ? CHECKER : undefined}
+                                // Sin fondo se ve sobre el cuadriculado: desde el 2026-12-07
+                                // la foto del catálogo se guarda transparente, así que
+                                // esto es lo que queda (antes se pintaba blanco).
+                                className={`absolute inset-0 ${bgRemoved ? '' : 'bg-[#111]'}`}
+                                style={bgRemoved ? CHECKER : undefined}
                             />
                             <Cropper
                                 image={imageSrc}

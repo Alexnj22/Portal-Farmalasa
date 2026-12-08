@@ -17,7 +17,7 @@
 // Las fotos que ya estaban se completaron con `scripts/miniaturas-catalogo.py`.
 // La función `recortar-foto-producto` escribe la suya con la misma convención.
 import { subirArchivo } from '@nucleo/utils/storageFiles';
-import { abrirImagen, lienzoReducido } from './imagenes';
+import { abrirImagen, lienzoATransparente, lienzoReducido } from './imagenes';
 
 export const LADO_MINIATURA = 400;
 const BUCKET = 'product-photos';
@@ -25,15 +25,29 @@ const BUCKET = 'product-photos';
 async function miniatura(blob) {
     const img = await abrirImagen(blob);
     const c = lienzoReducido(img, { ladoMaximo: LADO_MINIATURA, suavizado: 'high' });
-    return new Promise((res, rej) => c.toBlob(
-        (b) => (b ? res(b) : rej(new Error('No se pudo preparar la miniatura.'))), 'image/jpeg', 0.8));
+    // Una foto transparente tiene miniatura transparente; una JPG, JPG.
+    if (blob.type === 'image/jpeg') {
+        return new Promise((res, rej) => c.toBlob(
+            (b) => (b ? res(b) : rej(new Error('No se pudo preparar la miniatura.'))), 'image/jpeg', 0.8));
+    }
+    return lienzoATransparente(c, 0.8);
 }
 
-/** Sube `blob` a `product-photos/<ruta>` y su copia chica; devuelve la URL pública de la foto. */
+const EXTENSION = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' };
+
+/**
+ * Sube `blob` a `product-photos/<ruta>` y su copia chica; devuelve la URL pública de la foto.
+ * La extensión de `ruta` se ajusta al tipo real (2026-12-07: las fotos con
+ * transparencia son WebP o PNG): quien llama sigue pasando `<id>.jpg`.
+ */
 export async function subirFotoDeCatalogo(ruta, blob) {
-    const url = await subirArchivo(BUCKET, ruta, blob, { upsert: true, contentType: 'image/jpeg' });
+    const ext = EXTENSION[blob.type] || 'jpg';
+    const rutaReal = ruta.replace(/\.(jpe?g|png|webp)$/i, `.${ext}`);
+    const tipo = blob.type && EXTENSION[blob.type] ? blob.type : 'image/jpeg';
+    const url = await subirArchivo(BUCKET, rutaReal, blob, { upsert: true, contentType: tipo });
     try {
-        await subirArchivo(BUCKET, `chicas/${ruta}`, await miniatura(blob), { upsert: true, contentType: 'image/jpeg' });
+        const chica = await miniatura(blob);
+        await subirArchivo(BUCKET, `chicas/${rutaReal}`, chica, { upsert: true, contentType: chica.type || tipo });
     } catch (err) {
         console.warn('[fotoConMiniatura] la foto subió, la miniatura no:', err);
     }

@@ -21,6 +21,30 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1633.0 — Fotos del catálogo con transparencia
+
+El editor quitaba el fondo pero el último paso (encuadre) pintaba blanco y
+guardaba JPG, desde mayo de 2026: lo que se veía transparente al editar quedaba
+con el blanco pegado, y sobre un fondo oscuro salía un recuadro.
+
+- `PhotoEditorModal`: con `producto`, el recorte final conserva la
+  transparencia (PNG) y la vista previa sin fondo es el cuadriculado.
+- `fotoDeCatalogo` (`imagenes.js`): no pinta blanco; WebP, o PNG si el
+  navegador no escribe WebP (`lienzoATransparente`).
+- `subirFotoDeCatalogo`: la extensión y el tipo salen del archivo real
+  (`<id>.webp`); la miniatura también transparente.
+- Revisar completados avisa cuando la foto sigue en JPG («fondo blanco pegado»).
+- Las fotos que ya estaban se procesaron en lote fuera del repo (quitar el
+  blanco conectado al borde, con freno de silueta); las que no pasaron siguen en
+  JPG. Los JPG viejos quedan en el almacenamiento: volver atrás es devolver la
+  dirección.
+
+La app del personal sigue subiendo la foto de la cámara en JPG (tiene fondo
+real; no hay transparencia que conservar).
+
+Gemelo: fotos_productos — la app del personal no tiene editor de fondo ni la pestaña Completados.
+Novedades: no — el usuario no quiere Novedades para esta herramienta (2026-12-07).
+
 ## v2.1632.2 — Presentaciones repetidas ocultas y plan de viñetas, lotes y precios
 
 Pedido del usuario: «si tiene el mismo tipo, precio, y todo, ocultalos».

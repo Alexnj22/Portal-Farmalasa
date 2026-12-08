@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1643.1 — Receta médica: la venta se elige en un modal
+
+Pedido del usuario. La pestaña **Puntos → Receta médica** queda con una tarjeta y el botón **Dar doble punto**, y debajo el registro. El botón abre un modal: primero la lista de las ventas de hoy de la sucursal con su buscador; al tocar una, el modal pasa a la venta (hora, total, puntos), el médico y la foto de la receta, con la flecha para volver a la lista.
+
+- Gemelo: puntos — la app ya elige la venta de una lista dentro de su propia sección; el modal es del escritorio
+- Novedades: no — decisión del usuario (2026-12-08) para la receta médica: se avisa a la caja en persona.
+
 ## v2.1643.0 — Receta médica: lista de ventas de la sucursal
 
 Pedido del usuario el mismo día. En **Puntos → Receta médica** ya no se escribe el número del ticket: sale la lista de las ventas de hoy de la sucursal, la más nueva primero, con un buscador por cliente o ticket. Se toca la venta, se toma la foto de la receta con el desprendible y se confirma. Las ventas que no pueden (anulada, sin cliente, sin puntos todavía, ya recibió) se ven pero no se eligen.

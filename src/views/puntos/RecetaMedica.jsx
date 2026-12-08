@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Stethoscope, Paperclip, CheckCircle2, FileText, Coins, Receipt, Store, RotateCw, ShoppingBag } from 'lucide-react';
+import LiquidModal from '../../components/common/LiquidModal';
+import PieDeModal from '../../components/common/PieDeModal';
+import IconoEnCaja from '../../components/common/IconoEnCaja';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import Notice from '../../components/common/Notice';
 import PortalInput from '../../components/common/PortalInput';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import FileField from '../../components/common/FileField';
@@ -44,6 +46,9 @@ import {
  * comprobar todo en `puntos_receta_asignar`; si la venta se anula, el extra se
  * quita solo.
  *
+ * La venta se elige en un modal (pedido del usuario, 2026-12-08): la pantalla
+ * queda con el botón y el registro, y el modal lleva la lista y la foto.
+ *
  * La foto se puede tomar con el teléfono desde el QR del adjunto: la caja no
  * suele tener cámara.
  */
@@ -56,13 +61,7 @@ export default function RecetaMedica({ miSala, puedeVerOtras = false }) {
     const showToast = useToastStore((s) => s.showToast);
     const [medicos, setMedicos] = useState(null);
     const [salaElegida, setSalaElegida] = useState(null);
-    const [ventas, setVentas] = useState(null);
-    const [filtro, setFiltro] = useState('');
-    const [elegida, setElegida] = useState(null);
-    const [medico, setMedico] = useState('');
-    const [foto, setFoto] = useState(null);
-    const [guardando, setGuardando] = useState(false);
-    const [versionVentas, setVersionVentas] = useState(0);
+    const [abierto, setAbierto] = useState(false);
 
     const [periodo, setPeriodo] = useState('hoy');
     const [lista, setLista] = useState([]);
@@ -89,17 +88,7 @@ export default function RecetaMedica({ miSala, puedeVerOtras = false }) {
         () => (medicos ?? []).filter((r) => r.branch_id == null || Number(r.branch_id) === Number(sala)),
         [medicos, sala],
     );
-    const medicoElegido = medico || (medicosDeSala.length === 1 ? String(medicosDeSala[0].id) : '');
-
-    useEffect(() => {
-        if (!sala) return undefined;
-        let vivo = true;
-        fetchVentasParaReceta(sala)
-            .then((r) => { if (vivo) setVentas(Array.isArray(r) ? r : []); })
-            .catch((e) => { if (vivo) { setVentas([]); showToast('No se pudo cargar', mensajeAmigable(e), 'error'); } });
-        return () => { vivo = false; };
-    }, [sala, versionVentas, showToast]);
-    const recargarVentas = () => { setVentas(null); setVersionVentas((v) => v + 1); };
+    const nombreSala = salasDelRecetario.find((o) => Number(o.value) === Number(sala))?.label ?? null;
 
     // `version` sube para recargar después de asignar. «Cargando» se prende
     // desde el evento (cambiar el periodo, asignar), nunca dentro del efecto.
@@ -117,34 +106,6 @@ export default function RecetaMedica({ miSala, puedeVerOtras = false }) {
     const cargarLista = () => { setCargandoLista(true); setVersion((v) => v + 1); };
     const cambiarPeriodo = (p) => { setCargandoLista(true); setPeriodo(p); };
 
-    const ventasVisibles = useMemo(() => {
-        const q = filtro.trim();
-        return (ventas ?? []).filter((v) => !q || tokenMatch(q, v.cliente, numeroDeTicket(v.correlativo)));
-    }, [ventas, filtro]);
-
-    const asignar = async () => {
-        if (!elegida || !medicoElegido || !foto) return;
-        setGuardando(true);
-        try {
-            const fotoUrl = await subirFotoDeDesprendible(foto, elegida.branch_id ?? sala);
-            const r = await asignarRecetaMedica(
-                { invoiceId: elegida.invoice_id, recetarioId: Number(medicoElegido), fotoUrl },
-                { ticket: elegida.correlativo, cliente: elegida.cliente },
-            );
-            showToast('Doble punto asignado',
-                `${elegida.cliente} recibió ${pts(r?.puntos)} puntos más. Ahora tiene ${pts(r?.saldo)}.`, 'success');
-            setElegida(null); setFoto(null);
-            recargarVentas();
-            cargarLista();
-        } catch (e) {
-            showToast('No se pudo asignar', mensajeAmigable(e), 'error');
-        } finally {
-            setGuardando(false);
-        }
-    };
-
-    const opcionesMedico = medicosDeSala.map((m) => ({ value: String(m.id), label: m.nombre }));
-
     const vigentes = lista.filter((r) => !r.revertida_el);
     const porMedico = useMemo(() => {
         const m = new Map();
@@ -161,109 +122,35 @@ export default function RecetaMedica({ miSala, puedeVerOtras = false }) {
 
     return (
         <div className="flex flex-col gap-6 min-w-0">
-            <section data-surface="card" className="p-4 flex flex-col gap-4 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <TituloDeSeccion nivel="seccion" className="flex items-center gap-2">
-                        <Stethoscope size={14} /> Dar doble punto por receta
-                    </TituloDeSeccion>
-                    {sala && (
-                        <Button variant="ghost" size="sm" icon={RotateCw} onClick={recargarVentas}>Actualizar</Button>
-                    )}
+            <section data-surface="card" className="p-4 flex flex-wrap items-center justify-between gap-4 min-w-0">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <IconoEnCaja tamano="md" tono="brand"><Stethoscope size={20} /></IconoEnCaja>
+                    <div className="min-w-0">
+                        <p className="text-label font-bold text-content">Doble punto por receta médica</p>
+                        <p className="text-body-sm text-content-2">
+                            {sinMedicos ? 'Aún no hay médicos registrados. Pídele a Soporte que lo agregue.'
+                                : medicos !== null && !sala ? `Por ahora solo está en ${dondeVale || 'otra sucursal'}.`
+                                : 'Elige la venta y toma la foto de la receta con su desprendible. El cliente recibe los mismos puntos otra vez.'}
+                        </p>
+                    </div>
                 </div>
-                <p className="text-body-sm text-content-2">
-                    Elige la venta, toma la foto de la receta con su desprendible y confírmalo.
-                    El cliente recibe los mismos puntos de su compra otra vez.
-                </p>
-
-                {sinMedicos && (
-                    <Notice variant="warning">
-                        Aún no hay médicos registrados para el doble punto. Pídele a Soporte que lo agregue.
-                    </Notice>
-                )}
-                {!sinMedicos && medicos !== null && !sala && (
-                    <Notice variant="info">
-                        Por ahora el doble punto por receta solo está en {dondeVale || 'otra sucursal'}.
-                    </Notice>
-                )}
-
-                {sala && !valeEnMiSala && salasDelRecetario.length > 1 && (
-                    <div className="w-full sm:w-64">
-                        <LiquidSelect value={String(sala)} onChange={(v) => { setSalaElegida(v); setElegida(null); setVentas(null); }}
-                            options={salasDelRecetario} placeholder="¿Qué sucursal?" />
-                    </div>
-                )}
-
-                {elegida && (
-                    <div className="flex flex-col gap-3 rounded-lg border border-brand p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-label font-bold text-content tabular-nums">Ticket {numeroDeTicket(elegida.correlativo)}</span>
-                            <span className="text-body-sm text-content-2">
-                                {hora12(elegida.hora)} · {formatMoney(elegida.total)} · {elegida.cliente}
-                            </span>
-                            <Button variant="ghost" size="sm" onClick={() => { setElegida(null); setFoto(null); }}>
-                                Cambiar venta
-                            </Button>
-                        </div>
-                        {medicosDeSala.length > 1 && (
-                            <div className="w-full sm:w-80">
-                                <LiquidSelect value={medicoElegido} onChange={setMedico} options={opcionesMedico}
-                                    placeholder="¿De qué médico es la receta?" />
-                            </div>
-                        )}
-                        {medicosDeSala.length === 1 && (
-                            <p className="text-body-sm text-content-2">Receta de {medicosDeSala[0].nombre}</p>
-                        )}
-                        <FileField label="Foto de la receta con el desprendible" accept="image/*" file={foto}
-                            tipoDeDocumento="receta" maxSizeMB={10}
-                            onChange={(f) => setFoto(f)} />
-                        <div>
-                            <Button variant="primary" icon={CheckCircle2} onClick={asignar}
-                                loading={guardando} disabled={!medicoElegido || !foto || guardando}>
-                                Dar {pts(elegida.puntos_venta)} puntos más
-                            </Button>
-                        </div>
-                    </div>
-                )}
-
-                {sala && !elegida && (
-                    <>
-                        <div className="w-full sm:w-80">
-                            <PortalInput label="Buscar venta" name="receta-filtro" value={filtro}
-                                placeholder="Cliente o número de ticket"
-                                onChange={(e) => setFiltro(e.target.value.slice(0, 60))} />
-                        </div>
-                        <DataTable
-                            columns={[
-                                { key: 'hora',    label: 'Hora' },
-                                { key: 'ticket',  label: 'Ticket' },
-                                { key: 'cliente', label: 'Cliente' },
-                                { key: 'total',   label: 'Total' },
-                                { key: 'puntos',  label: 'Puntos' },
-                            ]}
-                            loading={ventas === null}
-                            minWidth="640px"
-                            // Tocar la venta la elige: es el destino real de la fila.
-                            movil={{ identidad: 'cliente', ancla: 'puntos', usarAccionDeFila: true }}
-                            empty={{ icon: ShoppingBag, message: filtro.trim() ? 'Sin coincidencias' : 'Hoy todavía no hay ventas en esta sucursal' }}
-                        >
-                            {ventasVisibles.map((v, i) => (
-                                <DataRow key={v.invoice_id} index={i}
-                                    onClick={v.no_se_puede ? undefined : () => { setElegida(v); setFoto(null); }}>
-                                    <DataCell>{hora12(v.hora)}</DataCell>
-                                    <DataCell><span className="tabular-nums">{numeroDeTicket(v.correlativo)}</span></DataCell>
-                                    <DataCell>{v.cliente ?? '—'}</DataCell>
-                                    <DataCell><span className="tabular-nums">{formatMoney(v.total)}</span></DataCell>
-                                    <DataCell>
-                                        {v.no_se_puede
-                                            ? <Badge variant={v.ya_asignada ? 'success' : 'neutral'} tone="soft" uppercase={false}>{v.no_se_puede}</Badge>
-                                            : <span className="tabular-nums">{pts(v.puntos_venta)}</span>}
-                                    </DataCell>
-                                </DataRow>
-                            ))}
-                        </DataTable>
-                    </>
-                )}
+                <Button variant="primary" icon={Stethoscope} onClick={() => setAbierto(true)}
+                    disabled={!sala || medicosDeSala.length === 0}>
+                    Dar doble punto
+                </Button>
             </section>
+
+            <LiquidModal open={abierto} onClose={() => setAbierto(false)} maxWidth="max-w-2xl"
+                ariaLabel="Dar doble punto por receta">
+                {abierto && sala && (
+                    <DarDoblePunto key={sala} sala={sala} nombreSala={nombreSala}
+                        salas={!valeEnMiSala && salasDelRecetario.length > 1 ? salasDelRecetario : null}
+                        onCambiarSala={setSalaElegida}
+                        medicos={medicosDeSala}
+                        onClose={() => setAbierto(false)}
+                        onAsignada={() => { setAbierto(false); cargarLista(); }} />
+                )}
+            </LiquidModal>
 
             <section className="flex flex-col gap-3 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -344,5 +231,170 @@ export default function RecetaMedica({ miSala, puedeVerOtras = false }) {
                 </DataTable>
             </section>
         </div>
+    );
+}
+
+/**
+ * El modal: primero la lista de las ventas de hoy de la sucursal, después la
+ * venta elegida con el médico y la foto.
+ */
+function DarDoblePunto({ sala, nombreSala, salas, onCambiarSala, medicos, onClose, onAsignada }) {
+    const showToast = useToastStore((s) => s.showToast);
+    const [ventas, setVentas] = useState(null);
+    const [version, setVersion] = useState(0);
+    const [filtro, setFiltro] = useState('');
+    const [elegida, setElegida] = useState(null);
+    const [medico, setMedico] = useState('');
+    const [foto, setFoto] = useState(null);
+    const [guardando, setGuardando] = useState(false);
+
+    useEffect(() => {
+        let vivo = true;
+        fetchVentasParaReceta(sala)
+            .then((r) => { if (vivo) setVentas(Array.isArray(r) ? r : []); })
+            .catch((e) => { if (vivo) { setVentas([]); showToast('No se pudo cargar', mensajeAmigable(e), 'error'); } });
+        return () => { vivo = false; };
+    }, [sala, version, showToast]);
+    const recargar = () => { setVentas(null); setVersion((v) => v + 1); };
+
+    const ventasVisibles = useMemo(() => {
+        const q = filtro.trim();
+        return (ventas ?? []).filter((v) => !q || tokenMatch(q, v.cliente, numeroDeTicket(v.correlativo)));
+    }, [ventas, filtro]);
+    const disponibles = (ventas ?? []).filter((v) => !v.no_se_puede).length;
+
+    const medicoElegido = medico || (medicos.length === 1 ? String(medicos[0].id) : '');
+    const elegir = (v) => { setElegida(v); setFoto(null); };
+
+    const asignar = async () => {
+        if (!elegida || !medicoElegido || !foto) return;
+        setGuardando(true);
+        try {
+            const fotoUrl = await subirFotoDeDesprendible(foto, elegida.branch_id ?? sala);
+            const r = await asignarRecetaMedica(
+                { invoiceId: elegida.invoice_id, recetarioId: Number(medicoElegido), fotoUrl },
+                { ticket: elegida.correlativo, cliente: elegida.cliente },
+            );
+            showToast('Doble punto asignado',
+                `${elegida.cliente} recibió ${pts(r?.puntos)} puntos más. Ahora tiene ${pts(r?.saldo)}.`, 'success');
+            onAsignada();
+        } catch (e) {
+            showToast('No se pudo asignar', mensajeAmigable(e), 'error');
+            setGuardando(false);
+        }
+    };
+
+    if (elegida) {
+        return (
+            <>
+                <LiquidModal.Header icono={Stethoscope} tono="brand"
+                    titulo={`Ticket ${numeroDeTicket(elegida.correlativo)}`}
+                    subtitulo={elegida.cliente}
+                    onVolver={guardando ? undefined : () => { setElegida(null); setFoto(null); }}
+                    onClose={onClose} />
+                <LiquidModal.Body>
+                    <div className="flex flex-col gap-5">
+                        <dl className="grid grid-cols-3 gap-3">
+                            {[
+                                ['Hora', hora12(elegida.hora)],
+                                ['Total', formatMoney(elegida.total)],
+                                ['Puntos de la compra', pts(elegida.puntos_venta)],
+                            ].map(([rotulo, valor]) => (
+                                <div key={rotulo} className="rounded-lg p-3 min-w-0 bg-surface-card-hover">
+                                    <dt className="text-caption text-content-3">{rotulo}</dt>
+                                    <dd className="text-label font-bold text-content tabular-nums truncate">{valor}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        {medicos.length > 1 ? (
+                            <LiquidSelect label="Médico" value={medicoElegido} onChange={setMedico}
+                                options={medicos.map((m) => ({ value: String(m.id), label: m.nombre }))}
+                                placeholder="¿De qué médico es la receta?" />
+                        ) : (
+                            <p className="text-body-sm text-content-2">
+                                Receta de <span className="font-semibold text-content">{medicos[0]?.nombre}</span>
+                            </p>
+                        )}
+                        <FileField label="Foto de la receta con el desprendible" accept="image/*" file={foto}
+                            tipoDeDocumento="receta" maxSizeMB={10}
+                            onChange={(f) => setFoto(f)} />
+                    </div>
+                </LiquidModal.Body>
+                <PieDeModal izquierda={
+                    <p className="text-caption text-content-3 min-w-0">
+                        {!foto ? 'Falta la foto de la receta.' : `${elegida.cliente} recibe ${pts(elegida.puntos_venta)} puntos más.`}
+                    </p>
+                }>
+                    <Button variant="ghost" onClick={onClose} disabled={guardando}>Cancelar</Button>
+                    <Button variant="primary" icon={CheckCircle2} onClick={asignar}
+                        loading={guardando} disabled={!medicoElegido || !foto || guardando}>
+                        Dar {pts(elegida.puntos_venta)} puntos más
+                    </Button>
+                </PieDeModal>
+            </>
+        );
+    }
+
+    return (
+        <>
+            <LiquidModal.Header icono={Stethoscope} tono="brand" titulo="Elige la venta"
+                subtitulo={`Ventas de hoy${nombreSala ? ` · ${nombreSala}` : ''}`}
+                acciones={<Button variant="ghost" size="sm" iconOnly icon={RotateCw} onClick={recargar} aria-label="Actualizar" />}
+                onClose={onClose} />
+            <LiquidModal.Body>
+                <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap gap-3">
+                        {salas && (
+                            <div className="w-full sm:w-56">
+                                <LiquidSelect value={String(sala)} onChange={onCambiarSala}
+                                    options={salas} placeholder="¿Qué sucursal?" />
+                            </div>
+                        )}
+                        <div className="flex-1 min-w-48">
+                            <PortalInput name="receta-filtro" value={filtro} aria-label="Buscar venta"
+                                placeholder="Buscar por cliente o ticket"
+                                onChange={(e) => setFiltro(e.target.value.slice(0, 60))} />
+                        </div>
+                    </div>
+                    <DataTable
+                        columns={[
+                            { key: 'hora',    label: 'Hora' },
+                            { key: 'ticket',  label: 'Ticket' },
+                            { key: 'cliente', label: 'Cliente' },
+                            { key: 'total',   label: 'Total' },
+                            { key: 'puntos',  label: 'Puntos' },
+                        ]}
+                        loading={ventas === null}
+                        minWidth="560px"
+                        // Tocar la venta la elige: es el destino real de la fila.
+                        movil={{ identidad: 'cliente', ancla: 'puntos', usarAccionDeFila: true }}
+                        empty={{ icon: ShoppingBag, message: filtro.trim() ? 'Sin coincidencias' : 'Hoy todavía no hay ventas en esta sucursal' }}
+                    >
+                        {ventasVisibles.map((v, i) => (
+                            <DataRow key={v.invoice_id} index={i}
+                                className={v.no_se_puede ? 'opacity-60' : ''}
+                                onClick={v.no_se_puede ? undefined : () => elegir(v)}>
+                                <DataCell><span className="tabular-nums whitespace-nowrap">{hora12(v.hora)}</span></DataCell>
+                                <DataCell><span className="tabular-nums">{numeroDeTicket(v.correlativo)}</span></DataCell>
+                                <DataCell>{v.cliente ?? '—'}</DataCell>
+                                <DataCell><span className="tabular-nums">{formatMoney(v.total)}</span></DataCell>
+                                <DataCell>
+                                    {v.no_se_puede
+                                        ? <Badge variant={v.ya_asignada ? 'success' : 'neutral'} tone="soft" uppercase={false}>{v.no_se_puede}</Badge>
+                                        : <span className="tabular-nums font-semibold">{pts(v.puntos_venta)}</span>}
+                                </DataCell>
+                            </DataRow>
+                        ))}
+                    </DataTable>
+                </div>
+            </LiquidModal.Body>
+            <PieDeModal izquierda={
+                <p className="text-caption text-content-3">
+                    {ventas === null ? 'Cargando…' : `${pts(disponibles)} de ${pts(ventas.length)} ventas pueden recibirlo.`}
+                </p>
+            }>
+                <Button variant="ghost" onClick={onClose}>Cancelar</Button>
+            </PieDeModal>
+        </>
     );
 }

@@ -14,38 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      _tmp_repetidas: {
-        Row: {
-          product_id: number
-          tanda: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          product_id: number
-          tanda?: number | null
-        }
-        Update: {
-          product_id?: number
-          tanda?: number | null
-        }
-        Relationships: []
-      }
-      _tmp_repetidas_req: {
-        Row: {
-          req: number
-          tanda: number | null
-        }
-        ComputedFields: never
-        Insert: {
-          req: number
-          tanda?: number | null
-        }
-        Update: {
-          req?: number
-          tanda?: number | null
-        }
-        Relationships: []
-      }
       abonos_de_cliente: {
         Row: {
           abonado: number
@@ -24506,6 +24474,70 @@ export type Database = {
           },
         ]
       }
+      presentacion_tipo_erp: {
+        Row: {
+          contenido: string | null
+          created_at: string
+          erp_id: number
+          nombre_erp: string
+          tipo_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          contenido?: string | null
+          created_at?: string
+          erp_id: number
+          nombre_erp: string
+          tipo_id: number
+        }
+        Update: {
+          contenido?: string | null
+          created_at?: string
+          erp_id?: number
+          nombre_erp?: string
+          tipo_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "presentacion_tipo_erp_tipo_id_fkey"
+            columns: ["tipo_id"]
+            isOneToOne: false
+            referencedRelation: "presentacion_tipos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      presentacion_tipos: {
+        Row: {
+          activo: boolean
+          created_at: string
+          erp_id: number | null
+          es_oferta: boolean
+          id: number
+          nombre: string
+          orden: number
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          erp_id?: number | null
+          es_oferta?: boolean
+          id?: never
+          nombre: string
+          orden?: number
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          erp_id?: number | null
+          es_oferta?: boolean
+          id?: never
+          nombre?: string
+          orden?: number
+        }
+        Relationships: []
+      }
       presentaciones: {
         Row: {
           id: number
@@ -25644,6 +25676,67 @@ export type Database = {
           product_id?: number
         }
         Relationships: []
+      }
+      producto_presentaciones: {
+        Row: {
+          codigo: string | null
+          costo: number | null
+          created_at: string
+          descripcion: string | null
+          en_sistema: boolean
+          id_prp: number
+          oculta: boolean
+          precios: number[]
+          product_id: number
+          tipo_erp: number
+          unidades: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo?: string | null
+          costo?: number | null
+          created_at?: string
+          descripcion?: string | null
+          en_sistema?: boolean
+          id_prp: number
+          oculta?: boolean
+          precios?: number[]
+          product_id: number
+          tipo_erp: number
+          unidades: number
+          updated_at?: string
+        }
+        Update: {
+          codigo?: string | null
+          costo?: number | null
+          created_at?: string
+          descripcion?: string | null
+          en_sistema?: boolean
+          id_prp?: number
+          oculta?: boolean
+          precios?: number[]
+          product_id?: number
+          tipo_erp?: number
+          unidades?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_presentaciones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_presentaciones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       productos_sin_venta_avisados: {
         Row: {
@@ -38631,6 +38724,7 @@ export type Database = {
           ya_corregido: boolean
         }[]
       }
+      fichas_por_leer: { Args: { p_n: number }; Returns: number[] }
       finalizar_conteo_inventario: {
         Args: { p_conteo_id: string; p_pendientes_como_cero?: boolean }
         Returns: Json
@@ -40530,6 +40624,10 @@ export type Database = {
           p_nota?: string
         }
         Returns: Json
+      }
+      guardar_copia_presentaciones: {
+        Args: { p_filas: Json; p_product_id: number }
+        Returns: number
       }
       guardar_datos_protegidos_de_empleado: {
         Args: { p_id: string; p_patch: Json }
@@ -44124,6 +44222,7 @@ export type Database = {
         Returns: string
       }
       tipo_persona_sugerido: { Args: { p_nombre: string }; Returns: string }
+      tipo_portal_de_nombre: { Args: { p_nombre: string }; Returns: string }
       toggle_producto_oculto_ventas: {
         Args: { p_erp_product_id: number; p_oculto: boolean }
         Returns: undefined

@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1634.1 — Tipos de la base: catálogo de presentaciones
+
+`npm run tipos:base` después de `catalogo_de_tipos_y_copia_de_presentaciones` (salen además dos tablas temporales que ya no existen).
+
 ## v2.1634.0 — Catálogo de tipos de presentación y copia de cada presentación
 
 Paso 1 de `docs/PLAN-PRESENTACIONES-VINETAS-Y-PRECIOS-2026-12-07.md`.

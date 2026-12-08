@@ -206,3 +206,22 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
 - Lo que queda sin lote es lo que el ERP recibe como GENERICO (sólo acepta el
   lote de un regulado): el portal lo reparte por cálculo y el conteo lo
   corrige. Desaparece en la 3.0, cuando el portal sea quien recibe.
+
+## Paso 4 hecho: traslados por lote (2026-12-08)
+
+- Decisiones del usuario: el portal asigna solo el lote de lo que viaja sin
+  lote (sale el que vence primero en el origen); la sucursal sigue recibiendo
+  por cantidades y el conteo corrige.
+- `lote_traslados` (cron `lotes-traslados`, cada 30 min, ~3 s): cada traslado
+  partido por lote, desde pedidos (Bodega → sucursal), traslados entre
+  sucursales y el reparto de la carga de compras. Los regulados ya viajaban con
+  su lote real (`real`); lo que viaja como GENERICO recibe el lote que vence
+  primero (`fefo`); lo que no alcanza ningún lote del portal queda `sin_lote`
+  (mercadería de antes de la primera compra cargada).
+- El reparto del GENERICO pasa a ser POR SUCURSAL
+  (`lote_existencias_calculadas`): lo que entró de cada lote a cada sucursal es
+  el tope. Primera pasada: 44,273 renglones de traslado; el reparto suma lo
+  mismo que GENERICO (38,518 u.), sin negativos.
+- Para qué: el paso 6 (vender con lote) necesita saber qué lotes hay en cada
+  sucursal también de los no regulados.
+

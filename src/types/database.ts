@@ -20361,6 +20361,39 @@ export type Database = {
           },
         ]
       }
+      lote_existencias_calculadas: {
+        Row: {
+          created_at: string
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          erp_sucursal_id?: number
+          existencia?: number
+          lote_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_existencias_calculadas_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lote_kardex: {
         Row: {
           costo_unidad: number | null
@@ -20402,6 +20435,63 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "lote_kardex_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lote_traslados: {
+        Row: {
+          asignacion: string
+          created_at: string
+          desde: number
+          enviado_at: string
+          fuente: string
+          fuente_id: string
+          hacia: number
+          id: number
+          lote_id: number | null
+          product_id: number
+          renglon: number
+          unidades: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asignacion: string
+          created_at?: string
+          desde: number
+          enviado_at: string
+          fuente: string
+          fuente_id: string
+          hacia: number
+          id?: never
+          lote_id?: number | null
+          product_id: number
+          renglon: number
+          unidades: number
+          updated_at?: string
+        }
+        Update: {
+          asignacion?: string
+          created_at?: string
+          desde?: number
+          enviado_at?: string
+          fuente?: string
+          fuente_id?: string
+          hacia?: number
+          id?: never
+          lote_id?: number | null
+          product_id?: number
+          renglon?: number
+          unidades?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_traslados_lote_id_fkey"
             columns: ["lote_id"]
             isOneToOne: false
             referencedRelation: "lotes"
@@ -41604,7 +41694,25 @@ export type Database = {
         Args: { p_product_ids: number[] }
         Returns: Json
       }
+      lotes_entradas_de_compras: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cargado_at: string
+          k: number
+          lote: string
+          lugar: number
+          product_id: number
+          registro_id: number
+          reparto: Json
+          unidades: number
+          vence: string
+        }[]
+      }
       lotes_repartir_generico: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      lotes_traslados_al_dia: {
         Args: Record<PropertyKey, never>
         Returns: number
       }

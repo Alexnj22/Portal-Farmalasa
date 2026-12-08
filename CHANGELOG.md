@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1643.3 — Lotes: traslados por lote y existencia por sucursal
+
+- Paso 4 del plan de lotes: cada traslado queda anotado por lote (`lote_traslados`, cron `lotes-traslados` cada 30 min). Lo que viaja sin lote recibe el que vence primero en el origen (decisión del usuario); la recepción sigue por cantidades. El reparto del GENERICO pasa a ser por sucursal (`lote_existencias_calculadas`). Sólo base; `src/types/database.ts` regenerado.
+
+Novedades: no — no cambia nada visible
+Gemelo: inventario — sólo base, sin pantalla
+
 ## v2.1643.2 — Corregir vencimiento: se elige cualquier fecha, también lo sin vencimiento
 
 Pedido del usuario. En Bodega no se podía poner fecha a 33 KISS CHOCOLATE sin vencimiento porque había 200 u. con 05/2027: la caja descuenta primero la fecha más próxima (y lo sin fecha va al final), así que el descargo salía de las de 05/2027 y el portal lo devolvía (seis intentos, ninguno descuadró).

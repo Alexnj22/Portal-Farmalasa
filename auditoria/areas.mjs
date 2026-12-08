@@ -1041,14 +1041,14 @@ export const AREAS = [
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha',
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
-                 'lotes', 'lote_existencias', 'lote_kardex'],
+                 'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',
                 'avisar-factores-sospechosos', 'empujar-precios-erp',
-                'lotes-al-dia', 'lotes-cierre-del-dia', 'precio-sigue-al-lote'],
+                'lotes-al-dia', 'lotes-cierre-del-dia', 'precio-sigue-al-lote', 'lotes-traslados'],
         docs: ['docs/PRODUCTOS-LA-PRESENTACION-Y-EL-FACTOR-2026-08-24.md'],
     },
     {

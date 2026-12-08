@@ -882,6 +882,12 @@ const CRONS = [
           + 'Con cola: login + lectura + envío + relectura por producto, hasta 25 por pasada.',
   },
   {
+    job: 'lotes-traslados', slug: null, cadencia: '11,41 12-23,0-5 * * *',
+    corridasDia: 36, sistema: 0,
+    motivo: 'Traslados por lote (paso 4, 2026-12-08): sólo SQL, lee pedidos, traslados entre sucursales y el '
+          + 'reparto de las compras; no habla con el sistema de origen.',
+  },
+  {
     job: 'precio-sigue-al-lote', slug: 'precios-catalogo', cadencia: '2,17,32,47 12-23,0-5 * * *',
     corridasDia: 72, sistema: 0,
     motivo: 'El precio sigue al lote (2026-12-08): sube la viñeta retenida cuando se acaba la existencia '

@@ -7133,6 +7133,26 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lotes_entradas_de_compras": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_traslados_al_dia": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "erp_conectado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "guardar_copia_presentaciones": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

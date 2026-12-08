@@ -3104,6 +3104,26 @@ Deno.serve(async (req: Request) => {
         };
       }
       const res = lineaDelSobre(i, r, dec);
+      // El precio sigue al lote (2026-12-08, camino «a» del usuario): una
+      // viñeta MÁS CARA no sube el precio mientras quede en la cadena
+      // existencia más barata. La línea va con el precio de hoy, el registro
+      // guarda la viñeta impresa y `precio_retenido`, y la subida la hace
+      // `precios-catalogo` (accion «subir_por_lote») cuando se acaba lo barato.
+      let vinetaImpresa: number | null = null, precioRetenido: number | null = null;
+      if (res.linea && res.linea.bandera === "PRODUCTO" && dec.tipo === "producto" && Number(dec.venta) > 0) {
+        const antes = Number(res.detalle?.venta_anterior), nueva = Number(res.linea.venta), u = Number(res.linea.unidad) || 1;
+        if (antes > 0 && nueva > antes + 0.005) {
+          const { data: lx, error: eLx } = await admin.rpc("lotes_en_existencia_json", { p_product_ids: [Number(res.linea.id_producto)] });
+          if (eLx) console.error("[cargar-compra-erp] lotes en existencia:", eLx.message);
+          // Sin viñeta escrita, el lote se vende al precio de hoy: es «más barato».
+          const masBarato = (lx ?? []).some((l: any) => Number(l.existencia) > 0
+            && !(Number(l.vineta) > 0 && Number(l.vineta_unidades) > 0 && Number(l.vineta) / Number(l.vineta_unidades) >= nueva / u - 0.00005));
+          if (!eLx && masBarato) {
+            vinetaImpresa = nueva; precioRetenido = antes;
+            res.linea.venta = antes.toFixed(4);
+          }
+        }
+      }
       // El renglón de la bonificación no está en la factura: sus avisos van sin
       // número. Y lleva vencimiento: sin él el sistema rechaza la compra entera.
       problemas.push(...((it as any)?._bonifFaltante ? res.problemas.map((x) => ({ ...x, renglon: null })) : res.problemas));
@@ -3264,8 +3284,9 @@ Deno.serve(async (req: Request) => {
         lotes: delRenglon.length > 1
           ? delRenglon.map((l, j) => ({ lote: String(pideLotes[j]?.lote ?? "").trim() || null, vence: l.vence === "NULL" || !l.vence ? null : l.vence, unidades: Number(l.cant) * (Number(l.unidad) || 1),
               // La viñeta impresa de este lote; sin escribir, la del renglón.
-              vineta: Number(pideLotes[j]?.venta) > 0 ? Number(pideLotes[j].venta) : (Number(l.venta) > 0 ? Number(l.venta) : null) }))
+              vineta: Number(pideLotes[j]?.venta) > 0 ? Number(pideLotes[j].venta) : (vinetaImpresa ?? (Number(l.venta) > 0 ? Number(l.venta) : null)) }))
           : null,
+        vineta_impresa: vinetaImpresa, precio_retenido: precioRetenido,
       });
     }
 

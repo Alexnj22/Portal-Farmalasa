@@ -534,5 +534,11 @@ export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
             ? `Primero se vende este lote de $${nueva.toFixed(2)}: vence antes.`
             : `Primero se vende el de $${primero.precio.toFixed(2)}: vence antes.`;
     }
-    return { lineas, cierre };
+    // El precio sigue al lote (2026-12-08): una viñeta más cara no sube el
+    // precio mientras quede existencia más barata (`cargar-compra-erp`).
+    const barato = lista.filter(g => g.precio < nueva - 0.005).sort((a, b) => a.precio - b.precio)[0];
+    const precio = barato
+        ? `El precio se queda en $${barato.precio.toFixed(2)} y sube solo a $${nueva.toFixed(2)} cuando se acabe.`
+        : null;
+    return { lineas, cierre, precio };
 }

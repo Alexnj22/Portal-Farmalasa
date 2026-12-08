@@ -8499,6 +8499,7 @@ export type Database = {
           numero_control: string | null
           numero_documento: string | null
           precio_lista: number | null
+          precio_retenido: number | null
           presentacion: string | null
           producto: string | null
           proveedor_nit: string | null
@@ -8544,6 +8545,7 @@ export type Database = {
           numero_control?: string | null
           numero_documento?: string | null
           precio_lista?: number | null
+          precio_retenido?: number | null
           presentacion?: string | null
           producto?: string | null
           proveedor_nit?: string | null
@@ -8588,6 +8590,7 @@ export type Database = {
           numero_control?: string | null
           numero_documento?: string | null
           precio_lista?: number | null
+          precio_retenido?: number | null
           presentacion?: string | null
           producto?: string | null
           proveedor_nit?: string | null
@@ -20417,6 +20420,7 @@ export type Database = {
           id: number
           lote: string
           origen: string
+          precio_retenido: number | null
           primera_entrada: string | null
           product_id: number
           proveedor_nit: string | null
@@ -20440,6 +20444,7 @@ export type Database = {
           id?: never
           lote: string
           origen: string
+          precio_retenido?: number | null
           primera_entrada?: string | null
           product_id: number
           proveedor_nit?: string | null
@@ -20462,6 +20467,7 @@ export type Database = {
           id?: never
           lote?: string
           origen?: string
+          precio_retenido?: number | null
           primera_entrada?: string | null
           product_id?: number
           proveedor_nit?: string | null
@@ -42286,6 +42292,19 @@ export type Database = {
           p_mayoreo: number
           p_vineta: number
           p_vip: number
+        }
+        Returns: number
+      }
+      precios_por_lote_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      precios_por_lote_resuelto: {
+        Args: {
+          p_id_presentacion: number
+          p_lote_ids: number[]
+          p_product_id: number
+          p_regular: number
         }
         Returns: number
       }

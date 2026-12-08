@@ -1048,7 +1048,7 @@ export const AREAS = [
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',
                 'avisar-factores-sospechosos', 'empujar-precios-erp',
-                'lotes-al-dia', 'lotes-cierre-del-dia'],
+                'lotes-al-dia', 'lotes-cierre-del-dia', 'precio-sigue-al-lote'],
         docs: ['docs/PRODUCTOS-LA-PRESENTACION-Y-EL-FACTOR-2026-08-24.md'],
     },
     {

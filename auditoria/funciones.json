@@ -7123,6 +7123,16 @@
    "area": "ventas",
    "por": "manual",
    "manual": true
+  },
+  "precios_por_lote_pendientes": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_por_lote_resuelto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

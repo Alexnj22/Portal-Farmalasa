@@ -1010,6 +1010,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                                     <p className="font-bold">Van a convivir dos precios</p>
                                                                     {av.lineas.map(t => <p key={t}>{t}</p>)}
                                                                     <p className="font-bold">{av.cierre}</p>
+                                                                    {av.precio ? <p>{av.precio}</p> : null}
                                                                 </div>
                                                             ) : null;
                                                         })()}

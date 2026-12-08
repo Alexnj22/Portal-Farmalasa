@@ -293,6 +293,59 @@ Deno.serve(async (req) => {
       return json(req, 200, { drenaje: true, procesados: resultados.length, resultados });
     }
 
+    // El precio sigue al lote (2026-12-08): la viñeta más cara que se retuvo
+    // al cargar sube cuando se acaba la existencia más barata. La regla del
+    // producto recalcula las listas y todo va por la cola, como un cambio a
+    // mano, firmado por quien cargó la compra. Si alguien cambió el precio
+    // antes, la subida se cancela (`precios_por_lote_pendientes`).
+    if (cuerpo?.accion === "subir_por_lote") {
+      if (!requireInvokeSecret(req, "sync")) return json(req, 401, { error: "sin credenciales" });
+      const { data: pend, error } = await admin.rpc("precios_por_lote_pendientes");
+      if (error) throw new Error(`leer los lotes retenidos: ${error.message}`);
+      const conectado = await erpConectado(admin);
+      const resultados = [];
+      let cookie: string | null = null;
+      const inicio = Date.now();
+      for (const p of (pend ?? []) as any[]) {
+        if (Date.now() - inicio > 110_000) break;
+        const resolver = async (regular: number | null) => {
+          const { error: eR } = await admin.rpc("precios_por_lote_resuelto", {
+            p_lote_ids: p.lote_ids, p_product_id: p.product_id, p_id_presentacion: p.id_presentacion, p_regular: regular,
+          });
+          if (eR) throw new Error(`soltar los lotes: ${eR.message}`);
+        };
+        if (p.accion === "cancelar") {
+          await resolver(null);
+          resultados.push({ product_id: p.product_id, accion: "cancelar", precio_hoy: p.precio_hoy, retenido: p.precio_retenido });
+          continue;
+        }
+        const [pres, reglas] = await Promise.all([presentacionesDe(admin, p.product_id), reglasDe(admin, p.product_id)]);
+        if (!pres.some((x) => x.id_presentacion === Number(p.id_presentacion))) {
+          await resolver(null);
+          resultados.push({ product_id: p.product_id, accion: "cancelar", motivo: "presentación inactiva" });
+          continue;
+        }
+        const r = calcular(pres, reglas.efectiva, [{ id_presentacion: Number(p.id_presentacion), regular: Number(p.regular) }]);
+        // Sólo lo que toca a esa presentación: la regla no reescribe las demás aquí.
+        const difs = r.diferencias.filter((d) => d.id_presentacion === Number(p.id_presentacion));
+        const bloqueo = r.hallazgos.find((h) => h.nivel === "bloquea" && h.id_presentacion === Number(p.id_presentacion));
+        if (bloqueo) {
+          // Queda retenido: subir dejaría una lista bajo el costo. Se ve en el registro.
+          resultados.push({ product_id: p.product_id, accion: "espera", motivo: bloqueo.mensaje });
+          continue;
+        }
+        await registrar(admin, p.product_id, difs, "lote", crypto.randomUUID(), p.empleado_id, conectado);
+        let erp = null;
+        if (conectado && difs.length) {
+          cookie ??= await entrarAlSistema();
+          erp = await empujarProducto(admin, cookie, p.product_id);
+        }
+        await resolver(Number(p.regular));
+        resultados.push({ product_id: p.product_id, accion: "subir", regular: p.regular, erp });
+      }
+      return json(req, 200, { procesados: resultados.length, resultados });
+    }
+
     // Sólo lectura: también con el secreto, para verificar sin una sesión.
     const porSecreto = cuerpo?.accion === "comparar" && requireInvokeSecret(req, "sync");
     const empleado = porSecreto ? null : await requireActiveEmployeeUser(req, admin);

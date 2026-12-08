@@ -882,6 +882,13 @@ const CRONS = [
           + 'Con cola: login + lectura + envío + relectura por producto, hasta 25 por pasada.',
   },
   {
+    job: 'precio-sigue-al-lote', slug: 'precios-catalogo', cadencia: '2,17,32,47 12-23,0-5 * * *',
+    corridasDia: 72, sistema: 0,
+    motivo: 'El precio sigue al lote (2026-12-08): sube la viñeta retenida cuando se acaba la existencia '
+          + 'más barata. El cron sólo llama si `precios_por_lote_pendientes()` trae algo y el circuito '
+          + 'está conectado, así que sin nada que subir cuesta 0. Con algo: login + envío + relectura por producto.',
+  },
+  {
     job: 'alta-cliente-erp-10min', slug: 'alta-cliente-erp', cadencia: '7,17,27,37,47,57 * * * *',
     corridasDia: 144, sistema: 0,
     motivo: 'Da de alta en la caja los clientes nacidos en el portal que el alta inmediata no pudo '

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1642.0 — Precios: el precio sigue al lote
+
+- El precio sigue al lote (camino «a» del usuario). Al cargar una compra con una viñeta MÁS CARA mientras queda existencia más barata en la cadena, el precio se queda como está (`cargar-compra-erp` manda la línea con el precio de hoy y guarda la viñeta impresa y `precio_retenido` en el registro y en el lote). Cuando se acaba lo barato, el cron `precio-sigue-al-lote` (cada 15 min, sólo llama si hay algo) sube el Regular a la viñeta del lote con las listas de su regla, por la cola de `precio_cambios` (origen `lote`, firmado por quien cargó). Si alguien cambia el precio a mano antes, la subida se cancela.
+- El aviso de viñetas al cargar dice además «El precio se queda en $X y sube solo a $Y cuando se acabe».
+- No se tocaron precios de hoy: sólo actúa sobre cargas nuevas.
+
+Novedades: no — el gate no lo pide (0 de 4)
+
 ## v2.1641.0 — Doble punto por receta médica
 
 Un médico entrega recetarios con un desprendible. Al comprar con esa receta, la

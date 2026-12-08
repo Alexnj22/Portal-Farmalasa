@@ -334,7 +334,7 @@ export default function RenglonDeCarga(props) {
               <Campo multiline={false} keyboardType="decimal-pad" editable={puedeEditar && !aj.erroneo} placeholder={actual != null ? actual.toFixed(2) : 'sin cambio'}
                 value={aj.venta ?? ''} onChangeText={(v) => props.onAjustar('venta', v.replace(/[^\d.]/g, ''))} />
               {cambiaVineta ? <Nota color={nueva > actual ? MARCA.ambar : MARCA.verde}>{`${nueva > actual ? 'Sube' : 'Baja'} ${Math.abs((nueva - actual) / actual * 100).toFixed(1)} % · antes ${formatMoney(actual)}`}</Nota> : null}
-              {avisoVinetas ? <Nota color={MARCA.ambar}>{['Van a convivir dos precios.', ...avisoVinetas.lineas, avisoVinetas.cierre].join('\n')}</Nota> : null}
+              {avisoVinetas ? <Nota color={MARCA.ambar}>{['Van a convivir dos precios.', ...avisoVinetas.lineas, avisoVinetas.cierre, avisoVinetas.precio].filter(Boolean).join('\n')}</Nota> : null}
             </View>
             {!aj.erroneo ? <OtrosLotes r={r} aj={aj} puedeEditar={puedeEditar} onChange={(v) => props.onAjustar('otrosLotes', v)} /> : null}
             {!aj.erroneo ? <Llegaron puedeEditar={puedeEditar} total={total} valor={aj.llegaron} onChange={(v) => props.onAjustar('llegaron', v)} /> : null}

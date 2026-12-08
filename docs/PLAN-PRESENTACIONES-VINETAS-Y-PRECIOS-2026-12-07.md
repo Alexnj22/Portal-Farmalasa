@@ -155,3 +155,26 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
 - Lo que mide la copia: **693 productos con dos o más viñetas de la misma
   presentación; en 640 las viñetas no tienen código propio** (el cajero elige a
   ojo). 240 presentaciones visibles sin código de barras.
+
+## Paso 2 hecho: lotes, existencia por lote y kardex (2026-12-08)
+
+- `lotes` (producto + lote, único): origen `laboratorio` / `inicial` (lo que el
+  ERP llama GENERICO) / `interno` (entradas sin lote impreso, nace en el paso 3).
+  Viñeta del empaque con su presentación y unidades, costo por unidad,
+  proveedor y la carga de compra de donde salió. `vineta_confirmada` y
+  `costo_confirmado` sólo son verdad si vienen de la carga de la compra; si no,
+  se llenan con la presentación base visible y quedan por confirmar.
+- `lote_existencias` (lote, sucursal, vencidos): copia de `inventory` cada 5
+  minutos (`lotes_al_dia`, cron `lotes-al-dia`), sólo lo que cambió; lo que
+  desaparece queda en 0, nunca se borra. Primera carga: 6,799 lotes (1,740
+  iniciales), 15,614 existencias, 74,171 unidades = las de `inventory`.
+- `lote_kardex` (por día, lote, sucursal y tipo): `lotes_cierre_del_dia` a las
+  00:20 SV. El primer cierre pone todo como `inicial`; después: apertura +
+  compras (`purchase_receipt_items`) − ventas (`sales_invoice_items`, válidas) y
+  lo que no explican queda en `traslado_o_ajuste`, porque los traslados del ERP
+  no traen lote.
+- Hallazgo: las compras que bodega carga con el lote real (`compra_registro`)
+  entran al ERP como GENERICO (`purchase_receipt_items.lote`). Es la principal
+  fuente de la existencia sin lote; se corrige en el paso 3 (recepción por lote).
+- Medido en la primera carga: 1,983 lotes con viñeta confirmada por la compra;
+  **562 productos tienen hoy en existencia lotes con viñetas distintas**.

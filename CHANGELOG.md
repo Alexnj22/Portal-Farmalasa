@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1636.1 — Pedidos: el lote que vence antes va a la sucursal que recibe el pedido
+
+En la distribución global, `get_pedido_preview` repartía los lotes de Bodega por orden de despacho entre TODAS las sucursales del cálculo, aunque el pedido saliera sólo para algunas. Salud 5 va última: en el pedido 289, Neurobion 25,000 DC le tocó el lote M61992 (abr-2028) porque el M61259 (feb-2028) quedó apartado para sucursales que no recibían nada. Ahora el reparto por vencimiento (FEFO) sólo cuenta a las sucursales que reciben el pedido. Las cantidades no cambian. Verificado contra producción: con las 6 sucursales elegidas, resultado idéntico (3,019 renglones); con sólo Salud 5, 4 de 199 cambian de lote, 3 a uno que vence antes y ninguno a uno que vence después.
+
+También van acá los archivos del paso 2 de lotes (v2.1635.0) que quedaron fuera de su commit: las dos migraciones de lotes, áreas, funciones, crons declarados, tipos de la base y el plan.
+
+Novedades: no — solo servidor, cambia el lote asignado, no la pantalla
+Gemelo: pedidos — solo servidor, sin pantalla
+Gemelo: productos — solo servidor, sin pantalla
+
 ## v2.1636.0 — Retoque de fotos: fondo negro, limpiar borde y deshacer
 
 En el editor de fotos, «Retocar» arranca con la foto sobre negro y deja cambiar a blanco o cuadros, porque sobre cuadros un halo blanco casi no se nota. Suma «Limpiar borde», que quita de un clic el halo blanco o gris pegado al contorno sin comerse lo que tiene color (se puede apretar más de una vez), y «Deshacer» para los trazos del pincel. Después de quitar el fondo, la vista previa también deja elegir el fondo.

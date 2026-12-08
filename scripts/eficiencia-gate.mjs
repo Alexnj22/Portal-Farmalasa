@@ -756,6 +756,19 @@ const CRONS = [
           + 'es invisible al barrido de `functions/v1/`.',
   },
   {
+    job: 'lotes-al-dia', slug: null, cadencia: '*/5 12-23,0-5 * * *',
+    corridasDia: 216, sistema: 0,
+    motivo: 'SQL puro: `lotes_al_dia` copia la existencia de `inventory` a `lote_existencias` por '
+          + 'lote y sucursal, y completa viñeta y costo de cada lote desde la carga de compras. '
+          + 'Escribe sólo lo que cambió (0.35 s sin cambios). No toca el sistema de origen.',
+  },
+  {
+    job: 'lotes-cierre-del-dia', slug: null, cadencia: '20 6 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'SQL puro: `lotes_cierre_del_dia` arma el kardex por lote del día que terminó '
+          + '(apertura, compras, ventas y lo que queda como traslado o ajuste). No toca el sistema de origen.',
+  },
+  {
     job: 'antibioticos-lote-foto-diaria', slug: null, cadencia: '50 7 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'SQL puro: `antibioticos_lote_foto` guarda la existencia de cada lote de antibiótico '

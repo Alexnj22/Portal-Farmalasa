@@ -7061,6 +7061,23 @@
   "zero_out_product_all_branches": {
    "area": "minmax",
    "por": "código"
+  },
+  "lote_normal": {
+   "area": "productos",
+   "por": "llamada"
+  },
+  "lotes_al_dia": {
+   "area": "productos",
+   "por": "cron"
+  },
+  "lotes_cierre_del_dia": {
+   "area": "productos",
+   "por": "cron"
+  },
+  "tipo_portal_de_nombre": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

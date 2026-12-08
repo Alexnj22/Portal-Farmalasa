@@ -20322,6 +20322,173 @@ export type Database = {
         }
         Relationships: []
       }
+      lote_existencias: {
+        Row: {
+          created_at: string
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number
+          updated_at: string
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number
+          updated_at?: string
+          vencidos?: boolean
+        }
+        Update: {
+          created_at?: string
+          erp_sucursal_id?: number
+          existencia?: number
+          lote_id?: number
+          updated_at?: string
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_existencias_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lote_kardex: {
+        Row: {
+          costo_unidad: number | null
+          created_at: string
+          erp_sucursal_id: number
+          existencia_despues: number
+          fecha: string
+          id: number
+          lote_id: number
+          tipo: string
+          unidades: number
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          costo_unidad?: number | null
+          created_at?: string
+          erp_sucursal_id: number
+          existencia_despues: number
+          fecha: string
+          id?: never
+          lote_id: number
+          tipo: string
+          unidades: number
+          vencidos?: boolean
+        }
+        Update: {
+          costo_unidad?: number | null
+          created_at?: string
+          erp_sucursal_id?: number
+          existencia_despues?: number
+          fecha?: string
+          id?: never
+          lote_id?: number
+          tipo?: string
+          unidades?: number
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_kardex_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lotes: {
+        Row: {
+          compra_registro_id: number | null
+          costo_confirmado: boolean
+          costo_unidad: number | null
+          created_at: string
+          id: number
+          lote: string
+          origen: string
+          primera_entrada: string | null
+          product_id: number
+          proveedor_nit: string | null
+          proveedor_nombre: string | null
+          updated_at: string
+          vence: string | null
+          vineta: number | null
+          vineta_confirmada: boolean
+          vineta_id_prp: number | null
+          vineta_unidades: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          compra_registro_id?: number | null
+          costo_confirmado?: boolean
+          costo_unidad?: number | null
+          created_at?: string
+          id?: never
+          lote: string
+          origen: string
+          primera_entrada?: string | null
+          product_id: number
+          proveedor_nit?: string | null
+          proveedor_nombre?: string | null
+          updated_at?: string
+          vence?: string | null
+          vineta?: number | null
+          vineta_confirmada?: boolean
+          vineta_id_prp?: number | null
+          vineta_unidades?: number | null
+        }
+        Update: {
+          compra_registro_id?: number | null
+          costo_confirmado?: boolean
+          costo_unidad?: number | null
+          created_at?: string
+          id?: never
+          lote?: string
+          origen?: string
+          primera_entrada?: string | null
+          product_id?: number
+          proveedor_nit?: string | null
+          proveedor_nombre?: string | null
+          updated_at?: string
+          vence?: string | null
+          vineta?: number | null
+          vineta_confirmada?: boolean
+          vineta_id_prp?: number | null
+          vineta_unidades?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lotes_compra_registro_id_fkey"
+            columns: ["compra_registro_id"]
+            isOneToOne: false
+            referencedRelation: "compra_registro"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lotes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lotes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketing_ajustes: {
         Row: {
           control_desde: string
@@ -41213,6 +41380,9 @@ export type Database = {
         Args: { p_ip: string; p_tope_red?: boolean }
         Returns: number
       }
+      lote_normal: { Args: { p: string }; Returns: string }
+      lotes_al_dia: { Args: Record<PropertyKey, never>; Returns: Json }
+      lotes_cierre_del_dia: { Args: { p_fecha?: string }; Returns: Json }
       lotes_de_renglon_de_traslado: {
         Args: { idx: number; meta: Json }
         Returns: Json

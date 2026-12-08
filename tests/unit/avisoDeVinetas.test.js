@@ -19,6 +19,12 @@ describe('avisoDeVinetas', () => {
         expect(a.precio).toBe('El precio se queda en $3.50 y sube solo a $3.75 cuando se acabe.');
     });
 
+    it('con dos presentaciones del mismo tamaño no se retiene el precio', () => {
+        const a = avisoDeVinetas([lote(17, 1, 15, '2027-05-01')], { venta: '18.26', factor: 1, vinetas: [{ factor: 1 }, { factor: 1 }] });
+        expect(a.lineas[0]).toBe('En existencia: 15 u. a $17.00 · vence 05/2027');
+        expect(a.precio).toBeNull();
+    });
+
     it('una viñeta más barata no retiene nada', () => {
         const a = avisoDeVinetas([lote(3.75, 1, 10, '2027-05-01')], { venta: '3.50', factor: 1 });
         expect(a.precio).toBeNull();

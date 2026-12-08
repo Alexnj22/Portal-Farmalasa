@@ -265,7 +265,7 @@ export default function RenglonDeCarga(props) {
   const nueva = Number(aj.venta);
   const cambiaVineta = nueva > 0 && actual != null && Math.abs(nueva - actual) >= 0.005;
   // Viñetas que conviven (2026-12-08): lo mismo que en el portal.
-  const avisoVinetas = avisoDeVinetas(lotesEnExistencia, { venta: aj.venta, factor: aj.factor, vence: aj.vence });
+  const avisoVinetas = avisoDeVinetas(lotesEnExistencia, { venta: aj.venta, factor: aj.factor, vence: aj.vence, vinetas });
   const saldo = elegido && 'saldo' in elegido ? elegido.saldo : (elegido && elegido.product_id !== r.producto_id ? null : r.saldo_sugerido);
   const sospecha = sim?.linea ? cantidadSospechosa(sim, costo) : null;
   const raro = !tamanoAprendible(aj.factor, vinetas, r);

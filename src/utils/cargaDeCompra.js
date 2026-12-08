@@ -506,7 +506,7 @@ export function lotesDelRegistroParaCsv(f) {
  * `vence`: 'AAAA-MM' del lote que se carga, si ya se escribió.
  * Devuelve { lineas: string[], cierre: string } o null si no hay otro precio.
  */
-export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
+export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
     const nueva = Number(venta), f = Number(factor) || 1;
     if (!(nueva > 0) || !Array.isArray(lotes) || !lotes.length) return null;
     const mes = (v) => (v ? `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}` : null);
@@ -536,7 +536,10 @@ export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
     }
     // El precio sigue al lote (2026-12-08): una viñeta más cara no sube el
     // precio mientras quede existencia más barata (`cargar-compra-erp`).
-    const barato = lista.filter(g => g.precio < nueva - 0.005).sort((a, b) => a.precio - b.precio)[0];
+    // Con dos presentaciones del mismo tamaño (una por precio, como se hace
+    // hoy), cada etiqueta tiene su precio en caja: no se retiene nada.
+    const gemelas = (vinetas ?? []).filter(x => Number(x.factor) === f).length > 1;
+    const barato = gemelas ? null : lista.filter(g => g.precio < nueva - 0.005).sort((a, b) => a.precio - b.precio)[0];
     const precio = barato
         ? `El precio se queda en $${barato.precio.toFixed(2)} y sube solo a $${nueva.toFixed(2)} cuando se acabe.`
         : null;

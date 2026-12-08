@@ -1004,7 +1004,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                             </p>
                                                         )}
                                                         {(() => {
-                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence });
+                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence, vinetas: vinetasDe(r, i) });
                                                             return av ? (
                                                                 <div className="mt-1 text-caption text-warning-text tabular-nums" data-aviso="vinetas">
                                                                     <p className="font-bold">Van a convivir dos precios</p>

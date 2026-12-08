@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1642.2 — Precios: con dos presentaciones del mismo tamaño no se retiene
+
+- El precio sigue al lote, corrección (el usuario lo señaló con la leche NAN 1): cuando el producto tiene otra presentación visible del mismo tamaño, el precio viejo vive en ésa (así se manejan hoy dos viñetas: una presentación por precio). Ahí la carga ya no retiene el precio, y el aviso no dice «sube solo».
+
+Novedades: no — el gate no lo pide
+
 ## v2.1642.1 — Quitar fondo: las cajas sobre fondo liso ya no salen cortadas
 
 Con una foto sobre fondo de un solo color (blanco, gris, negro), el editor borraba ese color sin usar el modelo, y el lado blanco de una caja se iba con el fondo (pasó con Fixim sobre gris claro). Ahora siempre corre el modelo y se combina con lo del color del fondo pegado al borde: la caja sale entera. Probado con tres fotos de cefixima; sólo una foto ya transparente se encuadra sin el modelo.

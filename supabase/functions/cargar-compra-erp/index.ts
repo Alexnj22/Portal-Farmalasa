@@ -3112,7 +3112,16 @@ Deno.serve(async (req: Request) => {
       let vinetaImpresa: number | null = null, precioRetenido: number | null = null;
       if (res.linea && res.linea.bandera === "PRODUCTO" && dec.tipo === "producto" && Number(dec.venta) > 0) {
         const antes = Number(res.detalle?.venta_anterior), nueva = Number(res.linea.venta), u = Number(res.linea.unidad) || 1;
+        // Con otra presentación visible del mismo tamaño, el precio viejo vive
+        // en ésa (así se maneja hoy: una presentación por precio). No se retiene.
+        let gemela = false;
         if (antes > 0 && nueva > antes + 0.005) {
+          const { data: pp, error: ePp } = await admin.from("producto_presentaciones").select("id_prp")
+            .eq("product_id", Number(res.linea.id_producto)).eq("unidades", u).eq("oculta", false).eq("en_sistema", true);
+          if (ePp) console.error("[cargar-compra-erp] presentaciones:", ePp.message);
+          gemela = !!ePp || (pp ?? []).some((x: any) => String(x.id_prp) !== String(res.linea!.id_presentacion));
+        }
+        if (antes > 0 && nueva > antes + 0.005 && !gemela) {
           const { data: lx, error: eLx } = await admin.rpc("lotes_en_existencia_json", { p_product_ids: [Number(res.linea.id_producto)] });
           if (eLx) console.error("[cargar-compra-erp] lotes en existencia:", eLx.message);
           // Sin viñeta escrita, el lote se vende al precio de hoy: es «más barato».

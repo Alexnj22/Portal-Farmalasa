@@ -179,7 +179,7 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
 - Medido en la primera carga: 1,983 lotes con viñeta confirmada por la compra;
   **562 productos tienen hoy en existencia lotes con viñetas distintas**.
 
-## Paso 3 (en curso, 2026-12-08)
+## Paso 3 hecho: recepción por lote (2026-12-08)
 
 - Cargar compra: viñeta por lote al partir un renglón (vacía = la del renglón);
   el lote nace al guardar la compra (`compra_registro_crea_lotes`); entrada sin
@@ -192,5 +192,17 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
   Es un cálculo (`existencia_calculada`), no un conteo. Primera pasada: 250
   productos, 287 entradas, 11,549 de 13,122 unidades repartidas; 1,573 siguen
   en INICIAL.
-- Falta: aviso de viñetas que conviven al cargar; conteo cíclico que asigna el
-  lote real a GENERICO (sólo productos con lote y vence).
+- Aviso de viñetas que conviven al cargar (`avisoDeVinetas`, portal y app).
+- El conteo cíclico del día 15 corrige: le pone su lote real a lo contado en
+  GENERICO y ajusta lo que sobra o falta (decisión del usuario, opción B).
+- El precio sigue al lote (adelanto del paso 5 mientras exista el ERP): una
+  viñeta más cara no sube el precio mientras quede existencia más barata, salvo
+  que el producto tenga otra presentación del mismo tamaño (así se manejan hoy
+  dos viñetas). Cron `precio-sigue-al-lote`.
+- Quién recibe (usuario, 2026-12-08): los auxiliares revisan las cajas y el
+  jefe de logística carga; **sigue cargando sólo el jefe**, sin pantalla para
+  los auxiliares. Medido en los 30 días previos: 2,194 renglones de 261 compras,
+  todos con vencimiento; sólo 38 sin lote impreso (nacen como lote interno).
+- Lo que queda sin lote es lo que el ERP recibe como GENERICO (sólo acepta el
+  lote de un regulado): el portal lo reparte por cálculo y el conteo lo
+  corrige. Desaparece en la 3.0, cuando el portal sea quien recibe.

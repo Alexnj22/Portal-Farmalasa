@@ -1414,6 +1414,13 @@ export async function buscarTrasladoHuerfano(opts: {
   leer: (id: number) => Promise<string>;
   vaciosSeguidos?: number;
   tope?: number;
+  /**
+   * Primer número que se sabe POSTERIOR al propio (se excluye). Con él el
+   * tramo termina ahí y no hace falta recorrer hasta el final: un envío que se
+   * comprueba días después tenía cientos de traslados encima y nunca entraba
+   * en el tope (compra 6884, 2026-12-09).
+   */
+  hasta?: number;
 }): Promise<TrasladoHuerfano> {
   const { desde, dirDestino, yaUsados, leer } = opts;
   const vaciosSeguidos = opts.vaciosSeguidos ?? 10;
@@ -1426,7 +1433,8 @@ export async function buscarTrasladoHuerfano(opts: {
 
   const coinciden: string[] = [];
   let leidos = 0, vacios = 0, existentes = 0;
-  for (let id = desde + 1; vacios < vaciosSeguidos; id++) {
+  const hasta = opts.hasta && opts.hasta > desde ? opts.hasta : null;
+  for (let id = desde + 1; vacios < vaciosSeguidos && (hasta == null || id < hasta); id++) {
     if (leidos >= tope) {
       return { estado: "no_se_sabe", motivo: `el tramo pasa de ${tope} traslados`, candidatos: coinciden, leidos };
     }

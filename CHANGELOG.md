@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1645.2 — Comprobar un envío de compra con días encima
+
+- **Traslados → De las compras de Bodega**: «Comprobar» fallaba con «el tramo pasa de 80 traslados» cuando el envío tenía días encima (compra 6884 a Salud 3, enviada el 7/12). La búsqueda iba desde el último traslado conocido hasta el final; ahora también termina en el primer traslado conocido posterior (con una hora de margen), así que el tramo es corto.
+- `buscarTrasladoHuerfano` acepta `hasta` (opcional; `trasladar-pedido-erp` no cambia).
+- Novedades: no — arreglo de un botón que ya existía.
+- Gemelo: traslados — sólo cambia la función.
+
 ## v2.1645.1 — Encuestas: filtrar resultados por varias zonas y varios lugares de campo
 
 - **Resultados de una encuesta**: el filtro de zona ahora deja elegir varias a la vez, y hay un filtro nuevo de **lugares de campo** (Parque de agua caliente, Catedral…), también de varios. Los números, los comentarios, el CSV y el mapa de «Dónde se hizo en campo» muestran sólo lo elegido.

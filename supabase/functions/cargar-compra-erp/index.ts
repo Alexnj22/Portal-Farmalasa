@@ -1210,6 +1210,20 @@ async function trasladoDelEnvioCortado(admin: any, r: any, salaErp: number):
   const desde = Math.max(Number(a1?.[0]?.id_traslado ?? 0), Number(a2?.[0]?.erp_traslado_id ?? 0));
   if (!desde) return { error: "No hay un traslado anterior de referencia. Pídele a Bodega que lo busque." };
 
+  // Y el primero anotado bien DESPUÉS (una hora de margen: un envío vive
+  // menos de 150 s, así que el suyo nació después que éste). Corta el tramo.
+  const despues = new Date(Date.parse(r.updated_at ?? r.created_at) + 3600_000).toISOString();
+  const [{ data: b1, error: e3 }, { data: b2, error: e4 }] = await Promise.all([
+    admin.from("pedido_traslado_linea").select("id_traslado").not("id_traslado", "is", null)
+      .gte("enviado_at", despues).order("enviado_at", { ascending: true }).limit(1),
+    admin.from("compra_reparto").select("erp_traslado_id").not("erp_traslado_id", "is", null)
+      .gte("enviado_at", despues).order("enviado_at", { ascending: true }).limit(1),
+  ]);
+  if (e3) throw e3;
+  if (e4) throw e4;
+  const techos = [Number(b1?.[0]?.id_traslado ?? 0), Number(b2?.[0]?.erp_traslado_id ?? 0)].filter((n) => n > desde);
+  const hasta = techos.length ? Math.min(...techos) : undefined;
+
   // La sesión de Bodega es la que lista la dirección de todas las salas.
   const cookie = await sesionEn(ERP_BODEGA, login);
   const pagina = await pedir(cookie, TRASLADO, undefined, { extra: { Referer: `${BASE}/dashboard.php` } });
@@ -1217,7 +1231,7 @@ async function trasladoDelEnvioCortado(admin: any, r: any, salaErp: number):
   if (!dirDestino) return { error: "No se pudo leer la dirección de la sucursal. Intenta en un momento." };
 
   const res = await buscarTrasladoHuerfano({
-    desde, producto: nombres, dirDestino,
+    desde, hasta, producto: nombres, dirDestino,
     yaUsados: async (cands) => {
       const usados = new Set<string>();
       for (const c of cands) {

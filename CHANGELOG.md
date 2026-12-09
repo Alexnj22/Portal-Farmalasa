@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1647.2 — Subir PDF: la factura traída se abre para cargarla
+
+- **Cargar compra → Subir PDF**: cuando la factura queda lista, se abre de una para cargarla (pedido del usuario). Si se subieron varias, se abre la última al terminar, y cada una tiene su botón «Cargar». Si su fecha queda fuera del período que se está mirando, se busca en los últimos seis meses.
+- Novedades: no — ajuste de algo publicado hoy.
+- Gemelo: cargar_compra — en la app no se suben PDFs.
+
 ## v2.1647.1 — Subir PDF: no marcar anuladas las facturas vigentes
 
 - **Cargar compra → Subir PDF**: todas las facturas salían «Está anulada». `traer-compra-de-hacienda` exigía el estado «VALIDADO» exacto y Hacienda tiene otros estados vigentes (en Recibidos sale «TRANSMITIDO»). Ahora sólo se rechaza lo que dice anulado, invalidado o rechazado (caso: 33E1F454… y otras cuatro del 9/12).

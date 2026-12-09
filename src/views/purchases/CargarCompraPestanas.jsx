@@ -3,7 +3,7 @@
 // aparte y se cargan al abrirlas: la pantalla abre en «Facturas» (2026-11-06).
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2, FileUp, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2, FileUp, Search, PackagePlus } from 'lucide-react';
 import FilterBar from '../../components/common/FilterBar';
 import CarrilCards from '../../components/common/CarrilCards';
 import StatCard from '../../components/common/StatCard';
@@ -1100,27 +1100,39 @@ const aBase64 = (buf) => {
     return btoa(bin);
 };
 
-export function SubirPdfDeCompra({ onCerrar, onTraidas, onEscribirPapel }) {
+export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel }) {
     const [filas, setFilas] = useState([]);   // { id, nombre, estado, detalle }
     const [codigo, setCodigo] = useState('');
     const [trabajando, setTrab] = useState(false);
     const cola = useRef(Promise.resolve());
     const traidas = useRef(0);
+    // Cuando la cola queda vacía y lo último fue una factura traída, se abre
+    // de una para cargarla. Si se subieron varias, se espera a la última.
+    const enCola = useRef(0);
+    const paraAbrir = useRef(null);
 
     const poner = (id, cambio) => setFilas(fs => fs.map(f => (f.id === id ? { ...f, ...cambio } : f)));
 
     // Una a la vez: cada archivo espera al anterior.
     const encolar = (trabajo) => {
         setTrab(true);
-        cola.current = cola.current.then(trabajo).catch(() => {}).finally(() => setTrab(false));
+        enCola.current += 1;
+        cola.current = cola.current.then(trabajo).catch(() => {}).finally(() => {
+            enCola.current -= 1;
+            if (enCola.current > 0) return;
+            setTrab(false);
+            const id = paraAbrir.current;
+            paraAbrir.current = null;
+            if (id && onAbrir) onAbrir(id);
+        });
     };
 
     const traer = async (id, cod, pdfBase64, archivo) => {
         const r = await traerCompraDeHacienda({ codigo: cod, pdfBase64, archivo });
         if (r.error) { poner(id, { estado: 'error', detalle: r.error }); return; }
-        if (r.estado === 'traida') traidas.current += 1;
+        if (r.estado === 'traida') { traidas.current += 1; paraAbrir.current = r.document_id ?? null; }
         poner(id, {
-            estado: r.estado,
+            estado: r.estado, documentId: r.document_id ?? null,
             detalle: [r.proveedor, r.estado === 'anulado' && r.estado_mh ? `MH: ${r.estado_mh}` : null,
                 r.total != null ? formatMoney(r.total) : null,
                 r.productos ? `${r.productos} productos` : null].filter(Boolean).join(' · '),
@@ -1187,6 +1199,11 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onEscribirPapel }) {
                                     {r
                                         ? <Badge size="sm" variant={r.variant}>{r.texto}</Badge>
                                         : <Badge size="sm" variant="neutral">{f.estado === 'leyendo' ? 'Leyendo…' : 'Consultando…'}</Badge>}
+                                    {(f.estado === 'traida' || f.estado === 'ya_estaba') && f.documentId && onAbrir && !trabajando && (
+                                        <Button size="xs" variant="ghost" icon={PackagePlus} onClick={() => onAbrir(f.documentId)}>
+                                            Cargar
+                                        </Button>
+                                    )}
                                     {(f.estado === 'no_esta' || f.estado === 'sin_codigo') && onEscribirPapel && (
                                         <Button size="xs" variant="ghost" icon={FileText} onClick={() => { cerrar(); onEscribirPapel(); }}>
                                             Factura en papel

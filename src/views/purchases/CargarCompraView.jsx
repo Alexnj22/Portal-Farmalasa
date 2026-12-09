@@ -195,7 +195,21 @@ export default function CargarCompraView() {
         if (ep) console.warn('[cargar-compra] sin pistas:', ep.message);
         setEstados(es);
         setPistas(ps);
+        return f ?? [];
     }, [dias, cargarPapeles]);
+    // Una factura recién traída de Hacienda se abre de una para cargarla
+    // (pedido del usuario, 2026-12-09). Si su fecha queda fuera del período
+    // que se está mirando, se busca en los últimos seis meses.
+    const abrirDocumento = useCallback(async (id) => {
+        setSubiendoPdf(false);
+        let fila = (await cargar()).find(x => x.document_id === id);
+        if (!fila) {
+            const { filas: f } = await fetchDocumentosSinCargar(180);
+            fila = (f ?? []).find(x => x.document_id === id);
+        }
+        if (fila) setSel(fila);
+        else setError('La factura ya está en el portal, pero no aparece entre las que faltan cargar.');
+    }, [cargar]);
     const deshacerSacada = async () => {
         const { doc: d, proveedor } = sacada;
         const { error: e } = await devolverDocumento(d.document_id, proveedor);
@@ -409,7 +423,7 @@ export default function CargarCompraView() {
             )}
             {subiendoPdf && (
                 <Suspense fallback={null}>
-                <SubirPdfDeCompra onCerrar={() => setSubiendoPdf(false)} onTraidas={cargar}
+                <SubirPdfDeCompra onCerrar={() => setSubiendoPdf(false)} onTraidas={cargar} onAbrir={abrirDocumento}
                 onEscribirPapel={() => setEscr('nueva')} />
                 </Suspense>
             )}

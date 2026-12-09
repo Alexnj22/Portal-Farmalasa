@@ -542,7 +542,7 @@ export async function traerCompraDeHacienda({ codigo, pdfBase64 = null, archivo 
         try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* sin cuerpo */ }
     } else if (data?.error) msg = data.error;
     anotar('COMPRA_TRAIDA_DE_HACIENDA', data?.document_id ?? null, {
-        codigo, archivo, estado: data?.estado ?? null, error: msg,
+        codigo, archivo, estado: data?.estado ?? null, estado_mh: data?.estado_mh ?? null, error: msg,
     });
     if (msg) return { error: msg };
     return data ?? { error: 'Sin respuesta.' };

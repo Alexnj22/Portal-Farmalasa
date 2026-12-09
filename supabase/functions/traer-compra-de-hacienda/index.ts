@@ -251,7 +251,11 @@ Deno.serve(async (req) => {
     if (receptor && receptor !== nit.replace(/\D/g, "")) {
       return json({ estado: "otro_receptor", proveedor: doc.emisor?.nombre ?? null });
     }
-    if (String(item.estado ?? "").toUpperCase() !== "VALIDADO") {
+    // Hacienda tiene varios estados VIGENTES (VALIDADO, TRANSMITIDO, PROCESADO…)
+    // y la primera versión exigía «VALIDADO» exacto: el 2026-12-09 marcó
+    // anuladas cinco facturas vigentes (33E1F454… entre ellas). Sólo se
+    // rechaza lo que el estado DICE que no vale.
+    if (/ANUL|INVALID|RECHAZ/i.test(String(item.estado ?? ""))) {
       return json({ estado: "anulado", estado_mh: item.estado ?? null, proveedor: doc.emisor?.nombre ?? null });
     }
 
@@ -349,7 +353,7 @@ Deno.serve(async (req) => {
     if (avisos.length) console.warn(`traer-compra-de-hacienda ${codigo}:`, avisos.join(" · "));
 
     return json({
-      estado: "traida", document_id: documentId, tipo_dte: tipoDte,
+      estado: "traida", document_id: documentId, tipo_dte: tipoDte, estado_mh: item.estado ?? null,
       proveedor: doc.emisor?.nombre ?? null, total: fila.monto_total, fecha: fecEmi,
       productos: Array.isArray(doc.cuerpoDocumento) ? doc.cuerpoDocumento.length : 0,
     });

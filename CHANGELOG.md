@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1647.1 — Subir PDF: no marcar anuladas las facturas vigentes
+
+- **Cargar compra → Subir PDF**: todas las facturas salían «Está anulada». `traer-compra-de-hacienda` exigía el estado «VALIDADO» exacto y Hacienda tiene otros estados vigentes (en Recibidos sale «TRANSMITIDO»). Ahora sólo se rechaza lo que dice anulado, invalidado o rechazado (caso: 33E1F454… y otras cuatro del 9/12).
+- El estado que da Hacienda queda en el registro y se muestra cuando la marca anulada.
+- Novedades: no — arreglo de algo publicado hoy.
+- Gemelo: cargar_compra — en la app no se suben PDFs.
+
 ## v2.1647.0 — Cargar compra: subir el PDF de una factura sin JSON
 
 - **Cargar compra → Subir PDF**: se elige el PDF de una factura electrónica que llegó sin JSON (o se escribe su código de generación). El portal lee el código del PDF y la trae del Ministerio de Hacienda (`traer-compra-de-hacienda`, v2.1646.0): queda igual que si hubiera llegado por correo y aparece en «Facturas». Si Hacienda no la tiene, ofrece «Factura en papel». Los PDF se mandan de a uno.

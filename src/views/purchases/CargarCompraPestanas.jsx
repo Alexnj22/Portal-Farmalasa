@@ -1121,7 +1121,8 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onEscribirPapel }) {
         if (r.estado === 'traida') traidas.current += 1;
         poner(id, {
             estado: r.estado,
-            detalle: [r.proveedor, r.total != null ? formatMoney(r.total) : null,
+            detalle: [r.proveedor, r.estado === 'anulado' && r.estado_mh ? `MH: ${r.estado_mh}` : null,
+                r.total != null ? formatMoney(r.total) : null,
                 r.productos ? `${r.productos} productos` : null].filter(Boolean).join(' · '),
         });
     };

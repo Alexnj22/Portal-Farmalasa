@@ -51,6 +51,7 @@ import Avatar from '../componentes/Avatar';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import SinNumeroDeFicha from '../componentes/clientes/SinNumeroDeFicha';
+import Seguimiento from '../componentes/clientes/Seguimiento';
 
 // «Por revisar»: fichas que no se completaron solas a propósito.
 function PorRevisar() {
@@ -287,7 +288,7 @@ export default function Clientes() {
         extra={puedeCrear ? { icono: 'plus', etiqueta: 'Nuevo cliente', onPress: () => router.push('/cliente-nuevo') } : null} />
       {veClientes ? (
         <FijoArriba>
-          <Segmentos activa={pestana} onCambiar={setPestana} opciones={[{ id: 'lista', label: 'Clientes' }, { id: 'revisar', label: 'Por revisar' }]} />
+          <Segmentos activa={pestana} onCambiar={setPestana} opciones={[{ id: 'lista', label: 'Clientes' }, { id: 'revisar', label: 'Revisar' }, { id: 'recompras', label: 'Recompras' }, { id: 'dejaron', label: 'Se fueron' }]} />
         </FijoArriba>
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
@@ -295,6 +296,8 @@ export default function Clientes() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={recargar} />}>
         <FiltrosActivos grupos={pestana === 'lista' ? grupos : []} />
         {pestana === 'revisar' ? <PorRevisar /> : null}
+        {pestana === 'recompras' ? <Seguimiento lista="recompras" /> : null}
+        {pestana === 'dejaron' ? <Seguimiento lista="perdidos" /> : null}
         {pestana === 'lista' && stats && !busqueda ? (
           <>
             <FilaDeKpis>

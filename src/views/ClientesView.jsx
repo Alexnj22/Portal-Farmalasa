@@ -3,12 +3,13 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import {
     Contact, Users, IdCard, Building2, MapPin, AlertTriangle, ShieldCheck,
-    FileWarning, Receipt, Store, Search, UserPlus,
+    FileWarning, Receipt, Store, Search, UserPlus, Repeat, UserMinus,
 } from 'lucide-react';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ViewTabBar from '../components/common/ViewTabBar';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import TabPorRevisar from './clientes/TabPorRevisar';
+import TabSeguimiento from './clientes/TabSeguimiento';
 import FilterBar from '../components/common/FilterBar';
 import CarrilCards from '../components/common/CarrilCards';
 import StatCard from '../components/common/StatCard';
@@ -175,6 +176,10 @@ function UbicacionCell({ row }) {
 const TABS = [
     { key: 'lista',   label: 'Clientes',    icon: Contact     },
     { key: 'revisar', label: 'Por revisar', icon: FileWarning },
+    // Las dos listas para llamar por sucursal (2026-12-09): lo que decide quién
+    // ve qué sucursal está en la base (`clientes_seguimiento`).
+    { key: 'recompras', label: 'Le toca recomprar', icon: Repeat },
+    { key: 'dejaron', label: 'Dejaron de venir', icon: UserMinus },
 ];
 
 export default function ClientesView({ openModal }) {
@@ -482,6 +487,16 @@ export default function ClientesView({ openModal }) {
                 </div>
             )}
 
+            {visitadas.has('recompras') && (
+                <div className={tab === 'recompras' ? '' : 'hidden'}>
+                    <TabSeguimiento lista="recompras" openModal={openModal} />
+                </div>
+            )}
+            {visitadas.has('dejaron') && (
+                <div className={tab === 'dejaron' ? '' : 'hidden'}>
+                    <TabSeguimiento lista="perdidos" openModal={openModal} />
+                </div>
+            )}
             <div className={tab === 'lista' ? 'p-5 md:p-6 space-y-5' : 'hidden'}>
                 {/* El carril y la píldora van en FILAS SEPARADAS, y no
                     compartiendo una como en Libros IVA.

@@ -769,7 +769,7 @@ export const AREAS = [
         archivos: [
             'src/views/FacturacionView.jsx', 'src/views/ClientesView.jsx', 'src/views/clientes/',
             'src/views/CotizacionesView.jsx',
-            'src/data/facturacion.js', 'src/data/customers.js', 'src/data/cotizaciones.js',
+            'src/data/facturacion.js', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
             'src/data/datosPedidos.js', 'src/views/dashboard/WidgetDatoPedido.jsx',
             'src/data/elSalvadorGeo.js',
             'src/utils/clienteValidacion.js', 'src/utils/duiUtils.js', 'src/utils/nitUtils.js',

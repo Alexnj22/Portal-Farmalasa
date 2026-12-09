@@ -37253,6 +37253,10 @@ export type Database = {
       clientes_anotar_nacimiento: { Args: { p_filas: Json }; Returns: number }
       clientes_importar_de_caja: { Args: { p_filas: Json }; Returns: Json }
       clientes_niveles: { Args: { p_ids: number[] }; Returns: Json }
+      clientes_seguimiento: {
+        Args: { p_branch?: number; p_lista: string }
+        Returns: Json
+      }
       clientes_sin_distrito_corregibles: {
         Args: Record<PropertyKey, never>
         Returns: {

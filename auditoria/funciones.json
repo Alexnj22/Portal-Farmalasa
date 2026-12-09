@@ -3317,6 +3317,10 @@
    "area": "compras",
    "por": "código"
   },
+  "clientes_seguimiento": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
   "get_clientes_por_revisar": {
    "area": "facturacion-dte",
    "por": "código"

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1645.0 — Clientes: le toca recomprar y dejaron de venir
+
+- **Clientes** tiene dos pestañas nuevas para llamar a los clientes de una sucursal:
+  - **Le toca recomprar**: quien compra el mismo producto cada mes (3 o más meses de los últimos 6), cada cuánto lo compra y cuándo le toca volver. Filtro: Le toca · Esta semana · Atrasados · Todos.
+  - **Dejaron de venir**: quien compró 3 o más veces entre hace 8 y hace 3 meses y no volvió en los últimos 3, qué compraba y si ahora compra en otra sucursal nuestra.
+- Con alcance de una sucursal sólo sale la propia; los montos sólo con permiso de ver montos de clientes. El teléfono se toca para llamar y la lista se descarga (queda anotada la salida de datos).
+- Base: `clientes_seguimiento` (migraciones `20261209035757` y `20261209040338`). Medido en Salud 5: 114 clientes que recompran y 159 que dejaron de venir (26 compran en otra sucursal).
+- Gemelo: clientes — en apps/mobile/componentes/clientes/Seguimiento.js (pestañas Recompras y Se fueron).
+- Novedades: no — lo decidió el usuario.
+
 ## v2.1644.8 — Portal: los avisos salen en pantalla y se confirman al llegar
 
 Pedido del usuario: un aviso escrito por una persona se abre en pantalla en el

@@ -1127,6 +1127,9 @@
     "inventory_inversion": {
       "guarda": "cruza-por-diseno",
       "motivo": "El inventario no tiene alcance por sala (hasScope apagado): ver las 7 es por diseño. Exige inventario can_view."
+    },
+    "clientes_seguimiento": {
+      "guarda": "alcance"
     }
   },
   "buckets_abiertos": {

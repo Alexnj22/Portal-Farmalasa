@@ -29,10 +29,14 @@ const UUID_RE = /\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[
 export async function extractCodigoGeneracionFromPdf(pdfUrl) {
     const res = await fetch(pdfUrl);
     if (!res.ok) throw new Error(`No se pudo descargar el PDF (HTTP ${res.status})`);
-    const buf = await res.arrayBuffer();
+    return extractCodigoGeneracionFromPdfBytes(await res.arrayBuffer());
+}
 
+// Lo mismo, desde los bytes de un PDF que la persona eligió en su computadora
+// (Cargar compra → Subir PDF, 2026-12-09).
+export async function extractCodigoGeneracionFromPdfBytes(buf) {
     const pdfjsLib = await getPdfjs();
-    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf).slice() }).promise;
     for (let i = 1; i <= doc.numPages; i++) {
         const page = await doc.getPage(i);
         const content = await page.getTextContent();

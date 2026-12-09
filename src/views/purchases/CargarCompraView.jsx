@@ -1,6 +1,6 @@
 import { SkeletonText } from '../../components/common/StateViews';
 import { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
-import { PackagePlus, AlertTriangle, CheckCircle2, HelpCircle, CalendarRange, FileText, Trash2 } from 'lucide-react';
+import { PackagePlus, AlertTriangle, CheckCircle2, HelpCircle, CalendarRange, FileText, FileUp, Trash2 } from 'lucide-react';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import ViewTabBar from '../../components/common/ViewTabBar';
 import FilterBar from '../../components/common/FilterBar';
@@ -29,6 +29,7 @@ const TabErroneos = lazy(() => import('./CargarCompraPestanas').then((m) => ({ d
 const TabPorLlegar = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.TabPorLlegar })));
 const TabRegistro = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.TabRegistro })));
 const FacturaEnPapel = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.FacturaEnPapel })));
+const SubirPdfDeCompra = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.SubirPdfDeCompra })));
 
 // La propuesta (el panel de una factura) se baja al abrirla: ver PropuestaDeCompra.jsx.
 const Propuesta = lazy(() => import('./PropuestaDeCompra'));
@@ -167,6 +168,7 @@ export default function CargarCompraView() {
     const [estados, setEstados] = useState({});
     const [pistas, setPistas]   = useState({});
     const [papeles, setPapeles] = useState([]);
+    const [subiendoPdf, setSubiendoPdf] = useState(false);
     const [escribiendo, setEscr] = useState(null);   // null · 'nueva' · la fila a corregir
     // La última que se sacó con «No va a Bodega», para poder deshacerlo.
     const [sacada, setSacada] = useState(null);
@@ -276,6 +278,11 @@ export default function CargarCompraView() {
                     </CarrilCards>
 
                     <div className="flex justify-end items-center gap-2 min-w-0">
+                        {puedeEditar && (
+                            <Button size="sm" variant="secondary" icon={FileUp} onClick={() => setSubiendoPdf(true)}>
+                                Subir PDF
+                            </Button>
+                        )}
                         {puedeEditar && (
                             <Button size="sm" variant="secondary" icon={FileText} onClick={() => setEscr('nueva')}>
                                 Factura en papel
@@ -398,6 +405,12 @@ export default function CargarCompraView() {
                 } : null}
                 onSacada={(d, motivo) => motivo !== 'cargada_a_mano' && setSacada({ doc: d, proveedor: motivo === 'proveedor_no_va' })}
                 onCerrar={() => { setSel(null); cargar(); }} />
+                </Suspense>
+            )}
+            {subiendoPdf && (
+                <Suspense fallback={null}>
+                <SubirPdfDeCompra onCerrar={() => setSubiendoPdf(false)} onTraidas={cargar}
+                onEscribirPapel={() => setEscr('nueva')} />
                 </Suspense>
             )}
             {escribiendo && (

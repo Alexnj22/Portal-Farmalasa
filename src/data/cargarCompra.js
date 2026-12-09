@@ -526,6 +526,28 @@ async function invocarPapel(body, fallo) {
     return { data, error: data?.error ?? null };
 }
 
+/**
+ * Trae del Ministerio de Hacienda una compra que llegó sólo en PDF, por su
+ * código de generación (`traer-compra-de-hacienda`). Si viene el PDF, se guarda
+ * junto al documento. Devuelve `{ estado, ... }`: `traida`, `ya_estaba`,
+ * `no_esta`, `anulado` u `otro_receptor`; o `{ error }`.
+ */
+export async function traerCompraDeHacienda({ codigo, pdfBase64 = null, archivo = null }) {
+    const { data, error } = await supabase.functions.invoke('traer-compra-de-hacienda', {
+        body: { codigo, pdf: pdfBase64 },
+    });
+    let msg = null;
+    if (error) {
+        msg = error.message;
+        try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* sin cuerpo */ }
+    } else if (data?.error) msg = data.error;
+    anotar('COMPRA_TRAIDA_DE_HACIENDA', data?.document_id ?? null, {
+        codigo, archivo, estado: data?.estado ?? null, error: msg,
+    });
+    if (msg) return { error: msg };
+    return data ?? { error: 'Sin respuesta.' };
+}
+
 export async function fetchProveedoresParaPapel() {
     const { data, error } = await invocarPapel({ accion: 'manual_proveedores' }, 'No se pudo leer la lista de proveedores.');
     return { proveedores: data?.proveedores ?? [], error };

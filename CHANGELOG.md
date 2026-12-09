@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1647.0 — Cargar compra: subir el PDF de una factura sin JSON
+
+- **Cargar compra → Subir PDF**: se elige el PDF de una factura electrónica que llegó sin JSON (o se escribe su código de generación). El portal lee el código del PDF y la trae del Ministerio de Hacienda (`traer-compra-de-hacienda`, v2.1646.0): queda igual que si hubiera llegado por correo y aparece en «Facturas». Si Hacienda no la tiene, ofrece «Factura en papel». Los PDF se mandan de a uno.
+- `extractCodigoGeneracionFromPdfBytes` en `dtePdfCodigo.js` (lee un archivo local); `traerCompraDeHacienda` en `src/data/cargarCompra.js`, anotado en el registro.
+- Novedades: no — decisión del usuario: se avisa directo a quienes cargan compras.
+- Gemelo: cargar_compra — en la app no se suben PDFs; la factura se recibe y se carga en la computadora.
+
 ## v2.1646.0 — Traer del Ministerio de Hacienda una compra que llegó sin JSON (servidor)
 
 - Nueva función `traer-compra-de-hacienda` (JWT, exige `can_edit` de `cargar_compra`): recibe un código de generación (y el PDF, si lo hay), inicia sesión en admin.factura.gob.sv como lo hace el navegador, consulta `listaByFilter` con `tipoRpt: "R"` y archiva JSON, `.orig.json` (la respuesta firmada entera) y el PDF, igual que si hubiera llegado por correo. Verifica que el receptor sea la empresa y que el estado sea VALIDADO. Completa un documento confirmado sin JSON, cierra el PDF huérfano de Revisión y enlaza las notas de crédito. Probado el inicio de sesión y la consulta contra producción (CCF 3CD36507… de VIJOSA).

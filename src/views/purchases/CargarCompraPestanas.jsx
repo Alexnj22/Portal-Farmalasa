@@ -3,7 +3,7 @@
 // aparte y se cargan al abrirlas: la pantalla abre en «Facturas» (2026-11-06).
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2, FileUp, Search } from 'lucide-react';
 import FilterBar from '../../components/common/FilterBar';
 import CarrilCards from '../../components/common/CarrilCards';
 import StatCard from '../../components/common/StatCard';
@@ -15,13 +15,14 @@ import LiquidModal from '../../components/common/LiquidModal';
 import PortalInput from '../../components/common/PortalInput';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import FileField from '../../components/common/FileField';
 import Checkbox from '../../components/common/Checkbox';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import TablePagination, { PAGE_SIZE_OPTIONS } from '../../components/common/TablePagination';
-import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante } from '@nucleo/data/cargarCompra';
+import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, traerCompraDeHacienda, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante } from '@nucleo/data/cargarCompra';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -1067,6 +1068,141 @@ export function FacturaEnPapel({ inicial, onCerrar, onGuardada }) {
                     </p>
                     <Button size="sm" variant="ghost" onClick={onCerrar}>Cerrar</Button>
                     <Button size="sm" loading={guardando} onClick={guardar}>Guardar y seguir</Button>
+                </div>
+            </LiquidModal.Footer>
+        </LiquidModal>
+    );
+}
+
+/* ─── Subir PDF de compra (2026-12-09) ──────────────────────────────────────
+ * Facturas electrónicas que llegaron sin JSON. Del PDF se lee el código de
+ * generación y el documento se trae del Ministerio de Hacienda
+ * (`traer-compra-de-hacienda`): queda igual que si hubiera llegado por correo
+ * y aparece en «Facturas». Usuario: «solo leer el número de dte y …
+ * consultarla en consultaDteRecibidos». Se mandan de a una, a propósito: la
+ * cuenta de Hacienda no tiene que ver ráfagas. Si Hacienda no la tiene, es de
+ * papel: se ofrece el formulario. */
+
+const RESULTADO = {
+    traida:        { variant: 'success', texto: 'Lista para cargar' },
+    ya_estaba:     { variant: 'neutral', texto: 'Ya estaba en el portal' },
+    no_esta:       { variant: 'warning', texto: 'El Ministerio de Hacienda no la tiene' },
+    anulado:       { variant: 'danger',  texto: 'Está anulada' },
+    otro_receptor: { variant: 'danger',  texto: 'No es una compra de la empresa' },
+    sin_codigo:    { variant: 'warning', texto: 'No se encontró el código en el PDF' },
+    error:         { variant: 'danger',  texto: 'No se pudo traer' },
+};
+
+const aBase64 = (buf) => {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+};
+
+export function SubirPdfDeCompra({ onCerrar, onTraidas, onEscribirPapel }) {
+    const [filas, setFilas] = useState([]);   // { id, nombre, estado, detalle }
+    const [codigo, setCodigo] = useState('');
+    const [trabajando, setTrab] = useState(false);
+    const cola = useRef(Promise.resolve());
+    const traidas = useRef(0);
+
+    const poner = (id, cambio) => setFilas(fs => fs.map(f => (f.id === id ? { ...f, ...cambio } : f)));
+
+    // Una a la vez: cada archivo espera al anterior.
+    const encolar = (trabajo) => {
+        setTrab(true);
+        cola.current = cola.current.then(trabajo).catch(() => {}).finally(() => setTrab(false));
+    };
+
+    const traer = async (id, cod, pdfBase64, archivo) => {
+        const r = await traerCompraDeHacienda({ codigo: cod, pdfBase64, archivo });
+        if (r.error) { poner(id, { estado: 'error', detalle: r.error }); return; }
+        if (r.estado === 'traida') traidas.current += 1;
+        poner(id, {
+            estado: r.estado,
+            detalle: [r.proveedor, r.total != null ? formatMoney(r.total) : null,
+                r.productos ? `${r.productos} productos` : null].filter(Boolean).join(' · '),
+        });
+    };
+
+    const alElegir = (archivo) => {
+        if (!archivo) return;
+        const id = `${Date.now()}-${archivo.name}`;
+        setFilas(fs => [{ id, nombre: archivo.name, estado: 'leyendo' }, ...fs]);
+        encolar(async () => {
+            try {
+                const buf = await archivo.arrayBuffer();
+                const { extractCodigoGeneracionFromPdfBytes } = await import('@nucleo/utils/dtePdfCodigo');
+                const cod = await extractCodigoGeneracionFromPdfBytes(buf);
+                if (!cod) { poner(id, { estado: 'sin_codigo' }); return; }
+                poner(id, { estado: 'consultando', detalle: cod });
+                await traer(id, cod, aBase64(buf), archivo.name);
+            } catch (e) {
+                poner(id, { estado: 'error', detalle: e?.message ?? 'No se pudo leer el PDF.' });
+            }
+        });
+    };
+
+    const porCodigo = () => {
+        const cod = codigo.trim();
+        if (!cod) return;
+        const id = `${Date.now()}-codigo`;
+        setCodigo('');
+        setFilas(fs => [{ id, nombre: cod.toUpperCase(), estado: 'consultando' }, ...fs]);
+        encolar(() => traer(id, cod, null, null));
+    };
+
+    const cerrar = () => { if (traidas.current) onTraidas?.(); onCerrar(); };
+
+    return (
+        <LiquidModal open onClose={cerrar} maxWidth="max-w-2xl" ariaLabel="Subir PDF de compra">
+            <LiquidModal.Header icono={FileUp} tono="brand" onClose={cerrar}
+                titulo="Subir PDF de compra"
+                subtitulo="Para facturas electrónicas que llegaron sin JSON. El portal la trae del Ministerio de Hacienda." />
+            <LiquidModal.Body>
+                <FileField label="PDF de la factura" accept="application/pdf" maxSizeMB={10} file={null}
+                    onChange={alElegir} hint="Elige un PDF. Puedes subir otro en cuanto termine el anterior." />
+                <div className="mt-3 flex items-end gap-2">
+                    <div className="flex-1 min-w-0">
+                        <PortalInput label="O escribe el código de generación" value={codigo}
+                            placeholder="00000000-0000-0000-0000-000000000000"
+                            onChange={e => setCodigo(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') porCodigo(); }} />
+                    </div>
+                    <Button size="sm" variant="secondary" icon={Search} disabled={!codigo.trim()} onClick={porCodigo}>Buscar</Button>
+                </div>
+
+                {filas.length > 0 && (
+                    <div className="mt-4 flex flex-col gap-2">
+                        {filas.map(f => {
+                            const r = RESULTADO[f.estado];
+                            return (
+                                <div key={f.id} data-surface="card" className="px-3 py-2 flex items-center gap-3">
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-label font-bold text-content truncate">{f.nombre}</p>
+                                        {f.detalle && <p className="text-caption text-content-3 truncate">{f.detalle}</p>}
+                                    </div>
+                                    {r
+                                        ? <Badge size="sm" variant={r.variant}>{r.texto}</Badge>
+                                        : <Badge size="sm" variant="neutral">{f.estado === 'leyendo' ? 'Leyendo…' : 'Consultando…'}</Badge>}
+                                    {(f.estado === 'no_esta' || f.estado === 'sin_codigo') && onEscribirPapel && (
+                                        <Button size="xs" variant="ghost" icon={FileText} onClick={() => { cerrar(); onEscribirPapel(); }}>
+                                            Factura en papel
+                                        </Button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </LiquidModal.Body>
+            <LiquidModal.Footer>
+                <div className="flex items-center gap-2 w-full">
+                    <p className="text-micro text-content-3 flex-1">
+                        Las que quedan listas aparecen en «Facturas» para cargarlas.
+                    </p>
+                    <Button size="sm" loading={trabajando} onClick={cerrar}>Listo</Button>
                 </div>
             </LiquidModal.Footer>
         </LiquidModal>

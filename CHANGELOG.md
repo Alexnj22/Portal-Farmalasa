@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1645.1 — Encuestas: filtrar resultados por varias zonas y varios lugares de campo
+
+- **Resultados de una encuesta**: el filtro de zona ahora deja elegir varias a la vez, y hay un filtro nuevo de **lugares de campo** (Parque de agua caliente, Catedral…), también de varios. Los números, los comentarios, el CSV y el mapa de «Dónde se hizo en campo» muestran sólo lo elegido.
+- Con varias zonas la meta es la suma de las suyas; con lugares elegidos no hay meta (las metas son por zona).
+- Base: `encuesta_cliente_filtra` acepta `zonas` y `lugares` (listas; `zona` de texto se queda para la app) y `encuesta_cliente_ubicaciones` devuelve la `clave` de cada lugar (migración `20261209171640`). Medido: dos lugares de 55 y 50 respuestas filtran 105.
+- Gemelo: encuestas_clientes — el menú de filtros de la app es de una opción por grupo; ahí sigue la zona sola.
+
 ## v2.1645.0 — Clientes: le toca recomprar y dejaron de venir
 
 - **Clientes** tiene dos pestañas nuevas para llamar a los clientes de una sucursal:

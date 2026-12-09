@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Gauge, Users, Smile, Frown, Download, MessageSquareText, History, AlertTriangle, Store, Phone,
-    Target, UserRound, MapPin, ListFilter, X,
+    Target, UserRound, MapPin, MapPinned, ListFilter, X,
 } from 'lucide-react';
 import CarrilCards from '../../components/common/CarrilCards';
 import StatCard from '../../components/common/StatCard';
@@ -35,6 +35,7 @@ import SalyDice from '../../components/common/SalyDice';
 import SalyIcono from '../../components/common/SalyIcono';
 import { barraDeDimension } from './iconos';
 import UbicacionesDeCampo from './UbicacionesDeCampo';
+import FiltroDeVarios from './FiltroDeVarios';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
@@ -46,13 +47,13 @@ import PuntoDeEstado from '../../components/common/PuntoDeEstado';
  * Todo lo cuenta la base (`encuesta_cliente_resultados`): acá sólo se pinta.
  *
  * Filtros (2026-11-20, pedido del usuario): sucursal, fechas, entrevistador,
- * zona y una respuesta («sólo quienes dijeron X»). Los aplica la base con un
+ * zonas y lugares de campo (varios a la vez, 2026-12-09) y una respuesta («sólo quienes dijeron X»). Los aplica la base con un
  * solo juez (`encuesta_cliente_filtra`) para los resultados, los comentarios
  * y el CSV, así que lo que se ve y lo que se exporta es lo mismo. La lectura
  * de Saly y el resumen son de la sucursal entera: con otro filtro puesto, no
  * se rehacen.
  */
-const SIN_FILTROS = { desde: '', hasta: '', entrevistador: '', zona: '', pregunta: '', valor: '' };
+const SIN_FILTROS = { desde: '', hasta: '', entrevistador: '', zonas: [], lugares: [], pregunta: '', valor: '' };
 
 export default function ResultadosEncuesta({ encuesta }) {
     const showToast = useToastStore((s) => s.showToast);
@@ -67,6 +68,8 @@ export default function ResultadosEncuesta({ encuesta }) {
     const [resumen, setResumen] = useState(null);
     const [resumiendo, setResumiendo] = useState(false);
     const [lecturaSaly, setLecturaSaly] = useState(null);
+    // Dónde se hizo en campo: el mapa y las opciones del filtro de lugares.
+    const [ubicaciones, setUbicaciones] = useState(null);
     const [leyendo, setLeyendo] = useState(false);
     // Para qué filtro está pintado lo que se ve (`undefined` = todavía nada):
     // Saly sólo lee cuando los números en pantalla son los del lugar elegido.
@@ -107,6 +110,12 @@ export default function ResultadosEncuesta({ encuesta }) {
     useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- la carga de los resultados
     // La meta es de la encuesta: se lee una vez (la misma cuenta que Avance).
     useEffect(() => { fetchAvance(encuesta.id).then(setAvance).catch(() => setAvance(null)); }, [encuesta.id]);
+    // Se lee una vez: sin campo vuelve con las listas vacías.
+    useEffect(() => {
+        let vivo = true;
+        fetchUbicaciones(encuesta.id).then((u) => { if (vivo) setUbicaciones(u); }).catch((e) => { if (vivo) setUbicaciones({ error: e }); });
+        return () => { vivo = false; };
+    }, [encuesta.id]);
 
     // El número de cada pregunta es el del cuestionario (el mismo del CSV, del
     // constructor y de los avisos de la base), no su posición en esta lista.
@@ -122,9 +131,11 @@ export default function ResultadosEncuesta({ encuesta }) {
         .map((x) => ({ value: x.id, label: `${shortEmployeeName(x.nombre)} (${x.respuestas})` })), [opciones]);
     const zonas = useMemo(() => (opciones?.zonas || [])
         .map((x) => ({ value: x.id, label: `${x.nombre} (${x.respuestas})` })), [opciones]);
+    const lugares = useMemo(() => (ubicaciones?.por_lugar || [])
+        .map((l) => ({ value: l.clave, label: `${l.lugar} (${l.respuestas})` })), [ubicaciones]);
     const preguntas = useMemo(() => preguntasFiltrables(encuesta.cuestionario), [encuesta.cuestionario]);
     const preguntaElegida = preguntas.find((q) => q.value === filtros.pregunta);
-    const meta = metaDelFiltro(encuesta, avance, { branchId, zona: filtros.zona });
+    const meta = metaDelFiltro(encuesta, avance, { branchId, zonas: filtros.zonas, lugares: filtros.lugares });
     const filtrarPorRespuesta = (pregunta, valor) => poner(valor == null ? { pregunta: '', valor: '' } : { pregunta, valor });
     const quitarTodo = () => { setFiltros(SIN_FILTROS); setSala(''); };
 
@@ -270,8 +281,14 @@ export default function ResultadosEncuesta({ encuesta }) {
                     )}
                     {zonas.length > 0 && (
                         <div className="w-full sm:w-52">
-                            <LiquidSelect value={filtros.zona} placeholder="Todas las zonas" icon={MapPin} ariaLabel="Zona"
-                                options={zonas} clearable onChange={(v) => poner({ zona: v || '' })} />
+                            <FiltroDeVarios value={filtros.zonas} placeholder="Todas las zonas" icon={MapPin} ariaLabel="Zonas" plural="zonas"
+                                options={zonas} onChange={(v) => poner({ zonas: v })} />
+                        </div>
+                    )}
+                    {lugares.length > 1 && (
+                        <div className="w-full sm:w-60">
+                            <FiltroDeVarios value={filtros.lugares} placeholder="Todos los lugares" icon={MapPinned} ariaLabel="Lugares" plural="lugares"
+                                options={lugares} onChange={(v) => poner({ lugares: v })} />
                         </div>
                     )}
                     <div className="hidden sm:block flex-1" />
@@ -386,7 +403,8 @@ export default function ResultadosEncuesta({ encuesta }) {
                     </div>
 
                     {(!sala || Number(sala) === CAMPO) && (datos.por_canal?.campo || 0) > 0 && (
-                        <UbicacionesDeCampo encuestaId={encuesta.id} zonas={encuesta.zonas_campo} />
+                        <UbicacionesDeCampo encuestaId={encuesta.id} zonas={encuesta.zonas_campo} datos={ubicaciones}
+                            soloZonas={filtros.zonas} soloLugares={filtros.lugares} />
                     )}
 
                     <section className="space-y-3">

@@ -800,6 +800,11 @@ export const avanceDeZona = (z) => (Number(z?.meta) > 0 ? `${z.respuestas ?? 0} 
 export function filtrosParaLaBase(f = {}) {
     const out = {};
     for (const k of ['desde', 'hasta', 'entrevistador', 'zona']) if (f?.[k]) out[k] = String(f[k]);
+    // Varias zonas y varios lugares a la vez (2026-12-09): listas, sin repetidos.
+    for (const k of ['zonas', 'lugares']) {
+        const l = Array.isArray(f?.[k]) ? [...new Set(f[k].filter((x) => x != null && x !== '').map(String))] : [];
+        if (l.length) out[k] = l;
+    }
     if (f?.pregunta && f.valor != null && f.valor !== '') { out.pregunta = String(f.pregunta); out.valor = String(f.valor); }
     return Object.keys(out).length ? out : null;
 }
@@ -808,7 +813,7 @@ export function filtrosParaLaBase(f = {}) {
 export function cuantosFiltros(f = {}) {
     const b = filtrosParaLaBase(f);
     if (!b) return 0;
-    return (b.desde || b.hasta ? 1 : 0) + (b.entrevistador ? 1 : 0) + (b.zona ? 1 : 0) + (b.pregunta ? 1 : 0);
+    return (b.desde || b.hasta ? 1 : 0) + (b.entrevistador ? 1 : 0) + (b.zona || b.zonas ? 1 : 0) + (b.lugares ? 1 : 0) + (b.pregunta ? 1 : 0);
 }
 
 /** Las preguntas por las que se puede filtrar, con sus respuestas posibles. */
@@ -827,11 +832,18 @@ export function preguntasFiltrables(cuestionario) {
  * las respuestas del lugar (no sólo las del filtro de fechas o de respuesta):
  * la meta es de la encuesta, no de un recorte. `meta: null` = sin meta.
  */
-export function metaDelFiltro(encuesta, avance, { branchId = null, zona = '' } = {}) {
+export function metaDelFiltro(encuesta, avance, { branchId = null, zona = '', zonas = [], lugares = [] } = {}) {
     if (!avance) return null;
-    if (zona) {
-        const z = (avance.por_zona || []).find((x) => x.id === zona);
-        return { meta: Number(z?.meta) > 0 ? Number(z.meta) : null, respuestas: z?.respuestas ?? 0 };
+    // Un lugar no tiene meta: las metas son por zona.
+    if (lugares?.length) return null;
+    const elegidas = zonas?.length ? zonas : (zona ? [zona] : []);
+    if (elegidas.length) {
+        const zs = elegidas.map((id) => (avance.por_zona || []).find((x) => x.id === id));
+        const conMeta = zs.every((z) => Number(z?.meta) > 0);
+        return {
+            meta: conMeta ? zs.reduce((t, z) => t + Number(z.meta), 0) : null,
+            respuestas: zs.reduce((t, z) => t + (z?.respuestas ?? 0), 0),
+        };
     }
     if (branchId === CAMPO) return { meta: metaDeZonas(zonasDe(encuesta)), respuestas: avance.campo ?? 0 };
     if (branchId != null) {

@@ -30,23 +30,41 @@ const colorDe = (nps) => {
 
 const SIN_ZONAS = [];
 
-export default function UbicacionesDeCampo({ encuestaId, zonas = SIN_ZONAS }) {
-    const [datos, setDatos] = useState(null);
-    const [error, setError] = useState(null);
+/**
+ * `datos`: lo que ya leyó Resultados (lo usa también para el filtro de
+ * lugares); sin él, se lee acá. `soloZonas` / `soloLugares`: lo elegido en los
+ * filtros — el mapa muestra sólo esos puntos y la lista sólo esos lugares.
+ */
+export default function UbicacionesDeCampo({ encuestaId, zonas = SIN_ZONAS, datos: datosDeAfuera, soloZonas = SIN_ZONAS, soloLugares = SIN_ZONAS }) {
+    const [propios, setPropios] = useState(null);
+    const [errorPropio, setError] = useState(null);
     const mapa = useRef(null);
     const instancia = useRef(null);
 
     useEffect(() => {
+        if (datosDeAfuera !== undefined) return undefined;
         let vivo = true;
         fetchUbicaciones(encuestaId)
-            .then((d) => { if (vivo) setDatos(d); })
+            .then((d) => { if (vivo) setPropios(d); })
             .catch((e) => { if (vivo) setError(e); });
         return () => { vivo = false; };
-    }, [encuestaId]);
+    }, [encuestaId, datosDeAfuera]);
+
+    const crudos = datosDeAfuera !== undefined ? datosDeAfuera : propios;
+    const error = crudos?.error || errorPropio;
+    const datos = useMemo(() => {
+        if (!crudos || crudos.error) return null;
+        const z = new Set(soloZonas);
+        const l = new Set(soloLugares);
+        return {
+            puntos: (crudos.puntos || []).filter((p) => (!z.size || z.has(p.zona)) && (!l.size || l.has(p.clave))),
+            por_lugar: (crudos.por_lugar || []).filter((x) => !l.size || l.has(x.clave)),
+        };
+    }, [crudos, soloZonas, soloLugares]);
 
     const puntos = useMemo(() => datos?.puntos || [], [datos]);
     useEffect(() => {
-        if (!puntos.length || !mapa.current) return undefined;
+        if (!puntos.length || !mapa.current) { instancia.current?.remove(); instancia.current = null; return undefined; }
         let cancelado = false;
         loadLeaflet().then((L) => {
             if (cancelado || !mapa.current) return;

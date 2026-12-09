@@ -15,6 +15,11 @@ describe('filtrosParaLaBase', () => {
         expect(filtrosParaLaBase({ desde: '2026-11-01', zona: 'z2', pregunta: 'si', valor: true }))
             .toEqual({ desde: '2026-11-01', zona: 'z2', pregunta: 'si', valor: 'true' });
     });
+    it('varias zonas y varios lugares van como listas, sin vacíos ni repetidos', () => {
+        expect(filtrosParaLaBase({ zonas: ['z1', 'z2', 'z1', ''], lugares: ['catedral'] }))
+            .toEqual({ zonas: ['z1', 'z2'], lugares: ['catedral'] });
+        expect(filtrosParaLaBase({ zonas: [], lugares: [] })).toBeNull();
+    });
     it('el valor 0 (NPS) sí filtra', () => {
         expect(filtrosParaLaBase({ pregunta: 'nps', valor: 0 })).toEqual({ pregunta: 'nps', valor: '0' });
     });
@@ -24,6 +29,7 @@ describe('cuantosFiltros', () => {
     it('el rango cuenta uno y la respuesta otro', () => {
         expect(cuantosFiltros({ desde: '2026-11-01', hasta: '2026-11-05', pregunta: 'a', valor: 'b', entrevistador: 'u' })).toBe(3);
         expect(cuantosFiltros({})).toBe(0);
+        expect(cuantosFiltros({ zonas: ['z1', 'z2'], lugares: ['a', 'b'] })).toBe(2);
     });
 });
 
@@ -53,6 +59,14 @@ describe('metaDelFiltro', () => {
     const enc = { alcance: 'sucursales', zonas_campo: [{ id: 'z1', meta: 100 }, { id: 'z2' }] };
     it('sin lugar: la meta total', () => {
         expect(metaDelFiltro(enc, avance)).toEqual({ meta: 200, respuestas: 120 });
+    });
+    it('varias zonas: suman sus metas; si a una le falta, no hay meta', () => {
+        expect(metaDelFiltro(enc, { ...avance, por_zona: [...avance.por_zona.slice(0, 1), { id: 'z2', meta: 50, respuestas: 10 }] }, { zonas: ['z1', 'z2'] }))
+            .toEqual({ meta: 150, respuestas: 40 });
+        expect(metaDelFiltro(enc, avance, { zonas: ['z1', 'z2'] })).toEqual({ meta: null, respuestas: 30 });
+    });
+    it('con lugares elegidos no hay meta', () => {
+        expect(metaDelFiltro(enc, avance, { lugares: ['catedral'] })).toBeNull();
     });
     it('una sucursal: su cuota', () => {
         expect(metaDelFiltro(enc, avance, { branchId: 4 })).toEqual({ meta: 50, respuestas: 40 });

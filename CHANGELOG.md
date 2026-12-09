@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1646.0 — Traer del Ministerio de Hacienda una compra que llegó sin JSON (servidor)
+
+- Nueva función `traer-compra-de-hacienda` (JWT, exige `can_edit` de `cargar_compra`): recibe un código de generación (y el PDF, si lo hay), inicia sesión en admin.factura.gob.sv como lo hace el navegador, consulta `listaByFilter` con `tipoRpt: "R"` y archiva JSON, `.orig.json` (la respuesta firmada entera) y el PDF, igual que si hubiera llegado por correo. Verifica que el receptor sea la empresa y que el estado sea VALIDADO. Completa un documento confirmado sin JSON, cierra el PDF huérfano de Revisión y enlaza las notas de crédito. Probado el inicio de sesión y la consulta contra producción (CCF 3CD36507… de VIJOSA).
+- La sesión se guarda en `compras_mh_sesion` (sólo el servidor) y se reutiliza mientras el token esté vivo; un rechazo inicia sesión una vez más y para. Credenciales en los secretos `MH_PORTAL_USUARIO`/`MH_PORTAL_CLAVE`.
+- `extractTotalIva`/`extractItemsText` pasan a `_shared/dteCompraCampos.ts`, compartidos con `sync-purchase-emails` (movimiento sin cambio de lógica; redesplegada con `--no-verify-jwt`, como estaba).
+- La pantalla («Cargar compra → Subir PDF») va en la versión siguiente.
+- Novedades: no — sólo servidor; nadie lo ve todavía. La pantalla trae su propia pregunta.
+- Gemelo: cargar_compra — sólo servidor.
+
 ## v2.1645.2 — Comprobar un envío de compra con días encima
 
 - **Traslados → De las compras de Bodega**: «Comprobar» fallaba con «el tramo pasa de 80 traslados» cuando el envío tenía días encima (compra 6884 a Salud 3, enviada el 7/12). La búsqueda iba desde el último traslado conocido hasta el final; ahora también termina en el primer traslado conocido posterior (con una hora de margen), así que el tramo es corto.

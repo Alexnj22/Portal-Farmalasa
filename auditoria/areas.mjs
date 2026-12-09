@@ -1231,10 +1231,14 @@ export const AREAS = [
                  'compra_pagos', 'compra_producto_alias', 'compra_renglon_pendiente', 'compra_renglon_particion', 'compra_carga', 'compra_registro', 'compra_regalia', 'compra_regalia_historial', 'compra_pausa', 'compra_por_llegar', 'compra_por_llegar_log',
                  'compra_documento_resuelto', 'compra_proveedor_no_va_a_bodega', 'producto_alta_portal', 'compra_renglon_erroneo', 'bodega_a_vencidos', 'compra_reparto', 'compra_pedido_vence', 'compra_documento_manual', 'compra_nota_credito_papel', 'compra_nota_credito_libro',
                  'proveedores', 'proveedores_categorias', 'proveedores_maestro', 'suppliers',
-                 'email_sync_accounts', 'email_sync_log'],
+                 'email_sync_accounts', 'email_sync_log',
+                 // La sesión del portal de Hacienda para traer compras sin JSON (2026-12-09).
+                 'compras_mh_sesion'],
         edge: ['sync-erp-purchases', 'sync-purchase-emails', 'check-purchases-reconciliation',
                'scrape-erp-proveedores', 'backfill-proveedores-dte', 'export-purchase-dte-manifest',
-               'export-purchase-dte-zip', 'analyze-document', 'leer-boleta', 'erp-csv-probe'],
+               'export-purchase-dte-zip', 'analyze-document', 'leer-boleta', 'erp-csv-probe',
+               // Trae de Hacienda el JSON de una compra que llegó sólo en PDF (2026-12-09).
+               'traer-compra-de-hacienda'],
         crons: ['sync-purchases-10min', 'compra-soltar-trabados', 'purge-compra-carga-simulada', 'sync-purchase-emails-daily', 'check-purchases-reconciliation-daily',
                 'purchases-fastbackfill-semanal',
                 'avisar-facturas-de-sala-0830-sv'],

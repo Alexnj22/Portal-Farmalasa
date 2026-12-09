@@ -5,6 +5,7 @@ import { getCorsHeaders, checkCronSecret, requireActiveEmployeeUser } from "../_
 import { extractProveedorFromDte } from "../_shared/proveedorFromDte.ts";
 import { extractRelatedDocRef, resolveRelatedDocId } from "../_shared/dteRelatedDoc.ts";
 import { selloValido, selloEnTextoDelPdf, type SelloDelPdf } from "../_shared/selloDeCompra.ts";
+import { extractTotalIva, extractItemsText } from "../_shared/dteCompraCampos.ts";
 
 // Sincroniza facturas de compra (DTE JSON + PDF) desde las bandejas Gmail
 // conectadas → Storage privado (purchase-dte) + purchase_dte_documents.
@@ -521,48 +522,8 @@ function validateDte(json: any): { valid: boolean; reason?: string } {
   return { valid: true };
 }
 
-// Fase 4 (PLAN-MEJORAS-DTE-PROVEEDORES-2026-07.md): concatena las
-// descripciones (+ código, si existe) de cuerpoDocumento[] para permitir
-// buscar por contenido del ítem (caso real: COFARSAL vende saldo Claro/Tigo
-// en sus CCF). Únicas, unidas con " | ", cap defensivo ~8KB por documento.
-const ITEMS_TEXT_MAX_BYTES = 8 * 1024;
-// Bug real 2026-07-23: total_iva se leía de resumen.totalIva, campo que NO
-// existe en el esquema real del Ministerio de Hacienda — confirmado
-// inspeccionando un CCF real (657B07BB...): resumen no tiene totalIva, el
-// IVA vive dentro de resumen.tributos[] como {codigo: "20", valor: N}
-// (código 20 = IVA en el catálogo de tributos de Hacienda). Resultado: 513
-// de 516 documentos de julio 2026 tenían total_iva en NULL, incluyendo 415
-// CCF con IVA real en su JSON — la card "Crédito Fiscal IVA" del portal
-// mostraba $36.82 en vez del monto real. Se prueba resumen.totalIva primero
-// por si algún proveedor sí lo trae directo (no cuesta nada, y evita
-// re-sumar si ya viene calculado), y se cae a sumar tributos código 20.
-function extractTotalIva(json: any): number | null {
-  const direct = json?.resumen?.totalIva;
-  if (typeof direct === 'number' && direct > 0) return direct;
-  const tributos = json?.resumen?.tributos;
-  if (!Array.isArray(tributos)) return null;
-  const iva = tributos
-    .filter((t: any) => t?.codigo === '20')
-    .reduce((sum: number, t: any) => sum + (Number(t?.valor) || 0), 0);
-  return iva > 0 ? iva : null;
-}
-
-function extractItemsText(json: any): string | null {
-  const items = json?.cuerpoDocumento;
-  if (!Array.isArray(items) || items.length === 0) return null;
-  const seen = new Set<string>();
-  const parts: string[] = [];
-  for (const it of items) {
-    const desc = String(it?.descripcion ?? '').trim();
-    if (!desc || seen.has(desc)) continue;
-    seen.add(desc);
-    parts.push(it?.codigo ? `${it.codigo} ${desc}` : desc);
-  }
-  if (parts.length === 0) return null;
-  let text = parts.join(' | ');
-  if (text.length > ITEMS_TEXT_MAX_BYTES) text = text.slice(0, ITEMS_TEXT_MAX_BYTES);
-  return text;
-}
+// extractTotalIva / extractItemsText viven en `_shared/dteCompraCampos.ts`
+// (2026-12-09): también los usa `traer-compra-de-hacienda`.
 
 // A pedido del usuario (2026-07-22): en vez de depender de un clic manual
 // en el portal, el propio sync detecta el Código de Generación (UUID v4,

@@ -9062,6 +9062,40 @@ export type Database = {
           },
         ]
       }
+      compras_mh_sesion: {
+        Row: {
+          cookie: string | null
+          created_at: string
+          id: number
+          nit: string
+          obtenido_at: string
+          token: string
+          usuario: string
+          vence_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cookie?: string | null
+          created_at?: string
+          id?: number
+          nit: string
+          obtenido_at: string
+          token: string
+          usuario: string
+          vence_at: string
+        }
+        Update: {
+          cookie?: string | null
+          created_at?: string
+          id?: number
+          nit?: string
+          obtenido_at?: string
+          token?: string
+          usuario?: string
+          vence_at?: string
+        }
+        Relationships: []
+      }
       consentimientos_cliente: {
         Row: {
           created_at: string
@@ -26776,6 +26810,7 @@ export type Database = {
           id: number
           inicio: string
           por_unidad: number
+          precio: number | null
           product_id: number
           producto_texto: string
           promocion_id: number | null
@@ -26791,6 +26826,7 @@ export type Database = {
           id?: never
           inicio: string
           por_unidad?: number
+          precio?: number | null
           product_id: number
           producto_texto: string
           promocion_id?: number | null
@@ -26805,6 +26841,7 @@ export type Database = {
           id?: never
           inicio?: string
           por_unidad?: number
+          precio?: number | null
           product_id?: number
           producto_texto?: string
           promocion_id?: number | null
@@ -42480,6 +42517,10 @@ export type Database = {
         }
         Returns: string
       }
+      precio_con_descuento: {
+        Args: { p_pct: number; p_regular: number }
+        Returns: number
+      }
       precio_de_apartado_valido: {
         Args: { p_factor: number; p_precio: number; p_producto: number }
         Returns: boolean
@@ -42506,6 +42547,10 @@ export type Database = {
           p_regular: number
         }
         Returns: number
+      }
+      precios_vigentes_json: {
+        Args: { p_erp_sucursal: number; p_product_ids?: number[] }
+        Returns: Json
       }
       preventa_anular: {
         Args: { p_employee: string; p_id: number; p_paso?: string }

@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.0 — Precio vigente por sucursal según la viñeta de los lotes
+
+- **Base (paso 5, para la caja propia de la 3.x)**: `precios_vigentes_json(sucursal, productos?)` da por presentación el Regular vigente = la viñeta más baja entre los lotes con existencia en esa sucursal (sin bloqueados ni vencidos) y las listas con la regla de precios. `precio_con_descuento` es el gemelo SQL de `precioConDescuento` (`_shared/precios.ts`). Marca `cobra_de_mas` cuando el catálogo está arriba de esa viñeta: entre 98 y 187 presentaciones por sucursal al aplicarla.
+- Gemelo: no aplica — sólo la base; la pantalla se hace en la rama 3.0.
+
 ## v2.1647.3 — La copia del catálogo se queda con la presentación visible
 
 - **`sync-products`**: dos presentaciones del mismo tipo caen en la misma fila de `product_precios` (clave producto + tipo). Ganaba la última; ahora gana la visible. La limpieza de repetidas del 2026-12-07 ocultó la segunda «Caja 1X1» de 426 productos y en 86 la fila quedó inactiva aunque la caja seguía a la venta: DIOVAN 320, ASTYFER y LANZOPRAL HELIPACK quedaron sin precio para los puntos. La próxima sincronización las vuelve a activar.

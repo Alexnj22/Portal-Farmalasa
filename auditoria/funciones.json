@@ -7167,6 +7167,16 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "precio_con_descuento": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_vigentes_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

@@ -225,3 +225,22 @@ construir las viñetas: sin ella no se puede tener dos viñetas del mismo tipo.
 - Para qué: el paso 6 (vender con lote) necesita saber qué lotes hay en cada
   sucursal también de los no regulados.
 
+
+## Paso 5: precio vigente por sucursal (2026-12-10)
+
+- Ya existía la parte de la época del ERP (paso 3): un precio por presentación
+  en toda la red que sube sólo cuando se acaba lo barato (`precio-sigue-al-lote`).
+- Nuevo para la caja propia: `precios_vigentes_json(sucursal, productos?)`. Por
+  presentación visible: Regular = la viñeta más baja entre los lotes con
+  existencia en esa sucursal (sin bloqueados ni vencidos; un lote sin viñeta
+  confirmada cuenta con el Regular del catálogo); la viñeta aplica a la
+  presentación del mismo tamaño y topa a las demás en proporción. Listas con la
+  regla (producto gana a laboratorio) y `precio_con_descuento`, gemelo SQL de
+  `precioConDescuento` (coincide con el catálogo en 5,107 de 5,108 precios con
+  regla). Ninguna lista queda arriba del Regular.
+- Marca `cobra_de_mas`: catálogo arriba de la viñeta vigente. Medido al
+  aplicarla: Bodega 187 · Salud 1 158 · Salud 2 155 · Salud 3 148 · Salud 4 142 ·
+  La Popular 118 · Salud 5 98 presentaciones. Falta revisarlas: pueden ser
+  subidas a mano con existencia barata o viñetas mal anotadas en la compra.
+- Lo que falta del paso 5: el código de barras ligado a una viñeta y la
+  pantalla (va en la rama 3.0, con el diseño nuevo).

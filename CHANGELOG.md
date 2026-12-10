@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.11 — Consultas de existencia: pedir otro conteo
+
+Pedido del usuario (2026-12-10): «por si se ingresó por error» (p. ej. Salud 4 «contó nada»).
+
+- **«Otro conteo» por sucursal**: en cada sucursal que ya contó —cuadre o no, ajustada o sin ajuste—, junto a Ajustar / Sin ajuste. Pide un motivo corto.
+- **«Otro conteo a todas»** en la tarjeta de la consulta: a todas las sucursales que ya contaron (no sólo las de descuadre: un error de captura también puede dar un «cuadra» falso). Sale con dos o más.
+- Lo hace `consulta_existencia_pedir_otro_conteo` (migración `20261210215828`), en una sola transacción: un descuadre se cierra sin ajuste con «Se pidió otro conteo: <motivo>», se abre otra consulta del producto a esas sucursales (por sucursal vale la última), la sucursal recibe el aviso con el motivo y queda en audit_logs (`CONSULTA_EXISTENCIA_OTRO_CONTEO`). Permiso: el de Ajustar (`requests_inventario.can_approve`). Una sucursal que ya tiene el producto por contar se salta.
+- Pruebas: `tests/unit/otroConteoDeExistencia.test.js` y `tests/unit/otroConteoEnPantalla.test.jsx` (render: sin permiso no aparece; con permiso, sólo en las que contaron, y el motivo llega).
+- Gemelo: conteo_inventario — en `apps/mobile/app/consultas-existencia.js`, mismo cambio.
+
 ## v2.1650.10 — La anulación sin autorización ya se aplica sola
 
 - **Bug en producción desde v2.1650.7**: la anulación (y el cambio de pago) que el juez daba por «se aplica sola» nunca se aplicaba. `pedirOAplicarSolicitudDeFacturacion` llamaba a `aplicarSolicitudEnErp` sin `sin_autorizacion: true`, así que `aplicar-solicitud-facturacion` le exigía permiso de aprobar (403), la solicitud se cancelaba y se pedía por el camino normal. Caso real: La Popular, COF 0000074166 de hoy. Ahora `aplicarSolicitudEnErp(id, nota, { sinAutorizacion })` manda el campo sólo en ese camino; el supervisor que aprueba sigue sin mandarlo.

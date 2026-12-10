@@ -1725,6 +1725,10 @@
    "por": "código",
    "manual": true
   },
+  "consulta_existencia_pedir_otro_conteo": {
+   "area": "inventario",
+   "por": "código"
+  },
   "consulta_existencia_para_contar": {
    "area": "inventario",
    "por": "código",

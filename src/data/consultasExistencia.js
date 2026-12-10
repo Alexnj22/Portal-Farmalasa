@@ -34,6 +34,7 @@ const MENSAJES = {
     SIN_PRODUCTOS:          'No hay productos para pedir.',
     DEMASIADOS_PRODUCTOS:   'Son demasiados productos para un solo pedido (hasta 300).',
     CONTEO_NO_ENCONTRADO:   'No se encontró el conteo.',
+    MOTIVO_REQUERIDO:       'Escribe por qué se pide otro conteo.',
 };
 
 function conMensaje(error) {
@@ -142,6 +143,27 @@ export async function resolverConsulta(id, { estado, solicitudes = [], nota = nu
         p_id: id, p_estado: estado, p_solicitudes: solicitudes, p_nota: nota,
     });
     return { error: conMensaje(error) };
+}
+
+/** Los estados de una sucursal que YA contó: a ésas se les puede pedir otro conteo. */
+export const ESTADOS_YA_CONTADOS = ['CUADRA', 'DESCUADRE', 'AJUSTADA', 'SIN_AJUSTE'];
+
+/** Las sucursales de una consulta a las que se les puede pedir otro conteo. */
+export function salasParaOtroConteo(salas) {
+    return (salas ?? []).filter(s => ESTADOS_YA_CONTADOS.includes(s.estado));
+}
+
+/**
+ * «Pedir otro conteo» (2026-12-10), por sucursal o a todas las que ya
+ * contaron: por si se ingresó por error. Un descuadre se cierra sin ajuste
+ * con el motivo y se abre otra consulta a esas sucursales, que reciben el
+ * aviso. Permiso: el de Ajustar. `salas`: los `id` de las filas por sucursal.
+ */
+export async function pedirOtroConteo(salas, motivo) {
+    const { data, error } = await supabase.rpc('consulta_existencia_pedir_otro_conteo', {
+        p_salas: salas, p_motivo: motivo,
+    });
+    return { data, error: conMensaje(error) };
 }
 
 /** «faltan 1 caja y 2 blister» / «sobran 3 blister» / «cuadra». */

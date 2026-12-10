@@ -1102,6 +1102,10 @@
       "guarda": "sin-sala",
       "motivo": "Preguntar no mueve existencia: cualquiera que cuenta inventario puede pedirle a cualquier sala que cuente (usuario, 2026-10-29). Sólo crea la pregunta y avisa a quien cuenta en esa sala."
     },
+    "consulta_existencia_pedir_otro_conteo": {
+      "guarda": "sin-sala",
+      "motivo": "Otro conteo (usuario, 2026-12-10): lo pide quien ajusta inventario (requests_inventario.can_approve, que es de la red) a la sala que ya contó. No mueve existencia: cierra el descuadre sin ajuste, abre otra pregunta y avisa a quien cuenta."
+    },
     "consulta_existencia_comparar": {
       "guarda": "solo-servidor",
       "motivo": "Interna: EXECUTE sólo para service_role. La llaman contar y ajuste, que ya comprobaron la sala."

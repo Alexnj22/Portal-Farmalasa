@@ -22,6 +22,7 @@ import { aplicarMovimientoInventarioEnErp } from '@nucleo/data/requests';
 import {
     crearConsultaExistencia, fetchAjusteDeConsulta, fetchConsultasExistencia, fetchGruposDeConsultas,
     agruparPorProducto, efectoDeCorreccion, enPresentaciones, pedirAjusteDeConsulta, resolverConsulta, textoDeDiferencia, ajusteNecesitaVence,
+    pedirOtroConteo, salasParaOtroConteo, ESTADOS_YA_CONTADOS,
 } from '@nucleo/data/consultasExistencia';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -55,6 +56,8 @@ export default function TabConsultasExistencia() {
     // Mes y año de vencimiento cuando el ajuste carga un perecedero sin fecha.
     const [venceAjuste, setVenceAjuste] = useState('');
     const [sinAjuste, setSinAjuste] = useState(null); // { consulta, sala }
+    // «Pedir otro conteo»: { nombre, salas } — una sucursal o todas las que ya contaron.
+    const [otroConteo, setOtroConteo] = useState(null);
     const [trabajando, setTrabajando] = useState(false);
 
     // Los pedidos de varios productos en una sola solicitud (2026-11-30), con su informe.
@@ -147,6 +150,19 @@ export default function TabConsultasExistencia() {
         setTrabajando(false);
         if (error) { useToastStore.getState().showToast('Error', mensajeAmigable(error), 'error'); return; }
         setSinAjuste(null);
+        cargar();
+    };
+
+    const confirmarOtroConteo = async (motivo) => {
+        const { nombre, salas } = otroConteo;
+        setTrabajando(true);
+        const { error } = await pedirOtroConteo(salas.map(s => s.id), String(motivo ?? '').trim());
+        setTrabajando(false);
+        if (error) { useToastStore.getState().showToast('Error', mensajeAmigable(error), 'error'); return; }
+        useToastStore.getState().showToast('Conteo pedido', salas.length === 1
+            ? `${salas[0].sala} recibió el aviso para contar ${nombre} otra vez.`
+            : `${salas.length} sucursales recibieron el aviso para contar ${nombre} otra vez.`, 'success');
+        setOtroConteo(null);
         cargar();
     };
 
@@ -256,6 +272,7 @@ export default function TabConsultasExistencia() {
                             const contestaron = salas.filter(s => !['PENDIENTE', 'RECONTAR'].includes(s.estado)).length;
                             // Un descuadre que la revisión de factor ya cubrió entero no cuenta.
                             const descuadres = salas.filter(s => s.estado === 'DESCUADRE' && efectoDeCorreccion(s)?.tipo !== 'cubierta').length;
+                            const contadas = salasParaOtroConteo(salas);
                             return (
                                 <li key={g.erp_product_id} data-surface="card" className="px-3.5 py-3 space-y-2.5">
                                     <div className="flex items-start justify-between gap-2">
@@ -279,11 +296,21 @@ export default function TabConsultasExistencia() {
                                         </Badge>
                                     </div>
                                     {g.primera.motivo && <p className="text-label font-bold text-content-2">{g.primera.motivo}</p>}
+                                    {puedeAjustar && contadas.length > 1 && (
+                                        <div className="flex justify-end">
+                                            <Button variant="ghost" size="sm" icon={RotateCcw} disabled={trabajando}
+                                                onClick={() => setOtroConteo({ nombre: c.nombre, salas: contadas })}
+                                                title="Pedir otro conteo a todas las sucursales que ya contaron">
+                                                Otro conteo a todas ({formatQty(contadas.length)})
+                                            </Button>
+                                        </div>
+                                    )}
                                     <ul className="grid gap-x-4 sm:grid-cols-2 border-t border-divider">
                                         {salas.map(s => (
                                             <FilaDeSala key={s.id} sala={s} puedeAjustar={puedeAjustar} trabajando={trabajando}
                                                 onAjustar={() => abrirAjuste(s.consulta, s)}
-                                                onSinAjuste={() => setSinAjuste({ consulta: s.consulta, sala: s })} />
+                                                onSinAjuste={() => setSinAjuste({ consulta: s.consulta, sala: s })}
+                                                onOtroConteo={() => setOtroConteo({ nombre: c.nombre, salas: [s] })} />
                                         ))}
                                     </ul>
                                 </li>
@@ -330,17 +357,25 @@ export default function TabConsultasExistencia() {
                 title="Cerrar sin ajustar" required isProcessing={trabajando}
                 message={sinAjuste ? `${sinAjuste.consulta.nombre} en ${sinAjuste.sala.sala}: ¿por qué no se ajusta?` : ''}
                 placeholder="Ej.: se encontró el producto en otro estante" confirmText="Cerrar" />
+
+            <PromptModal isOpen={!!otroConteo} onClose={() => setOtroConteo(null)} onConfirm={confirmarOtroConteo}
+                title="Pedir otro conteo" required isProcessing={trabajando}
+                message={otroConteo ? (otroConteo.salas.length === 1
+                    ? `${otroConteo.nombre} en ${otroConteo.salas[0].sala}: ¿por qué se cuenta otra vez?`
+                    : `${otroConteo.nombre} en ${otroConteo.salas.map(s => s.sala).join(', ')}: ¿por qué se cuenta otra vez?`) : ''}
+                placeholder="Ej.: se ingresó por error" confirmText="Pedir conteo" />
         </div>
     );
 }
 
-function FilaDeSala({ sala: s, puedeAjustar, trabajando, onAjustar, onSinAjuste }) {
+function FilaDeSala({ sala: s, puedeAjustar, trabajando, onAjustar, onSinAjuste, onOtroConteo }) {
     const corr = efectoDeCorreccion(s);
     const est = corr?.tipo === 'cubierta' ? { texto: 'Corregida', variant: 'success', icon: Scale }
         : corr?.tipo === 'parcial' ? { texto: 'Corregida en parte', variant: 'warning', icon: AlertTriangle }
         : (ESTADO[s.estado] ?? ESTADO.PENDIENTE);
     const final = s.final;
     const pendienteDeAjuste = s.estado === 'DESCUADRE' && corr?.tipo !== 'cubierta';
+    const puedeOtroConteo = puedeAjustar && ESTADOS_YA_CONTADOS.includes(s.estado);
     const unidades = (n) => `${formatQty(Math.abs(n))} ${Math.abs(n) === 1 ? 'unidad' : 'unidades'}`;
     return (
         <li className={`py-2 border-b border-divider flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${pendienteDeAjuste ? 'sm:col-span-2' : ''}`}>
@@ -369,6 +404,12 @@ function FilaDeSala({ sala: s, puedeAjustar, trabajando, onAjustar, onSinAjuste 
                         <Button variant="primary" size="sm" icon={Scale} disabled={trabajando} onClick={onAjustar}>Ajustar</Button>
                         <Button variant="ghost" size="sm" disabled={trabajando} onClick={onSinAjuste}>Sin ajuste</Button>
                     </>
+                )}
+                {puedeOtroConteo && (
+                    <Button variant="ghost" size="sm" icon={RotateCcw} disabled={trabajando} onClick={onOtroConteo}
+                        title={`Pedir a ${s.sala} que cuente otra vez`}>
+                        Otro conteo
+                    </Button>
                 )}
             </div>
         </li>

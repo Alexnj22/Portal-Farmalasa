@@ -36641,11 +36641,19 @@ export type Database = {
         Returns: number
       }
       avisar_sobrante: { Args: { p_envio: string }; Returns: number }
+      avisar_solicitud_aplicada_sola: {
+        Args: { p_request: string; p_texto: string }
+        Returns: undefined
+      }
       avisar_solicitudes_datos_por_vencer: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
       avisar_traslados_por_respaldo: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      avisar_traslados_sin_aprobar_2h: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
@@ -37086,6 +37094,10 @@ export type Database = {
         Returns: boolean
       }
       cancelar_mi_solicitud: { Args: { p_solicitud: string }; Returns: Json }
+      cancelar_solicitud_aplicada_sola: {
+        Args: { p_request: string }
+        Returns: boolean
+      }
       canjear_codigo_de_vinculacion: {
         Args: { p_codigo: string; p_equipo?: string; p_impresora?: string }
         Returns: {
@@ -37672,6 +37684,10 @@ export type Database = {
         Returns: Json
       }
       consulta_existencia_para_contar: { Args: { p_id: string }; Returns: Json }
+      consulta_existencia_pedir_otro_conteo: {
+        Args: { p_motivo: string; p_salas: string[] }
+        Returns: number
+      }
       consulta_existencia_resolver: {
         Args: {
           p_estado: string
@@ -44495,6 +44511,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      resumen_sala_anulaciones_solas: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: Json
+      }
       resumen_sala_feriado: {
         Args: { p_fecha: string; p_municipio: string }
         Returns: string
@@ -44874,6 +44894,15 @@ export type Database = {
         }
       }
       solicitud_datos_tomar_folio: { Args: { p_anio: number }; Returns: number }
+      solicitud_se_aplica_sola: {
+        Args: {
+          p_employee?: string
+          p_excluir?: string
+          p_metadata: Json
+          p_tipo: string
+        }
+        Returns: Json
+      }
       soltar_dispositivo_push: { Args: { p_token: string }; Returns: undefined }
       soltar_factura_compra: {
         Args: { p_claim_id: number; p_motivo?: string }

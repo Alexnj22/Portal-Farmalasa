@@ -11,6 +11,9 @@
 //     (`pedirAjusteDeConsulta` + `aplicarMovimientoInventarioEnErp`), o «Sin
 //     ajuste» con su porqué. Si la existencia cambió desde el conteo, ofrece
 //     pedir otro conteo, igual que el portal.
+//   · «Otro conteo» (2026-12-10), con el mismo permiso que Ajustar: a una
+//     sucursal que ya contó, cuadre o no, o «a todas» las que ya contaron, con
+//     su motivo (`pedirOtroConteo`): por si se ingresó por error.
 //
 //   · «Pedidos de varios productos» (2026-11-30): un pedido que abarca muchos
 //     productos a la vez, con su avance; tocarlo abre
@@ -33,6 +36,7 @@ import { aplicarMovimientoInventarioEnErp } from '@nucleo/data/requests';
 import {
   agruparPorProducto, ajusteNecesitaVence, crearConsultaExistencia, efectoDeCorreccion, enPresentaciones,
   fetchAjusteDeConsulta, fetchConsultasExistencia, fetchGruposDeConsultas, pedirAjusteDeConsulta, resolverConsulta, textoDeDiferencia,
+  ESTADOS_YA_CONTADOS, pedirOtroConteo, salasParaOtroConteo,
 } from '@nucleo/data/consultasExistencia';
 import Refrescar from '../componentes/Refrescar';
 import Tocable, { Presionable as Pressable } from '../componentes/Tocable';
@@ -70,12 +74,13 @@ function pedirMes(titulo, alElegir) {
   });
 }
 
-function FilaDeSala({ s, primero, puedeAjustar, ocupado, onAjustar, onSinAjuste }) {
+function FilaDeSala({ s, primero, puedeAjustar, ocupado, onAjustar, onSinAjuste, onOtroConteo }) {
   const corr = efectoDeCorreccion(s);
   const est = corr?.tipo === 'cubierta' ? { texto: 'Corregida', color: MARCA.verde }
     : corr?.tipo === 'parcial' ? { texto: 'Corregida en parte', color: MARCA.ambar }
       : (ESTADO[s.estado] ?? ESTADO.PENDIENTE);
   const pendienteDeAjuste = s.estado === 'DESCUADRE' && corr?.tipo !== 'cubierta';
+  const puedeOtroConteo = puedeAjustar && ESTADOS_YA_CONTADOS.includes(s.estado);
   return (
     <View style={{ gap: 4, paddingTop: primero ? 0 : 9, borderTopWidth: primero ? 0 : 0.5, borderTopColor: colorSistema.separador }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -96,14 +101,21 @@ function FilaDeSala({ s, primero, puedeAjustar, ocupado, onAjustar, onSinAjuste 
         </Text>
       ) : null}
       {s.nota ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{s.nota}</Text> : null}
-      {pendienteDeAjuste && puedeAjustar ? (
+      {puedeOtroConteo ? (
         <View style={{ flexDirection: 'row', gap: 20, justifyContent: 'flex-end' }}>
-          <Tocable onPress={onSinAjuste} disabled={ocupado} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: colorSistema.texto2, fontSize: 15, fontWeight: '600' }}>Sin ajuste</Text>
+          <Tocable onPress={onOtroConteo} disabled={ocupado} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: colorSistema.texto2, fontSize: 15, fontWeight: '600' }}>Otro conteo</Text>
           </Tocable>
-          <Tocable onPress={onAjustar} disabled={ocupado} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '700' }}>Ajustar</Text>
-          </Tocable>
+          {pendienteDeAjuste ? (
+            <>
+              <Tocable onPress={onSinAjuste} disabled={ocupado} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ color: colorSistema.texto2, fontSize: 15, fontWeight: '600' }}>Sin ajuste</Text>
+              </Tocable>
+              <Tocable onPress={onAjustar} disabled={ocupado} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '700' }}>Ajustar</Text>
+              </Tocable>
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -223,6 +235,24 @@ export default function ConsultasExistencia() {
     } },
   ], 'plain-text', '');
 
+  // «Otro conteo»: a una sucursal o a todas las que ya contaron, con su motivo.
+  const otroConteo = (nombre, salas) => Alert.prompt('Pedir otro conteo',
+    `${nombre} en ${salas.map((x) => x.sala).join(', ')}: ¿por qué se cuenta otra vez?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Pedir conteo', onPress: async (motivo) => {
+        if (!String(motivo ?? '').trim()) { fallo('Falta el motivo', 'Escribe por qué se pide otro conteo.'); return; }
+        setOcupado(true);
+        trabajando('Pidiendo otro conteo…');
+        const { error: e } = await pedirOtroConteo(salas.map((x) => x.id), String(motivo).trim());
+        setOcupado(false);
+        if (e) { fallo('No se pidió', mensajeAmigable(e)); return; }
+        listo('Conteo pedido', salas.length === 1
+          ? `${salas[0].sala} recibió el aviso para contar ${nombre} otra vez.`
+          : `${salas.length} sucursales recibieron el aviso para contar ${nombre} otra vez.`);
+        await cargar();
+      } },
+    ], 'plain-text', '');
+
   if (!puedeVer) return <PantallaSinDato titulo="Consultas de existencia" texto="Tu cargo no puede ver los conteos." />;
 
   return (
@@ -300,6 +330,7 @@ export default function ConsultasExistencia() {
               const contestaron = g.salas.filter((s) => !['PENDIENTE', 'RECONTAR'].includes(s.estado)).length;
               // Un descuadre que la revisión de factor ya cubrió entero no cuenta.
               const descuadres = g.salas.filter((s) => s.estado === 'DESCUADRE' && efectoDeCorreccion(s)?.tipo !== 'cubierta').length;
+              const contadas = salasParaOtroConteo(g.salas);
               return (
                 <Vidrio key={g.erp_product_id} radio={20}>
                   <View style={{ padding: 14, gap: 10 }}>
@@ -317,9 +348,18 @@ export default function ConsultasExistencia() {
                         texto={descuadres ? `${formatQty(descuadres)} con descuadre` : `${formatQty(contestaron)} de ${formatQty(g.salas.length)} contaron`} />
                     </View>
                     {c.motivo ? <Text style={{ color: colorSistema.texto, fontSize: 14 }}>{c.motivo}</Text> : null}
+                    {puedeAjustar && contadas.length > 1 ? (
+                      <Tocable onPress={() => otroConteo(c.nombre, contadas)} disabled={ocupado}
+                        style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-end' }}>
+                        <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>
+                          {`Otro conteo a todas (${formatQty(contadas.length)})`}
+                        </Text>
+                      </Tocable>
+                    ) : null}
                     {g.salas.map((s, i) => (
                       <FilaDeSala key={s.id} s={s} primero={i === 0} puedeAjustar={puedeAjustar} ocupado={ocupado}
-                        onAjustar={() => abrirAjuste(s.consulta, s)} onSinAjuste={() => sinAjuste(s.consulta, s)} />
+                        onAjustar={() => abrirAjuste(s.consulta, s)} onSinAjuste={() => sinAjuste(s.consulta, s)}
+                        onOtroConteo={() => otroConteo(c.nombre, [s])} />
                     ))}
                   </View>
                 </Vidrio>

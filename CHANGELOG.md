@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.12 — Consultas de existencia: «15 unidades», no «15 unidad»
+
+- **El plural de una presentación**: `unidades_en_presentaciones` sólo pluralizaba lo que termina en vocal, así que salía «Contó 15 unidad», «3 par», y «caja x 30» nunca se pluralizaba. Ahora `plural_de_presentacion` pluraliza la primera palabra del tipo: «15 unidades», «3 pares», «2 cajas x 30», «4 frascos x 120 ml». Quedan igual «blister», «spray», lo que ya termina en «s» («gotas») y los tipos que empiezan con «media» o un número. Migración `20261210221820`. Lo usan Consultas de existencia, Revisión de factor y la app.
+- `enPresentaciones`: sin texto de la base, dice «1 unidad» / «15 unidades» en vez del número suelto. Pruebas de 1, 0 y varias en `tests/unit/otroConteoDeExistencia.test.js`; el plural de la base se probó en una transacción deshecha (13 casos).
+- Gemelo: conteo_inventario — la app usa el mismo texto de la base y la misma función del núcleo; no tiene la frase escrita aparte.
+
 ## v2.1650.11 — Consultas de existencia: pedir otro conteo
 
 Pedido del usuario (2026-12-10): «por si se ingresó por error» (p. ej. Salud 4 «contó nada»).

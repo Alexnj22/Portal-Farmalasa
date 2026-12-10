@@ -1729,6 +1729,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "plural_de_presentacion": {
+   "area": "inventario",
+   "por": "llamada"
+  },
   "consulta_existencia_para_contar": {
    "area": "inventario",
    "por": "código",

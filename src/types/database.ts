@@ -42596,6 +42596,10 @@ export type Database = {
         Args: { p_desde: string; p_hasta: string }
         Returns: Json
       }
+      plural_de_presentacion: {
+        Args: { p_n: number; p_tipo: string }
+        Returns: string
+      }
       podar_renglones_de_compra: { Args: { p_rows: Json }; Returns: number }
       pos_de_otra_sala: {
         Args: {

@@ -214,10 +214,16 @@ export function efectoDeCorreccion(sala) {
     return { tipo: resto === 0 ? 'cubierta' : 'parcial', at: c.at, unidades, resto };
 }
 
-/** «1 caja», «4 blister»; sin nada en el estante, «nada». */
+/**
+ * «1 caja», «4 blister», «15 unidades»; sin nada en el estante, «nada». El
+ * texto lo arma la base (`unidades_en_presentaciones`, con su plural); sin él,
+ * las unidades con su palabra —antes salía el número suelto—.
+ */
 export function enPresentaciones(texto, unidades) {
     if (texto && texto !== '0') return texto;
-    return unidades ? String(unidades) : 'nada';
+    const n = Math.abs(Number(unidades) || 0);
+    if (!n) return 'nada';
+    return `${n} ${n === 1 ? 'unidad' : 'unidades'}`;
 }
 
 export function textoDeDiferencia(sala) {

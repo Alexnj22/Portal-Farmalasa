@@ -71,7 +71,8 @@ export default function VisorDeDocumento({ url, file, nombre, tipo = 'documento'
         let objeto = null;
         const soltar = () => { if (objeto) URL.revokeObjectURL(objeto); };
 
-        if (file) {
+        // Un `{}` de un borrador no es archivo (ver FileField): se cae a la URL.
+        if (file instanceof Blob) {
             objeto = URL.createObjectURL(file);
             setVerLo(objeto); setTipoReal(file.type || null);
             setComoArchivo(file); setCargando(false);

@@ -35,8 +35,14 @@ function ajeno(guardado) {
     return !!(dueno && guardado?.dueno && String(guardado.dueno) !== dueno);
 }
 
+/* Un archivo no sobrevive a JSON: un File se guardaba como `{}` y al volver
+ * el formulario creía tener adjunto. El visor se caía al abrirlo
+ * (ERROR_RENDER «createObjectURL», 2026-11-18). Un archivo no se guarda en el
+ * borrador; se vuelve a elegir. */
+const sinArchivos = (_k, v) => (typeof Blob !== 'undefined' && v instanceof Blob ? undefined : v);
+
 export function saveDraft(key, data) {
-    try { almacen.guardar(PREFIX + key, JSON.stringify({ ts: Date.now(), dueno, data })); } catch { /* localStorage no disponible (privado/cuota) */ }
+    try { almacen.guardar(PREFIX + key, JSON.stringify({ ts: Date.now(), dueno, data }, sinArchivos)); } catch { /* localStorage no disponible (privado/cuota) */ }
 }
 
 export function loadDraft(key) {

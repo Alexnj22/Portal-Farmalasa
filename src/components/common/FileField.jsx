@@ -115,7 +115,7 @@ const VACIO = {
 
 const FileField = memo(({
     label,
-    file,
+    file: archivoRecibido,
     url,
     // Nombre del archivo YA guardado en el servidor. Sin esto la fila decía
     // "Documento guardado" y perdía el nombre real, que varios formularios ya
@@ -208,6 +208,11 @@ const FileField = memo(({
        confusión que el usuario reportó con el botón de la foto de perfil. */
     etiquetaParaTelefono,
 }) => {
+    /* Sólo un archivo de verdad cuenta como archivo. Un borrador restaurado
+     * (`saveDraft` pasa por JSON) convierte el File en `{}`, y el visor se caía
+     * con «createObjectURL: Overload resolution failed» (ERROR_RENDER en
+     * producción, 2026-11-18). Así ese adjunto se pide de nuevo. */
+    const file = archivoRecibido instanceof Blob ? archivoRecibido : null;
     const inputRef = useRef(null);
     // La cámara va en un input APARTE del de archivos, no en el mismo con
     // `capture` agregado: ese atributo obliga a la cámara y dejaría sin camino

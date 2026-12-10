@@ -31,4 +31,12 @@ describe('borrador con dueño', () => {
         fijarDuenoDeBorradores('celina');
         expect(loadDraft('alta_empleado')).toBeNull();
     });
+
+    it('un archivo no se guarda: al volver no parece adjunto', () => {
+        fijarDuenoDeBorradores('emp-1');
+        saveDraft('novedad', { motivo: 'x', file: new Blob(['hola'], { type: 'text/plain' }) });
+        const b = loadDraft('novedad');
+        expect(b.motivo).toBe('x');
+        expect(b.file).toBeUndefined();
+    });
 });

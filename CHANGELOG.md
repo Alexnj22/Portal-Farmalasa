@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.6 — Un borrador ya no guarda archivos
+
+- **Se caía el visor de un adjunto** («createObjectURL: Overload resolution failed», ERROR_RENDER en producción). Causa: `saveDraft` pasa por JSON y un File volvía como `{}`; el formulario (p. ej. una novedad de personal) creía tener adjunto y el visor reventaba al abrirlo. Ahora el borrador no guarda archivos (se vuelve a elegir), y `FileField` y `VisorDeDocumento` sólo tratan como archivo a un `Blob` de verdad. Prueba en `tests/unit/borradorConDueno.test.js`.
+- Gemelo: no aplica — el arreglo vive en el núcleo (`draftUtils`), que la app comparte; los otros dos son piezas comunes del portal.
+- Novedades: no — arreglo de un fallo; nada nuevo que aprender.
+
 ## v2.1650.5 — Salvi sabe los procesos y consulta productos
 
 - **`saly-ayuda`** (desplegada, JWT): sabe los 15 procesos del portal (`_shared/procesosDeSalvi.ts`, generado en la rama 3.0 por `scripts/salvi-conocimiento.mjs` desde `src/constants/procesosDeSalvi.js`) dentro del prefijo fijo que el modelo cachea, así que saber más no encarece cada pregunta. Contesta «¿hay?, ¿cuánto cuesta?, ¿dónde hay?» con el dato de la base (`salvi_producto_json`, nueva): la IA sólo nombra el producto y la función pone existencia aquí, en la red y precio; sin segunda llamada. La lista de prueba de la función queda abierta: en este portal la burbuja sigue saliéndole sólo a quien ya la veía.

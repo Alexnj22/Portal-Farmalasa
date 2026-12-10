@@ -150,6 +150,13 @@ const CRONS = [
           + 'base por minuto, que eran el pico de memoria de cada minuto en un servidor de 2 GB.',
   },
   {
+    job: 'avisar-traslados-sin-aprobar-2h', slug: null, cadencia: '3-59/10 13-23,0-3 * * *',
+    corridasDia: 90, sistema: 0,
+    motivo: 'Traslados (2026-12-10, decisión del usuario): lo que lleva 2 h sin aprobar con la sucursal '
+          + 'abierta le avisa una vez al jefe de la sucursal que tiene que actuar. Un SELECT de las '
+          + 'solicitudes PENDING de traslado (casi siempre cero o pocas). Sólo la base propia.',
+  },
+  {
     job: 'traslados-propuestas-al-dia', slug: null, cadencia: '1-59/5 * * * *',
     corridasDia: 288, sistema: 0,
     motivo: 'Traslados (2026-11-05): a la hora le recuerda a la sala que pidió la propuesta de un lote '

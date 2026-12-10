@@ -1202,7 +1202,9 @@ export const AREAS = [
                 'barrer-traslados-recibidos', 'continuar-envios', 'avisar-envios-sin-decidir',
                 'avisar-traslados-por-respaldo-0805-sv', 'avisar-bultos-viejos-daily',
                 // Contrapropuesta de lote por vencimiento corto (2026-11-05).
-                'traslados-propuestas-al-dia'],
+                'traslados-propuestas-al-dia',
+                // Aviso al jefe a las 2 h sin aprobar (2026-12-10).
+                'avisar-traslados-sin-aprobar-2h'],
         docs: ['docs/planes-cerrados/RETOMAR-TRASLADOS-2026-08-06.md',
                'docs/planes-cerrados/PLAN-SOLICITUD-A-VARIAS-SALAS-2026-08-20.md'],
     },

@@ -877,6 +877,10 @@
    "area": "traslados",
    "por": "cron"
   },
+  "avisar_traslados_sin_aprobar_2h": {
+   "area": "traslados",
+   "por": "cron"
+  },
   "avisar_ventas_sin_sello": {
    "area": "facturacion-dte",
    "por": "cron"

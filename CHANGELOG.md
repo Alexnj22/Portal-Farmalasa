@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.9 — Traslados: aviso al jefe a las 2 h sin aprobar
+
+Decisión del usuario (2026-12-10): sólo el aviso; se sigue aprobando como hoy (nada se acepta solo).
+
+- **Un traslado o envío que lleva 2 h sin aprobar le avisa al jefe de la sucursal que tiene que actuar** (Jefe/a y Subjefe/a de Sala, con su apoyo vigente; si la sucursal no tiene jefe, al Supervisor/a de Ventas). Traslado pedido → la sucursal que envía; envío sin pedir → la que recibe. Una vez por solicitud, y el rastro queda en `escalon_aviso = 'JEFATURA_2H'`.
+- **Horario**: las 2 h cuentan con la sucursal abierta según su horario semanal. Lo pedido antes de abrir avisa 2 h después de la apertura; cerrada, no avisa; nunca fuera de 07:00–21:59. Fuera también los sobrantes (tienen su circuito) y lo de más de 7 días.
+- `avisar_traslados_sin_aprobar_2h()` + cron `avisar-traslados-sin-aprobar-2h` cada 10 min (migración `20261210203350`). Medido antes: 34% de los traslados de 30 días esperó más de 4 h.
+- Gemelo: no aplica — es un aviso de la base; llega igual al portal y a la app.
+
 ## v2.1650.8 — La app anota el recorte de cada foto de documento
 
 - **La medición del recorte estaba ciega desde el 26-nov**: el portal anota cada recorte (`RECORTE_DOCUMENTO`), pero las fotos pasaron a llegar desde el teléfono, donde el escáner del sistema (VisionKit / ML Kit) no anota nada. Ahora `componentes/formulario/Fotos.js` anota `origen: 'app'` con el modo: `escaner_sistema`, `escaner_cancelado`, `camara_sin_recorte` y `reemplazada` (la foto de documento se cambió por otra: el recorte no sirvió). Es el paso 1 de F (fotos): medir antes de tocar la detección.

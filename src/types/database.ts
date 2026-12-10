@@ -16279,7 +16279,9 @@ export type Database = {
           enviado: boolean | null
           error: string | null
           id: number
+          intentos: number
           invoice_id: number
+          programada_para: string | null
           proveedor_id: string | null
           se_envio_a_hacienda: boolean
         }
@@ -16292,7 +16294,9 @@ export type Database = {
           enviado?: boolean | null
           error?: string | null
           id?: never
+          intentos?: number
           invoice_id: number
+          programada_para?: string | null
           proveedor_id?: string | null
           se_envio_a_hacienda?: boolean
         }
@@ -16304,7 +16308,9 @@ export type Database = {
           enviado?: boolean | null
           error?: string | null
           id?: never
+          intentos?: number
           invoice_id?: number
+          programada_para?: string | null
           proveedor_id?: string | null
           se_envio_a_hacienda?: boolean
         }

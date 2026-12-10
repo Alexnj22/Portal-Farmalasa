@@ -56,7 +56,7 @@ export default function DocumentoParaCliente({ inv }) {
       return;
     }
     if (!r.ok) { setAviso({ ok: false, texto: r.error }); return; }
-    setAviso({ ok: true, texto: avisoDeEntregaDeDte({ accion, correo, seEnvio: r.se_envio }) });
+    setAviso({ ok: true, texto: avisoDeEntregaDeDte({ accion, correo, seEnvio: r.se_envio, programado: r.programado }) });
     if (accion === 'correo') setPorCorreo(false);
   };
 

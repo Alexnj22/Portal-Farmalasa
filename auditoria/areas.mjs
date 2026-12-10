@@ -815,7 +815,7 @@ export const AREAS = [
                'responder-dato-pedido',
                // El portal EMITIENDO los DTE de la farmacia (2026-12-05).
                'emision-dte'],
-        crons: ['regularizar-dte-2230-sv', 'reenviar-ccf-10min', 'sincronizar-fichas-clientes-2130-sv', 'drain-cliente-erp-queue',
+        crons: ['regularizar-dte-2230-sv', 'reenviar-ccf-10min', 'dte-correos-de-la-noche', 'sincronizar-fichas-clientes-2130-sv', 'drain-cliente-erp-queue',
                 'alta-cliente-erp-10min',
                 'ccf-repaso-22h-sv', 'alerta-barrido-dte-8am-sv', 'sync-numero-control-daily', 'sync-numero-control-inyecciones',
                 'refresh-customer-activity-daily', 'avisar-rechazos-mh-8am-sv', 'avisar-ventas-sin-sello-8am-sv',
@@ -850,6 +850,7 @@ export const AREAS = [
             'src/utils/distribucionComun.js', 'src/utils/distribucionPrecios.js', 'src/utils/distribucionCompras.js', 'src/utils/distribucionComercial.js', 'tests/unit/distribucionComercial.test.js',
             'tests/e2e/distribucion.spec.js', 'tests/e2e/distribucion-movil.spec.js', 'tests/e2e/distribucionEntrar.js',
             'supabase/functions/_shared/dte/',
+            'supabase/functions/_shared/horaHabil.ts',
             'supabase/functions/distribucion-dte/', 'supabase/functions/distribucion-comprobante/', 'supabase/functions/distribucion-correo/',
             'scripts/entorno-pruebas/probar_distribucion.mjs', 'scripts/entorno-pruebas/distribucion_pruebas.sql',
             'scripts/entorno-pruebas/distribucion_tablero_pruebas.sql',

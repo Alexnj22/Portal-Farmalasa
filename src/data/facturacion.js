@@ -188,7 +188,10 @@ export function anotarEntregaDeDte(accion, invoiceId, seEnvio) {
 }
 
 /** El texto que se le muestra a quien lo pidió, el mismo en la web y en la app. */
-export function avisoDeEntregaDeDte({ accion, correo, seEnvio }) {
+export function avisoDeEntregaDeDte({ accion, correo, seEnvio, programado = false }) {
+    // De noche el documento espera la hora hábil del MH (2026-12-10): el correo
+    // queda anotado y sale a las 7:00 a. m.
+    if (programado) return `Listo. Le llega a ${String(correo ?? '').trim()} mañana después de las 7:00 a. m.`;
     const envio = seEnvio ? ' Se envió al MH en este momento.' : '';
     return accion === 'correo' ? `Enviado a ${String(correo ?? '').trim()}.${envio}` : `Documento descargado.${envio}`;
 }
@@ -209,7 +212,7 @@ export async function entregarDteAlCliente({ accion, invoiceId, correo = null })
             registrarEgreso('dte_venta', { formato: 'zip', filas: entradas.length, detalle: { invoice_id: invoiceId, para: 'cliente' } });
         }
         anotarEntregaDeDte(accion, invoiceId, r.se_envio);
-        return { ok: true, se_envio: r.se_envio };
+        return { ok: true, se_envio: r.se_envio, programado: Boolean(r.programado) };
     } catch (e) {
         return { ok: false, error: e?.message || String(e) };
     }

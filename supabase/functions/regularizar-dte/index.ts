@@ -6,6 +6,7 @@ import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmploy
 import { login, formatearDui, enviarDteAlMH, RechazoMH } from "../_shared/erp-dte.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { esDeMesCerrado, MENSAJE_MES_CERRADO } from "../_shared/mesCerrado.ts";
+import { corteDeLaNoche, esperaHoraHabil, filtroAntesDelCorte } from "../_shared/horaHabil.ts";
 
 // Termina lo que quedó a medias entre el ERP y Hacienda.
 //
@@ -216,6 +217,11 @@ Deno.serve(async (req) => {
 
     // ── Qué corregir ───────────────────────────────────────────────────
     const cols = "id, erp_invoice_id, correlativo, tipo_documento, branch_id, estado, fecha, hora, customer_id";
+    // Hora hábil (2026-12-10, `_shared/horaHabil.ts`): fuera de 7:00 a. m. a
+    // 6:00 p. m. no se manda lo emitido desde el último corte de las 6:00 p. m.
+    // (sale a las 7:00 con `reenviar-ccf-10min`). Las invalidaciones de anuladas
+    // no son emisiones: no esperan.
+    const corte = corteDeLaNoche();
     const pendientes: Pendiente[] = [];
 
     // Lista negra: decisiones explícitas de "no lo intentes". Se aplica ANTES
@@ -274,6 +280,9 @@ Deno.serve(async (req) => {
       // segunda llave por si alguien llama directo.
       if (cuerpo.forzar_cof_noche === true && cofNoSeEnvia(data, siempre) && esDeMesCerrado(data.fecha))
         return json({ ok: false, codigo: "MES_CERRADO", error: MENSAJE_MES_CERRADO }, 409);
+      if (data.estado !== "NULA" && esperaHoraHabil(data))
+        return json({ ok: false, fuera_de_horario: true,
+                      error: "Fuera de hora hábil: se manda al MH a partir de las 7:00 a. m." }, 409);
       if (excluidas.has(Number(invoice_id)))
         return json({ ok: false, excluida: true,
                       error: `Esta factura está excluida del barrido: ${excluidas.get(Number(invoice_id))}` }, 409);
@@ -309,6 +318,7 @@ Deno.serve(async (req) => {
           .not("estado", "in", '("NULA","DTE INVALIDADO EN MH")')
           .order("fecha", { ascending: true }).limit(MAX_POR_CORRIDA);
         if (soloCcf) q = q.eq("tipo_documento", "CCF").lt("created_at", graciaCcf);
+        if (corte) q = q.or(filtroAntesDelCorte(corte));
         if (alcance === "sucursal") q = q.eq("branch_id", Number(branch_id));
         else if (filtroPausa) q = q.not("branch_id", "in", filtroPausa);
         // Un filtro que PostgREST no entiende devuelve error y `data` vacío:
@@ -336,6 +346,7 @@ Deno.serve(async (req) => {
         // día— sin serlo.
         : q.or(PENDIENTE_DE_ENVIO).not("estado", "in", '("NULA","DTE INVALIDADO EN MH")');
       if (bolsaCount === "sin_sello" && soloCcf) q = q.eq("tipo_documento", "CCF").lt("created_at", graciaCcf);
+      if (bolsaCount === "sin_sello" && corte) q = q.or(filtroAntesDelCorte(corte));
       if (alcance === "sucursal") q = q.eq("branch_id", Number(branch_id));
       else if (filtroPausa) q = q.not("branch_id", "in", filtroPausa);
       const { count, error: eCnt } = await q;

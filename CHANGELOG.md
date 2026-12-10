@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.2 — Hora hábil del envío al MH
+
+Decisión del usuario (2026-12-10): al MH se manda de 7:00 a. m. a 6:00 p. m. Lo de la noche espera.
+- **`_shared/horaHabil.ts`**: la regla, una sola vez. Fuera de hora no se manda nada emitido desde el último corte de las 6:00 p. m.
+- **`regularizar-dte`**: fuera de hora excluye lo emitido desde el corte (barrido de la noche y reintento de CCF); la «una» contesta `fuera_de_horario`. Un CCF de la noche sale a las 7:08 con `reenviar-ccf-10min`. El COF de la noche sigue sin mandarse (`cof_no_se_envia_mh`). Las invalidaciones no esperan.
+- **Cobro desde el kiosco** (`preventa-caja`): fuera de hora no manda al MH; sale el ticket simple, sin código ni QR. **Reimprimir** sin sello da el MISMO ticket simple guardado del cobro, y con o sin sello lleva el efectivo y el cambio reales del cobro.
+- **DTE pedido por correo de noche** (`dte-para-cliente`): queda anotado (`dte_entregas_cliente.programada_para`) y el cron `dte-correos-de-la-noche` (cada 10 min, 7:05 a. m. a 5:55 p. m.) lo manda al MH y envía el correo; 6 intentos cada 30 min. De noche no se descarga. La sala ve «Le llega … mañana después de las 7:00 a. m.». El cron entra con la llave anon y lo autoriza el secreto fiscal en `x-programados` (la función sigue con JWT). Probado: 200 con el secreto, 401 sin él.
+- Gemelo: ventas — el aviso del correo programado va en los dos lados (`DocumentoParaCliente` web y app).
+- Novedades: no — la valoración dio 0 de 4 (nada visible salvo el aviso al pedir el correo de noche).
+
 ## v2.1650.1 — Reimprimir una venta desde el portal
 
 - **`preventa-caja` accion `reimprimir`** (`invoice_id`): pide a la caja su MISMO ticket oficial (`print_ticket_dte`, el de su botón de reimprimir) para que la pantalla lo mande a la impresora de la caja. No arma una copia propia. Sólo lee. Permiso de caja (`caja_vales` editar) en la sucursal de la venta; sólo ventas válidas (`venta_valida`) con sello del MH.

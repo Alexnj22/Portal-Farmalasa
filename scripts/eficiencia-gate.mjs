@@ -959,6 +959,11 @@ const CRONS = [
     corridasDia: 90, sistema: 0,
     motivo: 'Sin un CCF sin sello de más de 5 min no toca el sistema: no inicia sesión, es una consulta a la base. Con uno, ~5 peticiones al sistema por CCF, y es el caso que se quiere.',
   },
+  {
+    job: 'dte-correos-de-la-noche', slug: 'dte-para-cliente', cadencia: '5-55/10 13-23 * * *',
+    corridasDia: 66, sistema: 0,
+    motivo: 'Los correos del documento pedidos de noche esperan la hora hábil (2026-12-10). Sin pedidos vencidos es una consulta a la base; con uno, el envío de ese documento (~5 peticiones) y el correo.',
+  },
   // ── Los diarios, semanales y mensuales ─────────────────────────────────────
   // Su volumen es irrelevante para el presupuesto (una corrida por día o menos),
   // pero están declarados igual: lo que el gate cuida en ellos es que SIGAN

@@ -95,7 +95,7 @@ export default function DocumentoParaCliente({ invoiceId: idVenta }) {
     anotarEntregaDeDte(accion, invoiceId, r.se_envio);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setAviso({ ok: true, texto: accion === 'correo'
-      ? avisoDeEntregaDeDte({ accion, correo, seEnvio: r.se_envio })
+      ? avisoDeEntregaDeDte({ accion, correo, seEnvio: r.se_envio, programado: r.programado })
       : `Documento listo.${r.se_envio ? ' Se envió al MH en este momento.' : ''}` });
     if (accion === 'correo') setPorCorreo(false);
   };

@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { leerLotesBloqueados } from "../_shared/lotesBloqueados.ts";
+import { enHoraHabil } from "../_shared/horaHabil.ts";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import {
@@ -625,8 +626,11 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
 // segundo maquetador de documentos fiscales (IMPRESION-EN-TICKETERA §4).
 // Sólo lee: no cambia nada en la caja ni en el portal.
 // Permiso: el de la caja (`caja_vales` editar), en la sucursal de la VENTA.
-// Sólo ventas válidas con sello del MH: una anulada no se reimprime, y sin
-// sello la caja no tiene ticket fiscal que dar.
+// Sólo ventas válidas: una anulada no se reimprime.
+// Sin sello (lo de la noche, que espera la hora hábil) se reimprime el MISMO
+// ticket simple que salió al cobrar (usuario, 2026-12-10), que el cobro dejó
+// guardado en `cobro_kiosco_cobros`. Con o sin sello, el efectivo y el cambio
+// salen de ese cobro cuando lo hay.
 async function reimprimir(req: Request, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response) {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const quien = await requireActiveEmployeeUser(req, admin);
@@ -647,8 +651,17 @@ async function reimprimir(req: Request, body: Record<string, unknown>, responder
   const { data: valida, error: eVal } = await admin.rpc("venta_valida", { p_estado: v.estado });
   if (eVal) return responder({ ok: false, error: "No se pudo saber si la venta es válida." }, 503);
   if (!valida) return responder({ ok: false, error: "Esa venta está anulada: no se reimprime." }, 409);
+  const { data: cobro, error: eCobro } = await admin.from("cobro_kiosco_cobros")
+    .select("estado, total, efectivo, respuestas").eq("externo_id", String(v.erp_invoice_id)).eq("estado", "finalizada").maybeSingle();
+  if (eCobro) return responder({ ok: false, error: "No se pudo leer el cobro de esa venta." }, 503);
+  const pago = cobro
+    ? { efectivo: Number(cobro.efectivo ?? 0), cambio: Math.round((Number(cobro.efectivo ?? 0) - Number(cobro.total ?? 0)) * 100) / 100 }
+    : { efectivo: 0, cambio: 0 };
+  const venta = { id: v.id, documento: v.tipo_documento, numero: v.correlativo, total: Number(v.total ?? 0) };
   if (String(v.recibido_mh ?? "").trim().length !== 40) {
-    return responder({ ok: false, error: "Esa venta todavía no tiene sello del Ministerio de Hacienda. Se puede reimprimir cuando lo tenga." }, 409);
+    const simple = ticketDeLaCaja(cobro?.respuestas?.finalizado);
+    if (!simple) return responder({ ok: false, error: "Esta venta no se cobró desde el portal. Se puede reimprimir cuando tenga sello del Ministerio de Hacienda." }, 409);
+    return responder({ ok: true, ticket: simple, pago, venta });
   }
 
   const { data: mapa, error: eMapa } = await admin.from("erp_sucursal_map")
@@ -667,9 +680,7 @@ async function reimprimir(req: Request, body: Record<string, unknown>, responder
   if (!t?.success) return responder({ ok: false, error: `La caja no dio el ticket: ${String(t?.msg ?? "sin motivo")}` }, 409);
   const ticket = ticketDeLaCaja(undefined, t);
   if (!ticket) return responder({ ok: false, error: "La caja no dijo a qué impresora mandarlo." }, 409);
-  return responder({
-    ok: true, ticket, venta: { id: v.id, documento: v.tipo_documento, numero: v.correlativo, total: Number(v.total ?? 0) },
-  });
+  return responder({ ok: true, ticket, pago, venta });
 }
 
 function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
@@ -711,6 +722,10 @@ async function mandarAHacienda(
   d: { externo: string; tipo: string; branch: number; clienteErp: string; deshabilitar: boolean },
 ): Promise<Record<string, unknown>> {
   if (d.deshabilitar) return { enviado: false, motivo: "La caja tiene el envío apagado." };
+  // Hora hábil (2026-12-10, `_shared/horaHabil.ts`): fuera de 7:00 a. m. a
+  // 6:00 p. m. no se manda; un CCF sale a las 7:00 con `reenviar-ccf-10min` y el
+  // ticket es el simple, sin código ni QR.
+  if (!enHoraHabil()) return { enviado: false, motivo: "Fuera de hora hábil: se manda a partir de las 7:00 a. m." };
   if (d.tipo !== "COF" && d.tipo !== "CCF") return { enviado: false, motivo: `Un ${d.tipo} no va al MH.` };
   const { data: pausa, error: ePausa } = await admin.from("dte_sucursales_en_pausa").select("motivo").eq("branch_id", d.branch).maybeSingle();
   if (ePausa) return { enviado: false, motivo: "No se pudo leer la pausa de la sucursal." };

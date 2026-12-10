@@ -7729,6 +7729,55 @@ export type Database = {
           },
         ]
       }
+      compra_nota_auto: {
+        Row: {
+          avisado_at: string | null
+          created_at: string
+          detalle: string | null
+          document_id: number
+          estado: string
+          procesada_por: string | null
+          renglones: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avisado_at?: string | null
+          created_at?: string
+          detalle?: string | null
+          document_id: number
+          estado?: string
+          procesada_por?: string | null
+          renglones?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          avisado_at?: string | null
+          created_at?: string
+          detalle?: string | null
+          document_id?: number
+          estado?: string
+          procesada_por?: string | null
+          renglones?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_nota_auto_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "compra_deuda_documentos"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "compra_nota_auto_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "purchase_dte_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compra_nota_credito_libro: {
         Row: {
           created_at: string
@@ -37476,6 +37525,24 @@ export type Database = {
         Args: { p_codigo: string; p_texto: string }
         Returns: string
       }
+      compra_nota_auto_cerrar: {
+        Args: {
+          p_detalle: string
+          p_doc: number
+          p_estado: string
+          p_quien?: string
+        }
+        Returns: Json
+      }
+      compra_nota_auto_estado: { Args: { p_doc: number }; Returns: Json }
+      compra_nota_auto_ligar: {
+        Args: { p_doc: number; p_renglones: Json }
+        Returns: Json
+      }
+      compra_nota_cruce: {
+        Args: { p_lineas: Json; p_nit: string }
+        Returns: Json
+      }
       compra_nota_papel_guardar: {
         Args: {
           p_id: number
@@ -37485,6 +37552,19 @@ export type Database = {
           p_tabla: string
         }
         Returns: number
+      }
+      compra_nota_resolver: {
+        Args: {
+          p_accion: string
+          p_doc: number
+          p_erroneo?: number
+          p_item: number
+        }
+        Returns: number
+      }
+      compra_notas_por_procesar: {
+        Args: Record<PropertyKey, never>
+        Returns: number[]
       }
       compra_pausa_estado: { Args: Record<PropertyKey, never>; Returns: Json }
       compra_pausar: {
@@ -39645,6 +39725,11 @@ export type Database = {
         Returns: Json
       }
       get_compra_erroneos: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_compra_notas_auto: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_compra_notas_sin_procesar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_compra_pedidos_vence: {
         Args: Record<PropertyKey, never>
         Returns: Json

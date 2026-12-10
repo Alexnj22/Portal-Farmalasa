@@ -402,6 +402,56 @@ export async function darSalidaErroneo(id) {
     return { resultado: msg ? null : data, error: msg };
 }
 
+/* ── Notas de crédito automáticas (2026-12-10) ──────────────────────────────
+ * Al entrar una nota de crédito, el portal liga sola lo que cuadra exacto y le
+ * da salida; lo demás queda aquí para que una persona diga de cuál producto
+ * sale, confirme la salida desde vencidos o lo marque faltante. */
+
+/** Las notas ya procesadas, con lo resuelto y lo pendiente. */
+export async function fetchNotasAutomaticas() {
+    const { data, error } = await supabase.rpc('get_compra_notas_auto');
+    return { notas: Array.isArray(data) ? data : [], error: error?.message ?? null };
+}
+
+/** Notas que todavía no pasaron por el proceso y tienen con qué cruzarse. */
+export async function fetchNotasSinProcesar() {
+    const { data, error } = await supabase.rpc('get_compra_notas_sin_procesar');
+    return { notas: Array.isArray(data) ? data : [], error: error?.message ?? null };
+}
+
+async function invocarNota(accion, id) {
+    const { data, error } = await supabase.functions.invoke('cargar-compra-erp', { body: { accion, id: Number(id) } });
+    let msg = null;
+    if (error) {
+        msg = error.message;
+        try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* sin cuerpo */ }
+    } else if (data?.error) msg = data.error;
+    return { resultado: msg ? null : data, error: msg };
+}
+
+/** Lo que haría con la nota, sin escribir nada. */
+export const simularNotaDeCredito = (id) => invocarNota('nota_simular', id);
+
+/** Procesa la nota: liga lo exacto, le da salida y avisa. */
+export async function procesarNotaDeCredito(id) {
+    const r = await invocarNota('nota_procesar', id);
+    anotar('COMPRA_NOTA_PROCESAR', id, { ok: !r.error, error: r.error, pendiente: r.resultado?.pendiente ?? null });
+    return r;
+}
+
+/**
+ * Resuelve un producto pendiente de una nota: `accion` es 'erroneo' (con el id
+ * del producto erróneo), 'vencidos' (sale de vencidos aunque no estaba marcado
+ * como erróneo) o 'faltante' (no hay nada que sacar). Devuelve el id del
+ * producto erróneo ligado, al que después se le da salida como siempre.
+ */
+export async function resolverProductoDeNota(documentId, item, accion, erroneoId = null) {
+    const { data, error } = await supabase.rpc('compra_nota_resolver', {
+        p_doc: Number(documentId), p_item: Number(item), p_accion: accion, p_erroneo: erroneoId ? Number(erroneoId) : null,
+    });
+    return { erroneoId: data ?? null, error: error ? (error.message === 'FORBIDDEN' ? 'No tienes permiso para resolver la nota.' : error.message) : null };
+}
+
 /**
  * «No era error»: el renglón marcado como error del proveedor era el producto
  * correcto. Sus unidades vuelven de Bodega de vencidos al estante y sale de la

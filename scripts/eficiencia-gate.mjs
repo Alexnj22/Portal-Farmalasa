@@ -150,6 +150,13 @@ const CRONS = [
           + 'base por minuto, que eran el pico de memoria de cada minuto en un servidor de 2 GB.',
   },
   {
+    job: 'notas-credito-automaticas', slug: 'cargar-compra-erp', cadencia: '5-59/10 13-23,0-3 * * *',
+    corridasDia: 90, sistema: 0,
+    motivo: 'Cargar compra (2026-12-10, pedido del usuario): una nota de crédito que entra se procesa sola. '
+          + 'Sin notas nuevas la corrida es un SELECT de la base y ningún viaje al sistema. Cuando hay una nota, '
+          + 'son las lecturas y descargos de «Dar salida» de cada producto que cuadra (una vez por nota, no por corrida).',
+  },
+  {
     job: 'avisar-traslados-sin-aprobar-2h', slug: null, cadencia: '3-59/10 13-23,0-3 * * *',
     corridasDia: 90, sistema: 0,
     motivo: 'Traslados (2026-12-10, decisión del usuario): lo que lleva 2 h sin aprobar con la sucursal '

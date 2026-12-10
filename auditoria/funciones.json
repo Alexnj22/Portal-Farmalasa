@@ -1554,6 +1554,38 @@
    "area": "compras",
    "por": "código"
   },
+  "compra_nota_auto_cerrar": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_nota_auto_estado": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_nota_auto_ligar": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_nota_cruce": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_nota_resolver": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_notas_por_procesar": {
+   "area": "compras",
+   "por": "código"
+  },
+  "get_compra_notas_auto": {
+   "area": "compras",
+   "por": "código"
+  },
+  "get_compra_notas_sin_procesar": {
+   "area": "compras",
+   "por": "código"
+  },
   "compra_erroneo_adjuntar_nota_papel": {
    "area": "compras",
    "por": "código"

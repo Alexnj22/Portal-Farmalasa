@@ -567,3 +567,37 @@ export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
         : null;
     return { lineas, cierre, precio };
 }
+
+/* ── Notas de crédito automáticas (2026-12-10) ─────────────────────────────── */
+
+/** «5058» de «DTE-05-M001P001-000000000005058». */
+export function numeroDeNota(numeroControl) {
+    const t = String(numeroControl ?? '');
+    return t.split('-').pop().replace(/^0+/, '') || t;
+}
+
+/** «1 unidad», «15 unidades». */
+export const unidadesTexto = (n) => `${Number(n)} ${Number(n) === 1 ? 'unidad' : 'unidades'}`;
+
+/** Qué le falta a un producto pendiente de una nota, en una frase. */
+export function pendienteDeNota(r) {
+    if (r?.erroneo_id && r.erroneo_estado === 'sin_verificar') return 'Falta comprobar si salió.';
+    if (r?.erroneo_id && r.erroneo_estado === 'con_nota') return r.erroneo_nota || 'Ligado a la nota: falta darle salida.';
+    if (r?.erroneo_id) return 'Ligado a la nota: falta pasarlo a vencidos.';
+    return r?.motivo || 'Para revisar.';
+}
+
+/** El rótulo del estado de una nota: «Parcial: 9 de 13 productos resueltos». */
+export function estadoDeNota(n) {
+    if (n?.estado === 'fallida') return 'No se pudo procesar';
+    if (n?.estado === 'procesando' || n?.estado === 'saliendo') return 'Saliendo…';
+    if (Number(n?.resueltos) === Number(n?.total)) return `Completa · ${n.total} de ${n.total}`;
+    return `Parcial: ${Number(n?.resueltos) || 0} de ${Number(n?.total) || 0} productos resueltos`;
+}
+
+/** Los productos erróneos sugeridos para un renglón pendiente. */
+export const sugeridosDeNota = (r) => {
+    const ids = (r?.sugeridos ?? []).map(Number);
+    return (r?.candidatos ?? []).filter((c) => ids.includes(Number(c.id)));
+};
+

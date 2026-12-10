@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.13 — Cargar compra: la nota de crédito se procesa sola
+
+Pedido del usuario: «al reconocer la nota él solo debe hacer el proceso, y notificar».
+
+- **Cuando entra una nota de crédito** de un proveedor con productos por error pendientes, el cron `notas-credito-automaticas` (cada 10 min, 7:05 a. m.–9:55 p. m.) la procesa: cruza sus renglones contra lo que vino por error (`compra_nota_cruce`), liga lo que cuadra exacto (código, lote y cantidad × presentación; si varios tienen el lote pero sólo uno cuadra en cantidad, también) y le da salida por el mismo «Dar salida» de siempre. La nota entra al libro una vez; la salida va por producto.
+- **Lo que no cuadra exacto queda para una persona** en «Productos erróneos», con la nota marcada «Parcial: N de M productos resueltos»: lote cruzado → se sugiere el producto; sin erróneo pero en vencidos → «Dar salida desde vencidos»; sólo como existencia buena en Bodega → aviso (reclamar o refacturado); en ningún lado → «Faltante: no hay nada que sacar».
+- **Aviso** a quien tiene compras o cargar compra: «Nota de crédito 5058 de COFARSAL: se dio salida a N productos. M quedan para revisar: …». Todo queda en audit_logs (`COMPRA_NOTA_AUTOMATICA`, `COMPRA_NOTA_RESOLVER`).
+- **Una nota nunca se aplica dos veces**: la fila de `compra_nota_auto` se toma antes de hacer nada. Si una salida no se puede comprobar, queda `sin_verificar` como hoy.
+- **Las notas anteriores no se procesan solas**: la 5058 aparece «sin procesar» con «Ver qué haría» y «Procesar». Corrida en seco de la 5058: 10 de 13 salen solas, los 2 Sterimar se sugieren y la Dextrosa sale desde vencidos a confirmar.
+- `cargar-compra-erp` pasa a `--no-verify-jwt`: ahora también la llama un cron (secreto del circuito «sync», sólo para `notas_auto`); todo lo demás sigue exigiendo una sesión válida.
+- Migraciones `20261210223733`, `20261210223904`, `20261210224057`, `20261210224353`. Pruebas: `tests/unit/notaDeCreditoAutomatica.test.js` y el flujo completo de la base sobre la 5058 en una transacción deshecha.
+- Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js`
+- Novedades: no — `gate:novedades --valorar` dio 0 de 4; lo ve Bodega y compras en la pestaña que ya usan, y el aviso explica la nota.
+
 ## v2.1650.12 — Consultas de existencia: «15 unidades», no «15 unidad»
 
 - **El plural de una presentación**: `unidades_en_presentaciones` sólo pluralizaba lo que termina en vocal, así que salía «Contó 15 unidad», «3 par», y «caja x 30» nunca se pluralizaba. Ahora `plural_de_presentacion` pluraliza la primera palabra del tipo: «15 unidades», «3 pares», «2 cajas x 30», «4 frascos x 120 ml». Quedan igual «blister», «spray», lo que ya termina en «s» («gotas») y los tipos que empiezan con «media» o un número. Migración `20261210221820`. Lo usan Consultas de existencia, Revisión de factor y la app.

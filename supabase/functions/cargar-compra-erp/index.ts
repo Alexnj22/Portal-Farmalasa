@@ -19,7 +19,7 @@
 // el documento no dice.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
+import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { BASE, login, pedir } from "../_shared/erp-dte.ts";
 import { descartarUnaLinea } from "../_shared/erp-descarte.ts";
 import { corregirVenceSinLote, validarVenceEscrito } from "../_shared/erp-corregir-vence.ts";
@@ -2723,19 +2723,188 @@ async function selloDelPdfGuardado(admin: any, d: { id: number; pdf_path: string
   return sello;
 }
 
+// ── Nota de crédito automática (2026-12-10) ─────────────────────────────────
+//
+// «Al reconocer la nota él solo debe hacer el proceso, y notificar» (usuario).
+// Cuando entra una nota de crédito de un proveedor que tiene algo por error
+// pendiente, se cruzan sus renglones (`compra_nota_cruce`, en la base), se liga
+// lo exacto (`compra_nota_auto_ligar`) y se le da salida por el MISMO camino de
+// «Dar salida» (`darSalidaErroneo`): la nota entra al libro una vez —el primer
+// producto la registra, los demás la encuentran «registrada»— y cada producto
+// sale de vencidos con su comprobación. Lo que no cuadra exacto queda para que
+// una persona lo resuelva (`compra_nota_resolver`). Al cerrar, aviso a quien
+// carga compras y la corrida queda en audit_logs (`compra_nota_auto_cerrar`).
+//
+// Una Edge Function vive 150 s y cada salida son varias lecturas del sistema:
+// la corrida se corta a los ~100 s y la deja en «saliendo»; la siguiente del
+// cron sigue donde quedó (tomándola con su candado de estado).
+
+const PLAZO_NOTA_MS = 100_000;
+
+/** Los renglones de la nota, como los dice el documento. */
+async function lineasDeNota(admin: any, n: any) {
+  const path = pathDeStorage(n.json_path);
+  if (!path) throw new Error("La nota no tiene su archivo.");
+  const { data: blob, error } = await admin.storage.from("purchase-dte").download(path);
+  if (error || !blob) throw new Error(`No se pudo leer la nota: ${error?.message}`);
+  const dte = desenvolver(JSON.parse(await blob.text()));
+  return (dte?.cuerpoDocumento ?? []).map((it: any) => {
+    const texto = String(it?.descripcion ?? "");
+    const lote = (texto.match(/Lote:\s*(\S+)/)?.[1] ?? "").replace(/\.$/, "");
+    const nombre = texto.split(/\\r|\r|\n/)[0];
+    return {
+      item: Number(it?.numItem), codigo: String(it?.codigo ?? "").trim(), lote,
+      cant: Number(it?.cantidad), descripcion: nombre.includes("|") ? nombre.split("|").slice(1).join("|").trim() : nombre.trim(),
+    };
+  });
+}
+
+async function leerNota(admin: any, notaId: number) {
+  const { data: n, error } = await admin.from("purchase_dte_documents")
+    .select("id, tipo_dte, emisor_nit, emisor_nombre, numero_control, json_path, invalidado").eq("id", notaId).maybeSingle();
+  if (error) throw error;
+  if (!n || n.tipo_dte !== "05") return { error: "Eso no es una nota de crédito." };
+  if (n.invalidado) return { error: "Esa nota de crédito está anulada." };
+  return { n };
+}
+
+/** Lo que haría con la nota, sin escribir nada. */
+async function simularNota(admin: any, notaId: number) {
+  const r = await leerNota(admin, notaId);
+  if ("error" in r) return r;
+  const { data, error } = await admin.rpc("compra_nota_cruce", { p_nit: r.n.emisor_nit, p_lineas: await lineasDeNota(admin, r.n) });
+  if (error) throw error;
+  return { simulacro: true, nota: r.n.numero_control, renglones: data };
+}
+
+/** Las salidas pendientes de una nota tomada, hasta que se acabe el plazo. */
+async function salidasDeNota(admin: any, notaId: number, quien: string | null, inicio: number) {
+  const { data: a, error } = await admin.from("compra_nota_auto").select("renglones, detalle").eq("document_id", notaId).maybeSingle();
+  if (error) throw error;
+  const ids = (a?.renglones ?? []).filter((r: any) => r.como === "auto" && r.erroneo_id).map((r: any) => Number(r.erroneo_id));
+  const { data: es, error: eE } = ids.length
+    ? await admin.from("compra_renglon_erroneo").select("id, estado, en_vencidos_at").in("id", ids)
+    : { data: [], error: null };
+  if (eE) throw eE;
+  const notas: string[] = [];
+  let incierto = false;
+  for (const e of (es ?? []).sort((x: any, y: any) => x.id - y.id)) {
+    if (e.estado !== "con_nota" || !e.en_vencidos_at) continue; // ya salió, o todavía no está en vencidos
+    if (Date.now() - inicio > PLAZO_NOTA_MS) return { pendiente: true, notas, incierto };
+    try {
+      const r: any = await darSalidaErroneo(admin, e.id, quien as any);
+      if (r?.error) {
+        notas.push(r.error);
+        if (/No se sabe/.test(r.error)) incierto = true;
+        // Si la nota no entró al libro, ningún otro producto puede salir.
+        if (/libro|registrar/i.test(r.error)) break;
+      }
+    } catch (err) {
+      notas.push(`Se cortó al dar salida: ${(err as Error)?.message ?? err}`);
+      incierto = true;
+      break;
+    }
+  }
+  return { pendiente: false, notas, incierto };
+}
+
+async function cerrarNota(admin: any, notaId: number, quien: string | null, s: { notas: string[]; incierto: boolean }) {
+  const estado = s.incierto ? "sin_verificar" : "procesada";
+  const detalle = s.notas.length ? [...new Set(s.notas)].join(" · ").slice(0, 900) : null;
+  const { data, error } = await admin.rpc("compra_nota_auto_cerrar", { p_doc: notaId, p_estado: estado, p_detalle: detalle, p_quien: quien });
+  if (error) throw error;
+  return data;
+}
+
+/** Procesa una nota de punta a punta (o hasta el plazo). */
+async function procesarNota(admin: any, notaId: number, quien: string | null, inicio = Date.now()) {
+  const r = await leerNota(admin, notaId);
+  if ("error" in r) return r;
+  // El candado: una nota se toma una vez. Una que falló antes de ligar nada
+  // se puede volver a tomar.
+  const { error: eI } = await admin.from("compra_nota_auto")
+    .insert({ document_id: notaId, estado: "procesando", procesada_por: quien });
+  if (eI) {
+    if (eI.code !== "23505") throw eI;
+    const { data: otra, error: eU } = await admin.from("compra_nota_auto")
+      .update({ estado: "procesando", detalle: null, renglones: [], updated_at: new Date().toISOString() })
+      .eq("document_id", notaId).eq("estado", "fallida").select("document_id");
+    if (eU) throw eU;
+    if (!otra?.length) return { ya: true, error: "Esa nota ya se procesó." };
+  }
+  let ligada = false;
+  try {
+    const { data: cruce, error: eC } = await admin.rpc("compra_nota_cruce", { p_nit: r.n.emisor_nit, p_lineas: await lineasDeNota(admin, r.n) });
+    if (eC) throw eC;
+    const { error: eL } = await admin.rpc("compra_nota_auto_ligar", { p_doc: notaId, p_renglones: cruce });
+    if (eL) throw eL;
+    ligada = true;
+  } catch (err) {
+    const msg = `No se pudo procesar: ${(err as Error)?.message ?? err}`;
+    const { error } = await admin.from("compra_nota_auto").update({ estado: "fallida", detalle: msg, updated_at: new Date().toISOString() }).eq("document_id", notaId);
+    if (error) console.error("[cargar-compra-erp] marcar la nota fallida", notaId, error.message);
+    return { error: msg };
+  }
+  if (!ligada) return { error: "No se pudo procesar la nota." };
+  const s = await salidasDeNota(admin, notaId, quien, inicio);
+  if (s.pendiente) {
+    const { error } = await admin.from("compra_nota_auto").update({ estado: "saliendo", updated_at: new Date().toISOString() }).eq("document_id", notaId);
+    if (error) throw error;
+    return { ok: true, pendiente: true };
+  }
+  return { ok: true, nota: await cerrarNota(admin, notaId, quien, s) };
+}
+
+/** La corrida del cron: sigue lo que quedó saliendo y toma las notas nuevas. */
+async function notasAutomaticas(admin: any) {
+  const inicio = Date.now();
+  const hechas: unknown[] = [];
+  const { data: siguen, error: eS } = await admin.from("compra_nota_auto")
+    .update({ estado: "procesando", updated_at: new Date().toISOString() })
+    .eq("estado", "saliendo").lt("updated_at", new Date(Date.now() - 60_000).toISOString()).select("document_id, procesada_por");
+  if (eS) throw eS;
+  for (const a of siguen ?? []) {
+    const s = await salidasDeNota(admin, a.document_id, a.procesada_por ?? null, inicio);
+    if (s.pendiente) {
+      const { error } = await admin.from("compra_nota_auto").update({ estado: "saliendo", updated_at: new Date().toISOString() }).eq("document_id", a.document_id);
+      if (error) throw error;
+      return { hechas, pendiente: true };
+    }
+    hechas.push({ id: a.document_id, nota: await cerrarNota(admin, a.document_id, a.procesada_por ?? null, s) });
+  }
+  const { data: nuevas, error: eN } = await admin.rpc("compra_notas_por_procesar");
+  if (eN) throw eN;
+  for (const id of (nuevas ?? []) as number[]) {
+    if (Date.now() - inicio > PLAZO_NOTA_MS) return { hechas, pendiente: true };
+    hechas.push({ id, r: await procesarNota(admin, Number(id), null, inicio) });
+  }
+  return { hechas };
+}
+
 Deno.serve(async (req: Request) => {
   const cors = { ...getCorsHeaders(req), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
   const responder = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: cors });
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // El cron de las notas de crédito (circuito «sync»): sin sesión de nadie.
+  if (requireInvokeSecret(req, "sync")) {
+    const c = await req.clone().json().catch(() => ({}));
+    if (c?.accion !== "notas_auto") return responder({ error: "Acción no permitida." }, 403);
+    const p = await pausa(admin);
+    if (p) return responder({ ok: true, pausada: true });
+    try { return responder(await notasAutomaticas(admin)); } catch (e: any) {
+      console.error("[cargar-compra-erp] notas automáticas:", e?.message ?? e);
+      return responder({ error: e?.message ?? String(e) }, 500);
+    }
+  }
   const quien = await requireActiveEmployeeUser(req, admin);
   if (!quien) return responder({ error: "Sesión no válida." }, 401);
   // La sala recibe lo que Bodega le repartió: su permiso es el de Traslados,
   // no el de cargar compras, así que va antes de ese freno.
   const cuerpo = await req.clone().json().catch(() => ({}));
   const escribe = cuerpo?.enviar === true || cuerpo?.accion === "reparto_recibir" || cuerpo?.accion === "reparto_reintentar"
-    || cuerpo?.accion === "erroneo_salida" || cuerpo?.accion === "erroneo_deshacer" || cuerpo?.accion === "faltante_salida" || cuerpo?.accion === "por_llegar_recibir" || cuerpo?.accion === "estante_a_vencidos" || cuerpo?.accion === "vencidos_a_estante" || (cuerpo?.accion === "producto_nuevo" && cuerpo?.crear === true);
+    || cuerpo?.accion === "erroneo_salida" || cuerpo?.accion === "nota_procesar" || cuerpo?.accion === "erroneo_deshacer" || cuerpo?.accion === "faltante_salida" || cuerpo?.accion === "por_llegar_recibir" || cuerpo?.accion === "estante_a_vencidos" || cuerpo?.accion === "vencidos_a_estante" || (cuerpo?.accion === "producto_nuevo" && cuerpo?.crear === true);
   if (escribe) {
     const p = await pausa(admin);
     if (p) return responder({ error: p, pausada: true }, 409);
@@ -2777,6 +2946,8 @@ Deno.serve(async (req: Request) => {
       return responder({ error: "La carga a Bodega todavía no está encendida." }, 409);
     }
     if (body?.accion === "erroneo_salida") return responder(await darSalidaErroneo(admin, Number(body?.id), quien.id));
+    if (body?.accion === "nota_simular") return responder(await simularNota(admin, Number(body?.id)));
+    if (body?.accion === "nota_procesar") return responder(await procesarNota(admin, Number(body?.id), quien.id));
     if (body?.accion === "erroneo_deshacer") {
       const r = await deshacerErroneo(admin, Number(body?.id), quien.id);
       return responder(r, "error" in r ? 409 : 200);

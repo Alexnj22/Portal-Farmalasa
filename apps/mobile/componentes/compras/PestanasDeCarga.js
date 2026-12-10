@@ -9,13 +9,14 @@ import {
   adjuntarNotaAFaltante, adjuntarNotaDeCredito, adjuntarNotaEnPapel, adjuntarNotaEnPapelAFaltante, comprobarSalidaErroneo,
   comprobarSalidaFaltante, darSalidaErroneo, darSalidaFaltante, deshacerErroneo, erroneoYaEnVencidos, fetchErroneos,
   fetchPorLlegar, fetchRegistroDeCompras, marcarPorLlegar, recibirPorLlegar,
+  fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito, resolverProductoDeNota,
 } from '@nucleo/data/cargarCompra';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido, numeroDeNota, unidadesTexto, pendienteDeNota, estadoDeNota, sugeridosDeNota } from '@nucleo/utils/cargaDeCompra';
 import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -121,6 +122,117 @@ function ElegirNota({ f, elegida, onElegir, onAdjuntar, onPapel, ocupado }) {
 }
 
 /* ─── Productos erróneos ─────────────────────────────────────────────────── */
+/* ─── Notas de crédito automáticas (2026-12-10) ─────────────────────────────
+ * Las del portal (`NotasDeCredito` en CargarCompraPestanas.jsx): lo que cuadró
+ * exacto ya salió solo; aquí queda lo que una persona decide. */
+function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
+  const [notas, setNotas] = useState(null);
+  const [sinProcesar, setSinProcesar] = useState([]);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(null);
+  const cargar = useCallback(async () => {
+    const [a, b] = await Promise.all([fetchNotasAutomaticas(), fetchNotasSinProcesar()]);
+    if (a.error || b.error) setError(a.error || b.error);
+    setNotas(a.notas); setSinProcesar(b.notas);
+  }, []);
+  useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+
+  const verQueHaria = async (n) => {
+    setOcupado(`sim-${n.id}`); setError('');
+    const { resultado, error: e } = await simularNotaDeCredito(n.id);
+    setOcupado(null);
+    if (e) { setError(e); return; }
+    const filas = (resultado?.renglones ?? []).map((r) => `${r.como === 'auto' ? '✓' : '•'} ${r.descripcion} · lote ${r.lote || '—'}${r.como === 'auto' ? '' : ` · ${r.motivo ?? 'para revisar'}`}`);
+    const solos = (resultado?.renglones ?? []).filter((r) => r.como === 'auto').length;
+    Alert.alert(`Nota ${numeroDeNota(n.numero_control)} · qué haría`, `Salen solos ${solos} de ${filas.length}.\n\n${filas.join('\n')}`);
+  };
+  const procesar = (n) => Alert.alert('Procesar la nota', `Se registra la nota ${numeroDeNota(n.numero_control)} de ${n.proveedor} en el libro de compras y sale de vencidos lo que cuadra exacto. Lo demás queda aquí para revisar. No se puede deshacer.`, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Procesar', onPress: async () => {
+      setOcupado(`pro-${n.id}`); setError(''); trabajando('Procesando la nota…');
+      const { resultado, error: e } = await procesarNotaDeCredito(n.id);
+      setOcupado(null); cerrarProgreso();
+      if (e) setError(e);
+      else if (resultado?.pendiente) setError('La nota sigue saliendo: en unos minutos termina sola.');
+      else listo('Nota procesada', numeroDeNota(n.numero_control));
+      cargar(); onCambio?.();
+    } },
+  ]);
+  const resolver = (n, r, accion, erroneoId, texto) => Alert.alert(accion === 'faltante' ? 'No hay nada que sacar' : 'Dar salida', texto, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: accion === 'faltante' ? 'Marcar faltante' : 'Dar salida', onPress: async () => {
+      setOcupado(`${n.document_id}-${r.item}`); setError(''); trabajando(accion === 'faltante' ? 'Guardando…' : 'Dando salida…');
+      const { erroneoId: id, error: e } = await resolverProductoDeNota(n.document_id, r.item, accion, erroneoId);
+      if (!e) {
+        useStaffStore.getState().appendAuditLog('COMPRA_NOTA_RESOLVER', String(n.document_id), {
+          nota: n.numero_control, item: r.item, accion, erroneo_id: id, producto: r.descripcion, desde: 'app',
+        });
+        if (id) { const { error: eS } = await darSalidaErroneo(id); if (eS) setError(eS); }
+      } else setError(e);
+      setOcupado(null); cerrarProgreso();
+      cargar(); onCambio?.();
+    } },
+  ]);
+
+  if (!notas || (!notas.length && !sinProcesar.length)) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      {sinProcesar.map((n) => (
+        <Tarjeta key={`sp-${n.id}`}>
+          <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{`Nota de crédito ${numeroDeNota(n.numero_control)} · ${n.proveedor}`}</Text>
+          <Linea>{`${fechaNumerica(n.fecha_emision)} · ${formatMoney(n.monto_total)} · sin procesar`}</Linea>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+            <Accion texto="Ver qué haría" color={colorSistema.texto2} ocupado={ocupado === `sim-${n.id}`} onPress={() => verQueHaria(n)} />
+            {puedeEditar ? <Accion texto="Procesar" ocupado={ocupado === `pro-${n.id}`} deshabilitado={pausada || !!ocupado} onPress={() => procesar(n)} /> : null}
+          </View>
+        </Tarjeta>
+      ))}
+      {notas.map((n) => {
+        const completa = Number(n.resueltos) === Number(n.total);
+        const pendientes = (n.renglones ?? []).filter((r) => !r.resuelto);
+        const enCurso = ['procesando', 'saliendo'].includes(n.estado);
+        return (
+          <Tarjeta key={n.document_id}>
+            <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{`Nota de crédito ${numeroDeNota(n.numero_control)} · ${n.proveedor}`}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              <Pildora texto={estadoDeNota(n)} color={completa ? colorDe('verde') : ['fallida', 'sin_verificar'].includes(n.estado) ? colorDe('rojo') : colorDe('ambar')} />
+            </View>
+            <Linea>{`${fechaNumerica(n.fecha_emision)} · ${formatMoney(n.monto_total)}`}</Linea>
+            {n.detalle ? <Linea color={MARCA.ambar} fuerte>{n.detalle}</Linea> : null}
+            {puedeEditar && n.estado === 'fallida'
+              ? <Accion texto="Procesar otra vez" deshabilitado={pausada || !!ocupado} onPress={() => procesar({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor })} /> : null}
+            {n.estado !== 'fallida' ? pendientes.map((r) => {
+              const libre = !r.erroneo_id && !enCurso;
+              const clave = `${n.document_id}-${r.item}`;
+              return (
+                <View key={r.item} style={{ gap: 2, paddingTop: 6 }}>
+                  <Linea color={colorSistema.texto} fuerte>{r.descripcion}</Linea>
+                  <Linea>{`Lote ${r.lote || '—'} · ${Number(r.cant)} según la nota · ${pendienteDeNota(r)}`}</Linea>
+                  {puedeEditar && libre ? (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+                      {sugeridosDeNota(r).map((c) => (
+                        <Accion key={c.id} texto={`Es el lote ${c.lote || '—'} · ${unidadesTexto(c.unidades)}`} ocupado={ocupado === clave} deshabilitado={pausada || !!ocupado}
+                          onPress={() => resolver(n, r, 'erroneo', c.id, `Sale ${unidadesTexto(c.unidades)} de «${String(c.descripcion ?? '').split('|').pop()}» (lote ${c.lote || '—'}) de Bodega de vencidos, con esta nota. No se puede deshacer.`)} />
+                      ))}
+                      {r.como === 'vencidos' ? (
+                        <Accion texto="Dar salida desde vencidos" ocupado={ocupado === clave} deshabilitado={pausada || !!ocupado}
+                          onPress={() => resolver(n, r, 'vencidos', null, `Sale ${unidadesTexto(r.unidades)} de «${r.descripcion}» (lote ${r.lote}) de Bodega de vencidos, con esta nota. No se puede deshacer.`)} />
+                      ) : null}
+                      <Accion texto="Faltante: no hay nada que sacar" color={colorSistema.texto2} deshabilitado={!!ocupado}
+                        onPress={() => resolver(n, r, 'faltante', null, `«${r.descripcion}» no llegó o ya no está: queda resuelto sin sacar nada de Bodega.`)} />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            }) : null}
+          </Tarjeta>
+        );
+      })}
+    </View>
+  );
+}
+
 export function PestanaErroneos({ puedeEditar, pausada }) {
   const [filas, setFilas] = useState(null);
   const [error, setError] = useState('');
@@ -180,6 +292,7 @@ export function PestanaErroneos({ puedeEditar, pausada }) {
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       <View style={{ marginHorizontal: 16 }}><Aviso texto="Lo que un proveedor mandó por error. Entra con su compra, pasa a Bodega de vencidos y espera la nota de crédito. Si no está en el catálogo, en Bodega sale como «PRODUCTO ERRONEO DE PROVEEDOR». Aquí ves qué era." /></View>
       {pausada && puedeEditar ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="Con las compras en pausa no se da salida ni se devuelve al estante." /></View> : null}
+      <NotasDeCredito puedeEditar={puedeEditar} pausada={pausada} onCambio={cargar} />
       {!filas.length ? <Vacio titulo="No hay productos erróneos." tono="bien" /> : filas.map((f) => {
         const [estRot, estTono] = ESTADO_ERRONEO[f.estado] ?? ESTADO_ERRONEO.por_mover;
         const ocupado = guardando === f.id;

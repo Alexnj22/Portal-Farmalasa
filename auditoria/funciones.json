@@ -1574,6 +1574,10 @@
    "area": "compras",
    "por": "código"
   },
+  "compra_nota_resolver_como": {
+   "area": "compras",
+   "por": "código"
+  },
   "compra_nota_resolver": {
    "area": "compras",
    "por": "código"

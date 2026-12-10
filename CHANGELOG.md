@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.15 — Cargar compra: procesar la nota con su revisión completa
+
+Pedido del usuario: «al procesar quiero que salga así como en cargar, que vea los productos, que todo está bien, etc. y que al procesar es porque todo se va, así que ahí mismo se debe definir y solventar».
+
+- **«Procesar» abre la revisión de la nota**, con la forma de la carga de una compra. Cada producto muestra lo que dice la nota (código, lote, cantidad, monto), sus unidades y el producto de vencidos con el que se cruza (factura, lote, unidades). Cada uno lleva su estado: «Cuadra» o «Elige».
+- **Lo que no cuadra se define en su renglón**: el producto sugerido (lote cruzado o varios candidatos), «Desde vencidos» o «Faltante: no hay nada que sacar». Al pie: N de M productos listos, unidades que salen de Bodega de vencidos, y el total de la nota contra la suma de los productos.
+- **«Procesar nota» sólo con todo definido.** Registra la nota y saca todo con el mismo candado y la misma comprobación de siempre. Si algo no se puede comprobar, se ve en su renglón. Al terminar ofrece «Cargar factura» si hay una que la repone.
+- Si el proceso automático deja una nota con productos por definir, «Revisar y terminar» abre esta misma revisión. Ya no están «Ver qué haría» ni los botones sueltos por producto.
+- Base: el cruce trae el monto del renglón y la factura de cada candidato; `compra_nota_resolver_como` resuelve con quién lo decidió, para la función con la nota ya tomada (migración `20261210230627`). `cargar-compra-erp` acepta `decisiones` en `nota_procesar` y también termina una nota `procesada`. Lógica común en `revisionDeNota` (`src/utils/cargaDeCompra.js`), con sus pruebas.
+- Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js` (la revisión como hoja, un producto por ficha)
+- Novedades: no — va con la nota de crédito automática (v2.1650.13), en la misma pestaña y para las mismas personas.
+
 ## v2.1650.14 — Cargar compra: la factura que repone la nota se carga desde la nota
 
 Pedido del usuario: «que salga ahí para cargar de un solo».

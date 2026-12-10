@@ -37563,6 +37563,16 @@ export type Database = {
         }
         Returns: number
       }
+      compra_nota_resolver_como: {
+        Args: {
+          p_accion: string
+          p_actor: string
+          p_doc: number
+          p_erroneo: number
+          p_item: number
+        }
+        Returns: number
+      }
       compra_notas_por_procesar: {
         Args: Record<PropertyKey, never>
         Returns: number[]

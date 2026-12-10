@@ -22,7 +22,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import TablePagination, { PAGE_SIZE_OPTIONS } from '../../components/common/TablePagination';
-import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, traerCompraDeHacienda, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante, fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito, resolverProductoDeNota } from '@nucleo/data/cargarCompra';
+import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, traerCompraDeHacienda, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante, fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito } from '@nucleo/data/cargarCompra';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -30,7 +30,7 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { ORIGEN } from './cargarCompraComun';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, sugeridosDeNota } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON } from '@nucleo/utils/cargaDeCompra';
 import { Llegaron, BuscadorProducto, VencesDeLoRecibido } from './CargarCompraPiezas';
 
 const ESTADO_POR_LLEGAR = {
@@ -487,14 +487,109 @@ function ReposicionDeNota({ rep, puedeEditar, onAbrirFactura }) {
     );
 }
 
+const TONO_DE_RENGLON = { cuadra: 'success', definido: 'brand', salio: 'success', faltante: 'neutral', espera: 'warning', elige: 'warning' };
+
+/**
+ * La revisión de una nota de crédito, con la forma de la carga de una compra
+ * (2026-12-10, usuario: «al procesar quiero que salga así como en cargar, que
+ * vea los productos … y que ahí mismo se debe definir y solventar»). Cada
+ * producto con lo que dice la nota y con qué se cruza; lo que no cuadra se
+ * define en su renglón. «Procesar nota» sólo con todo definido.
+ */
+function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactura }) {
+    const { nota, renglones, puedeTerminar } = abierta;
+    const [decisiones, setDecisiones] = useState({});
+    const [enviando, setEnviando] = useState(false);
+    const [error, setError] = useState('');
+    const [hecho, setHecho] = useState(null);      // el estado de la nota que devolvió el proceso
+    const [enviada, setEnviada] = useState(false);
+    const v = useMemo(() => revisionDeNota(hecho?.renglones ?? renglones, hecho ? {} : decisiones),
+        [hecho, renglones, decisiones]);
+    const elegir = (item, clave) => setDecisiones((d) => ({ ...d, [item]: clave }));
+    const procesar = async () => {
+        setEnviando(true); setError('');
+        const { resultado, error: e } = await procesarNotaDeCredito(nota.id, v.decisiones);
+        setEnviando(false);
+        if (e) { setError(e); return; }
+        setEnviada(true);
+        if (resultado?.pendiente) setError('Se está dando salida a los productos: en unos minutos termina sola.');
+        if (resultado?.nota) setHecho(resultado.nota);
+        onHecho?.();
+    };
+    const monto = Number(nota.monto_total) || 0;
+    const cuadraMonto = Math.abs(monto - v.suma) < 0.01;
+    return (
+        <LiquidModal open onClose={() => !enviando && onCerrar()} maxWidth="max-w-4xl" ariaLabel="Revisión de la nota de crédito">
+            <LiquidModal.Header icono={FileText} tono="brand" onClose={() => !enviando && onCerrar()}
+                titulo={`Nota de crédito ${numeroCorto(nota.numero_control)} · ${nota.proveedor ?? ''}`}
+                subtitulo={hecho ? 'Procesada' : `${fechaNumerica(nota.fecha_emision)} · ${formatMoney(monto)}`} />
+            <LiquidModal.Body>
+                <div className="space-y-2">
+                    {error && <Notice variant={hecho ? 'warning' : 'danger'} icon={AlertTriangle}>{error}</Notice>}
+                    {hecho?.detalle && <Notice variant="warning" icon={AlertTriangle}>{hecho.detalle}</Notice>}
+                    {v.filas.map(({ r, opciones, elegida, unidades, estado, cruce }) => (
+                        <div key={r.item} data-surface="card" className="px-3 py-2.5">
+                            <div className="flex items-start gap-3 flex-wrap">
+                                <div className="flex-1 min-w-[14rem]">
+                                    <p className="text-label font-black text-content">{r.descripcion}</p>
+                                    <p className="text-micro text-content-3">
+                                        {r.codigo ? `${r.codigo} · ` : ''}Lote {r.lote || '—'} · {Number(r.cant)} según la nota · {unidadesTxt(unidades)}
+                                        {r.monto != null ? ` · ${formatMoney(r.monto)}` : ''}
+                                    </p>
+                                    {cruce && <p className="text-micro text-content mt-0.5">Vencidos: {cruce}</p>}
+                                    {estado === 'elige' && r.motivo && <p className="text-micro text-warning-text font-bold mt-0.5">{r.motivo}</p>}
+                                    {estado === 'espera' && <p className="text-micro text-warning-text font-bold mt-0.5">{pendienteDe(r)}</p>}
+                                </div>
+                                <Badge size="sm" variant={TONO_DE_RENGLON[estado]}>{ESTADO_DE_RENGLON[estado]}</Badge>
+                            </div>
+                            {opciones.length > 0 && !hecho && (
+                                <div className="mt-2 flex items-start gap-2 flex-wrap">
+                                    {opciones.map((o) => (
+                                        <Button key={o.clave} size="xs" disabled={!puedeEditar || enviando}
+                                            variant={elegida?.clave === o.clave ? 'primary' : 'secondary'}
+                                            title={o.detalle || undefined}
+                                            onClick={() => elegir(r.item, o.clave)}>
+                                            {o.texto}{o.detalle ? ` · ${o.detalle}` : ''}
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </LiquidModal.Body>
+            <LiquidModal.Footer>
+                <div className="flex items-center gap-3 flex-wrap w-full">
+                    <div className="flex-1 min-w-[16rem] text-micro text-content-2">
+                        <p><b className="text-content">{v.listos} de {v.total}</b> productos listos · salen <b className="text-content">{unidadesTxt(v.unidadesQueSalen)}</b> de Bodega de vencidos</p>
+                        <p className={cuadraMonto ? '' : 'text-warning-text font-bold'}>
+                            Total de la nota {formatMoney(monto)} · suma de los productos {formatMoney(v.suma)}{cuadraMonto ? '' : ' (no cuadra)'}
+                        </p>
+                    </div>
+                    {hecho ? (<>
+                        {nota.reposicion && puedeEditar && onAbrirFactura && (
+                            <Button icon={PackagePlus} onClick={() => { onCerrar(); onAbrirFactura(Number(nota.reposicion.id)); }}>
+                                Cargar factura {numeroCorto(nota.reposicion.numero_control)}
+                            </Button>
+                        )}
+                        <Button variant="secondary" onClick={onCerrar}>Cerrar</Button>
+                    </>) : puedeEditar && puedeTerminar && (
+                        <Button loading={enviando} disabled={!v.puedeProcesar || enviando || enviada} onClick={procesar}>
+                            Procesar nota
+                        </Button>
+                    )}
+                </div>
+            </LiquidModal.Footer>
+        </LiquidModal>
+    );
+}
+
 function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
     const [notas, setNotas] = useState(null);
     const [sinProcesar, setSinProcesar] = useState([]);
     const [error, setError] = useState('');
-    const [ocupado, setOcupado] = useState(null);
-    const [simulada, setSimulada] = useState(null);     // { nota, renglones }
-    const [confirma, setConfirma] = useState(null);     // { nota, r, accion, erroneoId, texto }
-    const [procesar, setProcesar] = useState(null);
+    const [abriendo, setAbriendo] = useState(null);
+    const [revision, setRevision] = useState(null);   // { nota, renglones, puedeTerminar }
 
     const cargar = useCallback(async () => {
         const [a, b] = await Promise.all([fetchNotasAutomaticas(), fetchNotasSinProcesar()]);
@@ -505,75 +600,30 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos
     useEffect(() => { cargar(); }, [cargar]);
 
-    const verQueHaria = async (n) => {
-        setOcupado(`sim-${n.id}`); setError('');
-        const { resultado, error: e } = await simularNotaDeCredito(n.id);
-        setOcupado(null);
+    // Una nota sin procesar (o que falló) se revisa con el cruce de ahora.
+    const revisarNueva = async (nota) => {
+        setAbriendo(nota.id); setError('');
+        const { resultado, error: e } = await simularNotaDeCredito(nota.id);
+        setAbriendo(null);
         if (e) { setError(e); return; }
-        setSimulada({ nota: n, renglones: resultado?.renglones ?? [] });
+        setRevision({ nota, renglones: resultado?.renglones ?? [], puedeTerminar: true });
     };
-    const procesarYa = async (n) => {
-        setOcupado(`pro-${n.id}`); setError('');
-        const { resultado, error: e } = await procesarNotaDeCredito(n.id);
-        setOcupado(null); setProcesar(null);
-        if (e) setError(e);
-        else if (resultado?.pendiente) setError('La nota sigue saliendo: en unos minutos termina sola.');
-        cargar(); onCambio?.();
-    };
-    const resolver = async ({ nota, r, accion, erroneoId }) => {
-        setOcupado(`${nota.document_id}-${r.item}`); setError('');
-        const { erroneoId: id, error: e } = await resolverProductoDeNota(nota.document_id, r.item, accion, erroneoId);
-        if (e) { setOcupado(null); setConfirma(null); setError(e); return; }
-        useStaff.getState().appendAuditLog('COMPRA_NOTA_RESOLVER', String(nota.document_id), {
-            nota: nota.numero_control, item: r.item, accion, erroneo_id: id, producto: r.descripcion,
-        });
-        // Ligado: sale por el mismo «Dar salida» de siempre.
-        if (id) {
-            const { error: eS } = await darSalidaErroneo(id);
-            if (eS) setError(eS);
-        }
-        setOcupado(null); setConfirma(null);
-        cargar(); onCambio?.();
-    };
+    // Una que el proceso automático dejó con productos por definir se termina aquí.
+    const revisarProcesada = (n) => setRevision({
+        nota: { id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total,
+                fecha_emision: n.fecha_emision, reposicion: n.reposicion },
+        renglones: n.renglones ?? [],
+        puedeTerminar: n.estado === 'procesada',
+    });
 
     if (!notas) return null;
     if (!notas.length && !sinProcesar.length) return null;
     return (
         <div className="space-y-2">
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
-            {confirma && (
-                <ConfirmModal isOpen onClose={() => !ocupado && setConfirma(null)} onConfirm={() => resolver(confirma)}
-                    isProcessing={!!ocupado} isDestructive={false}
-                    title={confirma.accion === 'faltante' ? 'No hay nada que sacar' : 'Dar salida'}
-                    message={confirma.texto}
-                    confirmText={confirma.accion === 'faltante' ? 'Marcar faltante' : 'Dar salida'} />
-            )}
-            {procesar && (
-                <ConfirmModal isOpen onClose={() => !ocupado && setProcesar(null)} onConfirm={() => procesarYa(procesar)}
-                    isProcessing={!!ocupado} isDestructive={false}
-                    title="Procesar la nota"
-                    message={`Se registra la nota ${numeroCorto(procesar.numero_control)} de ${procesar.proveedor} en el libro de compras y sale de vencidos lo que cuadra exacto. Lo demás queda aquí para revisar. No se puede deshacer.`}
-                    confirmText="Procesar" />
-            )}
-            {simulada && (
-                <LiquidModal open onClose={() => setSimulada(null)} maxWidth="max-w-2xl" ariaLabel="Qué haría con la nota">
-                    <LiquidModal.Header icono={FileText} tono="brand" onClose={() => setSimulada(null)}
-                        titulo={`Nota ${numeroCorto(simulada.nota.numero_control)} · qué haría`}
-                        subtitulo="Nada se aplica hasta que la proceses." />
-                    <LiquidModal.Body>
-                    <div className="space-y-1.5">
-                        {simulada.renglones.map(r => (
-                            <div key={r.item} className="flex items-start justify-between gap-3 text-label">
-                                <div>
-                                    <p className="font-bold text-content">{r.descripcion}</p>
-                                    <p className="text-micro text-content-3">Lote {r.lote || '—'} · {Number(r.cant)} según la nota{r.motivo ? ` · ${r.motivo}` : ''}</p>
-                                </div>
-                                <Badge size="sm" variant={r.como === 'auto' ? 'success' : 'warning'}>{r.como === 'auto' ? 'Sale solo' : 'Para revisar'}</Badge>
-                            </div>
-                        ))}
-                    </div>
-                    </LiquidModal.Body>
-                </LiquidModal>
+            {revision && (
+                <RevisionDeNota abierta={revision} puedeEditar={puedeEditar} onAbrirFactura={onAbrirFactura}
+                    onCerrar={() => setRevision(null)} onHecho={() => { cargar(); onCambio?.(); }} />
             )}
             {sinProcesar.map(n => (
                 <div key={`sp-${n.id}`} data-surface="card" className="px-3 py-2.5 flex items-center gap-2 flex-wrap">
@@ -581,14 +631,14 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
                         <p className="text-label font-black text-content">Nota de crédito {numeroCorto(n.numero_control)} · {n.proveedor}</p>
                         <p className="text-micro text-content-3">{fechaNumerica(n.fecha_emision)} · {formatMoney(n.monto_total)} · sin procesar</p>
                     </div>
-                    <Button size="xs" variant="ghost" loading={ocupado === `sim-${n.id}`} onClick={() => verQueHaria(n)}>Ver qué haría</Button>
-                    {puedeEditar && <Button size="xs" disabled={!!ocupado} onClick={() => setProcesar(n)}>Procesar</Button>}
+                    <Button size="xs" loading={abriendo === n.id} disabled={!!abriendo} onClick={() => revisarNueva(n)}>
+                        {puedeEditar ? 'Procesar' : 'Ver'}
+                    </Button>
                     <div className="basis-full"><ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} onAbrirFactura={onAbrirFactura} /></div>
                 </div>
             ))}
             {notas.map(n => {
                 const completa = n.resueltos === n.total;
-                const pendientes = (n.renglones ?? []).filter(r => !r.resuelto);
                 return (
                     <div key={n.document_id} data-surface="card" className="px-3 py-2.5">
                         <div className="flex items-start gap-3 flex-wrap">
@@ -602,50 +652,19 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
                             </Badge>
                         </div>
                         <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} onAbrirFactura={onAbrirFactura} />
-                        {puedeEditar && n.estado === 'fallida' && (
-                            <Button size="xs" className="mt-2" disabled={!!ocupado}
-                                onClick={() => setProcesar({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor })}>
-                                Procesar otra vez
-                            </Button>
-                        )}
-                        {pendientes.length > 0 && n.estado !== 'fallida' && (
-                            <div className="mt-2 space-y-2">
-                                {pendientes.map(r => {
-                                    const cand = sugeridosDeNota(r);
-                                    const libre = !r.erroneo_id && !['procesando', 'saliendo'].includes(n.estado);
-                                    const clave = `${n.document_id}-${r.item}`;
-                                    return (
-                                        <div key={r.item} className="border-t border-border pt-2">
-                                            <p className="text-label font-bold text-content">{r.descripcion}</p>
-                                            <p className="text-micro text-content-3">Lote {r.lote || '—'} · {Number(r.cant)} según la nota · {pendienteDe(r)}</p>
-                                            {puedeEditar && libre && (
-                                                <div className="mt-1 flex items-center gap-2 flex-wrap">
-                                                    {cand.map(c => (
-                                                        <Button key={c.id} size="xs" disabled={!!ocupado} loading={ocupado === clave}
-                                                            onClick={() => setConfirma({ nota: n, r, accion: 'erroneo', erroneoId: c.id,
-                                                                texto: `Sale ${unidadesTxt(c.unidades)} de «${String(c.descripcion ?? '').split('|').pop()}» (lote ${c.lote || '—'}) de Bodega de vencidos, con esta nota. No se puede deshacer.` })}>
-                                                            Es el lote {c.lote || '—'} · {unidadesTxt(c.unidades)}
-                                                        </Button>
-                                                    ))}
-                                                    {r.como === 'vencidos' && (
-                                                        <Button size="xs" disabled={!!ocupado} loading={ocupado === clave}
-                                                            onClick={() => setConfirma({ nota: n, r, accion: 'vencidos',
-                                                                texto: `Sale ${unidadesTxt(r.unidades)} de «${r.descripcion}» (lote ${r.lote}) de Bodega de vencidos, con esta nota. No se puede deshacer.` })}>
-                                                            Dar salida desde vencidos
-                                                        </Button>
-                                                    )}
-                                                    <Button size="xs" variant="ghost" disabled={!!ocupado}
-                                                        onClick={() => setConfirma({ nota: n, r, accion: 'faltante',
-                                                            texto: `«${r.descripcion}» no llegó o ya no está: queda resuelto sin sacar nada de Bodega.` })}>
-                                                        Faltante: no hay nada que sacar
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
+                        <div className="mt-2 flex items-center gap-2 flex-wrap">
+                            {n.estado === 'fallida' ? (puedeEditar && (
+                                <Button size="xs" loading={abriendo === n.document_id} disabled={!!abriendo}
+                                    onClick={() => revisarNueva({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor,
+                                        monto_total: n.monto_total, fecha_emision: n.fecha_emision, reposicion: n.reposicion })}>
+                                    Procesar otra vez
+                                </Button>
+                            )) : (
+                                <Button size="xs" variant={completa ? 'secondary' : 'primary'} onClick={() => revisarProcesada(n)}>
+                                    {completa || !puedeEditar ? 'Ver productos' : 'Revisar y terminar'}
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 );
             })}

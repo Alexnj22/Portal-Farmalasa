@@ -3,20 +3,22 @@
 // mismas consultas y acciones del núcleo (`@nucleo/data/cargarCompra`), los
 // mismos frenos y la misma bitácora.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Modal, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import {
   adjuntarNotaAFaltante, adjuntarNotaDeCredito, adjuntarNotaEnPapel, adjuntarNotaEnPapelAFaltante, comprobarSalidaErroneo,
   comprobarSalidaFaltante, darSalidaErroneo, darSalidaFaltante, deshacerErroneo, erroneoYaEnVencidos, fetchErroneos,
   fetchPorLlegar, fetchRegistroDeCompras, marcarPorLlegar, recibirPorLlegar,
-  fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito, resolverProductoDeNota,
+  fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito,
 } from '@nucleo/data/cargarCompra';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido, numeroDeNota, unidadesTexto, pendienteDeNota, estadoDeNota, sugeridosDeNota } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido, numeroDeNota, unidadesTexto, pendienteDeNota, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON } from '@nucleo/utils/cargaDeCompra';
+import ConAurora from '../ConAurora';
+import EncabezadoDeHoja from '../EncabezadoDeHoja';
 import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -139,11 +141,92 @@ function ReposicionDeNota({ rep, puedeEditar }) {
   );
 }
 
+const COLOR_DE_RENGLON = { cuadra: 'verde', definido: 'azul', salio: 'verde', faltante: 'gris', espera: 'ambar', elige: 'ambar' };
+
+/**
+ * La revisión de una nota de crédito, como la carga de una compra (2026-12-10,
+ * usuario: «que vea los productos … y que ahí mismo se debe definir y
+ * solventar»). Cada producto es una ficha; lo que no cuadra se define en su
+ * ficha y «Procesar nota» sólo con todo definido. Gemelo de `RevisionDeNota`
+ * del portal, con la misma lógica (`revisionDeNota` del núcleo).
+ */
+function RevisionDeNota({ abierta, puedeEditar, pausada, onCerrar, onHecho }) {
+  const { nota, renglones, puedeTerminar } = abierta;
+  const [decisiones, setDecisiones] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const [hecho, setHecho] = useState(null);
+  const [enviada, setEnviada] = useState(false);
+  const v = useMemo(() => revisionDeNota(hecho?.renglones ?? renglones, hecho ? {} : decisiones), [hecho, renglones, decisiones]);
+  const monto = Number(nota.monto_total) || 0;
+  const cuadraMonto = Math.abs(monto - v.suma) < 0.01;
+  const procesar = () => Alert.alert('Procesar la nota', `Se registra la nota ${numeroDeNota(nota.numero_control)} en el libro de compras y salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos. No se puede deshacer.`, [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Procesar', onPress: async () => {
+      setEnviando(true); setError(''); trabajando('Procesando la nota…');
+      const { resultado, error: e } = await procesarNotaDeCredito(nota.id, v.decisiones);
+      setEnviando(false); cerrarProgreso();
+      if (e) { setError(e); return; }
+      setEnviada(true);
+      if (resultado?.pendiente) setError('Se está dando salida a los productos: en unos minutos termina sola.');
+      if (resultado?.nota) { setHecho(resultado.nota); listo('Nota procesada', numeroDeNota(nota.numero_control)); }
+      onHecho?.();
+    } },
+  ]);
+  const abrirFactura = () => {
+    const rep = nota.reposicion;
+    onCerrar();
+    router.push({ pathname: '/propuesta-compra/[id]', params: {
+      id: String(rep.id), proveedor: rep.proveedor ?? '', nit: rep.emisor_nit ?? '', fecha: rep.fecha_emision ?? '', total: String(rep.monto_total ?? ''),
+    } });
+  };
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal={!enviando} onRequestClose={() => !enviando && onCerrar()}>
+      <ConAurora>
+        <EncabezadoDeHoja titulo={`Nota ${numeroDeNota(nota.numero_control)}`} subtitulo={hecho ? 'Procesada' : `${nota.proveedor ?? ''} · ${formatMoney(monto)}`}
+          onCerrar={enviando ? undefined : onCerrar} ocupado={enviando} />
+        <ScrollView contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}>
+          {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono={hecho ? 'cuidado' : 'freno'} texto={error} /></View> : null}
+          {hecho?.detalle ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto={hecho.detalle} /></View> : null}
+          <Tarjeta>
+            <Linea color={colorSistema.texto} fuerte>{`${v.listos} de ${v.total} productos listos`}</Linea>
+            <Linea>{`Salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos`}</Linea>
+            <Linea color={cuadraMonto ? undefined : MARCA.ambar} fuerte={!cuadraMonto}>{`Total de la nota ${formatMoney(monto)} · suma de los productos ${formatMoney(v.suma)}${cuadraMonto ? '' : ' (no cuadra)'}`}</Linea>
+          </Tarjeta>
+          {v.filas.map(({ r, opciones, elegida, unidades, estado, cruce }) => (
+            <Tarjeta key={r.item}>
+              <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{r.descripcion}</Text>
+              <View style={{ flexDirection: 'row' }}><Pildora texto={ESTADO_DE_RENGLON[estado]} color={colorDe(COLOR_DE_RENGLON[estado])} /></View>
+              <Linea>{`${r.codigo ? `${r.codigo} · ` : ''}Lote ${r.lote || '—'} · ${Number(r.cant)} según la nota · ${unidadesTexto(unidades)}${r.monto != null ? ` · ${formatMoney(r.monto)}` : ''}`}</Linea>
+              {cruce ? <Linea color={colorSistema.texto}>{`Vencidos: ${cruce}`}</Linea> : null}
+              {estado === 'elige' && r.motivo ? <Linea color={MARCA.ambar} fuerte>{r.motivo}</Linea> : null}
+              {estado === 'espera' ? <Linea color={MARCA.ambar} fuerte>{pendienteDeNota(r)}</Linea> : null}
+              {opciones.length && !hecho ? opciones.map((o) => (
+                <Accion key={o.clave} deshabilitado={!puedeEditar || enviando}
+                  color={elegida?.clave === o.clave ? MARCA.azul : colorSistema.texto2}
+                  texto={`${elegida?.clave === o.clave ? '✓ ' : ''}${o.texto}${o.detalle ? ` · ${o.detalle}` : ''}`}
+                  onPress={() => setDecisiones((d) => ({ ...d, [r.item]: o.clave }))} />
+              )) : null}
+            </Tarjeta>
+          ))}
+          <View style={{ marginHorizontal: 16, gap: 10 }}>
+            {hecho ? (nota.reposicion && puedeEditar ? <BotonGrande texto={`Cargar factura ${numeroDeNota(nota.reposicion.numero_control)}`} onPress={abrirFactura} /> : null)
+              : puedeEditar && puedeTerminar ? (
+                <BotonGrande texto="Procesar nota" deshabilitado={!v.puedeProcesar || enviando || enviada || pausada} onPress={procesar} />
+              ) : null}
+          </View>
+        </ScrollView>
+      </ConAurora>
+    </Modal>
+  );
+}
+
 function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
   const [notas, setNotas] = useState(null);
   const [sinProcesar, setSinProcesar] = useState([]);
   const [error, setError] = useState('');
-  const [ocupado, setOcupado] = useState(null);
+  const [abriendo, setAbriendo] = useState(null);
+  const [revision, setRevision] = useState(null);
   const cargar = useCallback(async () => {
     const [a, b] = await Promise.all([fetchNotasAutomaticas(), fetchNotasSinProcesar()]);
     if (a.error || b.error) setError(a.error || b.error);
@@ -151,62 +234,32 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
   }, []);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  const verQueHaria = async (n) => {
-    setOcupado(`sim-${n.id}`); setError('');
-    const { resultado, error: e } = await simularNotaDeCredito(n.id);
-    setOcupado(null);
+  const revisarNueva = async (nota) => {
+    setAbriendo(nota.id); setError('');
+    const { resultado, error: e } = await simularNotaDeCredito(nota.id);
+    setAbriendo(null);
     if (e) { setError(e); return; }
-    const filas = (resultado?.renglones ?? []).map((r) => `${r.como === 'auto' ? '✓' : '•'} ${r.descripcion} · lote ${r.lote || '—'}${r.como === 'auto' ? '' : ` · ${r.motivo ?? 'para revisar'}`}`);
-    const solos = (resultado?.renglones ?? []).filter((r) => r.como === 'auto').length;
-    Alert.alert(`Nota ${numeroDeNota(n.numero_control)} · qué haría`, `Salen solos ${solos} de ${filas.length}.\n\n${filas.join('\n')}`);
+    setRevision({ nota, renglones: resultado?.renglones ?? [], puedeTerminar: true });
   };
-  const procesar = (n) => Alert.alert('Procesar la nota', `Se registra la nota ${numeroDeNota(n.numero_control)} de ${n.proveedor} en el libro de compras y sale de vencidos lo que cuadra exacto. Lo demás queda aquí para revisar. No se puede deshacer.`, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Procesar', onPress: async () => {
-      setOcupado(`pro-${n.id}`); setError(''); trabajando('Procesando la nota…');
-      const { resultado, error: e } = await procesarNotaDeCredito(n.id);
-      setOcupado(null); cerrarProgreso();
-      if (e) setError(e);
-      else if (resultado?.pendiente) setError('La nota sigue saliendo: en unos minutos termina sola.');
-      else listo('Nota procesada', numeroDeNota(n.numero_control));
-      cargar(); onCambio?.();
-    } },
-  ]);
-  const resolver = (n, r, accion, erroneoId, texto) => Alert.alert(accion === 'faltante' ? 'No hay nada que sacar' : 'Dar salida', texto, [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: accion === 'faltante' ? 'Marcar faltante' : 'Dar salida', onPress: async () => {
-      setOcupado(`${n.document_id}-${r.item}`); setError(''); trabajando(accion === 'faltante' ? 'Guardando…' : 'Dando salida…');
-      const { erroneoId: id, error: e } = await resolverProductoDeNota(n.document_id, r.item, accion, erroneoId);
-      if (!e) {
-        useStaffStore.getState().appendAuditLog('COMPRA_NOTA_RESOLVER', String(n.document_id), {
-          nota: n.numero_control, item: r.item, accion, erroneo_id: id, producto: r.descripcion, desde: 'app',
-        });
-        if (id) { const { error: eS } = await darSalidaErroneo(id); if (eS) setError(eS); }
-      } else setError(e);
-      setOcupado(null); cerrarProgreso();
-      cargar(); onCambio?.();
-    } },
-  ]);
+  const comoNota = (n) => ({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total,
+    fecha_emision: n.fecha_emision, reposicion: n.reposicion });
 
   if (!notas || (!notas.length && !sinProcesar.length)) return null;
   return (
     <View style={{ gap: 12 }}>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+      {revision ? <RevisionDeNota abierta={revision} puedeEditar={puedeEditar} pausada={pausada}
+        onCerrar={() => setRevision(null)} onHecho={() => { cargar(); onCambio?.(); }} /> : null}
       {sinProcesar.map((n) => (
         <Tarjeta key={`sp-${n.id}`}>
           <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{`Nota de crédito ${numeroDeNota(n.numero_control)} · ${n.proveedor}`}</Text>
           <Linea>{`${fechaNumerica(n.fecha_emision)} · ${formatMoney(n.monto_total)} · sin procesar`}</Linea>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-            <Accion texto="Ver qué haría" color={colorSistema.texto2} ocupado={ocupado === `sim-${n.id}`} onPress={() => verQueHaria(n)} />
-            {puedeEditar ? <Accion texto="Procesar" ocupado={ocupado === `pro-${n.id}`} deshabilitado={pausada || !!ocupado} onPress={() => procesar(n)} /> : null}
-          </View>
+          <Accion texto={puedeEditar ? 'Procesar' : 'Ver productos'} ocupado={abriendo === n.id} deshabilitado={!!abriendo} onPress={() => revisarNueva(n)} />
           <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} />
         </Tarjeta>
       ))}
       {notas.map((n) => {
         const completa = Number(n.resueltos) === Number(n.total);
-        const pendientes = (n.renglones ?? []).filter((r) => !r.resuelto);
-        const enCurso = ['procesando', 'saliendo'].includes(n.estado);
         return (
           <Tarjeta key={n.document_id}>
             <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{`Nota de crédito ${numeroDeNota(n.numero_control)} · ${n.proveedor}`}</Text>
@@ -216,32 +269,10 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
             <Linea>{`${fechaNumerica(n.fecha_emision)} · ${formatMoney(n.monto_total)}`}</Linea>
             {n.detalle ? <Linea color={MARCA.ambar} fuerte>{n.detalle}</Linea> : null}
             <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} />
-            {puedeEditar && n.estado === 'fallida'
-              ? <Accion texto="Procesar otra vez" deshabilitado={pausada || !!ocupado} onPress={() => procesar({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor })} /> : null}
-            {n.estado !== 'fallida' ? pendientes.map((r) => {
-              const libre = !r.erroneo_id && !enCurso;
-              const clave = `${n.document_id}-${r.item}`;
-              return (
-                <View key={r.item} style={{ gap: 2, paddingTop: 6 }}>
-                  <Linea color={colorSistema.texto} fuerte>{r.descripcion}</Linea>
-                  <Linea>{`Lote ${r.lote || '—'} · ${Number(r.cant)} según la nota · ${pendienteDeNota(r)}`}</Linea>
-                  {puedeEditar && libre ? (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
-                      {sugeridosDeNota(r).map((c) => (
-                        <Accion key={c.id} texto={`Es el lote ${c.lote || '—'} · ${unidadesTexto(c.unidades)}`} ocupado={ocupado === clave} deshabilitado={pausada || !!ocupado}
-                          onPress={() => resolver(n, r, 'erroneo', c.id, `Sale ${unidadesTexto(c.unidades)} de «${String(c.descripcion ?? '').split('|').pop()}» (lote ${c.lote || '—'}) de Bodega de vencidos, con esta nota. No se puede deshacer.`)} />
-                      ))}
-                      {r.como === 'vencidos' ? (
-                        <Accion texto="Dar salida desde vencidos" ocupado={ocupado === clave} deshabilitado={pausada || !!ocupado}
-                          onPress={() => resolver(n, r, 'vencidos', null, `Sale ${unidadesTexto(r.unidades)} de «${r.descripcion}» (lote ${r.lote}) de Bodega de vencidos, con esta nota. No se puede deshacer.`)} />
-                      ) : null}
-                      <Accion texto="Faltante: no hay nada que sacar" color={colorSistema.texto2} deshabilitado={!!ocupado}
-                        onPress={() => resolver(n, r, 'faltante', null, `«${r.descripcion}» no llegó o ya no está: queda resuelto sin sacar nada de Bodega.`)} />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            }) : null}
+            {n.estado === 'fallida'
+              ? (puedeEditar ? <Accion texto="Procesar otra vez" ocupado={abriendo === n.document_id} deshabilitado={pausada || !!abriendo} onPress={() => revisarNueva(comoNota(n))} /> : null)
+              : <Accion texto={completa || !puedeEditar ? 'Ver productos' : 'Revisar y terminar'}
+                  onPress={() => setRevision({ nota: comoNota(n), renglones: n.renglones ?? [], puedeTerminar: n.estado === 'procesada' })} />}
           </Tarjeta>
         );
       })}

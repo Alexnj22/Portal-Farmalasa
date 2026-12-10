@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto } from '@nucleo/utils/cargaDeCompra';
+import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota } from '@nucleo/utils/cargaDeCompra';
 
 // Las frases de la nota de crédito automática (2026-12-10), las mismas en el
 // portal y en la app. El caso es la 5058 de Cofarsal.
@@ -27,5 +27,54 @@ describe('nota de crédito automática', () => {
     it('unidades en singular y plural', () => {
         expect(unidadesTexto(1)).toBe('1 unidad');
         expect(unidadesTexto(100)).toBe('100 unidades');
+    });
+});
+
+describe('revisionDeNota', () => {
+    const cand = (id, lote, unidades, extra = {}) => ({ id, lote, unidades, factor: 10, factura: 'DTE-03-M001P001-000000000023266', estado: 'en_vencidos', ...extra });
+    const renglones = [
+        { item: 1, como: 'auto', erroneo_id: 27, cant: 3, lote: 'A1', monto: 10, descripcion: 'Lactulax', candidatos: [cand(27, 'A1', 30)] },
+        { item: 11, como: 'sugerido', sugeridos: [33], cant: 2, lote: 'X9', monto: 5.5, descripcion: 'Sterimar', candidatos: [cand(33, 'X8', 20), cand(40, 'Z1', 50)] },
+        { item: 9, como: 'vencidos', cant: 1, unidades: 12, lote: 'D1', monto: 4, compra_numero: 'DTE-03-M001P001-000000000023266', descripcion: 'Dextrosa', candidatos: [] },
+        { item: 13, como: 'en_bodega', cant: 1, unidades: 6, lote: 'Q', monto: 0.5, descripcion: 'Otro', candidatos: [] },
+    ];
+
+    it('lo exacto cuadra y lo demás pide que se elija', () => {
+        const v = revisionDeNota(renglones);
+        expect(v.filas.map((f) => f.estado)).toEqual(['cuadra', 'elige', 'elige', 'elige']);
+        expect(v.listos).toBe(1);
+        expect(v.puedeProcesar).toBe(false);
+        expect(v.suma).toBe(20);
+        expect(v.unidadesQueSalen).toBe(30);
+        expect(v.filas[0].cruce).toBe('Factura 23266 · lote A1 · 30 unidades');
+    });
+
+    it('sólo ofrece lo sugerido, desde vencidos cuando está ahí, y siempre faltante', () => {
+        const v = revisionDeNota(renglones);
+        expect(v.filas[1].opciones.map((o) => o.clave)).toEqual(['e:33', 'faltante']);
+        expect(v.filas[2].opciones.map((o) => o.clave)).toEqual(['vencidos', 'faltante']);
+        expect(v.filas[3].opciones.map((o) => o.clave)).toEqual(['faltante']);
+    });
+
+    it('con todo definido se puede procesar y manda las decisiones', () => {
+        const v = revisionDeNota(renglones, { 11: 'e:33', 9: 'vencidos', 13: 'faltante' });
+        expect(v.puedeProcesar).toBe(true);
+        expect(v.unidadesQueSalen).toBe(30 + 20 + 12);
+        expect(v.decisiones).toEqual([
+            { item: 11, accion: 'erroneo', erroneo_id: 33 },
+            { item: 9, accion: 'vencidos', erroneo_id: null },
+            { item: 13, accion: 'faltante', erroneo_id: null },
+        ]);
+    });
+
+    it('una nota ya procesada muestra lo que salió y lo que espera', () => {
+        const v = revisionDeNota([
+            { ...renglones[0], erroneo_estado: 'salio', resuelto: true },
+            { ...renglones[1], como: 'manual', erroneo_id: 33, erroneo_estado: 'con_nota' },
+            { ...renglones[3], como: 'faltante', resuelto: true },
+        ]);
+        expect(v.filas.map((f) => f.estado)).toEqual(['salio', 'espera', 'faltante']);
+        expect(v.puedeProcesar).toBe(true);
+        expect(v.decisiones).toEqual([]);
     });
 });

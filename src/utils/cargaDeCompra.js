@@ -601,3 +601,78 @@ export const sugeridosDeNota = (r) => {
     return (r?.candidatos ?? []).filter((c) => ids.includes(Number(c.id)));
 };
 
+
+/* ── La revisión de una nota de crédito (2026-12-10) ─────────────────────────
+ * «Procesar» abre la nota como una carga: cada producto con lo que dice la
+ * nota, sus unidades y el producto de vencidos con el que se cruza. Lo que no
+ * cuadra exacto se define ahí mismo, y la nota se procesa cuando todo está
+ * definido. Lo usan el portal y la app.
+ */
+const YA_DEFINIDO = ['auto', 'manual', 'faltante'];
+
+/** Las opciones de un producto que hay que definir: `e:<id>`, 'vencidos' o 'faltante'. */
+export function opcionesDeRenglon(r) {
+    if (YA_DEFINIDO.includes(r?.como)) return [];
+    const sug = sugeridosDeNota(r);
+    const cands = sug.length ? sug : (r?.candidatos ?? []);
+    const op = cands.map((c) => ({
+        clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: Number(c.unidades) || 0,
+        texto: `Es el lote ${c.lote || '—'} · ${unidadesTexto(c.unidades)}`,
+        detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null].filter(Boolean).join(' · '),
+    }));
+    if (r?.como === 'vencidos') op.push({
+        clave: 'vencidos', accion: 'vencidos', unidades: Number(r.unidades) || 0,
+        texto: `Desde vencidos · ${unidadesTexto(r.unidades)}`,
+        detalle: r.compra_numero ? `Factura ${numeroDeNota(r.compra_numero)}` : '',
+    });
+    op.push({ clave: 'faltante', accion: 'faltante', unidades: 0, texto: 'Faltante: no hay nada que sacar', detalle: '' });
+    return op;
+}
+
+/** Con qué se cruza un producto ya definido, en una frase. */
+function cruceDeRenglon(r) {
+    const c = (r?.candidatos ?? []).find((x) => Number(x.id) === Number(r?.erroneo_id));
+    if (c) return [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, `lote ${c.lote || '—'}`, unidadesTexto(c.unidades)].filter(Boolean).join(' · ');
+    if (r?.desde_vencidos) return `Desde vencidos · lote ${r.lote || '—'} · ${unidadesTexto(r.unidades)}`;
+    return '';
+}
+
+/**
+ * La revisión entera: un renglón por producto y el resumen.
+ * `decisiones` es `{ [item]: clave }`. Cada renglón sale con `estado`:
+ * 'cuadra' (sale solo), 'elige' (falta definir), 'definido' (ya elegido),
+ * 'salio', 'faltante' o 'espera' (ligado, falta su salida).
+ */
+export function revisionDeNota(renglones, decisiones = {}) {
+    const filas = (renglones ?? []).map((r) => {
+        const opciones = opcionesDeRenglon(r);
+        const elegida = opciones.find((o) => o.clave === decisiones[r.item]) ?? null;
+        const cand = (r.candidatos ?? []).find((x) => Number(x.id) === Number(r.erroneo_id));
+        const unidades = cand ? Number(cand.unidades) || 0
+            : Number(r.unidades) || (Number(r.cant) * (Number(r.candidatos?.[0]?.factor) || 1)) || 0;
+        let estado;
+        if (r.como === 'faltante') estado = 'faltante';
+        else if (r.erroneo_estado === 'salio') estado = 'salio';
+        else if (YA_DEFINIDO.includes(r.como)) estado = r.erroneo_estado ? 'espera' : 'cuadra';
+        else estado = elegida ? 'definido' : 'elige';
+        const saleAhora = estado === 'cuadra' || estado === 'espera' ? unidades
+            : estado === 'definido' ? elegida.unidades : 0;
+        return { r, opciones, elegida, unidades, estado, saleAhora, cruce: cruceDeRenglon(r) };
+    });
+    const listos = filas.filter((f) => f.estado !== 'elige').length;
+    return {
+        filas,
+        total: filas.length,
+        listos,
+        suma: Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100,
+        unidadesQueSalen: filas.reduce((s, f) => s + f.saleAhora, 0),
+        puedeProcesar: filas.length > 0 && listos === filas.length,
+        decisiones: filas.filter((f) => f.estado === 'definido')
+            .map((f) => ({ item: Number(f.r.item), accion: f.elegida.accion, erroneo_id: f.elegida.erroneoId ?? null })),
+    };
+}
+
+/** El rótulo del estado de un producto en la revisión. */
+export const ESTADO_DE_RENGLON = {
+    cuadra: 'Cuadra', elige: 'Elige', definido: 'Definido', salio: 'Salió', faltante: 'Faltante', espera: 'Falta su salida',
+};

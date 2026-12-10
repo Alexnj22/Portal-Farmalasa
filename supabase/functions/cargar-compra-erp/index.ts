@@ -2752,8 +2752,9 @@ async function lineasDeNota(admin: any, n: any) {
     const texto = String(it?.descripcion ?? "");
     const lote = (texto.match(/Lote:\s*(\S+)/)?.[1] ?? "").replace(/\.$/, "");
     const nombre = texto.split(/\\r|\r|\n/)[0];
+    const monto = Number(it?.ventaGravada ?? 0) + Number(it?.ventaExenta ?? 0) + Number(it?.ventaNoSuj ?? 0);
     return {
-      item: Number(it?.numItem), codigo: String(it?.codigo ?? "").trim(), lote,
+      item: Number(it?.numItem), codigo: String(it?.codigo ?? "").trim(), lote, monto: Math.round(monto * 100) / 100,
       cant: Number(it?.cantidad), descripcion: nombre.includes("|") ? nombre.split("|").slice(1).join("|").trim() : nombre.trim(),
     };
   });
@@ -2781,7 +2782,7 @@ async function simularNota(admin: any, notaId: number) {
 async function salidasDeNota(admin: any, notaId: number, quien: string | null, inicio: number) {
   const { data: a, error } = await admin.from("compra_nota_auto").select("renglones, detalle").eq("document_id", notaId).maybeSingle();
   if (error) throw error;
-  const ids = (a?.renglones ?? []).filter((r: any) => r.como === "auto" && r.erroneo_id).map((r: any) => Number(r.erroneo_id));
+  const ids = (a?.renglones ?? []).filter((r: any) => (r.como === "auto" || r.como === "manual") && r.erroneo_id).map((r: any) => Number(r.erroneo_id));
   const { data: es, error: eE } = ids.length
     ? await admin.from("compra_renglon_erroneo").select("id, estado, en_vencidos_at").in("id", ids)
     : { data: [], error: null };
@@ -2816,8 +2817,33 @@ async function cerrarNota(admin: any, notaId: number, quien: string | null, s: {
   return data;
 }
 
+/**
+ * Lo que la persona eligió en la revisión, renglón por renglón: `accion` es
+ * 'erroneo' (con `erroneo_id`), 'vencidos' o 'faltante'. Un renglón que entre
+ * la revisión y el proceso quedó ligado solo se salta: ya está resuelto.
+ */
+async function aplicarDecisiones(admin: any, notaId: number, quien: string | null, decisiones: any[]) {
+  const notas: string[] = [];
+  const { data: a, error } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
+  if (error) throw error;
+  const listos = new Set((a?.renglones ?? []).filter((r: any) => ["auto", "manual", "faltante"].includes(r.como)).map((r: any) => Number(r.item)));
+  for (const d of decisiones) {
+    if (listos.has(Number(d?.item))) continue;
+    const { error: eR } = await admin.rpc("compra_nota_resolver_como", {
+      p_doc: notaId, p_item: Number(d.item), p_accion: String(d.accion),
+      p_erroneo: d.erroneo_id ? Number(d.erroneo_id) : null, p_actor: quien,
+    });
+    if (eR) notas.push(`Producto ${d.item}: ${eR.message}`);
+  }
+  const { data: b, error: eB } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
+  if (eB) throw eB;
+  const falta = (b?.renglones ?? []).filter((r: any) => !["auto", "manual", "faltante"].includes(r.como));
+  if (falta.length) notas.push(`Sin definir: ${falta.map((r: any) => r.descripcion).join(", ")}.`);
+  return notas;
+}
+
 /** Procesa una nota de punta a punta (o hasta el plazo). */
-async function procesarNota(admin: any, notaId: number, quien: string | null, inicio = Date.now()) {
+async function procesarNota(admin: any, notaId: number, quien: string | null, inicio = Date.now(), decisiones: any[] | null = null) {
   const r = await leerNota(admin, notaId);
   if ("error" in r) return r;
   // El candado: una nota se toma una vez. Una que falló antes de ligar nada
@@ -2826,6 +2852,15 @@ async function procesarNota(admin: any, notaId: number, quien: string | null, in
     .insert({ document_id: notaId, estado: "procesando", procesada_por: quien });
   if (eI) {
     if (eI.code !== "23505") throw eI;
+    // Una nota ya procesada con productos sin definir se termina desde la
+    // revisión: se vuelve a tomar sin borrar lo que ya se ligó.
+    if (decisiones) {
+      const { data: sigue, error: eT } = await admin.from("compra_nota_auto")
+        .update({ estado: "procesando", procesada_por: quien, updated_at: new Date().toISOString() })
+        .eq("document_id", notaId).eq("estado", "procesada").select("document_id");
+      if (eT) throw eT;
+      if (sigue?.length) return await terminarNota(admin, notaId, quien, inicio, decisiones);
+    }
     const { data: otra, error: eU } = await admin.from("compra_nota_auto")
       .update({ estado: "procesando", detalle: null, renglones: [], updated_at: new Date().toISOString() })
       .eq("document_id", notaId).eq("estado", "fallida").select("document_id");
@@ -2846,7 +2881,14 @@ async function procesarNota(admin: any, notaId: number, quien: string | null, in
     return { error: msg };
   }
   if (!ligada) return { error: "No se pudo procesar la nota." };
+  return await terminarNota(admin, notaId, quien, inicio, decisiones);
+}
+
+/** Con la nota tomada y lo exacto ligado: lo elegido, las salidas y el aviso. */
+async function terminarNota(admin: any, notaId: number, quien: string | null, inicio: number, decisiones: any[] | null) {
+  const previas = decisiones ? await aplicarDecisiones(admin, notaId, quien, decisiones) : [];
   const s = await salidasDeNota(admin, notaId, quien, inicio);
+  s.notas = [...previas, ...s.notas];
   if (s.pendiente) {
     const { error } = await admin.from("compra_nota_auto").update({ estado: "saliendo", updated_at: new Date().toISOString() }).eq("document_id", notaId);
     if (error) throw error;
@@ -2947,7 +2989,10 @@ Deno.serve(async (req: Request) => {
     }
     if (body?.accion === "erroneo_salida") return responder(await darSalidaErroneo(admin, Number(body?.id), quien.id));
     if (body?.accion === "nota_simular") return responder(await simularNota(admin, Number(body?.id)));
-    if (body?.accion === "nota_procesar") return responder(await procesarNota(admin, Number(body?.id), quien.id));
+    if (body?.accion === "nota_procesar") {
+      const decisiones = Array.isArray(body?.decisiones) ? body.decisiones : null;
+      return responder(await procesarNota(admin, Number(body?.id), quien.id, Date.now(), decisiones));
+    }
     if (body?.accion === "erroneo_deshacer") {
       const r = await deshacerErroneo(admin, Number(body?.id), quien.id);
       return responder(r, "error" in r ? 409 : 200);

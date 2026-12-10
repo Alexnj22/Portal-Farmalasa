@@ -419,8 +419,8 @@ export async function fetchNotasSinProcesar() {
     return { notas: Array.isArray(data) ? data : [], error: error?.message ?? null };
 }
 
-async function invocarNota(accion, id) {
-    const { data, error } = await supabase.functions.invoke('cargar-compra-erp', { body: { accion, id: Number(id) } });
+async function invocarNota(accion, id, extra = {}) {
+    const { data, error } = await supabase.functions.invoke('cargar-compra-erp', { body: { accion, id: Number(id), ...extra } });
     let msg = null;
     if (error) {
         msg = error.message;
@@ -432,10 +432,10 @@ async function invocarNota(accion, id) {
 /** Lo que haría con la nota, sin escribir nada. */
 export const simularNotaDeCredito = (id) => invocarNota('nota_simular', id);
 
-/** Procesa la nota: liga lo exacto, le da salida y avisa. */
-export async function procesarNotaDeCredito(id) {
-    const r = await invocarNota('nota_procesar', id);
-    anotar('COMPRA_NOTA_PROCESAR', id, { ok: !r.error, error: r.error, pendiente: r.resultado?.pendiente ?? null });
+/** Procesa la nota: liga lo exacto, aplica lo que se eligió en la revisión, da salida y avisa. */
+export async function procesarNotaDeCredito(id, decisiones = null) {
+    const r = await invocarNota('nota_procesar', id, decisiones ? { decisiones } : {});
+    anotar('COMPRA_NOTA_PROCESAR', id, { ok: !r.error, error: r.error, pendiente: r.resultado?.pendiente ?? null, decisiones });
     return r;
 }
 

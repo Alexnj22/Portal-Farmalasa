@@ -228,6 +228,13 @@
       ],
       "motivo": "Módulo que hoy sólo tienen cargos de toda la red: no compara la sala porque no hay sala que comparar. Si un cargo de sala lo recibe, el gate falla."
     },
+    "leer-carne-dependiente": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "staff_list"
+      ],
+      "motivo": "Lee la ficha del Consejo de una dirección que manda quien edita fichas de personal (can_edit staff_list, cargos de toda la red); el barrido mensual entra con el secreto del circuito sync. No recibe sucursal."
+    },
     "leer-pago-de-credito": {
       "guarda": "sin-sala",
       "motivo": "Lee la imagen que sube quien llama."

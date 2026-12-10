@@ -99,6 +99,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { NOMBRES_DE_MES, fechaTexto, fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { analizarDocumento, leerDui } from '@nucleo/data/ia';
+import { leerVencimientoDelCarne } from '@nucleo/data/carneDeDependiente';
 import { carpetaDelDocumento, hayQueLeerDocumento, pedidoDeLectura, resultadoDeLectura, resumenDelReparto } from '@nucleo/utils/lecturaDeDocumento';
 import SeccionDeLaPractica from '../practicantes/SeccionDeLaPractica';
 import { TIPO_FICHA_PRACTICANTE } from '@nucleo/utils/practicanteFormulario';
@@ -485,7 +486,7 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
                 nursing_license_number: '', pharmacist_license_number: '',
                 medico_license_number: '', contador_license_number: '',
                 tiene_acreditacion_dependiente: false, acreditaciones: {},
-                carne_dependiente_url: '',
+                carne_dependiente_url: '', carne_dependiente_vence: '',
                 employee_documents: [],
                 department: '', municipality: '', distrito: '', education_level: '', profession: '',
                 education_grade_completed: '', education_specialty: '', is_studying: false,
@@ -1053,6 +1054,19 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
     const removeAddress = (idx) => setFormData(prev => ({ ...prev, extra_addresses: (prev.extra_addresses || []).filter((_, i) => i !== idx) }));
 
     const handleDateChange = (name, dateString) => setFormData(prev => ({ ...prev, [name]: dateString }));
+
+    // El carné DIGITAL de dependiente: al escanear o pegar el QR, la fecha sale
+    // de la ficha del Consejo (`leer-carne-dependiente`). Si no se pudo leer,
+    // se escribe a mano; el aviso queda en la pantalla, no en un toast.
+    const [carneLectura, setCarneLectura] = useState(null); // null | 'leyendo' | 'fallo'
+    const cambiarCarneDependiente = async (url) => {
+        setFormData(prev => ({ ...prev, carne_dependiente_url: url || '', ...(url ? {} : { carne_dependiente_vence: '' }) }));
+        if (!url) { setCarneLectura(null); return; }
+        setCarneLectura('leyendo');
+        const { data } = await leerVencimientoDelCarne(url);
+        if (data?.vence) { setFormData(prev => ({ ...prev, carne_dependiente_vence: data.vence })); setCarneLectura(null); }
+        else setCarneLectura('fallo');
+    };
 
     // Documentación: slots fijos + lista abierta "Otros Documentos". El archivo
     // se sube al bucket privado 'documents' EN EL MOMENTO de elegirlo (no se
@@ -3720,8 +3734,19 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
                                                 la persona reacredita. */}
                                             <CarneDeDependiente
                                                 url={formData.carne_dependiente_url || null}
-                                                onChange={(u) => handleSelectChange('carne_dependiente_url', u)}
+                                                onChange={cambiarCarneDependiente}
                                             />
+                                            {!!formData.carne_dependiente_url && (
+                                                <div>
+                                                    <label className={rotuloCampo('text-content-2', { denso: true })}>
+                                                        <span>Vence</span>
+                                                        {formData.carne_dependiente_vence && formData.carne_dependiente_vence < hoySV() && <Badge variant="danger" size="sm">Vencido</Badge>}
+                                                        {carneLectura === 'leyendo' && <Badge variant="info" size="sm">Leyendo la fecha…</Badge>}
+                                                    </label>
+                                                    <LiquidDatePicker value={formData.carne_dependiente_vence || ''} onChange={(date) => handleDateChange('carne_dependiente_vence', date)} />
+                                                    {carneLectura === 'fallo' && <p className="mt-1 text-caption text-content-2">No se pudo leer la fecha del carné. Escríbela a mano.</p>}
+                                                </div>
+                                            )}
 
                                             {/* El adjunto se queda, pero como lo que hoy es:
                                                 opcional y de respaldo. Hay fichas viejas con el

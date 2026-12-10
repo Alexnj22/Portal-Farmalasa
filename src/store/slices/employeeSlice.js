@@ -886,6 +886,7 @@ export const createEmployeeSlice = (set, get) => ({
                 // es exactamente la diferencia entre «no tiene» y un error de
                 // Postgres en la cara de quien guarda.
                 carne_dependiente_url: formData.carne_dependiente_url?.trim() || null,
+                carne_dependiente_vence: formData.carne_dependiente_url?.trim() ? (formData.carne_dependiente_vence || null) : null,
                 pharmacist_license_number: formData.pharmacist_license_number || null,
                 // Cuál sello tiene hoy cada junta: el provisional del egresado
                 // o el definitivo del titulado. El NÚMERO vigente sigue en su
@@ -1369,6 +1370,9 @@ export const createEmployeeSlice = (set, get) => ({
             if (updatedData.contador_license_number !== undefined) dbPayload.contador_license_number = updatedData.contador_license_number || null;
             if (updatedData.tiene_acreditacion_dependiente !== undefined) dbPayload.tiene_acreditacion_dependiente = !!updatedData.tiene_acreditacion_dependiente;
             if (updatedData.carne_dependiente_url !== undefined) dbPayload.carne_dependiente_url = updatedData.carne_dependiente_url?.trim() || null;
+            // Sin carné no hay vencimiento: quitar el QR quita su fecha.
+            if (updatedData.carne_dependiente_url !== undefined && !dbPayload.carne_dependiente_url) dbPayload.carne_dependiente_vence = null;
+            else if (updatedData.carne_dependiente_vence !== undefined) dbPayload.carne_dependiente_vence = updatedData.carne_dependiente_vence || null;
             if (updatedData.acreditaciones !== undefined) dbPayload.acreditaciones = updatedData.acreditaciones || {};
             if (updatedData.dui_lugar_expedicion !== undefined) dbPayload.dui_lugar_expedicion = updatedData.dui_lugar_expedicion ? updatedData.dui_lugar_expedicion.trim().toUpperCase() : null;
             if (updatedData.dui_fecha_expedicion !== undefined) dbPayload.dui_fecha_expedicion = updatedData.dui_fecha_expedicion || null;

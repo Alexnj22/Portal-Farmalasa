@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.0 — El carné digital de dependiente trae su vencimiento
+
+El carné de dependiente de farmacia es un QR que lleva a la ficha del Consejo,
+y el portal sólo guardaba la dirección: nadie vigilaba su vencimiento. La ficha
+es un PDF que dice «EXPEDICIÓN JULIO 2025 · EXPIRACIÓN JULIO 2027».
+
+- `leer-carne-dependiente` (nueva, `--no-verify-jwt`): abre el PDF y devuelve
+  el vencimiento (último día del mes de expiración). Desde el formulario, con
+  `staff_list` can_edit; el día 1 de cada mes, el barrido
+  `leer-carne-dependiente-mensual` relee los carnés con más de 20 días, uno cada
+  1.5 s, y se corta con el primer 403/429.
+- `employees.carne_dependiente_vence` y `carne_dependiente_leido_el`
+  (migración `20261210170414`). Primera corrida: 34 de 34 leídos, todos con
+  fecha (del 31-07-2027 al 30-11-2028).
+- Al escanear o pegar el QR, el portal y la app leen la fecha y la muestran en
+  «Vence» para corregirla; si no se pudo leer, se escribe a mano. Quitar el QR
+  quita la fecha.
+- El aviso de vencimiento (ficha de la persona y `check-employee-doc-expiry`)
+  cuenta el carné digital. En la app, tocar ese aviso abre Editar la ficha.
+
+Gemelo: staff_list — el mismo cambio va en el portal, en el formulario de la persona (EmployeeFormModal), en este commit
+Novedades: no — 2 puntos en la valoración; no hace falta preguntar.
+
 ## v2.1649.2 — Rastreo de un lote para retiros
 
 - **Base (paso 7, retiros)**: `lote_rastreo_json(lote)` da de un lote dónde está cada unidad (por sucursal), por dónde viajó (`lote_traslados`) y a quién se vendió (ventas válidas con ese lote, también cuando el lote viene unido con otros). Nombre y teléfono del cliente sólo para quien ve Clientes. Medido en un lote real: 3 sucursales, 81 traslados, 237 ventas, 328 ms.

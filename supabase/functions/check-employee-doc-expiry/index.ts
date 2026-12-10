@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
 
     const { data: employees, error: empErr } = await supabase
       .from('employees')
-      .select('id, name, first_names, last_names, nombre_corto, branch_id, status, employee_documents, dui_fecha_vencimiento')
+      .select('id, name, first_names, last_names, nombre_corto, branch_id, status, employee_documents, dui_fecha_vencimiento, carne_dependiente_url, carne_dependiente_vence')
       .neq('status', 'INACTIVO');
     if (empErr) throw empErr;
 
@@ -67,7 +67,13 @@ Deno.serve(async (req) => {
     let created = 0;
 
     for (const emp of employees || []) {
-      const docs: any[] = Array.isArray(emp.employee_documents) ? emp.employee_documents : [];
+      const docs: any[] = Array.isArray(emp.employee_documents) ? [...emp.employee_documents] : [];
+      // El carné DIGITAL de dependiente: su vencimiento lo lee
+      // `leer-carne-dependiente` de la ficha del Consejo (2026-12-10).
+      if (emp.carne_dependiente_url && emp.carne_dependiente_vence) {
+        docs.push({ category: 'CARNE_DEPENDIENTE', title: 'Carné de dependiente de farmacia',
+          url: emp.carne_dependiente_url, expiry_date: emp.carne_dependiente_vence });
+      }
       if (docs.length === 0) continue;
 
       // El nombre corto del portal (el que la persona eligió), no el legal: es un aviso.

@@ -89,7 +89,7 @@ const TEXTOS = ['first_names', 'last_names', 'code', 'role_id', 'secondary_role_
   'disability_type', 'disability_grade', 'contract_type', 'contract_start_date', 'contract_end_date', 'contract_temporal_legal_basis',
   'contract_temporal_reason', 'weekly_contracted_hours', 'base_salary', 'contrato_lugar_celebracion', 'contrato_fecha_celebracion',
   'forma_estipulacion_salario', 'medio_pago', 'lugar_pago', 'periodo_pago', 'mtps_remitido_fecha', 'hire_date', 'bank_name', 'account_type',
-  'account_number', 'carne_dependiente_url', 'pharmacist_license_number', 'nursing_license_number', 'medico_license_number',
+  'account_number', 'carne_dependiente_url', 'carne_dependiente_vence', 'pharmacist_license_number', 'nursing_license_number', 'medico_license_number',
   'contador_license_number', 'username'];
 const OBJETOS = ['acreditaciones'];
 const CAMPOS = [...TEXTOS, ...LISTAS, ...BOOLEANOS, ...OBJETOS];

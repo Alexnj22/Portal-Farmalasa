@@ -260,7 +260,8 @@ export default function Empleado() {
               const color = colorDeVariante(a.variante);
               const faltan = a.key === 'pendiente' ? datosPendientesDePersona(emp) : [];
               const detalle = a.key === 'pendiente' ? faltan.join(' · ') : a.key === 'documento' ? `${a.title}. Toca para actualizarlo.` : a.title;
-              const destino = a.key === 'pendiente' && hasPermission?.('staff_list', 'can_edit') ? '/empleado/editar'
+              // El carné digital de dependiente se cambia en Editar la ficha (es un QR, no un archivo).
+              const destino = (a.key === 'pendiente' || a.categoria === 'CARNE_DEPENDIENTE') && hasPermission?.('staff_list', 'can_edit') ? '/empleado/editar'
                 : (a.key === 'pendiente' || a.key === 'documento') && hasPermission?.('staff_detail', 'can_view') ? '/empleado/expediente' : null;
               return (
                 <Pressable key={a.key} disabled={!destino} onPress={() => router.push({ pathname: destino,

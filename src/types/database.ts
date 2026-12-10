@@ -17348,7 +17348,9 @@ export type Database = {
           blocked_until: string | null
           blood_type: string | null
           branch_id: number | null
+          carne_dependiente_leido_el: string | null
           carne_dependiente_url: string | null
+          carne_dependiente_vence: string | null
           carne_pendiente: boolean
           chronic_conditions: NonNullable<Json>
           code: string
@@ -17463,7 +17465,9 @@ export type Database = {
           blocked_until?: string | null
           blood_type?: string | null
           branch_id?: number | null
+          carne_dependiente_leido_el?: string | null
           carne_dependiente_url?: string | null
+          carne_dependiente_vence?: string | null
           carne_pendiente?: boolean
           chronic_conditions?: NonNullable<Json>
           code: string
@@ -17577,7 +17581,9 @@ export type Database = {
           blocked_until?: string | null
           blood_type?: string | null
           branch_id?: number | null
+          carne_dependiente_leido_el?: string | null
           carne_dependiente_url?: string | null
+          carne_dependiente_vence?: string | null
           carne_pendiente?: boolean
           chronic_conditions?: NonNullable<Json>
           code?: string

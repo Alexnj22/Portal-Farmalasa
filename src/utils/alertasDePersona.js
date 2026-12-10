@@ -74,7 +74,17 @@ export function alertasDePersona(emp, hoy = hoySV()) {
     const dia = diaDe(hoy);
     const [ty, tm, td] = partes(dia);
     faltan.push(...datosPendientesDePersona(emp));
-    const docs = emp.employee_documents || [];
+    // El carné DIGITAL de dependiente no es un archivo del expediente: su
+    // vencimiento vive en `carne_dependiente_vence` (leído de la ficha del
+    // Consejo). Entra al aviso como un documento más, con su propia categoría
+    // para que tocarlo lleve a donde se cambia (Editar la ficha).
+    const docs = [
+        ...(emp.employee_documents || []),
+        ...(emp.carne_dependiente_url && emp.carne_dependiente_vence ? [{
+            category: 'CARNE_DEPENDIENTE', title: 'Carné de dependiente de farmacia',
+            url: emp.carne_dependiente_url, expiry_date: emp.carne_dependiente_vence,
+        }] : []),
+    ];
     if (faltan.length) {
         salida.push({
             key: 'pendiente', icono: 'AlertCircle', variante: 'warning',

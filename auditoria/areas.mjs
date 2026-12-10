@@ -241,7 +241,7 @@ export const AREAS = [
             'src/utils/expediente.js', 'src/utils/duiLeido.js',
             // El carné de dependiente pasó a ser un QR del CSSP: se guarda su
             // dirección, no una foto.
-            'src/utils/carneDeDependiente.js', 'src/components/common/CarneDeDependiente.jsx',
+            'src/utils/carneDeDependiente.js', 'src/data/carneDeDependiente.js', 'src/components/common/CarneDeDependiente.jsx',
             'src/utils/nupAfp.js',
             'src/data/recorteSugerido.js',
             // Preparar el documento SOLO al elegirlo: detectar las esquinas,
@@ -280,14 +280,18 @@ export const AREAS = [
                // sobre documentos de PERSONAL, así que vive con su gemela.
                'soltar-captura',
                // Lee la foto de una orden de descuento (banco, cuota, plazo…).
-               'leer-orden-de-descuento'],
+               'leer-orden-de-descuento',
+               // El vencimiento del carné digital de dependiente, de la ficha del Consejo.
+               'leer-carne-dependiente'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'avisar-dui-por-vencer-diario',
                 'apply-scheduled-employee-events-daily', 'check-employee-doc-expiry-daily',
                 'soltar-capturas-abandonadas', 'ordenar-documentos-de-personal-diario',
                 // El 1 de noviembre: toca pagar el seguro de vida colectivo.
-                'avisar-pago-seguro-vida'],
+                'avisar-pago-seguro-vida',
+                // El día 1: relee el vencimiento de los carnés digitales de dependiente.
+                'leer-carne-dependiente-mensual'],
         docs: ['docs/PERSONAL-EL-EXPEDIENTE-Y-LO-QUE-NO-SE-PUBLICA-2026-08-24.md',
                'docs/planes-cerrados/AUDITORIA-PERSONAL-2026-09-03.md'],
     },

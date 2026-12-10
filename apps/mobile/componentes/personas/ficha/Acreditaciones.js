@@ -23,6 +23,7 @@ import { revisarNup } from '@nucleo/utils/nupAfp';
 import { SIN_VENCIMIENTO, documentoReemplazado } from '@nucleo/utils/documentosDelExpediente';
 import { normalizarCarne, porQueNoSirve } from '@nucleo/utils/carneDeDependiente';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
+import { leerVencimientoDelCarne } from '@nucleo/data/carneDeDependiente';
 import { hoySV } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Seccion } from '../../formulario/Piezas';
@@ -74,6 +75,17 @@ function Comprobante({ form, setForm, categoria, empleadoId, quien, campo }) {
 
 export default function Acreditaciones({ form, setForm, cambiar, aplicables, empleadoId, quien }) {
   const [escaneando, setEscaneando] = useState(false);
+  const [leyendo, setLeyendo] = useState(false);
+  // Con el QR escaneado, la fecha sale de la ficha del Consejo. Si no se pudo
+  // leer, se escribe a mano.
+  const leerFecha = async (url) => {
+    if (!url) return;
+    setLeyendo(true);
+    const { data } = await leerVencimientoDelCarne(url);
+    setLeyendo(false);
+    if (data?.vence) cambiar('carne_dependiente_vence')(data.vence);
+    else fallo('No se pudo leer la fecha del carné', 'Escríbela a mano.');
+  };
   const nup = revisarNup(form.afp_number, form.dui);
   const duiDigitos = String(form.dui || '').replace(/\D/g, '');
   const conBotonDui = duiDigitos.length === 9 && String(form.afp_number || '').replace(/\D/g, '') !== duiDigitos;
@@ -118,8 +130,16 @@ export default function Acreditaciones({ form, setForm, cambiar, aplicables, emp
             error={problemaCarne} />
           <View style={{ flexDirection: 'row', gap: 16 }}>
             <Enlace texto="Escanear el QR" onPress={() => setEscaneando(true)} />
-            {form.carne_dependiente_url ? <Enlace texto="Quitar" onPress={() => cambiar('carne_dependiente_url')('')} /> : null}
+            {form.carne_dependiente_url ? <Enlace texto="Quitar" onPress={() => { cambiar('carne_dependiente_url')(''); cambiar('carne_dependiente_vence')(''); }} /> : null}
+            {form.carne_dependiente_url && !problemaCarne ? <Enlace texto={leyendo ? 'Leyendo…' : 'Leer la fecha'} onPress={() => leerFecha(form.carne_dependiente_url)} deshabilitado={leyendo} /> : null}
           </View>
+          {form.carne_dependiente_url && !problemaCarne ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Nota tono={form.carne_dependiente_vence && form.carne_dependiente_vence < hoySV() ? 'cuidado' : null}
+                texto={form.carne_dependiente_vence ? (form.carne_dependiente_vence < hoySV() ? 'Vencido. Vencía' : 'Vence') : 'Sin fecha de vencimiento:'} />
+              <Fecha valor={form.carne_dependiente_vence || ''} onCambiar={cambiar('carne_dependiente_vence')} />
+            </View>
+          ) : null}
           {(form.employee_documents || []).some((d) => d.category === 'DEPENDIENTE_FARMACIA' && d.url) ? (
             <>
               <Nota texto="Comprobante en papel (de antes de que fuera digital):" />
@@ -133,6 +153,7 @@ export default function Acreditaciones({ form, setForm, cambiar, aplicables, emp
               if (!url) { fallo('Ese QR no es el del carné', porQueNoSirve(codigo) || ''); return false; }
               cambiar('carne_dependiente_url')(url);
               setEscaneando(false);
+              leerFecha(url);
               return true;
             }} />
         </>

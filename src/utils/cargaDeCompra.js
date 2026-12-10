@@ -625,7 +625,10 @@ export function opcionesDeRenglon(r) {
         texto: `Desde vencidos · ${unidadesTexto(r.unidades)}`,
         detalle: r.compra_numero ? `Factura ${numeroDeNota(r.compra_numero)}` : '',
     });
-    op.push({ clave: 'faltante', accion: 'faltante', unidades: 0, texto: 'Faltante: no hay nada que sacar', detalle: '' });
+    // Lo que sigue en Bodega como existencia buena no «falta»: la nota se
+    // registra y no sale nada.
+    op.push({ clave: 'faltante', accion: 'faltante', unidades: 0, detalle: '',
+        texto: r?.como === 'en_bodega' ? 'No sale nada de Bodega' : 'Faltante: no hay nada que sacar' });
     return op;
 }
 
@@ -667,6 +670,9 @@ export function revisionDeNota(renglones, decisiones = {}) {
         suma: Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100,
         unidadesQueSalen: filas.reduce((s, f) => s + f.saleAhora, 0),
         puedeProcesar: filas.length > 0 && listos === filas.length,
+        /** La suma de los productos va sin IVA: se compara con el total menos el IVA de la nota. */
+        cuadra: (nota) => Math.abs((Number(nota?.monto_total) || 0) - (Number(nota?.total_iva) || 0)
+            - Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100) < 0.01,
         decisiones: filas.filter((f) => f.estado === 'definido')
             .map((f) => ({ item: Number(f.r.item), accion: f.elegida.accion, erroneo_id: f.elegida.erroneoId ?? null })),
     };

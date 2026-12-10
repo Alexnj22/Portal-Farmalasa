@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.16 — Cargar compra: la nota reconoce el producto en Bodega y entra al libro aunque no salga nada
+
+Lo encontró el usuario en la revisión de la nota 6821 de Nueva San Carlos ($3.50, un hilo dental). Decía «Lote —», «No está en Bodega» y «no cuadra».
+
+- **El lote**: esa droguería escribe «LOTE:» en mayúsculas y no se leía. Ahora se lee sin importar mayúsculas, y el nombre del producto se corta antes del lote.
+- **El producto**: el código de la nota (COPA0055) es del proveedor. Se busca primero en lo ya confirmado al cargar compras (`compra_producto_alias`), después por código de barras.
+- **Dónde está**: si el lote de la nota no está en Bodega, se dice cuánto hay del producto en otros lotes («Del producto hay 7 como existencia buena (lote GENERICO)») en vez de darlo por faltante. La opción de ese renglón es «No sale nada de Bodega».
+- **El total**: la suma de los productos va sin IVA y ahora se compara con el total menos el IVA de la nota («Total de la nota $3.50 (IVA $0.40) · suma de los productos $3.10 sin IVA»).
+- **El libro**: la nota entraba al libro con la primera salida. Si no salía ningún producto, nunca se registraba. Ahora, con todo definido, se registra igual. Si falla, se puede volver a «Procesar nota» desde la misma revisión.
+- Migración `20261210232523`; `cargar-compra-erp` desplegada.
+- Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js`
+- Novedades: no — corrige la revisión de la nota de crédito publicada hoy (v2.1650.15).
+
 ## v2.1650.15 — Cargar compra: procesar la nota con su revisión completa
 
 Pedido del usuario: «al procesar quiero que salga así como en cargar, que vea los productos, que todo está bien, etc. y que al procesar es porque todo se va, así que ahí mismo se debe definir y solventar».

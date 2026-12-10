@@ -159,7 +159,8 @@ function RevisionDeNota({ abierta, puedeEditar, pausada, onCerrar, onHecho }) {
   const [enviada, setEnviada] = useState(false);
   const v = useMemo(() => revisionDeNota(hecho?.renglones ?? renglones, hecho ? {} : decisiones), [hecho, renglones, decisiones]);
   const monto = Number(nota.monto_total) || 0;
-  const cuadraMonto = Math.abs(monto - v.suma) < 0.01;
+  const iva = Number(nota.total_iva) || 0;
+  const cuadraMonto = v.cuadra(nota);
   const procesar = () => Alert.alert('Procesar la nota', `Se registra la nota ${numeroDeNota(nota.numero_control)} en el libro de compras y salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos. No se puede deshacer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Procesar', onPress: async () => {
@@ -191,7 +192,7 @@ function RevisionDeNota({ abierta, puedeEditar, pausada, onCerrar, onHecho }) {
           <Tarjeta>
             <Linea color={colorSistema.texto} fuerte>{`${v.listos} de ${v.total} productos listos`}</Linea>
             <Linea>{`Salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos`}</Linea>
-            <Linea color={cuadraMonto ? undefined : MARCA.ambar} fuerte={!cuadraMonto}>{`Total de la nota ${formatMoney(monto)} · suma de los productos ${formatMoney(v.suma)}${cuadraMonto ? '' : ' (no cuadra)'}`}</Linea>
+            <Linea color={cuadraMonto ? undefined : MARCA.ambar} fuerte={!cuadraMonto}>{`Total de la nota ${formatMoney(monto)}${iva ? ` (IVA ${formatMoney(iva)})` : ''} · suma de los productos ${formatMoney(v.suma)}${iva ? ' sin IVA' : ''}${cuadraMonto ? '' : ' (no cuadra)'}`}</Linea>
           </Tarjeta>
           {v.filas.map(({ r, opciones, elegida, unidades, estado, cruce }) => (
             <Tarjeta key={r.item}>
@@ -241,7 +242,7 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
     if (e) { setError(e); return; }
     setRevision({ nota, renglones: resultado?.renglones ?? [], puedeTerminar: true });
   };
-  const comoNota = (n) => ({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total,
+  const comoNota = (n) => ({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total, total_iva: n.total_iva,
     fecha_emision: n.fecha_emision, reposicion: n.reposicion });
 
   if (!notas || (!notas.length && !sinProcesar.length)) return null;
@@ -272,7 +273,7 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
             {n.estado === 'fallida'
               ? (puedeEditar ? <Accion texto="Procesar otra vez" ocupado={abriendo === n.document_id} deshabilitado={pausada || !!abriendo} onPress={() => revisarNueva(comoNota(n))} /> : null)
               : <Accion texto={completa || !puedeEditar ? 'Ver productos' : 'Revisar y terminar'}
-                  onPress={() => setRevision({ nota: comoNota(n), renglones: n.renglones ?? [], puedeTerminar: n.estado === 'procesada' })} />}
+                  onPress={() => setRevision({ nota: comoNota(n), renglones: n.renglones ?? [], puedeTerminar: n.estado === 'procesada' && (Number(n.resueltos) < Number(n.total) || !!n.detalle) })} />}
           </Tarjeta>
         );
       })}

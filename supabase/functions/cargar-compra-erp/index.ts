@@ -2750,8 +2750,9 @@ async function lineasDeNota(admin: any, n: any) {
   const dte = desenvolver(JSON.parse(await blob.text()));
   return (dte?.cuerpoDocumento ?? []).map((it: any) => {
     const texto = String(it?.descripcion ?? "");
-    const lote = (texto.match(/Lote:\s*(\S+)/)?.[1] ?? "").replace(/\.$/, "");
-    const nombre = texto.split(/\\r|\r|\n/)[0];
+    // «Lote: X» o «LOTE: X» según el proveedor; el nombre se corta antes del lote.
+    const lote = (texto.match(/lote:\s*(\S+)/i)?.[1] ?? "").replace(/\.$/, "");
+    const nombre = texto.split(/\\r|\r|\n/)[0].split(/\s+lote:/i)[0];
     const monto = Number(it?.ventaGravada ?? 0) + Number(it?.ventaExenta ?? 0) + Number(it?.ventaNoSuj ?? 0);
     return {
       item: Number(it?.numItem), codigo: String(it?.codigo ?? "").trim(), lote, monto: Math.round(monto * 100) / 100,
@@ -2884,11 +2885,34 @@ async function procesarNota(admin: any, notaId: number, quien: string | null, in
   return await terminarNota(admin, notaId, quien, inicio, decisiones);
 }
 
+/**
+ * La nota entra al libro con la primera salida. Si no sale ningún producto
+ * (todo era faltante, o lo que se acredita sigue en Bodega) nadie la
+ * registraría: con todo definido, se registra aquí.
+ */
+async function libroSinSalidas(admin: any, notaId: number, quien: string | null, s: { notas: string[]; incierto: boolean }) {
+  const { data: a, error } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
+  if (error) throw error;
+  const renglones = a?.renglones ?? [];
+  if (!renglones.length || renglones.some((r: any) => !["auto", "manual", "faltante"].includes(r.como))) return;
+  const { data: lib, error: eL } = await admin.from("compra_nota_credito_libro").select("estado").eq("document_id", notaId).maybeSingle();
+  if (eL) throw eL;
+  if (lib?.estado === "registrada") return;
+  try {
+    const cookie = await sesionEn(ERP_BODEGA, login);
+    const r: any = await registrarNotaEnLibro(admin, cookie, notaId, quien as any);
+    if (!r?.ok) s.notas.push(r?.error ?? "No se pudo registrar la nota en el libro.");
+  } catch (err) {
+    s.notas.push(`No se pudo registrar la nota en el libro: ${(err as Error)?.message ?? err}`);
+  }
+}
+
 /** Con la nota tomada y lo exacto ligado: lo elegido, las salidas y el aviso. */
 async function terminarNota(admin: any, notaId: number, quien: string | null, inicio: number, decisiones: any[] | null) {
   const previas = decisiones ? await aplicarDecisiones(admin, notaId, quien, decisiones) : [];
   const s = await salidasDeNota(admin, notaId, quien, inicio);
   s.notas = [...previas, ...s.notas];
+  if (!s.pendiente) await libroSinSalidas(admin, notaId, quien, s);
   if (s.pendiente) {
     const { error } = await admin.from("compra_nota_auto").update({ estado: "saliendo", updated_at: new Date().toISOString() }).eq("document_id", notaId);
     if (error) throw error;

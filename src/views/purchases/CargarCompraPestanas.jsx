@@ -517,7 +517,8 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
         onHecho?.();
     };
     const monto = Number(nota.monto_total) || 0;
-    const cuadraMonto = Math.abs(monto - v.suma) < 0.01;
+    const iva = Number(nota.total_iva) || 0;
+    const cuadraMonto = v.cuadra(nota);
     return (
         <LiquidModal open onClose={() => !enviando && onCerrar()} maxWidth="max-w-4xl" ariaLabel="Revisión de la nota de crédito">
             <LiquidModal.Header icono={FileText} tono="brand" onClose={() => !enviando && onCerrar()}
@@ -563,7 +564,7 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
                     <div className="flex-1 min-w-[16rem] text-micro text-content-2">
                         <p><b className="text-content">{v.listos} de {v.total}</b> productos listos · salen <b className="text-content">{unidadesTxt(v.unidadesQueSalen)}</b> de Bodega de vencidos</p>
                         <p className={cuadraMonto ? '' : 'text-warning-text font-bold'}>
-                            Total de la nota {formatMoney(monto)} · suma de los productos {formatMoney(v.suma)}{cuadraMonto ? '' : ' (no cuadra)'}
+                            Total de la nota {formatMoney(monto)}{iva ? ` (IVA ${formatMoney(iva)})` : ''} · suma de los productos {formatMoney(v.suma)}{iva ? ' sin IVA' : ''}{cuadraMonto ? '' : ' (no cuadra)'}
                         </p>
                     </div>
                     {hecho ? (<>
@@ -610,10 +611,10 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
     };
     // Una que el proceso automático dejó con productos por definir se termina aquí.
     const revisarProcesada = (n) => setRevision({
-        nota: { id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total,
+        nota: { id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total, total_iva: n.total_iva,
                 fecha_emision: n.fecha_emision, reposicion: n.reposicion },
         renglones: n.renglones ?? [],
-        puedeTerminar: n.estado === 'procesada',
+        puedeTerminar: n.estado === 'procesada' && (Number(n.resueltos) < Number(n.total) || !!n.detalle),
     });
 
     if (!notas) return null;
@@ -656,7 +657,7 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
                             {n.estado === 'fallida' ? (puedeEditar && (
                                 <Button size="xs" loading={abriendo === n.document_id} disabled={!!abriendo}
                                     onClick={() => revisarNueva({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor,
-                                        monto_total: n.monto_total, fecha_emision: n.fecha_emision, reposicion: n.reposicion })}>
+                                        monto_total: n.monto_total, total_iva: n.total_iva, fecha_emision: n.fecha_emision, reposicion: n.reposicion })}>
                                     Procesar otra vez
                                 </Button>
                             )) : (

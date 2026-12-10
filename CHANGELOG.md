@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.5 — Salvi sabe los procesos y consulta productos
+
+- **`saly-ayuda`** (desplegada, JWT): sabe los 15 procesos del portal (`_shared/procesosDeSalvi.ts`, generado en la rama 3.0 por `scripts/salvi-conocimiento.mjs` desde `src/constants/procesosDeSalvi.js`) dentro del prefijo fijo que el modelo cachea, así que saber más no encarece cada pregunta. Contesta «¿hay?, ¿cuánto cuesta?, ¿dónde hay?» con el dato de la base (`salvi_producto_json`, nueva): la IA sólo nombra el producto y la función pone existencia aquí, en la red y precio; sin segunda llamada. La lista de prueba de la función queda abierta: en este portal la burbuja sigue saliéndole sólo a quien ya la veía.
+- Gemelo: sistema — función y base; la pantalla va en la rama 3.0.
+- Novedades: no — nada cambia para el personal en este portal; la burbuja sale con la 3.0, cuyas novedades van con el lanzamiento de enero (decisión del usuario, 2026-12-10).
+
 ## v2.1650.4 — Buscar un lote para retiros
 
 - **Base (paso 7, retiros)**: `lotes_buscar_json(q)` busca lotes por número (exacto o por el comienzo) o por producto (regla única, `busqueda_productos`), hasta 60, con lo que queda en la red y si está bloqueado. Medido: 15–43 ms.

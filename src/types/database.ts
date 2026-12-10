@@ -44659,6 +44659,7 @@ export type Database = {
         Args: { p_motivo: string; p_uso: number }
         Returns: Json
       }
+      salvi_producto_json: { Args: { p_q: string }; Returns: Json }
       saly_ayuda_calificar: {
         Args: { p_id: number; p_util: boolean }
         Returns: boolean

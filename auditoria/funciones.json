@@ -6529,6 +6529,11 @@
    "area": "sistema",
    "por": "código"
   },
+  "salvi_producto_json": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "save_pedido_snapshot": {
    "area": "pedidos",
    "por": "tablas"

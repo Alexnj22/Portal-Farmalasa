@@ -962,7 +962,7 @@ const CRONS = [
   {
     job: 'dte-correos-de-la-noche', slug: 'dte-para-cliente', cadencia: '5-55/10 13-23 * * *',
     corridasDia: 66, sistema: 0,
-    motivo: 'Los correos del documento pedidos de noche esperan la hora hábil (2026-12-10). Sin pedidos vencidos es una consulta a la base; con uno, el envío de ese documento (~5 peticiones) y el correo.',
+    motivo: 'Los correos del documento pedidos de noche esperan la hora hábil (2026-12-10). Sin pedidos vencidos no toca el sistema: no inicia sesión, es una consulta a la base. Con uno, ~5 peticiones al sistema por documento, y el correo.',
   },
   // ── Los diarios, semanales y mensuales ─────────────────────────────────────
   // Su volumen es irrelevante para el presupuesto (una corrida por día o menos),

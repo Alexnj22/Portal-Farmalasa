@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.3 — Motivo del cron de correos de la noche
+
+- `gate:eficiencia`: el motivo de `dte-correos-de-la-noche` dice por qué declara `sistema: 0` (sin pedidos vencidos no inicia sesión).
+- Gemelo: no aplica — sólo un script.
+- Novedades: no — no es visible.
+
 ## v2.1650.2 — Hora hábil del envío al MH
 
 Decisión del usuario (2026-12-10): al MH se manda de 7:00 a. m. a 6:00 p. m. Lo de la noche espera.

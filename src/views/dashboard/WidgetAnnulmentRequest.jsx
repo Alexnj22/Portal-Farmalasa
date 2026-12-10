@@ -20,7 +20,9 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { clickable } from '@nucleo/utils/clickable';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { insertApprovalRequestSilent } from '@nucleo/data/requests';
+import { insertApprovalRequestSilent, pedirOAplicarSolicitudDeFacturacion, seAplicaSola } from '@nucleo/data/requests';
+import { subirComprobante } from '@nucleo/data/bolsas';
+import FileField from '../../components/common/FileField';
 import {
   fetchInvoiceItemsForInvoice, fetchBranchInvoicesRecent,
   searchBranchInvoices, WIDGET_INVOICE_PAGE,
@@ -340,13 +342,22 @@ function AnnulForm({ inv, onBack, onSuccess, user, activeBranch, activeBranchId,
   // estaba abierto, no hay nada que llenar que lo destrabe.
   const canSubmit       = seAnula && reason && (!commentRequired || comment.trim()) && (!ccfNotSameDay || ccfAck);
   const vendor          = employees.find(e => String(e.code) === String(inv.cod_vendedor));
+  // Se dice ANTES de enviar si se anula de una vez (lo decide la base).
+  const [sola, setSola] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    seAplicaSola('ANNULMENT_REQUEST', { invoice_id: inv.id }).then((j) => { if (vivo) setSola(j); });
+    return () => { vivo = false; };
+  }, [inv.id]);
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true); setSubmitError('');
     try {
       const target = findTargetEmployee(employees);
-      const { error } = await insertApprovalRequestSilent(solicitudDeFacturacion('ANNULMENT_REQUEST', {
+      // Consumidor final de 3 días o menos se anula sola (2026-12-10); lo
+      // decide la base. Si no, se pide como siempre.
+      const r = await pedirOAplicarSolicitudDeFacturacion(solicitudDeFacturacion('ANNULMENT_REQUEST', {
         inv, usuarioId: user?.id, sala: { id: activeBranchId, name: activeBranch?.name },
         aprobador: target, nota: comment,
         extra: {
@@ -354,7 +365,7 @@ function AnnulForm({ inv, onBack, onSuccess, user, activeBranch, activeBranchId,
           is_ccf: isCCF, is_credit_payment: isCreditPay,
         },
       }));
-      if (error) throw error;
+      if (r.aplicada) { onSuccess('annul_sola'); return; }
       // La entrada de la bitácora la anota `insertApprovalRequestSilent` con la
       // metadata de la solicitud (D3, 2026-09-28).
       // El aviso al aprobador ya NO se manda desde acá: lo crea el trigger
@@ -452,7 +463,10 @@ function AnnulForm({ inv, onBack, onSuccess, user, activeBranch, activeBranchId,
         {submitError && <Notice variant="danger">{submitError}</Notice>}
       </div>
 
-      <StickySubmit label="Enviar solicitud de anulación" onClick={handleSubmit} disabled={!canSubmit} loading={submitting} />
+      {sola?.sola && (
+        <Notice variant="info" compact>Se anula de una vez, sin autorización. Queda anotada y sale en el resumen de mañana.</Notice>
+      )}
+      <StickySubmit label={sola?.sola ? 'Anular factura' : 'Enviar solicitud de anulación'} onClick={handleSubmit} disabled={!canSubmit} loading={submitting} />
     </div>
   );
 }
@@ -460,6 +474,7 @@ function AnnulForm({ inv, onBack, onSuccess, user, activeBranch, activeBranchId,
 /* ─── Payment change form ────────────────────────────────────────────────────── */
 function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeBranchId, employees }) {
   const [newPayment,  setNewPayment]  = useState('');
+  const [comprobante, setComprobante] = useState(null);
   const [comment,     setComment]     = useState('');
   const [submitting,  setSubmitting]  = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -473,18 +488,21 @@ function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeB
   const vendor     = employees.find(e => String(e.code) === String(inv.cod_vendedor));
 
   const handleSubmit = async () => {
-    if (!newPayment) return;
+    if (!newPayment || !comprobante) return;
     setSubmitting(true); setSubmitError('');
     try {
       const target = findTargetEmployee(employees);
-      const { error } = await insertApprovalRequestSilent(solicitudDeFacturacion('PAYMENT_CHANGE_REQUEST', {
+      // El comprobante es obligatorio (2026-12-10): con él, el cambio se
+      // aplica de una vez sin autorización.
+      const comprobanteUrl = await subirComprobante(comprobante, { salaId: activeBranchId, userId: user?.id });
+      const r = await pedirOAplicarSolicitudDeFacturacion(solicitudDeFacturacion('PAYMENT_CHANGE_REQUEST', {
         inv, usuarioId: user?.id, sala: { id: activeBranchId, name: activeBranch?.name },
         aprobador: target, nota: comment,
         extra: {
-          current_pago: inv.tipo_pago, new_pago: newPayment,
+          current_pago: inv.tipo_pago, new_pago: newPayment, comprobante_url: comprobanteUrl,
         },
       }));
-      if (error) throw error;
+      if (r.aplicada) { onSuccess('pay_change_sola'); return; }
       // La entrada de la bitácora la anota `insertApprovalRequestSilent` con la
       // metadata de la solicitud (D3, 2026-09-28).
       // El aviso al aprobador ya NO se manda desde acá: lo crea el trigger
@@ -524,6 +542,10 @@ function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeB
           </p>
         </div>
 
+        <FileField label="Foto del comprobante del pago (obligatoria)" accept="image/*,application/pdf"
+            file={comprobante} onChange={setComprobante} tipoDeDocumento="comprobante"
+            hint="El voucher de la tarjeta o el comprobante del pago. Con él, el cambio se aplica de una vez." />
+
         <div className="flex flex-col gap-1">
           <label className={rotuloCampo('text-content-3')}>Motivo</label>
           <PortalTextarea
@@ -536,7 +558,7 @@ function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeB
         {submitError && <Notice variant="danger">{submitError}</Notice>}
       </div>
 
-      <StickySubmit label="Enviar solicitud de cambio" onClick={handleSubmit} disabled={!newPayment} loading={submitting} />
+      <StickySubmit label="Cambiar forma de pago" onClick={handleSubmit} disabled={!newPayment || !comprobante} loading={submitting} />
     </div>
   );
 }
@@ -986,6 +1008,8 @@ export function FormularioFacturacion({ selectedBranchId: propBranchId = null, o
   if (view === 'success') {
     const msgs = {
       annul:         { title: 'Anulación solicitada',       sub: 'Le avisamos al supervisor para que la revise.' },
+      annul_sola:    { title: 'Factura anulada',            sub: 'Se anuló sin autorización. También queda anulada ante el Ministerio de Hacienda.' },
+      pay_change_sola: { title: 'Forma de pago cambiada',   sub: 'Se aplicó con el comprobante, sin autorización.' },
       pay_change:    { title: 'Cambio de pago solicitado',  sub: 'Le avisamos al supervisor para que lo apruebe.' },
       vendor_change: { title: 'Cambio de vendedor enviado', sub: 'Le avisamos al supervisor para que lo apruebe.' },
       client_change: { title: 'Cambio de cliente enviado',  sub: 'Le avisamos al supervisor para que lo apruebe.' },

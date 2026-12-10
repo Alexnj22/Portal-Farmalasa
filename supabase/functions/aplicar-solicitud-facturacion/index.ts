@@ -183,7 +183,13 @@ Deno.serve(async (req) => {
   try {
     // `approver_note` es contenido, no identidad: se acepta del cliente. Quién
     // aprueba sale del JWT y no se recibe nunca por parámetro.
-    const { request_id, approver_note } = await req.json().catch(() => ({}));
+    const cuerpoPedido = await req.json().catch(() => ({}));
+    const { request_id } = cuerpoPedido;
+    let approver_note: unknown = cuerpoPedido.approver_note;
+    // Sin autorización (2026-12-10): la anulación de consumidor final de 3 días
+    // o menos y el cambio de pago con comprobante los aplica quien los pide. El
+    // juez es `solicitud_se_aplica_sola`, el mismo que preguntó el navegador.
+    const sinAutorizacion = cuerpoPedido.sin_autorizacion === true;
     if (!request_id) return json({ ok: false, error: "Falta request_id." }, 400);
 
     // ── Quién llama. Nunca del payload: del JWT. ──────────────────────────
@@ -201,22 +207,24 @@ Deno.serve(async (req) => {
     // Y el módulo es `requests_facturacion`, no `requests`: desde v2.576.0
     // aprobar se reparte por familia, y pedir el permiso viejo dejaría entrar a
     // quien la base va a rechazar dos líneas después.
-    const { data: puedeDecidir, error: permErr } = await admin
-      .rpc("puede_aprobar_modulo", {
-        p_employee_id: aprobador.id,
-        p_module_key: "requests_facturacion",
-      });
-    if (permErr) throw permErr;   // un error acá NO es un «no puede»
-    if (!puedeDecidir)
-      return json({
-        ok: false,
-        error: "No tienes permiso para decidir solicitudes de facturación.",
-      }, 403);
+    if (!sinAutorizacion) {
+      const { data: puedeDecidir, error: permErr } = await admin
+        .rpc("puede_aprobar_modulo", {
+          p_employee_id: aprobador.id,
+          p_module_key: "requests_facturacion",
+        });
+      if (permErr) throw permErr;   // un error acá NO es un «no puede»
+      if (!puedeDecidir)
+        return json({
+          ok: false,
+          error: "No tienes permiso para decidir solicitudes de facturación.",
+        }, 403);
+    }
 
     // ── La solicitud se relee de la BD, no se recibe ──────────────────────
     const { data: sol, error: solErr } = await admin
       .from("approval_requests")
-      .select("id, type, status, employee_id, metadata")
+      .select("id, type, status, employee_id, approver_id, metadata")
       .eq("id", request_id)
       .maybeSingle();
     if (solErr) throw solErr;
@@ -233,6 +241,21 @@ Deno.serve(async (req) => {
       }, 422);
     if (sol.status !== "PENDING")
       return json({ ok: false, error: `La solicitud ya está ${sol.status}.` }, 409);
+
+    // Sin autorización: sólo la propia, nacida para aplicarse sola, y sólo si
+    // el juez lo vuelve a decir AHORA (el tope del día pudo llenarse).
+    if (sinAutorizacion) {
+      const m0 = (typeof sol.metadata === "string" ? JSON.parse(sol.metadata) : sol.metadata) ?? {};
+      if (sol.employee_id !== aprobador.id || sol.approver_id !== aprobador.id || m0.aplicada_sola !== true)
+        return json({ ok: false, codigo: "PIDE_AUTORIZACION", error: "Esta solicitud necesita autorización." }, 403);
+      const { data: juicio, error: juicioErr } = await admin.rpc("solicitud_se_aplica_sola", {
+        p_tipo: sol.type, p_metadata: m0, p_employee: aprobador.id, p_excluir: sol.id,
+      });
+      if (juicioErr) throw juicioErr;
+      if (!(juicio as { sola?: boolean } | null)?.sola)
+        return json({ ok: false, codigo: "PIDE_AUTORIZACION", error: "Esta solicitud necesita autorización." }, 409);
+      approver_note = "Aplicada sin autorización (regla del 2026-12-10).";
+    }
 
     // ── El arriendo: de acá hasta el final, esta solicitud es de esta corrida ─
     // La comprobación de arriba mira el estado en un instante, y entre ese

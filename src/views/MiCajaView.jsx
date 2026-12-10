@@ -3130,7 +3130,10 @@ function DialogoMovimiento({ abierto, entra, ocupado, sala, userId, tipos = [], 
                     {efectivoSinComprobante && (
                         <>
                             <Notice variant="warning" compact>
-                                Sin foto del comprobante, este movimiento queda pendiente de autorización.
+                                {/* La regla vive en `caja_ingreso_pedir_autorizacion` (2026-12-10). */}
+                                {!entra && Number(monto) > 0 && Number(monto) < 25
+                                    ? 'Sin foto del comprobante: como es menor de $25, pasa sin autorización y se le avisa al supervisor.'
+                                    : 'Sin foto del comprobante, este movimiento queda pendiente de autorización.'}
                             </Notice>
                             <div data-campo="movMotivoCual">
                                 <span className="text-caption font-black uppercase tracking-widest text-content-3 ml-1 mb-1.5 block">Por qué no hay comprobante</span>

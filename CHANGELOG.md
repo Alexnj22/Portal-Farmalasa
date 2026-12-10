@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.7 — Anulación, cambio de pago y salidas chicas sin autorización
+
+Decisión del usuario (2026-12-10): menos solicitudes para el supervisor.
+
+- **Salida de caja en efectivo menor de $25**: pasa sin autorización y se le avisa al supervisor (`caja_ingreso_pedir_autorizacion`, migración `20261210183910`; `operar-caja` relee el estado y lo dice). Carga de inventario, cambio de movimiento y abono siguen con autorización.
+- **Anulación de consumidor final** de la sucursal de quien la pide, emitida hace 3 días calendario o menos (hora de El Salvador) y del mes en curso: se aplica sola, hasta 3 por persona al día. CCF, mes anterior, otra sucursal o la 4.ª del día → con autorización como siempre. Sin aviso por anulación: el resumen del día siguiente de cada sucursal dice cuántas fueron y quién (`resumen_sala_anulaciones_solas`).
+- **Cambio de forma de pago**: la foto del comprobante es obligatoria y con ella se aplica de una vez (nunca hacia crédito).
+- El juez es uno, `solicitud_se_aplica_sola` (migraciones `20261210184337` y `20261210184440`): lo pregunta la pantalla y lo repite `aplicar-solicitud-facturacion` antes de tocar la factura (`sin_autorizacion: true`). La solicitud igual queda en el historial y en audit_logs; si la aplicación falla se cancela (`cancelar_solicitud_aplicada_sola`) y se pide por el camino normal.
+- Gemelo: requests — en `apps/mobile/app/nueva/cambio.js`.
+- Gemelo: cortes_caja — en `apps/mobile/app/sacar-dinero.js`.
+- Gemelo: overview — es el mismo widget que el de `requests`; su gemelo de la app es `nueva/cambio.js`.
+
 ## v2.1650.6 — Un borrador ya no guarda archivos
 
 - **Se caía el visor de un adjunto** («createObjectURL: Overload resolution failed», ERROR_RENDER en producción). Causa: `saveDraft` pasa por JSON y un File volvía como `{}`; el formulario (p. ej. una novedad de personal) creía tener adjunto y el visor reventaba al abrirlo. Ahora el borrador no guarda archivos (se vuelve a elegir), y `FileField` y `VisorDeDocumento` sólo tratan como archivo a un `Blob` de verdad. Prueba en `tests/unit/borradorConDueno.test.js`.

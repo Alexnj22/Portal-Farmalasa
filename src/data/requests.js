@@ -416,6 +416,61 @@ export async function aplicarSolicitudEnErp(requestId, approverNote = '') {
 }
 
 /**
+ * Pide una anulación o un cambio de pago, y la aplica sola si se puede
+ * (decisión del usuario, 2026-12-10).
+ *
+ * El juez es la base (`solicitud_se_aplica_sola`): consumidor final de 3 días
+ * o menos y de la sucursal de quien pide, hasta 3 por persona al día; o un
+ * cambio de pago con la foto del comprobante. Si se puede, la solicitud nace
+ * con quien la pide como aprobador —así no avisa a nadie— y se aplica en el
+ * acto con la misma función que usa el supervisor, que vuelve a preguntar al
+ * juez. Si algo falla, se cancela y se pide por el camino de siempre, que sí
+ * avisa a quien autoriza. Todo queda en audit_logs igual.
+ *
+ * Devuelve `{ aplicada: true, aplicado }` o `{ aplicada: false }` (pedida con
+ * autorización); lanza sólo si ni siquiera se pudo pedir.
+ */
+/** ¿Esta anulación o cambio de pago se aplicaría sola? Para decirlo antes de
+ * enviar. `{ sola, motivo, quedan }`; ante un error, `{ sola: false }`. */
+export async function seAplicaSola(tipo, metadata) {
+    const { data, error } = await supabase.rpc('solicitud_se_aplica_sola', { p_tipo: tipo, p_metadata: metadata ?? {} });
+    if (error) { console.error('No se pudo preguntar si se aplica sola:', error.message); return { sola: false }; }
+    return data ?? { sola: false };
+}
+
+export async function pedirOAplicarSolicitudDeFacturacion(payload) {
+    const { data: juicio, error: errJuicio } = await supabase.rpc('solicitud_se_aplica_sola', {
+        p_tipo: payload.type, p_metadata: payload.metadata ?? {},
+    });
+    if (errJuicio) console.error('No se pudo preguntar si se aplica sola:', errJuicio.message);
+    if (juicio?.sola) {
+        const propia = {
+            ...payload, approver_id: payload.employee_id,
+            metadata: { ...(payload.metadata ?? {}), aplicada_sola: true, notified_employee_id: null, notified_employee: null },
+        };
+        const { data: fila, error } = await conBitacora(
+            supabase.from('approval_requests').insert(propia).select('id').single(),
+            `${payload.type}_CREATED`, propia.metadata.invoice_id ?? null,
+            { ...propia.metadata, note: propia.note ?? null });
+        if (!error && fila?.id) {
+            const r = await aplicarSolicitudEnErp(fila.id);
+            if (r?.ok) {
+                anotar(`${payload.type}_APLICADA_SIN_AUTORIZACION`, propia.metadata.invoice_id ?? null,
+                    { request_id: fila.id, correlativo: propia.metadata.correlativo, total: propia.metadata.total });
+                return { aplicada: true, aplicado: r.aplicado };
+            }
+            const { error: errCancel } = await supabase.rpc('cancelar_solicitud_aplicada_sola', { p_request: fila.id });
+            if (errCancel) console.error('No se pudo cancelar la solicitud que no se aplicó:', errCancel.message);
+        } else if (error) {
+            console.error('No se pudo crear la solicitud para aplicarla sola:', error.message);
+        }
+    }
+    const { error } = await insertApprovalRequestSilent(payload);
+    if (error) throw error;
+    return { aplicada: false };
+}
+
+/**
  * Aplica una carga o un descarte de inventario aprobado.
  *
  * Mismo reparto que arriba: el navegador no habla con el sistema de origen. Y

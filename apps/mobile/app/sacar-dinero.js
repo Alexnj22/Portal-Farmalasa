@@ -419,7 +419,10 @@ export default function SacarDinero() {
               ) : null}
               {sinComprobante ? (
                 <>
-                  <Aviso tono="cuidado" texto="Sin foto del comprobante, esta salida queda pendiente de autorización." />
+                  <Aviso tono="cuidado" texto={Number(monto) > 0 && Number(monto) < 25
+                    // La regla vive en `caja_ingreso_pedir_autorizacion` (2026-12-10).
+                    ? 'Sin foto del comprobante: como es menor de $25, pasa sin autorización y se le avisa al supervisor.'
+                    : 'Sin foto del comprobante, esta salida queda pendiente de autorización.'} />
                   <Motivos titulo="Por qué no hay comprobante" valor={motivoCodigo} onCambiar={setMotivoCodigo}
                     opciones={motivosDe('SALIDA').map((m) => ({ id: m.codigo, label: m.texto, icono: ICONO_MOTIVO[m.codigo] }))} />
                   {motivoCodigo ? (

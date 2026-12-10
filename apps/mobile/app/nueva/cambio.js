@@ -21,7 +21,8 @@ import Interruptor from '../../componentes/Interruptor';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { insertApprovalRequestSilent } from '@nucleo/data/requests';
+import { pedirOAplicarSolicitudDeFacturacion, seAplicaSola } from '@nucleo/data/requests';
+import Fotos, { subirFotosOEncolar } from '../../componentes/formulario/Fotos';
 import { salaConCajaAbierta } from '@nucleo/data/cortes';
 import { buscarClientes } from '@nucleo/data/customers';
 import { fetchBranchInvoicesRecent } from '@nucleo/data/facturacion';
@@ -57,6 +58,15 @@ export default function Cambio() {
   const [texto, setTexto, aplicado] = useBusqueda();
   const [clientes, setClientes] = useState([]);
   const [enviando, setEnviando] = useState(false);
+  const [fotos, setFotos] = useState([]);
+  // Se dice ANTES de enviar si la anulación se aplica de una vez (lo decide la base).
+  const [sola, setSola] = useState(null);
+  useEffect(() => {
+    if (accion !== 'anular' || !inv?.id) return undefined;
+    let vivo = true;
+    seAplicaSola('ANNULMENT_REQUEST', { invoice_id: inv.id }).then((j) => { if (vivo) setSola(j); });
+    return () => { vivo = false; };
+  }, [accion, inv?.id]);
 
   useEffect(() => {
     if (accion !== 'cliente' || aplicado.trim().length < 2) { setClientes([]); return; }
@@ -97,15 +107,15 @@ export default function Cambio() {
 
   const listoParaEnviar = {
     anular: !!motivo && (!ccfDeOtroDia || (comentario.trim() && autorizado)),
-    pago: !!pago,
+    pago: !!pago && fotos.length > 0,
     vendedor: !!vendedor,
     cliente: !!cliente,
   }[accion];
 
-  const extra = () => {
+  const extra = (comprobanteUrl = null) => {
     switch (accion) {
       case 'anular': return { tipo_pago: inv.tipo_pago, reason: motivo, comment: comentario.trim() || null, is_ccf: esCCF, is_credit_payment: aCredito };
-      case 'pago': return { current_pago: inv.tipo_pago, new_pago: pago };
+      case 'pago': return { current_pago: inv.tipo_pago, new_pago: pago, comprobante_url: comprobanteUrl };
       case 'vendedor': return {
         current_vendor_code: inv.cod_vendedor, current_vendor_name: vendedorActual?.name ?? null, current_vendor_photo: vendedorActual?.photo_url ?? null,
         new_vendor_id: vendedor.id, new_vendor_code: vendedor.code, new_vendor_name: vendedor.name, new_vendor_photo: vendedor.photo_url ?? null,
@@ -128,10 +138,21 @@ export default function Cambio() {
         fallo('No se puede anular ahora', 'La sucursal ya no tiene caja abierta.'); return;
       }
       const aprobador = supervisorQueResuelve(empleados || []);
-      const { error } = await insertApprovalRequestSilent(solicitudDeFacturacion(TIPO[accion], {
-        inv, usuarioId: user?.id, sala: inv._sala, aprobador, nota: comentario, extra: extra(),
+      // El cambio de pago exige la foto del comprobante (2026-12-10).
+      const comprobanteUrl = accion === 'pago' && fotos.length
+        ? (await subirFotosOEncolar(fotos, { bucket: 'payment-proofs', carpeta: `cambios-de-pago/${inv._sala?.id ?? 'sin-sala'}/${user?.id ?? 'anon'}` })).urls[0] ?? null
+        : null;
+      // Consumidor final de 3 días o menos, o un cambio de pago con comprobante:
+      // se aplica de una vez (lo decide la base). Si no, se pide como siempre.
+      const r = await pedirOAplicarSolicitudDeFacturacion(solicitudDeFacturacion(TIPO[accion], {
+        inv, usuarioId: user?.id, sala: inv._sala, aprobador, nota: comentario, extra: extra(comprobanteUrl),
       }));
-      if (error) throw error;
+      if (r.aplicada) {
+        listo(accion === 'anular' ? 'Factura anulada' : 'Forma de pago cambiada',
+          accion === 'anular' ? 'Se anuló sin autorización. También queda anulada ante el Ministerio de Hacienda.' : 'Se aplicó con el comprobante, sin autorización.');
+        router.dismissTo('/solicitudes');
+        return;
+      }
       listo('Solicitud enviada', `La revisa ${aprobador ? shortEmployeeName(aprobador) : 'un supervisor o administrador'}.`);
       router.dismissTo('/solicitudes');
     } catch (e) {
@@ -205,11 +226,19 @@ export default function Cambio() {
             </Seccion>
           ) : null}
 
+          {accion === 'pago' ? (
+            <Seccion titulo="Foto del comprobante (obligatoria)">
+              <Fotos fotos={fotos} onCambiar={setFotos} max={1} documento />
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>El voucher de la tarjeta o el comprobante del pago. Con él, el cambio se aplica de una vez.</Text>
+            </Seccion>
+          ) : null}
+          {accion === 'anular' && sola?.sola ? <Aviso texto="Se anula de una vez, sin autorización. Queda anotada y sale en el resumen de mañana." /> : null}
+
           <Seccion titulo={accion === 'anular' && ccfDeOtroDia ? 'Comentario (obligatorio)' : 'Comentario (opcional)'}>
             <Campo value={comentario} onChangeText={setComentario} placeholder="Algo que deba saber quien la revisa" />
           </Seccion>
 
-          <BotonGrande texto="Enviar solicitud" color={accion === 'anular' ? MARCA.rojo : MARCA.azul}
+          <BotonGrande texto={accion === 'anular' && sola?.sola ? 'Anular factura' : accion === 'pago' ? 'Cambiar forma de pago' : 'Enviar solicitud'} color={accion === 'anular' ? MARCA.rojo : MARCA.azul}
             deshabilitado={enviando || !listoParaEnviar || (accion === 'cliente' && !cliente?.erp_id)} onPress={enviar} />
         </ScrollView>
       </KeyboardAvoidingView>

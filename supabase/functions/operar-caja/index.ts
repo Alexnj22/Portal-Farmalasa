@@ -3028,8 +3028,16 @@ Deno.serve(async (req) => {
           console.error(`[operar-caja] autorizacion fila=${fila.id}: ${errAut.message}`);
           avisoAplicaciones = "El movimiento quedó anotado, pero no se pudo pedir la autorización. Avisa a un supervisor o administrador.";
         } else {
-          fila.autorizacion = "PENDIENTE";
-          avisoAplicaciones ??= "Sin comprobante: quedó pendiente de autorización.";
+          // Una salida menor de $25 pasa sola (2026-12-10): lo decide la base,
+          // que la deja APROBADA y avisa a quien autoriza. Se relee para no
+          // repetir el monto acá.
+          const { data: aut, error: errRel } = await supabase.from("caja_movimientos_portal")
+            .select("autorizacion").eq("id", fila.id).maybeSingle();
+          if (errRel) console.error(`[operar-caja] releer autorizacion fila=${fila.id}: ${errRel.message}`);
+          fila.autorizacion = aut?.autorizacion ?? "PENDIENTE";
+          avisoAplicaciones ??= fila.autorizacion === "APROBADA"
+            ? "Sin comprobante y menor de $25: pasó sin autorización. Se le avisó al supervisor."
+            : "Sin comprobante: quedó pendiente de autorización.";
         }
       }
 

@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1649.2 — Rastreo de un lote para retiros
+
+- **Base (paso 7, retiros)**: `lote_rastreo_json(lote)` da de un lote dónde está cada unidad (por sucursal), por dónde viajó (`lote_traslados`) y a quién se vendió (ventas válidas con ese lote, también cuando el lote viene unido con otros). Nombre y teléfono del cliente sólo para quien ve Clientes. Medido en un lote real: 3 sucursales, 81 traslados, 237 ventas, 328 ms.
+- Gemelo: no aplica — sólo la base; la pantalla va en la rama 3.0.
+
 ## v2.1649.1 — Guardar un documento en la app ya no borra el anterior
 
 En el expediente de la app, subir el reverso del carné de enfermería de una

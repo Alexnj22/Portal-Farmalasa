@@ -7187,6 +7187,11 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lote_rastreo_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

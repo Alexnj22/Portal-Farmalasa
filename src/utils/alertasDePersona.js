@@ -101,6 +101,8 @@ export function alertasDePersona(emp, hoy = hoySV()) {
         const vencido = doc.daysLeft < 0;
         salida.push({
             key: 'documento', icono: 'ShieldAlert', variante: vencido ? 'danger' : 'warning',
+            // Cuál es, para que tocar el aviso lleve a ESE documento.
+            categoria: doc.category,
             texto: vencido ? 'Documento vencido' : `Vence en ${doc.daysLeft} d`,
             title: `${doc.title || doc.category}: ${vencido ? 'vencido' : `vence en ${doc.daysLeft} día${doc.daysLeft === 1 ? '' : 's'}`}`,
         });

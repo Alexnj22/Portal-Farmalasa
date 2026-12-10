@@ -33,6 +33,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { DOS_CARAS, EDUCATION_OPTIONS, LEVELS_WITH_PROFESSION, LEVELS_WITH_SPECIALTY, LEVELS_WITH_STUDY_TOGGLE, SECCIONES_DE_DOCUMENTOS,
   POR_ANIO_CALENDARIO, SIN_VENCIMIENTO, VARIAS_HOJAS, anioQueCubre, documentoReemplazado, enUnaPieza, rotuloDelDocumento,
   vencimientoDelAnio } from '@nucleo/utils/documentosDelExpediente';
+import { acreditacionesDe } from '@nucleo/utils/acreditaciones';
 import { elegirYSubir } from '../../componentes/personas/ficha/documentos';
 import { elegirSubirYLeer } from '../../componentes/personas/ficha/documentoLeido';
 import RepartirDocumento from '../../componentes/personas/ficha/RepartirDocumento';
@@ -74,10 +75,11 @@ const preguntarFoto = () => new Promise((resolve) => {
 const bytes = async (uri) => (await fetch(uri)).arrayBuffer();
 
 export default function Expediente() {
-  const { id } = useLocalSearchParams();
+  const { id, doc: docPedido } = useLocalSearchParams();
   const { user, hasPermission } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const actualizar = useStaffStore((s) => s.updateEmployee);
+  const roles = useStaffStore((s) => s.roles);
   const emp = useMemo(() => (empleados || []).find((e) => String(e.id) === String(id)), [empleados, id]);
   const puedeEditar = !!hasPermission?.('staff_list', 'can_edit');
   const [estudios, setEstudios] = useState(() => ({
@@ -94,6 +96,21 @@ export default function Expediente() {
 
   const docs = Array.isArray(emp.employee_documents) ? emp.employee_documents : [];
   const docDe = (cat) => docs.find((d) => d.category === cat);
+  // Las acreditaciones (carnés de junta) se suben con su número en «Editar la
+  // ficha», pero su papel vence: aquí se reemplaza y se le pone la fecha, como
+  // a los demás. Salen las que le tocan por cargo y profesión, más cualquiera
+  // que ya tenga cargada aunque la detección no la vea.
+  const cargo = (roles || []).find((r) => String(r.id) === String(emp.role_id))?.name || (typeof emp.role === 'string' ? emp.role : emp.role?.name) || '';
+  const tocan = new Set(acreditacionesDe({ cargo, profesion: emp.profession }).flatMap((a) => [a.doc, a.certificado].filter(Boolean)));
+  const deAcreditacion = ['SRS', 'CERTIFICADO_JVPQF', 'ENFERMERIA', 'MEDICO', 'CONTADURIA', 'DEPENDIENTE_FARMACIA']
+    .filter((c) => tocan.has(c) || docDe(c)?.url);
+  const secciones = [
+    // Se llegó tocando el aviso de un documento: ése va primero.
+    ...(docPedido ? [{ id: 'pedido', titulo: 'Para actualizar', bajada: 'Sube el papel nuevo. La fecha de vencimiento sale de él; revísala.', claves: [String(docPedido)] }] : []),
+    ...SECCIONES_DE_DOCUMENTOS.flatMap((sec) => sec.id === 'ejercer'
+      ? [...(deAcreditacion.length ? [{ id: 'acreditaciones', titulo: 'Acreditaciones', bajada: 'El carné de su junta. El número se cambia en Editar la ficha.', claves: deAcreditacion }] : []), sec]
+      : [sec]),
+  ];
   const guardar = async (patch, titulo) => {
     setOcupado(true);
     trabajando('Guardando…');
@@ -236,7 +253,7 @@ export default function Expediente() {
             ) : null}
           </View>
 
-          {SECCIONES_DE_DOCUMENTOS.map((sec) => (
+          {secciones.map((sec) => (
             <Seccion key={sec.id} titulo={sec.titulo} pie={sec.bajada}>
               {sec.claves.map((cat, i) => {
                 const d = docDe(cat);

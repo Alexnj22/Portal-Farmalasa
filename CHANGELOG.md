@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.4 — La app actualiza el carné de cada acreditación con su vencimiento
+
+En la app no se podía renovar el carné de enfermería de una persona: el aviso
+«vencido» de su ficha llevaba al Expediente, donde los carnés de junta no
+aparecían, y en Editar la ficha el comprobante se cambiaba sin fecha (la vieja
+se borraba y no quedaba dónde poner la nueva).
+
+- Expediente: nueva sección **Acreditaciones** con el carné que le toca por
+  cargo y profesión (o el que ya tenga cargado). Se reemplaza leyendo el papel,
+  como los demás, y lleva su «Vence».
+- Tocar el aviso de un documento en la ficha abre el Expediente con ESE
+  documento primero («Para actualizar»). `alertasDePersona` ahora dice la
+  categoría del documento.
+- Editar la ficha › Acreditaciones: el comprobante se lee al subirlo (fecha y,
+  si falta, el número) y muestra la fecha para corregirla.
+
+Gemelo: staff_list — el portal ya sube el carné de junta leyendo su vencimiento en el formulario de la persona; el arreglo es sólo de la app
+Novedades: no — 0 puntos en la valoración; arreglo de la app del personal.
+
 ## v2.1648.3 — Vencidos: motivo «El lote no coincide»
 
 - **Bodega → vencidos** (estante a vencidos) y **«A vencidos» al cargar una compra**: nuevo motivo «El lote no coincide». Si el lote físico no es el de la factura, el producto se carga y va al área de vencidos con ese motivo.

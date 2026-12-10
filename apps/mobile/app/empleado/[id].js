@@ -259,11 +259,12 @@ export default function Empleado() {
             {alertas.map((a, i) => {
               const color = colorDeVariante(a.variante);
               const faltan = a.key === 'pendiente' ? datosPendientesDePersona(emp) : [];
-              const detalle = a.key === 'pendiente' ? faltan.join(' · ') : a.key === 'documento' ? `${a.title}. Se renueva en el expediente.` : a.title;
+              const detalle = a.key === 'pendiente' ? faltan.join(' · ') : a.key === 'documento' ? `${a.title}. Toca para actualizarlo.` : a.title;
               const destino = a.key === 'pendiente' && hasPermission?.('staff_list', 'can_edit') ? '/empleado/editar'
                 : (a.key === 'pendiente' || a.key === 'documento') && hasPermission?.('staff_detail', 'can_view') ? '/empleado/expediente' : null;
               return (
-                <Pressable key={a.key} disabled={!destino} onPress={() => router.push({ pathname: destino, params: { id: String(emp.id) } })}
+                <Pressable key={a.key} disabled={!destino} onPress={() => router.push({ pathname: destino,
+                  params: { id: String(emp.id), ...(a.key === 'documento' && a.categoria && destino === '/empleado/expediente' ? { doc: a.categoria } : {}) } })}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingTop: i ? 10 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador, opacity: pressed ? 0.6 : 1 })}>
                   <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: `${color}26` }}>
                     <IconoFijo name={iconoDe(a.icono)} size={17} color={color} />

@@ -20,34 +20,54 @@ import { ESTADO_PREVISIONAL_OPTIONS, TIPO_ACREDITACION_OPTIONS, fijarTipoAcredit
   promoverADefinitiva, tipoDeAcreditacion } from '@nucleo/utils/acreditaciones';
 import { AFP_OPTIONS } from '@nucleo/utils/fichaDelEmpleado';
 import { revisarNup } from '@nucleo/utils/nupAfp';
-import { documentoReemplazado, parcheDeArchivoNuevo } from '@nucleo/utils/documentosDelExpediente';
+import { SIN_VENCIMIENTO, documentoReemplazado } from '@nucleo/utils/documentosDelExpediente';
 import { normalizarCarne, porQueNoSirve } from '@nucleo/utils/carneDeDependiente';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { hoySV } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Seccion } from '../../formulario/Piezas';
-import { fallo } from '../../Progreso';
+import { cerrarProgreso, fallo, trabajando } from '../../Progreso';
+import Fecha from '../../formulario/Fecha';
 import Escaner from '../../Escaner';
 import { Interruptor } from '../Formulario';
-import { elegirYSubir } from './documentos';
+import { elegirSubirYLeer } from './documentoLeido';
 import { CampoConRotulo, Elegir, Enlace, Nota, Subtarjeta, Subtitulo, op } from './Piezas';
 
-function Comprobante({ form, setForm, categoria, empleadoId, quien }) {
+// El comprobante se LEE al subirlo (`elegirSubirYLeer`, como el expediente):
+// de él salen el vencimiento y, si la casilla está vacía, el número. La fecha
+// queda a la vista para corregirla: antes se subía el carné renovado y el
+// vencimiento se borraba sin dejar dónde ponerlo (2026-12-10).
+function Comprobante({ form, setForm, categoria, empleadoId, quien, campo }) {
   const [subiendo, setSubiendo] = useState(false);
   const doc = (form.employee_documents || []).find((d) => d.category === categoria);
+  const traza = { quien: quien?.name || '', quienId: quien?.id || null, hoy: hoySV() };
   const subir = async () => {
     setSubiendo(true);
     try {
-      const r = await elegirYSubir(empleadoId);
-      if (r) setForm((prev) => ({ ...prev, employee_documents: documentoReemplazado(prev.employee_documents, categoria,
-        parcheDeArchivoNuevo((prev.employee_documents || []).find((d) => d.category === categoria), r), { quien: quien?.name || '', quienId: quien?.id || null, hoy: hoySV() }) }));
-    } catch (e) { fallo('No se pudo subir', mensajeAmigable(e, 'Intenta de nuevo.')); } finally { setSubiendo(false); }
+      const r = await elegirSubirYLeer({ category: categoria, empleadoId, anterior: doc, ficha: form, alAvanzar: trabajando });
+      cerrarProgreso();
+      if (r) setForm((prev) => ({
+        ...prev,
+        employee_documents: documentoReemplazado(prev.employee_documents, categoria, { ...r.subida, expiry_date: r.expiryDate || '' }, traza),
+        ...(r.numero && r.numero.campo === campo && !prev[campo] ? { [campo]: r.numero.valor } : {}),
+      }));
+    } catch (e) { cerrarProgreso(); fallo('No se pudo subir', mensajeAmigable(e, 'Intenta de nuevo.')); } finally { setSubiendo(false); }
   };
+  const vencido = doc?.expiry_date && doc.expiry_date < hoySV();
   return (
-    <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
-      <Nota tono={doc?.url ? 'bien' : 'cuidado'} texto={doc?.url ? 'Comprobante cargado' : 'Sin comprobante'} />
-      {doc?.url ? <Enlace texto="Ver" onPress={() => openStoredFile(doc.url).catch((e) => fallo('No se pudo abrir', e?.message || ''))} /> : null}
-      <Enlace texto={subiendo ? 'Subiendo…' : doc?.url ? 'Cambiar' : 'Subir'} onPress={subir} deshabilitado={subiendo} />
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+        <Nota tono={doc?.url ? (vencido ? 'cuidado' : 'bien') : 'cuidado'} texto={doc?.url ? (vencido ? 'Comprobante vencido' : 'Comprobante cargado') : 'Sin comprobante'} />
+        {doc?.url ? <Enlace texto="Ver" onPress={() => openStoredFile(doc.url).catch((e) => fallo('No se pudo abrir', e?.message || ''))} /> : null}
+        <Enlace texto={subiendo ? 'Subiendo…' : doc?.url ? 'Cambiar' : 'Subir'} onPress={subir} deshabilitado={subiendo} />
+      </View>
+      {doc?.url && !SIN_VENCIMIENTO.has(categoria) ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Nota texto={doc.expiry_date ? 'Vence' : 'Sin fecha de vencimiento. Elígela:'} />
+          <Fecha valor={doc.expiry_date || ''} onCambiar={(v) => setForm((prev) => ({
+            ...prev, employee_documents: documentoReemplazado(prev.employee_documents, categoria, { expiry_date: v }, traza) }))} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -75,7 +95,7 @@ export default function Acreditaciones({ form, setForm, cambiar, aplicables, emp
             <Nota texto={a.organismo} />
             {provisional ? <Nota tono="cuidado" texto="Provisional" /> : !form[a.campo] ? <Nota tono="cuidado" texto="Pendiente" /> : null}
             <CampoConRotulo rotulo={`Número ${a.junta}`} value={form[a.campo] || ''} onChangeText={cambiar(a.campo)} placeholder={`N° ${a.junta}`} />
-            <Comprobante form={form} setForm={setForm} categoria={a.doc} empleadoId={empleadoId} quien={quien} />
+            <Comprobante form={form} setForm={setForm} categoria={a.doc} empleadoId={empleadoId} quien={quien} campo={a.campo} />
             <Elegir rotulo="¿Cuál tiene?" valor={tipo || ''} opciones={op(TIPO_ACREDITACION_OPTIONS)} vacio="Preguntar…"
               onCambiar={(v) => setForm((prev) => ({ ...prev, ...fijarTipoAcreditacion(prev, a.id, v) }))} />
             {provisional ? (

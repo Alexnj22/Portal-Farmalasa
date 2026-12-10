@@ -30,6 +30,7 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { cambiarRegulado, leerFichaDe } from "../_shared/erp-regulado.ts";
+import { type Bloqueados, leerLotesBloqueados, quitarBloqueados, textoBloqueados } from "../_shared/lotesBloqueados.ts";
 import {
   deshacerDestrabe, destrabeVacio, filasSinPresentacion, hayDestrabe, leerMarca, MARCA_DESTRABE, marcaDe,
   mostrarPresentacion, presentacionesParaMostrar,
@@ -235,7 +236,14 @@ Deno.serve(async (req) => {
 
   const arranque = Date.now();
 
+  // Un lote bloqueado no sale de Bodega en un pedido (`_shared/lotesBloqueados.ts`).
+  // Se leen una vez, ANTES de tomar ninguna línea: si la lectura falla, no se
+  // despacha nada (y ninguna línea queda tomada a medias).
+  let bloqueadosLeidos: Bloqueados | null = null;
+  const bloqueados = async () => (bloqueadosLeidos ??= await leerLotesBloqueados(admin));
+
   try {
+    await bloqueados();
     const cuerpo = await req.json().catch(() => ({}));
     let pedidoId = String(cuerpo.pedido_id ?? "");
     let sucId = Number(cuerpo.erp_sucursal_id ?? 0);
@@ -1413,6 +1421,11 @@ Deno.serve(async (req) => {
 
           const f = await traerFila(cookie, ln.erp_product_id as number, ubicOrigen);
           if (!f.encontrado) { await fallar("Ya no tiene existencia en bodega."); continue; }
+          let bloqueadosAqui: string[] = [];
+          if (f.regulado) {
+            const q = quitarBloqueados(f.lotes, Number(ln.erp_product_id), await bloqueados());
+            f.lotes = q.lotes; bloqueadosAqui = q.quitados;
+          }
 
           let pres = await resolverPresentacion(cookie, f, it.presentacion_tipo, Number(it.factor ?? 0), { porFactor: true });
           if (!pres) {
@@ -1446,7 +1459,7 @@ Deno.serve(async (req) => {
           if (cantidad > hay.paquetes) {
             const suelto = await armarEnSuelto(cookie, f, Number(pres.unidad), cantidad);
             if (!suelto) {
-              await fallar(`Hoy ${hayEnTexto(hay)}: alcanzan para ${hay.paquetes} y hacen falta ${ln.cantidad}.`);
+              await fallar(`Hoy ${hayEnTexto(hay)}: alcanzan para ${hay.paquetes} y hacen falta ${ln.cantidad}.${textoBloqueados(bloqueadosAqui)}`);
               continue;
             }
             const u = Number(pres.unidad);
@@ -1478,7 +1491,7 @@ Deno.serve(async (req) => {
             if (reparto.faltan > 0) {
               await fallar(
                 `Ningún lote en bodega alcanza para las ${ln.cantidad} confirmadas: faltan ${reparto.faltan}. `
-                + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.`,
+                + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.${textoBloqueados(bloqueadosAqui)}`,
               );
               continue;
             }
@@ -1758,6 +1771,11 @@ Deno.serve(async (req) => {
           });
           continue;
         }
+        let bloqueadosSim: string[] = [];
+        if (f.regulado) {
+          const q = quitarBloqueados(f.lotes, Number(it.erp_product_id), await bloqueados());
+          f.lotes = q.lotes; bloqueadosSim = q.quitados;
+        }
 
         let pres = await resolverPresentacion(cookie, f, it.presentacion_tipo, factor, { porFactor: true });
         if (!pres) {
@@ -1843,7 +1861,7 @@ Deno.serve(async (req) => {
             hallazgos.push({
               erp_product_id: it.erp_product_id, producto: it.nombre, codigo: "SIN_LOTE_SUFICIENTE",
               detalle: `Ningún lote en bodega alcanza para las ${it.cantidad} unidades: faltan ${reparto.faltan}. `
-                + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.`,
+                + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.${textoBloqueados(bloqueadosSim)}`,
             });
             continue;
           }

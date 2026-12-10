@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { leerLotesBloqueados } from "../_shared/lotesBloqueados.ts";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import {
@@ -47,19 +48,9 @@ const MENSAJES: Record<string, string> = {
  * puede salir por un error de lectura.
  */
 // deno-lint-ignore no-explicit-any
-async function lotesBloqueados(admin: any, venta: { renglones: { producto_id: number }[] }) {
-  const ids = [...new Set(venta.renglones.map((r) => Number(r.producto_id)).filter(Boolean))];
-  const mapa = new Map<number, Set<string>>();
-  if (!ids.length) return mapa;
-  const { data, error } = await admin.from("lotes").select("product_id, lote").in("product_id", ids).not("bloqueado_at", "is", null);
-  if (error) throw new Error(`No se pudieron revisar los lotes bloqueados: ${error.message}`);
-  for (const l of data ?? []) {
-    const s = mapa.get(Number(l.product_id)) ?? new Set<string>();
-    s.add(String(l.lote));
-    mapa.set(Number(l.product_id), s);
-  }
-  return mapa;
-}
+// Los lotes bloqueados salen de la pieza común (`_shared/lotesBloqueados.ts`).
+// deno-lint-ignore no-explicit-any
+const lotesBloqueados = (admin: any, _venta: unknown) => leerLotesBloqueados(admin);
 
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);

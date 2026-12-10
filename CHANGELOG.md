@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.2 — Un lote bloqueado no se traslada, salvo a Bodega
+
+- **Traslados entre sucursales** (`aplicar-traslado-inventario`) y **pedidos de Bodega** (`trasladar-pedido-erp`, también el simulacro): los lotes bloqueados salen de la lista de lotes que se pueden despachar, y si lo que queda no alcanza, el error dice qué lote está bloqueado. Un traslado **hacia Bodega** sí lleva lotes bloqueados (un retiro o un vencido tiene que poder volver). Si no se pueden leer los bloqueados, no se despacha. Sólo aplica a los regulados: son los únicos con lote en el traslado.
+- Pieza común `_shared/lotesBloqueados.ts`; `preventa-caja` también la usa.
+- Gemelo: no aplica — sólo funciones del servidor.
+
 ## v2.1648.1 — El precio vigente trae el nombre del producto
 
 - **Base**: `precios_vigentes_json` devuelve `nombre`, para la pantalla del paso 5 (rama 3.0).

@@ -93,6 +93,7 @@ import { elegirLineasAceptadas, loQueNoEntro } from "../_shared/lineasAceptadas.
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { asignarLoteAGenerico, fechaRegistradaQueChoca, validarLoteEscrito } from "../_shared/erp-asignar-lote.ts";
 import { perecederosSinLote, venceParaMover } from "../_shared/venceDeCaja.ts";
+import { leerLotesBloqueados, quitarBloqueados, textoBloqueados } from "../_shared/lotesBloqueados.ts";
 
 // `sesionEn` compartida recibe el `login` para no acoplar el módulo a un
 // proveedor de credenciales. Acá se fija el del ERP y queda igual que antes.
@@ -285,7 +286,7 @@ Deno.serve(async (req) => {
     // persona del concepto. Traerlo entero es una consulta MENOS que antes y
     // deja las tres búsquedas contra el mismo dato.
     const { data: mapaSalas, error: mapaErr } = await admin
-      .from("erp_sucursal_map").select("erp_sucursal_id, branch_id, codigo, inv_ubicaciones, nombre");
+      .from("erp_sucursal_map").select("erp_sucursal_id, branch_id, codigo, inv_ubicaciones, nombre, es_bodega");
     if (mapaErr) throw mapaErr;
     const porSucursal = new Map((mapaSalas ?? []).map((m) => [Number(m.erp_sucursal_id), m]));
     const porBranch   = new Map((mapaSalas ?? []).map((m) => [Number(m.branch_id), m]));
@@ -1296,6 +1297,10 @@ Deno.serve(async (req) => {
       return null;
     };
 
+    // Un lote bloqueado no se traslada, salvo de vuelta a Bodega (retiro o
+    // vencido). Si no se pueden leer, no se despacha (`_shared/lotesBloqueados.ts`).
+    const bloqueados = porSucursal.get(erpDestino)?.es_bodega ? null : await leerLotesBloqueados(admin);
+
     for (let i = 0; i < envio.length; i++) {
       if (Date.now() - arranque > PRESUPUESTO) { cortadoEn = i; break; }
       const arranqueRenglon = Date.now();
@@ -1311,6 +1316,11 @@ Deno.serve(async (req) => {
       // Lo sin lote asignado partido en varios renglones cuenta junto: se le
       // asigna el lote de la caja antes de salir (ver `juntarSinLote`).
       if (f.regulado) f.lotes = juntarSinLote(f.lotes);
+      let bloqueadosAqui: string[] = [];
+      if (f.regulado) {
+        const q = quitarBloqueados(f.lotes, Number(l.erp_product_id), bloqueados);
+        f.lotes = q.lotes; bloqueadosAqui = q.quitados;
+      }
 
       if (!f.encontrado)
         return json({
@@ -1427,7 +1437,7 @@ Deno.serve(async (req) => {
           // sistema respeta la ubicación desde el 26-ago (ver
           // `disponibleEnBodega`). Si falta, falta en el estante.
           error: `De ${nombre} ${hayEnTexto(hay, "la sucursal de origen")}: alcanzan para `
-            + `${hay.paquetes} y se pidieron ${l.cantidad}.`,
+            + `${hay.paquetes} y se pidieron ${l.cantidad}.${textoBloqueados(bloqueadosAqui)}`,
         }, 409);
 
       if (hay.desdeVencidos > 0)
@@ -1501,7 +1511,7 @@ Deno.serve(async (req) => {
           ok: false, codigo: "SIN_EXISTENCIA_EN_LOTE",
           error: `De ${nombre} faltan ${reparto.faltan} de ${l.presentacion_tipo} para `
                + `completar ${l.cantidad}: los lotes de la sucursal de origen no alcanzan. `
-               + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.`,
+               + `Hay: ${f.lotes.map((x) => `${x.numero} (${x.stock})`).join(", ") || "ninguno"}.${textoBloqueados(bloqueadosAqui)}`,
         }, 409);
 
       // ── ¿Sale lo que se pidió? ─────────────────────────────────────────

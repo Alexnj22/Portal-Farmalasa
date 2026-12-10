@@ -933,7 +933,7 @@ export const AREAS = [
             'src/plataforma/impresoraDeLaCaja.js',
             'tests/unit/preventaDirecta.test.js',
             'supabase/functions/preventa-caja/',
-            'supabase/functions/_shared/preventaCaja.ts',
+            'supabase/functions/_shared/preventaCaja.ts', 'supabase/functions/_shared/lotesBloqueados.ts',
             'supabase/functions/_shared/ofertaDeDescuento.ts',
             'supabase/functions/app-clientes/',
             'supabase/functions/avisos-clientes/',

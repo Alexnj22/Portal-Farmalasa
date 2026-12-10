@@ -7192,6 +7192,11 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "lotes_buscar_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

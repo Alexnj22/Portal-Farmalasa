@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.4 — Buscar un lote para retiros
+
+- **Base (paso 7, retiros)**: `lotes_buscar_json(q)` busca lotes por número (exacto o por el comienzo) o por producto (regla única, `busqueda_productos`), hasta 60, con lo que queda en la red y si está bloqueado. Medido: 15–43 ms.
+- Gemelo: no aplica — sólo la base; la pantalla va en la rama 3.0.
+- Novedades: no — no es visible.
+
 ## v2.1650.3 — Motivo del cron de correos de la noche
 
 - `gate:eficiencia`: el motivo de `dte-correos-de-la-noche` dice por qué declara `sistema: 0` (sin pedidos vencidos no inicia sesión).

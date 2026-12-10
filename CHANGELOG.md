@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.1 — El precio vigente trae el nombre del producto
+
+- **Base**: `precios_vigentes_json` devuelve `nombre`, para la pantalla del paso 5 (rama 3.0).
+- Gemelo: no aplica — sólo la base.
+
 ## v2.1648.0 — Precio vigente por sucursal según la viñeta de los lotes
 
 - **Base (paso 5, para la caja propia de la 3.x)**: `precios_vigentes_json(sucursal, productos?)` da por presentación el Regular vigente = la viñeta más baja entre los lotes con existencia en esa sucursal (sin bloqueados ni vencidos) y las listas con la regla de precios. `precio_con_descuento` es el gemelo SQL de `precioConDescuento` (`_shared/precios.ts`). Marca `cobra_de_mas` cuando el catálogo está arriba de esa viñeta: entre 98 y 187 presentaciones por sucursal al aplicarla.

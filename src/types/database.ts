@@ -6639,6 +6639,57 @@ export type Database = {
           },
         ]
       }
+      catalogo_revisiones: {
+        Row: {
+          created_at: string
+          id: number
+          product_id: number
+          revisado_por: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          product_id: number
+          revisado_por: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          product_id?: number
+          revisado_por?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalogo_revisiones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_revisiones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_revisiones_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalogo_revisiones_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes_alta_erp: {
         Row: {
           como: string | null
@@ -37045,6 +37096,14 @@ export type Database = {
       carne_disponible: {
         Args: { p_code: string; p_excluir?: string }
         Returns: boolean
+      }
+      catalogo_fuera_del_portal_json: {
+        Args: { p_dias?: number }
+        Returns: Json
+      }
+      catalogo_marcar_revisado: {
+        Args: { p_product_id: number }
+        Returns: undefined
       }
       cerrar_bolsa_de_corte: {
         Args: { p_corte_id: number; p_monto_esperado: number }

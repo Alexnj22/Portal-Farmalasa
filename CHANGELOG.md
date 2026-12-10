@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1649.0 — Productos hechos fuera del portal
+
+- **Base (plan 3.0: el catálogo nace en el portal)**: `catalogo_fuera_del_portal_json(días)` lista los productos creados o cambiados directo en el ERP (lo que trae la copia de cada 10 min y no pasó por la ficha del portal), con lo que les falta en el portal (categoría, principio activo, foto). `catalogo_marcar_revisado` lo saca de la lista hasta el próximo cambio (tabla `catalogo_revisiones`). Medido: en 30 días, 27 productos creados y 39 datos cambiados fuera del portal.
+- **`ficha-producto`**: el espejo guarda también «activo», con la misma regla de la copia; si no, dar de baja desde el portal se contaba como hecho fuera.
+- Gemelo: no aplica — base y función; la pantalla va en la rama 3.0.
+
 ## v2.1648.5 — El expediente de la app sólo muestra lo que le toca a la persona
 
 A una regente de enfermería le salía la anualidad JVPQF (la de químicos): el

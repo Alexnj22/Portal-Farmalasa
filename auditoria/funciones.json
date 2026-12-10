@@ -7177,6 +7177,16 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "catalogo_fuera_del_portal_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "catalogo_marcar_revisado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  },
  "erp_conectado": {

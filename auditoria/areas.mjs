@@ -1033,7 +1033,7 @@ export const AREAS = [
             'src/data/minmaxLabs.js',
             'src/utils/presentacion.js', 'src/utils/unidadesInventario.js',
         ],
-        tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones',
+        tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',

@@ -139,6 +139,10 @@ async function alEspejo(admin: Admin, crudo: Ficha) {
   const { error } = await admin.from("products").update({
     nombre: f.nombre, codigo_barras: f.barcode || null, laboratorio_id: Number(f.laboratorio.value) || null,
     es_antibiotico: f.antibiotico, regulado: f.regulado, perecedero: f.perecedero,
+    // Con la misma regla de la copia de cada 10 min (`sync-products`): activo
+    // y con alguna presentación visible. Si no, la copia lo anotaría como un
+    // cambio hecho fuera del portal (`catalogo_fuera_del_portal_json`).
+    activo: f.activo && (f.presentaciones.length === 0 || f.presentaciones.some((p) => !p.oculta)),
   }).eq("id", f.id);
   if (error) throw new Error(`actualizar el producto: ${error.message}`);
   await guardarExtra(admin, crudo);

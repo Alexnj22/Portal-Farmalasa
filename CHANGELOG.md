@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.8 — La app anota el recorte de cada foto de documento
+
+- **La medición del recorte estaba ciega desde el 26-nov**: el portal anota cada recorte (`RECORTE_DOCUMENTO`), pero las fotos pasaron a llegar desde el teléfono, donde el escáner del sistema (VisionKit / ML Kit) no anota nada. Ahora `componentes/formulario/Fotos.js` anota `origen: 'app'` con el modo: `escaner_sistema`, `escaner_cancelado`, `camara_sin_recorte` y `reemplazada` (la foto de documento se cambió por otra: el recorte no sirvió). Es el paso 1 de F (fotos): medir antes de tocar la detección.
+- Medido en el portal (30 días): 569 recortes automáticos y 563 confirmados en el editor; en 63% alguna esquina se movió más de 5% de la foto. El 8-dic, 8 de 8 sin detección (el modelo contestó que no había papel).
+- Gemelo: no aplica — es la medición del escáner de la app; el portal ya anota la suya en `FileField`.
+- Novedades: no — medición interna, nada nuevo para el personal.
+
 ## v2.1650.7 — Anulación, cambio de pago y salidas chicas sin autorización
 
 Decisión del usuario (2026-12-10): menos solicitudes para el supervisor.

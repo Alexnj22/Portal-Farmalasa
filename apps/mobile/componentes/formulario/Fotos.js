@@ -20,6 +20,17 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import { encolarFoto } from '@nucleo/data/fotosEnEspera';
+import { anotar } from '@nucleo/data/audit';
+
+/* ── Medir el recorte en el teléfono (2026-12-10) ──────────────────────────
+ * El portal anota cada recorte (`RECORTE_DOCUMENTO` en FileField), pero el
+ * escáner del sistema no dice si la persona movió las esquinas, y desde el
+ * 26-nov casi todas las fotos llegan por acá: la medición se quedó ciega. Lo
+ * que sí se ve: si el escáner abrió, si se canceló, si cayó a la cámara sin
+ * recorte, y si la foto se REEMPLAZÓ con otra (el recorte no sirvió). */
+const anotarRecorte = (detalle) => {
+  try { anotar('RECORTE_DOCUMENTO', 'documento', { origen: 'app', plataforma: Platform.OS, ...detalle }); } catch { /* medir no traba nada */ }
+};
 import { colorSistema } from '../Formulario';
 import { FONDO_CONTROL, MARCA, tintaSobre } from '../inicio/marca';
 import IconoFijo from '../IconoFijo';
@@ -31,7 +42,11 @@ const OPCIONES = { mediaTypes: ['images'], quality: 0.6, allowsEditing: false };
 async function elegir(desdeCamara, documento = false) {
   if (desdeCamara && documento) {
     const r = await escanearDocumento();
-    if (r.disponible) return r.foto;
+    if (r.disponible) {
+      anotarRecorte({ modo: r.foto ? 'escaner_sistema' : 'escaner_cancelado' });
+      return r.foto;
+    }
+    anotarRecorte({ modo: 'camara_sin_recorte' });
   }
   const permiso = desdeCamara ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permiso.granted) {
@@ -63,6 +78,8 @@ export default function Fotos({ fotos, onCambiar, max = 3, pdf = false, document
     const f = camara === 'pdf' ? await elegirPdf() : await elegir(camara, documento);
     // Con una sola foto de documento, la nueva REEMPLAZA a la anterior (el
     // freno del monto pide «otra foto»: antes había que quitarla primero).
+    // Reemplazar una foto de documento que ya estaba = el recorte no sirvió.
+    if (f && documento && max === 1 && fotos.length) anotarRecorte({ modo: 'reemplazada', desde: camara === true ? 'camara' : camara === 'pdf' ? 'pdf' : 'galeria' });
     if (f) { Haptics.selectionAsync().catch(() => {}); onCambiar(documento && max === 1 ? [f] : [...fotos, f].slice(0, max)); }
   };
   const lleno = !(documento && max === 1) && fotos.length >= max;

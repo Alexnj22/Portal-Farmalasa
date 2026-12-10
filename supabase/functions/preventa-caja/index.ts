@@ -63,6 +63,7 @@ Deno.serve(async (req) => {
     if (accion === "directa" || accion === "anular") return await directa(req, accion, body, responder);
     if (accion === "cobrar") return await cobrar(req, body, responder);
     if (accion === "cola") return await colaDeLaCaja(req, body, responder);
+    if (accion === "reimprimir") return await reimprimir(req, body, responder);
     if (accion !== "enviar") return responder({ ok: false, error: "Acción desconocida." }, 400);
 
     const ids = (Array.isArray(body.reservas) ? body.reservas : [body.reserva])
@@ -612,6 +613,63 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   await anotar({ mh, respuestas: respuestasMh });
 
   return responder({ ok: true, ...resumenDeCobro({ ...fila, estado: "finalizada", efectivo, mh, respuestas: respuestasMh }, pv) });
+}
+
+// ── Reimprimir una venta ya emitida (2026-12-10) ──────────────────────────
+// Desde la 3.0 nadie abre la caja del ERP, y reimprimir era lo único que
+// todavía obligaba (decisión del usuario: va al portal, último del orden).
+// NO se arma una copia propia: se le pide a la caja el MISMO ticket oficial
+// que da su botón de reimprimir (`print_ticket_dte`, el que también pide el
+// cobro tras el sello) y la pantalla lo manda al programa de impresión de la
+// computadora de la caja. Así el papel es idéntico al de la caja y no hay un
+// segundo maquetador de documentos fiscales (IMPRESION-EN-TICKETERA §4).
+// Sólo lee: no cambia nada en la caja ni en el portal.
+// Permiso: el de la caja (`caja_vales` editar), en la sucursal de la VENTA.
+// Sólo ventas válidas con sello del MH: una anulada no se reimprime, y sin
+// sello la caja no tiene ticket fiscal que dar.
+async function reimprimir(req: Request, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const quien = await requireActiveEmployeeUser(req, admin);
+  if (!quien) return responder({ ok: false, error: "Sesión inválida o empleado inactivo." }, 401);
+  const permiso = await permisoDeModulo(admin, quien.id, "caja_vales", "can_edit");
+  if (permiso.roto) return responder({ ok: false, error: permiso.roto }, 503);
+  if (!permiso.puede) return responder({ ok: false, error: "No tienes permiso para reimprimir." }, 403);
+
+  const id = Number(body.invoice_id);
+  if (!Number.isInteger(id) || id <= 0) return responder({ ok: false, error: "No se dijo qué venta." }, 400);
+  const { data: v, error: eV } = await admin.from("sales_invoices")
+    .select("id, branch_id, erp_invoice_id, estado, recibido_mh, tipo_documento, correlativo, total").eq("id", id).maybeSingle();
+  if (eV) return responder({ ok: false, error: "No se pudo leer la venta." }, 503);
+  if (!v || !v.erp_invoice_id) return responder({ ok: false, error: "Esa venta no existe." }, 404);
+  if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(v.branch_id)) {
+    return responder({ ok: false, error: "No puedes reimprimir ventas de otra sucursal." }, 403);
+  }
+  const { data: valida, error: eVal } = await admin.rpc("venta_valida", { p_estado: v.estado });
+  if (eVal) return responder({ ok: false, error: "No se pudo saber si la venta es válida." }, 503);
+  if (!valida) return responder({ ok: false, error: "Esa venta está anulada: no se reimprime." }, 409);
+  if (String(v.recibido_mh ?? "").trim().length !== 40) {
+    return responder({ ok: false, error: "Esa venta todavía no tiene sello del Ministerio de Hacienda. Se puede reimprimir cuando lo tenga." }, 409);
+  }
+
+  const { data: mapa, error: eMapa } = await admin.from("erp_sucursal_map")
+    .select("erp_sucursal_id").eq("branch_id", v.branch_id).eq("es_bodega", false).maybeSingle();
+  if (eMapa || !mapa) return responder({ ok: false, error: "No se sabe qué sala de la caja es esta sucursal." }, 503);
+
+  let t: Record<string, unknown>;
+  try {
+    const { username, password } = getCortesCreds();
+    const http = await sesionDeCaja(username, password, Number(mapa.erp_sucursal_id));
+    t = JSON.parse(await http.post("_helper_ticket_dte.php", { process: "print_ticket_dte", id_factura: String(v.erp_invoice_id) }));
+  } catch (e) {
+    console.error("[preventa-caja] reimprimir:", (e as Error).message);
+    return responder({ ok: false, error: "No se pudo pedir el ticket a la caja. Intenta otra vez." }, 502);
+  }
+  if (!t?.success) return responder({ ok: false, error: `La caja no dio el ticket: ${String(t?.msg ?? "sin motivo")}` }, 409);
+  const ticket = ticketDeLaCaja(undefined, t);
+  if (!ticket) return responder({ ok: false, error: "La caja no dijo a qué impresora mandarlo." }, 409);
+  return responder({
+    ok: true, ticket, venta: { id: v.id, documento: v.tipo_documento, numero: v.correlativo, total: Number(v.total ?? 0) },
+  });
 }
 
 function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {

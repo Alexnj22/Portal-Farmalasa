@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.1 — Reimprimir una venta desde el portal
+
+- **`preventa-caja` accion `reimprimir`** (`invoice_id`): pide a la caja su MISMO ticket oficial (`print_ticket_dte`, el de su botón de reimprimir) para que la pantalla lo mande a la impresora de la caja. No arma una copia propia. Sólo lee. Permiso de caja (`caja_vales` editar) en la sucursal de la venta; sólo ventas válidas (`venta_valida`) con sello del MH.
+- Gemelo: no aplica — sólo la función; el botón va en la rama 3.0.
+- Novedades: no — la rama 3.0 no se publica; las novedades salen con el lanzamiento de enero (decisión del usuario, 2026-12-10).
+
 ## v2.1650.0 — El carné digital de dependiente trae su vencimiento
 
 El carné de dependiente de farmacia es un QR que lleva a la ficha del Consejo,

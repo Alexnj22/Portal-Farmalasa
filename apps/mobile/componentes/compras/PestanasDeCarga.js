@@ -4,7 +4,7 @@
 // mismos frenos y la misma bitácora.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   adjuntarNotaAFaltante, adjuntarNotaDeCredito, adjuntarNotaEnPapel, adjuntarNotaEnPapelAFaltante, comprobarSalidaErroneo,
   comprobarSalidaFaltante, darSalidaErroneo, darSalidaFaltante, deshacerErroneo, erroneoYaEnVencidos, fetchErroneos,
@@ -125,6 +125,20 @@ function ElegirNota({ f, elegida, onElegir, onAdjuntar, onPapel, ocupado }) {
 /* ─── Notas de crédito automáticas (2026-12-10) ─────────────────────────────
  * Las del portal (`NotasDeCredito` en CargarCompraPestanas.jsx): lo que cuadró
  * exacto ya salió solo; aquí queda lo que una persona decide. */
+/** La factura que repone la nota (mismo proveedor y mismo total): se carga desde aquí. */
+function ReposicionDeNota({ rep, puedeEditar }) {
+  if (!rep) return null;
+  const abrir = () => router.push({ pathname: '/propuesta-compra/[id]', params: {
+    id: String(rep.id), proveedor: rep.proveedor ?? '', nit: rep.emisor_nit ?? '', fecha: rep.fecha_emision ?? '', total: String(rep.monto_total ?? ''),
+  } });
+  return (
+    <View style={{ gap: 2, paddingTop: 4 }}>
+      <Linea color={colorSistema.texto}>{`Factura que la repone: ${numeroDeNota(rep.numero_control)} · ${fechaNumerica(rep.fecha_emision)} · ${formatMoney(rep.monto_total)} · sin cargar`}</Linea>
+      {puedeEditar ? <Accion texto="Cargar factura" onPress={abrir} /> : null}
+    </View>
+  );
+}
+
 function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
   const [notas, setNotas] = useState(null);
   const [sinProcesar, setSinProcesar] = useState([]);
@@ -186,6 +200,7 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
             <Accion texto="Ver qué haría" color={colorSistema.texto2} ocupado={ocupado === `sim-${n.id}`} onPress={() => verQueHaria(n)} />
             {puedeEditar ? <Accion texto="Procesar" ocupado={ocupado === `pro-${n.id}`} deshabilitado={pausada || !!ocupado} onPress={() => procesar(n)} /> : null}
           </View>
+          <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} />
         </Tarjeta>
       ))}
       {notas.map((n) => {
@@ -200,6 +215,7 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
             </View>
             <Linea>{`${fechaNumerica(n.fecha_emision)} · ${formatMoney(n.monto_total)}`}</Linea>
             {n.detalle ? <Linea color={MARCA.ambar} fuerte>{n.detalle}</Linea> : null}
+            <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} />
             {puedeEditar && n.estado === 'fallida'
               ? <Accion texto="Procesar otra vez" deshabilitado={pausada || !!ocupado} onPress={() => procesar({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor })} /> : null}
             {n.estado !== 'fallida' ? pendientes.map((r) => {

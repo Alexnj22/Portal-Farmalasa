@@ -277,7 +277,7 @@ export default function CargarCompraView() {
             {tab === 'regalias' ? <RegaliasProveedor puedeEditar={puedeEditar} />
             : tab === 'registro' ? <TabRegistro busca={busca} />
             : tab === 'por_llegar' ? <TabPorLlegar puedeEditar={puedeEditar} busca={busca} />
-            : tab === 'erroneos' ? <TabErroneos puedeEditar={puedeEditar} />
+            : tab === 'erroneos' ? <TabErroneos puedeEditar={puedeEditar} onAbrirFactura={abrirDocumento} />
             : tab === 'confirmar' ? <TabPorConfirmar puedeEditar={puedeEditar} busca={buscaConfirmar} /> : (<>
 
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">

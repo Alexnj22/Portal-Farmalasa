@@ -37553,6 +37553,7 @@ export type Database = {
         }
         Returns: number
       }
+      compra_nota_reposicion: { Args: { p_doc: number }; Returns: Json }
       compra_nota_resolver: {
         Args: {
           p_accion: string

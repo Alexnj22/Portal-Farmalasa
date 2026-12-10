@@ -472,7 +472,22 @@ export function TabPorLlegar({ puedeEditar, busca }) {
  * Las notas de crédito que el portal procesó solo (2026-12-10): lo que cuadró
  * exacto ya salió; aquí queda lo que una persona tiene que decidir.
  */
-function NotasDeCredito({ puedeEditar, onCambio }) {
+/** La factura que repone la nota (mismo proveedor y mismo total): se carga desde aquí. */
+function ReposicionDeNota({ rep, puedeEditar, onAbrirFactura }) {
+    if (!rep) return null;
+    return (
+        <div className="mt-2 flex items-center gap-2 flex-wrap">
+            <p className="text-micro text-content flex-1 min-w-[12rem]">
+                Factura que la repone: <b>{numeroCorto(rep.numero_control)}</b> · {fechaNumerica(rep.fecha_emision)} · {formatMoney(rep.monto_total)} · sin cargar
+            </p>
+            {puedeEditar && onAbrirFactura && (
+                <Button size="xs" icon={PackagePlus} onClick={() => onAbrirFactura(Number(rep.id))}>Cargar factura</Button>
+            )}
+        </div>
+    );
+}
+
+function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
     const [notas, setNotas] = useState(null);
     const [sinProcesar, setSinProcesar] = useState([]);
     const [error, setError] = useState('');
@@ -568,6 +583,7 @@ function NotasDeCredito({ puedeEditar, onCambio }) {
                     </div>
                     <Button size="xs" variant="ghost" loading={ocupado === `sim-${n.id}`} onClick={() => verQueHaria(n)}>Ver qué haría</Button>
                     {puedeEditar && <Button size="xs" disabled={!!ocupado} onClick={() => setProcesar(n)}>Procesar</Button>}
+                    <div className="basis-full"><ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} onAbrirFactura={onAbrirFactura} /></div>
                 </div>
             ))}
             {notas.map(n => {
@@ -585,6 +601,7 @@ function NotasDeCredito({ puedeEditar, onCambio }) {
                                 {estadoDeNota(n)}
                             </Badge>
                         </div>
+                        <ReposicionDeNota rep={n.reposicion} puedeEditar={puedeEditar} onAbrirFactura={onAbrirFactura} />
                         {puedeEditar && n.estado === 'fallida' && (
                             <Button size="xs" className="mt-2" disabled={!!ocupado}
                                 onClick={() => setProcesar({ id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor })}>
@@ -636,7 +653,7 @@ function NotasDeCredito({ puedeEditar, onCambio }) {
     );
 }
 
-export function TabErroneos({ puedeEditar }) {
+export function TabErroneos({ puedeEditar, onAbrirFactura }) {
     const [filas, setFilas]   = useState(null);
     const [error, setError]   = useState('');
     const [elegida, setEleg]  = useState({});   // {id: nota}
@@ -698,7 +715,7 @@ export function TabErroneos({ puedeEditar }) {
                 Lo que un proveedor mandó por error. Entra con su compra, pasa a Bodega de vencidos y espera la nota de
                 crédito. Si no está en el catálogo, en Bodega sale como «PRODUCTO ERRONEO DE PROVEEDOR». Aquí ves qué era.
             </Notice>
-            <NotasDeCredito puedeEditar={puedeEditar} onCambio={cargar} />
+            <NotasDeCredito puedeEditar={puedeEditar} onCambio={cargar} onAbrirFactura={onAbrirFactura} />
             {!filas.length && <p className="text-label text-content-3">No hay productos erróneos.</p>}
             {confirmaSalida && (
                 <ConfirmModal isOpen onClose={() => guardando !== confirmaSalida.id && setConfSal(null)} onConfirm={() => darSalida(confirmaSalida)}

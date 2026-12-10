@@ -1570,6 +1570,10 @@
    "area": "compras",
    "por": "código"
   },
+  "compra_nota_reposicion": {
+   "area": "compras",
+   "por": "código"
+  },
   "compra_nota_resolver": {
    "area": "compras",
    "por": "código"

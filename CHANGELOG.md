@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.14 — Cargar compra: la factura que repone la nota se carga desde la nota
+
+Pedido del usuario: «que salga ahí para cargar de un solo».
+
+- En la tarjeta de cada nota de crédito (procesada o sin procesar) sale **«Factura que la repone: 23633 · $802.45 · sin cargar»** con **«Cargar factura»**, que abre la carga de siempre de esa factura, con su revisión, lo que llegó y el reparto. No se carga a ciegas.
+- La factura se busca con `compra_nota_reposicion`: mismo proveedor, factura o crédito fiscal, mismo total, desde una semana antes de la nota, sin anular y sin cargar. Para la 5058 da la 23633. Migración `20261210225528`.
+- Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js` (abre `/propuesta-compra/[id]`, la misma compra armada que se abre desde Facturas)
+- Novedades: no — va con la nota de crédito automática (v2.1650.13), en la misma pestaña y para las mismas personas.
+
 ## v2.1650.13 — Cargar compra: la nota de crédito se procesa sola
 
 Pedido del usuario: «al reconocer la nota él solo debe hacer el proceso, y notificar».

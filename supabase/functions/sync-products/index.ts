@@ -517,6 +517,14 @@ Deno.serve(async (req) => {
     for (const p of productos) {
       for (const pres of (p.presentaciones ?? [])) {
         const key = `${p.id}_${pres.id_presentacion}`;
+        // Dos presentaciones del mismo tipo caen en la MISMA fila (la clave es
+        // producto + tipo, no la presentación del sistema). Gana la visible, no
+        // la última: el 2026-12-07 la limpieza de repetidas ocultó la segunda
+        // «Caja 1X1» de 426 productos y en 86 la oculta venía detrás, así que
+        // la fila quedó inactiva aunque la caja seguía a la venta (el DIOVAN
+        // 320 vendió sin precio para los puntos).
+        const previa = precioRowsMap.get(key);
+        if (previa?.activo && pres.activo === false) continue;
         const precios = pres.lista_precios?.[0]?.precios?.[0] ?? {};
         precioRowsMap.set(key, {
           product_id:      p.id,

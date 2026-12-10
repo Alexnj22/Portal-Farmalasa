@@ -38,6 +38,7 @@ import { elegirYSubir } from '../../componentes/personas/ficha/documentos';
 import { elegirSubirYLeer } from '../../componentes/personas/ficha/documentoLeido';
 import RepartirDocumento from '../../componentes/personas/ficha/RepartirDocumento';
 import { openStoredFile, subirArchivo } from '@nucleo/utils/storageFiles';
+import { fetchEmployeeDocuments } from '@nucleo/data/employees';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -131,7 +132,14 @@ export default function Expediente() {
     setOcupado(true);
     trabajando('Guardando…');
     try {
-      await actualizar(emp.id, patch);
+      // Los documentos se arman sobre la lista que tiene la BASE ahora, no
+      // sobre la copia en memoria: guardar el reverso de un carné sobre una
+      // lista vieja borró el frente subido 13 s antes (2026-12-10). Quien
+      // cambia documentos pasa una función `(listaDeLaBase) => listaNueva`.
+      const final = typeof patch.employee_documents === 'function'
+        ? { ...patch, employee_documents: patch.employee_documents(await fetchEmployeeDocuments(emp.id)) }
+        : patch;
+      await actualizar(emp.id, final);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       listo(titulo, shortEmployeeName(emp));
       return true;
@@ -159,13 +167,16 @@ export default function Expediente() {
   // traza del reemplazo. Si el papel nombra a varios, después se pregunta a
   // quiénes más se les adjunta.
   const subirDocumento = async (cat) => {
+    // Mientras sube y lee, nada más se puede tocar: otro guardado en el medio
+    // es justo lo que pisaba el documento.
+    setOcupado(true);
     try {
       const r = await elegirSubirYLeer({ category: cat, empleadoId: emp.id, anterior: docDe(cat), ficha: emp, alAvanzar: trabajando });
-      if (!r) return;
+      if (!r) { setOcupado(false); return; }
       setPoniendoFecha((x) => { const n = new Set(x); n.delete(cat); return n; });
       trabajando('Guardando el documento…');
       const parche = { ...r.subida, expiry_date: r.expiryDate || '' };
-      const lista = documentoReemplazado(docs, cat, parche, { quien: user?.name || '', quienId: user?.id || null, hoy: hoySV() });
+      const lista = (l) => documentoReemplazado(l, cat, parche, { quien: user?.name || '', quienId: user?.id || null, hoy: hoySV() });
       const ok = await guardar({ employee_documents: lista, ...(r.numero ? { [r.numero.campo]: r.numero.valor } : {}) },
         r.numero ? 'Documento y número de registro guardados' : 'Documento guardado');
       if (ok && r.personas.length > 1) {
@@ -173,7 +184,7 @@ export default function Expediente() {
           documento: { category: cat, title: rotuloDelDocumento(cat), url: r.subida.url, file_name: r.subida.file_name,
             expiry_date: r.expiryDate || null, uploaded_at: r.subida.uploaded_at } });
       }
-    } catch (e) { fallo('No se pudo subir el documento', e?.message || ''); }
+    } catch (e) { setOcupado(false); fallo('No se pudo subir el documento', e?.message || ''); }
   };
 
   // Las hojas que siguen a la primera viven en `hojas` (la primera, en `url`).
@@ -192,26 +203,27 @@ export default function Expediente() {
   };
   // Las dos caras en un solo archivo, como el DUI (`enUnaPieza`). No toca
   // `historial`: es cómo llegó el papel, no un reemplazo.
-  const marcarUnaPieza = (cat, valor) => {
-    const l = [...docs];
+  const marcarUnaPieza = (cat, valor) => guardar({ employee_documents: (lista) => {
+    const l = [...lista];
     const i = l.findIndex((d) => d.category === cat);
     const base = i >= 0 ? l[i] : { category: cat, title: rotuloDelDocumento(cat), file_name: '', url: null, expiry_date: '' };
     const nuevo = { ...base, una_pieza: valor };
     if (!valor) delete nuevo.una_pieza;
     if (i >= 0) l[i] = nuevo; else l.push(nuevo);
-    guardar({ employee_documents: l }, valor ? 'Las dos caras en un archivo' : 'Frente y reverso por separado');
-  };
+    return l;
+  } }, valor ? 'Las dos caras en un archivo' : 'Frente y reverso por separado');
   const subirHoja = async (cat, idx) => {
+    setOcupado(true);
     try {
       const r = await elegirYSubir(emp.id);
-      if (!r) return;
+      if (!r) { setOcupado(false); return; }
       trabajando('Guardando la hoja…');
-      await guardar({ employee_documents: conHojas(docs, cat, (h) => { while (h.length <= idx) h.push({ url: null, file_name: '' }); h[idx] = r; return h; }) }, 'Hoja guardada');
-    } catch (e) { fallo('No se pudo subir la hoja', e?.message || ''); }
+      await guardar({ employee_documents: (l) => conHojas(l, cat, (h) => { while (h.length <= idx) h.push({ url: null, file_name: '' }); h[idx] = r; return h; }) }, 'Hoja guardada');
+    } catch (e) { setOcupado(false); fallo('No se pudo subir la hoja', e?.message || ''); }
   };
   const quitarHoja = (cat, idx, fija) => Alert.alert('Quitar la hoja', '¿Quitar esta hoja del documento?', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Quitar', style: 'destructive', onPress: () => guardar({ employee_documents: conHojas(docs, cat, (h) => {
+    { text: 'Quitar', style: 'destructive', onPress: () => guardar({ employee_documents: (l) => conHojas(l, cat, (h) => {
       if (fija) h[idx] = { url: null, file_name: '' }; else h.splice(idx, 1);
       return h;
     }) }, 'Hoja quitada') },
@@ -227,16 +239,16 @@ export default function Expediente() {
       if (!r) return;
       trabajando('Guardando el documento…');
       const cat = `EXTRA_${Date.now()}`;
-      const ok = await guardar({ employee_documents: [...docs, { category: cat, title: titulo, expiry_date: '', ...r,
+      const ok = await guardar({ employee_documents: (l) => [...l, { category: cat, title: titulo, expiry_date: '', ...r,
         subido_por: user?.name || '', subido_por_id: user?.id || null, subido_el: hoySV() }] }, 'Documento guardado');
       if (ok) setNuevoExtra('');
     } catch (e) { fallo('No se pudo subir el documento', e?.message || ''); }
   };
   const quitarExtra = (cat) => Alert.alert('Quitar el documento', '¿Quitar este documento?', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Quitar', style: 'destructive', onPress: () => guardar({ employee_documents: docs.filter((d) => d.category !== cat) }, 'Documento quitado') },
+    { text: 'Quitar', style: 'destructive', onPress: () => guardar({ employee_documents: (l) => l.filter((d) => d.category !== cat) }, 'Documento quitado') },
   ]);
-  const cambiarVencimiento = (cat, fecha) => guardar({ employee_documents: documentoReemplazado(docs, cat, { expiry_date: fecha }, { quien: user?.name || '', quienId: user?.id || null, hoy: hoySV() }) }, 'Vencimiento guardado');
+  const cambiarVencimiento = (cat, fecha) => guardar({ employee_documents: (l) => documentoReemplazado(l, cat, { expiry_date: fecha }, { quien: user?.name || '', quienId: user?.id || null, hoy: hoySV() }) }, 'Vencimiento guardado');
   const abrir = async (url) => { try { await openStoredFile(url); } catch (e) { fallo('No se pudo abrir', e?.message || ''); } };
 
   const nivel = estudios.nivel;

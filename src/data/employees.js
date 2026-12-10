@@ -61,6 +61,19 @@ export function updateEmployee(employeeId, patch) {
     return supabase.from('employees').update(patch).eq('id', employeeId);
 }
 
+/**
+ * La lista de documentos de una persona tal como está HOY en la base. Quien
+ * cambia un documento parte de aquí y no de la copia en memoria: la app guardó
+ * el reverso de un carné sobre una lista vieja y borró el frente que se había
+ * subido 13 s antes (2026-12-10). Lanza si la lectura falla: escribir sobre
+ * una lista que no se pudo leer es justo lo que se quiere evitar.
+ */
+export async function fetchEmployeeDocuments(employeeId) {
+    const { data, error } = await supabase.from('employees').select('employee_documents').eq('id', employeeId).single();
+    if (error) throw error;
+    return Array.isArray(data?.employee_documents) ? data.employee_documents : [];
+}
+
 export function updateEmployeeReturning(employeeId, patch) {
     return supabase.from('employees').update(patch).eq('id', employeeId).select(DEVUELVE).single();
 }

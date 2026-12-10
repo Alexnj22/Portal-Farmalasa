@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1649.1 — Guardar un documento en la app ya no borra el anterior
+
+En el expediente de la app, subir el reverso del carné de enfermería de una
+persona borró el frente que se había subido 13 s antes, y con él su nueva fecha
+de vencimiento: cada guardado escribía la lista de documentos ENTERA desde la
+copia en memoria, y esa copia era vieja.
+
+- Cada cambio de documento (subir, reemplazar, reverso, hojas, una pieza,
+  vencimiento, otros documentos) se arma ahora sobre la lista que tiene la base
+  en ese momento (`fetchEmployeeDocuments`, núcleo) y cambia sólo ese documento.
+- Mientras un documento sube y se lee, los demás botones quedan quietos.
+
+Gemelo: staff_list — el formulario del portal guarda la ficha completa al cerrar, no documento por documento; el arreglo es de la app
+Novedades: no — arreglo de la app del personal.
+
 ## v2.1649.0 — Productos hechos fuera del portal
 
 - **Base (plan 3.0: el catálogo nace en el portal)**: `catalogo_fuera_del_portal_json(días)` lista los productos creados o cambiados directo en el ERP (lo que trae la copia de cada 10 min y no pasó por la ficha del portal), con lo que les falta en el portal (categoría, principio activo, foto). `catalogo_marcar_revisado` lo saca de la lista hasta el próximo cambio (tabla `catalogo_revisiones`). Medido: en 30 días, 27 productos creados y 39 datos cambiados fuera del portal.

@@ -104,12 +104,28 @@ export default function Expediente() {
   const tocan = new Set(acreditacionesDe({ cargo, profesion: emp.profession }).flatMap((a) => [a.doc, a.certificado].filter(Boolean)));
   const deAcreditacion = ['SRS', 'CERTIFICADO_JVPQF', 'ENFERMERIA', 'MEDICO', 'CONTADURIA', 'DEPENDIENTE_FARMACIA']
     .filter((c) => tocan.has(c) || docDe(c)?.url);
+  // Lo que depende de la persona sale sólo si le toca, como en el portal: la
+  // anualidad de la junta que es la suya (a una regente de enfermería le salía
+  // la de químicos), la regencia sólo al regente, y las licencias y la
+  // certificación de discapacidad cuando sus datos dicen que las tiene.
+  const regente = /regente/i.test(cargo);
+  const SOLO_SI = {
+    ANUALIDAD_JVPQF: tocan.has('SRS'),
+    ANUALIDAD_JVPE: tocan.has('ENFERMERIA'),
+    CONTRATO_REGENCIA: regente,
+    LICENCIA_MOTO: !!emp.has_motorcycle_license,
+    LICENCIA_CARRO: !!emp.has_car_license,
+    CERTIFICACION_DISCAPACIDAD: !!emp.disability_has_certification,
+  };
+  const aplica = (c) => !(c in SOLO_SI) || SOLO_SI[c];
   const secciones = [
     // Se llegó tocando el aviso de un documento: ése va primero.
     ...(docPedido ? [{ id: 'pedido', titulo: 'Para actualizar', bajada: 'Sube el papel nuevo. La fecha de vencimiento sale de él; revísala.', claves: [String(docPedido)] }] : []),
     ...SECCIONES_DE_DOCUMENTOS.flatMap((sec) => sec.id === 'ejercer'
-      ? [...(deAcreditacion.length ? [{ id: 'acreditaciones', titulo: 'Acreditaciones', bajada: 'El carné de su junta. El número se cambia en Editar la ficha.', claves: deAcreditacion }] : []), sec]
-      : [sec]),
+      ? [{ id: 'acreditaciones', titulo: 'Acreditaciones', bajada: 'El carné de su junta. El número se cambia en Editar la ficha.', claves: deAcreditacion }, sec]
+      : [sec])
+      .map((sec) => ({ ...sec, claves: sec.claves.filter((c) => aplica(c) || docDe(c)?.url) }))
+      .filter((sec) => sec.claves.length),
   ];
   const guardar = async (patch, titulo) => {
     setOcupado(true);

@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.5 — El expediente de la app sólo muestra lo que le toca a la persona
+
+A una regente de enfermería le salía la anualidad JVPQF (la de químicos): el
+expediente de la app listaba las secciones completas para todos. Ahora, como el
+portal, cada anualidad sale sólo a quien es de esa junta, la regencia sólo al
+regente, y las licencias y la certificación de discapacidad cuando sus datos
+dicen que las tiene. Un documento ya cargado se sigue viendo aunque no le toque.
+
+También: la publicación por aire de v2.1648.4 la pisó otra publicación hecha 25 s
+después desde un commit anterior, así que el arreglo del carné no llegó a los
+teléfonos. Ésta lo lleva.
+
+Gemelo: staff_list — el portal ya filtra estos documentos por persona en su formulario; el arreglo es sólo de la app
+Novedades: no — arreglo de la app del personal.
+
 ## v2.1648.4 — La app actualiza el carné de cada acreditación con su vencimiento
 
 En la app no se podía renovar el carné de enfermería de una persona: el aviso

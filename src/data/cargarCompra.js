@@ -678,6 +678,7 @@ export const MOTIVOS_A_VENCIDOS = [
     { value: 'danado',           label: 'Dañado', foto: true },
     { value: 'devolucion',       label: 'Para devolver al proveedor' },
     { value: 'retiro',           label: 'Retiro del mercado' },
+    { value: 'lote_no_coincide', label: 'El lote no coincide' },
     { value: 'otro',             label: 'Otro', detalle: true },
 ];
 

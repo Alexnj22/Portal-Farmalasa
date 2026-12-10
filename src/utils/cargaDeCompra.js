@@ -249,6 +249,7 @@ export const MOTIVOS_VENCIDOS = [
     { value: 'devolucion', label: 'Se devuelve al proveedor' },
     { value: 'corto_vencimiento', label: 'Corto vencimiento' },
     { value: 'danado', label: 'Dañado' },
+    { value: 'lote_no_coincide', label: 'El lote no coincide' },
     { value: 'otro', label: 'Otro' },
 ];
 

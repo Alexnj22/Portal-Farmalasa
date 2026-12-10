@@ -1354,7 +1354,8 @@ type Erroneo = {
 
 /** Motivos de «A vencidos». La pantalla los ofrece; «otro» exige texto. */
 const MOTIVOS_VENCIDOS: Record<string, string> = {
-  devolucion: "Se devuelve al proveedor", corto_vencimiento: "Corto vencimiento", danado: "Dañado", otro: "Otro",
+  devolucion: "Se devuelve al proveedor", corto_vencimiento: "Corto vencimiento", danado: "Dañado",
+  lote_no_coincide: "El lote no coincide", otro: "Otro",
 };
 
 /**
@@ -1547,13 +1548,13 @@ async function apartarErroneos(admin: any, cookie: string, errs: Erroneo[], x: {
  * leyendo vencidos antes y después (`moverAlAreaDeVencidos`). Las filas se
  * escriben ANTES de mandar (`enviando`): un corte a medio camino queda escrito.
  */
-const MOTIVOS_A_VENCIDOS = ["proximo_a_vencer", "vencido", "danado", "devolucion", "retiro", "otro"] as const;
+const MOTIVOS_A_VENCIDOS = ["proximo_a_vencer", "vencido", "danado", "devolucion", "retiro", "lote_no_coincide", "otro"] as const;
 // El camino inverso (2026-11-06): lo que está en vencidos y se puede vender
 // vuelve al estante. Mismo mecanismo con origen y destino cambiados.
 const MOTIVOS_AL_ESTANTE = ["error", "buen_estado", "otro"] as const;
 const ROTULO_MOTIVO: Record<string, string> = {
   proximo_a_vencer: "PROXIMO A VENCER", vencido: "VENCIDO", danado: "DANADO",
-  devolucion: "DEVOLUCION", retiro: "RETIRO DEL MERCADO", otro: "OTRO",
+  devolucion: "DEVOLUCION", retiro: "RETIRO DEL MERCADO", lote_no_coincide: "LOTE NO COINCIDE", otro: "OTRO",
   error: "ENVIADO POR ERROR", buen_estado: "REVISADO EN BUEN ESTADO",
 };
 

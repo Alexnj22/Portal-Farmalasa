@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1648.3 — Vencidos: motivo «El lote no coincide»
+
+- **Bodega → vencidos** (estante a vencidos) y **«A vencidos» al cargar una compra**: nuevo motivo «El lote no coincide». Si el lote físico no es el de la factura, el producto se carga y va al área de vencidos con ese motivo.
+- Migración `20261210161555`: amplía `bodega_a_vencidos_motivo_check`. `cargar-compra-erp` desplegada.
+- La app del personal toma los motivos del núcleo (`cargaDeCompra.js`): no hay que tocarla.
+- Novedades: no — 0 de 4, sólo agrega una opción a una lista existente.
+- Gemelo: compras — la app lee `MOTIVOS_VENCIDOS` del mismo núcleo.
+
 ## v2.1648.2 — Un lote bloqueado no se traslada, salvo a Bodega
 
 - **Traslados entre sucursales** (`aplicar-traslado-inventario`) y **pedidos de Bodega** (`trasladar-pedido-erp`, también el simulacro): los lotes bloqueados salen de la lista de lotes que se pueden despachar, y si lo que queda no alcanza, el error dice qué lote está bloqueado. Un traslado **hacia Bodega** sí lleva lotes bloqueados (un retiro o un vencido tiene que poder volver). Si no se pueden leer los bloqueados, no se despacha. Sólo aplica a los regulados: son los únicos con lote en el traslado.

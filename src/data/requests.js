@@ -397,11 +397,14 @@ export function insertApprovalRequestSilent(payload, contexto = {}) {
  * Devuelve `{ ok, aplicado }` o `{ ok:false, error }`. Nunca lanza: el llamador
  * decide qué mostrar.
  */
-export async function aplicarSolicitudEnErp(requestId, approverNote = '') {
+export async function aplicarSolicitudEnErp(requestId, approverNote = '', { sinAutorizacion = false } = {}) {
     try {
-        const { data, error } = await supabase.functions.invoke('aplicar-solicitud-facturacion', {
-            body: { request_id: requestId, approver_note: approverNote },
-        });
+        // `sin_autorizacion` es lo que le dice a la función que la aplica quien
+        // la pidió (y que vuelva a preguntar al juez) en vez de exigirle permiso
+        // de aprobar. Sin él, la aplicada sola caía siempre en 403.
+        const body = { request_id: requestId, approver_note: approverNote };
+        if (sinAutorizacion) body.sin_autorizacion = true;
+        const { data, error } = await supabase.functions.invoke('aplicar-solicitud-facturacion', { body });
         if (!error) return data ?? { ok: false, error: 'El servidor no devolvió respuesta.' };
 
         // `functions.invoke` marca error para cualquier status >= 400, pero el
@@ -453,7 +456,7 @@ export async function pedirOAplicarSolicitudDeFacturacion(payload) {
             `${payload.type}_CREATED`, propia.metadata.invoice_id ?? null,
             { ...propia.metadata, note: propia.note ?? null });
         if (!error && fila?.id) {
-            const r = await aplicarSolicitudEnErp(fila.id);
+            const r = await aplicarSolicitudEnErp(fila.id, '', { sinAutorizacion: true });
             if (r?.ok) {
                 anotar(`${payload.type}_APLICADA_SIN_AUTORIZACION`, propia.metadata.invoice_id ?? null,
                     { request_id: fila.id, correlativo: propia.metadata.correlativo, total: propia.metadata.total });

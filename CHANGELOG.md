@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.10 — La anulación sin autorización ya se aplica sola
+
+- **Bug en producción desde v2.1650.7**: la anulación (y el cambio de pago) que el juez daba por «se aplica sola» nunca se aplicaba. `pedirOAplicarSolicitudDeFacturacion` llamaba a `aplicarSolicitudEnErp` sin `sin_autorizacion: true`, así que `aplicar-solicitud-facturacion` le exigía permiso de aprobar (403), la solicitud se cancelaba y se pedía por el camino normal. Caso real: La Popular, COF 0000074166 de hoy. Ahora `aplicarSolicitudEnErp(id, nota, { sinAutorizacion })` manda el campo sólo en ese camino; el supervisor que aprueba sigue sin mandarlo.
+- Prueba `tests/unit/anulacionSinAutorizacion.test.js` (falla sin el campo).
+- Gemelo: requests — la app usa la misma función del núcleo (`apps/mobile/app/nueva/cambio.js`); va por aire.
+
 ## v2.1650.9 — Traslados: aviso al jefe a las 2 h sin aprobar
 
 Decisión del usuario (2026-12-10): sólo el aviso; se sigue aprobando como hoy (nada se acepta solo).

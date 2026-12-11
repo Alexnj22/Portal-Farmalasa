@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.1 — Pago mixto: la forma se lee entera
+
+En cada renglón del mixto el selector de forma era tan angosto que se leía
+«Ef…» o nada. Ahora ocupa todo el ancho y el monto va debajo.
+Gemelo: preventa — la app del personal no tiene pantalla de cobro del kiosco.
+
 ## v2.1651.0 — Cobro con tarjeta y pago mixto
 
 Cobro del kiosco (Preventa → cobrar):

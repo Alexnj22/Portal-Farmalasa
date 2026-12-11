@@ -1867,24 +1867,23 @@ function PagoMixto({ partes, total, terminales, onCambiar }) {
         <div className="space-y-2" data-campo="pago-mixto">
             {partes.map((p, i) => (
                 <div key={i} className="rounded-xl border border-subtle p-2.5 space-y-2">
+                    {/* La forma a todo el ancho: angosta se leía «Ef…» (revisión, 2026-12-11). */}
                     <div className="flex items-end gap-2">
                         <div className="flex-1 min-w-0">
                             <LiquidSelect label={`Forma ${i + 1}`} clearable={false} value={p.pago}
                                 options={FORMAS_MIXTO.filter((f) => f.value === p.pago || !usadas.has(f.value))}
                                 onChange={(v) => poner(i, { pago: v || 'contado', detalle: {}, monto: v === 'credito' ? '' : p.monto })} />
                         </div>
-                        {p.pago !== 'credito' && (
-                            <div className="w-28 shrink-0">
-                                <PortalInput compact label={p.pago === 'contado' ? 'Recibido' : 'Monto'} name={`mixto-monto-${i}`} prefix="$"
-                                    inputMode="decimal" value={p.monto ?? ''} placeholder="0.00"
-                                    onChange={(e) => poner(i, { monto: e.target.value.replace(/[^\d.]/g, '').slice(0, 8) })} />
-                            </div>
-                        )}
                         {partes.length > 2 && (
                             <Button size="sm" variant="ghost" icon={X} iconOnly aria-label="Quitar esta forma"
                                 onClick={() => onCambiar(partes.filter((_, j) => j !== i))} />
                         )}
                     </div>
+                    {p.pago !== 'credito' && (
+                        <PortalInput compact label={p.pago === 'contado' ? 'Recibido' : 'Monto'} name={`mixto-monto-${i}`} prefix="$"
+                            inputMode="decimal" value={p.monto ?? ''} placeholder="0.00"
+                            onChange={(e) => poner(i, { monto: e.target.value.replace(/[^\d.]/g, '').slice(0, 8) })} />
+                    )}
                     {p.pago !== 'contado' && p.pago !== 'credito' && (
                         <DatosDelPago pago={p.pago} detalle={p.detalle ?? {}} terminales={terminales}
                             onCambiar={(c) => poner(i, { detalle: { ...(p.detalle ?? {}), ...c } })} />

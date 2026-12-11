@@ -810,6 +810,25 @@
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Sin sesión (auth.uid() nulo) la llama sólo el servidor."
     },
+    "preventa_compras_del_cliente": {
+      "guarda": "alcance",
+      "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Sólo lee las compras del cliente elegido (como preventa_cliente)."
+    },
+    "set_cobro_kiosco_encendido": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "maintenance"
+      ],
+      "motivo": "Enciende o apaga el cobro desde el portal de una sucursal. Exige `maintenance` can_edit, que hoy sólo tienen cargos de toda la red; queda en audit_logs. Si un cargo de sala lo recibe, el gate falla."
+    },
+    "consulta_existencia_crear_grupo": {
+      "guarda": "sin-sala",
+      "motivo": "La versión por tandas de consulta_existencia_crear: preguntar no mueve existencia, cualquiera que cuenta inventario (conteo_inventario can_edit) puede pedirle a cualquier sala que cuente (usuario, 2026-10-29)."
+    },
+    "puntos_receta_ventas": {
+      "guarda": "alcance",
+      "motivo": "Sin `p_branch_id` usa la sala del empleado; otra sala exige `puntos_ajustar` además de `puntos_tab_consulta`. Sólo lee las ventas de hoy."
+    },
     "preventas_de_sala": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa."

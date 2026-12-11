@@ -151,6 +151,9 @@ export const CODIGO_DE_PAGO = { contado: '0', credito: '1', tarjeta: '2', cheque
 
 const limpio = (s) => String(s ?? '').trim();
 
+/** Lo mínimo que se cobra con tarjeta (usuario, 2026-12-11). */
+export const MINIMO_TARJETA = 5;
+
 /**
  * Qué le falta a la forma de pago para cobrar, o null.
  * @param {{ pago: string, detalle?: { terminal?: string, boleta?: string, banco?: string, referencia?: string, numero?: string },
@@ -160,8 +163,12 @@ export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGe
     if (!(pago in CODIGO_DE_PAGO)) return 'Elige la forma de pago.';
     if (pago === 'contado' && !(Number(efectivo) >= Number(total))) return 'El efectivo no alcanza para el total.';
     if (pago === 'tarjeta') {
+        if (Number(total) < MINIMO_TARJETA) return `Con tarjeta el mínimo es $${MINIMO_TARJETA.toFixed(2)}.`;
         if (!limpio(detalle.terminal)) return 'Elige el POS con que se pagó.';
         if (!/^\d{1,12}$/.test(limpio(detalle.boleta))) return 'Escribe el número de boleta del POS.';
+        // Del voucher, para cuadrar con la liquidación del banco (usuario, 2026-12-11).
+        if (!/^\d{4}$/.test(limpio(detalle.ultimos4))) return 'Escribe los últimos 4 dígitos de la tarjeta.';
+        if (!/^[A-Za-z0-9]{4,8}$/.test(limpio(detalle.autorizacion))) return 'Escribe el número de autorización del voucher.';
     }
     if (pago === 'transferencia' && (!limpio(detalle.banco) || !limpio(detalle.referencia))) return 'Escribe el banco y la referencia de la transferencia.';
     if (pago === 'cheque' && (!limpio(detalle.banco) || !limpio(detalle.numero))) return 'Escribe el banco y el número del cheque.';
@@ -170,11 +177,73 @@ export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGe
     return null;
 }
 
+const centavos = (v) => Math.round((Number(v) || 0) * 100);
+
+/**
+ * Cómo se reparte un pago mixto (contrato con Funciones, 2026-12-11). La caja
+ * acepta una forma de pago por venta: el mixto sale a crédito y cada forma se
+ * abona en el acto. A lo sumo un renglón «credito», sin monto: se lleva el
+ * resto. Sin él, el EFECTIVO es lo que el cliente entrega: se abona lo que
+ * falta para el total y lo demás es vuelto (compra 18, 8 con tarjeta, entrega
+ * 20 → abona 10, vuelto 10). Devuelve `{ partes, pagado, credito, vuelto }`
+ * con los montos YA aplicados: eso es lo que va al servidor.
+ */
+export function repartirMixto(partes = [], total) {
+    const tot = centavos(total);
+    const conCredito = partes.some((x) => x.pago === 'credito');
+    const otros = partes.filter((x) => x.pago !== 'credito' && x.pago !== 'contado').reduce((s, x) => s + centavos(x.monto), 0);
+    let vuelto = 0;
+    const salida = partes.map((x) => {
+        if (x.pago === 'credito') return { pago: 'credito', detalle: {} };
+        if (x.pago !== 'contado' || conCredito) return { pago: x.pago, monto: centavos(x.monto) / 100, detalle: x.detalle ?? {} };
+        const recibido = centavos(x.monto);
+        const aplicado = Math.max(0, Math.min(recibido, tot - otros));
+        vuelto = recibido - aplicado;
+        return { pago: 'contado', monto: aplicado / 100, detalle: { ...(x.detalle ?? {}), recibido: recibido / 100, vuelto: vuelto / 100 } };
+    });
+    const pagado = salida.filter((x) => x.pago !== 'credito').reduce((s, x) => s + centavos(x.monto), 0);
+    return { partes: salida, pagado: pagado / 100, credito: conCredito ? Math.max(0, tot - pagado) / 100 : 0, vuelto: vuelto / 100 };
+}
+
+/**
+ * Qué le falta a un pago mixto para cobrar, o null. Sin crédito, lo pagado
+ * cubre el total exacto (el efectivo de más es vuelto); con crédito, más de 0
+ * y menos que el total. Siempre exige cliente con nombre y nada vencido.
+ * @param {{ partes: { pago: string, monto?: number|string, detalle?: object }[], total: number|string,
+ *   clienteGenerico?: boolean, vencido?: number }} cobro
+ */
+export function problemaDelMixto({ partes = [], total, clienteGenerico, vencido = 0 }) {
+    if (clienteGenerico) return 'El pago mixto se le da a un cliente con nombre, no a clientes varios.';
+    if (Number(vencido) > 0) return 'El cliente tiene crédito vencido: cóbralo con una sola forma.';
+    const creditos = partes.filter((x) => x.pago === 'credito');
+    if (creditos.length > 1) return 'Deja un solo renglón de crédito.';
+    const pagos = partes.filter((x) => x.pago !== 'credito');
+    if (!pagos.length) return 'Escribe cuánto se pagó con cada forma.';
+    if (new Set(pagos.map((x) => x.pago)).size !== pagos.length) return 'No repitas una forma de pago.';
+    if (pagos.some((x) => !(Number(x.monto) > 0))) return 'Escribe cuánto se pagó con cada forma.';
+    for (const x of pagos) {
+        if (x.pago === 'contado') continue;
+        const falta = problemaDelPago({ pago: x.pago, detalle: x.detalle ?? {}, total: x.monto });
+        if (falta) return falta;
+    }
+    const tot = centavos(total);
+    const otros = pagos.filter((x) => x.pago !== 'contado').reduce((s, x) => s + centavos(x.monto), 0);
+    const efectivo = pagos.filter((x) => x.pago === 'contado').reduce((s, x) => s + centavos(x.monto), 0);
+    if (creditos.length) {
+        const suma = otros + efectivo;
+        return suma > 0 && suma < tot ? null : 'Lo pagado tiene que ser menos que el total: el resto queda a crédito.';
+    }
+    if (!efectivo) return otros === tot ? null : otros < tot ? 'Lo pagado no llega al total.' : 'Lo pagado pasa del total.';
+    if (otros >= tot) return 'Con las otras formas ya se cubre el total: quita el efectivo o baja un monto.';
+    return otros + efectivo < tot ? 'Lo pagado no llega al total.' : null;
+}
+
 /** Lo que va en «datos extra» de la caja: los datos del pago en un texto ordenado. */
 export function datosExtrasDelPago(pago, detalle = {}) {
     const d = (k) => limpio(detalle[k]).replace(/\s+/g, ' ');
     switch (pago) {
-        case 'tarjeta': return `TARJETA POS ${d('terminal')} BOLETA ${d('boleta')}`;
+        case 'tarjeta': return [`TARJETA POS ${d('terminal')} BOLETA ${d('boleta')}`,
+            d('ultimos4') && `TARJ ${d('ultimos4')}`, d('autorizacion') && `AUT ${d('autorizacion').toUpperCase()}`].filter(Boolean).join(' ');
         case 'transferencia': return `TRANSFERENCIA ${d('banco')} REF ${d('referencia')}`;
         case 'cheque': return `CHEQUE ${d('banco')} NUM ${d('numero')}`;
         case 'bitcoin': return `BITCOIN REF ${d('referencia')}`;

@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.0 — Cobro con tarjeta y pago mixto
+
+Cobro del kiosco (Preventa → cobrar):
+- **Tarjeta**: pide los últimos 4 y la autorización del voucher (nunca el
+  número completo) y exige un mínimo de $5 (`MINIMO_TARJETA`), sola o en cada
+  renglón del mixto.
+- **Mixto**: `pago='mixto'` con `detalle.mixto=[{pago,monto,detalle}]`. Como la
+  caja acepta una sola forma por venta, el documento sale a CRÉDITO por el
+  total —igual que el sistema de origen manda a Hacienda una venta al crédito:
+  condición 2, un pago sin código, plazo 30 días— y cada renglón se abona al
+  momento a ESE crédito (`_shared/abonoDeVenta.ts`: busca el crédito por la
+  factura, abona en serie con el id del crédito, relee el saldo y anota en
+  `creditos_abonos_portal`). Para en el primer fallo, sin reintentar: lo que
+  no se abonó queda a crédito y la pantalla lo dice. Un renglón «crédito» sin
+  monto es lo que queda debiendo. Requiere cliente con nombre y nada vencido.
+- Al corte entra el efectivo APLICADO (recibido − vuelto), nunca lo recibido.
+- preventa-caja: 10 errores de tipos que ya traía `main` corregidos
+  (`gate:edge` en 0).
+
+Pruebas: 16 de `cobroDeCaja` y 6 de `abonoDeVenta` (caja simulada).
+Gemelo: preventa — la app del personal no tiene pantalla de cobro del kiosco (el cobro sólo se hace en la computadora de caja).
+
 ## v2.1650.21 — feat(puntos): los puntos sólo pagan las categorías que canjean
 
 Cláusula 6 del programa de puntos, decisión del usuario: Conveniencia (bebidas)

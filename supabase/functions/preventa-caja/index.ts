@@ -1,13 +1,14 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { leerLotesBloqueados } from "../_shared/lotesBloqueados.ts";
 import { enHoraHabil } from "../_shared/horaHabil.ts";
-import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
+import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import {
   borrarPreventaDeLaCaja, buscarPreventaEnLaCaja, enviarPreventaALaCaja, fechaDeLaCaja, finalizarEnLaCaja, guardarEnLaCaja, listaDeLaCaja,
   prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja,
 } from "../_shared/preventaCaja.ts";
-import { armarFinalizado, CODIGO_DE_PAGO } from "../../../src/utils/cobroDeCaja.js";
+import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
+import { abonarVentaACredito, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta } from "../../../src/utils/preventa.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarVineta, leerFichaDe } from "../_shared/erp-regulado.ts";
@@ -449,13 +450,52 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   if (!Number.isFinite(efectivo) || efectivo < 0) return responder({ ok: false, error: "Falta el efectivo recibido." }, 400);
   // La forma de pago y sus datos (POS y boleta, banco y referencia…). Sólo las
   // claves conocidas y cortas: van a la caja como texto.
-  const pago = ensayo && body.pago == null ? undefined : String(body.pago ?? "contado");
+  // Pago mixto (2026-12-11): la caja acepta UNA forma por venta, así que sale
+  // AL CRÉDITO por el total y cada forma se abona en el acto a ese crédito
+  // (`_shared/abonoDeVenta.ts`). La lista viaja en `detalle.mixto`, con los
+  // montos YA aplicados (`repartirMixto`): el efectivo trae además lo que el
+  // cliente entregó y su vuelto.
+  const pedido = ensayo && body.pago == null ? undefined : String(body.pago ?? "contado");
+  const esMixto = pedido === "mixto";
+  const pago = esMixto ? "credito" : pedido;
   if (pago !== undefined && !(pago in CODIGO_DE_PAGO)) return responder({ ok: false, error: "Elige la forma de pago." }, 400);
-  const detalle: Record<string, string> = {};
   const bruto = (body.detalle && typeof body.detalle === "object") ? body.detalle as Record<string, unknown> : {};
-  for (const k of ["terminal", "boleta", "banco", "referencia", "numero"]) {
-    const v = String(bruto[k] ?? "").trim().slice(0, 40);
-    if (v) detalle[k] = v;
+  // Sólo las claves conocidas y cortas: van a la caja como texto. La tarjeta
+  // lleva los últimos 4 y la autorización del voucher, NUNCA el número entero.
+  const limpiarDetalle = (o: Record<string, unknown>) => {
+    const d: Record<string, string> = {};
+    for (const k of ["terminal", "boleta", "banco", "referencia", "numero", "ultimos4", "autorizacion"]) {
+      const v = String(o[k] ?? "").trim().slice(0, 40);
+      if (v) d[k] = v;
+    }
+    return d;
+  };
+  const detalle: Record<string, string> = esMixto ? {} : limpiarDetalle(bruto);
+  const mixto: (Abono & { recibido?: number; vuelto?: number })[] = [];
+  if (esMixto) {
+    const lista = Array.isArray(bruto.mixto) ? bruto.mixto as Record<string, unknown>[] : [];
+    if (!lista.length || lista.length > 5) return responder({ ok: false, error: "Escribe cuánto se pagó con cada forma." }, 400);
+    const cent = (v: unknown) => Math.round(Number(v) * 100);
+    for (const x of lista) {
+      const f = String(x?.pago ?? "");
+      if (!["contado", "tarjeta", "transferencia", "cheque", "credito"].includes(f)) return responder({ ok: false, error: "Esa forma de pago no va en un pago mixto." }, 400);
+      const det = (x?.detalle && typeof x.detalle === "object") ? x.detalle as Record<string, unknown> : {};
+      if (f === "credito") { mixto.push({ pago: "credito", monto: 0 }); continue; }
+      if (!Number.isFinite(Number(x?.monto)) || !(cent(x.monto) > 0)) return responder({ ok: false, error: "Escribe cuánto se pagó con cada forma." }, 400);
+      const fila: Abono & { recibido?: number; vuelto?: number } = { pago: f, monto: cent(x.monto) / 100, detalle: limpiarDetalle(det) };
+      if (f === "contado" && (det.recibido != null || det.vuelto != null)) {
+        // Al corte entra lo APLICADO, nunca lo entregado: monto = recibido − vuelto.
+        const rec = cent(det.recibido ?? x.monto), vue = cent(det.vuelto ?? 0);
+        if (!(vue >= 0) || vue > rec || rec - vue !== cent(x.monto)) {
+          return responder({ ok: false, error: "El efectivo recibido, el vuelto y lo abonado no cuadran." }, 400);
+        }
+        fila.recibido = rec / 100; fila.vuelto = vue / 100;
+      }
+      mixto.push(fila);
+    }
+    if (mixto.some((x) => x.pago === "credito") && mixto.some((x) => (x.vuelto ?? 0) > 0)) {
+      return responder({ ok: false, error: "Con una parte a crédito no hay vuelto." }, 400);
+    }
   }
 
   const { data: pv, error: ePv } = await admin.from("preventas")
@@ -512,8 +552,23 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     } catch (e) {
       return responder({ ok: false, error: (e as Error).message }, 502);
     }
-    if (ensayo) return responder({ ok: true, ensayo: true, ...plan });
+    // Pago mixto: la misma regla que la pantalla (`problemaDelMixto`), contra
+    // el total que dice la caja. El ensayo la corre también: así se prueba en seco.
+    let faltaMixto: string | null = null;
+    if (esMixto) {
+      const generico = plan.cabecera.id_cliente === "-1" || plan.cabecera.id_cliente === "";
+      faltaMixto = problemaDelMixto({ partes: mixto, total: plan.totales.total, clienteGenerico: generico });
+      const pagado = mixto.reduce((s, x) => s + Math.round(x.monto * 100), 0);
+      const total = Math.round(plan.totales.total * 100);
+      const conCredito = mixto.some((x) => x.pago === "credito");
+      if (!faltaMixto && (conCredito ? !(pagado > 0 && pagado < total) : pagado !== total)) {
+        faltaMixto = conCredito ? "Lo pagado tiene que ser menos que el total: el resto queda a crédito."
+          : `Lo pagado suma ${(pagado / 100).toFixed(2)} y la venta ${plan.totales.total.toFixed(2)}.`;
+      }
+    }
+    if (ensayo) return responder({ ok: true, ensayo: true, ...plan, motivo: plan.motivo ?? faltaMixto, mixto: esMixto ? mixto : undefined });
     if (plan.motivo) return responder({ ok: false, error: plan.motivo }, 409);
+    if (faltaMixto) return responder({ ok: false, error: faltaMixto }, 409);
     // Lo que no es efectivo se cobra completo: no hay vuelto.
     if (pago !== "contado") efectivo = plan.totales.total;
 
@@ -529,21 +584,25 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
         if ((count ?? 0) > 0) return responder({ ok: false, error: "El cliente tiene créditos vencidos. Que pague primero o cóbrale de otra forma." }, 409);
       }
     }
-    if (pago === "tarjeta") {
-      // Misma terminal, misma boleta y mismo monto en los últimos días: es la misma operación.
+    // Misma terminal, misma boleta y mismo monto en los últimos días: es la misma
+    // operación. También para la tarjeta de un pago mixto.
+    const tarjetas = pago === "tarjeta" ? [{ terminal: detalle.terminal, boleta: detalle.boleta, monto: plan.totales.total }]
+      : mixto.filter((x) => x.pago === "tarjeta").map((x) => ({ terminal: String(x.detalle?.terminal ?? ""), boleta: String(x.detalle?.boleta ?? ""), monto: x.monto }));
+    for (const t of tarjetas) {
       const desde = new Date(Date.now() - 3 * 86400_000).toISOString();
       const { data: rep, error: eRep } = await admin.from("cobro_kiosco_cobros").select("externo_id, total")
-        .eq("pago", "tarjeta").eq("detalle->>terminal", detalle.terminal).eq("detalle->>boleta", detalle.boleta).gte("created_at", desde);
+        .eq("pago", "tarjeta").eq("detalle->>terminal", t.terminal).eq("detalle->>boleta", t.boleta).gte("created_at", desde);
       if (eRep) return responder({ ok: false, error: "No se pudo revisar la boleta." }, 503);
-      if ((rep ?? []).some((r: { total: number }) => Math.abs(Number(r.total) - plan.totales.total) < 0.005)) {
-        return responder({ ok: false, error: `La boleta ${detalle.boleta} de ese POS ya se usó en otra venta por el mismo monto.` }, 409);
+      if ((rep ?? []).some((r: { total: number }) => Math.abs(Number(r.total) - t.monto) < 0.005)) {
+        return responder({ ok: false, error: `La boleta ${t.boleta} de ese POS ya se usó en otra venta por el mismo monto.` }, 409);
       }
     }
 
     // El candado: dos toques (o dos equipos) no cobran dos veces.
     const { data: nueva, error: eIns } = await admin.from("cobro_kiosco_cobros").insert({
       preventa_id: id, branch_id: pv.branch_id, externo_id: externo, empleado_id: quien.id,
-      total: plan.totales.total, efectivo, pago, detalle, respuestas: { cabecera: plan.cabecera, caja: plan.caja },
+      total: plan.totales.total, efectivo, pago, detalle: esMixto ? { mixto } : detalle,
+      respuestas: { cabecera: plan.cabecera, caja: plan.caja },
     }).select("*").single();
     if (eIns) {
       return eIns.code === "23505"
@@ -573,6 +632,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   // ── Finalizar con el efectivo ──
+  if (!fila) return responder({ ok: false, error: "Al cobro le faltan datos para finalizar. Finalízala en la caja." }, 500);
   const { cabecera, caja, guardado } = fila.respuestas ?? {};
   if (!cabecera || !caja || !guardado) return responder({ ok: false, error: "Al cobro le faltan datos para finalizar. Finalízala en la caja." }, 500);
   if (fila.pago && fila.pago !== "contado") efectivo = Number(fila.total ?? 0);
@@ -587,8 +647,24 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     await anotar({ estado: "incierta", efectivo, error: f.incierta });
     return responder({ ok: false, error: "No se sabe si la caja finalizó la venta. Revísala en la caja." }, 502);
   }
-  const respuestasFin = { ...fila.respuestas, finalizado: f.resp };
+  let respuestasFin = { ...fila.respuestas, finalizado: f.resp };
   await anotar({ estado: "finalizada", efectivo, respuestas: respuestasFin, error: null });
+
+  // ── Pago mixto: los abonos al crédito de esta factura ── Después de
+  // finalizar, porque el crédito lo crea la caja al finalizar. Un abono que
+  // falla NO deshace la venta: queda a crédito y se dice.
+  const partes = Array.isArray(fila.detalle?.mixto) ? fila.detalle.mixto as Abono[] : [];
+  if (partes.length) {
+    const abonos = partes.filter((x) => x.pago !== "credito");
+    const progreso = { ...respuestasFin };
+    const r = await abonarVentaACredito(admin, {
+      sala: Number(pv.branch_id), erpSucursal: Number(mapa.erp_sucursal_id), facturaErp: externo, abonos, quien: quien.id,
+      creds: getCortesCreds(),
+      anotar: (p) => anotar({ respuestas: { ...progreso, abonos: p } }),
+    });
+    respuestasFin = { ...respuestasFin, credito: r.credito, abonos: r.abonos };
+    await anotar({ respuestas: respuestasFin });
+  }
 
   // ── Hacienda ── nunca tumba el cobro: lo que no se mande ahora lo manda el
   // envío de cada noche, como a cualquier factura.
@@ -692,6 +768,11 @@ function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
     vuelto: Math.round((efectivo - total) * 100) / 100, numero: c.numero ?? null,
     documento: c.respuestas?.cabecera?.tipo_documento ?? null, cliente: g.nombre ?? null,
     mh: c.mh ?? null, pago: c.pago ?? "contado", detalle: c.detalle ?? {},
+    // Pago mixto: el crédito de la venta, el resultado de cada abono y el vuelto del efectivo.
+    ...(Array.isArray(c.detalle?.mixto) ? {
+      pago: "mixto", credito: c.respuestas?.credito ?? null, abonos: c.respuestas?.abonos ?? null,
+      vuelto: c.detalle.mixto.reduce((s: number, x: { vuelto?: number }) => s + Number(x.vuelto ?? 0), 0),
+    } : {}),
     // El ticket OFICIAL de la caja, tal como lo arma ella al finalizar: el
     // kiosco lo manda al mismo programa de impresión de la computadora de la
     // caja (que también abre la gaveta).
@@ -718,7 +799,7 @@ function ticketDeLaCaja(f: Record<string, unknown> | undefined, dte?: Record<str
 // interruptor de la propia caja (`deshabilitar`): lo mismo que mira el envío de
 // cada noche. Si algo no se puede leer, NO se manda (lo levanta la noche).
 async function mandarAHacienda(
-  admin: ReturnType<typeof createClient>,
+  admin: ClienteAdmin,
   d: { externo: string; tipo: string; branch: number; clienteErp: string; deshabilitar: boolean },
 ): Promise<Record<string, unknown>> {
   if (d.deshabilitar) return { enviado: false, motivo: "La caja tiene el envío apagado." };

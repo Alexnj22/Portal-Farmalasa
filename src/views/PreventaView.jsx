@@ -34,7 +34,7 @@ import {
     anularPreventa, cotizarPreventa, enviarPreventaDirecta, fetchClienteDePreventa, fetchPreventasDeSala, fotosDeProductos, lotesDePreventa,
     ensayarCobro, cobrarPreventa, cobroEncendido, terminalesDeSala,
 } from '@nucleo/data/preventas';
-import { problemaDelPago } from '@nucleo/utils/cobroDeCaja';
+import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
 import { imprimirTicketDeLaCaja } from '../plataforma/impresoraDeLaCaja';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeCobroKiosco } from '@nucleo/utils/ticketDeCobroKiosco';
@@ -109,7 +109,15 @@ const DIAS = [{ value: '1', label: 'Hoy' }, { value: '7', label: '7 días' }, { 
 // En el cobro, las seis formas de pago de la caja (usuario, 2026-11-18: «no se
 // usan pero deben de estar»). Bitcoin sólo existe al cobrar: la preventa no lo
 // guarda.
-const PAGOS_DE_COBRO = [...PAGOS, { value: 'bitcoin', label: 'Bitcoin' }];
+const PAGOS_DE_COBRO = [...PAGOS, { value: 'bitcoin', label: 'Bitcoin' }, { value: 'mixto', label: 'Mixto' }];
+// Pago mixto (2026-12-11): la caja acepta una forma por venta, así que sale a
+// crédito y cada forma se abona al momento. «Crédito» es lo que queda debiendo.
+const FORMAS_MIXTO = [
+    { value: 'contado', label: 'Efectivo' }, { value: 'tarjeta', label: 'Tarjeta' },
+    { value: 'transferencia', label: 'Transferencia' }, { value: 'cheque', label: 'Cheque' },
+    { value: 'credito', label: 'Crédito (lo que falta)' },
+];
+const MIXTO_INICIAL = [{ pago: 'contado', monto: '' }, { pago: 'tarjeta', monto: '' }];
 
 const VACIA = { cliente: null, lineas: [], documento: 'consumidor_final', pago: 'contado', puntos: '', nota: '', corrigiendo: null, saldo: null };
 // Cobrando en el kiosco: la misma mano, con lo que hace falta para cobrar.
@@ -476,16 +484,19 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // Los datos de la forma de pago (POS y boleta, banco y referencia…): la
     // caja sólo tiene un texto libre; aquí se pide cada uno.
     const [detallePago, setDetallePago] = useState({});
+    const [partesMixto, setPartesMixto] = useState(MIXTO_INICIAL);
+    useEffect(() => { setPartesMixto(MIXTO_INICIAL); }, [cobrando?.id]);
+    const esMixto = venta.pago === 'mixto';
     const [terminales, setTerminales] = useState(null);
     useEffect(() => {
-        if (!cobrando || venta.pago !== 'tarjeta' || !sala || terminales) return undefined;
+        if (!cobrando || (venta.pago !== 'tarjeta' && venta.pago !== 'mixto') || !sala || terminales) return undefined;
         let vivo = true;
         terminalesDeSala(sala).then((t) => { if (vivo) setTerminales(t); }).catch(() => { if (vivo) setTerminales({ propias: [], otras: [] }); });
         return () => { vivo = false; };
     }, [cobrando, venta.pago, sala, terminales]);
-    const faltaDelPago = cobrando && !esDemo()
-        ? problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente })
-        : null;
+    const faltaDelPago = !cobrando || esDemo() ? null
+        : esMixto ? problemaDelMixto({ partes: partesMixto, total: aCobrar, clienteGenerico: !venta.cliente })
+        : problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente });
     // Volver a revisar a mano (la caja contesta qué cobraría, sin cobrar).
     const revisarCobro = async () => {
         if (!cobrando?.id || revision?.cargando) return;
@@ -496,7 +507,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         if (bloqueada || faltaEfectivo || !cobroConectado || cobrandoAhora || faltaDelPago) return;
         if (!esDemo()) {
             setCobrandoAhora(true);
-            const r = await cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago, detallePago);
+            // Mixto: van los montos YA aplicados (el efectivo, con lo recibido y su vuelto).
+            const mixto = esMixto ? repartirMixto(partesMixto, aCobrar) : null;
+            const r = await cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
+                mixto ? { mixto: mixto.partes } : detallePago);
             setCobrandoAhora(false);
             if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); return; }
             const hecho = new Date().toISOString();
@@ -515,11 +529,13 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             })).then((p) => { if (!p?.ok) throw new Error('sin papel'); });
             (r.ticket ? imprimirTicketDeLaCaja(r.ticket, { efectivo: r.efectivo, cambio: r.vuelto }).catch(porLaTicketera) : porLaTicketera())
                 .catch(() => showToast('No se imprimió', 'La venta sí quedó cobrada. Abre la gaveta y reimprime desde Facturación.', 'warning'));
+            const efectivoMixto = (r.detalle?.mixto ?? []).find((x) => x.pago === 'contado');
             setCobrada({
                 real: true, referencia: r.referencia ?? cobrando.referencia, total: r.total, cliente: r.cliente ?? venta.cliente?.name ?? null,
-                documento: venta.documento, pago: r.pago ?? venta.pago, recibido: r.pago === 'contado' ? r.efectivo : null,
-                vuelto: r.pago === 'contado' ? r.vuelto : null, numero: r.numero, mh: r.mh,
-                yaCobrada: Boolean(r.ya_cobrada),
+                documento: venta.documento, pago: r.pago ?? venta.pago,
+                recibido: r.pago === 'contado' ? r.efectivo : efectivoMixto ? Number(efectivoMixto.recibido ?? efectivoMixto.monto) : null,
+                vuelto: r.pago === 'contado' || efectivoMixto ? r.vuelto : null, numero: r.numero, mh: r.mh,
+                yaCobrada: Boolean(r.ya_cobrada), abonos: r.abonos ?? null,
             });
             return;
         }
@@ -791,7 +807,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                 <LiquidSelect label="Tipo de pago" clearable={false} value={venta.pago} options={cobrando ? PAGOS_DE_COBRO : PAGOS}
                                     invalid={problemas.some((p) => p.clave === 'credito')}
                                     onChange={(v) => cambiar({ pago: v || 'contado' })} />
-                                {cobrando && venta.pago !== 'contado' && (
+                                {cobrando && esMixto && (
+                                    <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} onCambiar={setPartesMixto} />
+                                )}
+                                {cobrando && venta.pago !== 'contado' && !esMixto && (
                                     <DatosDelPago pago={venta.pago} detalle={detallePago} terminales={terminales}
                                         onCambiar={(c) => setDetallePago((d) => ({ ...d, ...c }))} />
                                 )}
@@ -1838,6 +1857,55 @@ function ventaDeCobro(p, puedeAutorizar) {
 }
 
 /** Lo que pide cada forma de pago que no es efectivo. */
+/** Pago mixto: cada forma con su monto; el efectivo es lo que entrega el cliente. */
+function PagoMixto({ partes, total, terminales, onCambiar }) {
+    const { pagado, credito, vuelto } = repartirMixto(partes, total);
+    const poner = (i, c) => onCambiar(partes.map((p, j) => (j === i ? { ...p, ...c } : p)));
+    const usadas = new Set(partes.map((p) => p.pago));
+    const libre = FORMAS_MIXTO.find((f) => !usadas.has(f.value));
+    return (
+        <div className="space-y-2" data-campo="pago-mixto">
+            {partes.map((p, i) => (
+                <div key={i} className="rounded-xl border border-subtle p-2.5 space-y-2">
+                    <div className="flex items-end gap-2">
+                        <div className="flex-1 min-w-0">
+                            <LiquidSelect label={`Forma ${i + 1}`} clearable={false} value={p.pago}
+                                options={FORMAS_MIXTO.filter((f) => f.value === p.pago || !usadas.has(f.value))}
+                                onChange={(v) => poner(i, { pago: v || 'contado', detalle: {}, monto: v === 'credito' ? '' : p.monto })} />
+                        </div>
+                        {p.pago !== 'credito' && (
+                            <div className="w-28 shrink-0">
+                                <PortalInput compact label={p.pago === 'contado' ? 'Recibido' : 'Monto'} name={`mixto-monto-${i}`} prefix="$"
+                                    inputMode="decimal" value={p.monto ?? ''} placeholder="0.00"
+                                    onChange={(e) => poner(i, { monto: e.target.value.replace(/[^\d.]/g, '').slice(0, 8) })} />
+                            </div>
+                        )}
+                        {partes.length > 2 && (
+                            <Button size="sm" variant="ghost" icon={X} iconOnly aria-label="Quitar esta forma"
+                                onClick={() => onCambiar(partes.filter((_, j) => j !== i))} />
+                        )}
+                    </div>
+                    {p.pago !== 'contado' && p.pago !== 'credito' && (
+                        <DatosDelPago pago={p.pago} detalle={p.detalle ?? {}} terminales={terminales}
+                            onCambiar={(c) => poner(i, { detalle: { ...(p.detalle ?? {}), ...c } })} />
+                    )}
+                </div>
+            ))}
+            {libre && partes.length < 5 && (
+                <Button size="sm" variant="secondary" icon={Plus} onClick={() => onCambiar([...partes, { pago: libre.value, monto: '' }])}>
+                    Agregar otra forma
+                </Button>
+            )}
+            <dl className="space-y-1 text-body-sm">
+                <div className="flex justify-between gap-2"><dt className="text-content-2">Pagado</dt><dd className="tabular-nums text-content">{formatMoney(pagado)}</dd></div>
+                {credito > 0 && <div className="flex justify-between gap-2"><dt className="text-content-2">Queda a crédito</dt><dd className="tabular-nums font-bold text-content">{formatMoney(credito)}</dd></div>}
+                {vuelto > 0 && <div className="flex justify-between gap-2"><dt className="text-content-2">Vuelto</dt><dd className="tabular-nums font-bold text-success-text">{formatMoney(vuelto)}</dd></div>}
+            </dl>
+            <p className="text-micro text-content-3">Va a crédito y cada forma se abona al momento. Necesita un cliente con nombre y sin nada vencido.</p>
+        </div>
+    );
+}
+
 function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
     const campo = (name, label, extra = {}) => (
         <PortalInput compact label={label} name={`pago-${name}`} value={detalle[name] ?? ''}
@@ -1854,6 +1922,13 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
                     options={opciones} onChange={(v) => onCambiar({ terminal: v || '' })} />
                 {campo('boleta', 'Número de boleta', { inputMode: 'numeric', placeholder: '000123',
                     onChange: (e) => onCambiar({ boleta: e.target.value.replace(/\D/g, '').slice(0, 12) }) })}
+                {/* Del voucher, para cuadrar con la liquidación del banco. Nunca el número entero de la tarjeta. */}
+                <div className="grid grid-cols-2 gap-2">
+                    {campo('ultimos4', 'Últimos 4 de la tarjeta', { inputMode: 'numeric', placeholder: '1234', autoComplete: 'off',
+                        onChange: (e) => onCambiar({ ultimos4: e.target.value.replace(/\D/g, '').slice(0, 4) }) })}
+                    {campo('autorizacion', 'Autorización', { placeholder: '0A12B3', autoComplete: 'off',
+                        onChange: (e) => onCambiar({ autorizacion: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() }) })}
+                </div>
             </div>
         );
     }
@@ -1929,6 +2004,11 @@ function CobroHecho({ cobro, onSiguiente }) {
             </dl>
             {!cobro.real && <Notice variant="info" compact>En la muestra no se emitió ni se imprimió nada.</Notice>}
             {cobro.real && cobro.yaCobrada && <Notice variant="info" compact>Esta venta ya estaba cobrada. No se cobró otra vez.</Notice>}
+            {cobro.abonos?.some((a) => !a.ok) && (
+                <Notice variant="warning" compact>
+                    Quedó a crédito {formatMoney(cobro.abonos.filter((a) => !a.ok).reduce((s, a) => s + Number(a.monto), 0))} sin abonar: {cobro.abonos.find((a) => !a.ok).error}
+                </Notice>
+            )}
             {cobro.real && (cobro.mh?.sello
                 ? <Notice variant="success" compact>Enviada al Ministerio de Hacienda.</Notice>
                 : <Notice variant="info" compact>El documento se envía al MH en la noche, como el resto de las ventas.</Notice>)}

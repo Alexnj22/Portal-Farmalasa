@@ -1,0 +1,116 @@
+// Pago mixto: los abonos al crédito de la venta recién emitida
+// (`supabase/functions/_shared/abonoDeVenta.ts`). La caja se simula con un
+// `fetch` falso que lleva el saldo del crédito como lo llevaría ella.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { abonarVentaACredito, documentoDelAbono, FORMA_DE_ABONO } from '../../supabase/functions/_shared/abonoDeVenta.ts';
+
+const FACTURA = '415913';
+let caja;          // { credito, saldo, total, aparece, rechazar: Set<n> }
+let llamadas;
+
+function filaDeLista() {
+    return [caja.credito, '2026-12-11', 'MARIA LOPEZ', 'COF', '123', '', String(caja.total),
+        String(caja.total - caja.saldo), String(caja.saldo), 'PENDIENTE', `<a href="ver.php?id_factura=${FACTURA}">Ver</a>`];
+}
+
+function fetchFalso(url, init = {}) {
+    const u = String(url);
+    const cuerpo = new URLSearchParams(String(init.body ?? ''));
+    llamadas.push({ u, process: cuerpo.get('process'), monto: cuerpo.get('monto'), tipo_doc: cuerpo.get('tipo_doc'), id_factura: cuerpo.get('id_factura') });
+    const respuesta = (txt, headers = {}) => Promise.resolve({ text: () => Promise.resolve(txt), headers: new Headers(headers) });
+    if (u.includes('login')) return respuesta('', { 'set-cookie': 'PHPSESSID=abc; path=/' });
+    if (cuerpo.get('process') === 'set_sucursal') return respuesta('{"success":true}');
+    if (cuerpo.get('process') === 'abonar') {
+        caja.abonos += 1;
+        if (caja.rechazar.has(caja.abonos)) return respuesta('{"typeinfo":"Error","msg":"no"}');
+        caja.saldo = Math.round((caja.saldo - Number(cuerpo.get('monto'))) * 100) / 100;
+        return respuesta(`{"typeinfo":"Success","id_abono_credito":"${900 + caja.abonos}"}`);
+    }
+    // El listado de créditos del día.
+    return respuesta(JSON.stringify({ data: caja.aparece ? [filaDeLista()] : [] }));
+}
+
+function adminFalso() {
+    const anotados = [];
+    return {
+        anotados,
+        from: () => ({ insert: (fila) => { anotados.push(fila); return Promise.resolve({ error: null }); } }),
+        rpc: () => Promise.resolve({ error: null }),
+    };
+}
+
+const base = (admin, abonos) => ({
+    sala: 4, erpSucursal: 3, facturaErp: FACTURA, abonos, quien: 'emp-1',
+    creds: { username: 'u', password: 'p' }, anotar: () => Promise.resolve(),
+});
+
+beforeEach(() => {
+    caja = { credito: '1912', saldo: 30, total: 30, aparece: true, rechazar: new Set(), abonos: 0 };
+    llamadas = [];
+    vi.stubGlobal('fetch', vi.fn(fetchFalso));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('abonarVentaACredito', () => {
+    it('abona cada forma, en orden, al crédito de ESA factura y anota el saldo que dice la caja', async () => {
+        const admin = adminFalso();
+        const r = await abonarVentaACredito(admin, base(admin, [
+            { pago: 'tarjeta', monto: 8, detalle: { boleta: '55', ultimos4: '1234', autorizacion: 'a1b2' } },
+            { pago: 'contado', monto: 22, detalle: { recibido: 25, vuelto: 3 } },
+        ]));
+        expect(r.credito).toEqual({ id: '1912', total: 30 });
+        expect(r.abonos).toEqual([
+            { ok: true, monto: 8, pago: 'tarjeta', saldo_despues: 22 },
+            { ok: true, monto: 22, pago: 'contado', saldo_despues: 0 },
+        ]);
+        const abonos = llamadas.filter((l) => l.process === 'abonar');
+        // ⚠️ id_factura lleva el ID DEL CRÉDITO, nunca el de la factura.
+        expect(abonos.map((l) => l.id_factura)).toEqual(['1912', '1912']);
+        expect(abonos.map((l) => [l.tipo_doc, l.monto])).toEqual([['Tarjeta', '8.00'], ['Efectivo', '22.00']]);
+        // El efectivo que entra al corte es lo APLICADO (22), no lo entregado (25).
+        expect(admin.anotados.map((a) => [a.forma, a.monto, a.saldo_antes, a.saldo_despues]))
+            .toEqual([['Tarjeta', 8, 30, 22], ['Efectivo', 22, 22, 0]]);
+    });
+
+    it('sin el crédito de esa factura no abona nada ni adivina otro', async () => {
+        caja.aparece = false;
+        const admin = adminFalso();
+        const r = await abonarVentaACredito(admin, base(admin, [{ pago: 'contado', monto: 10 }, { pago: 'tarjeta', monto: 5 }]));
+        expect(r.credito).toBeNull();
+        expect(r.abonos.every((a) => !a.ok)).toBe(true);
+        expect(r.abonos[0].error).toMatch(/todavía no aparece/);
+        expect(r.abonos[1].error).toBe('No se intentó.');
+        expect(llamadas.some((l) => l.process === 'abonar')).toBe(false);
+    });
+
+    it('si la caja rechaza un abono, para ahí: los siguientes no se intentan', async () => {
+        caja.rechazar.add(1);
+        const admin = adminFalso();
+        const r = await abonarVentaACredito(admin, base(admin, [{ pago: 'tarjeta', monto: 8 }, { pago: 'contado', monto: 10 }]));
+        expect(r.abonos[0]).toMatchObject({ ok: false, pago: 'tarjeta' });
+        expect(r.abonos[1]).toMatchObject({ ok: false, error: 'No se intentó.' });
+        expect(llamadas.filter((l) => l.process === 'abonar')).toHaveLength(1);
+        expect(admin.anotados).toHaveLength(0);
+    });
+
+    it('no abona más que el saldo que dice la caja', async () => {
+        caja.saldo = 5;
+        const admin = adminFalso();
+        const r = await abonarVentaACredito(admin, base(admin, [{ pago: 'contado', monto: 10 }]));
+        expect(r.abonos[0].error).toMatch(/debe 5.00/);
+        expect(llamadas.some((l) => l.process === 'abonar')).toBe(false);
+    });
+});
+
+describe('documentoDelAbono', () => {
+    it('la tarjeta lleva boleta, últimos 4 y autorización; nunca el número entero', () => {
+        expect(documentoDelAbono({ pago: 'tarjeta', monto: 5, detalle: { boleta: '55', ultimos4: '1234', autorizacion: 'a1b2' } }))
+            .toBe('BOL 55 TARJ 1234 AUT A1B2');
+        expect(documentoDelAbono({ pago: 'transferencia', monto: 5, detalle: { banco: 'Agrícola', referencia: '99' } })).toBe('Agrícola REF 99');
+        expect(documentoDelAbono({ pago: 'contado', monto: 5 })).toBe('');
+    });
+    it('el efectivo se abona como «Efectivo», que es lo que suma al corte', () => {
+        expect(FORMA_DE_ABONO.contado).toBe('Efectivo');
+    });
+});

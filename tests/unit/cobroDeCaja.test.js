@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    armarFinalizado, armarGuardado, clienteDePreventa, datosExtrasDelPago, problemaDelPago, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar, totalesDeCobro,
+    armarFinalizado, armarGuardado, clienteDePreventa, datosExtrasDelPago, problemaDelMixto, problemaDelPago, repartirMixto, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar, totalesDeCobro,
 } from '@nucleo/utils/cobroDeCaja.js';
 
 // Forma de la `lista` de `cargar_data` (Salud 4, 2026-11-17), con comillas mezcladas
@@ -66,12 +66,16 @@ describe('cobro de una preventa en la caja', () => {
         expect(problemaDelPago({ ...base, pago: 'contado' })).toBeNull();
         expect(problemaDelPago({ ...base, pago: 'contado', efectivo: 9.99 })).toMatch(/no alcanza/);
         expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001' } })).toMatch(/boleta/);
-        expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956' } })).toBeNull();
+        expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956' } })).toMatch(/4 dígitos/);
+        expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956', ultimos4: '4321' } })).toMatch(/autorización/);
+        expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956', ultimos4: '4321', autorizacion: '0A12B3' } })).toBeNull();
         expect(problemaDelPago({ ...base, pago: 'transferencia', detalle: { banco: 'Agricola' } })).toMatch(/referencia/);
         expect(problemaDelPago({ ...base, pago: 'credito', clienteGenerico: true })).toMatch(/clientes varios/);
         expect(problemaDelPago({ ...base, pago: 'bitcoin', detalle: { referencia: 'abc' } })).toBeNull();
         expect(problemaDelPago({ ...base, pago: 'otro' })).toMatch(/forma de pago/);
         expect(datosExtrasDelPago('tarjeta', { terminal: '60348001', boleta: ' 000956 ' })).toBe('TARJETA POS 60348001 BOLETA 000956');
+        expect(datosExtrasDelPago('tarjeta', { terminal: '60348001', boleta: '000956', ultimos4: '4321', autorizacion: '0a12b3' }))
+            .toBe('TARJETA POS 60348001 BOLETA 000956 TARJ 4321 AUT 0A12B3');
         expect(datosExtrasDelPago('contado')).toBe('');
     });
 
@@ -115,5 +119,37 @@ describe('impuestos como la pantalla de la caja', () => {
     it('no cobra exentos y gravados juntos (la pantalla los suma mal)', () => {
         const t = totalesDeCobro([{ id: '1', subtotal: '1', exento: '0' }, { id: '2', subtotal: '2', exento: '1' }]);
         expect(motivoParaNoCobrar({ renglones: [{ invalida: false }], tipo_documento: 'COF', totales: t })).toMatch(/exentos y gravados/);
+    });
+});
+
+describe('problemaDelMixto', () => {
+    const tarjeta = (monto) => ({ pago: 'tarjeta', monto, detalle: { terminal: 'T1', boleta: '12', ultimos4: '1234', autorizacion: 'AB12' } });
+    it('compra 18, 8 con tarjeta y entrega 20: abona 10 y da 10 de vuelto', () => {
+        const partes = [tarjeta('8'), { pago: 'contado', monto: '20' }];
+        expect(problemaDelMixto({ partes, total: 18 })).toBeNull();
+        const r = repartirMixto(partes, 18);
+        expect(r.partes.find((x) => x.pago === 'contado')).toMatchObject({ monto: 10, detalle: { recibido: 20, vuelto: 10 } });
+        expect(r).toMatchObject({ pagado: 18, vuelto: 10, credito: 0 });
+    });
+    it('el efectivo que no llega, o las otras formas que pasan del total, no se cobran', () => {
+        expect(problemaDelMixto({ partes: [tarjeta('8'), { pago: 'contado', monto: '5' }], total: 18 })).toMatch(/no llega/);
+        expect(problemaDelMixto({ partes: [tarjeta('18'), { pago: 'contado', monto: '5' }], total: 18 })).toMatch(/quita el efectivo/);
+        expect(problemaDelMixto({ partes: [tarjeta('8'), { pago: 'transferencia', monto: '11', detalle: { banco: 'B', referencia: 'R' } }], total: 18 })).toMatch(/pasa del total/);
+    });
+    it('tarjeta: el mínimo es $5', () => {
+        expect(problemaDelMixto({ partes: [tarjeta('4'), { pago: 'contado', monto: '20' }], total: 18 })).toMatch(/mínimo/);
+        expect(problemaDelPago({ pago: 'tarjeta', total: 3, detalle: tarjeta('3').detalle })).toMatch(/mínimo/);
+    });
+    it('con crédito: lo pagado es más de 0 y menos que el total, sin vuelto', () => {
+        const partes = [{ pago: 'contado', monto: '5' }, { pago: 'credito' }];
+        expect(problemaDelMixto({ partes, total: 16.5 })).toBeNull();
+        expect(repartirMixto(partes, 16.5)).toMatchObject({ pagado: 5, credito: 11.5, vuelto: 0 });
+        expect(problemaDelMixto({ partes: [{ pago: 'contado', monto: '16.5' }, { pago: 'credito' }], total: 16.5 })).toMatch(/menos que el total/);
+    });
+    it('exige cliente con nombre, nada vencido y los datos de cada forma', () => {
+        const partes = [{ pago: 'contado', monto: '5' }, { pago: 'credito' }];
+        expect(problemaDelMixto({ partes, total: 10, clienteGenerico: true })).toMatch(/cliente con nombre/);
+        expect(problemaDelMixto({ partes, total: 10, vencido: 3 })).toMatch(/vencido/);
+        expect(problemaDelMixto({ partes: [{ pago: 'contado', monto: '5' }, { pago: 'tarjeta', monto: '5', detalle: {} }], total: 10 })).toMatch(/POS/);
     });
 });

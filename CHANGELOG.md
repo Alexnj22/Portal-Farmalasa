@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.6 — Preventa: con copago no se ofrecen puntos
+
+Revisión de Integración en pruebas (2026-12-11): con un convenio con copago
+seguía la caja «Puntos a usar», y la base rechaza puntos con convenio. Se
+oculta con `conCopago`.
+
+Gemelo: preventa — la app no tiene copago todavía (va en la 3.0).
+Novedades: no — `--valorar` no pide preguntar.
+
 ## v2.1651.5 — Preventa: copago del asegurado de Mapfre en pantalla
 
 Decisión del usuario (2026-12-11): sale ya, en el portal de hoy. Con un

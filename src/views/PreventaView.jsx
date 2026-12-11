@@ -871,7 +871,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         }} />
                                 )}
 
-                                {info?.puntos?.puede_canjear && (!enKiosco || info.puntos.disponibles >= info.puntos.minimo_canje) && (
+                                {!conCopago && info?.puntos?.puede_canjear && (!enKiosco || info.puntos.disponibles >= info.puntos.minimo_canje) && (
                                     // Los puntos como un bloque propio: cuánto tiene, cuánto descuenta y un toque para usarlos.
                                     <div className="rounded-xl bg-success/10 p-2.5 space-y-2" data-campo="puntos">
                                         <div className="flex items-center gap-2">

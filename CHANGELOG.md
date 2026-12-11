@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.2 — Convenios: siempre a crédito
+
+Decisión del usuario (2026-12-11): a Mapfre, la Diócesis de Chalatenango y
+Laboratorios Vijosa se les vende siempre a crédito y lo vencido no los frena.
+Tabla `clientes_convenio` (una fila por cliente, con la lista fija de precio
+del convenio: Mapfre → `clinica`, memo REF-028-10-2025), sembrada por NIT o
+número del origen. `lista_de_precio_del_cliente` lee la lista de ahí (se va el
+NIT escrito de 20261211172338); `preventa_cliente` devuelve `convenio`; y el
+cobro a crédito de preventa-caja salta la guarda de vencidos para un convenio.
+Probado en transacción: Mapfre clinica, Vijosa vip, socio sin cambios (md5).
+Migración 20261211173228.
+
 ## v2.1651.1 — Pago mixto: la forma se lee entera
 
 En cada renglón del mixto el selector de forma era tan angosto que se leía

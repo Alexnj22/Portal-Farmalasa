@@ -574,9 +574,17 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
 
     if (pago === "credito") {
       // Crédito sólo a quien no debe nada vencido (el espejo de cuentas por cobrar).
+      // Un convenio (Mapfre, Diócesis, Vijosa: `clientes_convenio`, 2026-12-11)
+      // compra siempre a crédito y lo vencido no lo frena.
       const { data: cli, error: eCli } = await admin.from("customers").select("id").eq("erp_id", String(plan.cabecera.id_cliente)).maybeSingle();
       if (eCli) return responder({ ok: false, error: "No se pudo leer el cliente." }, 503);
+      let convenio = false;
       if (cli) {
+        const { data: conv, error: eConv } = await admin.from("clientes_convenio").select("customer_id").eq("customer_id", cli.id).maybeSingle();
+        if (eConv) return responder({ ok: false, error: "No se pudo leer el cliente." }, 503);
+        convenio = Boolean(conv);
+      }
+      if (cli && !convenio) {
         const hoy = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
         const { count, error: eVen } = await admin.from("creditos_de_clientes").select("id", { count: "exact", head: true })
           .eq("customer_id", cli.id).eq("estado", "PENDIENTE").gt("saldo", 0).lt("vencio_el", hoy);

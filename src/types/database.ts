@@ -6891,6 +6891,46 @@ export type Database = {
           },
         ]
       }
+      clientes_convenio: {
+        Row: {
+          created_at: string
+          customer_id: number
+          lista: string | null
+          motivo: string
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: number
+          lista?: string | null
+          motivo: string
+          nombre: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: number
+          lista?: string | null
+          motivo?: string
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clientes_convenio_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clientes_convenio_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
       clientes_mayoristas: {
         Row: {
           aprobado_desde: string | null
@@ -37528,6 +37568,7 @@ export type Database = {
         Returns: boolean
       }
       cliente_por_tarjeta: { Args: { p_entrada: string }; Returns: Json }
+      cliente_tiene_convenio: { Args: { p_customer: number }; Returns: boolean }
       cliente_tipo_persona_guardar: {
         Args: { p_customer_id: number; p_tipo: string }
         Returns: Json

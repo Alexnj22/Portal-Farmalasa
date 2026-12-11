@@ -1412,6 +1412,11 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "cliente_tiene_convenio": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "cliente_es_empleado": {
    "area": "app-clientes",
    "por": "código"

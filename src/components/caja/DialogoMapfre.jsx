@@ -64,6 +64,11 @@ export default function DialogoMapfre({ abierto, ocupado, sala, onClose, onCobra
         if (elegidaId == null && !buscar && facturas?.length === 1) setElegidaId(facturas[0].id);
     }, [facturas, elegidaId, buscar]);
     const elegida = useMemo(() => (facturas || []).find((f) => f.id === elegidaId) || null, [facturas, elegidaId]);
+    // El asegurado que eligió quien vendió viene con la factura (2026-12-11).
+    useEffect(() => {
+        const a = elegida?.asegurado_preventa;
+        if (a?.id) setAsegurado((actual) => actual ?? { id: Number(a.id), name: String(a.name ?? '') });
+    }, [elegida]);
     const monto = elegida ? Number(elegida.asegurado) : null;
     const estadoPago = estadoDeFormaDePago(pago, monto);
     const porCobrar = (facturas || []).filter((f) => f.estado === 'POR_COBRAR').length;

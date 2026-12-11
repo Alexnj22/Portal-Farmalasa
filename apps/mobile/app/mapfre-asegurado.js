@@ -86,6 +86,11 @@ export default function MapfreAsegurado() {
     if (elegidaId == null && !buscarFactura && facturas?.length === 1) setElegidaId(facturas[0].id);
   }, [facturas, elegidaId, buscarFactura]);
   const elegida = useMemo(() => (facturas || []).find((f) => f.id === elegidaId) || null, [facturas, elegidaId]);
+  // El asegurado que eligió quien vendió viene con la factura (2026-12-11).
+  useEffect(() => {
+    const a = elegida?.asegurado_preventa;
+    if (a?.id) setAsegurado((actual) => actual ?? { id: Number(a.id), name: String(a.name ?? '') });
+  }, [elegida]);
   const porCobrar = (facturas || []).length;
 
   useEffect(() => {

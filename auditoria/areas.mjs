@@ -989,7 +989,7 @@ export const AREAS = [
                  'app_actualizaciones',
                  // Teléfonos de cada cliente y códigos por WhatsApp al entrar desde uno nuevo (2026-11-11).
                  'app_cliente_dispositivos', 'app_cliente_codigos_entrada'],
-        edge: ['app-clientes', 'avisos-clientes', 'wallet-pases', 'n1co-pagos', 'pagos-en-linea', 'preventa-caja', 'purgar-chat-clientes', 'app-actualizaciones'],
+        edge: ['app-clientes', 'avisos-clientes', 'wallet-pases', 'n1co-pagos', 'pagos-en-linea', 'preventa-caja', 'leer-detalle-mapfre', 'purgar-chat-clientes', 'app-actualizaciones'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'mayoristas-resumen-diario', 'purge-app-errores-diario',

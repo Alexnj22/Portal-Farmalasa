@@ -423,6 +423,10 @@
       ],
       "motivo": "Trae del portal del Ministerio de Hacienda el JSON de una compra recibida (por su código de generación) y la archiva como si hubiera llegado por correo. No recibe sucursal: la compra es de la empresa. Exige can_edit de cargar_compra, el mismo permiso que cargarla."
     },
+    "leer-detalle-mapfre": {
+      "guarda": "sin-sala",
+      "motivo": "Lee la foto del detalle de pago de Mapfre y no escribe nada ni recibe sucursal. Exige `auth_can_edit_any(preventa)`, el mismo permiso que vender en Preventa."
+    },
     "leer-orden-de-descuento": {
       "guarda": "modulo-de-red",
       "modulos": [

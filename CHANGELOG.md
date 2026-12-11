@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.19 — Cobro desde el portal: interruptor por sucursal
+
+Punto 4 de la lista de la 3.0: el cobro queda listo para las seis sucursales de venta, encendido una por una.
+- Cada sucursal de venta tiene su fila en `cobro_kiosco_sucursales`. **Todas nacen apagadas**: el piloto (Salud 3 y Salud 4) sigue esperando la fecha del usuario.
+- En Mantenimiento, sección «Cobro desde el portal»: un interruptor por sucursal y lo que le falta para cobrar (caja de impresión con señal, terminal POS). Encender pide confirmar. Lo mueve quien edita Mantenimiento (`set_cobro_kiosco_encendido`) y queda en la bitácora (`COBRO_PORTAL_ENCENDIDO`/`APAGADO`).
+- Gemelo en la app: misma sección en `apps/mobile/app/mantenimiento.js`.
+Novedades: no — sólo lo ve quien administra Mantenimiento; el cobro sale con el lanzamiento de enero.
+
 ## v2.1650.18 — Entregar al proveedor desde Bodega, y la nota de crédito lo reconoce
 
 Bodega le devuelve producto al proveedor y la nota de crédito llega hasta dos meses después.

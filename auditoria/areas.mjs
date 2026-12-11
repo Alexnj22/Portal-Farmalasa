@@ -150,7 +150,7 @@ export const AREAS = [
         modulos: ['permissions', 'roles', 'maintenance'],
         rutas: ['/permisos', '/cargos', '/mantenimiento'],
         archivos: [
-            'src/views/PermissionsView.jsx', 'src/views/RolesView.jsx', 'src/views/MaintenanceView.jsx',
+            'src/views/PermissionsView.jsx', 'src/views/RolesView.jsx', 'src/views/MaintenanceView.jsx', 'src/data/cobroInterruptor.js',
             'src/components/mantenimiento/',
             'src/constants/permissionModules.js', 'src/constants/solicitudModulos.js',
             'src/data/permissions.js', 'src/data/moduleLocks.js',

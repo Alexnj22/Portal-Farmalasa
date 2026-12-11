@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { horasDelCandado, INTERRUPTOR, rotuloDeInterruptor, SIN_NOMBRE, tiempoRestante } from '@nucleo/utils/mantenimiento';
+import { horasDelCandado, INTERRUPTOR, rotuloDeInterruptor, SIN_NOMBRE, tiempoRestante, faltaParaCobrar, detalleDeCobro } from '@nucleo/utils/mantenimiento';
 
 describe('mantenimiento', () => {
     it('todo freno del CHECK de traslado_interruptor tiene nombre', () => {
@@ -19,5 +19,21 @@ describe('mantenimiento', () => {
     it('las horas de un candado', () => {
         expect(horasDelCandado({ locked_at: '2026-10-05T12:00:00Z', expires_at: '2026-10-05T16:10:00Z' })).toBe('4');
         expect(horasDelCandado({ locked_at: '2026-10-05T12:00:00Z', expires_at: '2026-10-05T12:10:00Z' })).toBe('1');
+    });
+});
+
+describe('cobro desde el portal por sucursal (2026-12-11)', () => {
+    const ahora = Date.parse('2026-12-11T16:00:00Z');
+    it('lista con caja viva y terminal', () => {
+        const s = { caja_latido: '2026-12-11T15:58:00Z', terminales: 1, cobros: 0 };
+        expect(faltaParaCobrar(s, ahora)).toEqual([]);
+        expect(detalleDeCobro(s, ahora)).toBe('Lista para cobrar');
+        expect(detalleDeCobro({ ...s, cobros: 3 }, ahora)).toBe('Lista · 3 cobros hechos');
+    });
+    it('dice qué falta', () => {
+        expect(faltaParaCobrar({ caja_latido: null, terminales: 0 }, ahora))
+            .toEqual(['No tiene caja de impresión', 'Sin terminal POS para tarjeta']);
+        expect(faltaParaCobrar({ caja_latido: '2026-12-11T15:00:00Z', terminales: 1 }, ahora))
+            .toEqual(['La caja de impresión no da señal']);
     });
 });

@@ -16,10 +16,11 @@ import { MODULE_INFO } from '../components/common/catalogos/permisos';
 import { smartFilter } from '@nucleo/utils/searchUtils';
 import { fetchLockableModules, lockModule, unlockModule } from '@nucleo/data/moduleLocks';
 import { fetchTrasladoSwitch, setTrasladoSwitch } from '@nucleo/data/trasladoSwitch';
+import { fetchCobroPorSucursal, setCobroEncendido } from '@nucleo/data/cobroInterruptor';
 import AvisoDelPortal from '../components/mantenimiento/AvisoDelPortal';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { hora12 } from '@nucleo/utils/hora';
-import { HORAS_DE_CANDADO, horasDelCandado, rotuloDeInterruptor, tiempoRestante } from '@nucleo/utils/mantenimiento';
+import { HORAS_DE_CANDADO, horasDelCandado, rotuloDeInterruptor, tiempoRestante, faltaParaCobrar, detalleDeCobro } from '@nucleo/utils/mantenimiento';
 
 /**
  * Sistema › Mantenimiento — poner un módulo en solo lectura para el resto.
@@ -108,6 +109,25 @@ export default function MaintenanceView() {
     }, [recargarTraslado]);
 
     const envioPausado = traslado.find(t => t.accion === 'enviar')?.pausado ?? false;
+
+    // ── El cobro desde el portal, por sucursal (2026-12-11) ──────────────────
+    // Encender pide confirmar: desde ese momento la caja cobra desde el portal.
+    const [cobro, setCobro] = useState([]);
+    const [cobroBusy, setCobroBusy] = useState(null);
+    const [porEncender, setPorEncender] = useState(null);
+    const recargarCobro = useCallback(() => fetchCobroPorSucursal().then(({ sucursales, error }) => {
+        if (error) useToastStore.getState().showToast('Cobro', mensajeAmigable(error), 'error');
+        else setCobro(sucursales);
+    }), []);
+    useEffect(() => { recargarCobro(); }, [recargarCobro]);
+    const cambiarCobro = useCallback(async (s, encender) => {
+        setCobroBusy(s.branch_id); setPorEncender(null);
+        const { error } = await setCobroEncendido(s.branch_id, encender, null);
+        if (error) useToastStore.getState().showToast('Cobro', mensajeAmigable(error), 'error');
+        else useToastStore.getState().showToast(s.sucursal, encender ? 'Ya cobra desde el portal.' : 'Ya no cobra desde el portal.', 'success');
+        await recargarCobro();
+        setCobroBusy(null);
+    }, [recargarCobro]);
 
     const activos = useMemo(() => {
         const ahora = new Date();
@@ -236,6 +256,46 @@ export default function MaintenanceView() {
                         </div>
                     ))}
                 </div>
+
+                {cobro.length > 0 && (<>
+                    <span className="text-micro font-semibold text-content-2 px-1 pt-2">
+                        Cobro desde el portal
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {cobro.map(c => {
+                            const falta = faltaParaCobrar(c);
+                            return (
+                                <div key={c.branch_id} data-surface="card"
+                                    className="flex items-start justify-between gap-3 px-4 py-3">
+                                    <div className="min-w-0">
+                                        <span className="text-label font-medium text-content-1 block">{c.sucursal}</span>
+                                        <span className={`text-micro block mt-0.5 ${falta.length ? 'text-warning-text' : 'text-content-3'}`}>
+                                            {detalleDeCobro(c)}
+                                        </span>
+                                        {c.encendido && (
+                                            <Badge variant="success" size="sm" uppercase={false} className="mt-1.5">
+                                                Cobrando{c.cambiado_at ? ` desde ${hora(c.cambiado_at)}` : ''}
+                                            </Badge>
+                                        )}
+                                    </div>
+                                    <Switch
+                                        checked={Boolean(c.encendido)}
+                                        disabled={cobroBusy === c.branch_id}
+                                        onChange={v => (v ? setPorEncender(c) : cambiarCobro(c, false))}
+                                        aria-label={`Cobrar desde el portal en ${c.sucursal}`}
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
+                </>)}
+                <ConfirmModal isOpen={Boolean(porEncender)} onClose={() => setPorEncender(null)}
+                    onConfirm={() => porEncender && cambiarCobro(porEncender, true)}
+                    isDestructive={false} confirmText="Encender"
+                    title={`¿Cobrar desde el portal en ${porEncender?.sucursal ?? ''}?`}
+                    message={porEncender && faltaParaCobrar(porEncender).length
+                        ? `Desde ahora la caja de ${porEncender.sucursal} cobra desde el portal. Ojo: ${faltaParaCobrar(porEncender).join(', ').toLowerCase()}.`
+                        : `Desde ahora la caja de ${porEncender?.sucursal ?? ''} cobra desde el portal. Se puede apagar en cualquier momento.`} />
 
                 {/* El orden importa y por eso se dice acá, no en un manual. */}
                 {envioPausado && (

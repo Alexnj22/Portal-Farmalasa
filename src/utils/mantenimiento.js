@@ -103,3 +103,29 @@ export const horasDelCandado = (lock) =>
 
 /** Cuánto puede durar un candado: las mismas opciones en el portal y en la app. */
 export const HORAS_DE_CANDADO = [1, 2, 4, 8, 12, 24].map((h) => ({ value: String(h), label: h === 1 ? '1 hora' : `${h} horas` }));
+
+/* ── El cobro desde el portal, por sucursal (2026-12-11) ─────────────────── */
+
+/** Minutos sin señal tras los que la caja de impresión se da por apagada. */
+const CAJA_SIN_SENAL_MIN = 15;
+
+/**
+ * Lo que le falta a una sucursal para cobrar desde el portal, en frases
+ * cortas. Vacío = lista. `ahora` en milisegundos (para probarlo).
+ */
+export function faltaParaCobrar(s, ahora = Date.now()) {
+    const falta = [];
+    const latido = s?.caja_latido ? new Date(s.caja_latido).getTime() : null;
+    if (!latido) falta.push('No tiene caja de impresión');
+    else if (ahora - latido > CAJA_SIN_SENAL_MIN * 60_000) falta.push('La caja de impresión no da señal');
+    if (!(Number(s?.terminales) > 0)) falta.push('Sin terminal POS para tarjeta');
+    return falta;
+}
+
+/** La línea de debajo del nombre de la sucursal. */
+export function detalleDeCobro(s, ahora = Date.now()) {
+    const falta = faltaParaCobrar(s, ahora);
+    if (falta.length) return falta.join(' · ');
+    const n = Number(s?.cobros) || 0;
+    return n ? `Lista · ${n} ${n === 1 ? 'cobro hecho' : 'cobros hechos'}` : 'Lista para cobrar';
+}

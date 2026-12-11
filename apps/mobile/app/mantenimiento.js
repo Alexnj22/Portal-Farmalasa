@@ -25,10 +25,11 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fetchLockableModules, lockModule, unlockModule } from '@nucleo/data/moduleLocks';
 import { fetchTrasladoSwitch, setTrasladoSwitch } from '@nucleo/data/trasladoSwitch';
+import { fetchCobroPorSucursal, setCobroEncendido } from '@nucleo/data/cobroInterruptor';
 import { apagarBannerPortal, encenderBannerPortal, guardarBannerPortal, VARIANTES_BANNER } from '@nucleo/data/bannerPortal';
 import { useBannerPortal } from '@nucleo/hooks/useBannerPortal';
 import { MODULE_INFO } from '@nucleo/constants/permissionModules';
-import { HORAS_DE_CANDADO, horasDelCandado, rotuloDeInterruptor, tiempoRestante } from '@nucleo/utils/mantenimiento';
+import { HORAS_DE_CANDADO, horasDelCandado, rotuloDeInterruptor, tiempoRestante, faltaParaCobrar, detalleDeCobro } from '@nucleo/utils/mantenimiento';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { fechaHora12, hora12 } from '@nucleo/utils/hora';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -169,6 +170,8 @@ export default function Mantenimiento() {
   const puedo = (key) => !!rolePerms?.[key]?.can_edit;
   const [bloqueables, setBloqueables] = useState(null);
   const [traslado, setTraslado] = useState(null);
+  // El cobro desde el portal, por sucursal (portal: `MaintenanceView`).
+  const [cobro, setCobro] = useState([]);
   const [ocupado, setOcupado] = useState(null);
   const [texto, setTexto] = useState('');
   const [editando, setEditando] = useState(null);
@@ -176,7 +179,8 @@ export default function Mantenimiento() {
   const [recargando, setRecargando] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [b, t] = await Promise.all([fetchLockableModules(), fetchTrasladoSwitch()]);
+    const [b, t, c] = await Promise.all([fetchLockableModules(), fetchTrasladoSwitch(), fetchCobroPorSucursal()]);
+    if (!c.error) setCobro(c.sucursales);
     if (b.error || t.error) fallo('Mantenimiento', mensajeAmigable(b.error || t.error));
     setBloqueables((b.data || []).map((m) => m.module_key));
     setTraslado(t.data || []);
@@ -207,6 +211,17 @@ export default function Mantenimiento() {
       if (error) fallo('Traslados', mensajeAmigable(error)); else { listo(pausar ? 'Movimiento en pausa' : 'Movimiento reanudado', pausar ? r.pausa : r.reanuda); await cargar(); }
       setOcupado(null);
     });
+  };
+  const alternarCobro = (c, encender) => {
+    const falta = faltaParaCobrar(c);
+    confirmar(encender ? `¿Cobrar desde el portal en ${c.sucursal}?` : `¿Dejar de cobrar desde el portal en ${c.sucursal}?`,
+      encender ? `Desde ahora la caja de ${c.sucursal} cobra desde el portal.${falta.length ? ` Ojo: ${falta.join(', ').toLowerCase()}.` : ''}` : 'La caja vuelve a cobrar como antes.',
+      async () => {
+        setOcupado(`cobro-${c.branch_id}`); trabajando('Guardando…');
+        const { error } = await setCobroEncendido(c.branch_id, encender, null);
+        if (error) fallo('Cobro', mensajeAmigable(error)); else { listo(c.sucursal, encender ? 'Ya cobra desde el portal.' : 'Ya no cobra desde el portal.'); await cargar(); }
+        setOcupado(null);
+      });
   };
   // Devuelve si quedó puesto: sin eso, la hoja del motivo no se abre.
   const poner = (key, motivo, horas, contexto) => (async () => {
@@ -262,6 +277,15 @@ export default function Mantenimiento() {
                 valor={!!t.pausado} ocupado={ocupado === t.accion} onCambiar={(v) => alternarTraslado(t, v)} />;
             })}
             {envioPausado ? <Aviso tono="cuidado" texto="Lo que ya salió sigue en camino. Deja la recepción abierta para poder cerrarlo." /> : null}
+          </Seccion>
+        ) : null}
+        {cobro.length ? (
+          <Seccion titulo="Cobro desde el portal">
+            {cobro.map((c, i) => (
+              <Fila key={c.branch_id} primero={!i} titulo={c.sucursal} detalle={detalleDeCobro(c)}
+                extra={c.encendido ? `Cobrando${c.cambiado_at ? ` desde ${hora12(c.cambiado_at)}` : ''}` : null}
+                valor={!!c.encendido} ocupado={ocupado === `cobro-${c.branch_id}`} onCambiar={(v) => alternarCobro(c, v)} />
+            ))}
           </Seccion>
         ) : null}
         {bloqueables == null ? <Indicador /> : (

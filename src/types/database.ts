@@ -7381,6 +7381,8 @@ export type Database = {
       cobro_kiosco_sucursales: {
         Row: {
           branch_id: number
+          cambiado_at: string | null
+          cambiado_por: string | null
           created_at: string
           encendido: boolean
           nota: string | null
@@ -7388,12 +7390,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           branch_id: number
+          cambiado_at?: string | null
+          cambiado_por?: string | null
           created_at?: string
           encendido?: boolean
           nota?: string | null
         }
         Update: {
           branch_id?: number
+          cambiado_at?: string | null
+          cambiado_por?: string | null
           created_at?: string
           encendido?: boolean
           nota?: string | null
@@ -7404,6 +7410,20 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: true
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobro_kiosco_sucursales_cambiado_por_fkey"
+            columns: ["cambiado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cobro_kiosco_sucursales_cambiado_por_fkey"
+            columns: ["cambiado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -39832,6 +39852,10 @@ export type Database = {
         Args: { p_familia?: string; p_limit?: number; p_offset?: number }
         Returns: Json
       }
+      get_cobro_kiosco_estado: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_cof_sin_envio_mh: {
         Args: {
           p_branch_id?: number
@@ -42864,6 +42888,17 @@ export type Database = {
         Args: { p_product: number; p_tomar: boolean }
         Returns: boolean
       }
+      preventa_compras_del_cliente: {
+        Args: {
+          p_branch: number
+          p_buscar?: string
+          p_customer: number
+          p_desde: string
+          p_hasta: string
+          p_limite?: number
+        }
+        Returns: Json
+      }
       preventa_cotizar: {
         Args: { p_branch: number; p_customer: number; p_lineas: Json }
         Returns: Json
@@ -44947,6 +44982,10 @@ export type Database = {
       }
       set_bonificaciones_metas: {
         Args: { p_activas: boolean; p_solo_este_mes?: boolean }
+        Returns: Json
+      }
+      set_cobro_kiosco_encendido: {
+        Args: { p_branch_id: number; p_encendido: boolean; p_motivo?: string }
         Returns: Json
       }
       set_kiosk_pin: {

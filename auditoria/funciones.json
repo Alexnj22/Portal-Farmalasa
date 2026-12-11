@@ -7276,5 +7276,13 @@
  "get_compra_entregas_pendientes": {
   "area": "compras",
   "por": "código"
+ },
+ "set_cobro_kiosco_encendido": {
+  "area": "permisos",
+  "por": "código"
+ },
+ "get_cobro_kiosco_estado": {
+  "area": "permisos",
+  "por": "código"
  }
 }

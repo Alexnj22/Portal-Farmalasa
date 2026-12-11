@@ -100,12 +100,6 @@
    "divergencia": null,
    "nota": "SIN MEDIR — costo despreciable en producción (bajo 20 s acumulados en la ventana medida). Deuda declarada, no un número inventado."
   },
-  "es_dui_valido": {
-   "ms": "0.0",
-   "casos": "un DUI",
-   "divergencia": null,
-   "nota": "barrido"
-  },
   "find_sync_gaps": {
    "ms": null,
    "casos": null,

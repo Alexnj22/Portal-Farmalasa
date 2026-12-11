@@ -124,6 +124,13 @@ SELECT * FROM (
          EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='idx_customers_name') AS ok,
          'sin él, el sync de cada minuto barre las fichas de cliente (89 ms por corrida, y crece)' AS porque
   UNION ALL
+  -- 2026-12-11: el tablero de cada sala la pide ~12k veces al día. Su predicado
+  -- es el texto exacto del WHERE de get_traslados_por_recibir: si uno cambia sin
+  -- el otro, el índice deja de servir en silencio (75 ms en vez de 1.6 ms).
+  SELECT 'indice-traslados-por-recibir',
+         EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='approval_requests_traslado_por_recibir'),
+         'sin él, cada tablero de sala recorre las 4,212 solicitudes de traslado aprobadas para quedarse con ~20'
+  UNION ALL
   SELECT 'indice-purchase-sync-log',
          EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname='idx_purchase_sync_log_synced_at'),
          'sin él, la pantalla de sincronización barre 24,617 filas cada 30 segundos'

@@ -45,7 +45,7 @@ import { estadoDeCaja } from '@nucleo/data/bolsas';
 import {
     MAX_PRODUCTOS, NOMBRE_DE_PROGRAMA, PAGOS, agregarConCantidad, agregarLinea, datosQueFaltan, desgloseDeVenta, descuentoDePuntos, estadoDePreventa,
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
-    copagoDe, limpiarGestion, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
+    copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
 } from '@nucleo/utils/preventaDirecta';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -270,6 +270,14 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const copagoPct = Number(info?.copago_pct) || 0;
     const conCopago = copagoPct > 0 && Boolean(venta.cliente);
     const copago = conCopago ? copagoDe(copagoPct, totales.total) : 0;
+    // Convenio con tope por factura (Diócesis, 2026-12-11): la factura va
+    // completa a crédito, el convenio cubre hasta su tope y la persona paga el resto.
+    const cubreTope = Number(info?.cubre_monto) || 0;
+    const conCubre = cubreTope > 0 && Boolean(venta.cliente);
+    const cubre = conCubre ? cubreDe(cubreTope, totales.total) : 0;
+    const pagaPersona = conCubre ? Math.max(0, Math.round((totales.total - cubre) * 100) / 100) : 0;
+    const conBeneficiario = conCopago || conCubre;
+    const nombreConvenio = String(venta.cliente?.name ?? '').split(/\s+/)[0] || 'Convenio';
     const aPagar = Math.max(0, Math.round((totales.total - descPuntos - copago) * 100) / 100);
     // Crédito fiscal o cliente que retiene: sumas, IVA y retención antes de
     // enviar (usuario, 2026-11-19: «no me sale»). Sólo se MUESTRA.
@@ -285,7 +293,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const saldoUsado = Number(venta.saldo?.monto ?? 0);
     const topeDeSaldo = Math.max(0, Math.round((aPagar - saldoUsado) * 100) / 100);
     const saldoAlCredito = Boolean(venta.saldo) && !(venta.saldo.efectivo && venta.pago === 'contado');
-    const pagoQueViaja = conCopago || saldoAlCredito ? 'credito' : venta.pago;
+    const pagoQueViaja = conBeneficiario || saldoAlCredito ? 'credito' : venta.pago;
     const quitarSaldo = async () => {
         const s = venta.saldo;
         cambiar({ saldo: null });
@@ -300,9 +308,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         if (errorCotizar) return [{ clave: 'cotizar', titulo: errorCotizar, ayuda: 'Revisa la conexión e intenta de nuevo.', acciones: [{ id: 'reintentar', label: 'Reintentar' }] }];
         return problemasDeVenta({ lineas: venta.lineas, cotizacion: cotizando ? null : cotizacion, documento: venta.documento,
             pago: pagoQueViaja, puntos, infoCliente: info, hayCliente: Boolean(venta.cliente),
-            copago: conCopago ? { asegurado: venta.asegurado, gestion: venta.gestion } : null })
+            copago: conBeneficiario ? { asegurado: venta.asegurado, gestion: venta.gestion, pideGestion: conCopago } : null })
             .map((p) => ({ ...p, acciones: p.acciones.filter((a) => (a.id !== 'apartar' || puedeApartar) && (a.id !== 'editar' || puedeEditarClientes)) }));
-    }, [errorCotizar, venta.lineas, venta.documento, venta.cliente, venta.asegurado, venta.gestion, pagoQueViaja, conCopago, cotizacion, cotizando, puntos, info, puedeApartar, puedeEditarClientes]);
+    }, [errorCotizar, venta.lineas, venta.documento, venta.cliente, venta.asegurado, venta.gestion, pagoQueViaja, conCopago, conBeneficiario, cotizacion, cotizando, puntos, info, puedeApartar, puedeEditarClientes]);
     const revisando = !errorCotizar && venta.lineas.length > 0 && (cotizando || !cotizacion);
     const problemaDeLinea = (l) => problemas.find((p) => p.linea === claveDe(l));
     const clienteConProblema = problemas.some((p) => p.clave === 'ccf' || p.clave === 'credito');
@@ -444,8 +452,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         const r = await enviarPreventaDirecta({
             branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
             nota: conCopago ? notaDeCopago({ gestion: venta.gestion, asegurado: venta.asegurado, nota: venta.nota })
+                : conCubre ? notaDeBeneficiario({ convenio: nombreConvenio, asegurado: venta.asegurado, nota: venta.nota })
                 : [notaSaldo, venta.nota].filter(Boolean).join(' · ').slice(0, 120),
-            aseguradoId: conCopago ? venta.asegurado?.id : null,
+            aseguradoId: conBeneficiario ? venta.asegurado?.id : null,
             lineas: lineasParaEnviar(venta.lineas), preventaId: venta.corrigiendo?.id ?? null,
             // Lo que se ve es lo que se manda: si la base calcula otro total, frena.
             totalEsperado: aPagar,
@@ -511,6 +520,21 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const [detallePago, setDetallePago] = useState({});
     const [partesMixto, setPartesMixto] = useState(MIXTO_INICIAL);
     useEffect(() => { setPartesMixto(MIXTO_INICIAL); }, [cobrando?.id]);
+    // Convenio con tope al cobrar (Diócesis, 2026-12-11): el mixto se arma
+    // solo — el crédito queda en lo que cubre el convenio y la persona paga el
+    // resto con su forma (se puede cambiar la forma, no el monto). Una vez por
+    // cobro, cuando ya se sabe cuánto paga la persona.
+    const mixtoDelConvenio = useRef(null);
+    useEffect(() => {
+        if (!cobrando || !conCubre || cotizando || mixtoDelConvenio.current === cobrando.id) return;
+        mixtoDelConvenio.current = cobrando.id;
+        if (pagaPersona > 0) {
+            setPartesMixto([{ pago: 'credito', monto: '' }, { pago: 'contado', monto: pagaPersona.toFixed(2) }]);
+            setVenta((v) => ({ ...v, pago: 'mixto' }));
+        } else {
+            setVenta((v) => ({ ...v, pago: 'credito' }));
+        }
+    }, [cobrando, conCubre, cotizando, pagaPersona]);
     const esMixto = venta.pago === 'mixto';
     const [terminales, setTerminales] = useState(null);
     useEffect(() => {
@@ -528,7 +552,13 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const faltaDelPagoVenta = !cobrando || esDemo() ? null
         : esMixto ? problemaDelMixto({ partes: partesMixto, total: aCobrar, clienteGenerico: !venta.cliente })
         : problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente });
-    const faltaDelPago = faltaDelPagoVenta ?? faltaDelCopago;
+    const faltaDelConvenio = !cobrando || !conCubre ? null
+        : pagaPersona <= 0 ? (venta.pago === 'credito' ? null : `${nombreConvenio} cubre todo: va a crédito.`)
+        : !esMixto ? `La persona paga ${formatMoney(pagaPersona)}: cóbralo como mixto.`
+        : partesMixto.filter((x) => x.pago === 'credito').length !== 1 ? `Deja el crédito de ${nombreConvenio}.`
+        : Math.round(partesMixto.filter((x) => x.pago !== 'credito').reduce((s, x) => s + (Number(x.monto) || 0), 0) * 100) !== Math.round(pagaPersona * 100)
+            ? `La persona paga ${formatMoney(pagaPersona)}; ${nombreConvenio}, ${formatMoney(cubre)} a crédito.` : null;
+    const faltaDelPago = faltaDelPagoVenta ?? faltaDelCopago ?? faltaDelConvenio;
     // Volver a revisar a mano (la caja contesta qué cobraría, sin cobrar).
     const revisarCobro = async () => {
         if (!cobrando?.id || revision?.cargando) return;
@@ -853,8 +883,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                 <SegmentedControl label="Comprobante" layout="block" columns={2} value={venta.documento}
                                     options={cobrando ? DOCUMENTOS.map((d) => ({ ...d, description: undefined })) : DOCUMENTOS}
                                     onChange={(v) => cambiar({ documento: v })} />
-                                <LiquidSelect label="Tipo de pago" clearable={false} value={conCopago ? 'credito' : venta.pago} options={cobrando ? PAGOS_DE_COBRO : PAGOS}
-                                    disabled={conCopago} invalid={problemas.some((p) => p.clave === 'credito')}
+                                <LiquidSelect label="Tipo de pago" clearable={false} value={conBeneficiario && !cobrando ? 'credito' : venta.pago} options={cobrando ? PAGOS_DE_COBRO : PAGOS}
+                                    disabled={conCopago || (conCubre && !cobrando)} invalid={problemas.some((p) => p.clave === 'credito')}
                                     onChange={(v) => cambiar({ pago: v || 'contado' })} />
                                 {cobrando && esMixto && (
                                     <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} onCambiar={setPartesMixto} />
@@ -877,6 +907,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     <CopagoDelAsegurado asegurado={venta.asegurado} gestion={venta.gestion} pct={copagoPct} monto={copago}
                                         conProblema={(c) => problemas.some((p) => p.clave === c)}
                                         onCambiar={cambiar} />
+                                )}
+                                {!cobrando && conCubre && (
+                                    <BeneficiarioDelConvenio asegurado={venta.asegurado} convenio={nombreConvenio} tope={cubreTope}
+                                        cubre={cubre} pagaPersona={pagaPersona} onCambiar={cambiar} />
                                 )}
                                 {!cobrando && (info?.saldos_favor?.length > 0 || venta.saldo) && (
                                     // Saldo a favor (2026-11-21): se ofrece aquí mismo. Se confirma al titular y se descuenta como puntos.
@@ -919,7 +953,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         }} />
                                 )}
 
-                                {!conCopago && info?.puntos?.puede_canjear && (!enKiosco || info.puntos.disponibles >= info.puntos.minimo_canje) && (
+                                {!conBeneficiario && info?.puntos?.puede_canjear && (!enKiosco || info.puntos.disponibles >= info.puntos.minimo_canje) && (
                                     // Los puntos como un bloque propio: cuánto tiene, cuánto descuenta y un toque para usarlos.
                                     <div className="rounded-xl bg-success/10 p-2.5 space-y-2" data-campo="puntos">
                                         <div className="flex items-center gap-2">
@@ -993,7 +1027,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         </>
                                     )}
                                     <div className="flex items-end justify-between pt-1">
-                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : conCopago ? 'Paga Mapfre, a crédito' : 'A pagar'}</dt>
+                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : conCopago ? 'Paga Mapfre, a crédito' : conCubre ? 'Total de la factura' : 'A pagar'}</dt>
                                         <dd className={`text-display font-black tabular-nums leading-none ${cotizando ? 'text-content-3' : 'text-content'}`}>
                                             {formatMoney(Math.max(0, (desgloseVenta ? desgloseVenta.total : aPagar) - saldoUsado))}
                                         </dd>
@@ -1001,6 +1035,14 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     {copago > 0 && (
                                         <div className="flex justify-between pt-1"><dt className="text-content-2 font-bold">El asegurado paga en caja</dt>
                                             <dd className="tabular-nums font-black text-brand-text">{formatMoney(copago)}</dd></div>
+                                    )}
+                                    {conCubre && totales.total > 0 && (
+                                        <>
+                                            <div className="flex justify-between pt-1"><dt className="text-content-2 font-bold">{nombreConvenio} paga, a crédito</dt>
+                                                <dd className="tabular-nums font-black text-content">{formatMoney(cubre)}</dd></div>
+                                            <div className="flex justify-between"><dt className="text-content-2 font-bold">La persona paga en caja</dt>
+                                                <dd className="tabular-nums font-black text-brand-text">{formatMoney(pagaPersona)}</dd></div>
+                                        </>
                                     )}
                                     {desgloseVenta && (
                                         <p className="text-micro text-content-3">La caja confirma el monto al cobrar.</p>
@@ -2231,6 +2273,23 @@ async function fotoParaLeer(archivo) {
  * Copago del asegurado (Mapfre, 2026-12-11): a quién se le vende y con qué
  * gestión. El monto sale de la venta; la cajera no escribe nada.
  */
+// Convenio con tope por factura (Diócesis, 2026-12-11): la persona a la que
+// se vende y lo que cubre el convenio. Sin número de gestión.
+function BeneficiarioDelConvenio({ asegurado, convenio, tope, cubre, pagaPersona, onCambiar }) {
+    return (
+        <div className="rounded-xl bg-brand/10 p-2.5 space-y-2">
+            <p className="text-body-sm font-bold text-content">
+                {convenio} cubre hasta {formatMoney(tope)} por factura: {formatMoney(cubre)}
+                {pagaPersona > 0 && <span className="font-normal text-content-2"> · la persona paga {formatMoney(pagaPersona)}</span>}
+            </p>
+            <div data-campo="asegurado">
+                <BuscarFicha ficha={asegurado} onElegir={(c) => onCambiar({ asegurado: c ? { id: c.id, name: c.name } : null })}
+                    rotulo="Se vende a" ayuda="Búscala en el listado de clientes. Si no está, regístrala primero." />
+            </div>
+        </div>
+    );
+}
+
 function CopagoDelAsegurado({ asegurado, gestion, pct, monto, conProblema, onCambiar }) {
     const showToast = useToastStore((s) => s.showToast);
     const archivo = useRef(null);

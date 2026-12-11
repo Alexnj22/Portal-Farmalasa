@@ -21,6 +21,32 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.0 — Convenio con tope: la Diócesis cubre hasta $30 por factura
+
+Decisión del usuario (2026-12-11, vía Integración): en la Diócesis de
+Chalatenango se elige a la persona como en Mapfre, el precio es Mayoreo
+(lista 'clinica'), la factura sale COMPLETA a nombre de la Diócesis y a
+crédito, y la Diócesis cubre hasta $30 POR FACTURA (con una venta de $20
+cubre $20). La persona paga el resto al momento con la forma que prefiera.
+
+- Base (`20261211185059_convenio_cubre_monto`): `clientes_convenio.cubre_monto`
+  (Diócesis = 30, lista 'clinica'; un convenio tiene copago o tope, no los
+  dos). `preventa_directa_preparar` calcula lo que cubre y lo que paga la
+  persona, sin renglón de descuento. `preventa_cliente` devuelve el tope.
+- Preventa: «Se vende a» la persona, pago fijo en Crédito, sin puntos, y el
+  resumen dice cuánto paga la Diócesis a crédito y cuánto la persona en caja.
+  La nota lleva «Diócesis · <persona>».
+- Cobro desde el portal (apagado hoy): arma solo el mixto — el crédito queda
+  en lo que cubre la Diócesis y la persona paga el resto con su forma; no
+  deja cobrar otro reparto.
+- Mientras la caja sea la del origen: la factura sale a crédito por el total
+  y lo que paga la persona se abona desde Cuentas por cobrar.
+- **Abierto**: si además hay un tope mensual por persona (el usuario no lo
+  contestó). Hoy es sólo por factura.
+
+Gemelo: preventa — la app no arma preventas de convenio; va en la app cuando se decida el tope mensual.
+Novedades: no — se avisa con el arranque del convenio, que decide el usuario.
+
 ## v2.1652.1 — Venta rápida sólo con la caja abierta
 
 Lo que vio Integración en el navegador (pruebas, Salud 4):

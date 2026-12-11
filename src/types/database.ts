@@ -6895,6 +6895,7 @@ export type Database = {
         Row: {
           copago_pct: number | null
           created_at: string
+          cubre_monto: number | null
           customer_id: number
           lista: string | null
           motivo: string
@@ -6904,6 +6905,7 @@ export type Database = {
         Insert: {
           copago_pct?: number | null
           created_at?: string
+          cubre_monto?: number | null
           customer_id: number
           lista?: string | null
           motivo: string
@@ -6912,6 +6914,7 @@ export type Database = {
         Update: {
           copago_pct?: number | null
           created_at?: string
+          cubre_monto?: number | null
           customer_id?: number
           lista?: string | null
           motivo?: string

@@ -125,10 +125,12 @@ export function armarVenta(datos) {
         // si no, contado.
         pago: PAGOS_DE_CAJA[datos?.pago] != null ? datos.pago : 'contado',
         puntos, descuento_puntos: descuentoPuntos,
-        ...(copago > 0 ? {
-            copago: { pct: Number(datos.copago.pct), monto: copago },
-            asegurado: datos?.asegurado ? { id: Number(datos.asegurado.id), name: String(datos.asegurado.name ?? '') } : null,
-        } : {}),
+        ...(copago > 0 ? { copago: { pct: Number(datos.copago.pct), monto: copago } } : {}),
+        // Convenio con tope (Diócesis, 2026-12-11): la factura va completa a
+        // crédito; lo que cubre y lo que paga la persona sólo se recuerdan.
+        ...(datos?.convenio ? { convenio: { cubre: centavos(datos.convenio.cubre), paga_persona: centavos(datos.convenio.paga_persona) } } : {}),
+        ...((copago > 0 || datos?.convenio) && datos?.asegurado
+            ? { asegurado: { id: Number(datos.asegurado.id), name: String(datos.asegurado.name ?? '') } } : {}),
         cliente, vendedor, renglones, total, falta_pagar: faltaPagar, pagado,
         nota: notaDeLaVenta({
             codigo: datos?.codigo, cliente, nombre: datos?.cliente?.name, pagado, faltaPagar, documento: datos?.documento,

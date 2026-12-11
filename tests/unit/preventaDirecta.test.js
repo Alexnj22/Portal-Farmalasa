@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    copagoDe, limpiarGestion, notaDeCopago, problemasDeVenta,
+    copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, problemasDeVenta,
     agregarConCantidad, agregarLinea, desgloseDeVenta, estadoDePreventa, faltaParaEnviar, lineasDeVenta, lineasParaCotizar, nombreDeLista,
     diferenciasDelCobro, porQueEsaLista, sePuedeAnular, opcionesDePrecio, faltaEnPuntos, maximoDePuntos, descuentoDePuntos, sePuedeCorregir, totalesDe, MAX_PRODUCTOS,
 } from '@nucleo/utils/preventaDirecta.js';
@@ -144,6 +144,23 @@ describe('agregar de una compra pasada y desglose (2026-11-19)', () => {
         // Retiene 1 % desde $100 de sumas: CCF 410964 (sumas 345.29 → IVA 44.89, retención 3.45, total 386.73).
         expect(desgloseDeVenta({ lineas: [{ subtotal: 390.18 }], documento: 'credito_fiscal', retencionPct: 1 }))
             .toMatchObject({ sumas: 345.29, iva: 44.89, retencion: 3.45, total: 386.73 });
+    });
+});
+
+describe('convenio con tope por factura (Diócesis)', () => {
+    it('cubre hasta el tope, nunca más que el total', () => {
+        expect(cubreDe(30, 61.7)).toBe(30);
+        expect(cubreDe(30, 20)).toBe(20);
+        expect(cubreDe(30, 2.7)).toBe(2.7);
+        expect(cubreDe(null, 50)).toBe(0);
+    });
+    it('la nota lleva el convenio y la persona, y no pide gestión', () => {
+        expect(notaDeBeneficiario({ convenio: 'Diócesis', asegurado: { name: 'ANA LOPEZ' } })).toBe('Diócesis · ANA LOPEZ');
+        const base = { lineas: [{ producto_id: 1, factor: 1 }], cotizacion: { lineas: [], cliente: { id: 1 } }, documento: 'consumidor_final', pago: 'credito', hayCliente: true };
+        const p = problemasDeVenta({ ...base, copago: { asegurado: null, gestion: '', pideGestion: false } });
+        expect(p.map((x) => x.clave)).toEqual(expect.arrayContaining(['asegurado']));
+        expect(p.map((x) => x.clave)).not.toContain('gestion');
+        expect(p.find((x) => x.clave === 'asegurado').titulo).toBe('Elige a quién se le vende.');
     });
 });
 

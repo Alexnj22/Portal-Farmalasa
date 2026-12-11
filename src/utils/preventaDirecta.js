@@ -436,9 +436,10 @@ export function problemasDeVenta({ lineas, cotizacion, documento, pago, puntos =
     // Copago de un convenio (Mapfre, 2026-12-11): la venta lleva al asegurado
     // (una ficha del listado) y su número de gestión.
     if (copago) {
-        if (!copago.asegurado) out.push({ clave: 'asegurado', campo: 'asegurado', titulo: 'Elige al asegurado.',
+        if (!copago.asegurado) out.push({ clave: 'asegurado', campo: 'asegurado',
+            titulo: copago.pideGestion === false ? 'Elige a quién se le vende.' : 'Elige al asegurado.',
             ayuda: 'Búscalo en el listado de clientes. Si no está, regístralo primero.', acciones: [] });
-        if (!limpiarGestion(copago.gestion)) out.push({ clave: 'gestion', campo: 'gestion', titulo: 'Escribe el número de gestión.',
+        if (copago.pideGestion !== false && !limpiarGestion(copago.gestion)) out.push({ clave: 'gestion', campo: 'gestion', titulo: 'Escribe el número de gestión.',
             ayuda: 'Está en la orden de Mapfre, o léela con la cámara.', acciones: [] });
     }
     const p = faltaEnPuntos({ puntos, info: infoCliente, total: totalesDe(cotizacion).total });
@@ -569,6 +570,21 @@ export function copagoDe(pct, total) {
     const p = Number(pct);
     if (!(p > 0)) return 0;
     return Math.round(Math.round(Number(total || 0) * 100) * p / 100) / 100;
+}
+
+/**
+ * Lo que cubre un convenio con tope por factura (Diócesis, 2026-12-11): hasta
+ * `tope`, nunca más que el total. Lo mismo que `preventa_directa_preparar`.
+ */
+export function cubreDe(tope, total) {
+    const t = Math.round(Number(tope || 0) * 100);
+    if (!(t > 0)) return 0;
+    return Math.min(t, Math.round(Number(total || 0) * 100)) / 100;
+}
+
+/** La nota de la venta a un convenio con beneficiario: «Diócesis · <nombre>». */
+export function notaDeBeneficiario({ convenio, asegurado, nota = '' }) {
+    return [convenio, asegurado?.name, nota].filter(Boolean).join(' · ').slice(0, 60);
 }
 
 /** El número de gestión sin espacios y en mayúsculas, como lo deja el lector. */

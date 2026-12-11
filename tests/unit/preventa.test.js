@@ -42,6 +42,14 @@ describe('preventa — la venta', () => {
         expect(v.copago).toEqual({ pct: 20, monto: 6.36 });
         expect(v.asegurado).toEqual({ id: 9, name: 'ANA' });
     });
+    it('el convenio con tope va completo: recuerda lo que cubre y a la persona', () => {
+        const v = armarVenta({ ...base, pago: 'credito', convenio: { cubre: 30, tope: 30, paga_persona: 1.8 }, asegurado: { id: 9, name: 'ANA' } });
+        expect(v.descuento_puntos).toBe(0);
+        expect(v.total).toBe(31.8);
+        expect(v.convenio).toEqual({ cubre: 30, paga_persona: 1.8 });
+        expect(v.asegurado).toEqual({ id: 9, name: 'ANA' });
+        expect(v.copago).toBeUndefined();
+    });
     it('sin copago ni puntos no hay descuento', () => {
         const v = armarVenta(base);
         expect(v.descuento_puntos).toBe(0);

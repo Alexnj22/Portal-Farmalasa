@@ -235,7 +235,8 @@ export default function CajaDelKiosco({
     const puede = { vender: hasPermission('preventa', 'can_edit'), caja: hasPermission('caja_vales', 'can_edit') };
     const [elegida, setElegida] = useState(null);
     const detalle = elegida ? datosCola.cola?.find((p) => p.id === elegida) : null;
-    // Venta rápida (2026-12-11): la preventa recién armada se abre a cobrar en
+    // Venta rápida (2026-12-11): sólo con la caja abierta (cerrada, Vender queda
+    // como hoy y el aviso de arriba pide abrirla). La preventa recién armada se abre a cobrar en
     // cuanto la cola la trae (lee cada 1.5 s, hasta 8 veces; si no llega,
     // queda en la cola como cualquier otra).
     const [porCobrar, setPorCobrar] = useState(null);
@@ -464,7 +465,7 @@ export default function CajaDelKiosco({
                                             onTerminarCobro={() => { setElegida(null); datosCola.leer(); }} />
                                     ) : (
                                         <PreventaView enKiosco activa={enVenta} onMovimientoDeCaja={enVentaOCaja} agregarDesdeFuera={paraAgregar}
-                                            onCobrarYa={puede.caja ? (id) => setPorCobrar({ id, vueltas: 0 }) : null} />
+                                            onCobrarYa={puede.caja && estadoCaja?.abierta ? (id) => setPorCobrar({ id, vueltas: 0 }) : null} />
                                     )}
                                 </div>
                                 {movimiento && vista !== 'caja' && (

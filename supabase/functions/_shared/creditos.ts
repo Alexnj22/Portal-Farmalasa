@@ -58,7 +58,12 @@ export interface CreditoDelOrigen {
 
 export function getCortesCreds(): { username: string; password: string } {
   const raw = Deno.env.get("ERP_CORTES_CREDS");
-  if (!raw) throw new Error("ERP_CORTES_CREDS secret no configurado.");
+  // El mensaje puede llegar a la pantalla: habla del negocio, no de la clave
+  // que falta (pasaba en el entorno de pruebas, que no tiene credenciales).
+  if (!raw) {
+    console.error("ERP_CORTES_CREDS secret no configurado.");
+    throw new Error("No se pudo conectar con la caja.");
+  }
   return JSON.parse(raw);
 }
 

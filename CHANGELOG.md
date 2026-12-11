@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1652.1 — Venta rápida sólo con la caja abierta
+
+Lo que vio Integración en el navegador (pruebas, Salud 4):
+- Con la caja cerrada, «Cobrar $X» ya no aparece: Vender queda como hoy y el
+  aviso de arriba pide abrir la caja.
+- Si faltan las credenciales de la caja, el error dice «No se pudo conectar
+  con la caja» y no el nombre de la clave (`_shared/creditos.ts`;
+  preventa-caja v59).
+
+Gemelo: preventa — la app no tiene kiosco de caja; el cobro es sólo web.
+Novedades: no — el cobro desde el portal está apagado; va con su encendido.
+
 ## v2.1652.0 — Venta rápida: armar y cobrar en el kiosco sin pasar por la cola
 
 Plan 3.0, Funciones (3). Decisión del usuario (2026-12-11): la usa quien hoy

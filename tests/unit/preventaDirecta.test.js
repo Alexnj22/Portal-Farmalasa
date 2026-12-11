@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    copagoDe, limpiarGestion, notaDeCopago, problemasDeVenta,
     agregarConCantidad, agregarLinea, desgloseDeVenta, estadoDePreventa, faltaParaEnviar, lineasDeVenta, lineasParaCotizar, nombreDeLista,
     diferenciasDelCobro, porQueEsaLista, sePuedeAnular, opcionesDePrecio, faltaEnPuntos, maximoDePuntos, descuentoDePuntos, sePuedeCorregir, totalesDe, MAX_PRODUCTOS,
 } from '@nucleo/utils/preventaDirecta.js';
@@ -143,5 +144,24 @@ describe('agregar de una compra pasada y desglose (2026-11-19)', () => {
         // Retiene 1 % desde $100 de sumas: CCF 410964 (sumas 345.29 → IVA 44.89, retención 3.45, total 386.73).
         expect(desgloseDeVenta({ lineas: [{ subtotal: 390.18 }], documento: 'credito_fiscal', retencionPct: 1 }))
             .toMatchObject({ sumas: 345.29, iva: 44.89, retencion: 3.45, total: 386.73 });
+    });
+});
+
+describe('copago de un convenio', () => {
+    it('20 % del total, al centavo como la base', () => {
+        expect(copagoDe(20, 41.35)).toBe(8.27);
+        expect(copagoDe(20, 3.40)).toBe(0.68);
+        expect(copagoDe(20, 6.6)).toBe(1.32);
+        expect(copagoDe(null, 41.35)).toBe(0);
+    });
+    it('la gestión sin espacios y la nota que lee la caja', () => {
+        expect(limpiarGestion(' rm 1234 ')).toBe('RM1234');
+        expect(notaDeCopago({ gestion: 'RM1234234231', asegurado: { name: 'ANA LOPEZ' } })).toBe('Mapfre RM1234234231 · ANA LOPEZ');
+    });
+    it('pide asegurado y gestión', () => {
+        const base = { lineas: [{ producto_id: 1, factor: 1 }], cotizacion: { lineas: [], cliente: { id: 1 } }, documento: 'consumidor_final', pago: 'credito', hayCliente: true };
+        const claves = problemasDeVenta({ ...base, copago: { asegurado: null, gestion: '' } }).map((p) => p.clave);
+        expect(claves).toEqual(expect.arrayContaining(['asegurado', 'gestion']));
+        expect(problemasDeVenta({ ...base, copago: { asegurado: { id: 2 }, gestion: 'RM1' } }).map((p) => p.clave)).not.toContain('asegurado');
     });
 });

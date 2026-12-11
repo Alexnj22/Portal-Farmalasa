@@ -345,7 +345,7 @@ export function repartirLoQueFalta(otras, falta) {
  * Las acciones son IDS: la pantalla decide qué hace cada una y esconde las
  * que el usuario no puede usar (apartar, editar el cliente).
  */
-export function problemasDeVenta({ lineas, cotizacion, documento, pago, puntos = 0, infoCliente = null, hayCliente = false }) {
+export function problemasDeVenta({ lineas, cotizacion, documento, pago, puntos = 0, infoCliente = null, hayCliente = false, copago = null }) {
     const out = [];
     if (!(lineas ?? []).length) {
         out.push({ clave: 'vacia', titulo: 'Agrega al menos un producto.', ayuda: 'Búscalo por nombre o escanea el código (F3).',
@@ -432,6 +432,14 @@ export function problemasDeVenta({ lineas, cotizacion, documento, pago, puntos =
         out.push({ clave: 'credito', campo: 'cliente', titulo: 'El pago al crédito necesita un cliente con datos.',
             ayuda: 'Busca al cliente (F4) o cambia el tipo de pago.',
             acciones: [{ id: 'cliente', label: 'Buscar cliente' }, { id: 'contado', label: 'Cambiar a Efectivo' }] });
+    }
+    // Copago de un convenio (Mapfre, 2026-12-11): la venta lleva al asegurado
+    // (una ficha del listado) y su número de gestión.
+    if (copago) {
+        if (!copago.asegurado) out.push({ clave: 'asegurado', campo: 'asegurado', titulo: 'Elige al asegurado.',
+            ayuda: 'Búscalo en el listado de clientes. Si no está, regístralo primero.', acciones: [] });
+        if (!limpiarGestion(copago.gestion)) out.push({ clave: 'gestion', campo: 'gestion', titulo: 'Escribe el número de gestión.',
+            ayuda: 'Está en la orden de Mapfre, o léela con la cámara.', acciones: [] });
     }
     const p = faltaEnPuntos({ puntos, info: infoCliente, total: totalesDe(cotizacion).total });
     if (p) {
@@ -550,3 +558,25 @@ export const lineasParaEnviar = (lineas) => (lineas ?? []).map((l) => ({
     ...lineasParaCotizar([l])[0],
     ...(l.lote ? { lote: { nombre: l.lote.lote, vence: l.lote.vence ?? null } } : {}),
 }));
+
+/**
+ * El copago de un convenio (Mapfre, 2026-12-11): el % que paga el asegurado
+ * sobre el total al precio del convenio. Lo mismo que calcula la base
+ * (`preventa_directa_preparar`), en centavos para no arrastrar decimales.
+ * `0` si el cliente no tiene copago.
+ */
+export function copagoDe(pct, total) {
+    const p = Number(pct);
+    if (!(p > 0)) return 0;
+    return Math.round(Math.round(Number(total || 0) * 100) * p / 100) / 100;
+}
+
+/** El número de gestión sin espacios y en mayúsculas, como lo deja el lector. */
+export function limpiarGestion(g) {
+    return String(g ?? '').replace(/\s+/g, '').toUpperCase().slice(0, 30);
+}
+
+/** La nota de la venta a un convenio: la caja encuentra la gestión por ella. */
+export function notaDeCopago({ gestion, asegurado, nota = '' }) {
+    return [`Mapfre ${limpiarGestion(gestion)}`, asegurado?.name, nota].filter(Boolean).join(' · ').slice(0, 60);
+}

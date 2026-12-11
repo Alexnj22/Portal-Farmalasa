@@ -66,11 +66,13 @@ async function invocar(body) {
  * Mandar la venta a caja, o corregir la que ya está (`preventaId`).
  * Devuelve `{ ok, referencia, codigo, corregida, avisos }` o `{ ok: false, error }`. Nunca lanza.
  */
-export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null }) =>
+export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null }) =>
     invocar({
         accion: 'directa', branch_id: Number(branchId), customer_id: customerId ? Number(customerId) : null,
         documento, pago, puntos, nota, lineas, ...(preventaId ? { preventa_id: Number(preventaId) } : {}),
         ...(motivoPrecio ? { motivo_precio: motivoPrecio } : {}),
+        // El asegurado de un convenio con copago (Mapfre): con él, la base calcula el copago.
+        ...(Number(aseguradoId) > 0 ? { asegurado_id: Number(aseguradoId) } : {}),
         ...(totalEsperado != null && Number.isFinite(Number(totalEsperado)) ? { total_esperado: Math.round(Number(totalEsperado) * 100) / 100 } : {}),
     });
 
@@ -127,3 +129,22 @@ export async function terminalesDeSala(branchId) {
     const otras = (data ?? []).filter((t) => Number(t.branch_id) !== Number(branchId));
     return { propias, otras };
 }
+
+/**
+ * Leer la orden de Mapfre con la cámara (`leer-detalle-mapfre`): gestión,
+ * paciente y medicamentos. Nada se guarda. `{ ok, leido }` o `{ ok: false, error }`; nunca lanza.
+ */
+export async function leerOrdenMapfre(imagenes) {
+    try {
+        const { data, error } = await supabase.functions.invoke('leer-detalle-mapfre', { body: { imagenes } });
+        if (error) {
+            let detalle = '';
+            try { detalle = (await error.context?.json())?.error ?? ''; } catch { /* sin cuerpo legible */ }
+            return { ok: false, error: detalle || error.message || 'No se pudo leer.' };
+        }
+        return { ok: true, leido: data?.leido ?? {} };
+    } catch (err) {
+        return { ok: false, error: err?.message ?? 'No se pudo leer.' };
+    }
+}
+

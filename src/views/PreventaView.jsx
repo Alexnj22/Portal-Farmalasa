@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle, ArrowDownLeft, ArrowUpRight, Ban, CheckCircle2, Layers, Wallet, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, Gift, History, Minus, Package, PackageSearch, Pencil, Plus, Receipt,
-    RefreshCw, Send, ShoppingBag, ShoppingCart, Trash2, UserPen, UserPlus, UserRound, X,
+    Camera, RefreshCw, Send, ShoppingBag, ShoppingCart, Trash2, UserPen, UserPlus, UserRound, X,
 } from 'lucide-react';
 import { MonitorSmartphone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -20,6 +20,7 @@ import SearchInput from '../components/common/SearchInput';
 import ConfirmModal from '../components/common/ConfirmModal';
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import ClienteAvatar from './chat-clientes/ClienteAvatar';
+import BuscarFicha from '../components/caja/BuscarFicha';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import useAnclaje from '../plataforma/useAnclaje';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
@@ -31,7 +32,7 @@ import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { buscarClientes } from '@nucleo/data/customers';
 import { buscarProductosMinMax } from '@nucleo/data/minmaxRequests';
 import {
-    anularPreventa, cotizarPreventa, enviarPreventaDirecta, fetchClienteDePreventa, fetchPreventasDeSala, fotosDeProductos, lotesDePreventa,
+    anularPreventa, cotizarPreventa, enviarPreventaDirecta, leerOrdenMapfre, fetchClienteDePreventa, fetchPreventasDeSala, fotosDeProductos, lotesDePreventa,
     ensayarCobro, cobrarPreventa, cobroEncendido, terminalesDeSala,
 } from '@nucleo/data/preventas';
 import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
@@ -42,7 +43,7 @@ import { estadoDeCaja } from '@nucleo/data/bolsas';
 import {
     MAX_PRODUCTOS, NOMBRE_DE_PROGRAMA, PAGOS, agregarConCantidad, agregarLinea, datosQueFaltan, desgloseDeVenta, descuentoDePuntos, estadoDePreventa,
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
-    porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
+    copagoDe, limpiarGestion, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
 } from '@nucleo/utils/preventaDirecta';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -119,7 +120,7 @@ const FORMAS_MIXTO = [
 ];
 const MIXTO_INICIAL = [{ pago: 'contado', monto: '' }, { pago: 'tarjeta', monto: '' }];
 
-const VACIA = { cliente: null, lineas: [], documento: 'consumidor_final', pago: 'contado', puntos: '', nota: '', corrigiendo: null, saldo: null };
+const VACIA = { cliente: null, lineas: [], documento: 'consumidor_final', pago: 'contado', puntos: '', nota: '', corrigiendo: null, saldo: null, asegurado: null, gestion: '' };
 // Cobrando en el kiosco: la misma mano, con lo que hace falta para cobrar.
 const TECLAS_COBRO = [['F2', 'Cobrar'], ['F9', 'Escribir lo recibido'], ['F3', 'Buscar producto'], ['F4', 'Cambiar cliente'],
     ['F7', 'Ver en otras sucursales'], ['F10', 'Anular la preventa'], ['Supr', 'Quitar el producto elegido'], ['Esc', 'Cerrar la preventa sin cobrar']];
@@ -261,12 +262,17 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const totales = totalesDe(cotizacion);
     const puntos = Math.trunc(Number(venta.puntos) || 0);
     const descPuntos = descuentoDePuntos(puntos, info?.puntos?.valor);
-    const aPagar = Math.max(0, Math.round((totales.total - descPuntos) * 100) / 100);
+    // Copago de un convenio (Mapfre, 2026-12-11): lo que paga el asegurado.
+    // La base lo vuelve a calcular; aquí sólo se muestra y se manda el total.
+    const copagoPct = Number(info?.copago_pct) || 0;
+    const conCopago = copagoPct > 0 && Boolean(venta.cliente);
+    const copago = conCopago ? copagoDe(copagoPct, totales.total) : 0;
+    const aPagar = Math.max(0, Math.round((totales.total - descPuntos - copago) * 100) / 100);
     // Crédito fiscal o cliente que retiene: sumas, IVA y retención antes de
     // enviar (usuario, 2026-11-19: «no me sale»). Sólo se MUESTRA.
     const desgloseVenta = useMemo(() => (venta.cliente
-        ? desgloseDeVenta({ lineas: cotizacion?.lineas, documento: venta.documento, retencionPct: info?.retencion_pct, descuento: descPuntos })
-        : null), [venta.cliente, venta.documento, cotizacion?.lineas, info?.retencion_pct, descPuntos]);
+        ? desgloseDeVenta({ lineas: cotizacion?.lineas, documento: venta.documento, retencionPct: info?.retencion_pct, descuento: descPuntos + copago })
+        : null), [venta.cliente, venta.documento, cotizacion?.lineas, info?.retencion_pct, descPuntos, copago]);
     const maxPuntos = maximoDePuntos(info, totales.total);
     // Saldo a favor (2026-11-21): es un PAGO, no un descuento. La factura sale
     // por el total; el saldo apartado se aplica después como el anticipo de un
@@ -276,7 +282,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const saldoUsado = Number(venta.saldo?.monto ?? 0);
     const topeDeSaldo = Math.max(0, Math.round((aPagar - saldoUsado) * 100) / 100);
     const saldoAlCredito = Boolean(venta.saldo) && !(venta.saldo.efectivo && venta.pago === 'contado');
-    const pagoQueViaja = saldoAlCredito ? 'credito' : venta.pago;
+    const pagoQueViaja = conCopago || saldoAlCredito ? 'credito' : venta.pago;
     const quitarSaldo = async () => {
         const s = venta.saldo;
         cambiar({ saldo: null });
@@ -290,9 +296,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const problemas = useMemo(() => {
         if (errorCotizar) return [{ clave: 'cotizar', titulo: errorCotizar, ayuda: 'Revisa la conexión e intenta de nuevo.', acciones: [{ id: 'reintentar', label: 'Reintentar' }] }];
         return problemasDeVenta({ lineas: venta.lineas, cotizacion: cotizando ? null : cotizacion, documento: venta.documento,
-            pago: venta.pago, puntos, infoCliente: info, hayCliente: Boolean(venta.cliente) })
+            pago: pagoQueViaja, puntos, infoCliente: info, hayCliente: Boolean(venta.cliente),
+            copago: conCopago ? { asegurado: venta.asegurado, gestion: venta.gestion } : null })
             .map((p) => ({ ...p, acciones: p.acciones.filter((a) => (a.id !== 'apartar' || puedeApartar) && (a.id !== 'editar' || puedeEditarClientes)) }));
-    }, [errorCotizar, venta.lineas, venta.documento, venta.pago, venta.cliente, cotizacion, cotizando, puntos, info, puedeApartar, puedeEditarClientes]);
+    }, [errorCotizar, venta.lineas, venta.documento, venta.cliente, venta.asegurado, venta.gestion, pagoQueViaja, conCopago, cotizacion, cotizando, puntos, info, puedeApartar, puedeEditarClientes]);
     const revisando = !errorCotizar && venta.lineas.length > 0 && (cotizando || !cotizacion);
     const problemaDeLinea = (l) => problemas.find((p) => p.linea === claveDe(l));
     const clienteConProblema = problemas.some((p) => p.clave === 'ccf' || p.clave === 'credito');
@@ -345,7 +352,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
 
     // ── El cliente: elegir, editar, crear (el editor del portal) ──────────
     const elegirCliente = (c) => {
-        cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '' });
+        cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '', asegurado: null, gestion: '' });
         if (!tactil) setFoco({ id: c ? ID_BUSCAR_PRODUCTO : ID_BUSCAR_CLIENTE });
     };
     const editarCliente = () => {
@@ -430,7 +437,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
         const r = await enviarPreventaDirecta({
             branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
-            nota: [notaSaldo, venta.nota].filter(Boolean).join(' · ').slice(0, 120),
+            nota: conCopago ? notaDeCopago({ gestion: venta.gestion, asegurado: venta.asegurado, nota: venta.nota })
+                : [notaSaldo, venta.nota].filter(Boolean).join(' · ').slice(0, 120),
+            aseguradoId: conCopago ? venta.asegurado?.id : null,
             lineas: lineasParaEnviar(venta.lineas), preventaId: venta.corrigiendo?.id ?? null,
             // Lo que se ve es lo que se manda: si la base calcula otro total, frena.
             totalEsperado: aPagar,
@@ -554,6 +563,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             cliente: p.customer_id ? { id: p.customer_id, name: p.cliente } : null,
             documento: p.venta?.documento === 'credito_fiscal' ? 'credito_fiscal' : 'consumidor_final',
             pago: p.venta?.pago ?? 'contado', puntos: p.venta?.puntos ? String(p.venta.puntos) : '',
+            asegurado: p.venta?.asegurado ?? null, gestion: gestionDeLaNota(p.venta?.nota),
             corrigiendo: { id: p.id, codigo: p.codigo, referencia: p.externo_ref },
         });
         setResultado(null);
@@ -804,8 +814,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                 <SegmentedControl label="Comprobante" layout="block" columns={2} value={venta.documento}
                                     options={cobrando ? DOCUMENTOS.map((d) => ({ ...d, description: undefined })) : DOCUMENTOS}
                                     onChange={(v) => cambiar({ documento: v })} />
-                                <LiquidSelect label="Tipo de pago" clearable={false} value={venta.pago} options={cobrando ? PAGOS_DE_COBRO : PAGOS}
-                                    invalid={problemas.some((p) => p.clave === 'credito')}
+                                <LiquidSelect label="Tipo de pago" clearable={false} value={conCopago ? 'credito' : venta.pago} options={cobrando ? PAGOS_DE_COBRO : PAGOS}
+                                    disabled={conCopago} invalid={problemas.some((p) => p.clave === 'credito')}
                                     onChange={(v) => cambiar({ pago: v || 'contado' })} />
                                 {cobrando && esMixto && (
                                     <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} onCambiar={setPartesMixto} />
@@ -815,6 +825,11 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         onCambiar={(c) => setDetallePago((d) => ({ ...d, ...c }))} />
                                 )}
 
+                                {!cobrando && conCopago && (
+                                    <CopagoDelAsegurado asegurado={venta.asegurado} gestion={venta.gestion} pct={copagoPct} monto={copago}
+                                        conProblema={(c) => problemas.some((p) => p.clave === c)}
+                                        onCambiar={cambiar} />
+                                )}
                                 {!cobrando && (info?.saldos_favor?.length > 0 || venta.saldo) && (
                                     // Saldo a favor (2026-11-21): se ofrece aquí mismo. Se confirma al titular y se descuenta como puntos.
                                     <div className="rounded-xl bg-brand/10 p-2.5 space-y-2" data-campo="saldo-favor">
@@ -891,7 +906,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                 <dl className="space-y-0.5 text-body-sm border-t border-subtle pt-2.5">
                                     <div className="flex justify-between"><dt className="text-content-3">Productos · unidades</dt>
                                         <dd className="tabular-nums">{totales.productos} · {totales.unidades}</dd></div>
-                                    {(totales.ahorro > 0 || descPuntos > 0) && (
+                                    {(totales.ahorro > 0 || descPuntos > 0 || copago > 0) && (
                                         <div className="flex justify-between"><dt className="text-content-3">Subtotal</dt>
                                             <dd className="tabular-nums">{formatMoney(totales.total)}</dd></div>
                                     )}
@@ -902,6 +917,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     {descPuntos > 0 && (
                                         <div className="flex justify-between"><dt className="text-content-3">Puntos ({puntos})</dt>
                                             <dd className="tabular-nums text-success-text font-bold">−{formatMoney(descPuntos)}</dd></div>
+                                    )}
+                                    {copago > 0 && (
+                                        <div className="flex justify-between"><dt className="text-content-3">Copago del asegurado ({copagoPct} %)</dt>
+                                            <dd className="tabular-nums text-brand-text font-bold">−{formatMoney(copago)}</dd></div>
                                     )}
                                     {desgloseVenta && (
                                         <>
@@ -926,11 +945,15 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         </>
                                     )}
                                     <div className="flex items-end justify-between pt-1">
-                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : 'A pagar'}</dt>
+                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : conCopago ? 'Paga Mapfre, a crédito' : 'A pagar'}</dt>
                                         <dd className={`text-display font-black tabular-nums leading-none ${cotizando ? 'text-content-3' : 'text-content'}`}>
                                             {formatMoney(Math.max(0, (desgloseVenta ? desgloseVenta.total : aPagar) - saldoUsado))}
                                         </dd>
                                     </div>
+                                    {copago > 0 && (
+                                        <div className="flex justify-between pt-1"><dt className="text-content-2 font-bold">El asegurado paga en caja</dt>
+                                            <dd className="tabular-nums font-black text-brand-text">{formatMoney(copago)}</dd></div>
+                                    )}
                                     {desgloseVenta && (
                                         <p className="text-micro text-content-3">La caja confirma el monto al cobrar.</p>
                                     )}
@@ -1852,6 +1875,7 @@ function ventaDeCobro(p, puedeAutorizar) {
         cliente: p.customer_id ? { id: p.customer_id, name: p.cliente } : null,
         documento: p.venta?.documento === 'credito_fiscal' ? 'credito_fiscal' : 'consumidor_final',
         pago: p.venta?.pago ?? 'contado', puntos: p.venta?.puntos ? String(p.venta.puntos) : '',
+        asegurado: p.venta?.asegurado ?? null, gestion: gestionDeLaNota(p.venta?.nota),
         corrigiendo: { id: p.id, codigo: p.codigo, referencia: p.referencia, cobro: true },
     };
 }
@@ -2118,3 +2142,70 @@ function Tarjeta({ p, puedeVender, onCorregir, onRepetir, onAnular }) {
         </li>
     );
 }
+
+/** La gestión de Mapfre de una venta ya enviada: va en su nota («Mapfre <gestión> …»). */
+function gestionDeLaNota(nota) {
+    return String(nota ?? '').match(/mapfre\s+([^\s·]+)/i)?.[1] ?? '';
+}
+
+// Una foto del teléfono pesa varios MB: se achica a 1600 px antes de mandarla.
+async function fotoParaLeer(archivo) {
+    // Si la foto no se puede abrir, lanza: quien llama avisa con un toast.
+    const url = URL.createObjectURL(archivo);
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; })
+        .finally(() => URL.revokeObjectURL(url));
+    const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(img.width * escala);
+    lienzo.height = Math.round(img.height * escala);
+    lienzo.getContext('2d').drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    return { mimeType: 'image/jpeg', data: lienzo.toDataURL('image/jpeg', 0.85).split(',')[1] };
+}
+
+/**
+ * Copago del asegurado (Mapfre, 2026-12-11): a quién se le vende y con qué
+ * gestión. El monto sale de la venta; la cajera no escribe nada.
+ */
+function CopagoDelAsegurado({ asegurado, gestion, pct, monto, conProblema, onCambiar }) {
+    const showToast = useToastStore((s) => s.showToast);
+    const archivo = useRef(null);
+    const [leyendo, setLeyendo] = useState(false);
+    const [paciente, setPaciente] = useState('');
+    const leer = async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        setLeyendo(true);
+        try {
+            const r = await leerOrdenMapfre([await fotoParaLeer(f)]);
+            if (!r.ok) { showToast('No se pudo leer la orden', r.error, 'error'); return; }
+            if (r.leido?.gestion) onCambiar({ gestion: limpiarGestion(r.leido.gestion) });
+            setPaciente(String(r.leido?.paciente ?? ''));
+            if (!r.leido?.gestion) showToast('No se encontró la gestión', 'Escríbela a mano.', 'warning');
+        } catch (err) {
+            showToast('No se pudo leer la orden', mensajeAmigable(err), 'error');
+        } finally {
+            setLeyendo(false);
+        }
+    };
+    return (
+        <div className="rounded-xl bg-brand/10 p-2.5 space-y-2">
+            <p className="text-body-sm font-bold text-content">Copago del asegurado ({pct} %): {formatMoney(monto)}</p>
+            <div data-campo="asegurado">
+                <BuscarFicha ficha={asegurado} onElegir={(c) => onCambiar({ asegurado: c ? { id: c.id, name: c.name } : null })}
+                    rotulo="Se vende a" ayuda={paciente ? `La orden dice: ${paciente}.` : 'Búscalo en el listado de clientes. Si no está, regístralo primero.'} />
+            </div>
+            <div data-campo="gestion" className="flex items-end gap-2">
+                <div className="flex-1 min-w-0">
+                    <PortalInput compact label="Número de gestión" name="gestion" value={gestion} placeholder="RM…" maxLength={30}
+                        hasError={conProblema('gestion')} onChange={(e) => onCambiar({ gestion: limpiarGestion(e.target.value) })} />
+                </div>
+                <input ref={archivo} type="file" accept="image/*" capture="environment" className="hidden" onChange={leer} />
+                <Button size="sm" variant="secondary" icon={Camera} loading={leyendo} onClick={() => archivo.current?.click()}>
+                    Leer la orden
+                </Button>
+            </div>
+        </div>
+    );
+}
+

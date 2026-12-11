@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.5 — Preventa: copago del asegurado de Mapfre en pantalla
+
+Decisión del usuario (2026-12-11): sale ya, en el portal de hoy. Con un
+cliente de convenio con copago (Mapfre):
+
+- Se elige al asegurado («Se vende a», del listado de clientes) y se escribe
+  el número de gestión, o se lee la orden con la cámara (`leer-detalle-mapfre`).
+- El resumen muestra «Copago del asegurado (20 %)», «Paga Mapfre, a crédito»
+  y «El asegurado paga en caja». La cajera no escribe montos; nunca dice puntos.
+- El pago va a crédito solo; la nota sale «Mapfre <gestión> · <asegurado>»,
+  que es como la caja encuentra la gestión en el pago de Mapfre.
+- Se manda `asegurado_id`; la base recalcula el copago y frena si no cuadra.
+
+Gemelo: preventa — la app vende a Mapfre como hasta hoy (sin asegurado no hay copago); la pantalla con copago va en la 3.0.
+Novedades: no — `--valorar` no pide preguntar.
+
 ## v2.1651.4 — Caja: el pago de Mapfre trae la gestión, la factura y el asegurado
 
 Decisión del usuario (2026-12-11): con el cobro desde el portal apagado, la

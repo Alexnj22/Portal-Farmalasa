@@ -16,7 +16,7 @@
     },
     "get_pedido_generar_dashboard": {
       "bloques": 27400,
-      "motivo": "AUDITADA y CORREGIDA el 2026-10-01 (migración 20261001182239). El tablero de generar pedido, la que más lee en total (308 llamadas en la ventana del gate, 341 MB de media). La mitad de lo que leía era su parte de «ventas de 6 meses»: entra por idx_psma_covering, que ya trae todas las columnas, pero `product_sales_monthly_agg` nunca se vacuumaba (la rehace un cron cada hora y el autovacuum por defecto no llegaba a dispararse) y hacía Heap Fetches: 18,703 — 11,624 bloques, más que la tabla entera. Con la tabla vacuumada y el autovacuum ajustado a su relleno horario: 21,055 bloques medida COMO USUARIO (cargo de dirección), en caliente; como administrador, 12,693. Techo = 1.3x la medida como usuario. Lo que queda es trabajo real: el inventario de todas las salas, los parámetros de Mín·Máx y los pedidos pendientes."
+      "motivo": "AUDITADA y CORREGIDA el 2026-10-01 (migración 20261001182239). El tablero de generar pedido, la que más lee en total (308 llamadas en la ventana del gate, 341 MB de media). La mitad de lo que leía era su parte de «ventas de 6 meses»: entra por idx_psma_covering, que ya trae todas las columnas, pero `product_sales_monthly_agg` nunca se vacuumaba (la rehace un cron cada hora y el autovacuum por defecto no llegaba a dispararse) y hacía Heap Fetches: 18,703 — 11,624 bloques, más que la tabla entera. Con la tabla vacuumada y el autovacuum ajustado a su relleno horario: 21,055 bloques medida COMO USUARIO (cargo de dirección), en caliente; como administrador, 12,693. Techo = 1.3x la medida como usuario. Lo que queda es trabajo real: el inventario de todas las salas, los parámetros de Mín·Máx y los pedidos pendientes. · 2026-12-11 (migración 20261211163136): había vuelto a 89k bloques como usuario (697 MB, 4x postgres). El RLS hacía estimar 275 filas donde hay 16,470 y `pref_factor` iba en bucle anidado a dispatch_rules (58k); además `last_pedidos` agregaba 122k renglones para sacar un máximo. `pref_factor` MATERIALIZED y el último pedido por sucursal con LIMIT 1: 23,608 bloques y 396 ms como usuario (QA), resultado con md5 idéntico. Techo sin cambios."
     },
     "get_pedido_preview": {
       "bloques": 76000,
@@ -122,9 +122,9 @@
       "motivo": "AUDITADA y CORREGIDA el 2026-10-12 (migración 20261012171839). Los 300 más vendidos de los últimos 60 días para la Tienda de la app, una vez AL DÍA (cron app-catalogo-destacados, 08:40 UTC = 02:40 SV). Antes leía 585,908 bloques (4.6 GB, 8.4 s): el plan entraba por producto y traía por idx_sii_product_invoice el historial ENTERO de los ~4,234 elegibles (599,833 renglones para quedarse con 61,522) porque products se estimaba en 2,193 filas contra 4,386 reales. Ahora agrega primero la ventana (CTE MATERIALIZED por fecha de factura): 126,341 bloques, 140 ms, md5 idéntico en las 300 filas. Lo que queda es el trabajo real: 115,797 bloques de idx_sii_invoice_covering sobre las ~38,500 facturas de 60 días. Techo 1.3x. Ventana fija: no crece con la historia. Si pasara a correr más de una vez al día, llevarla a un rollup diario."
     },
     "mayoristas_rehacer_resumen": {
-      "bloques": 226000,
+      "bloques": 116000,
       "deuda": true,
-      "motivo": "Reconstrucción DIARIA del resumen mensual por cliente sobre 6 meses de ventas (cron mayoristas-resumen-diario, 08:50 UTC = 02:50 SV). 174,208 bloques por llamada medidos el 2026-10-12 (techo 1.3x): ~80k del SELECT de 6 meses y ~94k de reescribir las ~9,200 filas (DELETE + INSERT con PK y FK a customers). Ventana fija de 6 meses: no crece con la historia. El mismo día se encontró que el join con product_precios duplicaba renglones (totales +44%) y se corrigió (migración 20261012171948): el SELECT baja a 28,261 bloques — re-medir tras unas noches y BAJAR este techo. Pendiente: upsert con IS DISTINCT FROM en vez de reescribir todo."
+      "motivo": "Reconstrucción DIARIA del resumen mensual por cliente sobre 6 meses de ventas (cron mayoristas-resumen-diario, 08:50 UTC = 02:50 SV). 174,208 bloques por llamada medidos el 2026-10-12 (techo 1.3x): ~80k del SELECT de 6 meses y ~94k de reescribir las ~9,200 filas (DELETE + INSERT con PK y FK a customers). Ventana fija de 6 meses: no crece con la historia. El mismo día se encontró que el join con product_precios duplicaba renglones (totales +44%) y se corrigió (migración 20261012171948): el SELECT baja a 28,261 bloques — re-medir tras unas noches y BAJAR este techo. Pendiente: upsert con IS DISTINCT FROM en vez de reescribir todo. · CORREGIDA el 2026-12-11 (migración 20261211163759): hace lo pendiente —upsert de lo que cambió en vez de DELETE + INSERT de toda la ventana—. Medida en transacción deshecha contra la versión anterior: 251,550 → 88,705 bloques, mismo resumen (md5 igual), mismos clientes y mismo historial. El tiempo (~10.6 s) no cambió: está en el SELECT de 6 meses. Techo bajado a 1.3x."
     },
     "avisar_factores_sospechosos": {
       "bloques": 150000,
@@ -145,6 +145,69 @@
       "bloques": 35000,
       "deuda": true,
       "motivo": "208 MB por llamada en la ventana del gate (26,667 bloques de media, 11 llamadas). El cobro de inyecciones en la caja. Medida el 2026-11-06 su primera consulta en Salud 1 con 30 días: 22,227 bloques, todos en caché, 88 ms — 4,190 facturas del período, y por cada una una búsqueda en idx_sii_invoice_covering (12,731) y otra en la clasificación (8,474) para saber si trae una inyección. Es la misma forma que tenía `get_inyecciones_aplicadas` antes de corregirla el 2026-09-24: leer los renglones por rango de `invoice_id` y evaluar `es_inyectable` una vez por descripción la bajaría. NO corregida acá porque es trabajo de la sesión de inyecciones; techo = 1.3x lo medido por el gate."
+    },
+    "avisar_ventas_sin_sello": {
+      "bloques": 54000,
+      "deuda": true,
+      "motivo": "40,884 bloques de media sobre 14 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "cerrar_producto_recuento": {
+      "bloques": 48000,
+      "deuda": true,
+      "motivo": "36,508 bloques de media sobre 121 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "get_bono_semestral": {
+      "bloques": 52000,
+      "deuda": true,
+      "motivo": "39,539 bloques de media sobre 10 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "get_conteo_laboratorios": {
+      "bloques": 33000,
+      "deuda": true,
+      "motivo": "25,116 bloques de media sobre 215 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "get_conteo_pagina": {
+      "bloques": 43000,
+      "deuda": true,
+      "motivo": "32,354 bloques de media sobre 1028 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "get_stock_analysis": {
+      "bloques": 117000,
+      "deuda": true,
+      "motivo": "89,966 bloques de media sobre 3 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "lotes_al_dia": {
+      "bloques": 187000,
+      "motivo": "AUDITADA y CORREGIDA el 2026-12-11 (migración 20261211161129). Cron cada 5 min. Leía 226,525 bloques y 1.15 s por llamada sin cambiar casi nada: los upserts mandaban todas las filas al ON CONFLICT (paso 4: 16,347 sondeos, 0 cambios, 68k bloques) y el reparto del GENERICO sumaba un CTE por fila (~600 ms). Ahora descarta antes con hash join y agrega una vez: 143,456 bloques, 0.54 s, mismo resultado (0 cambios en una corrida en vacío). Lo que queda: `lotes_entradas_de_compras()` dos veces (~12.5k c/u), el EXISTS a purchase_receipts por entrada (~30k) y los anti-joins sobre ~7.5k grupos. Techo = 1.3x."
+    },
+    "lotes_cierre_del_dia": {
+      "bloques": 408000,
+      "deuda": true,
+      "motivo": "313,699 bloques de media sobre 3 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "lotes_traslados_al_dia": {
+      "bloques": 249000,
+      "motivo": "AUDITADA y CORREGIDA el 2026-12-11 (migración 20261211161732). Cron cada 30 min. Leía 503,672 bloques y 3.4 s: el upsert final mandaba las ~45k filas de `lote_traslados` al ON CONFLICT, y `gen` y el resto en INICIAL repetían subconsultas por fila. Ahora 191,159 bloques y 1.7 s; la versión vieja, corrida sobre lo que dejó la nueva en una transacción deshecha, da 0 cambios. Lo que queda es trabajo real: rearmar todos los traslados en tablas temporales (~400k bloques LOCALES, no compartidos). Techo = 1.3x."
+    },
+    "promociones_ciclo_diario": {
+      "bloques": 34000,
+      "deuda": true,
+      "motivo": "25,415 bloques de media sobre 14 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "puntos_dar_cupones": {
+      "bloques": 181000,
+      "deuda": true,
+      "motivo": "139,035 bloques de media sobre 14 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "recontar_conteo_item": {
+      "bloques": 47000,
+      "deuda": true,
+      "motivo": "35,809 bloques de media sobre 452 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
+    },
+    "resumen_sala_preparar": {
+      "bloques": 87000,
+      "deuda": true,
+      "motivo": "66,154 bloques de media sobre 14 llamadas en la ventana del gate al 2026-12-11. Apareció mientras la sección D tiraba el gate antes de llegar a la F (2026-11-21 → 2026-12-11: `inventory_grouped` empezó a exigir permiso y la medición no tenía sesión). NO auditado. Techo = 1.3x lo medido."
     }
   },
   "_2026_09_04_por_que_no_se_toco": "Las dos del detalle de producto se auditaron el 2026-09-04 y se dejaron COMO ESTAN. La sesion anterior habia anotado que les 'sobra un MATERIALIZED' porque su CTE `inv` trae todas las facturas del rango sin filtrar por producto, teniendo `idx_sii_product_invoice` disponible. LA MEDICION LO DESMINTIO. Se escribio la version invertida (acotar `inv` con `si.id IN (SELECT invoice_id FROM lineas)`), se comprobo IDENTICA en 5 de 5 casos por md5 —incluidos los dos vacios— y se midio con EXPLAIN (ANALYZE, TIMING OFF, BUFFERS), las dos en caliente: CASO LARGO (producto mas vendido, 10,509 renglones, un ano, todas las salas) original 82,140 bloques / 642 MB / 1,754 ms / 20 MB de spill a disco, invertida 43,018 / 336 MB / 124 ms / sin spill — la invertida gana 1.9x en bloques y 14x en reloj. CASO CORTO (mes actual, que es el DEFAULT de la vista: `currentMonthRange()`) original 8,946 bloques / 70 MB / 549 ms, invertida 43,500 / 340 MB / 200 ms — la invertida pierde 4.9x en bloques. El motivo es que ninguna de las dos formas es sensible a las dos cosas: la original paga el RANGO entero cualquiera sea el producto, y la invertida paga el PRODUCTO entero cualquiera sea el rango, porque `lineas` no se puede filtrar por fecha (la fecha vive en sales_invoices). Como el default de la vista es el mes, aplicarla habria empeorado 4.9x el caso mayoritario para mejorar el raro. Es [[feedback_un_cte_se_estima_en_200_filas_valga_96_o_3288]]: dos formas correctas y cada una gana en un caso, y por eso la reescritura se mide en los DOS. Lo que queda abierto, para quien lo retome: el defecto de fondo es que la funcion NO PUEDE elegir. Es LANGUAGE sql + SET search_path con parametros, o sea que nace generica y nunca ve los valores (regla 4 de CLAUDE.md), y ademas el MATERIALIZED le fija la forma. Las salidas posibles son dos, ninguna gratis: pasarla a plpgsql con force_custom_plan Y quitarle las cercas —con el riesgo de que el planificador elija mal en algun caso—, o ramificar a mano por el largo del rango, que es determinista y tiene los dos caminos ya medidos. NO se intento el truco de acotar `invoice_id` al minimo y maximo del periodo: los id son seriales del portal asignados al sincronizar, o sea sólo APROXIMADAMENTE monotonos con la fecha, y una factura sincronizada tarde desapareceria de la lista sin dar error."

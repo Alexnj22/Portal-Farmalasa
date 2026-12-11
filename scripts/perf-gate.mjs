@@ -418,7 +418,13 @@ SELECT p.proname AS fn
  * El techo, no la meta. Ver la decisión 2 del encabezado. */
 const TIEMPOS = [
   { clave: 'busqueda-del-tablero',      sql: `SELECT public.buscar_inventario_global_v2('amoxicilina', 60)` },
-  { clave: 'busqueda-vista-inventario', sql: `SELECT count(*) FROM public.inventory_grouped(p_erp_id=>NULL,p_vencidos=>false,p_proximos=>false,p_area_vencidos=>false,p_lab_id=>NULL,p_categoria=>NULL,p_search=>'amoxicilina',p_sort=>'descripcion',p_sort_dir=>'asc',p_limit=>25,p_offset=>0)` },
+  /* `comoEmpleado`: desde el 2026-11-21 `inventory_grouped` exige permiso
+   * (`auth_puede_ver_inventario`), y sin sesión lanza «Sin permiso para ver el
+   * inventario». Tres semanas con el gate en rojo por eso, sin avisar nada
+   * (2026-12-11). Se mide con la cuenta de QA (todas las sucursales) puesta en
+   * `request.jwt.claims` sólo dentro de la medición —`set_config(..., true)`
+   * muere con la transacción—, sin abrirle el permiso a la función. */
+  { clave: 'busqueda-vista-inventario', comoEmpleado: true, sql: `SELECT count(*) FROM public.inventory_grouped(p_erp_id=>NULL,p_vencidos=>false,p_proximos=>false,p_area_vencidos=>false,p_lab_id=>NULL,p_categoria=>NULL,p_search=>'amoxicilina',p_sort=>'descripcion',p_sort_dir=>'asc',p_limit=>25,p_offset=>0)` },
   { clave: 'abrir-inventario',          sql: `SELECT count(*) FROM (SELECT erp_sucursal_id FROM public.inventory_sync_log WHERE is_vencidos=false ORDER BY synced_at DESC LIMIT 30) z` },
   { clave: 'venta-por-hora-90d',        sql: `SELECT count(*) FROM public.branch_hourly_sales WHERE branch_id=2 AND sale_date >= CURRENT_DATE-90` },
   { clave: 'nombre-de-cliente',         sql: `SELECT count(*) FROM public.customers WHERE name = ANY (ARRAY(SELECT c.name FROM public.customers c ORDER BY c.id LIMIT 80))` },
@@ -507,9 +513,21 @@ const TIEMPOS = [
 
 // Mide una consulta CORRIDAS veces del lado del servidor y devuelve la mejor.
 // Todo adentro de un viaje: el arranque del CLI cuesta más que las consultas.
-const sqlMedir = (sql) => `
+// La cuenta con la que se mide lo que exige permiso: la de QA, que ve todas
+// las sucursales (la misma que usa `medir:como-usuario`). Si no aparece, la
+// medición lanza y el gate falla en vez de medir otra cosa.
+const CLAIMS_DE_EMPLEADO = `(SELECT json_build_object('sub', l.auth_user_id, 'role', 'authenticated')::text
+     FROM public.employee_auth_accounts l
+     JOIN public.employees e ON e.id = l.employee_id
+     JOIN public.roles r ON r.id = e.role_id
+    WHERE r.name = 'QA / Testing (CI)' AND e.status = 'ACTIVO'
+    ORDER BY l.auth_user_id LIMIT 1)`;
+
+const sqlMedir = (sql, comoEmpleado = false) => `
 CREATE TEMP TABLE _pg_m(ms numeric);
-DO $$ DECLARE t0 timestamptz; i int; BEGIN
+DO $$ DECLARE t0 timestamptz; i int; BEGIN${comoEmpleado ? `
+  IF ${CLAIMS_DE_EMPLEADO} IS NULL THEN RAISE EXCEPTION 'No hay cuenta de QA activa para medir como empleado.'; END IF;
+  PERFORM set_config('request.jwt.claims', ${CLAIMS_DE_EMPLEADO}, true);` : ''}
   FOR i IN 1..${CORRIDAS} LOOP
     t0 := clock_timestamp();
     PERFORM (${sql});
@@ -701,7 +719,7 @@ SELECT clave, plan FROM _pg_p`;
     }
 
     // ── D. Tiempos ───────────────────────────────────────────────────────────
-    for (const t of TIEMPOS) medidos[t.clave] = Number(canal.consultar(sqlMedir(t.sql))[0].ms);
+    for (const t of TIEMPOS) medidos[t.clave] = Number(canal.consultar(sqlMedir(t.sql, t.comoEmpleado))[0].ms);
   } finally {
     canal.cerrar();
   }

@@ -1,9 +1,15 @@
 {
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
- "actualizado": "2026-11-06",
+ "actualizado": "2026-12-11",
  "medidas": 51,
- "sin_medir": 25,
+ "sin_medir": 35,
  "funciones": {
+  "_bolsa_por_codigo": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
   "auth_module_scope": {
    "ms": null,
    "casos": null,
@@ -46,11 +52,29 @@
    "divergencia": "imposible",
    "nota": "jsonb_array_elements se estima en 100 filas SIEMPRE (literal de 3, de 5,000, o como parámetro): conocer el valor no le aporta nada al planificador, así que genérico y personalizado son el mismo por construcción"
   },
+  "compra_nota_auto_estado": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
   "compras_cargadas_desde_portal": {
    "ms": "0.35",
    "casos": "49 compras recientes · 35 bloques",
    "divergencia": null,
    "nota": "medida el 2026-11-06 con literales: 0.347 ms, BitmapAnd sobre compra_carga_erp_compra_id_idx y compra_carga_una_real, Memoize sobre employees_pkey. El plan no puede depender del argumento: `= ANY(p_erp_ids)` entra como Index Cond con cualquier arreglo, así que el genérico es el mismo plan."
+  },
+  "conteo_cifras_por_producto": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
+  "conteo_diferencia_por_producto": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
   "conteo_lineas_netas": {
    "ms": null,
@@ -117,6 +141,12 @@
    "casos": "las 20 bolsas mas nuevas de produccion, 61 ms / 20 llamadas",
    "divergencia": "imposible",
    "nota": "sana — el plan no depende del argumento: entra siempre por bolsas_pkey y por idx_si_branch_fecha_no_anulada, o sea que el generico es el mismo que el personalizado. Medida contra su cuerpo con literales: 0.7 ms de ejecucion (EXPLAIN ANALYZE TIMING OFF, bolsa 158)"
+  },
+  "get_conteo_pendientes_al_finalizar": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
   "get_corte_eventos": {
    "ms": "4",
@@ -310,6 +340,12 @@
    "divergencia": null,
    "nota": "remedida el 2026-09-22 COMO USUARIO tras 20260922163329: mediana 259 → 36 ms (alcance total), 810 → 7 MB por llamada. El costo era pedirle v_inventario_disponible renglón por renglón; ahora se calcula una vez para los productos de la solicitud. El único parámetro elige la solicitud por PK: el genérico es el mismo plan. La medición de agosto (213–249 ms, «la corrección la deja peor en las CINCO») era sobre force_custom_plan, que sigue sin hacer falta"
   },
+  "get_ventas_por_hora_de_la_semana": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
   "get_ventas_stats": {
    "ms": "28–35 · 110–125",
    "casos": "sesión de Gerente General, 7 llamadas seguidas por caso: mes en curso, hoy, mes de una sala con hora (28–35 ms); mes del año anterior con y sin hora, y el año corrido (110–125 ms)",
@@ -346,11 +382,29 @@
    "divergencia": null,
    "nota": "No toca tablas: arma «#1, #2» desde el jsonb que recibe (jsonb_array_elements_text se estima en 100 filas siempre), así que genérico y personalizado son el mismo plan por construcción. La llaman los avisos de pedido (avisar_camino_del_pedido, 20260928153240), una vez por aviso."
   },
+  "preventa_lista_efectiva": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
+  "puntos_aviso_sin_saldo_texto": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
   "puntos_cliente_por_dui_y_telefono": {
    "ms": "41-82",
    "casos": "la puerta pública de /mis-puntos, 28,105 fichas",
    "divergencia": "imposible",
    "nota": "sana — el plan NO puede depender de los argumentos: los dos predicados envuelven la columna en regexp_replace, así que ningún índice los sirve y el plan es un Seq Scan sobre customers con cualquier valor. Medido el 2026-08-31 con EXPLAIN(ANALYZE,TIMING OFF): la función da 41-82 ms y el mismo cuerpo con literales 58 ms — el mismo plan, dentro del ruido. Forzarle plan personalizado sólo agregaría el costo de replanificar."
+  },
+  "puntos_fecha_y_hora_sv": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
   "recalcular_totales_conteo": {
    "ms": null,
@@ -381,6 +435,12 @@
    "casos": "20 pedidos reales · 1,343 bloques",
    "divergencia": null,
    "nota": "medida el 2026-09-26 con el plan GENÉRICO forzado (force_generic_plan): 26 ms, bitmap por idx_pedido_items_pedido_status y pedido_traslado_linea_hoja_idx + hash join. El plan no depende de cuántos pedidos lleguen en el arreglo: con el genérico ya entra por índice en las dos tablas. Se reescribió ese día (antes 16,445 bloques, buscando el ítem de cada renglón por su llave)."
+  },
+  "resumen_sala_anulaciones_solas": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
   "saly_ayuda_calificar": {
    "ms": null,

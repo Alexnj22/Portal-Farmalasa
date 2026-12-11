@@ -220,6 +220,15 @@ export const conCarga = (aj, r, valor) => {
 // Producto nuevo desde un renglón: el nombre y el código de barras que trae la
 // descripción de la factura.
 export const nombreDelRenglon = (t) => String(t ?? '').split('|')[0].replace(/\s+/g, ' ').trim().toUpperCase();
+// Lo que dice la factura de un renglón, para leerlo: algunos proveedores meten
+// el lote y el vencimiento en la descripción, separados por un «\r» que llega
+// ESCRITO (barra y r) o como salto real. El lote y el vence ya tienen su campo:
+// aquí se corta antes, y el «LAB|NOMBRE» se lee con un punto medio.
+export const textoDelRenglon = (t) => String(t ?? '')
+    .split(/\\r|\\n|[\r\n]/)[0]
+    .split(/\s+lote:/i)[0]
+    .split('|').map(x => x.trim()).filter(Boolean).join(' · ')
+    .replace(/\s+/g, ' ').trim();
 export const barrasDelRenglon = (t) => /\b(\d{12,14})\b/.exec(String(t ?? ''))?.[1] ?? '';
 
 /** Qué renglones trae el documento, para no aplicar un borrador a otros. */

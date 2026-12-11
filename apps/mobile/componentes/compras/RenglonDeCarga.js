@@ -12,6 +12,7 @@ import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
   unidadesQueEntran, unidadesQueLlegaron, vinetaActual, avisoDeVinetas,
   LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote, preguntaDePack,
+  textoDelRenglon,
 } from '@nucleo/utils/cargaDeCompra';
 import Vidrio from '../Vidrio';
 import { colorSistema } from '../Formulario';
@@ -274,14 +275,14 @@ export default function RenglonDeCarga(props) {
     <Vidrio radio={20}>
       <View style={{ padding: 14, gap: 8 }}>
         <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '800' }}>
-          {uso === 'consumo' || aj.servicio ? r.descripcion : aj.erroneo && !conProducto ? 'PRODUCTO ERRONEO DE PROVEEDOR' : (elegido?.nombre ?? r.producto ?? 'Sin producto')}
+          {uso === 'consumo' || aj.servicio ? textoDelRenglon(r.descripcion) : aj.erroneo && !conProducto ? 'PRODUCTO ERRONEO DE PROVEEDOR' : (elegido?.nombre ?? r.producto ?? 'Sin producto')}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {venta && !aj.servicio && o ? <Pildora texto={`${elegido ? 'Confirmado' : o[0]}${r.match_origen === 'parecido' && !elegido && r.match_similitud != null ? ` · ${Math.round(r.match_similitud * 100)}%` : ''}`} color={elegido ? MARCA.verde : o[1] === 'verde' ? MARCA.verde : MARCA.ambar} /> : null}
           {r.parte ? <Pildora texto={`Parte ${r.parte.indice} de ${r.parte.total}`} color={MARCA.azulClaro} /> : null}
         </View>
         <Text style={{ color: colorSistema.texto, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`${r.cantidad} × ${formatMoney(r.costo)} = ${formatMoney(Number(r.cantidad) * Number(r.costo))}`}</Text>
-        {venta && !aj.servicio ? <Nota fuerte={false}>{`En la factura: ${r.descripcion}`}</Nota> : null}
+        {venta && !aj.servicio ? <Nota fuerte={false}>{`En la factura: ${textoDelRenglon(r.descripcion)}`}</Nota> : null}
         {venta && !aj.servicio && !aj.erroneo && conProducto && pres.length ? (
           <Nota fuerte={false}>{`${tam ? `La factura trae caja de ${tam} · ` : ''}En Bodega: ${pres.map(nombrePres).join(', ')}`}</Nota>
         ) : null}

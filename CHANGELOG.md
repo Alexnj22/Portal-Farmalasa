@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.2 — Compras: «En la factura» sin el lote ni el \r pegados
+
+COFARSAL manda la descripción con el lote y el vencimiento adentro, separados
+por un `\r` que llega escrito: la carga mostraba
+`PIERSAN|BETA-2-PAN AMP. N/D\rLote: 05628 Cant.: 70. Fecha Exp.: 01/05/2031`.
+Ahora `textoDelRenglon` (núcleo) corta antes del salto o de «lote:» y lee el
+`LAB|NOMBRE` con un punto medio: `PIERSAN · BETA-2-PAN AMP. N/D`. El lote y el
+vence ya tienen su campo. Sólo cambia lo que se muestra; lo guardado no se toca.
+
+El mismo cambio va en la app (`RenglonDeCarga.js`).
+
 ## v2.1653.1 — Convenios: el rótulo dice el nombre del convenio
 
 Lo vio Integración en pruebas: el rótulo de la Diócesis tomaba la primera

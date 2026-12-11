@@ -24,7 +24,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
-    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
+    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
@@ -886,7 +886,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <p className="text-body font-black text-content">
-                                                    {uso === 'consumo' || aj.servicio ? r.descripcion
+                                                    {uso === 'consumo' || aj.servicio ? textoDelRenglon(r.descripcion)
                                                         : aj.erroneo && !conProducto ? 'PRODUCTO ERRONEO DE PROVEEDOR'
                                                         : (elegido?.nombre ?? r.producto ?? 'Sin producto')}
                                                 </p>
@@ -901,7 +901,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                 {r.parte && <Badge variant="info" size="sm">Parte {r.parte.indice} de {r.parte.total}</Badge>}
                                             </div>
                                             {uso === 'venta' && !aj.servicio && (
-                                                <p className="mt-0.5 text-caption text-content-3">En la factura: {r.descripcion}</p>
+                                                <p className="mt-0.5 text-caption text-content-3">En la factura: {textoDelRenglon(r.descripcion)}</p>
                                             )}
                                             {uso === 'venta' && !aj.servicio && !aj.erroneo && conProducto && (
                                                 <PresentacionComparada tam={Number(r.tamano_factura) || null} juicio={juicio}

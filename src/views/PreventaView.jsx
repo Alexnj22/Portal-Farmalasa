@@ -21,6 +21,8 @@ import ConfirmModal from '../components/common/ConfirmModal';
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import ClienteAvatar from './chat-clientes/ClienteAvatar';
 import BuscarFicha from '../components/caja/BuscarFicha';
+import FormaDePago from '../components/caja/FormaDePago';
+import { estadoDeFormaDePago, FORMA_DE_PAGO_INICIAL } from '@nucleo/utils/formaDePago';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import useAnclaje from '../plataforma/useAnclaje';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
@@ -503,14 +505,35 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         terminalesDeSala(sala).then((t) => { if (vivo) setTerminales(t); }).catch(() => { if (vivo) setTerminales({ propias: [], otras: [] }); });
         return () => { vivo = false; };
     }, [cobrando, venta.pago, sala, terminales]);
-    const faltaDelPago = !cobrando || esDemo() ? null
+    // Copago del asegurado al cobrar (2026-12-11): la venta va a crédito, y lo
+    // que paga el asegurado se cobra con SU forma de pago y se anota solo.
+    const [pagoCopago, setPagoCopago] = useState(FORMA_DE_PAGO_INICIAL);
+    const copagoEnCobro = Boolean(cobrando) && conCopago && Boolean(venta.asegurado?.id) && copago > 0;
+    const estadoCopago = estadoDeFormaDePago(pagoCopago, copago);
+    const faltaDelCopago = copagoEnCobro && !estadoCopago.valido ? `Copago: ${estadoCopago.falta}` : null;
+    const faltaDelPagoVenta = !cobrando || esDemo() ? null
         : esMixto ? problemaDelMixto({ partes: partesMixto, total: aCobrar, clienteGenerico: !venta.cliente })
         : problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente });
+    const faltaDelPago = faltaDelPagoVenta ?? faltaDelCopago;
     // Volver a revisar a mano (la caja contesta qué cobraría, sin cobrar).
     const revisarCobro = async () => {
         if (!cobrando?.id || revision?.cargando) return;
         setRevision({ cargando: true });
         setRevision(await ensayarCobro(cobrando.id, 1e6));
+    };
+    // El ingreso del copago espera a que la factura llegue (hasta tres minutos)
+    // sin frenar la caja; si no llega, queda listo en el pago de Mapfre de Mi caja.
+    const anotarElCopago = ({ preventaId, aseguradoId, pago }) => {
+        const clave = globalThis.crypto?.randomUUID?.() ?? `copago-${preventaId}`;
+        import('../components/caja/anotarCopagoMapfre')
+            .then(({ anotarCopagoMapfre }) => anotarCopagoMapfre({ sala, userId: user?.id, preventaId, aseguradoId, pago, clave }))
+            .then((r) => {
+                if (r.ok) showToast('Copago anotado', r.yaEstaba ? 'Ya estaba en la caja.' : 'El pago del asegurado entró a la caja.', 'success');
+                else if (r.pendiente) showToast('Falta anotar el copago', 'La factura tarda en llegar. Anótalo en Mi caja → Pago de Mapfre: ya sale elegido.', 'warning');
+                else showToast('No se anotó el copago', `${mensajeAmigable(r.error)} Anótalo en Mi caja → Pago de Mapfre.`, 'error');
+            })
+            .catch((e) => showToast('No se anotó el copago', `${mensajeAmigable(e)} Anótalo en Mi caja → Pago de Mapfre.`, 'error'));
+        setPagoCopago(FORMA_DE_PAGO_INICIAL);
     };
     const cobrarEnKiosco = async () => {
         if (bloqueada || faltaEfectivo || !cobroConectado || cobrandoAhora || faltaDelPago) return;
@@ -523,6 +546,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             setCobrandoAhora(false);
             if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); return; }
             const hecho = new Date().toISOString();
+            if (copagoEnCobro) anotarElCopago({ preventaId: cobrando.id, aseguradoId: venta.asegurado.id, pago: pagoCopago });
             useStaff.getState().appendAuditLog('KIOSCO_COBRO', String(cobrando.id), {
                 sala, referencia: r.referencia, total: r.total, efectivo: r.efectivo, numero: r.numero, mh: Boolean(r.mh?.enviado),
             });
@@ -819,6 +843,15 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     onChange={(v) => cambiar({ pago: v || 'contado' })} />
                                 {cobrando && esMixto && (
                                     <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} onCambiar={setPartesMixto} />
+                                )}
+                                {copagoEnCobro && (
+                                    <div className="rounded-xl bg-brand/10 p-2.5 space-y-2" data-campo="copago">
+                                        <p className="text-body-sm font-bold text-content">
+                                            Copago del asegurado: {formatMoney(copago)}
+                                            <span className="font-normal text-content-3"> · {venta.asegurado.name}</span>
+                                        </p>
+                                        <FormaDePago valor={pagoCopago} onCambiar={setPagoCopago} monto={copago} montoFijo />
+                                    </div>
                                 )}
                                 {cobrando && venta.pago !== 'contado' && !esMixto && (
                                     <DatosDelPago pago={venta.pago} detalle={detallePago} terminales={terminales}

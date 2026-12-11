@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.7 — Cobro desde el portal: el copago de Mapfre se anota solo
+
+Decisión del usuario (2026-12-11): prepararlo para enero, cuando el portal
+cobre. Con el cobro apagado (hoy, todas las sucursales) no cambia nada.
+
+- Al cobrar una venta de convenio con copago, la caja elige la forma de pago
+  del asegurado (efectivo, tarjeta, transferencia) y el cobro no sale sin ella.
+- Después del cobro, `anotarCopagoMapfre` espera a que la factura llegue
+  (hasta tres minutos, sin frenar la caja), la busca por su preventa y hace el
+  MISMO ingreso que el pago de Mapfre de Mi caja (`operar-caja`, tipo MAPFRE,
+  con el asegurado como cliente). Si no llega, avisa y queda en Mi caja con
+  todo ya elegido.
+- Base: `mapfre_facturas` devuelve `preventa_id`.
+
+Gemelo: preventa — la app no cobra; el cobro desde el portal es sólo web.
+Novedades: no — el cobro desde el portal está apagado; va con su encendido.
+
 ## v2.1651.6 — Preventa: con copago no se ofrecen puntos
 
 Revisión de Integración en pruebas (2026-12-11): con un convenio con copago

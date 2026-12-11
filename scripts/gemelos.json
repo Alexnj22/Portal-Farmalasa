@@ -782,6 +782,7 @@
     "preventa": {
       "web": [
         "src/components/caja/BuscarFicha.jsx",
+        "src/components/caja/anotarCopagoMapfre.js",
         "src/components/caja/DeOtraSala.jsx",
         "src/components/caja/DialogoApartar.jsx",
         "src/components/caja/FormaDePago.jsx",

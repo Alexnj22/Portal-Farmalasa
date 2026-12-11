@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.20 — perf(clientes): las reglas de la ficha se inlinean
+
+Clientes cargaba lento: las cifras de arriba tardaban 1.8–2 s y la lista 2.35 s
+de media (hasta 4.8 s). Las cuatro reglas que clasifican cada ficha (estado,
+mostrador, DUI, teléfono) se llamaban una por una sobre las 30k fichas, porque
+llevaban `SET search_path` y Postgres no puede inlinear una función sql así.
+Sin el SET —mismo criterio que `venta_valida`— y con el dígito del DUI como
+suma escrita: cifras 0.35 s, lista 0.16–0.47 s según el filtro. Mismo
+resultado, medido como empleado; el DUI nuevo da 0 diferencias sobre los
+17,154 guardados. Migración 20261211165143. Sólo base: la pantalla no cambia.
+
+Novedades: no — es velocidad, la pantalla no cambia.
+
 ## v2.1650.19 — Cobro desde el portal: interruptor por sucursal
 
 Punto 4 de la lista de la 3.0: el cobro queda listo para las seis sucursales de venta, encendido una por una.

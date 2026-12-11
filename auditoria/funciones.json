@@ -31,6 +31,11 @@
    "por": "manual",
    "manual": true
   },
+  "_dui_digito_ok": {
+   "area": "facturacion-dte",
+   "por": "manual",
+   "manual": true
+  },
   "_docs_sin_numero_control": {
    "area": "ventas",
    "por": "tablas"

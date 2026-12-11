@@ -35838,6 +35838,7 @@ export type Database = {
           id: number
         }[]
       }
+      _dui_digito_ok: { Args: { d: string }; Returns: boolean }
       _ruta_puede_operar: { Args: { p_ruta_id: string }; Returns: boolean }
       _sala_que_reporta: { Args: { p_branch_id: number }; Returns: number }
       abonar_diferencia_corte: {

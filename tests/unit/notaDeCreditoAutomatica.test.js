@@ -107,3 +107,27 @@ describe('lo que Bodega ya le entregó al proveedor (2026-12-11)', () => {
         expect(con.unidadesQueSalen).toBe(0);
     });
 });
+
+describe('la percepción en el total de la nota', () => {
+    const fila = (monto) => ({ item: 1, como: 'auto', monto });
+    it('la nota 5080 de COFARSAL cuadra: los $14.60 son la percepción', () => {
+        const v = revisionDeNota([fila(1456.83)]);
+        const nota = { monto_total: 1660.82, total_iva: 189.39 };
+        expect(v.cuadra(nota)).toBe(true);
+        expect(v.percepcion(nota)).toBe(14.6);
+    });
+    it('sin percepción cuadra igual, y la percepción es 0', () => {
+        const v = revisionDeNota([fila(19.23)]);
+        expect(v.cuadra({ monto_total: 21.73, total_iva: 2.50 })).toBe(true);
+        expect(v.percepcion({ monto_total: 21.73, total_iva: 2.50 })).toBe(0);
+    });
+    it('una diferencia que no es el 1% sigue sin cuadrar', () => {
+        const v = revisionDeNota([fila(1456.83)]);
+        expect(v.cuadra({ monto_total: 1700, total_iva: 189.39 })).toBe(false);
+        expect(v.cuadra({ monto_total: 1640, total_iva: 189.39 })).toBe(false);
+    });
+    it('bajo $100 no hay percepción', () => {
+        const v = revisionDeNota([fila(50)]);
+        expect(v.cuadra({ monto_total: 57, total_iva: 6.5 })).toBe(false);
+    });
+});

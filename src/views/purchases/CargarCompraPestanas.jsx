@@ -519,6 +519,7 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
     const monto = Number(nota.monto_total) || 0;
     const iva = Number(nota.total_iva) || 0;
     const cuadraMonto = v.cuadra(nota);
+    const percepcion = v.percepcion(nota);
     return (
         <LiquidModal open onClose={() => !enviando && onCerrar()} maxWidth="max-w-4xl" ariaLabel="Revisión de la nota de crédito">
             <LiquidModal.Header icono={FileText} tono="brand" onClose={() => !enviando && onCerrar()}
@@ -564,7 +565,7 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
                     <div className="flex-1 min-w-[16rem] text-micro text-content-2">
                         <p><b className="text-content">{v.listos} de {v.total}</b> productos listos · salen <b className="text-content">{unidadesTxt(v.unidadesQueSalen)}</b> de Bodega de vencidos</p>
                         <p className={cuadraMonto ? '' : 'text-warning-text font-bold'}>
-                            Total de la nota {formatMoney(monto)}{iva ? ` (IVA ${formatMoney(iva)})` : ''} · suma de los productos {formatMoney(v.suma)}{iva ? ' sin IVA' : ''}{cuadraMonto ? '' : ' (no cuadra)'}
+                            Total de la nota {formatMoney(monto)}{iva ? ` (IVA ${formatMoney(iva)}${percepcion ? ` · percepción ${formatMoney(percepcion)}` : ''})` : ''} · suma de los productos {formatMoney(v.suma)}{iva ? ' sin IVA' : ''}{cuadraMonto ? '' : ' (no cuadra)'}
                         </p>
                     </div>
                     {hecho ? (<>

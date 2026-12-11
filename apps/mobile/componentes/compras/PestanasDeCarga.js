@@ -161,6 +161,7 @@ function RevisionDeNota({ abierta, puedeEditar, pausada, onCerrar, onHecho }) {
   const monto = Number(nota.monto_total) || 0;
   const iva = Number(nota.total_iva) || 0;
   const cuadraMonto = v.cuadra(nota);
+  const percepcion = v.percepcion(nota);
   const procesar = () => Alert.alert('Procesar la nota', `Se registra la nota ${numeroDeNota(nota.numero_control)} en el libro de compras y salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos. No se puede deshacer.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Procesar', onPress: async () => {
@@ -192,7 +193,7 @@ function RevisionDeNota({ abierta, puedeEditar, pausada, onCerrar, onHecho }) {
           <Tarjeta>
             <Linea color={colorSistema.texto} fuerte>{`${v.listos} de ${v.total} productos listos`}</Linea>
             <Linea>{`Salen ${unidadesTexto(v.unidadesQueSalen)} de Bodega de vencidos`}</Linea>
-            <Linea color={cuadraMonto ? undefined : MARCA.ambar} fuerte={!cuadraMonto}>{`Total de la nota ${formatMoney(monto)}${iva ? ` (IVA ${formatMoney(iva)})` : ''} · suma de los productos ${formatMoney(v.suma)}${iva ? ' sin IVA' : ''}${cuadraMonto ? '' : ' (no cuadra)'}`}</Linea>
+            <Linea color={cuadraMonto ? undefined : MARCA.ambar} fuerte={!cuadraMonto}>{`Total de la nota ${formatMoney(monto)}${iva ? ` (IVA ${formatMoney(iva)}${percepcion ? ` · percepción ${formatMoney(percepcion)}` : ''})` : ''} · suma de los productos ${formatMoney(v.suma)}${iva ? ' sin IVA' : ''}${cuadraMonto ? '' : ' (no cuadra)'}`}</Linea>
           </Tarjeta>
           {v.filas.map(({ r, opciones, elegida, unidades, estado, cruce }) => (
             <Tarjeta key={r.item}>

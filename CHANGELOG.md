@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.3 — Notas de crédito: la percepción del 1% ya no da «no cuadra»
+
+La nota 5080 de COFARSAL ($1,660.82) decía «no cuadra» por $14.60: era la
+percepción del 1%, que va en el total y no en los productos. La nota guardada
+sólo tiene total e IVA, así que `percepcionDeNota` la reconoce (lo que sobra es
+el 1% de la suma, ±3 centavos, y la suma pasa de $100) y el pie la muestra:
+«IVA $189.39 · percepción $14.60». Cualquier otra diferencia sigue sin cuadrar.
+El mismo cambio va en la app (`PestanasDeCarga.js`).
+
 ## v2.1653.2 — Compras: «En la factura» sin el lote ni el \r pegados
 
 COFARSAL manda la descripción con el lote y el vencimiento adentro, separados

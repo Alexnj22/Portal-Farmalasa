@@ -671,6 +671,28 @@ function cruceDeRenglon(r) {
 }
 
 /**
+ * La percepción del 1% que el proveedor suma al total (2026-12-11). Una nota de
+ * COFARSAL de $1,660.82 decía «no cuadra» por $14.60: era la percepción, que
+ * entra en el total y no en los productos. El documento la trae, pero la nota
+ * guardada sólo tiene total e IVA, así que se reconoce: lo que sobra es el 1%
+ * de la suma (con hasta tres centavos de redondeo) y la suma pasa de $100, que
+ * es desde donde se percibe. Cualquier otra diferencia sigue sin cuadrar.
+ */
+export function percepcionDeNota(nota, suma) {
+    const base = Math.round((Number(suma) || 0) * 100) / 100;
+    const sobra = Math.round(((Number(nota?.monto_total) || 0) - (Number(nota?.total_iva) || 0) - base) * 100) / 100;
+    if (base < 100 || sobra <= 0) return 0;
+    return Math.abs(sobra - Math.round(base) / 100) <= 0.03 ? sobra : 0;
+}
+
+/** La nota cuadra si el total es la suma más el IVA, y la percepción si la trae. */
+export function cuadraLaNota(nota, suma) {
+    const base = Math.round((Number(suma) || 0) * 100) / 100;
+    const sobra = (Number(nota?.monto_total) || 0) - (Number(nota?.total_iva) || 0) - base;
+    return Math.abs(sobra) < 0.01 || percepcionDeNota(nota, base) > 0;
+}
+
+/**
  * La revisión entera: un renglón por producto y el resumen.
  * `decisiones` es `{ [item]: clave }`. Cada renglón sale con `estado`:
  * 'cuadra' (sale solo), 'elige' (falta definir), 'definido' (ya elegido),
@@ -702,9 +724,10 @@ export function revisionDeNota(renglones, decisiones = {}) {
         suma: Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100,
         unidadesQueSalen: filas.reduce((s, f) => s + f.saleAhora, 0),
         puedeProcesar: filas.length > 0 && listos === filas.length,
-        /** La suma de los productos va sin IVA: se compara con el total menos el IVA de la nota. */
-        cuadra: (nota) => Math.abs((Number(nota?.monto_total) || 0) - (Number(nota?.total_iva) || 0)
-            - Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100) < 0.01,
+        /** La suma de los productos va sin IVA: se compara con el total menos el IVA y la percepción. */
+        cuadra: (nota) => cuadraLaNota(nota, filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0)),
+        /** La percepción que trae el total de la nota (0 si no trae). */
+        percepcion: (nota) => percepcionDeNota(nota, filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0)),
         decisiones: filas.filter((f) => f.estado === 'definido')
             .map((f) => ({ item: Number(f.r.item), accion: f.elegida.accion, erroneo_id: f.elegida.erroneoId ?? null })),
     };

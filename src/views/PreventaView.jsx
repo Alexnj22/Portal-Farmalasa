@@ -127,6 +127,7 @@ const VACIA = { cliente: null, lineas: [], documento: 'consumidor_final', pago: 
 const TECLAS_COBRO = [['F2', 'Cobrar'], ['F9', 'Escribir lo recibido'], ['F3', 'Buscar producto'], ['F4', 'Cambiar cliente'],
     ['F7', 'Ver en otras sucursales'], ['F10', 'Anular la preventa'], ['Supr', 'Quitar el producto elegido'], ['Esc', 'Cerrar la preventa sin cobrar']];
 const TECLAS = [['F2', 'Enviar'], ['F3', 'Producto'], ['F4', 'Cliente'], ['F7', 'Otras sucursales'], ['F6', 'Borrar'], ['Supr', 'Quitar']];
+const TECLAS_VENTA_RAPIDA = [['F2', 'Cobrar'], ['F8', 'A la cola'], ...TECLAS.slice(1)];
 const ID_BUSCAR_PRODUCTO = 'preventa-buscar-producto';
 const ID_BUSCAR_CLIENTE = 'preventa-buscar-cliente';
 const enfocar = (id) => { const el = document.getElementById(id); if (el) { el.focus(); el.select?.(); } };
@@ -138,7 +139,7 @@ const conMayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
  * la vista (el kiosco ya tiene su barra); las pestañas van arriba del cuerpo.
  * El cuerpo y los diálogos son los mismos.
  */
-export default function PreventaView({ openModal, enKiosco = false, cobrando = null, onTerminarCobro, activa = true, onMovimientoDeCaja, agregarDesdeFuera = null }) {
+export default function PreventaView({ openModal, enKiosco = false, cobrando = null, onTerminarCobro, activa = true, onMovimientoDeCaja, agregarDesdeFuera = null, onCobrarYa = null }) {
     const { user, hasPermission, getScope } = useAuth();
     const showToast = useToastStore((s) => s.showToast);
     const navigate = useNavigate();
@@ -433,7 +434,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const [enviando, setEnviando] = useState(false);
     const [resultado, setResultado] = useState(null);
     const bloqueada = problemas.length > 0 || revisando;
-    const enviar = async () => {
+    // `yCobrar` (venta rápida, 2026-12-11): la misma preventa, y en vez de
+    // dejarla en la cola se abre su cobro aquí mismo (`onCobrarYa`).
+    const enviar = async (opciones) => {
+        const yCobrar = opciones?.yCobrar === true;
         if (bloqueada || enviando || !puedeVender) return;
         setEnviando(true);
         const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
@@ -453,6 +457,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         if (venta.saldo?.uso_id && idPreventa > 0) {
             ligarSaldoAPreventa(venta.saldo.uso_id, idPreventa)
                 .catch((e) => console.error('PreventaView: ligar saldo a la preventa', e));
+        }
+        if (yCobrar && idPreventa > 0 && onCobrarYa) {
+            setVenta(VACIA);
+            clearDraft(claveBorrador);
+            onCobrarYa(idPreventa);
+            return;
         }
         setResultado({ ...r, total: aPagar, puntos, cliente: venta.cliente?.name ?? null,
             saldo: venta.saldo ? { ...venta.saldo, alCredito: saldoAlCredito } : null });
@@ -485,12 +495,16 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // fila de `cobro_kiosco_sucursales`; apagado, el kiosco sólo puede revisarlo.
     const [encendido, setEncendido] = useState(false);
     useEffect(() => {
-        if (!cobrando || !sala || esDemo()) return undefined;
+        if ((!cobrando && !(enKiosco && onCobrarYa)) || !sala || esDemo()) return undefined;
         let vivo = true;
         cobroEncendido(sala).then((v) => { if (vivo) setEncendido(v); });
         return () => { vivo = false; };
-    }, [cobrando, sala]);
+    }, [cobrando, sala, enKiosco, onCobrarYa]);
     const cobroConectado = esDemo() || encendido;
+    // Venta rápida (2026-12-11, usuario): en el kiosco, quien cobra arma la
+    // venta y la cobra sin pasar por la cola. Sólo con el cobro encendido.
+    const ventaRapida = enKiosco && !cobrando && Boolean(onCobrarYa) && encendido
+        && hasPermission('caja_vales', 'can_edit') && !venta.corrigiendo;
     const [cobrandoAhora, setCobrandoAhora] = useState(false);
     // Los datos de la forma de pago (POS y boleta, banco y referencia…): la
     // caja sólo tiene un texto libre; aquí se pide cada uno.
@@ -675,7 +689,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             const fila = e.target?.closest?.('[data-fila]');
             if (k === 'F2' || k === 'F8' || (k === 'Enter' && (e.ctrlKey || e.metaKey))) {
                 e.preventDefault();
-                const boton = document.querySelector('[data-accion-enviar]');
+                // Con venta rápida, F8 manda a la cola y F2 cobra.
+                const boton = (k === 'F8' && document.querySelector('[data-accion-cola]')) || document.querySelector('[data-accion-enviar]');
                 if (boton && !boton.disabled) boton.click();
                 else document.querySelector('[data-problema] button')?.focus(); // no se puede: el foco al primer pendiente
             } else if (k === 'F3' || (k === '/' && !enCampo)) { e.preventDefault(); enfocar(ID_BUSCAR_PRODUCTO); }
@@ -1057,20 +1072,37 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     </>
                                 ) : (<>
 
+                                {ventaRapida && (
+                                    <Button className="w-full" size="lg" icon={Wallet} loading={enviando}
+                                        disabled={!puedeVender || bloqueada} onClick={() => enviar({ yCobrar: true })} data-accion-enviar>
+                                        {problemas.length > 0
+                                            ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
+                                            : `Cobrar ${formatMoney(aPagar)}`}
+                                        {!tactil && !problemas.length && <kbd aria-hidden="true" className="ml-1 text-micro font-bold opacity-60">F2</kbd>}
+                                    </Button>
+                                )}
+                                {ventaRapida ? (
+                                    <Button className="w-full" size="sm" variant="secondary" icon={Send} loading={enviando}
+                                        disabled={!puedeVender || bloqueada} onClick={() => enviar()} data-accion-cola>
+                                        Mandarla a la cola
+                                        {!tactil && <kbd aria-hidden="true" className="ml-1 text-micro font-bold opacity-60">F8</kbd>}
+                                    </Button>
+                                ) : (
                                 <Button className="w-full" size="lg" icon={venta.corrigiendo ? Pencil : Send} loading={enviando}
-                                    disabled={!puedeVender || bloqueada} onClick={enviar} data-accion-enviar>
+                                    disabled={!puedeVender || bloqueada} onClick={() => enviar()} data-accion-enviar>
                                     {problemas.length > 0
                                         ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
                                         : venta.corrigiendo ? 'Guardar corrección' : 'Enviar a caja'}
                                     {!tactil && !problemas.length && <kbd aria-hidden="true" className="ml-1 text-micro font-bold opacity-60">F2</kbd>}
                                 </Button>
+                                )}
                                 {/* Vaciar es de toda la venta (cliente, productos, pago): va con ella. */}
                                 <Button className="w-full" size="sm" variant="ghost" icon={Trash2} onClick={pedirVaciar}
                                     disabled={!(venta.lineas.length || venta.cliente || venta.corrigiendo)}>Vaciar venta</Button>
                                 {!puedeVender && <p className="text-micro text-content-3">Puedes mirar, pero no enviar preventas.</p>}
                                 {!tactil && (
                                     <p className="hidden lg:flex flex-wrap gap-x-2.5 gap-y-1 text-micro text-content-3">
-                                        {TECLAS.map(([k, que]) => (
+                                        {(ventaRapida ? TECLAS_VENTA_RAPIDA : TECLAS).map(([k, que]) => (
                                             <span key={k} className="inline-flex items-center gap-1">
                                                 <kbd className="rounded border border-border-card bg-surface-card-hover px-1 font-bold text-content-2">{k}</kbd>{que}
                                             </span>

@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1652.0 — Venta rápida: armar y cobrar en el kiosco sin pasar por la cola
+
+Plan 3.0, Funciones (3). Decisión del usuario (2026-12-11): la usa quien hoy
+cobra en el kiosco (`caja_vales` can_edit), sin permiso nuevo. Sólo aparece
+con el cobro encendido en la sucursal; hoy está apagado en todas, así que no
+cambia nada hasta que se encienda.
+
+- En Vender del kiosco, el botón principal es «Cobrar $X» (F2): manda la
+  preventa por el mismo camino de siempre (`preventa_directa`, con su total
+  esperado y todas sus guardas) y abre su cobro ahí mismo, sin esperar a que
+  alguien la tome de la cola. El cobro es el de siempre (forma de pago,
+  recibido con F9, copago, cotejo de la caja).
+- «Mandarla a la cola» (F8) queda como segundo botón.
+- Si la cola tarda en traerla (8 lecturas, 1.5 s), queda en la cola como
+  cualquier otra.
+
+Gemelo: preventa — la app no tiene kiosco de caja; el cobro es sólo web.
+Novedades: no — el cobro desde el portal está apagado; va con su encendido.
+
 ## v2.1651.7 — Cobro desde el portal: el copago de Mapfre se anota solo
 
 Decisión del usuario (2026-12-11): prepararlo para enero, cuando el portal

@@ -235,6 +235,22 @@ export default function CajaDelKiosco({
     const puede = { vender: hasPermission('preventa', 'can_edit'), caja: hasPermission('caja_vales', 'can_edit') };
     const [elegida, setElegida] = useState(null);
     const detalle = elegida ? datosCola.cola?.find((p) => p.id === elegida) : null;
+    // Venta rápida (2026-12-11): la preventa recién armada se abre a cobrar en
+    // cuanto la cola la trae (lee cada 1.5 s, hasta 8 veces; si no llega,
+    // queda en la cola como cualquier otra).
+    const [porCobrar, setPorCobrar] = useState(null);
+    const { cola: colaViva, leer: leerCola } = datosCola;
+    useEffect(() => {
+        if (!porCobrar) return undefined;
+        const llego = colaViva?.some((p) => p.id === porCobrar.id && p.estado !== 'enviando');
+        const t = setTimeout(() => {
+            if (llego) { setElegida(porCobrar.id); setPorCobrar(null); return; }
+            if (porCobrar.vueltas >= 8) { setPorCobrar(null); return; }
+            leerCola();
+            setPorCobrar((x) => (x ? { ...x, vueltas: x.vueltas + 1 } : x));
+        }, llego || !porCobrar.vueltas ? 0 : 1500);
+        return () => clearTimeout(t);
+    }, [porCobrar, colaViva, leerCola]);
     // `rolePerms` null = todavía no se leyó: no se acusa a nadie mientras carga.
     const sinPermiso = abierta && rolePerms != null && vista !== 'hoy' && vista !== 'mas' && !puede[detalle ? 'vender' : vista];
     // La venta queda montada detrás de Caja y de Cómo va: lo editado sigue ahí al volver.
@@ -447,7 +463,8 @@ export default function CajaDelKiosco({
                                             onMovimientoDeCaja={enVentaOCaja}
                                             onTerminarCobro={() => { setElegida(null); datosCola.leer(); }} />
                                     ) : (
-                                        <PreventaView enKiosco activa={enVenta} onMovimientoDeCaja={enVentaOCaja} agregarDesdeFuera={paraAgregar} />
+                                        <PreventaView enKiosco activa={enVenta} onMovimientoDeCaja={enVentaOCaja} agregarDesdeFuera={paraAgregar}
+                                            onCobrarYa={puede.caja ? (id) => setPorCobrar({ id, vueltas: 0 }) : null} />
                                     )}
                                 </div>
                                 {movimiento && vista !== 'caja' && (

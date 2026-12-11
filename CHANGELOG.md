@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.17 — Cargar compra: «Ya salió o no sale» en la nota de crédito
+
+Pedido del usuario: el producto que la nota acredita y que sigue en Bodega como existencia buena ya pudo haber salido antes por otro camino (en la 6821, una unidad del hilo dental salió de Bodega el 26/11 sin traslado). Esa opción ahora dice «Ya salió o no sale: sólo registrar la nota». Registra la nota en el libro y no toca la existencia.
+- Gemelo: cargar_compra — en `src/utils/cargaDeCompra.js`, el mismo texto para el portal y la app
+- Novedades: no — corrige un texto de la revisión de la nota de crédito publicada hoy.
+
 ## v2.1650.16 — Cargar compra: la nota reconoce el producto en Bodega y entra al libro aunque no salga nada
 
 Lo encontró el usuario en la revisión de la nota 6821 de Nueva San Carlos ($3.50, un hilo dental). Decía «Lote —», «No está en Bodega» y «no cuadra».

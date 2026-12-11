@@ -83,7 +83,7 @@ describe('nota de un producto que sigue en Bodega (6821)', () => {
     const r = [{ item: 1, como: 'en_bodega', cant: 1, unidades: 1, lote: '250526BR1213', monto: 3.1, descripcion: 'HILO DENTAL COLGATE TOTAL 25 MT', candidatos: [] }];
     it('no lo llama faltante y compara sin IVA', () => {
         const v = revisionDeNota(r);
-        expect(v.filas[0].opciones.map((o) => o.texto)).toEqual(['No sale nada de Bodega']);
+        expect(v.filas[0].opciones.map((o) => o.texto)).toEqual(['Ya salió o no sale: sólo registrar la nota']);
         expect(v.cuadra({ monto_total: 3.5, total_iva: 0.4 })).toBe(true);
         expect(v.cuadra({ monto_total: 3.5, total_iva: 0 })).toBe(false);
     });

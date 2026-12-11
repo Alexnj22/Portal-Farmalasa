@@ -628,7 +628,7 @@ export function opcionesDeRenglon(r) {
     // Lo que sigue en Bodega como existencia buena no «falta»: la nota se
     // registra y no sale nada.
     op.push({ clave: 'faltante', accion: 'faltante', unidades: 0, detalle: '',
-        texto: r?.como === 'en_bodega' ? 'No sale nada de Bodega' : 'Faltante: no hay nada que sacar' });
+        texto: r?.como === 'en_bodega' ? 'Ya salió o no sale: sólo registrar la nota' : 'Faltante: no hay nada que sacar' });
     return op;
 }
 

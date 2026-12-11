@@ -608,18 +608,35 @@ export const sugeridosDeNota = (r) => {
  * cuadra exacto se define ahí mismo, y la nota se procesa cuando todo está
  * definido. Lo usan el portal y la app.
  */
-const YA_DEFINIDO = ['auto', 'manual', 'faltante'];
+const YA_DEFINIDO = ['auto', 'manual', 'faltante', 'entregado'];
 
-/** Las opciones de un producto que hay que definir: `e:<id>`, 'vencidos' o 'faltante'. */
+/** La fecha corta de una entrega al proveedor: «12/10». */
+const diaYMes = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+    return m ? `${m[3]}/${m[2]}` : '';
+};
+
+/**
+ * Lo que Bodega ya le entregó al proveedor y espera esta nota (2026-12-11):
+ * salió del inventario con «Entregar al proveedor», así que elegirlo no saca
+ * nada más.
+ */
+const opcionesDeEntrega = (r) => (r?.entregas ?? []).map((en) => ({
+    clave: `n:${en.id}`, accion: 'entrega', erroneoId: Number(en.id), unidades: 0,
+    texto: `Ya se entregó el ${diaYMes(en.entregado_at)} · ${unidadesTexto(en.unidades)}`,
+    detalle: en.lote ? `Lote ${en.lote}` : '',
+}));
+
+/** Las opciones de un producto que hay que definir: `n:<id>` (ya entregado), `e:<id>`, 'vencidos' o 'faltante'. */
 export function opcionesDeRenglon(r) {
     if (YA_DEFINIDO.includes(r?.como)) return [];
     const sug = sugeridosDeNota(r);
     const cands = sug.length ? sug : (r?.candidatos ?? []);
-    const op = cands.map((c) => ({
+    const op = [...opcionesDeEntrega(r), ...cands.map((c) => ({
         clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: Number(c.unidades) || 0,
         texto: `Es el lote ${c.lote || '—'} · ${unidadesTexto(c.unidades)}`,
         detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null].filter(Boolean).join(' · '),
-    }));
+    }))];
     if (r?.como === 'vencidos') op.push({
         clave: 'vencidos', accion: 'vencidos', unidades: Number(r.unidades) || 0,
         texto: `Desde vencidos · ${unidadesTexto(r.unidades)}`,
@@ -634,6 +651,10 @@ export function opcionesDeRenglon(r) {
 
 /** Con qué se cruza un producto ya definido, en una frase. */
 function cruceDeRenglon(r) {
+    if (r?.como === 'entregado') {
+        const en = (r.entregas ?? []).find((x) => Number(x.id) === Number(r.entrega_id));
+        return en ? `Se entregó el ${diaYMes(en.entregado_at)} · ${unidadesTexto(en.unidades)}` : 'Ya se le entregó al proveedor';
+    }
     const c = (r?.candidatos ?? []).find((x) => Number(x.id) === Number(r?.erroneo_id));
     if (c) return [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, `lote ${c.lote || '—'}`, unidadesTexto(c.unidades)].filter(Boolean).join(' · ');
     if (r?.desde_vencidos) return `Desde vencidos · lote ${r.lote || '—'} · ${unidadesTexto(r.unidades)}`;
@@ -655,9 +676,11 @@ export function revisionDeNota(renglones, decisiones = {}) {
             : Number(r.unidades) || (Number(r.cant) * (Number(r.candidatos?.[0]?.factor) || 1)) || 0;
         let estado;
         if (r.como === 'faltante') estado = 'faltante';
+        else if (r.como === 'entregado') estado = 'entregado';
         else if (r.erroneo_estado === 'salio') estado = 'salio';
         else if (YA_DEFINIDO.includes(r.como)) estado = r.erroneo_estado ? 'espera' : 'cuadra';
         else estado = elegida ? 'definido' : 'elige';
+        // Lo ya entregado salió antes: la nota no saca nada más.
         const saleAhora = estado === 'cuadra' || estado === 'espera' ? unidades
             : estado === 'definido' ? elegida.unidades : 0;
         return { r, opciones, elegida, unidades, estado, saleAhora, cruce: cruceDeRenglon(r) };
@@ -678,7 +701,17 @@ export function revisionDeNota(renglones, decisiones = {}) {
     };
 }
 
+/** Días sin nota tras los que una entrega al proveedor se reclama. */
+export const DIAS_ENTREGA_SIN_NOTA = 60;
+
+/** Una entrega al proveedor que espera nota, en una línea. */
+export const textoDeEntrega = (e) => [
+    e?.lote ? `Lote ${e.lote}` : null, unidadesTexto(e?.unidades),
+    `entregado hace ${Number(e?.dias) || 0} ${Number(e?.dias) === 1 ? 'día' : 'días'}`,
+].filter(Boolean).join(' · ');
+
 /** El rótulo del estado de un producto en la revisión. */
 export const ESTADO_DE_RENGLON = {
     cuadra: 'Cuadra', elige: 'Elige', definido: 'Definido', salio: 'Salió', faltante: 'Faltante', espera: 'Falta su salida',
+    entregado: 'Ya entregado',
 };

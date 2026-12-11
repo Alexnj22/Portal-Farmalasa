@@ -88,3 +88,22 @@ describe('nota de un producto que sigue en Bodega (6821)', () => {
         expect(v.cuadra({ monto_total: 3.5, total_iva: 0 })).toBe(false);
     });
 });
+
+describe('lo que Bodega ya le entregó al proveedor (2026-12-11)', () => {
+    const entrega = { id: 7, lote: 'L1', unidades: 12, entregado_at: '2026-10-12T15:00:00Z', descripcion: 'X' };
+    it('ya entregado: no saca nada y cuenta como listo', () => {
+        const v = revisionDeNota([{ item: 1, como: 'entregado', entrega_id: 7, entregas: [entrega], cant: 1, unidades: 12, monto: 5 }]);
+        expect(v.filas[0].estado).toBe('entregado');
+        expect(v.filas[0].cruce).toBe('Se entregó el 12/10 · 12 unidades');
+        expect(v.unidadesQueSalen).toBe(0);
+        expect(v.puedeProcesar).toBe(true);
+    });
+    it('sin cuadre exacto se elige la entrega, y elegirla tampoco saca nada', () => {
+        const r = { item: 2, como: 'entrega_revisar', entregas: [entrega], candidatos: [], cant: 2, unidades: 24, monto: 10 };
+        const sin = revisionDeNota([r]);
+        expect(sin.filas[0].opciones[0]).toMatchObject({ clave: 'n:7', accion: 'entrega', erroneoId: 7, unidades: 0 });
+        const con = revisionDeNota([r], { 2: 'n:7' });
+        expect(con.decisiones).toEqual([{ item: 2, accion: 'entrega', erroneo_id: 7 }]);
+        expect(con.unidadesQueSalen).toBe(0);
+    });
+});

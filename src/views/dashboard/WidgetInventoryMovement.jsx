@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
-    AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCog, CalendarX2, Check, CheckCircle2, ChevronRight, ClipboardList, PackageMinus, PackagePlus, Pencil, Plus, Stethoscope, Trash2, X,
+    AlertTriangle, Archive, ArchiveRestore, ArrowLeft, CalendarCog, CalendarX2, Check, CheckCircle2, ChevronRight, ClipboardList, PackageMinus, PackagePlus, Pencil, Plus, Stethoscope, Trash2, Truck, X,
 } from 'lucide-react';
 import ListRow from '../../components/common/ListRow';
 import AvisoParecidos from '../../components/common/AvisoParecidos';
@@ -18,7 +18,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import {
     buscarConExistencia, buscarEnCatalogo, fetchPresentaciones, fetchLotesDeProducto,
-    fetchPerecederos, insertMovimientoInventario, fetchSucursalEnConteo, corregirLotesDeCaja,
+    fetchPerecederos, insertMovimientoInventario, fetchSucursalEnConteo, corregirLotesDeCaja, fetchProveedoresParaEntrega,
 } from '@nucleo/data/inventoryMovements';
 import { LOTE_DE_CAJA_VACIO } from '@nucleo/utils/loteDeCaja';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
@@ -26,7 +26,7 @@ import CampoMesAnio from '../../components/common/CampoMesAnio';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
 import { diasEntre, fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
-import { OPERACIONES_AJUSTE, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote, repartirEnLotes, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
+import { OPERACIONES_AJUSTE, operacionesDeAjuste, pideProveedor, MOTIVOS_AJUSTE, fotoDeAjuste, BUCKET_EVIDENCIA, MAX_FOTOS_AJUSTE, problemasDeLinea, llevaControlDeLote, solicitudDeAjuste, causaObligatoria, topeDeLinea, cajaQuePide, lotesParaDescargar, puedeTraerOtroLote, repartirEnLotes, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import Notice from '../../components/common/Notice';
 import PasarAVencidosBodega from './PasarAVencidosBodega';
@@ -90,6 +90,7 @@ const ESTILO_OPERACION = {
     'PRODUCTO DAÑADO': { icon: AlertTriangle, color: 'text-chart-6-text', bg: 'bg-chart-6/10 border-chart-6/30', iconBg: 'bg-chart-6/10' },
     'CONSUMO INTERNO': { icon: Stethoscope,   color: 'text-chart-3-text', bg: 'bg-chart-3/10 border-chart-3/30', iconBg: 'bg-chart-3/10' },
     'CARGA':           { icon: PackagePlus,   color: 'text-success-text', bg: 'bg-success/10 border-success/30', iconBg: 'bg-success/10' },
+    'ENTREGA PROVEEDOR': { icon: Truck,       color: 'text-chart-2-text', bg: 'bg-chart-2/10 border-chart-2/30', iconBg: 'bg-chart-2/10' },
 };
 const OPERACIONES = OPERACIONES_AJUSTE.map(o => ({ ...o, ...ESTILO_OPERACION[o.key] }));
 
@@ -146,14 +147,14 @@ function VenceMesAnio({ label = 'Vence', value, onChange }) {
 // desde que la app pide ajustes: una sola definición para las dos pantallas.
 
 /* ─── Paso 1 · qué se va a hacer ──────────────────────────────────────────── */
-function SelectorOperacion({ onSelect, onAVencidos, onAlEstante, onCorregirLote }) {
+function SelectorOperacion({ operaciones = OPERACIONES, onSelect, onAVencidos, onAlEstante, onCorregirLote }) {
     return (
         <div className="flex flex-col gap-3 flex-1 min-h-0">
             <p className="text-caption font-black text-content-2 uppercase tracking-widest px-1 shrink-0">
                 Tipo de movimiento
             </p>
             <div className="flex flex-col gap-2 flex-1 overflow-y-auto overscroll-contain -mx-1 px-1 py-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                {OPERACIONES.map(({ key, icon: Icon, label, desc, color, bg, iconBg }) => (
+                {operaciones.map(({ key, icon: Icon, label, desc, color, bg, iconBg }) => (
                     <button
                         key={key}
                         onClick={() => onSelect(key)}
@@ -261,6 +262,9 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
 
     const [causa, setCausa]       = useState('');
     const [motivo, setMotivo]     = useState('');
+    // «Entregar al proveedor» (sólo Bodega): a quién se le entregó.
+    const [proveedor, setProveedor] = useState(null);   // { nit, nombre } | null
+    const [proveedores, setProveedores] = useState([]);
     const [fotos, setFotos]       = useState([]);   // File[] sin subir todavía
     const [subiendo, setSubiendo] = useState(false);
 
@@ -320,6 +324,17 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
     const pedidoLotes = useRef(0);
 
     const op = OPERACIONES.find(o => o.key === opKey) ?? null;
+    const opsDeSucursal = useMemo(() => {
+        const keys = new Set(operacionesDeAjuste(erpSucursalId).map(o => o.key));
+        return OPERACIONES.filter(o => keys.has(o.key));
+    }, [erpSucursalId]);
+    const conProveedor = pideProveedor(opKey);
+    useEffect(() => {
+        if (!conProveedor || proveedores.length) return;
+        let vivo = true;
+        fetchProveedoresParaEntrega().then(({ proveedores: ps }) => { if (vivo) setProveedores(ps); });
+        return () => { vivo = false; };
+    }, [conProveedor, proveedores.length]);
     const esCarga = op?.movimiento === 'CARGA';
     const motivos = MOTIVOS[opKey] ?? null;
     const textoFoto = fotoDeAjuste(opKey, motivo, { erpSucursalId });
@@ -334,7 +349,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
 
     const volver = useCallback(() => {
         setOpKey(null); setLineas([]); setCausa(''); setBusqueda(''); setError('');
-        setMotivo(''); setFotos([]); setPestana('agregar');
+        setMotivo(''); setFotos([]); setPestana('agregar'); setProveedor(null);
         setBorrador(null); setLotesBorrador(null); setUltimo('');
         setDesdeVencidos(false);
     }, []);
@@ -372,7 +387,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
      * no está. Se vuelven a adjuntar. */
     const claveBorrador = erpSucursalId ? `ajuste_inv_${erpSucursalId}` : null;
     const { recuperado, descartar } = useBorrador(
-        claveBorrador, { opKey, lineas, causa, motivo, pestana, desdeVencidos }, { activo: !!opKey },
+        claveBorrador, { opKey, lineas, causa, motivo, pestana, desdeVencidos, proveedor }, { activo: !!opKey },
     );
 
     // Se repone al elegir la operación, y sólo si el borrador es de ESA misma
@@ -388,6 +403,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         if (recuperado.motivo) setMotivo(recuperado.motivo);
         if (recuperado.pestana) setPestana(recuperado.pestana);
         if (recuperado.desdeVencidos) setDesdeVencidos(true);
+        if (recuperado.proveedor?.nit) setProveedor(recuperado.proveedor);
     }, [opKey, recuperado]);
 
     // ── El buscador, para TODAS las operaciones ───────────────────────────
@@ -626,6 +642,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         && (!motivos || Boolean(motivo))
         && (!detalleObligatorio || causa.trim().length > 0)
         && (!pideFoto || fotos.length > 0)
+        && (!conProveedor || Boolean(proveedor?.nit))
         && Boolean(erpSucursalId && ubicacion);
 
     const enviar = async () => {
@@ -666,7 +683,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
             const target = findTargetEmployee(employees);
             const { error: errIns } = await insertMovimientoInventario(solicitudDeAjuste({
                 op, motivo, causa, evidencia, lineas: corr.lineas,
-                usuarioId: user?.id, aprobador: target, desdeVencidos: deVencidos,
+                usuarioId: user?.id, aprobador: target, desdeVencidos: deVencidos, proveedor,
                 sala: { branchId, nombre: branchName, erpSucursalId, erpUbicacionId: ubicacion },
             }), { lineas: totales.lineas, fotos: evidencia.length });
             // La bitácora la anota la capa de datos (`<TIPO>_CREATED`, con la
@@ -729,7 +746,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
     if (!op) return (
         <div className="flex flex-col gap-3 flex-1 min-h-0">
             {selectorSucursal}
-            <SelectorOperacion onSelect={setOpKey}
+            <SelectorOperacion operaciones={opsDeSucursal} onSelect={setOpKey}
                 onCorregirLote={erpSucursalId ? () => setCorrigiendoLote(true) : null}
                 onAVencidos={puedeAVencidos ? () => setAVencidos('a_vencidos') : null}
                 onAlEstante={puedeAVencidos ? () => setAVencidos('al_estante') : null} />
@@ -1383,6 +1400,15 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
                         «Descargar por descarte» y «Descargar por consumo
                         interno» no dicen nada por sí solos: lo que hay que
                         poder contar después es por qué. Ver `MOTIVOS`. */}
+                    {conProveedor && (
+                        <LiquidSelect
+                            nano clearable={false}
+                            value={proveedor?.nit ?? ''}
+                            onChange={v => setProveedor(proveedores.find(p => p.nit === v) ?? null)}
+                            options={proveedores.map(p => ({ value: p.nit, label: p.nombre }))}
+                            placeholder="¿A qué proveedor se entrega?…"
+                        />
+                    )}
                     {motivos && (
                         <LiquidSelect
                             nano clearable={false}

@@ -7729,6 +7729,112 @@ export type Database = {
           },
         ]
       }
+      compra_entrega_proveedor: {
+        Row: {
+          approval_request_id: string
+          codigo_proveedor: string | null
+          costo_unidad: number | null
+          created_at: string
+          descripcion: string | null
+          desde_vencidos: boolean
+          emisor_nit: string
+          emisor_nombre: string | null
+          entregado_at: string
+          entregado_por: string | null
+          estado: string
+          id: number
+          ligado_at: string | null
+          linea: number
+          lote: string | null
+          nota_credito_document_id: number | null
+          product_id: number
+          unidades: number
+          updated_at: string
+          vence: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_request_id: string
+          codigo_proveedor?: string | null
+          costo_unidad?: number | null
+          created_at?: string
+          descripcion?: string | null
+          desde_vencidos?: boolean
+          emisor_nit: string
+          emisor_nombre?: string | null
+          entregado_at?: string
+          entregado_por?: string | null
+          estado?: string
+          id?: never
+          ligado_at?: string | null
+          linea: number
+          lote?: string | null
+          nota_credito_document_id?: number | null
+          product_id: number
+          unidades: number
+          updated_at?: string
+          vence?: string | null
+        }
+        Update: {
+          approval_request_id?: string
+          codigo_proveedor?: string | null
+          costo_unidad?: number | null
+          created_at?: string
+          descripcion?: string | null
+          desde_vencidos?: boolean
+          emisor_nit?: string
+          emisor_nombre?: string | null
+          entregado_at?: string
+          entregado_por?: string | null
+          estado?: string
+          id?: never
+          ligado_at?: string | null
+          linea?: number
+          lote?: string | null
+          nota_credito_document_id?: number | null
+          product_id?: number
+          unidades?: number
+          updated_at?: string
+          vence?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compra_entrega_proveedor_approval_request_id_fkey"
+            columns: ["approval_request_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entrega_proveedor_entregado_por_fkey"
+            columns: ["entregado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entrega_proveedor_entregado_por_fkey"
+            columns: ["entregado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compra_entrega_proveedor_nota_credito_document_id_fkey"
+            columns: ["nota_credito_document_id"]
+            isOneToOne: false
+            referencedRelation: "compra_deuda_documentos"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "compra_entrega_proveedor_nota_credito_document_id_fkey"
+            columns: ["nota_credito_document_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_dte_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compra_nota_auto: {
         Row: {
           avisado_at: string | null
@@ -39735,6 +39841,10 @@ export type Database = {
         }
         Returns: Json
       }
+      get_compra_entregas_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_compra_erroneos: { Args: Record<PropertyKey, never>; Returns: Json }
       get_compra_notas_auto: { Args: Record<PropertyKey, never>; Returns: Json }
       get_compra_notas_sin_procesar: {
@@ -43126,6 +43236,10 @@ export type Database = {
         Returns: string
       }
       prorrogas_pendientes: { Args: Record<PropertyKey, never>; Returns: Json }
+      proveedores_para_entrega: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       publicar_horarios_de_sala: {
         Args: { p_branch_id: number; p_week_start: string }
         Returns: number

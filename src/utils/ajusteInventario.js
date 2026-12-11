@@ -8,6 +8,8 @@
 import { esLoteGenerico, unidadesEnSala } from './unidadesInventario';
 import { ERP_UBICACION_POR_SUCURSAL, ERP_UBICACION_VENCIDOS_POR_SUCURSAL } from '../constants/erp';
 
+const ERP_BODEGA = 6;
+
 export const OPERACIONES_AJUSTE = [
     { key: 'VENCIMIENTO',     movimiento: 'DESCARTE', icono: 'CalendarX2',    tono: 'peligro',
       label: 'Descargar por vencimiento',     desc: 'Producto vencido que se retira de la sucursal' },
@@ -19,7 +21,21 @@ export const OPERACIONES_AJUSTE = [
       label: 'Descargar por consumo interno', desc: 'Usado en inyecciones, curaciones o la sucursal' },
     { key: 'CARGA',           movimiento: 'CARGA',    icono: 'PackagePlus',   tono: 'exito',
       label: 'Cargar producto',               desc: 'Ingresar existencia que no entró por compra' },
+    // (2026-12-11, usuario) Bodega le devuelve producto al proveedor y la nota
+    // de crédito llega hasta dos meses después. Sale ya del inventario —así no
+    // se ofrece en los traslados ni descuadra el conteo— y queda esperando su
+    // nota (`compra_entrega_proveedor`): cuando llega, la nota lo reconoce y no
+    // saca nada más. En el sistema sale como DESCARTE (`subtipo`).
+    { key: 'ENTREGA PROVEEDOR', subtipo: 'DESCARTE', movimiento: 'DESCARTE', icono: 'Truck', tono: 'marca', soloBodega: true,
+      label: 'Entregar al proveedor',         desc: 'Sale ya y espera la nota de crédito del proveedor' },
 ];
+
+/** Las operaciones que ofrece una sucursal: «Entregar al proveedor» sólo en Bodega. */
+export const operacionesDeAjuste = (erpSucursalId) =>
+    OPERACIONES_AJUSTE.filter((o) => !o.soloBodega || Number(erpSucursalId) === ERP_BODEGA);
+
+/** Si la operación pide el proveedor al que se entrega. */
+export const pideProveedor = (opKey) => opKey === 'ENTREGA PROVEEDOR';
 
 export const MOTIVOS_AJUSTE = {
     'DESCARTE': [
@@ -70,7 +86,6 @@ const FOTO_HOJA_PROVEEDOR = {
     app: 'Foto de la hoja del proveedor (obligatorio)',
     falta: 'Falta la foto de la hoja del proveedor.',
 };
-const ERP_BODEGA = 6;
 
 /**
  * Los textos de la foto si esta operación —y este motivo— la exigen; si no,
@@ -278,14 +293,15 @@ export function llevaControlDeLote(linea, { esCarga, lotes }) {
  * rebotaba. Lo encontró la prueba de la app. El motivo de la lista NO la
  * reemplaza: dice de qué tipo fue, la causa dice qué pasó.
  */
-export const causaObligatoria = () => true;
+// La entrega al proveedor escribe su propia causa (a quién se entregó).
+export const causaObligatoria = (opKey) => !pideProveedor(opKey);
 
 /**
  * La solicitud lista para `insertMovimientoInventario`. `lineas` son las del
  * compositor: `{ erp_product_id, descripcion, tipo, factor, cantidad, lote,
  * vence, existencia }`. A Supervisión le avisa la base, no quien llama.
  */
-export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, usuarioId, sala, aprobador, desdeVencidos = false }) {
+export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, usuarioId, sala, aprobador, desdeVencidos = false, proveedor = null }) {
     const esCarga = op.movimiento === 'CARGA';
     const items = lineas.map(l => ({
         erp_product_id:    l.erp_product_id,
@@ -304,18 +320,25 @@ export function solicitudDeAjuste({ op, motivo, causa, evidencia = [], lineas, u
         } : {}),
     }));
     const motivos = MOTIVOS_AJUSTE[op.key];
+    const entrega = pideProveedor(op.key) && proveedor?.nit
+        ? { nit: proveedor.nit, nombre: proveedor.nombre ?? null } : null;
+    const escrita = String(causa ?? '').trim();
+    const razon = entrega
+        ? [`Entrega al proveedor ${entrega.nombre ?? entrega.nit}`, escrita].filter(Boolean).join(' - ')
+        : escrita;
     return {
         employee_id: usuarioId,
         approver_id: aprobador?.id ?? null,
         type: esCarga ? 'INVENTORY_LOAD_REQUEST' : 'INVENTORY_DISCARD_REQUEST',
         status: 'PENDING',
-        note: String(causa ?? '').trim(),
+        note: razon,
         metadata: {
             movimiento: op.movimiento,
-            subtipo: esCarga ? undefined : op.key,
-            reason: String(causa ?? '').trim(),
+            subtipo: esCarga ? undefined : (op.subtipo ?? op.key),
+            reason: razon,
+            ...(entrega ? { entrega_proveedor: entrega } : {}),
             motivo: motivo || undefined,
-            motivo_label: motivos?.find(m => m.value === motivo)?.label,
+            motivo_label: entrega ? 'Entrega al proveedor' : motivos?.find(m => m.value === motivo)?.label,
             evidencia_urls: evidencia.length ? evidencia : undefined,
             branch_id: sala.branchId,
             branch_name: sala.nombre,

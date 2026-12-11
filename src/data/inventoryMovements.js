@@ -273,6 +273,16 @@ export async function fetchLotesDeProducto({ erpProductId, erpSucursalId, vencid
  * No todos lo son: 4,230 de 5,205. Para el resto el sistema de origen ni
  * dibuja el campo, así que pedir la fecha sería inventar un requisito.
  */
+/**
+ * Los proveedores a quien Bodega le puede entregar producto («Entregar al
+ * proveedor»): `[{ nit, nombre }]`. Nunca lanza.
+ */
+export async function fetchProveedoresParaEntrega() {
+    const { data, error } = await supabase.rpc('proveedores_para_entrega');
+    if (error) console.error('[ajuste] proveedores:', error.message);
+    return { proveedores: Array.isArray(data) ? data : [], error: error?.message ?? null };
+}
+
 export async function fetchPerecederos(productIds) {
     const ids = [...new Set((productIds ?? []).map(Number).filter(Boolean))];
     if (!ids.length) return { perecederos: new Set(), error: null };

@@ -1239,6 +1239,8 @@ export const AREAS = [
                  'compra_documento_resuelto', 'compra_proveedor_no_va_a_bodega', 'producto_alta_portal', 'compra_renglon_erroneo', 'bodega_a_vencidos', 'compra_reparto', 'compra_pedido_vence', 'compra_documento_manual', 'compra_nota_credito_papel', 'compra_nota_credito_libro',
                  // Notas de crédito que el portal procesa solo (2026-12-10).
                  'compra_nota_auto',
+                 // Lo que Bodega le entregó al proveedor antes de la nota (2026-12-11).
+                 'compra_entrega_proveedor',
                  'proveedores', 'proveedores_categorias', 'proveedores_maestro', 'suppliers',
                  'email_sync_accounts', 'email_sync_log',
                  // La sesión del portal de Hacienda para traer compras sin JSON (2026-12-09).

@@ -2770,6 +2770,13 @@ async function leerNota(admin: any, notaId: number) {
   return { n };
 }
 
+/**
+ * Un renglón de nota resuelto: ligado a un erróneo (auto/manual), sin nada que
+ * sacar (faltante) o ya entregado al proveedor antes de la nota (entregado:
+ * salió con «Entregar al proveedor» y la nota sólo lo acredita).
+ */
+const COMO_RESUELTO = ["auto", "manual", "faltante", "entregado"];
+
 /** Lo que haría con la nota, sin escribir nada. */
 async function simularNota(admin: any, notaId: number) {
   const r = await leerNota(admin, notaId);
@@ -2820,14 +2827,15 @@ async function cerrarNota(admin: any, notaId: number, quien: string | null, s: {
 
 /**
  * Lo que la persona eligió en la revisión, renglón por renglón: `accion` es
- * 'erroneo' (con `erroneo_id`), 'vencidos' o 'faltante'. Un renglón que entre
+ * 'erroneo' (con `erroneo_id`), 'entrega' (con el id de la entrega en
+ * `erroneo_id`), 'vencidos' o 'faltante'. Un renglón que entre
  * la revisión y el proceso quedó ligado solo se salta: ya está resuelto.
  */
 async function aplicarDecisiones(admin: any, notaId: number, quien: string | null, decisiones: any[]) {
   const notas: string[] = [];
   const { data: a, error } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
   if (error) throw error;
-  const listos = new Set((a?.renglones ?? []).filter((r: any) => ["auto", "manual", "faltante"].includes(r.como)).map((r: any) => Number(r.item)));
+  const listos = new Set((a?.renglones ?? []).filter((r: any) => COMO_RESUELTO.includes(r.como)).map((r: any) => Number(r.item)));
   for (const d of decisiones) {
     if (listos.has(Number(d?.item))) continue;
     const { error: eR } = await admin.rpc("compra_nota_resolver_como", {
@@ -2838,7 +2846,7 @@ async function aplicarDecisiones(admin: any, notaId: number, quien: string | nul
   }
   const { data: b, error: eB } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
   if (eB) throw eB;
-  const falta = (b?.renglones ?? []).filter((r: any) => !["auto", "manual", "faltante"].includes(r.como));
+  const falta = (b?.renglones ?? []).filter((r: any) => !COMO_RESUELTO.includes(r.como));
   if (falta.length) notas.push(`Sin definir: ${falta.map((r: any) => r.descripcion).join(", ")}.`);
   return notas;
 }
@@ -2894,7 +2902,7 @@ async function libroSinSalidas(admin: any, notaId: number, quien: string | null,
   const { data: a, error } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
   if (error) throw error;
   const renglones = a?.renglones ?? [];
-  if (!renglones.length || renglones.some((r: any) => !["auto", "manual", "faltante"].includes(r.como))) return;
+  if (!renglones.length || renglones.some((r: any) => !COMO_RESUELTO.includes(r.como))) return;
   const { data: lib, error: eL } = await admin.from("compra_nota_credito_libro").select("estado").eq("document_id", notaId).maybeSingle();
   if (eL) throw eL;
   if (lib?.estado === "registrada") return;

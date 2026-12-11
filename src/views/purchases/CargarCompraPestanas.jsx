@@ -22,7 +22,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import TablePagination, { PAGE_SIZE_OPTIONS } from '../../components/common/TablePagination';
-import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, traerCompraDeHacienda, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante, fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito } from '@nucleo/data/cargarCompra';
+import { confirmarProducto, fetchProductosPorConfirmar, barrerDocumentos, apartarRenglon, fetchErroneos, adjuntarNotaDeCredito, adjuntarNotaEnPapel, darSalidaErroneo, deshacerErroneo, comprobarSalidaErroneo, erroneoYaEnVencidos, fetchProveedoresParaPapel, guardarFacturaEnPapel, traerCompraDeHacienda, fetchRegistroDeCompras, fetchPorLlegar, marcarPorLlegar, recibirPorLlegar, adjuntarNotaAFaltante, adjuntarNotaEnPapelAFaltante, darSalidaFaltante, comprobarSalidaFaltante, fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito, fetchEntregasPendientes } from '@nucleo/data/cargarCompra';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -30,7 +30,7 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { ORIGEN } from './cargarCompraComun';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON, textoDeEntrega, DIAS_ENTREGA_SIN_NOTA } from '@nucleo/utils/cargaDeCompra';
 import { Llegaron, BuscadorProducto, VencesDeLoRecibido } from './CargarCompraPiezas';
 
 const ESTADO_POR_LLEGAR = {
@@ -487,7 +487,7 @@ function ReposicionDeNota({ rep, puedeEditar, onAbrirFactura }) {
     );
 }
 
-const TONO_DE_RENGLON = { cuadra: 'success', definido: 'brand', salio: 'success', faltante: 'neutral', espera: 'warning', elige: 'warning' };
+const TONO_DE_RENGLON = { cuadra: 'success', definido: 'brand', salio: 'success', faltante: 'neutral', espera: 'warning', elige: 'warning', entregado: 'success' };
 
 /**
  * La revisión de una nota de crédito, con la forma de la carga de una compra
@@ -673,6 +673,36 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
     );
 }
 
+/**
+ * Lo que Bodega ya le entregó al proveedor y espera su nota (2026-12-11). Ya
+ * salió del inventario; cuando llega la nota, la revisión lo reconoce y no saca
+ * nada más.
+ */
+function EntregasAlProveedor() {
+    const [entregas, setEntregas] = useState(null);
+    const [error, setError] = useState('');
+    useEffect(() => { fetchEntregasPendientes().then(r => { setEntregas(r.entregas); setError(r.error ?? ''); }); }, []);
+    if (error) return <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>;
+    if (!entregas?.length) return null;
+    return (
+        <div className="space-y-2">
+            <p className="text-caption font-black text-content-2 uppercase tracking-widest px-1">Entregado al proveedor · esperando nota</p>
+            {entregas.map(e => {
+                const viejo = Number(e.dias) >= DIAS_ENTREGA_SIN_NOTA;
+                return (
+                    <div key={e.id} data-surface="card" className="px-3 py-2.5 flex items-start gap-3 flex-wrap">
+                        <div className="flex-1 min-w-[14rem]">
+                            <p className="text-label font-black text-content">{e.descripcion}</p>
+                            <p className="text-micro text-content-3">{e.proveedor} · {textoDeEntrega(e)}</p>
+                        </div>
+                        <Badge size="sm" variant={viejo ? 'danger' : 'warning'}>{viejo ? 'Reclamar la nota' : 'Esperando nota'}</Badge>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
 export function TabErroneos({ puedeEditar, onAbrirFactura }) {
     const [filas, setFilas]   = useState(null);
     const [error, setError]   = useState('');
@@ -736,6 +766,7 @@ export function TabErroneos({ puedeEditar, onAbrirFactura }) {
                 crédito. Si no está en el catálogo, en Bodega sale como «PRODUCTO ERRONEO DE PROVEEDOR». Aquí ves qué era.
             </Notice>
             <NotasDeCredito puedeEditar={puedeEditar} onCambio={cargar} onAbrirFactura={onAbrirFactura} />
+            <EntregasAlProveedor />
             {!filas.length && <p className="text-label text-content-3">No hay productos erróneos.</p>}
             {confirmaSalida && (
                 <ConfirmModal isOpen onClose={() => guardando !== confirmaSalida.id && setConfSal(null)} onConfirm={() => darSalida(confirmaSalida)}

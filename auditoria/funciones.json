@@ -7260,5 +7260,21 @@
   "area": "productos",
   "por": "manual",
   "manual": true
+ },
+ "validar_entrega_proveedor": {
+  "area": "compras",
+  "por": "código"
+ },
+ "compra_entrega_desde_ajuste": {
+  "area": "compras",
+  "por": "código"
+ },
+ "proveedores_para_entrega": {
+  "area": "compras",
+  "por": "código"
+ },
+ "get_compra_entregas_pendientes": {
+  "area": "compras",
+  "por": "código"
  }
 }

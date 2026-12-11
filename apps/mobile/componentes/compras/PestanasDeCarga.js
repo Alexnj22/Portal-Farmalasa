@@ -9,14 +9,14 @@ import {
   adjuntarNotaAFaltante, adjuntarNotaDeCredito, adjuntarNotaEnPapel, adjuntarNotaEnPapelAFaltante, comprobarSalidaErroneo,
   comprobarSalidaFaltante, darSalidaErroneo, darSalidaFaltante, deshacerErroneo, erroneoYaEnVencidos, fetchErroneos,
   fetchPorLlegar, fetchRegistroDeCompras, marcarPorLlegar, recibirPorLlegar,
-  fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito,
+  fetchNotasAutomaticas, fetchNotasSinProcesar, simularNotaDeCredito, procesarNotaDeCredito, fetchEntregasPendientes,
 } from '@nucleo/data/cargarCompra';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido, numeroDeNota, unidadesTexto, pendienteDeNota, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, vencesDeLoRecibido, numeroDeNota, unidadesTexto, pendienteDeNota, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON, textoDeEntrega, DIAS_ENTREGA_SIN_NOTA } from '@nucleo/utils/cargaDeCompra';
 import ConAurora from '../ConAurora';
 import EncabezadoDeHoja from '../EncabezadoDeHoja';
 import Avatar from '../Avatar';
@@ -141,7 +141,7 @@ function ReposicionDeNota({ rep, puedeEditar }) {
   );
 }
 
-const COLOR_DE_RENGLON = { cuadra: 'verde', definido: 'azul', salio: 'verde', faltante: 'gris', espera: 'ambar', elige: 'ambar' };
+const COLOR_DE_RENGLON = { cuadra: 'verde', definido: 'azul', salio: 'verde', faltante: 'gris', espera: 'ambar', elige: 'ambar', entregado: 'verde' };
 
 /**
  * La revisión de una nota de crédito, como la carga de una compra (2026-12-10,
@@ -281,6 +281,31 @@ function NotasDeCredito({ puedeEditar, pausada, onCambio }) {
   );
 }
 
+// Lo que Bodega ya le entregó al proveedor y espera su nota (portal:
+// `CargarCompraPestanas` › `EntregasAlProveedor`).
+function EntregasAlProveedor() {
+  const [entregas, setEntregas] = useState(null);
+  const [error, setError] = useState('');
+  useFocusEffect(useCallback(() => { fetchEntregasPendientes().then((r) => { setEntregas(r.entregas); setError(r.error ?? ''); }); }, []));
+  if (error) return <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View>;
+  if (!entregas?.length) return null;
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ marginHorizontal: 16 }}><Rotulo>Entregado al proveedor · esperando nota</Rotulo></View>
+      {entregas.map((e) => {
+        const viejo = Number(e.dias) >= DIAS_ENTREGA_SIN_NOTA;
+        return (
+          <Tarjeta key={e.id}>
+            <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{e.descripcion}</Text>
+            <View style={{ flexDirection: 'row' }}><Pildora texto={viejo ? 'Reclamar la nota' : 'Esperando nota'} color={colorDe(viejo ? 'rojo' : 'ambar')} /></View>
+            <Linea>{`${e.proveedor} · ${textoDeEntrega(e)}`}</Linea>
+          </Tarjeta>
+        );
+      })}
+    </View>
+  );
+}
+
 export function PestanaErroneos({ puedeEditar, pausada }) {
   const [filas, setFilas] = useState(null);
   const [error, setError] = useState('');
@@ -341,6 +366,7 @@ export function PestanaErroneos({ puedeEditar, pausada }) {
       <View style={{ marginHorizontal: 16 }}><Aviso texto="Lo que un proveedor mandó por error. Entra con su compra, pasa a Bodega de vencidos y espera la nota de crédito. Si no está en el catálogo, en Bodega sale como «PRODUCTO ERRONEO DE PROVEEDOR». Aquí ves qué era." /></View>
       {pausada && puedeEditar ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="Con las compras en pausa no se da salida ni se devuelve al estante." /></View> : null}
       <NotasDeCredito puedeEditar={puedeEditar} pausada={pausada} onCambio={cargar} />
+      <EntregasAlProveedor />
       {!filas.length ? <Vacio titulo="No hay productos erróneos." tono="bien" /> : filas.map((f) => {
         const [estRot, estTono] = ESTADO_ERRONEO[f.estado] ?? ESTADO_ERRONEO.por_mover;
         const ocupado = guardando === f.id;

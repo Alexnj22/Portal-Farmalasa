@@ -414,6 +414,15 @@ export async function fetchNotasAutomaticas() {
 }
 
 /** Notas que todavía no pasaron por el proceso y tienen con qué cruzarse. */
+/**
+ * Lo que Bodega le entregó al proveedor y todavía espera su nota de crédito
+ * («Entregar al proveedor» en ajustes de inventario, 2026-12-11).
+ */
+export async function fetchEntregasPendientes() {
+    const { data, error } = await supabase.rpc('get_compra_entregas_pendientes');
+    return { entregas: Array.isArray(data) ? data : [], error: error?.message ?? null };
+}
+
 export async function fetchNotasSinProcesar() {
     const { data, error } = await supabase.rpc('get_compra_notas_sin_procesar');
     return { notas: Array.isArray(data) ? data : [], error: error?.message ?? null };

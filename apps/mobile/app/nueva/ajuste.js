@@ -20,8 +20,8 @@ import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario, corregirLotesDeCaja } from '@nucleo/data/inventoryMovements';
-import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, repartirEnLotes, solicitudDeAjuste, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
+import { buscarConExistencia, buscarEnCatalogo, fetchLotesDeProducto, fetchPerecederos, fetchPresentaciones, fetchSucursalEnConteo, insertMovimientoInventario, corregirLotesDeCaja, fetchProveedoresParaEntrega } from '@nucleo/data/inventoryMovements';
+import { BUCKET_EVIDENCIA, cajaQuePide, causaObligatoria, llevaControlDeLote, lotesParaDescargar, MAX_FOTOS_AJUSTE, MOTIVOS_AJUSTE, OPERACIONES_AJUSTE, operacionesDeAjuste, pideProveedor, fotoDeAjuste, problemasDeLinea, puedeTraerOtroLote, repartirEnLotes, solicitudDeAjuste, tieneAreaDeVencidos, ubicacionDeAjuste } from '@nucleo/utils/ajusteInventario';
 import { fetchExigenciasDe } from '@nucleo/data/traslados';
 import { venceNormal } from '@nucleo/utils/cobroDeAplicacion';
 import LoteDeLaCaja, { LOTE_DE_CAJA_VACIO } from '../../componentes/LoteDeLaCaja';
@@ -42,7 +42,7 @@ import { colorSistema } from '../../componentes/Formulario';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
-const TONO = { peligro: MARCA.rojo, aviso: MARCA.ambar, dano: MARCA.rosa, interno: MARCA.violeta, exito: MARCA.verde };
+const TONO = { peligro: MARCA.rojo, aviso: MARCA.ambar, dano: MARCA.rosa, interno: MARCA.violeta, exito: MARCA.verde, get marca() { return MARCA.azul; } };
 const FALTA = {
   cantidad: 'la cantidad', 'sin existencia': 'no alcanza la existencia', lote: 'el lote', vence: 'el vencimiento',
   'lote de la caja': 'el lote y vencimiento de la caja', 'vence de la caja': 'el vencimiento de la caja',
@@ -100,8 +100,25 @@ export default function Ajuste() {
   // Bodega descarta también desde su área de vencidos (portal:
   // `WidgetInventoryMovement` › `desdeVencidos`). Una solicitud, un lugar.
   const [desdeVencidos, setDesdeVencidos] = useState(false);
+  // «Entregar al proveedor» (sólo Bodega; portal: `WidgetInventoryMovement`).
+  const [proveedor, setProveedor] = useState(null);
+  const [proveedores, setProveedores] = useState([]);
+  const [buscaProveedor, setBuscaProveedor] = useState('');
 
   const op = OPERACIONES_AJUSTE.find((o) => o.key === opKey);
+  const conProveedor = pideProveedor(opKey);
+  useEffect(() => {
+    if (!conProveedor || proveedores.length) return undefined;
+    let vivo = true;
+    fetchProveedoresParaEntrega().then(({ proveedores: ps }) => { if (vivo) setProveedores(ps); });
+    return () => { vivo = false; };
+  }, [conProveedor, proveedores.length]);
+  const proveedoresVistos = useMemo(() => {
+    const q = buscaProveedor.trim().toLowerCase();
+    const lista = q ? proveedores.filter((p) => String(p.nombre ?? '').toLowerCase().includes(q)) : [];
+    const sel = proveedor && !lista.some((p) => p.nit === proveedor.nit) ? [proveedor] : [];
+    return [...sel, ...lista].slice(0, 6);
+  }, [proveedores, buscaProveedor, proveedor]);
   const esCarga = op?.movimiento === 'CARGA';
   const motivos = opKey ? MOTIVOS_AJUSTE[opKey] : null;
   const textoFoto = fotoDeAjuste(opKey, motivo, { erpSucursalId });
@@ -121,13 +138,13 @@ export default function Ajuste() {
   // El borrador de la sala: al volver, se sigue donde se dejó.
   useEffect(() => {
     const b = loadDraft(claveBorrador);
-    if (b?.opKey) { setOpKey(b.opKey); setLineas(b.lineas || []); setCausa(b.causa || ''); setMotivo(b.motivo || null); setDesdeVencidos(!!b.desdeVencidos); }
+    if (b?.opKey) { setOpKey(b.opKey); setLineas(b.lineas || []); setCausa(b.causa || ''); setMotivo(b.motivo || null); setDesdeVencidos(!!b.desdeVencidos); setProveedor(b.proveedor?.nit ? b.proveedor : null); }
   }, [claveBorrador]);
   useEffect(() => {
     if (!opKey) return undefined;
-    const t = setTimeout(() => saveDraft(claveBorrador, { opKey, lineas, causa, motivo, desdeVencidos }), 800);
+    const t = setTimeout(() => saveDraft(claveBorrador, { opKey, lineas, causa, motivo, desdeVencidos, proveedor }), 800);
     return () => clearTimeout(t);
-  }, [claveBorrador, opKey, lineas, causa, motivo, desdeVencidos]);
+  }, [claveBorrador, opKey, lineas, causa, motivo, desdeVencidos, proveedor]);
 
   // El freno es por PRODUCTO (2026-10-15): `en_conteo` = la sala entera
   // frenada (conteo abierto sin renglones); `productos` = los que se cuentan.
@@ -219,7 +236,7 @@ export default function Ajuste() {
 
   const lineasEnConteo = lineas.filter((l) => enElConteo.has(l.erp_product_id));
   const puedeEnviar = lineas.length > 0 && !lineasEnConteo.length && (!motivos || !!motivo) && (!causaObligatoria(opKey, motivo) || causa.trim())
-    && (!pideFoto || fotos.length > 0) && erpSucursalId != null && ubicacion != null;
+    && (!pideFoto || fotos.length > 0) && (!conProveedor || !!proveedor?.nit) && erpSucursalId != null && ubicacion != null;
 
   const enviar = async () => {
     setEnviando(true); trabajando(fotos.length ? 'Subiendo las fotos…' : 'Enviando la solicitud…');
@@ -232,7 +249,7 @@ export default function Ajuste() {
       if (corr.error) throw new Error(corr.error);
       const aprobador = supervisorQueResuelve(empleados || []);
       const { error } = await insertMovimientoInventario(solicitudDeAjuste({
-        op, motivo, causa, evidencia, lineas: corr.lineas, usuarioId: user?.id, aprobador, desdeVencidos: deVencidos,
+        op, motivo, causa, evidencia, lineas: corr.lineas, usuarioId: user?.id, aprobador, desdeVencidos: deVencidos, proveedor,
         sala: { branchId, nombre: nombreSala, erpSucursalId, erpUbicacionId: ubicacion },
       }), { lineas: lineas.length, fotos: evidencia.length });
       if (error) throw error;
@@ -258,7 +275,7 @@ export default function Ajuste() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 48 }} contentInsetAdjustmentBehavior="automatic">
           <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 4 }}>{nombreSala} · ¿qué vas a hacer?</Text>
           {enConteo?.en_conteo ? <Aviso tono="freno" texto={`Hay un conteo de inventario abierto en ${enConteo.sala ?? 'la sucursal'}. Mientras se cuenta, no se puede cargar ni descargar producto.`} /> : null}
-          {OPERACIONES_AJUSTE.map((o) => (
+          {operacionesDeAjuste(erpSucursalId).map((o) => (
             <Pressable key={o.key} disabled={!!enConteo?.en_conteo} onPress={() => { Haptics.selectionAsync().catch(() => {}); setOpKey(o.key); }}
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }], opacity: enConteo?.en_conteo ? 0.4 : 1 })}>
               <Vidrio radio={20} interactivo>
@@ -305,7 +322,7 @@ export default function Ajuste() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-          <Pressable onPress={() => { setOpKey(null); setLineas([]); setMotivo(null); setDesdeVencidos(false); clearDraft(claveBorrador); }}>
+          <Pressable onPress={() => { setOpKey(null); setLineas([]); setMotivo(null); setDesdeVencidos(false); setProveedor(null); setBuscaProveedor(''); clearDraft(claveBorrador); }}>
             <Text style={{ color: colorSistema.acento, fontSize: 15, marginHorizontal: 4 }}>‹ Cambiar lo que vas a hacer</Text>
           </Pressable>
 
@@ -431,6 +448,17 @@ export default function Ajuste() {
               </View>
             </Seccion>
           )}
+
+          {/* A quién se entrega */}
+          {conProveedor ? (
+            <Seccion titulo="Proveedor (obligatorio)">
+              <Campo multiline={false} value={buscaProveedor} onChangeText={setBuscaProveedor} placeholder="Escribe el nombre del proveedor" />
+              {proveedoresVistos.length ? (
+                <Opciones opciones={proveedoresVistos.map((p) => ({ id: p.nit, label: p.nombre }))} valor={proveedor?.nit ?? null}
+                  onCambiar={(nit) => setProveedor(proveedoresVistos.find((p) => p.nit === nit) ?? null)} />
+              ) : null}
+            </Seccion>
+          ) : null}
 
           {/* Por qué */}
           {motivos ? <Seccion titulo="Motivo"><Opciones opciones={motivos.map((m) => ({ id: m.value, label: m.label }))} valor={motivo} onCambiar={setMotivo} /></Seccion> : null}

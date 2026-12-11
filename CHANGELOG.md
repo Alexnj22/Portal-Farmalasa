@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.18 — Entregar al proveedor desde Bodega, y la nota de crédito lo reconoce
+
+Bodega le devuelve producto al proveedor y la nota de crédito llega hasta dos meses después.
+- **Ajuste de inventario → «Entregar al proveedor»** (sólo Bodega, también desde el área de vencidos): se elige el proveedor, pasa por la aprobación de siempre y el producto sale del inventario al aprobarse (en el sistema, como descarte). Ya no se ofrece al pedir traslados ni descuadra el conteo.
+- Cada producto queda «esperando nota» (`compra_entrega_proveedor`, lo llena un disparador al aprobarse). Cargar compra → Productos erróneos lo lista; a los 60 días dice «Reclamar la nota».
+- **La nota de crédito lo reconoce**: el cruce lo encuentra por producto, lote y unidades y el producto queda «Ya entregado», sin sacar nada más. Si no cuadra exacto, se elige la entrega en la revisión. La nota entra al libro igual. Una nota con productos entregados se procesa sola aunque no haya erróneos en vencidos.
+- Migraciones `20261211151217_compra_entrega_proveedor` y `20261211151340_compra_entrega_proveedor_en_la_nota`; `cargar-compra-erp` desplegada.
+
+Gemelo: overview — el formulario de ajuste del inicio es el mismo que el de Solicitudes; en la app vive en `nueva/ajuste` (módulo requests)
+Gemelo: requests — en `apps/mobile/app/nueva/ajuste.js`
+Gemelo: cargar_compra — en `apps/mobile/componentes/compras/PestanasDeCarga.js`
+Novedades: no — `gate:novedades --valorar` dio 0 de 4; lo usa sólo Bodega y se le avisa directo.
+
 ## v2.1650.17 — Cargar compra: «Ya salió o no sale» en la nota de crédito
 
 Pedido del usuario: el producto que la nota acredita y que sigue en Bodega como existencia buena ya pudo haber salido antes por otro camino (en la 6821, una unidad del hilo dental salió de Bodega el 26/11 sin traslado). Esa opción ahora dice «Ya salió o no sale: sólo registrar la nota». Registra la nota en el libro y no toca la existencia.

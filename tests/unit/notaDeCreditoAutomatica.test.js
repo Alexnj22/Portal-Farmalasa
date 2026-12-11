@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota, opcionesDeRenglon } from '@nucleo/utils/cargaDeCompra';
+import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota, opcionesDeRenglon, avisoDeSalida } from '@nucleo/utils/cargaDeCompra';
 
 // Las frases de la nota de crédito automática (2026-12-10), las mismas en el
 // portal y en la app. El caso es la 5058 de Cofarsal.
@@ -141,8 +141,8 @@ describe('la nota saca lo que acredita', () => {
     it('con 14 en vencidos y 2 en la nota, la opción saca 2', () => {
         const [op] = opcionesDeRenglon(electrolit);
         expect(op.unidades).toBe(2);
-        expect(op.texto).toBe('Sacar 2 unidades de 14 · lote H25G419');
-        expect(op.detalle).toContain('quedan 12 unidades en vencidos');
+        expect(op.texto).toBe('Sacar 2 de 14 · lote H25G419');
+        expect(op.detalle).toContain('quedan 12 en vencidos');
         const v = revisionDeNota([electrolit], { 2: 'e:77' });
         expect(v.unidadesQueSalen).toBe(2);
     });
@@ -154,6 +154,31 @@ describe('la nota saca lo que acredita', () => {
     it('si cuadra exacto, la opción es la de siempre', () => {
         const [op] = opcionesDeRenglon({ ...electrolit, cant: 14 });
         expect(op.unidades).toBe(14);
-        expect(op.texto).toBe('Es el lote H25G419 · 14 unidades');
+        expect(op.texto).toBe('Sacar 14 unidades · lote H25G419');
+    });
+});
+
+describe('lo que dice cada botón de la nota 5079', () => {
+    const lactulax = (item) => ({ item, como: 'revisar', cant: 2, lote: '044226',
+        candidatos: [{ id: 50, lote: '044226', estado: 'en_vencidos', factor: 1, factura: 'DTE-03-M001P001-000000000023267', unidades: 4 }] });
+    it('dos productos contra las mismas 4: cada uno saca 2 y el segundo ve lo que queda', () => {
+        const sola = revisionDeNota([lactulax(5), lactulax(6)]);
+        expect(sola.filas[0].opciones[0].texto).toBe('Sacar 2 de 4 · lote 044226');
+        const v = revisionDeNota([lactulax(5), lactulax(6)], { 5: 'e:50' });
+        expect(v.filas[1].opciones[0].texto).toBe('Sacar 2 unidades · lote 044226');
+        const ambos = revisionDeNota([lactulax(5), lactulax(6)], { 5: 'e:50', 6: 'e:50' });
+        expect(ambos.unidadesQueSalen).toBe(4);
+    });
+    it('hay menos de lo que dice la nota: lo dice', () => {
+        const [op] = opcionesDeRenglon({ item: 7, como: 'revisar', cant: 3, lote: '6187',
+            candidatos: [{ id: 60, lote: '6187', estado: 'en_vencidos', factor: 1, unidades: 2 }] });
+        expect(op.texto).toBe('Sacar las 2 que hay (la nota dice 3) · lote 6187');
+        expect(op.unidades).toBe(2);
+    });
+    it('el aviso de espera dice qué hacer y sin la descripción cruda', () => {
+        expect(avisoDeSalida('La compra no se pudo comprobar en el estante: pasarlo a vencidos a mano.'))
+            .toBe('Todavía no está en Bodega de vencidos: pásalo a vencidos y la nota le da salida sola.');
+        expect(avisoDeSalida('GENOMMA LAB|NEXT X 10 TABLETAS*\\rLote: 25L097 Cant.: 2. Fecha Exp.: 01/11/2027 ya no tiene la presentación (1).'))
+            .toBe('NEXT X 10 TABLETAS* ya no tiene la presentación (1).');
     });
 });

@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.5 — Nota de crédito: cada botón dice lo que sale
+
+Lo pidió el usuario con las notas 5079 y 5080 de COFARSAL: «Es el lote · 14
+unidades» cuando salían 2 confundía.
+
+- Los botones dicen lo que SALE: «Sacar 2 de 14 · lote H25G419 · quedan 12 en
+  vencidos», «Sacar 2 unidades · lote …», «Sacar las 2 que hay (la nota dice
+  3)», «No sacar nada (faltante)». El lote vacío se lee de la descripción.
+- Dos productos de la nota contra el mismo registro (dos Lactulax de 2 contra
+  las 4 del lote 044226): el segundo ve lo que queda, no las 4 otra vez. La
+  base ya los resuelve en orden: el primero parte, el segundo toma el resto.
+- El aviso de espera dice qué hacer: «Todavía no está en Bodega de vencidos:
+  pásalo a vencidos y la nota le da salida sola.», y el error del sistema ya
+  no trae la descripción cruda de la factura (`avisoDeSalida`).
+- NEXT X 10 TABLETAS no salía: el producto sólo tiene CAJA (10) y la salida
+  por unidades buscaba la presentación de 1. `descartarUnaLinea` (por
+  unidades) ahora usa la presentación más grande que arme justo las unidades
+  (2 de CAJA (10)); el factor lo vuelve a comprobar el sistema.
+  `cargar-compra-erp` desplegada; las demás funciones que comparten
+  `erp-descarte.ts` lo toman en su próximo despliegue.
+
+Mismo cambio en la app: las opciones y avisos salen del núcleo.
+
 ## v2.1653.4 — Nota de crédito: sale lo que acredita la nota, el resto queda en vencidos
 
 La nota 5080 de COFARSAL acreditaba 2 Electrolit y en Bodega de vencidos había

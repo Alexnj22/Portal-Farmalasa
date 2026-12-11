@@ -589,9 +589,24 @@ export function numeroDeNota(numeroControl) {
 export const unidadesTexto = (n) => `${Number(n)} ${Number(n) === 1 ? 'unidad' : 'unidades'}`;
 
 /** Qué le falta a un producto pendiente de una nota, en una frase. */
+/**
+ * El aviso guardado de un producto que espera su salida, para leerlo
+ * (2026-12-11): «la compra no se pudo comprobar en el estante» no decía qué
+ * hacer, y el error del sistema traía la descripción cruda de la factura
+ * («GENOMMA LAB|NEXT…\\rLote: 25L097 Cant.: 2. Fecha Exp.: …»).
+ */
+export function avisoDeSalida(t) {
+    const x = String(t ?? '').trim();
+    if (!x) return '';
+    if (/no se pudo comprobar en el estante/i.test(x))
+        return 'Todavía no está en Bodega de vencidos: pásalo a vencidos y la nota le da salida sola.';
+    return x.replace(/(?:\\r|[\r\n])\s*Lote:.*?Fecha Exp\.?:\s*[\d/]+/gi, '')
+        .replace(/\b[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ &.]*\|/g, '').replace(/\s+/g, ' ').trim();
+}
+
 export function pendienteDeNota(r) {
     if (r?.erroneo_id && r.erroneo_estado === 'sin_verificar') return 'Falta comprobar si salió.';
-    if (r?.erroneo_id && r.erroneo_estado === 'con_nota') return r.erroneo_nota || 'Ligado a la nota: falta darle salida.';
+    if (r?.erroneo_id && r.erroneo_estado === 'con_nota') return avisoDeSalida(r.erroneo_nota) || 'Ligado a la nota: falta darle salida.';
     if (r?.erroneo_id) return 'Ligado a la nota: falta pasarlo a vencidos.';
     return r?.motivo || 'Para revisar.';
 }
@@ -643,25 +658,34 @@ export const unidadesDeLaNota = (r) => Number(r?.unidades)
 /** El lote escrito en la descripción («…Lote: H25G419 Cant.: 14…») cuando el campo vino vacío. */
 const loteDeLaDescripcion = (t) => (/lote:\s*([^\s]+?)\.?(?:\s|$)/i.exec(String(t ?? ''))?.[1] ?? '');
 
-/** Las opciones de un producto que hay que definir: `n:<id>` (ya entregado), `e:<id>`, 'vencidos' o 'faltante'. */
-export function opcionesDeRenglon(r) {
+/**
+ * Las opciones de un producto que hay que definir: `n:<id>` (ya entregado), `e:<id>`, 'vencidos' o 'faltante'.
+ * `ocupado` es `{ [id]: unidades }` que ya eligieron OTROS productos de la misma
+ * nota sobre ese mismo registro (dos renglones de Lactulax contra las 4 del lote).
+ */
+export function opcionesDeRenglon(r, ocupado = {}) {
     if (YA_DEFINIDO.includes(r?.como)) return [];
     const sug = sugeridosDeNota(r);
     const cands = sug.length ? sug : (r?.candidatos ?? []);
     // La nota saca lo que ella acredita (2026-12-11): si lo marcado pasa sus
     // unidades, la base lo parte y el resto se queda esperando su nota.
     const deLaNota = unidadesDeLaNota(r);
-    const op = [...opcionesDeEntrega(r), ...cands.map((c) => {
-        const hay = Number(c.unidades) || 0;
+    // El botón dice lo que SALE, no lo que hay: «Sacar 2 de 14», nunca «14
+    // unidades» cuando salen 2 (2026-12-11, lo confundía).
+    const op = [...opcionesDeEntrega(r), ...cands.flatMap((c) => {
+        const hay = Math.max(0, (Number(c.unidades) || 0) - (Number(ocupado[c.id]) || 0));
+        if (hay <= 0) return [];
         const parte = deLaNota > 0 && hay > deLaNota;
-        return {
-        clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: parte ? deLaNota : hay,
-        texto: parte
-            ? `Sacar ${unidadesTexto(deLaNota)} de ${hay} · lote ${c.lote || loteDeLaDescripcion(c.descripcion) || '—'}`
-            : `Es el lote ${c.lote || loteDeLaDescripcion(c.descripcion) || '—'} · ${unidadesTexto(c.unidades)}`,
+        const sale = parte ? deLaNota : hay;
+        const lote = c.lote || loteDeLaDescripcion(c.descripcion) || '—';
+        return [{
+        clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: sale,
+        texto: parte ? `Sacar ${sale} de ${hay} · lote ${lote}`
+            : deLaNota > hay ? `Sacar las ${hay} que hay (la nota dice ${deLaNota}) · lote ${lote}`
+            : `Sacar ${unidadesTexto(sale)} · lote ${lote}`,
         detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null,
-            parte ? `quedan ${unidadesTexto(hay - deLaNota)} en vencidos` : null].filter(Boolean).join(' · '),
-        };
+            parte ? `quedan ${hay - deLaNota} en vencidos` : null].filter(Boolean).join(' · '),
+        }];
     })];
     if (r?.como === 'vencidos') op.push({
         clave: 'vencidos', accion: 'vencidos', unidades: Number(r.unidades) || 0,
@@ -671,7 +695,7 @@ export function opcionesDeRenglon(r) {
     // Lo que sigue en Bodega como existencia buena no «falta»: la nota se
     // registra y no sale nada.
     op.push({ clave: 'faltante', accion: 'faltante', unidades: 0, detalle: '',
-        texto: r?.como === 'en_bodega' ? 'Ya salió o no sale: sólo registrar la nota' : 'Faltante: no hay nada que sacar' });
+        texto: r?.como === 'en_bodega' ? 'Ya salió o no sale: sólo registrar la nota' : 'No sacar nada (faltante)' });
     return op;
 }
 
@@ -720,8 +744,19 @@ export function cuadraLaNota(nota, suma) {
  * 'salio', 'faltante' o 'espera' (ligado, falta su salida).
  */
 export function revisionDeNota(renglones, decisiones = {}) {
-    const filas = (renglones ?? []).map((r) => {
-        const opciones = opcionesDeRenglon(r);
+    // Lo que cada producto ya eligió de un mismo registro de vencidos, para que
+    // el otro producto vea lo que QUEDA y no lo mismo dos veces.
+    const toma = (renglones ?? []).map((r) => {
+        const id = /^e:(\d+)$/.exec(String(decisiones[r.item] ?? ''))?.[1];
+        if (!id) return null;
+        const c = (r.candidatos ?? []).find((x) => String(x.id) === id);
+        const nota = unidadesDeLaNota(r);
+        return { id, u: Math.min(Number(c?.unidades) || 0, nota > 0 ? nota : Infinity) };
+    });
+    const filas = (renglones ?? []).map((r, i) => {
+        const ocupado = {};
+        toma.forEach((t, j) => { if (t && j !== i) ocupado[t.id] = (ocupado[t.id] ?? 0) + t.u; });
+        const opciones = opcionesDeRenglon(r, ocupado);
         const elegida = opciones.find((o) => o.clave === decisiones[r.item]) ?? null;
         const cand = (r.candidatos ?? []).find((x) => Number(x.id) === Number(r.erroneo_id));
         const unidades = cand ? Number(cand.unidades) || 0 : unidadesDeLaNota(r);

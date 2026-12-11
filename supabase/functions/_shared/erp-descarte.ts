@@ -192,9 +192,20 @@ export async function descartarUnaLinea(opc: {
   // Sin tipo (un producto erróneo, que se descarga por unidades): cualquier
   // presentación de ese factor; el factor se vuelve a comprobar abajo.
   const buscada = norm(`${l.presentacion_tipo} (${l.factor})`);
-  const elegida = l.presentacion_tipo
+  let elegida: { id: string; etiqueta: string } | undefined = l.presentacion_tipo
     ? presentaciones.find((p) => p.etiqueta === buscada)
     : presentaciones.find((p) => p.etiqueta.endsWith(`(${l.factor})`));
+  // Por unidades y sin presentación de ese factor (2026-12-11): NEXT X 10
+  // TABLETAS sólo tiene CAJA (10), y la nota 5079 no le podía dar salida a 20
+  // unidades. Se descarga en la presentación más grande que las arme justo
+  // (2 de CAJA (10)); el factor se vuelve a comprobar abajo con el sistema.
+  let factorUso = Number(l.factor);
+  let cantidadUso = Number(l.cantidad);
+  if (!elegida && !l.presentacion_tipo) {
+    const enU = Number(l.cantidad) * Number(l.factor);
+    const otra = presentacionesMenores(presentaciones, Infinity, enU)[0];
+    if (otra) { elegida = otra; factorUso = otra.f; cantidadUso = enU / otra.f; }
+  }
   if (!elegida) {
     return { ok: false, codigo: "PRESENTACION_NO_EXISTE",
              error: `${nombre} ya no tiene la presentación ${l.presentacion_tipo} (${l.factor}).` };
@@ -211,7 +222,7 @@ export async function descartarUnaLinea(opc: {
   } catch {
     return { ok: false, codigo: "PRESENTACION_ILEGIBLE", error: `No se pudo leer la presentación de ${nombre}.` };
   }
-  if (Number(unidad) !== Number(l.factor)) {
+  if (Number(unidad) !== factorUso) {
     return { ok: false, codigo: "FACTOR_CAMBIO",
              error: `${nombre}: la presentación ${l.presentacion_tipo} ya no trae ${l.factor}.` };
   }
@@ -219,7 +230,7 @@ export async function descartarUnaLinea(opc: {
   // Existencia, en unidades base. En un producto con lote, la casilla de
   // existencia trae la del lote que la pantalla preselecciona y no la del
   // producto (ver `disponibleEnBodega`): se suma de los lotes.
-  const enUnidades = Number(l.cantidad) * Number(unidad);
+  const enUnidades = cantidadUso * Number(unidad);
   const existencia = regulado ? lotes.reduce((n, x) => n + x.stock, 0) : stock;
   if (existencia !== null && enUnidades > existencia + 1e-9) {
     return { ok: false, codigo: "SIN_EXISTENCIA",
@@ -231,7 +242,7 @@ export async function descartarUnaLinea(opc: {
   // presentación de una unidad — que sale de los mismos lotes. Cada lote es un
   // renglón del mismo descargo: se sabe exactamente qué salió de cuál.
   let presId = elegida.id;
-  let cantidad = Number(l.cantidad);
+  let cantidad = cantidadUso;
   let renglones: RenglonDeDescargo[] = [{ idLote: "0", numero: "", vence: "", cantidad }];
   const avisos: string[] = [];
   if (regulado) {

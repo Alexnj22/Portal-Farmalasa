@@ -277,7 +277,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const cubre = conCubre ? cubreDe(cubreTope, totales.total) : 0;
     const pagaPersona = conCubre ? Math.max(0, Math.round((totales.total - cubre) * 100) / 100) : 0;
     const conBeneficiario = conCopago || conCubre;
-    const nombreConvenio = String(venta.cliente?.name ?? '').split(/\s+/)[0] || 'Convenio';
+    // El nombre del convenio sale de `clientes_convenio` («Diócesis de Chalatenango»), nunca de la ficha.
+    const nombreConvenio = String(info?.convenio_nombre ?? '').trim() || 'El convenio';
     const aPagar = Math.max(0, Math.round((totales.total - descPuntos - copago) * 100) / 100);
     // Crédito fiscal o cliente que retiene: sumas, IVA y retención antes de
     // enviar (usuario, 2026-11-19: «no me sale»). Sólo se MUESTRA.
@@ -1027,7 +1028,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         </>
                                     )}
                                     <div className="flex items-end justify-between pt-1">
-                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : conCopago ? 'Paga Mapfre, a crédito' : conCubre ? 'Total de la factura' : 'A pagar'}</dt>
+                                        <dt className="text-caption font-bold text-content-2">{saldoUsado > 0 ? 'Le falta pagar' : conCopago ? `Paga ${nombreConvenio}, a crédito` : conCubre ? 'Total de la factura' : 'A pagar'}</dt>
                                         <dd className={`text-display font-black tabular-nums leading-none ${cotizando ? 'text-content-3' : 'text-content'}`}>
                                             {formatMoney(Math.max(0, (desgloseVenta ? desgloseVenta.total : aPagar) - saldoUsado))}
                                         </dd>

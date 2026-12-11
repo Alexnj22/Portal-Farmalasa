@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.1 — Convenios: el rótulo dice el nombre del convenio
+
+Lo vio Integración en pruebas: el rótulo de la Diócesis tomaba la primera
+palabra de la ficha del cliente («LUIS cubre hasta…»; en producción habría
+salido «DIOCESIS»). Ahora `preventa_cliente` devuelve `convenio_nombre`
+(`clientes_convenio.nombre`, «Diócesis de Chalatenango») y la pantalla lo
+usa en los dos renglones, la nota de la venta y el «Paga Mapfre, a crédito».
+
+Gemelo: preventa — la app no arma preventas de convenio.
+Novedades: no — ajuste de rótulo de algo que aún no arranca.
+
 ## v2.1653.0 — Convenio con tope: la Diócesis cubre hasta $30 por factura
 
 Decisión del usuario (2026-12-11, vía Integración): en la Diócesis de

@@ -34,6 +34,19 @@ describe('preventa — la venta', () => {
         expect(v.renglones[0]).toMatchObject({ producto_id: 5021, cantidad: 1, precio: 31.8, subtotal: 31.8 });
         expect(v.nota).toBe('RESERVA R-000013');
     });
+    it('el copago de un convenio viaja como el descuento, sin puntos', () => {
+        const v = armarVenta({ ...base, pago: 'credito', copago: { pct: 20, monto: 6.36 }, asegurado: { id: 9, name: 'ANA' } });
+        expect(v.puntos).toBe(0);
+        expect(v.descuento_puntos).toBe(6.36);
+        expect(v.total).toBe(25.44);
+        expect(v.copago).toEqual({ pct: 20, monto: 6.36 });
+        expect(v.asegurado).toEqual({ id: 9, name: 'ANA' });
+    });
+    it('sin copago ni puntos no hay descuento', () => {
+        const v = armarVenta(base);
+        expect(v.descuento_puntos).toBe(0);
+        expect(v.copago).toBeUndefined();
+    });
     it('con cliente genérico, la nota lleva el nombre en ASCII', () => {
         const v = armarVenta({ ...base, cliente: { erp_id: null, name: 'EDWIN ALEXANDER NUÑEZ JOYA' } });
         expect(v.nota).toBe('RESERVA R-000013 - EDWIN NUNEZ');

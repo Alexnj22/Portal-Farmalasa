@@ -108,7 +108,11 @@ export function armarVenta(datos) {
     // Descuento por puntos (vista Preventa, 2026-11-16): $0.01 por punto, como
     // lo aplica la caja. La base ya comprobó saldo y mínimo a pagar.
     const puntos = Math.max(0, Math.trunc(Number(datos?.puntos) || 0));
-    const descuentoPuntos = puntos > 0 ? centavos(datos?.descuento_puntos ?? puntos * 0.01) : 0;
+    // Copago de un convenio (Mapfre, 2026-12-11): lo que paga el asegurado.
+    // Lo calculó la base; mientras la caja sea la del origen viaja como el
+    // mismo renglón de descuento, sin tocar los puntos de nadie.
+    const copago = datos?.copago ? centavos(datos.copago.monto) : 0;
+    const descuentoPuntos = puntos > 0 ? centavos(datos?.descuento_puntos ?? puntos * 0.01) : copago;
     const total = centavos(renglones.reduce((t, r) => t + r.subtotal, 0) - descuentoPuntos);
     const faltaPagar = datos?.falta_pagar == null ? total : centavos(datos.falta_pagar);
     const pagado = centavos(datos?.pagado);
@@ -121,6 +125,10 @@ export function armarVenta(datos) {
         // si no, contado.
         pago: PAGOS_DE_CAJA[datos?.pago] != null ? datos.pago : 'contado',
         puntos, descuento_puntos: descuentoPuntos,
+        ...(copago > 0 ? {
+            copago: { pct: Number(datos.copago.pct), monto: copago },
+            asegurado: datos?.asegurado ? { id: Number(datos.asegurado.id), name: String(datos.asegurado.name ?? '') } : null,
+        } : {}),
         cliente, vendedor, renglones, total, falta_pagar: faltaPagar, pagado,
         nota: notaDeLaVenta({
             codigo: datos?.codigo, cliente, nombre: datos?.cliente?.name, pagado, faltaPagar, documento: datos?.documento,

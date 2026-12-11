@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.3 — Preventa: copago del asegurado de Mapfre
+
+Decisión del usuario (2026-12-11; memo REF-028-10-2025): el asegurado paga el
+20 % de la venta al 4.º precio y Mapfre el resto, a crédito. Mientras la caja
+sea la del origen, ese 20 % viaja como el renglón de descuento por puntos,
+sin tocar los puntos de nadie (la ficha de Mapfre no acumula ni canjea).
+
+- `clientes_convenio.copago_pct` (Mapfre = 20); `preventa_cliente` lo devuelve.
+- `preventa_directa_preparar(…, p_asegurado)`: con el asegurado (una ficha
+  del listado de clientes) calcula el copago en el servidor, exige crédito y
+  sin puntos, y devuelve `copago` y `asegurado`. Sin asegurado, la venta sale
+  como hasta hoy: ninguna pantalla vieja se rompe.
+- `armarVenta` lleva el copago como el descuento aunque no haya puntos, y
+  guarda `copago` y `asegurado` en la venta (para el ingreso automático).
+- `preventa-caja` pasa `asegurado_id`.
+
+Gemelo: preventa — sin pantalla en este commit; la pantalla (3.0) la hace Diseño en sus dos lados.
+Novedades: no — sin pantalla todavía; la novedad va con la pantalla de Diseño.
+
 ## v2.1651.2 — Convenios: siempre a crédito
 
 Decisión del usuario (2026-12-11): a Mapfre, la Diócesis de Chalatenango y

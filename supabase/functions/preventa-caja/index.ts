@@ -254,6 +254,8 @@ async function directa(
     p_pago: String(body.pago ?? "contado"),
     p_puntos: Math.max(0, Math.trunc(Number(body.puntos) || 0)),
     p_total_esperado: Number.isFinite(Number(body.total_esperado)) && body.total_esperado != null ? Number(body.total_esperado) : null,
+    // El asegurado de un convenio con copago (Mapfre): con él, la base calcula el copago.
+    p_asegurado: Number(body.asegurado_id) > 0 ? Number(body.asegurado_id) : null,
   });
   if (ePrep) {
     const m = String(ePrep.message ?? "");

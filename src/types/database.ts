@@ -6893,6 +6893,7 @@ export type Database = {
       }
       clientes_convenio: {
         Row: {
+          copago_pct: number | null
           created_at: string
           customer_id: number
           lista: string | null
@@ -6901,6 +6902,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          copago_pct?: number | null
           created_at?: string
           customer_id: number
           lista?: string | null
@@ -6908,6 +6910,7 @@ export type Database = {
           nombre: string
         }
         Update: {
+          copago_pct?: number | null
           created_at?: string
           customer_id?: number
           lista?: string | null
@@ -42954,6 +42957,7 @@ export type Database = {
       }
       preventa_directa_preparar: {
         Args: {
+          p_asegurado?: number
           p_branch: number
           p_customer: number
           p_documento: string

@@ -8916,6 +8916,7 @@ export type Database = {
           nota_credito_document_id: number | null
           nota_papel_id: number | null
           numero_lote: string | null
+          parte: number
           product_id: number
           renglon: number
           salida: Json | null
@@ -8948,6 +8949,7 @@ export type Database = {
           nota_credito_document_id?: number | null
           nota_papel_id?: number | null
           numero_lote?: string | null
+          parte?: number
           product_id: number
           renglon: number
           salida?: Json | null
@@ -8979,6 +8981,7 @@ export type Database = {
           nota_credito_document_id?: number | null
           nota_papel_id?: number | null
           numero_lote?: string | null
+          parte?: number
           product_id?: number
           renglon?: number
           salida?: Json | null

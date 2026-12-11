@@ -1474,7 +1474,9 @@ async function apartarErroneos(admin: any, cookie: string, errs: Erroneo[], x: {
     motivo: e.motivo ?? null,
     marcado_por: x.quien, estado: "por_mover",
     nota: x.mover ? null : "La compra no se pudo comprobar en el estante: pasarlo a vencidos a mano.",
-  })), { onConflict: "compra_carga_id,renglon" });
+  // `parte` 0 es lo marcado en la carga; las demás partes las separó una nota
+  // de crédito que acreditaba menos unidades, y la carga no las toca.
+  })), { onConflict: "compra_carga_id,renglon,parte" });
   if (eI) throw eI;
   if (!x.mover) return { movidos: 0, error: "La compra no se comprobó: los erróneos quedan por mover." };
 

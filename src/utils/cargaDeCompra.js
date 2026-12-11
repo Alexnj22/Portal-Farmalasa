@@ -636,16 +636,33 @@ const opcionesDeEntrega = (r) => (r?.entregas ?? []).map((en) => ({
     detalle: en.lote ? `Lote ${en.lote}` : '',
 }));
 
+/** Las unidades que acredita un producto de la nota: las suyas, o su cantidad por el factor con que se cruzó. */
+export const unidadesDeLaNota = (r) => Number(r?.unidades)
+    || (Number(r?.cant) * (Number(r?.candidatos?.[0]?.factor) || 1)) || 0;
+
+/** El lote escrito en la descripción («…Lote: H25G419 Cant.: 14…») cuando el campo vino vacío. */
+const loteDeLaDescripcion = (t) => (/lote:\s*([^\s]+?)\.?(?:\s|$)/i.exec(String(t ?? ''))?.[1] ?? '');
+
 /** Las opciones de un producto que hay que definir: `n:<id>` (ya entregado), `e:<id>`, 'vencidos' o 'faltante'. */
 export function opcionesDeRenglon(r) {
     if (YA_DEFINIDO.includes(r?.como)) return [];
     const sug = sugeridosDeNota(r);
     const cands = sug.length ? sug : (r?.candidatos ?? []);
-    const op = [...opcionesDeEntrega(r), ...cands.map((c) => ({
-        clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: Number(c.unidades) || 0,
-        texto: `Es el lote ${c.lote || '—'} · ${unidadesTexto(c.unidades)}`,
-        detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null].filter(Boolean).join(' · '),
-    }))];
+    // La nota saca lo que ella acredita (2026-12-11): si lo marcado pasa sus
+    // unidades, la base lo parte y el resto se queda esperando su nota.
+    const deLaNota = unidadesDeLaNota(r);
+    const op = [...opcionesDeEntrega(r), ...cands.map((c) => {
+        const hay = Number(c.unidades) || 0;
+        const parte = deLaNota > 0 && hay > deLaNota;
+        return {
+        clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: parte ? deLaNota : hay,
+        texto: parte
+            ? `Sacar ${unidadesTexto(deLaNota)} de ${hay} · lote ${c.lote || loteDeLaDescripcion(c.descripcion) || '—'}`
+            : `Es el lote ${c.lote || loteDeLaDescripcion(c.descripcion) || '—'} · ${unidadesTexto(c.unidades)}`,
+        detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null,
+            parte ? `quedan ${unidadesTexto(hay - deLaNota)} en vencidos` : null].filter(Boolean).join(' · '),
+        };
+    })];
     if (r?.como === 'vencidos') op.push({
         clave: 'vencidos', accion: 'vencidos', unidades: Number(r.unidades) || 0,
         texto: `Desde vencidos · ${unidadesTexto(r.unidades)}`,
@@ -665,6 +682,10 @@ function cruceDeRenglon(r) {
         return en ? `Se entregó el ${diaYMes(en.entregado_at)} · ${unidadesTexto(en.unidades)}` : 'Ya se le entregó al proveedor';
     }
     const c = (r?.candidatos ?? []).find((x) => Number(x.id) === Number(r?.erroneo_id));
+    // Partido: salen las de la nota y el resto se quedó en vencidos.
+    const de = r?.partido_de != null && (r?.candidatos ?? []).find((x) => Number(x.id) === Number(r.partido_de));
+    if (de) return [de.factura ? `Factura ${numeroDeNota(de.factura)}` : null, `lote ${de.lote || loteDeLaDescripcion(de.descripcion) || '—'}`,
+        `${unidadesTexto(unidadesDeLaNota(r))} de ${Number(de.unidades) || 0}`, r.quedan != null ? `quedan ${unidadesTexto(r.quedan)} en vencidos` : null].filter(Boolean).join(' · ');
     if (c) return [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, `lote ${c.lote || '—'}`, unidadesTexto(c.unidades)].filter(Boolean).join(' · ');
     if (r?.desde_vencidos) return `Desde vencidos · lote ${r.lote || '—'} · ${unidadesTexto(r.unidades)}`;
     return '';
@@ -703,8 +724,7 @@ export function revisionDeNota(renglones, decisiones = {}) {
         const opciones = opcionesDeRenglon(r);
         const elegida = opciones.find((o) => o.clave === decisiones[r.item]) ?? null;
         const cand = (r.candidatos ?? []).find((x) => Number(x.id) === Number(r.erroneo_id));
-        const unidades = cand ? Number(cand.unidades) || 0
-            : Number(r.unidades) || (Number(r.cant) * (Number(r.candidatos?.[0]?.factor) || 1)) || 0;
+        const unidades = cand ? Number(cand.unidades) || 0 : unidadesDeLaNota(r);
         let estado;
         if (r.como === 'faltante') estado = 'faltante';
         else if (r.como === 'entregado') estado = 'entregado';

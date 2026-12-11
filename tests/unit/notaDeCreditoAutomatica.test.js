@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota } from '@nucleo/utils/cargaDeCompra';
+import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota, opcionesDeRenglon } from '@nucleo/utils/cargaDeCompra';
 
 // Las frases de la nota de crédito automática (2026-12-10), las mismas en el
 // portal y en la app. El caso es la 5058 de Cofarsal.
@@ -129,5 +129,31 @@ describe('la percepción en el total de la nota', () => {
     it('bajo $100 no hay percepción', () => {
         const v = revisionDeNota([fila(50)]);
         expect(v.cuadra({ monto_total: 57, total_iva: 6.5 })).toBe(false);
+    });
+});
+
+describe('la nota saca lo que acredita', () => {
+    const electrolit = {
+        item: 2, como: 'revisar', cant: 2, lote: 'H25G419',
+        candidatos: [{ id: 77, lote: '', estado: 'en_vencidos', factor: 1, factura: 'DTE-03-M001P001-000000000023309', unidades: 14,
+            descripcion: 'PISA|ELECTROLIT PEDIATRICO SABOR UVA 500 ML*\\rLote: H25G419 Cant.: 14. Fecha Exp.: 01/08/2027' }],
+    };
+    it('con 14 en vencidos y 2 en la nota, la opción saca 2', () => {
+        const [op] = opcionesDeRenglon(electrolit);
+        expect(op.unidades).toBe(2);
+        expect(op.texto).toBe('Sacar 2 unidades de 14 · lote H25G419');
+        expect(op.detalle).toContain('quedan 12 unidades en vencidos');
+        const v = revisionDeNota([electrolit], { 2: 'e:77' });
+        expect(v.unidadesQueSalen).toBe(2);
+    });
+    it('ya partido, dice cuántas salen y cuántas quedan', () => {
+        const v = revisionDeNota([{ ...electrolit, como: 'manual', erroneo_id: 99, partido_de: 77, quedan: 12 }]);
+        expect(v.filas[0].unidades).toBe(2);
+        expect(v.filas[0].cruce).toBe('Factura 23309 · lote H25G419 · 2 unidades de 14 · quedan 12 unidades en vencidos');
+    });
+    it('si cuadra exacto, la opción es la de siempre', () => {
+        const [op] = opcionesDeRenglon({ ...electrolit, cant: 14 });
+        expect(op.unidades).toBe(14);
+        expect(op.texto).toBe('Es el lote H25G419 · 14 unidades');
     });
 });

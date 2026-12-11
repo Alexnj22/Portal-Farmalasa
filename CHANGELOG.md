@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.4 — Nota de crédito: sale lo que acredita la nota, el resto queda en vencidos
+
+La nota 5080 de COFARSAL acreditaba 2 Electrolit y en Bodega de vencidos había
+14 de la misma compra. La única opción era «Es el lote · 14 unidades», que
+sacaba las 14 (12 sin crédito), o «Faltante», que no sacaba nada.
+
+Ahora, si lo marcado pasa las unidades de la nota, la opción dice «Sacar 2
+unidades de 14 · lote H25G419 — quedan 12 unidades en vencidos». Al procesar,
+`compra_nota_resolver_como` parte el registro: una parte nueva con las
+unidades de la nota se liga y sale; el original se queda con el resto en
+vencidos, esperando su nota. `compra_renglon_erroneo.parte` (0 = lo marcado en
+la carga) distingue las partes; la clave única pasó a
+`(compra_carga_id, renglon, parte)` y la carga hace su upsert sobre ella
+(`cargar-compra-erp` desplegada). Si cuadra exacto, todo sigue igual.
+
+Probado contra producción con una transacción que se deshace: el 77 queda con
+12 en vencidos y la parte nueva con 2 ligada a la nota.
+
+Mismo cambio en la app: las opciones salen del núcleo (`cargaDeCompra.js`).
+
 ## v2.1653.3 — Notas de crédito: la percepción del 1% ya no da «no cuadra»
 
 La nota 5080 de COFARSAL ($1,660.82) decía «no cuadra» por $14.60: era la

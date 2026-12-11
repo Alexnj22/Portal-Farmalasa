@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1651.3 — Caja: el pago de Mapfre trae la gestión y la factura propuesta
+
+Pedido de Integración (2026-12-11), preparado en `sesion/mapfre-gestion` y
+SIN publicar hasta la respuesta del usuario. Con el cobro desde el portal
+apagado, la caja del origen finaliza la venta y el portal recién ve la factura
+al sincronizarla: el ingreso del copago sigue en el pago de Mapfre de Caja,
+pero ahora:
+
+- Si hay una sola factura de Mapfre por cobrar, ya viene elegida.
+- Cada factura muestra la gestión de Mapfre, que sale de la nota de la
+  preventa que hizo la venta («Mapfre <gestión> · <asegurado>»), y se puede
+  buscar por ella.
+- `operar-caja`: el ingreso sale como «Venta a asegurado Mapfre <gestión>»;
+  sin preventa, como antes.
+- Base: `mapfre_facturas` devuelve `gestion` y `nota` (migración por aplicar).
+
+Gemelo: caja_vales — en apps/mobile/app/mapfre-asegurado.js
+Novedades: no — `--valorar` da 0 de 4: no hace falta preguntar.
+
 ## v2.1651.2 — Convenios: siempre a crédito
 
 Decisión del usuario (2026-12-11): a Mapfre, la Diócesis de Chalatenango y

@@ -58,6 +58,11 @@ export default function DialogoMapfre({ abierto, ocupado, sala, onClose, onCobra
         return () => { vivo = false; };
     }, [sala, buscar, vuelta]);
 
+    // Si hay una sola por cobrar, ya viene elegida (2026-12-11): la caja sólo
+    // confirma al asegurado y la forma de pago.
+    useEffect(() => {
+        if (elegidaId == null && !buscar && facturas?.length === 1) setElegidaId(facturas[0].id);
+    }, [facturas, elegidaId, buscar]);
     const elegida = useMemo(() => (facturas || []).find((f) => f.id === elegidaId) || null, [facturas, elegidaId]);
     const monto = elegida ? Number(elegida.asegurado) : null;
     const estadoPago = estadoDeFormaDePago(pago, monto);
@@ -98,7 +103,7 @@ export default function DialogoMapfre({ abierto, ocupado, sala, onClose, onCobra
             <LiquidModal.Body>
                 <div className="space-y-4">
                     <div data-campo="factura" className="flex items-center gap-2">
-                        <SearchInput value={texto} onChange={setTexto} placeholder="Factura o producto" className="flex-1" />
+                        <SearchInput value={texto} onChange={setTexto} placeholder="Factura, gestión o producto" className="flex-1" />
                         <Button variant="ghost" size="sm" icon={RefreshCw} iconOnly title="Actualizar la lista"
                             onClick={() => setVuelta((v) => v + 1)} />
                     </div>
@@ -126,7 +131,10 @@ export default function DialogoMapfre({ abierto, ocupado, sala, onClose, onCobra
                                             className={`w-full text-left rounded-xl p-3 min-h-[var(--tap-min)] active:scale-[0.97]
                                                 ${activa ? 'ring-2 ring-accent' : 'ring-1 ring-border-card'}`}>
                                             <div className="flex items-baseline justify-between gap-2">
-                                                <span className="text-body-sm font-bold text-content">Factura {factura(f.correlativo)}</span>
+                                                <span className="text-body-sm font-bold text-content">
+                                                    Factura {factura(f.correlativo)}
+                                                    {f.gestion && <span className="font-normal text-content-2"> · Gestión {f.gestion}</span>}
+                                                </span>
                                                 <span className="text-caption text-content-3 whitespace-nowrap">
                                                     {fechaCorta(f.fecha)} · {hora12(f.hora)}
                                                 </span>

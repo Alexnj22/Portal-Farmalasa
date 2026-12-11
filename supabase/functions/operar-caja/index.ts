@@ -2400,8 +2400,25 @@ Deno.serve(async (req) => {
         if (!asegurado) return json({ ok: false, error: "Ese asegurado no está en el listado de clientes." }, 400);
         monto = Number(c.monto);
         const factura = String(c.correlativo ?? "").replace(/^0+/, "").split("_")[0];
-        concepto = `Pago asegurado Mapfre · Fac ${factura} · ${asegurado.name}`.slice(0, 50);
-        body.detalle = `Pago asegurado Mapfre · Fac ${factura} · ${asegurado.name}`;
+        /* La gestión de Mapfre (2026-12-11): viaja en la nota de la preventa
+         * que hizo la venta («Mapfre <gestión> · <asegurado>»). Sin preventa,
+         * o si no se puede leer, el ingreso sale como antes. */
+        let gestion: string | null = null;
+        const { data: fac, error: errFac } = await supabase.from("sales_invoices")
+          .select("erp_invoice_id").eq("id", mapfreFactura).maybeSingle();
+        if (errFac) console.error(`[operar-caja] mapfre: factura ${mapfreFactura}: ${errFac.message}`);
+        if (fac?.erp_invoice_id != null) {
+          const { data: pvs, error: errPv } = await supabase.from("preventas")
+            .select("venta").eq("branch_id", sala).eq("externo_id", String(fac.erp_invoice_id))
+            .order("id", { ascending: false }).limit(1);
+          if (errPv) console.error(`[operar-caja] mapfre: preventa de ${mapfreFactura}: ${errPv.message}`);
+          const nota = String((pvs?.[0]?.venta as { nota?: unknown } | undefined)?.nota ?? "");
+          gestion = nota.match(/mapfre\s+([^\s·]+)/i)?.[1] ?? null;
+        }
+        concepto = (gestion ? `Venta a asegurado Mapfre ${gestion}` : `Pago asegurado Mapfre · Fac ${factura} · ${asegurado.name}`).slice(0, 50);
+        body.detalle = gestion
+          ? `Venta a asegurado Mapfre ${gestion} · Fac ${factura} · ${asegurado.name}`
+          : `Pago asegurado Mapfre · Fac ${factura} · ${asegurado.name}`;
       }
 
       /* ── EL ANTICIPO DE UN PRODUCTO APARTADO O ENCARGADO (2026-10-20) ─────

@@ -81,6 +81,10 @@ export default function MapfreAsegurado() {
       .catch((e) => { if (vivo) { setFacturas([]); setError(mensajeAmigable(e)); } });
     return () => { vivo = false; };
   }, [sala, buscarFactura, vuelta]);
+  // Si hay una sola por cobrar, ya viene elegida (2026-12-11), como en el portal.
+  useEffect(() => {
+    if (elegidaId == null && !buscarFactura && facturas?.length === 1) setElegidaId(facturas[0].id);
+  }, [facturas, elegidaId, buscarFactura]);
   const elegida = useMemo(() => (facturas || []).find((f) => f.id === elegidaId) || null, [facturas, elegidaId]);
   const porCobrar = (facturas || []).length;
 
@@ -146,7 +150,7 @@ export default function MapfreAsegurado() {
           <Seccion titulo="La factura de Mapfre" pie="Lo que paga el asegurado sale del descuento de la factura.">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ flex: 1 }}>
-                <Campo multiline={false} value={textoFactura} onChangeText={setTextoFactura} placeholder="Factura o producto" autoCapitalize="characters" />
+                <Campo multiline={false} value={textoFactura} onChangeText={setTextoFactura} placeholder="Factura, gestión o producto" autoCapitalize="characters" />
               </View>
               <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setVuelta((v) => v + 1); }} accessibilityRole="button"
                 accessibilityLabel="Actualizar la lista" hitSlop={6}
@@ -164,7 +168,7 @@ export default function MapfreAsegurado() {
               </Text>
             ) : facturas.map((f) => (
               <Fila key={f.id} activa={elegida?.id === f.id} onPress={() => { setElegidaId(f.id); setPago(FORMA_DE_PAGO_INICIAL); }}
-                titulo={`Factura ${factura(f.correlativo)} · paga ${formatMoney(Number(f.asegurado))}`}
+                titulo={`Factura ${factura(f.correlativo)}${f.gestion ? ` · Gestión ${f.gestion}` : ''} · paga ${formatMoney(Number(f.asegurado))}`}
                 detalle={[`${fechaNumerica(f.fecha, { anio: false })} · ${hora12(f.hora)}`, `Mapfre ${formatMoney(Number(f.total_mapfre))}`,
                   ...(f.productos || []).slice(0, 2).map((p) => `${Number(p.cantidad)}× ${p.descripcion}`)].join('\n')} />
             ))}

@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1650.21 — feat(puntos): los puntos sólo pagan las categorías que canjean
+
+Cláusula 6 del programa de puntos, decisión del usuario: Conveniencia (bebidas)
+y Recargas de Saldo no se pagan con puntos. `product_categories.canjea_puntos`
+(todas sí, esas dos no); `preventa_cotizar` marca cada producto
+(`canjea_puntos`) y `preventa_directa_preparar` rechaza un canje mayor que el
+subtotal de lo que canjea: «Los puntos sólo pagan los productos que canjean:
+hasta $X (N puntos) en esta venta.» Probado en el entorno de pruebas (con
+$24.75 que canjea y $5.50 que no: 2,475 puntos pasan, 2,476 no). Migración
+20261211170408.
+
+Ojo: hoy sólo 10 de 4,418 productos activos tienen categoría, y ninguno es de
+Conveniencia ni de Recargas: hasta que se categoricen, no cambia ninguna venta.
+
+Novedades: no — no cambia ninguna venta hasta que se categoricen los productos; la pantalla de la 3.0 lo enseñará.
+
 ## v2.1650.20 — perf(clientes): las reglas de la ficha se inlinean
 
 Clientes cargaba lento: las cifras de arriba tardaban 1.8–2 s y la lista 2.35 s

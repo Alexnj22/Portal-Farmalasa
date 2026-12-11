@@ -25397,17 +25397,20 @@ export type Database = {
       }
       product_categories: {
         Row: {
+          canjea_puntos: boolean
           created_at: string
           id: number
           nombre: string
         }
         ComputedFields: never
         Insert: {
+          canjea_puntos?: boolean
           created_at?: string
           id?: number
           nombre: string
         }
         Update: {
+          canjea_puntos?: boolean
           created_at?: string
           id?: number
           nombre?: string

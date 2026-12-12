@@ -31,6 +31,7 @@
 // Cada bolsa por contar trae la calculadora de billetes (`CalculadoraDeBilletes`,
 // 2026-12-12): flota sobre la lista, cuenta por denominación y pasa el total al
 // campo. Lo escrito y lo contado se guardan acá por bolsa hasta que se anota.
+// El botón flotante de «Contar» abre la misma calculadora SUELTA, sin bolsa.
 //
 // La sala ve sólo su etapa: con alcance de sala esta pantalla manda a
 // `bolsas-sala`. El monto que se cuenta se compara contra el SALDO
@@ -74,6 +75,7 @@ import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
+import { useBotonFlotante } from '../componentes/chat/acompanante';
 import CalculadoraDeBilletes from '../componentes/caja/CalculadoraDeBilletes';
 import IconoFijo from '../componentes/IconoFijo';
 import { iconoDe } from '../tema/iconos';
@@ -84,6 +86,8 @@ import { MAYUSCULAS } from '../tema/mayusculas';
 // Las contadas de 30 días son cientos (362 medidas el 2026-10-09): se pintan
 // de a 40 para que la lista no se trabe en un teléfono chico.
 const POR_PAGINA = 40;
+// La cuenta de la calculadora suelta, la que no es de ninguna bolsa.
+const LIBRE = 'libre';
 const dia = (f) => fechaTexto(f, { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Agrupa por sala, en el orden de la red, y dentro por fecha. */
@@ -403,6 +407,10 @@ export default function Bolsas() {
   const bolsaEnCalculadora = etapa === 'contar' && puedeContar && enCalculadora != null
     ? lista.find((b) => b.id === enCalculadora && contadoDeBolsa(b) == null) : null;
 
+  const calculadoraLibre = etapa === 'contar' && puedeContar && enCalculadora === LIBRE;
+  useBotonFlotante(etapa === 'contar' && puedeContar
+    ? { icono: 'Banknote', etiqueta: 'Abrir la calculadora de billetes', onPress: () => { Keyboard.dismiss(); setEnCalculadora(LIBRE); } } : null);
+
   const contadoMarcado = marcadas.reduce((a, b) => a + Number(contadoDeBolsa(b)), 0);
   const difMarcada = Math.round((contadoMarcado - suma(marcadas)) * 100) / 100;
 
@@ -633,6 +641,10 @@ export default function Bolsas() {
           cuenta={billetes[bolsaEnCalculadora.id] ?? {}} onCambiar={(f) => setBilletes((x) => ({ ...x, [bolsaEnCalculadora.id]: f(x[bolsaEnCalculadora.id] ?? {}) }))}
           onUsar={(total) => { setTextos((x) => ({ ...x, [bolsaEnCalculadora.id]: total.toFixed(2) })); setEnCalculadora(null); }}
           onCerrar={() => setEnCalculadora(null)} />
+      ) : null}
+      {calculadoraLibre ? (
+        <CalculadoraDeBilletes key={LIBRE} titulo="Calculadora" cuenta={billetes[LIBRE] ?? {}}
+          onCambiar={(f) => setBilletes((x) => ({ ...x, [LIBRE]: f(x[LIBRE] ?? {}) }))} onCerrar={() => setEnCalculadora(null)} />
       ) : null}
       <DetalleDeBolsa bolsa={abierta} sala={abierta ? nombreDeSala(abierta.branch_id) : ''} verMontos={verMontos} onCerrar={() => setAbierta(null)}
         onCambio={() => { cargar(); if (etapa === 'todas') cargarTodas(); }} cerradaPor={abierta ? (quien(abierta.cerrada_por) || '') : ''} />

@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.14 — Conteo de bolsas: la calculadora de billetes sale suelta
+
+Pedido del usuario (2026-12-12): «debe salir libre ahí, sin necesidad de ir
+bolsa por bolsa».
+
+- En Bolsas › Contar hay un botón flotante que abre la calculadora sin elegir
+  bolsa, aunque no haya ninguna por contar. Sólo suma; la de cada bolsa, que
+  pasa el total al campo, sigue en su ícono.
+- Tecleando rápido, el dígito que seguía a «Siguiente» caía en la denominación
+  anterior. Ya no.
+
+Gemelo: bolsas — el usuario lo pidió sólo en la app
+
 ## v2.1653.13 — Venta: venta cruzada y médico sólo bajo receta (base)
 
 Ola de la venta, punto 11 y ajuste del 9 (usuario, 2026-12-12).

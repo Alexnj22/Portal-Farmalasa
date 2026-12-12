@@ -50,10 +50,15 @@ function Celda({ d, cuenta, activa, onElegir }) {
 
 /**
  * @param {{ titulo: string, cuenta: Record<string, number>, onCambiar: (f: (c: Record<string, number>) => Record<string, number>) => void,
- *   onUsar: (total: number) => void, onCerrar: () => void }} props
+ *   onUsar?: (total: number) => void, onCerrar: () => void }} props  Sin `onUsar` es la calculadora suelta: sólo suma.
  */
 export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsar, onCerrar }) {
-  const [activa, setActiva] = useState(DENOMINACIONES[0].clave);
+  const [activa, pintarActiva] = useState(DENOMINACIONES[0].clave);
+  // La elegida se lleva también en una referencia: tecleando rápido, el dígito
+  // que sigue a «Siguiente» llega antes de repintar y caía en la denominación
+  // anterior (medido: 12 de $100, Siguiente, 4 → 124 de $100).
+  const elegida = useRef(activa);
+  const setActiva = (clave) => { elegida.current = clave; pintarActiva(clave); };
   const margen = useSafeAreaInsets();
   const { height: H } = useWindowDimensions();
   const conBuscador = useBuscadorAbajo((s) => Object.keys(s.claves).length > 0);
@@ -93,8 +98,9 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
 
   const teclear = (t) => {
     toque();
-    if (t === 'siguiente') setActiva(siguienteDenominacion(activa));
-    else onCambiar((c) => (t === 'borrar' ? sinDigito(c, activa) : conDigito(c, activa, t)));
+    const clave = elegida.current;
+    if (t === 'siguiente') setActiva(siguienteDenominacion(clave));
+    else onCambiar((c) => (t === 'borrar' ? sinDigito(c, clave) : conDigito(c, clave, t)));
   };
 
   // Pregunta: queda cerca de «Borrar» y se lleva la cuenta entera.
@@ -151,8 +157,12 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
             })}
           </View>
         ))}
-        <View style={{ height: 2 }} />
-        <BotonGrande texto={hay ? `Usar ${formatMoney(total)}` : 'Usar el total'} deshabilitado={!hay} onPress={() => onUsar(total)} />
+        {onUsar ? (
+          <>
+            <View style={{ height: 2 }} />
+            <BotonGrande texto={hay ? `Usar ${formatMoney(total)}` : 'Usar el total'} deshabilitado={!hay} onPress={() => onUsar(total)} />
+          </>
+        ) : null}
       </View>
     </Animated.View>
     </View>

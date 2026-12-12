@@ -66,16 +66,21 @@ export async function promocionesDeProductos(branchId, ids) {
  *   a_desplazar: `[{ product_id, nombre, foto, existencia, maximo, dias_sin_venta,
  *     exceso }]`, sobre el MÁX o sin ventas en 60 días (`dias_sin_venta` null =
  *     más de 60). La existencia va en unidades.
- * Devuelve `{ corto_vence, a_desplazar, error }`.
+ *   mas_vendido: `[{ product_id, nombre, foto, existencia, vendido, ventas,
+ *     de_hoy }]`, para la venta vacía: lo de hoy con existencia y, si hoy da
+ *     menos de 12, completado con los últimos 7 días (`de_hoy: false`). Misma
+ *     regla que «Lo más vendido hoy» del Hoy (`sala_mas_vendido`).
+ * Devuelve `{ corto_vence, a_desplazar, mas_vendido, error }`.
  */
 export async function paraOfrecer(branchId) {
-    const vacio = { corto_vence: [], a_desplazar: [] };
+    const vacio = { corto_vence: [], a_desplazar: [], mas_vendido: [] };
     if (!branchId) return { ...vacio, error: null };
     const { data, error } = await supabase.rpc('preventa_para_ofrecer', { p_branch: Number(branchId) });
     if (error) return { ...vacio, error: error.message };
     return {
         corto_vence: Array.isArray(data?.corto_vence) ? data.corto_vence : [],
         a_desplazar: Array.isArray(data?.a_desplazar) ? data.a_desplazar : [],
+        mas_vendido: Array.isArray(data?.mas_vendido) ? data.mas_vendido : [],
         error: null,
     };
 }

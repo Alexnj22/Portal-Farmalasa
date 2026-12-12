@@ -45697,6 +45697,15 @@ export type Database = {
         Args: { p_branch: number; p_dia: string }
         Returns: string
       }
+      sala_mas_vendido: {
+        Args: { p_branch: number; p_desde: string; p_hasta: string }
+        Returns: {
+          cantidad: number
+          nombre: string
+          product_id: number
+          ventas: number
+        }[]
+      }
       sala_ya_cerro: {
         Args: { p_branch: number; p_momento?: string }
         Returns: boolean

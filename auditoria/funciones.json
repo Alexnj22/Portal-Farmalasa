@@ -6091,6 +6091,11 @@
    "por": "manual",
    "manual": true
   },
+  "sala_mas_vendido": {
+   "area": "metas",
+   "por": "manual",
+   "manual": true
+  },
   "solicitar_receta": {
    "area": "bitacoras",
    "por": "manual",

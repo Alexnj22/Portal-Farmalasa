@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.27 — Preventa: lo más vendido hoy para la venta vacía
+
+Ola de la venta. Pedido de Diseño aprobado por el usuario (2026-12-12): con la
+venta vacía, «Lo más vendido hoy» de la sucursal.
+
+- `sala_mas_vendido(sucursal, desde, hasta)`: la regla en un solo sitio. La
+  leen el cuadro «Lo más vendido hoy» del Hoy (ahora agrupa por producto, no
+  por el texto del renglón) y `preventa_para_ofrecer.mas_vendido`.
+- `mas_vendido`: con existencia, lo de hoy y, si da menos de 12, completado
+  con los últimos 7 días. 71 ms la función completa.
+- `paraOfrecer` devuelve también `mas_vendido`.
+
+Gemelo: preventa — sólo base y datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — todavía no hay pantalla que lo muestre.
+
 ## v2.1653.26 — Preventa: el panel Para ofrecer (vence pronto y para desplazar)
 
 Ola de la venta. Pedido de Diseño aprobado por el usuario (2026-12-12): el panel

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.19 — Permisos: las cuentas de pruebas no reciben permisos que quitan
+
+Ola de la venta, punto 18, con Integración (2026-12-12).
+
+- `permisos_restrictivos`: los permisos que QUITAN algo. El primero es
+  `preventa_solo_mostrador`, que encierra en /mostrador. Los dos disparadores
+  que le dan todo a las cuentas de pruebas lo saltan, y el script diario del
+  entorno de pruebas tampoco lo enciende. Se le quitó al cargo 33 (QA), que lo
+  había recibido solo: las pruebas contra /preventa siguen entrando.
+- Tipos de la base al día.
+
+Gemelo: permisos — sólo base y tipos; no hay pantalla.
+Novedades: no — no cambia nada que el personal vea.
+
 ## v2.1653.18 — Productos: reglas de dosis que valida el médico
 
 Ola de la venta, punto 17 (usuario, 2026-12-12).

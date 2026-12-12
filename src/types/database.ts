@@ -25084,6 +25084,25 @@ export type Database = {
           },
         ]
       }
+      permisos_restrictivos: {
+        Row: {
+          created_at: string
+          module_key: string
+          motivo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          module_key: string
+          motivo: string
+        }
+        Update: {
+          created_at?: string
+          module_key?: string
+          motivo?: string
+        }
+        Relationships: []
+      }
       pos_proveedores: {
         Row: {
           activo: boolean

@@ -158,7 +158,7 @@ export const AREAS = [
             'src/components/forms/FormRoleEmployees.jsx',
             'scripts/permissions-gate.mjs',
         ],
-        tablas: ['role_permissions', 'roles'],
+        tablas: ['role_permissions', 'roles', 'permisos_restrictivos'],
         edge: [],
         crons: [],
         docs: ['docs/planes-cerrados/AUDITORIA-PERMISOS-2026-08-03.md'],

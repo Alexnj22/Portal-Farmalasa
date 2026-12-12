@@ -51,7 +51,12 @@ BEGIN
    WHERE id = (SELECT id FROM public.employees WHERE username = 'pruebas')
      AND coalesce((raw_user_meta_data->>'must_change_password')::boolean, true);
 
-  UPDATE public.role_permissions SET can_view = true WHERE role_id = v_rol;
+  -- Un permiso que QUITA algo (`permisos_restrictivos`, 2026-12-12) no se
+  -- enciende: `preventa_solo_mostrador` encerraría a la cuenta en /mostrador.
+  UPDATE public.role_permissions SET can_view = true
+   WHERE role_id = v_rol
+     AND (to_regclass('public.permisos_restrictivos') IS NULL
+          OR module_key NOT IN (SELECT module_key FROM public.permisos_restrictivos));
 
   -- Las que ni siquiera tenían fila. Se listan a mano y no se copian de
   -- `permissionModules.js` porque este archivo corre en la base, sin acceso al

@@ -1651,6 +1651,36 @@
    "por": "manual",
    "manual": true
   },
+  "dosis_calcular": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_producto_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_regla_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_regla_retirar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_reglas_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_valida": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "errores_producto_lista": {
    "area": "productos",
    "por": "manual",

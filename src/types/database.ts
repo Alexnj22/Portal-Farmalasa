@@ -16404,6 +16404,171 @@ export type Database = {
           },
         ]
       }
+      dosis_producto: {
+        Row: {
+          created_at: string
+          estado: string
+          mg_por_unidad: number
+          product_id: number
+          unidad: string
+          unidades_por_empaque: number
+          updated_at: string
+          validada_at: string | null
+          validada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          estado?: string
+          mg_por_unidad: number
+          product_id: number
+          unidad: string
+          unidades_por_empaque: number
+          updated_at?: string
+          validada_at?: string | null
+          validada_por?: string | null
+        }
+        Update: {
+          created_at?: string
+          estado?: string
+          mg_por_unidad?: number
+          product_id?: number
+          unidad?: string
+          unidades_por_empaque?: number
+          updated_at?: string
+          validada_at?: string | null
+          validada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dosis_producto_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_producto_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_producto_validada_por_fkey"
+            columns: ["validada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_producto_validada_por_fkey"
+            columns: ["validada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dosis_reglas: {
+        Row: {
+          clave: string
+          creada_por: string | null
+          created_at: string
+          dias: number | null
+          edad_max_meses: number | null
+          edad_min_meses: number | null
+          estado: string
+          id: number
+          max_dia_mg: number | null
+          max_toma_mg: number | null
+          mg: number
+          modo: string
+          molecula_ref: string | null
+          notas: string | null
+          peso_max_kg: number | null
+          peso_min_kg: number | null
+          tomas_dia: number
+          updated_at: string
+          validada_at: string | null
+          validada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          creada_por?: string | null
+          created_at?: string
+          dias?: number | null
+          edad_max_meses?: number | null
+          edad_min_meses?: number | null
+          estado?: string
+          id?: never
+          max_dia_mg?: number | null
+          max_toma_mg?: number | null
+          mg: number
+          modo: string
+          molecula_ref?: string | null
+          notas?: string | null
+          peso_max_kg?: number | null
+          peso_min_kg?: number | null
+          tomas_dia: number
+          updated_at?: string
+          validada_at?: string | null
+          validada_por?: string | null
+        }
+        Update: {
+          clave?: string
+          creada_por?: string | null
+          created_at?: string
+          dias?: number | null
+          edad_max_meses?: number | null
+          edad_min_meses?: number | null
+          estado?: string
+          id?: never
+          max_dia_mg?: number | null
+          max_toma_mg?: number | null
+          mg?: number
+          modo?: string
+          molecula_ref?: string | null
+          notas?: string | null
+          peso_max_kg?: number | null
+          peso_min_kg?: number | null
+          tomas_dia?: number
+          updated_at?: string
+          validada_at?: string | null
+          validada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dosis_reglas_creada_por_fkey"
+            columns: ["creada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_reglas_creada_por_fkey"
+            columns: ["creada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_reglas_validada_por_fkey"
+            columns: ["validada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_reglas_validada_por_fkey"
+            columns: ["validada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dte_clientes_siempre_se_envian: {
         Row: {
           created_at: string
@@ -39525,6 +39690,43 @@ export type Database = {
         Args: { p_corte_id: number }
         Returns: Json
       }
+      dosis_calcular: {
+        Args: { p_edad_meses?: number; p_peso_kg?: number; p_product: number }
+        Returns: Json
+      }
+      dosis_producto_guardar: {
+        Args: {
+          p_mg_por_unidad: number
+          p_product: number
+          p_unidad: string
+          p_unidades_por_empaque: number
+          p_validar?: boolean
+        }
+        Returns: undefined
+      }
+      dosis_regla_guardar: {
+        Args: {
+          p_clave: string
+          p_dias: number
+          p_edad_max_meses?: number
+          p_edad_min_meses?: number
+          p_id: number
+          p_max_dia_mg?: number
+          p_max_toma_mg?: number
+          p_mg: number
+          p_modo: string
+          p_molecula_ref?: string
+          p_notas?: string
+          p_peso_max_kg?: number
+          p_peso_min_kg?: number
+          p_tomas_dia: number
+          p_validar?: boolean
+        }
+        Returns: number
+      }
+      dosis_regla_retirar: { Args: { p_id: number }; Returns: undefined }
+      dosis_reglas_lista: { Args: { p_clave?: string }; Returns: Json }
+      dosis_valida: { Args: { p_employee: string }; Returns: boolean }
       dui_disponible: {
         Args: { p_dui: string; p_excluir?: string }
         Returns: boolean

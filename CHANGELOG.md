@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.18 — Productos: reglas de dosis que valida el médico
+
+Ola de la venta, punto 17 (usuario, 2026-12-12).
+
+- Reglas de dosis por principio activo, edad y peso (`dosis_reglas`) y el
+  contenido de cada producto (`dosis_producto`). Las escribe y valida sólo el
+  médico consultante o el supervisor del departamento médico (`dosis_valida`).
+- `dosis_calcular`: sin regla validada no calcula y dice por qué. La toma se
+  redondea hacia abajo a media unidad; da el tratamiento completo y los
+  empaques (`src/data/dosis.js`).
+- Las descripciones de la 16 corrieron: 969 textos en borrador; 17 principios
+  activos la IA no los reconoció y quedan sin texto.
+
+Gemelo: productos — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — sin pantalla todavía; la novedad va con la 3.0.
+
 ## v2.1653.17 — Productos: para qué sirve cada producto, escrito por la IA (borrador)
 
 Ola de la venta, punto 16 (usuario, 2026-12-12).

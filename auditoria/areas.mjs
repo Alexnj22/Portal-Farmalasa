@@ -1024,6 +1024,8 @@ export const AREAS = [
             'src/data/categoriasPropuestas.js',
             // «Para qué sirve» por principio activo (ola de la venta, 16).
             'src/data/descripcionesProducto.js',
+            // Reglas de dosis que valida el médico (ola de la venta, 17).
+            'src/data/dosis.js',
             'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',
             'src/views/productos/TabLaboratorios.jsx', 'src/components/common/CargadorDeFoto.jsx', 'src/views/productos/TabPresentaciones.jsx',
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
@@ -1049,7 +1051,7 @@ export const AREAS = [
         ],
         tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',
                  // «Reportar error» de un producto desde la venta (ola de la venta, 12; 2026-12-12).
-                 'producto_errores_reportados', 'producto_categoria_propuestas', 'principio_descripciones',
+                 'producto_errores_reportados', 'producto_categoria_propuestas', 'principio_descripciones', 'dosis_reglas', 'dosis_producto',
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',

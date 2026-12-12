@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.6 — Nota de crédito: saca todo lo que acredita y mira primero en vencidos
+
+«Si la nota dice 3, debe sacar 3 … o confirmar que no estén ya los 3 ahí.» Lo
+segundo era lo que pasaba: Bodega ya había pasado a mano a vencidos lo que
+faltaba en las notas 5079 y 5080 (Dextrodel 3 de 3, Tapazol 9 de 9, OTIK), y la
+revisión no lo sabía.
+
+- La revisión recibe cuánto hay en vencidos, cuánto está libre y cuánto en el
+  estante (`compra_nota_existencias`), y lo dice en el botón.
+- Si lo marcado es menos que la nota: «Sacar 3 unidades · en vencidos ya hay 3»,
+  o «Sacar 3: 2 de vencidos y 1 del estante» (`erroneo_completar`).
+- Lo ligado que no constaba en vencidos sale solo si ya está ahí; si sigue en
+  el estante, aparece «Sacar N del estante» y hay que elegirlo.
+- El servidor vuelve a leer vencidos EN VIVO (`ubicarParaSalir`) y eso manda
+  sobre lo elegido: si está en vencidos, nunca se saca del estante. Si la salida
+  del estante falla, hay que volver a elegirla.
+- Al partir, si el resto ya volvió al estante (Electrolit: 12 de 14), se cierra
+  y no queda esperando otra nota.
+- Tocar otra vez una opción la quita.
+
+Mismo cambio en la app (`PestanasDeCarga.js`).
+
 ## v2.1653.5 — Nota de crédito: cada botón dice lo que sale
 
 Lo pidió el usuario con las notas 5079 y 5080 de COFARSAL: «Es el lote · 14

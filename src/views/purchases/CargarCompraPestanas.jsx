@@ -30,7 +30,7 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { ORIGEN } from './cargarCompraComun';
-import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, ESTADO_DE_RENGLON, textoDeEntrega, DIAS_ENTREGA_SIN_NOTA } from '@nucleo/utils/cargaDeCompra';
+import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, deDondeSale, ESTADO_DE_RENGLON, textoDeEntrega, DIAS_ENTREGA_SIN_NOTA } from '@nucleo/utils/cargaDeCompra';
 import { Llegaron, BuscadorProducto, VencesDeLoRecibido } from './CargarCompraPiezas';
 
 const ESTADO_POR_LLEGAR = {
@@ -497,14 +497,14 @@ const TONO_DE_RENGLON = { cuadra: 'success', definido: 'brand', salio: 'success'
  * define en su renglón. «Procesar nota» sólo con todo definido.
  */
 function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactura }) {
-    const { nota, renglones, puedeTerminar } = abierta;
+    const { nota, renglones, existencias, puedeTerminar } = abierta;
     const [decisiones, setDecisiones] = useState({});
     const [enviando, setEnviando] = useState(false);
     const [error, setError] = useState('');
     const [hecho, setHecho] = useState(null);      // el estado de la nota que devolvió el proceso
     const [enviada, setEnviada] = useState(false);
-    const v = useMemo(() => revisionDeNota(hecho?.renglones ?? renglones, hecho ? {} : decisiones),
-        [hecho, renglones, decisiones]);
+    const v = useMemo(() => revisionDeNota(hecho?.renglones ?? renglones, hecho ? {} : decisiones, hecho ? null : existencias),
+        [hecho, renglones, existencias, decisiones]);
     const elegir = (item, clave) => setDecisiones((d) => ({ ...d, [item]: clave }));
     const procesar = async () => {
         setEnviando(true); setError('');
@@ -550,7 +550,7 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
                                         <Button key={o.clave} size="xs" disabled={!puedeEditar || enviando}
                                             variant={elegida?.clave === o.clave ? 'primary' : 'secondary'}
                                             title={o.detalle || undefined}
-                                            onClick={() => elegir(r.item, o.clave)}>
+                                            onClick={() => elegir(r.item, elegida?.clave === o.clave ? null : o.clave)}>
                                             {o.texto}{o.detalle ? ` · ${o.detalle}` : ''}
                                         </Button>
                                     ))}
@@ -563,7 +563,7 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
             <LiquidModal.Footer>
                 <div className="flex items-center gap-3 flex-wrap w-full">
                     <div className="flex-1 min-w-[16rem] text-micro text-content-2">
-                        <p><b className="text-content">{v.listos} de {v.total}</b> productos listos · salen <b className="text-content">{unidadesTxt(v.unidadesQueSalen)}</b> de Bodega de vencidos</p>
+                        <p><b className="text-content">{v.listos} de {v.total}</b> productos listos · salen <b className="text-content">{deDondeSale(v)}</b></p>
                         <p className={cuadraMonto ? '' : 'text-warning-text font-bold'}>
                             Total de la nota {formatMoney(monto)}{iva ? ` (IVA ${formatMoney(iva)}${percepcion ? ` · percepción ${formatMoney(percepcion)}` : ''})` : ''} · suma de los productos {formatMoney(v.suma)}{iva ? ' sin IVA' : ''}{cuadraMonto ? '' : ' (no cuadra)'}
                         </p>
@@ -608,13 +608,13 @@ function NotasDeCredito({ puedeEditar, onCambio, onAbrirFactura }) {
         const { resultado, error: e } = await simularNotaDeCredito(nota.id);
         setAbriendo(null);
         if (e) { setError(e); return; }
-        setRevision({ nota, renglones: resultado?.renglones ?? [], puedeTerminar: true });
+        setRevision({ nota, renglones: resultado?.renglones ?? [], existencias: resultado?.existencias ?? null, puedeTerminar: true });
     };
     // Una que el proceso automático dejó con productos por definir se termina aquí.
     const revisarProcesada = (n) => setRevision({
         nota: { id: n.document_id, numero_control: n.numero_control, proveedor: n.proveedor, monto_total: n.monto_total, total_iva: n.total_iva,
                 fecha_emision: n.fecha_emision, reposicion: n.reposicion },
-        renglones: n.renglones ?? [],
+        renglones: n.renglones ?? [], existencias: n.existencias ?? null,
         puedeTerminar: n.estado === 'procesada' && (Number(n.resueltos) < Number(n.total) || !!n.detalle),
     });
 

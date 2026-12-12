@@ -2138,15 +2138,21 @@ async function darSalidaErroneo(admin: any, id: number, quien: string) {
   if (!Number.isFinite(id)) return { error: "Falta el producto." };
   const { data: tomadas, error: eT } = await admin.from("compra_renglon_erroneo")
     .update({ estado: "saliendo", updated_at: new Date().toISOString() })
-    .eq("id", id).eq("estado", "con_nota").not("en_vencidos_at", "is", null).select("*");
+    .eq("id", id).eq("estado", "con_nota").or("en_vencidos_at.not.is.null,sale_del_estante.eq.true").select("*");
   if (eT) throw eT;
   const e = tomadas?.[0];
-  if (!e) return { error: "Ese producto no está listo para salir (tiene que estar comprobado en vencidos y con su nota de crédito)." };
+  if (!e) return { error: "Ese producto no está listo para salir (tiene que estar comprobado en vencidos, o marcado para salir del estante, y con su nota de crédito)." };
+  // Del estante (2026-12-11): lo que nunca llegó a vencidos, o lo que completa
+  // lo que acredita la nota. Mismo descarte y misma comprobación, en el estante.
+  const delEstante = !e.en_vencidos_at && e.sale_del_estante === true;
   const anotar = async (estado: string, cambios: Record<string, unknown>) => {
     const { error } = await admin.from("compra_renglon_erroneo").update({ estado, ...cambios, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) console.error("[cargar-compra-erp] anotar la salida", id, estado, error.message);
   };
-  const volver = (nota: string) => anotar("con_nota", { nota });
+  // Si no salió del estante, hay que volver a elegirlo: entre tanto alguien lo
+  // pudo pasar a vencidos, y reintentar a ciegas lo descontaría dos veces.
+  const sinEstante = delEstante ? { sale_del_estante: false } : {};
+  const volver = (nota: string) => anotar("con_nota", { nota, ...sinEstante });
   let mandado = false;
 
   try {
@@ -2156,10 +2162,11 @@ async function darSalidaErroneo(admin: any, id: number, quien: string) {
       : await registrarNotaEnLibro(admin, cookie, Number(e.nota_credito_document_id), quien);
     if (!libro.ok) { await volver(libro.error ?? "No se pudo registrar la nota."); return { error: libro.error }; }
 
-    const vencidos = await ubicacionDeBodega(admin, true);
-    if (!vencidos) { await volver("No se conoce el área de vencidos."); return { error: "No se conoce el área de vencidos." }; }
+    const vencidos = await ubicacionDeBodega(admin, !delEstante);
+    const donde = delEstante ? "el estante" : "vencidos";
+    if (!vencidos) { await volver(`No se conoce ${donde === "vencidos" ? "el área de vencidos" : "el estante"}.`); return { error: `No se conoce ${donde === "vencidos" ? "el área de vencidos" : "el estante"}.` }; }
     const antes = await existenciasDeUbicacion(cookie, ERP_BODEGA, vencidos);
-    if (!antes) { await volver("No se pudo leer la existencia de vencidos."); return { error: "No se pudo leer la existencia de vencidos: intenta de nuevo." }; }
+    if (!antes) { await volver(`No se pudo leer la existencia de ${donde}.`); return { error: `No se pudo leer la existencia de ${donde}: intenta de nuevo.` }; }
     // Lo que había ANTES, guardado: si la salida se corta, se compara contra esto.
     const stockAntes = antes.get(Number(e.product_id)) ?? 0;
     await anotar("saliendo", { salida: { antes: stockAntes } });
@@ -2180,14 +2187,14 @@ async function darSalidaErroneo(admin: any, id: number, quien: string) {
         const c = await comprobarSalida(admin, cookie, e, vencidos, stockAntes);
         return c.salio ? { ok: true, comprobado: true } : { error: "No se sabe si salió: NO le des salida de nuevo; toca «Comprobar» en un momento." };
       }
-      await anotar("con_nota", { nota: r.error, salida: null }); return { error: r.error };
+      await anotar("con_nota", { nota: r.error, salida: null, ...sinEstante }); return { error: r.error };
     }
     const despues = await existenciasDeUbicacion(cookie, ERP_BODEGA, vencidos);
     const bajo = despues ? stockAntes - (despues.get(Number(e.product_id)) ?? 0) : null;
     const comprobado = bajo != null && bajo >= Number(e.unidades) - 1e-6;
     const { error: eU } = await admin.from("compra_renglon_erroneo").update({
       estado: "salio", salida: { ...r.aplicado, antes: stockAntes, comprobado, bajo },
-      nota: comprobado ? null : "Se descargó, pero la existencia de vencidos no bajó lo esperado. Revísalo.",
+      nota: comprobado ? null : `Se descargó, pero la existencia de ${donde} no bajó lo esperado. Revísalo.`,
       updated_at: new Date().toISOString(),
     }).eq("id", id);
     if (eU) throw eU;
@@ -2213,8 +2220,8 @@ async function comprobarSalida(admin: any, cookie: string, e: any, vencidos: num
   const salio = bajo != null && bajo >= Number(e.unidades) - 1e-6;
   const nada = bajo != null && Math.abs(bajo) < 1e-6;
   const cambios = salio ? { estado: "salio", nota: null, salida: { ...(e.salida ?? {}), antes, bajo, comprobado: true } }
-    : nada ? { estado: "con_nota", nota: "No había salido: se puede dar salida de nuevo." }
-    : { estado: "sin_verificar", nota: bajo == null ? "No se pudo leer vencidos para comprobar." : `Vencidos bajó ${bajo} y salían ${Number(e.unidades)}. Revísalo.` };
+    : nada ? { estado: "con_nota", nota: "No había salido: se puede dar salida de nuevo.", sale_del_estante: false }
+    : { estado: "sin_verificar", nota: bajo == null ? "No se pudo leer la existencia para comprobar." : `La existencia bajó ${bajo} y salían ${Number(e.unidades)}. Revísalo.` };
   const { error } = await admin.from("compra_renglon_erroneo").update({ ...cambios, updated_at: t }).eq("id", e.id);
   if (error) throw error;
   return { salio, estado: cambios.estado };
@@ -2228,8 +2235,8 @@ async function comprobarErroneo(admin: any, id: number) {
   if (e.estado !== "sin_verificar") return { error: "Ese producto no está por comprobar." };
   const antes = Number(e.salida?.antes);
   if (!Number.isFinite(antes)) return { error: "No quedó la existencia de antes. Revísalo." };
-  const vencidos = await ubicacionDeBodega(admin, true);
-  if (!vencidos) return { error: "No se conoce el área de vencidos." };
+  const vencidos = await ubicacionDeBodega(admin, !(!e.en_vencidos_at && e.sale_del_estante === true));
+  if (!vencidos) return { error: "No se conoce la ubicación de donde salió." };
   const cookie = await sesionEn(ERP_BODEGA, login);
   return await comprobarSalida(admin, cookie, e, vencidos, antes);
 }
@@ -2785,22 +2792,25 @@ async function simularNota(admin: any, notaId: number) {
   if ("error" in r) return r;
   const { data, error } = await admin.rpc("compra_nota_cruce", { p_nit: r.n.emisor_nit, p_lineas: await lineasDeNota(admin, r.n) });
   if (error) throw error;
-  return { simulacro: true, nota: r.n.numero_control, renglones: data };
+  const { data: existencias, error: eX } = await admin.rpc("compra_nota_existencias", { p_renglones: data });
+  if (eX) throw eX;
+  return { simulacro: true, nota: r.n.numero_control, renglones: data, existencias };
 }
 
 /** Las salidas pendientes de una nota tomada, hasta que se acabe el plazo. */
 async function salidasDeNota(admin: any, notaId: number, quien: string | null, inicio: number) {
   const { data: a, error } = await admin.from("compra_nota_auto").select("renglones, detalle").eq("document_id", notaId).maybeSingle();
   if (error) throw error;
-  const ids = (a?.renglones ?? []).filter((r: any) => (r.como === "auto" || r.como === "manual") && r.erroneo_id).map((r: any) => Number(r.erroneo_id));
+  const ids = (a?.renglones ?? []).filter((r: any) => (r.como === "auto" || r.como === "manual") && r.erroneo_id)
+    .flatMap((r: any) => [Number(r.erroneo_id), ...(r.erroneo_extra_id ? [Number(r.erroneo_extra_id)] : [])]);
   const { data: es, error: eE } = ids.length
-    ? await admin.from("compra_renglon_erroneo").select("id, estado, en_vencidos_at").in("id", ids)
+    ? await admin.from("compra_renglon_erroneo").select("id, estado, en_vencidos_at, sale_del_estante").in("id", ids)
     : { data: [], error: null };
   if (eE) throw eE;
   const notas: string[] = [];
   let incierto = false;
   for (const e of (es ?? []).sort((x: any, y: any) => x.id - y.id)) {
-    if (e.estado !== "con_nota" || !e.en_vencidos_at) continue; // ya salió, o todavía no está en vencidos
+    if (e.estado !== "con_nota" || (!e.en_vencidos_at && !e.sale_del_estante)) continue; // ya salió, o todavía no está en vencidos
     if (Date.now() - inicio > PLAZO_NOTA_MS) return { pendiente: true, notas, incierto };
     try {
       const r: any = await darSalidaErroneo(admin, e.id, quien as any);
@@ -2828,8 +2838,46 @@ async function cerrarNota(admin: any, notaId: number, quien: string | null, s: {
 }
 
 /**
+ * De dónde sale un producto ligado a la nota que no consta en vencidos
+ * (2026-12-12). Se lee vencidos EN VIVO y manda sobre lo elegido: si está ahí
+ * —Bodega lo pasó a mano—, sale de ahí; sacarlo del estante lo descontaría dos
+ * veces. Del estante, sólo si no está en vencidos Y la persona lo eligió.
+ * Devuelve el error, o null si quedó listo para salir.
+ */
+async function ubicarParaSalir(admin: any, cookie: string, notaId: number, id: number, estante: boolean): Promise<string | null> {
+  const { data: e, error } = await admin.from("compra_renglon_erroneo").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!e || Number(e.nota_credito_document_id) !== notaId || e.estado !== "con_nota") return "ya no está para dar salida.";
+  if (e.en_vencidos_at) return null;
+  const vencidos = await ubicacionDeBodega(admin, true);
+  if (!vencidos) return "no se conoce el área de vencidos.";
+  const f = await traerFila(cookie, Number(e.product_id), vencidos);
+  const hay = !f.encontrado ? 0
+    : f.regulado ? f.lotes.filter((z) => !e.numero_lote || z.numero === e.numero_lote).reduce((n, z) => n + z.stock, 0)
+    : f.existencia;
+  // Lo de otros erróneos que ya está contado en vencidos no es de éste.
+  const { data: otros, error: eO } = await admin.from("compra_renglon_erroneo").select("unidades, numero_lote")
+    .eq("product_id", e.product_id).neq("id", id).not("en_vencidos_at", "is", null)
+    .in("estado", ["en_vencidos", "con_nota", "saliendo", "sin_verificar"]);
+  if (eO) throw eO;
+  const ajeno = (otros ?? []).filter((o: any) => !e.numero_lote || !o.numero_lote || o.numero_lote === e.numero_lote)
+    .reduce((n: number, o: any) => n + Number(o.unidades), 0);
+  const ahora = new Date().toISOString();
+  let cambios: Record<string, unknown>;
+  if (hay - ajeno >= Number(e.unidades) - 1e-6) cambios = { en_vencidos_at: ahora, sale_del_estante: false, nota: null };
+  else if (!estante) return `en vencidos no hay ${Number(e.unidades)} libres. Elige sacarlo del estante o pásalo a vencidos.`;
+  else if (e.erp_traslado_id) return `salió del estante con el traslado ${e.erp_traslado_id} y no consta recibido. Revísalo antes de sacarlo.`;
+  else cambios = { sale_del_estante: true, nota: null };
+  const { data: m, error: eU } = await admin.from("compra_renglon_erroneo").update({ ...cambios, updated_at: ahora })
+    .eq("id", id).eq("estado", "con_nota").is("en_vencidos_at", null).select("id");
+  if (eU) throw eU;
+  return m?.length ? null : "cambió mientras se procesaba.";
+}
+
+/**
  * Lo que la persona eligió en la revisión, renglón por renglón: `accion` es
- * 'erroneo' (con `erroneo_id`), 'entrega' (con el id de la entrega en
+ * 'erroneo' o 'erroneo_completar' (con `erroneo_id`), 'ubicar' (ya ligado: dice
+ * `desde` dónde sale, 'vencidos' o 'estante'), 'entrega' (con el id de la entrega en
  * `erroneo_id`), 'vencidos' o 'faltante'. Un renglón que entre
  * la revisión y el proceso quedó ligado solo se salta: ya está resuelto.
  */
@@ -2838,7 +2886,10 @@ async function aplicarDecisiones(admin: any, notaId: number, quien: string | nul
   const { data: a, error } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
   if (error) throw error;
   const listos = new Set((a?.renglones ?? []).filter((r: any) => COMO_RESUELTO.includes(r.como)).map((r: any) => Number(r.item)));
+  const porUbicar: { item: number; id: number; estante: boolean }[] = [];
   for (const d of decisiones) {
+    // Ya ligado pero sin ubicación (OTIK, Tapazol): se resuelve abajo.
+    if (d?.accion === "ubicar") { porUbicar.push({ item: Number(d.item), id: Number(d.erroneo_id), estante: d.desde === "estante" }); continue; }
     if (listos.has(Number(d?.item))) continue;
     const { error: eR } = await admin.rpc("compra_nota_resolver_como", {
       p_doc: notaId, p_item: Number(d.item), p_accion: String(d.accion),
@@ -2848,6 +2899,19 @@ async function aplicarDecisiones(admin: any, notaId: number, quien: string | nul
   }
   const { data: b, error: eB } = await admin.from("compra_nota_auto").select("renglones").eq("document_id", notaId).maybeSingle();
   if (eB) throw eB;
+  // Lo que completa la nota nació sin ubicación: se busca igual.
+  for (const d of decisiones) {
+    if (d?.accion !== "erroneo_completar") continue;
+    const r = (b?.renglones ?? []).find((x: any) => Number(x.item) === Number(d.item));
+    if (r?.erroneo_extra_id) porUbicar.push({ item: Number(d.item), id: Number(r.erroneo_extra_id), estante: d.desde === "estante" });
+  }
+  if (porUbicar.length) {
+    const cookie = await sesionEn(ERP_BODEGA, login);
+    for (const u of porUbicar) {
+      const error = await ubicarParaSalir(admin, cookie, notaId, u.id, u.estante);
+      if (error) notas.push(`Producto ${u.item}: ${error}`);
+    }
+  }
   const falta = (b?.renglones ?? []).filter((r: any) => !COMO_RESUELTO.includes(r.como));
   if (falta.length) notas.push(`Sin definir: ${falta.map((r: any) => r.descripcion).join(", ")}.`);
   return notas;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota, opcionesDeRenglon, avisoDeSalida } from '@nucleo/utils/cargaDeCompra';
+import { estadoDeNota, numeroDeNota, pendienteDeNota, sugeridosDeNota, unidadesTexto, revisionDeNota, opcionesDeRenglon, avisoDeSalida, deDondeSale } from '@nucleo/utils/cargaDeCompra';
 
 // Las frases de la nota de crédito automática (2026-12-10), las mismas en el
 // portal y en la app. El caso es la 5058 de Cofarsal.
@@ -169,16 +169,80 @@ describe('lo que dice cada botón de la nota 5079', () => {
         const ambos = revisionDeNota([lactulax(5), lactulax(6)], { 5: 'e:50', 6: 'e:50' });
         expect(ambos.unidadesQueSalen).toBe(4);
     });
+    it('ya ligados, cada uno dice 2 y no las 4 del registro que comparten', () => {
+        const v = revisionDeNota([{ ...lactulax(6), como: 'manual', erroneo_id: 50, erroneo_estado: 'salio' }]);
+        expect(v.filas[0].unidades).toBe(2);
+        expect(v.filas[0].cruce).toContain('2 unidades');
+    });
     it('hay menos de lo que dice la nota: lo dice', () => {
-        const [op] = opcionesDeRenglon({ item: 7, como: 'revisar', cant: 3, lote: '6187',
+        const [op, solo] = opcionesDeRenglon({ item: 7, como: 'revisar', cant: 3, lote: '6187',
             candidatos: [{ id: 60, lote: '6187', estado: 'en_vencidos', factor: 1, unidades: 2 }] });
-        expect(op.texto).toBe('Sacar las 2 que hay (la nota dice 3) · lote 6187');
-        expect(op.unidades).toBe(2);
+        expect(op.texto).toBe('Sacar 3: 2 de vencidos y 1 del estante · lote 6187');
+        expect(op.accion).toBe('erroneo_completar');
+        expect(op.unidades).toBe(3);
+        expect(solo.texto).toBe('Sacar sólo las 2 de vencidos (la nota dice 3) · lote 6187');
     });
     it('el aviso de espera dice qué hacer y sin la descripción cruda', () => {
         expect(avisoDeSalida('La compra no se pudo comprobar en el estante: pasarlo a vencidos a mano.'))
-            .toBe('Todavía no está en Bodega de vencidos: pásalo a vencidos y la nota le da salida sola.');
+            .toBe('No consta en vencidos: sácalo del estante, o pásalo a vencidos y vuelve a abrir la nota.');
         expect(avisoDeSalida('GENOMMA LAB|NEXT X 10 TABLETAS*\\rLote: 25L097 Cant.: 2. Fecha Exp.: 01/11/2027 ya no tiene la presentación (1).'))
             .toBe('NEXT X 10 TABLETAS* ya no tiene la presentación (1).');
+    });
+});
+
+describe('de dónde sale lo que falta', () => {
+    const dextrodel = { item: 7, como: 'revisar', cant: 3, lote: '6187',
+        candidatos: [{ id: 50, lote: '6187', estado: 'en_vencidos', factor: 1, unidades: 2 }] };
+    const otik = { item: 1, como: 'auto', cant: 2, lote: '06673', erroneo_id: 80, erroneo_estado: 'con_nota',
+        erroneo_en_vencidos: false, erroneo_del_estante: false,
+        candidatos: [{ id: 80, lote: '06673', estado: 'por_mover', factor: 1, unidades: 2 }] };
+    it('los 3 ya están en vencidos: salen 3 de vencidos y nada del estante', () => {
+        const ex = { 50: { vencidos: 3, libre: 1, estante: 11 } };
+        const v = revisionDeNota([dextrodel], { 7: 'c:50' }, ex);
+        expect(v.filas[0].opciones[0].texto).toBe('Sacar 3 unidades · lote 6187');
+        expect(v.filas[0].opciones[0].detalle).toBe('en vencidos ya hay 3');
+        expect(deDondeSale(v)).toBe('3 unidades de Bodega de vencidos');
+        expect(v.decisiones).toEqual([{ item: 7, accion: 'erroneo_completar', erroneo_id: 50, desde: 'vencidos' }]);
+    });
+    it('si el que falta sigue en el estante, lo dice y sale de ahí', () => {
+        const v = revisionDeNota([dextrodel], { 7: 'c:50' }, { 50: { vencidos: 2, libre: 0, estante: 11 } });
+        expect(v.filas[0].opciones[0].detalle).toBe('en el estante hay 11');
+        expect(deDondeSale(v)).toBe('2 unidades de Bodega de vencidos y 1 del estante');
+    });
+    it('si no está en ningún lado, no ofrece sacar 3', () => {
+        const v = revisionDeNota([dextrodel], {}, { 50: { vencidos: 2, libre: 0, estante: 0 } });
+        expect(v.filas[0].opciones.map((o) => o.accion)).toEqual(['erroneo', 'faltante']);
+    });
+    it('ligado y ya pasado a mano a vencidos: sale solo, y se puede quitar', () => {
+        const ex = { 80: { vencidos: 4, libre: 4, estante: 13 } };
+        const v = revisionDeNota([otik], {}, ex);
+        expect(v.filas[0].estado).toBe('definido');
+        expect(v.unidadesDelEstante).toBe(0);
+        expect(v.decisiones).toEqual([{ item: 1, accion: 'ubicar', erroneo_id: 80, desde: 'vencidos' }]);
+        expect(revisionDeNota([otik], { 1: null }, ex).filas[0].estado).toBe('espera');
+    });
+    it('ligado y en el estante: no sale sin que alguien lo elija', () => {
+        const ex = { 80: { vencidos: 0, libre: 0, estante: 13 } };
+        const sin = revisionDeNota([otik], {}, ex);
+        expect(sin.filas[0].estado).toBe('espera');
+        expect(sin.unidadesQueSalen).toBe(0);
+        expect(deDondeSale(revisionDeNota([otik], { 1: 's:80' }, ex))).toBe('2 unidades del estante de Bodega');
+    });
+    it('ya en vencidos, o ya procesada: no ofrece nada', () => {
+        expect(revisionDeNota([{ ...otik, erroneo_en_vencidos: true }], {}, { 80: { libre: 2, vencidos: 2, estante: 0 } }).filas[0].opciones).toEqual([]);
+        expect(revisionDeNota([otik]).filas[0].opciones).toEqual([]);
+    });
+    it('salió una parte y falta la que completa: sigue pendiente y se puede terminar', () => {
+        const r = { ...dextrodel, como: 'manual', erroneo_id: 50, erroneo_extra_id: 99, completa: 1,
+            erroneo_estado: 'salio', extra_estado: 'con_nota', extra_en_vencidos: false, extra_del_estante: false };
+        expect(revisionDeNota([r]).filas[0]).toMatchObject({ estado: 'espera', unidades: 3 });
+        const v = revisionDeNota([r], { 7: 's:99' }, { 99: { vencidos: 0, libre: 0, estante: 11 } });
+        expect(v.decisiones).toEqual([{ item: 7, accion: 'ubicar', erroneo_id: 99, desde: 'estante' }]);
+        expect(v.unidadesQueSalen).toBe(1);
+    });
+    it('las que sobran ya volvieron al estante (Electrolit)', () => {
+        const [op] = opcionesDeRenglon({ item: 2, como: 'revisar', cant: 2,
+            candidatos: [{ id: 77, lote: 'H', estado: 'en_vencidos', factor: 1, unidades: 14 }] }, {}, { 77: { vencidos: 2, libre: 0, estante: 24, volvieron: 12 } });
+        expect(op.detalle).toContain('las otras 12 ya volvieron al estante');
     });
 });

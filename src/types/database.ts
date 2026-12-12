@@ -8919,6 +8919,7 @@ export type Database = {
           parte: number
           product_id: number
           renglon: number
+          sale_del_estante: boolean
           salida: Json | null
           unidades: number
           updated_at: string
@@ -8952,6 +8953,7 @@ export type Database = {
           parte?: number
           product_id: number
           renglon: number
+          sale_del_estante?: boolean
           salida?: Json | null
           unidades: number
           updated_at?: string
@@ -8984,6 +8986,7 @@ export type Database = {
           parte?: number
           product_id?: number
           renglon?: number
+          sale_del_estante?: boolean
           salida?: Json | null
           unidades?: number
           updated_at?: string
@@ -37691,6 +37694,7 @@ export type Database = {
         Args: { p_id: number; p_nota: Json }
         Returns: number
       }
+      compra_erroneo_existencia: { Args: { p_id: number }; Returns: Json }
       compra_guardar_regalia: {
         Args: {
           p_codigo: string
@@ -37723,6 +37727,7 @@ export type Database = {
         Args: { p_lineas: Json; p_nit: string }
         Returns: Json
       }
+      compra_nota_existencias: { Args: { p_renglones: Json }; Returns: Json }
       compra_nota_papel_guardar: {
         Args: {
           p_id: number

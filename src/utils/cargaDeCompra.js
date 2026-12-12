@@ -599,7 +599,7 @@ export function avisoDeSalida(t) {
     const x = String(t ?? '').trim();
     if (!x) return '';
     if (/no se pudo comprobar en el estante/i.test(x))
-        return 'Todavía no está en Bodega de vencidos: pásalo a vencidos y la nota le da salida sola.';
+        return 'No consta en vencidos: sácalo del estante, o pásalo a vencidos y vuelve a abrir la nota.';
     return x.replace(/(?:\\r|[\r\n])\s*Lote:.*?Fecha Exp\.?:\s*[\d/]+/gi, '')
         .replace(/\b[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ &.]*\|/g, '').replace(/\s+/g, ' ').trim();
 }
@@ -607,6 +607,8 @@ export function avisoDeSalida(t) {
 export function pendienteDeNota(r) {
     if (r?.erroneo_id && r.erroneo_estado === 'sin_verificar') return 'Falta comprobar si salió.';
     if (r?.erroneo_id && r.erroneo_estado === 'con_nota') return avisoDeSalida(r.erroneo_nota) || 'Ligado a la nota: falta darle salida.';
+    if (r?.erroneo_extra_id && r.erroneo_estado === 'salio' && r.extra_estado !== 'salio')
+        return avisoDeSalida(r.extra_nota) || `Salió una parte: faltan ${r.completa}.`;
     if (r?.erroneo_id) return 'Ligado a la nota: falta pasarlo a vencidos.';
     return r?.motivo || 'Para revisar.';
 }
@@ -655,6 +657,31 @@ const opcionesDeEntrega = (r) => (r?.entregas ?? []).map((en) => ({
 export const unidadesDeLaNota = (r) => Number(r?.unidades)
     || (Number(r?.cant) * (Number(r?.candidatos?.[0]?.factor) || 1)) || 0;
 
+/** Lo que sale de un registro ya ligado: nunca más de lo que acredita la nota (dos productos pueden compartirlo). */
+const unidadesLigadas = (r, c) => Math.min(Number(c?.unidades) || 0, unidadesDeLaNota(r) || Infinity);
+
+/** Lo ligado a la nota que no consta en vencidos: el producto, o la parte que lo completa. */
+function sinUbicar(r) {
+    if (r?.erroneo_extra_id && r.extra_estado === 'con_nota' && r.extra_en_vencidos === false && !r.extra_del_estante)
+        return { id: Number(r.erroneo_extra_id), unidades: Number(r.completa) || 0 };
+    if (!r?.erroneo_id || r.erroneo_estado !== 'con_nota' || r.erroneo_en_vencidos !== false || r.erroneo_del_estante) return null;
+    const c = (r.candidatos ?? []).find((x) => Number(x.id) === Number(r.erroneo_id));
+    return { id: Number(r.erroneo_id), unidades: unidadesLigadas(r, c) || unidadesDeLaNota(r) };
+}
+
+/** De dónde puede salir lo que no consta en vencidos: de vencidos si ya está ahí; si no, del estante. */
+function opcionDeUbicar(r, existencias) {
+    const p = sinUbicar(r);
+    const ex = p && existencias?.[p.id];
+    if (!ex) return null;
+    const base = { clave: `s:${p.id}`, accion: 'ubicar', erroneoId: p.id, unidades: p.unidades };
+    if (Number(ex.libre) >= p.unidades) return { ...base, desde: 'vencidos', delEstante: 0,
+        texto: `Sacar ${unidadesTexto(p.unidades)}`, detalle: `en vencidos ya hay ${Number(ex.vencidos)}` };
+    if (Number(ex.estante) >= p.unidades) return { ...base, desde: 'estante', delEstante: p.unidades,
+        texto: `Sacar ${unidadesTexto(p.unidades)} del estante`, detalle: `en el estante hay ${Number(ex.estante)}` };
+    return null;
+}
+
 /** El lote escrito en la descripción («…Lote: H25G419 Cant.: 14…») cuando el campo vino vacío. */
 const loteDeLaDescripcion = (t) => (/lote:\s*([^\s]+?)\.?(?:\s|$)/i.exec(String(t ?? ''))?.[1] ?? '');
 
@@ -662,8 +689,9 @@ const loteDeLaDescripcion = (t) => (/lote:\s*([^\s]+?)\.?(?:\s|$)/i.exec(String(
  * Las opciones de un producto que hay que definir: `n:<id>` (ya entregado), `e:<id>`, 'vencidos' o 'faltante'.
  * `ocupado` es `{ [id]: unidades }` que ya eligieron OTROS productos de la misma
  * nota sobre ese mismo registro (dos renglones de Lactulax contra las 4 del lote).
+ * `existencias` es `{ [id]: { vencidos, libre, estante, volvieron } }`.
  */
-export function opcionesDeRenglon(r, ocupado = {}) {
+export function opcionesDeRenglon(r, ocupado = {}, existencias = {}) {
     if (YA_DEFINIDO.includes(r?.como)) return [];
     const sug = sugeridosDeNota(r);
     const cands = sug.length ? sug : (r?.candidatos ?? []);
@@ -678,13 +706,29 @@ export function opcionesDeRenglon(r, ocupado = {}) {
         const parte = deLaNota > 0 && hay > deLaNota;
         const sale = parte ? deLaNota : hay;
         const lote = c.lote || loteDeLaDescripcion(c.descripcion) || '—';
-        return [{
+        // Hay menos marcado que en la nota (usuario, 2026-12-12: «si la nota dice
+        // 3, debe sacar 3 … o confirmar que no estén ya los 3 ahí»). Si lo que
+        // falta ya está en vencidos, sale de ahí; si no, se ofrece el estante.
+        const ex = existencias?.[c.id];
+        const falta = deLaNota - hay;
+        const desde = ex && Number(ex.libre) >= falta ? 'vencidos' : 'estante';
+        const alcanza = desde === 'vencidos' || !ex || Number(ex.estante) >= falta;
+        const completar = falta > 0 && alcanza && c.estado !== 'por_mover' && (Number(ocupado[c.id]) || 0) === 0 ? [{
+            clave: `c:${c.id}`, accion: 'erroneo_completar', erroneoId: Number(c.id), unidades: deLaNota, desde,
+            delEstante: desde === 'estante' ? falta : 0,
+            texto: desde === 'vencidos' ? `Sacar ${unidadesTexto(deLaNota)} · lote ${lote}`
+                : `Sacar ${deLaNota}: ${hay} de vencidos y ${falta} del estante · lote ${lote}`,
+            detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null,
+                desde === 'vencidos' ? `en vencidos ya hay ${Number(ex.vencidos)}` : ex ? `en el estante hay ${Number(ex.estante)}` : null].filter(Boolean).join(' · '),
+        }] : [];
+        const volvieron = parte && Number(ex?.volvieron) === hay - deLaNota;
+        return [...completar, {
         clave: `e:${c.id}`, accion: 'erroneo', erroneoId: Number(c.id), unidades: sale,
         texto: parte ? `Sacar ${sale} de ${hay} · lote ${lote}`
-            : deLaNota > hay ? `Sacar las ${hay} que hay (la nota dice ${deLaNota}) · lote ${lote}`
+            : deLaNota > hay ? `Sacar sólo las ${hay} de vencidos (la nota dice ${deLaNota}) · lote ${lote}`
             : `Sacar ${unidadesTexto(sale)} · lote ${lote}`,
         detalle: [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, c.estado === 'por_mover' ? 'todavía no está en vencidos' : null,
-            parte ? `quedan ${hay - deLaNota} en vencidos` : null].filter(Boolean).join(' · '),
+            volvieron ? `las otras ${hay - deLaNota} ya volvieron al estante` : parte ? `quedan ${hay - deLaNota} en vencidos` : null].filter(Boolean).join(' · '),
         }];
     })];
     if (r?.como === 'vencidos') op.push({
@@ -709,8 +753,9 @@ function cruceDeRenglon(r) {
     // Partido: salen las de la nota y el resto se quedó en vencidos.
     const de = r?.partido_de != null && (r?.candidatos ?? []).find((x) => Number(x.id) === Number(r.partido_de));
     if (de) return [de.factura ? `Factura ${numeroDeNota(de.factura)}` : null, `lote ${de.lote || loteDeLaDescripcion(de.descripcion) || '—'}`,
-        `${unidadesTexto(unidadesDeLaNota(r))} de ${Number(de.unidades) || 0}`, r.quedan != null ? `quedan ${unidadesTexto(r.quedan)} en vencidos` : null].filter(Boolean).join(' · ');
-    if (c) return [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, `lote ${c.lote || '—'}`, unidadesTexto(c.unidades)].filter(Boolean).join(' · ');
+        `${unidadesTexto(unidadesDeLaNota(r))} de ${Number(de.unidades) || 0}`, Number(r.volvieron) > 0 ? `${r.volvieron} ya volvieron al estante` : r.quedan != null ? `quedan ${unidadesTexto(r.quedan)} en vencidos` : null].filter(Boolean).join(' · ');
+    if (c) return [c.factura ? `Factura ${numeroDeNota(c.factura)}` : null, `lote ${c.lote || loteDeLaDescripcion(c.descripcion) || '—'}`, unidadesTexto(unidadesLigadas(r, c) + (Number(r.completa) || 0)),
+        r.extra_del_estante ? `${r.completa} del estante` : null].filter(Boolean).join(' · ');
     if (r?.desde_vencidos) return `Desde vencidos · lote ${r.lote || '—'} · ${unidadesTexto(r.unidades)}`;
     return '';
 }
@@ -739,15 +784,16 @@ export function cuadraLaNota(nota, suma) {
 
 /**
  * La revisión entera: un renglón por producto y el resumen.
- * `decisiones` es `{ [item]: clave }`. Cada renglón sale con `estado`:
+ * `decisiones` es `{ [item]: clave }` (`null` = se quitó la elección) y
+ * `existencias` lo que hay en vencidos y en el estante, sólo antes de procesar. Cada renglón sale con `estado`:
  * 'cuadra' (sale solo), 'elige' (falta definir), 'definido' (ya elegido),
  * 'salio', 'faltante' o 'espera' (ligado, falta su salida).
  */
-export function revisionDeNota(renglones, decisiones = {}) {
+export function revisionDeNota(renglones, decisiones = {}, existencias = null) {
     // Lo que cada producto ya eligió de un mismo registro de vencidos, para que
     // el otro producto vea lo que QUEDA y no lo mismo dos veces.
     const toma = (renglones ?? []).map((r) => {
-        const id = /^e:(\d+)$/.exec(String(decisiones[r.item] ?? ''))?.[1];
+        const id = /^[ec]:(\d+)$/.exec(String(decisiones[r.item] ?? ''))?.[1];
         if (!id) return null;
         const c = (r.candidatos ?? []).find((x) => String(x.id) === id);
         const nota = unidadesDeLaNota(r);
@@ -756,20 +802,30 @@ export function revisionDeNota(renglones, decisiones = {}) {
     const filas = (renglones ?? []).map((r, i) => {
         const ocupado = {};
         toma.forEach((t, j) => { if (t && j !== i) ocupado[t.id] = (ocupado[t.id] ?? 0) + t.u; });
-        const opciones = opcionesDeRenglon(r, ocupado);
-        const elegida = opciones.find((o) => o.clave === decisiones[r.item]) ?? null;
+        const opciones = opcionesDeRenglon(r, ocupado, existencias ?? {});
+        // Ligado y sin constar en vencidos: si ya está ahí, sale solo (se puede
+        // quitar, `null`); del estante, sólo si la persona lo elige.
+        const ubicar = opcionDeUbicar(r, existencias);
+        if (ubicar) opciones.push(ubicar);
+        const clave = decisiones[r.item] === undefined && ubicar?.desde === 'vencidos' ? ubicar.clave : decisiones[r.item];
+        const elegida = opciones.find((o) => o.clave === clave) ?? null;
         const cand = (r.candidatos ?? []).find((x) => Number(x.id) === Number(r.erroneo_id));
-        const unidades = cand ? Number(cand.unidades) || 0 : unidadesDeLaNota(r);
+        const unidades = cand ? unidadesLigadas(r, cand) + (Number(r.completa) || 0) : unidadesDeLaNota(r);
+        // Con lo que completa del estante, salió cuando salieron las dos partes.
+        const falta = r.erroneo_extra_id && r.extra_estado && r.extra_estado !== 'salio';
         let estado;
         if (r.como === 'faltante') estado = 'faltante';
         else if (r.como === 'entregado') estado = 'entregado';
-        else if (r.erroneo_estado === 'salio') estado = 'salio';
-        else if (YA_DEFINIDO.includes(r.como)) estado = r.erroneo_estado ? 'espera' : 'cuadra';
+        else if (r.erroneo_estado === 'salio' && !falta) estado = 'salio';
+        else if (r.erroneo_estado === 'salio') estado = elegida ? 'definido' : 'espera';
+        else if (YA_DEFINIDO.includes(r.como)) estado = elegida?.accion === 'ubicar' ? 'definido' : r.erroneo_estado ? 'espera' : 'cuadra';
         else estado = elegida ? 'definido' : 'elige';
         // Lo ya entregado salió antes: la nota no saca nada más.
-        const saleAhora = estado === 'cuadra' || estado === 'espera' ? unidades
+        const saleAhora = estado === 'cuadra' ? unidades
+            : estado === 'espera' ? (sinUbicar(r) ? 0 : unidades)
             : estado === 'definido' ? elegida.unidades : 0;
-        return { r, opciones, elegida, unidades, estado, saleAhora, cruce: cruceDeRenglon(r) };
+        const delEstante = estado === 'definido' ? Number(elegida.delEstante) || 0 : 0;
+        return { r, opciones, elegida, unidades, estado, saleAhora, delEstante, cruce: cruceDeRenglon(r) };
     });
     const listos = filas.filter((f) => f.estado !== 'elige').length;
     return {
@@ -778,14 +834,26 @@ export function revisionDeNota(renglones, decisiones = {}) {
         listos,
         suma: Math.round(filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0) * 100) / 100,
         unidadesQueSalen: filas.reduce((s, f) => s + f.saleAhora, 0),
+        /** De esas, las que salen del estante y no de vencidos. */
+        unidadesDelEstante: filas.reduce((s, f) => s + f.delEstante, 0),
         puedeProcesar: filas.length > 0 && listos === filas.length,
         /** La suma de los productos va sin IVA: se compara con el total menos el IVA y la percepción. */
         cuadra: (nota) => cuadraLaNota(nota, filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0)),
         /** La percepción que trae el total de la nota (0 si no trae). */
         percepcion: (nota) => percepcionDeNota(nota, filas.reduce((s, f) => s + (Number(f.r.monto) || 0), 0)),
         decisiones: filas.filter((f) => f.estado === 'definido')
-            .map((f) => ({ item: Number(f.r.item), accion: f.elegida.accion, erroneo_id: f.elegida.erroneoId ?? null })),
+            .map((f) => ({ item: Number(f.r.item), accion: f.elegida.accion, erroneo_id: f.elegida.erroneoId ?? null,
+                ...(f.elegida.desde ? { desde: f.elegida.desde } : {}) })),
     };
+}
+
+/** «2 unidades de Bodega de vencidos y 1 del estante»: de dónde sale lo de la nota. */
+export function deDondeSale(v) {
+    const est = Number(v?.unidadesDelEstante) || 0;
+    const venc = (Number(v?.unidadesQueSalen) || 0) - est;
+    if (!est) return `${unidadesTexto(venc)} de Bodega de vencidos`;
+    if (!venc) return `${unidadesTexto(est)} del estante de Bodega`;
+    return `${unidadesTexto(venc)} de Bodega de vencidos y ${est} del estante`;
 }
 
 /** Días sin nota tras los que una entrega al proveedor se reclama. */

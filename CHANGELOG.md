@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.21 — Productos: la descripción se muestra también en borrador
+
+Ola de la venta, punto 16, decisión del usuario (2026-12-12): «aun que no
+esten aprobadas enseñalas ahorita. si no esta aprobada, que lo diga».
+
+- `descripciones_de_productos` devuelve también los borradores, cada uno con
+  `estado` ('aprobada' | 'borrador'). Los rechazados siguen sin salir.
+  `descripcionesDeProductos` lo pasa en su `Map`.
+
+Gemelo: productos — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — sin pantalla todavía; la novedad va con la 3.0.
+
 ## v2.1653.20 — Conteo de bolsas: «Borrar todo y contar otra bolsa» en la calculadora
 
 Pedido del usuario (2026-12-12): «solo el borrar todo, que sea más claro, para

@@ -3,14 +3,16 @@ import { supabase } from '../supabaseClient';
 // ═══════════════════════════════════════════════════════════════════════════
 // «Para qué sirve» cada producto (ola de la venta, 16; usuario 2026-12-12).
 // La IA (`describir-principios`) escribe un texto por combinación de
-// principios activos y lo deja en BORRADOR; sólo se muestra aprobado. Revisar
+// principios activos y lo deja en BORRADOR; se muestra con su estado. Revisar
 // exige `productos_editar_datos`. Ninguna función lanza.
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * El texto aprobado de cada producto (hasta 200). Los que no tienen principio
- * activo o cuyo texto no está aprobado no vienen. Devuelve
- * `{ porProducto: Map<id, { principio, texto }>, error }`.
+ * El texto de cada producto (hasta 200), aprobado o en borrador: `estado`
+ * ('aprobada' | 'borrador') para que la pantalla diga cuando no está aprobado
+ * (decisión del usuario, 2026-12-12). Los rechazados y los productos sin
+ * principio activo no vienen. Devuelve
+ * `{ porProducto: Map<id, { principio, texto, estado }>, error }`.
  */
 export async function descripcionesDeProductos(ids) {
     const lista = [...new Set((ids || []).map(Number).filter(n => n > 0))].slice(0, 200);
@@ -18,7 +20,7 @@ export async function descripcionesDeProductos(ids) {
     const { data, error } = await supabase.rpc('descripciones_de_productos', { p_productos: lista });
     if (error) return { porProducto: new Map(), error: error.message };
     return {
-        porProducto: new Map((Array.isArray(data) ? data : []).map(d => [d.product_id, { principio: d.principio, texto: d.texto }])),
+        porProducto: new Map((Array.isArray(data) ? data : []).map(d => [d.product_id, { principio: d.principio, texto: d.texto, estado: d.estado }])),
         error: null,
     };
 }

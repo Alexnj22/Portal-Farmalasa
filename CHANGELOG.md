@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.10 — Venta: beneficiarios de un convenio (base)
+
+Ola de la venta, punto 5 (usuario, 2026-12-11).
+
+- Beneficiarios de un convenio (Diócesis): tabla `convenio_beneficiarios`,
+  ligada a la persona y al convenio, con el nombre como viene en la receta.
+  `src/data/convenioBeneficiarios.js` (`listarBeneficiarios`,
+  `agregarBeneficiario`); el mismo nombre sin tildes ni mayúsculas no se duplica.
+- La venta guarda el beneficiario (`preventas.beneficiario_id`):
+  `preventa_directa_preparar` recibe `p_beneficiario` y comprueba que sea de
+  esa persona en ese convenio. `preventa-caja` y `enviarPreventaDirecta`
+  (`beneficiarioId`) lo pasan.
+- Freno en `security_config.preventa_beneficiario_convenio`, hoy en
+  'observar': con 'exigir', la venta a un convenio que cubre un monto no sale
+  sin beneficiario. Se pasa a 'exigir' el 1-ene con la pantalla de la 3.0.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.9 — Venta: reportar un error de producto (base)
 
 Ola de la venta, punto 12 (usuario, 2026-12-11).

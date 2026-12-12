@@ -1596,6 +1596,16 @@
    "area": "compras",
    "por": "código"
   },
+  "convenio_beneficiario_agregar": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
+  "convenio_beneficiarios_de": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "errores_producto_lista": {
    "area": "productos",
    "por": "manual",

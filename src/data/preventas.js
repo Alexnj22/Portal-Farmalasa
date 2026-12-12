@@ -66,7 +66,7 @@ async function invocar(body) {
  * Mandar la venta a caja, o corregir la que ya está (`preventaId`).
  * Devuelve `{ ok, referencia, codigo, corregida, avisos }` o `{ ok: false, error }`. Nunca lanza.
  */
-export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null }) =>
+export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null, beneficiarioId = null }) =>
     invocar({
         accion: 'directa', branch_id: Number(branchId), customer_id: customerId ? Number(customerId) : null,
         documento, pago, puntos, nota, lineas, ...(preventaId ? { preventa_id: Number(preventaId) } : {}),
@@ -77,6 +77,8 @@ export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 
         ...(Number(aseguradoId) > 0 && copagoPct != null && Number.isFinite(Number(copagoPct)) ? { copago_pct: Number(copagoPct) } : {}),
         // El médico que recetó (del registro): lo exige la base para antibióticos y lo del libro.
         ...(Number(medicoId) > 0 ? { medico_id: Number(medicoId) } : {}),
+        // El beneficiario de la receta en un convenio (Diócesis); va con el asegurado.
+        ...(Number(aseguradoId) > 0 && Number(beneficiarioId) > 0 ? { beneficiario_id: Number(beneficiarioId) } : {}),
         ...(totalEsperado != null && Number.isFinite(Number(totalEsperado)) ? { total_esperado: Math.round(Number(totalEsperado) * 100) / 100 } : {}),
     });
 

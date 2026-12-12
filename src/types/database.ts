@@ -10171,6 +10171,86 @@ export type Database = {
           },
         ]
       }
+      convenio_beneficiarios: {
+        Row: {
+          activo: boolean
+          convenio_customer_id: number
+          creado_por: string | null
+          created_at: string
+          fecha_nacimiento: string | null
+          id: number
+          nombre: string
+          titular_customer_id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          convenio_customer_id: number
+          creado_por?: string | null
+          created_at?: string
+          fecha_nacimiento?: string | null
+          id?: never
+          nombre: string
+          titular_customer_id: number
+          updated_at?: string
+        }
+        Update: {
+          activo?: boolean
+          convenio_customer_id?: number
+          creado_por?: string | null
+          created_at?: string
+          fecha_nacimiento?: string | null
+          id?: never
+          nombre?: string
+          titular_customer_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "convenio_beneficiarios_convenio_customer_id_fkey"
+            columns: ["convenio_customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convenio_beneficiarios_convenio_customer_id_fkey"
+            columns: ["convenio_customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "convenio_beneficiarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convenio_beneficiarios_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convenio_beneficiarios_titular_customer_id_fkey"
+            columns: ["titular_customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "convenio_beneficiarios_titular_customer_id_fkey"
+            columns: ["titular_customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
       corte_z: {
         Row: {
           branch_id: number
@@ -25280,6 +25360,7 @@ export type Database = {
         Row: {
           anulada_at: string | null
           anulada_por: string | null
+          beneficiario_id: number | null
           branch_id: number
           cobro_distinto: Json | null
           codigo_generacion: string | null
@@ -25310,6 +25391,7 @@ export type Database = {
         Insert: {
           anulada_at?: string | null
           anulada_por?: string | null
+          beneficiario_id?: number | null
           branch_id: number
           cobro_distinto?: Json | null
           codigo_generacion?: string | null
@@ -25339,6 +25421,7 @@ export type Database = {
         Update: {
           anulada_at?: string | null
           anulada_por?: string | null
+          beneficiario_id?: number | null
           branch_id?: number
           cobro_distinto?: Json | null
           codigo_generacion?: string | null
@@ -25378,6 +25461,13 @@ export type Database = {
             columns: ["anulada_por"]
             isOneToOne: false
             referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preventas_beneficiario_id_fkey"
+            columns: ["beneficiario_id"]
+            isOneToOne: false
+            referencedRelation: "convenio_beneficiarios"
             referencedColumns: ["id"]
           },
           {
@@ -38296,6 +38386,20 @@ export type Database = {
         Args: { p_erp_product_id: number; p_erp_sucursal_id: number }
         Returns: Json
       }
+      convenio_beneficiario_agregar: {
+        Args: {
+          p_branch: number
+          p_convenio: number
+          p_fecha_nacimiento?: string
+          p_nombre: string
+          p_titular: number
+        }
+        Returns: Json
+      }
+      convenio_beneficiarios_de: {
+        Args: { p_branch: number; p_convenio: number; p_titular: number }
+        Returns: Json
+      }
       correccion_de_factor_despues: {
         Args: { p_desde: string; p_producto: number; p_sucursal: number }
         Returns: Json
@@ -43188,6 +43292,7 @@ export type Database = {
       preventa_directa_preparar: {
         Args: {
           p_asegurado?: number
+          p_beneficiario?: number
           p_branch: number
           p_copago_pct?: number
           p_customer: number

@@ -933,6 +933,8 @@ export const AREAS = [
             'src/views/PreventaView.jsx',
             'src/views/KioscoEnPortalView.jsx',
             'src/data/preventas.js',
+            // Beneficiarios de un convenio (ola de la venta, 5).
+            'src/data/convenioBeneficiarios.js',
             'src/utils/preventaDirecta.js',
             'src/utils/ticketDeCobroKiosco.js',
             'src/plataforma/impresoraDeLaCaja.js',
@@ -971,7 +973,7 @@ export const AREAS = [
                  // cliente cuando reserva de más (2026-10-19).
                  'producto_cantidad_habitual',
                  // La preventa de una reserva enviada a caja (2026-10-21).
-                 'preventas', 'preventa_cobros_con_monto',
+                 'preventas', 'preventa_cobros_con_monto', 'convenio_beneficiarios',
                  // Frases del día cargadas en el portal (2026-11-03).
                  'app_frases',
                  // El libro del saldo a favor: usos (pasados a puntos), devoluciones y vencimientos (2026-10-21).

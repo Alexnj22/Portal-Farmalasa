@@ -260,6 +260,7 @@ async function directa(
     p_copago_pct: Number(body.asegurado_id) > 0 && body.copago_pct != null && Number.isFinite(Number(body.copago_pct)) ? Number(body.copago_pct) : null,
     // El médico que recetó, del registro (ola de la venta, 9).
     p_medico: Number(body.medico_id) > 0 ? Number(body.medico_id) : null,
+    p_beneficiario: Number(body.beneficiario_id) > 0 ? Number(body.beneficiario_id) : null,
   });
   if (ePrep) {
     const m = String(ePrep.message ?? "");

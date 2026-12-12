@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.22 — Preventa: las alternativas no ofrecen otra dosis por un principio activo mal cargado
+
+Ola de la venta, punto 10. Hallazgo de Integración en el entorno de pruebas
+(2026-12-12).
+
+- `preventa_alternativas` ofrecía BEPROSYNT 50MG como «mismo principio activo y
+  dosis» de BEPROSYNT 250MG: el principio activo del de 50 está mal cargado
+  (dice 250 mcg). Segunda llave: si los dos nombres dicen una dosis en mg o mcg
+  distinta (`dosis_del_nombre`), no sale. Sólo con una molécula. Hoy saca 4
+  casos dudosos.
+- Entorno de pruebas: `mantener_al_dia` lee los permisos de tablas y columnas
+  del catálogo; `information_schema` daba statement timeout contra producción
+  y la corrida diaria salía en rojo.
+
+Gemelo: preventa — sólo base; la pantalla no cambia.
+Novedades: no — no cambia nada que el personal vea hoy.
+
 ## v2.1653.21 — Productos: la descripción se muestra también en borrador
 
 Ola de la venta, punto 16, decisión del usuario (2026-12-12): «aun que no

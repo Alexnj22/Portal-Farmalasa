@@ -1656,6 +1656,11 @@
    "por": "manual",
    "manual": true
   },
+  "dosis_del_nombre": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "dosis_producto_guardar": {
    "area": "productos",
    "por": "manual",

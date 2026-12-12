@@ -39713,6 +39713,7 @@ export type Database = {
         Args: { p_edad_meses?: number; p_peso_kg?: number; p_product: number }
         Returns: Json
       }
+      dosis_del_nombre: { Args: { p_nombre: string }; Returns: number }
       dosis_producto_guardar: {
         Args: {
           p_mg_por_unidad: number

@@ -5931,6 +5931,26 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "receta_atiende": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
+  "responder_solicitud_receta": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
+  "solicitar_receta": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
+  "solicitudes_receta_lista": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
   "receta_app_puede_aprobar": {
    "area": "app-clientes",
    "por": "llamada"

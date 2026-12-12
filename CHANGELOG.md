@@ -44,7 +44,7 @@ Ola de la venta, punto 18, con Integración (2026-12-12).
   había recibido solo: las pruebas contra /preventa siguen entrando.
 - Tipos de la base al día.
 
-Gemelo: permisos — sólo base y tipos; no hay pantalla.
+Gemelo: roles — sólo base y tipos; no hay pantalla.
 Novedades: no — no cambia nada que el personal vea.
 
 ## v2.1653.18 — Productos: reglas de dosis que valida el médico

@@ -28,13 +28,17 @@
 // Contando, una bolsa anotada que no cuadró se puede «Anotar la causa» antes
 // de confirmar, y «Contar de nuevo» pregunta (borra el conteo y la causa).
 //
+// Cada bolsa por contar trae la calculadora de billetes (`CalculadoraDeBilletes`,
+// 2026-12-12): flota sobre la lista, cuenta por denominación y pasa el total al
+// campo. Lo escrito y lo contado se guardan acá por bolsa hasta que se anota.
+//
 // La sala ve sólo su etapa: con alcance de sala esta pantalla manda a
 // `bolsas-sala`. El monto que se cuenta se compara contra el SALDO
 // (`saldoDeBolsa`), no contra lo guardado, y el servidor rechaza si no coincide
 // con el suyo.
 import usePantallaDespierta from '../componentes/usePantallaDespierta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, ScrollView, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
 import { router, Stack } from 'expo-router';
@@ -70,6 +74,9 @@ import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
+import CalculadoraDeBilletes from '../componentes/caja/CalculadoraDeBilletes';
+import IconoFijo from '../componentes/IconoFijo';
+import { iconoDe } from '../tema/iconos';
 import DetalleDeBolsa from '../componentes/caja/DetalleDeBolsa';
 import Resolver from '../componentes/caja/ResolverDiferencia';
 import { MAYUSCULAS } from '../tema/mayusculas';
@@ -110,9 +117,9 @@ function FilaDeTodas({ bolsa, verMontos, difCorte, estadoCorte, corteSinResolver
   );
 }
 
-function Contar({ bolsa, verMontos, ocupado, onMarcar, onDesmarcar, userId, onResuelta }) {
+function Contar({ bolsa, texto, setTexto, onCalculadora, verMontos, ocupado, onMarcar, onDesmarcar, userId, onResuelta }) {
   const marcado = contadoDeBolsa(bolsa);
-  const [texto, setTexto] = useState('');
+  const { fontScale } = useWindowDimensions();
   const [resolviendo, setResolviendo] = useState(false);
   const saldo = saldoDeBolsa(bolsa);
   if (marcado != null) {
@@ -153,7 +160,7 @@ function Contar({ bolsa, verMontos, ocupado, onMarcar, onDesmarcar, userId, onRe
   // el aviso no dice el monto, para no revelarlo sin `bolsas_ver_montos`.
   const anotar = () => {
     const monto = Math.round(valor * 100) / 100;
-    const seguir = () => { onMarcar(bolsa, monto); setTexto(''); };
+    const seguir = () => onMarcar(bolsa, monto);
     if (monto === 0 && saldo >= 0.01) {
       Alert.alert('Anotar cero dice que la bolsa vino vacía',
         'Si alguien sacó ese efectivo, regístralo en Efectivo → «Sacar dinero» con su vale. Así el conteo cuadra. Si lo anotas aquí, queda una diferencia que hay que explicar.',
@@ -163,16 +170,24 @@ function Contar({ bolsa, verMontos, ocupado, onMarcar, onDesmarcar, userId, onRe
     seguir();
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    // Con letra grande en un teléfono chico, «Anotar» baja de línea: el campo
+    // nunca se angosta hasta cortar el monto.
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
       {verMontos ? (
         <Pressable disabled={ocupado} onPress={() => onMarcar(bolsa, saldo)}
           style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: 'rgba(18,183,106,0.18)', opacity: pressed || ocupado ? 0.5 : 1 })}>
           <Text style={{ color: MARCA.verde, fontSize: 15, fontWeight: '700' }}>Cuadra</Text>
         </Pressable>
       ) : null}
-      <Campo multiline={false} value={texto} onChangeText={(v) => setTexto(v.replace(/[^\d.,]/g, ''))} placeholder="Contado $"
-        keyboardType="decimal-pad" returnKeyType="done" onSubmitEditing={() => { if (valido && !ocupado) anotar(); }}
-        style={{ flex: 1, fontSize: 17, fontWeight: '700', textAlign: 'right' }} />
+      <View style={{ flexGrow: 1, flexShrink: 0, minWidth: 56 + 80 * fontScale, justifyContent: 'center' }}>
+        <Campo multiline={false} value={texto} onChangeText={(v) => setTexto(v.replace(/[^\d.,]/g, ''))} placeholder="Contado $"
+          keyboardType="decimal-pad" returnKeyType="done" onSubmitEditing={() => { if (valido && !ocupado) anotar(); }}
+          style={{ fontSize: 17, fontWeight: '700', textAlign: 'right', paddingLeft: 44 }} />
+        <Pressable disabled={ocupado} onPress={onCalculadora} accessibilityRole="button" accessibilityLabel={`Contar los billetes de la bolsa ${bolsa.folio}`}
+          style={({ pressed }) => ({ position: 'absolute', left: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || ocupado ? 0.5 : 1 })}>
+          <IconoFijo name={iconoDe('Banknote')} size={20} color={MARCA.azulClaro} />
+        </Pressable>
+      </View>
       <Pressable disabled={!valido || ocupado} onPress={anotar}
         style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: 'rgba(52,120,246,0.22)', opacity: !valido || pressed || ocupado ? 0.5 : 1 })}>
         <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '700' }}>Anotar</Text>
@@ -204,6 +219,10 @@ export default function Bolsas() {
   const [abierta, setAbierta] = useState(null);
   const [elegidas, setElegidas] = useState(() => new Set());
   const [ocupado, setOcupado] = useState(null);
+  // Por bolsa: lo escrito en «Contado» y los billetes de la calculadora.
+  const [textos, setTextos] = useState({});
+  const [billetes, setBilletes] = useState({});
+  const [enCalculadora, setEnCalculadora] = useState(null);
   const [recargando, setRecargando] = useState(false);
   // Una lectura que falló NO es «no hay bolsas» ni «$0»: se avisa y se conserva
   // lo anterior, como el portal (`CircuitoDeBolsas`).
@@ -356,6 +375,10 @@ export default function Bolsas() {
     setOcupado(null);
     if (error) { fallo('No se pudo anotar', mensajeAmigable(error)); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    // Recién con la respuesta: si el servidor la rechaza, lo contado sigue ahí.
+    setTextos((t) => ({ ...t, [bolsa.id]: '' }));
+    setBilletes((c) => ({ ...c, [bolsa.id]: {} }));
+    setEnCalculadora((id) => (id === bolsa.id ? null : id));
     const fila = Array.isArray(data) ? data[0] : data;
     if (fila?.id) pegar(fila); else pegar({ id: bolsa.id, conteo_marcado: monto });
   };
@@ -375,6 +398,10 @@ export default function Bolsas() {
     listo('Conteo confirmado', `${marcadas.length} bolsa${marcadas.length === 1 ? '' : 's'} cerrada${marcadas.length === 1 ? '' : 's'}`);
     await cargar();
   };
+
+  // Si otra persona la anotó mientras tanto, o un filtro la sacó, se cierra sola.
+  const bolsaEnCalculadora = etapa === 'contar' && puedeContar && enCalculadora != null
+    ? lista.find((b) => b.id === enCalculadora && contadoDeBolsa(b) == null) : null;
 
   const contadoMarcado = marcadas.reduce((a, b) => a + Number(contadoDeBolsa(b)), 0);
   const difMarcada = Math.round((contadoMarcado - suma(marcadas)) * 100) / 100;
@@ -402,7 +429,7 @@ export default function Bolsas() {
         headerSearchBarOptions: { placeholder: 'Folio, caja, sucursal o persona', hideWhenScrolling: false, onChangeText: (e) => setBuscar(e.nativeEvent.text), onCancelButtonPress: () => setBuscar('') } }} />
       <MenuDeFiltros grupos={grupos} extra={puedeEntregar || verMontos ? { icono: 'ellipsis.circle', etiqueta: 'Más acciones', onPress: abrirMas } : null} />
       <FijoArriba>
-        <Segmentos activa={etapa} onCambiar={(e) => { setEtapa(e); setElegidas(new Set()); }} opciones={[
+        <Segmentos activa={etapa} onCambiar={(e) => { setEtapa(e); setElegidas(new Set()); setEnCalculadora(null); }} opciones={[
           { id: 'sala', label: 'Sucursal' },
           { id: 'camino', label: 'Recibir' },
           { id: 'contar', label: 'Contar' },
@@ -551,7 +578,8 @@ export default function Bolsas() {
                       {verMontos ? <Text style={{ color: colorSistema.texto, fontSize: 18, fontWeight: '800' }}>{formatMoney(saldoDeBolsa(b))}</Text> : null}
                     </View>
                     {etapa === 'contar' && puedeContar
-                      ? <Contar bolsa={b} verMontos={verMontos} ocupado={ocupado === b.id || ocupado === 'confirmar'} onMarcar={marcar} onDesmarcar={desmarcar} userId={user?.id} onResuelta={cargar} />
+                      ? <Contar bolsa={b} texto={textos[b.id] ?? ''} setTexto={(t) => setTextos((x) => ({ ...x, [b.id]: t }))}
+                        onCalculadora={() => { Haptics.selectionAsync().catch(() => {}); Keyboard.dismiss(); setEnCalculadora(b.id); }} verMontos={verMontos} ocupado={ocupado === b.id || ocupado === 'confirmar'} onMarcar={marcar} onDesmarcar={desmarcar} userId={user?.id} onResuelta={cargar} />
                       : null}
                     {etapa === 'todas' ? (
                       <FilaDeTodas bolsa={b} verMontos={verMontos} difCorte={difDelCorte(b)} estadoCorte={estadoDelCorte(b)}
@@ -600,6 +628,12 @@ export default function Bolsas() {
           </Vacio>
         ) : null}
       </ScrollView>
+      {bolsaEnCalculadora ? (
+        <CalculadoraDeBilletes key={bolsaEnCalculadora.id} titulo={`${nombreDeSala(bolsaEnCalculadora.branch_id)} · ${bolsaEnCalculadora.folio}`}
+          cuenta={billetes[bolsaEnCalculadora.id] ?? {}} onCambiar={(f) => setBilletes((x) => ({ ...x, [bolsaEnCalculadora.id]: f(x[bolsaEnCalculadora.id] ?? {}) }))}
+          onUsar={(total) => { setTextos((x) => ({ ...x, [bolsaEnCalculadora.id]: total.toFixed(2) })); setEnCalculadora(null); }}
+          onCerrar={() => setEnCalculadora(null)} />
+      ) : null}
       <DetalleDeBolsa bolsa={abierta} sala={abierta ? nombreDeSala(abierta.branch_id) : ''} verMontos={verMontos} onCerrar={() => setAbierta(null)}
         onCambio={() => { cargar(); if (etapa === 'todas') cargarTodas(); }} cerradaPor={abierta ? (quien(abierta.cerrada_por) || '') : ''} />
     </>

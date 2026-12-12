@@ -81,10 +81,11 @@ function BurbujaFlotante() {
   const enPestanas = segmentos[0] === '(tabs)';
   const enElChat = segmentos.some((s) => String(s).startsWith('chat-clientes'));
   const acompanante = useAcompanante((s) => s.boton);
+  const oculta = useAcompanante((s) => s.oculta);
   // En la entrevista de una encuesta la burbuja tapaba la última opción.
   const enEncuesta = segmentos.some((s) => String(s).startsWith('encuestas-aplicar'));
   const conChat = puede && !enElChat && !enEncuesta;
-  const visible = (conChat || !!acompanante) && !teclado && segmentos[0] !== 'entrar';
+  const visible = (conChat || !!acompanante) && !teclado && !oculta && segmentos[0] !== 'entrar';
   const alto = (conChat ? TAMANO : 0) + (acompanante ? TAMANO : 0) + (conChat && acompanante ? SEPARACION : 0);
   const conBuscador = useBuscadorAbajo((s) => Object.keys(s.claves).length > 0);
   const abajo = bottom + (enPestanas ? ALTO_PESTANAS : MARGEN) + (conBuscador ? ALTO_BUSCADOR : 0);

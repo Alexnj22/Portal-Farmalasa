@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.11 — Conteo de bolsas: calculadora de billetes en la app
+
+Pedido del usuario (2026-12-12): una calculadora flotante para contar, sólo en
+la app y sólo en el conteo de bolsas.
+
+- En «Contar», el ícono de billetes del campo abre un panel que flota sobre la
+  lista: cuántos hay de cada billete y moneda, el subtotal de cada uno y el
+  total. Se arrastra de la barra de arriba.
+- «Usar» pasa el total al campo de esa bolsa. Anotar sigue siendo el botón de
+  siempre.
+- Lo contado se guarda por bolsa mientras la pantalla esté abierta: cerrar el
+  panel no lo pierde, y si el servidor rechaza el conteo, tampoco.
+- La cuenta va en centavos (`src/utils/conteoDeBilletes.js`).
+- La burbuja del chat se esconde mientras la calculadora está abierta, para no
+  taparla.
+
+Gemelo: bolsas — el usuario lo pidió sólo en la app
+Gemelo: chat_clientes — sólo esconder la burbuja detrás de la calculadora de la app
+Gemelo: conteo_inventario — el archivo es el del botón flotante de la app; el conteo no cambia
+
 ## v2.1653.10 — Venta: beneficiarios de un convenio (base)
 
 Ola de la venta, punto 5 (usuario, 2026-12-11).

@@ -13,7 +13,16 @@ import { useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { create } from 'zustand';
 
-export const useAcompanante = create(() => ({ boton: null }));
+export const useAcompanante = create(() => ({ boton: null, oculta: false }));
+
+/** Esconde la burbuja mientras quien lo llama esté montado y en pantalla: algo
+ *  que flota abajo (la calculadora de billetes) quedaría tapado por ella. */
+export function useOcultarBurbuja() {
+  useFocusEffect(useCallback(() => {
+    useAcompanante.setState({ oculta: true });
+    return () => useAcompanante.setState({ oculta: false });
+  }, []));
+}
 
 /**
  * @param {{ icono: string, etiqueta: string, onPress: () => void } | null} boton  null = sin botón

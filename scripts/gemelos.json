@@ -126,6 +126,7 @@
         "apps/mobile/app/deposito/[id].js",
         "apps/mobile/app/depositos-banco.js",
         "apps/mobile/app/finalizar-efectivo.js",
+        "apps/mobile/componentes/caja/CalculadoraDeBilletes.js",
         "apps/mobile/componentes/caja/DetalleDeBolsa.js",
         "apps/mobile/componentes/caja/ResolverDiferencia.js",
         "apps/mobile/componentes/caja/depositoElegido.js",

@@ -720,6 +720,7 @@ export const AREAS = [
             'src/utils/bolsaComprobante.js', 'src/utils/bolsasReparto.js', 'src/utils/corteComprobante.js',
             'src/utils/cortesDiagnostico.js', 'src/utils/repartoDeSalida.js', 'src/utils/cajasEspeciales.js',
             'src/utils/depositoDeEfectivo.js', 'src/utils/corteDeCaja.js',
+            'src/utils/conteoDeBilletes.js', 'tests/unit/conteoDeBilletes.test.js',
             'src/utils/cobroDeAplicacion.js', 'tests/unit/cobroDeAplicacion.test.js',
             'tests/unit/depositoDeEfectivo.test.js', 'tests/unit/corteDeCaja.test.js',
             'src/utils/corteTicket.js', 'src/utils/abonoTicket.js', 'src/utils/movimientoTicket.js',

@@ -1179,6 +1179,10 @@
     "solicitudes_receta_lista": {
       "guarda": "alcance",
       "motivo": "Quien atiende (Medico Consultante, su supervisor y los 4 de administración) ve todas; los demás sólo con `preventa_puede(auth_employee_id(), p_branch, 'can_view')` y la sala obligatoria."
+    },
+    "reportar_error_producto": {
+      "guarda": "sin-sala",
+      "motivo": "Sólo anota desde qué sala se reporta el error de un producto del catálogo (que es de toda la red); no lee ni escribe datos de esa sala. Ola de la venta, 12."
     }
   },
   "buckets_abiertos": {

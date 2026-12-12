@@ -26292,6 +26292,102 @@ export type Database = {
           },
         ]
       }
+      producto_errores_reportados: {
+        Row: {
+          atendido_at: string | null
+          atendido_por: string | null
+          branch_id: number | null
+          created_at: string
+          detalle: string
+          estado: string
+          id: number
+          product_id: number
+          reportado_por: string
+          respuesta: string | null
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          atendido_at?: string | null
+          atendido_por?: string | null
+          branch_id?: number | null
+          created_at?: string
+          detalle: string
+          estado?: string
+          id?: never
+          product_id: number
+          reportado_por: string
+          respuesta?: string | null
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          atendido_at?: string | null
+          atendido_por?: string | null
+          branch_id?: number | null
+          created_at?: string
+          detalle?: string
+          estado?: string
+          id?: never
+          product_id?: number
+          reportado_por?: string
+          respuesta?: string | null
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_errores_reportados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_atendido_por_fkey"
+            columns: ["atendido_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_reportado_por_fkey"
+            columns: ["reportado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_errores_reportados_reportado_por_fkey"
+            columns: ["reportado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_ficha: {
         Row: {
           categoria_erp: string | null
@@ -39657,6 +39753,10 @@ export type Database = {
         }[]
       }
       erp_conectado: { Args: { p_circuito: string }; Returns: boolean }
+      errores_producto_lista: {
+        Args: { p_dias?: number; p_estado?: string; p_product?: number }
+        Returns: Json
+      }
       es_busqueda_de_codigo: { Args: { p_search: string }; Returns: boolean }
       es_cliente_mostrador: {
         Args: { p_erp_id: string; p_name: string }
@@ -43202,6 +43302,7 @@ export type Database = {
         Args: { p_branch_id: number; p_producto_id: number }
         Returns: boolean
       }
+      producto_error_atiende: { Args: { p_employee: string }; Returns: boolean }
       producto_insumo_marcar: {
         Args: { p_insumo: boolean; p_motivo?: string; p_product_id: number }
         Returns: boolean
@@ -44494,6 +44595,15 @@ export type Database = {
         Args: { p_cajas_especiales: Json; p_labels: string[] }
         Returns: number[]
       }
+      reportar_error_producto: {
+        Args: {
+          p_branch?: number
+          p_detalle: string
+          p_product: number
+          p_tipo: string
+        }
+        Returns: Json
+      }
       reportar_falla_de_servicio: {
         Args: {
           p_detalle: string
@@ -44907,6 +45017,10 @@ export type Database = {
       respaldar_existencia: {
         Args: { p_erp_sucursal_id: number; p_etiqueta: string }
         Returns: number
+      }
+      responder_error_producto: {
+        Args: { p_estado: string; p_id: number; p_respuesta?: string }
+        Returns: Json
       }
       responder_solicitud_receta: {
         Args: { p_estado: string; p_id: number; p_respuesta?: string }

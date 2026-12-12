@@ -1015,6 +1015,8 @@ export const AREAS = [
                   'productos_ver_costos', 'productos_editar_precios', 'laboratorios', 'fotos_productos'],
         rutas: ['/productos', '/laboratorios', '/fotos-productos'],
         archivos: [
+            // «Reportar error» de un producto (ola de la venta, 12).
+            'src/data/erroresProducto.js',
             'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',
             'src/views/productos/TabLaboratorios.jsx', 'src/components/common/CargadorDeFoto.jsx', 'src/views/productos/TabPresentaciones.jsx',
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
@@ -1039,6 +1041,8 @@ export const AREAS = [
             'src/utils/presentacion.js', 'src/utils/unidadesInventario.js',
         ],
         tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',
+                 // «Reportar error» de un producto desde la venta (ola de la venta, 12; 2026-12-12).
+                 'producto_errores_reportados',
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',

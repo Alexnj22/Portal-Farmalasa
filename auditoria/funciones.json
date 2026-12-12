@@ -1596,6 +1596,11 @@
    "area": "compras",
    "por": "código"
   },
+  "errores_producto_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "get_compra_notas_auto": {
    "area": "compras",
    "por": "código"
@@ -5247,6 +5252,11 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "producto_error_atiende": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "producto_insumo_marcar": {
    "area": "productos",
    "por": "código"
@@ -5933,6 +5943,16 @@
   },
   "receta_atiende": {
    "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
+  "reportar_error_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "responder_error_producto": {
+   "area": "productos",
    "por": "manual",
    "manual": true
   },

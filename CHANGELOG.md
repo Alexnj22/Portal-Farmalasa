@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.9 — Venta: reportar un error de producto (base)
+
+Ola de la venta, punto 12 (usuario, 2026-12-11).
+
+- «Reportar error» de un producto (foto, precio, presentación, nombre, código,
+  categoría u otro): tabla `producto_errores_reportados` y
+  `src/data/erroresProducto.js` (`reportarErrorProducto`,
+  `responderErrorProducto`, `listarErroresProducto`, `TIPOS_DE_ERROR`).
+- Le llega a toda Bodega (cargos 12, 14, 15, también como segundo cargo) y a
+  los 4 de administración; cualquiera de ellos lo corrige o lo descarta con
+  motivo, y quien lo reportó recibe la respuesta. Un reporte abierto repetido
+  no vuelve a avisar.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.8 — Venta: médico que recetó y solicitar receta (base)
 
 Ola de la venta, punto 9 (usuario, 2026-12-11), y el registro del punto 1.

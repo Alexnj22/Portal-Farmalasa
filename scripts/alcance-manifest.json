@@ -1191,6 +1191,10 @@
     "convenio_beneficiario_agregar": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Ola de la venta, 5."
+    },
+    "preventa_alternativas": {
+      "guarda": "alcance",
+      "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: lee la existencia sólo de la sala que vende. Ola de la venta, 10."
     }
   },
   "buckets_abiertos": {

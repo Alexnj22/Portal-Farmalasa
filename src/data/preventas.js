@@ -154,3 +154,17 @@ export async function leerOrdenMapfre(imagenes) {
     }
 }
 
+
+/**
+ * Las alternativas del mismo principio activo con existencia en la sucursal
+ * (ola de la venta, 10). Cada una: `{ id, nombre, foto, principio_activo,
+ * bajo_receta, es_antibiotico, sugerido, existencia, precio, presentacion, factor }`.
+ * Devuelve `{ alternativas, error }`. Nunca lanza.
+ */
+export async function alternativasDelProducto(branchId, productoId) {
+    const { data, error } = await supabase.rpc('preventa_alternativas', {
+        p_branch: Number(branchId), p_product: Number(productoId),
+    });
+    if (error) return { alternativas: [], error: error.message };
+    return { alternativas: Array.isArray(data) ? data : [], error: null };
+}

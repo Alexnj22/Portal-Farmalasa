@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.12 — Venta: alternativas con existencia en la sucursal (base)
+
+Ola de la venta, punto 10 (usuario, 2026-12-11).
+
+- `preventa_alternativas(p_branch, p_product)` y `alternativasDelProducto`
+  (`src/data/preventas.js`): los productos del mismo principio activo con
+  existencia en la sucursal que vende (sin vencidos), con cuánto hay y el
+  precio de la presentación más chica. Misma clave y filtros que la app de
+  clientes, que mira toda la red. 44 ms medidos.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.11 — Conteo de bolsas: calculadora de billetes en la app
 
 Pedido del usuario (2026-12-12): una calculadora flotante para contar, sólo en

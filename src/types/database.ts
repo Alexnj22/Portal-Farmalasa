@@ -43257,6 +43257,10 @@ export type Database = {
         Args: { p_erp_sucursal: number; p_product_ids?: number[] }
         Returns: Json
       }
+      preventa_alternativas: {
+        Args: { p_branch: number; p_product: number }
+        Returns: Json
+      }
       preventa_anular: {
         Args: { p_employee: string; p_id: number; p_paso?: string }
         Returns: Json

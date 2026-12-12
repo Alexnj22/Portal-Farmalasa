@@ -1314,6 +1314,8 @@ export const AREAS = [
             'src/data/cumplimiento.js', 'src/utils/cumplimiento.js', 'src/utils/papelDeCumplimiento.js',
             // Datos de mercado de la SRS (2026-11-14).
             'src/data/datosMercadoSrs.js',
+            // «Solicitar receta» desde la venta (ola de la venta, 9; 2026-12-12).
+            'src/data/solicitudesReceta.js',
             // El emparejador que propone la pareja de cada producto (2026-11-14).
             'scripts/srs/', 'tests/unit/emparejarMercado.test.js',
         ],
@@ -1321,6 +1323,8 @@ export const AREAS = [
                  'bitacora_folios', 'bitacora_lecturas', 'bitacora_limpiezas', 'libro_lote_revisiones',
                  'bitacora_limpiezas_historial', 'antibioticos_aware', 'antibioticos_producto',
                  'recetas', 'receta_items', 'medicos', 'dispensacion_clases', 'antibioticos_lote_diario',
+                 // «Solicitar receta» desde la venta (ola de la venta, 9; 2026-12-12).
+                 'solicitudes_receta',
                  'regencia_visitas', 'cumplimiento_registros', 'inyeccion_libro', 'srs_mercado_productos'],
         edge: ['consultar-profesional-cssp', 'srs-proxy', 'avisar-bitacora-por-vencer', 'srs-datos-mercado'],
         crons: ['bitacora-dispensaciones-1min', 'cuadre-antibioticos-0700-sv', 'bitacora-dispensaciones-repaso-diario',

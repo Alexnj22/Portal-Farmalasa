@@ -3788,6 +3788,7 @@ export type Database = {
           invoice_id: number
           laboratorio: string | null
           lote: string | null
+          medico_venta_id: number | null
           motivo_anulacion: string | null
           notas: string | null
           presentacion: string | null
@@ -3827,6 +3828,7 @@ export type Database = {
           invoice_id: number
           laboratorio?: string | null
           lote?: string | null
+          medico_venta_id?: number | null
           motivo_anulacion?: string | null
           notas?: string | null
           presentacion?: string | null
@@ -3865,6 +3867,7 @@ export type Database = {
           invoice_id?: number
           laboratorio?: string | null
           lote?: string | null
+          medico_venta_id?: number | null
           motivo_anulacion?: string | null
           notas?: string | null
           presentacion?: string | null
@@ -3959,6 +3962,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "ventas_sin_producto"
             referencedColumns: ["invoice_id"]
+          },
+          {
+            foreignKeyName: "bitacora_dispensaciones_medico_venta_id_fkey"
+            columns: ["medico_venta_id"]
+            isOneToOne: false
+            referencedRelation: "medicos"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "bitacora_dispensaciones_receta_item_id_fkey"
@@ -25286,6 +25296,7 @@ export type Database = {
           externo_ref: string | null
           facturada_at: string | null
           id: number
+          medico_id: number | null
           origen: string
           reservas_ids: number[]
           sales_invoice_id: number | null
@@ -25315,6 +25326,7 @@ export type Database = {
           externo_ref?: string | null
           facturada_at?: string | null
           id?: never
+          medico_id?: number | null
           origen?: string
           reservas_ids: number[]
           sales_invoice_id?: number | null
@@ -25343,6 +25355,7 @@ export type Database = {
           externo_ref?: string | null
           facturada_at?: string | null
           id?: never
+          medico_id?: number | null
           origen?: string
           reservas_ids?: number[]
           sales_invoice_id?: number | null
@@ -25400,6 +25413,13 @@ export type Database = {
             columns: ["enviada_por"]
             isOneToOne: false
             referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "preventas_medico_id_fkey"
+            columns: ["medico_id"]
+            isOneToOne: false
+            referencedRelation: "medicos"
             referencedColumns: ["id"]
           },
         ]
@@ -33622,6 +33642,105 @@ export type Database = {
             columns: ["solicitud_id"]
             isOneToOne: false
             referencedRelation: "solicitudes_datos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      solicitudes_receta: {
+        Row: {
+          atendida_at: string | null
+          atendida_por: string | null
+          branch_id: number
+          cliente_nombre: string | null
+          created_at: string
+          customer_id: number | null
+          estado: string
+          id: number
+          nota: string | null
+          pedida_por: string
+          productos: NonNullable<Json>
+          respuesta: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          atendida_at?: string | null
+          atendida_por?: string | null
+          branch_id: number
+          cliente_nombre?: string | null
+          created_at?: string
+          customer_id?: number | null
+          estado?: string
+          id?: never
+          nota?: string | null
+          pedida_por: string
+          productos: NonNullable<Json>
+          respuesta?: string | null
+          updated_at?: string
+        }
+        Update: {
+          atendida_at?: string | null
+          atendida_por?: string | null
+          branch_id?: number
+          cliente_nombre?: string | null
+          created_at?: string
+          customer_id?: number | null
+          estado?: string
+          id?: never
+          nota?: string | null
+          pedida_por?: string
+          productos?: NonNullable<Json>
+          respuesta?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_receta_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_pedida_por_fkey"
+            columns: ["pedida_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_receta_pedida_por_fkey"
+            columns: ["pedida_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -42975,6 +43094,7 @@ export type Database = {
           p_documento: string
           p_employee: string
           p_lineas: Json
+          p_medico?: number
           p_motivo_precio?: string
           p_nota: string
           p_pago?: string
@@ -43969,6 +44089,7 @@ export type Database = {
         Args: { p_branch_id: number }
         Returns: boolean
       }
+      receta_atiende: { Args: { p_employee: string }; Returns: boolean }
       recetas_escalar: { Args: Record<PropertyKey, never>; Returns: number }
       recibir_bolsas: { Args: { p_ids: number[] }; Returns: number }
       reclamar_factura_compra: {
@@ -44787,6 +44908,10 @@ export type Database = {
         Args: { p_erp_sucursal_id: number; p_etiqueta: string }
         Returns: number
       }
+      responder_solicitud_receta: {
+        Args: { p_estado: string; p_id: number; p_respuesta?: string }
+        Returns: Json
+      }
       resumen_carga_productos: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -45127,6 +45252,15 @@ export type Database = {
         }
         Returns: Json
       }
+      solicitar_receta: {
+        Args: {
+          p_branch: number
+          p_customer: number
+          p_nota?: string
+          p_productos: Json
+        }
+        Returns: Json
+      }
       solicitud_datos_accion: {
         Args: {
           p_accion: string
@@ -45215,6 +45349,10 @@ export type Database = {
           p_metadata: Json
           p_tipo: string
         }
+        Returns: Json
+      }
+      solicitudes_receta_lista: {
+        Args: { p_branch?: number; p_dias?: number; p_estado?: string }
         Returns: Json
       }
       soltar_dispositivo_push: { Args: { p_token: string }; Returns: undefined }

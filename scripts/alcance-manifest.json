@@ -1171,6 +1171,14 @@
     },
     "clientes_seguimiento": {
       "guarda": "alcance"
+    },
+    "solicitar_receta": {
+      "guarda": "alcance",
+      "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch)`: pide la receta quien vende en esa sala (la propia, las que cubre ahora o scope ALL del módulo preventa). Ola de la venta, 9."
+    },
+    "solicitudes_receta_lista": {
+      "guarda": "alcance",
+      "motivo": "Quien atiende (Medico Consultante, su supervisor y los 4 de administración) ve todas; los demás sólo con `preventa_puede(auth_employee_id(), p_branch, 'can_view')` y la sala obligatoria."
     }
   },
   "buckets_abiertos": {

@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.8 — Venta: médico que recetó y solicitar receta (base)
+
+Ola de la venta, punto 9 (usuario, 2026-12-11), y el registro del punto 1.
+
+- La venta guarda el médico que recetó (`preventas.medico_id`, del registro de
+  `buscar_o_crear_medico`). `preventa_directa_preparar` recibe `p_medico` y lo
+  exige para todo antibiótico (cualquier forma) y lo que va al libro bajo
+  receta, cuando `security_config.preventa_medico_libro` está en 'exigir'.
+  Hoy en 'observar': se pasa a 'exigir' el 1-ene con la pantalla de la 3.0.
+- La bitácora lo recibe: `bitacora_dispensaciones.medico_venta_id`, y
+  `get_bitacora_dispensaciones` lo devuelve como `medico_venta` para completar
+  el renglón.
+- «Solicitar receta»: tabla `solicitudes_receta` y `src/data/solicitudesReceta.js`
+  (`solicitarReceta`, `responderSolicitudReceta`, `listarSolicitudesReceta`).
+  Le llega con aviso al cargo Medico Consultante (por cargo, no por nombre); la
+  respuesta, a quien la pidió.
+- `preventa-caja` y `enviarPreventaDirecta` pasan el médico (`medico_id` / `medicoId`).
+- Punto 1 (commit anterior, sólo base): `preventa_cotizar` dice las viñetas
+  posibles, si el precio quedó elegido y quién lo fijó (pedida, lote, única).
+  Freno en `security_config.preventa_vineta_elegida`, hoy en 'observar'.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.7 — Mapfre: el % del copago por venta (20, 15 o 0)
 
 Ola de la venta, punto 3 (usuario, 2026-12-11 y 12). El % sale de la vista

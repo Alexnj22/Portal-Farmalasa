@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.16 — Conteo de bolsas: la calculadora de billetes se entiende y suma
+
+Pedido del usuario (2026-12-12): «es un poco confuso […] qué pasa si cuenta
+ahorita 20 billetes de 20 y luego aparecen 2 más. El botón siguiente siento que
+no funciona, mi mente quiere borrar donde está ese botón».
+
+- Volver a un billete ya contado SUMA: «20 + 2 = 22». Antes el 2 se pegaba
+  detrás y quedaban 202. La tecla «+» hace lo mismo sin cambiar de billete.
+- Borrar queda abajo a la derecha y «Siguiente» se quita: para cambiar se toca
+  el billete. Borrar deshace de atrás para adelante: lo sumado, el «+», y luego
+  corrige lo que había.
+- Arriba, en grande, qué billete se cuenta y cuánto va; billetes y monedas por
+  separado; lo ya contado en verde.
+- En pantallas cortas (iPhone SE) va compacta: el total quedaba debajo del
+  encabezado.
+
+Gemelo: bolsas — la calculadora vive sólo en la app, donde se cuenta.
+
 ## v2.1653.15 — Productos: la IA propone la categoría (borrador)
 
 Ola de la venta, punto 11, y canje de puntos (usuario, 2026-12-12).

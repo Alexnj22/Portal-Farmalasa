@@ -114,6 +114,7 @@ export const ICONOS = {
   SearchX: i('magnifyingglass', require('@expo/material-symbols/search_off.xml')),
   Percent: i('percent', require('@expo/material-symbols/percent.xml')),
   Landmark: i('building.columns', require('@expo/material-symbols/account_balance.xml')),
+  Retroceso: i('delete.left', require('@expo/material-symbols/backspace.xml')),
   Calculator: i('plus.forwardslash.minus', require('@expo/material-symbols/calculate.xml')),
   ShoppingBag: i('bag', require('@expo/material-symbols/shopping_bag.xml')),
   ShoppingCart: i('cart', require('@expo/material-symbols/shopping_cart.xml')),

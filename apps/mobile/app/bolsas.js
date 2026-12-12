@@ -638,13 +638,13 @@ export default function Bolsas() {
       </ScrollView>
       {bolsaEnCalculadora ? (
         <CalculadoraDeBilletes key={bolsaEnCalculadora.id} titulo={`${nombreDeSala(bolsaEnCalculadora.branch_id)} · ${bolsaEnCalculadora.folio}`}
-          cuenta={billetes[bolsaEnCalculadora.id] ?? {}} onCambiar={(f) => setBilletes((x) => ({ ...x, [bolsaEnCalculadora.id]: f(x[bolsaEnCalculadora.id] ?? {}) }))}
+          cuenta={billetes[bolsaEnCalculadora.id] ?? {}} onCambiar={(c) => setBilletes((x) => ({ ...x, [bolsaEnCalculadora.id]: c }))}
           onUsar={(total) => { setTextos((x) => ({ ...x, [bolsaEnCalculadora.id]: total.toFixed(2) })); setEnCalculadora(null); }}
           onCerrar={() => setEnCalculadora(null)} />
       ) : null}
       {calculadoraLibre ? (
         <CalculadoraDeBilletes key={LIBRE} titulo="Calculadora" cuenta={billetes[LIBRE] ?? {}}
-          onCambiar={(f) => setBilletes((x) => ({ ...x, [LIBRE]: f(x[LIBRE] ?? {}) }))} onCerrar={() => setEnCalculadora(null)} />
+          onCambiar={(c) => setBilletes((x) => ({ ...x, [LIBRE]: c }))} onCerrar={() => setEnCalculadora(null)} />
       ) : null}
       <DetalleDeBolsa bolsa={abierta} sala={abierta ? nombreDeSala(abierta.branch_id) : ''} verMontos={verMontos} onCerrar={() => setAbierta(null)}
         onCambio={() => { cargar(); if (etapa === 'todas') cargarTodas(); }} cerradaPor={abierta ? (quien(abierta.cerrada_por) || '') : ''} />

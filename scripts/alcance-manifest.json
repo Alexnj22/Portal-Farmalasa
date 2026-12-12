@@ -481,6 +481,9 @@
     },
     "leer-fichas-productos": {
       "guarda": "cron"
+    },
+    "clasificar-categorias": {
+      "guarda": "cron"
     }
   },
   "rpc": {

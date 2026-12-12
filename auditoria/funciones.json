@@ -1283,6 +1283,26 @@
    "area": "personal",
    "por": "código"
   },
+  "categoria_por_clasificar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "categoria_propuesta_decidir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "categoria_propuestas_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "categoria_propuestas_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "cerrar_bolsa_de_corte": {
    "area": "cortes-efectivo",
    "por": "código"

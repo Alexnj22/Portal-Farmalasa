@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.15 — Productos: la IA propone la categoría (borrador)
+
+Ola de la venta, punto 11, y canje de puntos (usuario, 2026-12-12).
+
+- Categorías: 7 nuevas en `product_categories` (Corticoides, Relajantes
+  Musculares, Nutrición Clínica, Higiene Femenina, Incontinencia y Adulto
+  Mayor, Hidratación Oral, Hogar y Varios) y dos nombres ampliados
+  («Oftálmicos y Óticos», «Salud Mental»). Las aprobó el usuario tras la
+  revisión del catálogo.
+- La IA propone la categoría de cada producto sin categoría
+  (`clasificar-categorias`, Gemini 2.5 Flash, sólo servidor) y la deja en
+  BORRADOR (`producto_categoria_propuestas`). Nada cambia en el producto ni en
+  el canje hasta aprobarla (`src/data/categoriasPropuestas.js`, permiso
+  `productos_editar_datos`). Lo que cambia el canje exige confirmarlo aparte.
+
+Gemelo: productos — sólo la capa de datos; la revisión la hace Diseño en la 3.0.
+
 ## v2.1653.14 — Conteo de bolsas: la calculadora de billetes sale suelta
 
 Pedido del usuario (2026-12-12): «debe salir libre ahí, sin necesidad de ir

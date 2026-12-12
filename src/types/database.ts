@@ -26333,6 +26333,88 @@ export type Database = {
           },
         ]
       }
+      producto_categoria_propuestas: {
+        Row: {
+          categoria_antes: string | null
+          categoria_id: number
+          confianza: number | null
+          created_at: string
+          estado: string
+          id: number
+          modelo: string | null
+          motivo: string | null
+          product_id: number
+          revisado_at: string | null
+          revisado_por: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          categoria_antes?: string | null
+          categoria_id: number
+          confianza?: number | null
+          created_at?: string
+          estado?: string
+          id?: never
+          modelo?: string | null
+          motivo?: string | null
+          product_id: number
+          revisado_at?: string | null
+          revisado_por?: string | null
+          updated_at?: string
+        }
+        Update: {
+          categoria_antes?: string | null
+          categoria_id?: number
+          confianza?: number | null
+          created_at?: string
+          estado?: string
+          id?: never
+          modelo?: string | null
+          motivo?: string | null
+          product_id?: number
+          revisado_at?: string | null
+          revisado_por?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_categoria_propuestas_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_categoria_propuestas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_categoria_propuestas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_categoria_propuestas_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_categoria_propuestas_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_codigos: {
         Row: {
           codigo: string
@@ -37664,6 +37746,28 @@ export type Database = {
       catalogo_marcar_revisado: {
         Args: { p_product_id: number }
         Returns: undefined
+      }
+      categoria_por_clasificar: { Args: { p_n?: number }; Returns: Json }
+      categoria_propuesta_decidir: {
+        Args: {
+          p_categoria?: number
+          p_confirmar_canje?: boolean
+          p_estado: string
+          p_ids: number[]
+        }
+        Returns: Json
+      }
+      categoria_propuestas_guardar: {
+        Args: { p_modelo: string; p_propuestas: Json }
+        Returns: number
+      }
+      categoria_propuestas_lista: {
+        Args: {
+          p_categoria?: number
+          p_estado?: string
+          p_solo_canje?: boolean
+        }
+        Returns: Json
       }
       cerrar_bolsa_de_corte: {
         Args: { p_corte_id: number; p_monto_esperado: number }

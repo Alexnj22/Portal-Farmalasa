@@ -1024,6 +1024,7 @@ export const AREAS = [
             'src/data/categoriasPropuestas.js',
             // «Para qué sirve» por principio activo (ola de la venta, 16).
             'src/data/descripcionesProducto.js',
+            'src/data/promocionesPreventa.js',
             // Reglas de dosis que valida el médico (ola de la venta, 17).
             'src/data/dosis.js',
             'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',

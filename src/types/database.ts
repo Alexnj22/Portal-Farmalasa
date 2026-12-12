@@ -43745,6 +43745,10 @@ export type Database = {
         Args: { p_employee: string; p_reservas: number[] }
         Returns: Json
       }
+      preventa_promociones: {
+        Args: { p_branch: number; p_productos?: number[] }
+        Returns: Json
+      }
       preventa_puede: {
         Args: { p_branch: number; p_employee: string; p_que?: string }
         Returns: boolean
@@ -43930,6 +43934,17 @@ export type Database = {
       promocion_soltar_descuento_erp: {
         Args: { p_descuento: number }
         Returns: number
+      }
+      promocion_texto_corto: {
+        Args: {
+          p_lado?: string
+          p_otro: string
+          p_por_unidad: number
+          p_precio: number
+          p_promocion: string
+          p_tipo: string
+        }
+        Returns: string
       }
       promocional_ajustar: {
         Args: {

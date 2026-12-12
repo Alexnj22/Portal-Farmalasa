@@ -5287,6 +5287,11 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "preventa_promociones": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "preventa_puede": {
    "area": "personal",
    "por": "tablas"
@@ -5430,6 +5435,11 @@
   "promocion_soltar_descuento_erp": {
    "area": "promociones",
    "por": "código"
+  },
+  "promocion_texto_corto": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
   },
   "promocion_trg_envio_recibido": {
    "area": "traslados",

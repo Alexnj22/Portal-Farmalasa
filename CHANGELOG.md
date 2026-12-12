@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.23 — Preventa: las promociones de hoy, para la tira y el buscador
+
+Ola de la venta, punto 11. Pedido del usuario (2026-12-12): ver las promociones
+activas en la venta.
+
+- `preventa_promociones(sucursal, ids?)`: sin ids, la tira «En promoción hoy»
+  (con existencia en la sucursal, por lo más vendido); con ids (≤200), la marca
+  del buscador. Un combo o un regalo sale por los dos productos.
+- `promocion_texto_corto`: el texto corto («2x1 $25.00», «Combo con …»,
+  «Regalo con …») se arma en un solo sitio. `preventa_venta_cruzada.promociones`
+  lo trae para la etiqueta de la fila y ya no repite la misma promoción.
+- `src/data/promocionesPreventa.js`: `promocionesDeHoy` y
+  `promocionesDeProductos`.
+
+Gemelo: preventa — sólo base y datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — todavía no hay pantalla que lo muestre.
+
 ## v2.1653.22 — Preventa: las alternativas no ofrecen otra dosis por un principio activo mal cargado
 
 Ola de la venta, punto 10. Hallazgo de Integración en el entorno de pruebas

@@ -57,3 +57,25 @@ export async function promocionesDeProductos(branchId, ids) {
     }
     return { porProducto, error: null };
 }
+
+/**
+ * El panel «Para ofrecer» de la venta, de la sucursal. Pedirlo al abrir la
+ * venta (con una caché corta), no en cada cambio: mide ~60–75 ms.
+ *   corto_vence: `[{ product_id, nombre, foto, existencia, vence, lote }]`,
+ *     los lotes que vencen pronto (la misma ventana que el Hoy del mostrador).
+ *   a_desplazar: `[{ product_id, nombre, foto, existencia, maximo, dias_sin_venta,
+ *     exceso }]`, sobre el MÁX o sin ventas en 60 días (`dias_sin_venta` null =
+ *     más de 60). La existencia va en unidades.
+ * Devuelve `{ corto_vence, a_desplazar, error }`.
+ */
+export async function paraOfrecer(branchId) {
+    const vacio = { corto_vence: [], a_desplazar: [] };
+    if (!branchId) return { ...vacio, error: null };
+    const { data, error } = await supabase.rpc('preventa_para_ofrecer', { p_branch: Number(branchId) });
+    if (error) return { ...vacio, error: error.message };
+    return {
+        corto_vence: Array.isArray(data?.corto_vence) ? data.corto_vence : [],
+        a_desplazar: Array.isArray(data?.a_desplazar) ? data.a_desplazar : [],
+        error: null,
+    };
+}

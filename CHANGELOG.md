@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.26 — Preventa: el panel Para ofrecer (vence pronto y para desplazar)
+
+Ola de la venta. Pedido de Diseño aprobado por el usuario (2026-12-12): el panel
+«Para ofrecer» de la venta.
+
+- `preventa_para_ofrecer(sucursal)`: `corto_vence` (lotes que vencen pronto) y
+  `a_desplazar` (sobre el MÁX o sin ventas en 60 días), tope 24 cada una, con
+  la existencia en unidades. Criterios como constantes, sin confirmar.
+- `vence_pronto_corte`: la ventana de «vence pronto» en un solo sitio;
+  `para_vender_en_la_sala` la usa.
+- `paraOfrecer(branchId)` en `src/data/promocionesPreventa.js`.
+
+Gemelo: preventa — sólo base y datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — todavía no hay pantalla que lo muestre.
+
 ## v2.1653.25 — Preventa: la tira de promociones también muestra lo que no hay en la sucursal
 
 Ola de la venta, punto 11. Pedido del usuario (2026-12-12): «¿por qué no veo

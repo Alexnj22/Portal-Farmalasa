@@ -5280,6 +5280,11 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "preventa_para_ofrecer": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "preventa_pedir_abono_de_anticipo": {
    "area": "app-clientes",
    "por": "llamada"
@@ -7209,6 +7214,11 @@
   "vence_efectivo": {
    "area": "bitacoras",
    "por": "llamada"
+  },
+  "vence_pronto_corte": {
+   "area": "metas",
+   "por": "manual",
+   "manual": true
   },
   "vencer_impresiones_atrasadas": {
    "area": "impresion",

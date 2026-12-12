@@ -1202,6 +1202,10 @@
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: lee la existencia sólo de la sala que vende. Ola de la venta, 10."
     },
+    "preventa_para_ofrecer": {
+      "guarda": "alcance",
+      "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: existencia, lotes, MÁX y ventas de 60 días sólo de la sala que vende. Ola de la venta, panel «Para ofrecer»."
+    },
     "preventa_promociones": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: existencia y ventas de 30 días sólo de la sala que vende; las promociones son de la red. Ola de la venta, 11."

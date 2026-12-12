@@ -43723,6 +43723,7 @@ export type Database = {
         Args: { p_branch: number; p_ids: number[] }
         Returns: Json
       }
+      preventa_para_ofrecer: { Args: { p_branch: number }; Returns: Json }
       preventa_pedir_abono_de_anticipo: {
         Args: {
           p_branch: number
@@ -46269,6 +46270,7 @@ export type Database = {
         Returns: boolean
       }
       vence_efectivo: { Args: { p_vence: string }; Returns: string }
+      vence_pronto_corte: { Args: { p_hoy: string }; Returns: string }
       vencer_impresiones_atrasadas: {
         Args: { p_branch_id?: number }
         Returns: number

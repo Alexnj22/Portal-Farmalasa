@@ -160,9 +160,20 @@ function comparar(prod, branch) {
  * producción sólo le lee la lista.
  */
 async function igualarPermisosDeTablas(ref) {
-    const q = `select grantee, table_name, string_agg(privilege_type, ', ' order by privilege_type) as privs
-                 from information_schema.role_table_grants
-                where table_schema = 'public' and grantee in ('anon', 'authenticated', 'service_role')
+    // Del catálogo (`pg_class` + `aclexplode`), no de `information_schema`:
+    // las vistas de information_schema chequean privilegios fila por fila y en
+    // producción la de columnas daba «statement timeout» (2026-12-12: la
+    // corrida programada y la manual salieron en rojo ahí). Misma respuesta,
+    // medida fila por fila contra la vista vieja: sin vistas materializadas ni
+    // MAINTAIN, que information_schema no muestra.
+    const q = `select r.rolname as grantee, c.relname as table_name,
+                      string_agg(distinct a.privilege_type, ', ' order by a.privilege_type) as privs
+                 from pg_class c
+                 cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+                 join pg_roles r on r.oid = a.grantee
+                where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'p', 'f')
+                  and r.rolname in ('anon', 'authenticated', 'service_role')
+                  and a.privilege_type <> 'MAINTAIN'
                 group by 1, 2`;
     const [prod, br] = await Promise.all([sql(PROD, q), sql(ref, q)]);
     const tiene = new Map(br.map((r) => [`${r.grantee}|${r.table_name}`, new Set(r.privs.split(', '))]));
@@ -184,12 +195,26 @@ async function igualarPermisosDeTablas(ref) {
     // el PIN y los datos sensibles no salgan. El paso de arriba sólo mira
     // permisos de tabla, así que el branch quedaba sin ninguno y Traslados
     // decía «permission denied for table employees».
-    const qc = `select grantee, table_name, privilege_type, string_agg(quote_ident(column_name), ', ' order by column_name) as cols
-                  from information_schema.column_privileges cp
-                 where table_schema = 'public' and grantee in ('anon', 'authenticated')
-                   and not exists (select 1 from information_schema.table_privileges tp
-                                    where tp.table_schema = 'public' and tp.table_name = cp.table_name
-                                      and tp.grantee = cp.grantee and tp.privilege_type = cp.privilege_type)
+    // `pg_attribute.attacl` + `aclexplode` (21 ms en producción) en lugar de
+    // `information_schema.column_privileges`, que daba «statement timeout».
+    // Sólo los permisos por columna que NO vienen de un permiso de tabla.
+    const qc = `with t as (
+                  select c.oid, c.relname, c.relacl, c.relowner from pg_class c
+                   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p', 'f')),
+                tab as (
+                  select t.oid, a.grantee, a.privilege_type
+                    from t cross join lateral aclexplode(coalesce(t.relacl, acldefault('r', t.relowner))) a),
+                col as (
+                  select t.relname, t.oid, at.attname, a.grantee, a.privilege_type
+                    from t join pg_attribute at on at.attrelid = t.oid and at.attnum > 0
+                                                and not at.attisdropped and at.attacl is not null
+                    cross join lateral aclexplode(at.attacl) a)
+                select r.rolname as grantee, col.relname as table_name, col.privilege_type,
+                       string_agg(quote_ident(col.attname), ', ' order by col.attname) as cols
+                  from col join pg_roles r on r.oid = col.grantee
+                 where r.rolname in ('anon', 'authenticated')
+                   and not exists (select 1 from tab where tab.oid = col.oid and tab.grantee = col.grantee
+                                                       and tab.privilege_type = col.privilege_type)
                  group by 1, 2, 3`;
     const cols = (await sql(PROD, qc)).filter((r) => existe.has(r.table_name))
         .map((r) => `GRANT ${r.privilege_type} (${r.cols}) ON public."${r.table_name}" TO ${r.grantee};`);

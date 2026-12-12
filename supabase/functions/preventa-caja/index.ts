@@ -256,6 +256,8 @@ async function directa(
     p_total_esperado: Number.isFinite(Number(body.total_esperado)) && body.total_esperado != null ? Number(body.total_esperado) : null,
     // El asegurado de un convenio con copago (Mapfre): con él, la base calcula el copago.
     p_asegurado: Number(body.asegurado_id) > 0 ? Number(body.asegurado_id) : null,
+    // El % del copago de esa venta (20, 15 o 0). Con 0 la base la pasa a nombre del asegurado.
+    p_copago_pct: Number(body.asegurado_id) > 0 && body.copago_pct != null && Number.isFinite(Number(body.copago_pct)) ? Number(body.copago_pct) : null,
   });
   if (ePrep) {
     const m = String(ePrep.message ?? "");

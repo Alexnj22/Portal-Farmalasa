@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.7 — Mapfre: el % del copago por venta (20, 15 o 0)
+
+Ola de la venta, punto 3 (usuario, 2026-12-11 y 12). El % sale de la vista
+previa del sistema de Mapfre y la cajera lo pone después de llenar los datos.
+
+- `preventa_directa_preparar` recibe `p_copago_pct` (20, 15 o 0). Sin él, el %
+  de la ficha del convenio, como antes.
+- Con 0 la venta pasa a nombre del asegurado, la paga él (no a crédito), va
+  SIEMPRE al precio de Mapfre (4.º precio) y la nota de la factura dice
+  «Presente esta factura a Mapfre para su descuento.». Devuelve
+  `convenio_sin_copago {convenio, pct, leyenda}`.
+- `preventa-caja` y `enviarPreventaDirecta` pasan el % (`copago_pct` / `copagoPct`).
+- Punto 13, en el commit anterior: el aviso de nota de crédito automática sólo
+  le llega a Jefe/a de Compras y Logística.
+- Por verificar en el piloto: que la caja respete el 4.º precio en una factura
+  a nombre de una persona.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.6 — Nota de crédito: saca todo lo que acredita y mira primero en vencidos
 
 «Si la nota dice 3, debe sacar 3 … o confirmar que no estén ya los 3 ahí.» Lo

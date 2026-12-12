@@ -42970,6 +42970,7 @@ export type Database = {
         Args: {
           p_asegurado?: number
           p_branch: number
+          p_copago_pct?: number
           p_customer: number
           p_documento: string
           p_employee: string

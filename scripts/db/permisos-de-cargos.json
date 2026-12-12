@@ -162,6 +162,7 @@
     "puntos_tab_resumen": "v",
     "puntos_tarjetas": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "vea",
     "requests_distribucion": "vea",
     "reservas": "ve",
@@ -360,6 +361,7 @@
     "puntos_tab_resumen": "v",
     "puntos_tarjetas": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "vea",
     "requests": "vea",
     "requests_caja": "vea",
@@ -414,6 +416,7 @@
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
     "galeria": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -430,6 +433,7 @@
     "facturacion_tab_observaciones": "v",
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -610,6 +614,7 @@
     "puntos_tab_resumen": "v",
     "puntos_tarjetas": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "vea",
     "requests": "vea",
     "requests_caja": "vea",
@@ -689,6 +694,7 @@
     "productos_tab_presentaciones": "v",
     "productos_ver_costos": "v",
     "proveedores": "v",
+    "recetas_y_reportes": "v",
     "requests": "ve",
     "reservas": "ve",
     "traslados": "vea",
@@ -884,6 +890,7 @@
     "puntos_tab_resumen": "v",
     "puntos_tarjetas": "v",
     "recetas_app": "vea",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "vea",
     "requests": "vea",
     "requests_caja": "vea",
@@ -932,6 +939,7 @@
     "facturacion_tab_observaciones": "v",
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -958,6 +966,7 @@
     "pedidos_tab_generar": "v",
     "pedidos_tab_historial": "v",
     "pedidos_tab_rutas": "ve",
+    "recetas_y_reportes": "v",
     "requests": "ve",
     "reservas": "v",
     "traslados": "vea"
@@ -976,6 +985,7 @@
     "galeria": "v",
     "marketing": "v",
     "ofertas_clientes": "ve",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "ve",
     "reservas": "ve",
     "ventas_tab_productos": "v",
@@ -993,6 +1003,7 @@
     "facturacion_tab_observaciones": "v",
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -1008,6 +1019,7 @@
     "facturacion_tab_observaciones": "v",
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -1070,6 +1082,7 @@
     "puntos_tab_por_asignar": "v",
     "puntos_tab_resumen": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "ve",
     "requests": "ve",
     "reservas": "ve",
@@ -1129,6 +1142,7 @@
     "puntos_tab_por_asignar": "v",
     "puntos_tab_resumen": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "ve",
     "requests": "ve",
     "reservas": "ve",
@@ -1148,6 +1162,7 @@
     "facturacion_tab_observaciones": "v",
     "facturacion_tab_pendiente_mh": "v",
     "facturacion_tab_saltos": "v",
+    "recetas_y_reportes": "v",
     "ventas_tab_productos": "v",
     "ventas_tab_vendedores": "v",
     "ventas_tab_ventas": "v"
@@ -1202,6 +1217,7 @@
     "puntos_tab_por_asignar": "v",
     "puntos_tab_resumen": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "ve",
     "requests": "ve",
     "reservas": "ve",
@@ -1214,7 +1230,8 @@
    "nombre": "Medico Consultante",
    "p": {
     "emp_announcements": "v",
-    "emp_documents": "v"
+    "emp_documents": "v",
+    "recetas_y_reportes": "v"
    }
   },
   "26": {
@@ -1224,7 +1241,8 @@
     "dash_bitacoras": "ve",
     "emp_announcements": "v",
     "emp_documents": "v",
-    "overview": "v"
+    "overview": "v",
+    "recetas_y_reportes": "v"
    }
   },
   "27": {
@@ -1234,6 +1252,7 @@
     "emp_announcements": "v",
     "emp_documents": "v",
     "overview": "v",
+    "recetas_y_reportes": "v",
     "traslados": "ve"
    }
   },
@@ -1286,6 +1305,7 @@
     "puntos_tab_por_asignar": "v",
     "puntos_tab_resumen": "v",
     "recetas_app": "va",
+    "recetas_y_reportes": "v",
     "reclamos_clientes": "ve",
     "requests": "ve",
     "reservas": "ve",
@@ -1481,6 +1501,7 @@
     "puntos_tab_resumen": "vea",
     "puntos_tarjetas": "vea",
     "recetas_app": "vea",
+    "recetas_y_reportes": "vea",
     "reclamos_clientes": "vea",
     "requests": "vea",
     "requests_caja": "vea",
@@ -1524,6 +1545,7 @@
    "p": {
     "emp_announcements": "v",
     "emp_documents": "v",
+    "recetas_y_reportes": "v",
     "sync_health": "v"
    }
   },
@@ -1550,14 +1572,16 @@
     "libros_iva_tab_renta": "v",
     "libros_iva_tab_retencion": "v",
     "libros_iva_ver_montos": "v",
-    "proveedores": "ve"
+    "proveedores": "ve",
+    "recetas_y_reportes": "v"
    }
   },
   "36": {
    "nombre": "Superusuario del Sistema",
    "p": {
     "emp_announcements": "v",
-    "emp_documents": "v"
+    "emp_documents": "v",
+    "recetas_y_reportes": "v"
    }
   },
   "37": {
@@ -1565,6 +1589,7 @@
    "p": {
     "emp_announcements": "v",
     "emp_documents": "v",
+    "recetas_y_reportes": "v",
     "requests": "v",
     "requests_facturacion": "a",
     "requests_inventario": "a",
@@ -1576,12 +1601,15 @@
    "nombre": "Diseñador/a Gráfico/a",
    "p": {
     "galeria": "v",
-    "marketing": "ve"
+    "marketing": "ve",
+    "recetas_y_reportes": "v"
    }
   },
   "39": {
    "nombre": "Motorista",
-   "p": {}
+   "p": {
+    "recetas_y_reportes": "v"
+   }
   },
   "40": {
    "nombre": "Revisión de tienda",
@@ -1593,6 +1621,7 @@
     "emp_announcements": "v",
     "emp_profile": "v",
     "overview": "v",
+    "recetas_y_reportes": "v",
     "requests_personales": "v",
     "schedules": "v",
     "schedules_tab_calendar": "v",
@@ -1604,7 +1633,8 @@
    "p": {
     "emp_announcements": "v",
     "encuestas_aplicar": "ve",
-    "fotos_productos": "ve"
+    "fotos_productos": "ve",
+    "recetas_y_reportes": "v"
    }
   }
  }

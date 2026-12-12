@@ -168,3 +168,25 @@ export async function alternativasDelProducto(branchId, productoId) {
     if (error) return { alternativas: [], error: error.message };
     return { alternativas: Array.isArray(data) ? data : [], error: null };
 }
+
+/**
+ * Venta cruzada para lo que lleva la venta (ola de la venta, 11). Devuelve
+ * `{ juntos, categoria, promociones, error }`. Nunca lanza.
+ *  - `juntos`: lo que se compra junto en ventas reales (`veces` = facturas).
+ *  - `categoria`: lo que más vende la sucursal en la misma categoría (`vendido`).
+ *    Cada sugerencia: `{ id, nombre, foto, categoria, bajo_receta, existencia, precio }`,
+ *    sólo con existencia en la sucursal y que no va ya en la venta.
+ *  - `promociones`: `{ product_id, promocion, tipo ('combo'|'precio_2x1'|'regalo'|'promocion'),
+ *    precio, por_unidad, requiere_product_id, requiere, inicio, fin, en_la_venta }`.
+ */
+export async function ventaCruzada(branchId, productoIds) {
+    const ids = [...new Set((productoIds || []).map(Number).filter((n) => n > 0))];
+    if (!ids.length) return { juntos: [], categoria: [], promociones: [], error: null };
+    const { data, error } = await supabase.rpc('preventa_venta_cruzada', {
+        p_branch: Number(branchId), p_productos: ids,
+    });
+    if (error) return { juntos: [], categoria: [], promociones: [], error: error.message };
+    return {
+        juntos: data?.juntos ?? [], categoria: data?.categoria ?? [], promociones: data?.promociones ?? [], error: null,
+    };
+}

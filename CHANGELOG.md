@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.13 — Venta: venta cruzada y médico sólo bajo receta (base)
+
+Ola de la venta, punto 11 y ajuste del 9 (usuario, 2026-12-12).
+
+- `preventa_venta_cruzada(p_branch, p_productos)` y `ventaCruzada`
+  (`src/data/preventas.js`): lo que se compra junto en ventas reales (las
+  últimas 2,000 facturas válidas de cada producto), lo más vendido en la
+  sucursal de la misma categoría (`tipo_medicamento`) y las promociones
+  vigentes del producto. Sólo sugiere lo que tiene existencia en la sucursal.
+  86 ms medidos. La categoría hoy está en 21 de 4,421 productos.
+- 9: el médico se pide sólo para lo que el producto marca bajo receta
+  (`es_antibiotico` o `requiere_receta`), igual que el `bajo_receta` de la
+  línea; ya no por ir al libro. Decisión del usuario: manda la marca.
+
+Gemelo: preventa — sólo la capa de datos; la pantalla la hace Diseño en la 3.0.
+
 ## v2.1653.12 — Venta: alternativas con existencia en la sucursal (base)
 
 Ola de la venta, punto 10 (usuario, 2026-12-11).

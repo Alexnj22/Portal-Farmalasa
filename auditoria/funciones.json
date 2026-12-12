@@ -5219,6 +5219,11 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "preventa_venta_cruzada": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "preventas_cerrar_facturadas": {
    "area": "app-clientes",
    "por": "cron"

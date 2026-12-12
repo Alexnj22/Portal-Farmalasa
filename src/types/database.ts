@@ -43373,6 +43373,10 @@ export type Database = {
         }
         Returns: Json
       }
+      preventa_venta_cruzada: {
+        Args: { p_branch: number; p_productos: number[] }
+        Returns: Json
+      }
       preventas_cerrar_facturadas: {
         Args: Record<PropertyKey, never>
         Returns: number

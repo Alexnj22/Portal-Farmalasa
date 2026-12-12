@@ -1195,6 +1195,10 @@
     "preventa_alternativas": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: lee la existencia sólo de la sala que vende. Ola de la venta, 10."
+    },
+    "preventa_venta_cruzada": {
+      "guarda": "alcance",
+      "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: existencia y ventas de la categoría sólo de la sala que vende; lo comprado junto es de la red sin datos de cliente. Ola de la venta, 11."
     }
   },
   "buckets_abiertos": {

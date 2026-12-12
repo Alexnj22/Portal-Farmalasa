@@ -25514,6 +25514,58 @@ export type Database = {
           },
         ]
       }
+      principio_descripciones: {
+        Row: {
+          clave: string
+          created_at: string
+          estado: string
+          id: number
+          modelo: string | null
+          revisado_at: string | null
+          revisado_por: string | null
+          texto: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          created_at?: string
+          estado?: string
+          id?: never
+          modelo?: string | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          texto: string
+          updated_at?: string
+        }
+        Update: {
+          clave?: string
+          created_at?: string
+          estado?: string
+          id?: never
+          modelo?: string | null
+          revisado_at?: string | null
+          revisado_por?: string | null
+          texto?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "principio_descripciones_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "principio_descripciones_revisado_por_fkey"
+            columns: ["revisado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_active_principles: {
         Row: {
           concentracion: string | null
@@ -38975,6 +39027,20 @@ export type Database = {
         Args: { p_deshacer?: boolean; p_id: number }
         Returns: undefined
       }
+      descripcion_decidir: {
+        Args: { p_estado: string; p_ids: number[]; p_texto?: string }
+        Returns: Json
+      }
+      descripciones_de_productos: {
+        Args: { p_productos: number[] }
+        Returns: Json
+      }
+      descripciones_guardar: {
+        Args: { p_filas: Json; p_modelo: string }
+        Returns: number
+      }
+      descripciones_lista: { Args: { p_estado?: string }; Returns: Json }
+      descripciones_por_escribir: { Args: { p_n?: number }; Returns: Json }
       descuentos_espejo_borrar: { Args: { p_id: number }; Returns: boolean }
       descuentos_espejo_sync: {
         Args: { completa: boolean; p: Json }
@@ -43498,6 +43564,7 @@ export type Database = {
         Returns: Json
       }
       primer_grupo_de_nombre: { Args: { s: string }; Returns: string }
+      principio_clave: { Args: { p_product: number }; Returns: string }
       probar_identidad: {
         Args: { p_employee_id: string; p_metodo: string; p_secreto: string }
         Returns: Json

@@ -1626,6 +1626,31 @@
    "por": "manual",
    "manual": true
   },
+  "descripcion_decidir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_de_productos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_por_escribir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "errores_producto_lista": {
    "area": "productos",
    "por": "manual",
@@ -5267,6 +5292,11 @@
   "primer_grupo_de_nombre": {
    "area": "personal",
    "por": "llamada"
+  },
+  "principio_clave": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "probar_identidad": {
    "area": "acceso",

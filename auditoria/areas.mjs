@@ -1022,6 +1022,8 @@ export const AREAS = [
             'src/data/erroresProducto.js',
             // Revisión de las categorías que propone la IA (ola de la venta, 11).
             'src/data/categoriasPropuestas.js',
+            // «Para qué sirve» por principio activo (ola de la venta, 16).
+            'src/data/descripcionesProducto.js',
             'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',
             'src/views/productos/TabLaboratorios.jsx', 'src/components/common/CargadorDeFoto.jsx', 'src/views/productos/TabPresentaciones.jsx',
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
@@ -1047,7 +1049,7 @@ export const AREAS = [
         ],
         tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',
                  // «Reportar error» de un producto desde la venta (ola de la venta, 12; 2026-12-12).
-                 'producto_errores_reportados', 'producto_categoria_propuestas',
+                 'producto_errores_reportados', 'producto_categoria_propuestas', 'principio_descripciones',
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
@@ -1056,7 +1058,7 @@ export const AREAS = [
                  'producto_codigos', 'producto_ficha',
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
                  'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos'],
-        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias'],
+        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',

@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.17 — Productos: para qué sirve cada producto, escrito por la IA (borrador)
+
+Ola de la venta, punto 16 (usuario, 2026-12-12).
+
+- «Para qué sirve» cada producto: la IA (`describir-principios`, Gemini 2.5
+  Flash, sólo servidor) escribe un texto por combinación de principios activos
+  (`principio_clave`, sin dosis: todas las marcas de la misma molécula lo
+  comparten) y lo deja en BORRADOR (`principio_descripciones`). Sólo se
+  muestra aprobado (`descripciones_de_productos`). Revisar y corregir exige
+  `productos_editar_datos` (`src/data/descripcionesProducto.js`).
+- Prueba con 20 principios activos: 20 textos en borrador. El resto (~1,000)
+  espera el permiso del usuario.
+
+Gemelo: productos — sólo la capa de datos; la revisión la hace Diseño en la 3.0.
+Novedades: no — sin pantalla todavía; la novedad va con la 3.0.
+
 ## v2.1653.16 — Conteo de bolsas: la calculadora de billetes se entiende y suma
 
 Pedido del usuario (2026-12-12): «es un poco confuso […] qué pasa si cuenta

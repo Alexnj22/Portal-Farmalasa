@@ -484,6 +484,9 @@
     },
     "clasificar-categorias": {
       "guarda": "cron"
+    },
+    "describir-principios": {
+      "guarda": "cron"
     }
   },
   "rpc": {

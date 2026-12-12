@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.20 — Conteo de bolsas: «Borrar todo y contar otra bolsa» en la calculadora
+
+Pedido del usuario (2026-12-12): «solo el borrar todo, que sea más claro, para
+contar la siguiente bolsa».
+
+- En la calculadora suelta, «Empezar de cero» (un texto pequeño) pasa a ser un
+  botón completo abajo: «Borrar todo y contar otra bolsa». Pregunta antes y dice
+  cuánto se lleva contado. En pantallas cortas dice «Borrar todo».
+- Dentro de una bolsa, el texto pequeño ahora dice «Borrar todo».
+
+Gemelo: bolsas — la calculadora vive sólo en la app, donde se cuenta.
+
 ## v2.1653.19 — Permisos: las cuentas de pruebas no reciben permisos que quitan
 
 Ola de la venta, punto 18, con Integración (2026-12-12).

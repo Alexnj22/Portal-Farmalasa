@@ -33,9 +33,9 @@ import { useBuscadorAbajo } from '../../tema/material';
 import { useOcultarBurbuja } from '../chat/acompanante';
 
 const ALTO_BUSCADOR = 62; // el buscador de abajo de iOS 26, como en BurbujaFlotante
-// Alto que pide el panel completo, con y sin «Usar». Con menos (un iPhone SE con
+// Alto que pide el panel completo. Con menos (un iPhone SE con
 // el buscador abajo) va compacto: si no, el total quedaba debajo del encabezado.
-const ALTO_COMPLETO = { conUsar: 612, suelta: 554 };
+const ALTO_COMPLETO = 612;
 const TECLAS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['+', '0', 'borrar']];
 const NOMBRE_DE_TECLA = { '+': 'Sumar más', borrar: 'Borrar' };
 const toque = () => { Haptics.selectionAsync().catch(() => {}); };
@@ -98,7 +98,7 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
   const { height: H } = useWindowDimensions();
   const conBuscador = useBuscadorAbajo((s) => Object.keys(s.claves).length > 0);
   const abajo = Math.max(margen.bottom, 8) + (conBuscador ? ALTO_BUSCADOR : 0);
-  const compacta = H - abajo - margen.top - 44 < (onUsar ? ALTO_COMPLETO.conUsar : ALTO_COMPLETO.suelta);
+  const compacta = H - abajo - margen.top - 44 < ALTO_COMPLETO;
   const altoBarra = compacta ? 46 : 56;
   const [alto, setAlto] = useState(0);
   const total = totalDeBilletes(cuenta);
@@ -142,7 +142,7 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
     onCambiar(cuentaViva.current);
   };
   const cambiarA = (clave) => poner(elegir(cuentaViva.current, clave));
-  const borrarTodo = () => Alert.alert('¿Empezar de cero?', `Se borra todo lo contado. Llevas ${formatMoney(total)}.`, [
+  const borrarTodo = () => Alert.alert(onUsar ? '¿Borrar todo?' : '¿Contar otra bolsa?', `Llevas ${formatMoney(total)}. Se borra todo y empiezas en $0.00.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Borrar todo', style: 'destructive', onPress: () => { cuentaViva.current = {}; onCambiar({}); cambiarA(DENOMINACIONES[0].clave); } },
   ]);
@@ -171,10 +171,12 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
         <Pantalla d={d} edicion={edicion} subtotal={subtotalDe(cuenta, d)} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
           <Rotulo>Billetes</Rotulo>
-          <Pressable disabled={!hay} onPress={borrarTodo} accessibilityRole="button" hitSlop={{ top: 12, bottom: 4, left: 16, right: 8 }}
-            style={({ pressed }) => ({ paddingHorizontal: 4, opacity: !hay ? 0 : pressed ? 0.5 : 1 })}>
-            <Text maxFontSizeMultiplier={1.1} style={{ color: MARCA.rojo, fontSize: 13, fontWeight: '600' }}>Empezar de cero</Text>
-          </Pressable>
+          {onUsar ? (
+            <Pressable disabled={!hay} onPress={borrarTodo} accessibilityRole="button" hitSlop={{ top: 12, bottom: 4, left: 16, right: 8 }}
+              style={({ pressed }) => ({ paddingHorizontal: 4, opacity: !hay ? 0 : pressed ? 0.5 : 1 })}>
+              <Text maxFontSizeMultiplier={1.1} style={{ color: MARCA.rojo, fontSize: 13, fontWeight: '600' }}>Borrar todo</Text>
+            </Pressable>
+          ) : null}
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>{BILLETES.slice(0, 3).map(celda)}</View>
         <View style={{ flexDirection: 'row', gap: 6 }}>{BILLETES.slice(3).map(celda)}</View>
@@ -194,12 +196,13 @@ export default function CalculadoraDeBilletes({ titulo, cuenta, onCambiar, onUsa
             ))}
           </View>
         ))}
+        <View style={{ height: 2 }} />
         {onUsar ? (
-          <>
-            <View style={{ height: 2 }} />
-            <BotonGrande texto={hay ? `Usar ${formatMoney(total)}` : 'Usar el total'} deshabilitado={!hay} onPress={() => onUsar(total)} />
-          </>
-        ) : null}
+          <BotonGrande texto={hay ? `Usar ${formatMoney(total)}` : 'Usar el total'} deshabilitado={!hay} onPress={() => onUsar(total)} />
+        ) : (
+          // Suelta se cuenta una bolsa tras otra: terminar una es vaciarla.
+          <BotonGrande texto={compacta ? 'Borrar todo' : 'Borrar todo y contar otra bolsa'} color={MARCA.rojo} borde deshabilitado={!hay} onPress={borrarTodo} />
+        )}
       </View>
     </Animated.View>
     </View>

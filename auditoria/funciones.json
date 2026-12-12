@@ -1874,6 +1874,11 @@
    "area": "inventario",
    "por": "código"
   },
+  "oferta_imagen_publicada": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "plural_de_presentacion": {
    "area": "inventario",
    "por": "llamada"
@@ -5295,6 +5300,11 @@
   "preventa_puede": {
    "area": "personal",
    "por": "tablas"
+  },
+  "preventa_puede_ver_ofertas": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
   },
   "preventa_puntos_del_cliente": {
    "area": "ventas",

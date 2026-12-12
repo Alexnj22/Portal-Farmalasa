@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.24 — Preventa: la foto de la oferta en el banner de promociones
+
+Ola de la venta, punto 11. Pedido del usuario (2026-12-12): el banner de la
+venta como el de la app, con la foto de la oferta.
+
+- `preventa_promociones` trae `titulo` e `imagen_path` de la oferta publicada y
+  vigente de la promoción (o de su banner).
+- Policy `ofertas_clientes_obj_select_publicada`: quien vende lee SÓLO las
+  fotos de ofertas y banners publicados y vigentes (`oferta_imagen_publicada`,
+  por índice). Medido con una cuenta de dependiente: 2 de 13 objetos.
+- `promocionesDeHoy` devuelve `imagen_url` firmada.
+
+Gemelo: preventa — sólo base y datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — todavía no hay pantalla que lo muestre.
+
 ## v2.1653.23 — Preventa: las promociones de hoy, para la tira y el buscador
 
 Ola de la venta, punto 11. Pedido del usuario (2026-12-12): ver las promociones

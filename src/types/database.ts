@@ -43427,6 +43427,7 @@ export type Database = {
       novedades_marcar_vistas: { Args: { p_claves: string[] }; Returns: number }
       nuevo_folio_de_bolsa: { Args: { p_branch_id: number }; Returns: string }
       numeros_de_caja: { Args: { p: Json }; Returns: string }
+      oferta_imagen_publicada: { Args: { p_name: string }; Returns: boolean }
       pago_en_linea_bloqueo: {
         Args: {
           p: Omit<
@@ -43751,6 +43752,10 @@ export type Database = {
       }
       preventa_puede: {
         Args: { p_branch: number; p_employee: string; p_que?: string }
+        Returns: boolean
+      }
+      preventa_puede_ver_ofertas: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       preventa_puntos_del_cliente: {

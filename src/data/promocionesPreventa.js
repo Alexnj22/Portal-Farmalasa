@@ -12,13 +12,29 @@ import { supabase } from '../supabaseClient';
  * La tira: las promociones de hoy con existencia en la sucursal, por lo que
  * más se vendió ahí en 30 días. Cada una: `{ product_id, nombre, foto, precio,
  * promocion_id, promocion, tipo, texto_corto, requiere_product_id, requiere,
- * fin, existencia, vendido }`. Devuelve `{ promociones, error }`.
+ * fin, existencia, vendido, titulo, imagen_path, imagen_url }`. `titulo` e
+ * `imagen_url` salen de la oferta publicada de la app (la foto, firmada por una
+ * hora); sin oferta, `titulo` es el texto corto. Devuelve
+ * `{ promociones, error, errorFotos }`.
  */
 export async function promocionesDeHoy(branchId) {
     if (!branchId) return { promociones: [], error: null };
     const { data, error } = await supabase.rpc('preventa_promociones', { p_branch: Number(branchId), p_productos: null });
     if (error) return { promociones: [], error: error.message };
-    return { promociones: Array.isArray(data) ? data : [], error: null };
+    const filas = Array.isArray(data) ? data : [];
+    // La foto de la oferta publicada (bucket privado): quien vende sólo puede
+    // firmar las publicadas y vigentes (policy `ofertas_clientes_obj_select_publicada`).
+    const rutas = [...new Set(filas.map(f => f.imagen_path).filter(Boolean))];
+    const porRuta = new Map();
+    let errorFotos = null;
+    if (rutas.length) {
+        const { data: firmadas, error: errFirma } = await supabase.storage.from('ofertas-clientes').createSignedUrls(rutas, 3600);
+        if (errFirma) errorFotos = errFirma.message;
+        for (const f of firmadas || []) if (f?.signedUrl && !f.error) porRuta.set(f.path, f.signedUrl);
+    }
+    // Sin foto firmada la tarjeta sale igual, con su título: la lista no falla,
+    // pero `errorFotos` dice por qué no hay foto.
+    return { promociones: filas.map(f => ({ ...f, imagen_url: f.imagen_path ? porRuta.get(f.imagen_path) ?? null : null })), error: null, errorFotos };
 }
 
 /**

@@ -9,13 +9,14 @@ import { supabase } from '../supabaseClient';
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * La tira: las promociones de hoy con existencia en la sucursal, por lo que
- * más se vendió ahí en 30 días. Cada una: `{ product_id, nombre, foto, precio,
- * promocion_id, promocion, tipo, texto_corto, requiere_product_id, requiere,
- * fin, existencia, vendido, titulo, imagen_path, imagen_url }`. `titulo` e
- * `imagen_url` salen de la oferta publicada de la app (la foto, firmada por una
- * hora); sin oferta, `titulo` es el texto corto. Devuelve
- * `{ promociones, error, errorFotos }`.
+ * La tira: las promociones de hoy de la sucursal, también las que no hay ahí
+ * (`existencia: 0`, para pedirlas). Primero lo que hay, por lo que más se
+ * vendió ahí en 30 días; después lo que no. Cada una: `{ product_id, nombre,
+ * foto, precio, promocion_id, promocion, tipo, texto_corto, requiere_product_id,
+ * requiere, inicio, fin, existencia, vendido, titulo, imagen_path, acento,
+ * imagen_url }`. `titulo`, `acento` e `imagen_url` salen de la oferta publicada
+ * de la app (la foto, firmada por una hora); sin oferta, `titulo` es el texto
+ * corto y `acento` es null. Devuelve `{ promociones, error, errorFotos }`.
  */
 export async function promocionesDeHoy(branchId) {
     if (!branchId) return { promociones: [], error: null };

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.25 — Preventa: la tira de promociones también muestra lo que no hay en la sucursal
+
+Ola de la venta, punto 11. Pedido del usuario (2026-12-12): «¿por qué no veo
+las IREN? Que la muestre si tengo inventario, y si no, con otro color para
+pedir».
+
+- `preventa_promociones` sin ids trae también lo que no hay en la sucursal
+  (`existencia: 0`), después de lo que sí hay. Campo nuevo `inicio`. Antes
+  (sin commit propio) sumó `acento`.
+- `promocionesDeHoy`: el contrato ya no promete «sólo con existencia».
+
+Gemelo: preventa — sólo base y datos; la pantalla la hace Diseño en la 3.0.
+Novedades: no — todavía no hay pantalla que lo muestre.
+
 ## v2.1653.24 — Preventa: la foto de la oferta en el banner de promociones
 
 Ola de la venta, punto 11. Pedido del usuario (2026-12-12): el banner de la

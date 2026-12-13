@@ -21,6 +21,33 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.28 — Asistencia: sólo se marca por el kiosco, identificado y autorizado en el servidor
+
+Auditoría de asistencia (2026-12-12). Decisiones del usuario: los frenos nacen
+en `exigir`; Talento Humano sí corrige sus propias marcaciones; se revoca el
+equipo de la sucursal 2 que nunca se usó. Medido antes: `attendance` vacía en
+producción, así que cerrar no rompe a nadie.
+
+- `asistencia_solo_kiosco`: nadie inserta su propia marcación directo; se
+  marca por el kiosco. Las correcciones de Talento Humano siguen igual.
+- `kiosco_marca_identificada`: `kiosco_marcar` exige que la persona se haya
+  identificado con su carné en ese mismo equipo (marcador o mostrador) en los
+  últimos 10 minutos. Si no → `SIN_IDENTIFICAR`.
+- `kiosco_autorizacion_servidor`: una marca que pide autorización (entrada
+  extra, salida anticipada, o tardanza/temprano/extra autorizados) exige un
+  código o PIN verificado en ese equipo en los últimos 10 minutos. Si no →
+  `SIN_AUTORIZACION`. «Omitir PIN», la autorización sin red y la cola sin red
+  pasan, marcadas y para revisión de Talento Humano.
+- Un `OUT` antes del fin del turno queda con `salidaTemprana` (sólo marca).
+- `kiosk_devices`: dar de alta o editar un equipo exige alcance de sucursal.
+- Se quita `registerAttendance` del store: insertaba directo y no lo llamaba
+  nadie.
+- Entra a main la migración `kiosco_tipo_mostrador` de Diseño (versión del
+  servidor 20261213031846).
+
+Gemelo: asistencia — sólo base; el kiosco no cambia de pantalla y la app no inserta marcaciones.
+Novedades: no — nadie marca asistencia por el portal todavía.
+
 ## v2.1653.27 — Preventa: lo más vendido hoy para la venta vacía
 
 Ola de la venta. Pedido de Diseño aprobado por el usuario (2026-12-12): con la

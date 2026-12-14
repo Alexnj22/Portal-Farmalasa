@@ -11,38 +11,38 @@
 //   · Promociones: sólo a quien nunca respondió (null). Un «no» se respeta.
 //   · Nunca a la sesión de código: el servidor no le deja encender avisos.
 //   · En el navegador, sólo si puede recibirlos y el permiso no está negado.
-// Cada interruptor guarda al momento, con las mismas acciones que Cuenta.
+// Promociones nace encendida y un solo botón activa todo (2026-12-14, pedido
+// del usuario). Nada se guarda hasta tocarlo: quien ignora la tarjeta o toca
+// «Ahora no» sigue sin haber respondido.
 import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Text, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
-import { Tarjeta, Texto, Titulo } from './ui';
+import { Boton, Tarjeta, Texto, Titulo } from './ui';
 import { FilaInterruptor, colorSistema } from './sistema';
 import Presionable from './Presionable';
 import { leer, guardar } from '../lib/almacen';
-import { CLAVE_AVISOS, estadoAvisosWeb, pedirTokenDeAvisos, recordarAvisos } from '../lib/avisos';
+import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb } from '../lib/avisos';
 import { useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
 
 const CLAVE = 'invitacion_avisos';
 const VECES = 3;
 const ESPERA = 7 * 86_400_000;
-const AJUSTES = 'Activa las notificaciones en los ajustes del teléfono.';
 
 export default function InvitacionAvisos({ resumen, conCodigo, alGuardar }) {
   const t = useTema();
   const pedir = useSesion((s) => s.pedir);
   const [toca, setToca] = useState(false);
   const [apagadoAqui, setApagadoAqui] = useState(true);
-  const [guardando, setGuardando] = useState(null);
-  const [local, setLocal] = useState({});
+  const [guardando, setGuardando] = useState(false);
+  const [promos, setPromos] = useState(true);
   const [cerrada, setCerrada] = useState(false);
 
-  const promos = resumen?.consentimiento?.promociones ?? null;
   const web = estadoAvisosWeb();
   const webPuede = !web || (web.soportado && web.permiso !== 'denied');
   const faltanAvisos = resumen?.acepta_avisos !== true && !apagadoAqui && webPuede;
-  const faltanPromos = promos === null;
+  const faltanPromos = (resumen?.consentimiento?.promociones ?? null) === null;
   const hayQuePedir = !conCodigo && !!resumen && !resumen.pendiente && (faltanAvisos || faltanPromos);
 
   // ¿Le toca hoy? Se decide una vez por apertura, y se cuenta al mostrarla.
@@ -69,62 +69,39 @@ export default function InvitacionAvisos({ resumen, conCodigo, alGuardar }) {
 
   if (!visible) return null;
 
-  async function avisos(valor) {
-    if (guardando || !valor) return;
-    setGuardando('avisos');
-    setLocal((x) => ({ ...x, avisos: true }));
-    const r = await pedirTokenDeAvisos().catch(() => ({ error: 'No se pudieron activar los avisos. Intenta más tarde.' }));
-    if (r.error) {
-      setLocal((x) => ({ ...x, avisos: false }));
-      setGuardando(null);
-      // En iPhone, negado una vez, el sistema ya no vuelve a preguntar: a Ajustes.
-      if (r.error === AJUSTES && Platform.OS !== 'web') {
-        Alert.alert('Activa las notificaciones', 'Están apagadas para esta app. Enciéndelas en Ajustes.', [
-          { text: 'Ahora no', style: 'cancel' },
-          { text: 'Abrir Ajustes', onPress: () => { Linking.openSettings().catch(() => {}); } },
-        ]);
-      } else Alert.alert('No se activaron', r.error);
+  async function activar() {
+    if (guardando) return;
+    setGuardando(true);
+    // Primero los avisos: en la web el permiso sólo se puede pedir dentro del toque.
+    const a = faltanAvisos ? await activarAvisos(pedir) : { ok: true };
+    const g = faltanPromos ? await pedir('permisos', { promociones: promos }) : { ok: true };
+    setGuardando(false);
+    if (a.ok || g?.ok) alGuardar?.();
+    if (a.ok && g?.ok) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setCerrada(true);
       return;
     }
-    const g = await pedir('avisos', { acepta: true, push_token: r.token, formato: r.formato, responde: !!r.responde });
-    if (g?.ok) {
-      await recordarAvisos(true);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    } else {
-      setLocal((x) => ({ ...x, avisos: false }));
-      Alert.alert('No se guardó', g?.mensaje ?? 'Puedes activarlas después en Cuenta.');
-    }
-    setGuardando(null);
-    alGuardar?.();
-  }
-
-  async function promociones(valor) {
-    if (guardando) return;
-    setGuardando('promos');
-    setLocal((x) => ({ ...x, promos: valor }));
-    const g = await pedir('permisos', { promociones: valor });
-    if (!g?.ok) {
-      setLocal(({ promos: _, ...resto }) => resto);
-      Alert.alert('No se guardó', g?.mensaje ?? 'Puedes cambiarlo después en Cuenta.');
-    } else Haptics.selectionAsync().catch(() => {});
-    setGuardando(null);
-    alGuardar?.();
+    if (a.permiso && Platform.OS !== 'web') {
+      // En iPhone, negado una vez, el sistema ya no vuelve a preguntar: a Ajustes.
+      Alert.alert('Activa las notificaciones', 'Están apagadas para esta app. Enciéndelas en Ajustes.', [
+        { text: 'Ahora no', style: 'cancel' },
+        { text: 'Abrir Ajustes', onPress: () => { Linking.openSettings().catch(() => {}); } },
+      ]);
+    } else Alert.alert(a.error ? 'No se activaron las notificaciones' : 'No se guardó', a.error ?? g?.mensaje ?? 'Puedes cambiarlo después en Cuenta.');
   }
 
   return (
     <Tarjeta>
       <Titulo>No te pierdas nada</Titulo>
       <Texto nivel={2}>Te avisamos cuando ganes puntos, cuando tu reserva esté lista y cuando haya ofertas.</Texto>
-      <View style={{ marginHorizontal: -16 }}>
-        {faltanAvisos || local.avisos ? (
-          <FilaInterruptor titulo="Notificaciones" detalle="En este teléfono."
-            valor={local.avisos ?? false} alCambiar={avisos} color={t.color.magenta} />
-        ) : null}
-        {faltanPromos || 'promos' in local ? (
-          <FilaInterruptor titulo="Promociones" detalle="Ofertas y descuentos para ti."
-            valor={local.promos ?? false} alCambiar={promociones} color={t.color.magenta} />
-        ) : null}
-      </View>
+      {faltanPromos ? (
+        <View style={{ marginHorizontal: -16 }}>
+          <FilaInterruptor titulo="Recibir promociones" detalle={resumen?.consentimiento?.textos?.promociones ?? 'Ofertas y descuentos para ti.'}
+            valor={promos} alCambiar={setPromos} color={t.color.magenta} />
+        </View>
+      ) : null}
+      <Boton alTocar={activar} cargando={guardando}>{faltanAvisos ? 'Activar notificaciones' : 'Guardar'}</Boton>
       <Presionable onPress={() => setCerrada(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Ahora no"
         style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: colorSistema.texto2 }}>Ahora no</Text>

@@ -9,7 +9,10 @@
 //   3. Tienda y reservas.
 //   4. Chat con la farmacia (y los recordatorios de Mis tratamientos).
 //   5. Reglas y privacidad — el reglamento y el aviso, para ACEPTAR.
-//   6. Avisos y seguridad — los dos son opcionales y se activan aquí mismo.
+//   6. Avisos y seguridad — el botón principal pide el permiso de los avisos y
+//      guarda las promociones, que nacen encendidas (2026-12-14, pedido del
+//      usuario). Lo que la persona niegue o apague se respeta y se sigue igual;
+//      nada se guarda sin que toque el botón.
 //
 // Pedido del usuario (2026-10-14): «que tenga botón atrás, que no se pueda
 // saltar, que salgan las políticas y reglas ahí y no se pueda continuar hasta
@@ -41,19 +44,20 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as SecureStore from 'expo-secure-store';
 import Aurora from '../componentes/Aurora';
 import Presionable from '../componentes/Presionable';
 import TarjetaSocio, { COLORES_NIVEL } from '../componentes/TarjetaSocio';
 import Icono from '../componentes/Icono';
 import DocumentoLegal from '../componentes/DocumentoLegal';
 import { Boton, Texto } from '../componentes/ui';
-import { colorSistema } from '../componentes/sistema';
+import { colorSistema, FilaInterruptor } from '../componentes/sistema';
 import { rangoReal } from '../componentes/Mayorista';
 import { suave, useTema } from '../tema/tema';
 import { useSesion } from '../lib/sesion';
 import { fechaLarga } from '../lib/formato';
 import { useCuenta } from '../lib/cuenta';
-import { estadoAvisosWeb, pedirTokenDeAvisos, recordarAvisos } from '../lib/avisos';
+import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb } from '../lib/avisos';
 import { conBiometria, nombreBiometria, sinBloquear, useBloqueo } from '../lib/bloqueo';
 import { marcarGuiaVista, usePresentacion } from '../lib/novedades';
 import { aceptadoEnTelefono, aceptarDocumentos, documentosVigentes, estadoDeCuenta, ultimaAceptacion, useAceptacion } from '../lib/aceptacion';
@@ -185,10 +189,39 @@ export default function Guia() {
     }
   };
 
+  // Avisos y promociones (la última página). `apagados`: los apagó a propósito
+  // en este teléfono; no se le vuelve a pedir. Promociones sólo a quien nunca
+  // respondió: un «no» se respeta. La sesión de código no puede guardar ninguna.
+  const pedir = useSesion((s) => s.pedir);
+  const conCodigo = useSesion((s) => s.alcance === 'codigo');
+  const [apagados, setApagados] = useState(true);
+  useEffect(() => {
+    SecureStore.getItemAsync(CLAVE_AVISOS).catch(() => null).then((v) => setApagados(v === '0'));
+  }, []);
+  const [promos, setPromos] = useState(true);
+  const [activando, setActivando] = useState(false);
+  const web = estadoAvisosWeb();
+  const faltanAvisos = !conCodigo && !!resumen && resumen.acepta_avisos !== true && !apagados
+    && (!web || (web.soportado && web.permiso !== 'denied'));
+  const faltanPromos = !conCodigo && !!resumen?.consentimiento && resumen.consentimiento.promociones === null;
+  const terminar = async () => {
+    if (activando) return;
+    if (!faltanAvisos && !faltanPromos) { cerrar(); return; }
+    setActivando(true);
+    // Si niega el permiso o no hay señal, se sigue igual: la tarjeta del Inicio
+    // (InvitacionAvisos) y Cuenta quedan para después.
+    if (faltanAvisos) await activarAvisos(pedir).catch(() => null);
+    if (faltanPromos) await pedir('permisos', { promociones: promos }).catch(() => null);
+    setActivando(false);
+    cargarCuenta({ forzar: true });
+    cerrar();
+  };
+
   const siguiente = () => {
     Haptics.selectionAsync().catch(() => {});
     if (enReglas && !aceptado) { aceptar(); return; }
-    if (soloReglas || pagina >= PAGINAS - 1) cerrar(); else ir(pagina + 1);
+    if (!soloReglas && pagina >= PAGINAS - 1) { terminar(); return; }
+    if (soloReglas) cerrar(); else ir(pagina + 1);
   };
   const atras = () => {
     if (soloReglas || pagina <= 0) return;
@@ -198,7 +231,9 @@ export default function Guia() {
 
   const reglas = <PaginaReglas ancho={ancho} aceptado={aceptado} error={errorReglas} />;
   const rotulo = enReglas && !aceptado ? 'Confirmar'
-    : soloReglas || pagina >= PAGINAS - 1 ? 'Empezar' : 'Siguiente';
+    : soloReglas ? 'Empezar'
+      : pagina < PAGINAS - 1 ? 'Siguiente'
+        : faltanAvisos ? 'Activar avisos y empezar' : 'Empezar';
 
   return (
     <View style={{ flex: 1 }}>
@@ -244,8 +279,10 @@ export default function Guia() {
           {reglas}
           {aceptado ? (
             <Pagina ancho={ancho} titulo="Avisos y seguridad" arte={<Insignia sf="bell.badge" respaldo="!" color={t.color.magenta} texto={t.color.magentaTexto} />}
-              extra={<Permisos resumen={resumen} />}>
-              Te avisamos cuando ganas puntos, cuando tu reserva está lista y cuando te responden en el chat. Y puedes pedir tu huella o tu cara al abrir la app, para que nadie más vea tu saldo. Las dos cosas son opcionales.
+              extra={<Permisos resumen={resumen} promos={faltanPromos ? promos : null} alCambiarPromos={setPromos} />}>
+              {faltanAvisos
+                ? 'Te avisamos cuando ganas puntos, cuando tu reserva está lista y cuando te responden en el chat. Cuando tu teléfono te pregunte, toca «Permitir».'
+                : 'Te avisamos cuando ganas puntos, cuando tu reserva está lista y cuando te responden en el chat.'}
             </Pagina>
           ) : null}
         </Animated.ScrollView>
@@ -271,7 +308,7 @@ export default function Guia() {
             Al confirmar, declaras que leíste y aceptas los dos documentos.
           </Texto>
         ) : null}
-        <Boton alTocar={siguiente} cargando={guardando}>{rotulo}</Boton>
+        <Boton alTocar={siguiente} cargando={guardando || activando}>{rotulo}</Boton>
       </View>
     </View>
   );
@@ -460,30 +497,14 @@ function BotonWallet({ resumen }) {
 // sigue el mismo camino que el interruptor de Cuenta (permiso del sistema →
 // token → servidor → se recuerda en el teléfono); el de biometría, el de
 // lib/bloqueo con el nombre real de lo que el teléfono tiene registrado.
-function Permisos({ resumen }) {
-  const pedir = useSesion((s) => s.pedir);
-  const cargar = useCuenta((s) => s.cargar);
+function Permisos({ resumen, promos, alCambiarPromos }) {
+  const t = useTema();
   const bloqueoActivo = useBloqueo((s) => s.activo);
   const encender = useBloqueo((s) => s.encender);
   const [biometria, setBiometria] = useState(null);
-  const [avisos, setAvisos] = useState(resumen?.acepta_avisos === true ? 'listo' : null);
-  const [mensaje, setMensaje] = useState(null);
   const [bloqueando, setBloqueando] = useState(false);
   useEffect(() => { nombreBiometria().then(setBiometria); }, []);
-  useEffect(() => { if (resumen?.acepta_avisos === true) setAvisos('listo'); }, [resumen?.acepta_avisos]);
 
-  const activarAvisos = async () => {
-    if (avisos === 'cargando' || avisos === 'listo') return;
-    setMensaje(null); setAvisos('cargando');
-    const r = await pedirTokenDeAvisos().catch(() => ({ error: 'No se pudieron activar los avisos. Intenta más tarde.' }));
-    if (r.error) { setMensaje(r.error); setAvisos(null); return; }
-    const g = await pedir('avisos', { acepta: true, push_token: r.token, formato: r.formato, responde: !!r.responde });
-    if (!g?.ok) { setMensaje(g?.mensaje ?? 'No se pudo guardar. Puedes activarlos después en Cuenta.'); setAvisos(null); return; }
-    await recordarAvisos(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    setAvisos('listo');
-    cargar({ forzar: true });
-  };
   const activarBloqueo = async () => {
     if (bloqueando || bloqueoActivo) return;
     setBloqueando(true);
@@ -494,19 +515,20 @@ function Permisos({ resumen }) {
   };
   const rotuloBio = biometria === 'Face ID' || biometria === 'Touch ID' ? biometria
     : biometria === 'huella' ? 'la huella' : biometria === 'reconocimiento facial' ? 'el reconocimiento facial' : 'el bloqueo biométrico';
-  // En el navegador no hay avisos al teléfono ni biometría: el botón sólo
-  // daba un error rojo («sólo funcionan en un teléfono», desde un teléfono).
-  if (Platform.OS === 'web' && !estadoAvisosWeb()?.soportado) {
-    return <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 14 }}>Para recibir avisos, agrega Puntos Salud a tu pantalla de inicio y actívalos en Cuenta. Mientras tanto, los verás en la campana del Inicio.</Texto>;
-  }
+  const sinAvisosWeb = Platform.OS === 'web' && !estadoAvisosWeb()?.soportado;
   return (
     <>
-      {avisos === 'listo' ? <Hecho texto="Avisos activados" />
-        : <Boton tipo="secundario" cargando={avisos === 'cargando'} alTocar={activarAvisos}>Activar avisos</Boton>}
+      {promos === null ? null : (
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colorSistema.contornoSuave, backgroundColor: colorSistema.superficie, overflow: 'hidden' }}>
+          <FilaInterruptor titulo="Recibir promociones" detalle={resumen?.consentimiento?.textos?.promociones ?? 'Ofertas y descuentos para ti.'}
+            valor={promos} alCambiar={alCambiarPromos} color={t.color.magenta} />
+        </View>
+      )}
+      {resumen?.acepta_avisos === true ? <Hecho texto="Avisos activados" /> : null}
+      {sinAvisosWeb ? <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 14 }}>Para recibir avisos, agrega Puntos Salud a tu pantalla de inicio y actívalos en Cuenta. Mientras tanto, los verás en la campana del Inicio.</Texto> : null}
       {biometria ? (bloqueoActivo ? <Hecho texto={`Bloqueo ${conBiometria(biometria)} activado`} />
         : <Boton tipo="secundario" cargando={bloqueando} alTocar={activarBloqueo}>{`Activar ${rotuloBio}`}</Boton>) : null}
-      {mensaje ? <Texto nivel={2} estilo={{ textAlign: 'center', color: colorSistema.rojo, fontSize: 14 }}>{mensaje}</Texto> : null}
-      <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 13 }}>Puedes cambiar las dos cosas cuando quieras en Cuenta.</Texto>
+      <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 13 }}>Puedes cambiar todo esto cuando quieras en Cuenta.</Texto>
     </>
   );
 }

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.32 — Puntos Salud: promociones encendidas de entrada y un botón para activar las notificaciones
+
+Pedido del usuario (2026-12-14).
+
+- Registro, última página del primer inicio y tarjeta del Inicio: «Recibir
+  promociones» nace encendido. Se guarda al tocar el botón, nunca solo, y quien
+  ya dijo que no sigue en no.
+- El botón final del primer inicio pide el permiso de las notificaciones
+  («Activar avisos y empezar»). Si lo niega, entra igual.
+- La tarjeta del Inicio tiene un solo botón, «Activar notificaciones», en lugar
+  de dos interruptores. Sigue saliendo tres veces como mucho, cada 7 días.
+- Pedir el permiso y guardar los avisos vive una vez en `activarAvisos`
+  (`lib/avisos.js`).
+
 ## v2.1653.31 — Asistencia: el equipo vinculado vence
 
 El equipo vinculado del kiosco vence (decisión del usuario, 2026-12-14):

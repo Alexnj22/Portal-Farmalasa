@@ -159,6 +159,8 @@ async function tokenWeb(pedirPermiso = true) {
   }
 }
 
+const SIN_PERMISO = 'Activa las notificaciones en los ajustes del teléfono.';
+
 /** Devuelve `{ token, formato }`, o `{ error }` con una frase que se puede mostrar. */
 export async function pedirTokenDeAvisos() {
   if (Platform.OS === 'web') return tokenWeb(true);
@@ -182,7 +184,7 @@ export async function pedirTokenDeAvisos() {
       }).catch(() => { /* sin el canal, el aviso sale por el de siempre: igual sin el producto */ });
     }
   }
-  if (!(await pedirPermisoDeAvisos())) return { error: 'Activa las notificaciones en los ajustes del teléfono.' };
+  if (!(await pedirPermisoDeAvisos())) return { error: SIN_PERMISO };
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) return { error: 'Los avisos todavía no están disponibles.' };
   try {
@@ -204,6 +206,21 @@ let sincronizado = false;
 
 export async function recordarAvisos(acepta) {
   await SecureStore.setItemAsync(CLAVE_AVISOS, acepta ? '1' : '0').catch(() => {});
+}
+
+/**
+ * Pide el permiso y guarda los avisos de esta sesión. Devuelve `{ ok: true }` o
+ * `{ error }` con una frase que se puede mostrar; `permiso: true` si lo que falta
+ * es el permiso del teléfono. Nunca lanza. En la web se llama dentro del toque,
+ * sin nada que esperar antes: el navegador sólo pregunta durante un gesto.
+ */
+export async function activarAvisos(pedir) {
+  const r = await pedirTokenDeAvisos().catch(() => ({ error: 'No se pudieron activar los avisos. Intenta más tarde.' }));
+  if (r.error) return { error: r.error, permiso: r.error === SIN_PERMISO };
+  const g = await pedir('avisos', { acepta: true, push_token: r.token, formato: r.formato, responde: !!r.responde });
+  if (!g?.ok) return { error: g?.mensaje ?? 'No se pudo guardar. Puedes activarlos después en Cuenta.' };
+  await recordarAvisos(true);
+  return { ok: true };
 }
 
 /** Una vez por apertura: re-enciende los avisos de la sesión si el teléfono ya los tenía, y refresca el token. */

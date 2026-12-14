@@ -33,7 +33,9 @@ export default function Registro() {
   const { ref } = useLocalSearchParams();
   const [f, setF] = useState({ nombre: '', documento: '', telefono: '', email: '', fecha_nacimiento: '', referido: String(ref ?? '').toUpperCase().slice(0, 6) });
   const [programa, setPrograma] = useState(false);
-  const [promos, setPromos] = useState(false);
+  // Nace encendido (2026-12-14, pedido del usuario); se guarda al tocar «Unirme»
+  // y quien no las quiera lo apaga ahí mismo.
+  const [promos, setPromos] = useState(true);
   const [textos, setTextos] = useState(null);
   const [error, setError] = useState(null);
   const [soporte, setSoporte] = useState(false);

@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.41 — Compras: la anulada se reconoce como «NULA»
+
+La v2.1653.40 buscaba «ANULADA» y la lista de Bodega escribe «NULA»: la factura de Menfar se siguió frenando (4 intentos). `filaAnulada` reconoce las dos y la usan la comprobación previa al envío y la lectura posterior a la carga. Probado contra la lista real del 3 al 14 de diciembre (195 compras, 1 nula): …16128 pasa, …16106 sigue frenando.
+
 ## v2.1653.40 — Compras: una compra anulada en Bodega ya no frena volver a cargarla
 
 Menfar …16128 ($364.42): la compra 6840 se anuló en Bodega y la factura no se podía volver a mandar. La comprobación previa al envío (`yaEnBodega`, en `cargar-compra-erp`) contaba también las anuladas; ahora las salta. Una activa con el mismo número sigue frenando.

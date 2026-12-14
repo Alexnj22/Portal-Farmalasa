@@ -406,12 +406,18 @@ async function enviarCompra(admin: any, x: {
 }
 
 /**
+ * ¿La fila de la lista liviana es una compra anulada? El sistema escribe
+ * «NULA», no «ANULADA» (leído el 2026-12-14: 194 FINALIZADA y 1 NULA).
+ */
+const filaAnulada = (r: any[]) => /\bA?NULA(DA)?\b/i.test(String(r[7] ?? "").replace(/<[^>]*>/g, " "));
+
+/**
  * ¿Bodega ya tiene este documento? Lista liviana de Admin Compras
  * (`admin_compras_fecha_dt.php`: id, tipo, número, … fecha) de la emisión a
  * hoy. La sucursal es estado de la sesión, y la de `sesionEn` ya es Bodega.
  * El número guardado son 20 caracteres del código de generación: con eso se
  * compara. Una ANULADA no frena (2026-12-14): se anuló justamente para volver
- * a cargarla (Menfar, compra 6840). Mismo estado que lee `leerDeVueltaRapido`.
+ * a cargarla (Menfar, compra 6840).
  */
 async function yaEnBodega(cookie: string, desde: string, numero: string,
   alt: { control: string | null; totales: (number | null)[] } = { control: null, totales: [] },
@@ -431,7 +437,7 @@ async function yaEnBodega(cookie: string, desde: string, numero: string,
   const control = String(alt.control ?? "").toUpperCase();
   const totales = alt.totales.filter((t): t is number => t != null && Number.isFinite(t));
   const f = filas.find((r) => {
-    if (/ANULAD/i.test(String(r[7] ?? ""))) return false;
+    if (filaAnulada(r)) return false;
     const n = String(r[2] ?? "").replace(/<[^>]*>/g, "").trim().toUpperCase();
     if (n.length >= 8 && buscado.startsWith(n)) return true;
     return n.length >= 15 && control.startsWith(n) && totales.some((t) => Math.abs(Number(r[5]) - t) <= 0.05);
@@ -677,7 +683,7 @@ async function leerDeVueltaRapido(
   const numero = String(sobre.numero_doc).toUpperCase();
   let cand = filas.filter((r) => {
     const n = nombreComparable(String(r[2] ?? ""));
-    return n.length >= 8 && numero.startsWith(n) && !/ANULAD/i.test(String(r[7] ?? ""));
+    return n.length >= 8 && numero.startsWith(n) && !filaAnulada(r);
   });
   if (cand.length > 1) cand = cand.filter((r) => Math.abs(Number(r[5]) - Number(sobre.total)) <= TOLERANCIA);
   if (cand.length !== 1) return { tipo: "fallo", motivo: `${cand.length} compras con ese número en la lista` };

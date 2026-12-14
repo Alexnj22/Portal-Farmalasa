@@ -29,7 +29,10 @@
 //     tocar una abre el documento completo en una hoja. Lo que acepta es el
 //     botón, y la pantalla lo dice encima de él.
 //   · Si después cambia la versión de un documento, la raíz abre esta misma
-//     pantalla con `?solo=reglas`: sólo la página 5.
+//     pantalla con `?solo=reglas`: sólo la página 5. Si a la persona le faltan
+//     las promociones o las notificaciones, salen ahí mismo como interruptores
+//     y «Confirmar» guarda todo (2026-12-14, pedido del usuario: antes salían
+//     después, en una tarjeta del Inicio).
 //   · Con la cuenta de prueba la aceptación se rehace cada vez y, si no se
 //     puede guardar, se avisa pero no se traba.
 //
@@ -51,13 +54,14 @@ import TarjetaSocio, { COLORES_NIVEL } from '../componentes/TarjetaSocio';
 import Icono from '../componentes/Icono';
 import DocumentoLegal from '../componentes/DocumentoLegal';
 import { Boton, Texto } from '../componentes/ui';
+import { posponerInvitacion } from '../componentes/InvitacionAvisos';
 import { colorSistema, FilaInterruptor } from '../componentes/sistema';
 import { rangoReal } from '../componentes/Mayorista';
 import { suave, useTema } from '../tema/tema';
 import { useSesion } from '../lib/sesion';
 import { fechaLarga } from '../lib/formato';
 import { useCuenta } from '../lib/cuenta';
-import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb } from '../lib/avisos';
+import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb, recordarAvisos } from '../lib/avisos';
 import { conBiometria, nombreBiometria, sinBloquear, useBloqueo } from '../lib/bloqueo';
 import { marcarGuiaVista, usePresentacion } from '../lib/novedades';
 import { aceptadoEnTelefono, aceptarDocumentos, documentosVigentes, estadoDeCuenta, ultimaAceptacion, useAceptacion } from '../lib/aceptacion';
@@ -157,6 +161,10 @@ export default function Guia() {
     if (guardando) return;
     setErrorReglas(null);
     setGuardando(true);
+    // En la web el permiso sólo se puede pedir dentro del toque, sin esperar
+    // nada antes; en el teléfono se pide después de guardar la aceptación.
+    const avisosWeb = Platform.OS === 'web' && preguntar && faltanAvisos && quiereAvisos
+      ? activarAvisos(pedir).catch(() => null) : null;
     try {
       const v = vigentes ?? (await documentosVigentes());
       if (!v) {
@@ -167,6 +175,7 @@ export default function Guia() {
       setVigentes(v);
       const r = await aceptarDocumentos(v);
       if (r.ok) {
+        if (preguntar) await guardarPreguntas(avisosWeb);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setGuardado(true);
         despuesDeAceptar();
@@ -204,10 +213,26 @@ export default function Guia() {
   const faltanAvisos = !conCodigo && !!resumen && resumen.acepta_avisos !== true && !apagados
     && (!web || (web.soportado && web.permiso !== 'denied'));
   const faltanPromos = !conCodigo && !!resumen?.consentimiento && resumen.consentimiento.promociones === null;
+  // Sólo reglas: lo que falte se pregunta en la misma página.
+  const [quiereAvisos, setQuiereAvisos] = useState(true);
+  const preguntar = soloReglas && !aceptado && (faltanAvisos || faltanPromos);
+  const guardarPreguntas = async (avisosWeb) => {
+    // Lo que falle (sin señal, permiso negado) no traba: queda en Cuenta y, en
+    // unos días, en la tarjeta del Inicio.
+    posponerInvitacion();
+    if (faltanPromos) await pedir('permisos', { promociones: promos }).catch(() => null);
+    if (faltanAvisos && quiereAvisos) await (avisosWeb ?? activarAvisos(pedir).catch(() => null));
+    else if (faltanAvisos) {
+      await recordarAvisos(false);
+      await pedir('avisos', { acepta: false }).catch(() => null);
+    }
+    cargarCuenta({ forzar: true });
+  };
   const terminar = async () => {
     if (activando) return;
     if (!faltanAvisos && !faltanPromos) { cerrar(); return; }
     setActivando(true);
+    posponerInvitacion();
     // Si niega el permiso o no hay señal, se sigue igual: la tarjeta del Inicio
     // (InvitacionAvisos) y Cuenta quedan para después.
     if (faltanAvisos) await activarAvisos(pedir).catch(() => null);
@@ -229,7 +254,21 @@ export default function Guia() {
     ir(pagina - 1);
   };
 
-  const reglas = <PaginaReglas ancho={ancho} aceptado={aceptado} error={errorReglas} />;
+  const reglas = (
+    <PaginaReglas ancho={ancho} aceptado={aceptado} error={errorReglas}
+      preguntas={preguntar ? (
+        <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colorSistema.contornoSuave, backgroundColor: colorSistema.superficie, overflow: 'hidden' }}>
+          {faltanAvisos ? (
+            <FilaInterruptor titulo="Notificaciones" detalle="Tus puntos, tus reservas y el chat."
+              valor={quiereAvisos} alCambiar={setQuiereAvisos} color={t.color.magenta} />
+          ) : null}
+          {faltanPromos ? (
+            <FilaInterruptor titulo="Recibir promociones" detalle={resumen?.consentimiento?.textos?.promociones ?? 'Ofertas y descuentos para ti.'}
+              valor={promos} alCambiar={setPromos} color={t.color.magenta} />
+          ) : null}
+        </View>
+      ) : null} />
+  );
   const rotulo = enReglas && !aceptado ? 'Confirmar'
     : soloReglas ? 'Empezar'
       : pagina < PAGINAS - 1 ? 'Siguiente'
@@ -305,7 +344,9 @@ export default function Guia() {
         )}
         {enReglas && !aceptado ? (
           <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 14, lineHeight: 19, marginBottom: -8 }}>
-            Al confirmar, declaras que leíste y aceptas los dos documentos.
+            {preguntar
+              ? 'Al confirmar, declaras que leíste y aceptas los dos documentos, y se activa lo que dejes encendido.'
+              : 'Al confirmar, declaras que leíste y aceptas los dos documentos.'}
           </Texto>
         ) : null}
         <Boton alTocar={siguiente} cargando={guardando || activando}>{rotulo}</Boton>
@@ -318,11 +359,12 @@ export default function Guia() {
 // Tocar una abre el documento completo (la misma página publicada en el portal,
 // la que se archiva como prueba) en una hoja. Es un Modal y no la ruta /legal:
 // la guía ya es una pantalla modal, y así no se pierde en qué página iba.
-function PaginaReglas({ ancho, aceptado, error }) {
+function PaginaReglas({ ancho, aceptado, error, preguntas }) {
   const t = useTema();
   // En una pantalla baja el escudo se quita: los dos documentos tienen que
   // verse sin desplazar, porque «Confirmar» acepta los dos.
-  const bajo = useWindowDimensions().height < 700;
+  // Con los interruptores hace falta más alto.
+  const bajo = useWindowDimensions().height < (preguntas ? 900 : 700);
   const [abierto, setAbierto] = useState(null);
   const abrir = (d) => { Haptics.selectionAsync().catch(() => {}); setAbierto(d); };
   return (
@@ -331,6 +373,8 @@ function PaginaReglas({ ancho, aceptado, error }) {
         arte={bajo ? null : <Insignia sf="checkmark.shield.fill" respaldo="✓" color={t.color.verde} texto={t.color.verdeTexto} />}
         extra={(
           <>
+            {/* Arriba: en una pantalla baja, al final no se ve. */}
+            {error ? <Texto nivel={2} estilo={{ textAlign: 'center', color: colorSistema.rojo, fontSize: 14 }}>{error}</Texto> : null}
             {DOCUMENTOS.map((d) => (
               <Presionable key={d.clave} onPress={() => abrir(d)} accessibilityRole="button"
                 accessibilityLabel={`${d.rotulo}, leído`} accessibilityHint="Abre el documento completo."
@@ -345,7 +389,7 @@ function PaginaReglas({ ancho, aceptado, error }) {
                 <Icono sf="chevron.right" respaldo="›" tam={16} color={colorSistema.texto2} />
               </Presionable>
             ))}
-            {error ? <Texto nivel={2} estilo={{ textAlign: 'center', color: colorSistema.rojo, fontSize: 14 }}>{error}</Texto> : null}
+            {preguntas}
           </>
         )}>
         {aceptado ? 'Ya los aceptaste. Puedes releerlos en Cuenta.' : 'Toca un documento si quieres leerlo completo.'}

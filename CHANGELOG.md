@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.37 — Puntos Salud: el reglamento, las promociones y las notificaciones se piden en una sola pantalla
+
+Pedido del usuario (2026-12-14): las promociones y las notificaciones salían
+después de aceptar el reglamento, en una tarjeta del Inicio.
+
+- Cuando la app vuelve a pedir el reglamento, los dos interruptores salen en
+  esa misma pantalla, encendidos, y «Confirmar» guarda todo. Sólo sale lo que
+  a la persona le falte.
+- Lo que se apague ahí queda como un «no» y no se vuelve a preguntar.
+- La tarjeta del Inicio ya no sale detrás de esa pantalla ni justo después.
+- El error al guardar sale arriba: en una pantalla baja no se veía.
+- Probado en el navegador con respuestas simuladas, en cuatro tamaños y casos.
+
 ## v2.1653.36 — Puntos Salud: la tarjeta de notificaciones y promociones vuelve a salir a quien le falte algo
 
 Aprobado por el usuario (2026-12-14). La tarjeta sale tres veces como mucho, y

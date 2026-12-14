@@ -24,6 +24,7 @@ import Presionable from './Presionable';
 import { leer, guardar } from '../lib/almacen';
 import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb } from '../lib/avisos';
 import { useSesion } from '../lib/sesion';
+import { useAceptacion } from '../lib/aceptacion';
 import { useTema } from '../tema/tema';
 
 // «_2» (2026-12-14, aprobado por el usuario): la tarjeta de un solo botón empieza
@@ -31,6 +32,15 @@ import { useTema } from '../tema/tema';
 const CLAVE = 'invitacion_avisos_2';
 const VECES = 3;
 const ESPERA = 7 * 86_400_000;
+
+/**
+ * La guía ya preguntó lo mismo (2026-12-14): la tarjeta no sale en esta
+ * apertura y espera sus 7 días, como si se hubiera mostrado.
+ */
+export function posponerInvitacion() {
+  useAceptacion.setState({ preguntado: true });
+  leer(CLAVE).then((r) => guardar(CLAVE, { veces: Number(r?.veces ?? 0) + 1, ultima: Date.now() }));
+}
 
 export default function InvitacionAvisos({ resumen, conCodigo, alGuardar }) {
   const t = useTema();
@@ -61,7 +71,9 @@ export default function InvitacionAvisos({ resumen, conCodigo, alGuardar }) {
     return () => { vivo = false; };
   }, []);
 
-  const visible = toca && hayQuePedir && !cerrada;
+  // Con el reglamento por aceptar, esa pantalla pregunta esto mismo.
+  const enLaGuia = useAceptacion((s) => s.pendiente || s.preguntado);
+  const visible = toca && hayQuePedir && !cerrada && !enLaGuia;
   const [contada, setContada] = useState(false);
   useEffect(() => {
     if (!visible || contada) return;

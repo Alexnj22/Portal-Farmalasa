@@ -32,6 +32,7 @@ const CLAVE = 'puntos_salud_documentos_aceptados';
 export const useAceptacion = create((set) => ({
   pendiente: false,
   vigentes: null, // { reglamento, aviso } según el servidor
+  preguntado: false, // la guía ya preguntó avisos y promociones en esta apertura
   marcarPendiente: (vigentes) => set({ pendiente: true, vigentes }),
   listo: (vigentes) => set((e) => ({ pendiente: false, vigentes: vigentes ?? e.vigentes })),
 }));
@@ -41,7 +42,7 @@ export const useAceptacion = create((set) => ({
 // guía «sólo reglas» por lo que le faltaba a la cuenta anterior. La próxima
 // sesión lo vuelve a revisar con `revisarAceptacion`.
 useSesion.subscribe((s, antes) => {
-  if (antes.token && !s.token) useAceptacion.setState({ pendiente: false, vigentes: null });
+  if (antes.token && !s.token) useAceptacion.setState({ pendiente: false, vigentes: null, preguntado: false });
 });
 
 // La sesión a la que pertenece lo guardado: el final del token. Así lo que

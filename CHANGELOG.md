@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.30 — Puntos Salud: las reglas y la privacidad se confirman sin mostrar todo el texto
+
+Pedido del usuario (2026-12-14): en el primer inicio de la app de clientes los
+dos documentos salían enteros y había que bajar hasta el final de cada uno.
+
+- Ahora son dos filas con el cheque puesto. Tocar una abre el documento
+  completo en una hoja; «Confirmar», abajo, acepta los dos.
+- Encima del botón se dice que al confirmar declara que los leyó y los acepta.
+- Lo que se guarda no cambió: la aceptación va al servidor con la versión de
+  cada documento, y sin eso no se pasa. Igual cuando un documento cambia.
+- Verificado en el simulador de iPhone y en el navegador (390 y 320 de ancho).
+
 ## v2.1653.29 — Asistencia: la consolidación del día lista para el 1-ene
 
 Auditoría de la cadena de asistencia antes del arranque del 1-ene (2026-12-14).

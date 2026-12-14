@@ -8,7 +8,7 @@
 //   2. Tu nivel y tu cupón — la escalera de materiales.
 //   3. Tienda y reservas.
 //   4. Chat con la farmacia (y los recordatorios de Mis tratamientos).
-//   5. Reglas y privacidad — el reglamento y el aviso, para leer y ACEPTAR.
+//   5. Reglas y privacidad — el reglamento y el aviso, para ACEPTAR.
 //   6. Avisos y seguridad — los dos son opcionales y se activan aquí mismo.
 //
 // Pedido del usuario (2026-10-14): «que tenga botón atrás, que no se pueda
@@ -17,11 +17,14 @@
 //   · No hay «Saltar». «Atrás» arriba a la izquierda, deslizar hacia atrás, y
 //     el botón atrás de Android va a la página anterior (en la primera no hace
 //     nada: la guía no se cierra por ahí).
-//   · La página 5 muestra los dos documentos enteros; cada casilla se habilita
-//     al llegar al final de su documento, y «Aceptar y continuar» sólo con las
-//     dos marcadas. La aceptación se guarda en el SERVIDOR (lib/aceptacion.js)
-//     y si falla se dice y se reintenta: sin eso no se pasa. Hasta aceptar, la
-//     página 6 ni existe, así que deslizando tampoco se pasa.
+//   · La página 5 nombra los dos documentos y se aceptan con «Confirmar». La
+//     aceptación se guarda en el SERVIDOR (lib/aceptacion.js) y si falla se
+//     dice y se reintenta: sin eso no se pasa. Hasta aceptar, la página 6 ni
+//     existe, así que deslizando tampoco se pasa.
+//     2026-12-14, pedido del usuario: los documentos ya no salen enteros ahí ni
+//     hay que bajar hasta el final. Salen como dos filas con el cheque puesto;
+//     tocar una abre el documento completo en una hoja. Lo que acepta es el
+//     botón, y la pantalla lo dice encima de él.
 //   · Si después cambia la versión de un documento, la raíz abre esta misma
 //     pantalla con `?solo=reglas`: sólo la página 5.
 //   · Con la cuenta de prueba la aceptación se rehace cada vez y, si no se
@@ -32,7 +35,7 @@
 // al dedo, y con «Reducir movimiento» o en un teléfono liviano ni eso — cambian
 // de golpe.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Image, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, BackHandler, Image, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,24 +64,14 @@ const PAGINAS = 6;
 const REGLAS = 4; // la página de «Reglas y privacidad» (índice)
 const ESCALERA = [['bronce', 'Bronce'], ['plata', 'Plata'], ['oro', 'Oro'], ['platino', 'Platino']];
 const DOCUMENTOS = [
-  { clave: 'reglamento', rotulo: 'Reglamento', url: 'https://portal.farmasalud.lat/reglamento-puntos',
-    casilla: 'He leído y acepto el Reglamento del programa Puntos Salud' },
-  { clave: 'aviso', rotulo: 'Aviso de privacidad', url: 'https://portal.farmasalud.lat/privacidad.html',
-    casilla: 'He leído y acepto el Aviso de privacidad' },
+  { clave: 'reglamento', rotulo: 'Reglamento de Puntos Salud', url: 'https://portal.farmasalud.lat/reglamento-puntos' },
+  { clave: 'aviso', rotulo: 'Aviso de privacidad', url: 'https://portal.farmasalud.lat/privacidad.html' },
 ];
-const NADA = { reglamento: false, aviso: false };
-const TODO = { reglamento: true, aviso: true };
 
 export default function Guia() {
   const t = useTema();
   const ins = useSafeAreaInsets();
   const { width: ancho } = useWindowDimensions();
-  // El alto de la tira de páginas (2026-11-11): en Android una página dentro
-  // de un ScrollView HORIZONTAL no recibe el alto de la tira con `flex: 1` —
-  // mide lo que mide su contenido—, así que el documento de «Reglas y
-  // privacidad» quedaba en su mínimo de 160 pt, un cuadro diminuto. Se mide la
-  // tira y se le da ese alto a la página.
-  const [altoTira, setAltoTira] = useState(0);
   const reducir = useReducedMotion() || LIVIANO;
   const { solo } = useLocalSearchParams();
   const soloReglas = solo === 'reglas';
@@ -93,11 +86,8 @@ export default function Guia() {
     onMomentumEnd: (e) => { runOnJS(setPagina)(Math.round(e.contentOffset.x / Math.max(1, ancho))); },
   });
 
-  // Reglas y privacidad: qué versiones se aceptan, qué se leyó hasta el final,
-  // qué se marcó y si ya quedó guardado.
+  // Reglas y privacidad: qué versiones se aceptan y si ya quedó guardado.
   const [vigentes, setVigentes] = useState(() => useAceptacion.getState().vigentes);
-  const [leidos, setLeidos] = useState(NADA);
-  const [marcas, setMarcas] = useState(NADA);
   const [yaAceptado, setYaAceptado] = useState(false); // de antes, vigente
   const [guardado, setGuardado] = useState(false);     // ahora, en el servidor
   const [guardando, setGuardando] = useState(false);
@@ -119,20 +109,18 @@ export default function Guia() {
       const v = (await documentosVigentes()) ?? useAceptacion.getState().vigentes;
       if (v) {
         setVigentes(v);
-        if (await aceptadoEnTelefono(v)) { setYaAceptado(true); setLeidos(TODO); setMarcas(TODO); return; }
+        if (await aceptadoEnTelefono(v)) { setYaAceptado(true); return; }
         // En otro equipo no hay copia local, pero lo aceptado es de la CUENTA
         // (2026-11-16): se le pregunta al servidor antes de pedirlo de nuevo.
         const e = await estadoDeCuenta();
-        if (e?.aceptado) { setYaAceptado(true); setLeidos(TODO); setMarcas(TODO); }
+        if (e?.aceptado) setYaAceptado(true);
         return;
       }
       // Sin conexión y sin versiones: vale lo que esta sesión ya aceptó aquí.
       const ultima = await ultimaAceptacion();
-      if (ultima) { setVigentes(ultima); setYaAceptado(true); setLeidos(TODO); setMarcas(TODO); }
+      if (ultima) { setVigentes(ultima); setYaAceptado(true); }
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // La cuenta de prueba empieza en blanco aunque ya hubiera aceptado.
-  useEffect(() => { if (prueba && !guardado) { setMarcas(NADA); setLeidos(NADA); } }, [prueba]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cerrar = useCallback(() => {
     if (router.canGoBack()) router.back(); else router.replace('/puntos');
@@ -181,9 +169,8 @@ export default function Guia() {
         return;
       }
       if (r.motivo === 'version' && r.documentos) {
-        // Cambiaron mientras se leían: se vuelven a leer y a marcar.
+        // Cambiaron mientras tanto: el mensaje lo dice y se confirma de nuevo.
         setVigentes(r.documentos);
-        setLeidos(NADA); setMarcas(NADA);
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       if (prueba) {
@@ -209,21 +196,9 @@ export default function Guia() {
     ir(pagina - 1);
   };
 
-  const reglas = (
-    <PaginaReglas ancho={ancho} alto={soloReglas ? 0 : altoTira} leidos={leidos} marcas={marcas} aceptado={aceptado} error={errorReglas}
-      alLeer={(c) => setLeidos((l) => (l[c] ? l : { ...l, [c]: true }))}
-      alMarcar={(c) => { Haptics.selectionAsync().catch(() => {}); setErrorReglas(null); setMarcas((m) => ({ ...m, [c]: !m[c] })); }} />
-  );
-  const rotulo = enReglas && !aceptado ? 'Aceptar y continuar'
+  const reglas = <PaginaReglas ancho={ancho} aceptado={aceptado} error={errorReglas} />;
+  const rotulo = enReglas && !aceptado ? 'Confirmar'
     : soloReglas || pagina >= PAGINAS - 1 ? 'Empezar' : 'Siguiente';
-  const bloqueado = enReglas && !aceptado && !(marcas.reglamento && marcas.aviso);
-  // 2026-10-20: un botón gris sin explicación no dice qué falta. Lo dice aquí,
-  // pegado al botón, en el orden en que se exige: leer hasta el final, marcar.
-  const faltanLeer = DOCUMENTOS.filter((d) => !leidos[d.clave]);
-  const motivo = !bloqueado ? null
-    : faltanLeer.length === 2 ? 'Baja hasta el final de los dos documentos para continuar.'
-      : faltanLeer.length === 1 ? `Falta bajar hasta el final del ${faltanLeer[0].rotulo.toLowerCase()}.`
-        : 'Marca las dos casillas para continuar.';
 
   return (
     <View style={{ flex: 1 }}>
@@ -241,8 +216,7 @@ export default function Guia() {
 
       {soloReglas ? <View dataSet={{ documento: 'no' }} style={{ flex: 1 }}>{reglas}</View> : (
         <Animated.ScrollView dataSet={{ documento: 'no' }} ref={lista} horizontal pagingEnabled showsHorizontalScrollIndicator={false} bounces={false}
-          onScroll={alDesplazar} scrollEventThrottle={16} style={{ flex: 1 }} decelerationRate="fast"
-          onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); setAltoTira((a) => (a === h ? a : h)); }}>
+          onScroll={alDesplazar} scrollEventThrottle={16} style={{ flex: 1 }} decelerationRate="fast">
           <Pagina ancho={ancho} titulo="Tu tarjeta Puntos Salud"
             arte={<Tarjeta resumen={resumen} activa={pagina === 0} ancho={ancho} />}
             extra={<BotonWallet resumen={resumen} />}>
@@ -279,9 +253,7 @@ export default function Guia() {
 
       {/* Abajo: los puntos y el botón principal. */}
       <View style={{ paddingHorizontal: 24, paddingBottom: ins.bottom + 16, paddingTop: 8, gap: 18, width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-        {/* En «Reglas y privacidad» no van los puntos: ese alto es del
-            documento. */}
-        {soloReglas || enReglas ? null : (
+        {soloReglas ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}
             accessible accessibilityRole="adjustable" accessibilityLabel={`Página ${pagina + 1} de ${PAGINAS}`}
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
@@ -294,157 +266,74 @@ export default function Guia() {
             ))}
           </View>
         )}
-        {/* Mientras falte leer, la barra de arriba ya lo dice; «marca las dos
-            casillas» sí se muestra, porque nada más lo dice. */}
-        {motivo && !(enReglas && faltanLeer.length) ? (
-          <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 14, lineHeight: 19, marginBottom: -8 }}>{motivo}</Texto>
+        {enReglas && !aceptado ? (
+          <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 14, lineHeight: 19, marginBottom: -8 }}>
+            Al confirmar, declaras que leíste y aceptas los dos documentos.
+          </Texto>
         ) : null}
-        <Boton alTocar={siguiente} cargando={guardando} deshabilitado={bloqueado}>{rotulo}</Boton>
+        <Boton alTocar={siguiente} cargando={guardando}>{rotulo}</Boton>
       </View>
     </View>
   );
 }
 
-// «Reglas y privacidad»: los dos documentos enteros, uno a la vez, con texto
-// nativo (componentes/DocumentoLegal: la misma página publicada en el portal,
-// la que se archiva como prueba). Cada casilla se habilita al llegar al final de
-// su documento; tocar una todavía cerrada lleva a ese documento.
-//
-// 2026-10-20, el dueño: «no se entiende arriba para seleccionar el otro, ni que
-// debe leer todo». Lo de arriba eran dos píldoras que parecían etiquetas, y
-// nada decía que el botón se habilita al bajar hasta el final. Ahora:
-//   · arriba, PASOS numerados («1 Reglamento», «2 Aviso de privacidad») que
-//     dicen «Paso 1 de 2» y se tachan con ✓ al leerse — se ve que son dos y en
-//     qué orden;
-//   · debajo, una barra con cuánto se leyó del documento abierto y qué falta;
-//   · al final del primero, un botón «Siguiente: Aviso de privacidad».
-// Lo que se exige no cambió: llegar al final de cada uno y marcar las dos.
-function PaginaReglas({ ancho, alto = 0, leidos, marcas, aceptado, error, alLeer, alMarcar }) {
+// «Reglas y privacidad»: los dos documentos como filas con el cheque puesto.
+// Tocar una abre el documento completo (la misma página publicada en el portal,
+// la que se archiva como prueba) en una hoja. Es un Modal y no la ruta /legal:
+// la guía ya es una pantalla modal, y así no se pierde en qué página iba.
+function PaginaReglas({ ancho, aceptado, error }) {
   const t = useTema();
-  const [doc, setDoc] = useState('reglamento');
-  const [pista, setPista] = useState(null);
-  // Lo más lejos que se bajó en cada documento (0 a 1): la barra no retrocede
-  // si la persona sube a releer algo.
-  const [avance, setAvance] = useState({ reglamento: 0, aviso: 0 });
-  const indice = DOCUMENTOS.findIndex((d) => d.clave === doc);
-  const actual = DOCUMENTOS[indice];
-  const otro = DOCUMENTOS.find((d) => d.clave !== doc);
-  const leido = !!leidos[doc] || aceptado;
-  const fraccion = leido ? 1 : avance[doc];
-  const elegir = (clave) => { setDoc(clave); setPista(null); Haptics.selectionAsync().catch(() => {}); };
-  const avanzar = useCallback((f) => {
-    setAvance((a) => (f > a[doc] + 0.01 || (f === 1 && a[doc] < 1) ? { ...a, [doc]: f } : a));
-  }, [doc]);
-
-  // Al pie del documento: el paso siguiente, donde la persona termina de leer.
-  const pie = aceptado ? null : !leidos[otro.clave] ? (
-    <View style={{ marginTop: 8, gap: 8 }}>
-      <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 13 }}>
-        {leido ? `Listo, terminaste el ${actual.rotulo.toLowerCase()}.` : `Fin del ${actual.rotulo.toLowerCase()}.`}
-      </Texto>
-      <Boton alTocar={() => elegir(otro.clave)}>{`Siguiente: ${otro.rotulo}`}</Boton>
-    </View>
-  ) : (
-    <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 13, marginTop: 8 }}>
-      Leíste los dos. Marca las casillas de abajo para aceptarlos.
-    </Texto>
-  );
-
+  // En una pantalla baja el escudo se quita: los dos documentos tienen que
+  // verse sin desplazar, porque «Confirmar» acepta los dos.
+  const bajo = useWindowDimensions().height < 700;
+  const [abierto, setAbierto] = useState(null);
+  const abrir = (d) => { Haptics.selectionAsync().catch(() => {}); setAbierto(d); };
   return (
-    <View style={[{ width: ancho, paddingHorizontal: 20, paddingTop: 4 }, alto > 0 ? { height: alto } : { flex: 1 }]}>
-      <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', gap: 10 }}>
-        <View style={{ gap: 4, alignItems: 'center' }}>
-          {/* Encabezado corto (2026-11-11, el usuario con el emulador: «el cuadro
-              de texto es súper pequeño, no es legible»). Cada renglón de acá
-              arriba se le quita al documento, que es lo que hay que leer. */}
-          <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center', color: colorSistema.texto }}>Reglas y privacidad</Text>
-          <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 14, lineHeight: 19 }}>
-            {aceptado ? 'Ya los aceptaste. Puedes releerlos en Cuenta.'
-              : 'Lee los dos hasta el final y luego acéptalos.'}
-          </Texto>
-        </View>
-
-        {/* Los pasos: se tocan para pasar de uno a otro. */}
-        <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
-          {DOCUMENTOS.map((d, i) => {
-            const elegido = d.clave === doc;
-            const listo = !!leidos[d.clave] || aceptado;
-            return (
-              <Presionable key={d.clave} onPress={() => elegir(d.clave)} accessibilityRole="tab"
-                accessibilityState={{ selected: elegido }}
-                accessibilityLabel={`Paso ${i + 1} de ${DOCUMENTOS.length}: ${d.rotulo}${listo ? ', leído' : ', sin leer'}`}
-                accessibilityHint={elegido ? undefined : 'Abre este documento.'}
-                style={({ pressed }) => ({ flex: 1, minHeight: 48, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14,
-                  flexDirection: 'row', alignItems: 'center', gap: 8,
-                  backgroundColor: elegido ? suave(t.color.magenta, t.oscuro ? 0.32 : 0.16) : colorSistema.superficie,
-                  borderWidth: elegido ? 2 : 1, borderColor: elegido ? t.color.magenta : colorSistema.contornoSuave, opacity: pressed ? 0.7 : 1 })}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: listo ? suave(t.color.verde, t.oscuro ? 0.3 : 0.18) : elegido ? t.color.magenta : 'transparent',
-                  borderWidth: listo || elegido ? 0 : 1.5, borderColor: colorSistema.texto2 }}>
-                  {listo ? <Icono sf="checkmark" respaldo="✓" tam={14} color={t.color.verdeTexto} />
-                    : <Text style={{ fontSize: 14, fontWeight: '800', color: elegido ? '#FFFFFF' : colorSistema.texto2 }}>{i + 1}</Text>}
+    <>
+      <Pagina ancho={ancho} titulo="Reglas y privacidad"
+        arte={bajo ? null : <Insignia sf="checkmark.shield.fill" respaldo="✓" color={t.color.verde} texto={t.color.verdeTexto} />}
+        extra={(
+          <>
+            {DOCUMENTOS.map((d) => (
+              <Presionable key={d.clave} onPress={() => abrir(d)} accessibilityRole="button"
+                accessibilityLabel={`${d.rotulo}, leído`} accessibilityHint="Abre el documento completo."
+                style={({ pressed }) => ({ minHeight: 64, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16,
+                  flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colorSistema.superficie,
+                  borderWidth: 1, borderColor: colorSistema.contornoSuave, opacity: pressed ? 0.7 : 1 })}>
+                <Icono sf="checkmark.circle.fill" respaldo="✓" tam={26} color={t.color.verdeTexto} />
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={{ fontSize: 16, lineHeight: 21, fontWeight: '700', color: colorSistema.texto }}>{d.rotulo}</Text>
+                  <Text style={{ fontSize: 13, lineHeight: 18, color: colorSistema.texto2 }}>Leído · toca para abrirlo</Text>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colorSistema.texto2 }}>
-                    {`Paso ${i + 1} de ${DOCUMENTOS.length}${listo ? ' · leído' : ''}`}
-                  </Text>
-                  <Text style={{ fontSize: 15, lineHeight: 19, fontWeight: elegido ? '700' : '600', color: elegido ? t.color.magentaTexto : colorSistema.texto }}>{d.rotulo}</Text>
-                </View>
+                <Icono sf="chevron.right" respaldo="›" tam={16} color={colorSistema.texto2} />
               </Presionable>
-            );
-          })}
-        </View>
-
-        {/* Cuánto se leyó del abierto, y qué falta. */}
-        <View style={{ gap: 4 }} accessible accessibilityRole="progressbar"
-          accessibilityLabel={`${actual.rotulo}: ${leido ? 'leído hasta el final' : `leído ${Math.round(fraccion * 100)} por ciento`}`}
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(fraccion * 100) }}>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: colorSistema.contornoSuave, overflow: 'hidden' }}>
-            <View style={{ height: 6, borderRadius: 3, width: `${Math.round(fraccion * 100)}%`, backgroundColor: leido ? t.color.verde : t.color.magenta }} />
-          </View>
-          <Texto nivel={3} estilo={{ fontSize: 13 }}>
-            {leido ? `${actual.rotulo}: leído hasta el final ✓`
-              : `${actual.rotulo}: ${Math.round(fraccion * 100)} % · baja hasta el final para poder aceptarlo`}
-          </Texto>
-        </View>
-
-        <View style={{ flex: 1, minHeight: 160, borderRadius: 16, borderWidth: 1, borderColor: colorSistema.contornoSuave,
-          backgroundColor: colorSistema.superficie, overflow: 'hidden' }}>
-          <DocumentoLegal key={actual.clave} url={actual.url} incrustado pie={pie}
-            alAvanzar={avanzar} alFinal={() => alLeer(actual.clave)} />
-        </View>
-        <View style={{ gap: 2 }}>
-          {DOCUMENTOS.map((d) => (
-            <Casilla key={d.clave} texto={d.casilla} marcada={!!marcas[d.clave]} habilitada={!aceptado && !!leidos[d.clave]} fija={aceptado}
-              alTocar={() => {
-                if (aceptado) return;
-                if (!leidos[d.clave]) { setDoc(d.clave); setPista(`Lee el ${d.rotulo.toLowerCase()} hasta el final para poder marcarlo.`); return; }
-                setPista(null);
-                alMarcar(d.clave);
-              }} />
-          ))}
-          {pista ? <Texto nivel={3} estilo={{ textAlign: 'center', fontSize: 13 }}>{pista}</Texto> : null}
-          {error ? <Texto nivel={2} estilo={{ textAlign: 'center', color: colorSistema.rojo, fontSize: 14 }}>{error}</Texto> : null}
-        </View>
-      </View>
-    </View>
+            ))}
+            {error ? <Texto nivel={2} estilo={{ textAlign: 'center', color: colorSistema.rojo, fontSize: 14 }}>{error}</Texto> : null}
+          </>
+        )}>
+        {aceptado ? 'Ya los aceptaste. Puedes releerlos en Cuenta.' : 'Toca un documento si quieres leerlo completo.'}
+      </Pagina>
+      {abierto ? <HojaDocumento documento={abierto} alCerrar={() => setAbierto(null)} /> : null}
+    </>
   );
 }
 
-// Una casilla de aceptación. Antes de leer el documento se ve atenuada (pero
-// se puede tocar: lleva al documento y dice por qué no se marca todavía).
-function Casilla({ texto, marcada, habilitada, fija, alTocar }) {
+function HojaDocumento({ documento, alCerrar }) {
   const t = useTema();
-  const atenuada = !habilitada && !fija && !marcada;
+  const ins = useSafeAreaInsets();
   return (
-    <Presionable onPress={alTocar} accessibilityRole="checkbox" accessibilityLabel={texto}
-      accessibilityState={{ checked: marcada, disabled: !habilitada }}
-      accessibilityHint={habilitada || fija ? undefined : 'Primero lee el documento hasta el final.'}
-      style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, opacity: pressed ? 0.6 : atenuada ? 0.55 : 1 })}>
-      <Icono sf={marcada ? 'checkmark.square.fill' : 'square'} respaldo={marcada ? '☑' : '☐'} tam={24}
-        color={marcada ? t.color.magenta : colorSistema.texto2} />
-      <Text style={{ flex: 1, fontSize: 15, lineHeight: 20, color: colorSistema.texto }}>{texto}</Text>
-    </Presionable>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+      {/* En iPhone la hoja ya empieza debajo de la barra de estado. */}
+      <View style={{ flex: 1, paddingTop: Platform.OS === 'ios' ? 0 : ins.top, backgroundColor: t.oscuro ? '#121016' : '#FFFFFF' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12 }}>
+          <Text accessibilityRole="header" style={{ flex: 1, fontSize: 18, fontWeight: '800', color: colorSistema.texto }}>{documento.rotulo}</Text>
+          <Presionable onPress={alCerrar} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, fontWeight: '600', color: t.color.magentaTexto }}>Listo</Text>
+          </Presionable>
+        </View>
+        <DocumentoLegal url={documento.url} />
+      </View>
+    </Modal>
   );
 }
 

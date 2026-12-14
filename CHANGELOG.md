@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.38 — Preventa: cada regla 2x1 con su presentación
+
+Cada regla de promoción guarda su presentación: `promocion_reglas.factor`, `id_presentacion` y `lleva`. Están sembradas las 4 reglas 2x1 vigentes: Iren, Dolaco y Rinokem por unidad, y Tramafen por caja de 10.
+`preventa_promociones` devuelve `factor`, `id_presentacion`, `lleva` y `precio_promocion`, y su `precio` es la viñeta de esa presentación. `preventa_cotizar` marca la línea que cumple la presentación, aunque la caja no tenga descuento: `promocion_aplicada`, `promocion_regla_id`, `promocion_lleva`, `precio_con_promocion` y `promocion_texto`. El subtotal no cambia, por decisión del usuario: «agrega solo 1 caja, el cliente se lleva 2 por el precio de 1».
+
+Gemelo: preventa — sólo la base y los tipos; la pantalla la hace Diseño en los dos lados.
+Novedades: no — sólo la base; la novedad, si va, la decide la pantalla de Diseño.
+
 ## v2.1653.37 — Puntos Salud: el reglamento, las promociones y las notificaciones se piden en una sola pantalla
 
 Pedido del usuario (2026-12-14): las promociones y las notificaciones salían

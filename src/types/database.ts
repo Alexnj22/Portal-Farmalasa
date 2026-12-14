@@ -27629,9 +27629,12 @@ export type Database = {
         Row: {
           activa: boolean
           created_at: string
+          factor: number | null
           fin: string
           id: number
+          id_presentacion: number | null
           inicio: string
+          lleva: number | null
           por_unidad: number
           precio: number | null
           product_id: number
@@ -27645,9 +27648,12 @@ export type Database = {
         Insert: {
           activa?: boolean
           created_at?: string
+          factor?: number | null
           fin: string
           id?: never
+          id_presentacion?: number | null
           inicio: string
+          lleva?: number | null
           por_unidad?: number
           precio?: number | null
           product_id: number
@@ -27660,9 +27666,12 @@ export type Database = {
         Update: {
           activa?: boolean
           created_at?: string
+          factor?: number | null
           fin?: string
           id?: never
+          id_presentacion?: number | null
           inicio?: string
+          lleva?: number | null
           por_unidad?: number
           precio?: number | null
           product_id?: number

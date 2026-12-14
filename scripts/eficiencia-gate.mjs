@@ -580,6 +580,12 @@ const CRONS = [
           + '7:10 y la primera guarda de la función corta sin tocar el origen.',
   },
   {
+    job: 'avisar-asistencia-de-ayer-0820-sv', slug: null, cadencia: '20 14 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'SQL puro contra la propia base: la asistencia de ayer al resumen de la mañana de Talento Humano '
+          + '(decisión del usuario, 2026-12-14). 08:20 SV: después de la consolidación (02:00) y antes del resumen (08:45).',
+  },
+  {
     job: 'avisar-dui-por-vencer-diario', slug: null, cadencia: '0 13 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'CERO peticiones al sistema de origen: es SQL puro contra la propia base. Sin `slug` '

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.34 — Asistencia: aviso diario a Talento Humano
+
+La asistencia de ayer llega al resumen de la mañana de Talento Humano (decisión del usuario, 2026-12-14). La arma `avisar_asistencia_de_ayer`, con el cron de las 08:20 SV, y trae:
+
+- las marcas que esperan revisión;
+- las ausencias;
+- las salidas que se pusieron solas;
+- «marcas para mirar» (`asistencia_marcas_para_mirar`): marcó sin turno, marcó en otra sucursal, o dos personas marcaron en el mismo equipo con menos de 30 s de diferencia.
+
+Si no hay nada, no avisa.
+
+Gemelo: asistencia — sólo base; el aviso llega por la campana en los dos lados.
+Novedades: no — Talento Humano lo ve en su resumen; no hay pantalla nueva.
+
 ## v2.1653.33 — Puntos Salud: promociones encendidas de entrada y un botón para activar las notificaciones
 
 Pedido del usuario (2026-12-14).

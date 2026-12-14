@@ -600,6 +600,11 @@
    "area": "personal",
    "por": "código"
   },
+  "asistencia_marcas_para_mirar": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
   "asueto_nacional": {
    "area": "horarios",
    "por": "tablas"
@@ -723,6 +728,11 @@
   "avisar_aperturas_de_la_manana": {
    "area": "cortes-efectivo",
    "por": "código"
+  },
+  "avisar_asistencia_de_ayer": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
   },
   "avisar_bolsas_entregadas_sin_recibir": {
    "area": "traslados",

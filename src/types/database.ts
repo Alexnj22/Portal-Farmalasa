@@ -37297,6 +37297,7 @@ export type Database = {
         Args: { p_documento: Json; p_employee_ids: string[] }
         Returns: Json
       }
+      asistencia_marcas_para_mirar: { Args: { p_dia: string }; Returns: Json }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
       audiencia_de_aviso: {
         Args: { p_target_type: string; p_target_value: Json }
@@ -37392,6 +37393,10 @@ export type Database = {
           p_sin_respuesta?: number[]
         }
         Returns: number
+      }
+      avisar_asistencia_de_ayer: {
+        Args: { p_solo_ver?: boolean }
+        Returns: Json
       }
       avisar_bolsas_entregadas_sin_recibir: {
         Args: Record<PropertyKey, never>

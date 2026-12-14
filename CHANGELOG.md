@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1653.32 — Puntos Salud: promociones encendidas de entrada y un botón para activar las notificaciones
+## v2.1653.33 — Puntos Salud: promociones encendidas de entrada y un botón para activar las notificaciones
 
 Pedido del usuario (2026-12-14).
 
@@ -34,6 +34,23 @@ Pedido del usuario (2026-12-14).
   de dos interruptores. Sigue saliendo tres veces como mucho, cada 7 días.
 - Pedir el permiso y guardar los avisos vive una vez en `activarAvisos`
   (`lib/avisos.js`).
+
+## v2.1653.32 — Asistencia: la marca la decide el servidor
+
+Qué marca toca la decide el servidor (decisión del usuario, 2026-12-14).
+
+- `kiosco_siguiente_marca` y la respuesta de `kiosco_identificar` (en `siguiente`) traen:
+  - todas las marcas permitidas, en `opciones`;
+  - la sugerida, en `tipo`;
+  - si se puede seguir sin código (`puede_omitir`), que sólo es posible cuando no hay jefe ni subjefe de sucursal en turno aquí.
+- `kiosco_marcar` compara la marca recibida contra las opciones. Con el interruptor `kiosco_tipo_del_servidor`:
+  - en 'observar' la registra en `audit_logs`;
+  - en 'exigir', que entra con la pantalla 3.0, la rechaza.
+- «Sin código» con un jefe en turno se rechaza.
+- La regla del frente (`resolveAttendanceFlow`) queda sólo para la cola sin red.
+
+Gemelo: asistencia — sólo base; las pantallas del kiosco las adapta la 3.0.
+Novedades: no — no cambia ninguna pantalla todavía.
 
 ## v2.1653.31 — Asistencia: el equipo vinculado vence
 

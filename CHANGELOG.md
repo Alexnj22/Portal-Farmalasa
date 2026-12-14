@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.31 — Asistencia: el equipo vinculado vence
+
+El equipo vinculado del kiosco vence (decisión del usuario, 2026-12-14):
+
+- a los 180 días de vincularse;
+- o tras 30 días sin uso, contados desde hoy para los equipos que ya existen.
+
+Se vuelve a vincular con un ticket. `kiosco_estado_equipo` dice el motivo (`VENCIDO`, `INACTIVO`, `REVOCADO` o `INVALIDO`) para que el equipo lo avise al encender. Las seis funciones que validan el token también exigen que el equipo esté vigente. Interruptor: `kiosco_token_vence`.
+
+Gemelo: asistencia — sólo base; las pantallas del kiosco las adapta la 3.0.
+Novedades: no — no cambia ninguna pantalla todavía.
+
 ## v2.1653.30 — Puntos Salud: las reglas y la privacidad se confirman sin mostrar todo el texto
 
 Pedido del usuario (2026-12-14): en el primer inicio de la app de clientes los

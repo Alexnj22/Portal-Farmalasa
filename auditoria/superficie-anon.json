@@ -39,6 +39,13 @@
       "motivo": "Pre-login del kiosco: valida el código SU sin que viaje al navegador."
     },
     {
+      "nombre": "kiosco_estado_equipo",
+      "area": "acceso",
+      "guarda": "device_token",
+      "estado": "declarada-2026-12-14",
+      "motivo": "El equipo pregunta al encender y cada hora si sigue vinculado (VENCIDO/INACTIVO/REVOCADO), antes de que exista sesión. Sin token válido sólo responde INVALIDO; con token, marca el uso."
+    },
+    {
       "nombre": "kiosco_identificar",
       "area": "acceso",
       "guarda": "device_token",

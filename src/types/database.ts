@@ -20623,6 +20623,8 @@ export type Database = {
           revoked_at: string | null
           status: string
           tipo: string
+          token_vence_at: string | null
+          vigencia_desde: string | null
         }
         ComputedFields: never
         Insert: {
@@ -20636,6 +20638,8 @@ export type Database = {
           revoked_at?: string | null
           status?: string
           tipo?: string
+          token_vence_at?: string | null
+          vigencia_desde?: string | null
         }
         Update: {
           branch_id?: number | null
@@ -20648,6 +20652,8 @@ export type Database = {
           revoked_at?: string | null
           status?: string
           tipo?: string
+          token_vence_at?: string | null
+          vigencia_desde?: string | null
         }
         Relationships: [
           {
@@ -42726,6 +42732,10 @@ export type Database = {
         }
         Returns: Json
       }
+      kiosco_estado_equipo: {
+        Args: { p_device_id: string; p_device_token: string }
+        Returns: Json
+      }
       kiosco_identificar: {
         Args: { p_carne: string; p_device_id: string; p_device_token: string }
         Returns: Json
@@ -42756,6 +42766,10 @@ export type Database = {
       kiosco_token_hash: { Args: { p_token: string }; Returns: string }
       kiosco_token_ok: {
         Args: { p_dado: string; p_hash: string; p_plano: string }
+        Returns: boolean
+      }
+      kiosco_vigente: {
+        Args: { p_desde: string; p_ultimo: string; p_vence: string }
         Returns: boolean
       }
       kiosco_vincular_con_ticket: {

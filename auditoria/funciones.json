@@ -4504,6 +4504,11 @@
    "area": "acceso",
    "por": "código"
   },
+  "kiosco_estado_equipo": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
   "kiosco_identificar": {
    "area": "acceso",
    "por": "código"
@@ -4530,6 +4535,11 @@
    "manual": true
   },
   "kiosco_token_ok": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "kiosco_vigente": {
    "area": "acceso",
    "por": "manual",
    "manual": true

@@ -32,7 +32,7 @@ import AvisoSinConexion from '../componentes/AvisoSinConexion';
 import HojasAndroid, { instalarHojasAndroid } from '../componentes/HojasAndroid';
 import NovedadesHoja from '../componentes/NovedadesHoja';
 import { guiaVista, marcarGuiaVista, revisarAlAbrir, usePresentacion } from '../lib/novedades';
-import { cuentaConocida, revisarAceptacion, useAceptacion } from '../lib/aceptacion';
+import { cuentaConocida, revisarAceptacion, revisarAlVolver, useAceptacion } from '../lib/aceptacion';
 import { revisarActualizacion } from '../lib/actualizacion';
 import { vigilarActualizacionesPorAire } from '../lib/actualizacionAire';
 
@@ -249,6 +249,12 @@ function Presentacion() {
       abrirBienvenida();
     }
   }, [lista, token]);
+  // Y al volver desde segundo plano. El arranque ya lo cubre lo de arriba.
+  useEffect(() => {
+    if (!token) return undefined;
+    const sub = AppState.addEventListener('change', (e) => { if (e === 'active') revisarAlVolver(); });
+    return () => sub.remove();
+  }, [token]);
   const enPestanas = segmentos[0] === '(tabs)';
   useEffect(() => {
     if (!token || bloqueada || !enPestanas) return undefined;

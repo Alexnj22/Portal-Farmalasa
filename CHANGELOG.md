@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.35 — Puntos Salud: un cambio de reglamento también se pide al volver a la app
+
+Pedido del usuario (2026-12-14). La app revisaba si había un reglamento o un
+aviso de privacidad nuevo sólo al arrancar; quien la deja abierta días no lo
+veía.
+
+- También revisa al volver desde segundo plano, cada hora como mucho.
+- Si los documentos cambiaron con la app abierta, vuelve a preguntarle al
+  servidor: la respuesta guardada de la sesión daba por aceptado lo nuevo.
+
 ## v2.1653.34 — Asistencia: aviso diario a Talento Humano
 
 La asistencia de ayer llega al resumen de la mañana de Talento Humano (decisión del usuario, 2026-12-14). La arma `avisar_asistencia_de_ayer`, con el cron de las 08:20 SV, y trae:

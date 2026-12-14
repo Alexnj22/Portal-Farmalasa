@@ -120,7 +120,14 @@ export async function revisarAceptacion() {
     const vigentes = await documentosVigentes();
     if (!vigentes) return false; // sin forma de saberlo: no se molesta
     if (await aceptadoEnTelefono(vigentes)) { useAceptacion.getState().listo(vigentes); return false; }
-    const r = await estadoDeCuenta();
+    let r = await estadoDeCuenta();
+    // La respuesta se guarda por sesión: si los documentos cambiaron con la app
+    // abierta, la guardada es de las versiones anteriores y daría por aceptado
+    // lo nuevo. Se pregunta otra vez.
+    if (r && !alDia(r.documentos, vigentes)) {
+      estadoCache = { huella: null, promesa: null };
+      r = await estadoDeCuenta();
+    }
     if (!r) return false;
     const actuales = r.documentos ?? vigentes;
     if (r.aceptado) { await guardarLocal(actuales); useAceptacion.getState().listo(actuales); return false; }
@@ -129,6 +136,17 @@ export async function revisarAceptacion() {
   } catch {
     return false;
   }
+}
+
+// Al volver a la app (2026-12-14, pedido del usuario): se revisaba sólo al
+// arrancar, y quien la deja abierta días no veía un cambio de reglamento.
+// Cada hora como mucho: es una lectura, pero se vuelve a la app muchas veces.
+const CADA = 60 * 60 * 1000;
+let revisada = 0;
+export async function revisarAlVolver() {
+  if (useAceptacion.getState().pendiente || Date.now() - revisada < CADA) return;
+  revisada = Date.now();
+  await revisarAceptacion();
 }
 
 /**

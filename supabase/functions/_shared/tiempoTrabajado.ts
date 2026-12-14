@@ -271,7 +271,13 @@ export function consolidarDia(
   let omitioPausa = false;
 
   for (const m of marcas) {
-    const t = new Date(m.timestamp).getTime();
+    let t = new Date(m.timestamp).getTime();
+    // Entró más de 30 min antes sin pedir entrada anticipada (usuario,
+    // 2026-12-14): su tiempo cuenta desde el inicio del turno.
+    if (turno && (m.details as Record<string, unknown> | null | undefined)?.cuentaDesdeTurno === true
+        && t < turno.inicio.getTime()) {
+      t = turno.inicio.getTime();
+    }
     const abre = ABRE_TRAMO.has(m.type);
     const cierra = CIERRA_TRAMO.has(m.type);
     if (!abre && !cierra && !(m.type === 'OUT_LACTATION' || m.type === 'LACTATION_START' || m.type === 'OUT_BUSINESS')) continue;

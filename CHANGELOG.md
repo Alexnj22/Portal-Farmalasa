@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.39 — Asistencia: entrada temprana sin código y venta con la entrada marcada
+
+Decisiones del usuario.
+- Quien llega más de 30 minutos antes ve dos opciones en el kiosco. «Tu tiempo empieza a contar a las <inicio>» no pide código, y la jornada se cuenta desde el inicio del turno (`cuentaDesdeTurno`). La «Entrada anticipada» pide el código y cuenta desde que marca.
+- Si tienes turno hoy y no tienes la entrada marcada, no puedes preparar una venta ni una reserva (`asistencia_exigir_entrada`). Se instala en observar y pasa a exigir el 1-ene: `venta_exige_entrada_marcada`.
+
+Gemelo: asistencia — sólo la base y el cálculo de horas; la pantalla del kiosco la hace Diseño.
+Novedades: no — sólo la base; la novedad va con la pantalla del kiosco 3.0.
+
 ## v2.1653.38 — Preventa: cada regla 2x1 con su presentación
 
 Cada regla de promoción guarda su presentación: `promocion_reglas.factor`, `id_presentacion` y `lleva`. Están sembradas las 4 reglas 2x1 vigentes: Iren, Dolaco y Rinokem por unidad, y Tramafen por caja de 10.

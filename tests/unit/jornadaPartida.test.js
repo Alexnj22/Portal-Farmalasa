@@ -75,6 +75,17 @@ describe('consolidación por tramos', () => {
         expect(d.pausaSinMarcar).toBe(true);
     });
 
+    it('entró 1 h antes sin entrada anticipada: cuenta desde el inicio del turno', () => {
+        const d = consolidarDia([m('IN', '06:00', FECHA, { cuentaDesdeTurno: true, cuentaDesde: '07:00' }), m('OUT', '16:00')], { ...VENTANA, turno: turno('normal') });
+        expect(horas(d)).toEqual({ reg: 8, extra: 0 });
+        expect(d.minutosTardanza).toBe(0);
+    });
+
+    it('entró 1 h antes con entrada anticipada: la hora cuenta como extra', () => {
+        const d = consolidarDia([m('IN', '06:00', FECHA, { authorizedEarly: true }), m('OUT', '16:00')], { ...VENTANA, turno: turno('normal') });
+        expect(horas(d)).toEqual({ reg: 8, extra: 1 });
+    });
+
     it('«Omisión de almuerzo»: no se descuenta la pausa', () => {
         const d = consolidarDia([m('IN', '07:00'), m('OUT', '15:00', FECHA, { skippedLunch: true })], { ...VENTANA, turno: turno('normal') });
         expect(horas(d)).toEqual({ reg: 8, extra: 0 });

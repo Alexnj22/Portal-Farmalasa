@@ -37306,6 +37306,10 @@ export type Database = {
         Args: { p_documento: Json; p_employee_ids: string[] }
         Returns: Json
       }
+      asistencia_exigir_entrada: {
+        Args: { p_employee: string; p_que: string }
+        Returns: undefined
+      }
       asistencia_marcas_para_mirar: { Args: { p_dia: string }; Returns: Json }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
       audiencia_de_aviso: {

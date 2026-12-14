@@ -600,6 +600,11 @@
    "area": "personal",
    "por": "código"
   },
+  "asistencia_exigir_entrada": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
   "asistencia_marcas_para_mirar": {
    "area": "asistencia",
    "por": "manual",

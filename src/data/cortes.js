@@ -326,17 +326,21 @@ export function fetchAperturas({ desde, hasta, branchId = null }) {
  * pantalla mirando si el día tiene alguna marcación de esa sala.
  */
 export async function fetchEntradasParaCruce({ desde, hasta }) {
-    const { data, error } = await supabase.from('attendance')
+    // Paginada y completa (2026-12-14): desde el 1-ene se marca de verdad, y un
+    // rango largo pasaba de 1000 entradas. Una lista a medias acusaría a quien
+    // quedó fuera del corte de no haber marcado.
+    const data = await fetchAllRows(() => supabase.from('attendance')
         .select('employee_id, timestamp')
         .eq('type', 'IN')
         .gte('timestamp', `${desde}T00:00:00-06:00`)
         .lte('timestamp', `${hasta}T23:59:59-06:00`)
-        .order('timestamp', { ascending: true });
-    if (error) {
-        console.warn('cortes: no se pudo leer la asistencia:', error.message);
+        .order('timestamp', { ascending: true })
+        .order('id', { ascending: true }), { completo: true });
+    if (data === null) {
+        console.warn('cortes: no se pudo leer la asistencia');
         return { filas: [], pude: false };
     }
-    return { filas: data || [], pude: true };
+    return { filas: data, pude: true };
 }
 
 /**

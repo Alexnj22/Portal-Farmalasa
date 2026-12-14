@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
 import {
-  CST_OFFSET_MS, mondayOfWeek,
+  ABRE_TRAMO, CST_OFFSET_MS, mondayOfWeek,
   consolidarDia, turnoEnInstantes, type MarcaConDetalle,
 } from "../_shared/tiempoTrabajado.ts";
 
@@ -54,8 +54,9 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    // Day of week key: JS Date.getDay() — 0=Sun, 1=Mon … 6=Sat
-    const dayKey = String(new Date(workDate + 'T12:00:00').getDay());
+    // Day of week key: 0=Sun, 1=Mon … 6=Sat. En UTC a propósito: la fecha es
+    // un día de calendario y `getDay()` dependería de la zona del runtime.
+    const dayKey = String(new Date(workDate + 'T12:00:00Z').getUTCDay());
 
     // 1. Holiday check
     // Si esto falla en silencio, el día deja de ser asueto y las horas se
@@ -84,13 +85,28 @@ Deno.serve(async (req) => {
     if (rosterErr) throw rosterErr;
     if (shiftErr)  throw shiftErr;
 
+    // Cobertura del día (auditoría 2026-12-14): quien cubre otra sucursal
+    // trabaja el horario de la cobertura, no el de su roster. Es el mismo
+    // criterio que usa `kiosco_marcar` para la salida temprana: los dos juzgan
+    // contra el mismo horario.
+    const { data: coberturas, error: cobErr } = await supabase
+      .from('schedule_coverage')
+      .select('employee_id, schedule_data')
+      .eq('week_start_date', weekStart)
+      .eq('day_of_week', Number(dayKey));
+    if (cobErr) throw new Error(`schedule_coverage: ${cobErr.message}`);
+    const coberturaDe = new Map<string, Record<string, unknown>>();
+    for (const c of coberturas || []) {
+      if (c.schedule_data && typeof c.schedule_data === 'object') coberturaDe.set(String(c.employee_id), c.schedule_data as Record<string, unknown>);
+    }
+
     // El catálogo tal cual, para `turno_del_dia` (lee start_time, end_time,
     // lunch_start y lunch_minutes del turno).
     const shiftMap = new Map<number, Record<string, unknown>>();
     for (const s of shiftsData || []) shiftMap.set(s.id, s as Record<string, unknown>);
 
     // 3. Load per-employee exceptions for workDate.
-    const rosterEmpIds = (rosters || []).map(r => String(r.employee_id));
+    const rosterEmpIds = [...new Set([...(rosters || []).map(r => String(r.employee_id)), ...coberturaDe.keys()])];
     const exceptionMap = new Map<string, DayException>();
 
     if (rosterEmpIds.length > 0) {
@@ -171,18 +187,27 @@ Deno.serve(async (req) => {
     const dayStart    = workDate + 'T00:00:00-06:00';
     const dayEnd      = workDate + 'T23:59:59-06:00';
     const ventanaFin  = new Date(new Date(dayEnd).getTime() + 8 * 3600000).toISOString();
-    const { data: punches, error: punchErr } = await supabase
-      .from('attendance')
-      .select('employee_id, type, timestamp, details')
-      .gte('timestamp', dayStart)
-      .lte('timestamp', ventanaFin)
-      .order('timestamp', { ascending: true });
-    if (punchErr) throw punchErr;
+    // Paginada: PostgREST corta en 1000 filas sin avisar, y con ~140 personas
+    // la ventana de 32 h ya las pasa. Orden estable (timestamp, id).
+    const punches: (MarcaConDetalle & { employee_id: string })[] = [];
+    for (let desde = 0; ; desde += 1000) {
+      const { data: pagina, error: punchErr } = await supabase
+        .from('attendance')
+        .select('id, employee_id, type, timestamp, details')
+        .gte('timestamp', dayStart)
+        .lte('timestamp', ventanaFin)
+        .order('timestamp', { ascending: true })
+        .order('id', { ascending: true })
+        .range(desde, desde + 999);
+      if (punchErr) throw punchErr;
+      punches.push(...((pagina || []) as (MarcaConDetalle & { employee_id: string })[]));
+      if (!pagina || pagina.length < 1000) break;
+    }
     const finDelDia = new Date(dayEnd).getTime();
 
     // Index punches by employee_id
     const punchMap = new Map<string, MarcaConDetalle[]>();
-    for (const p of punches || []) {
+    for (const p of punches) {
       const key = String(p.employee_id);
       if (!punchMap.has(key)) punchMap.set(key, []);
       punchMap.get(key)!.push(p);
@@ -199,12 +224,23 @@ Deno.serve(async (req) => {
     const rosterPorEmpleado = new Map<string, Record<string, unknown>>();
     for (const r of rosters || []) rosterPorEmpleado.set(String(r.employee_id), r.schedule_data);
 
+    // Por las marcas entra sólo quien marcó DENTRO del día: una entrada de la
+    // madrugada siguiente (la ventana llega a las 08:00) es el día de mañana,
+    // y contarla acá dejaba como «ausencia» el día libre de quien entró
+    // temprano al otro día (auditoría 2026-12-14).
     const aConsolidar = new Set<string>(rosterEmpIds);
-    for (const empId of punchMap.keys()) aConsolidar.add(empId);
+    for (const [empId, lista] of punchMap) {
+      if (lista.some(p => new Date(p.timestamp).getTime() <= finDelDia)) aConsolidar.add(empId);
+    }
     const idsAConsolidar = [...aConsolidar];
 
     // Pre-cargar timesheets existentes del día en un Map (evita un SELECT por empleado)
     const timesheetIdMap = new Map<string, number>();
+    // Un día APROBADO (quincena cerrada) no se vuelve a consolidar: pisar su
+    // status lo devolvía a PENDING, y el freno de cierre sólo vigila la
+    // transición HACIA aprobado (auditoría 2026-12-14). Para corregirlo,
+    // Talento Humano lo reabre primero.
+    const aprobados = new Set<string>();
     const extraPrevia = new Map<string, number>();
     if (idsAConsolidar.length > 0) {
       // ACOTADA POR EL DATO: `employee_id` se repite en `timesheets` (una fila
@@ -213,12 +249,13 @@ Deno.serve(async (req) => {
       // un máximo de 7 marcaciones en un mismo día.
       const { data: existingTs, error: existingTsErr } = await supabase
         .from('timesheets')
-        .select('id, employee_id, overtime_hours')
+        .select('id, employee_id, overtime_hours, status')
         .eq('work_date', workDate)
         .in('employee_id', idsAConsolidar);
       // El Map vacío hace creer que no hay timesheet previo y se duplica el día.
       if (existingTsErr) throw new Error(`timesheets del ${workDate}: ${existingTsErr.message}`);
       for (const t of existingTs || []) {
+        if (t.status === 'APPROVED') aprobados.add(String(t.employee_id));
         timesheetIdMap.set(String(t.employee_id), t.id);
         extraPrevia.set(String(t.employee_id), Number(t.overtime_hours) || 0);
       }
@@ -229,10 +266,12 @@ Deno.serve(async (req) => {
     let failed   = 0;
 
     for (const empId of idsAConsolidar) {
+      if (aprobados.has(empId)) { skipped++; continue; }
       const scheduleData = rosterPorEmpleado.get(empId) as Record<string, { isOff?: boolean; isOffDay?: boolean; shiftId?: string; shift_id?: string; customStart?: string; customEnd?: string }> | undefined;
-      const dayData   = scheduleData?.[dayKey];
+      const dayData   = (coberturaDe.get(empId) as NonNullable<typeof scheduleData>[string] | undefined) ?? scheduleData?.[dayKey];
       const exception = exceptionMap.get(empId);
-      const marcoHoy  = (punchMap.get(empId) || []).length > 0;
+      // Dentro del día: la entrada de la madrugada siguiente es de mañana.
+      const marcoHoy  = (punchMap.get(empId) || []).some(p => new Date(p.timestamp).getTime() <= finDelDia);
 
       // Las formas de «no trabaja» del canónico (`src/utils/turnoDelDia.js` /
       // `public.turno_del_dia`), auditoría 2026-10-21: acá sólo se miraba
@@ -292,7 +331,15 @@ Deno.serve(async (req) => {
       // frena— así que si llegó hasta acá con una entrada es porque marcó ANTES
       // de que se registrara la sanción; fabricarle además una salida
       // convertiría ese resto en una jornada completa que nadie trabajó.
-      if (dia.abierta && turno && !suspendidos.has(empId)) {
+      // Sólo si la salida generada cae DESPUÉS de la última apertura y ya pasó:
+      // una entrada posterior al fin del horario (un IN_EXTRA) recibía una
+      // salida anterior a ella misma. Ese día queda abierto para Talento
+      // Humano (auditoría 2026-12-14).
+      const ultimaApertura = Math.max(0, ...empPunches
+        .filter(p => ABRE_TRAMO.has(p.type) && new Date(p.timestamp).getTime() <= finDelDia)
+        .map(p => new Date(p.timestamp).getTime()));
+      if (dia.abierta && turno && !suspendidos.has(empId)
+          && turno.fin.getTime() > ultimaApertura && turno.fin.getTime() <= Date.now()) {
         const autoEndTime = turno.fin;
         const punchType   = isOffInRoster ? 'OUT_EXTRA' : 'OUT';
         const { error: autoErr } = await supabase.from('attendance').insert({
@@ -317,11 +364,16 @@ Deno.serve(async (req) => {
 
       // Ausente = ninguna marca. Quien olvidó la entrada pero marcó otras
       // cosas NO es ausente (no se le descuenta el día): queda INCOMPLETE.
-      const isAbsent    = dia.sinMarcas;
+      // Y sólo si ese día tenía turno y no era asueto: el asueto no trabajado
+      // se paga (CT Art. 190), y un día sin turno no es una falta (auditoría
+      // 2026-12-14).
+      const isAbsent    = dia.sinMarcas && !!turno && !isHoliday;
       // Día de descanso trabajado (CT Art. 175, RIT Art. 30): tenía horario
       // publicado esa semana, ese día no trabajaba, y marcó. Sin horario
       // publicado no se sabe cuál era su descanso: no se marca.
-      const isRestDayWorked = !isAbsent && !!scheduleData && isOffInRoster && !(exception?.customStart && exception?.customEnd);
+      // «Trabajado» = marcó, no «no ausente»: un asueto o un libre sin marcas
+      // ya no es ausencia, y tampoco es un día trabajado.
+      const isRestDayWorked = !dia.sinMarcas && !!scheduleData && isOffInRoster && !(exception?.customStart && exception?.customEnd);
       const actualStart = dia.inicioReal;
       const actualEnd   = dia.finReal;
       const regularHours     = dia.minutosRegulares / 60;
@@ -354,11 +406,15 @@ Deno.serve(async (req) => {
         absence_type:              suspendidos.has(empId)
                                      ? 'SUSPENSION'
                                      : (isAbsent ? (absenceTypeMap.get(empId) || null) : null),
-        is_holiday_worked:         !isAbsent && isHoliday,
+        is_holiday_worked:         !dia.sinMarcas && isHoliday,
         is_rest_day_worked:        isRestDayWorked,
         // INCOMPLETE gana: una salida generada sobre un día al que además le
         // falta la entrada sigue siendo un día por revisar.
-        status:                    dia.incompleta ? 'INCOMPLETE' : (autoPunched ? 'AUTO_PUNCHED' : 'PENDING'),
+        // La salida generada en una corrida anterior también cuenta: volver a
+        // consolidar el día no puede borrar que se generó sola.
+        status:                    dia.incompleta ? 'INCOMPLETE'
+                                     : ((autoPunched || empPunches.some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
+                                        ? 'AUTO_PUNCHED' : 'PENDING'),
         updated_at:                new Date().toISOString(),
         // Si las horas de más cambiaron, la decisión de Talento Humano (pago o
         // banco, CT Art. 169/170) era sobre otras horas: vuelve a «por decidir».

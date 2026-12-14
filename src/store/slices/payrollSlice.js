@@ -429,7 +429,9 @@ export const createPayrollSlice = (set, get) => ({
             const vacBonusMap = new Map();
             for (const vp of vacPlans || []) {
                 const empId = String(vp.employee_id);
-                if (!tsPorPersona.has(empId)) continue; // skip if no timesheet data
+                // El recargo no depende de que haya timesheets: quien estuvo de
+                // vacaciones toda la quincena no tiene ni una fila, y era
+                // justo a quien se le saltaba (2026-12-14).
                 const emp = employees.find(e => String(e.id) === empId);
                 if (!emp) continue;
                 // Days of this plan that fall inside the payroll period

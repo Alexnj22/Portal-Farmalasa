@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.29 — Asistencia: la consolidación del día lista para el 1-ene
+
+Auditoría de la cadena de asistencia antes del arranque del 1-ene (2026-12-14).
+Probado de punta a punta en el entorno de pruebas con marcas sembradas: la
+función se desplegó ahí sólo para la prueba y se quitó después.
+
+- `consolidate-timesheets`:
+  - un día APROBADO no se vuelve a consolidar;
+  - una entrada de la madrugada siguiente ya no deja como «ausencia» el día libre;
+  - el asueto sin marcas no es ausencia y tampoco cuenta como asueto trabajado; un día sin turno no es falta;
+  - la salida automática no se genera antes de la última entrada ni en el futuro;
+  - se respeta la cobertura del día;
+  - la lectura de marcas va paginada;
+  - el día de la semana ya no depende de la zona del servidor;
+  - re-consolidar conserva AUTO_PUNCHED.
+- `kiosco_marcar` y `kiosco_cubre_empleado`: la fecha es la de El Salvador, no la UTC. Desde las 6 p. m. una vacación de mañana bloqueaba la salida de hoy.
+- Las marcas que van a revisión de Talento Humano llevan el motivo en palabras (`skipReason`).
+- Planilla: el recargo del 30 % de vacaciones ya no se salta a quien no tiene días en la quincena.
+- Cortes: el cruce con las entradas va paginado y completo.
+
+Gemelo: planilla — la app no calcula la planilla; sólo base, función y datos.
+Novedades: no — corrige cálculos, no cambia pantallas.
+
 ## v2.1653.28 — Asistencia: sólo se marca por el kiosco, identificado y autorizado en el servidor
 
 Auditoría de asistencia (2026-12-12). Decisiones del usuario: los frenos nacen

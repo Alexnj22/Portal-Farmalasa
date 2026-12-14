@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.42 — Condiciones de cada promoción para el vendedor
+
+Cada promoción guarda sus condiciones: hasta agotar existencias, formas de pago (todas o todas menos crédito) y otras condiciones en texto libre. `preventa_promociones` devuelve `condiciones` (las líneas que ve el vendedor: cómo se entrega, presentación, vigencia, existencias, pago), más `presentacion`, `por_unidad`, `se_cobra_en_preventa`, `hasta_agotar`, `sin_credito` y `condiciones_extra`. La nota de la promoción queda interna. Las 4 activas quedan sin crédito; Iren, hasta agotar existencias.
+
+Gemelo: preventa — sólo la base; el botón «i» y el formulario de condiciones los hace Diseño en el portal y en la app.
+Novedades: no — sin pantalla todavía; la novedad va con el botón «i».
+
 ## v2.1653.41 — Compras: la anulada se reconoce como «NULA»
 
 La v2.1653.40 buscaba «ANULADA» y la lista de Bodega escribe «NULA»: la factura de Menfar se siguió frenando (4 intentos). `filaAnulada` reconoce las dos y la usan la comprobación previa al envío y la lectura posterior a la carga. Probado contra la lista real del 3 al 14 de diciembre (195 compras, 1 nula): …16128 pasa, …16106 sigue frenando.

@@ -28200,16 +28200,19 @@ export type Database = {
       }
       promociones: {
         Row: {
+          condiciones_extra: string | null
           creado_por: string | null
           created_at: string
           descuentos_erp: number[]
           estado: string
+          hasta_agotar: boolean
           id: number
           nombre: string
           nota: string | null
           paga: string | null
           resumen_salas: boolean
           resumen_supervision: boolean
+          sin_credito: boolean
           supplier_id: number | null
           tipo: string
           updated_at: string
@@ -28217,32 +28220,38 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          condiciones_extra?: string | null
           creado_por?: string | null
           created_at?: string
           descuentos_erp?: number[]
           estado?: string
+          hasta_agotar?: boolean
           id?: never
           nombre: string
           nota?: string | null
           paga?: string | null
           resumen_salas?: boolean
           resumen_supervision?: boolean
+          sin_credito?: boolean
           supplier_id?: number | null
           tipo?: string
           updated_at?: string
           year_month?: string | null
         }
         Update: {
+          condiciones_extra?: string | null
           creado_por?: string | null
           created_at?: string
           descuentos_erp?: number[]
           estado?: string
+          hasta_agotar?: boolean
           id?: never
           nombre?: string
           nota?: string | null
           paga?: string | null
           resumen_salas?: boolean
           resumen_supervision?: boolean
+          sin_credito?: boolean
           supplier_id?: number | null
           tipo?: string
           updated_at?: string

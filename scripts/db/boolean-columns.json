@@ -359,8 +359,10 @@
       "tiene_bono"
     ],
     "promociones": [
+      "hasta_agotar",
       "resumen_salas",
-      "resumen_supervision"
+      "resumen_supervision",
+      "sin_credito"
     ],
     "proveedores": [
       "devolutivo"

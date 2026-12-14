@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.40 — Compras: una compra anulada en Bodega ya no frena volver a cargarla
+
+Menfar …16128 ($364.42): la compra 6840 se anuló en Bodega y la factura no se podía volver a mandar. La comprobación previa al envío (`yaEnBodega`, en `cargar-compra-erp`) contaba también las anuladas; ahora las salta. Una activa con el mismo número sigue frenando.
+El envío 867 se liberó a mano (`verificada` → `fallida`). Falta que eso pase solo cuando se anula una compra enviada desde el portal.
+
 ## v2.1653.39 — Asistencia: entrada temprana sin código y venta con la entrada marcada
 
 Decisiones del usuario.

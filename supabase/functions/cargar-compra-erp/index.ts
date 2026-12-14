@@ -410,7 +410,8 @@ async function enviarCompra(admin: any, x: {
  * (`admin_compras_fecha_dt.php`: id, tipo, número, … fecha) de la emisión a
  * hoy. La sucursal es estado de la sesión, y la de `sesionEn` ya es Bodega.
  * El número guardado son 20 caracteres del código de generación: con eso se
- * compara. Una anulada también frena — en la duda, no se manda.
+ * compara. Una ANULADA no frena (2026-12-14): se anuló justamente para volver
+ * a cargarla (Menfar, compra 6840). Mismo estado que lee `leerDeVueltaRapido`.
  */
 async function yaEnBodega(cookie: string, desde: string, numero: string,
   alt: { control: string | null; totales: (number | null)[] } = { control: null, totales: [] },
@@ -430,6 +431,7 @@ async function yaEnBodega(cookie: string, desde: string, numero: string,
   const control = String(alt.control ?? "").toUpperCase();
   const totales = alt.totales.filter((t): t is number => t != null && Number.isFinite(t));
   const f = filas.find((r) => {
+    if (/ANULAD/i.test(String(r[7] ?? ""))) return false;
     const n = String(r[2] ?? "").replace(/<[^>]*>/g, "").trim().toUpperCase();
     if (n.length >= 8 && buscado.startsWith(n)) return true;
     return n.length >= 15 && control.startsWith(n) && totales.some((t) => Math.abs(Number(r[5]) - t) <= 0.05);

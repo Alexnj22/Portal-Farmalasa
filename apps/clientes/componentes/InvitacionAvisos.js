@@ -26,7 +26,9 @@ import { activarAvisos, CLAVE_AVISOS, estadoAvisosWeb } from '../lib/avisos';
 import { useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
 
-const CLAVE = 'invitacion_avisos';
+// «_2» (2026-12-14, aprobado por el usuario): la tarjeta de un solo botón empieza
+// su cuenta de nuevo. A quien ya aceptó las dos cosas no le sale igual.
+const CLAVE = 'invitacion_avisos_2';
 const VECES = 3;
 const ESPERA = 7 * 86_400_000;
 

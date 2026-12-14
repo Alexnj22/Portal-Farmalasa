@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.36 — Puntos Salud: la tarjeta de notificaciones y promociones vuelve a salir a quien le falte algo
+
+Aprobado por el usuario (2026-12-14). La tarjeta sale tres veces como mucho, y
+quien ya había gastado sus tres con la anterior no iba a ver la nueva.
+
+- El conteo empieza de nuevo, una sola vez. Medido ese día: a 88 de 106
+  clientes con sesión les falta algo.
+- No le sale a quien ya aceptó las dos cosas, ni se le pide lo que ya aceptó,
+  lo que rechazó en promociones o los avisos que apagó en ese teléfono.
+
 ## v2.1653.35 — Puntos Salud: un cambio de reglamento también se pide al volver a la app
 
 Pedido del usuario (2026-12-14). La app revisaba si había un reglamento o un

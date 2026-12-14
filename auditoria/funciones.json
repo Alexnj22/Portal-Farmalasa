@@ -4513,6 +4513,11 @@
    "area": "acceso",
    "por": "código"
   },
+  "kiosco_impedimento": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
   "kiosco_marcajes_recientes": {
    "area": "acceso",
    "por": "código"
@@ -4520,6 +4525,16 @@
   "kiosco_marcar": {
    "area": "acceso",
    "por": "código"
+  },
+  "kiosco_opciones_de_marca": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "kiosco_siguiente_marca": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
   },
   "kiosco_sucursal": {
    "area": "app-clientes",

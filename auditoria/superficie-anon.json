@@ -60,6 +60,13 @@
       "motivo": "La marcación misma. Verificado a mano el 2026-08-23: abre resolviendo la sala por device_id + device_token."
     },
     {
+      "nombre": "kiosco_siguiente_marca",
+      "area": "acceso",
+      "guarda": "device_token",
+      "estado": "declarada-2026-12-14",
+      "motivo": "Qué marca toca (la decide el servidor) antes de que exista sesión. Entra por kiosco_sucursal(device_id, device_token); sólo lee."
+    },
+    {
       "nombre": "kiosco_vincular_con_ticket",
       "area": "acceso",
       "guarda": "codigo-de-un-solo-uso",

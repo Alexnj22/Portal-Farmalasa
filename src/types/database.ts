@@ -42740,6 +42740,10 @@ export type Database = {
         Args: { p_carne: string; p_device_id: string; p_device_token: string }
         Returns: Json
       }
+      kiosco_impedimento: {
+        Args: { p_branch: number; p_employee_id: string; p_hoy: string }
+        Returns: Json
+      }
       kiosco_marcajes_recientes: {
         Args: { p_device_id: string; p_device_token: string }
         Returns: Json
@@ -42752,6 +42756,18 @@ export type Database = {
           p_employee_id: string
           p_momento?: string
           p_tipo: string
+        }
+        Returns: Json
+      }
+      kiosco_opciones_de_marca: {
+        Args: { p_branch: number; p_employee_id: string; p_momento?: string }
+        Returns: Json
+      }
+      kiosco_siguiente_marca: {
+        Args: {
+          p_device_id: string
+          p_device_token: string
+          p_employee_id: string
         }
         Returns: Json
       }

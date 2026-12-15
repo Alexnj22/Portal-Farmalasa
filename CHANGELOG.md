@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.46 — Kiosco: lista del personal para marcar sin internet
+
+`kiosco_personal_sin_red(p_device_id, p_device_token)` (decisión del usuario, 2026-12-15): el kiosco baja la lista del personal que puede marcar en su sucursal (id, nombre corto, foto y huellas del carné) para reconocerlo sin internet. Huella = sha256hex(sal + '|' + sha256hex(carné en mayúsculas y sin espacios)); la sal es una por equipo y cambia al re-vincularlo. Nunca viaja el PIN ni el código. Lo marcado sin red sigue entrando por la cola y va a revisión de Talento Humano.
+
+Gemelo: asistencia — sólo la base; el kiosco sin internet lo hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.45 — Asistencia: marcas sin internet
 
 Marcar sin internet (decisión del usuario, 2026-12-15). La marca guardada en la cola del kiosco entra con su hora real hasta 72 h atrás (antes 24). Vacaciones e incapacidad se juzgan con la fecha de la marca. El duplicado se mira a ±3 min, así que una cola en desorden o un reintento no entra dos veces. Un día ya consolidado que recibe una marca tarde se vuelve a consolidar (cron `reconsolidar-marcas-sin-internet`, 03:00 SV, y `asistencia_dias_por_reconsolidar()`). El resumen de Talento Humano dice cuántas marcas llegaron sin internet y de quién.

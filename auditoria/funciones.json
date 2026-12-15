@@ -4533,6 +4533,11 @@
    "area": "acceso",
    "por": "código"
   },
+  "kiosco_personal_sin_red": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
   "kiosco_impedimento": {
    "area": "acceso",
    "por": "manual",

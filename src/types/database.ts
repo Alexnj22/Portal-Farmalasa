@@ -42794,6 +42794,10 @@ export type Database = {
         Args: { p_branch: number; p_employee_id: string; p_momento?: string }
         Returns: Json
       }
+      kiosco_personal_sin_red: {
+        Args: { p_device_id: string; p_device_token: string }
+        Returns: Json
+      }
       kiosco_siguiente_marca: {
         Args: {
           p_device_id: string

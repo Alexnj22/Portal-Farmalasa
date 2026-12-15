@@ -53,6 +53,13 @@
       "motivo": "El kiosco identifica por carné antes de que exista sesión. Entra por kiosco_sucursal(device_id, device_token): sin token válido no hace nada. Desde 2026-11-23 sólo acepta el PIN del carné o el carné de papel (no el número de empleado) y el freno de 20 fallos/15 min cuenta por equipo, no por sucursal."
     },
     {
+      "nombre": "kiosco_personal_sin_red",
+      "area": "acceso",
+      "guarda": "device_token",
+      "estado": "declarada-2026-12-15",
+      "motivo": "El kiosco baja la lista del personal de su sucursal para marcar sin internet, antes de que exista sesión. Entra por kiosco_sucursal(device_id, device_token): sin token válido lanza KIOSK_DEVICE_INVALID. Sólo nombre corto, foto y una huella con sal por equipo; nunca PIN ni código. Decisión del usuario 2026-12-15, con el aviso de que la huella se puede revertir probando números."
+    },
+    {
       "nombre": "kiosco_marcar",
       "area": "acceso",
       "guarda": "device_token",

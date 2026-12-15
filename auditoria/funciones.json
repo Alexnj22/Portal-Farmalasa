@@ -1646,6 +1646,11 @@
    "por": "manual",
    "manual": true
   },
+  "convenio_beneficiario_quitar": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "descripcion_decidir": {
    "area": "productos",
    "por": "manual",

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.51 — Convenios: quitar a un beneficiario
+
+`convenio_beneficiario_quitar(p_branch, p_beneficiario)` (pedido del usuario, 2026-12-15): borrado lógico (`activo = false`, nunca DELETE: las ventas pasadas lo siguen nombrando), misma guarda que agregar y `audit_logs`. `convenio_beneficiarios_de` ya no devuelve inactivos; volver a agregar el mismo nombre lo reactiva.
+
+Gemelo: preventa — sólo la base; el botón lo pone Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.50 — Dosis: buscar el principio activo y sus productos
 
 «Nueva regla» de dosis (pedido del usuario, 2026-12-15). `dosis_principios_buscar(p_texto)` busca por fragmento la clave del principio activo (la misma de `principio_clave`), hasta 30, con cuántos productos y reglas tiene. `dosis_productos_del_principio(p_clave)` da los productos activos de esa clave con presentación, concentración y su dosis por producto. Sólo leen; las ve quien valida dosis.

@@ -38795,6 +38795,10 @@ export type Database = {
         }
         Returns: Json
       }
+      convenio_beneficiario_quitar: {
+        Args: { p_beneficiario: number; p_branch: number }
+        Returns: Json
+      }
       convenio_beneficiarios_de: {
         Args: { p_branch: number; p_convenio: number; p_titular: number }
         Returns: Json

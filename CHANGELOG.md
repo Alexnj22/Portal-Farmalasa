@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.48 — Venta perdida: el médico que lo recetó
+
+`ventas_perdidas.medico_id` (opcional, FK a `medicos`, con índice) y `ventas_perdidas_por_medico(p_desde, p_hasta)` para Compras: por médico y producto, veces, unidades, sucursales y la última fecha (decisión del usuario, 2026-12-15). El médico se busca entre los guardados y, si no está, se consulta y se guarda como en Preventa.
+
+Gemelo: ventas_perdidas — sólo la base; la pregunta del médico y el reporte los hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.47 — Promociones: guardar sus condiciones
 
 `promocion_guardar_condiciones(p_id, p_hasta_agotar, p_sin_credito, p_condiciones_extra)` (decisión del usuario, 2026-12-15): guarda las condiciones de una promoción con el permiso de editar Promociones y deja el cambio en su historial. Al crear, la pantalla la llama después de crear (no se cambió la firma de las de crear). `get_promocion` y `get_promocion_laboratorio` devuelven `hasta_agotar`, `sin_credito` y `condiciones_extra`.

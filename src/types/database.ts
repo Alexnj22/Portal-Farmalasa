@@ -35564,6 +35564,7 @@ export type Database = {
           erp_product_id: number | null
           id: number
           laboratorio: string | null
+          medico_id: number | null
           notas: string | null
           principio_activo: string | null
           producto_buscado: string
@@ -35579,6 +35580,7 @@ export type Database = {
           erp_product_id?: number | null
           id?: never
           laboratorio?: string | null
+          medico_id?: number | null
           notas?: string | null
           principio_activo?: string | null
           producto_buscado: string
@@ -35593,6 +35595,7 @@ export type Database = {
           erp_product_id?: number | null
           id?: never
           laboratorio?: string | null
+          medico_id?: number | null
           notas?: string | null
           principio_activo?: string | null
           producto_buscado?: string
@@ -35619,6 +35622,13 @@ export type Database = {
             columns: ["erp_product_id"]
             isOneToOne: false
             referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ventas_perdidas_medico_id_fkey"
+            columns: ["medico_id"]
+            isOneToOne: false
+            referencedRelation: "medicos"
             referencedColumns: ["id"]
           },
         ]
@@ -46403,6 +46413,10 @@ export type Database = {
           p_reevaluar?: boolean
           p_tope?: number
         }
+        Returns: Json
+      }
+      ventas_perdidas_por_medico: {
+        Args: { p_desde?: string; p_hasta?: string }
         Returns: Json
       }
       ventas_por_hora_de_sala: {

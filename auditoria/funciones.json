@@ -7293,6 +7293,11 @@
    "por": "manual",
    "manual": true
   },
+  "ventas_perdidas_por_medico": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
   "venta_valida": {
    "area": "facturacion-dte",
    "por": "código"

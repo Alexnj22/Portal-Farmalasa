@@ -1762,8 +1762,7 @@ export default function TabCatalogo({
                                     onClick={() => toggleRow(p.id)}
                                     onMouseEnter={() => prefetchRow(p.id)}
                                     onMouseLeave={cancelPrefetch}
-                                    style={{ borderLeftColor: isExpanded ? 'var(--brand)' : 'transparent' }}
-                                    className={`border-l-[3px] ${isExpanded ? tk.rowExpanded : isInactive ? 'opacity-50' : ''}`}
+                                    className={isExpanded ? tk.rowExpanded : isInactive ? 'opacity-50' : ''}
                                 >
                                     <DataCell>
                                         <div className="flex items-center gap-3.5">

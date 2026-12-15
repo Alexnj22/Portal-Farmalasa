@@ -93,7 +93,7 @@ function Periodo({ fila, usarDeclarable, canEdit, busy, onCerrar, onReabrir }) {
     return (
         <article data-surface="card"
             className={`p-4 space-y-3 ${fila.en_curso ? 'border-dashed' : ''}
-                ${cerrado ? 'border-l-[3px] border-l-success' : fila.puede_cerrarse ? 'border-l-[3px] border-l-brand' : 'opacity-75'}`}>
+                ${cerrado ? '!border-success/50' : fila.puede_cerrarse ? '!border-brand/50' : 'opacity-75'}`}>
 
             <div className="flex items-start gap-3.5 flex-wrap">
                 <div className="min-w-0">

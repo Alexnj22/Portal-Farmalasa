@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.44 — Diseño: ninguna franja de color a un lado, y el commit la frena
+
+Usuario (2026-12-14): la franja de color a un lado «está prohibida en todo el diseño… blíndalo más». Se porta el blindaje de la 3.0 (e0c6cb96b) a main.
+
+- `gate:design` (categoría `left-border`): antes sólo veía `border-l-2/4/8`. Ahora cualquier lado de 2px o más (`border-l/r/s/e`, valor arbitrario, `!`, variantes), `borderLeft` en un `style`, y los .css (`border-left` grueso, sombra `inset Npx 0 0`). Spinners, esquinas y corchetes no cuentan.
+- Pre-commit: `design-gate.mjs --franjas` revisa lo preparado y frena en cero.
+- Las 8 franjas que el detector encontró en main: la nota del permiso en Personal pasa a fondo suave; las tarjetas de Deducibilidad y Cierre de periodo llevan el borde completo de color; el renglón con problema de Preventa, borde completo; la fila abierta del catálogo de Productos sólo con su fondo; las líneas de tiempo de Personal y del perfil quedan de 1px.
+
+Gemelo: staff_list — sólo visual: la app no pinta franjas.
+Gemelo: emp_profile — sólo visual: la app no pinta franjas.
+Gemelo: proveedores — sólo visual: la app no pinta franjas.
+Gemelo: cierre_periodo — sólo visual: la app no pinta franjas.
+Gemelo: preventa — sólo visual: la app no pinta franjas.
+Gemelo: productos — sólo visual: la app no pinta franjas.
+Novedades: no — cambio visual menor, sin función nueva.
+
 ## v2.1653.43 — Compras: un producto ya no entra como flete sin avisar
 
 Montreal …46272 ($361.09, compra 6880): 137 micropore 1x5 entraron como servicio y no sumaron existencia. El código 66214 estaba apartado como «no es un producto», y `leer-dte-json` proponía como servicio todo lo apartado.

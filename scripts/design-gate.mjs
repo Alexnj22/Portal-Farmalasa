@@ -28,11 +28,11 @@
 //      al placeholder, no al valor tipeado, no dispara el zoom).
 //   5. `active:scale-90`/`active:scale-95` — mínimo permitido
 //      `active:scale-[0.97]` (DESIGN.md §31 Anti-Patterns).
-//   6. `border-l-{2,4,8}` sin `border-r` en la misma línea — indicador de
-//      color de borde izquierdo decorativo en filas/cards/listas, prohibido
-//      (DESIGN.md §31). El `border-r` emparejado es la señal de que en
-//      realidad es un spinner (anillo parcial vía `animate-spin`), no un
-//      indicador — no se penaliza esa forma.
+//   6. Franja de color a UN lado (`border-l/r/s/e` de 2px o más, con valor
+//      arbitrario o con `!`, `borderLeft` en un `style`, y en los .css un
+//      `border-left/right` grueso o una sombra `inset Npx 0 0`) — prohibida
+//      en todo el diseño (DESIGN.md §31). Un renglón con `animate-spin` es un
+//      spinner y no cuenta.
 //
 // Uso: `npm run gate:design` — exit code 1 si hay hallazgos sin excepción.
 // Las excepciones viven en EXCEPTIONS más abajo (archivo → motivo), tal
@@ -1254,8 +1254,15 @@ const SCALE_TAP_RE = /active:scale-(90|95)\b/g;
 // ── Categoría 6: border-l decorativo (indicador de color en fila/card/lista) ─
 // Un `border-r` en la MISMA línea es la señal de que es un spinner (anillo
 // parcial vía animate-spin), no un indicador — no se penaliza esa forma.
-const LEFT_BORDER_RE = /\bborder-l-[248]\b/g;
-const RIGHT_BORDER_RE = /\bborder-r(-[248])?\b/;
+//
+// Antes miraba sólo `border-l-2/4/8`, y por eso no vio `!border-l-[6px]` en el
+// aviso de Salvi (usuario, 2026-12-14: «eso está prohibido en todo el diseño…
+// blíndalo más»), ni `border-l-[3px]` en una nota de Personal, ni la «muesca»
+// `inset 3px 0 0` de un .css. Ahora cuenta cualquier ancho de 2px o más, en
+// cualquier lado, con o sin `!` y variante, y también los .css (abajo).
+const LEFT_BORDER_RE = /(?<![\w-])!?(?:[a-z0-9-]+:)*border-(?:l|r|s|e)-(?:[2-9]|\d{2,}|\[[^\]\s]+\])(?![\w-])/g;
+const ESTILO_FRANJA_RE = /\bborder(?:Left|Right|InlineStart|InlineEnd)(?:Width)?\s*:\s*['"`]?\s*(?:[2-9]|\d{2,})/g;
+const SPINNER_RE = /\banimate-spin\b/;
 
 // ── Categoría `formato-cifra` (F1 de PLAN-IDENTIDAD-2026-07-29) ─────────────
 // Toda cifra que ve el usuario pasa por `src/utils/formatNumber.js`
@@ -3064,11 +3071,13 @@ function scanFile(path) {
   if (!hasException(path, 'left-border')) {
     lines.forEach((line, i) => {
       if (isComment[i]) return;
-      if (RIGHT_BORDER_RE.test(line)) return; // par de spinner, no indicador
-      LEFT_BORDER_RE.lastIndex = 0;
-      let m;
-      while ((m = LEFT_BORDER_RE.exec(line))) {
-        findings.push({ line: i + 1, label: `border-l decorativo: ${m[0]}`, category: 'left-border', text: line.trim().slice(0, 120) });
+      if (SPINNER_RE.test(line)) return; // anillo de spinner, no franja
+      for (const re of [LEFT_BORDER_RE, ESTILO_FRANJA_RE]) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(line))) {
+          findings.push({ line: i + 1, label: `franja de color a un lado: ${m[0]}`, category: 'left-border', text: line.trim().slice(0, 120) });
+        }
       }
     });
   }
@@ -3917,7 +3926,64 @@ function temaIncompleto() {
   return out;
 }
 
+// Las franjas en los .css (categoría 6 también): por bloque `selector { … }`.
+// Una esquina (lado + arriba/abajo) o una flecha no es franja; una sombra con
+// varias `inset` que cierran un corchete (arriba, abajo y un lado) tampoco.
+function franjasEnCss(path) {
+  const text = readFileSync(path, 'utf8');
+  const findings = [];
+  const bloque = /([^{}]*)\{([^{}]*)\}/g;
+  let b;
+  while ((b = bloque.exec(text))) {
+    const cuerpo = b[2].replace(/\/\*[\s\S]*?\*\//g, '');
+    const linea = text.slice(0, b.index + b[1].length).split('\n').length;
+    const conArribaOAbajo = /border-(?:top|bottom)(?:-width)?\s*:\s*(?:[1-9])/.test(cuerpo);
+    const lado = /border-(?:left|right|inline-start|inline-end)(?:-width)?\s*:\s*(?:[2-9]|\d{2,})(?:\.\d+)?px/.exec(cuerpo);
+    if (lado && !conArribaOAbajo) {
+      findings.push({ line: linea, label: `franja de color a un lado (css): ${lado[0]}`, category: 'left-border', text: b[1].trim().slice(0, 120) });
+    }
+    for (const decl of cuerpo.matchAll(/box-shadow\s*:\s*([^;]+)/g)) {
+      const partes = decl[1].split(/,(?![^(]*\))/).map((x) => x.trim());
+      const franja = partes.find((x) => /^inset\s+-?(?:[2-9]|\d{2,})(?:\.\d+)?px\s+0(?:px)?\s+0/.test(x));
+      const corchete = partes.some((x) => /^inset\s+0(?:px)?\s+-?[1-9]/.test(x));
+      if (franja && !corchete) {
+        findings.push({ line: linea, label: `franja de color a un lado (css): ${franja}`, category: 'left-border', text: b[1].trim().slice(0, 120) });
+      }
+    }
+  }
+  return findings;
+}
+
+function listCss() {
+  if (process.argv.includes('--file')) return [];
+  const out = execSync(`find ${ROOTS.join(' ')} -type f -name '*.css'`, { cwd: process.cwd() }).toString().trim();
+  return out ? out.split('\n') : [];
+}
+
+// `--franjas`: lo corre el pre-commit sobre lo PREPARADO, sólo esta
+// categoría y en cero absoluto (2026-12-14). El gate entero no va en el hook;
+// la franja sí, porque el usuario la prohibió en todo el diseño y volvió a salir.
+function soloFranjas() {
+  const preparados = execSync('git diff --cached --name-only --diff-filter=ACMR', { cwd: process.cwd() })
+    .toString().split('\n').filter((f) => /^src\/.*\.(jsx?|css)$/.test(f) && existsSync(f));
+  const malos = [];
+  for (const f of preparados) {
+    if (EXCLUDE_FILES.has(f) || hasException(f, 'left-border')) continue;
+    const hallazgos = f.endsWith('.css') ? franjasEnCss(f) : scanFile(f).filter((x) => x.category === 'left-border');
+    for (const x of hallazgos) malos.push(`  ${f}:${x.line}  ${x.label}`);
+  }
+  if (malos.length) {
+    console.error('✗ gate:design (franjas) — franja de color a un lado, prohibida en todo el diseño (DESIGN.md §31):');
+    console.error(malos.join('\n'));
+    console.error('  Usa un borde completo, un fondo de color o un ícono; nunca un solo lado grueso.');
+    process.exit(1);
+  }
+  console.log(`✓ gate:design (franjas): ${preparados.length} archivo(s) preparados, ninguna franja.`);
+  process.exit(0);
+}
+
 function main() {
+  if (process.argv.includes('--franjas')) soloFranjas();
   const files = listFiles();
   const byFile = {};
   const byCategory = {};
@@ -3933,11 +3999,13 @@ function main() {
     }
   }
 
-  for (const file of files) {
+  for (const file of [...files, ...listCss()]) {
     if (EXCLUDE_FILES.has(file)) continue;
-    const findings = scanFile(file);
+    const findings = file.endsWith('.css')
+      ? (hasException(file, 'left-border') ? [] : franjasEnCss(file))
+      : scanFile(file);
     if (findings.length) {
-      byFile[file] = findings;
+      byFile[file] = (byFile[file] || []).concat(findings);
       total += findings.length;
       for (const f of findings) byCategory[f.category] = (byCategory[f.category] || 0) + 1;
     }

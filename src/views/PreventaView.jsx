@@ -1771,7 +1771,7 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
     const malaCantidad = problema && (problema.tipo === 'existencia' || problema.tipo === 'cantidad');
     return (
         <div data-fila={indice} data-campo={`linea-${linea.producto_id}-${linea.factor}`}
-            className={`rounded-lg border-l-[3px] py-1.5 pl-2 pr-1 transition-colors ${problema
+            className={`rounded-lg border py-1.5 pl-2 pr-1 transition-colors ${problema
                 ? 'border-danger bg-danger/5' : 'border-transparent focus-within:bg-brand/5 hover:bg-surface-card-hover'}`}>
             <div className="grid max-md:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_168px_112px_208px_84px_32px] gap-x-2 gap-y-1.5 items-center">
                 <div className="min-w-0 flex items-center gap-2">

@@ -129,7 +129,7 @@ function TarjetaRegla({ grupo, canEdit, busy, onConfirmarPropuesta, onResolver, 
     const decidibleEnTanda = !!pregunta && !pregunta.unoPorUno;
 
     return (
-        <article data-surface="card" className={`p-4 space-y-3 border-l-[3px] ${esPropuesta ? 'border-l-brand' : 'border-l-warning'}`}>
+        <article data-surface="card" className={`p-4 space-y-3 ${esPropuesta ? '!border-brand/50' : '!border-warning/50'}`}>
             <div className="flex items-start gap-4 flex-wrap sm:flex-nowrap">
                 <div className="min-w-0 flex-1">
                     <h4 className="text-body-lg font-black text-content text-balance">{grupo.titulo}</h4>

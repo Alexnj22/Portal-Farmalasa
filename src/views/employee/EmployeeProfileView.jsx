@@ -473,7 +473,7 @@ const EmployeeProfileView = ({ openModal }) => {
                                 <EmptyState linea icon={Clock} title="Sin resultados" />
                             ) : (
                                 <>
-                                <ol className="relative border-l-[2px] border-divider ml-3 space-y-3 pb-1">
+                                <ol className="relative border-l border-divider ml-3 space-y-3 pb-1">
                                     {visibleTimeline.map((ev, idx) => {
                                         const theme = EVENT_THEMES[ev.type] || DEFAULT_THEME;
                                         const label = ev.type === 'HIRING' ? 'Contratación inicial' : (EVENT_TYPES[ev.type]?.label || 'Movimiento');
@@ -482,7 +482,7 @@ const EmployeeProfileView = ({ openModal }) => {
                                         const isEdited    = meta.status === 'SUPERSEDED';
                                         return (
                                             <li key={ev.id || `ev-${idx}`} className="relative pl-7 group/ev">
-                                                <div className={`absolute -left-[9px] top-4 w-[14px] h-[14px] rounded-full bg-surface-card border-2 shadow-sm group-hover/ev:scale-125 transition-transform duration-[var(--dur-slow)] z-base ${theme.dot}`} />
+                                                <div className={`absolute -left-[8px] top-4 w-[14px] h-[14px] rounded-full bg-surface-card border-2 shadow-sm group-hover/ev:scale-125 transition-transform duration-[var(--dur-slow)] z-base ${theme.dot}`} />
                                                 <div data-surface="card" className={`p-4 transition-all duration-[var(--dur-slow)] ${theme.glow} ${isCancelled || isEdited ? 'opacity-50' : ''}`}>
                                                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                                         <div className="flex items-center gap-1.5">

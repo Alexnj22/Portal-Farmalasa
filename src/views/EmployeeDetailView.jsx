@@ -745,7 +745,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                             </div>
                                         </div>
 
-                                        <div className="relative border-l-[3px] border-divider ml-4 md:ml-6 space-y-8 pb-4">
+                                        <div className="relative border-l border-divider ml-4 md:ml-6 space-y-8 pb-4">
                                             {timeline.length > 0 ? timeline.map((ev, idx) => {
                                                 const label = ev.category || EVENT_TYPES[ev.type]?.label || 'Movimiento';
                                                 const isHiring = ev.type === 'HIRE' || ev.type === 'HIRING';
@@ -763,7 +763,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                                 const evVariante = varianteDeEvento(ev.type, EVENT_TYPES);
                                                 return (
                                                     <div key={ev.id || `evt-${idx}`} className="relative pl-8 group">
-                                                        <div className={`absolute -left-[10px] top-1.5 w-4 h-4 rounded-full bg-surface-card border-[4px] shadow-sm group-hover:scale-125 transition-transform duration-[var(--dur-slow)] z-base ${isHiring ? 'border-success' : 'border-brand'}`}></div>
+                                                        <div className={`absolute -left-[9px] top-1.5 w-4 h-4 rounded-full bg-surface-card border-[4px] shadow-sm group-hover:scale-125 transition-transform duration-[var(--dur-slow)] z-base ${isHiring ? 'border-success' : 'border-brand'}`}></div>
                                                         
                                                         <div data-surface="card" className={`hover:bg-surface-card p-5 transition-all duration-[var(--dur-slow)] ${ev.metadata?.status === 'CANCELLED' || ev.metadata?.status === 'SUPERSEDED' ? 'opacity-50' : ''}`}>
                                                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-3">
@@ -1042,12 +1042,12 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                                     const isInsuranceDays = isDisability && daysNum > 3;
 
                                                     const cfg = isDisability
-                                                        ? { bg: 'bg-danger/10',    border: 'border-danger/30',    text: 'text-danger-text',    variante: 'danger',       leftBorder: 'border-danger/40',    Icon: Stethoscope, label: 'Incapacidad',
+                                                        ? { bg: 'bg-danger/10',    border: 'border-danger/30',    text: 'text-danger-text',    variante: 'danger',       Icon: Stethoscope, label: 'Incapacidad',
                                                             hover: 'hover:bg-danger/10 hover:border-danger/40 hover:shadow-[var(--shadow-glow-danger)]' }
                                                         : hasHours
-                                                        ? { bg: 'bg-chart-4/10', border: 'border-chart-4/30', text: 'text-chart-4-text', variante: 'chart-4', leftBorder: 'border-chart-4/40', Icon: Clock,       label: 'Permiso por Horas',
+                                                        ? { bg: 'bg-chart-4/10', border: 'border-chart-4/30', text: 'text-chart-4-text', variante: 'chart-4', Icon: Clock,       label: 'Permiso por Horas',
                                                             hover: 'hover:bg-chart-4/10 hover:border-chart-4/40 hover:shadow-[var(--shadow-glow-chart-4)]' }
-                                                        : { bg: 'bg-warning/10',  border: 'border-warning/30',  text: 'text-warning-text',  variante: 'warning',  leftBorder: 'border-warning/40',  Icon: FileText,    label: 'Permiso',
+                                                        : { bg: 'bg-warning/10',  border: 'border-warning/30',  text: 'text-warning-text',  variante: 'warning',  Icon: FileText,    label: 'Permiso',
                                                             hover: 'hover:bg-warning/10 hover:border-warning/40 hover:shadow-[var(--shadow-glow-warning)]' };
 
                                                     return (
@@ -1079,7 +1079,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                                                 </div>
                                                             </div>
                                                             {ev.note && (
-                                                                <p className={`text-body-sm font-medium text-content-2 border-l-[3px] pl-3 py-0.5 ${cfg.leftBorder}`}>
+                                                                <p className="text-body-sm font-medium text-content-2 rounded-lg bg-surface-card-hover px-3 py-1.5">
                                                                     {ev.note}
                                                                 </p>
                                                             )}

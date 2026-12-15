@@ -7480,6 +7480,71 @@
    "area": "productos",
    "por": "cron"
   },
+  "inventario_inicial_dirige": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_mios": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_abrir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_poner_equipo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_codigo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_anotar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_anular": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_resolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_poner_costos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_cerrar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_reabrir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_comparar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_permisos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "inv_saldos_mover": {
    "area": "productos",
    "por": "manual",

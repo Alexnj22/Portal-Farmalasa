@@ -19911,6 +19911,244 @@ export type Database = {
           },
         ]
       }
+      inventario_inicial: {
+        Row: {
+          abierto_por: string | null
+          aprobado_at: string | null
+          aprobado_por: string | null
+          branch_id: number | null
+          cerrado_at: string | null
+          cerrado_por: string | null
+          conteo_id: string | null
+          created_at: string
+          estado: string
+          id: number
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          abierto_por?: string | null
+          aprobado_at?: string | null
+          aprobado_por?: string | null
+          branch_id?: number | null
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          conteo_id?: string | null
+          created_at?: string
+          estado?: string
+          id?: never
+          nombre: string
+        }
+        Update: {
+          abierto_por?: string | null
+          aprobado_at?: string | null
+          aprobado_por?: string | null
+          branch_id?: number | null
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          conteo_id?: string | null
+          created_at?: string
+          estado?: string
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventario_inicial_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: false
+            referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventario_inicial_costos: {
+        Row: {
+          costo_unidad: number
+          created_at: string
+          inventario_id: number
+          origen: string
+          product_id: number
+          puesto_por: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          costo_unidad: number
+          created_at?: string
+          inventario_id: number
+          origen?: string
+          product_id: number
+          puesto_por?: string | null
+          updated_at?: string
+        }
+        Update: {
+          costo_unidad?: number
+          created_at?: string
+          inventario_id?: number
+          origen?: string
+          product_id?: number
+          puesto_por?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventario_inicial_costos_inventario_id_fkey"
+            columns: ["inventario_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_inicial"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_costos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_costos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventario_inicial_equipo: {
+        Row: {
+          created_at: string
+          employee_id: string
+          inventario_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          inventario_id: number
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          inventario_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventario_inicial_equipo_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_equipo_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_equipo_inventario_id_fkey"
+            columns: ["inventario_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_inicial"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventario_inicial_lineas: {
+        Row: {
+          anulada_at: string | null
+          anulada_por: string | null
+          cantidad: number
+          clave: string
+          codigo: string | null
+          contado_por: string | null
+          created_at: string
+          descripcion: string | null
+          factor: number
+          id: number
+          inventario_id: number
+          lote: string | null
+          presentacion: string | null
+          product_id: number | null
+          resuelto_at: string | null
+          resuelto_por: string | null
+          updated_at: string
+          vence: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          cantidad: number
+          clave: string
+          codigo?: string | null
+          contado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          factor?: number
+          id?: never
+          inventario_id: number
+          lote?: string | null
+          presentacion?: string | null
+          product_id?: number | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          updated_at?: string
+          vence?: string | null
+        }
+        Update: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          cantidad?: number
+          clave?: string
+          codigo?: string | null
+          contado_por?: string | null
+          created_at?: string
+          descripcion?: string | null
+          factor?: number
+          id?: never
+          inventario_id?: number
+          lote?: string | null
+          presentacion?: string | null
+          product_id?: number | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          updated_at?: string
+          vence?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventario_inicial_lineas_inventario_id_fkey"
+            columns: ["inventario_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_inicial"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_lineas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_lineas_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory: {
         Row: {
           cantidad: number
@@ -43023,6 +43261,61 @@ export type Database = {
         Returns: Json
       }
       inv_resumen_sombra: { Args: { p_fecha?: string }; Returns: Json }
+      inventario_inicial_abrir: {
+        Args: { p_branch_id?: number; p_nombre: string }
+        Returns: number
+      }
+      inventario_inicial_anotar: {
+        Args: {
+          p_cantidad: number
+          p_clave: string
+          p_codigo: string
+          p_descripcion: string
+          p_factor: number
+          p_id: number
+          p_lote: string
+          p_presentacion: string
+          p_product_id: number
+          p_vence: string
+        }
+        Returns: number
+      }
+      inventario_inicial_anular: {
+        Args: { p_linea: number }
+        Returns: undefined
+      }
+      inventario_inicial_cerrar: { Args: { p_id: number }; Returns: Json }
+      inventario_inicial_codigo: { Args: { p_codigo: string }; Returns: Json }
+      inventario_inicial_comparar: { Args: { p_id: number }; Returns: Json }
+      inventario_inicial_dirige: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      inventario_inicial_mios: {
+        Args: Record<PropertyKey, never>
+        Returns: number[]
+      }
+      inventario_inicial_permisos: { Args: { p_id?: number }; Returns: Json }
+      inventario_inicial_poner_costos: {
+        Args: { p_filas: Json; p_id: number; p_origen: string }
+        Returns: number
+      }
+      inventario_inicial_poner_equipo: {
+        Args: { p_empleados: string[]; p_id: number }
+        Returns: undefined
+      }
+      inventario_inicial_reabrir: { Args: { p_id: number }; Returns: undefined }
+      inventario_inicial_resolver: {
+        Args: {
+          p_codigo: string
+          p_factor: number
+          p_id: number
+          p_linea: number
+          p_presentacion: string
+          p_product_id: number
+        }
+        Returns: number
+      }
       inventory_daily_mantener_particiones: {
         Args: Record<PropertyKey, never>
         Returns: Json

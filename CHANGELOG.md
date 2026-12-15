@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.56 — Inventario inicial de una sucursal
+
+Base para contar el inventario inicial de una sucursal escaneando (con el «sí» del usuario).
+- Tablas `inventario_inicial`, `_equipo`, `_lineas` y `_costos`. Un código que no se reconoce se anota igual y se resuelve después, todas sus líneas de una vez.
+- El equipo puede ser de varias sucursales. Dirige quien tiene `productos_editar_datos`: resuelve, pone costos, cierra y reabre.
+- Cerrar frena si quedan líneas sin producto, reguladas sin lote, o reguladas o perecederas sin vencimiento.
+- Los costos los ve sólo quien dirige. Todo queda en `audit_logs`.
+- `inventario_inicial_permisos` le dice a la pantalla qué botones mostrar, con las mismas guardas que las funciones que escriben.
+- Aprobar (pasar al conteo normal y al inventario propio) va aparte, cuando exista la sucursal.
+
+Gemelo: inventario — sólo la base; las pantallas las hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.55 — Existencia por lote en unidades
 
 `lotes_al_dia` sumaba las filas de `inventory` (una por presentación) sin el factor de `detalle`: ALERFIN en Bodega daba 89 en vez de 15,900. Eran 2,264 filas lote × sucursal en 509 productos. El reparto del GENERICO dejaba en 0 lotes viejos, que no salían en Vencimientos y no contaban para el precio regular. Ahora se lee en unidades, como `inventory_daily_snapshot`. Verificado: 0 filas distintas de `inventory` en unidades, y ALERFIN en Bodega da 15,900. La historia de `lote_kardex` anterior a hoy queda en cantidades mezcladas; hoy muestra la corrección como traslado_o_ajuste.

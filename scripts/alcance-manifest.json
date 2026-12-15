@@ -1202,6 +1202,13 @@
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Ola de la venta, 5."
     },
+    "inventario_inicial_abrir": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "productos_editar_datos"
+      ],
+      "motivo": "La sucursal es la que se va a abrir, no un alcance: sólo quien dirige (productos_editar_datos, cargos de red) abre el inventario inicial."
+    },
     "inv_existencia": {
       "guarda": "modulo-de-red",
       "modulos": [

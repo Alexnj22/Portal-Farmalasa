@@ -26711,10 +26711,14 @@ export type Database = {
           atendido_at: string | null
           atendido_por: string | null
           branch_id: number | null
+          codigo_escaneado: string | null
           created_at: string
           detalle: string
           estado: string
           id: number
+          motivo_precio: string | null
+          precio_vineta: number | null
+          presentacion_sugerida: Json | null
           product_id: number
           reportado_por: string
           respuesta: string | null
@@ -26726,10 +26730,14 @@ export type Database = {
           atendido_at?: string | null
           atendido_por?: string | null
           branch_id?: number | null
+          codigo_escaneado?: string | null
           created_at?: string
           detalle: string
           estado?: string
           id?: never
+          motivo_precio?: string | null
+          precio_vineta?: number | null
+          presentacion_sugerida?: Json | null
           product_id: number
           reportado_por: string
           respuesta?: string | null
@@ -26740,10 +26748,14 @@ export type Database = {
           atendido_at?: string | null
           atendido_por?: string | null
           branch_id?: number | null
+          codigo_escaneado?: string | null
           created_at?: string
           detalle?: string
           estado?: string
           id?: never
+          motivo_precio?: string | null
+          precio_vineta?: number | null
+          presentacion_sugerida?: Json | null
           product_id?: number
           reportado_por?: string
           respuesta?: string | null
@@ -45209,7 +45221,10 @@ export type Database = {
       reportar_error_producto: {
         Args: {
           p_branch?: number
+          p_codigo?: string
           p_detalle: string
+          p_motivo_precio?: string
+          p_precio_vineta?: number
           p_product: number
           p_tipo: string
         }

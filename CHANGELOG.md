@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.49 — Reportar un error: motivo del precio y código escaneado
+
+Reportar un error (decisión del usuario, 2026-12-15). `reportar_error_producto` suma `p_motivo_precio` (vineta_no_coincide / precio_irregular / otro), `p_precio_vineta` y `p_codigo`; la firma vieja se borró (la nueva la acepta igual, con defaults). Viñeta: sugiere la presentación de viñeta más parecida, o `nueva` si ninguna está a menos de 25 %. Código: si el producto ya lo tiene responde `ya_lo_tiene`; si es de otro, va como error con `codigo_de_otro`; si es nuevo, va como solicitud y al marcarla corregida se agrega a `producto_codigos`, que el buscador ya lee. Viñeta, precio raro y código le llegan a Jefe/a de Compras y Logística, Supervisor/a de Ventas y Talento Humano; nada cambia solo. `errores_producto_lista` devuelve los datos nuevos.
+
+Gemelo: preventa — sólo la base; el formulario lo hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.48 — Venta perdida: el médico que lo recetó
 
 `ventas_perdidas.medico_id` (opcional, FK a `medicos`, con índice) y `ventas_perdidas_por_medico(p_desde, p_hasta)` para Compras: por médico y producto, veces, unidades, sucursales y la última fecha (decisión del usuario, 2026-12-15). El médico se busca entre los guardados y, si no está, se consulta y se guarda como en Preventa.

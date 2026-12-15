@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.50 — Dosis: buscar el principio activo y sus productos
+
+«Nueva regla» de dosis (pedido del usuario, 2026-12-15). `dosis_principios_buscar(p_texto)` busca por fragmento la clave del principio activo (la misma de `principio_clave`), hasta 30, con cuántos productos y reglas tiene. `dosis_productos_del_principio(p_clave)` da los productos activos de esa clave con presentación, concentración y su dosis por producto. Sólo leen; las ve quien valida dosis.
+
+Gemelo: dosis — sólo la base; la pantalla la conecta Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.49 — Reportar un error: motivo del precio y código escaneado
 
 Reportar un error (decisión del usuario, 2026-12-15). `reportar_error_producto` suma `p_motivo_precio` (vineta_no_coincide / precio_irregular / otro), `p_precio_vineta` y `p_codigo`; la firma vieja se borró (la nueva la acepta igual, con defaults). Viñeta: sugiere la presentación de viñeta más parecida, o `nueva` si ninguna está a menos de 25 %. Código: si el producto ya lo tiene responde `ya_lo_tiene`; si es de otro, va como error con `codigo_de_otro`; si es nuevo, va como solicitud y al marcarla corregida se agrega a `producto_codigos`, que el buscador ya lee. Viñeta, precio raro y código le llegan a Jefe/a de Compras y Logística, Supervisor/a de Ventas y Talento Humano; nada cambia solo. `errores_producto_lista` devuelve los datos nuevos.

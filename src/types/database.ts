@@ -39773,6 +39773,7 @@ export type Database = {
         Returns: Json
       }
       dosis_del_nombre: { Args: { p_nombre: string }; Returns: number }
+      dosis_principios_buscar: { Args: { p_texto: string }; Returns: Json }
       dosis_producto_guardar: {
         Args: {
           p_mg_por_unidad: number
@@ -39782,6 +39783,10 @@ export type Database = {
           p_validar?: boolean
         }
         Returns: undefined
+      }
+      dosis_productos_del_principio: {
+        Args: { p_clave: string }
+        Returns: Json
       }
       dosis_regla_guardar: {
         Args: {

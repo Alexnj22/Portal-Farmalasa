@@ -1706,6 +1706,16 @@
    "por": "manual",
    "manual": true
   },
+  "dosis_principios_buscar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_productos_del_principio": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "errores_producto_lista": {
    "area": "productos",
    "por": "manual",

@@ -1336,7 +1336,7 @@ export const AREAS = [
         tablas: ['bitacora_areas', 'bitacora_cierres', 'bitacora_correcciones', 'bitacora_dispensaciones',
                  'bitacora_folios', 'bitacora_lecturas', 'bitacora_limpiezas', 'libro_lote_revisiones',
                  'bitacora_limpiezas_historial', 'antibioticos_aware', 'antibioticos_producto',
-                 'recetas', 'receta_items', 'medicos', 'dispensacion_clases', 'antibioticos_lote_diario',
+                 'recetas', 'receta_items', 'medicos', 'medico_telefonos', 'dispensacion_clases', 'antibioticos_lote_diario',
                  // «Solicitar receta» desde la venta (ola de la venta, 9; 2026-12-12).
                  'solicitudes_receta',
                  'regencia_visitas', 'cumplimiento_registros', 'inyeccion_libro', 'srs_mercado_productos'],

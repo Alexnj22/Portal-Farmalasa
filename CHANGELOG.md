@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.52 — Médico: teléfonos con alias y su ficha de cliente
+
+El médico guardado lleva a quién llamar (cambio 8, decisión del usuario 2026-12-15). Tabla `medico_telefonos`: los teléfonos sólo se AGREGAN, nunca se cambian ni borran; desde el segundo el alias es obligatorio, y a uno sin alias se le puede poner una vez (`medico_telefono_alias`). `medico_ligar_cliente` liga la ficha de cliente elegida (nunca por nombre), una sola vez; su teléfono sale de la ficha. `medico_contacto` lo devuelve todo y `ventas_perdidas_por_medico` lo trae en `contacto`. Escribe quien tiene can_edit en bitacoras o ventas_perdidas.
+
+Gemelo: ventas_perdidas — sólo la base; la pantalla la hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.51 — Convenios: quitar a un beneficiario
 
 `convenio_beneficiario_quitar(p_branch, p_beneficiario)` (pedido del usuario, 2026-12-15): borrado lógico (`activo = false`, nunca DELETE: las ventas pasadas lo siguen nombrando), misma guarda que agregar y `audit_logs`. `convenio_beneficiarios_de` ya no devuelve inactivos; volver a agregar el mismo nombre lo reactiva.

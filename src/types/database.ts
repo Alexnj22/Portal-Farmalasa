@@ -22376,10 +22376,61 @@ export type Database = {
           },
         ]
       }
+      medico_telefonos: {
+        Row: {
+          agregado_por: string | null
+          alias: string | null
+          created_at: string
+          id: number
+          medico_id: number
+          telefono: string
+        }
+        ComputedFields: never
+        Insert: {
+          agregado_por?: string | null
+          alias?: string | null
+          created_at?: string
+          id?: never
+          medico_id: number
+          telefono: string
+        }
+        Update: {
+          agregado_por?: string | null
+          alias?: string | null
+          created_at?: string
+          id?: never
+          medico_id?: number
+          telefono?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medico_telefonos_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medico_telefonos_agregado_por_fkey"
+            columns: ["agregado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medico_telefonos_medico_id_fkey"
+            columns: ["medico_id"]
+            isOneToOne: false
+            referencedRelation: "medicos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       medicos: {
         Row: {
           agregado_por: string | null
           carrera: string | null
+          cliente_id: number | null
           created_at: string
           id: number
           junta: string
@@ -22393,6 +22444,7 @@ export type Database = {
         Insert: {
           agregado_por?: string | null
           carrera?: string | null
+          cliente_id?: number | null
           created_at?: string
           id?: never
           junta?: string
@@ -22405,6 +22457,7 @@ export type Database = {
         Update: {
           agregado_por?: string | null
           carrera?: string | null
+          cliente_id?: number | null
           created_at?: string
           id?: never
           junta?: string
@@ -22428,6 +22481,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "employees_safe"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medicos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medicos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
           },
         ]
       }
@@ -43264,6 +43331,19 @@ export type Database = {
       mayoristas_vigilar_plazos: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      medico_agregar_telefono: {
+        Args: { p_alias?: string; p_medico: number; p_telefono: string }
+        Returns: Json
+      }
+      medico_contacto: { Args: { p_medico: number }; Returns: Json }
+      medico_ligar_cliente: {
+        Args: { p_cliente_id: number; p_medico: number }
+        Returns: Json
+      }
+      medico_telefono_alias: {
+        Args: { p_alias: string; p_telefono_id: number }
+        Returns: Json
       }
       medir_foto_producto: {
         Args: { p_foto_url: string; p_halo: number; p_product_id: number }

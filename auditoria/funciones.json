@@ -7313,6 +7313,26 @@
    "por": "manual",
    "manual": true
   },
+  "medico_agregar_telefono": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_contacto": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_ligar_cliente": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_telefono_alias": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
   "venta_valida": {
    "area": "facturacion-dte",
    "por": "código"

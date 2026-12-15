@@ -19971,7 +19971,8 @@ export type Database = {
       }
       inventario_inicial_costos: {
         Row: {
-          costo_unidad: number
+          costo_nuestro: number | null
+          costo_unidad: number | null
           created_at: string
           inventario_id: number
           origen: string
@@ -19981,7 +19982,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          costo_unidad: number
+          costo_nuestro?: number | null
+          costo_unidad?: number | null
           created_at?: string
           inventario_id: number
           origen?: string
@@ -19990,7 +19992,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          costo_unidad?: number
+          costo_nuestro?: number | null
+          costo_unidad?: number | null
           created_at?: string
           inventario_id?: number
           origen?: string
@@ -20083,6 +20086,7 @@ export type Database = {
           resuelto_por: string | null
           updated_at: string
           vence: string | null
+          vineta: number | null
         }
         ComputedFields: never
         Insert: {
@@ -20104,6 +20108,7 @@ export type Database = {
           resuelto_por?: string | null
           updated_at?: string
           vence?: string | null
+          vineta?: number | null
         }
         Update: {
           anulada_at?: string | null
@@ -20124,6 +20129,7 @@ export type Database = {
           resuelto_por?: string | null
           updated_at?: string
           vence?: string | null
+          vineta?: number | null
         }
         Relationships: [
           {
@@ -43277,6 +43283,7 @@ export type Database = {
           p_presentacion: string
           p_product_id: number
           p_vence: string
+          p_vineta?: number
         }
         Returns: number
       }

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.57 — Viñeta y costo nuestro en el inventario inicial
+
+El inventario inicial guarda la viñeta de la caja y nuestro costo (con el «sí» del usuario).
+- `inventario_inicial_lineas.vineta`, opcional, por la presentación contada. `inventario_inicial_anotar` la recibe en `p_vineta`; sin ella funciona igual que antes.
+- `inventario_inicial_costos.costo_nuestro`, por unidad, para cuando el catálogo no lo tiene. Cada costo se guarda solo, sin borrar el otro.
+- La comparación usa el costo del catálogo y, si no hay, el escrito a mano.
+
+Gemelo: inventario — sólo la base; las pantallas las hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.56 — Inventario inicial de una sucursal
 
 Base para contar el inventario inicial de una sucursal escaneando (con el «sí» del usuario).

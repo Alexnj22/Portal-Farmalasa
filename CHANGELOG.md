@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.55 — Existencia por lote en unidades
+
+`lotes_al_dia` sumaba las filas de `inventory` (una por presentación) sin el factor de `detalle`: ALERFIN en Bodega daba 89 en vez de 15,900. Eran 2,264 filas lote × sucursal en 509 productos. El reparto del GENERICO dejaba en 0 lotes viejos, que no salían en Vencimientos y no contaban para el precio regular. Ahora se lee en unidades, como `inventory_daily_snapshot`. Verificado: 0 filas distintas de `inventory` en unidades, y ALERFIN en Bodega da 15,900. La historia de `lote_kardex` anterior a hoy queda en cantidades mezcladas; hoy muestra la corrección como traslado_o_ajuste.
+
+Gemelo: inventario — sólo la base.
+Novedades: no — corrige un número, no cambia cómo se usa.
+
 ## v2.1653.54 — Inventario propio por lote en sombra
 
 Paso 1 del inventario propio (decisión del usuario, 2026-12-15): kardex del portal por sucursal × producto × lote, EN SOMBRA. Nadie vende contra él; manda el espejo.

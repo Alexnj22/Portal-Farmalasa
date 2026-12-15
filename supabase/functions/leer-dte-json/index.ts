@@ -594,7 +594,11 @@ Deno.serve(async (req: Request) => {
             vence: lotesFactura ? (lotesFactura[0].vence ?? lv.vence) : lv.vence,
             lote_origen: lotesFactura ? "descripcion/varios" : lv.de,
             lotes_factura: lotesFactura,
-            servicio_sugerido: esFleteOServicio(String(it?.descripcion ?? "")) || (llave != null && apartados.has(llave)),
+            // Lo apartado sólo se propone con 1 unidad, como un flete: el
+            // micropore 1x5 de Montreal estaba apartado por error y sus 137
+            // entraron como servicio, sin existencia (2026-12-07, compra 6880).
+            servicio_sugerido: esFleteOServicio(String(it?.descripcion ?? ""))
+              || (llave != null && apartados.has(llave) && Number(it?.cantidad) === 1),
             // `seguro` es sobre el PRODUCTO y nada más. Va aparte de `listo`
             // porque son dos preguntas distintas y confundirlas hacía que el
             // aviso dijera «a confirmar» de un renglón cuyo producto estaba

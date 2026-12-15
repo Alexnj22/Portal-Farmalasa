@@ -25,7 +25,19 @@ export const ajusteInicial = (r) => ({
     // Flete / servicio: entra en la misma compra como servicio, sin producto
     // ni inventario. Viene marcado si la descripción lo dice o ya se apartó.
     servicio: r.servicio_sugerido === true,
+    // Lo que se propuso al escribir el borrador (ver `conBorrador`).
+    servicioPropuesto: r.servicio_sugerido === true,
 });
+
+/**
+ * ¿Va como flete / servicio algo que no lo parece? Un servicio no entra al
+ * inventario: 137 micropore de Montreal se cobraron y no sumaron existencia
+ * (2026-12-07). No frena: avisa en el renglón y al cargar. Mismas palabras que
+ * `esFleteOServicio` de `_shared/compraSobre.ts`.
+ */
+const PARECE_SERVICIO = /(^|[^a-záéíóúñ])(fletes?|transporte|acarreo|encomienda|env[ií]o|servicios?|express|aeroflash)(?![a-záéíóúñ])/i;
+export const servicioDudoso = (r, aj) => aj?.servicio === true && !aj?.erroneo
+    && !PARECE_SERVICIO.test(String(r?.descripcion ?? ''));
 
 // El borrador vuelve, pero NO le gana a la propuesta en lo que la persona no
 // tocó (2026-11-05). BRANDSTAR se abrió cuando el lector todavía no entendía
@@ -50,7 +62,11 @@ export const conBorrador = (inicial, guardado) => {
         r.propuesto = inicial.propuesto;
         delete r.cargar;
     }
-    if (guardado.servicio == null) r.servicio = inicial.servicio;
+    // La marca que puso el portal (no la persona) sigue a la propuesta nueva.
+    if (guardado.servicio == null || guardado.servicioPropuesto !== inicial.servicioPropuesto) {
+        r.servicio = inicial.servicio;
+        r.servicioPropuesto = inicial.servicioPropuesto;
+    }
     return r;
 };
 
@@ -869,4 +885,11 @@ export const textoDeEntrega = (e) => [
 export const ESTADO_DE_RENGLON = {
     cuadra: 'Cuadra', elige: 'Elige', definido: 'Definido', salio: 'Salió', faltante: 'Faltante', espera: 'Falta su salida',
     entregado: 'Ya entregado',
+};
+
+/** La frase para confirmar la carga, o '' si no hay ninguno dudoso. */
+export const avisoDeServicios = (renglones, ajustes) => {
+    const d = (renglones ?? []).filter((r, i) => servicioDudoso(r, ajustes?.[i]));
+    if (!d.length) return '';
+    return `Esto va como servicio y no suma existencia: ${d.map(r => `${textoDelRenglon(r.descripcion)} (${Number(r.cantidad)})`).join(', ')}. Si es un producto, cancela y toca «Es un producto».`;
 };

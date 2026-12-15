@@ -22,7 +22,7 @@ import {
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
   ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
-  productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
+  avisoDeServicios, productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
   preguntaDePack, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { juzgarPresentacion } from '@nucleo/utils/presentacionDeCompra';
@@ -301,7 +301,8 @@ export default function PropuestaDeCompra() {
     setEnvio({ ...(r ?? {}), error: e });
     setRes(null);
   };
-  const preguntarEnviar = () => Alert.alert('¿Cargar esta compra en Bodega?', `Se registra la compra de ${doc.emisor_nombre} por ${formatMoney(resultado?.revision?.total_armado)} en Bodega. Solo se deshace anulando la compra.`, [
+  const avisoServicios = uso === 'venta' ? avisoDeServicios(p?.renglones, ajustes) : '';
+  const preguntarEnviar = () => Alert.alert('¿Cargar esta compra en Bodega?', `Se registra la compra de ${doc.emisor_nombre} por ${formatMoney(resultado?.revision?.total_armado)} en Bodega. Solo se deshace anulando la compra.${avisoServicios ? ` ${avisoServicios}` : ''}`, [
     { text: 'Cancelar', style: 'cancel' }, { text: 'Sí, cargar', onPress: enviar },
   ]);
 

@@ -27,7 +27,7 @@ import {
     cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
-    textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
+    servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -326,6 +326,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
     const salasReparto = useMemo(() => (branches ?? []).filter(b => b.type === 'FARMACIA')
         .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), [branches]);
 
+    const avisoServicios = uso === 'venta' ? avisoDeServicios(p?.renglones, ajustes) : '';
     const ajustar = (i, campo, valor) => {
         setAjustes(a => ({ ...a, [i]: { ...a[i], [campo]: valor } }));
         setRes(null);   // lo revisado ya no es lo que se ve
@@ -927,6 +928,11 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                     Flete / servicio: suma al costo de la compra y a su total. No entra al inventario.
                                                 </p>
                                             )}
+                                            {uso === 'venta' && servicioDudoso(r, aj) && (
+                                                <p className="mt-0.5 text-caption text-warning-text font-bold">
+                                                    No parece un flete. Si es un producto, toca «Es un producto» para que sume existencia.
+                                                </p>
+                                            )}
                                             {uso === 'venta' && !aj.servicio && !aj.erroneo && !conProducto && !r.producto_id && (
                                                 <p className="mt-1 text-caption text-warning-text font-bold">
                                                     No está en Bodega: ¿es nuevo, o es uno que ya tenemos con otro nombre? ¿O vino por error?
@@ -1274,7 +1280,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
             <ConfirmModal isOpen={confirmando} onClose={() => !enviando && setConf(false)} onConfirm={enviar}
                 isProcessing={enviando} isDestructive={false}
                 title="¿Cargar esta compra en Bodega?"
-                message={`Se registra la compra de ${doc.emisor_nombre} por ${formatMoney(revision?.total_armado)} en Bodega. Solo se deshace anulando la compra.`}
+                message={`Se registra la compra de ${doc.emisor_nombre} por ${formatMoney(revision?.total_armado)} en Bodega. Solo se deshace anulando la compra.${avisoServicios ? ` ${avisoServicios}` : ''}`}
                 confirmText="Sí, cargar" />
         </LiquidModal>
     );

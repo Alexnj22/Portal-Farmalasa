@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.43 — Compras: un producto ya no entra como flete sin avisar
+
+Montreal …46272 ($361.09, compra 6880): 137 micropore 1x5 entraron como servicio y no sumaron existencia. El código 66214 estaba apartado como «no es un producto», y `leer-dte-json` proponía como servicio todo lo apartado.
+- Lo apartado sólo se propone como servicio si viene 1 unidad. Las palabras de flete siguen igual.
+- El renglón marcado como servicio que no parece flete lo avisa, y la confirmación de la carga lo nombra con su cantidad (`servicioDudoso`, `avisoDeServicios`), en el portal y en la app.
+- El borrador ya no revive la marca que puso el portal (`servicioPropuesto`).
+
 ## v2.1653.42 — Condiciones de cada promoción para el vendedor
 
 Cada promoción guarda sus condiciones: hasta agotar existencias, formas de pago (todas o todas menos crédito) y otras condiciones en texto libre. `preventa_promociones` devuelve `condiciones` (las líneas que ve el vendedor: cómo se entrega, presentación, vigencia, existencias, pago), más `presentacion`, `por_unidad`, `se_cobra_en_preventa`, `hasta_agotar`, `sin_credito` y `condiciones_extra`. La nota de la promoción queda interna. Las 4 activas quedan sin crédito; Iren, hasta agotar existencias.

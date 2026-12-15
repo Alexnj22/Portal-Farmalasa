@@ -7480,6 +7480,56 @@
    "area": "productos",
    "por": "cron"
   },
+  "inv_saldos_mover": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_espejo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_alimentar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_comparar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_cierre_nocturno": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_existencia": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_kardex": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_diferencias_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_diferencia_resolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_resumen_sombra": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "tipo_portal_de_nombre": {
    "area": "productos",
    "por": "manual",

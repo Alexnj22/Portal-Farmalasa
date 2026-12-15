@@ -1060,7 +1060,8 @@ export const AREAS = [
                  'precio_reglas', 'precio_cambios', 'sistema_unico',
                  'producto_codigos', 'producto_ficha',
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
-                 'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos'],
+                 'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos',
+                 'inv_estado', 'inv_movimientos', 'inv_saldos', 'inv_diferencias', 'inv_cuadre'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.

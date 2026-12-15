@@ -1202,6 +1202,27 @@
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Ola de la venta, 5."
     },
+    "inv_existencia": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "inventario"
+      ],
+      "motivo": "Módulo `inventario` (sólo cargos de toda la red): la sucursal es un filtro de lectura del inventario propio en sombra, no un alcance."
+    },
+    "inv_kardex": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "inventario"
+      ],
+      "motivo": "Módulo `inventario` (sólo cargos de toda la red): la sucursal es un filtro de lectura del inventario propio en sombra, no un alcance."
+    },
+    "inv_diferencias_lista": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "inventario"
+      ],
+      "motivo": "Módulo `inventario` (sólo cargos de toda la red): la sucursal es un filtro de lectura del inventario propio en sombra, no un alcance."
+    },
     "preventa_alternativas": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: lee la existencia sólo de la sala que vende. Ola de la venta, 10."

@@ -783,6 +783,19 @@ const CRONS = [
           + 'Escribe sólo lo que cambió (0.35 s sin cambios). No toca el sistema de origen.',
   },
   {
+    job: 'inventario-propio-alimentar', slug: null, cadencia: '7-59/10 12-23,0-5 * * *',
+    corridasDia: 108, sistema: 0,
+    motivo: 'SQL puro: `inv_alimentar(false)` pasa al inventario propio en sombra lo que el portal '
+          + 'registró en las últimas horas (ventas, compras, traslados por lote, cargas y descargas). '
+          + 'Escribe sólo la diferencia (0.2 s medido). No toca el sistema de origen.',
+  },
+  {
+    job: 'inventario-propio-cierre', slug: null, cadencia: '35 6 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'SQL puro: `inv_cierre_nocturno` repasa todo desde el inicio y compara el inventario propio '
+          + 'contra el espejo por lote (0.8 s medido). No toca el sistema de origen.',
+  },
+  {
     job: 'lotes-cierre-del-dia', slug: null, cadencia: '20 6 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'SQL puro: `lotes_cierre_del_dia` arma el kardex por lote del día que terminó '

@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.54 — Inventario propio por lote en sombra
+
+Paso 1 del inventario propio (decisión del usuario, 2026-12-15): kardex del portal por sucursal × producto × lote, EN SOMBRA. Nadie vende contra él; manda el espejo.
+- `inv_movimientos` (append-only, uno por evento) → `inv_saldos` por trigger de sentencia. Lo alimenta `inv_alimentar`: ventas (`venta_valida`), compras del portal, traslados por lote (`lote_traslados`: sale al enviarse, entra al recibirse) y cargas/descargas aplicadas. Calcula lo que debería haber y escribe la diferencia: reprocesar no duplica y una anulación entra como `venta_anulada`.
+- Cron `inventario-propio-alimentar` cada 10 min (0.2 s) y `inventario-propio-cierre` 00:35 SV (0.8 s): la primera noche toma el saldo inicial con las sucursales cerradas; después repasa todo y compara contra el espejo (`inv_diferencias` con causa probable, `inv_cuadre` por sucursal). No pisa nada.
+- El espejo se lee EN UNIDADES (`inv_espejo`, factor de `detalle`). `lote_existencias` suma cajas, blíster y unidades sin factor (ALERFIN en Bodega: 89 en vez de 15,900): no se usa para comparar.
+- Prueba sin guardar desde la foto del 12-dic: por producto cuadra 98–99.9% en cada sucursal; lo que no, son recargas, bebidas y snacks que entran sin compra en el portal.
+- Lectura: `inv_existencia`, `inv_kardex`, `inv_diferencias_lista`, `inv_diferencia_resolver`, `inv_resumen_sombra` (módulo inventario).
+- Falta: conteos, vencidos de Bodega y devoluciones como movimientos propios (hoy salen como diferencia).
+
+Gemelo: inventario — sólo la base; las pantallas las hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.53 — Dosis: fichas con tramos, borradores de Salvi y calculadora en ml
 
 Cambio 17 rediseñado (decisión del usuario, 2026-12-15): Salvi hace el borrador y quien valida dosis lo aprueba.

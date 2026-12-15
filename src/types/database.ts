@@ -19670,6 +19670,247 @@ export type Database = {
           },
         ]
       }
+      inv_cuadre: {
+        Row: {
+          created_at: string
+          erp_sucursal_id: number
+          fecha: string
+          lotes: number
+          lotes_cuadran: number
+          productos: number
+          productos_cuadran: number
+          unidades_desvio: number
+          unidades_espejo: number
+          unidades_portal: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          erp_sucursal_id: number
+          fecha: string
+          lotes: number
+          lotes_cuadran: number
+          productos: number
+          productos_cuadran: number
+          unidades_desvio: number
+          unidades_espejo: number
+          unidades_portal: number
+        }
+        Update: {
+          created_at?: string
+          erp_sucursal_id?: number
+          fecha?: string
+          lotes?: number
+          lotes_cuadran?: number
+          productos?: number
+          productos_cuadran?: number
+          unidades_desvio?: number
+          unidades_espejo?: number
+          unidades_portal?: number
+        }
+        Relationships: []
+      }
+      inv_diferencias: {
+        Row: {
+          causa: string
+          created_at: string
+          diferencia: number
+          diferencia_producto: number
+          erp_sucursal_id: number
+          espejo: number
+          estado: string
+          fecha: string
+          id: number
+          lote_id: number | null
+          nota: string | null
+          portal: number
+          product_id: number
+          revisada_at: string | null
+          revisada_por: string | null
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          causa: string
+          created_at?: string
+          diferencia: number
+          diferencia_producto: number
+          erp_sucursal_id: number
+          espejo: number
+          estado?: string
+          fecha: string
+          id?: never
+          lote_id?: number | null
+          nota?: string | null
+          portal: number
+          product_id: number
+          revisada_at?: string | null
+          revisada_por?: string | null
+          vencidos?: boolean
+        }
+        Update: {
+          causa?: string
+          created_at?: string
+          diferencia?: number
+          diferencia_producto?: number
+          erp_sucursal_id?: number
+          espejo?: number
+          estado?: string
+          fecha?: string
+          id?: never
+          lote_id?: number | null
+          nota?: string | null
+          portal?: number
+          product_id?: number
+          revisada_at?: string | null
+          revisada_por?: string | null
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inv_diferencias_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inv_diferencias_revisada_por_fkey"
+            columns: ["revisada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inv_diferencias_revisada_por_fkey"
+            columns: ["revisada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inv_estado: {
+        Row: {
+          created_at: string
+          id: boolean
+          inicio_at: string | null
+          ultima_completa_at: string | null
+          ultima_corrida_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: boolean
+          inicio_at?: string | null
+          ultima_completa_at?: string | null
+          ultima_corrida_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          inicio_at?: string | null
+          ultima_completa_at?: string | null
+          ultima_corrida_at?: string | null
+        }
+        Relationships: []
+      }
+      inv_movimientos: {
+        Row: {
+          created_at: string
+          erp_sucursal_id: number
+          id: number
+          lote_id: number | null
+          ocurrido_at: string
+          product_id: number
+          ref_id: string
+          ref_tabla: string
+          renglon: number
+          tipo: string
+          unidades: number
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          erp_sucursal_id: number
+          id?: never
+          lote_id?: number | null
+          ocurrido_at: string
+          product_id: number
+          ref_id: string
+          ref_tabla: string
+          renglon?: number
+          tipo: string
+          unidades: number
+          vencidos?: boolean
+        }
+        Update: {
+          created_at?: string
+          erp_sucursal_id?: number
+          id?: never
+          lote_id?: number | null
+          ocurrido_at?: string
+          product_id?: number
+          ref_id?: string
+          ref_tabla?: string
+          renglon?: number
+          tipo?: string
+          unidades?: number
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inv_movimientos_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inv_saldos: {
+        Row: {
+          created_at: string
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number | null
+          lote_key: number
+          product_id: number
+          updated_at: string
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          erp_sucursal_id: number
+          existencia?: number
+          lote_id?: number | null
+          lote_key: number
+          product_id: number
+          updated_at?: string
+          vencidos: boolean
+        }
+        Update: {
+          created_at?: string
+          erp_sucursal_id?: number
+          existencia?: number
+          lote_id?: number | null
+          lote_key?: number
+          product_id?: number
+          updated_at?: string
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inv_saldos_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory: {
         Row: {
           cantidad: number
@@ -42747,6 +42988,41 @@ export type Database = {
         Returns: undefined
       }
       insert_missing_products: { Args: { p_rows: Json }; Returns: number }
+      inv_alimentar: { Args: { p_completo?: boolean }; Returns: Json }
+      inv_cierre_nocturno: { Args: Record<PropertyKey, never>; Returns: Json }
+      inv_comparar: { Args: { p_fecha?: string }; Returns: Json }
+      inv_diferencia_resolver: {
+        Args: { p_estado: string; p_id: number; p_nota?: string }
+        Returns: Json
+      }
+      inv_diferencias_lista: {
+        Args: { p_estado?: string; p_fecha?: string; p_sucursal?: number }
+        Returns: Json
+      }
+      inv_espejo: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          erp_sucursal_id: number
+          existencia: number
+          lote_id: number
+          product_id: number
+          vencidos: boolean
+        }[]
+      }
+      inv_existencia: {
+        Args: { p_product: number; p_sucursal?: number }
+        Returns: Json
+      }
+      inv_kardex: {
+        Args: {
+          p_desde?: string
+          p_hasta?: string
+          p_product: number
+          p_sucursal: number
+        }
+        Returns: Json
+      }
+      inv_resumen_sombra: { Args: { p_fecha?: string }; Returns: Json }
       inventory_daily_mantener_particiones: {
         Args: Record<PropertyKey, never>
         Returns: Json

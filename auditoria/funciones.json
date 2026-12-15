@@ -5481,6 +5481,11 @@
    "area": "promociones",
    "por": "código"
   },
+  "promocion_guardar_condiciones": {
+   "area": "promociones",
+   "por": "manual",
+   "manual": true
+  },
   "promocion_laboratorio_avance": {
    "area": "promociones",
    "por": "tablas"

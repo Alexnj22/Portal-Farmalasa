@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.47 — Promociones: guardar sus condiciones
+
+`promocion_guardar_condiciones(p_id, p_hasta_agotar, p_sin_credito, p_condiciones_extra)` (decisión del usuario, 2026-12-15): guarda las condiciones de una promoción con el permiso de editar Promociones y deja el cambio en su historial. Al crear, la pantalla la llama después de crear (no se cambió la firma de las de crear). `get_promocion` y `get_promocion_laboratorio` devuelven `hasta_agotar`, `sin_credito` y `condiciones_extra`.
+
+Gemelo: promociones — sólo la base; los campos del editor los hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.46 — Kiosco: lista del personal para marcar sin internet
 
 `kiosco_personal_sin_red(p_device_id, p_device_token)` (decisión del usuario, 2026-12-15): el kiosco baja la lista del personal que puede marcar en su sucursal (id, nombre corto, foto y huellas del carné) para reconocerlo sin internet. Huella = sha256hex(sal + '|' + sha256hex(carné en mayúsculas y sin espacios)); la sal es una por equipo y cambia al re-vincularlo. Nunca viaja el PIN ni el código. Lo marcado sin red sigue entrando por la cola y va a revisión de Talento Humano.

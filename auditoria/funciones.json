@@ -1711,6 +1711,61 @@
    "por": "manual",
    "manual": true
   },
+  "dosis_claves": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_clave": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_concentracion_texto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_sincronizar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_aprobar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_descartar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_equivalencia_decidir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_por_revisar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_equivalencias_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_ver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_fichas_buscar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "dosis_principios_buscar": {
    "area": "productos",
    "por": "manual",

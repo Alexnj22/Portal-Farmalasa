@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.53 — Dosis: fichas con tramos, borradores de Salvi y calculadora en ml
+
+Cambio 17 rediseñado (decisión del usuario, 2026-12-15): Salvi hace el borrador y quien valida dosis lo aprueba.
+- `dosis_fichas` (borrador / borrador_salvi → aprobada / descartada, con quién y cuándo); los tramos son `dosis_reglas` con rango (`mg_hasta`), tope por kilo al día, vía, forma, fuente y origen. Validar un tramo lo aprueba quien lo corrigió y la ficha queda aprobada al no quedarle borradores (`dosis_ficha_sincronizar`). `dosis_ficha_aprobar` / `dosis_ficha_descartar`.
+- `dosis_equivalencias`: el mismo medicamento escrito distinto (ACETAMINOFEN = PARACETAMOL, CARBOXIMETILCISTENIA = CARBOCISTEINA, VEHICULO CBP no cuenta). Salvi propone 31; la calculadora sólo usa las confirmadas (al aprobar la ficha se confirman las suyas). `dosis_claves` / `dosis_clave`.
+- 30 fichas en borrador con 88 tramos, cada una con su fuente (BNF for Children, OMS). Nada queda aprobado solo.
+- `dosis_calcular` usa sólo lo aprobado y devuelve rango, ml por toma, ml totales, frascos y la concentración; sin concentración validada lo dice y trae `pedir_concentracion` para `reportar_error_producto`. El peso se pide sólo si el tramo de esa edad lo usa.
+- `dosis_por_revisar` (ordenado por venta de 180 días, con N de M tramos), `dosis_equivalencias_lista`, `dosis_equivalencia_decidir`, y para sala `dosis_fichas_buscar` / `dosis_ficha_ver` (preventa can_view, sólo lo aprobado).
+- `dosis_regla_guardar` suma `p_mg_hasta`, `p_max_dia_mg_kg`, `p_via`, `p_forma`, `p_fuente` con valores por defecto: las llamadas de hoy siguen igual.
+
+Gemelo: dosis — sólo la base; las pantallas las hace Diseño.
+Novedades: no — sin pantalla todavía.
+
 ## v2.1653.52 — Médico: teléfonos con alias y su ficha de cliente
 
 El médico guardado lleva a quién llamar (cambio 8, decisión del usuario 2026-12-15). Tabla `medico_telefonos`: los teléfonos sólo se AGREGAN, nunca se cambian ni borran; desde el segundo el alias es obligatorio, y a uno sin alias se le puede poner una vez (`medico_telefono_alias`). `medico_ligar_cliente` liga la ficha de cliente elegida (nunca por nombre), una sola vez; su teléfono sale de la ficha. `medico_contacto` lo devuelve todo y `ventas_perdidas_por_medico` lo trae en `contacto`. Escribe quien tiene can_edit en bitacoras o ventas_perdidas.

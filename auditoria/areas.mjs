@@ -1052,7 +1052,7 @@ export const AREAS = [
         ],
         tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',
                  // «Reportar error» de un producto desde la venta (ola de la venta, 12; 2026-12-12).
-                 'producto_errores_reportados', 'producto_categoria_propuestas', 'principio_descripciones', 'dosis_reglas', 'dosis_producto',
+                 'producto_errores_reportados', 'producto_categoria_propuestas', 'principio_descripciones', 'dosis_reglas', 'dosis_producto', 'dosis_fichas', 'dosis_equivalencias',
                  'product_active_principles', 'product_categories', 'product_locations',
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',

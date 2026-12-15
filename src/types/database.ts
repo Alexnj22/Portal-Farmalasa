@@ -16404,6 +16404,144 @@ export type Database = {
           },
         ]
       }
+      dosis_equivalencias: {
+        Row: {
+          canonico: string
+          created_at: string
+          estado: string
+          nombre: string
+          origen: string
+          revisada_at: string | null
+          revisada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          canonico: string
+          created_at?: string
+          estado?: string
+          nombre: string
+          origen?: string
+          revisada_at?: string | null
+          revisada_por?: string | null
+        }
+        Update: {
+          canonico?: string
+          created_at?: string
+          estado?: string
+          nombre?: string
+          origen?: string
+          revisada_at?: string | null
+          revisada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dosis_equivalencias_revisada_por_fkey"
+            columns: ["revisada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_equivalencias_revisada_por_fkey"
+            columns: ["revisada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dosis_fichas: {
+        Row: {
+          aprobada_at: string | null
+          aprobada_por: string | null
+          clave: string
+          creada_por: string | null
+          created_at: string
+          descartada_at: string | null
+          descartada_por: string | null
+          estado: string
+          fuente: string | null
+          motivo_descarte: string | null
+          notas: string | null
+          origen: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aprobada_at?: string | null
+          aprobada_por?: string | null
+          clave: string
+          creada_por?: string | null
+          created_at?: string
+          descartada_at?: string | null
+          descartada_por?: string | null
+          estado?: string
+          fuente?: string | null
+          motivo_descarte?: string | null
+          notas?: string | null
+          origen?: string
+          updated_at?: string
+        }
+        Update: {
+          aprobada_at?: string | null
+          aprobada_por?: string | null
+          clave?: string
+          creada_por?: string | null
+          created_at?: string
+          descartada_at?: string | null
+          descartada_por?: string | null
+          estado?: string
+          fuente?: string | null
+          motivo_descarte?: string | null
+          notas?: string | null
+          origen?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dosis_fichas_aprobada_por_fkey"
+            columns: ["aprobada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_fichas_aprobada_por_fkey"
+            columns: ["aprobada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_fichas_creada_por_fkey"
+            columns: ["creada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_fichas_creada_por_fkey"
+            columns: ["creada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_fichas_descartada_por_fkey"
+            columns: ["descartada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dosis_fichas_descartada_por_fkey"
+            columns: ["descartada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dosis_producto: {
         Row: {
           created_at: string
@@ -16479,19 +16617,25 @@ export type Database = {
           edad_max_meses: number | null
           edad_min_meses: number | null
           estado: string
+          forma: string | null
+          fuente: string | null
           id: number
           max_dia_mg: number | null
+          max_dia_mg_kg: number | null
           max_toma_mg: number | null
           mg: number
+          mg_hasta: number | null
           modo: string
           molecula_ref: string | null
           notas: string | null
+          origen: string
           peso_max_kg: number | null
           peso_min_kg: number | null
           tomas_dia: number
           updated_at: string
           validada_at: string | null
           validada_por: string | null
+          via: string
         }
         ComputedFields: never
         Insert: {
@@ -16502,19 +16646,25 @@ export type Database = {
           edad_max_meses?: number | null
           edad_min_meses?: number | null
           estado?: string
+          forma?: string | null
+          fuente?: string | null
           id?: never
           max_dia_mg?: number | null
+          max_dia_mg_kg?: number | null
           max_toma_mg?: number | null
           mg: number
+          mg_hasta?: number | null
           modo: string
           molecula_ref?: string | null
           notas?: string | null
+          origen?: string
           peso_max_kg?: number | null
           peso_min_kg?: number | null
           tomas_dia: number
           updated_at?: string
           validada_at?: string | null
           validada_por?: string | null
+          via?: string
         }
         Update: {
           clave?: string
@@ -16524,19 +16674,25 @@ export type Database = {
           edad_max_meses?: number | null
           edad_min_meses?: number | null
           estado?: string
+          forma?: string | null
+          fuente?: string | null
           id?: never
           max_dia_mg?: number | null
+          max_dia_mg_kg?: number | null
           max_toma_mg?: number | null
           mg?: number
+          mg_hasta?: number | null
           modo?: string
           molecula_ref?: string | null
           notas?: string | null
+          origen?: string
           peso_max_kg?: number | null
           peso_min_kg?: number | null
           tomas_dia?: number
           updated_at?: string
           validada_at?: string | null
           validada_por?: string | null
+          via?: string
         }
         Relationships: [
           {
@@ -39843,7 +39999,42 @@ export type Database = {
         Args: { p_edad_meses?: number; p_peso_kg?: number; p_product: number }
         Returns: Json
       }
+      dosis_clave: {
+        Args: { p_product: number; p_solo_confirmadas?: boolean }
+        Returns: string
+      }
+      dosis_claves: {
+        Args: { p_solo_confirmadas?: boolean }
+        Returns: {
+          clave: string
+          product_id: number
+        }[]
+      }
+      dosis_concentracion_texto: {
+        Args: { p_mg: number; p_unidad: string }
+        Returns: string
+      }
       dosis_del_nombre: { Args: { p_nombre: string }; Returns: number }
+      dosis_equivalencia_decidir: {
+        Args: { p_canonico?: string; p_confirmar: boolean; p_nombre: string }
+        Returns: Json
+      }
+      dosis_equivalencias_lista: { Args: { p_estado?: string }; Returns: Json }
+      dosis_ficha_aprobar: {
+        Args: { p_clave: string; p_confirmar_nombres?: boolean }
+        Returns: Json
+      }
+      dosis_ficha_descartar: {
+        Args: { p_clave: string; p_motivo: string }
+        Returns: Json
+      }
+      dosis_ficha_sincronizar: {
+        Args: { p_clave: string; p_emp: string }
+        Returns: undefined
+      }
+      dosis_ficha_ver: { Args: { p_clave: string }; Returns: Json }
+      dosis_fichas_buscar: { Args: { p_texto: string }; Returns: Json }
+      dosis_por_revisar: { Args: Record<PropertyKey, never>; Returns: Json }
       dosis_principios_buscar: { Args: { p_texto: string }; Returns: Json }
       dosis_producto_guardar: {
         Args: {
@@ -39865,10 +40056,14 @@ export type Database = {
           p_dias: number
           p_edad_max_meses?: number
           p_edad_min_meses?: number
+          p_forma?: string
+          p_fuente?: string
           p_id: number
           p_max_dia_mg?: number
+          p_max_dia_mg_kg?: number
           p_max_toma_mg?: number
           p_mg: number
+          p_mg_hasta?: number
           p_modo: string
           p_molecula_ref?: string
           p_notas?: string
@@ -39876,6 +40071,7 @@ export type Database = {
           p_peso_min_kg?: number
           p_tomas_dia: number
           p_validar?: boolean
+          p_via?: string
         }
         Returns: number
       }

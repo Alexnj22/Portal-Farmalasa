@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.45 — Asistencia: marcas sin internet
+
+Marcar sin internet (decisión del usuario, 2026-12-15). La marca guardada en la cola del kiosco entra con su hora real hasta 72 h atrás (antes 24). Vacaciones e incapacidad se juzgan con la fecha de la marca. El duplicado se mira a ±3 min, así que una cola en desorden o un reintento no entra dos veces. Un día ya consolidado que recibe una marca tarde se vuelve a consolidar (cron `reconsolidar-marcas-sin-internet`, 03:00 SV, y `asistencia_dias_por_reconsolidar()`). El resumen de Talento Humano dice cuántas marcas llegaron sin internet y de quién.
+
+Gemelo: asistencia — sólo la base; la cola del kiosco la hace Diseño.
+Novedades: no — sin pantalla nueva; va con el kiosco sin internet.
+
 ## v2.1653.44 — Diseño: ninguna franja de color a un lado, y el commit la frena
 
 Usuario (2026-12-14): la franja de color a un lado «está prohibida en todo el diseño… blíndalo más». Se porta el blindaje de la 3.0 (e0c6cb96b) a main.

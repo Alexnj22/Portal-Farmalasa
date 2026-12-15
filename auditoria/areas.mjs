@@ -309,7 +309,7 @@ export const AREAS = [
         ],
         tablas: ['attendance', 'timesheets', 'overtime_bank', 'descanso_semanal_decisiones'],
         edge: ['consolidate-timesheets'],
-        crons: ['consolidate-timesheets-daily', 'avisar-cierre-quincena-8am-sv', 'avisar-asistencia-de-ayer-0820-sv'],
+        crons: ['consolidate-timesheets-daily', 'reconsolidar-marcas-sin-internet', 'avisar-cierre-quincena-8am-sv', 'avisar-asistencia-de-ayer-0820-sv'],
         docs: ['docs/ASISTENCIA-COMO-SE-CUENTA-EL-TIEMPO-2026-08-24.md', 'docs/reglas/reglas-de-pago.md'],
     },
     {

@@ -600,6 +600,11 @@
    "area": "personal",
    "por": "código"
   },
+  "asistencia_dias_por_reconsolidar": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
   "asistencia_exigir_entrada": {
    "area": "asistencia",
    "por": "manual",

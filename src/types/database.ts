@@ -37315,6 +37315,10 @@ export type Database = {
         Args: { p_documento: Json; p_employee_ids: string[] }
         Returns: Json
       }
+      asistencia_dias_por_reconsolidar: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       asistencia_exigir_entrada: {
         Args: { p_employee: string; p_que: string }
         Returns: undefined

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1654.1 — El teléfono como lector no se detiene y los campos del conteo se ven
+
+En el inventario inicial, la cámara del teléfono confirma cada código dos veces antes de mandarlo: un cuadro movido inventaba códigos. Un código que no está en el catálogo ya no detiene a los que siguen: queda anotado arriba para identificarlo. Si la señal se cuelga, el teléfono vuelve a intentar solo a los 8 segundos.
+
+En la app, los campos del conteo llevan borde y fondo claro, el buscador lleva lupa, y el vencimiento dice «mm/aa».
+
+Novedades: no — módulo para un equipo reducido, sin anuncio (decisión del usuario, 2026-12-15)
+
 ## v2.1654.0 — Inventario inicial de una sucursal, en el portal y en la app
 
 Contar todo lo que tiene una sucursal nueva, producto por producto, antes de abrirla.

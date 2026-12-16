@@ -16,7 +16,7 @@ import { colorSistema } from './Formulario';
 import { FONDO_CONTROL, MARCA, tintaSobre, conAlfa } from './marca';
 import IconoFijo from './IconoFijo';
 import { MAYUSCULAS } from '../../../tema/mayusculas';
-import { papel, pozo, relieve } from './papel';
+import { bordeDeCampo, papel, pozo, relieve } from './papel';
 
 const ANDROID = Platform.OS === 'android';
 const IOS = Platform.OS === 'ios';
@@ -186,7 +186,7 @@ export function Campo({ multiline = true, style, onSiguiente, ...props }) {
         // Línea Mostrador · Campos B «Pozo»: papel hundido con sombra interior;
         // píldora si es de una línea, 22 si es de varias.
         style={[{ minHeight: 44, borderRadius: multiline ? 22 : 999, paddingHorizontal: 16, paddingVertical: 11, fontSize: 16, color: colorSistema.texto,
-          backgroundColor: papel(oscuroAhora()).hundida, boxShadow: pozo(oscuroAhora()) }, style]} />
+          backgroundColor: papel(oscuroAhora()).superficie, borderWidth: 1, borderColor: bordeDeCampo(oscuroAhora()), boxShadow: pozo(oscuroAhora()) }, style]} />
       {numerico ? <BarraListo id={id} onSiguiente={onSiguiente} /> : null}
     </>
   );

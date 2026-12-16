@@ -195,7 +195,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
                     autoCapitalize="characters" autoCorrect={false} onChangeText={(v) => poner('lote')(v.toUpperCase())} onSiguiente={siguiente('lote')} />
                 </Fila>
                 <Fila rotulo={vence ? 'Vence (mes/año)' : 'Vence (si trae)'}>
-                  <Campo multiline={false} ref={(r) => { campos.current.vence = r; }} value={f.vence} placeholder="08/27"
+                  <Campo multiline={false} ref={(r) => { campos.current.vence = r; }} value={f.vence} placeholder="mm/aa"
                     keyboardType="number-pad" onChangeText={(v) => poner('vence')(conBarra(v))} onSiguiente={siguiente('vence')} />
                 </Fila>
               </View>

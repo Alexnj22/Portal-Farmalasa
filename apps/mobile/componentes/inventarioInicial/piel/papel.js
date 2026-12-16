@@ -77,5 +77,13 @@ export function pozo(oscuro) {
   return `inset 0 2px 4px ${oscuro ? 'rgba(0,0,0,0.50)' : 'rgba(0,0,0,0.08)'}`;
 }
 
+/** El borde de un campo de texto: se tiene que ver que es un campo (3:1 sobre
+ *  el fondo). 2026-12-16, usuario, en su iPhone: «no se distingue el input, se
+ *  ve como si fuera sólo un label». El pozo solo da 1.1:1 sobre el papel. */
+export function bordeDeCampo(oscuro) {
+  const t = papel(oscuro);
+  return mezclar(t.tinta3, t.fondo, oscuro ? 0.55 : 0.75);
+}
+
 /** Radios de la línea: contenedores concéntricos y controles en píldora. */
 export const RADIO = { tarjeta: 28, variasLineas: 22, renglon: 16, pildora: 999, dialogo: 32 };

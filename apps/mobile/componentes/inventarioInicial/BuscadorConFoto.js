@@ -25,7 +25,12 @@ export default function BuscadorConFoto({ onElegir, pie, onSrs = null, inicial =
   return (
     <View style={{ gap: 6, paddingTop: 6 }}>
       <View>
-        <Campo multiline={false} autoFocus={autoFocus} value={q} onChangeText={setQ} placeholder="Escribe el nombre o el código" autoCorrect={false} clearButtonMode="while-editing" />
+        <Campo multiline={false} autoFocus={autoFocus} value={q} onChangeText={setQ} placeholder="Escribe el nombre o el código" autoCorrect={false} clearButtonMode="while-editing"
+          style={{ paddingLeft: 46, minHeight: 52 }} />
+        {/* La lupa dice que aquí se escribe. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: 16, top: 0, bottom: 0, justifyContent: 'center' }}>
+          <IconoFijo name={iconoDe('Search')} size={20} color={colorSistema.texto2} />
+        </View>
         {/* Android no trae la «x» de borrar. */}
         {Platform.OS === 'android' && q ? (
           <Pressable onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel="Borrar lo escrito"

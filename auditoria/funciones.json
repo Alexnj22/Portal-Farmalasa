@@ -1964,6 +1964,26 @@
    "area": "inventario",
    "por": "código"
   },
+  "lector_remoto_abrir": {
+   "area": "productos",
+   "por": "manual"
+  },
+  "lector_remoto_cerrar": {
+   "area": "productos",
+   "por": "manual"
+  },
+  "lector_remoto_hash": {
+   "area": "productos",
+   "por": "manual"
+  },
+  "lector_remoto_mandar": {
+   "area": "productos",
+   "por": "manual"
+  },
+  "lector_remoto_renovar": {
+   "area": "productos",
+   "por": "manual"
+  },
   "oferta_imagen_publicada": {
    "area": "app-clientes",
    "por": "manual",

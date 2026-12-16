@@ -303,6 +303,11 @@ const CRONS = [
     motivo: 'Retención de 180 días de la bitácora de avisos de la app de clientes.',
   },
   {
+    job: 'purgar-lectores-remotos-daily', slug: null, cadencia: '25 7 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'Borra los lectores de códigos del teléfono que nadie cerró, con sus lecturas.',
+  },
+  {
     job: 'purge-puntos-consulta-intentos', slug: null, cadencia: '35 9 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'Retención de 30 días de los intentos de entrar a Mis puntos y a la app (guardan la IP).',

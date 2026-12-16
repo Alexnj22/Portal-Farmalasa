@@ -21484,6 +21484,88 @@ export type Database = {
         }
         Relationships: []
       }
+      lector_remoto: {
+        Row: {
+          abierto_por: string
+          cerrado_el: string | null
+          created_at: string
+          id: string
+          secreto_hash: string
+          telefono_hash: string | null
+          vence_el: string
+        }
+        ComputedFields: never
+        Insert: {
+          abierto_por: string
+          cerrado_el?: string | null
+          created_at?: string
+          id?: string
+          secreto_hash: string
+          telefono_hash?: string | null
+          vence_el: string
+        }
+        Update: {
+          abierto_por?: string
+          cerrado_el?: string | null
+          created_at?: string
+          id?: string
+          secreto_hash?: string
+          telefono_hash?: string | null
+          vence_el?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lector_remoto_abierto_por_fkey"
+            columns: ["abierto_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lector_remoto_abierto_por_fkey"
+            columns: ["abierto_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lector_remoto_lecturas: {
+        Row: {
+          clave: string
+          codigo: string
+          created_at: string
+          id: number
+          lector_id: string
+          para: string
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          codigo: string
+          created_at?: string
+          id?: never
+          lector_id: string
+          para: string
+        }
+        Update: {
+          clave?: string
+          codigo?: string
+          created_at?: string
+          id?: never
+          lector_id?: string
+          para?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lector_remoto_lecturas_lector_id_fkey"
+            columns: ["lector_id"]
+            isOneToOne: false
+            referencedRelation: "lector_remoto"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       libro_lote_revisiones: {
         Row: {
           branch_id: number
@@ -43795,6 +43877,14 @@ export type Database = {
         Args: { p_employee_id: string; p_fecha: string }
         Returns: boolean
       }
+      lector_remoto_abrir: { Args: Record<PropertyKey, never>; Returns: Json }
+      lector_remoto_cerrar: { Args: { p_id: string }; Returns: undefined }
+      lector_remoto_hash: { Args: { p: string }; Returns: string }
+      lector_remoto_mandar: {
+        Args: { p_lecturas?: Json; p_secreto: string; p_telefono: string }
+        Returns: Json
+      }
+      lector_remoto_renovar: { Args: { p_id: string }; Returns: Json }
       liberar_parada_de_ruta: {
         Args: {
           p_actor: string

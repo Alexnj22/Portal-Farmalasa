@@ -146,6 +146,15 @@ if (!arg('--hook')) {
     for (const r of rpcs) porNombre.set(r.nombre, { ...r, src: (porNombre.get(r.nombre)?.src ?? '') + r.src,
       autenticado: r.autenticado || porNombre.get(r.nombre)?.autenticado });
 
+    // Una `modulo-de-red` puede comprobar el permiso en otra función (`delega`):
+    // se lee el cuerpo de ésa y se exige que nombre el módulo y que se la llame.
+    const delegadas = [...new Set(Object.values(MANIFIESTO.rpc ?? {})
+      .filter((d) => d.guarda === 'modulo-de-red' && /^\w+$/.test(d.delega ?? '')).map((d) => d.delega))];
+    const cuerpoDe = new Map(delegadas.length ? canal.consultar(`
+      select p.proname as nombre, p.prosrc as src from pg_proc p
+       where p.pronamespace = 'public'::regnamespace
+         and p.proname in (${delegadas.map((n) => `'${n}'`).join(', ')})`).map((r) => [r.nombre, r.src]) : []);
+
     for (const [nombre, r] of porNombre) {
       const decl = MANIFIESTO.rpc?.[nombre];
       const donde = `rpc ${nombre}`;
@@ -162,13 +171,15 @@ if (!arg('--hook')) {
       const delegaBien = decl.delega
         && MANIFIESTO.rpc?.[decl.delega]?.guarda === 'alcance'
         && new RegExp(`\\b${decl.delega}\\s*\\(`).test(r.src);
-      if (decl.delega && !delegaBien) fallar(donde, `«delega» en ${decl.delega}, que no está declarada «alcance» o el cuerpo no la llama`);
+      if (decl.delega && decl.guarda !== 'modulo-de-red' && !delegaBien) fallar(donde, `«delega» en ${decl.delega}, que no está declarada «alcance» o el cuerpo no la llama`);
       if (decl.guarda === 'alcance' && !delegaBien && !ALCANCE_RPC.test(r.src)) fallar(donde, 'declarada «alcance» pero su cuerpo no compara la sala');
       if (decl.guarda === 'solo-servidor' && r.autenticado) fallar(donde, '«solo-servidor» pero authenticated la puede ejecutar — REVOKE EXECUTE');
       if (decl.guarda === 'modulo-de-red') {
         if (!decl.modulos?.length) fallar(donde, '«modulo-de-red» sin `modulos`');
         for (const m of decl.modulos ?? []) {
-          if (!r.src.includes(`'${m}'`)) fallar(donde, `declara el módulo «${m}» y el cuerpo no lo nombra`);
+          const enDelegada = decl.delega && new RegExp(`\\b${decl.delega}\\s*\\(`).test(r.src)
+            && (cuerpoDe.get(decl.delega) ?? '').includes(`'${m}'`);
+          if (!r.src.includes(`'${m}'`) && !enDelegada) fallar(donde, `declara el módulo «${m}» y el cuerpo no lo nombra`);
           modulosAVerificar.push([donde, m]);
         }
       }

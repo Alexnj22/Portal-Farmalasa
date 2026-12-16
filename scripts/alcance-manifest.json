@@ -1204,6 +1204,7 @@
     },
     "inventario_inicial_abrir": {
       "guarda": "modulo-de-red",
+      "delega": "inventario_inicial_dirige",
       "modulos": [
         "productos_editar_datos"
       ],

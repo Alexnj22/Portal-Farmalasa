@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.62 — El teléfono como lector de códigos de la computadora: la base
+
+Queda lista la base para conectar el teléfono una vez y mandar a la computadora todos los códigos que se escaneen, sin perder ni repetir ninguno si se corta la señal. Se apaga al cerrar la pantalla. Todavía no se ve en ninguna pantalla.
+
+El control de alcance por sucursal reconoce ahora una función que comprueba su permiso a través de otra, y verifica que esa otra lo nombre.
+
+Novedades: no — todavía no hay pantalla que lo use.
+
 ## v2.1653.61 — El vencimiento del carné de dependiente se guarda y se ve
 
 Al editar los datos de un empleado, la fecha en que vence su carné de dependiente no se guardaba ni se mostraba la que ya estaba. Ahora se guarda y se ve, en el portal y en la app, con el mismo permiso que la dirección del carné. También se quita una palabra repetida del buscador del menú.

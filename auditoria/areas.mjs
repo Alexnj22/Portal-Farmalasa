@@ -1062,7 +1062,8 @@ export const AREAS = [
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
                  'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos',
                  'inv_estado', 'inv_movimientos', 'inv_saldos', 'inv_diferencias', 'inv_cuadre',
-                 'inventario_inicial', 'inventario_inicial_equipo', 'inventario_inicial_lineas', 'inventario_inicial_costos', 'inventario_inicial_productos_nuevos'],
+                 'inventario_inicial', 'inventario_inicial_equipo', 'inventario_inicial_lineas', 'inventario_inicial_costos', 'inventario_inicial_productos_nuevos',
+                 'lector_remoto', 'lector_remoto_lecturas'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
@@ -1070,7 +1071,7 @@ export const AREAS = [
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',
                 'avisar-factores-sospechosos', 'empujar-precios-erp',
                 'lotes-al-dia', 'lotes-cierre-del-dia', 'precio-sigue-al-lote', 'lotes-traslados',
-                'inventario-propio-alimentar', 'inventario-propio-cierre'],
+                'inventario-propio-alimentar', 'inventario-propio-cierre', 'purgar-lectores-remotos-daily'],
         docs: ['docs/PRODUCTOS-LA-PRESENTACION-Y-EL-FACTOR-2026-08-24.md'],
     },
     {

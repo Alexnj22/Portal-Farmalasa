@@ -1373,6 +1373,14 @@ export const createEmployeeSlice = (set, get) => ({
             // Sin carné no hay vencimiento: quitar el QR quita su fecha.
             if (updatedData.carne_dependiente_url !== undefined && !dbPayload.carne_dependiente_url) dbPayload.carne_dependiente_vence = null;
             else if (updatedData.carne_dependiente_vence !== undefined) dbPayload.carne_dependiente_vence = updatedData.carne_dependiente_vence || null;
+            // Una ficha que vino sin este dato (copia guardada de antes de que la
+            // vista lo publicara) abre el campo vacío: eso no es «borra la fecha».
+            if (dbPayload.carne_dependiente_vence === null && dbPayload.carne_dependiente_url) {
+                const antes = get().employees.find(e => String(e.id) === String(id));
+                if (antes && antes.carne_dependiente_vence === undefined && antes.carne_dependiente_url === dbPayload.carne_dependiente_url) {
+                    delete dbPayload.carne_dependiente_vence;
+                }
+            }
             if (updatedData.acreditaciones !== undefined) dbPayload.acreditaciones = updatedData.acreditaciones || {};
             if (updatedData.dui_lugar_expedicion !== undefined) dbPayload.dui_lugar_expedicion = updatedData.dui_lugar_expedicion ? updatedData.dui_lugar_expedicion.trim().toUpperCase() : null;
             if (updatedData.dui_fecha_expedicion !== undefined) dbPayload.dui_fecha_expedicion = updatedData.dui_fecha_expedicion || null;

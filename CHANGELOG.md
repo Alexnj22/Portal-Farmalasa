@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.61 — El vencimiento del carné de dependiente se guarda y se ve
+
+Al editar los datos de un empleado, la fecha en que vence su carné de dependiente no se guardaba ni se mostraba la que ya estaba. Ahora se guarda y se ve, en el portal y en la app, con el mismo permiso que la dirección del carné. También se quita una palabra repetida del buscador del menú.
+
+Novedades: no — corrige un dato que ya debía guardarse, no cambia cómo se usa.
+
 ## v2.1653.60 — Productos nuevos y resumen del inventario inicial
 
 La base guarda qué productos se crearon desde un inventario inicial, quién y cuándo. Sólo acepta los creados en el portal después de abrir ese inventario, y la marca no se pierde al anular una línea. Además da un resumen de lo contado sin bajar todas las líneas. Sólo la base: la pantalla lo conecta después.

@@ -36709,6 +36709,7 @@ export type Database = {
           blood_type: string | null
           branch_id: number | null
           carne_dependiente_url: string | null
+          carne_dependiente_vence: string | null
           carne_pendiente: boolean | null
           chronic_conditions: Json | null
           contador_license_number: string | null

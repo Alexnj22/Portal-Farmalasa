@@ -160,6 +160,13 @@ describe('partirPorLlave — sólo viajan columnas de employees', () => {
         expect(protegido).toEqual({ dui: '01234567-8' });
     });
 
+    it('el vencimiento del carné viaja; cuándo lo leyó el barrido, no', () => {
+        const { dbPayload } = partirPorLlave({
+            carne_dependiente_vence: '2028-03-31', carne_dependiente_leido_el: '2026-12-10T17:00:00Z',
+        });
+        expect(dbPayload).toEqual({ carne_dependiente_vence: '2028-03-31' });
+    });
+
     it('el nombre elegido NO viaja: lo escribe sólo `elegir_nombre_en_el_portal`', () => {
         // Sin GRANT de UPDATE para `authenticated`: con una sola de estas en el
         // `update`, la base rechaza el guardado ENTERO (2026-10-30 → 2026-11-06,

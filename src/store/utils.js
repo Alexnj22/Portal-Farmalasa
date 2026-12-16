@@ -86,7 +86,7 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
     'afp_estado', 'afp_institution', 'apellido_preferido', 'afp_number', 'alt_identity_document',
     'alt_identity_document_type', 'bank_name', 'base_salary', 'birth_date', 'blocked_at',
     'blocked_by', 'blocked_reason', 'blocked_until', 'blood_type', 'branch_id',
-    'carne_dependiente_url', 'carne_pendiente', 'chronic_conditions', 'code',
+    'carne_dependiente_leido_el', 'carne_dependiente_url', 'carne_dependiente_vence', 'carne_pendiente', 'chronic_conditions', 'code',
     'contador_license_number', 'contract_end_date', 'contract_start_date',
     'contract_temporal_legal_basis', 'contract_temporal_reason', 'contract_type',
     'contrato_fecha_celebracion', 'contrato_lugar_celebracion', 'contrato_prorrogas',
@@ -127,8 +127,12 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
 // y Postgres rechaza cualquier valor que no sea DEFAULT —«column "name" can
 // only be updated to DEFAULT»—, aunque sea el mismo. `UnifiedModal` la borra a
 // mano antes de guardar; acá queda la red para los otros caminos.
+//
+// `carne_dependiente_leido_el` es cuándo leyó el carné el barrido mensual: si la
+// ficha lo escribiera, el barrido se saltaría a esa persona. Tampoco tiene GRANT.
 export const SOLO_POR_FUNCION = new Set([
     'nombre_preferido', 'apellido_preferido', 'nombre_corto', 'nombre_elegido_el', 'name',
+    'carne_dependiente_leido_el',
 ]);
 
 export const partirPorLlave = (payload) => {

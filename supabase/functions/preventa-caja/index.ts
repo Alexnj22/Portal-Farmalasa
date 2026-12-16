@@ -545,8 +545,11 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   const anotar = async (cambios: Record<string, unknown>) => {
+    // El ticket fiscal trae bytes de la impresora (\u0000) y la base no los
+    // guarda: con uno solo se perdía la anotación entera, sello incluido (2026-12-16).
+    const limpio = JSON.parse(JSON.stringify(cambios).replace(/\\u0000/g, ""));
     const { error } = await admin.from("cobro_kiosco_cobros")
-      .update({ ...cambios, updated_at: new Date().toISOString() }).eq("preventa_id", id);
+      .update({ ...limpio, updated_at: new Date().toISOString() }).eq("preventa_id", id);
     if (error) console.error(`[preventa-caja] cobro ${id}:`, error.message);
     return !error;
   };

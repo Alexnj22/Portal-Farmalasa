@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1654.2 — El registro del cobro guarda el sello del MH
+
+Al cobrar una venta desde el portal, el registro del cobro guarda el sello del MH y el ticket fiscal. El ticket traía un carácter que la base rechaza y se perdía la anotación completa. La factura no se veía afectada (primer cobro en efectivo, Salud 3).
+
 ## v2.1654.1 — El teléfono como lector no se detiene y los campos del conteo se ven
 
 En el inventario inicial, la cámara del teléfono confirma cada código dos veces antes de mandarlo: un cuadro movido inventaba códigos. Un código que no está en el catálogo ya no detiene a los que siguen: queda anotado arriba para identificarlo. Si la señal se cuelga, el teléfono vuelve a intentar solo a los 8 segundos.

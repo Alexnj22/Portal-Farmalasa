@@ -7510,6 +7510,16 @@
    "por": "manual",
    "manual": true
   },
+  "inventario_inicial_producto_creado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_resumen": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "inventario_inicial_poner_srs": {
    "area": "productos",
    "por": "manual",

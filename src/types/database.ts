@@ -20170,6 +20170,50 @@ export type Database = {
           },
         ]
       }
+      inventario_inicial_productos_nuevos: {
+        Row: {
+          creado_por: string | null
+          created_at: string
+          inventario_id: number
+          product_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          creado_por?: string | null
+          created_at?: string
+          inventario_id: number
+          product_id: number
+        }
+        Update: {
+          creado_por?: string | null
+          created_at?: string
+          inventario_id?: number
+          product_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventario_inicial_productos_nuevos_inventario_id_fkey"
+            columns: ["inventario_id"]
+            isOneToOne: false
+            referencedRelation: "inventario_inicial"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_productos_nuevos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventario_inicial_productos_nuevos_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory: {
         Row: {
           cantidad: number
@@ -43331,6 +43375,10 @@ export type Database = {
         Args: { p_linea: number; p_srs: Json }
         Returns: number
       }
+      inventario_inicial_producto_creado: {
+        Args: { p_id: number; p_product_id: number }
+        Returns: undefined
+      }
       inventario_inicial_reabrir: { Args: { p_id: number }; Returns: undefined }
       inventario_inicial_resolver: {
         Args: {
@@ -43343,6 +43391,7 @@ export type Database = {
         }
         Returns: number
       }
+      inventario_inicial_resumen: { Args: { p_id: number }; Returns: Json }
       inventario_inicial_srs_leer: { Args: { p_srs: Json }; Returns: Json }
       inventory_daily_mantener_particiones: {
         Args: Record<PropertyKey, never>

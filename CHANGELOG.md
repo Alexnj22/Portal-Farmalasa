@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.60 — Productos nuevos y resumen del inventario inicial
+
+La base guarda qué productos se crearon desde un inventario inicial, quién y cuándo. Sólo acepta los creados en el portal después de abrir ese inventario, y la marca no se pierde al anular una línea. Además da un resumen de lo contado sin bajar todas las líneas. Sólo la base: la pantalla lo conecta después.
+
+Novedades: no — todavía no se ve en ninguna pantalla.
+
 ## v2.1653.59 — La venta sin señal de la distribuidora reconoce cuando la app no tiene internet
 
 Sin internet, la app contesta un texto que la cola de ventas sin señal no reconocía, y la venta salía con error en lugar de guardarse para mandarla después. Tampoco reconocía el corte de señal justo al facturar. En la app facturar sigue apagado, así que no afectó a ninguna venta.

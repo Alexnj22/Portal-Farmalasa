@@ -20084,6 +20084,11 @@ export type Database = {
           product_id: number | null
           resuelto_at: string | null
           resuelto_por: string | null
+          srs_consultado_at: string | null
+          srs_consultado_por: string | null
+          srs_nombre: string | null
+          srs_registro: string | null
+          srs_resultado: string | null
           updated_at: string
           vence: string | null
           vineta: number | null
@@ -20106,6 +20111,11 @@ export type Database = {
           product_id?: number | null
           resuelto_at?: string | null
           resuelto_por?: string | null
+          srs_consultado_at?: string | null
+          srs_consultado_por?: string | null
+          srs_nombre?: string | null
+          srs_registro?: string | null
+          srs_resultado?: string | null
           updated_at?: string
           vence?: string | null
           vineta?: number | null
@@ -20127,6 +20137,11 @@ export type Database = {
           product_id?: number | null
           resuelto_at?: string | null
           resuelto_por?: string | null
+          srs_consultado_at?: string | null
+          srs_consultado_por?: string | null
+          srs_nombre?: string | null
+          srs_registro?: string | null
+          srs_resultado?: string | null
           updated_at?: string
           vence?: string | null
           vineta?: number | null
@@ -43282,6 +43297,7 @@ export type Database = {
           p_lote: string
           p_presentacion: string
           p_product_id: number
+          p_srs?: Json
           p_vence: string
           p_vineta?: number
         }
@@ -43311,6 +43327,10 @@ export type Database = {
         Args: { p_empleados: string[]; p_id: number }
         Returns: undefined
       }
+      inventario_inicial_poner_srs: {
+        Args: { p_linea: number; p_srs: Json }
+        Returns: number
+      }
       inventario_inicial_reabrir: { Args: { p_id: number }; Returns: undefined }
       inventario_inicial_resolver: {
         Args: {
@@ -43323,6 +43343,7 @@ export type Database = {
         }
         Returns: number
       }
+      inventario_inicial_srs_leer: { Args: { p_srs: Json }; Returns: Json }
       inventory_daily_mantener_particiones: {
         Args: Record<PropertyKey, never>
         Returns: Json

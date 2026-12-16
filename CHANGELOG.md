@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.58 — El inventario inicial puede guardar el registro de la SRS
+
+_(pendiente de redactar)_
+
 ## v2.1653.57 — Viñeta y costo nuestro en el inventario inicial
 
 El inventario inicial guarda la viñeta de la caja y nuestro costo (con el «sí» del usuario).

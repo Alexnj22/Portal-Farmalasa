@@ -131,6 +131,7 @@ export const MODULE_MAP = {
     corte_z:           { path: '/corte-z',              label: 'Cierre mensual',           icono: 'Receipt'       },
     proveedores:       { path: '/proveedores',        label: 'Proveedores',              icono: 'Truck'         },
     conteo_inventario: { path: '/conteo-inventario',  label: 'Conteo de inventario',     icono: 'ClipboardCheck' },
+    inventario_inicial: { path: '/inventario-inicial', label: 'Inventario inicial',      icono: 'PackagePlus' },
     // Vecindario: el conteo. Las dos describen el estado FÍSICO de lo que hay
     // guardado —una cuenta unidades, la otra vigila las condiciones en que se
     // guardan— y las dos se llenan de pie, en la sala, con el teléfono.

@@ -77,6 +77,7 @@ export const PANTALLAS_DE_LA_APP = {
   '/corte-z': true, // el Gran Z mensual con su cotejo y el PDF
   '/puntos': true, // resumen, consulta del saldo, avisos, cuentas y traspasos
   '/bolsas': true, // el circuito de administración: recibir, contar y confirmar (la sala va a /bolsas-sala)
+  '/inventario-inicial': true, // contar una sucursal nueva con la cámara; sin señal guarda en el teléfono
   '/gestion-stock': true, // sin venta por destino y vendidos sin Min/Max (pedir o aplicar)
   '/ventas-perdidas': true, // ver, marcar listo y reportar desde el mostrador
   '/conteo-inventario': '/conteos', // contar en el teléfono, con lote y vencimiento reales

@@ -73,7 +73,8 @@
     "apps/mobile/app/(tabs)/rapida/index.js": "pestañas propias de la app (Menú, Buscar, Rápida, Yo): en el portal eso es la barra lateral y el menú del usuario, que son chasis",
     "apps/mobile/app/(tabs)/yo/index.js": "pestañas propias de la app (Menú, Buscar, Rápida, Yo): en el portal eso es la barra lateral y el menú del usuario, que son chasis",
     "apps/mobile/componentes/torogoz/soloConsulta.js": "el interruptor que deja Torogoz SÓLO CONSULTA en la app (decisión del usuario 2026-10-07): no tiene par en el portal",
-    "modulo:ios_test": "diagnóstico del dispositivo: la app prueba el teléfono y el portal el navegador; cada lado mide lo suyo"
+    "modulo:ios_test": "diagnóstico del dispositivo: la app prueba el teléfono y el portal el navegador; cada lado mide lo suyo",
+    "modulo:inventario_inicial": "La pantalla web es una página aparte ya compilada (public/inventario-inicial.html); su código entra con la 3.0."
   },
   "modulos": {
     "announcements": {
@@ -494,6 +495,14 @@
         "apps/mobile/app/inventario.js",
         "apps/mobile/app/producto/**",
         "apps/mobile/componentes/producto/**"
+      ]
+    },
+    "inventario_inicial": {
+      "web": [],
+      "app": [
+        "apps/mobile/app/inventario-inicial.js",
+        "apps/mobile/componentes/inventarioInicial/**",
+        "apps/mobile/componentes/producto/ProductoNuevo.js"
       ]
     },
     "inyecciones": {

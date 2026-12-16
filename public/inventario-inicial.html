@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Página aparte del inventario inicial: se compila con vite.inventario.config.js y se sirve
+         junto al portal. El arranque y sus colores son espejo de index.html. -->
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/png" href="/Logo192.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f5efe6" />
+    <title>Inventario inicial</title>
+    <script>
+      // El estilo y el modo antes del primer pintado. Sólo LEE lo guardado: el
+      // tema del portal (`portal-theme`) vale mientras no se elija uno aquí.
+      (function () {
+        var r = document.documentElement;
+        r.setAttribute('data-estilo', 'mostrador');
+        r.setAttribute('data-portal', 'mostrador');
+        var modo = null, tema = null;
+        try {
+          modo = localStorage.getItem('portal-modo');
+          var tactil = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+          tema = (tactil && localStorage.getItem('portal-theme-movil')) || localStorage.getItem('portal-theme');
+        } catch (e) { /* sin localStorage */ }
+        var heredado = tema === 'dark' || tema === 'solid-dark' ? 'oscuro' : tema ? 'claro' : 'sistema';
+        r.setAttribute('data-modo-heredado', heredado);
+        if (modo !== 'claro' && modo !== 'oscuro' && modo !== 'sistema') modo = heredado;
+        var oscuro = modo === 'oscuro';
+        if (modo === 'sistema') {
+          try { oscuro = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { oscuro = false; }
+        }
+        if (oscuro) r.setAttribute('data-modo', 'oscuro');
+        var barra = document.querySelector('meta[name="theme-color"]');
+        if (barra) barra.setAttribute('content', oscuro ? '#000000' : '#f5efe6');
+      })();
+    </script>
+    <style>
+      html, body { margin: 0; padding: 0; background-color: #f5efe6; }
+      html[data-modo="oscuro"], html[data-modo="oscuro"] body { background-color: #000000; }
+      .m-arranque {
+        --l-fondo: #f5efe6; --l-hundida: #efe7da; --l-linea: #e3d8c7; --l-superficie: #fffcf7;
+        --l-tinta: #2b211b; --l-tinta3: #6f6155; --l-marca: #981d97;
+        position: fixed; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 16px;
+        background: var(--l-fondo);
+        color: var(--l-tinta);
+        font-family: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-align: center;
+      }
+      html[data-modo="oscuro"] .m-arranque {
+        --l-fondo: #000000; --l-hundida: #080504; --l-linea: #6b5c4f; --l-superficie: #191310;
+        --l-tinta: #f7f1ea; --l-tinta3: #9d9083; --l-marca: #b23cb0;
+      }
+      .m-arranque-logo { display: block; width: 64px; height: 64px; -o-object-fit: contain; object-fit: contain; }
+      .m-arranque-nombre {
+        margin-top: 20px;
+        font-size: 24px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15;
+        color: var(--l-tinta);
+      }
+      .m-arranque-riel {
+        position: relative; display: block; overflow: hidden;
+        margin-top: 24px; width: 136px; height: 4px; border-radius: 999px;
+        background: var(--l-linea);
+        background: color-mix(in srgb, var(--l-marca) 14%, var(--l-hundida));
+      }
+      .m-arranque-riel::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%;
+        border-radius: inherit; background: var(--l-marca);
+        transform: translateX(-100%);
+        animation: m-arranque-avanza 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+      }
+      @keyframes m-arranque-avanza { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      .m-arranque-estado {
+        margin-top: 14px;
+        font-size: 13px; font-weight: 500; line-height: 1.4;
+        color: var(--l-tinta3);
+      }
+      .m-arranque-salida { display: none; margin-top: 24px; }
+      .m-arranque-salida p { margin: 0 auto 12px; max-width: 260px; font-size: 13px; font-weight: 500; line-height: 1.5; color: var(--l-tinta3); }
+      .m-arranque-salida a {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 44px; padding: 0 20px; border-radius: 999px;
+        border: 1px solid var(--l-linea); background: var(--l-superficie);
+        color: var(--l-tinta); font-size: 14px; font-weight: 600; text-decoration: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .m-arranque-riel::after { animation: none; transform: translateX(75%); }
+      }
+    </style>
+    <script type="module" crossorigin src="/inventario-inicial/assets/pagina-DRnsYVRn.js"></script>
+    <link rel="stylesheet" crossorigin href="/inventario-inicial/assets/pagina-DunPUhb9.css">
+  </head>
+  <body>
+    <div id="root">
+      <div id="app-loader" class="m-arranque">
+        <img class="m-arranque-logo" src="/Logo192.png" alt="" width="64" height="64" />
+        <span class="m-arranque-nombre">Inventario inicial</span>
+        <span class="m-arranque-riel" aria-hidden="true"></span>
+        <span class="m-arranque-estado" role="status">Abriendo</span>
+        <div id="loader-salida" class="m-arranque-salida">
+          <p>Está tardando más de lo normal en abrir.</p>
+          <a href="/">Volver al portal</a>
+        </div>
+        <script>
+          setTimeout(function () {
+            var s = document.getElementById('loader-salida');
+            if (s && document.getElementById('app-loader')) s.style.display = 'block';
+          }, 18000);
+        </script>
+      </div>
+    </div>
+  </body>
+</html>

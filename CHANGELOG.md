@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1654.0 — Inventario inicial de una sucursal, en el portal y en la app
+
+Contar todo lo que tiene una sucursal nueva, producto por producto, antes de abrirla.
+
+- Se cuenta escaneando o escribiendo el nombre ahí mismo, con lote, vencimiento, cantidad y viñeta.
+- Si el producto no está, se crea o se cuenta para identificarlo después. Si el nombre no aparece en el catálogo, se busca en la SRS.
+- «Revisar» lleva todo lo contado con sus filtros; «Costos» compara su costo con el nuestro.
+- En la app se sigue contando sin señal: queda en el teléfono y sale solo. En la computadora, el teléfono puede servir de lector.
+- En el portal es una página aparte, a pantalla completa; su compilado vive en `public/inventario-inicial/`.
+- La cámara web queda permitida sólo en esa página y en la de mandar fotos con el teléfono (`/foto/…`), donde estaba bloqueada.
+- En Android, la cámara de la app muestra el título y los botones, que salían en blanco.
+
+Novedades: no — módulo para un equipo reducido, sin anuncio (decisión del usuario, 2026-12-15)
+
 ## v2.1653.62 — El teléfono como lector de códigos de la computadora: la base
 
 Queda lista la base para conectar el teléfono una vez y mandar a la computadora todos los códigos que se escaneen, sin perder ni repetir ninguno si se corta la señal. Se apaga al cerrar la pantalla. Todavía no se ve en ninguna pantalla.

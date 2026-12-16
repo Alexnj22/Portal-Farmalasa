@@ -1,0 +1,280 @@
+import { fetchLotesConocidosDeProducto } from './traslados';
+import { supabase } from '../supabaseClient';
+import { fetchAllRows } from '../utils/supabaseUtils';
+import { buscarProductos } from './busquedaProductos';
+import { fetchProductPresentacionesForConteo } from './conteoInventario';
+import { esErrorDeRed } from './distribucionSinSenal';
+import { presentacionesParaContar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// El inventario inicial de una sucursal (2026-12-15). Se cuenta en el portal,
+// producto por producto, y vive aquí hasta que se aprueba. Todo lo escriben
+// las funciones `inventario_inicial_*` de la base, que deciden los permisos;
+// la pantalla sólo esconde lo que la base dice que no se puede.
+// Ninguna función de este archivo lanza: devuelven `{ …, error }`.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const ERRORES = {
+    SIN_PERMISO: 'No tienes permiso para esto.',
+    INVENTARIO_CERRADO: 'Este inventario ya se cerró.',
+    VENCE_FUERA_DE_RANGO: 'Revisa el vencimiento: la fecha no es posible.',
+    PRODUCTO_NO_ENCONTRADO: 'No se encontró el producto.',
+    PRESENTACION_REQUERIDA: 'Elige la presentación.',
+    VINETA_NO_VALIDA: 'Revisa la viñeta: tiene que ser mayor que cero.',
+    LOTE_REQUERIDO: 'Este producto lleva lote: escribe el que trae la caja.',
+    VENCE_REQUERIDO: 'Este producto vence: escribe la fecha.',
+    LINEA_NO_SE_PUEDE_CAMBIAR: 'Ese producto ya no se puede cambiar.',
+    SRS_NO_VALIDO: 'No se pudo guardar el registro de la SRS.',
+    LINEA_NO_SE_PUEDE_ANULAR: 'Ese producto ya no se puede quitar.',
+};
+// Cada teléfono lo dice a su manera: iOS «Network request failed», Android
+// «fetch failed: …UnknownHostException: Unable to resolve host».
+const DE_RED = /fetch failed|unable to resolve|unknownhost|socket|timed? ?out|connection|internet|offline/i;
+/** ¿No llegó al servidor? Un error de la base trae su código; uno de red, no. */
+export const esFallaDeRed = (e) => !!e && typeof e === 'object' && !e.code && (esErrorDeRed(e) || DE_RED.test(String(e.message ?? '')));
+/** El error de la base, en palabras. */
+export function mensajeDeInventarioInicial(error) {
+    if (esFallaDeRed(error)) return 'Sin señal. Revisa la conexión e intenta de nuevo.';
+    const m = String(error?.message ?? error ?? '');
+    const clave = Object.keys(ERRORES).find((k) => m.includes(k));
+    return clave ? ERRORES[clave] : (m || 'No se pudo guardar.');
+}
+const PLAZO_DE_BUSQUEDA = 7000;
+// Lo que se ve y lo que pide el conteo de cada producto.
+const COLUMNAS = 'id, nombre, codigo_barras, regulado, perecedero, foto_url, laboratorios(nombre)';
+const fallo = (error) => (error ? mensajeDeInventarioInicial(error) : null);
+
+/** Los inventarios que puedo ver (abiertos primero). `{ inventarios, error }`. */
+export async function listarInventariosIniciales() {
+    const { data, error } = await supabase.from('inventario_inicial')
+        .select('id, nombre, estado, created_at, cerrado_at, aprobado_at')
+        .order('created_at', { ascending: false });
+    return { inventarios: data ?? [], error: fallo(error), deRed: esFallaDeRed(error) };
+}
+
+/** Abrir uno nuevo. `{ id, error }`. */
+export async function abrirInventarioInicial(nombre) {
+    const { data, error } = await supabase.rpc('inventario_inicial_abrir', { p_nombre: nombre });
+    return { id: data ?? null, error: fallo(error) };
+}
+
+/**
+ * Qué puedo hacer, según la base (la misma guarda que las funciones de
+ * escribir). Si la lectura no existe o falla, todo en falso: la falla segura.
+ */
+export async function permisosDeInventarioInicial(inventarioId = null) {
+    const nada = {
+        puede_contar: false, puede_crear_producto: false, puede_cambiar_precio: false, puede_resolver: false,
+        puede_ver_costos: false, puede_cerrar: false, puede_aprobar: false, guarda_vineta: false, guarda_srs: false,
+    };
+    const { data, error } = await supabase.rpc('inventario_inicial_permisos', { p_id: inventarioId });
+    if (error || !data) return { permisos: nada, error: fallo(error), deRed: esFallaDeRed(error) };
+    return { permisos: { ...nada, .../** @type {any} */ (data) }, error: null };
+}
+
+/**
+ * Buscar por código o por nombre en el mismo campo. El código va EXACTO
+ * (`inventario_inicial_codigo`, también los códigos de más); el nombre, con la
+ * regla única de búsqueda. `{ porCodigo, porNombre, aproximado, error }`.
+ */
+export async function buscarParaInventarioInicial(texto) {
+    const q = String(texto ?? '').trim();
+    if (!q) return { porCodigo: [], porNombre: [], aproximado: false, error: null };
+    // Sin señal la petición puede quedarse colgada sin dar error (Android, probado
+    // 65 s): la cámara y el buscador esperarían para siempre. Pasado el plazo es
+    // «sin señal», y se puede contar e identificar después.
+    let reloj;
+    const r = await Promise.race([buscar(q), new Promise((ok) => {
+        reloj = setTimeout(() => ok({ porCodigo: [], porNombre: [], aproximado: false, error: mensajeDeInventarioInicial({ message: 'timeout' }), deRed: true }), PLAZO_DE_BUSQUEDA);
+    })]);
+    clearTimeout(reloj);
+    return r;
+}
+
+async function buscar(q) {
+    const pareceCodigo = /^[0-9A-Za-z-]{4,}$/.test(q) && /\d/.test(q);
+    const [c, n] = await Promise.all([
+        pareceCodigo ? supabase.rpc('inventario_inicial_codigo', { p_codigo: q }) : Promise.resolve({ data: [], error: null }),
+        buscarProductos(q, /** @type {any} */ ({ select: COLUMNAS, limite: 20, conLaboratorio: true })),
+    ]);
+    const error = c.error || n.error;
+    const nombres = n.data ?? [];
+    let porCodigo = /** @type {any[]} */ (c.data ?? []);
+    // El código devuelve lo mínimo: la foto y el laboratorio se completan aparte.
+    if (porCodigo.length) {
+        const { data, error: sinFoto } = await supabase.from('products').select(COLUMNAS).in('id', porCodigo.map((p) => p.id));
+        // Sin foto se puede contar igual: el producto ya se encontró.
+        if (sinFoto) console.error('[inventario inicial] datos del código', sinFoto);
+        porCodigo = porCodigo.map((p) => ({ ...p, ...(data ?? []).find((x) => x.id === p.id) }));
+    }
+    return { porCodigo, porNombre: nombres, aproximado: !!n.aproximado, error: fallo(error), deRed: esFallaDeRed(error) };
+}
+
+/** Un producto por id, con lo que pide el conteo. `{ producto, error }`. */
+export async function productoParaInventarioInicial(id) {
+    const { data, error } = await supabase.from('products')
+        .select(COLUMNAS).eq('id', id).maybeSingle();
+    return { producto: data ?? null, error: fallo(error) };
+}
+
+/** Presentaciones activas de un producto: `[{ value, label, factor, ids }]`, de la más chica a la más grande. */
+export async function presentacionesParaInventarioInicial(productId) {
+    const { data, error } = await fetchProductPresentacionesForConteo(productId);
+    if (error) return { presentaciones: [], error: fallo(error) };
+    return { presentaciones: presentacionesParaContar(data), error: null };
+}
+
+/**
+ * Lo que ya sabemos de un producto, para no escribirlo: sus lotes con
+ * vencimiento y viñeta (los de las compras y los que están en las sucursales)
+ * y el precio de hoy de cada presentación; `conCostos`, también nuestro costo.
+ * Nunca frena el conteo: sin datos, se escribe a mano. `{ lotes, precios }`.
+ */
+export async function loConocidoDelProducto(productId, { conCostos = false } = {}) {
+    const [l, i, p] = await Promise.all([
+        supabase.from('lotes').select('lote, vence, vineta, vineta_unidades').eq('product_id', productId).order('id', { ascending: false }).limit(60),
+        fetchLotesConocidosDeProducto(productId),
+        // El costo no se lee de la tabla: lo da su función, sólo a quien puede verlo.
+        conCostos
+            ? supabase.rpc('get_precios_con_costo', { p_product_ids: [productId], p_solo_activos: true })
+            : supabase.from('product_precios').select('id_presentacion, factor, vineta').eq('product_id', productId).eq('activo', true).limit(30),
+    ]);
+    if (l.error) console.error('[inventario inicial] lotes conocidos', l.error);
+    if (p.error) console.error('[inventario inicial] precios', p.error);
+    return { lotes: [...(l.data ?? []), ...i.map((x) => ({ lote: x.lote, vence: x.vence ?? x.fecha }))], precios: p.data ?? [] };
+}
+
+/**
+ * Anotar un producto contado. `clave` la pone la pantalla (un uuid por
+ * anotación): reintentar con la misma no cuenta dos veces. `{ id, error }`.
+ */
+export async function anotarEnInventarioInicial(inventarioId, l) {
+    const { data, error } = await supabase.rpc('inventario_inicial_anotar', {
+        p_id: inventarioId, p_clave: l.clave, p_codigo: l.codigo || null, p_product_id: l.productId ?? null,
+        p_descripcion: l.descripcion || null, p_presentacion: l.presentacion || null, p_factor: l.factor ?? 1,
+        p_lote: l.lote || null, p_vence: l.vence || null, p_cantidad: l.cantidad,
+        ...(Number(l.vineta) > 0 ? { p_vineta: Number(l.vineta) } : {}),
+        // Un registro mal armado haría rechazar el conteo entero: se queda fuera.
+        ...(srsValido(l.srs) ? { p_srs: l.srs } : {}),
+    });
+    // `deRed`: no llegó al servidor (sin señal). Lo distingue la cola del teléfono.
+    return { id: data ?? null, error: fallo(error), deRed: esFallaDeRed(error) };
+}
+
+/** Quitar un producto mal contado (queda quién y cuándo). */
+export async function anularEnInventarioInicial(lineaId) {
+    const { error } = await supabase.rpc('inventario_inicial_anular', { p_linea: lineaId });
+    // `yaNoEsta`: anularla otra vez (un reintento) no es un problema.
+    return { error: fallo(error), deRed: esFallaDeRed(error), yaNoEsta: String(error?.message ?? '').includes('LINEA_NO_SE_PUEDE_ANULAR') };
+}
+
+const columnasDeLinea = ({ conVineta, conSrs }) => `${conVineta ? 'vineta, ' : ''}${conSrs ? 'srs_resultado, srs_registro, srs_nombre, srs_consultado_at, ' : ''}id, codigo, product_id, descripcion, presentacion, factor, lote, vence, cantidad, contado_por, created_at, products(nombre, codigo_barras, regulado, perecedero, foto_url, laboratorios(nombre))`;
+const contadas = (inventarioId, guarda) => /** @type {any} */ (supabase).from('inventario_inicial_lineas')
+    .select(columnasDeLinea(guarda)).eq('inventario_id', inventarioId).is('anulada_at', null).order('id', { ascending: false });
+
+/**
+ * TODO lo contado, más reciente primero (sin lo anulado): sólo para «Revisar».
+ * `guarda` = `{ conVineta, conSrs }`. `{ lineas, error }`.
+ */
+export async function lineasDeInventarioInicial(inventarioId, guarda = {}) {
+    // Un inventario completo pasa de mil productos: se pagina (techo de PostgREST).
+    const data = await fetchAllRows(() => contadas(inventarioId, guarda));
+    if (data == null) return { lineas: [], error: 'No se pudo leer lo contado.' };
+    return { lineas: data, error: null };
+}
+
+/**
+ * Marcar que el producto se creó desde este conteo. Repetirla no falla.
+ * `reintentar`: no llegó, así que conviene volver a mandarla.
+ */
+export async function marcarCreadoEnInventarioInicial(inventarioId, productId) {
+    const { error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_producto_creado', { p_id: inventarioId, p_product_id: productId });
+    return { error: fallo(error), reintentar: !!error && !Object.keys(ERRORES).concat('PRODUCTO_NO_ES_NUEVO', 'PRODUCTO_DE_OTRO_INVENTARIO').some((k) => String(error.message).includes(k)) };
+}
+
+/** Los ids de los productos creados desde este conteo. `{ nuevos, error }`. */
+export async function nuevosDeInventarioInicial(inventarioId) {
+    const data = await fetchAllRows(() => /** @type {any} */ (supabase).from('inventario_inicial_productos_nuevos')
+        .select('product_id').eq('inventario_id', inventarioId).order('product_id'));
+    return { nuevos: new Set((data ?? []).map((x) => x.product_id)), error: data == null ? 'No se pudieron leer los productos nuevos.' : null };
+}
+
+/**
+ * Lo que «Contar» muestra después de cada guardado, sin bajar el inventario
+ * entero: las 5 últimas de la persona, las 10 últimas de todos (sin repetir) y
+ * los totales. `{ mias, todas, resumen, error, deRed }`.
+ */
+export async function ultimasDeInventarioInicial(inventarioId, employeeId, guarda = {}) {
+    const [m, t, r] = await Promise.all([
+        contadas(inventarioId, guarda).eq('contado_por', employeeId).limit(5),
+        contadas(inventarioId, guarda).limit(15),
+        /** @type {any} */ (supabase).rpc('inventario_inicial_resumen', { p_id: inventarioId }),
+    ]);
+    // Sin los totales se cuenta igual; sin las listas no se ve lo recién contado.
+    if (r.error) console.error('[inventario inicial] totales', r.error);
+    const error = m.error || t.error;
+    const s = r.data;
+    return {
+        mias: m.data ?? [], todas: ultimasSinRepetir(m.data, t.data),
+        resumen: s ? { ...s, pendientes: s.sin_producto + s.sin_lote + s.sin_vence } : null,
+        error: fallo(error), deRed: esFallaDeRed(error),
+    };
+}
+
+/** Guardar (o quitar, con null) lo que dijo la SRS de una línea ya contada. `{ cuantas, error }`. */
+export async function ponerSrsDeInventarioInicial(lineaId, srs) {
+    const { data, error } = await /** @type {any} */ (supabase).rpc('inventario_inicial_poner_srs', { p_linea: lineaId, p_srs: srsValido(srs) });
+    return { cuantas: data ?? 0, error: fallo(error) };
+}
+
+/** Ligar a un producto todo lo contado sin producto con ese código (o esa línea). `{ cuantas, error }`. */
+export async function resolverEnInventarioInicial(inventarioId, { codigo = null, lineaId = null, productId, presentacion, factor }) {
+    const { data, error } = await supabase.rpc('inventario_inicial_resolver', {
+        p_id: inventarioId, p_codigo: codigo, p_linea: lineaId, p_product_id: productId, p_presentacion: presentacion, p_factor: factor,
+    });
+    return { cuantas: data ?? 0, error: fallo(error) };
+}
+
+/** Los costos por unidad de un producto, escritos a mano: el de ellos y, si no lo teníamos, el nuestro. */
+export async function ponerCostoDeInventarioInicial(inventarioId, productId, costoUnidad, costoNuestro = null) {
+    const { error } = await supabase.rpc('inventario_inicial_poner_costos', {
+        p_id: inventarioId, p_filas: [{ product_id: productId, ...(Number(costoUnidad) > 0 ? { costo_unidad: Number(costoUnidad) } : {}), ...(Number(costoNuestro) > 0 ? { costo_nuestro: Number(costoNuestro) } : {}) }], p_origen: 'mano',
+    });
+    return { error: fallo(error), deRed: esFallaDeRed(error) };
+}
+
+/** Su costo contra el nuestro, por unidad. `{ filas, error }`. */
+export async function compararCostosDeInventarioInicial(inventarioId) {
+    const { data, error } = await supabase.rpc('inventario_inicial_comparar', { p_id: inventarioId });
+    return { filas: data ?? [], error: fallo(error) };
+}
+
+/**
+ * Cerrar: ya no se cuenta. No lanza si falta algo: devuelve `falta`
+ * `{ sin_producto, regulado_sin_lote, sin_vence, lineas: [ids] }` para llevar
+ * a esos renglones. `{ ok, falta, error }`.
+ */
+export async function cerrarInventarioInicial(inventarioId) {
+    const { data, error } = await supabase.rpc('inventario_inicial_cerrar', { p_id: inventarioId });
+    if (error) return { ok: false, falta: null, error: fallo(error) };
+    const r = /** @type {any} */ (data);
+    return { ok: !!r?.ok, falta: r?.falta ?? null, error: null };
+}
+
+/** Volver a abrir lo cerrado, para seguir contando. */
+export async function reabrirInventarioInicial(inventarioId) {
+    const { error } = await supabase.rpc('inventario_inicial_reabrir', { p_id: inventarioId });
+    return { error: fallo(error) };
+}
+
+/** Quiénes cuentan este inventario: `{ ids, error }`. */
+export async function equipoDeInventarioInicial(inventarioId) {
+    const { data, error } = await supabase.from('inventario_inicial_equipo').select('employee_id').eq('inventario_id', inventarioId);
+    return { ids: (data ?? []).map((r) => r.employee_id), error: fallo(error) };
+}
+
+/** Reemplazar el equipo entero (sólo quien dirige). */
+export async function ponerEquipoDeInventarioInicial(inventarioId, empleados) {
+    const { error } = await supabase.rpc('inventario_inicial_poner_equipo', { p_id: inventarioId, p_empleados: empleados });
+    return { error: fallo(error) };
+}

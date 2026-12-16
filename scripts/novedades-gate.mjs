@@ -127,6 +127,7 @@ const base = new Set(BASE.sin_novedad);
 // del usuario, porque Novedades lo decide él y no la sesión (CLAUDE.md).
 const SIN_NOVEDAD_POR_DECISION = {
     trazabilidad: 'el usuario, al pedirlo (2026-12-02): «3. no» — informe para auditoría, sólo admin y Compras',
+    inventario_inicial: 'el usuario (2026-12-15): módulo para un equipo reducido, sin anuncio',
 };
 for (const k of [...vigilados].sort()) {
     if (cubiertos.has(k) || base.has(k) || SIN_NOVEDAD_POR_DECISION[k]) continue;

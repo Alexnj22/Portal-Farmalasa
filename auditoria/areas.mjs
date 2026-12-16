@@ -1033,6 +1033,13 @@ export const AREAS = [
             // Precios desde el portal (2026-12-07): reglas por laboratorio o
             // producto, sin pérdidas, escritos también en el ERP hasta la 3.0.
             'src/views/productos/EditorDePrecios.jsx', 'src/data/precios.js',
+            // Inventario inicial de una sucursal (2026-12-15). La pantalla web es
+            // una página aparte ya compilada: `public/inventario-inicial.html`.
+            'src/data/fichaProducto.js', 'src/utils/fichaDeProducto.js', 'tests/unit/fichaDeProducto.test.js',
+            'src/data/inventarioInicial.js', 'src/data/inventarioInicialCola.js', 'src/data/inventarioInicialSrs.js',
+            'src/utils/inventarioInicial.js', 'src/hooks/useSrsDeInventario.js', 'src/hooks/useProductosDeInventarioInicial.js',
+            'tests/unit/inventarioInicial.test.js', 'tests/unit/inventarioInicialCola.test.js', 'tests/unit/inventarioInicialSrs.test.js',
+            'apps/mobile/app/inventario-inicial.js', 'apps/mobile/componentes/producto/ProductoNuevo.js',
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.

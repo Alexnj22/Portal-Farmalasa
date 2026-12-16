@@ -35,7 +35,8 @@ export function resultadoDeSrs(p) {
         forma: limpiarDeSrs(p?.NOMBRE_FORMA_FARMACEUTICA ?? ''),
         principio: limpiarDeSrs(p?.principio_activo ?? p?.formula ?? ''),
         conc: limpiarDeSrs(p?.concentracion ?? ''),
-        noregistro: limpiarDeSrs(p?.noregistro ?? ''),
+        // Hay resultados que sólo traen el registro en `id` («F104103122026»).
+        noregistro: limpiarDeSrs(p?.noregistro || (/^[A-Z]{1,3}\d{4,}$/i.test(String(p?.id ?? '')) ? p.id : '')),
         inscripcion: p?.FECHA_INSCRIPCION ?? null,
     };
 }

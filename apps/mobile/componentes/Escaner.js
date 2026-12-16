@@ -7,7 +7,7 @@
 // mismo código treinta veces por segundo, y sin ese freno una caja se
 // «recibiría» treinta veces.
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { Presionable as Pressable } from './Tocable';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +19,10 @@ import IconoFijo from './IconoFijo';
 
 const TIPOS = ['qr', 'code128', 'code39', 'ean13', 'ean8', 'upc_a', 'upc_e', 'itf14', 'datamatrix'];
 const ESPERA_MISMO_CODIGO = 2500;
+
+// En Android `Vidrio` es una superficie sólida y clara: lo blanco de acá encima
+// no se veía (botones sin ícono, título invisible). Sobre la cámara va oscura.
+const SOBRE_LA_CAMARA = Platform.OS === 'android' ? { backgroundColor: 'rgba(0,0,0,0.62)' } : undefined;
 
 // El lente (2026-11-17, usuario: «en mi 17 pro max me toca alejarlo porque al
 // tenerlo cerca no enfoca»). Sin `selectedLens`, expo-camera abre el lente
@@ -40,7 +44,7 @@ const lenteCombinado = (lentes) => {
 function BotonRedondo({ icono, onPress, activo, etiqueta }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} hitSlop={8}>
-      <Vidrio radio={28} interactivo tinte={activo ? 'rgba(255,214,10,0.45)' : undefined}>
+      <Vidrio radio={28} interactivo style={SOBRE_LA_CAMARA} tinte={activo ? 'rgba(255,214,10,0.45)' : undefined}>
         <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
           <IconoFijo name={iconoDe(icono)} size={24} color="#FFFFFF" />
         </View>
@@ -113,7 +117,7 @@ export default function Escaner({ visible, titulo, ayuda, onCodigo, onCerrar, pi
 
         <View style={{ position: 'absolute', top: margen.top + 12, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Vidrio radio={20}>
+            <Vidrio radio={20} style={SOBRE_LA_CAMARA}>
               <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
                 <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{titulo}</Text>
                 {ayuda ? <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 }}>{ayuda}</Text> : null}
@@ -124,7 +128,13 @@ export default function Escaner({ visible, titulo, ayuda, onCodigo, onCerrar, pi
         </View>
 
         <View style={{ position: 'absolute', bottom: margen.bottom + 24, left: 16, right: 16, alignItems: 'center', gap: 14 }}>
-          {pie ? <Vidrio radio={20}><View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>{pie}</View></Vidrio> : null}
+          {pie ? (
+            <Vidrio radio={20} style={SOBRE_LA_CAMARA}>
+              <View style={{ paddingHorizontal: 16, paddingVertical: 10 }}>
+                {typeof pie === 'string' ? <Text style={{ color: '#fff', fontSize: 15, fontWeight: '600' }}>{pie}</Text> : pie}
+              </View>
+            </Vidrio>
+          ) : null}
           <BotonRedondo icono={linterna ? 'Flashlight' : 'FlashlightOff'} activo={linterna} etiqueta="Linterna" onPress={() => setLinterna((v) => !v)} />
         </View>
       </View>

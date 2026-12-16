@@ -35,7 +35,7 @@ const UnifiedModal = lazy(() => import("./components/UnifiedModal"));
 const CapturaDeFotoView = lazy(() => import("./views/CapturaDeFotoView"));
 const MisPuntosView = lazy(() => import("./views/MisPuntosView"));
 import LiquidToast from './components/common/LiquidToast';
-import { LoadingState } from './components/common/StateViews';
+import { EmptyState, LoadingState } from './components/common/StateViews';
 import { hoySV } from '@nucleo/utils/fecha';
 import { contratoVencido, contratoNuevoInicial, recontratacionInicial } from '@nucleo/utils/reingresoYRecontratacion';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -288,6 +288,34 @@ const IrAEfectivo = () => {
     q.set('tab', 'cortes'); // usePestanaEnUrl lee `tab`; con `pestana` caía en «Hoy».
     return <Navigate to={`/caja?${q.toString()}${hash}`} replace />;
 };
+
+/** El inventario inicial es una página aparte (`public/inventario-inicial.html`),
+ *  con carga completa, y ella misma revisa el permiso. La marca de tiempo evita
+ *  el ida y vuelta sin fin si el servidor no tiene la página (en desarrollo) o
+ *  si ella no reconoce la sesión: en vez de insistir, se ofrece el enlace. */
+const MARCA_INVENTARIO = 'inventario_inicial_abierto_en';
+let yendoAlInventario = false;
+const IrAInventarioInicial = () => {
+    const [trabado, setTrabado] = useState(false);
+    useEffect(() => {
+        if (yendoAlInventario) return;
+        let hace = Infinity;
+        try { hace = Date.now() - Number(sessionStorage.getItem(MARCA_INVENTARIO) || 0); } catch { /* sin almacén: se abre */ }
+        if (hace < 4000) { setTrabado(true); return; }
+        try { sessionStorage.setItem(MARCA_INVENTARIO, String(Date.now())); } catch { /* ídem */ }
+        yendoAlInventario = true;
+        // Con `?desde`: reemplazar por la MISMA dirección es una recarga para el
+        // navegador, y «atrás» cambiaba la dirección sin cambiar la pantalla.
+        window.location.replace('/inventario-inicial?desde=portal');
+    }, []);
+    if (!trabado) return <LoadingState variant="route" />;
+    return (
+        <EmptyState title="No se abrió el inventario inicial" subtitle="Espera unos segundos e intenta otra vez."
+            action={<a href="/inventario-inicial" className="text-body-sm font-semibold text-brand underline">Abrir inventario inicial</a>} />
+    );
+};
+/** A dónde volver tras iniciar sesión: una lista cerrada de claves, nunca una dirección. */
+const vuelveAlInventario = () => new URLSearchParams(window.location.search).get('volver') === 'inventario-inicial';
 
 const IrAPersonales = () => {
     const { search, hash } = useLocation();
@@ -792,7 +820,7 @@ function MainApp() {
                             <LoginView setView={setView} setActiveEmployee={setActiveEmployee} />
                         </div>
                     </div>
-                ) : <Navigate to={defaultRedirect} replace />
+                ) : vuelveAlInventario() ? <IrAInventarioInicial /> : <Navigate to={defaultRedirect} replace />
             } />
 
             {/* ── La foto que llega del teléfono ────────────────────────────
@@ -1040,6 +1068,7 @@ function MainApp() {
                                     <Route path="solicitudes-datos" element={<PermissionGuard moduleKey="datos_personales"><SolicitudesDatosView /></PermissionGuard>} />
                                     <Route path="puntos" element={<PermissionGuard moduleKey="puntos"><PuntosView openModal={openModal} /></PermissionGuard>} />
                                     <Route path="inyecciones" element={<PermissionGuard moduleKey="inyecciones"><InyeccionesView /></PermissionGuard>} />
+                                    <Route path="inventario-inicial" element={<IrAInventarioInicial />} />
                                     <Route path="conteo-inventario/:id" element={<PermissionGuard moduleKey="conteo_inventario"><ConteoDetailView /></PermissionGuard>} />
                                     <Route path="encuesta" element={<PermissionGuard moduleKey="encuesta"><EncuestaView /></PermissionGuard>} />
                                     <Route path="encuesta-admin" element={<PermissionGuard moduleKey="encuesta_admin"><EncuestaAdminView /></PermissionGuard>} />
@@ -1273,6 +1302,7 @@ const ROUTE_TITLES = {
     '/resumen-fiscal':    'Resumen fiscal',
     '/corte-z':           'Cierre mensual',
     '/conteo-inventario': 'Conteo de inventario',
+    '/inventario-inicial': 'Inventario inicial',
     '/bitacoras':         'Bitácoras',
     '/cumplimiento':      'Cumplimiento sanitario',
     '/solicitudes-datos': 'Solicitudes sobre datos',

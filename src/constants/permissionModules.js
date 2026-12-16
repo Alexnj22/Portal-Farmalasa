@@ -391,6 +391,11 @@ const GRUPOS_CRUDOS = [
             { key: 'cargar_compra', label: 'Cargar compra', desc: 'Arma la compra desde la factura del proveedor (producto, cantidad, costo, lote y vencimiento) para revisarla antes de registrarla. Editar confirma a qué producto nuestro corresponde cada uno, y esa confirmación no se vuelve a preguntar', icono: 'PackagePlus', hasApprove: false },
             { key: 'cuentas_por_pagar', label: 'Cuentas por pagar', desc: 'Cuánto le debemos a cada proveedor, qué está vencido y cuánto queda de su límite de crédito. Editar registra el pago; aprobar es lo que lo hace contar contra el saldo', icono: 'Landmark', hasApprove: true },
             { key: 'proveedores', label: 'Proveedores', desc: 'Maestro de proveedores auto-registrado desde las facturas de compra: datos fiscales, categoría contable y vinculación manual con el proveedor registrado', icono: 'Truck', hasApprove: false },
+            // El inventario inicial de una sucursal (2026-12-15): ver el módulo
+            // abre la pantalla; contar lo decide el equipo de cada inventario y
+            // crear, resolver, costos y cerrar los decide la base por
+            // productos_editar_datos / productos_editar_precios.
+            { key: 'inventario_inicial', label: 'Inventario inicial', desc: 'Contar el inventario completo de una sucursal nueva escaneando: lote, vencimiento, cantidad y su costo. Crear productos, ligar lo no reconocido, comparar costos y cerrar lo hace quien edita productos', icono: 'PackagePlus', hasApprove: false },
             { key: 'conteo_inventario', label: 'Conteo de inventario', desc: 'Auditoría física de existencia por sucursal/bodega: existencia registrada, captura de conteo físico, faltantes/sobrantes, impresión de hoja y resultados. Aprobar = firmar el conteo finalizado', icono: 'ClipboardCheck', hasApprove: true, hasScope: true, sub: [
                 // El conteo es CIEGO mientras está abierto: sin este permiso la
                 // existencia del sistema NO SALE de la base (no es un switch en

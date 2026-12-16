@@ -111,7 +111,7 @@ export const MENU_GROUPS = [
     // Conteo son lo que se hace *después* de haberlas mirado. Inventario
     // arriba de Gestión de stock (usuario, 2026-09-24): es la que da nombre al
     // grupo y la que más se abre.
-    { key: 'inventario',   label: 'Inventario',    icono: 'Boxes',         modules: ['inventario', 'gestion_stock', 'minmax', 'ventas_perdidas', 'conteo_inventario'] },
+    { key: 'inventario',   label: 'Inventario',    icono: 'Boxes',         modules: ['inventario', 'gestion_stock', 'minmax', 'ventas_perdidas', 'conteo_inventario', 'inventario_inicial'] },
     // Bitácoras va en grupo PROPIO (pedido del usuario, 2026-08-17) y no dentro
     // de Inventario. No es una pregunta sobre la existencia: es el expediente
     // que la Superintendencia de Regulación Sanitaria pide ver en una

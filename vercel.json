@@ -38,11 +38,23 @@
       "destination": "/assets/index.css"
     },
     {
+      "source": "/inventario-inicial/telefono/:secreto",
+      "destination": "/inventario-inicial.html"
+    },
+    {
+      "source": "/inventario-inicial",
+      "destination": "/inventario-inicial.html"
+    },
+    {
+      "source": "/inventario-inicial/assets/:path*",
+      "destination": "/api/asset-perdido"
+    },
+    {
       "source": "/assets/:path*",
       "destination": "/api/asset-perdido"
     },
     {
-      "source": "/((?!assets/).*)",
+      "source": "/((?!assets/|inventario-inicial/assets/).*)",
       "destination": "/index.html"
     }
   ],
@@ -135,6 +147,49 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co https://*.tile.openstreetmap.org https://maps.googleapis.com https://maps.gstatic.com; font-src 'self' data:; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'self' blob: https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/inventario-inicial/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/inventario-inicial/telefono/(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }, {
+      "source": "/inventario-inicial",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/foto/(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
         }
       ]
     },

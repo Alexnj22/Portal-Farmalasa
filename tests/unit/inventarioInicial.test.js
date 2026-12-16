@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto } from '@nucleo/utils/inventarioInicial';
+
+describe('venceDeCaja', () => {
+    it('lee las formas de la caja y da el último día del mes', () => {
+        expect(venceDeCaja('08/27')).toBe('2027-08-31');
+        expect(venceDeCaja('8/2027')).toBe('2027-08-31');
+        expect(venceDeCaja('0227')).toBe('2027-02-28');
+        expect(venceDeCaja('02-28')).toBe('2028-02-29');
+        expect(venceDeCaja('12.30')).toBe('2030-12-31');
+    });
+    it('lo que no se entiende es null', () => {
+        expect(venceDeCaja('')).toBeNull();
+        expect(venceDeCaja('13/27')).toBeNull();
+        expect(venceDeCaja('08/99')).toBeNull();
+        expect(venceDeCaja('agosto')).toBeNull();
+    });
+    it('vuelve a la forma de la caja', () => {
+        expect(venceEnCaja('2027-08-31')).toBe('08/27');
+    });
+});
+
+describe('faltantes', () => {
+    const reg = { regulado: true, perecedero: true };
+    it('marca lo que frena el cierre', () => {
+        expect(faltanteDeLinea({ product_id: null })).toBe('sin_producto');
+        expect(faltanteDeLinea({ product_id: 1, products: reg, lote: '', vence: '2027-01-31' })).toBe('sin_lote');
+        expect(faltanteDeLinea({ product_id: 1, products: reg, lote: 'A1', vence: null })).toBe('sin_vence');
+        expect(faltanteDeLinea({ product_id: 1, products: { regulado: false, perecedero: false } })).toBeNull();
+    });
+    it('cuenta productos, unidades y pendientes', () => {
+        const r = resumenDeInventarioInicial([
+            { product_id: 1, cantidad: 2, factor: 10, products: {} },
+            { product_id: 1, cantidad: 3, factor: 1, products: {} },
+            { product_id: null, cantidad: 1, factor: 1 },
+        ]);
+        expect(r).toMatchObject({ lineas: 3, productos: 1, unidades: 24, pendientes: 1 });
+    });
+});
+
+describe('lo que ya se conoce del producto', () => {
+    const lotes = [
+        { lote: 'ab-12', vence: '2027-08-31', vineta: null }, { lote: 'AB12', vence: '2027-08-01', vineta: 12.5, vineta_unidades: 30 },
+        { lote: 'VIEJO', vence: '2022-02-28' }, { lote: 'GENERICO', vence: null }, { lote: 'INICIAL' },
+    ];
+    it('avisa el vencido, el de este mes y el que vence pronto', () => {
+        expect(avisoDeVence('2022-02-28', '2026-12-15')).toEqual({ vencido: true, texto: 'Está vencido: venció en febrero de 2022.' });
+        expect(avisoDeVence('2026-12-31', '2026-12-15').vencido).toBe(false);
+        expect(avisoDeVence('2027-02-28', '2026-12-15').texto).toMatch(/pronto/);
+        expect(avisoDeVence('2028-02-28', '2026-12-15')).toBeNull();
+        expect(venceDeCaja('2027-08')).toBe('2027-08-31');
+    });
+    it('un lote por número y mes, con su viñeta, y los vencidos al final', () => {
+        const l = lotesParaElegir(lotes, { hoy: '2026-12-15' });
+        expect(l.map((x) => x.lote)).toEqual(['AB12', 'VIEJO']);
+        expect(lotesParaElegir(lotes, { texto: 'vi', hoy: '2026-12-15' })).toHaveLength(1);
+        expect(loteEscrito(lotes, 'ab12').vineta).toBe(12.5);
+        expect(loteEscrito(lotes, 'ab')).toBeNull();
+    });
+    it('viñetas de esa presentación y nuestro costo', () => {
+        const c = { lotes, precios: [{ id_presentacion: 2, factor: 30, vineta: 13, costo: 9 }] };
+        expect(vinetasConocidas(c, { value: '2', factor: 30 })).toEqual([13, 12.5]);
+        expect(vinetasConocidas(c, { value: '1', factor: 1 })).toEqual([]);
+        expect(nuestroCosto(c, { value: '1', factor: 1 })).toBeCloseTo(0.3);
+        expect(nuestroCosto({ lotes: [], precios: [] }, { value: '1', factor: 1 })).toBeNull();
+    });
+});
+
+describe('corregir lo contado', () => {
+    it('al completar un dato no se pierde nada de lo demás', () => {
+        const l = { id: 1, codigo: '750', product_id: 7, descripcion: null, presentacion: 'CAJA', factor: 10, lote: null, vence: '2027-08-31', cantidad: 3, vineta: 18.71, srs_resultado: 'activo', srs_registro: 'F1', srs_nombre: 'N', srs_consultado_at: 'T' };
+        expect({ ...lineaParaAnotar(l), lote: 'A1' }).toEqual({
+            codigo: '750', productId: 7, descripcion: null, presentacion: 'CAJA', factor: 10, lote: 'A1', vence: '2027-08-31', cantidad: 3, vineta: 18.71,
+            srs: { resultado: 'activo', registro: 'F1', nombre: 'N', consultado_at: 'T' },
+        });
+    });
+});
+
+describe('los filtros de Revisar', () => {
+    const P = (lab, creado, o = {}) => ({ regulado: false, perecedero: false, created_at: creado, laboratorios: { nombre: lab }, ...o });
+    const lineas = [
+        { id: 1, product_id: 1, contado_por: 'a', vence: '2020-01-31', products: P('MK', '2026-01-01') },
+        { id: 2, product_id: 2, contado_por: 'b', products: P('MK', '2026-12-16T10:00:00Z', { regulado: true }) },
+        { id: 3, product_id: null, contado_por: 'a', srs_resultado: 'no_aparece' },
+    ];
+    const ver = (f) => revisarContado(lineas, f, { hoy: '2026-12-16', nuevos: new Set([2]) });
+    it('cada filtro con su cuenta, y se combinan', () => {
+        expect(ver({}).cuentas).toEqual({ sin_producto: 1, sin_lote: 1, sin_vence: 0, vencido: 1, nuevo: 1, no_srs: 1 });
+        expect(ver({ laboratorio: 'MK' }).filas.map((l) => l.id)).toEqual([1, 2]);
+        expect(ver({ laboratorio: 'MK', marcas: ['vencido'] }).filas.map((l) => l.id)).toEqual([1]);
+        expect(ver({ marcas: ['sin_producto', 'sin_lote'] }).filas.map((l) => l.id)).toEqual([2, 3]);
+        expect(ver({ quien: 'a' }).cuentas).toMatchObject({ sin_lote: 0, vencido: 1 });
+        expect(ver({ quien: 'a' }).personas).toEqual([['a', 2], ['b', 1]]);
+    });
+    it('los nuevos salen uno por producto, con el total de sus lotes', () => {
+        const l = (id, cantidad, factor, x = {}) => ({ id, product_id: 2, cantidad, factor, products: P('MK'), ...x });
+        expect(porProducto([l(1, 2, 10), l(2, 3, 1, { srs_resultado: 'activo', srs_registro: 'F1' }), { id: 3, product_id: null, cantidad: 9 }]))
+            .toMatchObject([{ id: 2, laboratorio: 'MK', unidades: 23, srs: { registro: 'F1' } }]);
+    });
+    it('lo último de todos no repite lo mío', () => {
+        expect(ultimasSinRepetir([{ id: 3 }], [{ id: 3 }, { id: 2 }, { id: 1 }], 1).map((l) => l.id)).toEqual([2]);
+    });
+});
+
+describe('presentacionesParaContar', () => {
+    const fila = (id, tipo, factor) => ({ id_presentacion: id, factor, presentaciones: { tipo } });
+    it('la misma presentación repetida es una, y conserva las viñetas de todas', () => {
+        const r = presentacionesParaContar([fila(1, 'UNIDAD', 1), fila(102, 'UNIDAD ', 1), fila(230, 'UNIDAD', 1), fila(5, 'CAJA', 30)]);
+        expect(r.map((p) => [p.label, p.factor])).toEqual([['UNIDAD', 1], ['CAJA', 30]]);
+        const c = { lotes: [], precios: [{ id_presentacion: 1, vineta: 1.32 }, { id_presentacion: 102, vineta: 2.45 }, { id_presentacion: 230, vineta: 1.32 }] };
+        expect(vinetasConocidas(c, r[0])).toEqual([1.32, 2.45]);
+    });
+    it('el mismo nombre con otra cantidad sigue aparte, y una sin cantidad no sale', () => {
+        expect(presentacionesParaContar([fila(1, 'CAJA', 30), fila(2, 'CAJA', 10), fila(3, 'CAJA', 0)]).map((p) => p.factor)).toEqual([10, 30]);
+    });
+});

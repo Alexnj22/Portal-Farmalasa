@@ -23,7 +23,9 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1653.58 — El inventario inicial puede guardar el registro de la SRS
 
-_(pendiente de redactar)_
+Cada línea del inventario inicial puede guardar lo que dijo la SRS: número de registro, si está activo o inactivo, quién lo consultó y cuándo. «No aparece en la SRS» queda distinto de «no se ha consultado». Es opcional y se puede agregar, cambiar o quitar después. Sólo la base: el botón para buscar llega con la pantalla.
+
+Novedades: no — todavía no se ve en ninguna pantalla.
 
 ## v2.1653.57 — Viñeta y costo nuestro en el inventario inicial
 

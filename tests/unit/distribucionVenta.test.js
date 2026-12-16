@@ -122,6 +122,20 @@ describe('ventas sin señal (núcleo)', () => {
         expect(cola.ventasSinSenal()[0].error).toBeNull();
     });
 
+    it.each([
+        'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host "x.supabase.co"',
+        'Error: fetch failed: The Internet connection appears to be offline.',
+        'TypeError: Failed to fetch',
+        'Failed to send a request to the Edge Function',
+    ])('reconoce «sin señal»: %s', (message) => {
+        expect(cola.esErrorDeRed({ message, code: '' })).toBe(true);
+    });
+
+    it('un rechazo de la venta no es falta de señal', () => {
+        expect(cola.esErrorDeRed(new Error('DIST_SIN_EXISTENCIA: quedan 3'))).toBe(false);
+        expect(cola.esErrorDeRed({ message: 'new row violates row-level security policy', code: '42501' })).toBe(false);
+    });
+
     it('uuidV4 sin crypto.randomUUID sigue dando la forma de un v4', () => {
         const original = globalThis.crypto;
         Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true });

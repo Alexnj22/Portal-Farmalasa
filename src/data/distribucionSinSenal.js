@@ -54,11 +54,14 @@ export function uuidV4() {
 /**
  * ¿Este error es «no hay señal» (no llegó al servidor) y no uno de la venta?
  * Sólo mira el error; si la plataforma además sabe que está sin red, lo suma
- * quien llama. «Network request failed» es como lo dice el teléfono.
+ * quien llama. La app lo dice «fetch failed: …» con el motivo del teléfono
+ * detrás (en Android, «java.net.UnknownHostException…»), y una función del
+ * servidor que no se alcanzó, «Failed to send a request to the Edge Function»:
+ * `invocar` sólo conserva ese texto.
  */
 export function esErrorDeRed(e) {
     const m = `${e?.name ?? ''} ${e?.message ?? ''}`;
-    return /Failed to fetch|NetworkError|Load failed|network|FunctionsFetchError|TypeError: fetch/i.test(m);
+    return /Failed to fetch|NetworkError|Load failed|network|FunctionsFetchError|fetch failed|Failed to send a request/i.test(m);
 }
 
 /**

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1653.59 — La venta sin señal de la distribuidora reconoce cuando la app no tiene internet
+
+Sin internet, la app contesta un texto que la cola de ventas sin señal no reconocía, y la venta salía con error en lugar de guardarse para mandarla después. Tampoco reconocía el corte de señal justo al facturar. En la app facturar sigue apagado, así que no afectó a ninguna venta.
+
+Novedades: no — corrección interna, no cambia lo que se ve.
+
 ## v2.1653.58 — El inventario inicial puede guardar el registro de la SRS
 
 Cada línea del inventario inicial puede guardar lo que dijo la SRS: número de registro, si está activo o inactivo, quién lo consultó y cuándo. «No aparece en la SRS» queda distinto de «no se ha consultado». Es opcional y se puede agregar, cambiar o quitar después. Sólo la base: el botón para buscar llega con la pantalla.

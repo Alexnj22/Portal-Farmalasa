@@ -197,8 +197,19 @@ export function faltaParaEnviar({ lineas, cotizacion, cotizando, documento, pago
     return null;
 }
 
+/**
+ * Cobrada desde el portal y todavía sin su factura (2026-12-17): sigue «viva»
+ * hasta que el cierre la liga a la factura (`preventas_cerrar_facturadas`),
+ * pero ya no está esperando en caja. `cobrada_at` lo da `preventas_de_sala`.
+ */
+export const cobradaSinFactura = (p) => p?.estado === 'viva' && Boolean(p?.cobrada_at);
+
+/** ¿Sigue esperando en caja? Viva y sin cobrar. */
+export const esperaEnCaja = (p) => p?.estado === 'viva' && !p?.cobrada_at;
+
 /** El estado de una preventa en la lista, como se lee en la sucursal. */
 export function estadoDePreventa(p) {
+    if (cobradaSinFactura(p)) return { texto: 'Cobrada', tono: 'success' };
     switch (p?.estado) {
         case 'viva': return { texto: 'En caja', tono: 'info' };
         case 'facturada': return { texto: 'Facturada', tono: 'success' };
@@ -230,8 +241,8 @@ export function diferenciasDelCobro(cd) {
 }
 
 /** ¿Se puede corregir o anular? Sólo mientras está en caja sin facturar (o si no llegó). */
-export const sePuedeCorregir = (p) => p?.estado === 'viva';
-export const sePuedeAnular = (p) => ['viva', 'fallida', 'sin_enlace'].includes(p?.estado);
+export const sePuedeCorregir = (p) => esperaEnCaja(p);
+export const sePuedeAnular = (p) => !cobradaSinFactura(p) && ['viva', 'fallida', 'sin_enlace'].includes(p?.estado);
 
 /** De una preventa guardada a las líneas del editor, para corregirla o repetirla. */
 export function lineasDeVenta(venta) {

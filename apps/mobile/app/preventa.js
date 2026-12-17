@@ -457,7 +457,8 @@ export default function Preventa() {
       { text: venta.corrigiendo ? 'Dejar de corregir' : 'Vaciar', style: 'destructive', onPress: () => setVenta(VACIA) },
     ]);
 
-  const enCaja = (lista ?? []).filter((p) => p.estado === 'viva').length;
+  // La cobrada sigue «viva» hasta el cierre, pero ya no está en caja.
+  const enCaja = (lista ?? []).filter((p) => p.estado === 'viva' && !p.cobrada_at).length;
   const pestanas = PESTANAS.map((t) => (t.id === 'hoy' && enCaja ? { ...t, label: `Preventas (${enCaja})` } : t));
   const opcionesSala = salas.map((b) => ({ value: String(b.id), label: b.name }));
 

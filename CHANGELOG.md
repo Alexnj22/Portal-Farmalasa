@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.2 — Preventa: la cobrada ya no sale en caja
+
+Una preventa cobrada desde el portal sigue «viva» hasta que el cierre la liga a su factura, y mientras tanto salía como «En caja», en el portal y en la app. Solo el kiosco de caja la quitaba. `preventas_de_sala` ya devuelve `cobrada_at` (migración 20261217175844). Ahora:
+
+- `preventaDirecta.js`: `cobradaSinFactura` y `esperaEnCaja`; la fila dice «Cobrada», y una cobrada ya no se corrige ni se anula.
+- Fuera de «En caja»: la cola de la sucursal (`datosDeLaCola.js`), la cuenta de la pestaña en Preventa (portal y app) y lo pendiente de la tarjeta del Inicio. La tarjeta la suma a las cobradas.
+
+Es el mismo arreglo que el 448bb3268 de la 3.0, más las cobradas de la tarjeta del Inicio, que Revisión encontró ahí.
+
+Gemelo: overview — la app no tiene la tarjeta de Preventa en su Inicio; la pantalla de Preventa de la app sí va en este cambio.
+
 ## v2.1656.1 — Reponer un abono corregido sin confundirlo con otra cuota
 
 Lo encontró la revisión independiente de la versión anterior. Los créditos se

@@ -47525,6 +47525,10 @@ export type Database = {
         Args: { p_ffin?: string; p_fini?: string; p_search: string }
         Returns: boolean
       }
+      ventas_del_monto: {
+        Args: { p_branch: number; p_dia: string; p_monto: number }
+        Returns: Json
+      }
       ventas_elegibles_puntos: {
         Args: {
           p_desde: string

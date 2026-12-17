@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.9 — Las pistas de una diferencia de corte sólo muestran ventas válidas
+
+Función nueva en la base, `ventas_del_monto`: las ventas válidas de un día y sucursal con un total exacto, decididas por `venta_valida` antes del tope. La usará la pantalla de la 3.0. Aquí sólo cambian los tipos.
+
+Novedades: no — no cambia nada que vea el personal en este portal.
+
 ## v2.1656.8 — Candados contra cobros dobles
 
 Revisión encontró cuatro caminos para cobrar dos veces. Cada uno tiene ahora su candado:

@@ -84,6 +84,9 @@ async function loQueElPortalYaAnoto(
   };
 }
 
+const SIN_DOCUMENTO = "Hay un abono en la caja que podría ser el corregido, pero sin documento no se "
+  + "puede saber si es éste u otro cobro. Ciérralo a mano en Cuentas por cobrar.";
+
 const DUDOSO = "Hay más de un abono en la caja que podría ser el corregido. "
   + "No se abonó otra vez: hay que revisarlo a mano.";
 
@@ -99,6 +102,16 @@ export async function reponerEnLaCaja(
     const antes = abonoRepuesto(p.ids_tras_borrar, await abonosDelCredito(cookie, erpId, p.credito_erp),
       buscado, anotado.ajenos);
     if (antes && "dudoso" in antes) return { ok: false, error: DUDOSO };
+    /* Pasada la media hora (o con el aviso enviado) el abono que aparezca lo
+     * pudo poner una persona... o pudo ser una cuota cobrada directo en la
+     * caja mientras tanto. Sin documento (lo normal en efectivo) no hay cómo
+     * distinguirlos, y tomar la cuota por la reposición inventa un faltante en
+     * el corte y deja la reposición sin hacer (revisión del 2026-12-17). Ahí
+     * no se casa solo: lo cierra una persona, con nota (`cerrar_reposicion`).
+     * Con documento, sí. */
+    if (soloMirar && antes && "abono" in antes && !String(p.documento ?? "").trim()) {
+      return { ok: false, error: SIN_DOCUMENTO };
+    }
     if (antes?.abono.erp_id) return { ok: true, erpAbonoId: String(antes.abono.erp_id), yaEstaba: true };
     /* Ya se avisó (o ya pasó la hora de avisar) que hay que abonarlo a mano:
      * desde ahí el portal NO abona, sólo mira si alguien ya lo hizo para

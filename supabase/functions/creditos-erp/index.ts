@@ -1247,10 +1247,17 @@ Deno.serve(async (req) => {
                  + "Si de verdad es éste, ciérralo sin abono y explica qué pasó.",
           }, 409);
         }
-        if (candidatos.length > 1 && nota.length < 10) {
+        /* La nota se pide SIEMPRE (2026-12-17). Todo abono posterior al
+         * borrado queda fuera de `ids_tras_borrar`, así que la hora no separa
+         * la reposición hecha a mano de una cuota cobrada directo en la caja
+         * después: las dos son posteriores. Lo que las separa lo sabe quien
+         * cierra, y lo deja escrito. */
+        if (nota.length < 10) {
           return responder({
             ok: false,
-            error: `Hay ${candidatos.length} abonos que podrían ser la reposición. Explica en la nota por qué es el n.º ${abono}.`,
+            error: candidatos.length > 1
+              ? `Hay ${candidatos.length} abonos que podrían ser la reposición. Explica en la nota por qué es el n.º ${abono}.`
+              : `Explica en la nota cómo sabes que el n.º ${abono} es la reposición y no otro cobro.`,
             candidatos,
           }, 409);
         }

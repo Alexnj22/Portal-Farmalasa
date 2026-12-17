@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.4 — Cerrar una reposición a mano siempre lleva nota
+
+`cerrar_reposicion` pide la nota siempre, también cuando hay un solo abono
+posible (revisión del 2026-12-17). Todo abono posterior a la corrección queda
+fuera de la lista de antes de borrar. Por eso ni la hora separa una reposición
+hecha a mano de una cuota cobrada directo en la caja después: la diferencia la
+sabe quien cierra, y la deja escrita.
+
+Novedades: no — todavía no hay botón; el texto lo pone Diseño.
+Gemelo: cuentas_por_cobrar — solo comentario de la capa de datos.
+
 ## v2.1656.3 — Cerrar a mano una reposición de abono y frenar la preventa cobrada
 
 - **Una reposición de abono atascada se cierra a mano.** Quien aprueba correcciones

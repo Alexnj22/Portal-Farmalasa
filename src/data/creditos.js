@@ -406,7 +406,7 @@ export async function fetchAbonosPorReponer({ sala, credito }) {
  * Sólo quien aprueba correcciones de Cuentas por cobrar.
  * - Con `abono` (el número del abono en la caja, de `fetchHistorialDelOrigen`):
  *   se comprueba en la caja, se anota con su forma real y queda repuesta.
- * - Sin `abono`: `nota` obligatoria (10+ letras) diciendo cómo se resolvió; no
+ * - `nota` obligatoria siempre (10+ letras). Sin `abono`, dice cómo se resolvió y no
  *   se anota ningún cobro.
  * Responde `{ ok, repuesto, anotado }` o `{ ok: false, error }`.
  */

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.10 — Pistas de una diferencia de corte en la base
+
+Función nueva `pistas_de_la_diferencia(p_corte)`: los hechos registrados del turno que mueven el efectivo en la misma cantidad que la diferencia del corte (opción A del usuario). Medida en un mes: 4 cortes con pista, ninguna falsa. La pantalla de la 3.0 la usará; aquí sólo cambian los tipos.
+
+Novedades: no — no cambia nada que vea el personal en este portal.
+
 ## v2.1656.9 — Las pistas de una diferencia de corte sólo muestran ventas válidas
 
 Función nueva en la base, `ventas_del_monto`: las ventas válidas de un día y sucursal con un total exacto, decididas por `venta_valida` antes del tope. La usará la pantalla de la 3.0. Aquí sólo cambian los tipos.

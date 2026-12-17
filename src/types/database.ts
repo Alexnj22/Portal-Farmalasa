@@ -44805,6 +44805,7 @@ export type Database = {
         Args: { p_desde: string; p_employee_ids?: string[]; p_hasta: string }
         Returns: Json
       }
+      pistas_de_la_diferencia: { Args: { p_corte: number }; Returns: Json }
       planificar_traslado_pedido: {
         Args: { p_pedido_id: string; p_run_id: string; p_sucursal_id: number }
         Returns: Json

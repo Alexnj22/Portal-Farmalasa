@@ -38,7 +38,30 @@
   },
   "permissions": {
     "allow": [
-      "Bash(gh secret set *)"
+      "Bash(gh secret set *)",
+      "mcp__plugin_supabase_supabase__query_logs",
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "mcp__claude-in-chrome__find",
+      "mcp__plugin_supabase_supabase__list_edge_functions",
+      "Bash(supabase functions list *)",
+      "mcp__claude-in-chrome__read_console_messages",
+      "mcp__claude_ai_Claude_Docs__read",
+      "Bash(npm run gate:migrations *)",
+      "Bash(npm run -s gate:migrations *)",
+      "Bash(npm run gate:design *)",
+      "Bash(npm run -s gate:design *)",
+      "Bash(npm run gate:novedades *)",
+      "Bash(npm run -s gate:novedades *)",
+      "Bash(npm run gate:auditoria *)",
+      "Bash(npm run -s gate:auditoria *)",
+      "Bash(npm run gate:tdz *)",
+      "Bash(npm run -s gate:tdz *)",
+      "Bash(npm run gate:edge *)",
+      "Bash(npm run -s gate:edge *)",
+      "Bash(npm run gate:mostrador *)",
+      "Bash(npm run -s gate:mostrador *)",
+      "Bash(npm run gate:alcance *)",
+      "Bash(npm run -s gate:alcance *)"
     ]
   }
 }

@@ -11340,6 +11340,9 @@ export type Database = {
         Row: {
           avisado_at: string | null
           branch_id: number
+          cerrado_at: string | null
+          cerrado_por: string | null
+          cierre_nota: string | null
           created_at: string
           credito_erp: string
           datos: NonNullable<Json>
@@ -11359,6 +11362,9 @@ export type Database = {
         Insert: {
           avisado_at?: string | null
           branch_id: number
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          cierre_nota?: string | null
           created_at?: string
           credito_erp: string
           datos?: NonNullable<Json>
@@ -11377,6 +11383,9 @@ export type Database = {
         Update: {
           avisado_at?: string | null
           branch_id?: number
+          cerrado_at?: string | null
+          cerrado_por?: string | null
+          cierre_nota?: string | null
           created_at?: string
           credito_erp?: string
           datos?: NonNullable<Json>
@@ -11398,6 +11407,20 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creditos_abonos_por_reponer_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creditos_abonos_por_reponer_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]

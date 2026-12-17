@@ -393,10 +393,25 @@ export async function fetchVentasParaVoucher({ sala, monto, total = null, docume
  */
 export async function fetchAbonosPorReponer({ sala, credito }) {
     const { data, error } = await supabase.from('creditos_abonos_por_reponer')
-        .select('id, monto, forma, intentos, created_at, ultimo_error, avisado_at')
+        .select('id, monto, forma, documento, intentos, created_at, ultimo_error, avisado_at')
         .eq('branch_id', Number(sala)).eq('credito_erp', String(credito))
-        .is('repuesto_at', null).order('created_at', { ascending: true });
+        // Vigente: el mismo criterio que el freno del servidor
+        // (`reposicionPendiente` en supabase/functions/_shared/reponerAbono.ts).
+        .is('repuesto_at', null).is('cerrado_at', null).order('created_at', { ascending: true });
     return { data: data ?? [], error };
+}
+
+/**
+ * Cerrar a mano una reposición que el portal no pudo cerrar solo (2026-12-17).
+ * Sólo quien aprueba correcciones de Cuentas por cobrar.
+ * - Con `abono` (el número del abono en la caja, de `fetchHistorialDelOrigen`):
+ *   se comprueba en la caja, se anota con su forma real y queda repuesta.
+ * - Sin `abono`: `nota` obligatoria (10+ letras) diciendo cómo se resolvió; no
+ *   se anota ningún cobro.
+ * Responde `{ ok, repuesto, anotado }` o `{ ok: false, error }`.
+ */
+export async function cerrarReposicion({ id, abono = null, nota = '' }) {
+    return pedir({ accion: 'cerrar_reposicion', id, abono, nota });
 }
 
 export async function fetchHistorialDelOrigen({ sala, credito }) {

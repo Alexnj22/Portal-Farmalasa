@@ -36,7 +36,8 @@ export const MINUTOS_PARA_AVISAR = 30;
 
 /**
  * ¿Tiene este crédito un abono corregido esperando reponerse? Mientras lo
- * tenga, el portal no le acepta otro abono ni otra corrección (2026-12-17): un
+ * tenga (`repuesto_at` y `cerrado_at` vacíos: el mismo criterio que la
+ * pantalla, `fetchAbonosPorReponer`), el portal no le acepta otro abono ni otra corrección (2026-12-17): un
  * abono nuevo del mismo monto se confundiría con la reposición. Si no se puede
  * leer, se responde que sí: frenar un cobro un momento se arregla, abonar de
  * menos al crédito no.
@@ -46,7 +47,10 @@ export async function reposicionPendiente(
 ): Promise<boolean> {
   const { data, error } = await supabase.from("creditos_abonos_por_reponer")
     .select("id").eq("branch_id", sala).eq("credito_erp", String(credito))
-    .is("repuesto_at", null).lt("intentos", INTENTOS_MAXIMOS).limit(1);
+    // Vigente = ni repuesto ni cerrado a mano. Sin tope de intentos: pasado el
+    // tope el cron deja de mirar, pero el freno sigue hasta que una persona lo
+    // cierre (`cerrar_reposicion`). Antes se soltaba solo, en silencio.
+    .is("repuesto_at", null).is("cerrado_at", null).limit(1);
   if (error) {
     console.error(`[reponerAbono] leyendo pendientes credito=${credito}: ${error.message}`);
     return true;
@@ -169,7 +173,7 @@ export async function reponerPendientes(
   let repuestos = 0, fallidos = 0, avisados = 0;
   const { data: filas, error } = await supabase.from("creditos_abonos_por_reponer")
     .select("id, created_at, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, avisado_at")
-    .is("repuesto_at", null).lt("intentos", INTENTOS_MAXIMOS)
+    .is("repuesto_at", null).is("cerrado_at", null).lt("intentos", INTENTOS_MAXIMOS)
     /* Lo que se intentó hace menos de 5 minutos se deja quieto: puede ser el
      * primer intento, que `creditos-erp` todavía está haciendo. Dos intentos
      * a la vez abonarían dos veces. */

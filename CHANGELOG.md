@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.3 — Cerrar a mano una reposición de abono y frenar la preventa cobrada
+
+- **Una reposición de abono atascada se cierra a mano.** Quien aprueba correcciones
+  de Cuentas por cobrar indica el número del abono en la caja, o «se resolvió de
+  otra forma» con una nota. Con el número, se comprueba en la caja y se anota con
+  su forma real. Queda en la auditoría (`creditos-erp`, acción
+  `cerrar_reposicion`; `cerrarReposicion` en `src/data/creditos.js`). Diseño pone
+  el botón.
+- **El freno ya no se suelta solo:** dura hasta que se repone o alguien lo cierra.
+  La pantalla (`fetchAbonosPorReponer`) usa el mismo criterio. También frena el
+  abono suelto de Cuentas por cobrar.
+- **Una preventa cobrada desde el kiosco ya no se anula ni se corrige** mientras
+  espera su factura (`preventa_anular`, `preventa_directa_preparar`).
+- **Se retira el permiso «Preventa solo mostrador»** (decisión del usuario: los
+  dependientes usan el portal completo). Se regeneró
+  `scripts/db/permisos-de-cargos.json`.
+
+Migraciones `20261217213444`, `20261217213513` y `20261217213634`;
+creditos-erp, sync-creditos y preventa-caja desplegadas.
+
+Novedades: no — son frenos del servidor y una función para una pantalla que todavía no tiene botón; la novedad, si va, sale con el botón.
+Gemelo: cuentas_por_cobrar — solo capa de datos; el botón lo hace Diseño en los dos lados.
+
 ## v2.1656.2 — Preventa: la cobrada ya no sale en caja
 
 Una preventa cobrada desde el portal sigue «viva» hasta que el cierre la liga a su factura, y mientras tanto salía como «En caja», en el portal y en la app. Solo el kiosco de caja la quitaba. `preventas_de_sala` ya devuelve `cobrada_at` (migración 20261217175844). Ahora:

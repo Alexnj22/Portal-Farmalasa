@@ -1153,6 +1153,91 @@ Deno.serve(async (req) => {
       return responder({ ok: true, abonos });
     }
 
+    // ── CERRAR UNA REPOSICIÓN A MANO (2026-12-17) ────────────────────────
+    //
+    // Una reposición que el portal no puede cerrar sola —dos candidatos
+    // (`dudoso`), o un abono hecho a mano con otra forma o documento— dejaba el
+    // crédito frenado sin salida. Quien aprueba la cierra de una de dos formas:
+    //   - `abono`: «es el abono n.º X de la caja». Se comprueba que esté en la
+    //     caja, que no sea de los que ya estaban ni un cobro ya anotado, y que
+    //     tenga el monto. Se anota con su forma y documento reales (es lo que
+    //     cuenta el corte) y queda repuesta.
+    //   - sin `abono`, con `nota`: «se resolvió de otra forma». No anota nada.
+    // Las dos quedan en `audit_logs`.
+    if (accion === "cerrar_reposicion") {
+      const id = Number(body.id);
+      const abono = String(body.abono ?? "").trim();
+      const nota = String(body.nota ?? "").trim().slice(0, 500);
+      if (!Number.isInteger(id) || id <= 0) return responder({ ok: false, error: "Falta cuál." }, 400);
+
+      const permisoCerrar = await permisoDeModulo(
+        supabase, quien.id, "requests_cuentas_por_cobrar", "can_approve");
+      if (permisoCerrar.roto) return responder({ ok: false, error: permisoCerrar.roto }, 503);
+      if (!permisoCerrar.puede) return responder({ ok: false, error: "No tienes permiso para cerrar esto." }, 403);
+
+      const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
+        .select("id, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, repuesto_at, cerrado_at")
+        .eq("id", id).maybeSingle();
+      if (eFila) throw new Error(`leyendo el pendiente: ${eFila.message}`);
+      if (!fila) return responder({ ok: false, error: "Ese pendiente no existe." }, 404);
+      if (fila.repuesto_at || fila.cerrado_at) return responder({ ok: false, error: "Ese pendiente ya está cerrado." }, 409);
+      const sala = Number(fila.branch_id);
+      if (!permisoCerrar.alcanceTodo && Number(permisoCerrar.emp?.branch_id) !== sala) {
+        return responder({ ok: false, error: "Ese pendiente es de otra sucursal." }, 403);
+      }
+      const entrada = mapa.find((e) => e.branchId === sala);
+      if (!entrada) return responder({ ok: false, error: "Esa sucursal no está configurada." }, 400);
+      const p = fila as PorReponer;
+      const ahora = new Date().toISOString();
+
+      let anotado: { erp_abono_id: string; forma: string; documento: string | null } | null = null;
+      if (abono) {
+        const enCaja = (await abonosDelCredito(cookie, entrada.erpId, p.credito_erp))
+          .find((a) => String(a.erp_id) === abono);
+        if (!enCaja) return responder({ ok: false, error: `El abono n.º ${abono} no está en ese crédito.` }, 409);
+        if ((p.ids_tras_borrar ?? []).map(String).includes(abono)) {
+          return responder({ ok: false, error: `El abono n.º ${abono} ya estaba antes de la corrección.` }, 409);
+        }
+        const { data: otro, error: eOtro } = await supabase.from("creditos_abonos_portal")
+          .select("id").eq("branch_id", sala).eq("credito_erp", p.credito_erp)
+          .eq("erp_abono_id", abono).is("anulado_at", null).limit(1);
+        if (eOtro) throw new Error(`leyendo los abonos anotados: ${eOtro.message}`);
+        if ((otro ?? []).length) {
+          return responder({ ok: false, error: `El abono n.º ${abono} ya está anotado como otro cobro.` }, 409);
+        }
+        if (Math.abs(Number(enCaja.monto) - Number(p.monto)) > 0.004) {
+          return responder({
+            ok: false,
+            error: `El abono n.º ${abono} es de $${Number(enCaja.monto).toFixed(2)} y faltaba reponer `
+                 + `$${Number(p.monto).toFixed(2)}. Ciérralo sin abono y explica qué pasó.`,
+          }, 409);
+        }
+        const real = { ...p, forma: String(enCaja.forma || p.forma), documento: enCaja.documento ?? null };
+        const eAnotar = await anotarAbonoRepuesto(supabase, real, abono);
+        if (eAnotar) return responder({ ok: false, error: `No se pudo anotar el cobro: ${eAnotar}` }, 500);
+        anotado = { erp_abono_id: abono, forma: real.forma, documento: real.documento };
+      } else if (nota.length < 10) {
+        return responder({ ok: false, error: "Sin abono, explica en la nota cómo se resolvió." }, 400);
+      }
+
+      const { error: eCerrar } = await supabase.from("creditos_abonos_por_reponer")
+        .update({
+          cerrado_at: ahora, cerrado_por: quien.id, cierre_nota: nota || null,
+          ...(anotado ? { repuesto_at: ahora, erp_abono_id: anotado.erp_abono_id, ultimo_error: null } : {}),
+        })
+        .eq("id", id).is("repuesto_at", null).is("cerrado_at", null);
+      if (eCerrar) throw new Error(`cerrando el pendiente: ${eCerrar.message}`);
+
+      const { error: eAudit } = await supabase.from("audit_logs").insert({
+        user_id: quien.id, action: "CREDITO_REPOSICION_CERRADA", target_id: String(id), branch_id: sala,
+        source: "ADMIN_PANEL",
+        details: { credito: p.credito_erp, monto: Number(p.monto), abono: anotado, nota: nota || null,
+                   intentos: Number(p.intentos ?? 0) },
+      });
+      if (eAudit) console.error("[creditos-erp] auditoría de cerrar_reposicion:", eAudit.message);
+      return responder({ ok: true, id, repuesto: Boolean(anotado), anotado });
+    }
+
     // ── PAGAR — un documento que cubre uno o VARIOS créditos ─────────────
     //
     // Pregunta del usuario (2-sep): «¿qué pasa si hace una sola transferencia
@@ -1892,6 +1977,10 @@ Deno.serve(async (req) => {
       // «Recibo» sólo para el anticipo ya cobrado: ver `aplicar_anticipo`.
       if (!FORMAS.includes(forma) && !(anticipoAplicado && forma === "Recibo")) {
         return fallar({ ok: false, error: "Esa forma de pago no se acepta." }, 400);
+      }
+      // Un abono corregido de este crédito espera entrar en la caja (2026-12-17).
+      if (await reposicionPendiente(supabase, sala, credito)) {
+        return fallar({ ok: false, error: MENSAJE_PENDIENTE }, 409);
       }
 
       /* El saldo se relee del ORIGEN, no se cree el que mandó el navegador.

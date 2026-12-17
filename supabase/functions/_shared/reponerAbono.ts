@@ -157,7 +157,16 @@ export async function anotarAbonoRepuesto(
   /* Ya estaba anotada por un intento anterior (el índice único de
    * `repone_id`): no es un error, y anotarla otra vez contaría el cobro dos
    * veces en el corte. */
-  if (error && error.code === "23505" && p.id != null) return null;
+  if (error && error.code === "23505" && p.id != null) {
+    /* Sólo es «ya estaba» si la fila que ya existe es la de ESTE abono. Si
+     * otro camino anotó un abono DISTINTO para esta reposición, son dos abonos
+     * en la caja para una sola: no se tapa, se dice. */
+    const { data: ya, error: eYa } = await supabase.from("creditos_abonos_portal")
+      .select("erp_abono_id").eq("repone_id", p.id).maybeSingle();
+    if (eYa) return `leyendo la reposición ya anotada: ${eYa.message}`;
+    if (String(ya?.erp_abono_id ?? "") === String(erpAbonoId)) return null;
+    return `Esta reposición ya está anotada con el abono n.º ${ya?.erp_abono_id ?? "?"}, no con el ${erpAbonoId}.`;
+  }
   return error ? error.message : null;
 }
 
@@ -203,7 +212,7 @@ export async function reponerPendientes(
           ultimo_intento_at: new Date().toISOString(),
           ultimo_error: eAnotar ? `Entró en la caja pero no se anotó: ${eAnotar}`.slice(0, 500) : null,
         })
-        .eq("id", p.id);
+        .eq("id", p.id).is("cerrado_at", null);
       if (eAnotar) { errores.push(`por reponer ${p.id} (anotar): ${eAnotar}`); fallidos++; }
       else repuestos++;
       if (eMarca) errores.push(`por reponer ${p.id} (marcar): ${eMarca.message}`);

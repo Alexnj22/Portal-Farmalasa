@@ -7,7 +7,8 @@ import {
 } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  anotarAbonoRepuesto, MENSAJE_PENDIENTE, reponerEnLaCaja, reposicionPendiente, type PorReponer,
+  anotarAbonoRepuesto, INTENTOS_MAXIMOS, MENSAJE_PENDIENTE, MINUTOS_PARA_AVISAR, reponerEnLaCaja,
+  reposicionPendiente, type PorReponer,
 } from "../_shared/reponerAbono.ts";
 import {
   abonoQueYaEntro, decidirAprobacion, notaDeAprobacion, revisarContraElSaldoVivo, verificarLectura,
@@ -1176,7 +1177,7 @@ Deno.serve(async (req) => {
       if (!permisoCerrar.puede) return responder({ ok: false, error: "No tienes permiso para cerrar esto." }, 403);
 
       const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
-        .select("id, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, repuesto_at, cerrado_at")
+        .select("id, created_at, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, avisado_at, repuesto_at, cerrado_at")
         .eq("id", id).maybeSingle();
       if (eFila) throw new Error(`leyendo el pendiente: ${eFila.message}`);
       if (!fila) return responder({ ok: false, error: "Ese pendiente no existe." }, 404);
@@ -1187,22 +1188,46 @@ Deno.serve(async (req) => {
       }
       const entrada = mapa.find((e) => e.branchId === sala);
       if (!entrada) return responder({ ok: false, error: "Esa sucursal no está configurada." }, 400);
-      const p = fila as PorReponer;
-      const ahora = new Date().toISOString();
+      const p = fila as PorReponer & { created_at: string };
 
+      /* Mientras el portal todavía puede estar abonando solo (los primeros
+       * 30 minutos, sin aviso), no se cierra a mano: cerrar y abonar a la vez
+       * dejaría dos abonos en la caja para una sola reposición (revisión del
+       * 2026-12-17). Pasado eso el cron sólo mira. */
+      const yaSoloMira = Boolean(fila.avisado_at) || Number(fila.intentos ?? 0) >= INTENTOS_MAXIMOS
+        || Date.parse(p.created_at) < Date.now() - MINUTOS_PARA_AVISAR * 60_000;
+      if (!yaSoloMira) {
+        return responder({ ok: false, error: "El portal todavía está intentando reponerlo. Espera a que avise (media hora)." }, 409);
+      }
+
+      /* El abono elegido, comprobado contra la caja. Además de estar en el
+       * crédito, no estar antes ni anotado y tener el monto, tiene que ser de
+       * la MISMA forma y de ese día o después: una cuota del mismo monto
+       * cobrada directo en la caja ya está en el comprobante del corte, y
+       * anotarla como reposición inventaría un faltante y dejaría la reposición
+       * real sin hacer. Los candidatos que había quedan en la auditoría. */
       let anotado: { erp_abono_id: string; forma: string; documento: string | null } | null = null;
+      let candidatos: { erp_id: string | null; fecha: string | null; hora: string | null; forma: string; documento: string | null }[] = [];
+      let real: PorReponer | null = null;
       if (abono) {
-        const enCaja = (await abonosDelCredito(cookie, entrada.erpId, p.credito_erp))
-          .find((a) => String(a.erp_id) === abono);
+        const enCajaTodos = await abonosDelCredito(cookie, entrada.erpId, p.credito_erp);
+        const { data: anot, error: eAnot } = await supabase.from("creditos_abonos_portal")
+          .select("erp_abono_id").eq("branch_id", sala).eq("credito_erp", p.credito_erp)
+          .not("erp_abono_id", "is", null).is("anulado_at", null);
+        if (eAnot) throw new Error(`leyendo los abonos anotados: ${eAnot.message}`);
+        const anotados = new Set((anot ?? []).map((a: { erp_abono_id: string }) => String(a.erp_abono_id)));
+        const previos = new Set((p.ids_tras_borrar ?? []).map(String));
+        const desde = diaSV(Date.parse(p.created_at));
+        candidatos = enCajaTodos.filter((a) => a.erp_id && !previos.has(String(a.erp_id))
+          && !anotados.has(String(a.erp_id)) && Math.abs(Number(a.monto) - Number(p.monto)) <= 0.004
+          && (!a.fecha || a.fecha >= desde))
+          .map((a) => ({ erp_id: a.erp_id, fecha: a.fecha, hora: a.hora, forma: a.forma, documento: a.documento ?? null }));
+        const enCaja = enCajaTodos.find((a) => String(a.erp_id) === abono);
         if (!enCaja) return responder({ ok: false, error: `El abono n.º ${abono} no está en ese crédito.` }, 409);
-        if ((p.ids_tras_borrar ?? []).map(String).includes(abono)) {
+        if (previos.has(abono)) {
           return responder({ ok: false, error: `El abono n.º ${abono} ya estaba antes de la corrección.` }, 409);
         }
-        const { data: otro, error: eOtro } = await supabase.from("creditos_abonos_portal")
-          .select("id").eq("branch_id", sala).eq("credito_erp", p.credito_erp)
-          .eq("erp_abono_id", abono).is("anulado_at", null).limit(1);
-        if (eOtro) throw new Error(`leyendo los abonos anotados: ${eOtro.message}`);
-        if ((otro ?? []).length) {
+        if (anotados.has(abono)) {
           return responder({ ok: false, error: `El abono n.º ${abono} ya está anotado como otro cobro.` }, 409);
         }
         if (Math.abs(Number(enCaja.monto) - Number(p.monto)) > 0.004) {
@@ -1212,27 +1237,59 @@ Deno.serve(async (req) => {
                  + `$${Number(p.monto).toFixed(2)}. Ciérralo sin abono y explica qué pasó.`,
           }, 409);
         }
-        const real = { ...p, forma: String(enCaja.forma || p.forma), documento: enCaja.documento ?? null };
-        const eAnotar = await anotarAbonoRepuesto(supabase, real, abono);
-        if (eAnotar) return responder({ ok: false, error: `No se pudo anotar el cobro: ${eAnotar}` }, 500);
-        anotado = { erp_abono_id: abono, forma: real.forma, documento: real.documento };
+        if (enCaja.fecha && enCaja.fecha < desde) {
+          return responder({ ok: false, error: `El abono n.º ${abono} es del ${enCaja.fecha}, de antes de la corrección.` }, 409);
+        }
+        if (String(enCaja.forma ?? "").toUpperCase() !== String(p.forma ?? "").toUpperCase()) {
+          return responder({
+            ok: false,
+            error: `El abono n.º ${abono} es de ${enCaja.forma || "otra forma"} y la corrección era de ${p.forma}. `
+                 + "Si de verdad es éste, ciérralo sin abono y explica qué pasó.",
+          }, 409);
+        }
+        if (candidatos.length > 1 && nota.length < 10) {
+          return responder({
+            ok: false,
+            error: `Hay ${candidatos.length} abonos que podrían ser la reposición. Explica en la nota por qué es el n.º ${abono}.`,
+            candidatos,
+          }, 409);
+        }
+        real = { ...p, documento: enCaja.documento ?? p.documento ?? null };
       } else if (nota.length < 10) {
         return responder({ ok: false, error: "Sin abono, explica en la nota cómo se resolvió." }, 400);
       }
 
-      const { error: eCerrar } = await supabase.from("creditos_abonos_por_reponer")
-        .update({
-          cerrado_at: ahora, cerrado_por: quien.id, cierre_nota: nota || null,
-          ...(anotado ? { repuesto_at: ahora, erp_abono_id: anotado.erp_abono_id, ultimo_error: null } : {}),
-        })
-        .eq("id", id).is("repuesto_at", null).is("cerrado_at", null);
-      if (eCerrar) throw new Error(`cerrando el pendiente: ${eCerrar.message}`);
+      /* Se RECLAMA la fila antes de anotar: si el cron la repuso o alguien la
+       * cerró en el medio, no se toca nada. */
+      const ahora = new Date().toISOString();
+      const { data: reclamada, error: eReclamo } = await supabase.from("creditos_abonos_por_reponer")
+        .update({ cerrado_at: ahora, cerrado_por: quien.id, cierre_nota: nota || null })
+        .eq("id", id).is("repuesto_at", null).is("cerrado_at", null).select("id");
+      if (eReclamo) throw new Error(`cerrando el pendiente: ${eReclamo.message}`);
+      if (!(reclamada ?? []).length) {
+        return responder({ ok: false, error: "Ese pendiente se cerró o se repuso mientras tanto." }, 409);
+      }
+
+      if (real) {
+        const eAnotar = await anotarAbonoRepuesto(supabase, real, abono);
+        if (eAnotar) {
+          // Se suelta el reclamo: el pendiente sigue abierto y se ve en pantalla.
+          const { error: eSoltar } = await supabase.from("creditos_abonos_por_reponer")
+            .update({ cerrado_at: null, cerrado_por: null, cierre_nota: null }).eq("id", id);
+          if (eSoltar) console.error("[creditos-erp] soltando el pendiente:", eSoltar.message);
+          return responder({ ok: false, error: `No se pudo anotar el cobro: ${eAnotar}` }, 500);
+        }
+        anotado = { erp_abono_id: abono, forma: real.forma, documento: real.documento };
+        const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
+          .update({ repuesto_at: ahora, erp_abono_id: abono, ultimo_error: null }).eq("id", id);
+        if (eMarca) console.error("[creditos-erp] marcando repuesta:", eMarca.message);
+      }
 
       const { error: eAudit } = await supabase.from("audit_logs").insert({
         user_id: quien.id, action: "CREDITO_REPOSICION_CERRADA", target_id: String(id), branch_id: sala,
         source: "ADMIN_PANEL",
-        details: { credito: p.credito_erp, monto: Number(p.monto), abono: anotado, nota: nota || null,
-                   intentos: Number(p.intentos ?? 0) },
+        details: { credito: p.credito_erp, monto: Number(p.monto), forma: p.forma, abono: anotado,
+                   candidatos, nota: nota || null, intentos: Number(p.intentos ?? 0) },
       });
       if (eAudit) console.error("[creditos-erp] auditoría de cerrar_reposicion:", eAudit.message);
       return responder({ ok: true, id, repuesto: Boolean(anotado), anotado });

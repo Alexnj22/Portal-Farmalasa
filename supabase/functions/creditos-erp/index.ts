@@ -695,7 +695,8 @@ Deno.serve(async (req) => {
           ok: true, que, nuevo: null,
           aviso: `Se borró el abono viejo, pero el nuevo de $${porReponer.monto.toFixed(2)} todavía no `
                + "entró en la caja. El portal lo reintenta solo cada 10 minutos. Si en 30 minutos "
-               + "no entra, avisa a supervisión para abonarlo a mano. Antes de eso, no lo abones a mano.",
+               + "no entra, avisa a supervisión para abonarlo a mano y después cerrarlo en Cuentas por "
+               + "cobrar con el número del abono. Antes de eso, no lo abones a mano.",
         });
       }
       return responder({ ok: true, que, nuevo });

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.7 — Cuentas por cobrar: no ofrecer un abono ya anotado al cerrar la corrección
+
+Al cerrar a mano una «Corrección a medias», la lista de abonos de la caja ya no ofrece los que el portal anotó como otro cobro: `candidatosDeReposicion` recibe los abonos de `credito_detalle`, que traen `erp_abono_id` desde 154181981 (Funciones), y deja fuera los no anulados. Antes el servidor los rechazaba después de elegirlos. Portal y app.
+
+Novedades: no — ajuste del cierre a mano, que tampoco va a Novedades (gate: no hace falta preguntar).
+
 ## v2.1656.6 — Cuentas por cobrar: el cierre de la corrección sigue al servidor
 
 Ajustes de Revisión al cierre a mano de una «Corrección a medias»:

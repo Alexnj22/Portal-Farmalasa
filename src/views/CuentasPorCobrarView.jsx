@@ -727,9 +727,9 @@ export default function CuentasPorCobrarView() {
  * El servidor (`cerrar_reposicion`) lo comprueba todo y lo deja en la bitácora.
  */
 const OTRA_FORMA = 'otra-forma';
-function CerrarReposicion({ pendiente, delOrigen, onCerrada }) {
+function CerrarReposicion({ pendiente, delOrigen, delPortal, onCerrada }) {
     const showToast = useToastStore((s) => s.showToast);
-    const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente), [delOrigen, pendiente]);
+    const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente, delPortal), [delOrigen, pendiente, delPortal]);
     const [abierto, setAbierto] = useState(false);
     const [eleccion, setEleccion] = useState('');
     const [nota, setNota] = useState('');
@@ -849,7 +849,7 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, puedeCerrarReposicion
                                 {/* Sólo cuando el portal ya dejó de intentarlo:
                                     antes, cerrar y abonar a la vez dejaría dos abonos. */}
                                 {puedeCerrarReposicion && avisoDeReposicion(p, true).cerrable && (
-                                    <CerrarReposicion pendiente={p} delOrigen={delOrigen} onCerrada={cargar} />
+                                    <CerrarReposicion pendiente={p} delOrigen={delOrigen} delPortal={delPortal} onCerrada={cargar} />
                                 )}
                             </div>
                         ))}

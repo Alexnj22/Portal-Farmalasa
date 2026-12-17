@@ -108,16 +108,17 @@ export function abonosDelCredito(delOrigen, delPortal = []) {
 /**
  * Los abonos de la caja que pueden ser la reposición de una «Corrección a
  * medias» (2026-12-17), para elegir al cerrarla a mano. El mismo criterio que
- * `cerrar_reposicion` en `creditos-erp`, menos lo que sólo sabe el servidor
- * (los que ya estaban antes del borrado y los ya anotados como otro cobro):
- * mismo monto, misma forma y del día de la corrección o después. El servidor
- * lo vuelve a comprobar todo; esto sólo arma la lista.
+ * `cerrar_reposicion` en `creditos-erp`: mismo monto, misma forma, del día de
+ * la corrección o después, y que no estuviera ya antes del borrado
+ * (`ids_tras_borrar`). Lo único que no ve: los ya anotados como otro cobro del
+ * portal. El servidor lo vuelve a comprobar todo; esto sólo arma la lista.
  */
 export function candidatosDeReposicion(delOrigen, pendiente) {
     if (!delOrigen || !pendiente) return [];
     const desde = diaSV(Date.parse(pendiente.created_at));
     const forma = String(pendiente.forma ?? '').toUpperCase();
-    return delOrigen.filter((a) => a.erp_id
+    const previos = new Set((pendiente.ids_tras_borrar ?? []).map(String));
+    return delOrigen.filter((a) => a.erp_id && !previos.has(String(a.erp_id))
         && Math.abs(Number(a.monto) - Number(pendiente.monto)) <= 0.004
         && String(a.forma ?? '').toUpperCase() === forma
         && (!a.fecha || a.fecha >= desde));
@@ -131,7 +132,21 @@ export function candidatosDeReposicion(delOrigen, pendiente) {
  * notificación dice «revisa antes de abonar», y quien abría la ficha abonaba
  * otra vez (Revisión, 2026-12-17).
  */
-export function avisoDeReposicion(p, puedeCerrar = false) {
+// Lo mismo que `yaSoloMira` de `cerrar_reposicion`: pasado esto el portal ya
+// no la repone solo, y antes el servidor no deja cerrarla (cerrar y abonar a
+// la vez dejaría dos abonos). `INTENTOS_MAXIMOS` y `MINUTOS_PARA_AVISAR` de
+// `_shared/reponerAbono.ts`.
+const INTENTOS_MAXIMOS = 200;
+const MINUTOS_PARA_AVISAR = 30;
+export function yaNoSeReintenta(p, ahora = Date.now()) {
+    return Boolean(p?.avisado_at) || Number(p?.intentos ?? 0) >= INTENTOS_MAXIMOS
+        || Date.parse(p?.created_at) < ahora - MINUTOS_PARA_AVISAR * 60_000;
+}
+
+export function avisoDeReposicion(p, puedeCerrar = false, ahora = Date.now()) {
+    if (!yaNoSeReintenta(p, ahora)) {
+        return { texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false };
+    }
     if (/podría ser el corregido/.test(String(p?.ultimo_error ?? ''))) {
         return {
             texto: puedeCerrar
@@ -148,5 +163,12 @@ export function avisoDeReposicion(p, puedeCerrar = false) {
             cerrable: true,
         };
     }
-    return { texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false };
+    // Ya no se reintenta y todavía no se avisó (el aviso sale con el cron):
+    // no se sabe si entró, así que se revisa antes de abonar.
+    return {
+        texto: puedeCerrar
+            ? 'El portal dejó de intentarlo: revisa en la caja si ya entró. Si no, abónalo a mano; después ciérralo aquí.'
+            : 'El portal dejó de intentarlo: revisa en la caja si ya entró antes de abonarlo, y avisa a quien aprueba las correcciones.',
+        cerrable: true,
+    };
 }

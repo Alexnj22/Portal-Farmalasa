@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.6 — Cuentas por cobrar: el cierre de la corrección sigue al servidor
+
+Ajustes de Revisión al cierre a mano de una «Corrección a medias»:
+
+- `avisoDeReposicion` sigue a `yaSoloMira` de `cerrar_reposicion` (`yaNoSeReintenta`: avisado, 200 intentos o más de 30 minutos). Antes, una dudosa dentro de los primeros 30 minutos decía «ciérralo aquí» y el servidor respondía 409; y una de más de 30 minutos sin aviso decía «lo reintenta solo» sin botón. Ahora esa dice que se revise en la caja y se cierre.
+- `candidatosDeReposicion` ya no ofrece los abonos que estaban antes del borrado (`ids_tras_borrar`, ahora en `fetchAbonosPorReponer`). Los ya anotados como otro cobro del portal siguen sin verse desde la ficha (`credito_detalle` no trae su número): el servidor los rechaza con el motivo.
+
+Novedades: no — ajuste del commit anterior, que tampoco va a Novedades (gate: no hace falta preguntar).
+
 ## v2.1656.5 — Cuentas por cobrar: cerrar a mano una corrección a medias
 
 Una «Corrección a medias» (el abono corregido que no volvió a entrar) dejaba el aviso en la ficha del crédito para siempre, aunque la caja ya lo hubiera repuesto, con el riesgo de que alguien lo abonara otra vez. Ahora quien aprueba las correcciones (`requests_cuentas_por_cobrar.can_approve`) la cierra desde la ficha, en el portal y en la app:

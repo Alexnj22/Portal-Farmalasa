@@ -908,9 +908,14 @@ npm run build:staging    # compilar apuntando ahí (sale a dist-staging/)
   los crons exige que falte `admin_invoke_secret` en el vault y ≤2 fichas. Una
   semilla que nadie necesita temprano va al final: al sembrar, la tabla tiene la
   forma de ESE punto de la historia.
-- **Las edge functions NO están desplegadas ahí, a propósito**: varias escriben
-  en el ERP real y transmiten a Hacienda. Si hace falta probar una sin efectos
-  externos, se despliega esa sola.
+- **Las edge functions SÍ están desplegadas ahí** (las lista
+  `supabase functions list --project-ref <ref de .env.staging>`), **pero sin
+  las claves de la caja ni de Hacienda, y nadie se las pone**: varias escriben en
+  el ERP real y transmiten a Hacienda, y con esas claves una prueba sería una
+  venta, un cobro o un corte de verdad. Antes de cargar un secreto en el branch,
+  mirar `supabase secrets list --project-ref <ref>`. La guarda en código
+  (`exigirProduccion`) quedó para la 3.1: memoria
+  `project_guarda_caja_en_pruebas_para_3_1`.
 - **Desde esta Mac sólo se llega por el MCP** (`execute_sql`): los branches son
   sólo IPv6 y sin pooler, y esta máquina no tiene IPv6, así que `psql`,
   `supabase db push` y `db dump` no llegan desde acá. El workflow de GitHub sí

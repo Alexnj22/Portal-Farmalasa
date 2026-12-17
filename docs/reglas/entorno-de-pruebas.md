@@ -177,14 +177,26 @@ la de hoy.** Sembrar `role_permissions` con `scope='MINE'` abortó el replay
 entero: ese valor lo acepta un CHECK de agosto. Por eso las semillas que nadie
 necesita van al final.
 
-### Las edge functions NO están desplegadas ahí, a propósito
+### Las edge functions SÍ están desplegadas ahí, pero sin las claves de la caja ni de Hacienda
 
-Cinco (`sync-dte-sales`, `regularizar-dte`, `push-cliente-erp`,
-`sincronizar-fichas-clientes`, `aplicar-solicitud-facturacion`) escriben en el
-ERP real y transmiten a Hacienda. Con credenciales de producción convertirían el
-entorno seguro en uno capaz de tocar el sistema real. El login por usuario **no
-las necesita** (verificado). Si hace falta probar una sin efectos externos, se
-despliega esa sola.
+Hasta el 2026-12-17 esta regla decía que no estaban desplegadas. Revisión
+comprobó que sí lo están: el branch replica las funciones de producción. Se
+listan con `supabase functions list --project-ref <ref de .env.staging>`.
+
+Lo que las vuelve inofensivas es que el branch **no tiene sus secretos**: ni las
+credenciales de la caja (`ERP_*_CREDS`) ni las de Hacienda (`FARM_MH_*`). Varias
+(`sync-dte-sales`, `regularizar-dte`, `push-cliente-erp`,
+`sincronizar-fichas-clientes`, `aplicar-solicitud-facturacion`, `preventa-caja`,
+`creditos-erp`, `hacer-corte-caja`…) escriben en el ERP real y transmiten a
+Hacienda: con esas claves, una venta de prueba iría a la caja real. **Nadie las
+carga en el branch.** Antes de cargar cualquier secreto ahí, mirar
+`supabase secrets list --project-ref <ref>`. El login por usuario no las necesita
+(verificado).
+
+`operar-caja` tiene su propia caja simulada fuera de producción. La guarda en
+código para las demás (`_shared/entorno.ts` → `exigirProduccion()` antes de cada
+login a la caja) está diseñada y quedó para la 3.1 por decisión del usuario:
+memoria `project_guarda_caja_en_pruebas_para_3_1`.
 
 ### A los branches sólo se llega por el MCP
 

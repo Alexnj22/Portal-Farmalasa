@@ -19,7 +19,9 @@ import * as Haptics from 'expo-haptics';
 import { lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
 import { repartirPorCorte } from '@nucleo/utils/cortesDiagnostico';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { diaSV, fechaTexto } from '@nucleo/utils/fecha';
+import { useAuth } from '@nucleo/context/AuthContext';
+import { guardar } from '../comercial/elegido';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
@@ -84,6 +86,18 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
   const [mandando, setMandando] = useState(false);
   const [mandado, setMandado] = useState(false);
   const salaDelMovimiento = sala ?? l.movimiento?.branch_id ?? null;
+  // Un cobro de crédito se corrige con la misma solicitud de Cuentas por cobrar
+  // (2026-12-17), como en el portal.
+  const { hasPermission } = useAuth();
+  const cobro = l.cobro;
+  const puedePedirCobro = Boolean(cobro && !l.anulado && cobro.erp_abono_id && hasPermission('cuentas_por_cobrar', 'can_edit'));
+  const pedirCobro = () => {
+    guardar('abono-a-corregir', {
+      abono: { monto: cobro.monto, forma: cobro.forma, documento: cobro.documento, fecha: diaSV(Date.parse(cobro.created_at)), erp_id_borrable: cobro.erp_abono_id },
+      credito: { branch_id: Number(cobro.branch_id), credito: cobro.credito_erp, cliente: cobro.cliente },
+    });
+    router.push('/credito/corregir');
+  };
   // Las mismas condiciones que el portal (`Movimiento` de MiCajaView).
   // Rechazado no es anulado: espera más pruebas y se puede volver a mandar.
   const puedeReenviar = puedeOperar && l.movimiento && !l.anulado && l.autorizacion === 'RECHAZADA';
@@ -192,11 +206,12 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
           ) : null}
           {foto?.error ? <Aviso tono="freno" texto="No se pudo abrir la boleta. Vuelve a intentarlo." /> : null}
           {foto?.url ? <Image source={{ uri: foto.url }} resizeMode="contain" style={{ width: '100%', height: 280, borderRadius: 12, backgroundColor: 'rgba(127,127,127,0.1)' }} /> : null}
-          {puedeReenviar || puedeMandar || (puedeOperar && onCorregir && l.movimiento && !l.anulado) ? (
+          {puedeReenviar || puedeMandar || puedePedirCobro || (puedeOperar && onCorregir && l.movimiento && !l.anulado) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {puedeReenviar ? <Accion texto="Reenviar con más pruebas" color={MARCA.azulClaro} onPress={reenviar} /> : null}
               {puedeMandar ? <Accion texto={mandando ? 'Mandando…' : 'Mandarlo a la caja'} color={MARCA.azulClaro} deshabilitado={mandando} onPress={mandar} /> : null}
               {puedeOperar && onCorregir && l.movimiento && !l.anulado ? <Accion texto="Pedir una corrección" color={MARCA.ambar} onPress={() => onCorregir(l.movimiento)} /> : null}
+              {puedePedirCobro ? <Accion texto="Pedir una corrección" color={MARCA.ambar} onPress={pedirCobro} /> : null}
             </View>
           ) : null}
         </View>

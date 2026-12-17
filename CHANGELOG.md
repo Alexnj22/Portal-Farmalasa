@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1655.0 — Pedir corrección de un cobro de crédito desde los movimientos
+
+Un cobro de crédito ahora se puede pedir corregir (anularlo, el monto o la forma de pago) desde el detalle del movimiento en el corte y desde Mi caja, en el portal y en la app. Antes sólo desde el crédito en Cuentas por cobrar. Es la misma solicitud, con el mismo permiso (`cuentas_por_cobrar` editar) y el mismo aprobador. Además, el detalle del corte decía «Se anotó: directo en la caja» para un cobro hecho en Cuentas por cobrar; ahora dice «desde Cuentas por cobrar». Lo pidió el usuario en Salud 3 (17-dic): un cobro con tarjeta quedó como efectivo y desde el corte no había cómo pedirlo. El diálogo sale de Cuentas por cobrar a `src/components/creditos/PedirCorreccionDeAbono.jsx`. Verificado en producción, sólo leyendo: el id del abono que guarda el portal (`erp_abono_id`) es el mismo que usa la solicitud (4 de 4).
+
+Gemelo: cortes_caja — en apps/mobile/componentes/caja/MovimientosDelDia.js
+Gemelo: cuentas_por_cobrar — la app ya tiene su pantalla de corrección (credito/corregir); sólo se movió el diálogo del portal.
+Novedades: no — el usuario (2026-12-17): «no.»
+
 ## v2.1654.4 — Volver a enviar una preventa que borraron en caja
 
 La función del cobro acepta «volver a enviar» una preventa que ya no está en caja (la borraron allá y no tiene factura): la crea otra vez con la misma venta. Al cobrar una que ya no está, lo dice claro en vez de un error genérico. La pantalla que lo usa sale con la 3.0 (primera prueba en Salud 3).

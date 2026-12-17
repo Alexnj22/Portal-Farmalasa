@@ -174,6 +174,7 @@ export function lineasDelDia({ movimientos, deBolsas, cobros, etiquetaDe = conMa
             quien: c.abonado_por,
             foto: c.comprobante_url || null,
             clase: 'cobro',
+            cobro: c,   // para pedir su corrección desde Mi caja
             tipoTexto: 'Cobro de un crédito',
             datos: [
                 ['Cliente', c.cliente || null],

@@ -724,7 +724,7 @@ export const AREAS = [
             'src/utils/cobroDeAplicacion.js', 'tests/unit/cobroDeAplicacion.test.js',
             'tests/unit/depositoDeEfectivo.test.js', 'tests/unit/corteDeCaja.test.js',
             'src/utils/corteTicket.js', 'src/utils/abonoTicket.js', 'src/utils/movimientoTicket.js',
-            'src/data/creditos.js', 'src/views/CuentasPorCobrarView.jsx',
+            'src/data/creditos.js', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
         ],
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ChevronRight, CreditCard, HandCoins, History, Paperclip, Pencil, Scale, Search, ShoppingBag, Smartphone, Trash2, Wallet } from 'lucide-react';
 import { pagadoEnLaApp } from '@nucleo/data/creditos';
 import Badge from '../common/Badge';
@@ -19,6 +19,10 @@ import { diaSV, fechaTexto, relojSV } from '@nucleo/utils/fecha';
 import { cifraDeLaFranja } from '@nucleo/utils/cortesDiagnostico';
 
 import TituloDeSeccion from '../common/TituloDeSeccion';
+import { useAuth } from '@nucleo/context/AuthContext';
+
+// Se carga al pedirla: nadie corrige en cada vistazo al corte.
+const PedirCorreccion = lazy(() => import('../creditos/PedirCorreccionDeAbono'));
 /**
  * Los movimientos de caja de un período: verlos y buscarlos TODOS.
  *
@@ -634,6 +638,7 @@ function fichaDe(it, { personas, etiquetaDeSalida, minuto, editado, edicion }) {
         montoNotaTachada: montoAntes != null,
         quien: quienCobro || quienAnoto, rotuloQuien: quienCobro ? 'Lo cobró' : 'Lo anotó',
         foto: an?.foto_url || cb?.comprobante_url || null,
+        cobro: cb || null,
         desglose: it.desglose?.map((d) => ({ ...d, etiqueta: etiquetaDeSalida(d.op.tipo) })) || null,
         marcas: [
             ido && ['danger', 'Ya no está'],
@@ -648,7 +653,11 @@ function fichaDe(it, { personas, etiquetaDeSalida, minuto, editado, edicion }) {
             ['Boleta', an?.numero_boleta],
             ['N.º en la caja', mv.erp_movimiento_id],
             ['Monto', an?.monto_origen ? ORIGEN_DEL_MONTO[an.monto_origen] : null],
-            ['Se anotó', an ? 'desde el portal' : 'directo en la caja'],
+            // Un cobro de crédito hecho en Cuentas por cobrar no tiene renglón de Mi
+            // caja (`an`), pero también salió del portal: decía «directo en la caja».
+            ['Se anotó', an ? 'desde el portal'
+                : cb ? (cb.origen === 'app' || cb.app_pago_id ? 'desde la app del cliente' : 'desde Cuentas por cobrar')
+                : 'directo en la caja'],
             ...(cb ? datosDelCobro(cb) : []),
             ido && ['Dejó de estar', cuando(mv.desaparecido_at), true],
         ].filter(Boolean),
@@ -779,6 +788,14 @@ function FilaDeMovimiento({ ficha: f, onAbrir }) {
  * se miró.
  */
 function DetalleDelMovimiento({ ficha: f, historia, sala, onClose }) {
+    /* Un cobro de crédito se corrige por solicitud, igual que en Cuentas por
+     * cobrar (2026-12-17, usuario en Salud 3: un cobro con tarjeta quedó como
+     * efectivo y desde el corte no había cómo pedirlo). */
+    const { hasPermission } = useAuth();
+    const [corrigiendo, setCorrigiendo] = useState(false);
+    const cobro = f?.cobro;
+    const puedePedir = Boolean(cobro && !cobro.anulado_at && cobro.erp_abono_id
+        && hasPermission('cuentas_por_cobrar', 'can_edit'));
     /* La boleta se firma al abrir, no al cargar la lista: es un bucket privado
      * y pedir un enlace por renglón sería pedir cien que nadie mira. */
     const [foto, setFoto] = useState(null);       // { de, url } | { de, error }
@@ -952,10 +969,25 @@ function DetalleDelMovimiento({ ficha: f, historia, sala, onClose }) {
 
             <LiquidModal.Footer>
                 <span />
+                {puedePedir && (
+                    <Button variant="ghost" icon={Pencil} onClick={() => setCorrigiendo(true)}>
+                        Pedir corrección
+                    </Button>
+                )}
                 <Button variant="secondary" onClick={onClose}>Cerrar</Button>
             </LiquidModal.Footer>
 
             <PhotoLightbox src={ampliada} alt="Boleta del movimiento" onClose={() => setAmpliada(null)} />
+            {corrigiendo && cobro && (
+                <Suspense fallback={null}>
+                    <PedirCorreccion
+                        credito={{ branch_id: cobro.branch_id, credito: cobro.credito_erp, cliente: cobro.cliente }}
+                        abono={{ monto: cobro.monto, forma: cobro.forma, documento: cobro.documento,
+                            fecha: diaSV(Date.parse(cobro.created_at)), erp_id_borrable: cobro.erp_abono_id }}
+                        onClose={() => setCorrigiendo(false)}
+                        onListo={() => setCorrigiendo(false)} />
+                </Suspense>
+            )}
         </LiquidModal>
     );
 }

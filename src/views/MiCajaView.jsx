@@ -59,6 +59,8 @@ import { conMayuscula, cuentaDelCajon, lineasDelDia, netoDelTramo, ORIGEN_DEL_MO
 const SalidaDeBolsa = lazy(() => import('../components/bolsas/SalidaDeBolsa'));
 /* El abono va diferido por lo mismo: arrastra el buscador del catálogo y la
  * mayoría de las visitas a esta pantalla no apartan nada. */
+// Un cobro de crédito se corrige con la misma solicitud de Cuentas por cobrar.
+const PedirCorreccionDeAbono = lazy(() => import('../components/creditos/PedirCorreccionDeAbono'));
 const DialogoAbono = lazy(() => import('../components/caja/DialogoAbono'));
 // La aplicación de inyección, por lo mismo: es el ingreso más frecuente, pero
 // su diálogo sólo se carga cuando alguien lo abre.
@@ -84,7 +86,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
 import { accionDeLaCaja, bolsasDelDia, declaradoDelCorte, embolsadoDelDia } from '@nucleo/utils/corteDeCaja';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
+import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { avisoDeCortesSinResolver, avisoDeError, avisoDeFaltaPorContar, avisoDeRevision, revisarMovimientos, salyAyudaParaMi } from '@nucleo/utils/salyAyuda';
 import { useSalyEnPantalla } from '../components/saly/salyAyudaStore';
 
@@ -2070,6 +2072,11 @@ const CLASE_DE_MOVIMIENTO = {
  */
 function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, onCorregir, onReenviar, onMandar, ocupado,
     foto, firmando, onVerComprobante, onAmpliar }) {
+    const { hasPermission } = useAuth();
+    const [corrigiendoCobro, setCorrigiendoCobro] = useState(false);
+    const cobro = l.cobro;
+    const puedePedirCobro = Boolean(cobro && !l.anulado && cobro.erp_abono_id
+        && hasPermission('cuentas_por_cobrar', 'can_edit'));
     const { Icono, tono } = l.anulado
         ? { Icono: Ban, tono: 'bg-content-3/10 text-content-3' }
         : (CLASE_DE_MOVIMIENTO[l.clase] || CLASE_DE_MOVIMIENTO.entra);
@@ -2239,7 +2246,7 @@ function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, o
                         )
                     )}
 
-                    {(l.foto || (puedeOperar && l.movimiento && !l.anulado)) && (
+                    {(l.foto || puedePedirCobro || (puedeOperar && l.movimiento && !l.anulado)) && (
                         <div className="flex flex-wrap items-center justify-end gap-2">
                             {l.foto && (
                                 <Button variant="secondary" size="sm" icon={Paperclip}
@@ -2269,6 +2276,22 @@ function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, o
                                     onClick={() => onCorregir(l.movimiento)}>
                                     Corregir
                                 </Button>
+                            )}
+                            {puedePedirCobro && (
+                                <Button variant="ghost" size="sm" icon={PencilLine}
+                                    onClick={() => setCorrigiendoCobro(true)}>
+                                    Pedir corrección
+                                </Button>
+                            )}
+                            {corrigiendoCobro && (
+                                <Suspense fallback={null}>
+                                    <PedirCorreccionDeAbono
+                                        credito={{ branch_id: cobro.branch_id, credito: cobro.credito_erp, cliente: cobro.cliente }}
+                                        abono={{ monto: cobro.monto, forma: cobro.forma, documento: cobro.documento,
+                                            fecha: diaSV(Date.parse(cobro.created_at)), erp_id_borrable: cobro.erp_abono_id }}
+                                        onClose={() => setCorrigiendoCobro(false)}
+                                        onListo={() => setCorrigiendoCobro(false)} />
+                                </Suspense>
                             )}
                         </div>
                     )}

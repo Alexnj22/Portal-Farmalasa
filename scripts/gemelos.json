@@ -297,7 +297,8 @@
     },
     "cuentas_por_cobrar": {
       "web": [
-        "src/views/CuentasPorCobrarView.jsx"
+        "src/views/CuentasPorCobrarView.jsx",
+        "src/components/creditos/PedirCorreccionDeAbono.jsx"
       ],
       "app": [
         "apps/mobile/app/cobrar-credito.js",

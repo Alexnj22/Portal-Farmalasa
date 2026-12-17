@@ -20,6 +20,7 @@
 // abona desde Cuentas por cobrar.
 
 import { abonarEnOrigen, abrirSala, creditosDeLaSala, getSessionCookie } from "./creditos.ts";
+import { MENSAJE_PENDIENTE, reposicionPendiente } from "./reponerAbono.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -75,6 +76,10 @@ export async function abonarVentaACredito(admin: Db, args: {
   const vivo = delDia.find((c) => c.factura_erp === args.facturaErp);
   if (!vivo) return { credito: null, abonos: pendientes(0, "El crédito todavía no aparece: abónalo desde Cuentas por cobrar.") };
   const credito = { id: vivo.credito, total: vivo.total };
+  // Un abono corregido de este crédito espera entrar: otro abono igual se confundiría con él.
+  if (await reposicionPendiente(admin, args.sala, credito.id)) {
+    return { credito, abonos: pendientes(0, `${MENSAJE_PENDIENTE} O abónalo desde Cuentas por cobrar.`) };
+  }
   await espejo(admin, args.sala, delDia);
 
   const resultados: ResultadoAbono[] = [];

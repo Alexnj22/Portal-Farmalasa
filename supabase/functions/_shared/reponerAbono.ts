@@ -5,7 +5,8 @@
  * `creditos_abonos_por_reponer`.
  *
  * Antes de abonar SIEMPRE se relee el crédito: si el reemplazo ya está (un
- * intento anterior entró sin contestar), no se vuelve a abonar.
+ * intento anterior entró sin contestar), no se vuelve a abonar. Y mientras la
+ * fila esté pendiente, el crédito no acepta otro abono (`reposicionPendiente`).
  */
 import { abonarEnOrigen, abonosDelCredito } from "./creditos.ts";
 import { abonoRepuesto } from "./abonoRepuesto.ts";
@@ -30,23 +31,82 @@ export interface PorReponer {
 /** Tras tantas vueltas se deja de mirar (unos 3 días de horario de sync). */
 export const INTENTOS_MAXIMOS = 200;
 
+/** A partir de aquí el portal deja de abonar y avisa: lo abona una persona. */
+export const MINUTOS_PARA_AVISAR = 30;
+
+/**
+ * ¿Tiene este crédito un abono corregido esperando reponerse? Mientras lo
+ * tenga, el portal no le acepta otro abono ni otra corrección (2026-12-17): un
+ * abono nuevo del mismo monto se confundiría con la reposición. Si no se puede
+ * leer, se responde que sí: frenar un cobro un momento se arregla, abonar de
+ * menos al crédito no.
+ */
+export async function reposicionPendiente(
+  supabase: Supa, sala: number, credito: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.from("creditos_abonos_por_reponer")
+    .select("id").eq("branch_id", sala).eq("credito_erp", String(credito))
+    .is("repuesto_at", null).lt("intentos", INTENTOS_MAXIMOS).limit(1);
+  if (error) {
+    console.error(`[reponerAbono] leyendo pendientes credito=${credito}: ${error.message}`);
+    return true;
+  }
+  return (data ?? []).length > 0;
+}
+
+export const MENSAJE_PENDIENTE =
+  "Este crédito tiene un abono corregido esperando entrar en la caja. "
+  + "Espera unos minutos y vuelve a intentarlo.";
+
+/**
+ * Los abonos de la caja que el portal ya anotó como OTRO cobro de este
+ * crédito: ninguno de ésos puede ser la reposición. El que anotó ESTA misma
+ * reposición (`repone_id`) se devuelve aparte: si existe, ya está hecha.
+ */
+async function loQueElPortalYaAnoto(
+  supabase: Supa, p: PorReponer,
+): Promise<{ ajenos: string[]; propio: string | null }> {
+  const { data, error } = await supabase.from("creditos_abonos_portal")
+    .select("erp_abono_id, repone_id, anulado_at")
+    .eq("branch_id", p.branch_id).eq("credito_erp", p.credito_erp)
+    .not("erp_abono_id", "is", null);
+  if (error) throw new Error(`leyendo los abonos anotados: ${error.message}`);
+  const filas = (data ?? []) as { erp_abono_id: string; repone_id: number | null; anulado_at: string | null }[];
+  const propia = p.id == null ? null
+    : filas.find((f) => Number(f.repone_id) === Number(p.id) && !f.anulado_at);
+  return {
+    ajenos: filas.filter((f) => p.id == null || Number(f.repone_id) !== Number(p.id)).map((f) => String(f.erp_abono_id)),
+    propio: propia ? String(propia.erp_abono_id) : null,
+  };
+}
+
+const DUDOSO = "Hay más de un abono en la caja que podría ser el corregido. "
+  + "No se abonó otra vez: hay que revisarlo a mano.";
+
 export async function reponerEnLaCaja(
-  cookie: string, erpId: number, p: PorReponer, soloMirar = false,
+  supabase: Supa, cookie: string, erpId: number, p: PorReponer, soloMirar = false,
 ): Promise<{ ok: true; erpAbonoId: string; yaEstaba: boolean } | { ok: false; error: string }> {
   try {
-    const antes = await abonosDelCredito(cookie, erpId, p.credito_erp);
-    const ya = abonoRepuesto(p.ids_tras_borrar, antes, Number(p.monto));
-    if (ya?.erp_id) return { ok: true, erpAbonoId: String(ya.erp_id), yaEstaba: true };
-    /* Ya se avisó que hay que abonarlo a mano: desde ahí el portal NO abona,
-     * sólo mira si alguien ya lo hizo para cerrar el pendiente. Abonar los
-     * dos sería cobrarle de menos al crédito. */
+    const anotado = await loQueElPortalYaAnoto(supabase, p);
+    // Un intento anterior lo repuso y lo anotó; sólo faltó marcarlo.
+    if (anotado.propio) return { ok: true, erpAbonoId: anotado.propio, yaEstaba: true };
+    const buscado = { monto: Number(p.monto), forma: p.forma, documento: p.documento };
+
+    const antes = abonoRepuesto(p.ids_tras_borrar, await abonosDelCredito(cookie, erpId, p.credito_erp),
+      buscado, anotado.ajenos);
+    if (antes && "dudoso" in antes) return { ok: false, error: DUDOSO };
+    if (antes?.abono.erp_id) return { ok: true, erpAbonoId: String(antes.abono.erp_id), yaEstaba: true };
+    /* Ya se avisó (o ya pasó la hora de avisar) que hay que abonarlo a mano:
+     * desde ahí el portal NO abona, sólo mira si alguien ya lo hizo para
+     * cerrar el pendiente. Abonar los dos sería cobrarle de menos al crédito. */
     if (soloMirar) return { ok: false, error: "Esperando que lo abonen a mano en la caja." };
 
     const r = await abonarEnOrigen(cookie, p.credito_erp, Number(p.monto), p.forma, p.documento ?? "");
     // La palabra de la caja no prueba nada: se relee.
-    const despues = await abonosDelCredito(cookie, erpId, p.credito_erp);
-    const nuevo = abonoRepuesto(p.ids_tras_borrar, despues, Number(p.monto));
-    if (nuevo?.erp_id) return { ok: true, erpAbonoId: String(nuevo.erp_id), yaEstaba: false };
+    const despues = abonoRepuesto(p.ids_tras_borrar, await abonosDelCredito(cookie, erpId, p.credito_erp),
+      buscado, anotado.ajenos);
+    if (despues && "dudoso" in despues) return { ok: false, error: DUDOSO };
+    if (despues?.abono.erp_id) return { ok: true, erpAbonoId: String(despues.abono.erp_id), yaEstaba: false };
     return {
       ok: false,
       error: r.ok ? "La caja dijo que sí, pero el abono no aparece."
@@ -88,7 +148,12 @@ export async function anotarAbonoRepuesto(
     lectura: d.lectura ?? null,
     pos_proveedor: (d.pos as string | null) || (viejo.pos_proveedor ?? null),
     erp_abono_id: erpAbonoId,
+    repone_id: p.id ?? null,
   });
+  /* Ya estaba anotada por un intento anterior (el índice único de
+   * `repone_id`): no es un error, y anotarla otra vez contaría el cobro dos
+   * veces en el corte. */
+  if (error && error.code === "23505" && p.id != null) return null;
   return error ? error.message : null;
 }
 
@@ -103,7 +168,7 @@ export async function reponerPendientes(
   const errores: string[] = [];
   let repuestos = 0, fallidos = 0, avisados = 0;
   const { data: filas, error } = await supabase.from("creditos_abonos_por_reponer")
-    .select("id, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, avisado_at")
+    .select("id, created_at, solicitud_id, branch_id, credito_erp, monto, forma, documento, ids_tras_borrar, datos, intentos, avisado_at")
     .is("repuesto_at", null).lt("intentos", INTENTOS_MAXIMOS)
     /* Lo que se intentó hace menos de 5 minutos se deja quieto: puede ser el
      * primer intento, que `creditos-erp` todavía está haciendo. Dos intentos
@@ -112,20 +177,32 @@ export async function reponerPendientes(
     .order("created_at", { ascending: true }).limit(20);
   if (error) return { repuestos, fallidos, avisados, errores: [`leyendo pendientes: ${error.message}`] };
 
-  for (const p of (filas ?? []) as PorReponer[]) {
+  const horaDeAvisar = Date.now() - MINUTOS_PARA_AVISAR * 60_000;
+  for (const p of (filas ?? []) as (PorReponer & { created_at: string })[]) {
     const erpId = mapa.find((m) => m.branchId === Number(p.branch_id))?.erpId;
     if (!erpId) { errores.push(`por reponer ${p.id}: sala ${p.branch_id} sin caja`); continue; }
-    const r = await reponerEnLaCaja(cookie, erpId, p, Boolean(p.avisado_at));
+    /* Pasada la hora de avisar, el portal ya no abona aunque el aviso todavía
+     * no haya salido: el aviso sale al final de ESTA vuelta, y un abono
+     * intentado ahora podría entrar tarde y sumarse al que hagan a mano. */
+    const soloMirar = Boolean(p.avisado_at) || Date.parse(p.created_at) < horaDeAvisar;
+    const r = await reponerEnLaCaja(supabase, cookie, erpId, p, soloMirar);
     if (r.ok) {
+      /* Primero se anota y SÓLO después se marca repuesto. Al revés, un fallo
+       * al anotar dejaba el cobro fuera del corte para siempre; y un fallo al
+       * marcar se corrige solo en la próxima vuelta (ve su fila anotada). */
       const eAnotar = await anotarAbonoRepuesto(supabase, p, r.erpAbonoId);
-      if (eAnotar) errores.push(`por reponer ${p.id} (anotar): ${eAnotar}`);
       const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
-        .update({ repuesto_at: new Date().toISOString(), erp_abono_id: r.erpAbonoId,
-                  intentos: Number(p.intentos ?? 0) + (r.yaEstaba ? 0 : 1),
-                  ultimo_intento_at: new Date().toISOString(), ultimo_error: null })
+        .update({
+          ...(eAnotar ? {} : { repuesto_at: new Date().toISOString() }),
+          erp_abono_id: r.erpAbonoId,
+          intentos: Number(p.intentos ?? 0) + (r.yaEstaba ? 0 : 1),
+          ultimo_intento_at: new Date().toISOString(),
+          ultimo_error: eAnotar ? `Entró en la caja pero no se anotó: ${eAnotar}`.slice(0, 500) : null,
+        })
         .eq("id", p.id);
+      if (eAnotar) { errores.push(`por reponer ${p.id} (anotar): ${eAnotar}`); fallidos++; }
+      else repuestos++;
       if (eMarca) errores.push(`por reponer ${p.id} (marcar): ${eMarca.message}`);
-      repuestos++;
     } else {
       const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
         .update({ intentos: Number(p.intentos ?? 0) + 1, ultimo_intento_at: new Date().toISOString(),

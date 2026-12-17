@@ -6,7 +6,9 @@ import {
   getCortesCreds, getSessionCookie, quitarAbonoDelOrigen, abonarEnOrigen, abrirSala, ABONO_URL,
 } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { anotarAbonoRepuesto, reponerEnLaCaja, type PorReponer } from "../_shared/reponerAbono.ts";
+import {
+  anotarAbonoRepuesto, MENSAJE_PENDIENTE, reponerEnLaCaja, reposicionPendiente, type PorReponer,
+} from "../_shared/reponerAbono.ts";
 import {
   abonoQueYaEntro, decidirAprobacion, notaDeAprobacion, revisarContraElSaldoVivo, verificarLectura,
   type CreditoVivo,
@@ -465,6 +467,12 @@ Deno.serve(async (req) => {
         });
       }
 
+      /* 1a. Una corrección anterior de este crédito todavía no se repuso: otra
+       * encima confundiría las dos reposiciones (2026-12-17). */
+      if (await reposicionPendiente(supabase, sala, credito)) {
+        return responder({ ok: false, error: `${MENSAJE_PENDIENTE} No se tocó nada.` }, 409);
+      }
+
       /* 1b. Antes de borrar, todo lo que puede hacer fallar al abono NUEVO
        * (2026-12-17). Borrar no se deshace: si el nuevo no va a entrar, mejor
        * no tocar nada. La caja ya respondió (la lectura de arriba). */
@@ -488,6 +496,33 @@ Deno.serve(async (req) => {
             error: `El monto nuevo ($${montoPedido.toFixed(2)}) es mayor que lo que debía el crédito `
                  + `($${(cabe - 0.005).toFixed(2)}). No se tocó nada.`,
           }, 409);
+        }
+      }
+
+      /* 1c. La fila del portal de ESTE abono, leída antes de borrar
+       * (2026-12-17). Se busca por su número en la caja; sólo si la fila es
+       * vieja y no lo tiene, por monto, y entonces la más reciente.
+       *
+       * ⚠️ Hasta hoy se anulaba con «mismo crédito y mismo monto», y los
+       * créditos se pagan en cuotas iguales: corregir una cuota anulaba TODAS
+       * las de ese monto, y el corte perdía el efectivo de las otras. Y se
+       * leía después de borrar: si la función moría en medio, el reintento
+       * anotaba la fila sin fecha ni cobrador. */
+      const COLS_VIEJO = "id, pago_id, factura_erp, cliente, saldo_antes, abonado_por, created_at, fecha_documento, pos_proveedor, comprobante_url";
+      let viejo: Record<string, unknown> | null = null;
+      {
+        const { data: porNumero, error: e1 } = await supabase.from("creditos_abonos_portal")
+          .select(COLS_VIEJO).eq("branch_id", sala).eq("credito_erp", credito)
+          .eq("erp_abono_id", abonoErp).is("anulado_at", null).limit(1);
+        if (e1) throw new Error(`leyendo el abono del portal: ${e1.message}`);
+        viejo = (porNumero ?? [])[0] ?? null;
+        if (!viejo) {
+          const { data: porMonto, error: e2 } = await supabase.from("creditos_abonos_portal")
+            .select(COLS_VIEJO).eq("branch_id", sala).eq("credito_erp", credito)
+            .is("erp_abono_id", null).is("anulado_at", null).eq("monto", Number(meta.monto_actual))
+            .order("created_at", { ascending: false }).limit(1);
+          if (e2) throw new Error(`leyendo el abono del portal: ${e2.message}`);
+          viejo = (porMonto ?? [])[0] ?? null;
         }
       }
 
@@ -531,6 +566,7 @@ Deno.serve(async (req) => {
             lectura: meta.lectura ?? null,
             pos: meta.pos ?? null,
             solicitante: sol.employee_id ?? null,
+            viejo,
           },
         };
         const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
@@ -539,7 +575,7 @@ Deno.serve(async (req) => {
         if (eFila) console.error("[creditos-erp] guardando el abono por reponer:", eFila.message);
         else porReponer.id = Number(fila.id);
 
-        const r = await reponerEnLaCaja(cookie, entrada.erpId, porReponer);
+        const r = await reponerEnLaCaja(supabase, cookie, entrada.erpId, porReponer);
         if (r.ok) nuevo = { id_abono_credito: r.erpAbonoId };
         else {
           reponerError = r.error;
@@ -548,7 +584,8 @@ Deno.serve(async (req) => {
         if (porReponer.id) {
           const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
             .update(r.ok
-              ? { intentos: 1, repuesto_at: new Date().toISOString(), erp_abono_id: r.erpAbonoId, ultimo_error: null }
+              // `repuesto_at` va recién cuando el cobro quede anotado (abajo).
+              ? { intentos: 1, erp_abono_id: r.erpAbonoId, ultimo_error: null }
               : { intentos: 1, ultimo_error: (reponerError ?? "").slice(0, 500) })
             .eq("id", porReponer.id);
           if (eMarca) console.error("[creditos-erp] marcando el abono por reponer:", eMarca.message);
@@ -598,25 +635,25 @@ Deno.serve(async (req) => {
        * La fila nueva copia de la vieja lo que no cambió, **incluida la fecha**:
        * el cobro ocurrió ese día, con otro monto o por otra vía, y es ese corte
        * el que lo tiene que contar. */
-      const { data: anulados, error: eAnular } = await supabase.from("creditos_abonos_portal")
-        .update({ anulado_at: new Date().toISOString(), anulado_por: quien.id })
-        .eq("branch_id", sala).eq("credito_erp", credito).is("anulado_at", null)
-        .eq("monto", Number(meta.monto_actual))
-        .select("pago_id, factura_erp, cliente, saldo_antes, abonado_por, created_at, fecha_documento, pos_proveedor, comprobante_url");
-      if (eAnular) console.error("[creditos-erp] anulando el abono del portal:", eAnular.message);
+      if (viejo?.id != null) {
+        const { error: eAnular } = await supabase.from("creditos_abonos_portal")
+          .update({ anulado_at: new Date().toISOString(), anulado_por: quien.id })
+          .eq("id", viejo.id).is("anulado_at", null);
+        if (eAnular) console.error("[creditos-erp] anulando el abono del portal:", eAnular.message);
+      }
 
-      /* La fila nueva, y lo que la retoma si el abono todavía no entró: la
-       * fila vieja tal como quedó, para que el reintento la copie igual. */
-      if (porReponer) {
-        porReponer.datos = { ...porReponer.datos, viejo: (anulados ?? [])[0] ?? null };
+      /* La fila nueva. Sólo con ella anotada se da por repuesto: si falla,
+       * `sync-creditos` la retoma (ve el abono en la caja y lo anota). */
+      if (porReponer && nuevo) {
+        const eNuevo = await anotarAbonoRepuesto(supabase, porReponer, String(nuevo.id_abono_credito));
+        if (eNuevo) console.error("[creditos-erp] anotando el abono corregido:", eNuevo);
         if (porReponer.id) {
-          const { error: eDatos } = await supabase.from("creditos_abonos_por_reponer")
-            .update({ datos: porReponer.datos }).eq("id", porReponer.id);
-          if (eDatos) console.error("[creditos-erp] guardando la fila vieja:", eDatos.message);
-        }
-        if (nuevo) {
-          const eNuevo = await anotarAbonoRepuesto(supabase, porReponer, String(nuevo.id_abono_credito));
-          if (eNuevo) console.error("[creditos-erp] anotando el abono corregido:", eNuevo);
+          const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
+            .update(eNuevo
+              ? { ultimo_error: `Entró en la caja pero no se anotó: ${eNuevo}`.slice(0, 500) }
+              : { repuesto_at: new Date().toISOString() })
+            .eq("id", porReponer.id);
+          if (eMarca) console.error("[creditos-erp] marcando el abono repuesto:", eMarca.message);
         }
       }
 
@@ -826,6 +863,13 @@ Deno.serve(async (req) => {
         const { frenados } = revisarContraElSaldoVivo(
           renglones.map((r) => ({ credito: String(r.credito ?? ""), monto: Number(r.monto) })), vivos);
         const frenadoPor = new Map(frenados.map((f) => [f.renglon.credito, f.motivo]));
+        // Un crédito con un abono corregido por reponer no recibe otro (2026-12-17).
+        for (const r of renglones) {
+          const c = String(r.credito ?? "");
+          if (c && !frenadoPor.has(c) && await reposicionPendiente(supabase, sala, c)) {
+            frenadoPor.set(c, `${c}: ${MENSAJE_PENDIENTE}`);
+          }
+        }
         const desde = toma.retomado && toma.desde ? diaSV(Date.parse(toma.desde)) : null;
         const usados = new Set<string>();
 
@@ -1143,6 +1187,11 @@ Deno.serve(async (req) => {
         .filter((a) => a.credito && Number.isFinite(a.monto) && a.monto > 0);
       if (limpias.length !== aplicaciones.length) {
         return responder({ ok: false, error: "Hay una fila sin crédito o sin monto." }, 400);
+      }
+      for (const a of limpias) {
+        if (await reposicionPendiente(supabase, sala, a.credito)) {
+          return responder({ ok: false, error: `Crédito ${a.credito}: ${MENSAJE_PENDIENTE}` }, 409);
+        }
       }
       const suma = Number(limpias.reduce((t, a) => t + a.monto, 0).toFixed(2));
       if (!(Number.isFinite(montoDoc) && montoDoc > 0)) {

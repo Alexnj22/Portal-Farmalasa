@@ -21,6 +21,30 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.1 — Reponer un abono corregido sin confundirlo con otra cuota
+
+Lo encontró la revisión independiente de la versión anterior. Los créditos se
+pagan en cuotas iguales:
+
+- **La reposición ya no toma otra cuota por ella.** Antes bastaba un abono nuevo
+  del mismo monto. Ahora tiene que tener la misma forma y el mismo documento, y
+  no puede ser un cobro que el portal ya anotó. Con dos candidatos no decide:
+  avisa para que alguien lo revise y no abona.
+- **Mientras un crédito espera su reposición, no acepta otro abono** (Cuentas por
+  cobrar, cobro aprobado, abono desde la venta) ni otra corrección.
+- **El cobro repuesto se anota antes de darlo por repuesto**, y no puede
+  anotarse dos veces (`repone_id` único). Así no sale del corte ni se cuenta doble.
+- **Corregir una cuota anula solo esa cuota** en el portal, buscada por su número
+  en la caja. Antes anulaba todas las del mismo monto (venía de septiembre), y el
+  corte perdía el efectivo de las otras.
+- Pasada la media hora, el portal ya no intenta abonar, solo mira. El aviso no
+  sale si el abono ya entró.
+
+Migración `20261217212240`; creditos-erp, sync-creditos y preventa-caja
+desplegadas.
+
+Novedades: no — es una corrección interna del cobro de créditos; el personal no hace nada distinto, salvo ver el freno si coincide con una reposición.
+
 ## v2.1656.0 — Un abono corregido que no entra se repone solo
 
 Corregir un abono de crédito (forma de pago o monto) borra el viejo en la caja y pone uno nuevo, y la caja no tiene «restaurar». Si el nuevo fallaba, el crédito quedaba debiendo de más y sólo lo sabía quien aprobó, por un aviso en su pantalla. Ahora:

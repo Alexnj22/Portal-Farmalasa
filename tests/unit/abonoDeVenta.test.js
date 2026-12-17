@@ -30,11 +30,20 @@ function fetchFalso(url, init = {}) {
     return respuesta(JSON.stringify({ data: caja.aparece ? [filaDeLista()] : [] }));
 }
 
-function adminFalso() {
+// `pendientes`: filas de creditos_abonos_por_reponer que devuelve la lectura.
+function adminFalso(pendientes = []) {
     const anotados = [];
+    const lectura = () => {
+        const q = { then: (ok, mal) => Promise.resolve({ data: pendientes, error: null }).then(ok, mal) };
+        for (const m of ['select', 'eq', 'is', 'lt', 'limit']) q[m] = () => q;
+        return q;
+    };
     return {
         anotados,
-        from: () => ({ insert: (fila) => { anotados.push(fila); return Promise.resolve({ error: null }); } }),
+        from: () => ({
+            insert: (fila) => { anotados.push(fila); return Promise.resolve({ error: null }); },
+            select: () => lectura(),
+        }),
         rpc: () => Promise.resolve({ error: null }),
     };
 }
@@ -112,5 +121,12 @@ describe('documentoDelAbono', () => {
     });
     it('el efectivo se abona como «Efectivo», que es lo que suma al corte', () => {
         expect(FORMA_DE_ABONO.contado).toBe('Efectivo');
+    });
+    it('con un abono corregido por reponer en ese crédito, no abona nada', async () => {
+        const admin = adminFalso([{ id: 7 }]);
+        const r = await abonarVentaACredito(admin, base(admin, [{ pago: 'contado', monto: 10 }]));
+        expect(llamadas.filter((l) => l.process === 'abonar')).toEqual([]);
+        expect(r.abonos[0].ok).toBe(false);
+        expect(r.abonos[0].error).toMatch(/abono corregido/);
     });
 });

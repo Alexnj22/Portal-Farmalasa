@@ -11424,6 +11424,7 @@ export type Database = {
           origen: string
           pago_id: number | null
           pos_proveedor: string | null
+          repone_id: number | null
           saldo_antes: number | null
           saldo_despues: number | null
         }
@@ -11449,6 +11450,7 @@ export type Database = {
           origen?: string
           pago_id?: number | null
           pos_proveedor?: string | null
+          repone_id?: number | null
           saldo_antes?: number | null
           saldo_despues?: number | null
         }
@@ -11473,6 +11475,7 @@ export type Database = {
           origen?: string
           pago_id?: number | null
           pos_proveedor?: string | null
+          repone_id?: number | null
           saldo_antes?: number | null
           saldo_despues?: number | null
         }
@@ -11524,6 +11527,13 @@ export type Database = {
             columns: ["pago_id"]
             isOneToOne: false
             referencedRelation: "creditos_pagos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "creditos_abonos_portal_repone_id_fkey"
+            columns: ["repone_id"]
+            isOneToOne: false
+            referencedRelation: "creditos_abonos_por_reponer"
             referencedColumns: ["id"]
           },
         ]

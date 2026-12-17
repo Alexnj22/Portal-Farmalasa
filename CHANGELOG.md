@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.5 — Cuentas por cobrar: cerrar a mano una corrección a medias
+
+Una «Corrección a medias» (el abono corregido que no volvió a entrar) dejaba el aviso en la ficha del crédito para siempre, aunque la caja ya lo hubiera repuesto, con el riesgo de que alguien lo abonara otra vez. Ahora quien aprueba las correcciones (`requests_cuentas_por_cobrar.can_approve`) la cierra desde la ficha, en el portal y en la app:
+
+- Elige el abono de la caja que la repuso (`candidatosDeReposicion` en `cartera.js`: mismo monto, misma forma, del día de la corrección o después) o «se resolvió de otra forma», y escribe una nota de 10 letras o más, siempre. `cerrar_reposicion` lo vuelve a comprobar todo y responde con el motivo listo para mostrar.
+- El texto del aviso sale de `avisoDeReposicion`. Cuando el portal dejó de intentarlo porque ya hay en la caja un abono que podría ser el corregido (`DUDOSO`, `SIN_DOCUMENTO`), ya no dice «abónalo a mano», que llevaba a un abono doble (Revisión): dice que se revise si ya entró y se cierre aquí. Avisado sin duda: «abonarlo a mano y después cerrarlo aquí con el número del abono». Quien no puede cerrar lee que avise a quien aprueba.
+- El botón sólo sale cuando el portal ya no está reintentando.
+
+Novedades: no — lo usa sólo quien aprueba las correcciones de Cuentas por cobrar, y el aviso ya les llega por notificación (gate: no hace falta preguntar).
+
 ## v2.1656.4 — Cerrar una reposición a mano siempre lleva nota
 
 `cerrar_reposicion` pide la nota siempre, también cuando hay un solo abono

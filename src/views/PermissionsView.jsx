@@ -5,7 +5,6 @@ import SegmentedControl from '../components/common/SegmentedControl';
 import FilterBar from '../components/common/FilterBar';
 import ViewTabBar from '../components/common/ViewTabBar';
 import { EmptyState, LoadingState } from '../components/common/StateViews';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import Button from '../components/common/Button';
 import {
     ShieldCheck, Monitor, Calendar, Building2, Megaphone, ClipboardList,
@@ -1040,7 +1039,7 @@ const PermissionsView = () => {
 
     const errorDeCarga = errorCarga ? (
         <EmptyState icon={AlertTriangle} iconClass="text-danger-text" title="No se pudieron leer los permisos"
-            subtitle={`${mensajeAmigable(errorCarga)} No cambies nada hasta que cargue.`}
+            subtitle="Revisa la conexión y vuelve a intentar. No cambies nada hasta que cargue."
             action={<Button variant="secondary" icon={RotateCcw} onClick={() => setVuelta((n) => n + 1)}>Reintentar</Button>} />
     ) : null;
 

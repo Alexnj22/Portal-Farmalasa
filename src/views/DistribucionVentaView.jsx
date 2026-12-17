@@ -107,6 +107,10 @@ const TECLAS = [
 // dejarlos en «B…» y «$4…».
 const COLUMNAS = '@4xl:grid-cols-[minmax(9rem,1fr)_8rem_9rem_9.5rem_6.5rem_5.5rem_2rem]';
 export default function DistribucionVentaView() {
+    // El ticket provisional se imprime justo cuando NO hay señal: la ticketera
+    // tiene que estar bajada antes. Se precarga al abrir la vista, no al
+    // imprimir (Revisión, 2026-12-17).
+    useEffect(() => { import('@nucleo/utils/ticketPrint').catch(() => {}); }, []);
     useMarca('distribucion');
     const navigate = useNavigate();
     const { pedidoId: pedidoIdParam } = useParams();

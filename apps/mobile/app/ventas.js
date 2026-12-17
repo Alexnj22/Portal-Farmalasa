@@ -232,6 +232,7 @@ export default function Ventas() {
   const cargar = useCallback(async () => {
     const yo = ++pedido.current;
     setCargando(true);
+    if (pagina === 1) setSinPuntos(false);
     try {
       let filas;
       if (canjeo && !buscando) {
@@ -261,7 +262,7 @@ export default function Ventas() {
       const sinEstado = filas.filter((r) => !('puntos_enviados' in r)).map((r) => r.id);
       if (sinEstado.length) {
         const { data: estados, error: errorPuntos } = await Promise.resolve(fetchEstadoPuntosDeVentas(sinEstado)).catch((e) => ({ data: null, error: e }));
-        if (yo === pedido.current) setSinPuntos(!!errorPuntos);
+        if (yo === pedido.current && errorPuntos) setSinPuntos(true);
         const porId = new Map((estados || []).map((x) => [x.invoice_id, { estado_puntos: x.estado_puntos }]));
         filas = filas.map((r) => ('puntos_enviados' in r ? r : { ...r, puntos_enviados: porId.get(r.id) ?? null }));
       }

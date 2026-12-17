@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.11 — Lo que Revisión pidió sobre Permisos, la app y la ticketera
+
+Lo que Revisión pidió sobre la entrega anterior (R10, R17 y R21).
+
+- Distribución precarga la ticketera al abrirse, porque el ticket provisional se imprime justo cuando no hay señal.
+- Permisos: el error lleva un subtítulo fijo, sin el mensaje crudo del servidor.
+- Ventas (app): el aviso de los puntos se limpia al cambiar de lista.
+- Detalle de una venta (app): si falla recargar, la venta ya leída se queda y se avisa.
+- Extras del pedido (app): sin las presentaciones del producto, una edición no se escribe, porque si no le borraba el tipo al extra.
+
+Gemelo: permissions — la matriz de permisos sólo existe en el portal
+Gemelo: distribucion — sólo cambia cuándo se carga la ticketera; la app no imprime en rollo
+Gemelo: ventas — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: pedidos — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+
 ## v2.1656.10 — Permisos, app y marcador: los errores se dicen y el marcador pesa menos
 
 Tres hallazgos de Revisión (R10, R17, R21).

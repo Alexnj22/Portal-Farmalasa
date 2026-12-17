@@ -92,7 +92,7 @@ export default function Venta() {
   }, [id]);
   useEffect(() => { cargar(); }, [cargar]);
 
-  if (errorCarga) {
+  if (errorCarga && !v) {
     return (
       <>
         <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Venta' }} />
@@ -180,6 +180,7 @@ export default function Venta() {
             ) : null}
           </Seccion>
         ) : null}
+        {errorCarga ? <Aviso tono="freno" texto={`No se pudo actualizar esta venta: ${errorCarga} Lo que ves es lo último que se leyó.`} /> : null}
         {sinPrecios || sinHistorial ? (
           <Aviso tono="cuidado" texto={sinPrecios && sinHistorial ? 'No se pudieron leer los precios ni los cambios registrados. Desliza hacia abajo para intentar de nuevo.'
             : sinPrecios ? 'No se pudieron leer los precios: falta el tipo de precio de cada producto. Desliza hacia abajo para intentar de nuevo.'

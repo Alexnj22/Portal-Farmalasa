@@ -106,6 +106,9 @@ function ExtrasDelPedido() {
   };
 
   const escribir = async (e) => {
+    // Sin las presentaciones del producto, `tipoDeOpcion` daría null y la
+    // edición le borraría el tipo al extra: no se escribe y se dice.
+    if (!opciones[e.erp_product_id]) { fallo('No se pudo guardar', 'Faltan las presentaciones de este producto. Vuelve a abrir el pedido.'); return; }
     const { error } = await actualizarExtraDePedido({ itemId: e.id, cantidad: e.fQty, factor: e.fPres, tipo: tipoDeOpcion(opciones[e.erp_product_id], e.fPres), nota: e.nota || null });
     if (error) fallo('No se pudo guardar', mensajeAmigable(error));
   };

@@ -25,7 +25,7 @@ import { usePaginaEnUrl } from '../plataforma/usePaginaEnUrl';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import {
     DIAS_DE_PLAZO, edadDelCredito, fetchCreditoDetalle, fetchCreditos, fetchCreditosDelCliente,
-    fetchAbonosPorReponer, fetchHistorialDelOrigen, fetchPosProveedores, fetchUltimaLectura, leerPagoDeCredito,
+    cerrarReposicion, fetchAbonosPorReponer, fetchHistorialDelOrigen, fetchPosProveedores, fetchUltimaLectura, leerPagoDeCredito,
     pagarCreditos, severidadDeDias, fetchCreditosReservados,
     refrescarCreditosDeHoy, subirComprobanteDeAbono,
     pagadoEnLaApp, nuevaClaveDeCobro, cobroSinRespuesta,
@@ -39,7 +39,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
  * cómo dos pantallas terminan mostrando días distintos. */
 import { fechaCorta } from '@nucleo/utils/ticketCampos';
 import { aplicacionesDelPago, APROBACION, estadoDelCobro, FORMAS_DE_COBRO as FORMAS, FORMAS_REALES, MOTIVO_DEL_FRENO, repartoDelMasViejo, repartoDesdeElComprobante, ROTULO_DE_FORMA, sumaDeSaldos } from '@nucleo/utils/abonoDeCredito';
-import { abonosDelCredito, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA as ORDEN, pagadoPct, tituloDeDias, VER_CARTERA as VER } from '@nucleo/utils/cartera';
+import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA as ORDEN, pagadoPct, tituloDeDias, VER_CARTERA as VER } from '@nucleo/utils/cartera';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { horaDeCandidata, rotuloDeCandidata, useVentasParaVoucher } from '@nucleo/hooks/useVentasParaVoucher';
@@ -121,6 +121,8 @@ export default function CuentasPorCobrarView() {
     const showToast = useToastStore((s) => s.showToast);
 
     const puedeAbonar = hasPermission('cuentas_por_cobrar', 'can_edit');
+    // Cerrar a mano una «Corrección a medias»: quien aprueba las correcciones.
+    const puedeCerrarReposicion = hasPermission('requests_cuentas_por_cobrar', 'can_approve');
     const alcance     = getScope('cuentas_por_cobrar');
 
     /* La sala vive en la DIRECCIÓN y no en `useState`: la sesión de sala se
@@ -687,6 +689,7 @@ export default function CuentasPorCobrarView() {
                        y una puerta que no comprueba lo que la otra sí es la que
                        alguien va a usar. */
                     puedeAbonar={puedeAbonar}
+                    puedeCerrarReposicion={puedeCerrarReposicion}
                     enAprobacion={reservados.has(`${viendo.branch_id}:${viendo.credito}`)}
                     onCorregir={(a) => setCorrigiendo({ credito: viendo, abono: a })}
                     onClose={() => setViendo(null)}
@@ -715,7 +718,68 @@ export default function CuentasPorCobrarView() {
  * créditos con saldo tienen los suyos— así que abrir esto no sale a la red del
  * otro sistema.
  */
-function FichaDelCredito({ credito, vendedor, puedeAbonar, enAprobacion, onClose, onAbonar, onCorregir }) {
+/**
+ * Cerrar a mano una «Corrección a medias» (2026-12-17): la caja ya repuso el
+ * abono (o se resolvió de otra forma) y el aviso seguía, con el riesgo de que
+ * alguien lo abonara otra vez. Se elige el abono de la caja que la repuso o
+ * «otra forma», y la nota va SIEMPRE: la hora no separa la reposición de una
+ * cuota del mismo monto cobrada directo en la caja, y eso lo sabe quien cierra.
+ * El servidor (`cerrar_reposicion`) lo comprueba todo y lo deja en la bitácora.
+ */
+const OTRA_FORMA = 'otra-forma';
+function CerrarReposicion({ pendiente, delOrigen, onCerrada }) {
+    const showToast = useToastStore((s) => s.showToast);
+    const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente), [delOrigen, pendiente]);
+    const [abierto, setAbierto] = useState(false);
+    const [eleccion, setEleccion] = useState('');
+    const [nota, setNota] = useState('');
+    const [enviando, setEnviando] = useState(false);
+    const [error, setError] = useState('');
+    const notaLista = nota.trim().length >= 10;
+    const opciones = [
+        ...candidatos.map((a) => ({
+            value: String(a.erp_id),
+            label: `Abono n.º ${a.erp_id} · ${fechaCorta(a.fecha)}${a.hora ? `, ${hora12(a.hora) || a.hora}` : ''}${a.documento ? ` · ${a.documento}` : ''}`,
+        })),
+        { value: OTRA_FORMA, label: 'Se resolvió de otra forma (no anota un cobro)' },
+    ];
+    const cerrar = async () => {
+        if (!eleccion || !notaLista || enviando) return;
+        setEnviando(true);
+        setError('');
+        const r = await cerrarReposicion({ id: pendiente.id, abono: eleccion === OTRA_FORMA ? null : eleccion, nota: nota.trim() });
+        setEnviando(false);
+        if (!r?.ok) { setError(typeof r?.error === 'string' ? r.error : mensajeAmigable(r?.error)); return; }
+        showToast('Corrección cerrada', r.anotado ? 'El abono quedó anotado como la reposición.' : 'Quedó la nota de cómo se resolvió.', 'success');
+        onCerrada();
+    };
+    if (!abierto) {
+        return (
+            <div className="flex justify-end">
+                <Button size="sm" variant="secondary" onClick={() => setAbierto(true)}>Ya se repuso: cerrar</Button>
+            </div>
+        );
+    }
+    return (
+        <div data-surface="card" className="rounded-2xl p-4 space-y-3">
+            <TituloDeSeccion nivel="tarjeta" as="h4">¿Con qué abono se repuso {formatMoney(pendiente.monto)}?</TituloDeSeccion>
+            <LiquidSelect label="Abono de la caja" value={eleccion} onChange={(v) => setEleccion(v || '')}
+                placeholder={candidatos.length ? 'Elige el abono' : 'No hay abonos de ese monto y forma'}
+                options={opciones} clearable={false} />
+            <PortalTextarea name="reposicion-nota" label="Nota" value={nota} rows={2}
+                placeholder="Cómo sabes que es ése: quién lo abonó, cuándo, con qué comprobante"
+                onChange={(e) => setNota(e.target.value)} />
+            {nota.trim().length > 0 && !notaLista && <p className="text-micro text-content-3">Escribe al menos 10 letras.</p>}
+            {error && <Notice variant="danger">{error}</Notice>}
+            <div className="flex justify-end gap-2">
+                <Button size="sm" variant="ghost" onClick={() => { setAbierto(false); setError(''); }} disabled={enviando}>Cancelar</Button>
+                <Button size="sm" onClick={cerrar} disabled={!eleccion || !notaLista} loading={enviando}>Cerrar la corrección</Button>
+            </div>
+        </div>
+    );
+}
+
+function FichaDelCredito({ credito, vendedor, puedeAbonar, puedeCerrarReposicion, enAprobacion, onClose, onAbonar, onCorregir }) {
     const [datos, setDatos] = useState(null);
     const [delOrigen, setDelOrigen] = useState(null);
     const [porReponer, setPorReponer] = useState(VACIO);
@@ -777,10 +841,17 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, enAprobacion, onClose
                             el portal lo reintenta solo. Se dice para que nadie
                             lo abone a mano y quede cobrado dos veces. */}
                         {porReponer.map((p) => (
-                            <Notice key={p.id} variant="warning" icon={AlertTriangle}>
-                                Corrección a medias: falta reponer un abono de <strong>{formatMoney(p.monto)}</strong> ({p.forma}).
-                                {p.avisado_at ? ' Hay que abonarlo a mano en la caja.' : ' El portal lo reintenta solo. No lo abones a mano.'}
-                            </Notice>
+                            <div key={p.id} className="space-y-2">
+                                <Notice variant="warning" icon={AlertTriangle}>
+                                    Corrección a medias: falta reponer un abono de <strong>{formatMoney(p.monto)}</strong> ({p.forma}).
+                                    {' '}{avisoDeReposicion(p, puedeCerrarReposicion).texto}
+                                </Notice>
+                                {/* Sólo cuando el portal ya dejó de intentarlo:
+                                    antes, cerrar y abonar a la vez dejaría dos abonos. */}
+                                {puedeCerrarReposicion && avisoDeReposicion(p, true).cerrable && (
+                                    <CerrarReposicion pendiente={p} delOrigen={delOrigen} onCerrada={cargar} />
+                                )}
+                            </div>
                         ))}
                         {/* El dinero, como una sola idea y no como tres cajas.
                             Lo que se pregunta al abrir esto es «¿cuánto falta?»,

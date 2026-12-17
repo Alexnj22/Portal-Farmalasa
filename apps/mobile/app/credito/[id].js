@@ -19,15 +19,16 @@ import { guardar } from '../../componentes/comercial/elegido';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { fetchAbonosPorReponer, fetchCreditoDetalle, fetchHistorialDelOrigen, pagadoEnLaApp } from '@nucleo/data/creditos';
-import { abonosDelCredito, pagadoPct, tituloDeDias } from '@nucleo/utils/cartera';
+import { cerrarReposicion, fetchAbonosPorReponer, fetchCreditoDetalle, fetchHistorialDelOrigen, pagadoEnLaApp } from '@nucleo/data/creditos';
+import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, pagadoPct, tituloDeDias } from '@nucleo/utils/cartera';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
-import { Aviso, BotonGrande, Dato, Seccion } from '../../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Dato, Opciones, Seccion } from '../../componentes/formulario/Piezas';
 import { Pildora } from '../../componentes/avisos/Piezas';
 import Avatar from '../../componentes/Avatar';
 import Vidrio from '../../componentes/Vidrio';
@@ -36,12 +37,60 @@ import { colorDeEdad } from '../../componentes/creditos/edad';
 
 const fecha = (f) => (f ? fechaTexto(String(f).slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
+// Cerrar a mano una «Corrección a medias» — el `CerrarReposicion` del portal
+// (2026-12-17). Se elige el abono de la caja que la repuso, u «otra forma», y
+// la nota va siempre. El servidor (`cerrar_reposicion`) lo comprueba todo.
+const OTRA_FORMA = 'otra-forma';
+function CerrarReposicion({ pendiente, delOrigen, onCerrada }) {
+  const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente), [delOrigen, pendiente]);
+  const [abierto, setAbierto] = useState(false);
+  const [eleccion, setEleccion] = useState('');
+  const [nota, setNota] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  const notaLista = nota.trim().length >= 10;
+  const opciones = [
+    ...candidatos.map((a) => ({
+      id: String(a.erp_id), label: `Abono n.º ${a.erp_id}`,
+      detalle: [`${fecha(a.fecha)}${a.hora ? `, ${hora12(a.hora) || a.hora}` : ''}`, a.documento].filter(Boolean).join(' · '),
+    })),
+    { id: OTRA_FORMA, label: 'Se resolvió de otra forma', detalle: 'No anota ningún cobro' },
+  ];
+  const cerrar = async () => {
+    if (!eleccion || !notaLista || enviando) return;
+    setEnviando(true);
+    setError('');
+    const r = await cerrarReposicion({ id: pendiente.id, abono: eleccion === OTRA_FORMA ? null : eleccion, nota: nota.trim() });
+    setEnviando(false);
+    if (!r?.ok) { setError(typeof r?.error === 'string' ? r.error : mensajeAmigable(r?.error)); return; }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    onCerrada();
+  };
+  if (!abierto) return <BotonGrande borde texto="Ya se repuso: cerrar" onPress={() => setAbierto(true)} />;
+  return (
+    <View style={{ gap: 12 }}>
+      <Seccion titulo={`¿Con qué abono se repuso ${formatMoney(pendiente.monto)}?`}
+        pie={candidatos.length ? null : 'No hay abonos de ese monto y forma en la caja.'}>
+        <Opciones opciones={opciones} valor={eleccion} onCambiar={setEleccion} />
+      </Seccion>
+      <Seccion titulo="Nota" pie={nota.trim().length > 0 && !notaLista ? 'Escribe al menos 10 letras.' : null}>
+        <Campo value={nota} onChangeText={setNota} accessibilityLabel="Nota"
+          placeholder="Cómo sabes que es ése: quién lo abonó, cuándo, con qué comprobante" />
+      </Seccion>
+      {error ? <Aviso tono="freno" texto={error} /> : null}
+      <BotonGrande texto={enviando ? 'Cerrando…' : 'Cerrar la corrección'} deshabilitado={!eleccion || !notaLista || enviando} onPress={cerrar} />
+      <BotonGrande borde texto="Cancelar" deshabilitado={enviando} onPress={() => { setAbierto(false); setError(''); }} />
+    </View>
+  );
+}
+
 export default function Credito() {
   const p = useLocalSearchParams();
   const { hasPermission } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const porId = useMemo(() => new Map((empleados || []).map((e) => [String(e.id), e])), [empleados]);
   const puedeAbonar = hasPermission('cuentas_por_cobrar', 'can_edit');
+  const puedeCerrarReposicion = hasPermission('requests_cuentas_por_cobrar', 'can_approve');
   const [datos, setDatos] = useState(undefined);
   const [delOrigen, setDelOrigen] = useState(null);
   const [porReponer, setPorReponer] = useState([]);
@@ -95,10 +144,15 @@ export default function Credito() {
 
         {datos === null ? <Aviso tono="freno" texto="No se pudo abrir el crédito." /> : null}
         {/* Una corrección que borró el abono y el nuevo no entró: se reintenta solo. */}
-        {porReponer.map((x) => (
-          <Aviso key={x.id} tono="cuidado"
-            texto={`Corrección a medias: falta reponer un abono de ${formatMoney(x.monto)} (${x.forma}). ${x.avisado_at ? 'Hay que abonarlo a mano en la caja.' : 'El portal lo reintenta solo. No lo abones a mano.'}`} />
-        ))}
+        {porReponer.map((x) => {
+          const aviso = avisoDeReposicion(x, puedeCerrarReposicion);
+          return (
+            <View key={x.id} style={{ gap: 10 }}>
+              <Aviso tono="cuidado" texto={`Corrección a medias: falta reponer un abono de ${formatMoney(x.monto)} (${x.forma}). ${aviso.texto}`} />
+              {puedeCerrarReposicion && aviso.cerrable ? <CerrarReposicion pendiente={x} delOrigen={delOrigen} onCerrada={cargar} /> : null}
+            </View>
+          );
+        })}
         {c ? (
           <Seccion titulo="El crédito">
             <Dato primero rotulo="Compró el" valor={fecha(c.fecha)} />

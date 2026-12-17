@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abonosDelCredito, carteraFiltrada, desdeLaLectura, pagadoPct } from '@nucleo/utils/cartera';
+import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, pagadoPct } from '@nucleo/utils/cartera';
 
 describe('cartera', () => {
     it('pagado en %, acotado', () => {
@@ -41,5 +41,42 @@ describe('cartera', () => {
         const r = abonosDelCredito(caja, portal);
         expect(r.map(a => [a.id, a.origen, a.cobrado_por])).toEqual([[9, 'caja', null], [10, 'portal', 'Ana']]);
         expect(abonosDelCredito(null, portal)[0].origen).toBe('portal');
+    });
+});
+
+describe('candidatosDeReposicion', () => {
+    const pendiente = { created_at: '2026-12-17T15:00:00Z', monto: 25, forma: 'Efectivo' };
+    const origen = [
+        { erp_id: '1', monto: 25, forma: 'EFECTIVO', fecha: '2026-12-17' },
+        { erp_id: '2', monto: 25, forma: 'Efectivo', fecha: '2026-12-16' },
+        { erp_id: '3', monto: 30, forma: 'Efectivo', fecha: '2026-12-18' },
+        { erp_id: '4', monto: 25, forma: 'Tarjeta', fecha: '2026-12-18' },
+        { erp_id: null, monto: 25, forma: 'Efectivo', fecha: '2026-12-18' },
+        { erp_id: '6', monto: 25.001, forma: 'Efectivo', fecha: '2026-12-18' },
+    ];
+    it('mismo monto, misma forma y del día de la corrección o después', () => {
+        expect(candidatosDeReposicion(origen, pendiente).map((a) => a.erp_id)).toEqual(['1', '6']);
+    });
+    it('sin historial o sin pendiente, nada', () => {
+        expect(candidatosDeReposicion(null, pendiente)).toEqual([]);
+        expect(candidatosDeReposicion(origen, null)).toEqual([]);
+    });
+});
+
+describe('avisoDeReposicion', () => {
+    it('si ya puede estar en la caja, no dice «abónalo»', () => {
+        for (const e of ['Hay un abono en la caja que podría ser el corregido, pero sin documento…', 'Hay más de un abono en la caja que podría ser el corregido. …']) {
+            const a = avisoDeReposicion({ ultimo_error: e, avisado_at: '2026-12-17' }, true);
+            expect(a.cerrable).toBe(true);
+            expect(a.texto).toMatch(/revisa si ya entró/);
+            expect(a.texto).not.toMatch(/Hay que abonarlo/);
+        }
+    });
+    it('avisado: abonar a mano y cerrar aquí', () => {
+        expect(avisoDeReposicion({ avisado_at: 'x' }, true).texto).toMatch(/cerrarlo aquí/);
+        expect(avisoDeReposicion({ avisado_at: 'x' }, false).texto).toMatch(/quien aprueba/);
+    });
+    it('mientras reintenta, no se cierra', () => {
+        expect(avisoDeReposicion({}, true)).toEqual({ texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false });
     });
 });

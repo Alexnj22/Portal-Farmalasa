@@ -7,6 +7,7 @@
  */
 import { severidadDeDias } from '../data/creditos';
 import { tokenMatch } from './searchUtils';
+import { diaSV } from './fecha';
 
 /** Lo que se puede ver: con saldo (el arranque), los que vencen esta semana,
  *  pasados del plazo, o todos. «Por vencer» es el que sirve para llamar ANTES:
@@ -102,4 +103,50 @@ export function abonosDelCredito(delOrigen, delPortal = []) {
             origen: par ? 'portal' : 'caja',
         };
     });
+}
+
+/**
+ * Los abonos de la caja que pueden ser la reposición de una «Corrección a
+ * medias» (2026-12-17), para elegir al cerrarla a mano. El mismo criterio que
+ * `cerrar_reposicion` en `creditos-erp`, menos lo que sólo sabe el servidor
+ * (los que ya estaban antes del borrado y los ya anotados como otro cobro):
+ * mismo monto, misma forma y del día de la corrección o después. El servidor
+ * lo vuelve a comprobar todo; esto sólo arma la lista.
+ */
+export function candidatosDeReposicion(delOrigen, pendiente) {
+    if (!delOrigen || !pendiente) return [];
+    const desde = diaSV(Date.parse(pendiente.created_at));
+    const forma = String(pendiente.forma ?? '').toUpperCase();
+    return delOrigen.filter((a) => a.erp_id
+        && Math.abs(Number(a.monto) - Number(pendiente.monto)) <= 0.004
+        && String(a.forma ?? '').toUpperCase() === forma
+        && (!a.fecha || a.fecha >= desde));
+}
+
+/**
+ * Qué dice el aviso de una «Corrección a medias» y si se ofrece cerrarla
+ * (2026-12-17). Si el portal dejó de intentarlo porque ya hay en la caja un
+ * abono que podría ser la reposición (`DUDOSO` y `SIN_DOCUMENTO` de
+ * `_shared/reponerAbono.ts`), la ficha NO puede decir «abónalo a mano»: la
+ * notificación dice «revisa antes de abonar», y quien abría la ficha abonaba
+ * otra vez (Revisión, 2026-12-17).
+ */
+export function avisoDeReposicion(p, puedeCerrar = false) {
+    if (/podría ser el corregido/.test(String(p?.ultimo_error ?? ''))) {
+        return {
+            texto: puedeCerrar
+                ? 'Puede que ya esté en la caja: revisa si ya entró y ciérralo aquí. No lo abones otra vez sin revisar.'
+                : 'Puede que ya esté en la caja: revisa si ya entró antes de abonarlo, y avisa a quien aprueba las correcciones.',
+            cerrable: true,
+        };
+    }
+    if (p?.avisado_at) {
+        return {
+            texto: puedeCerrar
+                ? 'Hay que abonarlo a mano en la caja y después cerrarlo aquí con el número del abono.'
+                : 'Hay que abonarlo a mano en la caja y avisar a quien aprueba las correcciones para cerrarlo.',
+            cerrable: true,
+        };
+    }
+    return { texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false };
 }

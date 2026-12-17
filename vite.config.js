@@ -74,8 +74,11 @@ const AVISO_INVENTARIO = `<!doctype html><html lang="es"><head><meta charset="UT
 <h1 style="font-size:1.25rem">Inventario inicial</h1>
 <p>Esta página no está disponible en el entorno de pruebas. Ábrela en el portal.</p></body></html>`
 function inventarioInicialSoloEnProduccion(mode) {
-  const url = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? ''
-  const esProduccion = url.includes(REF_PRODUCCION)
+  // Decide por una señal explícita y, si no la hay, NO borra: falla. Una URL
+  // que no llegó (variable mal puesta en Vercel) haría desaparecer la página en
+  // producción sin decir nada (revisión del 2026-12-17).
+  const url = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''
+  const esProduccion = process.env.VERCEL_ENV === 'production' || url.includes(REF_PRODUCCION)
   let outDir = 'dist'
   return {
     name: 'farmalasa-inventario-inicial-solo-en-produccion',
@@ -91,6 +94,7 @@ function inventarioInicialSoloEnProduccion(mode) {
     },
     closeBundle() {
       if (esProduccion) return
+      if (!url) throw new Error('VITE_SUPABASE_URL vacía: no se sabe si esto es producción, así que no se quita /inventario-inicial. Revisa las variables de la compilación.')
       const dir = join(process.cwd(), outDir)
       if (!existsSync(dir)) return
       rmSync(join(dir, 'inventario-inicial'), { recursive: true, force: true })

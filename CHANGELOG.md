@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.8 — Candados contra cobros dobles
+
+Revisión encontró cuatro caminos para cobrar dos veces. Cada uno tiene ahora su candado:
+
+- **Corrección de un abono**: la aprobación toma la solicitud antes de tocar la caja. Si llega una segunda aprobación a la vez, no borra ni abona nada. Además, hay una sola reposición vigente por crédito (índice único).
+- **Abono suelto** (`abonar`): sólo entra desde la aplicación de un anticipo; pedido a secas, se rechaza. `abonarCredito` sale de `src/data/creditos.js`: nadie lo usaba.
+- **Cobro del kiosco**: nuevo estado `finalizando`. Sólo un pedido pasa a finalizar, y con pago mixto ya no se abona dos veces.
+- **Cobrar créditos** (`pagar`): sin clave de envío no se cobra.
+
+Novedades: no — candados internos; nadie ve un cambio en pantalla.
+Gemelo: cuentas_por_cobrar — sólo se quita una función de datos que ninguna pantalla usaba.
+
 ## v2.1656.7 — Cuentas por cobrar: no ofrecer un abono ya anotado al cerrar la corrección
 
 Al cerrar a mano una «Corrección a medias», la lista de abonos de la caja ya no ofrece los que el portal anotó como otro cobro: `candidatosDeReposicion` recibe los abonos de `credito_detalle`, que traen `erp_abono_id` desde 154181981 (Funciones), y deja fuera los no anulados. Antes el servidor los rechazaba después de elegirlos. Portal y app.

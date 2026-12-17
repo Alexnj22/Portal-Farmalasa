@@ -107,7 +107,7 @@ async function pedir(body) {
  * Lo que se gana no es sólo velocidad: acá el crédito viene amarrado a la
  * FICHA del cliente y a QUIÉN VENDIÓ, que el origen no puede decir.
  *
- * ⚠️ **El cobro NO se decide con esto.** `abonarCredito` relee el saldo del
+ * ⚠️ **El cobro NO se decide con esto.** `pagarCreditos` relee el saldo del
  * origen antes de escribir, y ahí no hay copia que valga: entre la última
  * corrida y el clic pueden haber cobrado en la caja. La regla es *la lista se
  * mira acá, el cobro se decide allá*.
@@ -119,7 +119,7 @@ export async function fetchCreditos({ sala = null, soloConSaldo = true } = {}) {
     /* Los dos ALIAS no son cosmética: la tabla llama `credito_erp` y
      * `numero_doc` a lo que la pantalla —y la edge function del abono— conocen
      * como `credito` y `documento`. Sin ellos la ficha sale sin número de
-     * documento y, peor, `abonarCredito` manda `credito: undefined` y el cobro
+     * documento y, peor, el cobro manda `credito: undefined` y el cobro
      * falla con «falta a qué crédito se abona». Es la misma familia que
      * `feedback_nombre_de_columna_no_es_su_tipo`: un renombre en la base no
      * avisa a quien lo lee. */
@@ -187,27 +187,6 @@ export function refrescarCreditosDeHoy({ sala = null, motivo = null } = {}) {
 }
 
 /**
- * Abonar a un crédito.
- *
- * `credito` es el id del CRÉDITO, no el de la factura — son dos números
- * distintos y el formulario del origen los confunde. La traducción vive en la
- * edge function; acá el nombre dice lo que es.
- *
- * El monto se vuelve a validar contra el saldo REAL del origen antes de
- * escribir: entre que esta pantalla cargó y alguien aprieta pueden haber
- * cobrado en la caja.
- */
-export function abonarCredito({
-    sala, credito, monto, forma = 'Efectivo', documento = '',
-    comprobanteUrl = null, lectura = null, fechaDocumento = null, pos = null,
-}) {
-    return pedir({
-        accion: 'abonar', sala, credito, monto, forma, documento,
-        comprobanteUrl, lectura, fechaDocumento, pos,
-    });
-}
-
-/**
  * El anticipo de lo apartado, abonado a su factura al crédito (2026-10-20).
  * Sin `credito` contesta los `candidatos`: los créditos de ese cliente en la
  * sala que pueden recibirlo, leyendo el día de hoy en el origen.
@@ -219,7 +198,7 @@ export function aplicarAnticipoACredito({ sala, apartado, credito = null }) {
 /**
  * Pagar: UN documento que cubre uno o varios créditos del mismo cliente.
  *
- * Reemplaza a `abonarCredito` para todo lo nuevo. La diferencia no es de forma:
+ * Reemplazó al abono suelto (`abonar`, retirado el 2026-12-17: no llevaba clave de envío). La diferencia no es de forma:
  * un pago es el documento —un monto, una referencia, una vez— y los abonos
  * dicen cuánto de él se aplicó a cada crédito. Sin esa separación, una
  * transferencia que paga tres créditos se anexaría tres veces y la suma de los

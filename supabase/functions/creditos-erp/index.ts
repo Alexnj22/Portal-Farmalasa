@@ -429,6 +429,31 @@ Deno.serve(async (req) => {
         return responder({ ok: false, error: "Esa solicitud es de otra sucursal." }, 403);
       }
 
+      /* 0. Una solicitud = UNA corrección en la caja (2026-12-17, revisión).
+       * Mirar `status = PENDING` no frenaba dos aprobaciones casi juntas
+       * (doble toque, portal y teléfono): las dos leían PENDING, las dos
+       * borraban, y `quitar` devuelve el monto lo haya borrado o no — la
+       * mecánica del 15-sep (crédito 2405). Ahora se RECLAMA en la base antes
+       * de tocar nada: quien no lo gana no escribe. Un reclamo muerto (>10 min)
+       * se retoma, y la relectura de abajo ve si el abono ya se había borrado. */
+      const claveCorreccion = `correccion:${solId}`;
+      const tomaCorr = await tomarEnvio(supabase, claveCorreccion, sala, String(quien.id));
+      if (!tomaCorr.tomado) {
+        if (tomaCorr.estado === "hecho" && tomaCorr.respuesta) return responder(tomaCorr.respuesta);
+        return responder({ ok: false, error: tomaCorr.estado === "hecho"
+          ? "Esa solicitud ya se resolvió."
+          : "Esa corrección se está aplicando ahora. Espera un minuto y revisa." }, 409);
+      }
+      /* Mientras no se borró nada en la caja, el reclamo se suelta para poder
+       * reintentar; una vez borrado —o cerrada la solicitud—, queda hecho con
+       * su respuesta. */
+      let borradoEnCaja = false;
+      const contestarCorr = async (b: Record<string, unknown>, st = 200) => {
+        if (borradoEnCaja || (st === 200 && b.ok)) await terminarEnvio(supabase, claveCorreccion, b);
+        else await soltarEnvio(supabase, claveCorreccion);
+        return responder(b, st);
+      };
+      try {
       /* 1. ¿El abono TODAVÍA está? Si ya no está, no hay nada que corregir.
        *
        * ⚠️ **El borrado del origen NO se puede repetir.** `quitar` lleva el
@@ -453,13 +478,13 @@ Deno.serve(async (req) => {
           .eq("id", solId);
         if (eYaEstaba) {
           console.error("[creditos-erp] cerrando una ya aplicada:", eYaEstaba.message);
-          return responder({
+          return await contestarCorr({
             ok: false,
             error: "Ese abono ya no estaba en la caja y la solicitud no se pudo cerrar. "
                  + "NO la apruebes de nuevo: avísale a Soporte.",
           }, 500);
         }
-        return responder({
+        return await contestarCorr({
           ok: true,
           que,
           nuevo: null,
@@ -471,7 +496,7 @@ Deno.serve(async (req) => {
       /* 1a. Una corrección anterior de este crédito todavía no se repuso: otra
        * encima confundiría las dos reposiciones (2026-12-17). */
       if (await reposicionPendiente(supabase, sala, credito)) {
-        return responder({ ok: false, error: `${MENSAJE_PENDIENTE} No se tocó nada.` }, 409);
+        return await contestarCorr({ ok: false, error: `${MENSAJE_PENDIENTE} No se tocó nada.` }, 409);
       }
 
       /* 1b. Antes de borrar, todo lo que puede hacer fallar al abono NUEVO
@@ -481,10 +506,10 @@ Deno.serve(async (req) => {
         const montoPedido = que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual);
         const formaPedida = que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo");
         if (!(montoPedido > 0)) {
-          return responder({ ok: false, error: "El monto nuevo no es válido. No se tocó nada." }, 400);
+          return await contestarCorr({ ok: false, error: "El monto nuevo no es válido. No se tocó nada." }, 400);
         }
         if (!FORMAS.includes(formaPedida)) {
-          return responder({ ok: false, error: "Esa forma de pago no se acepta. No se tocó nada." }, 400);
+          return await contestarCorr({ ok: false, error: "Esa forma de pago no se acepta. No se tocó nada." }, 400);
         }
         const { data: vivo, error: eVivo } = await supabase.from("creditos_de_clientes")
           .select("saldo").eq("branch_id", sala).eq("credito_erp", credito).maybeSingle();
@@ -492,7 +517,7 @@ Deno.serve(async (req) => {
         const cabe = vivo?.saldo == null ? null
           : Number(vivo.saldo) + Number(meta.monto_actual || 0) + 0.005;
         if (cabe != null && montoPedido > cabe) {
-          return responder({
+          return await contestarCorr({
             ok: false,
             error: `El monto nuevo ($${montoPedido.toFixed(2)}) es mayor que lo que debía el crédito `
                  + `($${(cabe - 0.005).toFixed(2)}). No se tocó nada.`,
@@ -529,11 +554,12 @@ Deno.serve(async (req) => {
 
       // 2. Borrarlo, y COMPROBARLO releyendo: el origen contesta «Success»
       //    aunque no haya borrado nada, así que su palabra no prueba.
+      borradoEnCaja = true;   // desde acá la caja pudo cambiar: el reclamo ya no se suelta
       const dijoQueSi = await quitarAbonoDelOrigen(
         cookie, entrada.erpId, abonoErp, credito, Number(meta.monto_actual) || 0);
       const quedan = await abonosDelCredito(cookie, entrada.erpId, credito);
       if (quedan.some((a) => a.erp_id === abonoErp)) {
-        return responder({
+        return await contestarCorr({
           ok: false,
           error: dijoQueSi
             ? "El sistema de la caja dijo que lo borró, pero el abono sigue ahí."
@@ -594,7 +620,7 @@ Deno.serve(async (req) => {
         if (!r.ok && !porReponer.id) {
           /* Sin la fila de respaldo, nadie lo va a reintentar: se dice en rojo,
            * como antes, para que alguien lo abone a mano. */
-          return responder({
+          return await contestarCorr({
             ok: false,
             error: `Se borró el abono viejo pero NO se pudo poner el nuevo de `
                  + `$${porReponer.monto.toFixed(2)}. Ese abono hay que rehacerlo a mano en la caja.`,
@@ -618,7 +644,7 @@ Deno.serve(async (req) => {
        * nuevo — y si era MONTO o FORMA, el segundo intento vuelve a abonar. */
       const { error: eCerrar } = await supabase.from("approval_requests")
         .update({ status: "APPROVED", approver_id: quien.id })
-        .eq("id", solId);
+        .eq("id", solId).eq("status", "PENDING");
       if (eCerrar) console.error("[creditos-erp] cerrando la solicitud:", eCerrar.message);
 
       /* El abono del portal se marca anulado —el trigger recalcula la fecha del
@@ -683,7 +709,7 @@ Deno.serve(async (req) => {
        * en la caja la corrección ya ocurrió. Lo que NO puede pasar es que la
        * pantalla diga «aprobada» sobre una solicitud que sigue pendiente. */
       if (eCerrar) {
-        return responder({
+        return await contestarCorr({
           ok: false,
           error: "El abono se corrigió en la caja, pero la solicitud no se pudo "
                + "cerrar. NO la apruebes de nuevo: avísale a Soporte.",
@@ -691,7 +717,7 @@ Deno.serve(async (req) => {
       }
 
       if (porReponer && !nuevo) {
-        return responder({
+        return await contestarCorr({
           ok: true, que, nuevo: null,
           aviso: `Se borró el abono viejo, pero el nuevo de $${porReponer.monto.toFixed(2)} todavía no `
                + "entró en la caja. El portal lo reintenta solo cada 10 minutos. Si en 30 minutos "
@@ -699,7 +725,13 @@ Deno.serve(async (req) => {
                + "cobrar con el número del abono. Antes de eso, no lo abones a mano.",
         });
       }
-      return responder({ ok: true, que, nuevo });
+      return await contestarCorr({ ok: true, que, nuevo });
+      } catch (e) {
+        // Sin borrar nada, se puede reintentar; con algo borrado, el reclamo
+        // queda y a los 10 minutos se retoma releyendo la caja.
+        if (!borradoEnCaja) await soltarEnvio(supabase, claveCorreccion);
+        throw e;
+      }
     }
 
     // ── RESOLVER un pago con «Otro», crédito por crédito ─────────────────
@@ -1539,6 +1571,11 @@ Deno.serve(async (req) => {
        * mismo patrón que `operar-caja`, pero reclamando ANTES y no anotando
        * después: dos peticiones simultáneas no pasan las dos. */
       const claveCruda = String(body.clave_envio ?? "").trim().slice(0, 100);
+      /* Sin clave no se cobra (2026-12-17, revisión): sin ella nada frena un
+       * reintento de red. El portal y la app la mandan siempre. */
+      if (!claveCruda) {
+        return responder({ ok: false, error: "Vuelve a abrir el cobro e inténtalo de nuevo." }, 400);
+      }
       const claveEnvio = claveCruda ? `pagar:${claveCruda}` : null;
       let toma: Toma | null = null;
       if (claveEnvio) {
@@ -2014,6 +2051,13 @@ Deno.serve(async (req) => {
 
     // ── ABONAR ───────────────────────────────────────────────────────────
     if (accion === "abonar") {
+      /* El abono directo sólo entra por `aplicar_anticipo`, que lo reclama en
+       * `apartado_aplicaciones` (2026-12-17, revisión). Pedido a secas no
+       * llevaba clave de envío: un reintento de red abonaba dos veces. El
+       * cobro de la cartera es `pagar`, con su clave. */
+      if (!anticipoAplicado) {
+        return responder({ ok: false, error: "Los abonos se cobran desde Cobrar, en Cuentas por cobrar." }, 410);
+      }
       /* Si el abono NO entra, el reclamo del anticipo se suelta para poder
        * reintentar. Si la petición lanza, se queda: no se sabe si el origen
        * lo aplicó, y un abono repetido no se deshace. */

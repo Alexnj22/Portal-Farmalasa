@@ -457,7 +457,8 @@ async function directa(
 // seguir, así un cobro cortado se retoma desde lo que falta:
 //   · ya `finalizada` → no se toca: se devuelve lo que quedó;
 //   · `guardada`      → falta finalizar: se finaliza (con el efectivo nuevo);
-//   · `cobrando` o `incierta` → no se sabe si la caja escribió: NO se reintenta;
+//   · `finalizando`   → otro pedido la está finalizando ahora (candado del 2.º paso);
+//   · `cobrando`, `finalizando` o `incierta` → no se sabe si la caja escribió: NO se reintenta;
 //     se revisa en la caja.
 async function cobrar(req: Request, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response) {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -677,10 +678,21 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   if (!cabecera || !caja || !guardado) return responder({ ok: false, error: "Al cobro le faltan datos para finalizar. Finalízala en la caja." }, 500);
   if (fila.pago && fila.pago !== "contado") efectivo = Number(fila.total ?? 0);
   if (!(efectivo >= Number(fila.total ?? 0))) return responder({ ok: false, error: "El efectivo no alcanza para el total." }, 409);
+  /* El candado del segundo paso (2026-12-17, revisión): el insert de arriba
+   * frena dos cobros NUEVOS, pero dos reintentos desde «guardada» —o el
+   * primero todavía finalizando y un reintento— finalizaban los dos, y con
+   * pago mixto `abonarVentaACredito` abonaba dos veces. Sólo uno pasa de
+   * «guardada» a «finalizando». */
+  const { data: tomada, error: eTom } = await admin.from("cobro_kiosco_cobros")
+    .update({ estado: "finalizando", updated_at: new Date().toISOString() })
+    .eq("preventa_id", id).eq("estado", "guardada").select("preventa_id");
+  if (eTom) return responder({ ok: false, error: "No se pudo apartar el cobro. No se finalizó nada." }, 503);
+  if (!tomada?.length) return responder({ ok: false, error: "Esa preventa ya se está cobrando." }, 409);
   const fin = armarFinalizado({ cabecera, guardado: { ...guardado, id_factura: guardado.id_factura ?? externo }, caja, efectivo });
   const f = await finalizarEnLaCaja(http, fin);
   if (!f.ok && f.rechazo) {
-    await anotar({ efectivo, error: f.rechazo });
+    // La caja dijo que no: no finalizó. Vuelve a «guardada» para reintentar.
+    await anotar({ estado: "guardada", efectivo, error: f.rechazo });
     return responder({ ok: false, error: `La caja guardó la venta pero no la finalizó: ${f.rechazo}. Intenta cobrar otra vez.` }, 409);
   }
   if (!f.ok) {

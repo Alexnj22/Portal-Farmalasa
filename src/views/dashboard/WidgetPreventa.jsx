@@ -10,7 +10,7 @@ import { useResumenWidget } from './tamanoWidget';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { fetchPreventasDeSala } from '@nucleo/data/preventas';
-import { estadoDePreventa } from '@nucleo/utils/preventaDirecta';
+import { cobradaSinFactura, estadoDePreventa } from '@nucleo/utils/preventaDirecta';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -54,9 +54,10 @@ export default function WidgetPreventa() {
     useEffect(() => { cargar(); }, [cargar]);
     useRefrescoEnVivo(cargar, { ms: 60_000 });
 
-    const pendientes = (lista ?? []).filter((p) => PENDIENTES.has(p.estado));
+    const pendientes = (lista ?? []).filter((p) => PENDIENTES.has(p.estado) && !p.cobrada_at);
     const conProblema = pendientes.filter((p) => CON_PROBLEMA.has(p.estado)).length;
-    const cobradas = (lista ?? []).filter((p) => p.estado === 'facturada');
+    // La cobrada sin factura todavía (hasta el cierre) también cuenta como cobrada.
+    const cobradas = (lista ?? []).filter((p) => p.estado === 'facturada' || cobradaSinFactura(p));
     const totalPendiente = pendientes.reduce((s, p) => s + (Number(p.total) || 0), 0);
 
     const ir = (extra = '') => navigate(`/preventa${extra}${todas && sala ? `${extra ? '&' : '?'}sala=${sala}` : ''}`);

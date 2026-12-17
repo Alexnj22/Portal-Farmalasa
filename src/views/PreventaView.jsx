@@ -743,7 +743,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         return () => window.removeEventListener('keydown', alTeclado);
     }, []);
 
-    const enCaja = (lista ?? []).filter((p) => p.estado === 'viva').length;
+    // La cobrada sigue «viva» hasta el cierre, pero ya no está en caja.
+    const enCaja = (lista ?? []).filter((p) => p.estado === 'viva' && !p.cobrada_at).length;
     const pestanas = PESTANAS.map((t) => (t.key === 'hoy' && enCaja ? { ...t, label: `Preventas (${enCaja})` } : t));
 
     // Entrada / Salida sólo con la caja abierta y el día sin cerrar: con la

@@ -52,7 +52,8 @@ export function resumenDeProductos(renglones) {
 async function colaDeSala(sala) {
     try {
         const filas = await fetchPreventasDeSala(sala, 2);
-        const vivas = filas.filter((p) => ['viva', 'sin_enlace', 'enviando'].includes(p.estado))
+        // Cobrada desde el portal: sigue «viva» hasta el cierre, pero ya no espera en caja.
+        const vivas = filas.filter((p) => !p.cobrada_at && ['viva', 'sin_enlace', 'enviando'].includes(p.estado))
             .sort((a, b) => String(a.enviada_at ?? a.created_at).localeCompare(String(b.enviada_at ?? b.created_at)));
         return {
             ok: true,

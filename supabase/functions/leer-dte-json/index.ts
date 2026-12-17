@@ -4,6 +4,7 @@ import { cargosYSalaDelDia, requireInvokeSecret, requireActiveEmployeeUser, getC
 import { loteYVence, nombreLimpio, variosLotesEnTexto } from "../_shared/loteVencimiento.ts";
 import { bonificacionEsperada, elegirFactor, esFleteOServicio, factorEnLaDescripcion, docenasEnLaDescripcion, factorDebilEnLaDescripcion, tamanosEnLaDescripcion, empaqueEnLaDescripcion, envaseUnitarioEnLaDescripcion, tamanoDeCajaEnLaDescripcion, factorDescuentoDeFactura } from "../_shared/compraSobre.ts";
 import { dteDeManual } from "../_shared/compraManual.ts";
+import { selectAllPaged } from "../_shared/db.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
 import { diferenciasDeNumeros } from "../_shared/numerosDelNombre.ts";
 
@@ -469,8 +470,15 @@ Deno.serve(async (req: Request) => {
             .eq("nit", d.emisor_nit).maybeSingle(),
           // Cuántas unidades trae cada una del proveedor, aprendido con el
           // producto. Una lectura por documento, no una por renglón.
-          admin.from("compra_producto_alias")
-            .select("codigo_proveedor, product_id, factor_proveedor").eq("emisor_nit", d.emisor_nit),
+          //
+          // ⚠️ Paginado (2026-12-17, revisión): COFARSAL ya tiene 1,321 alias y
+          // la lectura plana se cortaba en 1000 sin avisar. A los que quedaban
+          // fuera se les perdía el factor aprendido, volvía el adivinado y
+          // entraban unidades mal multiplicadas al inventario y al costo.
+          selectAllPaged((desde: number, hasta: number) => admin.from("compra_producto_alias")
+            .select("codigo_proveedor, product_id, factor_proveedor").eq("emisor_nit", d.emisor_nit)
+            .order("id").range(desde, hasta))
+            .then((data) => ({ data, error: null }), (error) => ({ data: null, error })),
         ]);
         if (errProv) throw errProv;
 

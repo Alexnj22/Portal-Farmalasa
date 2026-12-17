@@ -57,6 +57,10 @@ describe('candidatosDeReposicion', () => {
     it('mismo monto, misma forma y del día de la corrección o después', () => {
         expect(candidatosDeReposicion(origen, pendiente).map((a) => a.erp_id)).toEqual(['1', '6']);
     });
+    it('no ofrece los ya anotados como otro cobro del portal (salvo anulados)', () => {
+        const delPortal = [{ erp_abono_id: '1' }, { erp_abono_id: '6', anulado_at: '2026-12-17' }, { erp_abono_id: null }];
+        expect(candidatosDeReposicion(origen, pendiente, delPortal).map((a) => a.erp_id)).toEqual(['6']);
+    });
     it('no ofrece los que ya estaban antes del borrado', () => {
         expect(candidatosDeReposicion(origen, { ...pendiente, ids_tras_borrar: ['1'] }).map((a) => a.erp_id)).toEqual(['6']);
     });

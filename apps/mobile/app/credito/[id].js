@@ -41,8 +41,8 @@ const fecha = (f) => (f ? fechaTexto(String(f).slice(0, 10), { day: 'numeric', m
 // (2026-12-17). Se elige el abono de la caja que la repuso, u «otra forma», y
 // la nota va siempre. El servidor (`cerrar_reposicion`) lo comprueba todo.
 const OTRA_FORMA = 'otra-forma';
-function CerrarReposicion({ pendiente, delOrigen, onCerrada }) {
-  const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente), [delOrigen, pendiente]);
+function CerrarReposicion({ pendiente, delOrigen, delPortal, onCerrada }) {
+  const candidatos = useMemo(() => candidatosDeReposicion(delOrigen, pendiente, delPortal), [delOrigen, pendiente, delPortal]);
   const [abierto, setAbierto] = useState(false);
   const [eleccion, setEleccion] = useState('');
   const [nota, setNota] = useState('');
@@ -149,7 +149,7 @@ export default function Credito() {
           return (
             <View key={x.id} style={{ gap: 10 }}>
               <Aviso tono="cuidado" texto={`Corrección a medias: falta reponer un abono de ${formatMoney(x.monto)} (${x.forma}). ${aviso.texto}`} />
-              {puedeCerrarReposicion && aviso.cerrable ? <CerrarReposicion pendiente={x} delOrigen={delOrigen} onCerrada={cargar} /> : null}
+              {puedeCerrarReposicion && aviso.cerrable ? <CerrarReposicion pendiente={x} delOrigen={delOrigen} delPortal={datos?.abonos} onCerrada={cargar} /> : null}
             </View>
           );
         })}

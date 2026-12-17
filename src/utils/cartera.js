@@ -110,14 +110,16 @@ export function abonosDelCredito(delOrigen, delPortal = []) {
  * medias» (2026-12-17), para elegir al cerrarla a mano. El mismo criterio que
  * `cerrar_reposicion` en `creditos-erp`: mismo monto, misma forma, del día de
  * la corrección o después, y que no estuviera ya antes del borrado
- * (`ids_tras_borrar`). Lo único que no ve: los ya anotados como otro cobro del
- * portal. El servidor lo vuelve a comprobar todo; esto sólo arma la lista.
+ * (`ids_tras_borrar`), ni anotado ya como otro cobro del portal (`delPortal`:
+ * los abonos de `credito_detalle`, con su `erp_abono_id` desde el 2026-12-17).
+ * El servidor lo vuelve a comprobar todo; esto sólo arma la lista.
  */
-export function candidatosDeReposicion(delOrigen, pendiente) {
+export function candidatosDeReposicion(delOrigen, pendiente, delPortal = []) {
     if (!delOrigen || !pendiente) return [];
     const desde = diaSV(Date.parse(pendiente.created_at));
     const forma = String(pendiente.forma ?? '').toUpperCase();
     const previos = new Set((pendiente.ids_tras_borrar ?? []).map(String));
+    for (const b of delPortal ?? []) if (b.erp_abono_id && !b.anulado_at) previos.add(String(b.erp_abono_id));
     return delOrigen.filter((a) => a.erp_id && !previos.has(String(a.erp_id))
         && Math.abs(Number(a.monto) - Number(pendiente.monto)) <= 0.004
         && String(a.forma ?? '').toUpperCase() === forma

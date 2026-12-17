@@ -7,7 +7,7 @@ import {
 import LiquidModal from '../components/common/LiquidModal';
 import { guardarVentaSinSenal, esFallaDeRed } from './distribucion/sinSenal';
 import { ticketProvisional } from '@nucleo/utils/distribucionDocumento';
-import { imprimirDocumento } from '@nucleo/utils/ticketPrint';
+import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { MARCA_PAPEL } from './distribucion/marca';
 import { indexarLotes, repartir, repartirTodo } from './distribucion/lotes';
 import {

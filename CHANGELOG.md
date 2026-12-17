@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.10 — Permisos, app y marcador: los errores se dicen y el marcador pesa menos
+
+Tres hallazgos de Revisión (R10, R17, R21).
+
+- **Permisos (R10).** Si no se podían leer los cargos o los permisos, la matriz salía toda apagada sin aviso y se editaba sobre ese estado falso. Ahora no se pinta: dice «No se pudieron leer los permisos» con **Reintentar**.
+- **App (R17).** Cuatro cargas que tragaban el error:
+  - Detalle de una venta: si no se podía leer decía «No se encontró esta venta». Ahora dice que no se pudo cargar y se reintenta deslizando. Si sólo faltan los precios o los cambios registrados, lo avisa.
+  - Extras del pedido: sin las presentaciones el extra se anotaba con factor 1 sin avisar. Ahora no se anota y se dice.
+  - Mín·Máx de la sucursal: sin los ajustes a mano cada fila parecía «sin ajuste». Ahora se dice.
+  - Ventas: si no se lee el estado de los puntos, la lista sigue y lo avisa.
+- **Peso (R21).** La ticketera se carga al imprimir en Distribución (venta, liquidación, cierre del día, cartera, documento), en la prueba de cajas, en el carné, en la constancia de reserva y en el ticket de puntos. Lo puro del ticket (`fechaHora`, `limpiarValorDeBarras`) pasa a `ticketPuro.js`; `ticketPrint.js` lo reexporta. La caja del kiosco se carga diferida: sólo la baja un equipo de caja. El marcador pasa de 91 a 41 kB (techo 46), medido con `gate:bundle` y el cierre de chunks. El arranque sigue en 317 (techo 290): la ticketera no estaba en él, y lo que lo sube queda por medir aparte.
+
+Gemelo: permissions — la matriz de permisos sólo existe en el portal
+Gemelo: ventas — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: minmax — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: pedidos — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: distribucion — sólo cambia cuándo se carga la ticketera; la app no imprime en rollo
+Gemelo: impresion — sólo cambia cuándo se carga la ticketera; la app no imprime en rollo
+
 ## v2.1656.9 — Las pistas de una diferencia de corte sólo muestran ventas válidas
 
 Función nueva en la base, `ventas_del_monto`: las ventas válidas de un día y sucursal con un total exacto, decididas por `venta_valida` antes del tope. La usará la pantalla de la 3.0. Aquí sólo cambian los tipos.

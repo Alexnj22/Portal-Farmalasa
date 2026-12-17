@@ -121,8 +121,8 @@ const MONO = "'DejaVu Sans Mono','Menlo','Consolas','Courier New',monospace";
  * de la ticketera—: dos definiciones darían dos códigos distintos para el mismo
  * carné, y eso sólo se vería pasando el papel por el lector.
  */
-export const limpiarValorDeBarras = (valor) =>
-    String(valor ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+import { limpiarValorDeBarras } from './ticketPuro';
+export { limpiarValorDeBarras };
 
 /**
  * Las barras como SVG, para el camino del navegador.
@@ -1338,9 +1338,8 @@ export const reglaDeColumnas = (n) => Array.from({ length: n }, (_, i) => {
     return '-';
 }).join('');
 
-const dosDigitos = (n) => String(n).padStart(2, '0');
-export const fechaHora = (d) => `${dosDigitos(d.getDate())}/${dosDigitos(d.getMonth() + 1)}/${d.getFullYear()}`
-    + ` ${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}`;
+import { fechaHora } from './ticketPuro';
+export { fechaHora };
 
 /**
  * El valor que se imprime en las barras de prueba.

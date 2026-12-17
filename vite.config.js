@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vite'
+import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
@@ -60,9 +61,47 @@ function huellaDeVersion() {
   }
 }
 
+// La página del inventario inicial (`public/inventario-inicial*`) llega YA
+// compilada desde la 3.0, con la dirección de PRODUCCIÓN escrita adentro
+// (revisión del 2026-12-17). Copiada tal cual a una compilación del entorno de
+// pruebas —`build:staging`, `dev:staging`, dev.farmasalud.lat—, quien la abriera
+// ahí escribiría en producción creyendo probar. Fuera de producción no se sirve:
+// en su lugar va un aviso, y sus archivos no se copian.
+const REF_PRODUCCION = 'sacecdkdmsdvgqnrsett'
+const AVISO_INVENTARIO = `<!doctype html><html lang="es"><head><meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="robots" content="noindex" />
+<title>Inventario inicial</title></head><body style="font-family:system-ui,sans-serif;padding:2rem;max-width:32rem;margin:auto">
+<h1 style="font-size:1.25rem">Inventario inicial</h1>
+<p>Esta página no está disponible en el entorno de pruebas. Ábrela en el portal.</p></body></html>`
+function inventarioInicialSoloEnProduccion(mode) {
+  const url = loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_URL ?? ''
+  const esProduccion = url.includes(REF_PRODUCCION)
+  let outDir = 'dist'
+  return {
+    name: 'farmalasa-inventario-inicial-solo-en-produccion',
+    configResolved(c) { outDir = c.build.outDir },
+    configureServer(server) {
+      if (esProduccion) return
+      server.middlewares.use((req, res, next) => {
+        if (!/^\/inventario-inicial(\.html|\/|$|\?)/.test(req.url ?? '')) return next()
+        res.statusCode = 404
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(AVISO_INVENTARIO)
+      })
+    },
+    closeBundle() {
+      if (esProduccion) return
+      const dir = join(process.cwd(), outDir)
+      if (!existsSync(dir)) return
+      rmSync(join(dir, 'inventario-inicial'), { recursive: true, force: true })
+      writeFileSync(join(dir, 'inventario-inicial.html'), AVISO_INVENTARIO)
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), huellaDeVersion()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), huellaDeVersion(), inventarioInicialSoloEnProduccion(mode)],
   // El núcleo portable (F7 de docs/PLAN-NUCLEO-PORTABLE-2026-09-24.md). Todo lo
   // que cruza su borde va por alias —`@nucleo/…` desde las pantallas,
   // `@plataforma/…` desde el núcleo—, así mudarlo es cambiar esta ruta y nada
@@ -155,4 +194,4 @@ export default defineConfig({
     // las pruebas de cada copia y de sus node_modules (2026-10-21).
     exclude: ['tests/e2e/**', 'node_modules/**', 'apps/**', '.claude/**'],
   },
-})
+}))

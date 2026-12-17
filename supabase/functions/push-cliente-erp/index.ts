@@ -86,7 +86,17 @@ Deno.serve(async (req) => {
       : createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!,
                      { global: { headers: { Authorization: auth } } });
 
-    const { data: cola, error: eCola } = await sb.rpc("cola_espejo_portal_erp", { p_limite: null });
+    /* La cola trae DUI, NIT, teléfono y dirección de los clientes: se lee con
+     * la llave del servidor y sólo después de comprobar el permiso de quien
+     * llama (2026-12-17, revisión). Antes la leía cualquier sesión. */
+    if (!esCron) {
+      const { data: puede, error: ePuede } = await sb.rpc("auth_can_edit_any", { p_modules: ["clientes"] });
+      if (ePuede) throw ePuede;
+      if (puede !== true) return json({ error: "FORBIDDEN" }, 403);
+    }
+    const admin = esCron ? sb
+      : createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: cola, error: eCola } = await admin.rpc("cola_espejo_portal_erp", { p_limite: null });
     if (eCola) throw eCola;
     const pendientes: any[] = cola?.cola ?? [];
 

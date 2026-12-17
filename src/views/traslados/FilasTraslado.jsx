@@ -326,6 +326,8 @@ export function DecisionTraslado({ fila, onHecho }) {
     const [aceptaUnidades, setAceptaUnidades] = useState(() => new Set());
     const [noEstaServidor, setNoEstaServidor] = useState(null);        // { [posicion]: { pedidos, opciones } }
     const origenErp = Number(disp?.origen?.erp_sucursal_id) || null;
+    // Del área de la que sale: el Área de Vencidos de Bodega es otro estante.
+    const origenVencidos = fila?.metadata?.origen_vencidos === true;
 
     /* La propuesta por vencimiento corto (2026-11-05): si el lote que sale
      * vence antes que el pedido y dentro de 6 meses, el servidor no despacha:
@@ -346,11 +348,11 @@ export function DecisionTraslado({ fila, onHecho }) {
         // Los perecederos también: si su existencia no tiene fecha, se pide la
         // de la caja (2026-11-13).
         [...(regulados ?? []), ...(perecederos ?? [])].forEach(erp => {
-            fetchLotesDeSalaEnUnidades(erp, origenErp)
+            fetchLotesDeSalaEnUnidades(erp, origenErp, { vencidos: origenVencidos })
                 .then(l => { if (!cancelado) setLotesSala(m => ({ ...m, [erp]: l })); });
         });
         return () => { cancelado = true; };
-    }, [origenErp, regulados, perecederos]);
+    }, [origenErp, origenVencidos, regulados, perecederos]);
 
     /* Todavía no se sabe qué hay: o está viajando la respuesta, o no se pudo
      * preguntar. En los dos casos la tarjeta se comporta como antes de que esto

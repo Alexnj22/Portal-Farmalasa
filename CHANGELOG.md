@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1654.3 — Un traslado del Área de Vencidos de Bodega se puede enviar
+
+Al enviar un traslado pedido del Área de Vencidos de Bodega, de un producto con lote, la tarjeta buscaba el lote en el estante normal. No lo encontraba, pedía elegir otro sin ofrecer ninguno y el botón de enviar quedaba apagado. Ahora busca en el área de la que sale la solicitud (AUDIOVIT, Salud 1, 16-dic: se resolvió con una carga y un descarte). En el portal y en la app.
+
+Novedades: no — arreglo de un caso puntual, la pantalla no cambia.
+
 ## v2.1654.2 — El registro del cobro guarda el sello del MH
 
 Al cobrar una venta desde el portal, el registro del cobro guarda el sello del MH y el ticket fiscal. El ticket traía un carácter que la base rechaza y se perdía la anotación completa. La factura no se veía afectada (primer cobro en efectivo, Salud 3).

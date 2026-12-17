@@ -323,13 +323,17 @@ export async function fetchExigenciasDe(erpProductIds) {
  * está. Acotada por el dato (un producto, una sala). Nunca lanza: `null` =
  * no se sabe, y entonces decide el servidor, que lee el sistema.
  */
-export async function fetchLotesDeSalaEnUnidades(erpProductId, erpSucursalId) {
+export async function fetchLotesDeSalaEnUnidades(erpProductId, erpSucursalId, { vencidos = false } = {}) {
+    // `vencidos`: el área de la que SALE la solicitud (`metadata.origen_vencidos`).
+    // Fijo en el estante normal, una solicitud del Área de Vencidos de Bodega de
+    // un producto con lote no encontraba el lote pedido, no ofrecía ninguno y el
+    // botón de enviar quedaba apagado (AUDIOVIT, 2026-12-16).
     const id = Number(erpProductId), sala = Number(erpSucursalId);
     if (!id || !sala) return null;
     const { data, error } = await supabase.from('v_inventario_lotes')
         .select('presentacion, detalle, factor, lote, fecha_vencimiento, cantidad')
         .eq('erp_product_id', id).eq('erp_sucursal_id', sala)
-        .eq('is_vencidos', false).gt('cantidad', 0)
+        .eq('is_vencidos', vencidos === true).gt('cantidad', 0)
         .limit(500);
     if (error) { console.error('fetchLotesDeSalaEnUnidades:', error.message); return null; }
     return lotesEnUnidades(data);

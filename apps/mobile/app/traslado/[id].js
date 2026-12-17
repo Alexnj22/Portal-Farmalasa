@@ -188,6 +188,8 @@ export default function Traslado() {
   // el lote pedido?, ¿tiene fecha?) y de los de una propuesta (portal: «Si
   // cambias el lote, se le vuelve a preguntar»).
   const origenErp = Number(disp?.origen?.erp_sucursal_id) || null;
+  // Del área de la que sale: el Área de Vencidos de Bodega es otro estante.
+  const origenVencidos = fila?.metadata?.origen_vencidos === true;
   const lineasPropuesta = (propuestaLocal ?? fila?.metadata?.propuesta_lote)?.lineas;
   const erpsConLotes = useMemo(() => [...new Set([
     ...(lineasPropuesta ?? []).map((p) => Number(fila?.metadata?.items?.[Number(p.posicion)]?.erp_product_id)),
@@ -197,10 +199,10 @@ export default function Traslado() {
     if (!origenErp || !erpsConLotes) return undefined;
     let vivo = true;
     erpsConLotes.split(',').map(Number).forEach((erp) => {
-      fetchLotesDeSalaEnUnidades(erp, origenErp).then((l) => { if (vivo) setLotesSala((x) => ({ ...x, [erp]: l })); }).catch(() => {});
+      fetchLotesDeSalaEnUnidades(erp, origenErp, { vencidos: origenVencidos }).then((l) => { if (vivo) setLotesSala((x) => ({ ...x, [erp]: l })); }).catch(() => {});
     });
     return () => { vivo = false; };
-  }, [origenErp, erpsConLotes]);
+  }, [origenErp, origenVencidos, erpsConLotes]);
 
   if (fila === undefined) return <PantallaSinDato titulo="Traslado" cargando />;
   if (!fila) return <PantallaSinDato titulo="Traslado" texto="Este traslado ya no está disponible." />;

@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1654.4 — Volver a enviar una preventa que borraron en caja
+
+La función del cobro acepta «volver a enviar» una preventa que ya no está en caja (la borraron allá y no tiene factura): la crea otra vez con la misma venta. Al cobrar una que ya no está, lo dice claro en vez de un error genérico. La pantalla que lo usa sale con la 3.0 (primera prueba en Salud 3).
+
 ## v2.1654.3 — Un traslado del Área de Vencidos de Bodega se puede enviar
 
 Al enviar un traslado pedido del Área de Vencidos de Bodega, de un producto con lote, la tarjeta buscaba el lote en el estante normal. No lo encontraba, pedía elegir otro sin ofrecer ninguno y el botón de enviar quedaba apagado. Ahora busca en el área de la que sale la solicitud (AUDIOVIT, Salud 1, 16-dic: se resolvió con una carga y un descarte). En el portal y en la app.

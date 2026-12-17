@@ -334,9 +334,26 @@ async function directa(
     const http = await sesionDeCaja(username, password, Number(datos.erp_sucursal));
     httpCaja = http;
     await fechaDeLaCaja(http);
-    if (datos.externo_id) {
-      const viva = await preventaVivaEnLaCaja(http, String(datos.externo_id), vendedorPrevio);
-      if (!viva.viva) return await fallar(viva.motivo, 409);
+    // «Volver a enviar» (2026-12-17, Salud 3): la preventa armada en el portal
+    // ya no está en la caja (la borraron allá). Con `reenviar`, si no aparece
+    // en la lista y no hay factura con ese número, se crea otra en la caja con
+    // la misma venta; el portal conserva su preventa y le cambia el enlace.
+    let idEnLaCaja: string | null = datos.externo_id ? String(datos.externo_id) : null;
+    if (idEnLaCaja) {
+      const viva = await preventaVivaEnLaCaja(http, idEnLaCaja, vendedorPrevio);
+      if (!viva.viva) {
+        const fuera = "fuera" in viva && viva.fuera;
+        if (!fuera) return await fallar(viva.motivo, 409);
+        if (body.reenviar !== true) {
+          await fallar(viva.motivo, 409);
+          return responder({ ok: false, error: viva.motivo, no_en_caja: true }, 409);
+        }
+        const { data: fac, error: eFac } = await admin.from("sales_invoices").select("id")
+          .eq("erp_invoice_id", idEnLaCaja).eq("branch_id", Number(body.branch_id)).limit(1);
+        if (eFac) return await fallar("No se pudo revisar si se facturó. Intenta de nuevo.", 503);
+        if (fac?.length) return await fallar("Esa preventa ya se facturó. En un momento sale como facturada.", 409);
+        idEnLaCaja = null;
+      }
     }
     if (cobros.length) {
       for (const r of cobros) {
@@ -364,7 +381,7 @@ async function directa(
       }
     }
     try {
-      resultado = await enviarPreventaALaCaja(http, venta, { idFactura: datos.externo_id ?? null, bloqueados: await lotesBloqueados(admin, venta) });
+      resultado = await enviarPreventaALaCaja(http, venta, { idFactura: idEnLaCaja, bloqueados: await lotesBloqueados(admin, venta) });
     } catch (e) {
       await deshacer();
       throw e;
@@ -560,7 +577,12 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     try {
       plan = await prepararCobroEnLaCaja(http, externo, { total: pv.total == null ? null : Number(pv.total), efectivo, pago, detalle });
     } catch (e) {
-      return responder({ ok: false, error: (e as Error).message }, 502);
+      // Si ya no está en la lista de la caja, se dice con la marca: la
+      // pantalla ofrece volver a enviarla (2026-12-17).
+      let noEnCaja = false;
+      try { noEnCaja = !(await listaDeLaCaja(http)).some((p) => p.id === externo); } catch { noEnCaja = false; }
+      return responder({ ok: false, error: noEnCaja ? "Esa preventa ya no está en la caja: la borraron allá." : (e as Error).message,
+        ...(noEnCaja ? { no_en_caja: true } : {}) }, noEnCaja ? 409 : 502);
     }
     // Pago mixto: la misma regla que la pantalla (`problemaDelMixto`), contra
     // el total que dice la caja. El ensayo la corre también: así se prueba en seco.

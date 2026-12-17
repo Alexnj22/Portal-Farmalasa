@@ -58,6 +58,8 @@ export async function reposicionPendiente(
   return (data ?? []).length > 0;
 }
 
+const VIEJO_SIGUE = "El abono viejo sigue en la caja: la corrección no llegó a borrarlo, así que no hay nada que reponer.";
+
 export const MENSAJE_PENDIENTE =
   "Este crédito tiene un abono corregido esperando entrar en la caja. "
   + "Espera unos minutos y vuelve a intentarlo.";
@@ -92,15 +94,22 @@ const DUDOSO = "Hay más de un abono en la caja que podría ser el corregido. "
 
 export async function reponerEnLaCaja(
   supabase: Supa, cookie: string, erpId: number, p: PorReponer, soloMirar = false,
-): Promise<{ ok: true; erpAbonoId: string; yaEstaba: boolean } | { ok: false; error: string }> {
+): Promise<{ ok: true; erpAbonoId: string; yaEstaba: boolean } | { ok: false; error: string; viejoSigue?: boolean }> {
   try {
     const anotado = await loQueElPortalYaAnoto(supabase, p);
     // Un intento anterior lo repuso y lo anotó; sólo faltó marcarlo.
     if (anotado.propio) return { ok: true, erpAbonoId: anotado.propio, yaEstaba: true };
     const buscado = { monto: Number(p.monto), forma: p.forma, documento: p.documento };
 
-    const antes = abonoRepuesto(p.ids_tras_borrar, await abonosDelCredito(cookie, erpId, p.credito_erp),
-      buscado, anotado.ajenos);
+    const enLaCaja = await abonosDelCredito(cookie, erpId, p.credito_erp);
+    /* La reposición nace ANTES de borrar el viejo (2026-12-17). Si el viejo
+     * sigue en la caja, el borrado no ocurrió y no hay nada que reponer:
+     * abonar sería cobrarle dos veces al crédito. */
+    const viejoErp = String((p.datos ?? {}).abono_viejo_erp ?? "");
+    if (viejoErp && enLaCaja.some((a) => String(a.erp_id) === viejoErp)) {
+      return { ok: false, error: VIEJO_SIGUE, viejoSigue: true };
+    }
+    const antes = abonoRepuesto(p.ids_tras_borrar, enLaCaja, buscado, anotado.ajenos);
     if (antes && "dudoso" in antes) return { ok: false, error: DUDOSO };
     /* Pasada la media hora (o con el aviso enviado) el abono que aparezca lo
      * pudo poner una persona... o pudo ser una cuota cobrada directo en la
@@ -229,6 +238,16 @@ export async function reponerPendientes(
       if (eAnotar) { errores.push(`por reponer ${p.id} (anotar): ${eAnotar}`); fallidos++; }
       else repuestos++;
       if (eMarca) errores.push(`por reponer ${p.id} (marcar): ${eMarca.message}`);
+    } else if (r.viejoSigue) {
+      /* Pasados los 5 minutos de arriba, la corrección que la creó ya terminó
+       * o murió (una función vive 150 s). El viejo sigue: no se borró nada.
+       * Se cierra para no frenar el crédito; la solicitud sigue pendiente y
+       * se puede volver a aprobar. */
+      const { error: eCierre } = await supabase.from("creditos_abonos_por_reponer")
+        .update({ cerrado_at: new Date().toISOString(), cierre_nota: VIEJO_SIGUE,
+                  ultimo_intento_at: new Date().toISOString(), ultimo_error: VIEJO_SIGUE })
+        .eq("id", p.id).is("repuesto_at", null);
+      if (eCierre) errores.push(`por reponer ${p.id} (cerrar sin borrado): ${eCierre.message}`);
     } else {
       const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
         .update({ intentos: Number(p.intentos ?? 0) + 1, ultimo_intento_at: new Date().toISOString(),

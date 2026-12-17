@@ -472,10 +472,85 @@ Deno.serve(async (req) => {
        * aplicó» de «lo borraron a mano», y de los dos errores posibles, cobrar
        * dos veces es el que no se deshace. */
       const antesDeBorrar = await abonosDelCredito(cookie, entrada.erpId, credito);
-      if (!antesDeBorrar.some((a) => a.erp_id === abonoErp)) {
+      const abonoPresente = antesDeBorrar.some((a) => a.erp_id === abonoErp);
+
+      /* La reposición de ESTA solicitud que dejó un intento anterior
+       * (2026-12-17, revisión). Se crea ANTES de borrar, así que si la función
+       * murió en medio queda acá: con el abono viejo todavía en la caja no se
+       * borró nada y se descarta; sin él, el borrado ocurrió y la reposición
+       * la sigue el portal solo. */
+      const { data: previa, error: ePrevia } = await supabase.from("creditos_abonos_por_reponer")
+        .select("id, datos").eq("solicitud_id", solId)
+        .is("repuesto_at", null).is("cerrado_at", null).maybeSingle();
+      if (ePrevia) throw new Error(`leyendo la reposición anterior: ${ePrevia.message}`);
+      if (previa && abonoPresente) {
+        const { error: eDesc } = await supabase.from("creditos_abonos_por_reponer")
+          .delete().eq("id", previa.id).is("repuesto_at", null);
+        if (eDesc) throw new Error(`descartando la reposición anterior: ${eDesc.message}`);
+      }
+      if (previa && !abonoPresente) {
+        const viejoPrevio = ((previa.datos ?? {}) as Record<string, unknown>).viejo as Record<string, unknown> | null;
+        if (viejoPrevio?.id != null) {
+          const { error: eAn } = await supabase.from("creditos_abonos_portal")
+            .update({ anulado_at: new Date().toISOString(), anulado_por: quien.id })
+            .eq("id", viejoPrevio.id).is("anulado_at", null);
+          if (eAn) console.error("[creditos-erp] anulando el abono del portal (retomado):", eAn.message);
+        }
+        const { error: eCerr } = await supabase.from("approval_requests")
+          .update({ status: "APPROVED", approver_id: quien.id })
+          .eq("id", solId).eq("status", "PENDING");
+        if (eCerr) console.error("[creditos-erp] cerrando la solicitud (retomada):", eCerr.message);
+        borradoEnCaja = true;
+        return await contestarCorr({
+          ok: true, que, nuevo: null,
+          aviso: "Esta corrección había quedado a medias: el abono viejo ya se borró y el nuevo "
+               + "lo pone el portal solo, cada 10 minutos. No lo abones a mano.",
+        });
+      }
+
+      if (!abonoPresente) {
+        /* Un reclamo retomado con el abono ausente y sin reposición: no se
+         * sabe si lo borró el intento muerto o una persona. Cerrarlo como «ya
+         * no estaba» podía dejar al cliente debiendo de más sin que nadie lo
+         * supiera; se dice en rojo. Con la reposición creada antes de borrar,
+         * esto ya no lo puede causar una corrección del portal. */
+        if (tomaCorr.retomado && que !== "ANULAR") {
+          borradoEnCaja = true;
+          return await contestarCorr({
+            ok: false,
+            error: "Esta corrección quedó a medias y el abono viejo ya no está en la caja. "
+                 + "NO la apruebes de nuevo: avísale a Soporte para revisar el crédito.",
+          }, 500);
+        }
+        /* Era una anulación y el abono ya no está: el resultado es el pedido.
+         * La fila del portal se anula igual, o el corte lo seguiría contando
+         * como efectivo cobrado (2026-12-17, revisión). Misma búsqueda que 1c:
+         * por su número en la caja; si no lo tiene, por monto, la más reciente. */
+        if (que === "ANULAR") {
+          let filaPortal: { id: unknown } | null = null;
+          const { data: porNum, error: eN } = await supabase.from("creditos_abonos_portal")
+            .select("id").eq("branch_id", sala).eq("credito_erp", credito)
+            .eq("erp_abono_id", abonoErp).is("anulado_at", null).limit(1);
+          if (eN) throw new Error(`leyendo el abono del portal: ${eN.message}`);
+          filaPortal = (porNum ?? [])[0] ?? null;
+          if (!filaPortal) {
+            const { data: porMonto, error: eM } = await supabase.from("creditos_abonos_portal")
+              .select("id").eq("branch_id", sala).eq("credito_erp", credito)
+              .is("erp_abono_id", null).is("anulado_at", null).eq("monto", Number(meta.monto_actual))
+              .order("created_at", { ascending: false }).limit(1);
+            if (eM) throw new Error(`leyendo el abono del portal: ${eM.message}`);
+            filaPortal = (porMonto ?? [])[0] ?? null;
+          }
+          if (filaPortal?.id != null) {
+            const { error: eAn } = await supabase.from("creditos_abonos_portal")
+              .update({ anulado_at: new Date().toISOString(), anulado_por: quien.id })
+              .eq("id", filaPortal.id).is("anulado_at", null);
+            if (eAn) console.error("[creditos-erp] anulando el abono del portal (ya no estaba):", eAn.message);
+          }
+        }
         const { error: eYaEstaba } = await supabase.from("approval_requests")
           .update({ status: "APPROVED", approver_id: quien.id })
-          .eq("id", solId);
+          .eq("id", solId).eq("status", "PENDING");
         if (eYaEstaba) {
           console.error("[creditos-erp] cerrando una ya aplicada:", eYaEstaba.message);
           return await contestarCorr({
@@ -552,6 +627,47 @@ Deno.serve(async (req) => {
         }
       }
 
+      /* 1d. La reposición se GUARDA ANTES de borrar (2026-12-17, revisión).
+       * Entre borrar y guardarla hay dos llamadas lentas a la caja: si la
+       * función moría ahí, el abono se perdía sin rastro. Nace con el abono
+       * viejo en la lista de «los que había» y con su número en
+       * `datos.abono_viejo_erp`: mientras siga en la caja, el reintento no
+       * repone nada. */
+      let porReponer: PorReponer | null = null;
+      if (que !== "ANULAR") {
+        porReponer = {
+          solicitud_id: solId,
+          branch_id: sala,
+          credito_erp: credito,
+          monto: Number((que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual)).toFixed(2)),
+          forma: que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo"),
+          documento: String(meta.documento_nuevo ?? "") || null,
+          ids_tras_borrar: antesDeBorrar.map((a) => String(a.erp_id ?? "")).filter(Boolean),
+          datos: {
+            cliente: meta.cliente ?? null,
+            fecha_documento: meta.fecha_documento ?? null,
+            comprobante_url: meta.comprobante_url ?? null,
+            lectura: meta.lectura ?? null,
+            pos: meta.pos ?? null,
+            solicitante: sol.employee_id ?? null,
+            viejo,
+            abono_viejo_erp: abonoErp,
+          },
+        };
+        const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
+          .insert({ ...porReponer, ultimo_intento_at: new Date().toISOString() })
+          .select("id").single();
+        if (eFila) {
+          return await contestarCorr({
+            ok: false,
+            error: eFila.code === "23505"
+              ? `${MENSAJE_PENDIENTE} No se tocó nada.`
+              : "No se pudo preparar la corrección. No se tocó nada.",
+          }, eFila.code === "23505" ? 409 : 503);
+        }
+        porReponer.id = Number(fila.id);
+      }
+
       // 2. Borrarlo, y COMPROBARLO releyendo: el origen contesta «Success»
       //    aunque no haya borrado nada, así que su palabra no prueba.
       borradoEnCaja = true;   // desde acá la caja pudo cambiar: el reclamo ya no se suelta
@@ -559,6 +675,13 @@ Deno.serve(async (req) => {
         cookie, entrada.erpId, abonoErp, credito, Number(meta.monto_actual) || 0);
       const quedan = await abonosDelCredito(cookie, entrada.erpId, credito);
       if (quedan.some((a) => a.erp_id === abonoErp)) {
+        if (porReponer?.id) {
+          const { error: eNo } = await supabase.from("creditos_abonos_por_reponer")
+            .update({ cerrado_at: new Date().toISOString(), cerrado_por: quien.id,
+                      cierre_nota: "No se llegó a borrar el abono viejo: no hay nada que reponer." })
+            .eq("id", porReponer.id);
+          if (eNo) console.error("[creditos-erp] cerrando la reposición sin borrado:", eNo.message);
+        }
         return await contestarCorr({
           ok: false,
           error: dijoQueSi
@@ -569,38 +692,19 @@ Deno.serve(async (req) => {
 
       /* 3. Si era una corrección, se vuelve a abonar con los datos nuevos.
        *
-       * Primero se GUARDA lo que hay que reponer (2026-12-17): el viejo ya se
-       * borró y la caja no tiene «restaurar». Si el abono nuevo no entra —o la
-       * función muere a medio camino—, esa fila lo deja anotado y
+       * Lo que hay que reponer ya quedó guardado en 1d, antes de borrar: el
+       * viejo ya se borró y la caja no tiene «restaurar». Si el abono nuevo no
+       * entra —o la función muere a medio camino—, esa fila lo deja anotado y
        * `sync-creditos` lo reintenta cada 10 minutos, releyendo antes para no
        * abonar dos veces. A los 30 minutos sin reponer, avisa a quien aprueba. */
       let nuevo: Record<string, unknown> | null = null;
-      let porReponer: PorReponer | null = null;
       let reponerError: string | null = null;
-      if (que !== "ANULAR") {
-        porReponer = {
-          solicitud_id: solId,
-          branch_id: sala,
-          credito_erp: credito,
-          monto: Number((que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual)).toFixed(2)),
-          forma: que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo"),
-          documento: String(meta.documento_nuevo ?? "") || null,
-          ids_tras_borrar: quedan.map((a) => String(a.erp_id ?? "")).filter(Boolean),
-          datos: {
-            cliente: meta.cliente ?? null,
-            fecha_documento: meta.fecha_documento ?? null,
-            comprobante_url: meta.comprobante_url ?? null,
-            lectura: meta.lectura ?? null,
-            pos: meta.pos ?? null,
-            solicitante: sol.employee_id ?? null,
-            viejo,
-          },
-        };
-        const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
-          .insert({ ...porReponer, ultimo_intento_at: new Date().toISOString() })
-          .select("id").single();
-        if (eFila) console.error("[creditos-erp] guardando el abono por reponer:", eFila.message);
-        else porReponer.id = Number(fila.id);
+      if (porReponer) {
+        // Ya borrado: la lista de lo que hay es la de después de borrar.
+        porReponer.ids_tras_borrar = quedan.map((a) => String(a.erp_id ?? "")).filter(Boolean);
+        const { error: eIds } = await supabase.from("creditos_abonos_por_reponer")
+          .update({ ids_tras_borrar: porReponer.ids_tras_borrar }).eq("id", porReponer.id);
+        if (eIds) console.error("[creditos-erp] guardando los abonos tras borrar:", eIds.message);
 
         const r = await reponerEnLaCaja(supabase, cookie, entrada.erpId, porReponer);
         if (r.ok) nuevo = { id_abono_credito: r.erpAbonoId };

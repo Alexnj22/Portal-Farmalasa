@@ -11336,6 +11336,72 @@ export type Database = {
           },
         ]
       }
+      creditos_abonos_por_reponer: {
+        Row: {
+          avisado_at: string | null
+          branch_id: number
+          created_at: string
+          credito_erp: string
+          datos: NonNullable<Json>
+          documento: string | null
+          erp_abono_id: string | null
+          forma: string
+          id: number
+          ids_tras_borrar: string[]
+          intentos: number
+          monto: number
+          repuesto_at: string | null
+          solicitud_id: string | null
+          ultimo_error: string | null
+          ultimo_intento_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avisado_at?: string | null
+          branch_id: number
+          created_at?: string
+          credito_erp: string
+          datos?: NonNullable<Json>
+          documento?: string | null
+          erp_abono_id?: string | null
+          forma: string
+          id?: never
+          ids_tras_borrar?: string[]
+          intentos?: number
+          monto: number
+          repuesto_at?: string | null
+          solicitud_id?: string | null
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+        }
+        Update: {
+          avisado_at?: string | null
+          branch_id?: number
+          created_at?: string
+          credito_erp?: string
+          datos?: NonNullable<Json>
+          documento?: string | null
+          erp_abono_id?: string | null
+          forma?: string
+          id?: never
+          ids_tras_borrar?: string[]
+          intentos?: number
+          monto?: number
+          repuesto_at?: string | null
+          solicitud_id?: string | null
+          ultimo_error?: string | null
+          ultimo_intento_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creditos_abonos_por_reponer_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       creditos_abonos_portal: {
         Row: {
           abonado_por: string | null
@@ -38282,6 +38348,10 @@ export type Database = {
           p_title: string
           p_type: string
         }
+        Returns: number
+      }
+      avisar_abonos_por_reponer: {
+        Args: Record<PropertyKey, never>
         Returns: number
       }
       avisar_aperturas_de_la_manana: {

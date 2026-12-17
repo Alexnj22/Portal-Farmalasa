@@ -2,6 +2,7 @@ import { getCorsHeaders, getErpBranchMap, requireInvokeSecret } from "../_shared
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { aplicarPendientes } from "../_shared/creditoEnLinea.ts";
+import { reponerPendientes } from "../_shared/reponerAbono.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LAS CUENTAS POR COBRAR, TRAÍDAS AL PORTAL
@@ -98,13 +99,22 @@ Deno.serve(async (req) => {
     const { username, password } = getCortesCreds();
     const cookie = await getSessionCookie(username, password);
 
+    /* Los abonos de una corrección que se borraron en la caja y cuyo reemplazo
+     * no entró (2026-12-17). Va antes de leer: en modo `hoy` la corrida puede
+     * terminar temprano sin créditos nuevos. Nunca lanza; sus fallos van a la
+     * lista de la corrida para que se vean en el registro. */
+    const reponer = await reponerPendientes(supabase, cookie, mapa);
+    if (reponer.repuestos || reponer.fallidos || reponer.avisados) {
+      console.log(`[sync-creditos] por reponer: ${JSON.stringify(reponer)}`);
+    }
+
     const filas: Record<string, unknown>[] = [];
     const porSala: Record<string, number> = {};
     /** Los ids que el origen mostró, por sala — sólo de las salas que se
      *  pudieron leer. Una sala que falló NO entra: sin su lista, todo lo suyo
      *  parecería borrado. */
     const vistosPorSala = new Map<number, string[]>();
-    const fallidas: string[] = [];
+    const fallidas: string[] = [...reponer.errores];
 
     for (const { branchId, erpId } of mapa) {
       try {

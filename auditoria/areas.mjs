@@ -725,6 +725,8 @@ export const AREAS = [
             'tests/unit/depositoDeEfectivo.test.js', 'tests/unit/corteDeCaja.test.js',
             'src/utils/corteTicket.js', 'src/utils/abonoTicket.js', 'src/utils/movimientoTicket.js',
             'src/data/creditos.js', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
+            // Reponer el abono de una corrección que no entró (2026-12-17).
+            'supabase/functions/_shared/abonoRepuesto.ts', 'supabase/functions/_shared/reponerAbono.ts', 'tests/unit/abonoRepuesto.test.js',
         ],
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
@@ -741,7 +743,7 @@ export const AREAS = [
                  'caja_vales_portal', 'caja_aperturas_del_portal', 'caja_movimientos_portal', 'caja_terminales_pos',
                  'caja_tipos_movimiento', 'caja_conceptos_de_otro_lado', 'abonos_de_cliente', 'creditos_abonos_portal',
                  'creditos_de_clientes', 'creditos_sync', 'creditos_lectura_sala', 'pos_proveedores',
-                 'creditos_cobros_por_aprobar', 'creditos_cobro_envios',
+                 'creditos_cobros_por_aprobar', 'creditos_cobro_envios', 'creditos_abonos_por_reponer',
                  'bolsas', 'bancos', 'bolsas_conteos', 'bolsas_entidades', 'bolsas_entregas',
                  'bolsas_eventos', 'bolsas_movimientos',
                  'bolsas_operaciones', 'bolsas_tipos_salida', 'depositos_bancarios', 'cobro_caja_ensayos',

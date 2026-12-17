@@ -385,6 +385,20 @@ export async function fetchVentasParaVoucher({ sala, monto, total = null, docume
     return pedir({ accion: 'ventas_para_voucher', sala, monto, total, documento });
 }
 
+/**
+ * Lo que una corrección borró en la caja y todavía no se repuso (2026-12-17).
+ * Lo reintenta `sync-creditos` cada 10 minutos; mientras tanto, la ficha del
+ * crédito lo dice para que nadie lo abone a mano y lo cobre dos veces.
+ * → `{ data: [{ monto, forma, intentos, created_at, ultimo_error }], error }`.
+ */
+export async function fetchAbonosPorReponer({ sala, credito }) {
+    const { data, error } = await supabase.from('creditos_abonos_por_reponer')
+        .select('id, monto, forma, intentos, created_at, ultimo_error, avisado_at')
+        .eq('branch_id', Number(sala)).eq('credito_erp', String(credito))
+        .is('repuesto_at', null).order('created_at', { ascending: true });
+    return { data: data ?? [], error };
+}
+
 export async function fetchHistorialDelOrigen({ sala, credito }) {
     return pedir({ accion: 'historial', sala, credito });
 }

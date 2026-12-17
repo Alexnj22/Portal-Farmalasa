@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.0 — Un abono corregido que no entra se repone solo
+
+Corregir un abono de crédito (forma de pago o monto) borra el viejo en la caja y pone uno nuevo, y la caja no tiene «restaurar». Si el nuevo fallaba, el crédito quedaba debiendo de más y sólo lo sabía quien aprobó, por un aviso en su pantalla. Ahora:
+
+1. **Antes de borrar** se valida que el monto nuevo quepa en el crédito y que la forma de pago sea válida; si no, no se toca nada.
+2. **Después de borrar** se guarda el abono por reponer (`creditos_abonos_por_reponer`, migración 20261217203000) antes de intentarlo.
+3. **Se reintenta solo** en `sync-creditos`, cada 10 minutos. Antes de cada intento relee el crédito: si el reemplazo ya entró (un intento que no contestó), no se abona otra vez (`_shared/abonoRepuesto.ts`, con su prueba).
+4. **A los 30 minutos** se avisa en la campana a quien aprueba correcciones de abonos (`avisar_abonos_por_reponer`), y desde ahí el portal deja de abonar: sólo mira si alguien lo abonó a mano, para cerrar el pendiente. La ficha del crédito, en el portal y en la app, dice «Corrección a medias» mientras tanto.
+
+Probado en el entorno de pruebas: la tabla y el aviso (una sola vez, sólo lo de más de 30 minutos, y no se marca «avisado» si no hay a quién avisar). La reposición contra la caja no se puede probar ahí: no tiene acceso a la caja.
+
+Gemelo: cuentas_por_cobrar — en apps/mobile/app/credito/[id].js
+
 ## v2.1655.0 — Pedir corrección de un cobro de crédito desde los movimientos
 
 Un cobro de crédito ahora se puede pedir corregir (anularlo, el monto o la forma de pago) desde el detalle del movimiento en el corte y desde Mi caja, en el portal y en la app. Antes sólo desde el crédito en Cuentas por cobrar. Es la misma solicitud, con el mismo permiso (`cuentas_por_cobrar` editar) y el mismo aprobador. Además, el detalle del corte decía «Se anotó: directo en la caja» para un cobro hecho en Cuentas por cobrar; ahora dice «desde Cuentas por cobrar». Lo pidió el usuario en Salud 3 (17-dic): un cobro con tarjeta quedó como efectivo y desde el corte no había cómo pedirlo. El diálogo sale de Cuentas por cobrar a `src/components/creditos/PedirCorreccionDeAbono.jsx`. Verificado en producción, sólo leyendo: el id del abono que guarda el portal (`erp_abono_id`) es el mismo que usa la solicitud (4 de 4).

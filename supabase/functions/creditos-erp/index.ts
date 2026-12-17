@@ -6,6 +6,7 @@ import {
   getCortesCreds, getSessionCookie, quitarAbonoDelOrigen, abonarEnOrigen, abrirSala, ABONO_URL,
 } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { anotarAbonoRepuesto, reponerEnLaCaja, type PorReponer } from "../_shared/reponerAbono.ts";
 import {
   abonoQueYaEntro, decidirAprobacion, notaDeAprobacion, revisarContraElSaldoVivo, verificarLectura,
   type CreditoVivo,
@@ -464,6 +465,32 @@ Deno.serve(async (req) => {
         });
       }
 
+      /* 1b. Antes de borrar, todo lo que puede hacer fallar al abono NUEVO
+       * (2026-12-17). Borrar no se deshace: si el nuevo no va a entrar, mejor
+       * no tocar nada. La caja ya respondió (la lectura de arriba). */
+      if (que !== "ANULAR") {
+        const montoPedido = que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual);
+        const formaPedida = que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo");
+        if (!(montoPedido > 0)) {
+          return responder({ ok: false, error: "El monto nuevo no es válido. No se tocó nada." }, 400);
+        }
+        if (!FORMAS.includes(formaPedida)) {
+          return responder({ ok: false, error: "Esa forma de pago no se acepta. No se tocó nada." }, 400);
+        }
+        const { data: vivo, error: eVivo } = await supabase.from("creditos_de_clientes")
+          .select("saldo").eq("branch_id", sala).eq("credito_erp", credito).maybeSingle();
+        if (eVivo) throw new Error(`leyendo el saldo del crédito: ${eVivo.message}`);
+        const cabe = vivo?.saldo == null ? null
+          : Number(vivo.saldo) + Number(meta.monto_actual || 0) + 0.005;
+        if (cabe != null && montoPedido > cabe) {
+          return responder({
+            ok: false,
+            error: `El monto nuevo ($${montoPedido.toFixed(2)}) es mayor que lo que debía el crédito `
+                 + `($${(cabe - 0.005).toFixed(2)}). No se tocó nada.`,
+          }, 409);
+        }
+      }
+
       // 2. Borrarlo, y COMPROBARLO releyendo: el origen contesta «Success»
       //    aunque no haya borrado nada, así que su palabra no prueba.
       const dijoQueSi = await quitarAbonoDelOrigen(
@@ -478,38 +505,61 @@ Deno.serve(async (req) => {
         }, 502);
       }
 
-      // 3. Si era una corrección, se vuelve a abonar con los datos nuevos.
+      /* 3. Si era una corrección, se vuelve a abonar con los datos nuevos.
+       *
+       * Primero se GUARDA lo que hay que reponer (2026-12-17): el viejo ya se
+       * borró y la caja no tiene «restaurar». Si el abono nuevo no entra —o la
+       * función muere a medio camino—, esa fila lo deja anotado y
+       * `sync-creditos` lo reintenta cada 10 minutos, releyendo antes para no
+       * abonar dos veces. A los 30 minutos sin reponer, avisa a quien aprueba. */
       let nuevo: Record<string, unknown> | null = null;
-      let montoNuevo = 0;
-      let formaNueva = "";
+      let porReponer: PorReponer | null = null;
+      let reponerError: string | null = null;
       if (que !== "ANULAR") {
-        const monto = que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual);
-        const forma = que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo");
-        montoNuevo = monto;
-        formaNueva = forma;
-        const resp = await (await fetch(ABONO_URL, {
-          method: "POST",
-          headers: {
-            Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded",
-            "X-Requested-With": "XMLHttpRequest",
+        porReponer = {
+          solicitud_id: solId,
+          branch_id: sala,
+          credito_erp: credito,
+          monto: Number((que === "MONTO" ? Number(meta.monto_nuevo) : Number(meta.monto_actual)).toFixed(2)),
+          forma: que === "FORMA" ? String(meta.forma_nueva) : String(meta.forma_actual ?? "Efectivo"),
+          documento: String(meta.documento_nuevo ?? "") || null,
+          ids_tras_borrar: quedan.map((a) => String(a.erp_id ?? "")).filter(Boolean),
+          datos: {
+            cliente: meta.cliente ?? null,
+            fecha_documento: meta.fecha_documento ?? null,
+            comprobante_url: meta.comprobante_url ?? null,
+            lectura: meta.lectura ?? null,
+            pos: meta.pos ?? null,
+            solicitante: sol.employee_id ?? null,
           },
-          body: new URLSearchParams({
-            process: "abonar", id_factura: credito, monto: monto.toFixed(2),
-            tipo_doc: forma, num_doc: String(meta.documento_nuevo ?? ""),
-          }).toString(),
-          signal: AbortSignal.timeout(45_000),
-        })).text();
-        try { nuevo = JSON.parse(resp); } catch { nuevo = null; }
-        if (String(nuevo?.typeinfo ?? "").toLowerCase() !== "success") {
-          /* El viejo YA se borró. No hay forma de deshacerlo —el origen no tiene
-           * «restaurar»— así que se contesta en rojo con el detalle: el crédito
-           * quedó con MÁS saldo del que debe y alguien tiene que abonarlo a
-           * mano. Callarlo sería dejar una deuda inventada. */
-          console.error(`[creditos-erp] recolocar abono credito=${credito}: ${resp.slice(0, 600)}`);
+        };
+        const { data: fila, error: eFila } = await supabase.from("creditos_abonos_por_reponer")
+          .insert({ ...porReponer, ultimo_intento_at: new Date().toISOString() })
+          .select("id").single();
+        if (eFila) console.error("[creditos-erp] guardando el abono por reponer:", eFila.message);
+        else porReponer.id = Number(fila.id);
+
+        const r = await reponerEnLaCaja(cookie, entrada.erpId, porReponer);
+        if (r.ok) nuevo = { id_abono_credito: r.erpAbonoId };
+        else {
+          reponerError = r.error;
+          console.error(`[creditos-erp] reponer abono credito=${credito}: ${r.error}`);
+        }
+        if (porReponer.id) {
+          const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
+            .update(r.ok
+              ? { intentos: 1, repuesto_at: new Date().toISOString(), erp_abono_id: r.erpAbonoId, ultimo_error: null }
+              : { intentos: 1, ultimo_error: (reponerError ?? "").slice(0, 500) })
+            .eq("id", porReponer.id);
+          if (eMarca) console.error("[creditos-erp] marcando el abono por reponer:", eMarca.message);
+        }
+        if (!r.ok && !porReponer.id) {
+          /* Sin la fila de respaldo, nadie lo va a reintentar: se dice en rojo,
+           * como antes, para que alguien lo abone a mano. */
           return responder({
             ok: false,
             error: `Se borró el abono viejo pero NO se pudo poner el nuevo de `
-                 + `${monto.toFixed(2)}. Ese abono hay que rehacerlo a mano en la caja.`,
+                 + `$${porReponer.monto.toFixed(2)}. Ese abono hay que rehacerlo a mano en la caja.`,
           }, 502);
         }
       }
@@ -555,32 +605,19 @@ Deno.serve(async (req) => {
         .select("pago_id, factura_erp, cliente, saldo_antes, abonado_por, created_at, fecha_documento, pos_proveedor, comprobante_url");
       if (eAnular) console.error("[creditos-erp] anulando el abono del portal:", eAnular.message);
 
-      if (nuevo) {
-        const viejo = (anulados ?? [])[0] as Record<string, unknown> | undefined;
-        const saldoAntes = viejo?.saldo_antes == null ? null : Number(viejo.saldo_antes);
-        const { error: eNuevo } = await supabase.from("creditos_abonos_portal").insert({
-          pago_id: viejo?.pago_id ?? null,
-          branch_id: sala,
-          credito_erp: credito,
-          factura_erp: viejo?.factura_erp ?? null,
-          cliente: String(viejo?.cliente ?? meta.cliente ?? ""),
-          monto: Number(montoNuevo.toFixed(2)),
-          forma: formaNueva,
-          // Lo mismo que se le mandó a la caja como `num_doc` al volver a abonar.
-          documento: String(meta.documento_nuevo ?? "") || null,
-          saldo_antes: saldoAntes,
-          saldo_despues: saldoAntes == null ? null : Number((saldoAntes - montoNuevo).toFixed(2)),
-          /* Quien COBRÓ, no quien firmó la corrección: el cobro sigue siendo de
-           * quien lo recibió del cliente. */
-          abonado_por: viejo?.abonado_por ?? sol.employee_id,
-          ...(viejo?.created_at ? { created_at: viejo.created_at } : {}),
-          fecha_documento: (meta.fecha_documento as string | null) || (viejo?.fecha_documento ?? null),
-          comprobante_url: (meta.comprobante_url as string | null) || (viejo?.comprobante_url ?? null),
-          lectura: meta.lectura ?? null,
-          pos_proveedor: (meta.pos as string | null) || (viejo?.pos_proveedor ?? null),
-          erp_abono_id: nuevo.id_abono_credito ? String(nuevo.id_abono_credito) : null,
-        });
-        if (eNuevo) console.error("[creditos-erp] anotando el abono corregido:", eNuevo.message);
+      /* La fila nueva, y lo que la retoma si el abono todavía no entró: la
+       * fila vieja tal como quedó, para que el reintento la copie igual. */
+      if (porReponer) {
+        porReponer.datos = { ...porReponer.datos, viejo: (anulados ?? [])[0] ?? null };
+        if (porReponer.id) {
+          const { error: eDatos } = await supabase.from("creditos_abonos_por_reponer")
+            .update({ datos: porReponer.datos }).eq("id", porReponer.id);
+          if (eDatos) console.error("[creditos-erp] guardando la fila vieja:", eDatos.message);
+        }
+        if (nuevo) {
+          const eNuevo = await anotarAbonoRepuesto(supabase, porReponer, String(nuevo.id_abono_credito));
+          if (eNuevo) console.error("[creditos-erp] anotando el abono corregido:", eNuevo);
+        }
       }
 
       // Refrescar el espejo para que la pantalla no muestre el saldo viejo.
@@ -615,6 +652,14 @@ Deno.serve(async (req) => {
         }, 500);
       }
 
+      if (porReponer && !nuevo) {
+        return responder({
+          ok: true, que, nuevo: null,
+          aviso: `Se borró el abono viejo, pero el nuevo de $${porReponer.monto.toFixed(2)} todavía no `
+               + "entró en la caja. El portal lo reintenta solo cada 10 minutos. Si en 30 minutos "
+               + "no entra, avisa a supervisión para abonarlo a mano. Antes de eso, no lo abones a mano.",
+        });
+      }
       return responder({ ok: true, que, nuevo });
     }
 

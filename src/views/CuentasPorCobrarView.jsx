@@ -25,7 +25,7 @@ import { usePaginaEnUrl } from '../plataforma/usePaginaEnUrl';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import {
     DIAS_DE_PLAZO, edadDelCredito, fetchCreditoDetalle, fetchCreditos, fetchCreditosDelCliente,
-    fetchHistorialDelOrigen, fetchPosProveedores, fetchUltimaLectura, leerPagoDeCredito,
+    fetchAbonosPorReponer, fetchHistorialDelOrigen, fetchPosProveedores, fetchUltimaLectura, leerPagoDeCredito,
     pagarCreditos, severidadDeDias, fetchCreditosReservados,
     refrescarCreditosDeHoy, subirComprobanteDeAbono,
     pagadoEnLaApp, nuevaClaveDeCobro, cobroSinRespuesta,
@@ -718,6 +718,7 @@ export default function CuentasPorCobrarView() {
 function FichaDelCredito({ credito, vendedor, puedeAbonar, enAprobacion, onClose, onAbonar, onCorregir }) {
     const [datos, setDatos] = useState(null);
     const [delOrigen, setDelOrigen] = useState(null);
+    const [porReponer, setPorReponer] = useState(VACIO);
     const [cargando, setCargando] = useState(true);
 
     /* Dos fuentes en paralelo, y cada una sabe algo que la otra no:
@@ -727,10 +728,12 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, enAprobacion, onClose
      * menos importa cuando alguien discute un saldo. */
     const cargar = useCallback(async () => {
         setCargando(true);
-        const [d, h] = await Promise.all([
+        const [d, h, pr] = await Promise.all([
             fetchCreditoDetalle(credito.id),
             fetchHistorialDelOrigen({ sala: credito.branch_id, credito: credito.credito }),
+            fetchAbonosPorReponer({ sala: credito.branch_id, credito: credito.credito }),
         ]);
+        setPorReponer(pr?.error ? VACIO : pr.data);
         setDatos(d?.error ? null : d);
         setDelOrigen(h?.error || !h?.ok ? null : (h.abonos || VACIO));
         setCargando(false);
@@ -770,6 +773,15 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, enAprobacion, onClose
 
                 {cargando ? <LoadingState label="Abriendo el crédito" /> : (
                     <>
+                        {/* Una corrección que borró el abono y el nuevo no entró:
+                            el portal lo reintenta solo. Se dice para que nadie
+                            lo abone a mano y quede cobrado dos veces. */}
+                        {porReponer.map((p) => (
+                            <Notice key={p.id} variant="warning" icon={AlertTriangle}>
+                                Corrección a medias: falta reponer un abono de <strong>{formatMoney(p.monto)}</strong> ({p.forma}).
+                                {p.avisado_at ? ' Hay que abonarlo a mano en la caja.' : ' El portal lo reintenta solo. No lo abones a mano.'}
+                            </Notice>
+                        ))}
                         {/* El dinero, como una sola idea y no como tres cajas.
                             Lo que se pregunta al abrir esto es «¿cuánto falta?»,
                             y en segundo lugar «¿cuánto lleva?» — la barra

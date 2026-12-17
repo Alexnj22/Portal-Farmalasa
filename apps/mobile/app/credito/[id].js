@@ -19,7 +19,7 @@ import { guardar } from '../../componentes/comercial/elegido';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { fetchCreditoDetalle, fetchHistorialDelOrigen, pagadoEnLaApp } from '@nucleo/data/creditos';
+import { fetchAbonosPorReponer, fetchCreditoDetalle, fetchHistorialDelOrigen, pagadoEnLaApp } from '@nucleo/data/creditos';
 import { abonosDelCredito, pagadoPct, tituloDeDias } from '@nucleo/utils/cartera';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -44,13 +44,16 @@ export default function Credito() {
   const puedeAbonar = hasPermission('cuentas_por_cobrar', 'can_edit');
   const [datos, setDatos] = useState(undefined);
   const [delOrigen, setDelOrigen] = useState(null);
+  const [porReponer, setPorReponer] = useState([]);
   const [recargando, setRecargando] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [d, h] = await Promise.all([
+    const [d, h, pr] = await Promise.all([
       fetchCreditoDetalle(p.id),
       fetchHistorialDelOrigen({ sala: Number(p.sala), credito: p.credito }),
+      fetchAbonosPorReponer({ sala: Number(p.sala), credito: p.credito }),
     ]);
+    setPorReponer(pr?.error ? [] : pr.data);
     setDatos(d?.error ? null : d);
     setDelOrigen(h?.error || !h?.ok ? null : (h.abonos || []));
   }, [p.id, p.sala, p.credito]);
@@ -91,6 +94,11 @@ export default function Credito() {
         </Vidrio>
 
         {datos === null ? <Aviso tono="freno" texto="No se pudo abrir el crédito." /> : null}
+        {/* Una corrección que borró el abono y el nuevo no entró: se reintenta solo. */}
+        {porReponer.map((x) => (
+          <Aviso key={x.id} tono="cuidado"
+            texto={`Corrección a medias: falta reponer un abono de ${formatMoney(x.monto)} (${x.forma}). ${x.avisado_at ? 'Hay que abonarlo a mano en la caja.' : 'El portal lo reintenta solo. No lo abones a mano.'}`} />
+        ))}
         {c ? (
           <Seccion titulo="El crédito">
             <Dato primero rotulo="Compró el" valor={fecha(c.fecha)} />

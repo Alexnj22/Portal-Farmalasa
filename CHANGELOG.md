@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.12 — El costo de los lotes no sale por la API
+
+- **El costo de compra de los lotes ya no sale por la API** a quien no tiene permiso de ver costos. Antes, cualquier empleado podía leer `lotes.costo_unidad` y `costo_confirmado`. El permiso de la tabla ahora es por columna, derivado del catálogo, y un event trigger lo reaplica si la tabla cambia. Ninguna pantalla leía esas columnas. Aprobado por el usuario: «si. debe ver los costos solo quien tenga permiso en permisos.»
+- **Pistas de una diferencia de corte (ajuste de revisión):** una misma venta sale una sola vez, y el monto exacto cuenta sólo si la venta fue en efectivo.
+
+Novedades: no — no cambia nada que vea el personal.
+
 ## v2.1656.11 — Pistas del corte por su número en la caja
 
 `pistas_de_la_diferencia(p_branch, p_erp_corte)`: las mismas pistas pedidas por el número del corte en la caja. Devuelve NULL mientras el corte no llegó a la base. Sólo cambian los tipos.

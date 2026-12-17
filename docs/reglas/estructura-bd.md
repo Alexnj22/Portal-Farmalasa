@@ -95,3 +95,17 @@ Advisor de seguridad en 0 ERRORES — toda tabla/función nueva debe mantenerlo 
    como identificador — NUNCA una URL firmada (expira). Fotos de empleados: `photo` =
    firmada (se genera en fetchBoot/login), `photo_url` = cruda; todo select directo de
    photo_url debe pasar por `signPhotosDeep()`. Públicos permitidos: solo product-photos/photos.
+## El costo sólo con el permiso de Permisos (2026-12-17)
+
+Regla del usuario: «debe ver los costos solo quien tenga permiso en permisos».
+En cualquier tabla o función, el costo (de compra, margen, utilidad) sale sólo
+con `auth_ve_costos()`. Una tabla con `SELECT` entero para `authenticated` y una
+policy `USING (true)` lo expone por la API aunque ninguna pantalla lo pida: pasó
+con `lotes.costo_unidad` / `costo_confirmado` (migración `20261217231216`).
+
+Cuando la salida es quitar columnas, se hace **por columna** y la lista se
+DERIVA del catálogo (`regrant_lotes_columns()`), con un event trigger que la
+reaplica en cada `ALTER TABLE` (`trg_regrant_lotes`). Escrita a mano, una
+columna nueva nace sin permiso y cualquier `select('*')` da 403 entero: es la
+trampa de `employees_safe` (`trg_regrant_employees_safe`). Una columna de costo
+nueva en `lotes` se agrega a `v_fuera` de esa función.

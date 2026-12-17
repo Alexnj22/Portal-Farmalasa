@@ -46333,6 +46333,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      regrant_lotes_columns: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       reimprimir_impresion: { Args: { p_id: number }; Returns: number }
       reject_minmax_request: {
         Args: { p_decided_by?: string; p_note?: string; p_request_id: number }

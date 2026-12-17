@@ -57,6 +57,9 @@ describe('candidatosDeReposicion', () => {
     it('mismo monto, misma forma y del día de la corrección o después', () => {
         expect(candidatosDeReposicion(origen, pendiente).map((a) => a.erp_id)).toEqual(['1', '6']);
     });
+    it('no ofrece los que ya estaban antes del borrado', () => {
+        expect(candidatosDeReposicion(origen, { ...pendiente, ids_tras_borrar: ['1'] }).map((a) => a.erp_id)).toEqual(['6']);
+    });
     it('sin historial o sin pendiente, nada', () => {
         expect(candidatosDeReposicion(null, pendiente)).toEqual([]);
         expect(candidatosDeReposicion(origen, null)).toEqual([]);
@@ -64,6 +67,17 @@ describe('candidatosDeReposicion', () => {
 });
 
 describe('avisoDeReposicion', () => {
+    const viejo = '2026-12-17T10:00:00Z';
+    const ahora = Date.parse('2026-12-17T10:10:00Z');
+    it('en los primeros 30 min no se cierra, aunque ya parezca dudoso', () => {
+        const a = avisoDeReposicion({ created_at: viejo, ultimo_error: 'Hay más de un abono en la caja que podría ser el corregido.' }, true, ahora);
+        expect(a.cerrable).toBe(false);
+    });
+    it('pasados 30 min sin aviso: revisar y cerrar', () => {
+        const a = avisoDeReposicion({ created_at: viejo }, true, Date.parse('2026-12-17T10:31:00Z'));
+        expect(a.cerrable).toBe(true);
+        expect(a.texto).toMatch(/revisa en la caja/);
+    });
     it('si ya puede estar en la caja, no dice «abónalo»', () => {
         for (const e of ['Hay un abono en la caja que podría ser el corregido, pero sin documento…', 'Hay más de un abono en la caja que podría ser el corregido. …']) {
             const a = avisoDeReposicion({ ultimo_error: e, avisado_at: '2026-12-17' }, true);
@@ -77,6 +91,6 @@ describe('avisoDeReposicion', () => {
         expect(avisoDeReposicion({ avisado_at: 'x' }, false).texto).toMatch(/quien aprueba/);
     });
     it('mientras reintenta, no se cierra', () => {
-        expect(avisoDeReposicion({}, true)).toEqual({ texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false });
+        expect(avisoDeReposicion({ created_at: viejo }, true, ahora)).toEqual({ texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false });
     });
 });

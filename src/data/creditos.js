@@ -393,7 +393,7 @@ export async function fetchVentasParaVoucher({ sala, monto, total = null, docume
  */
 export async function fetchAbonosPorReponer({ sala, credito }) {
     const { data, error } = await supabase.from('creditos_abonos_por_reponer')
-        .select('id, monto, forma, documento, intentos, created_at, ultimo_error, avisado_at')
+        .select('id, monto, forma, documento, intentos, created_at, ultimo_error, avisado_at, ids_tras_borrar')
         .eq('branch_id', Number(sala)).eq('credito_erp', String(credito))
         // Vigente: el mismo criterio que el freno del servidor
         // (`reposicionPendiente` en supabase/functions/_shared/reponerAbono.ts).

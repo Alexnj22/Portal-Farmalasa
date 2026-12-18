@@ -85,6 +85,7 @@ export function filaDeInspeccion(esperada, boleta = null) {
         nombre_completo: esperada?.nombre,
         codigo: esperada?.codigo,
         cargo: esperada?.cargo,
+        branch_id: esperada?.branch_id ?? null,
         sucursal: esperada?.sucursal,
         fecha_ingreso: esperada?.fecha_ingreso,
         // El cálculo usa el ingreso; el contrato distinto es sólo un dato (34 de 47).

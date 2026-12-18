@@ -120,7 +120,7 @@ export async function leerAguinaldoEsperado(anio) {
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
-            filas: data?.filas ?? [], salieron: data?.salieron ?? [], fuentes: data?.fuentes ?? {},
+            filas: data?.filas ?? [], salieron: data?.salieron ?? [], salieronSinAguinaldo: data?.salieron_sin_aguinaldo ?? [], fuentes: data?.fuentes ?? {},
             extras: data?.extras ?? null, corte: data?.corte ?? null, ley: data?.ley ?? null,
             ve_salario: data?.ve_salario === true,
         },

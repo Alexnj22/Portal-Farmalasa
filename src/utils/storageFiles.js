@@ -24,6 +24,22 @@ export const necesitaFirma = (url) => {
     return !!m && PRIVATE_BUCKETS.includes(m[1]) && !String(url).includes('/storage/v1/object/sign/');
 };
 
+// La dirección «cruda» de una foto ya firmada (2026-12-18): la misma forma
+// pública que se guarda en la base. Para quien pinta una firma que pudo vencer:
+// en la app del personal, una `photo` firmada al arrancar seguía en pantalla
+// horas después y el almacén contestaba 400 (los registros: el archivo existe,
+// la firma ya no). Volver a la cruda deja que `useFotoFirmada` la firme de nuevo
+// —sale del caché de firmas si sigue vigente—. Lo que no es una firma de un
+// bucket privado se devuelve tal cual.
+export const sinFirma = (url) => {
+    if (!url) return url;
+    const s = String(url);
+    const corte = s.indexOf('/storage/v1/object/sign/');
+    const m = s.match(STORAGE_PATH_RE);
+    if (corte < 0 || !m || !PRIVATE_BUCKETS.includes(m[1])) return url;
+    return `${s.slice(0, corte)}/storage/v1/object/public/${m[1]}/${m[2]}`;
+};
+
 /**
  * Cómo se defiende la subida de un almacén que guarda y no contesta.
  *

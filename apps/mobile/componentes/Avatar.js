@@ -30,6 +30,8 @@ import { tamanoDeAvatar, geometriaDeAvatar } from '@nucleo/utils/avatar';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { leerEstado, pedirEstado, suscribirse, hayQuePreguntar as hayQuePreguntarPor, estadoDesdeRemoto } from '@nucleo/data/estadosDePersonas';
 import { useAuthSiHay } from '@nucleo/context/AuthContext';
+import { useFotoFirmada } from '@nucleo/hooks/useFotoFirmada';
+import { sinFirma } from '@nucleo/utils/storageFiles';
 import { colorSistema } from './Formulario';
 import { iconoDe } from '../tema/iconos';
 import IconoFijo from './IconoFijo';
@@ -127,7 +129,14 @@ function Avatar({ empleado, tamano = 36, pendientes: conPendientes = true, marca
   const chip = variante ? (t[`${variante}-solid`] || aro) : null;
   const icono = estado ? ICONO[estado.clave] : null;
 
-  const foto = fila?.photo || fila?.photo_url || emp?.photo || emp?.photo_url;
+  // La foto se firma antes de pintarla, con el mismo hook que `AvatarConEstado`
+  // del portal (2026-12-18). El almacén `empleados` es privado: una dirección
+  // «pública» pintada tal cual da 400, y una `photo` firmada al arrancar vence a
+  // las 12 h aunque la app siga abierta (los registros del 17-18 dic: 400 sobre
+  // firmas de archivos que existen). Por eso se parte de la dirección cruda
+  // —`photo_url`, o la firmada vuelta cruda con `sinFirma`— y el hook la firma
+  // de nuevo (del caché de firmas si sigue vigente). Mientras firma, las iniciales.
+  const foto = useFotoFirmada(sinFirma(fila?.photo_url || fila?.photo || emp?.photo_url || emp?.photo || null));
   const [rota, setRota] = useState(null);
   const letras = shortEmployeeName(emp).split(/\s+/).slice(0, 2).map((p) => p.charAt(0).toUpperCase()).join('');
 

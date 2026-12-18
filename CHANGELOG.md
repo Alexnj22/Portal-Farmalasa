@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.14 — La foto de perfil carga en la app del personal
+
+- **La app del personal firma la foto antes de pintarla**, igual que el portal desde la v2.1656.13. `componentes/Avatar.js` pintaba la dirección «pública» del almacén `empleados`, que es privado: el almacén contestaba 400 y quedaban las iniciales en cada lista que pasaba `photo_url` tal cual. Y una `photo` firmada al arrancar vence a las 12 h aunque la app siga abierta: los registros del 17-18 dic muestran 400 de la app sobre firmas de archivos que existen. Ahora usa el mismo `useFotoFirmada` del núcleo y parte de la dirección cruda (`photo_url`, o la firmada vuelta cruda con `sinFirma`, nuevo en `storageFiles.js`), así siempre pinta una firma vigente. Mientras firma, las iniciales. Sólo JavaScript: llega por aire, no hace falta binario nuevo.
+
+En el portal, el mismo arreglo vive en `AvatarConEstado` desde la v2.1656.13.
+
 ## v2.1656.13 — La foto de perfil ya no sale rota
 
 - **La foto de cada empleado se firma antes de pintarla.** 46 de 59 fichas guardan la foto como dirección «pública» del almacén `empleados`, que es privado: las pantallas que pintaban `photo_url` tal cual pedían esa dirección y el almacén contestaba 400 (unas 28 por día). Hook nuevo `useFotoFirmada` (firma una vez y reutiliza la firma; mientras tanto se ven las iniciales), usado en `AvatarConEstado` y en el aviso del kiosco (`FeedbackOverlay`). `necesitaFirma` en `storageFiles.js`. El almacén sigue privado.

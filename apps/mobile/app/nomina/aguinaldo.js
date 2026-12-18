@@ -1,0 +1,291 @@
+// Aguinaldo, NATIVO — `nomina/AguinaldoView` del portal: las boletas de
+// aguinaldo firmadas, una por persona, para mostrarlas en una inspección.
+// Se sube la foto o el PDF de la boleta, la base la lee y dice de quién es
+// (`claro`: por DUI, o un nombre que gana sin duda); si no está segura, se
+// elige a la persona. Todo lo leído se puede corregir antes de guardar. Si la
+// persona ya tenía su boleta del año, se pregunta antes de reemplazarla.
+// La lista dice «N de M empleados activos con boleta», quién falta, y se
+// imprime o comparte con la MISMA hoja del portal (`documentoDeAguinaldo`).
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Presionable as Pressable } from '../../componentes/Tocable';
+import Refrescar from '../../componentes/Refrescar';
+import { Stack } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { useStaffStore } from '@nucleo/store/staffStore';
+import { leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo } from '@nucleo/data/aguinaldo';
+import { registrarEgreso } from '@nucleo/data/egreso';
+import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
+import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
+import { openStoredFile } from '@nucleo/utils/storageFiles';
+import { filtrar } from '@nucleo/utils/busqueda';
+import { formatMoney } from '@nucleo/utils/formatNumber';
+import { fechaTexto } from '@nucleo/utils/fecha';
+import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { BARRA_FIJA } from '../../componentes/PilaDePestana';
+import { colorSistema } from '../../componentes/Formulario';
+import { Aviso, BotonGrande, Campo, Seccion, Vacio, Cargando } from '../../componentes/formulario/Piezas';
+import Fotos from '../../componentes/formulario/Fotos';
+import Fecha from '../../componentes/formulario/Fecha';
+import Segmentos from '../../componentes/Segmentos';
+import FijoArriba from '../../componentes/FijoArriba';
+import Avatar from '../../componentes/Avatar';
+import { MARCA } from '../../componentes/inicio/marca';
+import { leerComoArchivo } from '../../componentes/sucursal/elegirArchivo';
+import { compartirPdf } from '../../componentes/pdf';
+import { fallo, listo, trabajando } from '../../componentes/Progreso';
+
+const ANIO = 2026;
+const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta: '' };
+const SEGMENTOS = [{ id: 'con', label: 'Con boleta' }, { id: 'faltan', label: 'Faltan' }];
+const activo = (e) => e.status === 'ACTIVO' || e.status === 'ACTIVE';
+const fecha = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short' }) : '—');
+
+function Persona({ emp, nombre, detalle, derecha, onPress }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 }}>
+      <Avatar empleado={emp ?? { name: nombre }} tamano={36} pendientes={false} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{nombre}</Text>
+        {detalle ? <Text numberOfLines={1} style={{ color: colorSistema.texto2, fontSize: 13 }}>{detalle}</Text> : null}
+      </View>
+      {derecha}
+    </Pressable>
+  );
+}
+
+// A quién es la boleta: primero los que la base propone, después la búsqueda.
+function ElegirPersona({ elegida, onElegir, candidatos, empleados }) {
+  const [q, setQ] = useState('');
+  const porId = useMemo(() => new Map(empleados.map((e) => [String(e.id), e])), [empleados]);
+  const actual = elegida ? porId.get(String(elegida)) : null;
+  if (actual) {
+    return (
+      <Persona emp={actual} nombre={shortEmployeeName(actual)} detalle="Toca para cambiar" onPress={() => onElegir('')} />
+    );
+  }
+  const propuestos = candidatos.map((c) => porId.get(String(c.employee_id))).filter(Boolean).slice(0, 3);
+  const vistos = q.trim() ? filtrar(q, empleados, (e) => [e.name]).resultados.slice(0, 6) : [];
+  return (
+    <View style={{ gap: 4 }}>
+      {propuestos.map((e) => (
+        <Persona key={e.id} emp={e} nombre={shortEmployeeName(e)} detalle="¿Es esta persona?" onPress={() => onElegir(String(e.id))} />
+      ))}
+      <Campo multiline={false} value={q} onChangeText={setQ} placeholder="Busca por nombre" />
+      {vistos.map((e) => (
+        <Persona key={e.id} emp={e} nombre={shortEmployeeName(e)} onPress={() => { onElegir(String(e.id)); setQ(''); }} />
+      ))}
+    </View>
+  );
+}
+
+function SubirBoleta({ empleados, boletas, onGuardada }) {
+  const [fotos, setFotos] = useState([]);
+  const [leyendo, setLeyendo] = useState(false);
+  const [leido, setLeido] = useState(null);
+  const [form, setForm] = useState(VACIO_FORM);
+  const [guardando, setGuardando] = useState(false);
+  const cambiar = (k) => (v) => setForm((x) => ({ ...x, [k]: v }));
+
+  const leer = async (nuevas) => {
+    setFotos(nuevas); setLeido(null); setForm(VACIO_FORM);
+    const f = nuevas[0];
+    if (!f) return;
+    setLeyendo(true);
+    try {
+      const r = await leerBoletaAguinaldo(f);
+      setLeido(r);
+      const c = r.candidatos ?? [];
+      setForm({
+        employeeId: r.claro && c[0] ? String(c[0].employee_id) : '',
+        monto: r.leido?.monto != null ? String(r.leido.monto) : '',
+        fechaPago: r.leido?.fecha_pago ?? '', desde: r.leido?.periodo_desde ?? '', hasta: r.leido?.periodo_hasta ?? '',
+      });
+    } catch (e) {
+      // Leer es ayuda: si falla, se llena a mano.
+      setLeido({ leido: {}, claro: false, candidatos: [], error: mensajeAmigable(e) });
+    } finally { setLeyendo(false); }
+  };
+
+  const montoValido = Number(form.monto) > 0;
+  // Se avisa ANTES de guardar; la confirmación al guardar sigue siendo la que decide.
+  const yaTiene = form.employeeId ? (boletas ?? []).find((b) => String(b.employee_id) === form.employeeId) : null;
+  const listoParaGuardar = fotos.length > 0 && form.employeeId && montoValido && form.fechaPago && !leyendo && !guardando;
+
+  const guardar = async (reemplazar = false, urlYaSubida = null) => {
+    setGuardando(true);
+    trabajando(reemplazar ? 'Reemplazando la boleta…' : 'Guardando la boleta…');
+    try {
+      let url = urlYaSubida;
+      if (!url) {
+        const archivo = await leerComoArchivo(fotos[0], `aguinaldo-${ANIO}`);
+        if (!archivo) { setGuardando(false); fallo('No se pudo leer el archivo', ''); return; }
+        url = await subirBoletaAguinaldo(form.employeeId, ANIO, archivo);
+      }
+      const { data, error } = await guardarBoletaAguinaldo({
+        anio: ANIO, employeeId: form.employeeId, monto: Number(form.monto), fechaPago: form.fechaPago,
+        desde: form.desde, hasta: form.hasta, archivoUrl: url, reemplazar,
+        leido: leido?.leido ?? null, nombreArchivo: fotos[0]?.nombre ?? null,
+      });
+      if (error) throw error;
+      const emp = empleados.find((e) => String(e.id) === String(form.employeeId));
+      const quien = shortEmployeeName(emp) || 'Esta persona';
+      if (data?.ya_tenia && !data?.ok) {
+        setGuardando(false);
+        fallo('Ya tiene su boleta', '');
+        Alert.alert(`${quien} ya tiene su boleta de ${ANIO}`, 'Si sigues, la boleta guardada se reemplaza por esta.', [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Reemplazar', style: 'destructive', onPress: () => guardar(true, url) },
+        ]);
+        return;
+      }
+      useStaffStore.getState().appendAuditLog(reemplazar ? 'AGUINALDO_BOLETA_REEMPLAZADA' : 'AGUINALDO_BOLETA_GUARDADA',
+        String(form.employeeId), { anio: ANIO, monto: Number(form.monto), via: 'app' });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      listo('Boleta guardada', `${quien}, ${formatMoney(Number(form.monto))}`);
+      setFotos([]); setLeido(null); setForm(VACIO_FORM);
+      onGuardada();
+    } catch (e) {
+      fallo('No se pudo guardar', mensajeAmigable(e) || '');
+    } finally { setGuardando(false); }
+  };
+
+  const candidatos = leido?.candidatos ?? [];
+  return (
+    <Seccion titulo="Subir boleta" pie="Foto o PDF de la boleta firmada. Se lee sola y puedes corregir lo que haga falta.">
+      <Fotos fotos={fotos} onCambiar={leer} max={1} pdf documento />
+      {leyendo ? <Aviso tono="nota" texto="Leyendo la boleta…" /> : null}
+      {leido && !leyendo ? (
+        <View style={{ gap: 10 }}>
+          {leido.error ? <Aviso tono="cuidado" texto={`${leido.error} Llena los datos a mano.`} /> : null}
+          {leido.leido?.nombre ? (
+            <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`La boleta dice: ${leido.leido.nombre}`}</Text>
+          ) : null}
+          {!form.employeeId && candidatos.length > 1 ? <Aviso tono="cuidado" texto="El nombre se parece a más de una persona. Elige cuál es." /> : null}
+          {!form.employeeId && candidatos.length === 0 && !leido.error ? <Aviso tono="nota" texto="No encontramos a quién es. Búscalo por nombre." /> : null}
+          <ElegirPersona elegida={form.employeeId} onElegir={cambiar('employeeId')} candidatos={candidatos} empleados={empleados} />
+          {yaTiene ? <Aviso tono="cuidado" texto={`${yaTiene.nombre_corto || 'Esta persona'} ya tiene su boleta de ${ANIO} (${formatMoney(Number(yaTiene.monto))}). Si guardas, se reemplaza.`} /> : null}
+          <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Monto</Text>
+          <Campo multiline={false} value={form.monto} keyboardType="decimal-pad" placeholder="0.00"
+            onChangeText={(t) => cambiar('monto')(t.replace(/[^\d.]/g, ''))} />
+          <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Fecha de pago</Text>
+          <Fecha valor={form.fechaPago} onCambiar={cambiar('fechaPago')} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Período desde</Text>
+              <Fecha valor={form.desde} onCambiar={cambiar('desde')} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Período hasta</Text>
+              <Fecha valor={form.hasta} onCambiar={cambiar('hasta')} />
+            </View>
+          </View>
+          <BotonGrande texto="Guardar" deshabilitado={!listoParaGuardar} onPress={() => guardar(false)} />
+        </View>
+      ) : null}
+    </Seccion>
+  );
+}
+
+export default function Aguinaldo() {
+  const employees = useStaffStore((s) => s.employees);
+  const branches = useStaffStore((s) => s.branches);
+  const [vista, setVista] = useState('con');
+  const [lista, setLista] = useState(null);
+  const [error, setError] = useState(null);
+  const [sinAcceso, setSinAcceso] = useState(false);
+  const [recargando, setRecargando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    const { data, error: e, sinAcceso: sin } = await leerBoletasAguinaldo(ANIO);
+    setSinAcceso(Boolean(sin)); setError(sin ? null : e); setLista(data);
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+
+  const empleados = useMemo(() => soloPersonalEnPlanilla(employees || []).filter(activo), [employees]);
+  const porId = useMemo(() => new Map((employees || []).map((e) => [String(e.id), e])), [employees]);
+  const sucursal = useCallback((id) => branches?.find((b) => String(b.id) === String(id))?.name ?? '', [branches]);
+
+  const filas = useMemo(() => (lista?.boletas ?? []).map((b) => {
+    const e = porId.get(String(b.employee_id));
+    return { ...b, emp: e, nombre: b.nombre_corto || (e ? shortEmployeeName(e) : '—'), sucursalNombre: b.sucursal || sucursal(b.branch_id) };
+  }).sort((a, b) => a.sucursalNombre.localeCompare(b.sucursalNombre) || a.nombre.localeCompare(b.nombre)), [lista, porId, sucursal]);
+
+  const faltan = useMemo(() => {
+    const con = new Set(filas.map((f) => String(f.employee_id)));
+    return (lista?.activos ?? []).filter((id) => !con.has(id)).map((id) => {
+      const e = porId.get(id);
+      return { id, emp: e, nombre: e ? shortEmployeeName(e) : '—', sucursalNombre: sucursal(e?.branch_id ?? e?.branchId) };
+    }).sort((a, b) => a.sucursalNombre.localeCompare(b.sucursalNombre) || a.nombre.localeCompare(b.nombre));
+  }, [lista, filas, porId, sucursal]);
+
+  const total = lista?.activos?.length ?? 0;
+  const conBoleta = total - faltan.length;
+  const avance = total ? conBoleta / total : 0;
+  // Quién sube lo decide la base; un jefe ve sólo su sucursal (la lista ya viene recortada).
+  const puedeEditar = lista?.puedeCargar === true;
+  const deSucursal = lista?.alcance === 'sucursal';
+
+  const compartir = async () => {
+    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total,
+      filas: filas.map((f) => ({ nombre: f.emp?.name ?? f.nombre, sucursal: f.sucursalNombre, monto: f.monto, fecha_pago: f.fecha_pago })) });
+    try {
+      await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
+      registrarEgreso('payroll', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
+    } catch (e) { fallo('No se pudo armar la lista', mensajeAmigable(e) || ''); }
+  };
+
+  const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir la boleta', e?.message ?? ''));
+
+  return (
+    <>
+      <Stack.Screen options={{ ...BARRA_FIJA, title: 'Aguinaldo' }} />
+      <FijoArriba>
+        <Segmentos activa={vista} onCambiar={setVista}
+          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${s.id === 'con' ? filas.length : faltan.length}` }))} />
+      </FijoArriba>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
+          contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive"
+          refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
+              {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
+            </Text>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}
+              accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
+              <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
+            </View>
+          </View>
+
+          {puedeEditar ? <SubirBoleta empleados={empleados} boletas={lista?.boletas} onGuardada={cargar} /> : null}
+
+          {sinAcceso ? <Vacio titulo="Sin acceso a las boletas de aguinaldo" /> : error ? (
+            <Vacio titulo="No se pudieron leer las boletas" detalle={mensajeAmigable(error)}
+              accion={<BotonGrande texto="Reintentar" onPress={cargar} />} />
+          ) : lista === null ? <Cargando /> : vista === 'con' ? (
+            filas.length ? (
+              <Seccion titulo={`Con boleta · ${filas.length}`}>
+                {filas.map((f) => (
+                  <Persona key={f.employee_id} emp={f.emp} nombre={f.nombre}
+                    detalle={[f.sucursalNombre, fecha(f.fecha_pago)].filter(Boolean).join(' · ')}
+                    onPress={() => abrir(f.archivo_url)}
+                    derecha={<Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(Number(f.monto))}</Text>} />
+                ))}
+                <BotonGrande borde texto="Compartir la lista" onPress={compartir} />
+              </Seccion>
+            ) : <Vacio titulo="Sin boletas guardadas todavía" />
+          ) : (
+            faltan.length ? (
+              <Seccion titulo={`Faltan · ${faltan.length}`}>
+                {faltan.map((f) => <Persona key={f.id} emp={f.emp} nombre={f.nombre} detalle={f.sucursalNombre} />)}
+              </Seccion>
+            ) : <Vacio titulo="Todos los empleados activos tienen su boleta" />
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </>
+  );
+}

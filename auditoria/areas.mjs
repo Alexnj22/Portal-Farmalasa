@@ -351,9 +351,10 @@ export const AREAS = [
         // (`promociones`) con su ruta. La bonificación ligada a la meta sigue
         // siendo del área `metas`, que es donde se calcula.
         modulos: ['payroll', 'payroll_descargar'],
-        rutas: ['/nomina'],
+        rutas: ['/nomina', '/nomina/aguinaldo'],
         archivos: [
             'src/utils/planillaDePapel.js',
+            'src/views/nomina/AguinaldoView.jsx', 'src/data/aguinaldo.js',
             'src/views/PayrollView.jsx', 'src/utils/boletaDePapel.js',
             'src/data/payroll.js',
             'src/store/slices/payrollSlice.js',

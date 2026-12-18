@@ -762,7 +762,7 @@
     "payroll": {
       "web": [
         "src/components/UnifiedModal.jsx",
-        "src/views/PayrollView.jsx"
+        "src/views/PayrollView.jsx", "src/views/nomina/**"
       ],
       "app": [
         "apps/mobile/app/boleta/[id].js",

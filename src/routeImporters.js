@@ -36,6 +36,7 @@ export const IMPORTADORES = {
     RequestsView: () => import("./views/RequestsView"),
     VacationPlanView: () => import("./views/VacationPlanView"),
     PayrollView: () => import("./views/PayrollView"),
+    AguinaldoView: () => import("./views/nomina/AguinaldoView"),
     VentasView: () => import("./views/VentasView"),
     CortesView: () => import("./views/CortesView"),
     BolsasView: () => import("./views/BolsasView"),
@@ -191,6 +192,7 @@ export const IMPORTADOR_POR_RUTA = {
     'objetos-huerfanos': IMPORTADORES.OrphanObjectsView,
     'inicio': IMPORTADORES.DashboardView,
     'nomina': IMPORTADORES.PayrollView,
+    'nomina/aguinaldo': IMPORTADORES.AguinaldoView,
     'pedidos': IMPORTADORES.PedidosView,
     // Estas dos nunca estuvieron: el listado de personal y el de sucursales
     // no se precargaban desde que existe el mapa, y no había forma de

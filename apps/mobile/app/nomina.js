@@ -320,6 +320,17 @@ export default function Nomina() {
           </Pressable>
         ) : null}
 
+        {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
+        <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/nomina/aguinaldo'); }} style={{ marginHorizontal: 16 }}
+          accessibilityRole="button" accessibilityLabel="Aguinaldo">
+          <Vidrio radio={16}>
+            <View style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>Aguinaldo</Text>
+              <Text style={{ color: MARCA.azulClaro, fontSize: 13, fontWeight: '600' }}>Boletas ›</Text>
+            </View>
+          </Vidrio>
+        </Pressable>
+
         {periodo && conRenglones ? (
           <>
             <FilaDeKpis>

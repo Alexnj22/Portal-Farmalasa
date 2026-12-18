@@ -142,11 +142,20 @@ const PARECE_CLAVE = (t) => typeof t === 'string' && /^[A-Z0-9_]+$/.test(t.trim(
 // inventa con la hora (`EXTRA_1756…`) y su título ES el dato.
 const esSuelto = (categoria) => typeof categoria === 'string' && categoria.startsWith('EXTRA_');
 
+// La boleta de aguinaldo firmada: una por año, con el año en la clave
+// (`BOLETA_AGUINALDO_2026`). La escribe `guardar_boleta_aguinaldo` desde
+// Nómina → Aguinaldo.
+const AGUINALDO = /^BOLETA_AGUINALDO_(\d{4})$/;
+const anioDeAguinaldo = (categoria) => (typeof categoria === 'string' ? categoria.match(AGUINALDO)?.[1] ?? null : null);
+
 /** El rótulo del catálogo, o `null`. NUNCA la clave: quien no encuentra, no inventa. */
-export const rotuloDeCategoria = (categoria) => ROTULOS[categoria] || null;
+export const rotuloDeCategoria = (categoria) => {
+    const anio = anioDeAguinaldo(categoria);
+    return anio ? `Boleta de aguinaldo ${anio}` : ROTULOS[categoria] || null;
+};
 
 /** El grupo al que pertenece la categoría, o `null`. */
-export const grupoDeCategoria = (categoria) => GRUPOS[categoria] || null;
+export const grupoDeCategoria = (categoria) => (anioDeAguinaldo(categoria) ? 'Cada año' : GRUPOS[categoria] || null);
 
 /**
  * Cómo se llama este documento en pantalla. Nunca devuelve una clave cruda.
@@ -259,7 +268,7 @@ const ICONOS = {
 };
 
 /** El ícono de la categoría. `FileText` para lo que no tiene uno propio. */
-export const nombreDelIconoDeCategoria = (categoria) => ICONOS[categoria] || 'FileText';
+export const nombreDelIconoDeCategoria = (categoria) => (anioDeAguinaldo(categoria) ? 'Receipt' : ICONOS[categoria] || 'FileText');
 
 
 // ── El expediente que se edita (portal y app) ──────────────────────────────

@@ -73,6 +73,7 @@ const RawTestView = lazy(IMPORTADORES.RawTestView);
 const RequestsView = lazy(IMPORTADORES.RequestsView);
 const VacationPlanView = lazy(IMPORTADORES.VacationPlanView);
 const PayrollView = lazy(IMPORTADORES.PayrollView);
+const AguinaldoView = lazy(IMPORTADORES.AguinaldoView);
 const VentasView = lazy(IMPORTADORES.VentasView);
 const CortesView = lazy(IMPORTADORES.CortesView);
 const CuentasPorCobrarView = lazy(IMPORTADORES.CuentasPorCobrarView);
@@ -1007,6 +1008,12 @@ function MainApp() {
                                     <Route path="solicitudes-personales" element={<PermissionGuard moduleKey="requests_personales"><RequestsView ambito="personales" /></PermissionGuard>} />
                                     <Route path="vacaciones" element={<PermissionGuard moduleKey="vacation_plan"><VacationPlanView /></PermissionGuard>} />
                                     <Route path="nomina" element={<PermissionGuard moduleKey="payroll"><PayrollView openModal={openModal} /></PermissionGuard>} />
+                                    {/* Las boletas de aguinaldo firmadas, para la inspección (2026-12-18).
+                                        Sin PermissionGuard A PROPÓSITO: la ven cargos SIN Nómina (Gerente
+                                        General, Administrador, jefe y subjefe de su sucursal) y quién ve
+                                        qué lo decide la base (`boletas_aguinaldo` responde 42501 y la
+                                        vista dice que no hay acceso). */}
+                                    <Route path="nomina/aguinaldo" element={<AguinaldoView />} />
                                     <Route path="avisos" element={<PermissionGuard moduleKey="announcements"><AnnouncementsView openModal={openModal} /></PermissionGuard>} />
 
                                     <Route path="ventas" element={<PermissionGuard moduleKey="ventas"><VentasView /></PermissionGuard>} />
@@ -1233,6 +1240,7 @@ const ROUTE_TITLES = {
     '/solicitudes-personales': 'Solicitudes personales',
     '/vacaciones':     'Plan anual de vacaciones',
     '/nomina':           'Nómina',
+    '/nomina/aguinaldo': 'Aguinaldo',
     '/bonificaciones':    'Bonificaciones',
     '/entrevistas':       'Entrevistas',
     '/avisos':            'Gestión de avisos',

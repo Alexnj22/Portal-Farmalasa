@@ -1,0 +1,108 @@
+/**
+ * Boletas de aguinaldo firmadas (Nómina → Aguinaldo). El portal NO calcula el
+ * aguinaldo: guarda la boleta firmada de cada empleado para mostrarla en una
+ * inspección (decisión del usuario, 2026-12-18: «iria agregando una por una,
+ * que detecte en el nombre para que lo asigne a ese empleado de un solo, y
+ * guarda los datos»).
+ *
+ * La tabla, la lectura y el emparejador de nombres son de Funciones; los
+ * nombres de abajo son los de su contrato.
+ */
+import { supabase } from '../supabaseClient';
+import { subirArchivo } from '../utils/storageFiles';
+import { aBase64Reducido } from '@plataforma/fotoParaLeer';
+
+// Lo que devuelve la base, dicho para quien sube la boleta.
+const EXTENSIONES = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp']);
+
+const MENSAJE = {
+    INSUFFICIENT_PERMISSIONS: 'No tienes permiso para subir boletas de aguinaldo.',
+    PERMISSION_CHECK_FAILED: 'No se pudo comprobar tu permiso. Intenta de nuevo.',
+    ARCHIVO_MUY_GRANDE: 'El archivo pasa de 8 MB. Toma la foto de nuevo o reduce el PDF.',
+    NO_SE_PUDO_LEER: 'No se pudo leer la boleta.',
+    FALTAN_DATOS: 'Faltan datos de la boleta.',
+    ARCHIVO_INVALIDO: 'El archivo no quedó en la carpeta de esa persona. Vuelve a subirlo.',
+    EMPLEADO_NO_EXISTE: 'Esa persona ya no está en el personal.',
+};
+
+/**
+ * Lee la boleta. Viaja reducida e INLINE: leer no sube nada, así un intento
+ * descartado no deja basura en el almacenamiento.
+ * En el portal `archivo` es un `File`; en la app, la foto elegida (`{ uri, tipo, nombre }`).
+ * @param {any} archivo
+ * `claro`: la base ya decidió que el primer candidato es ESA persona (por DUI,
+ * o con 0.75 de parecido y 0.25 de ventaja). Si no, elige quien sube.
+ * @returns {Promise<{ leido: object, claro: boolean, candidatos: Array<{ employee_id: string, nombre_corto: string, parecido: number, por: 'dui'|'nombre' }> }>}
+ */
+export async function leerBoletaAguinaldo(archivo) {
+    const esPdf = (archivo?.type || archivo?.tipo) === 'application/pdf' || /\.pdf$/i.test(String(archivo?.name || archivo?.nombre || ''));
+    const mime = esPdf ? 'application/pdf' : 'image/jpeg';
+    const { data, error } = await supabase.functions.invoke('leer-boleta-aguinaldo', {
+        body: { archivo: await aBase64Reducido(archivo), mime },
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(MENSAJE[data?.error] || 'No se pudo leer la boleta.');
+    return { leido: data.leido ?? {}, claro: Boolean(data.claro), candidatos: data.candidatos ?? [] };
+}
+
+/**
+ * Sube la boleta a la carpeta del empleado, junto a sus demás documentos (la
+ * base rechaza un archivo fuera de la carpeta de ESA persona). Se sube DESPUÉS
+ * de elegir a la persona.
+ * Devuelve la URL formato-public (el identificador; nunca una firmada).
+ * @param {string} employeeId
+ * @param {number} anio
+ * @param {any} archivo  `File` en el portal; en la app, `{ name, body, contentType }` de `leerComoArchivo`
+ */
+export async function subirBoletaAguinaldo(employeeId, anio, archivo) {
+    const tipo = archivo?.contentType || archivo?.type || '';
+    const nombre = String(archivo?.name || '');
+    // Sólo [a-z0-9-] en el nombre: con un espacio o una tilde la URL guardada
+    // no coincide con la del almacenamiento y el jefe no puede abrir la boleta,
+    // sin ningún error. El nombre original viaja aparte (`p_nombre_archivo`).
+    // La base sólo acepta estas extensiones (`guardar_boleta_aguinaldo` → ARCHIVO_INVALIDO).
+    const crudo = (tipo === 'application/pdf' ? 'pdf' : (nombre.includes('.') ? nombre.split('.').pop() : 'jpg')).toLowerCase();
+    const ext = EXTENSIONES.has(crudo) ? crudo : 'jpg';
+    const url = await subirArchivo('documents', `employees/${employeeId}/aguinaldo-${anio}-${employeeId}-${Date.now()}.${ext}`,
+        archivo?.body ?? archivo, { contentType: tipo || undefined });
+    if (!url) throw new Error('La subida no devolvió una URL.');
+    return url;
+}
+
+/**
+ * Guarda la boleta del año (y la deja en el expediente de la persona). Con
+ * `reemplazar: false` y una boleta ya guardada NO escribe: devuelve
+ * `{ ok: false, ya_tenia: true, actual }` y la pantalla pregunta. Lo
+ * reemplazado no se borra: queda en el historial.
+ * @returns {Promise<{ data: { ok: boolean, ya_tenia: boolean, actual?: object } | null, error: any }>}
+ */
+export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPago, desde, hasta, archivoUrl, reemplazar = false, leido = null, nombreArchivo = null }) {
+    const { data, error } = await supabase.rpc('guardar_boleta_aguinaldo', {
+        p_anio: anio, p_employee: employeeId, p_monto: monto, p_fecha_pago: fechaPago || null,
+        p_desde: desde || null, p_hasta: hasta || null, p_archivo_url: archivoUrl, p_reemplazar: reemplazar,
+        p_datos_leidos: leido, p_nombre_archivo: nombreArchivo,
+    });
+    if (error) return { data: null, error };
+    if (data && !data.ok && !data.ya_tenia) return { data: null, error: new Error(MENSAJE[data.error] || data.error || 'No se pudo guardar.') };
+    return { data: data ?? null, error: null };
+}
+
+/**
+ * Las boletas del año y quiénes están activos en planilla (para «N de M» y
+ * la lista de quién falta). Un objeto JSON: no lo corta el techo de 1000.
+ * Cada fila trae `nombre_corto`, `sucursal` y quién la subió. La base ya
+ * recorta `filas` y `activos` a lo que puede ver quien llama (un jefe, su
+ * sucursal): la pantalla NO filtra. Sin acceso, `sinAcceso: true` (42501).
+ * @returns {Promise<{ data: { boletas: object[], activos: string[], puedeCargar: boolean, alcance: 'red'|'sucursal', branchId: any } | null, error: any, sinAcceso?: boolean }>}
+ */
+export async function leerBoletasAguinaldo(anio) {
+    const { data, error } = await supabase.rpc('boletas_aguinaldo', { p_anio: anio });
+    if (error) return { data: null, error, sinAcceso: error.code === '42501' };
+    return {
+        data: {
+            boletas: data?.filas ?? [], activos: (data?.activos ?? []).map(String),
+            puedeCargar: data?.puede_cargar === true, alcance: data?.alcance ?? 'red', branchId: data?.branch_id ?? null,
+        },
+        error: null,
+    };
+}

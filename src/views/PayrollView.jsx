@@ -6,7 +6,8 @@ import Badge from '../components/common/Badge';
 import {
     DollarSign, Plus, Printer, CheckCircle2, Banknote,
     Building2, Search, Pencil, RotateCcw, Download, X, ListFilter,
-    AlertTriangle, LockKeyhole, ExternalLink, CalendarDays } from 'lucide-react';
+    AlertTriangle, LockKeyhole, ExternalLink, CalendarDays, Gift } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { smartFilter } from '@nucleo/utils/searchUtils';
@@ -211,6 +212,7 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
 // ─── Main view ────────────────────────────────────────────────────────────────
 const PayrollView = ({ openModal }) => {
     const { user, hasPermission, getScope } = useAuth();
+    const navigate = useNavigate();
     const canApprove             = hasPermission('payroll', 'can_approve');
     // Crear una quincena escribe `payroll_periods`, cuya policy pide `can_edit`.
     // Sin él el botón se ofrecía y el guardado rebotaba con el RLS.
@@ -384,7 +386,11 @@ const PayrollView = ({ openModal }) => {
             <GlassViewLayout icon={DollarSign} title="Nómina" filtersContent={filtersContent} transparentBody={true} fixedScrollMode={true}>
                 <div className="flex flex-col gap-4 w-full h-full">
                     {/* Barra de filtros: cuerpo, a la derecha (§17) */}
-                    <div className="flex justify-end px-2 md:px-0">{filtrosCuerpo}</div>
+                    <div className="flex justify-end items-center gap-2 px-2 md:px-0">
+                        {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
+                        <Button variant="secondary" size="sm" icon={Gift} onClick={() => navigate('/nomina/aguinaldo')}>Aguinaldo</Button>
+                        {filtrosCuerpo}
+                    </div>
                     <div className="flex flex-col lg:flex-row items-start gap-6 px-2 md:px-0 w-full h-full lg:h-[calc(100vh-230px)]">
 
                     {/* ── Sidebar: Períodos ── */}

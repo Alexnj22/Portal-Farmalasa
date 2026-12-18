@@ -21,6 +21,47 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.0 — Nómina → Aguinaldo: las boletas firmadas, una por persona
+
+Pedido del usuario (2026-12-18): «iria agregando una por una, que detecte en el
+nombre para que lo asigne a ese empleado de un solo, y guarda los datos». El
+portal no calcula el aguinaldo: guarda la boleta firmada de cada persona para
+mostrarla en una inspección. La base (tabla, lectura y emparejador) es de
+Funciones, en v2.1657.x (`aguinaldo_pagos`, `leer-boleta-aguinaldo`).
+
+- **`/nomina/aguinaldo`** (`src/views/nomina/AguinaldoView.jsx`). Subir la foto
+  o el PDF (en la computadora también desde el teléfono, con el editor de
+  recorte). La base la lee y dice de quién es (`claro`); si duda, se proponen
+  los parecidos y se busca. Todo lo leído se corrige y se guarda con Enter.
+  Si la persona ya tiene su boleta del año se avisa al elegirla y se confirma
+  al guardar; lo reemplazado queda en el historial.
+- **Inspección:** «N de M empleados activos con boleta», pestañas «Con boleta»
+  (un clic abre la boleta firmada) y «Faltan», imprimir y exportar (las dos
+  anotadas como egreso). La hoja impresa sale del núcleo
+  (`utils/aguinaldoDePapel.js`) y es la misma en la app.
+- **Quién ve y quién carga lo decide la base** (`boletas_aguinaldo`:
+  `puede_cargar`, `alcance`; 42501 sin acceso). La ruta no cuelga de Nómina:
+  la ven cargos sin ella (Gerente General, Administrador, jefe y subjefe de su
+  sucursal). La guarda con el módulo `aguinaldo` va en el commit siguiente.
+- **El archivo** va a la carpeta de la persona en `documents`, como
+  `aguinaldo-<año>-<id>-<hora>.<ext>` y sólo con pdf/jpg/jpeg/png/webp: con un
+  espacio o una tilde el jefe no podría abrirlo (revisión).
+- **Expediente:** `BOLETA_AGUINALDO_<año>` se nombra «Boleta de aguinaldo
+  <año>», grupo «Cada año», ícono de recibo (`documentosDelExpediente.js`,
+  prueba en `tests/unit/boletaAguinaldoExpediente.test.js`).
+- **App del personal:** `app/nomina/aguinaldo.js`, la misma pantalla nativa,
+  enlazada desde Nómina y registrada en `pantallas.js`. `src/data/aguinaldo.js`
+  acepta la foto y el archivo de la app.
+- Nómina (portal y app) lleva un botón «Aguinaldo».
+
+Verificado en el navegador contra el entorno de pruebas a 1366×768 y 1024×768:
+subir, guardar con Enter, reemplazar, «Faltan», abrir la boleta, y en la base
+la fila reemplazada, el expediente con su historial y el nombre del archivo.
+La lectura automática no se pudo probar ahí (el entorno no tiene la clave del
+lector). Datos de prueba borrados.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1657.8 — Aguinaldo: permiso propio y ajustes de revisión
 
 - **Permiso «Aguinaldo» en Permisos** (decisión del usuario, 2026-12-18). Ver y

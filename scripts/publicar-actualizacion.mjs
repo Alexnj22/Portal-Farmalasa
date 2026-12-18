@@ -8,6 +8,7 @@
 //   npm run app:actualizar -- "Qué cambia" --plataforma=ios
 //   npm run app:actualizar -- --ver                         → qué saldría, sin publicar
 //   npm run app:actualizar -- "Qué cambia" --app=personal   → la app del personal
+//   … --huella-de-la-ultima  → sin calcular la huella (ver abajo; lo usa GitHub)
 //
 // ── Qué NO puede ir por aire ────────────────────────────────────────────────
 // Lo nativo: un módulo nuevo, un permiso, el widget, un cambio en app.json que
@@ -17,6 +18,18 @@
 // otra huella y no llega a nadie hasta que haya un binario nuevo
 // (subir-ios / subir-android). El script lo avisa comparando con la huella de
 // la última publicación.
+//
+// ── Fuera de la Mac: --huella-de-la-ultima (2026-12-18) ───────────────────────
+// La huella depende de la máquina: el mismo commit, calculado en GitHub (Linux,
+// sin ~/.claves-farmalasa), da OTRA huella que en la Mac — medido ese día en las
+// dos apps y las dos plataformas, con el código de la app sin un cambio desde la
+// última publicación. Publicar con esa huella no le llega a nadie.
+// Con este modo no se calcula: se toma la de la ÚLTIMA publicación, y sólo si
+// desde su commit (que tiene que estar en esta rama) la carpeta de la app no
+// cambió nada fuera de las carpetas de JavaScript (SOLO_JS). Lo nativo es lo
+// mismo que entonces, así que la huella también. Si algo de afuera cambió
+// (package.json, app.json, plugins, modules, targets, assets…), se niega: eso
+// pide un binario nuevo y una publicación desde la Mac.
 //
 // ── Cómo ────────────────────────────────────────────────────────────────────
 // `expo export` con las variables EXPO_PUBLIC_* de producción (del perfil de
@@ -44,6 +57,13 @@ const PERFIL = APPS[APP].perfil;
 
 const ver = args.includes('--ver');
 const forzar = args.includes('--forzar');
+const deLaUltima = args.includes('--huella-de-la-ultima');
+// Lo que puede cambiar sin tocar lo nativo. Todo lo demás de la carpeta de la
+// app cuenta como nativo y frena este modo.
+const SOLO_JS = {
+  personal: ['app/', 'componentes/', 'tema/', 'motor/', 'plataforma/', 'pantallas.js'],
+  clientes: ['app/', 'componentes/', 'tema/', 'lib/', 'tienda/'],
+}[APP];
 const plataformaArg = args.find((a) => a.startsWith('--plataforma='))?.split('=')[1];
 const mensaje = args.find((a) => !a.startsWith('--'))?.trim();
 const plataformas = plataformaArg ? [plataformaArg] : ['ios', 'android'];
@@ -94,15 +114,36 @@ const huella = (p) => {
 const TIPOS = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
   ttf: 'font/ttf', otf: 'font/otf', json: 'application/json', mp3: 'audio/mpeg', wav: 'audio/wav', mp4: 'video/mp4', lottie: 'application/json' };
 
-const llave = ver ? null : llaveDelServidor();
+const llave = ver && !deLaUltima ? null : llaveDelServidor();
 // Una llave `sb_secret_…` no es un JWT: viaja sólo en `apikey` (con
 // `Authorization: Bearer` la API la rechaza con «Invalid API key»).
 const cab = (extra = {}) => ({ apikey: llave, ...(String(llave).startsWith('sb_') ? {} : { Authorization: `Bearer ${llave}` }), ...extra });
 
 async function ultimaHuella(plataforma) {
-  const r = await fetch(`${URL_BASE}/rest/v1/app_actualizaciones?select=runtime_version,created_at&app=eq.${APP}&plataforma=eq.${plataforma}&order=created_at.desc&limit=1`, { headers: cab() });
+  const r = await fetch(`${URL_BASE}/rest/v1/app_actualizaciones?select=runtime_version,commit_git,created_at&app=eq.${APP}&plataforma=eq.${plataforma}&order=created_at.desc&limit=1`, { headers: cab() });
   if (!r.ok) throw new Error(`leer la última publicación: ${r.status} ${await r.text()}`);
   return (await r.json())[0] ?? null;
+}
+
+async function huellaDeLaUltima(plataforma) {
+  const previa = await ultimaHuella(plataforma);
+  if (!previa?.commit_git) throw new Error(`${plataforma}: no hay una publicación anterior con su commit`);
+  const c = previa.commit_git;
+  if (spawnSync('git', ['merge-base', '--is-ancestor', c, 'HEAD']).status !== 0) {
+    throw new Error(`${plataforma}: la última publicación salió del commit ${c}, que no está en esta rama. Publicá desde la Mac.`);
+  }
+  const cambios = execFileSync('git', ['diff', '--name-only', c, 'HEAD', '--', APPS[APP].carpeta], { encoding: 'utf8' })
+    .split('\n').filter(Boolean);
+  const nativos = cambios.filter((f) => {
+    const rel = f.slice(APPS[APP].carpeta.length + 1);
+    return !SOLO_JS.some((d) => (d.endsWith('/') ? rel.startsWith(d) : rel === d));
+  });
+  if (nativos.length) {
+    throw new Error(`${plataforma}: desde ${c} cambió algo fuera del JavaScript:\n  ${nativos.join('\n  ')}\n`
+      + 'Eso puede cambiar lo nativo: hace falta un binario nuevo y publicar desde la Mac.');
+  }
+  console.log(`  ${plataforma}: sin cambios nativos desde ${c} (${cambios.length} archivo(s) de JavaScript); se usa su huella.`);
+  return previa.runtime_version;
 }
 
 // El `fetch` de Node corta a veces un cuerpo grande a mitad de camino
@@ -134,7 +175,7 @@ async function subir(path, buf, archivoLocal) {
 
 const salida = mkdtempSync(join(tmpdir(), 'ota-'));
 try {
-  const huellas = Object.fromEntries(plataformas.map((p) => [p, huella(p)]));
+  const huellas = Object.fromEntries(await Promise.all(plataformas.map(async (p) => [p, deLaUltima ? await huellaDeLaUltima(p) : huella(p)])));
   for (const p of plataformas) console.log(`→ ${p}: versión de runtime ${huellas[p].slice(0, 12)}…`);
   if (ver) { rmSync(salida, { recursive: true, force: true }); process.exit(0); }
 

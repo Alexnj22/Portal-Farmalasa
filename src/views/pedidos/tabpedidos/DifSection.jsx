@@ -2,7 +2,7 @@
 // section shown inside an expanded pedido card.
 import { useState, useEffect, useMemo } from 'react';
 import Button from '../../../components/common/Button';
-import { AlertCircle, CheckCircle2, X, Check, ChevronDown, ChevronUp, ArrowRight, Clock } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, X, Check, ChevronDown, ChevronUp, ArrowRight, Clock } from 'lucide-react';
 import { calcSolicitado, fmtRelative, fmtDia, fmtHM, TIPO_DE_DIFERENCIA, RESOLUCION_DE_DIFERENCIA, EVENTO_DE_DIFERENCIA } from '@nucleo/utils/tableroDePedidos';
 import { ERP_NAMES } from '@nucleo/constants/erp';
 import Badge from '../../../components/common/Badge';

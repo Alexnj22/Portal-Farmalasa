@@ -64,6 +64,9 @@
  * (navegador + node + las de React Native) y SÓLO `no-undef`. Estaba en cero
  * el 2026-12-18 en main y en la 3.0, así que también entra sin baseline.
  *
+ * Y desde el mismo día, `react/jsx-no-undef`: `no-undef` no ve los nombres de
+ * JSX, así que un componente sin importar (`<Vista />`) pasaba.
+ *
  * Uso:
  *   node scripts/undefinidos-gate.mjs          todo `src/` y la app desde el disco
  *   node scripts/undefinidos-gate.mjs --hook   sólo lo que el ÍNDICE conoce
@@ -78,6 +81,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import globals from 'globals';
+import react from 'eslint-plugin-react';
 import { archivosIndexados, leerDelIndice } from './lib/git-index.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,12 +116,36 @@ if (!archivos.length) {
 // regla suelta: con la config propia, `globals` y `parserOptions` son los del
 // proyecto, así que `window`, `crypto` o el JSX no se denuncian como
 // indefinidos. Una regla corrida fuera de su config no mide lo mismo.
-const eslint = new ESLint({ cwd: RAIZ });
+// `no-undef` no mira los nombres de JSX: un `<Vista />` sin importar pasaba,
+// y rompe la pantalla entera igual que una función sin importar. Por eso
+// también `react/jsx-no-undef` (2026-12-18), en `src/` y en la app.
+const REGLAS = new Set(['no-undef', 'react/jsx-no-undef']);
+const eslint = new ESLint({
+  cwd: RAIZ,
+  overrideConfig: { plugins: { react }, rules: { 'react/jsx-no-undef': 'error' } },
+});
+
+// Lo que de verdad existe en el teléfono (React Native + Hermes). NO las
+// 1,169 globales del navegador: con ellas, un `status` o un `name` sin
+// declarar, o un `document.`/`localStorage` copiado del portal, pasaban el
+// gate y reventaban en el teléfono (revisión, 2026-12-18). Las de ECMAScript
+// (Promise, Intl, Map…) las pone `ecmaVersion`, no hace falta listarlas.
+const GLOBALES_DEL_TELEFONO = Object.fromEntries([
+  'window', 'global', 'globalThis', 'self', 'console', 'alert',
+  'fetch', 'Headers', 'Request', 'Response', 'FormData', 'Blob', 'FileReader', 'XMLHttpRequest', 'WebSocket',
+  'URL', 'URLSearchParams', 'AbortController', 'AbortSignal', 'TextEncoder', 'TextDecoder', 'atob', 'btoa',
+  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'clearImmediate', 'queueMicrotask',
+  'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback',
+  'navigator', 'performance', 'Event', 'EventTarget', 'structuredClone',
+  // Metro resuelve `require` y `process.env.EXPO_PUBLIC_*`.
+  'require', 'module', 'exports', 'process',
+  '__DEV__', 'HermesInternal', 'ErrorUtils',
+].map(n => [n, 'readonly']));
 
 // La app del personal: la config del proyecto la ignora, así que lleva una
 // propia con la única regla que interesa. Sus globales son las del motor de
-// JavaScript del teléfono: las del navegador (fetch, setTimeout…), las de node
-// que Metro resuelve (require, process, module) y las de React Native.
+// JavaScript del teléfono (la lista de arriba); los archivos de compilación,
+// las de node.
 const eslintApp = new ESLint({
   cwd: RAIZ,
   overrideConfigFile: true,
@@ -127,9 +155,15 @@ const eslintApp = new ESLint({
       ecmaVersion: 'latest',
       sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
-      globals: { ...globals.browser, ...globals.node, __DEV__: 'readonly', HermesInternal: 'readonly', ErrorUtils: 'readonly' },
+      globals: GLOBALES_DEL_TELEFONO,
     },
-    rules: { 'no-undef': 'error' },
+    plugins: { react },
+    rules: { 'no-undef': 'error', 'react/jsx-no-undef': 'error' },
+  
+  }, {
+    // Lo que corre en node al compilar, no en el teléfono.
+    files: ['apps/mobile/*.config.js', 'apps/mobile/plugins/**', 'apps/mobile/modules/**', 'apps/mobile/targets/**'],
+    languageOptions: { globals: { ...globals.node } },
   }],
 });
 
@@ -149,7 +183,7 @@ for (const archivo of archivos) {
   }
   for (const r of resultados) {
     for (const m of r.messages) {
-      if (m.ruleId === 'no-undef') hallazgos.push({ archivo, linea: m.line, mensaje: m.message });
+      if (REGLAS.has(m.ruleId)) hallazgos.push({ archivo, linea: m.line, mensaje: m.message });
     }
   }
 }

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.6 — Pedidos: el aviso de un movimiento con error ya no rompe la vista
+
+- **Pedidos · diferencias.** Cuando un movimiento traía un error, el bloque intentaba pintar un ícono que no estaba importado y la vista se rompía. Ya se ve el aviso.
+- **Gates.** `gate:undefinidos` también caza un componente sin importar (`react/jsx-no-undef`) en el portal y en la app del personal. En la app, las globales son una lista explícita de lo que existe en el teléfono, no las del navegador.
+
+Novedades: no — es un arreglo que el personal no tiene que aprender.
+Gemelo: pedidos — el error era sólo un import que faltaba en el portal; la app no tiene ese bloque.
+
 ## v2.1657.5 — El costo de Compras sólo con permiso de costos
 
 - **Compras:** el costo (y el monto por llegar que sale de él) lo devuelven las cuatro funciones de Compras sólo con permiso de costos, aunque se tenga el módulo. Las columnas de costo de `compra_registro`, `compra_entrega_proveedor`, `compra_renglon_erroneo` y `producto_alta_portal` salen de la API. Hoy todos los cargos con Compras ya ven costos: nadie pierde nada. Aprobado por el usuario: «permiso».

@@ -6,6 +6,7 @@ import { IMPORTADORES } from "./routeImporters";
 
 // Contextos
 import { useAuth } from "@nucleo/context/AuthContext";
+import { leerFiniquitosPorConfirmar } from "@nucleo/data/finiquitos";
 import { useStaffStore as useStaff } from "@nucleo/store/staffStore";
 import { fichaConPasantia } from "@nucleo/utils/practicanteFormulario";
 import { useToastStore } from "@nucleo/store/toastStore";
@@ -31,6 +32,7 @@ import AppLayout from "./components/layout/AppLayout";
 // instante después de cerrar para su animación de salida, y desmontarlo con el
 // interruptor se la comería.
 const UnifiedModal = lazy(() => import("./components/UnifiedModal"));
+const LectorDeFiniquito = lazy(() => import("./components/personal/LectorDeFiniquito"));
 // Diferida como las vistas: la abre un teléfono que llegó por un QR, no el arranque.
 const CapturaDeFotoView = lazy(() => import("./views/CapturaDeFotoView"));
 const MisPuntosView = lazy(() => import("./views/MisPuntosView"));
@@ -469,6 +471,8 @@ function MainApp() {
 
     const [formData, setFormData] = useState({});
     const [targetEventId, setTargetEventId] = useState(null);
+    // El finiquito recién subido con una baja, para leerlo y confirmarlo.
+    const [finiquitoALeer, setFiniquitoALeer] = useState(null);
     const [alertConfig, setAlertConfig] = useState({ isOpen: false, title: '', message: '', type: 'info' });
 
     const showAlert = (title, message, type = 'info') => {
@@ -605,6 +609,21 @@ function MainApp() {
                             await editEmployeeEvent(editingId, cleanData, cleanData.employeeId || targetId);
                         } else {
                             await registerEmployeeEvent(targetId, dataToSave, dataToSave.file);
+                            // Usuario, 2026-12-18: «que lo lea, siempre de ahora en
+                            // adelante». La base dice si esta baja tiene un finiquito
+                            // por confirmar (aplicada y marcada «Finiquito pagado y
+                            // firmado»); si lo tiene, se lee en el acto. Una baja
+                            // programada no aparece todavía: se lee desde Aguinaldo.
+                            if (dataToSave.type === 'TERMINATION' && dataToSave.file && hasPermission('staff_detail', 'can_edit')) {
+                                leerFiniquitosPorConfirmar().then(({ data, error }) => {
+                                    // Sin la lista no se abre nada: el finiquito queda «sin leer» en Aguinaldo.
+                                    if (error) { console.warn('[finiquito] no se pudo ver si hay uno por confirmar', error); return; }
+                                    const fila = data.find((x) => String(x.employee_id) === String(targetId));
+                                    if (fila?.documentos?.length) {
+                                        setFiniquitoALeer({ nombre: fila.nombre_corto, documento: fila.documentos[fila.documentos.length - 1] });
+                                    }
+                                });
+                            }
                         }
                     }
                     break;
@@ -1189,6 +1208,12 @@ function MainApp() {
                         />
                         </Suspense>
                         </ErrorBoundary>
+                        )}
+                        {finiquitoALeer && (
+                            <Suspense fallback={null}>
+                                <LectorDeFiniquito open nombre={finiquitoALeer.nombre} documento={finiquitoALeer.documento}
+                                    onClose={() => setFiniquitoALeer(null)} />
+                            </Suspense>
                         )}
                         <AlertModal
                             isOpen={alertConfig.isOpen}

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1661.0 — Finiquitos: el portal los lee y Personal los confirma
+
+Usuario (2026-12-18): «que lo lea, siempre de ahora en adelante». La base y el lector son de Funciones (d3f46c583); esto es la pantalla.
+
+- **«Leer finiquito»** (`LectorDeFiniquito`): lee el finiquito subido y muestra el desglose para corregirlo: salario pendiente, vacaciones, aguinaldo, Quincena 25, indemnización, prestación por renuncia, otros ingresos, descuentos y total. Un rubro que el papel no trae queda vacío («No aparece»), no en cero. Antes de confirmar avisa si los rubros menos los descuentos no dan el total y si el total no cuadra con el monto acordado de la baja; ninguno de los dos frena. Si el documento no es un finiquito, no se ofrece «Confirmar».
+- **En la baja**: al guardar una baja con su documento, si la base dice que tiene un finiquito por confirmar (`finiquitos_por_confirmar`), el lector se abre en el acto. Sólo para quien edita el expediente.
+- **Nómina → Aguinaldo → Ya cobraron**: el monto sale del finiquito confirmado. Sin confirmar: «Finiquito sin leer» y el botón «Leer finiquito» (quien edita el expediente). Confirmado y sin cuadrar con lo acordado: lo dice. «Ver finiquito» sólo llega a quien ve el expediente. El motivo de la baja se muestra con su nombre corto (`motivoCorto`, que ahora vive en `bajaLegal.js` y comparte la tarjeta de Personal).
+- Núcleo: `src/utils/finiquito.js` (borrador, suma, cuadre, validación, lo que se confirma) con sus pruebas; `src/data/finiquitos.js` con los mensajes de cada error del contrato.
+- Verificado en el entorno de pruebas con una baja sembrada y un finiquito en PDF: la lectura se simuló en la página (el entorno no tiene la llave del lector), la confirmación fue real contra `confirmar_finiquito`, y «Ya cobraron» pasó a mostrar el monto confirmado con el aviso de que no cuadraba. Datos de prueba y el permiso prestado, revertidos.
+
+Gemelo: staff_list — en la app la baja deja el finiquito sin leer; se lee desde el portal; la lectura nativa sigue en sesion/finiquitos-app. La tarjeta de Personal sólo cambió de dónde lee el motivo corto.
+Gemelo: aguinaldo — «Ya cobraron» no existe en la app.
+Novedades: no — el usuario (2026-12-18): «no»
+
 ## v2.1660.3 — Aguinaldo: «Ver finiquito» sólo para quien ve el expediente
 
 Hallazgo de Revisión: en «Ya cobraron», «Ver finiquito» salía sin mirar permisos. Un cargo sin «Datos del personal» (staff_detail) lo tocaba, la firma del archivo fallaba y le salía «No se pudo abrir el finiquito». Ahora el botón sale sólo con `hasPermission('staff_detail', 'can_view')`; sin él, «—».

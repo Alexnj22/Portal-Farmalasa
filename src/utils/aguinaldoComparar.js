@@ -58,7 +58,7 @@ export function rangoTexto(calculo) {
     if (!calculo?.rango) return null;
     if (calculo.rango === 'proporcional') {
         const d = Number(calculo.dias);
-        return `Proporcional · ${Number.isFinite(d) ? d.toLocaleString('es-SV', { maximumFractionDigits: 2 }) : '—'} días`;
+        return `Proporcional, ${Number.isFinite(d) ? d.toLocaleString('es-SV', { maximumFractionDigits: 2 }) : '—'} días`;
     }
     return `${calculo.dias_del_rango ?? calculo.rango} días`;
 }
@@ -66,9 +66,10 @@ export function rangoTexto(calculo) {
 /**
  * Una fila de la inspección: lo calculado por la base para una persona y, si
  * subió, lo que dice su boleta.
- *  · Con promedio de extras leído de la boleta, el monto se compara contra
- *    `calculo_con_boleta.monto_con_extras` y el total de la boleta; si no,
- *    `calculo.monto` contra el monto guardado (así lo define la base).
+ *  · Lo calculado: `calculo_con_boleta.monto_con_extras` si la boleta trajo
+ *    promedio de extras; si no, `calculo.monto`.
+ *  · Lo de la boleta: su `total` leído; si no lo dice, el monto guardado.
+ *    (Así lo define la base, 2026-12-18.)
  *  · Días y salarios, contra lo que leyó el lector si lo leyó.
  * @param {object} esperada  fila de `aguinaldo_esperado`
  * @param {object|null} boleta  fila de `boletas_aguinaldo` (la vigente) o null
@@ -77,8 +78,7 @@ export function filaDeInspeccion(esperada, boleta = null) {
     const c = esperada?.calculo ?? {};
     const conBoleta = boleta?.calculo_con_boleta ?? null;
     const leido = boleta?.leido ?? null;
-    const conPromedio = conBoleta?.monto_con_extras != null && leido?.total != null;
-    const calculado = conPromedio ? conBoleta.monto_con_extras : (c.monto_con_extras ?? c.monto ?? null);
+    const calculado = conBoleta?.monto_con_extras ?? c.monto ?? null;
     const fila = {
         employee_id: esperada?.employee_id,
         nombre: esperada?.nombre_corto ?? esperada?.nombre,
@@ -87,6 +87,8 @@ export function filaDeInspeccion(esperada, boleta = null) {
         cargo: esperada?.cargo,
         sucursal: esperada?.sucursal,
         fecha_ingreso: esperada?.fecha_ingreso,
+        // El cálculo usa el ingreso; el contrato distinto es sólo un dato (34 de 47).
+        contrato_desde: esperada?.ingreso_y_contrato_distintos ? esperada?.inicio_de_contrato ?? null : null,
         antiguedad: antiguedadTexto(c.antiguedad_anios, c.antiguedad_dias),
         rango: rangoTexto(c),
         articulo: c.articulo ?? null,
@@ -94,7 +96,7 @@ export function filaDeInspeccion(esperada, boleta = null) {
         salario_diario: c.salario_diario ?? null,
         calculado,
         motivo: c.motivo ?? null,
-        boleta: boleta ? { monto: conPromedio ? leido.total : boleta.monto, url: boleta.archivo_url, fecha_pago: boleta.fecha_pago } : null,
+        boleta: boleta ? { monto: leido?.total ?? boleta.monto, url: boleta.archivo_url, fecha_pago: boleta.fecha_pago } : null,
         estado: 'falta',
         diferencias: [],
         sinComparar: [],
@@ -104,5 +106,12 @@ export function filaDeInspeccion(esperada, boleta = null) {
         { monto: calculado, dias: c.dias, salario_mensual: c.salario_mensual, salario_diario: c.salario_diario },
         { monto: fila.boleta.monto, dias: leido?.dias, salario_mensual: leido?.salario_mensual, salario_diario: leido?.salario_diario },
     );
-    return { ...fila, estado: r.coincide ? 'coincide' : 'difiere', diferencias: r.diferencias, sinComparar: r.sinComparar };
+    // Sin permiso de Salario la base no manda los números, sólo si coinciden
+    // (usuario, 2026-12-18: «solo quien tiene permiso de salario»).
+    const diferencias = [...r.diferencias];
+    if (c.salario_mensual == null && boleta?.salario_coincide === false) {
+        diferencias.push({ key: 'salario', texto: 'Salario', esperado: null, boleta: null, dinero: true, sinCifras: true });
+    }
+    const sinComparar = r.sinComparar.filter((t) => !(c.salario_mensual == null && /^Salario/.test(t)));
+    return { ...fila, estado: diferencias.length ? 'difiere' : 'coincide', diferencias, sinComparar };
 }

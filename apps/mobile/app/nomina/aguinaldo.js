@@ -119,11 +119,13 @@ function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
     const e = form.employeeId ? esperadoPorId?.get(String(form.employeeId)) : null;
     if (!e || !montoValido) return null;
     const l = leido?.leido ?? {};
-    const conPromedio = l.promedio_extras != null && l.total != null && e.calculo?.monto_con_extras != null;
+    // Con promedio de extras en la boleta, el monto con extras lo calcula la
+    // base al guardar: aquí no se recalcula, se comparan días y salarios.
+    const conPromedio = l.promedio_extras != null;
     return compararConBoleta(
-      { monto: conPromedio ? e.calculo.monto_con_extras : e.calculo?.monto, dias: e.calculo?.dias,
+      { monto: conPromedio ? null : e.calculo?.monto, dias: e.calculo?.dias,
         salario_mensual: e.calculo?.salario_mensual, salario_diario: e.calculo?.salario_diario },
-      { monto: conPromedio ? l.total : Number(form.monto), dias: l.dias, salario_mensual: l.salario_mensual, salario_diario: l.salario_diario },
+      { monto: l.total ?? Number(form.monto), dias: l.dias, salario_mensual: l.salario_mensual, salario_diario: l.salario_diario },
     );
   }, [form.employeeId, form.monto, montoValido, leido, esperadoPorId]);
   // Se avisa ANTES de guardar; la confirmación al guardar sigue siendo la que decide.
@@ -256,7 +258,9 @@ export default function Aguinaldo() {
   const deSucursal = lista?.alcance === 'sucursal';
 
   const compartir = async () => {
-    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas });
+    // Sin permiso de Salario la base no manda el salario: la hoja no lleva sus columnas.
+    const conSalario = esperado?.ve_salario ?? (esperado?.filas ?? []).some((f) => f.calculo?.salario_mensual != null);
+    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario });
     try {
       await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
       registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
@@ -297,7 +301,7 @@ export default function Aguinaldo() {
               {visibles.map((f) => (
                 <View key={f.employee_id} style={{ gap: 2 }}>
                   <Persona emp={f.emp} nombre={f.nombre}
-                    detalle={[f.sucursal, f.fecha_ingreso ? `desde ${fecha(f.fecha_ingreso)}` : null, f.antiguedad].filter(Boolean).join(' · ')}
+                    detalle={[f.sucursal, f.fecha_ingreso ? `desde ${fecha(f.fecha_ingreso)}` : null, f.antiguedad, f.contrato_desde ? `contrato ${fecha(f.contrato_desde)}` : null].filter(Boolean).join(' · ')}
                     onPress={f.boleta?.url ? () => abrir(f.boleta.url) : undefined}
                     derecha={(
                       <View style={{ alignItems: 'flex-end' }}>

@@ -145,11 +145,13 @@ export default function AguinaldoView() {
         const e = form.employeeId ? esperadoPorId.get(form.employeeId) : null;
         if (!e || !montoValido) return null;
         const l = leido?.leido ?? {};
-        const conPromedio = l.promedio_extras != null && l.total != null && e.calculo?.monto_con_extras != null;
+        // Con promedio de extras en la boleta, el monto con extras lo calcula la
+        // base al guardar: aquí no se recalcula, se comparan días y salarios.
+        const conPromedio = l.promedio_extras != null;
         return compararConBoleta(
-            { monto: conPromedio ? e.calculo.monto_con_extras : e.calculo?.monto, dias: e.calculo?.dias,
+            { monto: conPromedio ? null : e.calculo?.monto, dias: e.calculo?.dias,
                 salario_mensual: e.calculo?.salario_mensual, salario_diario: e.calculo?.salario_diario },
-            { monto: conPromedio ? l.total : Number(form.monto), dias: l.dias, salario_mensual: l.salario_mensual, salario_diario: l.salario_diario },
+            { monto: l.total ?? Number(form.monto), dias: l.dias, salario_mensual: l.salario_mensual, salario_diario: l.salario_diario },
         );
     }, [form.employeeId, form.monto, montoValido, leido, esperadoPorId]);
 
@@ -204,10 +206,13 @@ export default function AguinaldoView() {
     const total = filas.length;
     const conBoleta = total - faltan.length;
     const visibles = pestana === 'faltan' ? faltan : pestana === 'difieren' ? difieren : filas;
+    // El salario sólo lo ve quien tiene el permiso de Salario: la base lo manda
+    // en null a los demás, y entonces la columna no aparece.
+    const conSalario = esperado?.ve_salario ?? (esperado?.filas ?? []).some((f) => f.calculo?.salario_mensual != null);
 
     const imprimir = () => {
         const win = abrirVentanaDeImpresion({ ancho: 1100, alto: 760 });
-        const doc = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas });
+        const doc = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario });
         const r = escribirEImprimir(win, doc);
         if (r?.ok === false) { showToast('No se abrió la ventana de impresión', VENTANA_BLOQUEADA, 'warning'); return; }
         registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO } });
@@ -215,9 +220,9 @@ export default function AguinaldoView() {
 
     const exportar = () => {
         const n = (v) => (v == null ? '' : Number(v).toFixed(2));
-        exportCsv(['Empleado', 'Sucursal', 'Ingreso', 'Antigüedad', 'Rango', 'Salario mensual', 'Salario diario', 'Calculado', 'Boleta', 'Estado', 'Diferencias'],
-            filas.map((f) => [f.nombre_completo ?? f.nombre, f.sucursal ?? '', f.fecha_ingreso ?? '', f.antiguedad, f.rango ?? '',
-                n(f.salario_mensual), n(f.salario_diario), n(f.calculado), n(f.boleta?.monto), ESTADO[f.estado],
+        exportCsv(['Empleado', 'Sucursal', 'Ingreso', 'Antigüedad', 'Rango', ...(conSalario ? ['Salario mensual', 'Salario diario'] : []), 'Calculado', 'Boleta', 'Estado', 'Diferencias'],
+            filas.map((f) => [f.nombre_completo ?? f.nombre, f.sucursal ?? '', f.fecha_ingreso ?? '', f.antiguedad ?? '', f.rango ?? '',
+                ...(conSalario ? [n(f.salario_mensual), n(f.salario_diario)] : []), n(f.calculado), n(f.boleta?.monto), ESTADO[f.estado],
                 f.diferencias.map((d) => d.texto).join(', ')]),
             `aguinaldo-${ANIO}.csv`, 'aguinaldo');
     };
@@ -349,7 +354,7 @@ export default function AguinaldoView() {
                             <DataTable columns={[
                                 { key: 'emp', label: 'Empleado' }, { key: 'ing', label: 'Ingreso', hideBelow: 'lg' },
                                 { key: 'ant', label: 'Antigüedad', hideBelow: 'md' }, { key: 'rango', label: 'Rango' },
-                                { key: 'sal', label: 'Salario', align: 'right', hideBelow: 'md' },
+                                ...(conSalario ? [{ key: 'sal', label: 'Salario', align: 'right', hideBelow: 'md' }] : []),
                                 { key: 'calc', label: 'Calculado', align: 'right' }, { key: 'boleta', label: 'Boleta', align: 'right' },
                             ]} loading={lista === null} movil={{ usarAccionDeFila: true, apilada: true }}
                                 empty={{ icon: pestana === 'faltan' ? Users : FileText,
@@ -361,21 +366,26 @@ export default function AguinaldoView() {
                                             <PersonaConFoto id={f.employee_id} nombre={f.nombre} px={28} />
                                             {f.sucursal && <span className="block pl-9 text-caption text-content-3">{f.sucursal}</span>}
                                         </DataCell>
-                                        <DataCell>{fecha(f.fecha_ingreso)}</DataCell>
-                                        <DataCell>{f.antiguedad ?? '—'}</DataCell>
                                         <DataCell>
-                                            <span className="block">{f.rango ?? '—'}</span>
+                                            <span className="block">{fecha(f.fecha_ingreso)}</span>
+                                            {f.contrato_desde && <span className="block text-caption text-content-3">{`Contrato desde ${fecha(f.contrato_desde)}`}</span>}
+                                        </DataCell>
+                                        <DataCell><span className="whitespace-nowrap">{f.antiguedad ?? '—'}</span></DataCell>
+                                        <DataCell>
+                                            <span className="block whitespace-nowrap">{f.rango ?? '—'}</span>
                                             {f.articulo && <span className="block text-caption text-content-3">{f.articulo}</span>}
                                         </DataCell>
+                                        {conSalario && (
                                         <DataCell align="right">
-                                            <span className="block tabular-nums">{dinero(f.salario_mensual)}</span>
-                                            {f.salario_diario != null && <span className="block text-caption text-content-3 tabular-nums">{`${formatMoney(Number(f.salario_diario))} al día`}</span>}
-                                        </DataCell>
+                                                <span className="block tabular-nums">{dinero(f.salario_mensual)}</span>
+                                                {f.salario_diario != null && <span className="block whitespace-nowrap text-caption text-content-3 tabular-nums">{`${formatMoney(Number(f.salario_diario))} al día`}</span>}
+                                            </DataCell>
+                                        )}
                                         <DataCell align="right">
                                             <span className="block tabular-nums font-semibold">{dinero(f.calculado)}</span>
                                             {f.motivo && (
-                                                <span className="inline-flex items-center gap-1 text-caption text-warning-text">
-                                                    <AlertTriangle size={12} aria-hidden="true" />{f.motivo}
+                                                <span className="ml-auto flex max-w-[15rem] items-start justify-end gap-1 text-left text-caption text-warning-text">
+                                                    <AlertTriangle size={12} aria-hidden="true" className="mt-0.5 shrink-0" /><span>{f.motivo}</span>
                                                 </span>
                                             )}
                                         </DataCell>
@@ -384,7 +394,7 @@ export default function AguinaldoView() {
                                                 <>
                                                     <span className="block tabular-nums font-semibold">{dinero(f.boleta.monto)}</span>
                                                     {f.estado === 'difiere'
-                                                        ? <Badge variant="danger" size="sm" title={f.diferencias.map((d) => `${d.texto}: boleta ${d.dinero ? formatMoney(d.boleta) : d.boleta}, calculado ${d.dinero ? formatMoney(d.esperado) : d.esperado}`).join(' · ')}>
+                                                        ? <Badge variant="danger" size="sm" title={f.diferencias.map((d) => (d.sinCifras ? `${d.texto}: no coincide` : `${d.texto}: boleta ${d.dinero ? formatMoney(d.boleta) : d.boleta}, calculado ${d.dinero ? formatMoney(d.esperado) : d.esperado}`)).join(' · ')}>
                                                             {`No coincide: ${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')}`}
                                                         </Badge>
                                                         : <Badge variant="success" size="sm">Coincide</Badge>}

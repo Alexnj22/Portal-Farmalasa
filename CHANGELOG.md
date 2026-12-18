@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.1 — Aguinaldo: el salario sólo con su permiso
+
+El salario mensual y el diario los ve sólo quien tiene el permiso de Salario
+(usuario, 2026-12-18: «solo quien tiene permiso de salario»). A los demás la
+base no se los manda: la columna no aparece (ni en la hoja ni en el archivo
+exportado) y la fila dice igual si el salario de la boleta coincide, sin cifras.
+
+Si la fecha del contrato no es la de ingreso, la fila lo dice en chico
+(«Contrato desde …»). El cálculo usa la de ingreso.
+
+Verificado en el entorno de pruebas a 1366×768 y 1024×768, con tres personas
+con datos de prueba: 15 días $217.50, proporcional 7.97 días $108.67 y 19 días
+$329.27.
+
+También: la antigüedad sin cálculo se ve como «—» (no «0 días»), y las
+columnas no se parten a 1024.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1659.0 — Aguinaldo: lo que le toca a cada quien, al lado de su boleta
 
 Pedido del usuario (2026-12-18): «quiero poder ver antes de abrir, el salario

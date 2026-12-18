@@ -47,9 +47,33 @@ describe('filaDeInspeccion', () => {
         expect(f.sinComparar).toEqual(['Salario mensual', 'Salario diario']);
     });
     it('con promedio de extras compara el total contra monto_con_extras', () => {
-        const f = filaDeInspeccion(fila, { monto: 255.36, leido: { total: 280 }, calculo_con_boleta: { monto_con_extras: 281.5 } });
+        const f = filaDeInspeccion(fila, { monto: 250, leido: { total: 280 }, calculo_con_boleta: { monto_con_extras: 281.5 } });
         expect(f.estado).toBe('difiere');
         expect(f.diferencias[0]).toMatchObject({ key: 'monto', esperado: 281.5, boleta: 280 });
+    });
+});
+
+describe('contrato', () => {
+    it('sólo se dice cuando la base marca que difiere', () => {
+        expect(filaDeInspeccion({ ...fila, inicio_de_contrato: '2024-05-07', ingreso_y_contrato_distintos: true }).contrato_desde).toBe('2024-05-07');
+        expect(filaDeInspeccion({ ...fila, inicio_de_contrato: '2022-03-01', ingreso_y_contrato_distintos: false }).contrato_desde).toBe(null);
+    });
+    it('sin total leído, compara el monto guardado', () => {
+        expect(filaDeInspeccion(fila, { monto: 255.36, leido: {} }).estado).toBe('coincide');
+    });
+});
+
+describe('sin permiso de salario', () => {
+    const sinSalario = { ...fila, calculo: { ...fila.calculo, salario_mensual: null, salario_diario: null } };
+    it('la marca de la base dice si el salario difiere, sin cifras', () => {
+        const f = filaDeInspeccion(sinSalario, { monto: 255.36, leido: { dias: 19 }, salario_coincide: false });
+        expect(f.estado).toBe('difiere');
+        expect(f.diferencias).toEqual([expect.objectContaining({ key: 'salario', sinCifras: true })]);
+    });
+    it('sin marca no hay diferencia ni «no se pudo comparar» de salario', () => {
+        const f = filaDeInspeccion(sinSalario, { monto: 255.36, leido: { dias: 19 } });
+        expect(f.estado).toBe('coincide');
+        expect(f.sinComparar).toEqual([]);
     });
 });
 
@@ -58,6 +82,6 @@ describe('textos', () => {
         expect(antiguedadTexto(0, 200)).toBe('200 días');
         expect(antiguedadTexto(1, 0)).toBe('1 año');
         expect(antiguedadTexto(null, null)).toBe(null);
-        expect(rangoTexto({ rango: 'proporcional', dias: 7.3973 })).toBe('Proporcional · 7.4 días');
+        expect(rangoTexto({ rango: 'proporcional', dias: 7.3973 })).toBe('Proporcional, 7.4 días');
     });
 });

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.2 — Aguinaldo: la salida de datos se anota como «aguinaldo»
+
+De la revisión de `sesion/aguinaldo`: imprimir y exportar la lista anotaban
+el egreso como `payroll`, pero la ven cargos sin Nómina (Gerente General,
+Administrador, jefe y subjefe). Los tres sitios —imprimir y exportar en el
+portal, compartir en la app— anotan ahora `aguinaldo`. `registrar_egreso` no
+valida el módulo: sólo cambia cómo se lee el registro.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+Gemelo: aguinaldo — el mismo cambio en los dos lados (AguinaldoView.jsx y app/nomina/aguinaldo.js)
+
 ## v2.1658.1 — Aguinaldo: su propia entrada en el menú, con el permiso «Aguinaldo»
 
 El usuario aprobó un permiso propio (2026-12-18): «solo talento y supervisor,

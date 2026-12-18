@@ -170,13 +170,13 @@ export default function AguinaldoView() {
             filas: filas.map((f) => ({ nombre: f.emp?.name ?? f.nombre, sucursal: f.sucursalNombre, monto: f.monto, fecha_pago: f.fecha_pago })) });
         const r = escribirEImprimir(win, doc);
         if (r?.ok === false) { showToast('No se abrió la ventana de impresión', VENTANA_BLOQUEADA, 'warning'); return; }
-        registrarEgreso('payroll', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO } });
+        registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO } });
     };
 
     const exportar = () => {
         exportCsv(['Empleado', 'Sucursal', 'Monto', 'Fecha de pago', 'Período desde', 'Período hasta'],
             filas.map((f) => [f.emp?.name ?? f.nombre, f.sucursalNombre, Number(f.monto).toFixed(2), f.fecha_pago ?? '', f.periodo_desde ?? '', f.periodo_hasta ?? '']),
-            `aguinaldo-${ANIO}.csv`, 'payroll');
+            `aguinaldo-${ANIO}.csv`, 'aguinaldo');
     };
 
     const avance = total ? Math.round((conBoleta / total) * 100) : 0;

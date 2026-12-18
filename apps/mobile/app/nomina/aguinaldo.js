@@ -233,7 +233,7 @@ export default function Aguinaldo() {
       filas: filas.map((f) => ({ nombre: f.emp?.name ?? f.nombre, sucursal: f.sucursalNombre, monto: f.monto, fecha_pago: f.fecha_pago })) });
     try {
       await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
-      registrarEgreso('payroll', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
+      registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
     } catch (e) { fallo('No se pudo armar la lista', mensajeAmigable(e) || ''); }
   };
 

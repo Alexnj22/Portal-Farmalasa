@@ -13,10 +13,24 @@ import { necesitaFirma, signStorageUrls } from '@nucleo/utils/storageFiles';
  *
  * Firma con `signStorageUrls`, que guarda las firmas 12 h en el navegador: la
  * misma foto en 40 filas es un solo pedido, y al recargar no se vuelve a pedir.
- * La promesa se recuerda 6 h por URL, menos que lo que dura la firma. */
+ * La promesa se recuerda 6 h por URL, menos que lo que dura la firma.
+ *
+ * La firmada lista también vence a las 6 h. Sin eso, una pestaña abierta
+ * desde la noche pintaba primero la firma de ayer, ya vencida, mientras
+ * llegaba la nueva: un 400 en los registros y un parpadeo de iniciales.
+ * Pasadas 6 h se muestran las iniciales hasta que llega la nueva. */
 const SEIS_HORAS = 6 * 3_600_000;   // duración, no el desfase horario
 const pedidas = new Map();   // url cruda → { promesa, desde }
-const listas = new Map();    // url cruda → firmada (para no parpadear al volver a montar)
+const listas = new Map();    // url cruda → { firmada, desde } (para no parpadear al volver a montar)
+
+// La firmada guardada, sólo si es de hace menos de 6 h.
+function lista(clave) {
+  const l = listas.get(clave);
+  if (!l) return null;
+  if (Date.now() - l.desde < SEIS_HORAS) return l.firmada;
+  listas.delete(clave);
+  return null;
+}
 
 export function fotoFirmada(cruda) {
   const clave = String(cruda);
@@ -27,7 +41,7 @@ export function fotoFirmada(cruda) {
       const u = mapa.get(clave);
       // Si no se pudo firmar, `signStorageUrls` devuelve la cruda: esa da 400.
       const firmada = u && u !== clave ? u : null;
-      if (firmada) listas.set(clave, firmada); else pedidas.delete(clave);
+      if (firmada) listas.set(clave, { firmada, desde: Date.now() }); else pedidas.delete(clave);
       return firmada;
     })
     .catch(() => { pedidas.delete(clave); return null; });
@@ -37,11 +51,11 @@ export function fotoFirmada(cruda) {
 
 export function useFotoFirmada(cruda) {
   const hayQueFirmar = necesitaFirma(cruda);
-  const [firmada, setFirmada] = useState(() => (hayQueFirmar ? listas.get(String(cruda)) ?? null : null));
+  const [firmada, setFirmada] = useState(() => (hayQueFirmar ? lista(String(cruda)) : null));
   useEffect(() => {
     if (!hayQueFirmar) return undefined;
     let vivo = true;
-    setFirmada(listas.get(String(cruda)) ?? null);
+    setFirmada(lista(String(cruda)));
     fotoFirmada(cruda).then((u) => { if (vivo) setFirmada(u); });
     return () => { vivo = false; };
   }, [hayQueFirmar, cruda]);

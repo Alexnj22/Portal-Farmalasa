@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.15 — La foto no pide un enlace vencido en una pestaña abierta desde la noche
+
+- **`useFotoFirmada` ya no reusa una firma guardada de más de 6 h.** El mapa `listas` guardaba la firmada en memoria sin vencimiento, así que una pestaña abierta desde la noche (o la app abierta) pintaba primero la firma de ayer, ya vencida, mientras llegaba la nueva. Los registros del 18 dic muestran ese caso a las 13:57 UTC: firma nueva, un GET 400 por `"exp" claim timestamp check failed` y a los 2 s el 200. Ahora cada firmada guarda su hora y pasadas 6 h se muestran las iniciales hasta que llega la nueva. Vale para el portal y para la app del personal, que usa el mismo hook.
+
 ## v2.1656.14 — La foto de perfil carga en la app del personal
 
 - **La app del personal firma la foto antes de pintarla**, igual que el portal desde la v2.1656.13. `componentes/Avatar.js` pintaba la dirección «pública» del almacén `empleados`, que es privado: el almacén contestaba 400 y quedaban las iniciales en cada lista que pasaba `photo_url` tal cual. Y una `photo` firmada al arrancar vence a las 12 h aunque la app siga abierta: los registros del 17-18 dic muestran 400 de la app sobre firmas de archivos que existen. Ahora usa el mismo `useFotoFirmada` del núcleo y parte de la dirección cruda (`photo_url`, o la firmada vuelta cruda con `sinFirma`, nuevo en `storageFiles.js`), así siempre pinta una firma vigente. Mientras firma, las iniciales. Sólo JavaScript: llega por aire, no hace falta binario nuevo.

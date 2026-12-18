@@ -47,6 +47,28 @@ describe('useFotoFirmada', () => {
         }
     });
 
+    it('una firma guardada de hace más de 6 h no se pinta: espera la nueva', async () => {
+        const carla = 'https://x.supabase.co/storage/v1/object/public/empleados/carla.webp';
+        const c = render(<Foto url={carla} />);
+        await waitFor(() => expect(c.container.querySelector('img')?.getAttribute('src')).toBe(`${carla}?token=firmada`));
+        cleanup();
+
+        // Al volver a montar dentro de las 6 h sale al instante, sin parpadeo.
+        const r = render(<Foto url={carla} />);
+        expect(r.container.querySelector('img')?.getAttribute('src')).toBe(`${carla}?token=firmada`);
+        cleanup();
+
+        // Una pestaña abierta desde la noche: la firma de ayer ya venció.
+        const ahora = Date.now();
+        const reloj = vi.spyOn(Date, 'now').mockReturnValue(ahora + 7 * 3_600_000);
+        firmar.mockImplementationOnce(async (urls) => new Map(urls.map((u) => [u, `${u}?token=nueva`])));
+        const d = render(<Foto url={carla} />);
+        expect(d.container.querySelector('img')).toBeNull();
+        await waitFor(() => expect(d.container.querySelector('img')?.getAttribute('src')).toBe(`${carla}?token=nueva`));
+        reloj.mockRestore();
+        cleanup();
+    });
+
     it('si no se pudo firmar, quedan las iniciales y no la URL rota', async () => {
         firmar.mockImplementationOnce(async (urls) => new Map(urls.map((u) => [u, u])));
         const otra = 'https://x.supabase.co/storage/v1/object/public/empleados/beto.webp';

@@ -1,6 +1,6 @@
 {
  "nota": "Área de cada función de `public`. La propone `npm run auditoria:funciones` según quién la usa (trigger > cron > código > tablas > policy > quien la llama). Lo marcado \"manual\": true lo decidió una persona y el script no lo pisa. gate:auditoria falla si una función de producción no está acá.",
- "generado": "2026-11-27T19:59:12.287Z",
+ "generado": "2026-12-18T17:23:14.571Z",
  "funciones": {
   "_avisar_bolsa": {
    "area": "traslados",
@@ -24,21 +24,21 @@
   },
   "_conteo_cerrar_recuento": {
    "area": "inventario",
-   "por": "llamada"
+   "por": "tablas"
   },
   "_destinatarios_bodega_y": {
    "area": "traslados",
    "por": "manual",
    "manual": true
   },
+  "_docs_sin_numero_control": {
+   "area": "ventas",
+   "por": "tablas"
+  },
   "_dui_digito_ok": {
    "area": "facturacion-dte",
    "por": "manual",
    "manual": true
-  },
-  "_docs_sin_numero_control": {
-   "area": "ventas",
-   "por": "tablas"
   },
   "_ruta_puede_operar": {
    "area": "traslados",
@@ -85,6 +85,26 @@
   "agregar_renglones_a_promocion": {
    "area": "promociones",
    "por": "código"
+  },
+  "aguinaldo_alcance": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_empleados_visibles": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_puede_ver": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_puede_ver_archivo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
   },
   "ajustar_resumen_promocion": {
    "area": "promociones",
@@ -294,6 +314,10 @@
    "area": "comunicacion",
    "por": "código"
   },
+  "app_android_frenar": {
+   "area": "comunicacion",
+   "por": "tablas"
+  },
   "app_android_registrar": {
    "area": "comunicacion",
    "por": "código"
@@ -441,6 +465,10 @@
    "por": "código"
   },
   "app_niveles_de": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_pedido_de_borrador": {
    "area": "app-clientes",
    "por": "código"
   },
@@ -731,6 +759,10 @@
    "area": "comunicacion",
    "por": "código"
   },
+  "avisar_abonos_por_reponer": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
   "avisar_apertura_tardia": {
    "area": "cortes-efectivo",
    "por": "trigger"
@@ -894,6 +926,10 @@
    "por": "manual",
    "manual": true
   },
+  "avisar_solicitud_aplicada_sola": {
+   "area": "solicitudes",
+   "por": "tablas"
+  },
   "avisar_solicitudes_datos_por_vencer": {
    "area": "plataforma",
    "por": "cron"
@@ -1022,6 +1058,11 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "boletas_aguinaldo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "bolsa_ajena": {
    "area": "traslados",
    "por": "manual",
@@ -1125,7 +1166,7 @@
    "por": "código"
   },
   "busqueda_base": {
-   "area": "inventario",
+   "area": "productos",
    "por": "llamada"
   },
   "busqueda_clientes": {
@@ -1150,7 +1191,7 @@
    "por": "llamada"
   },
   "busqueda_palabras": {
-   "area": "inventario",
+   "area": "productos",
    "por": "llamada"
   },
   "busqueda_parecido": {
@@ -1159,7 +1200,7 @@
    "manual": true
   },
   "busqueda_patrones_legados": {
-   "area": "inventario",
+   "area": "productos",
    "por": "llamada"
   },
   "busqueda_prefiltro": {
@@ -1279,6 +1320,10 @@
    "por": "código",
    "manual": true
   },
+  "cancelar_solicitud_aplicada_sola": {
+   "area": "solicitudes",
+   "por": "código"
+  },
   "canjear_codigo_de_vinculacion": {
    "area": "impresion",
    "por": "tablas"
@@ -1302,6 +1347,16 @@
   "carne_disponible": {
    "area": "personal",
    "por": "código"
+  },
+  "catalogo_fuera_del_portal_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "catalogo_marcar_revisado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "categoria_por_clasificar": {
    "area": "productos",
@@ -1452,11 +1507,6 @@
    "area": "facturacion-dte",
    "por": "código"
   },
-  "cliente_tiene_convenio": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
   "cliente_es_empleado": {
    "area": "app-clientes",
    "por": "código"
@@ -1473,6 +1523,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "cliente_nacimiento_guardar": {
+   "area": "facturacion-dte",
+   "por": "tablas"
+  },
   "cliente_necesita_alta_erp": {
    "area": "facturacion-dte",
    "por": "tablas",
@@ -1481,6 +1535,11 @@
   "cliente_por_tarjeta": {
    "area": "ventas",
    "por": "código"
+  },
+  "cliente_tiene_convenio": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
   },
   "cliente_tipo_persona_guardar": {
    "area": "ventas",
@@ -1524,6 +1583,10 @@
    "por": "trigger"
   },
   "clientes_niveles": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
+  "clientes_seguimiento": {
    "area": "facturacion-dte",
    "por": "código"
   },
@@ -1600,198 +1663,21 @@
    "area": "compras",
    "por": "código"
   },
+  "compra_entrega_desde_ajuste": {
+   "area": "solicitudes",
+   "por": "trigger"
+  },
   "compra_erroneo_adjuntar_nota": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_auto_cerrar": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_auto_estado": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_auto_ligar": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_cruce": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_reposicion": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_resolver_como": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_nota_resolver": {
-   "area": "compras",
-   "por": "código"
-  },
-  "compra_notas_por_procesar": {
-   "area": "compras",
-   "por": "código"
-  },
-  "convenio_beneficiario_agregar": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
-  "convenio_beneficiarios_de": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
-  "convenio_beneficiario_quitar": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
-  "descripcion_decidir": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "descripciones_de_productos": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "descripciones_guardar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "descripciones_lista": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "descripciones_por_escribir": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_calcular": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_del_nombre": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_producto_guardar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_regla_guardar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_regla_retirar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_reglas_lista": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_valida": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_claves": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_clave": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_concentracion_texto": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_ficha_sincronizar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_ficha_aprobar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_ficha_descartar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_equivalencia_decidir": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_por_revisar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_equivalencias_lista": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_ficha_ver": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_fichas_buscar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_principios_buscar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "dosis_productos_del_principio": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "errores_producto_lista": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "get_compra_notas_auto": {
-   "area": "compras",
-   "por": "código"
-  },
-  "get_compra_notas_sin_procesar": {
    "area": "compras",
    "por": "código"
   },
   "compra_erroneo_adjuntar_nota_papel": {
    "area": "compras",
    "por": "código"
+  },
+  "compra_erroneo_existencia": {
+   "area": "compras",
+   "por": "tablas"
   },
   "compra_guardar_regalia": {
    "area": "compras",
@@ -1801,9 +1687,45 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "compra_nota_auto_cerrar": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
+  "compra_nota_auto_estado": {
+   "area": "compras",
+   "por": "tablas"
+  },
+  "compra_nota_auto_ligar": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
+  "compra_nota_cruce": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
+  "compra_nota_existencias": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
   "compra_nota_papel_guardar": {
    "area": "compras",
    "por": "tablas"
+  },
+  "compra_nota_reposicion": {
+   "area": "compras",
+   "por": "tablas"
+  },
+  "compra_nota_resolver": {
+   "area": "compras",
+   "por": "código"
+  },
+  "compra_nota_resolver_como": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
+  "compra_notas_por_procesar": {
+   "area": "facturacion-dte",
+   "por": "código"
   },
   "compra_pausa_estado": {
    "area": "compras",
@@ -1848,6 +1770,11 @@
   "compra_registro_anotar_carga": {
    "area": "compras",
    "por": "tablas"
+  },
+  "compra_registro_crea_lotes": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "compra_registro_inmutable": {
    "area": "compras",
@@ -1929,6 +1856,10 @@
    "area": "metas",
    "por": "código"
   },
+  "confirmar_sobrante": {
+   "area": "traslados",
+   "por": "código"
+  },
   "congelar_metas_mes": {
    "area": "metas",
    "por": "tablas"
@@ -1938,6 +1869,10 @@
    "por": "código"
   },
   "consulta_existencia_avisar_resumen": {
+   "area": "inventario",
+   "por": "tablas"
+  },
+  "consulta_existencia_avisar_resumen_grupo": {
    "area": "inventario",
    "por": "tablas"
   },
@@ -1960,48 +1895,31 @@
    "por": "código",
    "manual": true
   },
-  "consulta_existencia_pedir_otro_conteo": {
+  "consulta_existencia_crear_grupo": {
    "area": "inventario",
    "por": "código"
   },
-  "lector_remoto_abrir": {
-   "area": "productos",
-   "por": "manual"
-  },
-  "lector_remoto_cerrar": {
-   "area": "productos",
-   "por": "manual"
-  },
-  "lector_remoto_hash": {
-   "area": "productos",
-   "por": "manual"
-  },
-  "lector_remoto_mandar": {
-   "area": "productos",
-   "por": "manual"
-  },
-  "lector_remoto_renovar": {
-   "area": "productos",
-   "por": "manual"
-  },
-  "oferta_imagen_publicada": {
-   "area": "app-clientes",
-   "por": "manual",
-   "manual": true
-  },
-  "plural_de_presentacion": {
+  "consulta_existencia_grupo_informe": {
    "area": "inventario",
-   "por": "llamada"
+   "por": "código"
   },
   "consulta_existencia_para_contar": {
    "area": "inventario",
    "por": "código",
    "manual": true
   },
+  "consulta_existencia_pedir_otro_conteo": {
+   "area": "inventario",
+   "por": "código"
+  },
   "consulta_existencia_resolver": {
    "area": "inventario",
    "por": "código",
    "manual": true
+  },
+  "consultas_existencia_grupos_lista": {
+   "area": "inventario",
+   "por": "código"
   },
   "consultas_existencia_lista": {
    "area": "inventario",
@@ -2053,6 +1971,10 @@
    "area": "productos",
    "por": "tablas"
   },
+  "conteo_diferencia_por_producto": {
+   "area": "inventario",
+   "por": "tablas"
+  },
   "conteo_grupo_key": {
    "area": "inventario",
    "por": "llamada"
@@ -2066,7 +1988,7 @@
    "por": "código"
   },
   "conteo_lote_a_una_letra": {
-   "area": "inventario",
+   "area": "plataforma",
    "por": "código"
   },
   "conteo_lote_es_generico": {
@@ -2088,6 +2010,21 @@
   "contexto_de_solicitud_minmax": {
    "area": "minmax",
    "por": "código"
+  },
+  "convenio_beneficiario_agregar": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
+  "convenio_beneficiario_quitar": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
+  "convenio_beneficiarios_de": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
   },
   "correccion_de_factor_despues": {
    "area": "inventario",
@@ -2118,6 +2055,14 @@
    "area": "cortes-efectivo",
    "por": "llamada"
   },
+  "corte_explicado_de": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
+  "corte_explicado_hasta": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "corte_no_conto_efectivo": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -2145,6 +2090,10 @@
   "cortes_caja_sella_quien_corto": {
    "area": "cortes-efectivo",
    "por": "trigger"
+  },
+  "costo_fuera_de_la_api": {
+   "area": "compras",
+   "por": "tablas"
   },
   "count_docs_sin_numero_control": {
    "area": "facturacion-dte",
@@ -2414,6 +2363,31 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "descripcion_decidir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_de_productos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "descripciones_por_escribir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "descuentos_espejo_borrar": {
    "area": "promociones",
    "por": "código"
@@ -2467,6 +2441,10 @@
    "por": "código"
   },
   "diferencias_resella_cortes": {
+   "area": "cortes-efectivo",
+   "por": "trigger"
+  },
+  "diferencias_sella_explicado": {
    "area": "cortes-efectivo",
    "por": "trigger"
   },
@@ -2878,6 +2856,106 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "dosis_calcular": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_clave": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_claves": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_concentracion_texto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_del_nombre": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_equivalencia_decidir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_equivalencias_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_aprobar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_descartar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_sincronizar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_ficha_ver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_fichas_buscar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_por_revisar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_principios_buscar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_producto_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_productos_del_principio": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_regla_guardar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_regla_retirar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_reglas_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "dosis_valida": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "dui_disponible": {
    "area": "personal",
    "por": "código"
@@ -2943,6 +3021,11 @@
   "emitir_carne_temporal": {
    "area": "acceso",
    "por": "código"
+  },
+  "emparejar_boleta_aguinaldo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
   },
   "emparejar_producto_dte": {
    "area": "facturacion-dte",
@@ -3281,6 +3364,16 @@
    "area": "traslados",
    "por": "cron"
   },
+  "erp_conectado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_producto_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "es_busqueda_de_codigo": {
    "area": "plataforma",
    "por": "código"
@@ -3381,7 +3474,7 @@
    "manual": true
   },
   "f_unaccent": {
-   "area": "inventario",
+   "area": "productos",
    "por": "llamada"
   },
   "factor_de_detalle": {
@@ -3409,12 +3502,57 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "ficha_compras": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_costos_de_presentaciones": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_datos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "ficha_de_persona": {
-   "area": "personal",
-   "por": "tablas"
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_de_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_minmax": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_para_la_venta": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_permisos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "ficha_ventas": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "fichas_para_corregir_dte": {
    "area": "facturacion-dte",
+   "por": "código"
+  },
+  "fichas_por_leer": {
+   "area": "productos",
    "por": "código"
   },
   "finalizar_conteo_inventario": {
@@ -3589,19 +3727,31 @@
    "area": "compras",
    "por": "código"
   },
-  "clientes_seguimiento": {
+  "get_clientes_por_revisar": {
    "area": "facturacion-dte",
    "por": "código"
   },
-  "get_clientes_por_revisar": {
-   "area": "facturacion-dte",
+  "get_cobro_kiosco_estado": {
+   "area": "permisos",
    "por": "código"
   },
   "get_cof_sin_envio_mh": {
    "area": "fiscal",
    "por": "código"
   },
+  "get_compra_entregas_pendientes": {
+   "area": "compras",
+   "por": "código"
+  },
   "get_compra_erroneos": {
+   "area": "compras",
+   "por": "código"
+  },
+  "get_compra_notas_auto": {
+   "area": "compras",
+   "por": "código"
+  },
+  "get_compra_notas_sin_procesar": {
    "area": "compras",
    "por": "código"
   },
@@ -3638,8 +3788,8 @@
    "por": "código"
   },
   "get_conteo_items_count": {
-   "area": "inventario",
-   "por": "código"
+   "area": "productos",
+   "por": "tablas"
   },
   "get_conteo_items_jsonb": {
    "area": "inventario",
@@ -4309,6 +4459,11 @@
    "por": "código",
    "manual": true
   },
+  "guardar_boleta_aguinaldo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "guardar_carga_producto": {
    "area": "productos",
    "por": "código"
@@ -4316,6 +4471,11 @@
   "guardar_conteo_item": {
    "area": "inventario",
    "por": "código"
+  },
+  "guardar_copia_presentaciones": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "guardar_datos_protegidos_de_empleado": {
    "area": "personal",
@@ -4370,7 +4530,7 @@
    "por": "llamada"
   },
   "hora_del_horario": {
-   "area": "sucursales",
+   "area": "traslados",
    "por": "llamada"
   },
   "hora_en_pausa": {
@@ -4428,6 +4588,141 @@
   "insert_missing_products": {
    "area": "ventas",
    "por": "código"
+  },
+  "inv_alimentar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_cierre_nocturno": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_comparar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_diferencia_resolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_diferencias_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_espejo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_existencia": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_kardex": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_resumen_sombra": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inv_saldos_mover": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_abrir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_anotar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_anular": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_cerrar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_codigo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_comparar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_dirige": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_mios": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_permisos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_poner_costos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_poner_equipo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_poner_srs": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_producto_creado": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_reabrir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_resolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_resumen": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_srs_leer": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "inventory_daily_mantener_particiones": {
    "area": "minmax",
@@ -4583,7 +4878,7 @@
    "por": "código"
   },
   "jsonb_es_verdadero": {
-   "area": "horarios",
+   "area": "acceso",
    "por": "llamada"
   },
   "justificar_diferencia_corte": {
@@ -4623,11 +4918,6 @@
    "area": "acceso",
    "por": "código"
   },
-  "kiosco_personal_sin_red": {
-   "area": "acceso",
-   "por": "manual",
-   "manual": true
-  },
   "kiosco_impedimento": {
    "area": "acceso",
    "por": "manual",
@@ -4642,6 +4932,11 @@
    "por": "código"
   },
   "kiosco_opciones_de_marca": {
+   "area": "acceso",
+   "por": "manual",
+   "manual": true
+  },
+  "kiosco_personal_sin_red": {
    "area": "acceso",
    "por": "manual",
    "manual": true
@@ -4715,6 +5010,26 @@
    "area": "personal",
    "por": "manual",
    "manual": true
+  },
+  "lector_remoto_abrir": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "lector_remoto_cerrar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "lector_remoto_hash": {
+   "area": "productos",
+   "por": "llamada"
+  },
+  "lector_remoto_mandar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "lector_remoto_renovar": {
+   "area": "productos",
+   "por": "tablas"
   },
   "liberar_parada_de_ruta": {
    "area": "pedidos",
@@ -4797,9 +5112,61 @@
    "por": "manual",
    "manual": true
   },
+  "lote_bloquear": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_normal": {
+   "area": "productos",
+   "por": "llamada"
+  },
+  "lote_rastreo_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_al_dia": {
+   "area": "productos",
+   "por": "cron"
+  },
+  "lotes_buscar_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_cierre_del_dia": {
+   "area": "productos",
+   "por": "cron"
+  },
+  "lotes_de_compras": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "lotes_de_renglon_de_traslado": {
    "area": "plataforma",
    "por": "código"
+  },
+  "lotes_en_existencia_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_entradas_de_compras": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_repartir_generico": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lotes_traslados_al_dia": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "mantener_nombre_corto": {
    "area": "personal",
@@ -5081,6 +5448,26 @@
    "por": "manual",
    "manual": true
   },
+  "medico_agregar_telefono": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_contacto": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_ligar_cliente": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "medico_telefono_alias": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
   "medir_foto_producto": {
    "area": "productos",
    "por": "manual",
@@ -5325,6 +5712,35 @@
    "area": "pedidos",
    "por": "llamada"
   },
+  "oferta_imagen_publicada": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
+  "pago_en_linea_bloqueo": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "pago_en_linea_devolucion_cerrar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "pago_en_linea_devolucion_soltar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "pago_en_linea_devolucion_tomar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "pago_en_linea_reservas": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
+  "pagos_en_linea_listar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "par_min_max_convertido": {
    "area": "minmax",
    "por": "llamada"
@@ -5341,6 +5757,10 @@
    "area": "cortes-efectivo",
    "por": "llamada"
   },
+  "pedir_confirmacion_sobrante": {
+   "area": "solicitudes",
+   "por": "tablas"
+  },
   "pedir_dato_a_la_sala": {
    "area": "facturacion-dte",
    "por": "código"
@@ -5353,6 +5773,10 @@
    "area": "asistencia",
    "por": "código"
   },
+  "pistas_de_la_diferencia": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
   "planificar_traslado_pedido": {
    "area": "plataforma",
    "por": "código"
@@ -5361,6 +5785,10 @@
    "area": "nomina",
    "por": "código",
    "manual": true
+  },
+  "plural_de_presentacion": {
+   "area": "inventario",
+   "por": "llamada"
   },
   "podar_renglones_de_compra": {
    "area": "facturacion-dte",
@@ -5371,6 +5799,11 @@
    "por": "código",
    "manual": true
   },
+  "precio_con_descuento": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "precio_de_apartado_valido": {
    "area": "app-clientes",
    "por": "código"
@@ -5378,6 +5811,21 @@
   "precio_de_lista": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "precios_por_lote_pendientes": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_por_lote_resuelto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_vigentes_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "preventa_alternativas": {
    "area": "app-clientes",
@@ -5399,6 +5847,10 @@
   "preventa_cobro_turno": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "preventa_compras_del_cliente": {
+   "area": "ventas",
+   "por": "tablas"
   },
   "preventa_cotizar": {
    "area": "app-clientes",
@@ -5706,6 +6158,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "proveedores_para_entrega": {
+   "area": "inventario",
+   "por": "código"
+  },
   "publicar_horarios_de_sala": {
    "area": "horarios",
    "por": "código"
@@ -5791,7 +6247,7 @@
    "por": "código"
   },
   "puntos_canjear_codigo": {
-   "area": "ventas",
+   "area": "app-clientes",
    "por": "código"
   },
   "puntos_cliente_por_documento": {
@@ -5872,8 +6328,8 @@
    "por": "código"
   },
   "puntos_fecha_y_hora_sv": {
-   "area": "ventas",
-   "por": "código"
+   "area": "app-clientes",
+   "por": "llamada"
   },
   "puntos_fuente": {
    "area": "app-clientes",
@@ -6048,6 +6504,26 @@
    "area": "ventas",
    "por": "tablas"
   },
+  "puntos_receta_asignar": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_lista": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_revertir": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
+  "puntos_receta_ventas": {
+   "area": "ventas",
+   "por": "manual",
+   "manual": true
+  },
   "puntos_redirigir_cuenta": {
    "area": "ventas",
    "por": "trigger"
@@ -6216,44 +6692,14 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "receta_app_puede_aprobar": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
   "receta_atiende": {
    "area": "bitacoras",
    "por": "manual",
    "manual": true
-  },
-  "reportar_error_producto": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "responder_error_producto": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "responder_solicitud_receta": {
-   "area": "bitacoras",
-   "por": "manual",
-   "manual": true
-  },
-  "sala_mas_vendido": {
-   "area": "metas",
-   "por": "manual",
-   "manual": true
-  },
-  "solicitar_receta": {
-   "area": "bitacoras",
-   "por": "manual",
-   "manual": true
-  },
-  "solicitudes_receta_lista": {
-   "area": "bitacoras",
-   "por": "manual",
-   "manual": true
-  },
-  "receta_app_puede_aprobar": {
-   "area": "app-clientes",
-   "por": "llamada"
   },
   "recetas_escalar": {
    "area": "app-clientes",
@@ -6431,9 +6877,19 @@
    "por": "manual",
    "manual": true
   },
+  "regrant_al_cambiar_tabla_con_costo": {
+   "area": "permisos",
+   "por": "manual",
+   "manual": true
+  },
   "regrant_employees_columns": {
    "area": "personal",
    "por": "tablas"
+  },
+  "regrant_sin_costo": {
+   "area": "permisos",
+   "por": "manual",
+   "manual": true
   },
   "reimprimir_impresion": {
    "area": "impresion",
@@ -6450,6 +6906,11 @@
   "renglones_de_especiales": {
    "area": "pedidos",
    "por": "llamada"
+  },
+  "reportar_error_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   },
   "reportar_falla_de_servicio": {
    "area": "plataforma",
@@ -6663,6 +7124,20 @@
    "area": "pedidos",
    "por": "código"
   },
+  "respaldar_existencia": {
+   "area": "inventario",
+   "por": "tablas"
+  },
+  "responder_error_producto": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "responder_solicitud_receta": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
   "resumen_carga_productos": {
    "area": "productos",
    "por": "código"
@@ -6684,6 +7159,10 @@
    "area": "comunicacion",
    "por": "manual",
    "manual": true
+  },
+  "resumen_sala_anulaciones_solas": {
+   "area": "solicitudes",
+   "por": "tablas"
   },
   "resumen_sala_feriado": {
    "area": "horarios",
@@ -6847,6 +7326,11 @@
    "area": "sucursales",
    "por": "tablas"
   },
+  "sala_mas_vendido": {
+   "area": "metas",
+   "por": "manual",
+   "manual": true
+  },
   "sala_ya_cerro": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -6907,14 +7391,14 @@
    "area": "ventas",
    "por": "trigger"
   },
-  "saly_ayuda_calificar": {
-   "area": "sistema",
-   "por": "código"
-  },
   "salvi_producto_json": {
    "area": "sistema",
    "por": "manual",
    "manual": true
+  },
+  "saly_ayuda_calificar": {
+   "area": "sistema",
+   "por": "código"
   },
   "save_pedido_snapshot": {
    "area": "pedidos",
@@ -6977,6 +7461,10 @@
    "area": "metas",
    "por": "código"
   },
+  "set_cobro_kiosco_encendido": {
+   "area": "permisos",
+   "por": "código"
+  },
   "set_kiosk_pin": {
    "area": "acceso",
    "por": "código"
@@ -7014,7 +7502,7 @@
    "por": "código"
   },
   "set_updated_at": {
-   "area": "marketing",
+   "area": "bitacoras",
    "por": "trigger"
   },
   "siguiente_folio_de_abono": {
@@ -7037,6 +7525,11 @@
    "area": "pedidos",
    "por": "código"
   },
+  "solicitar_receta": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
+  },
   "solicitud_datos_accion": {
    "area": "datos-personales",
    "por": "manual",
@@ -7050,6 +7543,15 @@
   "solicitud_datos_tomar_folio": {
    "area": "datos-personales",
    "por": "tablas"
+  },
+  "solicitud_se_aplica_sola": {
+   "area": "solicitudes",
+   "por": "código"
+  },
+  "solicitudes_receta_lista": {
+   "area": "bitacoras",
+   "por": "manual",
+   "manual": true
   },
   "soltar_dispositivo_push": {
    "area": "comunicacion",
@@ -7156,6 +7658,11 @@
    "area": "facturacion-dte",
    "por": "llamada"
   },
+  "tipo_portal_de_nombre": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "tocar_ultimo_abono": {
    "area": "cortes-efectivo",
    "por": "trigger"
@@ -7251,6 +7758,14 @@
    "area": "productos",
    "por": "tablas"
   },
+  "trazabilidad_buscar": {
+   "area": "compras",
+   "por": "código"
+  },
+  "trazabilidad_informe": {
+   "area": "compras",
+   "por": "código"
+  },
   "trg_precio_vuelve_pendiente_la_regla": {
    "area": "productos",
    "por": "trigger"
@@ -7333,6 +7848,10 @@
    "area": "personal",
    "por": "trigger"
   },
+  "validar_entrega_proveedor": {
+   "area": "solicitudes",
+   "por": "trigger"
+  },
   "validar_envio_producto": {
    "area": "solicitudes",
    "por": "trigger"
@@ -7374,6 +7893,11 @@
    "area": "impresion",
    "por": "cron"
   },
+  "vencimientos_json": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "venta_fiscal": {
    "area": "fiscal",
    "por": "llamada"
@@ -7383,33 +7907,8 @@
    "por": "manual",
    "manual": true
   },
-  "ventas_perdidas_por_medico": {
-   "area": "inventario",
-   "por": "manual",
-   "manual": true
-  },
-  "medico_agregar_telefono": {
-   "area": "inventario",
-   "por": "manual",
-   "manual": true
-  },
-  "medico_contacto": {
-   "area": "inventario",
-   "por": "manual",
-   "manual": true
-  },
-  "medico_ligar_cliente": {
-   "area": "inventario",
-   "por": "manual",
-   "manual": true
-  },
-  "medico_telefono_alias": {
-   "area": "inventario",
-   "por": "manual",
-   "manual": true
-  },
   "venta_valida": {
-   "area": "facturacion-dte",
+   "area": "app-clientes",
    "por": "código"
   },
   "ventas_busqueda_aproximada": {
@@ -7427,6 +7926,11 @@
   "ventas_para_puntos": {
    "area": "productos",
    "por": "tablas"
+  },
+  "ventas_perdidas_por_medico": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
   },
   "ventas_por_hora_de_sala": {
    "area": "tablero",
@@ -7487,297 +7991,6 @@
   "zero_out_product_all_branches": {
    "area": "minmax",
    "por": "código"
-  },
-  "lote_normal": {
-   "area": "productos",
-   "por": "llamada"
-  },
-  "lotes_al_dia": {
-   "area": "productos",
-   "por": "cron"
-  },
-  "lotes_cierre_del_dia": {
-   "area": "productos",
-   "por": "cron"
-  },
-  "inventario_inicial_dirige": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_mios": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_abrir": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_poner_equipo": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_codigo": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_anotar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_producto_creado": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_resumen": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_poner_srs": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_srs_leer": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_anular": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_resolver": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_poner_costos": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_cerrar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_reabrir": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_comparar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inventario_inicial_permisos": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_saldos_mover": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_espejo": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_alimentar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_comparar": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_cierre_nocturno": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_existencia": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_kardex": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_diferencias_lista": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_diferencia_resolver": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "inv_resumen_sombra": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "tipo_portal_de_nombre": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_de_compras": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "compra_registro_crea_lotes": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_repartir_generico": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_en_existencia_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "puntos_receta_asignar": {
-   "area": "ventas",
-   "por": "manual",
-   "manual": true
-  },
-  "puntos_receta_ventas": {
-   "area": "ventas",
-   "por": "manual",
-   "manual": true
-  },
-  "puntos_receta_lista": {
-   "area": "ventas",
-   "por": "manual",
-   "manual": true
-  },
-  "puntos_receta_revertir": {
-   "area": "ventas",
-   "por": "manual",
-   "manual": true
-  },
-  "precios_por_lote_pendientes": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "precios_por_lote_resuelto": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_entradas_de_compras": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_traslados_al_dia": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "erp_conectado": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "guardar_copia_presentaciones": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lote_bloquear": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "vencimientos_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "precio_con_descuento": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "precios_vigentes_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "catalogo_fuera_del_portal_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "catalogo_marcar_revisado": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lote_rastreo_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
-  },
-  "lotes_buscar_json": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
   }
- },
- "erp_conectado": {
-  "area": "productos",
-  "por": "manual",
-  "manual": true
- },
- "validar_entrega_proveedor": {
-  "area": "compras",
-  "por": "código"
- },
- "compra_entrega_desde_ajuste": {
-  "area": "compras",
-  "por": "código"
- },
- "proveedores_para_entrega": {
-  "area": "compras",
-  "por": "código"
- },
- "get_compra_entregas_pendientes": {
-  "area": "compras",
-  "por": "código"
- },
- "set_cobro_kiosco_encendido": {
-  "area": "permisos",
-  "por": "código"
- },
- "get_cobro_kiosco_estado": {
-  "area": "permisos",
-  "por": "código"
  }
 }

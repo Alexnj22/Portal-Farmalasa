@@ -1254,6 +1254,10 @@
     "aguinaldo_alcance": {
       "guarda": "alcance",
       "motivo": "Devuelve la sucursal de QUIEN LLAMA (auth_employee_branch_id), no recibe una: es la guarda de sucursal del aguinaldo. Módulo «Aguinaldo» con scope BRANCH (jefe/subjefe de sala): sólo su sucursal; sin sucursal, nada."
+    },
+    "ficha_ventas": {
+      "guarda": "alcance",
+      "motivo": "La sucursal que recibe NO decide qué ve: lo decide alcance_de_ventas() (una sala ve sólo la suya aunque mande otra). Con alcance de red, el parámetro sólo elige qué sucursal se destaca; una que no vende, o NULL, muestra la red."
     }
   },
   "buckets_abiertos": {

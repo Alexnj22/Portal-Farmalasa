@@ -21,6 +21,32 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.9 — Ficha de producto: funciones de la base
+
+Las funciones de la ficha de producto de la 3.0 (contrato con Diseño). Una por
+sección, cada una devuelve `{permitido, datos}`:
+
+- `ficha_de_producto` (cabeza, precios, existencia), `ficha_ventas`,
+  `ficha_minmax`, `ficha_compras`, `ficha_para_la_venta`, `ficha_datos`.
+- `ficha_permisos` decide qué secciones salen.
+- El costo sale sólo con `auth_ve_costos()`. Para eso hay dos DEFINER:
+  `ficha_costos_de_presentaciones` y `ficha_compras`.
+- Ventas: qué se ve lo decide `alcance_de_ventas()`. Una sala ve sólo la suya
+  aunque mande otra sucursal, y una persona sin sucursal cuyo cargo no tiene
+  alcance de red no ve nada. Con alcance de red, una sucursal que no vende
+  (Administración, Bodega) muestra la red. Antes salía «sin ventas»: el producto
+  63 tiene 601 unidades en la red.
+- Precios: cuando hay dos presentaciones activas del mismo tipo y factor, no se
+  esconde ninguna. Salen marcadas con `repetida` y con su id: hay 791 productos
+  así y la venta no guarda cuál se cobró.
+- `aguinaldo` pasa a `permisos_restrictivos`: la cuenta de pruebas ya no recibe
+  ese módulo.
+- Migraciones `20261218171454_ficha_de_producto` y
+  `20261218171544_aguinaldo_permiso_restrictivo`.
+
+Novedades: no — la ficha todavía no tiene pantalla; la novedad va con ella.
+Gemelo: productos — sólo base; las pantallas (portal y app) las hace Diseño.
+
 ## v2.1657.8 — Aguinaldo: permiso propio y ajustes de revisión
 
 - **Permiso «Aguinaldo» en Permisos** (decisión del usuario, 2026-12-18). Ver y

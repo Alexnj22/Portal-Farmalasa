@@ -41543,7 +41543,30 @@ export type Database = {
         Returns: string
       }
       farmacia_estado: { Args: Record<PropertyKey, never>; Returns: Json }
+      ficha_compras: { Args: { p_product: number }; Returns: Json }
+      ficha_costos_de_presentaciones: {
+        Args: { p_product: number }
+        Returns: Json
+      }
+      ficha_datos: { Args: { p_product: number }; Returns: Json }
       ficha_de_persona: { Args: { p_id: string }; Returns: string }
+      ficha_de_producto: {
+        Args: { p_branch?: number; p_product: number }
+        Returns: Json
+      }
+      ficha_minmax: {
+        Args: { p_branch?: number; p_product: number }
+        Returns: Json
+      }
+      ficha_para_la_venta: {
+        Args: { p_branch?: number; p_product: number }
+        Returns: Json
+      }
+      ficha_permisos: { Args: Record<PropertyKey, never>; Returns: Json }
+      ficha_ventas: {
+        Args: { p_branch?: number; p_product: number }
+        Returns: Json
+      }
       fichas_para_corregir_dte: {
         Args: Record<PropertyKey, never>
         Returns: {

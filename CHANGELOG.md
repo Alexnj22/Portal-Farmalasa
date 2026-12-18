@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.3 — Aguinaldo calculado en producción
+
+Une la pantalla del aguinaldo calculado (v2.1659.0–2.1659.2, rama de Diseño, revisada APTA) con main, sobre las migraciones de Funciones fa40bfdad y 6fcdb2262. Sin choques de código.
+
+Gemelo: aguinaldo — es una unión; la pantalla trae su gemelo en la app desde bddd87120
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1658.5 — Aguinaldo: el salario sólo con el permiso de Salario
 
 Decisión del usuario (2026-12-18): «solo quien tiene permiso de salario».
@@ -64,6 +71,72 @@ quien carga sólo suba la foto y compare (pedido del usuario, 2026-12-18).
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
 Gemelo: nomina — sólo base y lector; la pantalla la hace Diseño.
+## v2.1659.2 — Aguinaldo: la comparación y el salario los decide la base
+
+De Revisión, con la base final de Funciones:
+
+- **La comparación la hace la base** (`cuadra` por boleta: total, días,
+  salario mensual y diario, con tolerancia de un centavo). La pantalla la
+  lee: `false` es «no coincide», `null` es «no se pudo comparar», nunca al revés.
+  Sólo compara ella misma antes de guardar, porque ahí aún no hay `cuadra`.
+- **El salario lo decide `ve_salario`**, no si llegan cifras. Sin el permiso
+  las claves de salario no viajan, y la marca `salario_coincide` dice si la
+  boleta cuadra sin mostrar números.
+
+Verificado en el entorno de pruebas con la cuenta de Gerente General:
+- con el permiso de Salario, la columna «Salario» aparece;
+- sin él (quitado y devuelto en pruebas), no está la columna y no hay ninguna
+  cifra de salario en la página.
+
+La pantalla publicada no lee la tabla directo: escribe por
+`guardar_boleta_aguinaldo` y lee por `boletas_aguinaldo`, que responde.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
+## v2.1659.1 — Aguinaldo: el salario sólo con su permiso
+
+El salario mensual y el diario los ve sólo quien tiene el permiso de Salario
+(usuario, 2026-12-18: «solo quien tiene permiso de salario»). A los demás la
+base no se los manda: la columna no aparece (ni en la hoja ni en el archivo
+exportado) y la fila dice igual si el salario de la boleta coincide, sin cifras.
+
+Si la fecha del contrato no es la de ingreso, la fila lo dice en chico
+(«Contrato desde …»). El cálculo usa la de ingreso.
+
+Verificado en el entorno de pruebas a 1366×768 y 1024×768, con tres personas
+con datos de prueba: 15 días $217.50, proporcional 7.97 días $108.67 y 19 días
+$329.27.
+
+También: la antigüedad sin cálculo se ve como «—» (no «0 días»), y las
+columnas no se parten a 1024.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
+## v2.1659.0 — Aguinaldo: lo que le toca a cada quien, al lado de su boleta
+
+Pedido del usuario (2026-12-18): «quiero poder ver antes de abrir, el salario
+mensual, a qué rango pertenece de antigüedad, la fecha de inicio… para cumplir
+con todo lo legal. Como tienes toda la info, ya la debes de mostrar, y yo solo
+subir la foto.»
+
+- **Una fila por empleado activo**, antes de abrir nada: ingreso, antigüedad,
+  rango con sus días y su artículo, salario mensual y diario, y el aguinaldo
+  calculado. Lo calcula la base (`aguinaldo_esperado`); la pantalla no
+  recalcula.
+- **Con boleta**, al lado lo que dice y «Coincide» o «No coincide: monto, días…».
+  **Sin boleta**, «Falta» con lo calculado. Pestañas Todos, Faltan,
+  No coinciden y Ya cobraron (quien salió y cobró en su liquidación).
+- **Al subir**, lo leído se compara con lo calculado para esa persona y se dice
+  en qué difiere antes de guardar. No frena: la boleta firmada es la que vale.
+- **Imprimir y Exportar** llevan las mismas columnas (hoja apaisada).
+- La comparación (`utils/aguinaldoComparar.js`) es una sola pieza para el
+  portal, la app y el papel, con sus pruebas.
+- Si el cálculo no se puede leer, la lista de boletas sigue funcionando y se
+  avisa.
+
+Mismo alcance que antes: un jefe ve sólo su sucursal (lo recorta la base).
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
 
 ## v2.1658.3 — Aguinaldo en producción
 

@@ -106,3 +106,24 @@ export async function leerBoletasAguinaldo(anio) {
         error: null,
     };
 }
+
+/**
+ * Lo que le toca a cada quien según la ley, calculado por la base
+ * (`aguinaldo_esperado`): ingreso, antigüedad al corte, rango y sus días,
+ * salario mensual y diario, y el monto. Mismo alcance que la lista de boletas
+ * (un jefe, su sucursal). `salieron` son quienes ya cobraron el proporcional
+ * en su liquidación. Un objeto JSON: no lo corta el techo de 1000.
+ * @returns {Promise<{ data: { filas: object[], salieron: object[], fuentes: object, extras: object, corte: string, ley: any } | null, error: any, sinAcceso?: boolean }>}
+ */
+export async function leerAguinaldoEsperado(anio) {
+    const { data, error } = await supabase.rpc('aguinaldo_esperado', { p_anio: anio });
+    if (error) return { data: null, error, sinAcceso: error.code === '42501' };
+    return {
+        data: {
+            filas: data?.filas ?? [], salieron: data?.salieron ?? [], fuentes: data?.fuentes ?? {},
+            extras: data?.extras ?? null, corte: data?.corte ?? null, ley: data?.ley ?? null,
+            ve_salario: data?.ve_salario === true,
+        },
+        error: null,
+    };
+}

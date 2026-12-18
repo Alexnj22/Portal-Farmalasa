@@ -50,16 +50,12 @@ on:
         description: 'Publicar de verdad (apagado = sólo comprobar)'
         type: boolean
         default: false
-  # PRUEBA (se quita antes de main): un push a esta rama sólo comprueba.
-  push:
-    branches: [claude/project-thread-hfrlgt]
-    paths: ['.github/workflows/app-por-aire.yml', 'scripts/publicar-actualizacion.mjs']
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-por-aire-${{ inputs.app || github.ref }}
+  group: app-por-aire-${{ inputs.app }}
   cancel-in-progress: false
 
 jobs:
@@ -69,14 +65,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ github.event_name == 'push' && fromJSON('["personal","clientes"]') || fromJSON(format('["{0}"]', inputs.app)) }}
+        app: ['${{ inputs.app }}']
     env:
       PROYECTO: sacecdkdmsdvgqnrsett
       # Por variable de entorno y nunca interpolado en un script: el texto lo
       # escribe una persona en el formulario.
       APP: ${{ matrix.app }}
       MENSAJE: ${{ inputs.mensaje }}
-      PLATAFORMA: ${{ inputs.plataforma || 'las-dos' }}
+      PLATAFORMA: ${{ inputs.plataforma }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
     steps:

@@ -153,6 +153,70 @@ export type Database = {
         }
         Relationships: []
       }
+      aguinaldo_pagos: {
+        Row: {
+          anio: number
+          archivo: string
+          creado_por: string | null
+          created_at: string
+          datos_leidos: Json | null
+          employee_id: string
+          fecha_pago: string | null
+          id: number
+          monto: number
+          periodo_desde: string | null
+          periodo_hasta: string | null
+          reemplazado_el: string | null
+          reemplazado_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anio: number
+          archivo: string
+          creado_por?: string | null
+          created_at?: string
+          datos_leidos?: Json | null
+          employee_id: string
+          fecha_pago?: string | null
+          id?: never
+          monto: number
+          periodo_desde?: string | null
+          periodo_hasta?: string | null
+          reemplazado_el?: string | null
+          reemplazado_por?: string | null
+        }
+        Update: {
+          anio?: number
+          archivo?: string
+          creado_por?: string | null
+          created_at?: string
+          datos_leidos?: Json | null
+          employee_id?: string
+          fecha_pago?: string | null
+          id?: never
+          monto?: number
+          periodo_desde?: string | null
+          periodo_hasta?: string | null
+          reemplazado_el?: string | null
+          reemplazado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aguinaldo_pagos_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aguinaldo_pagos_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       announcements: {
         Row: {
           created_at: string
@@ -37623,6 +37687,15 @@ export type Database = {
         Args: { p_id: number; p_renglones: Json }
         Returns: Json
       }
+      aguinaldo_alcance: {
+        Args: Record<PropertyKey, never>
+        Returns: Record<string, unknown>
+      }
+      aguinaldo_puede_ver: { Args: { p_employee: string }; Returns: boolean }
+      aguinaldo_puede_ver_archivo: {
+        Args: { p_objeto: string }
+        Returns: boolean
+      }
       ajustar_resumen_promocion: {
         Args: { p_id: number; p_salas: boolean; p_supervision: boolean }
         Returns: Json
@@ -38657,6 +38730,7 @@ export type Database = {
         Args: { p_branch_id: number; p_numero_boleta: string }
         Returns: Json
       }
+      boletas_aguinaldo: { Args: { p_anio: number }; Returns: Json }
       bolsa_ajena: {
         Args: { p_branch_id?: number; p_codigo: string }
         Returns: Json
@@ -40928,6 +41002,10 @@ export type Database = {
           p_impreso_en?: number
           p_motivo?: string
         }
+        Returns: Json
+      }
+      emparejar_boleta_aguinaldo: {
+        Args: { p_dui?: string; p_nombre: string }
         Returns: Json
       }
       emparejar_producto_dte: {
@@ -43372,6 +43450,21 @@ export type Database = {
       }
       giro_clave: { Args: { p: string }; Returns: string }
       giro_valido: { Args: { p_giro: string }; Returns: boolean }
+      guardar_boleta_aguinaldo: {
+        Args: {
+          p_anio: number
+          p_archivo_url: string
+          p_datos_leidos?: Json
+          p_desde: string
+          p_employee: string
+          p_fecha_pago: string
+          p_hasta: string
+          p_monto: number
+          p_nombre_archivo?: string
+          p_reemplazar?: boolean
+        }
+        Returns: Json
+      }
       guardar_carga_producto: {
         Args: {
           p_filas?: Json

@@ -487,6 +487,13 @@
     },
     "describir-principios": {
       "guarda": "cron"
+    },
+    "leer-boleta-aguinaldo": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "payroll"
+      ],
+      "motivo": "Lee la boleta que manda quien carga (payroll can_edit, hoy Talento Humano y Supervisor/a de Ventas) y la empareja con toda la planilla: no hay sala que comparar. La consulta por sucursal (jefe/subjefe) vive en la base, en aguinaldo_alcance()."
     }
   },
   "rpc": {
@@ -1246,6 +1253,10 @@
     "preventa_venta_cruzada": {
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, 'can_view')`: existencia y ventas de la categoría sólo de la sala que vende; lo comprado junto es de la red sin datos de cliente. Ola de la venta, 11."
+    },
+    "aguinaldo_alcance": {
+      "guarda": "alcance",
+      "motivo": "Devuelve la sucursal de QUIEN LLAMA (auth_employee_branch_id), no recibe una: es la guarda de sucursal del aguinaldo. Jefe/subjefe de sala: sólo su sucursal; sin sucursal, nada."
     }
   },
   "buckets_abiertos": {

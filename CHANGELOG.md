@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.7 — Aguinaldo: boletas firmadas en la base
+
+El aguinaldo se pagó con otro sistema; el portal guarda la boleta firmada de
+cada persona para mostrarla en una inspección.
+
+- Tabla `aguinaldo_pagos`: una boleta vigente por persona y año. Lo reemplazado
+  se conserva (`reemplazado_el`); no hay DELETE.
+- `guardar_boleta_aguinaldo` la guarda y la agrega al expediente como
+  `BOLETA_AGUINALDO_<año>`; `boletas_aguinaldo(anio)` es la lista ya recortada
+  al alcance; `emparejar_boleta_aguinaldo` liga el nombre leído (o el DUI) con
+  la persona y sólo da `claro` cuando no hay duda.
+- Edge `leer-boleta-aguinaldo` (JWT): lee nombre, DUI, monto, fecha y período.
+- Quién: carga `payroll` can_edit; consultan todas los cuatro cargos admin;
+  jefe/subjefe de sala, sólo las de su sucursal (`aguinaldo_alcance()`). Una
+  policy propia en `documents` abre sólo el archivo de la boleta.
+
+Novedades: no — sólo base y lector; la pantalla la publica Diseño con su entrada.
+Gemelo: nomina — sin pantalla en este commit; las dos pantallas van en el de Diseño.
+
 ## v2.1657.6 — Pedidos: el aviso de un movimiento con error ya no rompe la vista
 
 - **Pedidos · diferencias.** Cuando un movimiento traía un error, el bloque intentaba pintar un ícono que no estaba importado y la vista se rompía. Ya se ve el aviso.

@@ -1,0 +1,113 @@
+import { createClient } from "npm:@supabase/supabase-js@2"
+import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts"
+import { callGemini, parseGeminiJson } from "../_shared/gemini.ts"
+
+// ════════════════════════════════════════════════════════════════════════════
+// Lee la boleta firmada del aguinaldo y dice de quién es.
+//
+// Pedido del usuario el 2026-12-18: el aguinaldo se pagó con otro sistema y
+// quiere las boletas firmadas en el portal para una inspección — «iria
+// agregando una por una, que detecte en el nombre para que lo asigne a ese
+// empleado de un solo, y guarda los datos».
+//
+// El modelo sólo LEE (nombre, DUI, monto, fechas). A quién pertenece lo decide
+// la base con `emparejar_boleta_aguinaldo`, que es la misma regla para toda
+// llamada y se puede leer: por DUI si viene, si no por palabras del nombre. La
+// pantalla sólo deja elegido al candidato cuando `claro` es true; con dos
+// parecidos elige la persona. Nunca se asigna sola una boleta dudosa.
+//
+// La llama el navegador con su sesión (JWT) y exige `payroll` can_edit: quien
+// lee es quien va a guardar. No toca el bucket: el archivo viaja en el cuerpo y
+// se sube recién cuando la persona confirmó a quién pertenece.
+// ════════════════════════════════════════════════════════════════════════════
+
+const TOPE_BYTES = 8 * 1024 * 1024
+const MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"])
+
+const PROMPT = `Eres un lector de documentos de El Salvador. La imagen o PDF es una boleta (recibo) de pago de AGUINALDO de un empleado, normalmente firmada.
+Lee SOLO lo que está escrito. No inventes ni completes nada: si un dato no aparece o no se lee con seguridad, devuelve null.
+Devuelve únicamente este JSON:
+{
+  "nombre": "nombre completo del EMPLEADO que recibe el pago, tal como está escrito (no el de la empresa ni el de quien firma por la empresa)",
+  "dui": "número de DUI del empleado si aparece, solo dígitos y guion",
+  "monto": número con el monto LÍQUIDO recibido por el empleado (si hay bruto, descuentos y líquido, el líquido; si hay uno solo, ese), sin signo de moneda,
+  "fecha_pago": "fecha de pago en formato YYYY-MM-DD",
+  "periodo_desde": "inicio del período que cubre el aguinaldo, YYYY-MM-DD",
+  "periodo_hasta": "fin del período que cubre el aguinaldo, YYYY-MM-DD",
+  "es_boleta_de_aguinaldo": true o false según si el documento es de verdad un pago de aguinaldo
+}`
+
+const fechaValida = (v: unknown) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null
+const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
+
+Deno.serve(async (req: Request) => {
+  const corsHeaders = { ...getCorsHeaders(req), "Access-Control-Allow-Methods": "POST, OPTIONS" }
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } })
+
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders })
+  if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" })
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    if (!supabaseUrl || !serviceKey) return json({ ok: false, error: "MISSING_ENV" })
+    const admin = createClient(supabaseUrl, serviceKey)
+
+    const caller = await requireActiveEmployeeUser(req, admin)
+    if (!caller) return json({ ok: false, error: "INVALID_TOKEN" })
+    const permiso = await permisoDeModulo(admin, caller.id, "payroll", "can_edit")
+    // «No se pudo averiguar» no es «no puedes»: se distingue.
+    if (permiso.roto) return json({ ok: false, error: "PERMISSION_CHECK_FAILED", details: permiso.roto })
+    if (!permiso.puede) return json({ ok: false, error: "INSUFFICIENT_PERMISSIONS" })
+
+    const body = await req.json().catch(() => ({}))
+    const b64 = String(body?.archivo || "").replace(/^data:[^,]+,/, "")
+    if (!b64) return json({ ok: false, error: "MISSING_FIELDS" })
+    if (Math.floor(b64.length * 3 / 4) > TOPE_BYTES) return json({ ok: false, error: "ARCHIVO_MUY_GRANDE" })
+    const mime = typeof body?.mime === "string" && MIMES.has(body.mime) ? body.mime : "image/jpeg"
+
+    let r: Record<string, unknown>
+    try {
+      r = parseGeminiJson<Record<string, unknown>>(await callGemini({
+        prompt: PROMPT,
+        inlineData: [{ mimeType: mime, data: b64 }],
+        jsonOutput: true,
+        temperature: 0,
+        thinkingBudget: 0,
+      }))
+    } catch (e) {
+      console.error("leer-boleta-aguinaldo: lectura", e)
+      return json({ ok: false, error: "NO_SE_PUDO_LEER" })
+    }
+
+    const montoCrudo = typeof r?.monto === "number" ? r.monto : Number(String(r?.monto ?? "").replace(/[^0-9.]/g, ""))
+    const leido = {
+      nombre: texto(r?.nombre),
+      dui: texto(r?.dui),
+      monto: Number.isFinite(montoCrudo) && montoCrudo > 0 ? Math.round(montoCrudo * 100) / 100 : null,
+      fecha_pago: fechaValida(r?.fecha_pago),
+      periodo_desde: fechaValida(r?.periodo_desde),
+      periodo_hasta: fechaValida(r?.periodo_hasta),
+      es_boleta_de_aguinaldo: r?.es_boleta_de_aguinaldo === false ? false : true,
+    }
+
+    let claro = false
+    let candidatos: unknown[] = []
+    if (leido.nombre || leido.dui) {
+      const { data, error } = await admin.rpc("emparejar_boleta_aguinaldo", { p_nombre: leido.nombre ?? "", p_dui: leido.dui })
+      if (error) {
+        console.error("leer-boleta-aguinaldo: emparejar", error.message)
+        return json({ ok: false, error: "EMPAREJAR_FALLO", details: error.message })
+      }
+      claro = Boolean((data as { claro?: boolean })?.claro)
+      candidatos = Array.isArray((data as { candidatos?: unknown[] })?.candidatos) ? (data as { candidatos: unknown[] }).candidatos : []
+    }
+
+    return json({ ok: true, leido, claro, candidatos })
+  } catch (e) {
+    console.error("leer-boleta-aguinaldo:", e)
+    return json({ ok: false, error: "INTERNAL", details: (e as Error)?.message ?? String(e) })
+  }
+})

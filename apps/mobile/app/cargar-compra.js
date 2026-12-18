@@ -15,8 +15,9 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import {
   adelantarPropuesta, apartarRenglon, barrerDocumentos, confirmarProducto, descartarFacturaEnPapel, devolverDocumento, fetchDocumentosSinCargar,
-  fetchEstadosDeCarga, fetchFacturasEnPapel, fetchPausaDeCompras, fetchPistasSinCargar, fetchProductosPorConfirmar,
+  fetchEstadosDeCarga, fetchFacturasEnPapel, fetchPausaDeCompras, fetchPistasSinCargar, fetchProductosPorConfirmar, traerCompraDeHacienda,
 } from '@nucleo/data/cargarCompra';
+import { codigoGeneracionDeTexto } from '@nucleo/utils/codigoDeGeneracion';
 import { docDePapel, pareceAnulada } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -37,6 +38,14 @@ import { fallo, listo, trabajando, cerrarProgreso } from '../componentes/Progres
 import { Accion, Cuenta, PausaDeCompras, colorDe, estadoDeCarga, tomarSacada } from '../componentes/compras/carga';
 import { PestanaErroneos, PestanaPorLlegar, PestanaRegistro } from '../componentes/compras/PestanasDeCarga';
 import FacturaEnPapel from '../componentes/compras/FacturaEnPapel';
+import Escaner from '../componentes/Escaner';
+
+// Lo que contesta el Ministerio de Hacienda al buscar la factura de un QR.
+const DEL_QR = {
+  no_esta: 'El Ministerio de Hacienda no la tiene. Si es de papel, escríbela con «Factura en papel».',
+  anulado: 'Esa factura está anulada.',
+  otro_receptor: 'Esa factura no es una compra de la empresa.',
+};
 
 const PERIODOS = [{ id: '30', label: 'Último mes' }, { id: '60', label: 'Últimos 2 meses' }, { id: '180', label: 'Últimos 6 meses' }];
 const ESTADOS = [{ id: 'pendientes', label: 'Sin resolver' }, { id: 'apartados', label: 'No son productos' }, { id: 'resueltos', label: 'Confirmados' }, { id: 'todos', label: 'Todos' }];
@@ -62,6 +71,12 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
   const [pistas, setPistas] = useState({});
   const [papeles, setPapeles] = useState([]);
   const [sacada, setSacada] = useState(null);
+  // Escanear el QR de una factura electrónica que llegó sin JSON (2026-12-18,
+  // usuario: «que permite escanear el qr a través del teléfono?»). El QR trae
+  // el código de generación y con él se trae la factura del Ministerio de
+  // Hacienda, igual que «Subir factura» en el portal.
+  const [escaneando, setEscaneando] = useState(false);
+  const [avisoQr, setAvisoQr] = useState(null);
   const cargarPapeles = useCallback(async () => {
     const { facturas } = await fetchFacturasEnPapel();
     setPapeles(facturas ?? []);
@@ -94,6 +109,20 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
     setSacada(null);
     listo('Volvió a la lista', d.emisor_nombre);
     cargar();
+  };
+  const alEscanear = async (texto) => {
+    const codigo = codigoGeneracionDeTexto(texto);
+    if (!codigo) { setAvisoQr('Ese QR no es de una factura electrónica.'); return; }
+    setAvisoQr('Buscando la factura en el Ministerio de Hacienda…');
+    const r = await traerCompraDeHacienda({ codigo });
+    if (r.error) { setAvisoQr(r.error); return; }
+    if ((r.estado === 'traida' || r.estado === 'ya_estaba') && r.document_id) {
+      setEscaneando(false); setAvisoQr(null);
+      cargar();
+      abrir({ document_id: r.document_id, emisor_nombre: r.proveedor ?? '', monto_total: r.total ?? '', fecha_emision: r.fecha ?? '' });
+      return;
+    }
+    setAvisoQr(DEL_QR[r.estado] ?? 'No se pudo traer la factura.');
   };
   const descartar = (m) => Alert.alert('Descartar factura en papel', `La factura ${m.numero} de ${m.proveedor_nombre} sale de la lista sin cargarse.`, [
     { text: 'Cancelar', style: 'cancel' },
@@ -132,7 +161,15 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
           </Vidrio>
         </View>
       ) : null}
-      {puedeEditar ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Factura en papel" borde onPress={() => setEscribiendo('nueva')} /></View> : null}
+      {puedeEditar ? (
+        <View style={{ marginHorizontal: 16, gap: 8 }}>
+          <BotonGrande texto="Escanear factura" onPress={() => { setAvisoQr(null); setEscaneando(true); }} />
+          <BotonGrande texto="Factura en papel" borde onPress={() => setEscribiendo('nueva')} />
+        </View>
+      ) : null}
+      <Escaner visible={escaneando} titulo="Escanear factura" ayuda="Apunta al QR de la factura electrónica"
+        onCodigo={alEscanear} onCerrar={() => { setEscaneando(false); setAvisoQr(null); }}
+        pie={avisoQr ? <Text style={{ color: '#fff', fontSize: 14, textAlign: 'center' }}>{avisoQr}</Text> : null} />
       {papeles.length ? (
         <View style={{ marginHorizontal: 16, gap: 6 }}>
           <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', marginLeft: 4 }}>{`Facturas en papel por cargar · ${papeles.length}`}</Text>

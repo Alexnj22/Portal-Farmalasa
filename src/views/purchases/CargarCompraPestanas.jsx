@@ -2,8 +2,8 @@
 // Erróneos, Por llegar, Registro) y el formulario de factura en papel. Viven
 // aparte y se cargan al abrirlas: la pantalla abre en «Facturas» (2026-11-06).
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2, FileUp, Search, PackagePlus } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import { AlertTriangle, CheckCircle2, BookMarked, HelpCircle, ListChecks, RefreshCw, EyeOff, Layers, FileText, Plus, Trash2, Undo2, FileUp, Search, PackagePlus, QrCode, Smartphone } from 'lucide-react';
 import FilterBar from '../../components/common/FilterBar';
 import CarrilCards from '../../components/common/CarrilCards';
 import StatCard from '../../components/common/StatCard';
@@ -32,6 +32,14 @@ import { fechaNumerica, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { ORIGEN } from './cargarCompraComun';
 import { lotesDelRegistro, lotesDelRegistroParaCsv, sumaDeFacturaEnPapel, vencesDeLoRecibido, numeroDeNota as numeroCorto, unidadesTexto as unidadesTxt, pendienteDeNota as pendienteDe, estadoDeNota, revisionDeNota, deDondeSale, ESTADO_DE_RENGLON, textoDeEntrega, DIAS_ENTREGA_SIN_NOTA } from '@nucleo/utils/cargaDeCompra';
 import { Llegaron, BuscadorProducto, VencesDeLoRecibido } from './CargarCompraPiezas';
+import { codigoGeneracionDeTexto } from '@nucleo/utils/codigoDeGeneracion';
+import useCoarsePointer from '../../plataforma/useCoarsePointer';
+import { hayCamaraEnVivo } from '@plataforma/leerQrDeFoto';
+
+// La cámara y el QR para el teléfono: sólo al apretar el botón (`@zxing`).
+const LectorDeCodigo = lazy(() => import('../../components/common/LectorDeCodigo'));
+const DialogoDeCaptura = lazy(() => import('../../components/common/DialogoDeCaptura'));
+const traspaso = () => import('@nucleo/data/capturaDeFoto');
 
 const ESTADO_POR_LLEGAR = {
     por_llegar:   { label: 'Por llegar',        variant: 'warning' },
@@ -1319,7 +1327,15 @@ export function FacturaEnPapel({ inicial, onCerrar, onGuardada }) {
  * y aparece en «Facturas». Usuario: «solo leer el número de dte y …
  * consultarla en consultaDteRecibidos». Se mandan de a una, a propósito: la
  * cuenta de Hacienda no tiene que ver ráfagas. Si Hacienda no la tiene, es de
- * papel: se ofrece el formulario. */
+ * papel: se ofrece el formulario.
+ *
+ * Foto y QR (2026-12-18, usuario: «que permita jpg?, que permite escanear el
+ * qr a través del teléfono?»). El QR impreso trae el MISMO código —es la
+ * consulta pública de Hacienda con `codGen`—, así que basta para traerla:
+ * una foto se lee buscando el QR (`leerQrDeFoto`), y el botón «Escanear QR»
+ * lo lee en vivo, o desde el teléfono cuando se está en la computadora (el
+ * mismo traspaso del carné de dependiente). De una foto no se guarda nada: el
+ * impreso que se guarda sigue siendo el PDF. */
 
 const RESULTADO = {
     traida:        { variant: 'success', texto: 'Lista para cargar' },
@@ -1328,6 +1344,8 @@ const RESULTADO = {
     anulado:       { variant: 'danger',  texto: 'Está anulada' },
     otro_receptor: { variant: 'danger',  texto: 'No es una compra de la empresa' },
     sin_codigo:    { variant: 'warning', texto: 'No se encontró el código en el PDF' },
+    sin_qr:        { variant: 'warning', texto: 'No se leyó el QR en la foto' },
+    qr_ajeno:      { variant: 'warning', texto: 'Ese QR no es de una factura electrónica' },
     error:         { variant: 'danger',  texto: 'No se pudo traer' },
 };
 
@@ -1338,10 +1356,19 @@ const aBase64 = (buf) => {
     return btoa(bin);
 };
 
+const esImagen = (a) => /^image\//.test(a?.type ?? '') || /\.(jpe?g|png|heic|heif|webp)$/i.test(a?.name ?? '');
+
 export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel }) {
     const [filas, setFilas] = useState([]);   // { id, nombre, estado, detalle }
     const [codigo, setCodigo] = useState('');
     const [trabajando, setTrab] = useState(false);
+    const [escaneando, setEscaneando] = useState(false);
+    const [captura, setCaptura] = useState(null);   // el QR para el teléfono
+    const [aviso, setAviso] = useState(null);
+    const esTactil = useCoarsePointer();
+    // Sin cámara en vivo (la vista web de una app) el lector no abre: ahí el
+    // camino es la foto, que el campo de archivo ya ofrece en el teléfono.
+    const enVivo = hayCamaraEnVivo();
     const cola = useRef(Promise.resolve());
     const traidas = useRef(0);
     // Cuando la cola queda vacía y lo último fue una factura traída, se abre
@@ -1377,11 +1404,40 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
         });
     };
 
+    // El texto de un QR (escaneado aquí o desde el teléfono).
+    const desdeQr = (texto, nombre) => {
+        const cod = codigoGeneracionDeTexto(texto);
+        const id = `${Date.now()}-qr`;
+        if (!cod) {
+            setFilas(fs => [{ id, nombre, estado: 'qr_ajeno' }, ...fs]);
+            return;
+        }
+        setFilas(fs => [{ id, nombre, estado: 'consultando', detalle: cod }, ...fs]);
+        encolar(() => traer(id, cod, null, null));
+    };
+
     const alElegir = (archivo) => {
         if (!archivo) return;
         const id = `${Date.now()}-${archivo.name}`;
         setFilas(fs => [{ id, nombre: archivo.name, estado: 'leyendo' }, ...fs]);
         encolar(async () => {
+            if (esImagen(archivo)) {
+                try {
+                    const { leerQrDeFoto } = await import('@plataforma/leerQrDeFoto');
+                    const texto = await leerQrDeFoto(archivo);
+                    if (!texto) {
+                        poner(id, { estado: 'sin_qr', detalle: 'Tómala de cerca, con el QR nítido y sin reflejo, o escribe el código.' });
+                        return;
+                    }
+                    const cod = codigoGeneracionDeTexto(texto);
+                    if (!cod) { poner(id, { estado: 'qr_ajeno' }); return; }
+                    poner(id, { estado: 'consultando', detalle: cod });
+                    await traer(id, cod, null, null);
+                } catch (e) {
+                    poner(id, { estado: 'error', detalle: e?.message ?? 'No se pudo abrir la foto.' });
+                }
+                return;
+            }
             try {
                 const buf = await archivo.arrayBuffer();
                 const { extractCodigoGeneracionFromPdfBytes } = await import('@nucleo/utils/dtePdfCodigo');
@@ -1404,16 +1460,67 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
         encolar(() => traer(id, cod, null, null));
     };
 
+    // Desde la computadora: el teléfono escanea el QR y manda lo que leyó.
+    const pedirAlTelefono = useCallback(async () => {
+        setAviso(null);
+        try {
+            const { abrirCaptura } = await traspaso();
+            const r = await abrirCaptura(null, 'qr');
+            if (!r.ok) { setAviso(r.motivo); return; }
+            setCaptura(r);
+        } catch {
+            setAviso('No se pudo abrir el código. Revisa tu conexión e intenta de nuevo.');
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!captura?.id) return undefined;
+        let vivo = true;
+        let dejarDeEscuchar = null;
+        (async () => {
+            const { esperarTexto } = await traspaso();
+            if (!vivo) return;
+            dejarDeEscuchar = esperarTexto(captura.id, (texto) => {
+                setCaptura(null);
+                desdeQr(texto, 'QR desde el teléfono');
+            });
+        })();
+        return () => { vivo = false; dejarDeEscuchar?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `desdeQr` lee la cola del momento
+    }, [captura?.id]);
+
     const cerrar = () => { if (traidas.current) onTraidas?.(); onCerrar(); };
 
     return (
-        <LiquidModal open onClose={cerrar} maxWidth="max-w-2xl" ariaLabel="Subir PDF de compra">
+        <LiquidModal open onClose={cerrar} maxWidth="max-w-2xl" ariaLabel="Subir factura de compra">
             <LiquidModal.Header icono={FileUp} tono="brand" onClose={cerrar}
-                titulo="Subir PDF de compra"
+                titulo="Subir factura de compra"
                 subtitulo="Para facturas electrónicas que llegaron sin JSON. El portal la trae del Ministerio de Hacienda." />
             <LiquidModal.Body>
-                <FileField label="PDF de la factura" accept="application/pdf" maxSizeMB={10} file={null}
-                    onChange={alElegir} hint="Elige un PDF. Puedes subir otro en cuanto termine el anterior." />
+                {/* Sin el QR de foto del campo ni su editor: aquí sólo importa
+                    leer el QR, y para eso están los botones de abajo, que
+                    mandan lo LEÍDO y no una foto reducida. */}
+                <FileField label="PDF o foto de la factura" accept="application/pdf,image/*" maxSizeMB={10} file={null}
+                    conTelefono={false} conEditor={false}
+                    onChange={alElegir} hint="Elige el PDF, o una foto donde se vea el QR. Puedes subir otra en cuanto termine la anterior." />
+                {(enVivo || !esTactil) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {enVivo && (
+                            <Button size="sm" variant="secondary" icon={QrCode} disabled={!!captura}
+                                onClick={() => { setAviso(null); setEscaneando(true); }}>
+                                Escanear QR
+                            </Button>
+                        )}
+                        {/* Sólo en la computadora: en el teléfono la cámara ya está aquí. */}
+                        {!esTactil && (
+                            <Button size="sm" variant="secondary" icon={Smartphone} disabled={!!captura}
+                                onClick={pedirAlTelefono}>
+                                {captura ? 'Esperando el teléfono…' : 'Escanear con el teléfono'}
+                            </Button>
+                        )}
+                    </div>
+                )}
+                {aviso && <Notice variant="warning" className="mt-3">{aviso}</Notice>}
                 <div className="mt-3 flex items-end gap-2">
                     <div className="flex-1 min-w-0">
                         <PortalInput label="O escribe el código de generación" value={codigo}
@@ -1442,7 +1549,7 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
                                             Cargar
                                         </Button>
                                     )}
-                                    {(f.estado === 'no_esta' || f.estado === 'sin_codigo') && onEscribirPapel && (
+                                    {(f.estado === 'no_esta' || f.estado === 'sin_codigo' || f.estado === 'qr_ajeno') && onEscribirPapel && (
                                         <Button size="xs" variant="ghost" icon={FileText} onClick={() => { cerrar(); onEscribirPapel(); }}>
                                             Factura en papel
                                         </Button>
@@ -1451,6 +1558,20 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
                             );
                         })}
                     </div>
+                )}
+
+                {escaneando && (
+                    <Suspense fallback={null}>
+                        <LectorDeCodigo abierto formatos="qr" titulo="Escanear el QR de la factura"
+                            onCerrar={() => setEscaneando(false)}
+                            onLeer={(texto) => { setEscaneando(false); desdeQr(texto, 'QR escaneado'); }} />
+                    </Suspense>
+                )}
+                {captura && (
+                    <Suspense fallback={null}>
+                        <DialogoDeCaptura captura={captura} etiqueta="la factura" modo="qr"
+                            alCerrar={() => setCaptura(null)} alRenovar={pedirAlTelefono} />
+                    </Suspense>
                 )}
             </LiquidModal.Body>
             <LiquidModal.Footer>

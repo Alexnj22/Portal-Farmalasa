@@ -21,7 +21,7 @@ import BuscadorProducto from './BuscadorProducto';
 import { Accion, CampoDeEleccion, ElegirDeLista, Rotulo } from './carga';
 
 const ROTULO_PRECIO = ['Precio 1', 'Precio 2', 'Precio 3', 'Precio 4', 'Precio 5', 'Precio 6', 'Precio 7'];
-const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null };
+const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null };
 const LISTAS = { proveedor: ['proveedores', 'Proveedor'], laboratorio: ['laboratorios', 'Laboratorio'], categoria: ['categorias', 'Categoría'] };
 
 export default function NuevoProducto({ renglon, factor, documentId, manualId = null, pausada, onCerrar, onCreado, onUsar }) {
@@ -63,7 +63,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const poner = (k, v) => { setF((x) => ({ ...x, [k]: v })); setRes(null); };
   const elegirModelo = (prod) => {
     setElig(false);
-    setF((x) => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, precio: '' }));
+    setF((x) => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
     setModelo({ id: prod.id, nombre: prod.nombre });
   };
   const usarExistente = (x) => { clearDraft(clave); onUsar({ id: x.id, nombre: x.nombre }); };
@@ -111,7 +111,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
               ))}
               <Rotulo>Marca</Rotulo>
               <Campo multiline={false} value={f.marca ?? ''} onChangeText={(v) => poner('marca', v)} />
-              {[['perecedero', 'Vence'], ['exento', 'Exento de IVA'], ['decimal', 'Se vende por fracción']].map(([k, t]) => (
+              {[['regulado', 'Lleva lote (regulado)'], ['perecedero', 'Vence'], ['exento', 'Exento de IVA'], ['decimal', 'Se vende por fracción']].map(([k, t]) => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
                   <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{t}</Text>
                   <Interruptor value={!!f[k]} onValueChange={(v) => poner(k, v)} />

@@ -294,7 +294,7 @@ export default function CargarCompraView() {
                     <div className="flex justify-end items-center gap-2 min-w-0">
                         {puedeEditar && (
                             <Button size="sm" variant="secondary" icon={FileUp} onClick={() => setSubiendoPdf(true)}>
-                                Subir PDF
+                                Subir factura
                             </Button>
                         )}
                         {puedeEditar && (

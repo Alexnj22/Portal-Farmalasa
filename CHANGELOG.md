@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.0 — Cargar compra con foto o QR
+
+Pedido del usuario (2026-12-18): «al cargar compras subiendo el pdf (que permita jpg?, que permite escanear el qr a través del teléfono?) así que sea más práctico», y «cree un producto desde ahí, no supe dónde poner que era regulado».
+
+- **Subir factura acepta una foto.** El botón «Subir PDF» pasa a «Subir factura» y acepta PDF o imagen. De la foto se lee el QR de la factura electrónica (`leerQrDeFoto`), y con el código de generación se trae el documento del Ministerio de Hacienda igual que con el PDF. La foto no se guarda. Si la foto no deja leer el QR, o el QR no es de una factura electrónica, lo dice y ofrece «Factura en papel».
+- **Escanear QR.** En un teléfono, «Escanear QR» abre la cámara en vivo (`LectorDeCodigo`). En la computadora, «Escanear con el teléfono» usa el mismo traspaso que ya existe para fotos (`DialogoDeCaptura` en modo qr): se escanea con el teléfono y el código llega a la computadora.
+- **`codigoGeneracionDeTexto`** (`src/utils/codigoDeGeneracion.js`, nuevo): saca el código de generación del texto del QR (parámetro `codGen` de la consulta pública, o el primer código suelto). Archivo aparte de `dtePdfCodigo.js` porque ése importa pdfjs y la app no lo puede empaquetar. Prueba: `tests/unit/codigoGeneracionDeQr.test.js`.
+- **Crear un producto desde la compra deja marcar «Lleva lote (regulado)».** Antes `cargar-compra-erp` (`producto_nuevo`) mandaba siempre sin control de lote, aunque el producto modelo lo tuviera, y había que corregirlo después a mano. Ahora la casilla viene del modelo y se puede cambiar; el producto se da de alta con esa marca, y `products.regulado`/`perecedero` quedan escritos de una vez para que la carga pida el lote sin esperar a la próxima pasada del catálogo. Si el alta no conserva la marca, la nota lo dice.
+- **App del personal:** «Escanear factura» en Cargar compra (lee el QR con la cámara, trae la factura y la abre) y la misma casilla en Nuevo producto.
+
+Pendiente de desplegar: la función `cargar-compra-erp` (la casilla de lote no tiene efecto hasta entonces) y la app del personal (por aire).
+
 ## v2.1656.15 — La foto no pide un enlace vencido en una pestaña abierta desde la noche
 
 - **`useFotoFirmada` ya no reusa una firma guardada de más de 6 h.** El mapa `listas` guardaba la firmada en memoria sin vencimiento, así que una pestaña abierta desde la noche (o la app abierta) pintaba primero la firma de ayer, ya vencida, mientras llegaba la nueva. Los registros del 18 dic muestran ese caso a las 13:57 UTC: firma nueva, un GET 400 por `"exp" claim timestamp check failed` y a los 2 s el 200. Ahora cada firmada guarda su hora y pasadas 6 h se muestran las iniciales hasta que llega la nueva. Vale para el portal y para la app del personal, que usa el mismo hook.

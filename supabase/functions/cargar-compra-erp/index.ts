@@ -751,7 +751,7 @@ async function leerDeVueltaRapido(
  */
 async function crearProducto(
   admin: any, cookie: string, sobre: Record<string, string>,
-  x: { nombre: string; barcode: string; modeloId: number; costo: number; precio: number; quien: string },
+  x: { nombre: string; barcode: string; modeloId: number; costo: number; precio: number; quien: string; regulado: boolean; perecedero: boolean },
 ) {
   const { data: fila, error: eF } = await admin.from("producto_alta_portal").insert({
     nombre: x.nombre, barcode: x.barcode || null, modelo_id: x.modeloId,
@@ -805,10 +805,16 @@ async function crearProducto(
   if (leido.nombre.toUpperCase() !== x.nombre) notas.push(`los datos dicen «${leido.nombre}»`);
   if (!leido.precios) notas.push("no tiene presentación de 1 unidad activa");
   else if (Math.abs(leido.precios[0] - x.precio) > 0.005) notas.push(`el precio quedó en $${leido.precios[0].toFixed(2)}`);
+  if (leido.regulado !== x.regulado) notas.push(leido.regulado ? "quedó con control de lote" : "quedó sin control de lote");
   await marcar(notas.length ? "sin_verificar" : "creado", { erp_product_id: id, error: notas.length ? notas.join(" · ") : null });
 
   const { error: eP } = await admin.rpc("upsert_products_minimal", { p_rows: [{ id, nombre: leido.nombre || x.nombre }] });
   if (eP) throw eP;
+  // Lote y vencimiento como QUEDARON en la ficha, para que la carga los pida
+  // ya y no a los 10 minutos, cuando el catálogo se copie solo.
+  const { error: eR } = await admin.from("products")
+    .update({ regulado: leido.regulado, perecedero: leido.perecedero }).eq("id", id);
+  if (eR) throw eR;
   return { creado: true, verificado: notas.length === 0, producto: { id, nombre: leido.nombre || x.nombre }, notas };
 }
 
@@ -2617,6 +2623,10 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     perecedero: m?.perecedero ?? true,
     exento: m?.exento ?? false,
     decimal: m?.decimal ?? false,
+    // «Lleva lote» (la casilla regulado). Se copia del parecido; sin parecido
+    // no se sabe y arranca apagada, pero el formulario la muestra (usuario,
+    // 2026-12-18: «no supe dónde poner que era regulado… me tocó editarlo»).
+    regulado: m?.regulado ?? false,
   };
   // El precio que guarda el margen del parecido (sólo si hay costo y precio leídos).
   const margenModelo = m?.precios?.[0] > 0 && m?.costo > 0 ? 1 - m.costo / m.precios[0] : null;
@@ -2628,6 +2638,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     proveedor: String(dato("proveedor") ?? ""), categoria: String(dato("categoria") ?? ""),
     laboratorio: String(dato("laboratorio") ?? ""), marca: String(dato("marca") ?? "").trim().toUpperCase(),
     perecedero: Boolean(dato("perecedero")), exento: Boolean(dato("exento")), decimal: Boolean(dato("decimal")),
+    regulado: Boolean(dato("regulado")),
   };
   const precio = precioPedido > 0 ? precioPedido : (precioSugerido ?? 0);
 
@@ -2645,7 +2656,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   // (2026-11-05): desde ese día significa «lleva lote» —lo tienen todos los
   // medicamentos, para trazabilidad— y no «controlado». Frenarlo dejaba sin
   // alta desde la compra a cualquier medicamento nuevo. El nuevo HEREDA la
-  // casilla del modelo (`sobreDeProductoNuevo`), así que nace con lote.
+  // casilla del modelo, o la que marque la persona en el formulario.
   if (m && m.antibiotico) problemas.push(`«${m.nombre}» es antibiótico: un producto así se da de alta a mano.`);
 
   // Al CREAR (no al revisar): traer el catálogo del sistema al día antes de
@@ -2678,14 +2689,14 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   }
 
   const base = {
-    id: 0, nombre: "", regulado: false, antibiotico: false, precios: m?.precios ?? null,
+    id: 0, nombre: "", regulado: valores.regulado, antibiotico: false, precios: m?.precios ?? null,
     proveedor: valores.proveedor, categoria: valores.categoria, laboratorio: valores.laboratorio,
     marca: valores.marca, perecedero: valores.perecedero, exento: valores.exento, decimal: valores.decimal,
   };
   const sobre = sobreDeProductoNuevo(base as any, { nombre, barcode, costo: costo > 0 ? costo : 0, precio: precio > 0 ? precio : 0 });
   if (creaQuien) {
     if (problemas.length) return { error: problemas.join(" ") };
-    return await crearProducto(admin, cookie, sobre, { nombre, barcode, modeloId: modeloId ?? 0, costo, precio, quien: creaQuien });
+    return await crearProducto(admin, cookie, sobre, { nombre, barcode, modeloId: modeloId ?? 0, costo, precio, quien: creaQuien, regulado: valores.regulado, perecedero: valores.perecedero });
   }
   return {
     simulacro: true,

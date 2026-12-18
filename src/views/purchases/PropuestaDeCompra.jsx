@@ -65,7 +65,7 @@ const ROTULO_PRECIO = ['Precio 1', 'Precio 2', 'Precio 3', 'Precio 4', 'Precio 5
  * proveedor de la factura, y del producto parecido (si lo hay) la categoría,
  * el laboratorio, la marca, las casillas y un precio con su mismo margen.
  * La persona sólo corrige lo que no calce. */
-const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null };
+const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null };
 
 function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar, onCreado, onUsar }) {
     const costo = Number(renglon.costo) / (Number(factor) > 0 ? Number(factor) : 1);
@@ -117,7 +117,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const poner = (k, v) => { setF(x => ({ ...x, [k]: v })); setRes(null); };
     const elegirModelo = (prod) => {
         setElig(false);
-        setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, precio: '' }));
+        setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
         setModelo(prod);
     };
     // Lo que la base dice que YA es este producto, o se le parece: elegirlo
@@ -142,7 +142,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                 {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
                 <div className="mb-3">
                     <p className="text-micro text-content-3 mb-1">
-                        Parecido a… <span className="text-content-3">(de él se copian categoría, laboratorio, marca y el margen)</span>
+                        Parecido a… <span className="text-content-3">(de él se copian categoría, laboratorio, marca, si lleva lote y el margen)</span>
                     </p>
                     {modelo && !eligiendo ? (
                         <div className="flex items-center gap-2">
@@ -172,6 +172,9 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                     <PortalInput label="Marca" value={f.marca ?? ''} onChange={e => poner('marca', e.target.value)} />
                 </div>
                 <div className="flex flex-wrap gap-4 mt-3">
+                    {/* «Lleva lote» es la casilla regulado de la ficha (usuario,
+                        2026-12-18: no estaba aquí y hubo que editarlo después). */}
+                    <Checkbox size="sm" label="Lleva lote (regulado)" checked={!!f.regulado} onChange={() => poner('regulado', !f.regulado)} />
                     <Checkbox size="sm" label="Vence" checked={!!f.perecedero} onChange={() => poner('perecedero', !f.perecedero)} />
                     <Checkbox size="sm" label="Exento de IVA" checked={!!f.exento} onChange={() => poner('exento', !f.exento)} />
                     <Checkbox size="sm" label="Se vende por fracción" checked={!!f.decimal} onChange={() => poner('decimal', !f.decimal)} />

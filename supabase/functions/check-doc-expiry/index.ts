@@ -88,22 +88,9 @@ function fechaValida(v: unknown): string | null {
   return s;
 }
 
-interface Threshold {
-  days: number;
-  label: string;
-  priority: 'NORMAL' | 'HIGH' | 'URGENT';
-  emoji: string;
-}
+// Desde cuántos días antes de vencer entra al resumen.
+const AVISAR_DESDE_DIAS = 60;
 
-const THRESHOLDS: Threshold[] = [
-  { days: 60, label: '60d', priority: 'NORMAL', emoji: '📅' },
-  { days: 30, label: '30d', priority: 'HIGH',   emoji: '⚠️' },
-  { days: 7,  label: '7d',  priority: 'URGENT', emoji: '🚨' },
-];
-
-// El Salvador is UTC-6. Devuelve el mediodía UTC del día CST actual, para que
-// la comparación con expDate (parseado como 'YYYY-MM-DDT12:00:00') sea consistente
-// y no se corra de día cerca de medianoche.
 function todayCST(): Date {
   const cst = new Date(Date.now() - 6 * 3600_000);
   return new Date(`${cst.toISOString().split('T')[0]}T12:00:00`);
@@ -130,57 +117,20 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    /* Destinatarios: quien puede VER Sucursales, que es la pantalla donde se
-     * renueva el documento. Antes eran los activos de la sala Administración
-     * (branch_id 32), un criterio de ubicación y no de cargo: alguien de
-     * administración sin el módulo recibía el aviso, y un cargo con el módulo
-     * fuera de esa sala no.
-     *
-     * Mismo criterio que `permisoDeModulo` (_shared/security.ts): rol principal
-     * O secundario con `role_permissions.module_key='branches' AND can_view`,
-     * y el `scope` decide qué salas: ALL = todas; cualquier otro = sólo la
-     * propia. Activo = `status === 'ACTIVO'`, igual que
-     * `requireActiveEmployeeUser` (quien no puede entrar no puede renovar). */
-    const { data: permisos, error: permErr } = await supabase
-      .from('role_permissions')
-      .select('role_id, scope')
-      .eq('module_key', 'branches')
-      .eq('can_view', true);
-    if (permErr) throw new Error(`role_permissions: ${permErr.message}`);
-
-    const rolesTodo = new Set<number>();
-    const rolesSala = new Set<number>();
-    for (const p of permisos || []) {
-      if (p.scope === 'ALL') rolesTodo.add(Number(p.role_id));
-      else rolesSala.add(Number(p.role_id));
-    }
-    const rolesConModulo = [...new Set([...rolesTodo, ...rolesSala])];
-    if (rolesConModulo.length === 0) {
-      // Nadie puede ver Sucursales: no es "nada que avisar", es una
-      // configuración rota. Que el cron lo vea.
-      throw new Error("Ningún cargo tiene permiso de ver 'branches': no hay a quién avisar.");
-    }
-
-    const lista = rolesConModulo.join(',');
-    const { data: emps, error: empErr } = await supabase
+    /* Destinatarios: el Administrador (cargo 3, principal o secundario), y
+     * nadie más. Decisión del usuario, 2026-12-17: «solo a talento humano, y
+     * administrador si son contratos de alquileres, o cosas así». Antes iba a
+     * todo cargo que pudiera ver Sucursales, un aviso por documento y etapa;
+     * ahora es UN resumen diario con todo lo vencido o por vencer, que se
+     * repite cada día hasta que el documento se renueva. */
+    const { data: admins, error: admErr } = await supabase
       .from('employees')
-      .select('id, role_id, secondary_role_id, branch_id')
+      .select('id')
       .eq('status', 'ACTIVO')
-      .or(`role_id.in.(${lista}),secondary_role_id.in.(${lista})`);
-    if (empErr) throw new Error(`employees: ${empErr.message}`);
-
-    const deRed: string[] = [];
-    const deSala = new Map<number, string[]>();
-    for (const e of emps || []) {
-      const roles = [e.role_id, e.secondary_role_id].filter((r) => r != null).map(Number);
-      if (roles.some((r) => rolesTodo.has(r))) {
-        deRed.push(String(e.id));
-      } else if (roles.some((r) => rolesSala.has(r)) && e.branch_id != null) {
-        const k = Number(e.branch_id);
-        deSala.set(k, [...(deSala.get(k) || []), String(e.id)]);
-      }
-    }
-    const destinatariosDe = (branchId: number) => [...new Set([...deRed, ...(deSala.get(Number(branchId)) || [])])];
+      .or('role_id.eq.3,secondary_role_id.eq.3');
+    if (admErr) throw new Error(`employees: ${admErr.message}`);
+    const destinatarios = (admins || []).map((e) => String(e.id));
+    if (destinatarios.length === 0) throw new Error('No hay un Administrador activo: no hay a quién avisar.');
 
     const { data: filas, error: branchErr } = await supabase
       .from('branches')
@@ -203,59 +153,13 @@ Deno.serve(async (req) => {
     }));
 
     const today = todayCST();
-    let created = 0;
+    const hoy = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
     let descartados = 0;
-    let sinDestinatario = 0;
-    const fallos: string[] = [];
-
-    /* Antes el INSERT no leía `error` y `created++` sumaba igual: un aviso que
-     * no se publicó se contaba como publicado y el cron veía 200. Ahora se
-     * cuenta el fallo, se sigue con los demás, y la respuesta sale 500.
-     *
-     * Desde el 2026-11-11 va a la CAMPANA (`notify_employees`), no a los avisos:
-     * lo que genera el sistema es notificación; un aviso es lo que escribe una
-     * persona y la app lo muestra obligatorio al entrar (usuario: «no debe
-     * haber aviso nuevo, mejor notificación»). La fila conserva su forma de
-     * antes para que las llamadas de abajo no cambien. */
-    // deno-lint-ignore no-explicit-any
-    const publicar = async (fila: Record<string, any>, checkKey: string) => {
-      const { error } = await supabase.rpc('notify_employees', {
-        p_recipients: fila.target_value,
-        p_type: 'DOCUMENT_EXPIRY',
-        p_title: fila.title,
-        p_body: fila.message,
-        p_link: '/sucursales',
-        p_metadata: { ...fila.metadata, prioridad: fila.priority },
-        p_push: true,
-        p_branch_id: fila.metadata?.branch_id ?? null,
-      });
-      if (error) {
-        console.error(`check-doc-expiry: notificar ${checkKey}: ${error.message}`);
-        fallos.push(`${checkKey}: ${error.message}`);
-      } else {
-        created++;
-      }
-    };
-
-    // Este query ES el antiduplicado. Si falla en silencio, la notificación se
-    // vuelve a mandar en cada corrida del cron. Mira las notificaciones y los
-    // avisos de antes (lo ya avisado así no se repite).
-    const yaAvisado = async (checkKey: string) => {
-      const [n, a] = await Promise.all([
-        supabase.from('notifications').select('id').filter('metadata->>check_key', 'eq', checkKey).limit(1),
-        supabase.from('announcements').select('id').filter('metadata->>check_key', 'eq', checkKey).limit(1),
-      ]);
-      if (n.error) throw new Error(`notifications(${checkKey}): ${n.error.message}`);
-      if (a.error) throw new Error(`announcements(${checkKey}): ${a.error.message}`);
-      return (n.data?.length ?? 0) > 0 || (a.data?.length ?? 0) > 0;
-    };
+    const lineas: { dias: number; texto: string }[] = [];
 
     for (const branch of branches || []) {
-      const destinatarios = destinatariosDe(branch.id);
-
       for (const doc of documentosConVencimiento(branch)) {
         if (doc.expDate == null || doc.expDate === '') continue;
-
         const expDate = fechaValida(doc.expDate);
         if (!expDate) {
           // Sin esto salía «vence el Invalid Date (en NaN días)».
@@ -263,60 +167,53 @@ Deno.serve(async (req) => {
           descartados++;
           continue;
         }
-
-        const exp      = new Date(expDate + 'T12:00:00');
-        const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        const fechaTxt = exp.toLocaleDateString('es-SV', { day: '2-digit', month: 'long', year: 'numeric' });
-
-        // Already expired
-        if (diffDays < 0) {
-          const checkKey = `doc_expiry_${branch.id}_${doc.id}_expired`;
-          if (!(await yaAvisado(checkKey))) {
-            if (destinatarios.length === 0) { sinDestinatario++; continue; }
-            await publicar({
-              title:        `🚨 Documento Vencido`,
-              message:      `${doc.label} de la sucursal "${branch.name}" venció el ${fechaTxt}. Renuévalo cuanto antes.`,
-              target_type:  'EMPLOYEE',
-              target_value: destinatarios,
-              read_by:      [],
-              is_archived:  false,
-              priority:     'URGENT',
-              metadata:     { check_key: checkKey, branch_id: branch.id, doc_id: doc.id, exp_date: expDate },
-            }, checkKey);
-          }
-          continue; // no need to check warning thresholds for an already-expired doc
-        }
-
-        // Warning thresholds — only fire the closest applicable one
-        for (const threshold of THRESHOLDS) {
-          if (diffDays > threshold.days) continue;
-
-          const checkKey = `doc_expiry_${branch.id}_${doc.id}_${threshold.label}`;
-          if (!(await yaAvisado(checkKey))) {
-            if (destinatarios.length === 0) { sinDestinatario++; break; }
-            await publicar({
-              title:        `${threshold.emoji} Documento por vencer`,
-              message:      `${doc.label} de la sucursal "${branch.name}" vence el ${fechaTxt} (en ${diffDays} días).`,
-              target_type:  'EMPLOYEE',
-              target_value: destinatarios,
-              read_by:      [],
-              is_archived:  false,
-              priority:     threshold.priority,
-              metadata:     { check_key: checkKey, branch_id: branch.id, doc_id: doc.id, exp_date: expDate, days_left: diffDays },
-            }, checkKey);
-          }
-          break; // only fire the tightest threshold, not all of them
-        }
+        const exp = new Date(expDate + 'T12:00:00');
+        const dias = Math.ceil((exp.getTime() - today.getTime()) / 86_400_000);
+        if (dias > AVISAR_DESDE_DIAS) continue;
+        const fecha = expDate.split('-').reverse().join('/');
+        lineas.push({ dias, texto: dias < 0
+          ? `• ${branch.name}: ${doc.label}, venció el ${fecha}`
+          : `• ${branch.name}: ${doc.label}, vence el ${fecha} (${dias === 0 ? 'hoy' : dias === 1 ? 'en 1 día' : `en ${dias} días`})` });
       }
     }
 
-    // Un aviso sin destinatario no se publica (y se reintenta mañana), pero
-    // tampoco se calla: cuenta como fallo para que el cron lo vea.
-    if (sinDestinatario > 0) fallos.push(`${sinDestinatario} aviso(s) sin destinatario`);
+    if (lineas.length === 0) {
+      return new Response(JSON.stringify({ ok: true, documentos: 0, resumen: false, descartados }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
-    const ok = fallos.length === 0;
-    return new Response(JSON.stringify({ ok, created, failed: fallos.length, descartados, errors: fallos.slice(0, 20) }), {
-      status: ok ? 200 : 500,
+    // Uno por día: si el cron corre dos veces, el segundo no repite.
+    const { data: yaHoy, error: yaErr } = await supabase
+      .from('notifications').select('id')
+      .filter('metadata->>source', 'eq', 'docs-sucursales-resumen')
+      .filter('metadata->>dia', 'eq', hoy)
+      .limit(1);
+    if (yaErr) throw new Error(`notifications: ${yaErr.message}`);
+    if ((yaHoy?.length ?? 0) > 0) {
+      return new Response(JSON.stringify({ ok: true, documentos: lineas.length, resumen: false, ya_enviado: true, descartados }), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    lineas.sort((x, y) => x.dias - y.dias);
+    const vencidos = lineas.filter((l) => l.dias < 0).length;
+    const { error: notErr } = await supabase.rpc('notify_employees', {
+      p_recipients: destinatarios,
+      p_type: 'DOCUMENT_EXPIRY',
+      p_title: vencidos > 0
+        ? `Documentos de sucursales: ${vencidos} vencido${vencidos === 1 ? '' : 's'}`
+        : `Documentos de sucursales por vencer: ${lineas.length}`,
+      p_body: 'Estos documentos están vencidos o vencen pronto:\n\n' + lineas.map((l) => l.texto).join('\n')
+        + '\n\nEste resumen llega cada día hasta que se renueven.',
+      p_link: '/sucursales',
+      p_metadata: { source: 'docs-sucursales-resumen', dia: hoy, documentos: lineas.length, vencidos },
+      p_push: true,
+      p_branch_id: null,
+    });
+    if (notErr) throw new Error(`notify_employees: ${notErr.message}`);
+
+    return new Response(JSON.stringify({ ok: true, documentos: lineas.length, vencidos, resumen: true, descartados }), {
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err) {

@@ -9,6 +9,8 @@ import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
 const WARN_DAYS = 60;
 const DANGER_DAYS = 30;
 const URGENT_DAYS = 7;
+// Desde cuántos días antes de vencer entra al resumen de Talento Humano.
+const RESUMEN_DIAS = 30;
 
 // El Salvador es UTC-6. Mismo patrón que check-doc-expiry para no correr de día cerca de medianoche.
 function todayCST(): Date {
@@ -36,35 +38,38 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    // Destinatarios fijos: Talento Humano (o RRHH como fallback de nombre), igual
-    // que findByRoleName en requestsSlice.js pero para TODOS los activos del rol,
-    // no solo el primero disponible.
-    const { data: hrRoles, error: hrRoleErr } = await supabase
-      .from('roles')
+    // Talento Humano (cargo 11, principal o secundario) recibe UN resumen
+    // diario con todo lo vencido o por vencer, cada día hasta que se renueve
+    // (decisión del usuario, 2026-12-17). Ya no recibe un aviso por documento.
+    const { data: thEmps, error: thErr } = await supabase
+      .from('employees')
       .select('id')
-      .or('name.ilike.%Talento Humano%,name.ilike.%RRHH%');
-    if (hrRoleErr) throw hrRoleErr;
-    const hrRoleIds = (hrRoles || []).map((r) => r.id);
-
-    let hrIds: string[] = [];
-    if (hrRoleIds.length > 0) {
-      const { data: hrEmps, error: hrEmpErr } = await supabase
-        .from('employees')
-        .select('id')
-        .in('role_id', hrRoleIds)
-        .eq('status', 'ACTIVO');
-      if (hrEmpErr) throw hrEmpErr;
-      hrIds = (hrEmps || []).map((e) => String(e.id));
-    }
+      .eq('status', 'ACTIVO')
+      .or('role_id.eq.11,secondary_role_id.eq.11');
+    if (thErr) throw thErr;
+    const thIds = (thEmps || []).map((e) => String(e.id));
 
     const { data: employees, error: empErr } = await supabase
       .from('employees')
-      .select('id, name, first_names, last_names, nombre_corto, branch_id, status, employee_documents, dui_fecha_vencimiento, carne_dependiente_url, carne_dependiente_vence')
+      .select('id, name, first_names, last_names, nombre_corto, branch_id, status, tipo_ficha, employee_documents, dui_fecha_vencimiento, carne_dependiente_url, carne_dependiente_vence')
       .neq('status', 'INACTIVO');
     if (empErr) throw empErr;
 
     const today = todayCST();
+    const hoy = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
     let created = 0;
+    // Por persona: sus documentos vencidos o que vencen en los próximos días.
+    const resumen = new Map<string, { nombre: string; peor: number; docs: { dias: number; texto: string }[] }>();
+    const anotar = (emp: any, nombre: string, label: string, fecha: string, dias: number) => {
+      if (emp.status !== 'ACTIVO' || emp.tipo_ficha === 'tecnica' || dias > RESUMEN_DIAS) return;
+      const f = fecha.split('-').reverse().join('/');
+      const texto = dias < 0 ? `${label}, venció el ${f}`
+        : `${label}, vence el ${f} (${dias === 0 ? 'hoy' : dias === 1 ? 'en 1 día' : `en ${dias} días`})`;
+      const r = resumen.get(emp.id) ?? { nombre, peor: dias, docs: [] };
+      r.peor = Math.min(r.peor, dias);
+      r.docs.push({ dias, texto });
+      resumen.set(emp.id, r);
+    };
 
     for (const emp of employees || []) {
       const docs: any[] = Array.isArray(emp.employee_documents) ? [...emp.employee_documents] : [];
@@ -74,10 +79,16 @@ Deno.serve(async (req) => {
         docs.push({ category: 'CARNE_DEPENDIENTE', title: 'Carné de dependiente de farmacia',
           url: emp.carne_dependiente_url, expiry_date: emp.carne_dependiente_vence });
       }
+      // El nombre corto del portal, también para el resumen.
+      const nombreResumen = emp.nombre_corto || `${emp.first_names || ''} ${emp.last_names || ''}`.trim() || emp.name || 'Sin nombre';
+      if (emp.dui_fecha_vencimiento) {
+        const v = new Date(emp.dui_fecha_vencimiento + 'T12:00:00');
+        if (!isNaN(v.getTime())) anotar(emp, nombreResumen, 'DUI', String(emp.dui_fecha_vencimiento),
+          Math.ceil((v.getTime() - today.getTime()) / 86_400_000));
+      }
       if (docs.length === 0) continue;
 
       // El nombre corto del portal (el que la persona eligió), no el legal: es un aviso.
-      const empName = emp.nombre_corto || `${emp.first_names || ''} ${emp.last_names || ''}`.trim() || emp.name || 'Un empleado';
 
       for (const doc of docs) {
         if (!doc?.url || !doc?.expiry_date) continue;
@@ -93,6 +104,7 @@ Deno.serve(async (req) => {
 
         const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
         const label = doc.title || doc.category || 'Documento';
+        anotar(emp, nombreResumen, label, String(doc.expiry_date), diffDays);
         const expDateStr = exp.toLocaleDateString('es-SV', { day: '2-digit', month: 'long', year: 'numeric' });
 
         let checkKey: string;
@@ -102,19 +114,19 @@ Deno.serve(async (req) => {
         if (diffDays < 0) {
           checkKey = `emp_doc_${emp.id}_${doc.category}_expired`;
           title = '🚨 Documento vencido';
-          body = `${label} de ${empName} venció el ${expDateStr}. Renuévalo cuanto antes.`;
+          body = `Tu ${label} venció el ${expDateStr}. Renuévalo y pásale el nuevo a Talento Humano.`;
         } else if (diffDays <= URGENT_DAYS) {
           checkKey = `emp_doc_${emp.id}_${doc.category}_7d`;
           title = '🚨 Documento por vencer';
-          body = `${label} de ${empName} vence el ${expDateStr} (en ${diffDays} días).`;
+          body = `Tu ${label} vence el ${expDateStr} (en ${diffDays} días). Renuévalo y pásale el nuevo a Talento Humano.`;
         } else if (diffDays <= DANGER_DAYS) {
           checkKey = `emp_doc_${emp.id}_${doc.category}_30d`;
           title = '⚠️ Documento por vencer';
-          body = `${label} de ${empName} vence el ${expDateStr} (en ${diffDays} días).`;
+          body = `Tu ${label} vence el ${expDateStr} (en ${diffDays} días). Renuévalo y pásale el nuevo a Talento Humano.`;
         } else if (diffDays <= WARN_DAYS) {
           checkKey = `emp_doc_${emp.id}_${doc.category}_60d`;
           title = '📅 Documento por vencer';
-          body = `${label} de ${empName} vence el ${expDateStr} (en ${diffDays} días).`;
+          body = `Tu ${label} vence el ${expDateStr} (en ${diffDays} días). Renuévalo y pásale el nuevo a Talento Humano.`;
         } else {
           continue;
         }
@@ -129,7 +141,8 @@ Deno.serve(async (req) => {
         if (existingErr) throw new Error(`notifications(${checkKey}): ${existingErr.message}`);
         if (existing && existing.length > 0) continue;
 
-        const recipients = Array.from(new Set([String(emp.id), ...hrIds]));
+        // A la persona, una vez por etapa. Talento Humano lo ve en el resumen.
+        const recipients = [String(emp.id)];
 
         const { error: notifyErr } = await supabase.rpc('notify_employees', {
           p_recipients: recipients,
@@ -152,7 +165,37 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, created }), {
+    // ── El resumen de Talento Humano, uno por día ──────────────────────────
+    let resumenEnviado = false;
+    if (resumen.size > 0 && thIds.length > 0) {
+      const { data: yaHoy, error: yaErr } = await supabase
+        .from('notifications').select('id')
+        .filter('metadata->>source', 'eq', 'docs-empleados-resumen')
+        .filter('metadata->>dia', 'eq', hoy)
+        .limit(1);
+      if (yaErr) throw new Error(`notifications: ${yaErr.message}`);
+      if ((yaHoy?.length ?? 0) === 0) {
+        const personas = [...resumen.values()].sort((a, b) => a.peor - b.peor || a.nombre.localeCompare(b.nombre));
+        const vencidas = personas.filter((p) => p.peor < 0).length;
+        const cuerpo = personas.map((p) => `• ${p.nombre}: ` + p.docs.sort((a, b) => a.dias - b.dias).map((d) => d.texto).join('; ')).join('\n');
+        const { error: rErr } = await supabase.rpc('notify_employees', {
+          p_recipients: thIds,
+          p_type: 'DOCUMENT_EXPIRY',
+          p_title: `Documentos de empleados: ${personas.length} ${personas.length === 1 ? 'persona' : 'personas'}`
+            + (vencidas > 0 ? `, ${vencidas} con algo vencido` : ''),
+          p_body: 'Estos expedientes tienen documentos vencidos o que vencen pronto:\n\n' + cuerpo
+            + '\n\nEste resumen llega cada día hasta que se renueven.',
+          p_link: '/personal',
+          p_metadata: { source: 'docs-empleados-resumen', dia: hoy, personas: personas.length, vencidas },
+          p_push: true,
+          p_branch_id: null,
+        });
+        if (rErr) throw new Error(`notify_employees(resumen): ${rErr.message}`);
+        resumenEnviado = true;
+      }
+    }
+
+    return new Response(JSON.stringify({ ok: true, created, personas_en_resumen: resumen.size, resumen: resumenEnviado }), {
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err) {

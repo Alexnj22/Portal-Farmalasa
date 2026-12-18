@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.3 — Avisos de documentos: un resumen al día
+
+- **Avisos de documentos de empleados:** cada persona recibe su aviso una vez por etapa (por vencer y vencido), en segunda persona. Talento Humano recibe UN resumen al día con todo lo vencido o que vence en 30 días, DUI incluido, una línea por persona, hasta que se renueve. `avisar_dui_por_vencer` deja de mandar su propio resumen (migración 20261218154649).
+- **Documentos de sucursales:** un solo resumen diario, sólo al Administrador, con lo vencido y lo que vence en 60 días.
+- **Cargar compra:** si el producto recién creado no puede guardar lote y vencimiento, se anota y no se da el alta por fallida (revisión de 7f5e988bc).
+- Aprobado por el usuario: «si».
+
+Novedades: no — son avisos que llegan solos; no cambia ninguna pantalla.
+
 ## v2.1657.2 — Permisos, app y marcador: los errores se dicen y el marcador pesa menos
 
 

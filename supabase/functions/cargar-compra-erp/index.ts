@@ -814,7 +814,12 @@ async function crearProducto(
   // ya y no a los 10 minutos, cuando el catálogo se copie solo.
   const { error: eR } = await admin.from("products")
     .update({ regulado: leido.regulado, perecedero: leido.perecedero }).eq("id", id);
-  if (eR) throw eR;
+  // El producto YA está creado: lanzar aquí haría reintentar un alta que sí
+  // salió. Se anota y la copia del catálogo lo corrige en minutos (revisión).
+  if (eR) {
+    console.error(`cargar-compra-erp: producto ${id} creado, sin guardar lote/vence: ${eR.message}`);
+    notas.push("lote y vencimiento se completan en unos minutos");
+  }
   return { creado: true, verificado: notas.length === 0, producto: { id, nombre: leido.nombre || x.nombre }, notas };
 }
 

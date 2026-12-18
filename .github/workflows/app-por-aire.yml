@@ -136,19 +136,21 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$PLATAFORMA" = las-dos ]; then PLATS="ios android"; else PLATS="$PLATAFORMA"; fi
-          cd "$CARPETA"
+          # La huella la calcula el mismo script, con las mismas variables de
+          # producción que usa al publicar (--ver no publica nada).
+          SALIDA=$(node scripts/publicar-actualizacion.mjs --ver "--app=$APP")
+          echo "$SALIDA"
           DIFIERE=0
           for p in $PLATS; do
-            HUELLA=$(npx expo-updates runtimeversion:resolve --platform "$p" | grep '^{' | node -e '
-              let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).runtimeVersion||""));')
+            HUELLA=$(printf '%s\n' "$SALIDA" | sed -n "s/^→ $p: versión de runtime \([0-9a-f]*\).*/\1/p")
             VIVA=$(curl -sS "https://$PROYECTO.supabase.co/rest/v1/app_actualizaciones?select=runtime_version&app=eq.$APP&plataforma=eq.$p&order=created_at.desc&limit=1" \
               -H @- <<< "apikey: $LLAVE_SERVIDOR
           Authorization: Bearer $LLAVE_SERVIDOR" | node -e '
               let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write((JSON.parse(s)[0]||{}).runtime_version||""));')
-            if [ "$HUELLA" = "$VIVA" ]; then
-              echo "::notice title=$APP $p::La huella coincide (${HUELLA:0:12}). Lo que se publique de acá llega a los teléfonos."
+            if [ -n "$HUELLA" ] && [ "${VIVA:0:12}" = "$HUELLA" ]; then
+              echo "::notice title=$APP $p::La huella coincide ($HUELLA). Lo que se publique de acá llega a los teléfonos."
             else
-              echo "::warning title=$APP $p::La huella NO coincide: acá ${HUELLA:0:12}, última publicada ${VIVA:0:12}. Lo de acá no llegaría a ningún teléfono."
+              echo "::warning title=$APP $p::La huella NO coincide: acá ${HUELLA:-?}, última publicada ${VIVA:0:12}. Lo de acá no llegaría a ningún teléfono."
               DIFIERE=1
             fi
           done

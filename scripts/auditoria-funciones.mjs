@@ -110,7 +110,10 @@ const srcDe = new Map(prod.funciones.map(f => [f.n, f.src || '']));
 
 for (const n of [...nombres].sort()) {
     const viejo = previo.funciones?.[n];
-    if (viejo?.manual) { propuesta[n] = viejo; continue; }
+    // `por: 'manual'` sin la bandera también es una decisión de una persona:
+    // así se perdió el `manual` de lector_remoto_* y la corrida del 2026-12-18
+    // movió 26 funciones de área. Se conserva y se le repone la bandera.
+    if (viejo?.manual || viejo?.por === 'manual') { propuesta[n] = { ...viejo, manual: true }; continue; }
 
     let area = null, por = null;
     // Los helpers de permisos los usan las policies de TODAS las áreas: su

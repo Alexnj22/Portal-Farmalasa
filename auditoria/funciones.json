@@ -24,7 +24,7 @@
   },
   "_conteo_cerrar_recuento": {
    "area": "inventario",
-   "por": "tablas"
+   "por": "llamada"
   },
   "_destinatarios_bodega_y": {
    "area": "traslados",
@@ -1166,7 +1166,7 @@
    "por": "código"
   },
   "busqueda_base": {
-   "area": "productos",
+   "area": "inventario",
    "por": "llamada"
   },
   "busqueda_clientes": {
@@ -1191,7 +1191,7 @@
    "por": "llamada"
   },
   "busqueda_palabras": {
-   "area": "productos",
+   "area": "inventario",
    "por": "llamada"
   },
   "busqueda_parecido": {
@@ -1200,7 +1200,7 @@
    "manual": true
   },
   "busqueda_patrones_legados": {
-   "area": "productos",
+   "area": "inventario",
    "por": "llamada"
   },
   "busqueda_prefiltro": {
@@ -1688,19 +1688,19 @@
    "por": "código"
   },
   "compra_nota_auto_cerrar": {
-   "area": "facturacion-dte",
+   "area": "compras",
    "por": "código"
   },
   "compra_nota_auto_estado": {
    "area": "compras",
-   "por": "tablas"
+   "por": "código"
   },
   "compra_nota_auto_ligar": {
-   "area": "facturacion-dte",
+   "area": "compras",
    "por": "código"
   },
   "compra_nota_cruce": {
-   "area": "facturacion-dte",
+   "area": "compras",
    "por": "código"
   },
   "compra_nota_existencias": {
@@ -1713,18 +1713,18 @@
   },
   "compra_nota_reposicion": {
    "area": "compras",
-   "por": "tablas"
+   "por": "código"
   },
   "compra_nota_resolver": {
    "area": "compras",
    "por": "código"
   },
   "compra_nota_resolver_como": {
-   "area": "facturacion-dte",
+   "area": "compras",
    "por": "código"
   },
   "compra_notas_por_procesar": {
-   "area": "facturacion-dte",
+   "area": "compras",
    "por": "código"
   },
   "compra_pausa_estado": {
@@ -1988,7 +1988,7 @@
    "por": "código"
   },
   "conteo_lote_a_una_letra": {
-   "area": "plataforma",
+   "area": "inventario",
    "por": "código"
   },
   "conteo_lote_es_generico": {
@@ -3474,7 +3474,7 @@
    "manual": true
   },
   "f_unaccent": {
-   "area": "productos",
+   "area": "inventario",
    "por": "llamada"
   },
   "factor_de_detalle": {
@@ -3518,9 +3518,8 @@
    "manual": true
   },
   "ficha_de_persona": {
-   "area": "productos",
-   "por": "manual",
-   "manual": true
+   "area": "personal",
+   "por": "tablas"
   },
   "ficha_de_producto": {
    "area": "productos",
@@ -3788,8 +3787,8 @@
    "por": "código"
   },
   "get_conteo_items_count": {
-   "area": "productos",
-   "por": "tablas"
+   "area": "inventario",
+   "por": "código"
   },
   "get_conteo_items_jsonb": {
    "area": "inventario",
@@ -4530,7 +4529,7 @@
    "por": "llamada"
   },
   "hora_del_horario": {
-   "area": "traslados",
+   "area": "sucursales",
    "por": "llamada"
   },
   "hora_en_pausa": {
@@ -4878,7 +4877,7 @@
    "por": "código"
   },
   "jsonb_es_verdadero": {
-   "area": "acceso",
+   "area": "horarios",
    "por": "llamada"
   },
   "justificar_diferencia_corte": {
@@ -5013,23 +5012,23 @@
   },
   "lector_remoto_abrir": {
    "area": "productos",
-   "por": "tablas"
+   "por": "manual"
   },
   "lector_remoto_cerrar": {
    "area": "productos",
-   "por": "tablas"
+   "por": "manual"
   },
   "lector_remoto_hash": {
    "area": "productos",
-   "por": "llamada"
+   "por": "manual"
   },
   "lector_remoto_mandar": {
    "area": "productos",
-   "por": "tablas"
+   "por": "manual"
   },
   "lector_remoto_renovar": {
    "area": "productos",
-   "por": "tablas"
+   "por": "manual"
   },
   "liberar_parada_de_ruta": {
    "area": "pedidos",
@@ -6247,7 +6246,7 @@
    "por": "código"
   },
   "puntos_canjear_codigo": {
-   "area": "app-clientes",
+   "area": "ventas",
    "por": "código"
   },
   "puntos_cliente_por_documento": {
@@ -6328,8 +6327,8 @@
    "por": "código"
   },
   "puntos_fecha_y_hora_sv": {
-   "area": "app-clientes",
-   "por": "llamada"
+   "area": "ventas",
+   "por": "código"
   },
   "puntos_fuente": {
    "area": "app-clientes",
@@ -7502,7 +7501,7 @@
    "por": "código"
   },
   "set_updated_at": {
-   "area": "bitacoras",
+   "area": "marketing",
    "por": "trigger"
   },
   "siguiente_folio_de_abono": {
@@ -7908,7 +7907,7 @@
    "manual": true
   },
   "venta_valida": {
-   "area": "app-clientes",
+   "area": "facturacion-dte",
    "por": "código"
   },
   "ventas_busqueda_aproximada": {

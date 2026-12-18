@@ -350,7 +350,7 @@ export const AREAS = [
         // campaña comercial de laboratorio— y se mudó a su área propia
         // (`promociones`) con su ruta. La bonificación ligada a la meta sigue
         // siendo del área `metas`, que es donde se calcula.
-        modulos: ['payroll', 'payroll_descargar'],
+        modulos: ['payroll', 'payroll_descargar', 'aguinaldo'],
         rutas: ['/nomina', '/nomina/aguinaldo'],
         archivos: [
             'src/utils/planillaDePapel.js',

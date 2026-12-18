@@ -213,6 +213,7 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
 const PayrollView = ({ openModal }) => {
     const { user, hasPermission, getScope } = useAuth();
     const navigate = useNavigate();
+    const puedeVerAguinaldo = hasPermission('aguinaldo', 'can_view');
     const canApprove             = hasPermission('payroll', 'can_approve');
     // Crear una quincena escribe `payroll_periods`, cuya policy pide `can_edit`.
     // Sin él el botón se ofrecía y el guardado rebotaba con el RLS.
@@ -388,7 +389,7 @@ const PayrollView = ({ openModal }) => {
                     {/* Barra de filtros: cuerpo, a la derecha (§17) */}
                     <div className="flex justify-end items-center gap-2 px-2 md:px-0">
                         {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
-                        <Button variant="secondary" size="sm" icon={Gift} onClick={() => navigate('/nomina/aguinaldo')}>Aguinaldo</Button>
+                        {puedeVerAguinaldo && <Button variant="secondary" size="sm" icon={Gift} onClick={() => navigate('/nomina/aguinaldo')}>Aguinaldo</Button>}
                         {filtrosCuerpo}
                     </div>
                     <div className="flex flex-col lg:flex-row items-start gap-6 px-2 md:px-0 w-full h-full lg:h-[calc(100vh-230px)]">

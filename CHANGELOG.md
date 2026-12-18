@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.1 — Aguinaldo: su propia entrada en el menú, con el permiso «Aguinaldo»
+
+El usuario aprobó un permiso propio (2026-12-18): «solo talento y supervisor,
+y consultar admin (todos) y jefe / subjefe los de su sucursal». Funciones lo
+dejó en `role_permissions` (v2.1657.8); acá va la parte de la pantalla.
+
+- `MODULE_MAP.aguinaldo` (`/nomina/aguinaldo`, ícono de regalo) y en el grupo
+  Nómina del menú. La app lo muestra en su menú por el mismo mapa.
+- La ruta se guarda con `PermissionGuard moduleKey="aguinaldo"`. Qué boletas
+  ve cada quien y quién carga sigue saliendo de `boletas_aguinaldo`.
+- El botón «Aguinaldo» dentro de Nómina (portal y app) sólo sale con ese
+  permiso: quien tiene Nómina sin Aguinaldo ya no llega a una pantalla vacía.
+- `gemelos.json`: el módulo tiene su propia entrada; `areas.mjs`: va en el
+  área `nomina`.
+- `gate:novedades`: «aguinaldo» va a `SIN_NOVEDAD_POR_DECISION` con la
+  respuesta del usuario. No se toca el baseline.
+
+Verificado en el navegador contra el entorno de pruebas, con la cuenta de
+Gerente General: el menú muestra Nómina › Aguinaldo, la ruta abre y no ofrece
+«Subir boleta» (sólo consulta).
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1658.0 — Nómina → Aguinaldo: las boletas firmadas, una por persona
 
 Pedido del usuario (2026-12-18): «iria agregando una por una, que detecte en el

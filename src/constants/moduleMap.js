@@ -30,6 +30,11 @@ export const MODULE_MAP = {
     vacation_plan:     { path: '/vacaciones',   label: 'Plan de vacaciones',       icono: 'Palmtree'      },
     traslados:         { path: '/traslados',       label: 'Traslados entre sucursales', icono: 'ArrowLeftRight' },
     payroll:           { path: '/nomina',          label: 'Nómina',                   icono: 'DollarSign'    },
+    // Las boletas de aguinaldo firmadas (2026-12-18). Permiso propio y no
+    // `payroll`: las ven cargos SIN Nómina (Gerente General, Administrador,
+    // jefe y subjefe de su sucursal) y las cargan sólo Talento Humano y
+    // Supervisión. Qué boletas ve cada quien lo decide la base.
+    aguinaldo:         { path: '/nomina/aguinaldo', label: 'Aguinaldo',               icono: 'Gift'          },
     branches:          { path: '/sucursales',        label: 'Sucursales',               icono: 'Building2'     },
     roles:             { path: '/cargos',           label: 'Cargos y organigrama',     icono: 'ShieldCheck'   },
     announcements:     { path: '/avisos',          label: 'Gestionar avisos',         icono: 'Megaphone'     },

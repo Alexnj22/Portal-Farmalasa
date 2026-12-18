@@ -1009,11 +1009,9 @@ function MainApp() {
                                     <Route path="vacaciones" element={<PermissionGuard moduleKey="vacation_plan"><VacationPlanView /></PermissionGuard>} />
                                     <Route path="nomina" element={<PermissionGuard moduleKey="payroll"><PayrollView openModal={openModal} /></PermissionGuard>} />
                                     {/* Las boletas de aguinaldo firmadas, para la inspección (2026-12-18).
-                                        Sin PermissionGuard A PROPÓSITO: la ven cargos SIN Nómina (Gerente
-                                        General, Administrador, jefe y subjefe de su sucursal) y quién ve
-                                        qué lo decide la base (`boletas_aguinaldo` responde 42501 y la
-                                        vista dice que no hay acceso). */}
-                                    <Route path="nomina/aguinaldo" element={<AguinaldoView />} />
+                                        Módulo propio y no `payroll`: la ven cargos SIN Nómina. Qué boletas
+                                        ve cada quien y quién carga lo decide la base (`boletas_aguinaldo`). */}
+                                    <Route path="nomina/aguinaldo" element={<PermissionGuard moduleKey="aguinaldo"><AguinaldoView /></PermissionGuard>} />
                                     <Route path="avisos" element={<PermissionGuard moduleKey="announcements"><AnnouncementsView openModal={openModal} /></PermissionGuard>} />
 
                                     <Route path="ventas" element={<PermissionGuard moduleKey="ventas"><VentasView /></PermissionGuard>} />

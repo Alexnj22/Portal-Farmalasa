@@ -122,6 +122,12 @@ const GRUPOS_CRUDOS = [
                 // empleado en papel. Es la descarga más sensible del portal.
                 { key: 'payroll_descargar', label: 'Imprimir boletas y planilla', tipo: 'cap' },
             ]},
+            // Módulo aparte de `payroll` por decisión del usuario (2026-12-18): las
+            // boletas de aguinaldo firmadas las cargan sólo Talento Humano y
+            // Supervisión, y `payroll` con editar lo tienen otros cargos. El
+            // alcance lo lee la base (`aguinaldo_alcance`): «Toda la red» ve
+            // todas; «Sucursal», las de la gente de su sucursal.
+            { key: 'aguinaldo',    label: 'Aguinaldo',              desc: 'Ver las boletas de aguinaldo firmadas. Con editar, cargarlas al expediente de cada persona',  icono: 'Gift',          hasApprove: false, hasScope: true },
         ],
     },
     {

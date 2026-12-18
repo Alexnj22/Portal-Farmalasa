@@ -61,6 +61,7 @@ const GATEADAS_EN_LA_BASE = {
   ventas_no_producto: 'lo chequea get_ventas_sin_producto() antes de leer un monto: sin el permiso devuelve NULL y el aviso no existe. Gatearlo también en el frontend sería traer las cifras al navegador para esconderlas, que no es esconderlas',
   inyecciones_ver_todas: 'lo chequean inyecciones_bitacora, inyecciones_bitacora_buscar e inyecciones_pendientes: sin el permiso, las aplicaciones que no marcó enfermería no salen de la base. Filtrarlas en el navegador sería mandarlas igual',
   corte_z_ver_envio_mh: 'lo chequean get_cortes_z y get_corte_z_dias: decide en la base qué cotejo se arma. Sin ella, la vista de sala; decidirlo en el navegador sería mandar igual las cifras completas',
+  aguinaldo: 'lo lee aguinaldo_alcance() (y de ahí boletas_aguinaldo, guardar_boleta_aguinaldo, la policy de aguinaldo_pagos, la de los archivos y el lector leer-boleta-aguinaldo): quién carga y qué boletas ve se decide en la base. La pantalla de Diseño lo consultará para el menú y la guarda de ruta',
 };
 
 // Hallazgos REALES que el usuario decidió no resolver todavía. No se silencian:

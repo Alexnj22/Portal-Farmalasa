@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2"
-import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts"
+import { getCorsHeaders, requireActiveEmployeeUser } from "../_shared/security.ts"
 import { callGemini, parseGeminiJson } from "../_shared/gemini.ts"
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -16,7 +16,9 @@ import { callGemini, parseGeminiJson } from "../_shared/gemini.ts"
 // pantalla sólo deja elegido al candidato cuando `claro` es true; con dos
 // parecidos elige la persona. Nunca se asigna sola una boleta dudosa.
 //
-// La llama el navegador con su sesión (JWT) y exige `payroll` can_edit: quien
+// La llama el navegador con su sesión (JWT). Quién puede leer lo decide la
+// base, igual que para guardar: `aguinaldo_alcance()` con la sesión de quien
+// llama (módulo «Aguinaldo» con editar; nunca una cuenta de pruebas). Quien
 // lee es quien va a guardar. No toca el bucket: el archivo viaja en el cuerpo y
 // se sube recién cuando la persona confirmó a quién pertenece.
 // ════════════════════════════════════════════════════════════════════════════
@@ -57,10 +59,18 @@ Deno.serve(async (req: Request) => {
 
     const caller = await requireActiveEmployeeUser(req, admin)
     if (!caller) return json({ ok: false, error: "INVALID_TOKEN" })
-    const permiso = await permisoDeModulo(admin, caller.id, "payroll", "can_edit")
+    // Las preguntas a la base van con la sesión de quien llama: la decisión es
+    // la misma que la de `guardar_boleta_aguinaldo`, no una copia aquí.
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+    if (!anonKey) return json({ ok: false, error: "MISSING_ENV" })
+    const comoQuienLlama = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      auth: { persistSession: false },
+    })
+    const { data: alcance, error: errAlcance } = await comoQuienLlama.rpc("aguinaldo_alcance").single()
     // «No se pudo averiguar» no es «no puedes»: se distingue.
-    if (permiso.roto) return json({ ok: false, error: "PERMISSION_CHECK_FAILED", details: permiso.roto })
-    if (!permiso.puede) return json({ ok: false, error: "INSUFFICIENT_PERMISSIONS" })
+    if (errAlcance) return json({ ok: false, error: "PERMISSION_CHECK_FAILED", details: errAlcance.message })
+    if (!(alcance as { puede_cargar?: boolean })?.puede_cargar) return json({ ok: false, error: "INSUFFICIENT_PERMISSIONS" })
 
     const body = await req.json().catch(() => ({}))
     const b64 = String(body?.archivo || "").replace(/^data:[^,]+,/, "")
@@ -96,7 +106,7 @@ Deno.serve(async (req: Request) => {
     let claro = false
     let candidatos: unknown[] = []
     if (leido.nombre || leido.dui) {
-      const { data, error } = await admin.rpc("emparejar_boleta_aguinaldo", { p_nombre: leido.nombre ?? "", p_dui: leido.dui })
+      const { data, error } = await comoQuienLlama.rpc("emparejar_boleta_aguinaldo", { p_nombre: leido.nombre ?? "", p_dui: leido.dui })
       if (error) {
         console.error("leer-boleta-aguinaldo: emparejar", error.message)
         return json({ ok: false, error: "EMPAREJAR_FALLO", details: error.message })

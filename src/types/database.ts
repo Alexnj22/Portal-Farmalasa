@@ -37691,6 +37691,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
       }
+      aguinaldo_empleados_visibles: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       aguinaldo_puede_ver: { Args: { p_employee: string }; Returns: boolean }
       aguinaldo_puede_ver_archivo: {
         Args: { p_objeto: string }

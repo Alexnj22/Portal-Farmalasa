@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.8 — Aguinaldo: permiso propio y ajustes de revisión
+
+- **Permiso «Aguinaldo» en Permisos** (decisión del usuario, 2026-12-18). Ver y
+  cargar: Talento Humano y Supervisión, toda la red. Ver: Gerente General y
+  Administrador, toda la red; jefe y subjefe de sala, su sucursal. Antes la carga
+  colgaba de `payroll` con editar, y eso dejaba cargar y ver todas las boletas a
+  QA. Las cuentas de pruebas quedan fuera aunque reciban todo módulo nuevo.
+- `aguinaldo_alcance()` lee esas filas: «Toda la red» ve todas, «Sucursal» las
+  de su gente. El lector de boletas decide con la misma función y con la sesión
+  de quien llama.
+- El archivo lleva nombre fijo (`aguinaldo-<año>-<persona>[-n].<ext>`) y la URL
+  se valida con host de Supabase; guardar exige además que la persona esté en su
+  alcance.
+- La policy de `aguinaldo_pagos` evalúa el alcance una vez por consulta, no por
+  fila.
+- Migración `20261218170941_aguinaldo_permiso_y_ajustes_revision`.
+
+Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
+Gemelo: nomina — sólo base, lector y registro de permisos; la pantalla la hace Diseño.
+
 ## v2.1657.7 — Aguinaldo: boletas firmadas en la base
 
 El aguinaldo se pagó con otro sistema; el portal guarda la boleta firmada de

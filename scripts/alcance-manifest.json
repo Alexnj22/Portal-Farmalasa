@@ -489,11 +489,8 @@
       "guarda": "cron"
     },
     "leer-boleta-aguinaldo": {
-      "guarda": "modulo-de-red",
-      "modulos": [
-        "payroll"
-      ],
-      "motivo": "Lee la boleta que manda quien carga (payroll can_edit, hoy Talento Humano y Supervisor/a de Ventas) y la empareja con toda la planilla: no hay sala que comparar. La consulta por sucursal (jefe/subjefe) vive en la base, en aguinaldo_alcance()."
+      "guarda": "sin-sala",
+      "motivo": "Lee la boleta que manda quien carga y la empareja con toda la planilla. Quién puede usarla lo decide aguinaldo_alcance() con la sesión de quien llama (módulo «Aguinaldo» con editar); la consulta por sucursal vive en la base."
     }
   },
   "rpc": {
@@ -1256,7 +1253,7 @@
     },
     "aguinaldo_alcance": {
       "guarda": "alcance",
-      "motivo": "Devuelve la sucursal de QUIEN LLAMA (auth_employee_branch_id), no recibe una: es la guarda de sucursal del aguinaldo. Jefe/subjefe de sala: sólo su sucursal; sin sucursal, nada."
+      "motivo": "Devuelve la sucursal de QUIEN LLAMA (auth_employee_branch_id), no recibe una: es la guarda de sucursal del aguinaldo. Módulo «Aguinaldo» con scope BRANCH (jefe/subjefe de sala): sólo su sucursal; sin sucursal, nada."
     }
   },
   "buckets_abiertos": {

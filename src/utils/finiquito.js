@@ -74,12 +74,13 @@ export function problemaDeFiniquito(b) {
     return null;
 }
 
-/** Lo que se confirma: las mismas claves que la lectura, con números o null. */
+/** Lo que se confirma: las claves de la lectura, con números o null. El nombre va
+ *  como `nombre_en_documento`, que es la clave que lee `confirmar_finiquito`. */
 export function rubrosDeFiniquito(b) {
     const lista = (v) => v.filter((x) => x.concepto.trim() && montoDe(x.monto) != null)
         .map((x) => ({ concepto: x.concepto.trim(), monto: montoDe(x.monto) }));
     return {
-        nombre: b.nombre.trim() || null,
+        nombre_en_documento: b.nombre.trim() || null,
         fecha_pago: b.fecha_pago || null,
         ...Object.fromEntries(RUBROS_FINIQUITO.map((r) => [r.clave, montoDe(b.rubros[r.clave])])),
         otros: lista(b.otros),

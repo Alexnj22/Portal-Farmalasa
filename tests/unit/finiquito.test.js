@@ -28,9 +28,11 @@ describe('finiquito', () => {
         expect(problemaDeFiniquito({ ...b, descuentos: [{ concepto: '', monto: '3' }] })).toMatch(/concepto/);
         expect(problemaDeFiniquito({ ...b, total: '' })).toMatch(/total/);
     });
-    it('confirma con las mismas claves que la lectura', () => {
+    it('confirma con las claves de la lectura; el nombre, con la que lee la base', () => {
         const r = rubrosDeFiniquito(borradorDeFiniquito(LEIDO));
-        expect(Object.keys(r).sort()).toEqual(Object.keys(LEIDO).sort());
+        const esperadas = Object.keys(LEIDO).map((k) => (k === 'nombre' ? 'nombre_en_documento' : k));
+        expect(Object.keys(r).sort()).toEqual(esperadas.sort());
+        expect(r.nombre_en_documento).toBe(LEIDO.nombre.trim());
         expect(r.descuentos).toEqual([{ concepto: 'ISSS', monto: 4.5 }, { concepto: 'AFP', monto: 10.88 }]);
         expect(r.total).toBe(518.37);
     });

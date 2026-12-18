@@ -37,7 +37,8 @@ import { soloPersonalEnPlanilla, soloNoEmpleados, esFichaQueNoEsEmpleado } from 
 import { TIPO_FICHA_PRACTICANTE, PASANTIA_VACIA, pasantiaDe, fichaConPasantia, finDeLaPractica } from '@nucleo/utils/practicanteFormulario';
 import { fetchHorasDePracticantes } from '@nucleo/data/practicantes';
 import { fetchCredenciales, fetchUltimasBajas } from '@nucleo/data/employees';
-import { ultimaBajaPorPersona, MOTIVO_CORTO } from '@nucleo/utils/bajaLegal';
+import { ultimaBajaPorPersona } from '@nucleo/utils/bajaLegal';
+import { MOTIVO_CORTO } from '@nucleo/utils/motivoCorto';
 import { contratosVencidos } from '@nucleo/utils/reingresoYRecontratacion';
 import { TERMINATION_REASONS } from '@nucleo/data/constants';
 import { formatDate } from '@nucleo/utils/helpers';

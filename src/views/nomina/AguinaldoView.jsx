@@ -31,7 +31,7 @@ import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
-import { motivoCorto } from '@nucleo/utils/bajaLegal';
+import { motivoCorto } from '@nucleo/utils/motivoCorto';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado,
 } from '@nucleo/data/aguinaldo';

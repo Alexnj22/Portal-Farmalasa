@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1661.1 — Finiquitos: tres ajustes de Revisión
+
+- **El nombre del finiquito se guardaba vacío.** `rubrosDeFiniquito` lo mandaba como `nombre` y `confirmar_finiquito` lee `nombre_en_documento`: la columna quedaba siempre null. Ahora va con la clave de la base, y la prueba unitaria lo fija.
+- **Aguinaldo pesaba 6 kB de más** por traer `motivoCorto` de `bajaLegal.js`. Los rótulos cortos del motivo viven ahora en `src/utils/motivoCorto.js`, sin imports; también los lee la tarjeta de Personal. Medido con `gate:bundle`: AguinaldoView 45 kB.
+- **El lector de finiquitos viajaba en el arranque de todos.** `App.jsx` carga `data/finiquitos` con `import()` sólo al guardar una baja con documento. Medido: entry 318 kB, igual que main.
+Gemelo: staff_list — sólo cambió de dónde se importa el motivo corto; nada visible.
+Gemelo: aguinaldo — sólo cambió de dónde se importa el motivo corto; nada visible.
+
 ## v2.1661.0 — Finiquitos: el portal los lee y Personal los confirma
 
 Usuario (2026-12-18): «que lo lea, siempre de ahora en adelante». La base y el lector son de Funciones (d3f46c583); esto es la pantalla.

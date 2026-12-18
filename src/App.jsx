@@ -6,7 +6,6 @@ import { IMPORTADORES } from "./routeImporters";
 
 // Contextos
 import { useAuth } from "@nucleo/context/AuthContext";
-import { leerFiniquitosPorConfirmar } from "@nucleo/data/finiquitos";
 import { useStaffStore as useStaff } from "@nucleo/store/staffStore";
 import { fichaConPasantia } from "@nucleo/utils/practicanteFormulario";
 import { useToastStore } from "@nucleo/store/toastStore";
@@ -615,14 +614,15 @@ function MainApp() {
                             // firmado»); si lo tiene, se lee en el acto. Una baja
                             // programada no aparece todavía: se lee desde Aguinaldo.
                             if (dataToSave.type === 'TERMINATION' && dataToSave.file && hasPermission('staff_detail', 'can_edit')) {
-                                leerFiniquitosPorConfirmar().then(({ data, error }) => {
+                                // Diferido: sólo hace falta al guardar una baja, no en el arranque de todos.
+                                import('@nucleo/data/finiquitos').then(({ leerFiniquitosPorConfirmar }) => leerFiniquitosPorConfirmar()).then(({ data, error }) => {
                                     // Sin la lista no se abre nada: el finiquito queda «sin leer» en Aguinaldo.
                                     if (error) { console.warn('[finiquito] no se pudo ver si hay uno por confirmar', error); return; }
                                     const fila = data.find((x) => String(x.employee_id) === String(targetId));
                                     if (fila?.documentos?.length) {
                                         setFiniquitoALeer({ nombre: fila.nombre_corto, documento: fila.documentos[fila.documentos.length - 1] });
                                     }
-                                });
+                                }).catch((err) => console.warn('[finiquito] no se pudo cargar el lector', err));
                             }
                         }
                     }

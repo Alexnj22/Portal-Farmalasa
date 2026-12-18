@@ -336,3 +336,27 @@ describe('PDF: la ventana de rótulos no se lleva el renglón vecino (2026-11-05
         expect(sinSufijoDeFecha('2-290526-1', '2031-05-01')).toBe('2-290526-1');
     });
 });
+
+describe('MONTREAL: <lote> V. dd-mm-aaaa, con o sin la L', () => {
+    // 2026-12-18: «con montreal no distingue todos los lotes». El lote sólo
+    // número no tiene letra y el último token antes de la fecha era «V.».
+    const casos = [
+        ['LECHE BEBELAC #2  900 G 101558005 V. 01-08-2028', '101558005', '2028-08'],
+        ['LECHE BEBELAC #2  400 G L101556960 V. 01-08-2028', 'L101556960', '2028-08'],
+        ['LECHE BEBELAC #1  400 G 101555685 V. 01-02-2028', '101555685', '2028-02'],
+        ['DERMABLOCK PROTECTOR SOLAR SPF 50 X 100 ML 2609016 V. 01-09-2029', '2609016', '2029-09'],
+        ['MUSCULARE 10 MG 15 CPR 204136 V. 01-04-2028', '204136', '2028-04'],
+        ['SYNTHROID 50 MCG 3X10 TAB CACM 1283507 V. 01-12-2027', '1283507', '2027-12'],
+        ['TRENTAL TAB 400 MG C/20 TAB 270HD017 V. 01-07-2028', '270HD017', '2028-07'],
+        ['ACETAMINOFEN FORTE MK 500 MG/65 MG CAJ X 30TAB 6E1872F V. 01-05-2028', '6E1872F', '2028-05'],
+    ];
+    for (const [desc, lote, mes] of casos) {
+        it(desc, () => {
+            const r = deTextoLibre(desc, 2026);
+            expect(r.lote).toBe(lote);
+            expect(r.vence?.slice(0, 7)).toBe(mes);
+        });
+    }
+    it('el flete «L-S/L» no tiene lote', () => expect(deTextoLibre('FLETE L-S/L V. 01-12-2033', 2026).lote).toBeNull());
+    it('una cantidad corta antes de V. no es lote', () => expect(deTextoLibre('GASA X 30 V. 01-12-2028', 2026).lote).toBeNull());
+});

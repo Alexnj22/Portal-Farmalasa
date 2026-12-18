@@ -165,7 +165,11 @@ export function loteCompuesto(campo: string | null): string | null {
  * traerse una cantidad («X 30») ni una palabra.
  */
 function tokenAntesDeLaFecha(antes: string): string | null {
-  const ult = antes.trim().split(/\s+/).pop() ?? "";
+  // MONTREAL (2026-12-18) escribe `<lote> V. dd-mm-aaaa` y el lote a veces es
+  // sólo número (`BEBELAC #2 900 G 101558005 V. 01-08-2028`): sin letra no
+  // pasaba por `loteSinRotulo`, y acá el último token era el rótulo «V.». Se
+  // salta el rótulo y se toma el token de antes, con su «L» si la trae.
+  const ult = antes.trim().replace(/\s+V\.$/i, "").split(/\s+/).pop() ?? "";
   const tok = ult.replace(/^\d+\.\d{2}(?=[A-Za-z])/, "");
   if (!/^[A-Za-z0-9][A-Za-z0-9\-\/]{3,}$/.test(tok) || !/\d/.test(tok)) return null;
   return loteValido(tok);

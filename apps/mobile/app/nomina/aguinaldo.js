@@ -4,8 +4,10 @@
 // (`claro`: por DUI, o un nombre que gana sin duda); si no está segura, se
 // elige a la persona. Todo lo leído se puede corregir antes de guardar. Si la
 // persona ya tenía su boleta del año, se pregunta antes de reemplazarla.
-// La lista dice «N de M empleados activos con boleta», quién falta, y se
-// imprime o comparte con la MISMA hoja del portal (`documentoDeAguinaldo`).
+// Lo que le toca a cada quien lo calcula la base (`aguinaldo_esperado`): la
+// lista lo muestra por persona —ingreso, antigüedad, rango, salario y monto—
+// junto a lo que dice su boleta, y avisa si no coincide (`filaDeInspeccion`,
+// la misma pieza del portal). Se comparte con la MISMA hoja del portal.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
@@ -13,7 +15,8 @@ import Refrescar from '../../componentes/Refrescar';
 import { Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo } from '@nucleo/data/aguinaldo';
+import { leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado } from '@nucleo/data/aguinaldo';
+import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
@@ -38,7 +41,8 @@ import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
 const ANIO = 2026;
 const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta: '' };
-const SEGMENTOS = [{ id: 'con', label: 'Con boleta' }, { id: 'faltan', label: 'Faltan' }];
+const SEGMENTOS = [{ id: 'todos', label: 'Todos' }, { id: 'faltan', label: 'Faltan' }, { id: 'difieren', label: 'No coinciden' }];
+const dinero = (v) => (v == null ? '—' : formatMoney(Number(v)));
 const activo = (e) => e.status === 'ACTIVO' || e.status === 'ACTIVE';
 const fecha = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short' }) : '—');
 
@@ -81,7 +85,7 @@ function ElegirPersona({ elegida, onElegir, candidatos, empleados }) {
   );
 }
 
-function SubirBoleta({ empleados, boletas, onGuardada }) {
+function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
   const [fotos, setFotos] = useState([]);
   const [leyendo, setLeyendo] = useState(false);
   const [leido, setLeido] = useState(null);
@@ -110,6 +114,18 @@ function SubirBoleta({ empleados, boletas, onGuardada }) {
   };
 
   const montoValido = Number(form.monto) > 0;
+  // Lo leído contra lo calculado, antes de guardar. No frena: avisa en qué difiere.
+  const choque = useMemo(() => {
+    const e = form.employeeId ? esperadoPorId?.get(String(form.employeeId)) : null;
+    if (!e || !montoValido) return null;
+    const l = leido?.leido ?? {};
+    const conPromedio = l.promedio_extras != null && l.total != null && e.calculo?.monto_con_extras != null;
+    return compararConBoleta(
+      { monto: conPromedio ? e.calculo.monto_con_extras : e.calculo?.monto, dias: e.calculo?.dias,
+        salario_mensual: e.calculo?.salario_mensual, salario_diario: e.calculo?.salario_diario },
+      { monto: conPromedio ? l.total : Number(form.monto), dias: l.dias, salario_mensual: l.salario_mensual, salario_diario: l.salario_diario },
+    );
+  }, [form.employeeId, form.monto, montoValido, leido, esperadoPorId]);
   // Se avisa ANTES de guardar; la confirmación al guardar sigue siendo la que decide.
   const yaTiene = form.employeeId ? (boletas ?? []).find((b) => String(b.employee_id) === form.employeeId) : null;
   const listoParaGuardar = fotos.length > 0 && form.employeeId && montoValido && form.fechaPago && !leyendo && !guardando;
@@ -182,6 +198,9 @@ function SubirBoleta({ empleados, boletas, onGuardada }) {
               <Fecha valor={form.hasta} onCambiar={cambiar('hasta')} />
             </View>
           </View>
+          {choque && !choque.coincide ? (
+            <Aviso tono="cuidado" texto={`No coincide con lo calculado: ${choque.diferencias.map((d) => `${d.texto.toLowerCase()} ${d.dinero ? formatMoney(d.boleta) : d.boleta} (calculado ${d.dinero ? formatMoney(d.esperado) : d.esperado})`).join('; ')}. Revisa la boleta antes de guardar.`} />
+          ) : choque?.coincide ? <Aviso texto="Coincide con lo calculado." /> : null}
           <BotonGrande texto="Guardar" deshabilitado={!listoParaGuardar} onPress={() => guardar(false)} />
         </View>
       ) : null}
@@ -192,36 +211,44 @@ function SubirBoleta({ empleados, boletas, onGuardada }) {
 export default function Aguinaldo() {
   const employees = useStaffStore((s) => s.employees);
   const branches = useStaffStore((s) => s.branches);
-  const [vista, setVista] = useState('con');
+  const [vista, setVista] = useState('todos');
   const [lista, setLista] = useState(null);
+  const [esperado, setEsperado] = useState(null);
+  const [errorEsperado, setErrorEsperado] = useState(null);
   const [error, setError] = useState(null);
   const [sinAcceso, setSinAcceso] = useState(false);
   const [recargando, setRecargando] = useState(false);
 
   const cargar = useCallback(async () => {
-    const { data, error: e, sinAcceso: sin } = await leerBoletasAguinaldo(ANIO);
-    setSinAcceso(Boolean(sin)); setError(sin ? null : e); setLista(data);
+    const [b, c] = await Promise.all([leerBoletasAguinaldo(ANIO), leerAguinaldoEsperado(ANIO)]);
+    setSinAcceso(Boolean(b.sinAcceso)); setError(b.sinAcceso ? null : b.error); setLista(b.data);
+    setErrorEsperado(c.sinAcceso ? null : c.error); setEsperado(c.data ?? { filas: [], salieron: [] });
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
   const empleados = useMemo(() => soloPersonalEnPlanilla(employees || []).filter(activo), [employees]);
   const porId = useMemo(() => new Map((employees || []).map((e) => [String(e.id), e])), [employees]);
   const sucursal = useCallback((id) => branches?.find((b) => String(b.id) === String(id))?.name ?? '', [branches]);
+  const esperadoPorId = useMemo(() => new Map((esperado?.filas ?? []).map((f) => [String(f.employee_id), f])), [esperado]);
+  const boletaPorId = useMemo(() => new Map((lista?.boletas ?? []).map((b) => [String(b.employee_id), b])), [lista]);
 
-  const filas = useMemo(() => (lista?.boletas ?? []).map((b) => {
-    const e = porId.get(String(b.employee_id));
-    return { ...b, emp: e, nombre: b.nombre_corto || (e ? shortEmployeeName(e) : '—'), sucursalNombre: b.sucursal || sucursal(b.branch_id) };
-  }).sort((a, b) => a.sucursalNombre.localeCompare(b.sucursalNombre) || a.nombre.localeCompare(b.nombre)), [lista, porId, sucursal]);
-
-  const faltan = useMemo(() => {
-    const con = new Set(filas.map((f) => String(f.employee_id)));
-    return (lista?.activos ?? []).filter((id) => !con.has(id)).map((id) => {
+  // Una fila por empleado activo, como en el portal. Sin lo calculado, salen
+  // de las boletas y los activos con lo calculado vacío.
+  const filas = useMemo(() => {
+    if (!lista) return [];
+    const ids = esperado?.filas?.length ? esperado.filas.map((f) => String(f.employee_id)) : lista.activos;
+    return ids.map((id) => {
       const e = porId.get(id);
-      return { id, emp: e, nombre: e ? shortEmployeeName(e) : '—', sucursalNombre: sucursal(e?.branch_id ?? e?.branchId) };
-    }).sort((a, b) => a.sucursalNombre.localeCompare(b.sucursalNombre) || a.nombre.localeCompare(b.nombre));
-  }, [lista, filas, porId, sucursal]);
+      const base = esperadoPorId.get(id) ?? { employee_id: id, nombre_corto: e ? shortEmployeeName(e) : '—',
+        nombre: e?.name, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
+      return { ...filaDeInspeccion({ ...base, nombre: base.nombre ?? e?.name }, boletaPorId.get(id) ?? null), emp: e };
+    }).sort((x, y) => String(x.sucursal).localeCompare(String(y.sucursal)) || String(x.nombre).localeCompare(String(y.nombre)));
+  }, [lista, esperado, esperadoPorId, boletaPorId, porId, sucursal]);
 
-  const total = lista?.activos?.length ?? 0;
+  const faltan = filas.filter((f) => f.estado === 'falta');
+  const difieren = filas.filter((f) => f.estado === 'difiere');
+  const visibles = vista === 'faltan' ? faltan : vista === 'difieren' ? difieren : filas;
+  const total = filas.length;
   const conBoleta = total - faltan.length;
   const avance = total ? conBoleta / total : 0;
   // Quién sube lo decide la base; un jefe ve sólo su sucursal (la lista ya viene recortada).
@@ -229,8 +256,7 @@ export default function Aguinaldo() {
   const deSucursal = lista?.alcance === 'sucursal';
 
   const compartir = async () => {
-    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total,
-      filas: filas.map((f) => ({ nombre: f.emp?.name ?? f.nombre, sucursal: f.sucursalNombre, monto: f.monto, fecha_pago: f.fecha_pago })) });
+    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas });
     try {
       await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
       registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
@@ -244,7 +270,7 @@ export default function Aguinaldo() {
       <Stack.Screen options={{ ...BARRA_FIJA, title: 'Aguinaldo' }} />
       <FijoArriba>
         <Segmentos activa={vista} onCambiar={setVista}
-          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${s.id === 'con' ? filas.length : faltan.length}` }))} />
+          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: total, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
       </FijoArriba>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
@@ -260,29 +286,42 @@ export default function Aguinaldo() {
             </View>
           </View>
 
-          {puedeEditar ? <SubirBoleta empleados={empleados} boletas={lista?.boletas} onGuardada={cargar} /> : null}
+          {puedeEditar ? <SubirBoleta empleados={empleados} boletas={lista?.boletas} esperadoPorId={esperadoPorId} onGuardada={cargar} /> : null}
 
           {sinAcceso ? <Vacio titulo="Sin acceso a las boletas de aguinaldo" /> : error ? (
             <Vacio titulo="No se pudieron leer las boletas" detalle={mensajeAmigable(error)}
               accion={<BotonGrande texto="Reintentar" onPress={cargar} />} />
-          ) : lista === null ? <Cargando /> : vista === 'con' ? (
-            filas.length ? (
-              <Seccion titulo={`Con boleta · ${filas.length}`}>
-                {filas.map((f) => (
-                  <Persona key={f.employee_id} emp={f.emp} nombre={f.nombre}
-                    detalle={[f.sucursalNombre, fecha(f.fecha_pago)].filter(Boolean).join(' · ')}
-                    onPress={() => abrir(f.archivo_url)}
-                    derecha={<Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(Number(f.monto))}</Text>} />
-                ))}
-                <BotonGrande borde texto="Compartir la lista" onPress={compartir} />
-              </Seccion>
-            ) : <Vacio titulo="Sin boletas guardadas todavía" />
+          ) : lista === null ? <Cargando /> : visibles.length ? (
+            <Seccion titulo={`${SEGMENTOS.find((x) => x.id === vista)?.label} · ${visibles.length}`}>
+              {errorEsperado ? <Aviso tono="cuidado" texto="No se pudo calcular lo que le toca a cada quien. La lista de boletas sigue al día." /> : null}
+              {visibles.map((f) => (
+                <View key={f.employee_id} style={{ gap: 2 }}>
+                  <Persona emp={f.emp} nombre={f.nombre}
+                    detalle={[f.sucursal, f.fecha_ingreso ? `desde ${fecha(f.fecha_ingreso)}` : null, f.antiguedad].filter(Boolean).join(' · ')}
+                    onPress={f.boleta?.url ? () => abrir(f.boleta.url) : undefined}
+                    derecha={(
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{dinero(f.calculado)}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: f.estado === 'difiere' ? MARCA.rojo : f.estado === 'falta' ? MARCA.ambar : colorSistema.texto2 }}>
+                          {f.estado === 'falta' ? 'Falta' : f.estado === 'difiere' ? `Boleta ${dinero(f.boleta?.monto)}` : 'Coincide'}
+                        </Text>
+                      </View>
+                    )} />
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13, marginLeft: 48 }}>
+                    {[f.rango, f.salario_mensual != null ? `${formatMoney(Number(f.salario_mensual))} al mes` : null,
+                      f.salario_diario != null ? `${formatMoney(Number(f.salario_diario))} al día` : null].filter(Boolean).join(' · ')}
+                  </Text>
+                  {f.estado === 'difiere' ? (
+                    <Text style={{ color: MARCA.rojo, fontSize: 13, marginLeft: 48 }}>{`No coincide: ${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')}`}</Text>
+                  ) : null}
+                  {f.motivo ? <Text style={{ color: MARCA.ambar, fontSize: 13, marginLeft: 48 }}>{f.motivo}</Text> : null}
+                </View>
+              ))}
+              <BotonGrande borde texto="Compartir la lista" onPress={compartir} />
+            </Seccion>
           ) : (
-            faltan.length ? (
-              <Seccion titulo={`Faltan · ${faltan.length}`}>
-                {faltan.map((f) => <Persona key={f.id} emp={f.emp} nombre={f.nombre} detalle={f.sucursalNombre} />)}
-              </Seccion>
-            ) : <Vacio titulo="Todos los empleados activos tienen su boleta" />
+            <Vacio titulo={vista === 'faltan' ? 'Todos los empleados activos tienen su boleta'
+              : vista === 'difieren' ? 'Todas las boletas coinciden con lo calculado' : 'Sin empleados activos'} />
           )}
         </ScrollView>
       </KeyboardAvoidingView>

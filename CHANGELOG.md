@@ -21,6 +21,32 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.0 — Aguinaldo: lo que le toca a cada quien, al lado de su boleta
+
+Pedido del usuario (2026-12-18): «quiero poder ver antes de abrir, el salario
+mensual, a qué rango pertenece de antigüedad, la fecha de inicio… para cumplir
+con todo lo legal. Como tienes toda la info, ya la debes de mostrar, y yo solo
+subir la foto.»
+
+- **Una fila por empleado activo**, antes de abrir nada: ingreso, antigüedad,
+  rango con sus días y su artículo, salario mensual y diario, y el aguinaldo
+  calculado. Lo calcula la base (`aguinaldo_esperado`); la pantalla no
+  recalcula.
+- **Con boleta**, al lado lo que dice y «Coincide» o «No coincide: monto, días…».
+  **Sin boleta**, «Falta» con lo calculado. Pestañas Todos, Faltan,
+  No coinciden y Ya cobraron (quien salió y cobró en su liquidación).
+- **Al subir**, lo leído se compara con lo calculado para esa persona y se dice
+  en qué difiere antes de guardar. No frena: la boleta firmada es la que vale.
+- **Imprimir y Exportar** llevan las mismas columnas (hoja apaisada).
+- La comparación (`utils/aguinaldoComparar.js`) es una sola pieza para el
+  portal, la app y el papel, con sus pruebas.
+- Si el cálculo no se puede leer, la lista de boletas sigue funcionando y se
+  avisa.
+
+Mismo alcance que antes: un jefe ve sólo su sucursal (lo recorta la base).
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1658.3 — Aguinaldo en producción
 
 Une la pantalla del aguinaldo (v2.1658.0–2.1658.2, rama de Diseño, revisada APTA) con la ficha de producto de main (v2.1657.9). Sin choques de código.

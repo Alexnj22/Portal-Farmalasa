@@ -363,7 +363,8 @@ export default function RenglonDeCarga(props) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, paddingTop: 6, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
             {!aj.servicio && r.producto_id && !elegido && (r.match_origen === 'parecido' || r.numeros_distintos?.length > 0)
               ? <Accion texto="Es correcto" color={MARCA.verde} ocupado={guardando} onPress={props.onEsCorrecto} /> : null}
-            {!aj.servicio && !conProducto && !aj.erroneo ? <Accion texto="Es nuevo" onPress={props.onEsNuevo} /> : null}
+            {/* También confirmado: uno confirmado mal no tenía cómo decir «es nuevo» (2026-12-18). */}
+            {!aj.servicio && !aj.erroneo ? <Accion texto="Es nuevo" onPress={props.onEsNuevo} /> : null}
             {!aj.servicio && !r.parte ? <Accion texto={conProducto || r.producto_id ? 'Es otro producto' : 'Elegir producto'} ocupado={guardando} onPress={props.onBuscar} /> : null}
             {conProducto && !aj.erroneo && !aj.servicio && !aj.reparto && salas.length > 0
               ? <Accion texto="Enviar a sucursales" onPress={() => props.onAjustar('reparto', { por: pres.some((x) => x.factor === (Number(aj.factor) || 1)) ? (Number(aj.factor) || 1) : 1 })} /> : null}

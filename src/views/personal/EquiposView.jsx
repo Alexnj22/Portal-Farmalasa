@@ -38,6 +38,7 @@ import { TIPO_FICHA_PRACTICANTE, PASANTIA_VACIA, pasantiaDe, fichaConPasantia, f
 import { fetchHorasDePracticantes } from '@nucleo/data/practicantes';
 import { fetchCredenciales, fetchUltimasBajas } from '@nucleo/data/employees';
 import { ultimaBajaPorPersona } from '@nucleo/utils/bajaLegal';
+import { MOTIVO_CORTO } from '@nucleo/utils/motivoCorto';
 import { contratosVencidos } from '@nucleo/utils/reingresoYRecontratacion';
 import { TERMINATION_REASONS } from '@nucleo/data/constants';
 import { formatDate } from '@nucleo/utils/helpers';
@@ -117,15 +118,6 @@ const cargosDe = (emp) => [emp.role, emp.secondary_role || emp.secondaryRole].fi
 // Quien ya no trabaja acá. Estaba escrita tres veces con la misma lista.
 const BAJAS = ['INACTIVO', 'Inactivo', 'LIQUIDADO', 'Liquidado'];
 const esDeBaja = (emp) => BAJAS.includes(emp?.status);
-// El motivo en la tarjeta, corto: el rótulo legal completo («Despido SIN
-// responsabilidad») no cabe en una píldora y se salía de la tarjeta.
-const MOTIVO_CORTO = {
-  RENUNCIA: 'Renuncia',
-  DESPIDO_SIN_RESPONSABILIDAD: 'Despido justificado',
-  DESPIDO_CON_RESPONSABILIDAD: 'Despido con indemnización',
-  ABANDONO: 'Abandono',
-  VENCIMIENTO_PLAZO: 'Fin de contrato',
-};
 
 // ── ¿Trabaja en esta sala? ────────────────────────────────────────────────
 // La principal o cualquiera de las que cubre (`employee_branches`, que el

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Gift, Printer, Download, FileText, Save, Users, Lock, AlertTriangle } from 'lucide-react';
+import { Gift, Printer, Download, FileText, Save, Users, Lock, AlertTriangle, ScanText } from 'lucide-react';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import ViewTabBar from '../../components/common/ViewTabBar';
 import Button from '../../components/common/Button';
@@ -13,10 +13,12 @@ import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { EmptyState } from '../../components/common/StateViews';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import PersonaConFoto from '../../components/caja/PersonaConFoto';
+const LectorDeFiniquito = React.lazy(() => import('../../components/personal/LectorDeFiniquito'));
 import usePestanaEnUrl from '../../plataforma/usePestanaEnUrl';
 import { abrirVentanaDeImpresion, escribirEImprimir, VENTANA_BLOQUEADA } from '../../plataforma/ventanaDeImpresion';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -29,6 +31,7 @@ import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
+import { motivoCorto } from '@nucleo/utils/motivoCorto';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado,
 } from '@nucleo/data/aguinaldo';
@@ -51,6 +54,13 @@ const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
 
 export default function AguinaldoView() {
     const showToast = useToastStore((s) => s.showToast);
+    // El finiquito es un documento del expediente: sólo lo abre quien ve los
+    // datos del personal. Sin ese permiso la firma falla, así que no se ofrece.
+    const { hasPermission } = useAuth();
+    const veExpediente = hasPermission('staff_detail', 'can_view');
+    // Leer y confirmar un finiquito es escribir en el expediente.
+    const editaExpediente = hasPermission('staff_detail', 'can_edit');
+    const [finiquitoALeer, setFiniquitoALeer] = useState(null); // { nombre, documento } del finiquito que se está leyendo
     const employees = useStaffStore((s) => s.employees);
     const branches = useStaffStore((s) => s.branches);
     const [pestana, setPestana] = usePestanaEnUrl(PESTANAS.map((p) => p.key), 'todos');
@@ -395,18 +405,35 @@ export default function AguinaldoView() {
                                             )}
                                         </DataCell>
                                         <DataCell>{fecha(f.fecha_baja)}</DataCell>
-                                        <DataCell>{f.motivo_baja ?? '—'}</DataCell>
+                                        <DataCell>{motivoCorto(f.motivo_baja)}</DataCell>
                                         <DataCell align="right">
-                                            {f.aguinaldo_monto != null
-                                                ? <span className="tabular-nums">{dinero(f.aguinaldo_monto)}</span>
-                                                : (f.finiquito ?? []).length
-                                                    ? (f.finiquito ?? []).map((d) => (
-                                                        <Button key={d.id} variant="ghost" size="sm" icon={FileText}
-                                                            onClick={() => openStoredFile(d.url).catch((err) => showToast('No se pudo abrir el finiquito', mensajeAmigable(err), 'error'))}>
-                                                            Ver finiquito
-                                                        </Button>
-                                                    ))
-                                                    : <span className="text-content-3">—</span>}
+                                            {/* El monto es el del finiquito CONFIRMADO; si falta, no se inventa. */}
+                                            <div className="flex flex-col items-end gap-1">
+                                                {f.aguinaldo_estado === 'confirmado' ? (
+                                                    <>
+                                                        <span className="tabular-nums">{dinero(f.aguinaldo_monto)}</span>
+                                                        {f.cuadra_con_acordado === false && <Badge variant="warning" size="sm">No cuadra con el monto acordado</Badge>}
+                                                    </>
+                                                ) : f.aguinaldo_estado === 'sin_documento' ? (
+                                                    <span className="text-content-3">Sin finiquito</span>
+                                                ) : (
+                                                    <>
+                                                        <Badge variant="warning" size="sm">Finiquito sin leer</Badge>
+                                                        {editaExpediente && (f.finiquito ?? [])[0] && (
+                                                            <Button variant="secondary" size="sm" icon={ScanText}
+                                                                onClick={() => setFiniquitoALeer({ nombre: f.nombre_corto ?? f.nombre, documento: f.finiquito[0] })}>
+                                                                Leer finiquito
+                                                            </Button>
+                                                        )}
+                                                    </>
+                                                )}
+                                                {veExpediente && (f.finiquito ?? []).map((d) => (
+                                                    <Button key={d.id} variant="ghost" size="sm" icon={FileText}
+                                                        onClick={() => openStoredFile(d.url).catch((err) => showToast('No se pudo abrir el finiquito', mensajeAmigable(err), 'error'))}>
+                                                        Ver finiquito
+                                                    </Button>
+                                                ))}
+                                            </div>
                                         </DataCell>
                                     </DataRow>
                                 ))}
@@ -426,7 +453,7 @@ export default function AguinaldoView() {
                                             )}
                                         </DataCell>
                                         <DataCell>{fecha(f.fecha_baja)}</DataCell>
-                                        <DataCell>{f.motivo_baja ?? '—'}</DataCell>
+                                        <DataCell>{motivoCorto(f.motivo_baja)}</DataCell>
                                         <DataCell><span className="text-content-2">{f.nota ?? '—'}</span></DataCell>
                                     </DataRow>
                                 ))}
@@ -489,6 +516,12 @@ export default function AguinaldoView() {
                     </section>
                 </div>
             </GlassViewLayout>
+            {finiquitoALeer && (
+                <React.Suspense fallback={null}>
+                    <LectorDeFiniquito open nombre={finiquitoALeer.nombre} documento={finiquitoALeer.documento}
+                        onClose={() => setFiniquitoALeer(null)} onConfirmado={() => setVuelta((n) => n + 1)} />
+                </React.Suspense>
+            )}
         </>
     );
 }

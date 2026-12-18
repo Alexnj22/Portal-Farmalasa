@@ -508,4 +508,3 @@ export function cierrePendienteDeBaja(baja = {}) {
     }
     return faltan;
 }
-

@@ -216,7 +216,7 @@ export const AREAS = [
             // de personal, el historial con su id real, la sanción y su constancia
             // en HTML, el reingreso y la recontratación, el pin del carné y el
             // carné de papel.
-            'src/utils/novedadDePersonal.js', 'src/utils/lactancia.js', 'tests/unit/lactancia.test.js', 'src/utils/bajaLegal.js', 'tests/unit/bajaLegal.test.js', 'src/utils/historialDeFicha.js', 'src/utils/sancion.js',
+            'src/utils/novedadDePersonal.js', 'src/utils/lactancia.js', 'tests/unit/lactancia.test.js', 'src/utils/bajaLegal.js', 'src/utils/motivoCorto.js', 'tests/unit/bajaLegal.test.js', 'src/utils/historialDeFicha.js', 'src/utils/sancion.js',
             'src/utils/reingresoYRecontratacion.js', 'src/utils/pinDeKiosco.js', 'src/utils/carneDePapel.js',
             'src/utils/pdfmakeAHtml.js', 'src/utils/marcaDelPapel.js', 'tests/unit/novedadDePersonal.test.js',
             'src/data/nationalities.js',
@@ -356,7 +356,7 @@ export const AREAS = [
         rutas: ['/nomina', '/nomina/aguinaldo'],
         archivos: [
             'src/utils/planillaDePapel.js',
-            'src/views/nomina/AguinaldoView.jsx', 'src/data/aguinaldo.js',
+            'src/views/nomina/AguinaldoView.jsx', 'src/data/aguinaldo.js', 'src/data/finiquitos.js',
             'src/views/PayrollView.jsx', 'src/utils/boletaDePapel.js',
             'src/data/payroll.js',
             'src/store/slices/payrollSlice.js',

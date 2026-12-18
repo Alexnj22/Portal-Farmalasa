@@ -5,6 +5,7 @@ import { assertHeadcountAvailable, conservarMarcas } from './employeeSlice';
 import { signStorageUrls } from '../../utils/storageFiles';
 import { fetchAllRows } from '../../utils/supabaseUtils';
 import { announcementAppliesToUser } from '../../utils/announcementAudience';
+import { avisoDeLaBase } from '../../utils/avisoDeLaBase';
 import { fireBrowserNotif } from '@plataforma/browserNotif';
 import { buscarCargo } from '../../utils/roles';
 import { SIN_ASIGNAR } from '../../data/constants';
@@ -197,23 +198,7 @@ export const createSystemSlice = (set, get) => ({
 
                         // Announcements
                         if (annData) {
-                            const mappedAnns = annData.map((a) => ({
-                                id: a.id,
-                                title: a.title,
-                                message: a.message,
-                                targetType: a.target_type,
-                                targetValue: a.target_value,
-                                priority: a.priority || 'NORMAL',
-                                date: a.created_at,
-                                readBy: a.read_by || [],
-                                prevReadBy: a.prev_read_by || [],
-                        // null = lo generó el sistema (una notificación con forma de aviso); undefined = la consulta no lo trajo.
-                        createdBy: a.created_by,
-                                isArchived: a.is_archived,
-                                editedAt: a.edited_at,
-                                scheduledFor: a.scheduled_for,
-                                metadata: a.metadata || null,
-                            }));
+                            const mappedAnns = annData.map(avisoDeLaBase);
                             set({ announcements: mappedAnns });
                             almacen.guardar(CACHE_KEYS.ANNOUNCEMENTS, JSON.stringify(mappedAnns));
                         }
@@ -540,23 +525,7 @@ export const createSystemSlice = (set, get) => ({
                 // ── Real-time: escuchar inserts/updates en announcements ──────────
                 // Solo suscribir una vez — si ya hay canal activo, no crear otro
                 if (!get()._announcementsChannel) {
-                    const mapAnn = (a) => ({
-                        id: a.id,
-                        title: a.title,
-                        message: a.message,
-                        targetType: a.target_type,
-                        targetValue: a.target_value,
-                        priority: a.priority || 'NORMAL',
-                        date: a.created_at,
-                        readBy: a.read_by || [],
-                        prevReadBy: a.prev_read_by || [],
-                        // null = lo generó el sistema (una notificación con forma de aviso); undefined = la consulta no lo trajo.
-                        createdBy: a.created_by,
-                        isArchived: a.is_archived,
-                        editedAt: a.edited_at,
-                        scheduledFor: a.scheduled_for,
-                        metadata: a.metadata || null,
-                    });
+                    const mapAnn = avisoDeLaBase;
 
                     /* Nombre ÚNICO por arranque. `supabase.channel(nombre)` devuelve el
                      * canal que ya exista con ese nombre, y `removeChannel` (en
@@ -1324,7 +1293,11 @@ export const createSystemSlice = (set, get) => ({
                 is_archived: false,
                 read_by: [],
                 created_by: storedUser?.id || null,
-                scheduled_for: announcementData.scheduledFor || null
+                scheduled_for: announcementData.scheduledFor || null,
+                // Formato y fijo: con `contenido` la base reescribe `message`
+                // con el texto plano. Urgente obliga fijo (lo fuerza la base).
+                fijo: announcementData.fijo !== false,
+                contenido: announcementData.contenido ?? null,
             };
             const { data, error } = await insertAnnouncement(payload);
             if (error) throw error;
@@ -1347,7 +1320,7 @@ export const createSystemSlice = (set, get) => ({
     },
 
     updateAnnouncement: async (id, updateData, auditDetails) => {
-        const { title, message, targetType, targetValue, priority, scheduledFor } = updateData;
+        const { title, message, targetType, targetValue, priority, scheduledFor, fijo, contenido } = updateData;
 
         try {
             // Capture current readers before resetting — stored in prev_read_by for transparency
@@ -1361,6 +1334,8 @@ export const createSystemSlice = (set, get) => ({
                 target_value: targetValue,
                 priority,
                 scheduled_for: scheduledFor || null,
+                fijo: fijo !== false,
+                contenido: contenido ?? null,
                 edited_at: new Date().toISOString(),
                 prev_read_by: previousReaders,
                 read_by: [],
@@ -1387,6 +1362,9 @@ export const createSystemSlice = (set, get) => ({
                             targetValue: data.target_value,
                             priority: data.priority,
                             scheduledFor: data.scheduled_for,
+                            fijo: data.fijo !== false,
+                            contenido: Array.isArray(data.contenido) ? data.contenido : null,
+                            imagenes: Array.isArray(data.imagenes) ? data.imagenes : [],
                             readBy: [],
                             prevReadBy: previousReaders,
                             editedAt: data.edited_at
@@ -1792,21 +1770,7 @@ export const createSystemSlice = (set, get) => ({
 
                 const mappedAnnouncements = (data.announcements || [])
                     .filter(a => !a.is_archived && (!a.scheduled_for || a.scheduled_for <= nowISO))
-                    .map(a => ({
-                        id: a.id,
-                        title: a.title,
-                        message: a.message,
-                        targetType: a.target_type,
-                        targetValue: a.target_value,
-                        priority: a.priority || 'NORMAL',
-                        readBy: a.read_by || [],
-                        prevReadBy: a.prev_read_by || [],
-                        // null = lo generó el sistema (una notificación con forma de aviso); undefined = la consulta no lo trajo.
-                        createdBy: a.created_by,
-                        editedAt: a.edited_at,
-                        scheduledFor: a.scheduled_for,
-                        metadata: a.metadata || null,
-                    }));
+                    .map(avisoDeLaBase);
 
                 let mappedEmployees = (data.employees || []).map(e => ({
                     ...e,

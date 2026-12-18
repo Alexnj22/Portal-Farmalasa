@@ -79,7 +79,8 @@
   "modulos": {
     "announcements": {
       "web": [
-        "src/views/AnnouncementsView.jsx"
+        "src/views/AnnouncementsView.jsx",
+        "src/components/avisos/**"
       ],
       "app": [
         "apps/mobile/app/gestionar-avisos.js"

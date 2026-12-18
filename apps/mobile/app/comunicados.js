@@ -37,6 +37,7 @@ import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import Vidrio from '../componentes/Vidrio';
+import ContenidoDeAviso from '../componentes/avisos/ContenidoDeAviso';
 import { MARCA } from '../componentes/inicio/marca';
 
 const PESTANAS = [{ id: 'UNREAD', label: 'Sin leer' }, { id: 'READ', label: 'Leídos' }];
@@ -88,7 +89,7 @@ function Tarjeta({ a, userId, onLeer }) {
           </View>
           <View style={{ gap: 4 }}>
             <Text style={{ color: leido ? colorSistema.texto2 : colorSistema.texto, fontSize: 18, fontWeight: '700' }}>{a.title}</Text>
-            <Text style={{ color: colorSistema.texto2, fontSize: 15, lineHeight: 21 }}>{a.message}</Text>
+            <ContenidoDeAviso aviso={a} tamano={15} color={colorSistema.texto2} />
           </View>
           {imagenDelComunicado(a) ? (
             <Image source={{ uri: imagenDelComunicado(a) }} resizeMode="contain" accessibilityIgnoresInvertColors

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import ContenidoDeAviso from '../common/ContenidoDeAviso';
 import Button from '../common/Button';
 import { Baby, CheckSquare, Clock, Megaphone, AlertTriangle, CheckCircle2, TimerReset } from 'lucide-react';
 import { shortEmployeeName, employeeInitials } from '@nucleo/utils/nameUtils';
@@ -185,7 +186,7 @@ export default function FeedbackOverlay({
 
                 <div className="relative p-8 [@media(min-height:801px)_and_(max-height:900px)]:p-6 [@media(max-height:800px)]:p-4 flex flex-col justify-between h-full min-h-[300px] [@media(max-height:800px)]:min-h-[200px] bg-transparent">
                   <div className="flex-1 overflow-y-auto max-h-[200px] [@media(max-height:800px)]:max-h-[140px] scrollbar-hide">
-                    <p className={`text-subtitle md:text-body-xl font-medium leading-relaxed whitespace-pre-wrap px-1 ${isBirthday ? 'text-white/80' : 'text-white/60'}`}>{announcement.message}</p>
+                    <ContenidoDeAviso aviso={announcement} tamano="kiosco" sobreOscuro className={`font-medium px-1 ${isBirthday ? 'text-white/80' : 'text-white/60'}`} />
                   </div>
 
                   <button onClick={handleAnnouncementClose} disabled={isSuccess} className={`mt-8 [@media(min-height:801px)_and_(max-height:900px)]:mt-5 [@media(max-height:800px)]:mt-3 w-full py-4 [@media(max-height:800px)]:py-2.5 rounded-btn font-black uppercase tracking-widest text-label sm:text-body-sm flex items-center justify-center gap-2 transition-all duration-[var(--dur-slow)] active:scale-[0.97] ${isSuccess ? 'bg-success/20 text-success border border-success/50 shadow-[var(--shadow-glow-success-lg)]' : isBirthday ? 'bg-chart-6/20 text-chart-6 border border-chart-6/40 hover:bg-chart-6/30 hover:border-chart-6/60 hover:shadow-[var(--shadow-glow-danger-lg)]' : isUrgent ? 'bg-danger/10 text-danger border border-danger/30 hover:bg-danger/20 hover:border-danger/50 hover:shadow-[var(--shadow-glow-danger-md)]' : 'bg-white/5 text-white/70 border border-white/10 hover:bg-white/10 hover:text-white hover:border-white/20'}`}>

@@ -42,6 +42,10 @@ import EncabezadoDeHoja from '../componentes/EncabezadoDeHoja';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import MarcaDeEleccion from '../componentes/MarcaDeEleccion';
+import EditorDeAviso from '../componentes/avisos/EditorDeAviso';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import ContenidoDeAviso from '../componentes/avisos/ContenidoDeAviso';
+import { bloquesDe, textoDe, textoPlanoDe, problemaDe } from '@nucleo/utils/contenidoDeAviso';
 
 const manana = () => {
   const d = new Date(`${hoySV()}T12:00:00`);
@@ -58,7 +62,13 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
   const e0 = editando;
   const programadoAntes = e0?.scheduledFor && new Date(e0.scheduledFor) > new Date();
   const [titulo, setTitulo] = useState(e0?.title ?? '');
-  const [mensaje, setMensaje] = useState(e0?.message ?? '');
+  // Con formato se edita con sus marcas, no con el texto plano (guardar lo borraría).
+  const [inicio] = useState(() => (e0?.contenido?.length ? textoDe(e0.contenido) : { texto: e0?.message ?? '', fotos: [] }));
+  const [mensaje, setMensaje] = useState(inicio.texto);
+  const [fotos, setFotos] = useState(inicio.fotos);
+  // Fijo en pantalla (2026-12-18): marcado al crear; urgente obliga fijo.
+  const [fijo, setFijo] = useState(e0 ? e0.fijo !== false : true);
+  const { user } = useAuth();
   const [tipo, setTipo] = useState(e0?.targetType ?? (salaFija ? 'BRANCH' : 'GLOBAL'));
   const [sala, setSala] = useState(e0?.targetType === 'BRANCH' ? String(e0.targetValue) : salaFija ? String(salaFija) : '');
   const [cargo, setCargo] = useState(e0?.targetType === 'ROLE' ? String(e0.targetValue) : '');
@@ -70,7 +80,10 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
   const [enviando, setEnviando] = useState(false);
 
   const destinoListo = tipo === 'GLOBAL' || (tipo === 'BRANCH' && sala) || (tipo === 'ROLE' && cargo) || (tipo === 'EMPLOYEE' && personas.size);
-  const valido = titulo.trim() && mensaje.trim() && destinoListo && (!programar || dia > hoySV());
+  const contenido = useMemo(() => bloquesDe(mensaje, fotos), [mensaje, fotos]);
+  const problema = problemaDe(contenido);
+  const fijoEfectivo = urgente || fijo;
+  const valido = titulo.trim() && mensaje.trim() && destinoListo && (!programar || dia > hoySV()) && !problema;
   const audiencia = audienciaDeAviso(empleados, tipo, tipo === 'BRANCH' ? sala : tipo === 'ROLE' ? cargo : [...personas]);
   const candidatos = (empleados || []).filter((e) => !buscaPersona.trim() || tokenMatch(buscaPersona.trim(), e.name, e.role)).slice(0, 40);
 
@@ -79,7 +92,8 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
     try {
       const [y, m, d] = dia.split('-');
       const datos = {
-        title: titulo.trim(), message: mensaje.trim(), priority: urgente ? 'URGENT' : 'NORMAL',
+        title: titulo.trim(), message: contenido ? textoPlanoDe(contenido) : mensaje.trim(), priority: urgente ? 'URGENT' : 'NORMAL',
+        contenido, fijo: fijoEfectivo,
         targetType: salaFija ? 'BRANCH' : tipo,
         targetValue: salaFija ? String(salaFija) : tipo === 'GLOBAL' ? null : tipo === 'BRANCH' ? sala : tipo === 'ROLE' ? cargo : [...personas].map(String),
         // Como el portal: programado = a medianoche del día elegido.
@@ -91,10 +105,10 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
       } else {
         await createAnnouncement(datos);
         listo(programar ? 'Aviso programado' : 'Aviso publicado', titulo.trim());
-        setTitulo(''); setMensaje(''); setUrgente(false); setPersonas(new Set()); setProgramar(false);
+        setTitulo(''); setMensaje(''); setFotos([]); setFijo(true); setUrgente(false); setPersonas(new Set()); setProgramar(false);
       }
       onCerrar();
-    } catch (e) { fallo(e0 ? 'No se pudo guardar' : 'No se pudo publicar', e?.message || 'Vuelve a intentar.'); }
+    } catch (e) { fallo(e0 ? 'No se pudo guardar' : 'No se pudo publicar', mensajeAmigable(e, 'Vuelve a intentar.')); }
     setEnviando(false);
   };
   const alternarPersona = (id) => setPersonas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -107,8 +121,20 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
           <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
             <Seccion titulo="El aviso">
               <Campo multiline={false} value={titulo} onChangeText={setTitulo} placeholder="Título" />
-              <Campo value={mensaje} onChangeText={setMensaje} placeholder="Mensaje" style={{ minHeight: 100 }} />
+              <EditorDeAviso texto={mensaje} onTexto={setMensaje} fotos={fotos} onFotos={setFotos} employeeId={user?.id} deshabilitado={enviando} />
+              {problema ? <Aviso tono="cuidado" texto={problema} /> : null}
             </Seccion>
+            {titulo.trim() || mensaje.trim() ? (
+              <Seccion titulo="Vista previa" pie={fijoEfectivo ? 'Así sale en pantalla hasta que le den «Entendido».' : 'Llega como notificación y queda en Mis avisos.'}>
+                <Vidrio radio={20}>
+                  <View style={{ padding: 16, gap: 10 }}>
+                    {urgente ? <Pildora texto="Urgente" color={MARCA.rojo} /> : null}
+                    <Text style={{ color: colorSistema.texto, fontSize: 21, fontWeight: '700' }}>{titulo.trim() || 'Sin título'}</Text>
+                    <ContenidoDeAviso aviso={{ message: mensaje, contenido }} />
+                  </View>
+                </Vidrio>
+              </Seccion>
+            ) : null}
             {salaFija ? null : (
               <Seccion titulo="Para quién" pie={`Le llega a ${audiencia.length} persona${audiencia.length === 1 ? '' : 's'}.`}>
                 <Segmentos activa={tipo} onCambiar={setTipo} opciones={[
@@ -137,6 +163,15 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
             )}
             <Seccion titulo="Prioridad">
               <Segmentos activa={urgente ? 'u' : 'n'} onCambiar={(v) => setUrgente(v === 'u')} opciones={[{ id: 'n', label: 'Normal' }, { id: 'u', label: 'Urgente' }]} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colorSistema.texto, fontSize: 16 }}>Fijo en pantalla</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
+                    {urgente ? 'Un aviso urgente siempre sale en pantalla.' : fijoEfectivo ? 'Sale en pantalla hasta que le den «Entendido».' : 'Sólo llega como notificación y a Mis avisos.'}
+                  </Text>
+                </View>
+                <Interruptor value={fijoEfectivo} onValueChange={setFijo} disabled={urgente} />
+              </View>
             </Seccion>
             <Seccion titulo="Cuándo">
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -189,7 +224,7 @@ function Ficha({ a, onCerrar, puedeEditar, onArchivar, onEliminar, onEditar }) {
             {a.isArchived ? <Pildora texto="Archivado" color={colorSistema.texto2} /> : null}
           </View>
           <Text style={{ color: colorSistema.texto, fontSize: 22, fontWeight: '800' }}>{a.title}</Text>
-          <Text style={{ color: colorSistema.texto, fontSize: 16, lineHeight: 22 }}>{a.message}</Text>
+          <ContenidoDeAviso aviso={a} tamano={16} />
           <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
             {[fecha ? `Publicado ${fechaHora12(fecha)}` : null, a.scheduledFor ? `Programado para ${fechaTexto(String(a.scheduledFor).slice(0, 10), { day: 'numeric', month: 'long' })}` : null].filter(Boolean).join(' · ')}
           </Text>

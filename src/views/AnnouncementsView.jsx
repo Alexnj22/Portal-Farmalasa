@@ -22,7 +22,6 @@ import LiquidSelect from '../components/common/LiquidSelect';
 import SearchInput from '../components/common/SearchInput';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useAuth } from '@nucleo/context/AuthContext';
-import PortalTextarea from '../components/common/PortalTextarea';
 import PortalInput from '../components/common/PortalInput';
 import TablePagination from '../components/common/TablePagination';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -30,6 +29,10 @@ import { EmptyState } from '../components/common/StateViews';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { avisoConLectura, seccionDeAviso } from '@nucleo/utils/avisosInternos';
+import ContenidoDeAviso from '../components/common/ContenidoDeAviso';
+import EditorDeAviso from '../components/avisos/EditorDeAviso';
+import VistaPreviaDeAviso from '../components/avisos/VistaPreviaDeAviso';
+import { bloquesDe, textoDe, textoPlanoDe, problemaDe } from '@nucleo/utils/contenidoDeAviso';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 // Las pestañas viven acá arriba y no en línea dentro del JSX: `usePestanaEnUrl`
@@ -111,9 +114,7 @@ const AnnouncementCard = memo(({ ann, onArchive, onDelete, onViewDetail, onEdit,
           {ann.title}
           {ann.editedAt && <Badge variant="warning" size="sm">Editado</Badge>}
         </h4>
-        <p className="text-content-2 text-body-lg leading-relaxed font-medium whitespace-pre-wrap">
-          {ann.message}
-        </p>
+        <ContenidoDeAviso aviso={ann} tamano="grande" className="text-content-2 font-medium" />
       </div>
 
       <div className="mt-2 space-y-2">
@@ -201,6 +202,11 @@ const AnnouncementsView = ({ openModal }) => {
   const [selectedEmployees, setSelectedEmployees] = useState([]);
   const [empSearch, setEmpSearch] = useState('');
   const [priority, setPriority] = useState('NORMAL');
+  // Fijo en pantalla (2026-12-18): viene marcado; urgente obliga fijo.
+  const [fijo, setFijo] = useState(true);
+  // Las fotos del aviso en el orden en que se subieron: `[foto N]` = fotos[N-1].
+  const [fotos, setFotos] = useState([]);
+  const [modoVista, setModoVista] = useState('escritorio');
 
   const [publishImmediately, setPublishImmediately] = useState(true);
   const [scheduledDate, setScheduledDate] = useState('');
@@ -243,6 +249,8 @@ const AnnouncementsView = ({ openModal }) => {
     setTargetValue(isBranchScoped ? String(user?.branchId || '') : '');
     setSelectedEmployees([]);
     setPriority('NORMAL');
+    setFijo(true);
+    setFotos([]);
     setPublishImmediately(true);
     setScheduledDate('');
   }, [isBranchScoped, user?.branchId]);
@@ -295,7 +303,17 @@ const AnnouncementsView = ({ openModal }) => {
 
     setEditingAnnId(ann.id);
     setTitle(ann.title);
-    setMessage(ann.message);
+    // Con formato se abre en el editor nuevo: sus marcas, no el texto plano
+    // (si no, guardar borraría el formato).
+    if (ann.contenido?.length) {
+      const { texto, fotos: rutas } = textoDe(ann.contenido);
+      setMessage(texto);
+      setFotos(rutas);
+    } else {
+      setMessage(ann.message);
+      setFotos([]);
+    }
+    setFijo(ann.fijo !== false || ann.priority === 'URGENT');
     setTargetType(ann.targetType);
     setTargetValue(ann.targetType !== 'EMPLOYEE' ? ann.targetValue : '');
     setSelectedEmployees(ann.targetType === 'EMPLOYEE' ? ann.targetValue : []);
@@ -313,6 +331,16 @@ const AnnouncementsView = ({ openModal }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [setListTab]);
 
+  // Lo que se va a guardar y lo que pinta la vista previa salen de lo mismo.
+  const contenido = useMemo(() => bloquesDe(message, fotos), [message, fotos]);
+  const fijoEfectivo = priority === 'URGENT' ? true : fijo;
+  const avisoEnBorrador = useMemo(() => ({
+    title: title.trim(), message: contenido ? textoPlanoDe(contenido) : message, contenido, priority, fijo: fijoEfectivo,
+    targetType: isBranchScoped ? 'BRANCH' : targetType, targetValue: isBranchScoped ? String(user?.branchId || '') : targetValue,
+    date: new Date().toISOString(), metadata: null,
+  }), [title, message, contenido, priority, fijoEfectivo, isBranchScoped, targetType, targetValue, user?.branchId]);
+  const componiendo = Boolean(editingAnnId || title.trim() || message.trim());
+
   const handlePublish = async (e) => {
     e.preventDefault();
     setError('');
@@ -320,6 +348,8 @@ const AnnouncementsView = ({ openModal }) => {
     if (!title.trim() || !message.trim()) {
       setError('El aviso necesita título y mensaje.'); return;
     }
+    const problema = problemaDe(contenido);
+    if (problema) { setError(problema); return; }
     if (targetType === 'BRANCH' && !targetValue) {
       setError('Selecciona a qué sucursal quieres enviarle el aviso.'); return;
     }
@@ -363,7 +393,10 @@ const AnnouncementsView = ({ openModal }) => {
       if (editingAnnId) {
         const updatePayload = {
           title: title.trim(),
-          message: message.trim(),
+          // Con `contenido` la base reescribe `message` con el texto plano.
+          message: contenido ? textoPlanoDe(contenido) : message.trim(),
+          contenido,
+          fijo: fijoEfectivo,
           targetType: effectiveTargetType,
           targetValue: effectiveTargetValue,
           priority,
@@ -378,7 +411,9 @@ const AnnouncementsView = ({ openModal }) => {
       } else {
         await createAnnouncement({
           title: title.trim(),
-          message: message.trim(),
+          message: contenido ? textoPlanoDe(contenido) : message.trim(),
+          contenido,
+          fijo: fijoEfectivo,
           targetType: effectiveTargetType,
           targetValue: effectiveTargetValue,
           priority,
@@ -579,9 +614,20 @@ const AnnouncementsView = ({ openModal }) => {
 
                 <div>
                   <label className={rotuloCampo('text-content-3')}>Contenido</label>
- <PortalTextarea
-     placeholder="Escribe los detalles de tu anuncio aquí..." value={message} onChange={(e) => setMessage(e.target.value)} readOnly={isSubmitting}
- />
+                  <EditorDeAviso texto={message} onTexto={setMessage} fotos={fotos} onFotos={setFotos}
+                    employeeId={user?.id} disabled={isSubmitting} />
+                </div>
+
+                <div className="flex items-start justify-between gap-3 pl-1">
+                  <div className="min-w-0">
+                    <p className="text-body-sm font-semibold text-content-2">Fijo en pantalla</p>
+                    <p className="text-caption text-content-3">
+                      {priority === 'URGENT' ? 'Un aviso urgente siempre sale en pantalla.'
+                        : fijoEfectivo ? 'Sale en pantalla completa hasta que le den «Entendido».' : 'Sólo llega a la campana y a Mis avisos.'}
+                    </p>
+                  </div>
+                  <Switch checked={fijoEfectivo} onChange={setFijo} size="sm" label="Fijo en pantalla"
+                    disabled={isSubmitting || priority === 'URGENT'} />
                 </div>
 
                 <div className="pt-3 border-t border-border-card">
@@ -691,6 +737,11 @@ const AnnouncementsView = ({ openModal }) => {
 
           <div className="flex-1 flex flex-col min-w-0 w-full overflow-y-auto overscroll-contain pb-32 scrollbar-hide lg:h-[100dvh] lg:-mt-[180px] xl:-mt-[200px] lg:pt-[180px] xl:pt-[200px] pointer-events-auto">
             <div className="space-y-5 flex-1 pt-4 px-3 md:px-4">
+              {componiendo && (
+                <div data-surface="card" className="p-4 md:p-5">
+                  <VistaPreviaDeAviso aviso={avisoEnBorrador} modo={modoVista} onModo={setModoVista} />
+                </div>
+              )}
               {paginatedList.length === 0 ? (
                 <EmptyState className="h-full"
                   icon={announcementSearch ? Search : listTab === 'ACTIVE' ? CheckCircle2 : listTab === 'SCHEDULED' ? CalendarClock : Archive}

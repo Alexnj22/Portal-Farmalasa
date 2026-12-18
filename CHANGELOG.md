@@ -21,6 +21,30 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.0 — Avisos: formato, fotos y fijo en pantalla
+
+Un aviso ahora lleva formato: negrita, colores, títulos, listas y hasta 6 fotos.
+Se escribe con una barra de botones y se ve en una vista previa antes de
+publicar, en el portal y en la app. Un aviso «Fijo en pantalla» (encendido por
+defecto) sale en pantalla completa al entrar hasta que la persona le da
+«Entendido»: en el portal al llegar, en la app al abrirla, al volver a ella y al
+tocar la notificación. Los que no son fijos quedan en Mis avisos, sin leer.
+
+- Las fotos van al bucket privado `avisos` y se muestran firmadas. La app
+  convierte la foto a JPEG (lado mayor 1600 px) antes de subirla: el iPhone
+  entrega HEIC y el portal no lo pinta. El nombre de cada foto es un UUID, que
+  es lo que exige la base.
+- En el marcador el aviso sale con su formato; la foto no se pinta ahí, se avisa
+  que se mira en la app. Sólo salen avisos fijos, ya publicados y escritos por
+  una persona, los urgentes primero.
+- Sin `contenido`, la notificación y el marcador usan `message` como siempre.
+- `**{verde:x}**` (negrita y después color) se lee igual que `{verde:**x**}`.
+- Si la base rechaza el formato, el mensaje dice qué revisar, no el error crudo.
+- En la app, la pantalla del aviso deja libre la barra de estado.
+
+Gemelo: notificaciones — el aviso en pantalla, su contenido y el editor del portal viven en los componentes de Avisos (AvisosAlLlegar, ContenidoDeAviso, avisos/EditorDeAviso), preparados en este mismo commit
+Novedades: no — el usuario (2026-12-18): «no»
+
 ## v2.1661.2 — Leer finiquito en producción
 
 Une «Leer finiquito» (v2.1661.0–2.1661.1, rama de Diseño, revisada APTA con sus tres menores corregidos) y «Ver finiquito» sólo con permiso, sobre la base de Funciones d3f46c583.

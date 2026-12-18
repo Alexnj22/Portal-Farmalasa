@@ -6,6 +6,7 @@
 // insert de employee_documents, update de metadata de employee_events,
 // toggle de is_active en shifts) y quedan en una sola función cada uno.
 import { supabase } from '../supabaseClient';
+import { subirArchivo } from '../utils/storageFiles';
 
 // ── Eventos de empleado (RRHH) ───────────────────────────────────────────────
 
@@ -97,6 +98,41 @@ export function updateAnnouncementFields(id, patch) {
 // el candado correcto: quien puede VER el aviso puede marcarlo.
 export function marcarAvisoLeido(announcementId) {
     return supabase.rpc('marcar_aviso_leido', { p_announcement_id: announcementId });
+}
+
+/**
+ * Sube una foto para un aviso al bucket privado `avisos` y devuelve su RUTA
+ * (`<employee_id>/<uuid>.<ext>`), que es lo que va en el bloque `imagen` del
+ * contenido —no la URL—. Acepta un `File` del navegador o el `{ name, body,
+ * contentType }` de la app. La base deja subir sólo a la carpeta propia y sólo
+ * con permiso de editar avisos.
+ */
+/** Un UUID v4 sin `crypto.randomUUID`, que la app (Hermes) no tiene. La base exige
+ *  `<uuid>/<uuid>.<ext>` en la ruta de cada foto (`aviso_contenido_valido`): con el
+ *  nombre de respaldo anterior la foto subía y el aviso no se podía publicar. */
+function uuidV4() {
+    const b = new Uint8Array(16);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(b);
+    else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export async function subirFotoDeAviso(employeeId, archivo) {
+    const tipo = archivo?.type || archivo?.contentType || '';
+    const ext = tipo === 'image/png' ? 'png' : tipo === 'image/webp' ? 'webp' : 'jpg';
+    const uuid = globalThis.crypto?.randomUUID?.() ?? uuidV4();
+    const ruta = `${employeeId}/${uuid}.${ext}`;
+    const url = await subirArchivo('avisos', ruta, archivo?.body ?? archivo, { contentType: tipo || 'image/jpeg' });
+    if (!url) throw new Error('La subida no devolvió una URL.');
+    return ruta;
+}
+
+/** Los avisos fijos sin leer de quien llama (la app los pide al abrir y al volver). */
+export function leerMisAvisosFijos() {
+    return supabase.rpc('mis_avisos_fijos');
 }
 
 export function deleteAnnouncementRow(id) {

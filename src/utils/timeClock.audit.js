@@ -185,11 +185,23 @@ export const buildEarlyExitMetadata = ({
 
 
 
-export const getApplicableAnnouncement = ({ announcements, employee }) => {
+// La misma regla que la pantalla completa del portal y de la app
+// (`avisosParaConfirmar`, 2026-12-18): sólo avisos FIJOS, ya publicados (no
+// uno programado para mañana), escritos por una persona (lo del sistema va a la
+// campana) y los urgentes primero, después el más viejo. La audiencia se queda
+// con su propio cruce porque aquí la ficha trae el cargo por NOMBRE y el
+// marcador no carga la tabla de cargos.
+export const getApplicableAnnouncement = ({ announcements, employee, ahora = new Date() }) => {
   if (!announcements || !employee) return null;
 
-  return announcements.find(ann => {
+  const orden = (a, b) => ((b.priority === 'URGENT') - (a.priority === 'URGENT'))
+    || (new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime());
+
+  return [...announcements].sort(orden).find(ann => {
     if (ann.isArchived) return false;
+    if (ann.createdBy === null) return false;
+    if (ann.fijo === false) return false;
+    if (ann.scheduledFor && new Date(ann.scheduledFor) > ahora) return false;
 
     const hasRead = (ann.readBy || []).some(
       r => String(typeof r === 'object' ? r.employeeId : r) === String(employee.id)

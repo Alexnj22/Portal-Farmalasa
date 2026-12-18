@@ -108,5 +108,7 @@ export const imagenDelComunicado = (a) => {
 export function avisosParaConfirmar(comunicados, user, roles) {
     if (!user) return [];
     return comunicadosDeLaPersona(comunicados || [], user, roles || [])
-        .filter((a) => a.createdBy !== null && !yaLoLeyo(a, user.id));
+        // Sólo los fijos (2026-12-18): un aviso no fijo va a la campana y a
+        // Mis avisos, no a la pantalla completa. Sin el dato, fijo (lo de antes).
+        .filter((a) => a.createdBy !== null && a.fijo !== false && !yaLoLeyo(a, user.id));
 }

@@ -12,7 +12,7 @@ import { usePaleta } from '../../tema/material';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { usePestanaRapida } from '../../componentes/pestanaRapida';
-import { avisosSinLeer } from '../leer-avisos';
+import { avisosFijosSinLeer, pantallaDeAvisos } from '../leer-avisos';
 import { usePorDecidir } from '../../componentes/porDecidir';
 
 const CADA = 2 * 60 * 1000;
@@ -35,21 +35,30 @@ function useMantenerPorDecidir() {
   }, [auth.user?.id, cargar]);
 }
 
-// Los avisos sin leer se muestran al entrar, una vez por sesión (por persona:
-// si sale y entra otra, a ella también). Espera a que el arranque haya traído
-// los comunicados; si no hay ninguno sin leer, no hace nada.
-let yaMostradosA = null;
+// Los avisos FIJOS sin leer salen en pantalla (2026-12-18, usuario: «que en
+// móvil de igual forma salga fijo en pantalla, no sólo notificación»): al abrir
+// la app, al volver a ella y al recibir o tocar una notificación. Antes era una
+// vez por sesión. Pregunta a la base (`mis_avisos_fijos`), no a la copia del
+// teléfono, que puede no tener todavía el aviso que acaba de llegar.
 function useAvisosAlEntrar() {
   const { user } = useAuth();
-  const comunicados = useStaffStore((s) => s.announcements);
-  const roles = useStaffStore((s) => s.roles);
   useEffect(() => {
-    if (!user?.id || yaMostradosA === user.id || !comunicados?.length || !roles?.length) return;
-    if (!avisosSinLeer(comunicados, user, roles).length) { yaMostradosA = user.id; return; }
-    yaMostradosA = user.id;
-    const t = setTimeout(() => router.push('/leer-avisos'), 400);
-    return () => clearTimeout(t);
-  }, [user, comunicados, roles]);
+    if (!user?.id) return undefined;
+    let vivo = true;
+    let t = null;
+    const revisar = async () => {
+      if (pantallaDeAvisos.abierta) return;
+      const lista = await avisosFijosSinLeer();
+      if (!vivo || !lista?.length || pantallaDeAvisos.abierta) return;
+      clearTimeout(t);
+      t = setTimeout(() => { if (!pantallaDeAvisos.abierta) router.push('/leer-avisos'); }, 400);
+    };
+    revisar();
+    const app = AppState.addEventListener('change', (e) => { if (e === 'active') revisar(); });
+    const llega = Notifications.addNotificationReceivedListener(() => revisar());
+    const toca = Notifications.addNotificationResponseReceivedListener(() => revisar());
+    return () => { vivo = false; clearTimeout(t); app.remove(); llega.remove(); toca.remove(); };
+  }, [user?.id]);
 }
 
 // Transparente: detrás de cada pestaña está la aurora de la raíz.

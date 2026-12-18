@@ -16,6 +16,7 @@ import { clickable } from '@nucleo/utils/clickable';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { EmptyState } from '../../components/common/StateViews';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import ContenidoDeAviso from '../../components/common/ContenidoDeAviso';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
@@ -70,9 +71,7 @@ const AnnouncementCard = memo(({ ann, userId, onRead }) => {
                 <h4 className={`font-black text-body-xl leading-tight mb-1.5 tracking-tight ${isRead ? 'text-content-2' : 'text-content'}`}>
                     {ann.title}
                 </h4>
-                <p className={`text-body leading-relaxed font-medium whitespace-pre-wrap ${isRead ? 'text-content-3' : 'text-content-2'}`}>
-                    {ann.message}
-                </p>
+                <ContenidoDeAviso aviso={ann} className={`font-medium ${isRead ? 'text-content-3' : 'text-content-2'}`} />
             </div>
             {imagenDelComunicado(ann) && (
                 <img src={imagenDelComunicado(ann)} alt={ann.title} loading="lazy" className="w-full max-h-64 object-contain rounded-2xl" />
@@ -449,9 +448,7 @@ const UnreadStack = memo(({ list, onRead }) => {
                                 <h4 className="font-black text-title leading-tight mb-2.5 tracking-tight text-content">
                                     {current.title}
                                 </h4>
-                                <p className="text-body leading-relaxed text-content-2 whitespace-pre-wrap">
-                                    {current.message}
-                                </p>
+                                <ContenidoDeAviso aviso={current} className="text-content-2" />
                             </div>
                             {imagenDelComunicado(current) && (
                                 <img src={imagenDelComunicado(current)} alt={current.title} className="w-full max-h-72 object-contain rounded-2xl" />

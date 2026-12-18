@@ -410,6 +410,8 @@ export const AREAS = [
         archivos: [
             'src/utils/misComunicados.js',
             'src/views/AnnouncementsView.jsx', 'src/views/employee/EmployeeAnnouncementsView.jsx',
+            'src/components/avisos/', 'src/components/common/ContenidoDeAviso.jsx', 'src/components/common/TarjetaDeAvisoFijo.jsx',
+            'src/utils/contenidoDeAviso.js', 'src/utils/avisoDeLaBase.js', 'apps/mobile/componentes/avisos/',
             'src/utils/resumenDeComentarios.js', 'src/views/EncuestaView.jsx', 'src/views/EncuestaAdminView.jsx',
             'src/views/NotificacionesView.jsx',
             'src/data/notifications.js', 'src/data/pushSubscriptions.js', 'src/data/encuestas.js',

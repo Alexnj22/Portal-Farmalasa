@@ -9,15 +9,25 @@
 // falla (sin señal) se avisa y se sigue: el aviso vuelve a salir la próxima
 // vez, mejor que dejar a alguien encerrado sin poder trabajar.
 //
-// Lo abre `useAvisosAlEntrar` (app/(tabs)/_layout.js) una vez por sesión.
-import { useMemo, useRef, useState } from 'react';
+// Lo abre `useAvisosAlEntrar` (app/(tabs)/_layout.js): al abrir la app, al
+// volver a ella y al tocar o recibir una notificación (2026-12-18), no una vez
+// por sesión. Sólo los avisos FIJOS: uno no fijo llega como notificación y queda
+// en Mis avisos.
+//
+// La lista la da la base (`mis_avisos_fijos`): los fijos sin leer de quien
+// llama, ya filtrados por audiencia, publicados y urgentes primero. Si no se
+// puede leer, se usa la regla del núcleo sobre lo que ya tiene el teléfono.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, ScrollView, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { avisosParaConfirmar, destinoDelComunicado, imagenDelComunicado } from '@nucleo/utils/misComunicados';
+import { leerMisAvisosFijos } from '@nucleo/data/system';
+import { avisoDeLaBase } from '@nucleo/utils/avisoDeLaBase';
+import ContenidoDeAviso from '../componentes/avisos/ContenidoDeAviso';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import Vidrio from '../componentes/Vidrio';
 import Boton from '../componentes/Boton';
@@ -29,6 +39,18 @@ import { MARCA } from '../componentes/inicio/marca';
 // decide qué aviso obliga en el portal (`AvisosAlLlegar.jsx`).
 export const avisosSinLeer = avisosParaConfirmar;
 
+// Si esta pantalla ya está abierta, el disparador no la vuelve a empujar.
+export const pantallaDeAvisos = { abierta: false };
+
+/** Los fijos sin leer según la base; `null` si no se pudo leer. */
+export async function avisosFijosSinLeer() {
+  try {
+    const { data, error } = await leerMisAvisosFijos();
+    if (error || !Array.isArray(data)) return null;
+    return data.map(avisoDeLaBase);
+  } catch { return null; }
+}
+
 export default function LeerAvisos() {
   const { user } = useAuth();
   const comunicados = useStaffStore((s) => s.announcements);
@@ -37,8 +59,18 @@ export default function LeerAvisos() {
   // La lista se fija al abrir: al marcar uno, el store lo saca y el índice se correría.
   const inicial = useRef(null);
   if (inicial.current === null) inicial.current = avisosSinLeer(comunicados, user, roles);
-  const lista = inicial.current;
+  const [lista, setLista] = useState(inicial.current);
+  useEffect(() => {
+    pantallaDeAvisos.abierta = true;
+    let vivo = true;
+    // La base manda: si respondió, su lista reemplaza la del teléfono antes de confirmar el primero.
+    avisosFijosSinLeer().then((deLaBase) => { if (vivo && deLaBase) setLista((l) => (l === inicial.current ? deLaBase : l)); });
+    return () => { vivo = false; pantallaDeAvisos.abierta = false; };
+  }, []);
   const [i, setI] = useState(0);
+  // En este fullScreenModal de iOS, `SafeAreaView` mide 0 y el título queda bajo la
+  // barra de estado (medido en el simulador, 2026-12-18): los márgenes salen del proveedor.
+  const margen = useSafeAreaInsets();
   const [ocupado, setOcupado] = useState(false);
   const a = lista[i];
 
@@ -55,12 +87,12 @@ export default function LeerAvisos() {
   };
 
   const urgente = a?.priority === 'URGENT';
-  const fecha = useMemo(() => (a?.createdAt ? fechaTexto(a.createdAt) : ''), [a?.createdAt]);
+  const fecha = useMemo(() => (a?.date ? fechaTexto(a.date) : ''), [a?.date]);
   if (!a) return null;
   return (
     <ConAurora>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false, presentation: 'fullScreenModal' }} />
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+      <View style={{ flex: 1, paddingTop: margen.top, paddingBottom: margen.bottom }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 4 }}>
           <Text style={{ color: colorSistema.texto, fontSize: 28, fontWeight: '800' }}>
             {lista.length === 1 ? 'Tienes un aviso' : `Tienes ${lista.length} avisos`}
@@ -81,7 +113,7 @@ export default function LeerAvisos() {
                 <Image source={{ uri: imagenDelComunicado(a) }} resizeMode="contain" accessibilityIgnoresInvertColors
                   style={{ width: '100%', height: 220, borderRadius: 14 }} />
               ) : null}
-              <Text style={{ color: colorSistema.texto, fontSize: 17, lineHeight: 24 }}>{a.message}</Text>
+              <ContenidoDeAviso aviso={a} />
               {fecha ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{fecha}</Text> : null}
             </View>
           </Vidrio>
@@ -89,7 +121,7 @@ export default function LeerAvisos() {
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <Boton onPress={entendido} ocupado={ocupado}>{i + 1 < lista.length ? 'Entendido · siguiente' : 'Entendido'}</Boton>
         </View>
-      </SafeAreaView>
+      </View>
     </ConAurora>
   );
 }

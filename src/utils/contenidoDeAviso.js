@@ -1,0 +1,191 @@
+/**
+ * El contenido con formato de un aviso (2026-12-18, usuario: «negritas en
+ * áreas, colores, fotos»). Se guarda como BLOQUES en `announcements.contenido`
+ * —nunca HTML— y lo pintan el portal, la app y el marcador recorriendo los
+ * bloques. La forma la define la base (CHECK `announcements_contenido_valido`):
+ *
+ *   [{ tipo: 'parrafo' | 'titulo', partes: PARTE[] },
+ *    { tipo: 'lista', items: PARTE[][] },
+ *    { tipo: 'imagen', ruta: '<employee_id>/<uuid>.<ext>', pie?: string }]
+ *   PARTE = { texto, negrita?: true, tono?: 'success'|'warning'|'danger'|'info'|'neutral' }
+ *
+ * Quien escribe no ve bloques: escribe texto con unas pocas marcas, las mismas
+ * en el portal y en el teléfono, y ve el resultado al lado.
+ *
+ *   **negrita**        {rojo:texto con color}      {verde:**las dos**}
+ *   # Un título        - un punto de una lista      [foto 1 | pie opcional]
+ *
+ * Un renglón en blanco separa párrafos. Las fotos se numeran en el orden en
+ * que se subieron; la marca `[foto N]` dice dónde va cada una.
+ */
+
+/** La paleta es cerrada: los tonos del Badge, con su nombre para la persona. */
+export const TONOS = [
+    { key: 'danger', nombre: 'rojo' },
+    { key: 'warning', nombre: 'amarillo' },
+    { key: 'success', nombre: 'verde' },
+    { key: 'info', nombre: 'azul' },
+    { key: 'neutral', nombre: 'gris' },
+];
+const TONO_POR_NOMBRE = new Map(TONOS.map((t) => [t.nombre, t.key]));
+const NOMBRE_POR_TONO = new Map(TONOS.map((t) => [t.key, t.nombre]));
+
+/** Los topes de la base: pasarlos hace que el guardado falle. */
+export const LIMITES = { bloques: 60, fotos: 6, caracteresPorParte: 2000, itemsPorLista: 30 };
+
+const quitarVacias = (partes) => partes.filter((p) => p.texto !== '');
+
+/** Junta partes vecinas con el mismo estilo (el texto escrito queda igual). */
+function juntar(partes) {
+    const out = [];
+    for (const p of quitarVacias(partes)) {
+        const prev = out[out.length - 1];
+        if (prev && !!prev.negrita === !!p.negrita && prev.tono === p.tono) prev.texto += p.texto;
+        else out.push({ ...p });
+    }
+    return out.map((p) => {
+        const q = { texto: p.texto };
+        if (p.negrita) q.negrita = true;
+        if (p.tono) q.tono = p.tono;
+        return q;
+    });
+}
+
+/** `**x**` dentro de un tramo que ya puede tener tono. */
+function negritas(texto, tono) {
+    const partes = [];
+    const re = /\*\*([^*]+?)\*\*/g;
+    let i = 0;
+    let m;
+    while ((m = re.exec(texto))) {
+        if (m.index > i) partes.push({ texto: texto.slice(i, m.index), tono });
+        partes.push({ texto: m[1], negrita: true, tono });
+        i = m.index + m[0].length;
+    }
+    if (i < texto.length) partes.push({ texto: texto.slice(i), tono });
+    return partes;
+}
+
+/** Una línea (o párrafo) de texto con marcas → partes. Un `{color:` desconocido queda como texto. */
+export function partesDe(texto) {
+    // `**{verde:x}**` (negrita y después color sobre lo mismo, el orden en que lo
+    // deja el editor) se lee igual que `{verde:**x**}`: sin esto salían los asteriscos.
+    texto = texto.replace(/\*\*\{([a-záéíóú]+):([^{}*]*)\}\*\*/gi, '{$1:**$2**}');
+    const partes = [];
+    const re = /\{([a-záéíóú]+):([^{}]*)\}/gi;
+    let i = 0;
+    let m;
+    while ((m = re.exec(texto))) {
+        const tono = TONO_POR_NOMBRE.get(m[1].toLowerCase());
+        if (!tono) continue;
+        if (m.index > i) partes.push(...negritas(texto.slice(i, m.index)));
+        partes.push(...negritas(m[2], tono));
+        i = m.index + m[0].length;
+    }
+    if (i < texto.length) partes.push(...negritas(texto.slice(i)));
+    return juntar(partes);
+}
+
+const FOTO = /^\[foto\s+(\d+)\s*(?:\|\s*(.*?))?\s*\]$/i;
+
+/**
+ * Texto con marcas → bloques.
+ * @param {string} texto
+ * @param {string[]} fotos  rutas en el orden en que se subieron (`[foto 1]` = fotos[0])
+ * @returns {object[]|null}  null si no queda nada
+ */
+export function bloquesDe(texto, fotos = []) {
+    const bloques = [];
+    let parrafo = [];
+    let lista = null;
+    const cerrarParrafo = () => {
+        if (parrafo.length) {
+            const partes = partesDe(parrafo.join('\n'));
+            if (partes.length) bloques.push({ tipo: 'parrafo', partes });
+        }
+        parrafo = [];
+    };
+    const cerrarLista = () => { if (lista?.items.length) bloques.push(lista); lista = null; };
+
+    for (const crudo of String(texto ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+        const linea = crudo.trimEnd();
+        const foto = linea.trim().match(FOTO);
+        if (foto) {
+            cerrarParrafo(); cerrarLista();
+            const ruta = fotos[Number(foto[1]) - 1];
+            if (ruta) bloques.push(foto[2] ? { tipo: 'imagen', ruta, pie: foto[2] } : { tipo: 'imagen', ruta });
+            continue;
+        }
+        if (/^#\s+/.test(linea)) {
+            cerrarParrafo(); cerrarLista();
+            const partes = partesDe(linea.replace(/^#\s+/, ''));
+            if (partes.length) bloques.push({ tipo: 'titulo', partes });
+            continue;
+        }
+        if (/^\s*[-•]\s+/.test(linea)) {
+            cerrarParrafo();
+            if (!lista) lista = { tipo: 'lista', items: [] };
+            const partes = partesDe(linea.replace(/^\s*[-•]\s+/, ''));
+            if (partes.length) lista.items.push(partes);
+            continue;
+        }
+        if (!linea.trim()) { cerrarParrafo(); cerrarLista(); continue; }
+        cerrarLista();
+        parrafo.push(linea);
+    }
+    cerrarParrafo(); cerrarLista();
+    return bloques.length ? bloques : null;
+}
+
+/** Partes → texto con marcas (para volver a editar un aviso guardado). */
+function marcasDe(partes) {
+    return (partes || []).map((p) => {
+        let t = p.negrita ? `**${p.texto}**` : p.texto;
+        const nombre = p.tono && NOMBRE_POR_TONO.get(p.tono);
+        if (nombre) t = `{${nombre}:${t}}`;
+        return t;
+    }).join('');
+}
+
+/**
+ * Bloques → texto con marcas y la lista de fotos, para el editor.
+ * @returns {{ texto: string, fotos: string[] }}
+ */
+export function textoDe(contenido) {
+    const fotos = [];
+    const trozos = (contenido || []).map((b) => {
+        if (b.tipo === 'titulo') return `# ${marcasDe(b.partes)}`;
+        if (b.tipo === 'lista') return (b.items || []).map((it) => `- ${marcasDe(it)}`).join('\n');
+        if (b.tipo === 'imagen') {
+            fotos.push(b.ruta);
+            return `[foto ${fotos.length}${b.pie ? ` | ${b.pie}` : ''}]`;
+        }
+        return marcasDe(b.partes);
+    });
+    return { texto: trozos.join('\n\n'), fotos };
+}
+
+/** El texto sin formato (para la notificación o una búsqueda). La base guarda el suyo en `message`. */
+export function textoPlanoDe(contenido) {
+    return (contenido || []).map((b) => {
+        if (b.tipo === 'lista') return (b.items || []).map((it) => `• ${it.map((p) => p.texto).join('')}`).join('\n');
+        if (b.tipo === 'imagen') return b.pie ? `[Foto: ${b.pie}]` : '[Foto]';
+        return (b.partes || []).map((p) => p.texto).join('');
+    }).join('\n\n');
+}
+
+/**
+ * Lo que la base va a rechazar, dicho antes de guardar.
+ * @returns {string|null} el problema, o null si está bien
+ */
+export function problemaDe(contenido) {
+    if (!contenido) return null;
+    if (contenido.length > LIMITES.bloques) return `El aviso es muy largo: hasta ${LIMITES.bloques} párrafos, títulos, listas o fotos.`;
+    if (contenido.filter((b) => b.tipo === 'imagen').length > LIMITES.fotos) return `Hasta ${LIMITES.fotos} fotos por aviso.`;
+    for (const b of contenido) {
+        if (b.tipo === 'lista' && b.items.length > LIMITES.itemsPorLista) return `Una lista puede tener hasta ${LIMITES.itemsPorLista} puntos.`;
+        const partes = b.tipo === 'lista' ? b.items.flat() : (b.partes || []);
+        if (partes.some((p) => p.texto.length > LIMITES.caracteresPorParte)) return `Un párrafo es muy largo: pártelo en dos.`;
+    }
+    return null;
+}

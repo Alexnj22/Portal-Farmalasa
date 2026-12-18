@@ -303,6 +303,9 @@ const REGLAS = [
     [/not-null constraint|null value in column|23502/i,
         'No se pudo guardar por un error del sistema. '
         + 'Lo escrito sigue en pantalla. Avisa a Soporte.'],
+    // Antes que la genérica: el contenido de un aviso lo arma el editor, así que
+    // si la base lo rechaza la persona sólo puede tocar las fotos y las marcas.
+    [/announcements_contenido_valido/i, 'No se pudo guardar el formato del aviso. Revisa las fotos y las marcas de color.'],
     [/check constraint|23514/i, 'Uno de los valores está fuera del rango permitido.'],
     [/invalid input syntax|22P02|out of range|22003/i, 'Uno de los valores tiene un formato incorrecto.'],
 

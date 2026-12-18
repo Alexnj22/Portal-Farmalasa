@@ -109,7 +109,14 @@ que la reaplica en cada `ALTER TABLE` (`trg_regrant_sin_costo`). Escrita a mano,
 una columna nueva nace sin permiso y cualquier `select('*')` da 403 entero: es
 la trampa de `employees_safe` (`trg_regrant_employees_safe`). Las tablas y sus
 columnas de costo viven en `costo_fuera_de_la_api()` (hoy `lotes`,
-`lote_kardex`, `producto_presentaciones`): una tabla nueva es una línea ahí.
+`lote_kardex`, `producto_presentaciones`, `mayoristas_resumen_mensual` y las
+cuatro de Compras): una tabla nueva es una línea ahí.
+
+**Tener el módulo no da el costo.** Una función DEFINER con guarda de módulo
+que devuelve costo, margen o un monto que sale del costo lo pone en `null`
+sin `auth_ve_costos()` (Mayoristas, Compras, 2026-12-18). Pendiente:
+Distribución, cuya pantalla lee el costo directo — se hace en la rama de la
+distribuidora (`sesion/nucleo`).
 
 **Antes de cerrar una columna, revisar TODAS las funciones INVOKER que leen la
 tabla**, no sólo los selects del frente: un `%ROWTYPE`, un `SELECT *` o un

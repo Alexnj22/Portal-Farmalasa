@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.5 — El costo de Compras sólo con permiso de costos
+
+- **Compras:** el costo (y el monto por llegar que sale de él) lo devuelven las cuatro funciones de Compras sólo con permiso de costos, aunque se tenga el módulo. Las columnas de costo de `compra_registro`, `compra_entrega_proveedor`, `compra_renglon_erroneo` y `producto_alta_portal` salen de la API. Hoy todos los cargos con Compras ya ven costos: nadie pierde nada. Aprobado por el usuario: «permiso».
+- **Metas no cambia:** su margen es el % de ganancia que se configura para convertir un gasto en meta, no un costo.
+- **Distribución queda para la rama de la distribuidora** (`sesion/nucleo`): su pantalla lee el costo directo y hay que pasarlo a funciones allá.
+
+Novedades: no — nadie pierde nada hoy.
+
 ## v2.1657.4 — Margen de mayoristas sólo con permiso de costos
 
 - **Mayoristas:** el «Margen (interno)» de cada cliente lo ve sólo quien tiene permiso de ver costos. Los demás ven «—». La columna `costo` de `mayoristas_resumen_mensual` sale de la API igual que la de lotes. Aprobado por el usuario: «solo que lo vea quien ve costos».

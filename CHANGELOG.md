@@ -27,7 +27,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 - **Gates.** `gate:undefinidos` también caza un componente sin importar (`react/jsx-no-undef`) en el portal y en la app del personal. En la app, las globales son una lista explícita de lo que existe en el teléfono, no las del navegador.
 
 Novedades: no — es un arreglo que el personal no tiene que aprender.
-Gemelo: pedidos — el error era sólo un import que faltaba en el portal; la app no tiene ese bloque.
+Gemelo: pedidos — el error era sólo un import que faltaba en el portal; el bloque de la app (`componentes/pedidos/DecisionDiferencia.js`) pasa el mismo gate en cero.
 
 ## v2.1657.5 — El costo de Compras sólo con permiso de costos
 

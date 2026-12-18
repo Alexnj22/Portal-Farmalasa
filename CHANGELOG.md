@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.1 — Avisos: arreglos de Revisión
+
+Une v2.1662.0 con main y corrige dos cosas que vio Revisión:
+
+- En la app, la pantalla del aviso fijo ya no queda en blanco y sin salida si
+  la lista llega vacía (ya se confirmó en otro equipo, o la base no contestó):
+  se cierra sola.
+- Al subir una foto, lo escrito mientras subía se perdía. Ahora el mensaje y la
+  barra quedan quietos hasta que termina la subida, en la app y en el portal.
+
+Gemelo: notificaciones — la pantalla del aviso al llegar del portal (AvisosAlLlegar) ya se cierra cuando no queda ninguno
+Gemelo: announcements — el mismo arreglo del editor en la app va en apps/mobile/componentes/avisos/EditorDeAviso.js, en este commit
+Novedades: no — el usuario (2026-12-18): «no»
+
 ## v2.1662.0 — Avisos: formato, fotos y fijo en pantalla
 
 Un aviso ahora lleva formato: negrita, colores, títulos, listas y hasta 6 fotos.
@@ -44,6 +58,26 @@ tocar la notificación. Los que no son fijos quedan en Mis avisos, sin leer.
 
 Gemelo: notificaciones — el aviso en pantalla, su contenido y el editor del portal viven en los componentes de Avisos (AvisosAlLlegar, ContenidoDeAviso, avisos/EditorDeAviso), preparados en este mismo commit
 Novedades: no — el usuario (2026-12-18): «no»
+
+## v2.1661.4 — Es nuevo en un producto ya confirmado
+
+Une «Es nuevo» también en un producto ya confirmado (v2.1661.3, rama de Diseño) con main, sobre los lotes de Montreal (01475b195).
+
+Gemelo: compras — es una unión; el gemelo de la app viene en 91c352b1e
+Novedades: no — el gate la valoró 0/4: sólo se muestra un botón que ya existía
+
+## v2.1661.3 — Compras: «Es nuevo» también en un renglón ya confirmado
+
+Un renglón confirmado con el producto equivocado («Siempre así») no tenía cómo
+decir «es nuevo»: el botón se escondía y «Es otro producto» sólo busca entre los
+existentes. Ahora «Es nuevo» sale también en un renglón confirmado (discreto, al
+lado de «Es otro producto»), en el portal y en la app. Crear el producto lo
+confirma con el nuevo, y eso reemplaza lo aprendido para ese código del
+proveedor: la próxima factura ya no vuelve al equivocado.
+
+Pendiente, sin tocar hoy: cuando el nombre de la factura dice otra cosa
+(otra concentración, «Forte»), «¿Cambió la presentación?» sugiere cambiar el
+nombre del producto, que en ese caso sería el error.
 
 ## v2.1661.2 — Leer finiquito en producción
 

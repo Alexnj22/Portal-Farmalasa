@@ -60,11 +60,17 @@ export default function LeerAvisos() {
   const inicial = useRef(null);
   if (inicial.current === null) inicial.current = avisosSinLeer(comunicados, user, roles);
   const [lista, setLista] = useState(inicial.current);
+  // La base ya contestó (o falló): desde ahí, una lista vacía es definitiva.
+  const [leida, setLeida] = useState(false);
   useEffect(() => {
     pantallaDeAvisos.abierta = true;
     let vivo = true;
     // La base manda: si respondió, su lista reemplaza la del teléfono antes de confirmar el primero.
-    avisosFijosSinLeer().then((deLaBase) => { if (vivo && deLaBase) setLista((l) => (l === inicial.current ? deLaBase : l)); });
+    avisosFijosSinLeer().then((deLaBase) => {
+      if (!vivo) return;
+      if (deLaBase) setLista((l) => (l === inicial.current ? deLaBase : l));
+      setLeida(true);
+    });
     return () => { vivo = false; pantallaDeAvisos.abierta = false; };
   }, []);
   const [i, setI] = useState(0);
@@ -88,6 +94,11 @@ export default function LeerAvisos() {
 
   const urgente = a?.priority === 'URGENT';
   const fecha = useMemo(() => (a?.date ? fechaTexto(a.date) : ''), [a?.date]);
+  // Vacía (ya se confirmó en otro equipo, o la base no contestó y el teléfono no
+  // tenía ninguno): este modal no tiene gesto para cerrarse, así que se sale solo.
+  // Antes quedaba en blanco y sin salida (Revisión, 2026-12-18).
+  const vacia = !a && (leida || lista.length > 0);
+  useEffect(() => { if (vacia) salir(); }, [vacia]); // eslint-disable-line react-hooks/exhaustive-deps -- `salir` es estable en lo que importa
   if (!a) return null;
   return (
     <ConAurora>

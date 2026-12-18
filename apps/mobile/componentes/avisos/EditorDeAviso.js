@@ -69,9 +69,12 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
       const hecha = await (await op.renderAsync()).saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
       const body = await (await fetch(hecha.uri)).arrayBuffer();
       const ruta = await subirFotoDeAviso(employeeId, { body, contentType: 'image/jpeg' });
+      // Con lo que hay AL TERMINAR, no con lo del inicio: la subida tarda y lo
+      // escrito en el medio se perdía (Revisión, 2026-12-18). El campo además
+      // queda quieto mientras sube, así que el número de la foto no cambia.
       const n = fotos.length + 1;
-      onFotos([...fotos, ruta]);
-      onTexto(`${texto.replace(/\s*$/, '')}${texto.trim() ? '\n\n' : ''}[foto ${n}]`);
+      onFotos((f) => [...f, ruta]);
+      onTexto((t) => `${t.replace(/\s*$/, '')}${t.trim() ? '\n\n' : ''}[foto ${n}]`);
     } catch (e) {
       Alert.alert('No se pudo subir la foto', mensajeAmigable(e));
     }
@@ -81,17 +84,17 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-        <Boton etiqueta="Negrita" onPress={() => envolver('**', '**')} deshabilitado={deshabilitado}>
+        <Boton etiqueta="Negrita" onPress={() => envolver('**', '**')} deshabilitado={deshabilitado || subiendo}>
           <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '800' }}>B</Text>
         </Boton>
-        <Boton etiqueta="Título" onPress={() => marcarRenglon('# ')} deshabilitado={deshabilitado}>
+        <Boton etiqueta="Título" onPress={() => marcarRenglon('# ')} deshabilitado={deshabilitado || subiendo}>
           <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>Título</Text>
         </Boton>
-        <Boton etiqueta="Lista" onPress={() => marcarRenglon('- ')} deshabilitado={deshabilitado}>
+        <Boton etiqueta="Lista" onPress={() => marcarRenglon('- ')} deshabilitado={deshabilitado || subiendo}>
           <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>Lista</Text>
         </Boton>
         {TONOS.map((t) => (
-          <Boton key={t.key} etiqueta={`Color ${t.nombre}`} onPress={() => envolver(`{${t.nombre}:`, '}')} deshabilitado={deshabilitado}>
+          <Boton key={t.key} etiqueta={`Color ${t.nombre}`} onPress={() => envolver(`{${t.nombre}:`, '}')} deshabilitado={deshabilitado || subiendo}>
             <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: colorDeTono(t.key) }} />
           </Boton>
         ))}
@@ -99,7 +102,7 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
           <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '700' }}>{subiendo ? 'Subiendo…' : 'Foto'}</Text>
         </Boton>
       </View>
-      <Campo value={texto} onChangeText={onTexto} placeholder="Mensaje" style={{ minHeight: 120 }} editable={!deshabilitado}
+      <Campo value={texto} onChangeText={onTexto} placeholder="Mensaje" style={{ minHeight: 120 }} editable={!deshabilitado && !subiendo}
         onSelectionChange={(e) => { sel.current = e.nativeEvent.selection; }} />
       <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{'Selecciona una palabra y elige negrita o un color. **negrita** · {rojo:texto} · # Título · - lista'}</Text>
     </View>

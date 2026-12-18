@@ -74,7 +74,7 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
     };
 
     const alTeclear = (e) => {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'b') {
+        if (!disabled && !subiendo && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'b') {
             e.preventDefault();
             envolver('**', '**', 'texto');
         }
@@ -95,8 +95,10 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
         setSubiendo(true);
         try {
             const ruta = await subirFotoDeAviso(employeeId, archivo);
+            // El campo queda quieto mientras sube: lo escrito en el medio se
+            // perdía al insertar con el texto del inicio (Revisión, 2026-12-18).
             const n = fotos.length + 1;
-            onFotos([...fotos, ruta]);
+            onFotos((f) => [...f, ruta]);
             insertarRenglon(`[foto ${n}]`);
         } catch (err) {
             useToastStore.getState().showToast('No se pudo subir la foto', mensajeAmigable(err), 'error');
@@ -108,15 +110,15 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Formato del aviso">
-                <Button variant="ghost" iconOnly icon={Bold} title="Negrita (Ctrl+B)" aria-label="Negrita" disabled={disabled}
+                <Button variant="ghost" iconOnly icon={Bold} title="Negrita (Ctrl+B)" aria-label="Negrita" disabled={disabled || subiendo}
                     onClick={() => envolver('**', '**', 'texto')} />
-                <Button variant="ghost" iconOnly icon={Heading} aria-label="Título" disabled={disabled}
+                <Button variant="ghost" iconOnly icon={Heading} aria-label="Título" disabled={disabled || subiendo}
                     onClick={() => marcarRenglones('# ')} />
-                <Button variant="ghost" iconOnly icon={List} aria-label="Lista" disabled={disabled}
+                <Button variant="ghost" iconOnly icon={List} aria-label="Lista" disabled={disabled || subiendo}
                     onClick={() => marcarRenglones('- ')} />
                 <span className="mx-1 h-5 w-px bg-divider" aria-hidden="true" />
                 {TONOS.map((t) => (
-                    <Button key={t.key} variant="ghost" iconOnly icon={ICONO_DE_TONO[t.key]} aria-label={`Texto en ${t.nombre}`} disabled={disabled}
+                    <Button key={t.key} variant="ghost" iconOnly icon={ICONO_DE_TONO[t.key]} aria-label={`Texto en ${t.nombre}`} disabled={disabled || subiendo}
                         onClick={() => envolver(`{${t.nombre}:`, '}', 'texto')} />
                 ))}
                 <span className="mx-1 h-5 w-px bg-divider" aria-hidden="true" />
@@ -125,7 +127,7 @@ export default function EditorDeAviso({ texto, onTexto, fotos, onFotos, employee
                 <input ref={archivoRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={alElegirFoto} aria-hidden="true" tabIndex={-1} />
             </div>
             <PortalTextarea ref={ref} name="aviso-contenido" value={texto} onChange={(e) => onTexto(e.target.value)} onKeyDown={alTeclear}
-                readOnly={disabled} placeholder="Escribe el aviso. Selecciona una palabra y elige negrita o un color." textareaClassName="min-h-[10rem] font-mono-none" />
+                readOnly={disabled || subiendo} placeholder="Escribe el aviso. Selecciona una palabra y elige negrita o un color." textareaClassName="min-h-[10rem] font-mono-none" />
             <p className="text-caption text-content-3">
                 {'**negrita** · {rojo:texto} · # Título · - punto de lista. Un renglón en blanco separa párrafos.'}
             </p>

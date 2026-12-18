@@ -219,10 +219,13 @@ export type Database = {
       }
       announcements: {
         Row: {
+          contenido: Json | null
           created_at: string
           created_by: string | null
           edited_at: string | null
+          fijo: boolean
           id: string
+          imagenes: string[]
           is_archived: boolean
           message: string
           metadata: Json | null
@@ -237,10 +240,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          contenido?: Json | null
           created_at?: string
           created_by?: string | null
           edited_at?: string | null
+          fijo?: boolean
           id?: string
+          imagenes?: string[]
           is_archived?: boolean
           message: string
           metadata?: Json | null
@@ -254,10 +260,13 @@ export type Database = {
           title: string
         }
         Update: {
+          contenido?: Json | null
           created_at?: string
           created_by?: string | null
           edited_at?: string | null
+          fijo?: boolean
           id?: string
+          imagenes?: string[]
           is_archived?: boolean
           message?: string
           metadata?: Json | null
@@ -38643,10 +38652,14 @@ export type Database = {
         Args: { p_clave: string; p_valor: string }
         Returns: boolean
       }
+      aviso_contenido_valido: { Args: { c: Json }; Returns: boolean }
       aviso_de_pedido_fallo: {
         Args: { p_err: string; p_pedido: string; p_que: string }
         Returns: undefined
       }
+      aviso_parte_valida: { Args: { p: Json }; Returns: boolean }
+      aviso_partes_validas: { Args: { p: Json }; Returns: boolean }
+      aviso_texto_plano: { Args: { c: Json }; Returns: string }
       aviso_valor_olvidar: { Args: { p_clave: string }; Returns: undefined }
       aviso_ventana: {
         Args: { p_employee: string; p_ts?: string }
@@ -44675,6 +44688,7 @@ export type Database = {
         Args: { p_base: number; p_manual: number }
         Returns: number
       }
+      mis_avisos_fijos: { Args: Record<PropertyKey, never>; Returns: Json }
       mis_permisos_heredados: {
         Args: Record<PropertyKey, never>
         Returns: {

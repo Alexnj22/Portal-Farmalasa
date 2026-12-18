@@ -21,6 +21,31 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.4 — Avisos: formato, fotos y fijo en pantalla
+
+La base de los avisos con formato (pedido del usuario, 2026-12-18): negritas,
+colores de la paleta del portal, fotos y «fijo en pantalla» sin ser urgente.
+
+- `announcements.fijo`: sale a pantalla completa hasta «Entendido». Los 117
+  existentes quedan fijos (antes todo aviso de una persona salía así) y el
+  default es `true`. Urgente obliga fijo: lo pone un trigger y lo cuida un CHECK.
+- `announcements.contenido`: bloques en JSON (párrafo, título, lista, imagen;
+  partes con negrita y tono `success|warning|danger|info|neutral`), nunca HTML.
+  Lo valida `aviso_contenido_valido` en un CHECK. El trigger
+  `announcements_preparar` llena `message` con el texto plano, así la
+  notificación, el marcador y la app vieja siguen igual.
+- Fotos en el bucket privado `avisos` (5 MB, jpeg/png/webp), con ruta
+  `<employee_id>/<archivo>`. Las ve quien ve un aviso que las nombra
+  (`announcements.imagenes`, la misma audiencia). `avisos` en `PRIVATE_BUCKETS`.
+- `mis_avisos_fijos()`: los fijos sin leer de quien llama, para la app al abrir
+  y al volver.
+- Deuda anotada: `systemSlice` baja `announcements` con `select('*')` sin
+  paginar (117 filas hoy). Se corta en silencio a las 1000.
+- Migración `20261218181719_avisos_formato_fijo_fotos`.
+
+Novedades: no — la pantalla con formato todavía no sale; la novedad va con ella.
+Gemelo: avisos — sólo base y lista de buckets; las pantallas de portal y app las hace Diseño.
+
 ## v2.1659.3 — Aguinaldo calculado en producción
 
 Une la pantalla del aguinaldo calculado (v2.1659.0–2.1659.2, rama de Diseño, revisada APTA) con main, sobre las migraciones de Funciones fa40bfdad y 6fcdb2262. Sin choques de código.

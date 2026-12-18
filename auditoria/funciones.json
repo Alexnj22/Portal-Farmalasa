@@ -142,6 +142,11 @@
    "area": "facturacion-dte",
    "por": "cron"
   },
+  "announcements_preparar": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
   "antibiotico_agregar_molecula": {
    "area": "bitacoras",
    "por": "código"
@@ -971,9 +976,29 @@
    "por": "manual",
    "manual": true
   },
+  "aviso_contenido_valido": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
   "aviso_de_pedido_fallo": {
    "area": "sistema",
    "por": "tablas"
+  },
+  "aviso_parte_valida": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
+  "aviso_partes_validas": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
+  },
+  "aviso_texto_plano": {
+   "area": "plataforma",
+   "por": "manual",
+   "manual": true
   },
   "aviso_valor_olvidar": {
    "area": "comunicacion",
@@ -5562,6 +5587,11 @@
   },
   "minmax_effective": {
    "area": "minmax",
+   "por": "manual",
+   "manual": true
+  },
+  "mis_avisos_fijos": {
+   "area": "plataforma",
    "por": "manual",
    "manual": true
   },

@@ -433,7 +433,7 @@ export const AREAS = [
                  'resumen_manana_renglones', 'avisos_ultimo_valor',
                  'surveys', 'survey_bloques', 'survey_preguntas', 'survey_responses'],
         edge: ['send-push-notification'],
-        crons: ['purge-notifications-daily', 'avisos-diferidos-5min',
+        crons: ['purge-notifications-daily', 'purgar-app-android-intentos', 'avisos-diferidos-5min',
                 'resumen-manana-0845-sv', 'resumen-manana-reintento-0915-sv'],
         docs: ['docs/AVISOS-Y-PUSH-CUANDO-EL-CANAL-SE-ROMPE-2026-08-24.md',
                'docs/planes-cerrados/PLAN-AVISOS-NATIVOS-2026-09-30.md'],

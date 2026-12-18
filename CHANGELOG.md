@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1660.1 — PDF por sucursal del aguinaldo en producción
+
+Une el «PDF por sucursal» del aguinaldo (v2.1660.0, rama de Diseño, revisada APTA) con main, junto con «Ya cobraron» / «Salieron sin aguinaldo» con la forma de c1357784c. Sin choques de código.
+
+Gemelo: aguinaldo — es una unión; la app trae su botón de compartir en fc4bbdc47
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1659.5 — Aguinaldo: los que ya cobraron, del finiquito
 
 Usuario (2026-12-18): «marilyn y yessica no aplican … telma y jhonathan si, lo
@@ -36,6 +43,18 @@ tienen en el finiquito, de ahi se debe tomar el dato.»
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
 Gemelo: nomina — sólo base; la pantalla la hace Diseño.
+## v2.1660.0 — Aguinaldo: PDF de comprobantes por sucursal
+
+Usuario (2026-12-18): «necesito un botón para generar un pdf con los comprobantes por sucursal».
+
+- **Nómina → Aguinaldo → «PDF por sucursal».** Quien ve la red elige una sucursal o «Todas las sucursales» (una sección por sucursal); un jefe arma la suya. Por sucursal: portada (año, fecha de generación, «N de M empleados con boleta», empleado, cargo, fecha de pago, monto y total, sin salarios), una hoja por boleta firmada con el nombre al pie, y «Sin boleta» al final.
+- Las boletas se bajan **firmadas** (`getSignedFileUrl`). Las fotos se reducen a JPEG de 1600 px de ancho; una boleta en PDF se incrusta página por página, dibujada con pdfjs (sin librería nueva). pdfmake y pdfjs entran por `await import()`; el botón muestra el avance («Armando 3 de 12…»). Una boleta que no abre no frena el PDF: su hoja lo dice y el aviso final las cuenta.
+- Se anota como salida de datos: `registrarEgreso('aguinaldo', { formato: 'pdf', detalle: { que: 'comprobantes', sucursal } })`.
+- La app: el mismo botón arma la hoja en HTML (núcleo, `htmlDeComprobantes`) con las fotos firmadas y la comparte como PDF; una boleta en PDF dice que se abre desde la lista.
+- **«Ya cobraron» con la forma nueva de la base**: el monto es el del finiquito (`aguinaldo_monto`); si todavía no se leyó, «Ver finiquito» abre el documento firmado, sin inventar la cifra. Pestaña nueva **«Salieron sin aguinaldo»** con motivo y nota. Una fecha de ingreso posterior a la baja sale como aviso.
+- Verificado en el entorno de pruebas con tres boletas sembradas (dos fotos de 12 MP, una vertical y una horizontal, y un PDF de dos páginas): 18 hojas, 166 kB; portada, hojas y pie revisados en pantalla. Datos de prueba borrados.
+
+Gemelo: aguinaldo — en apps/mobile/app/nomina/aguinaldo.js (el PDF); «Ya cobraron» y «Salieron sin aguinaldo» no existen en la app (sólo el portal muestra las bajas).
 
 ## v2.1659.4 — Avisos: formato, fotos y fijo en pantalla
 

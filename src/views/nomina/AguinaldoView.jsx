@@ -28,6 +28,7 @@ import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado,
 } from '@nucleo/data/aguinaldo';
@@ -40,7 +41,7 @@ import {
  * ya la debes de mostrar, y yo solo subir la foto»). El portal no recalcula.
  */
 const ANIO = 2026;
-const PESTANAS = [{ key: 'todos', label: 'Todos' }, { key: 'faltan', label: 'Faltan' }, { key: 'difieren', label: 'No coinciden' }, { key: 'salieron', label: 'Ya cobraron' }];
+const PESTANAS = [{ key: 'todos', label: 'Todos' }, { key: 'faltan', label: 'Faltan' }, { key: 'difieren', label: 'No coinciden' }, { key: 'salieron', label: 'Ya cobraron' }, { key: 'sin_aguinaldo', label: 'Salieron sin aguinaldo' }];
 const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta: '' };
 
 const activo = (e) => e.status === 'ACTIVO' || e.status === 'ACTIVE';
@@ -195,14 +196,17 @@ export default function AguinaldoView() {
         return ids.map((id) => {
             const e = empPorId.get(id);
             const base = esperadoPorId.get(id) ?? { employee_id: id, nombre_corto: e ? shortEmployeeName(e) : '—',
-                nombre: e?.name, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
+                nombre: e?.name, cargo: e?.role, branch_id: e?.branch_id ?? e?.branchId, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
             return filaDeInspeccion({ ...base, nombre: base.nombre ?? e?.name }, boletaPorId.get(id) ?? null);
         }).sort((x, y) => String(x.sucursal).localeCompare(String(y.sucursal)) || String(x.nombre).localeCompare(String(y.nombre)));
     }, [lista, esperado, esperadoPorId, boletaPorId, empPorId, sucursal]);
 
     const faltan = filas.filter((f) => f.estado === 'falta');
     const difieren = filas.filter((f) => f.estado === 'difiere');
+    // «Ya cobraron» = bajas del año CON finiquito; el monto es el que dice el
+    // finiquito, y si todavía no se leyó, no se inventa: se abre el documento.
     const salieron = esperado?.salieron ?? [];
+    const sinAguinaldo = esperado?.salieronSinAguinaldo ?? [];
     const total = filas.length;
     const conBoleta = total - faltan.length;
     const visibles = pestana === 'faltan' ? faltan : pestana === 'difieren' ? difieren : filas;
@@ -225,6 +229,37 @@ export default function AguinaldoView() {
                 ...(conSalario ? [n(f.salario_mensual), n(f.salario_diario)] : []), n(f.calculado), n(f.boleta?.monto), ESTADO[f.estado],
                 f.diferencias.map((d) => d.texto).join(', ')]),
             `aguinaldo-${ANIO}.csv`, 'aguinaldo');
+    };
+
+    // ── PDF de comprobantes por sucursal (2026-12-18) ──────────────────────
+    // Quien ve la red elige una sucursal o «Todas»; un jefe sólo tiene la suya.
+    const salasConFilas = useMemo(() => {
+        const m = new Map();
+        for (const f of filas) if (f.branch_id != null) m.set(String(f.branch_id), f.sucursal || sucursal(f.branch_id));
+        return [...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+    }, [filas, sucursal]);
+    const [salaPdf, setSalaPdf] = useState('todas');
+    const [armando, setArmando] = useState(null); // { hechos, total } mientras arma
+    const salaElegida = lista?.alcance === 'sucursal' ? String(lista.branchId ?? salasConFilas[0]?.value ?? '') : salaPdf;
+    const pdfPorSucursal = async () => {
+        const secciones = seccionesDeComprobantes(filas, salaElegida || 'todas');
+        if (!secciones.length) { showToast('Sin empleados', 'Esa sucursal no tiene empleados en la lista.', 'warning'); return; }
+        setArmando({ hechos: 0, total: 0 });
+        try {
+            const { descargarComprobantesDeAguinaldo } = await import('@plataforma/aguinaldoComprobantesPdf');
+            const nombre = secciones.length === 1 ? `aguinaldo-${ANIO}-${secciones[0].nombre}` : `aguinaldo-${ANIO}-todas-las-sucursales`;
+            const { fallidas } = await descargarComprobantesDeAguinaldo({ anio: ANIO, secciones, nombre,
+                onAvance: (hechos, tot) => setArmando({ hechos, total: tot }) });
+            const filasPdf = secciones.reduce((n, s) => n + s.conBoleta.length + s.sinBoleta.length, 0);
+            registrarEgreso('aguinaldo', { formato: 'pdf', filas: filasPdf,
+                detalle: { que: 'comprobantes', anio: ANIO, sucursal: salaElegida === 'todas' ? 'todas' : salaElegida } });
+            if (fallidas) showToast('PDF listo', `${fallidas === 1 ? 'Una boleta no se pudo abrir' : `${fallidas} boletas no se pudieron abrir`}: en su hoja lo dice.`, 'warning');
+            else showToast('PDF listo', 'Se descargó el PDF de comprobantes.', 'success');
+        } catch (err) {
+            showToast('No se pudo armar el PDF', mensajeAmigable(err), 'error');
+        } finally {
+            setArmando(null);
+        }
     };
 
     const avance = total ? Math.round((conBoleta / total) * 100) : 0;
@@ -318,7 +353,17 @@ export default function AguinaldoView() {
                                     <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${avance}%` }} />
                                 </div>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {!deSucursal && salasConFilas.length > 1 && (
+                                    <div className="w-60">
+                                        <LiquidSelect value={salaPdf} onChange={(v) => setSalaPdf(v || 'todas')} ariaLabel="Sucursal del PDF"
+                                            clearable={false} disabled={!!armando}
+                                            options={[{ value: 'todas', label: 'Todas las sucursales' }, ...salasConFilas]} />
+                                    </div>
+                                )}
+                                <Button variant="secondary" icon={FileText} onClick={pdfPorSucursal} loading={!!armando} disabled={!filas.length || !!armando}>
+                                    {armando ? (armando.total ? `Armando ${armando.hechos} de ${armando.total}…` : 'Armando…') : 'PDF por sucursal'}
+                                </Button>
                                 <Button variant="secondary" icon={Printer} onClick={imprimir} disabled={!filas.length}>Imprimir lista</Button>
                                 <Button variant="secondary" icon={Download} onClick={exportar} disabled={!filas.length}>Exportar</Button>
                             </div>
@@ -328,8 +373,8 @@ export default function AguinaldoView() {
                             <Notice variant="warning" compact>No se pudo calcular lo que le toca a cada quien. La lista de boletas sigue al día.</Notice>
                         )}
 
-                        <ViewTabBar tabs={PESTANAS.filter((p) => p.key !== 'salieron' || salieron.length).map((p) => ({ ...p,
-                            cuenta: { todos: total, faltan: faltan.length, difieren: difieren.length, salieron: salieron.length }[p.key] }))}
+                        <ViewTabBar tabs={PESTANAS.filter((p) => (p.key !== 'salieron' || salieron.length) && (p.key !== 'sin_aguinaldo' || sinAguinaldo.length)).map((p) => ({ ...p,
+                            cuenta: { todos: total, faltan: faltan.length, difieren: difieren.length, salieron: salieron.length, sin_aguinaldo: sinAguinaldo.length }[p.key] }))}
                             activeTab={pestana} onTabChange={setPestana} showSearch={false} />
 
                         {errorLista ? (
@@ -338,15 +383,51 @@ export default function AguinaldoView() {
                         ) : pestana === 'salieron' ? (
                             <DataTable columns={[
                                 { key: 'emp', label: 'Empleado' }, { key: 'baja', label: 'Salió' },
-                                { key: 'motivo', label: 'Motivo', hideBelow: 'md' }, { key: 'monto', label: 'Aguinaldo en su liquidación', align: 'right' },
+                                { key: 'motivo', label: 'Motivo', hideBelow: 'md' }, { key: 'monto', label: 'Aguinaldo en el finiquito', align: 'right' },
                             ]} loading={esperado === null} movil={{ usarAccionDeFila: false }}
                                 empty={{ icon: Users, message: 'Nadie salió este año' }}>
                                 {salieron.map((f, i) => (
                                     <DataRow key={f.employee_id} index={i}>
-                                        <DataCell><PersonaConFoto id={f.employee_id} nombre={f.nombre_corto ?? f.nombre} px={28} /></DataCell>
+                                        <DataCell>
+                                            <PersonaConFoto id={f.employee_id} nombre={f.nombre_corto ?? f.nombre} px={28} />
+                                            {f.fecha_ingreso_posterior_a_baja && (
+                                                <Badge variant="warning" size="sm" className="mt-1">La fecha de ingreso es posterior a la baja</Badge>
+                                            )}
+                                        </DataCell>
                                         <DataCell>{fecha(f.fecha_baja)}</DataCell>
                                         <DataCell>{f.motivo_baja ?? '—'}</DataCell>
-                                        <DataCell align="right"><span className="tabular-nums">{dinero(f.aguinaldo_en_liquidacion?.monto)}</span></DataCell>
+                                        <DataCell align="right">
+                                            {f.aguinaldo_monto != null
+                                                ? <span className="tabular-nums">{dinero(f.aguinaldo_monto)}</span>
+                                                : (f.finiquito ?? []).length
+                                                    ? (f.finiquito ?? []).map((d) => (
+                                                        <Button key={d.id} variant="ghost" size="sm" icon={FileText}
+                                                            onClick={() => openStoredFile(d.url).catch((err) => showToast('No se pudo abrir el finiquito', mensajeAmigable(err), 'error'))}>
+                                                            Ver finiquito
+                                                        </Button>
+                                                    ))
+                                                    : <span className="text-content-3">—</span>}
+                                        </DataCell>
+                                    </DataRow>
+                                ))}
+                            </DataTable>
+                        ) : pestana === 'sin_aguinaldo' ? (
+                            <DataTable columns={[
+                                { key: 'emp', label: 'Empleado' }, { key: 'baja', label: 'Salió' },
+                                { key: 'motivo', label: 'Motivo' }, { key: 'nota', label: 'Nota', hideBelow: 'md' },
+                            ]} loading={esperado === null} movil={{ usarAccionDeFila: false }}
+                                empty={{ icon: Users, message: 'Nadie salió sin aguinaldo' }}>
+                                {sinAguinaldo.map((f, i) => (
+                                    <DataRow key={f.employee_id} index={i}>
+                                        <DataCell>
+                                            <PersonaConFoto id={f.employee_id} nombre={f.nombre_corto ?? f.nombre} px={28} />
+                                            {f.fecha_ingreso_posterior_a_baja && (
+                                                <Badge variant="warning" size="sm" className="mt-1">La fecha de ingreso es posterior a la baja</Badge>
+                                            )}
+                                        </DataCell>
+                                        <DataCell>{fecha(f.fecha_baja)}</DataCell>
+                                        <DataCell>{f.motivo_baja ?? '—'}</DataCell>
+                                        <DataCell><span className="text-content-2">{f.nota ?? '—'}</span></DataCell>
                                     </DataRow>
                                 ))}
                             </DataTable>

@@ -20,7 +20,8 @@ import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComp
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
-import { openStoredFile } from '@nucleo/utils/storageFiles';
+import { openStoredFile, getSignedFileUrl } from '@nucleo/utils/storageFiles';
+import { seccionesDeComprobantes, htmlDeComprobantes, esPdf } from '@nucleo/utils/aguinaldoComprobantes';
 import { filtrar } from '@nucleo/utils/busqueda';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -28,7 +29,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
-import { Aviso, BotonGrande, Campo, Seccion, Vacio, Cargando } from '../../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Opciones, Seccion, Vacio, Cargando } from '../../componentes/formulario/Piezas';
 import Fotos from '../../componentes/formulario/Fotos';
 import Fecha from '../../componentes/formulario/Fecha';
 import Segmentos from '../../componentes/Segmentos';
@@ -242,7 +243,7 @@ export default function Aguinaldo() {
     return ids.map((id) => {
       const e = porId.get(id);
       const base = esperadoPorId.get(id) ?? { employee_id: id, nombre_corto: e ? shortEmployeeName(e) : '—',
-        nombre: e?.name, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
+        nombre: e?.name, cargo: e?.role, branch_id: e?.branch_id ?? e?.branchId, sucursal: sucursal(e?.branch_id ?? e?.branchId), calculo: {} };
       return { ...filaDeInspeccion({ ...base, nombre: base.nombre ?? e?.name }, boletaPorId.get(id) ?? null), emp: e };
     }).sort((x, y) => String(x.sucursal).localeCompare(String(y.sucursal)) || String(x.nombre).localeCompare(String(y.nombre)));
   }, [lista, esperado, esperadoPorId, boletaPorId, porId, sucursal]);
@@ -265,6 +266,43 @@ export default function Aguinaldo() {
       await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
       registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
     } catch (e) { fallo('No se pudo armar la lista', mensajeAmigable(e) || ''); }
+  };
+
+  // PDF de comprobantes por sucursal (2026-12-18), gemelo del portal: la misma
+  // hoja del núcleo; aquí en HTML con las fotos FIRMADAS y compartida como PDF.
+  const salasConFilas = useMemo(() => {
+    const m = new Map();
+    for (const f of filas) if (f.branch_id != null) m.set(String(f.branch_id), f.sucursal || '—');
+    return [...m].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [filas]);
+  const [eligiendoSala, setEligiendoSala] = useState(false);
+  const [salaPdf, setSalaPdf] = useState('todas');
+  const [armando, setArmando] = useState(false);
+  const pdfPorSucursal = async (sala) => {
+    const secciones = seccionesDeComprobantes(filas, sala);
+    if (!secciones.length) return;
+    setArmando(true); trabajando('Armando el PDF…');
+    try {
+      const firmadas = new Map();
+      for (const s of secciones) {
+        for (const f of s.conBoleta) {
+          if (esPdf(f.boleta.url)) continue;
+          firmadas.set(String(f.employee_id), await getSignedFileUrl(f.boleta.url).catch(() => null));
+        }
+      }
+      const html = htmlDeComprobantes({ anio: ANIO, secciones, firmadas });
+      const nombre = secciones.length === 1 ? `Aguinaldo ${ANIO} ${secciones[0].nombre}` : `Aguinaldo ${ANIO} todas las sucursales`;
+      listo('PDF listo', nombre);
+      if (await compartirPdf({ html, nombre })) {
+        registrarEgreso('aguinaldo', { formato: 'pdf', filas: secciones.reduce((n, s) => n + s.conBoleta.length + s.sinBoleta.length, 0),
+          detalle: { que: 'comprobantes', anio: ANIO, sucursal: sala, via: 'app' } });
+      }
+    } catch (e) { fallo('No se pudo armar el PDF', mensajeAmigable(e) || ''); }
+    setArmando(false); setEligiendoSala(false);
+  };
+  const alPedirPdf = () => {
+    if (deSucursal || salasConFilas.length <= 1) pdfPorSucursal(deSucursal ? String(lista?.branchId ?? salasConFilas[0]?.id ?? 'todas') : 'todas');
+    else setEligiendoSala((v) => !v);
   };
 
   const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir la boleta', e?.message ?? ''));
@@ -322,6 +360,13 @@ export default function Aguinaldo() {
                 </View>
               ))}
               <BotonGrande borde texto="Compartir la lista" onPress={compartir} />
+              <BotonGrande borde texto={armando ? 'Armando el PDF…' : 'PDF por sucursal'} deshabilitado={armando || !filas.length} onPress={alPedirPdf} />
+              {eligiendoSala ? (
+                <>
+                  <Opciones valor={salaPdf} onCambiar={setSalaPdf} opciones={[{ id: 'todas', label: 'Todas las sucursales' }, ...salasConFilas]} />
+                  <BotonGrande texto="Armar y compartir" deshabilitado={armando} onPress={() => pdfPorSucursal(salaPdf)} />
+                </>
+              ) : null}
             </Seccion>
           ) : (
             <Vacio titulo={vista === 'faltan' ? 'Todos los empleados activos tienen su boleta'

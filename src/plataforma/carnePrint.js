@@ -20,7 +20,7 @@
 // de prueba (Sistema → Prueba de impresión) imprime las dos simbologías juntas
 // para que el papel conteste cuál lee el lector de verdad. Si contesta CODE39,
 // lo que cambia es esta línea y nada más.
-import { imprimirDocumento } from '@nucleo/utils/ticketPrint';
+import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { construirCarneDePapel } from '@nucleo/utils/carneDePapel';
 
 // El documento vive en el núcleo (`carneDePapel`): la app imprime el mismo.

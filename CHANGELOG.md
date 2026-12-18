@@ -21,6 +21,33 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.1 — Permisos, app y marcador: los errores se dicen y el marcador pesa menos
+
+Tres hallazgos de Revisión (R10, R17, R21).
+
+- **Permisos (R10).** Si no se podían leer los cargos o los permisos, la matriz salía toda apagada sin aviso y se editaba sobre ese estado falso. Ahora no se pinta: dice «No se pudieron leer los permisos» con **Reintentar**.
+- **App (R17).** Cuatro cargas que tragaban el error:
+  - Detalle de una venta: si no se podía leer decía «No se encontró esta venta». Ahora dice que no se pudo cargar y se reintenta deslizando. Si sólo faltan los precios o los cambios registrados, lo avisa.
+  - Extras del pedido: sin las presentaciones el extra se anotaba con factor 1 sin avisar. Ahora no se anota y se dice.
+  - Mín·Máx de la sucursal: sin los ajustes a mano cada fila parecía «sin ajuste». Ahora se dice.
+  - Ventas: si no se lee el estado de los puntos, la lista sigue y lo avisa.
+- **Peso (R21).** La ticketera se carga al imprimir en Distribución (venta, liquidación, cierre del día, cartera, documento), en la prueba de cajas, en el carné, en la constancia de reserva y en el ticket de puntos. Lo puro del ticket (`fechaHora`, `limpiarValorDeBarras`) pasa a `ticketPuro.js`; `ticketPrint.js` lo reexporta. La caja del kiosco se carga diferida: sólo la baja un equipo de caja. El marcador pasa de 91 a 41 kB (techo 46), medido con `gate:bundle` y el cierre de chunks. El arranque sigue en 317 (techo 290): la ticketera no estaba en él, y lo que lo sube queda por medir aparte.
+
+Después de la revisión:
+
+- Distribución precarga la ticketera al abrirse, porque el ticket provisional se imprime justo cuando no hay señal.
+- Permisos: el error lleva un subtítulo fijo, sin el mensaje crudo del servidor.
+- Ventas (app): el aviso de los puntos se limpia al cambiar de lista.
+- Detalle de una venta (app): si falla recargar, la venta ya leída se queda y se avisa.
+- Extras del pedido (app): sin las presentaciones del producto, una edición no se escribe, porque si no le borraba el tipo al extra.
+
+Gemelo: distribucion — sólo cambia cuándo se carga la ticketera; la app no imprime en rollo
+Gemelo: impresion — sólo cambia cuándo se carga la ticketera; la app no imprime en rollo
+Gemelo: minmax — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: pedidos — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+Gemelo: permissions — la matriz de permisos sólo existe en el portal
+Gemelo: ventas — el hallazgo era de las cargas de la app; el portal no se revisó en este cambio
+
 ## v2.1657.0 — Cargar compra con foto o QR
 
 Pedido del usuario (2026-12-18): «al cargar compras subiendo el pdf (que permita jpg?, que permite escanear el qr a través del teléfono?) así que sea más práctico», y «cree un producto desde ahí, no supe dónde poner que era regulado».

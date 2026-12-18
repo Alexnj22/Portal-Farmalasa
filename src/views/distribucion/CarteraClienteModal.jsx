@@ -15,7 +15,7 @@ import { fechaHora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
-import { imprimirDocumento } from '@nucleo/utils/ticketPrint';
+import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { ticketDeRecibo, ticketDeEstadoDeCuenta } from '@nucleo/utils/distribucionDocumento';
 import { fetchEstadoCuenta, cobrar, anularRecibo, aplicarSaldoAFavor, mensajeDeDistribucion } from '@nucleo/data/distribucion';

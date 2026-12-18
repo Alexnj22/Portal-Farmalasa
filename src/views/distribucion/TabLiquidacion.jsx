@@ -17,7 +17,7 @@ import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { imprimirDocumento } from '@nucleo/utils/ticketPrint';
+import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeLiquidacion } from '@nucleo/utils/distribucionDocumento';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {

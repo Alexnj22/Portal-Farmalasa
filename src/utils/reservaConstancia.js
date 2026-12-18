@@ -4,7 +4,8 @@
 // cuánto le falta y hasta cuándo puede retirarlo (`venceAt`, el de la base). Lleva el código de
 // la reserva en barras para que la caja la encuentre escaneándolo — sin el
 // número escrito debajo, igual que el resto de papeles del portal.
-import { imprimirDocumento, fechaHora } from './ticketPrint';
+import { imprimirDocumento } from './imprimirDiferido';
+import { fechaHora } from './ticketPuro';
 import { formatMoney } from './formatNumber';
 
 // El plazo del saldo a favor es el de `public.saldo_favor_dias()` (60 desde el

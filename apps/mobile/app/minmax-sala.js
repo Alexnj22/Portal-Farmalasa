@@ -141,11 +141,14 @@ export default function MinMaxSala() {
     setError(null);
     const [{ data, error: e }, ajustesRes, costoRes, borradorRes] = await Promise.all([
       fetchAnalisisDeStock({ p_erp_sucursal_id: sala }),
-      fetchAjustesManuales(sala).catch(() => ({ data: [] })),
+      fetchAjustesManuales(sala).catch(() => ({ data: null })),
       fetchResumenDeCostoDelInventario({ p_erp_sucursal_id: sala }),
       fetchCostoEstimadoDelBorrador({ p_erp_sucursal_id: sala }),
     ]);
     if (e) { setError(mensajeAmigable(e)); setFilas([]); return; }
+    // `fetchAllRows` devuelve null si no pudo leer: sin los ajustes cada fila
+    // parecería «sin ajuste a mano», así que se dice en vez de pintar eso.
+    if (ajustesRes?.data == null) { setError('No se pudieron leer los ajustes a mano. Intenta de nuevo.'); setFilas([]); return; }
     const ajustes = new Map((ajustesRes?.data || []).map((a) => [a.erp_product_id, a]));
     setFilas((data || []).map((r) => {
       const a = ajustes.get(r.erp_product_id);

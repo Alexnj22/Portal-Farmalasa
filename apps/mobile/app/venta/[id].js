@@ -31,6 +31,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, Dato, Seccion, PantallaSinDato } from '../../componentes/formulario/Piezas';
@@ -50,6 +51,9 @@ export default function Venta() {
   const [receta, setReceta] = useState(new Set());
   const [precios, setPrecios] = useState(null);   // product_id → filas de precio
   const [cambios, setCambios] = useState([]);
+  const [errorCarga, setErrorCarga] = useState(null);
+  const [sinHistorial, setSinHistorial] = useState(false);
+  const [sinPrecios, setSinPrecios] = useState(false);
   const [recargando, setRecargando] = useState(false);
   // `null` mientras carga o si falla: ahí se marca «sin sello» como antes.
   const [clientesSiempre, setClientesSiempre] = useState(null);
@@ -60,18 +64,26 @@ export default function Venta() {
   }, []);
 
   const cargar = useCallback(async () => {
-    const [{ data: inv }, { data: renglones }, { data: log }] = await Promise.all([
-      fetchInvoiceById(Number(id)), fetchInvoiceItemsForInvoice(Number(id)), Promise.resolve(fetchInvoiceChangelog([Number(id)])).catch(() => ({ data: [] })),
-    ]).catch(() => [{ data: null }, { data: null }, { data: [] }]);
+    // Una venta que no se pudo LEER no es una venta que no existe (Revisión R17):
+    // el error se dice aparte del «No se encontró».
+    const [r1, r2, r3] = await Promise.all([
+      fetchInvoiceById(Number(id)), fetchInvoiceItemsForInvoice(Number(id)), fetchInvoiceChangelog([Number(id)]),
+    ].map((p) => Promise.resolve(p).catch((e) => ({ data: null, error: e }))));
+    const fallo = r1.error || r2.error;
+    if (fallo) { setErrorCarga(mensajeAmigable(fallo)); return; }
+    setErrorCarga(null);
+    setSinHistorial(!!r3.error);
+    const inv = r1.data; const renglones = r2.data; const log = r3.data;
     setV(inv ?? null);
     setItems(renglones ?? []);
     setCambios((log || []).filter((c) => RELEVANT_CAMPOS.has(c.campo)));
     const ids = [...new Set((renglones || []).map((it) => it.erp_product_id).filter((x) => x && x > 0))];
     if (ids.length) {
       // Sin respuesta, sin etiqueta: ninguna de las dos frena la pantalla.
-      const [{ data }, { data: filasPrecio }] = await Promise.all([
-        fetchCualesVanBajoReceta(ids), Promise.resolve(fetchProductPreciosActivos(ids)).catch(() => ({ data: [] })),
+      const [{ data }, { data: filasPrecio, error: errorPrecio }] = await Promise.all([
+        fetchCualesVanBajoReceta(ids), Promise.resolve(fetchProductPreciosActivos(ids)).catch((e) => ({ data: null, error: e })),
       ]);
+      setSinPrecios(!!errorPrecio);
       setReceta(new Set((data || []).map((p) => p.id)));
       const porProducto = new Map();
       for (const p of filasPrecio || []) { if (!porProducto.has(p.product_id)) porProducto.set(p.product_id, []); porProducto.get(p.product_id).push(p); }
@@ -79,6 +91,19 @@ export default function Venta() {
     }
   }, [id]);
   useEffect(() => { cargar(); }, [cargar]);
+
+  if (errorCarga && !v) {
+    return (
+      <>
+        <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Venta' }} />
+        <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, gap: 8 }}
+          refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
+          <Aviso tono="freno" texto="No se pudo cargar esta venta." />
+          <Aviso texto={`${errorCarga} Desliza hacia abajo para intentar de nuevo.`} />
+        </ScrollView>
+      </>
+    );
+  }
 
   if (v === null) {
     return (
@@ -154,6 +179,12 @@ export default function Venta() {
               </View>
             ) : null}
           </Seccion>
+        ) : null}
+        {errorCarga ? <Aviso tono="freno" texto={`No se pudo actualizar esta venta: ${errorCarga} Lo que ves es lo último que se leyó.`} /> : null}
+        {sinPrecios || sinHistorial ? (
+          <Aviso tono="cuidado" texto={sinPrecios && sinHistorial ? 'No se pudieron leer los precios ni los cambios registrados. Desliza hacia abajo para intentar de nuevo.'
+            : sinPrecios ? 'No se pudieron leer los precios: falta el tipo de precio de cada producto. Desliza hacia abajo para intentar de nuevo.'
+            : 'No se pudieron leer los cambios registrados. Desliza hacia abajo para intentar de nuevo.'} />
         ) : null}
         {cambios.length ? (
           <Seccion titulo="Cambios registrados">

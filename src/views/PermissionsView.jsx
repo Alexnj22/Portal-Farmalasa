@@ -644,6 +644,10 @@ const PermissionsView = () => {
     const showToast = useToastStore(s => s.showToast);
     const [roleIsSU, setRoleIsSU] = useState({});               // { [roleId]: boolean }
     const [loading, setLoading] = useState(true);
+    // Si no se pudo leer, la matriz NO se pinta: apagada parecería «nadie
+    // tiene permiso» y quien edita lo haría sobre un estado falso (Revisión R10).
+    const [errorCarga, setErrorCarga] = useState(null);
+    const [vuelta, setVuelta] = useState(0);
     const [saving, setSaving] = useState({});
     const [savedFlash, setSavedFlash] = useState({});
     const [activatingAll, setActivatingAll] = useState(false);
@@ -663,10 +667,13 @@ const PermissionsView = () => {
     // ── Carga roles organizacionales + permisos desde DB ─────────────────────
     useEffect(() => {
         setLoading(true); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
+        setErrorCarga(null);
         Promise.all([
             fetchRolesForPermissions(),
             fetchRolePermissions(),
-        ]).then(([{ data: rolesData }, { data: permsData }]) => {
+        ]).then(([{ data: rolesData, error: errorRoles }, { data: permsData, error: errorPerms }]) => {
+            const fallo = errorRoles || errorPerms;
+            if (fallo) { setErrorCarga(fallo); setLoading(false); return; }
             // Nivel a nivel, raíz → hijos → nietos: `cargosNivelANivel` (núcleo).
             const rawRoles = rolesData || [];
             const loadedRoles = cargosNivelANivel(rawRoles);
@@ -689,8 +696,8 @@ const PermissionsView = () => {
             const map = mapaDePermisos(permsData, loadedRoles, MODULES.map(m => m.key));
             setPermissions(map);
             setLoading(false);
-        });
-    }, []);
+        }).catch((e) => { setErrorCarga(e); setLoading(false); });
+    }, [vuelta]);
 
     // ── Toggle individual con auto-save ─────────────────────────────────────
     const handleToggle = useCallback(async (moduleKey, permType, value) => {
@@ -1030,6 +1037,12 @@ const PermissionsView = () => {
         />
     ) : null;
 
+    const errorDeCarga = errorCarga ? (
+        <EmptyState icon={AlertTriangle} iconClass="text-danger-text" title="No se pudieron leer los permisos"
+            subtitle="Revisa la conexión y vuelve a intentar. No cambies nada hasta que cargue."
+            action={<Button variant="secondary" icon={RotateCcw} onClick={() => setVuelta((n) => n + 1)}>Reintentar</Button>} />
+    ) : null;
+
     return (
         <>
         <GlassViewLayout
@@ -1038,7 +1051,7 @@ const PermissionsView = () => {
             fixedScrollMode={true}
             filtersContent={filtersContent}
         >
-            {loading ? (
+            {errorCarga ? errorDeCarga : loading ? (
                 /* ── Skeleton ── */
                 <div className="flex flex-col lg:flex-row gap-5 lg:-mt-[180px] xl:-mt-[200px] lg:flex-1 lg:min-h-0">
                         {/* Skeleton left column */}

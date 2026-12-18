@@ -3,7 +3,7 @@
 // la cola de una sala) y la app (`apps/mobile/plataforma/carnePrint.js`, que
 // sólo tiene la cola). Vivía en el adaptador web; es puro y se mudó acá para
 // que los dos impriman el mismo papel.
-import { fechaHora, limpiarValorDeBarras } from './ticketPrint';
+import { fechaHora, limpiarValorDeBarras } from './ticketPuro';
 
 export const SIMBOLOGIA_DEL_CARNE = 'CODE128';
 

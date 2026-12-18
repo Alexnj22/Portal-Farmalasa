@@ -55,8 +55,17 @@
  * corregido. Por eso puede ser bloqueante sin baseline: cualquier hallazgo es
  * código nuevo.
  *
+ * ── La app del personal también (2026-12-18) ────────────────────────────
+ *
+ * En la 3.0 se coló un `hora12` sin importar en `apps/mobile/app/cliente/[id].js`
+ * y este gate no lo vio: sólo miraba `src/`. La config del proyecto ignora
+ * `apps/` entero (cada app tiene su `node_modules`), así que para la app del
+ * personal se usa una config propia, mínima: el mismo parser, sus globales
+ * (navegador + node + las de React Native) y SÓLO `no-undef`. Estaba en cero
+ * el 2026-12-18 en main y en la 3.0, así que también entra sin baseline.
+ *
  * Uso:
- *   node scripts/undefinidos-gate.mjs          todo `src/` desde el disco
+ *   node scripts/undefinidos-gate.mjs          todo `src/` y la app desde el disco
  *   node scripts/undefinidos-gate.mjs --hook   sólo lo que el ÍNDICE conoce
  *
  * `--hook` mira el índice y no el disco por la misma razón que los otros gates:
@@ -68,28 +77,33 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import globals from 'globals';
 import { archivosIndexados, leerDelIndice } from './lib/git-index.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const soloIndexado = process.argv.includes('--hook');
 
 // ── Qué se mira ────────────────────────────────────────────────────────────
+const APP = 'apps/mobile/';
+// De la app, todo lo escrito a mano: no `node_modules` ni lo nativo generado.
+const esDeLaApp = (f) => f.startsWith(APP) && !/\/(node_modules|android|ios|\.expo)\//.test(f);
 let archivos;
 let leer;
 if (soloIndexado) {
-  archivos = [...archivosIndexados(RAIZ, ['src'])].filter(f => /\.(js|jsx)$/.test(f));
+  archivos = [...archivosIndexados(RAIZ, ['src', 'apps/mobile'])]
+    .filter(f => /\.(js|jsx)$/.test(f) && (f.startsWith('src/') || esDeLaApp(f)));
   const contenido = leerDelIndice(RAIZ, archivos);
   leer = (f) => contenido.get(f) ?? '';
 } else {
-  archivos = execSync("find src -type f \\( -name '*.js' -o -name '*.jsx' \\)",
+  archivos = execSync("find src apps/mobile \\( -name node_modules -o -name android -o -name ios -o -name .expo \\) -prune -o -type f \\( -name '*.js' -o -name '*.jsx' \\) -print",
     { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    .trim().split('\n').filter(Boolean);
+    .trim().split('\n').filter(Boolean).filter(f => f.startsWith('src/') || esDeLaApp(f));
   leer = (f) => readFileSync(join(RAIZ, f), 'utf8');
 }
 
 console.log('');
 if (!archivos.length) {
-  console.log('  ✓ gate:undefinidos — el commit no toca `src/`, nada que mirar.');
+  console.log('  ✓ gate:undefinidos — el commit no toca `src/` ni la app, nada que mirar.');
   process.exit(0);
 }
 
@@ -100,13 +114,32 @@ if (!archivos.length) {
 // indefinidos. Una regla corrida fuera de su config no mide lo mismo.
 const eslint = new ESLint({ cwd: RAIZ });
 
+// La app del personal: la config del proyecto la ignora, así que lleva una
+// propia con la única regla que interesa. Sus globales son las del motor de
+// JavaScript del teléfono: las del navegador (fetch, setTimeout…), las de node
+// que Metro resuelve (require, process, module) y las de React Native.
+const eslintApp = new ESLint({
+  cwd: RAIZ,
+  overrideConfigFile: true,
+  overrideConfig: [{
+    files: ['**/*.js', '**/*.jsx'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: { ...globals.browser, ...globals.node, __DEV__: 'readonly', HermesInternal: 'readonly', ErrorUtils: 'readonly' },
+    },
+    rules: { 'no-undef': 'error' },
+  }],
+});
+
 const hallazgos = [];
 for (const archivo of archivos) {
   const texto = leer(archivo);
   if (!texto) continue;
   let resultados;
   try {
-    resultados = await eslint.lintText(texto, { filePath: join(RAIZ, archivo), warnIgnored: false });
+    resultados = await (archivo.startsWith(APP) ? eslintApp : eslint).lintText(texto, { filePath: join(RAIZ, archivo), warnIgnored: false });
   } catch {
     // Un archivo que el linter no puede ni parsear NO se da por bueno: se
     // reporta, porque un gate que se calla ante lo que no pudo medir no puede

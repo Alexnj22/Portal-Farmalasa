@@ -162,7 +162,8 @@ fi
 # otro, «No se pudo guardar la ficha» con el empleado ya creado —y de paso se
 # perdían la contraseña temporal, el carné de papel y el cierre del diálogo—.
 # Ninguno de los dos falla al compilar ni aparece en un log.
-if git diff --cached --name-only | grep -qE '^src/'; then
+# Desde el 2026-12-18 también la app del personal (`apps/mobile/`).
+if git diff --cached --name-only | grep -qE '^(src|apps/mobile)/'; then
   node scripts/undefinidos-gate.mjs --hook || exit 1
 fi
 

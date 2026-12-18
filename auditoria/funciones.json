@@ -126,6 +126,11 @@
    "por": "manual",
    "manual": true
   },
+  "aguinaldo_salidas": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "ajustar_resumen_promocion": {
    "area": "promociones",
    "por": "código"

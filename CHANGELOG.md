@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.5 — Aguinaldo: los que ya cobraron, del finiquito
+
+Usuario (2026-12-18): «marilyn y yessica no aplican … telma y jhonathan si, lo
+tienen en el finiquito, de ahi se debe tomar el dato.»
+
+- `aguinaldo_esperado.salieron`: sólo bajas del año con finiquito, con su
+  documento. El monto del aguinaldo ya no sale de la estimación de la pantalla
+  de baja; va vacío porque el finiquito no lo trae aparte en ningún dato.
+- `salieron_sin_aguinaldo`: las bajas sin finiquito, con el motivo y la nota.
+- Las versiones reemplazadas de una baja editada ya no cuentan.
+- Marca `fecha_ingreso_posterior_a_baja` (dato roto en una ficha).
+- Migración `20261218183856_aguinaldo_salidas_del_finiquito`.
+
+Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
+Gemelo: nomina — sólo base; la pantalla la hace Diseño.
+
 ## v2.1659.4 — Avisos: formato, fotos y fijo en pantalla
 
 La base de los avisos con formato (pedido del usuario, 2026-12-18): negritas,

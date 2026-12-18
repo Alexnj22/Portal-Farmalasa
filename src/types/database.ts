@@ -37721,6 +37721,20 @@ export type Database = {
         Args: { p_objeto: string }
         Returns: boolean
       }
+      aguinaldo_salidas: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: {
+          codigo: string
+          con_finiquito: boolean
+          documentos: Json
+          employee_id: string
+          fecha_baja: string
+          hire_date: string
+          motivo_baja: string
+          nombre_corto: string
+          nota: string
+        }[]
+      }
       ajustar_resumen_promocion: {
         Args: { p_id: number; p_salas: boolean; p_supervision: boolean }
         Returns: Json

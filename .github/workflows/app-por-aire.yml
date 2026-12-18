@@ -1,0 +1,167 @@
+# Publica una actualización POR AIRE de una app (2026-12-18), sin la Mac.
+#
+# Corre el mismo `scripts/publicar-actualizacion.mjs` (npm run app:actualizar)
+# en una máquina de GitHub, para poder publicar desde el teléfono o desde una
+# sesión en la nube. Lo nativo (un binario nuevo para la tienda) sigue siendo
+# en la Mac: subir-ios / subir-android.
+#
+#   Actions → Actualizar app por aire → Run workflow
+#     app: personal | clientes · qué cambia · plataforma · publicar (sí/no)
+#
+# Con «publicar» apagado sólo calcula la huella de lo nativo de cada plataforma
+# y la compara con la de la última publicación: si no coincide, lo que salga de
+# acá no le llega a ningún teléfono, y el flujo lo dice. Con «publicar»
+# encendido se niega a publicar si la huella no coincide.
+#
+# La huella cuenta la configuración entera de la app. En la del personal eso
+# incluye la llave de Google Maps de Android y el archivo de Firebase
+# (google-services.json), que en la Mac viven en ~/.claves-farmalasa/. Acá
+# salen de dos secretos del repositorio:
+#   GOOGLE_MAPS_ANDROID_KEY   el texto de google-maps-android.txt
+#   GOOGLE_SERVICES_JSON_B64  google-services.json en base64 (base64 -i archivo)
+# El repo es PÚBLICO: nunca van al código, sólo como secretos.
+#
+# La llave del servidor la saca la CLI de Supabase con SUPABASE_ACCESS_TOKEN
+# (el secreto que ya usan ci.yml y desplegar-funciones.yml), y se enmascara
+# antes de correr el script para que no salga en el registro público.
+name: Actualizar app por aire
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Qué app'
+        type: choice
+        options: [personal, clientes]
+        default: personal
+      mensaje:
+        description: 'Qué cambia (lo ve quien revisa las publicaciones)'
+        required: false
+      plataforma:
+        description: 'Plataforma'
+        type: choice
+        options: [las-dos, ios, android]
+        default: las-dos
+      publicar:
+        description: 'Publicar de verdad (apagado = sólo comprobar la huella)'
+        type: boolean
+        default: false
+  # PRUEBA (se quita antes de main): un push a esta rama sólo compara huellas.
+  push:
+    branches: [claude/project-thread-hfrlgt]
+    paths: ['.github/workflows/app-por-aire.yml']
+
+permissions:
+  contents: read
+
+# Dos publicaciones de la misma app a la vez se pisan la fila «última».
+concurrency:
+  group: app-por-aire-${{ inputs.app || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  aire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ github.event_name == 'push' && fromJSON('["personal","clientes"]') || fromJSON(format('["{0}"]', inputs.app)) }}
+    env:
+      PROYECTO: sacecdkdmsdvgqnrsett
+      # Por variable de entorno y nunca interpolado en un script: el texto lo
+      # escribe una persona en el formulario.
+      APP: ${{ matrix.app }}
+      MENSAJE: ${{ inputs.mensaje }}
+      PLATAFORMA: ${{ inputs.plataforma || 'las-dos' }}
+      PUBLICAR: ${{ inputs.publicar || false }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      GOOGLE_MAPS_ANDROID_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_KEY }}
+      GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.9.0
+
+      # Misma versión fija que desplegar-funciones.yml.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.98.2
+
+      - name: Elegir la carpeta
+        run: |
+          set -euo pipefail
+          case "$APP" in
+            personal) echo "CARPETA=apps/mobile" >> "$GITHUB_ENV" ;;
+            clientes) echo "CARPETA=apps/clientes" >> "$GITHUB_ENV" ;;
+            *) echo "::error::App no válida: $APP"; exit 1 ;;
+          esac
+
+      - name: Instalar las dependencias de la app
+        run: npm ci --no-audit --no-fund
+        working-directory: ${{ env.CARPETA }}
+
+      # Los archivos de la Mac, desde los secretos. Sin ellos la huella de la
+      # app del personal no coincide con la de los teléfonos.
+      - name: Claves de Google
+        run: |
+          set -euo pipefail
+          if [ -n "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+            mkdir -p "$HOME/.claves-farmalasa"
+            printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > "$HOME/.claves-farmalasa/google-services.json"
+          else
+            echo "::warning::Sin el secreto GOOGLE_SERVICES_JSON_B64"
+          fi
+          if [ -z "${GOOGLE_MAPS_ANDROID_KEY:-}" ] && [ "$APP" = personal ]; then
+            echo "::warning::Sin el secreto GOOGLE_MAPS_ANDROID_KEY"
+          fi
+
+      - name: Llave del servidor (enmascarada)
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] || { echo "::error::Falta el secreto SUPABASE_ACCESS_TOKEN"; exit 1; }
+          cd "$RUNNER_TEMP"
+          LLAVE=$(supabase projects api-keys --project-ref "$PROYECTO" -o json | node -e '
+            let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
+              const l=JSON.parse(s.slice(s.indexOf("[")));
+              const k=l.find(x=>x.name==="service_role"); process.stdout.write(k?.api_key||"");
+            });')
+          [ -n "$LLAVE" ] || { echo "::error::No se pudo leer la llave del servidor"; exit 1; }
+          echo "::add-mask::$LLAVE"
+          echo "LLAVE_SERVIDOR=$LLAVE" >> "$GITHUB_ENV"
+
+      - name: Comparar la huella con la última publicación
+        run: |
+          set -euo pipefail
+          if [ "$PLATAFORMA" = las-dos ]; then PLATS="ios android"; else PLATS="$PLATAFORMA"; fi
+          cd "$CARPETA"
+          DIFIERE=0
+          for p in $PLATS; do
+            HUELLA=$(npx expo-updates runtimeversion:resolve --platform "$p" | grep '^{' | node -e '
+              let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).runtimeVersion||""));')
+            VIVA=$(curl -sS "https://$PROYECTO.supabase.co/rest/v1/app_actualizaciones?select=runtime_version&app=eq.$APP&plataforma=eq.$p&order=created_at.desc&limit=1" \
+              -H @- <<< "apikey: $LLAVE_SERVIDOR
+          Authorization: Bearer $LLAVE_SERVIDOR" | node -e '
+              let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write((JSON.parse(s)[0]||{}).runtime_version||""));')
+            if [ "$HUELLA" = "$VIVA" ]; then
+              echo "::notice title=$APP $p::La huella coincide (${HUELLA:0:12}). Lo que se publique de acá llega a los teléfonos."
+            else
+              echo "::warning title=$APP $p::La huella NO coincide: acá ${HUELLA:0:12}, última publicada ${VIVA:0:12}. Lo de acá no llegaría a ningún teléfono."
+              DIFIERE=1
+            fi
+          done
+          echo "DIFIERE=$DIFIERE" >> "$GITHUB_ENV"
+
+      - name: Publicar
+        if: ${{ inputs.publicar == true }}
+        run: |
+          set -euo pipefail
+          [ "$DIFIERE" = 0 ] || { echo "::error::No se publica: la huella no coincide con la de los teléfonos."; exit 1; }
+          [ -n "${MENSAJE// }" ] || { echo "::error::Falta «qué cambia»."; exit 1; }
+          # El script saca la llave con la CLI por su cuenta; ya quedó
+          # enmascarada en el paso anterior.
+          ARGS=("$MENSAJE" "--app=$APP")
+          [ "$PLATAFORMA" = las-dos ] || ARGS+=("--plataforma=$PLATAFORMA")
+          node scripts/publicar-actualizacion.mjs "${ARGS[@]}"

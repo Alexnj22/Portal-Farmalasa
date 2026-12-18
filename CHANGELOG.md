@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.5 — Aguinaldo: el salario sólo con el permiso de Salario
+
+Decisión del usuario (2026-12-18): «solo quien tiene permiso de salario».
+
+- `aguinaldo_esperado` y `boletas_aguinaldo` no devuelven salario mensual,
+  diario ni el promedio de extras a quien no tiene Salario (ver). Las claves no
+  viajan. Queda monto, días, rango y antigüedad.
+- `ve_salario` arriba; por boleta, `cuadra` (total, días, salario mensual y
+  diario) y `salario_coincide`: la base compara y dice si cuadra sin mostrar
+  el número.
+- `aguinaldo_pagos.datos_leidos` ya no se lee directo de la tabla.
+- La forma de salario sin registrar dice «sin forma de salario registrada»,
+  no el Art. 199.
+- Lectura de números de la boleta con coma de miles; el lector ya no deja en
+  los registros lo leído cuando falla.
+- Migraciones `20261218180920_aguinaldo_salario_segun_permiso` y
+  `20261218181131_aguinaldo_ocultar_promedio_extras`.
+
+Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
+Gemelo: nomina — sólo base y lector; la pantalla la hace Diseño.
+
 ## v2.1658.4 — Aguinaldo: el cálculo esperado y la lectura completa de la boleta
 
 El portal calcula el aguinaldo de cada persona con lo que ya sabe, para que

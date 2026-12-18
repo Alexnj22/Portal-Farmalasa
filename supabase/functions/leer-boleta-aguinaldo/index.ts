@@ -102,7 +102,9 @@ Deno.serve(async (req: Request) => {
         // esta lee once números para compararlos al centavo.
       }))
     } catch (e) {
-      console.error("leer-boleta-aguinaldo: lectura", e)
+      // Sólo el tipo de error: el mensaje de un JSON roto puede traer un pedazo
+      // de lo leído (nombre, DUI, montos) y los registros no son para eso.
+      console.error("leer-boleta-aguinaldo: lectura", (e as Error)?.name ?? "Error")
       return json({ ok: false, error: "NO_SE_PUDO_LEER" })
     }
 

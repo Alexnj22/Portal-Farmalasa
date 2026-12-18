@@ -5,7 +5,7 @@
 // UNA vez y vence a los 15 minutos, así que sí va escrito: si el lector no lo
 // toma, nadie lo puede teclear igual (el kiosco sólo acepta velocidad de
 // escáner), pero sirve para saber de cuál papel se trata.
-import { fechaHora, limpiarValorDeBarras } from './ticketPrint';
+import { fechaHora, limpiarValorDeBarras } from './ticketPuro';
 import { hora12 } from './hora';
 import { rotuloDeKiosco } from './kioscos';
 

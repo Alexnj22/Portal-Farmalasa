@@ -9,7 +9,6 @@ import {
     crearCodigoDeVinculacion, eliminarCajaDeImpresion, encolarImpresion,
     fetchCajasDeImpresion, fetchColaDeImpresion, fetchVersionPublicadaDelAgente,
 } from '@nucleo/data/impresion';
-import { construirTicketDePruebaDeCaja, textoParaElRollo, ticketEnBase64 } from '@nucleo/utils/ticketPrint';
 import { APP_VERSION } from '../../version';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { ESTADOS_DE_LA_COLA, LINEA_DE_ACTUALIZAR, avisoAlQuitarCaja, codigoPartido, estadoDelAgente, latidoMostrado } from '@nucleo/utils/pruebaDeImpresion';
@@ -137,6 +136,8 @@ export default function CajasDeImpresion({ puedeEditar }) {
         if (probando) return;
         setProbando(c.id);
         const sala = nombreSala[c.branch_id] || `Sucursal ${c.branch_id}`;
+        // La ticketera se carga al probar, no con la lista de cajas (R21).
+        const { construirTicketDePruebaDeCaja, textoParaElRollo, ticketEnBase64 } = await import('@nucleo/utils/ticketPrint');
         const { error } = await encolarImpresion({
             branchId: c.branch_id,
             titulo: 'PRUEBA DE LA CAJA',

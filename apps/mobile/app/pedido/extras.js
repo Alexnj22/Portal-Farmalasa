@@ -27,11 +27,14 @@ import { Aviso, Campo, Ficha, Seccion, Cargando, exigeParametro } from '../../co
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo } from '../../componentes/Progreso';
 
+// Si no se pueden leer las presentaciones, LANZA: con `[]` el extra se anotaba
+// con factor 1 sin avisar (Revisión R17). El último despacho sí es opcional.
 const opcionesDe = async (productId) => {
-  const [{ data }, { data: ult }] = await Promise.all([
-    Promise.resolve(fetchProductPreciosOpts(productId)).catch(() => ({ data: [] })),
+  const [{ data, error }, { data: ult }] = await Promise.all([
+    Promise.resolve(fetchProductPreciosOpts(productId)),
     Promise.resolve(fetchLastDispatchInfo(productId)).catch(() => ({ data: [] })),
   ]);
+  if (error) throw error;
   return opcionesDeExtra(opcionesDelCatalogo(data ?? []), ult?.[0] ?? null);
 };
 
@@ -65,7 +68,9 @@ function ExtrasDelPedido() {
     const ex = extrasDeRenglones(rows ?? []);
     setExtras(ex);
     const ops = {};
-    await Promise.all(ex.map(async (e) => { ops[e.erp_product_id] = await opcionesDe(e.erp_product_id); }));
+    try {
+      await Promise.all(ex.map(async (e) => { ops[e.erp_product_id] = await opcionesDe(e.erp_product_id); }));
+    } catch (e) { fallo('No se pudieron cargar las presentaciones', mensajeAmigable(e)); }
     setOpciones((o) => ({ ...o, ...ops }));
   }, [pedidoId, suc]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -101,6 +106,9 @@ function ExtrasDelPedido() {
   };
 
   const escribir = async (e) => {
+    // Sin las presentaciones del producto, `tipoDeOpcion` daría null y la
+    // edición le borraría el tipo al extra: no se escribe y se dice.
+    if (!opciones[e.erp_product_id]) { fallo('No se pudo guardar', 'Faltan las presentaciones de este producto. Vuelve a abrir el pedido.'); return; }
     const { error } = await actualizarExtraDePedido({ itemId: e.id, cantidad: e.fQty, factor: e.fPres, tipo: tipoDeOpcion(opciones[e.erp_product_id], e.fPres), nota: e.nota || null });
     if (error) fallo('No se pudo guardar', mensajeAmigable(error));
   };

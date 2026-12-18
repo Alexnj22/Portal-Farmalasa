@@ -12,7 +12,7 @@
 // Sin sello no hay documento completo: el papel lo dice en letras, no lo
 // esconde. Y en ambiente de pruebas lo dice también.
 import { ubicacionMH } from '../data/geoCodigosMH';
-import { dibujarQR, imprimirDocumento } from './ticketPrint';
+import { imprimirDocumento } from './imprimirDiferido';
 import { hora12 } from './hora';
 import { relojSV } from './fecha';
 import { formatMoney } from './formatNumber';
@@ -642,7 +642,8 @@ export function definicionPdf(dte, qrSvg, marca = null) {
 
 /** El PDF como `Blob`, para verlo en pantalla o descargarlo. */
 export async function pdfDelDocumento(dte, marca = null) {
-    const [pdfMake, qr] = await Promise.all([getPdfMake(), dibujarQR(urlConsultaPublica(dte)).catch(() => '')]);
+    const [pdfMake, qr] = await Promise.all([getPdfMake(),
+        import('./ticketPrint').then((m) => m.dibujarQR(urlConsultaPublica(dte))).catch(() => '')]);
     const doc = pdfMake.createPdf(definicionPdf(dte, qr || null, marca));
     // pdfmake 0.3 devuelve una promesa; la 0.2 recibía un callback. Se aceptan las dos.
     return doc.getBlob.length ? new Promise(r => doc.getBlob(r)) : doc.getBlob();

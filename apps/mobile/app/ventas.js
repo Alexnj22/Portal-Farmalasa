@@ -163,6 +163,9 @@ export default function Ventas() {
   const [cargando, setCargando] = useState(true);
   const [recargando, setRecargando] = useState(false);
   const [error, setError] = useState(null);
+  // Si no se pudo leer el estado de los puntos, la lista sigue, pero se dice:
+  // sin esto cada fila parecía «sin puntos» (Revisión R17).
+  const [sinPuntos, setSinPuntos] = useState(false);
   const pedido = useRef(0);
 
   const [fini, ffin] = useMemo(() => rangoDe(periodo, hoySV(), rango), [periodo, rango]);
@@ -229,6 +232,7 @@ export default function Ventas() {
   const cargar = useCallback(async () => {
     const yo = ++pedido.current;
     setCargando(true);
+    if (pagina === 1) setSinPuntos(false);
     try {
       let filas;
       if (canjeo && !buscando) {
@@ -257,7 +261,8 @@ export default function Ventas() {
       // completa acá para que la fila diga lo mismo por cualquier camino.
       const sinEstado = filas.filter((r) => !('puntos_enviados' in r)).map((r) => r.id);
       if (sinEstado.length) {
-        const { data: estados } = await fetchEstadoPuntosDeVentas(sinEstado);
+        const { data: estados, error: errorPuntos } = await Promise.resolve(fetchEstadoPuntosDeVentas(sinEstado)).catch((e) => ({ data: null, error: e }));
+        if (yo === pedido.current && errorPuntos) setSinPuntos(true);
         const porId = new Map((estados || []).map((x) => [x.invoice_id, { estado_puntos: x.estado_puntos }]));
         filas = filas.map((r) => ('puntos_enviados' in r ? r : { ...r, puntos_enviados: porId.get(r.id) ?? null }));
       }
@@ -354,6 +359,7 @@ export default function Ventas() {
         {corta ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto={`Escribe al menos ${MIN_LETRAS} letras para buscar.`} /></View> : null}
         {buscando && parecidas && datos.filas.length ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto="No hay coincidencia exacta. Se muestran ventas de productos parecidos." /></View> : null}
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+        {!error && sinPuntos ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="No se pudo leer el estado de los puntos de estas ventas. Desliza hacia abajo para intentar de nuevo." /></View> : null}
         {datos.filas.map((r) => {
           const emp = porCodigo.get(r.cod_vendedor);
           return <Fila key={r.id} r={r} sala={todas && !sala ? nombreDeSala(r.branch_id) : null} vendedor={emp ? shortEmployeeName(emp) : null} privado={privado} canjeo={canjeo} />;

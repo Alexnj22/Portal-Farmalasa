@@ -23,7 +23,6 @@ import {
 } from '@nucleo/data/distribucion';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { descargarArchivo, abrirEnPestanaNueva } from '../../plataforma/descargas';
-import { construirTicketHtml, conCodigosDibujados, ajustarAltoDePagina } from '@nucleo/utils/ticketPrint';
 import {
     ticketDeVenta, imprimirTicketDeVenta, pdfDelDocumento, nombreDelPdf, urlConsultaPublica, jsonParaElCliente, leerDocumento,
 } from '@nucleo/utils/distribucionDocumento';
@@ -142,10 +141,13 @@ function VistaTicket({ dte, pagos }) {
     const marco = useRef(null);
     const [html, setHtml] = useState('');
     const [alto, setAlto] = useState(600);
+    // La ticketera se carga al abrir la vista del ticket, no con el modal (R21).
+    const ticketera = useRef(null);
     useEffect(() => {
         let vivo = true;
-        conCodigosDibujados(ticketDeVenta(dte, MARCA_PAPEL, { pagos }))
-            .then(t => { if (vivo) setHtml(construirTicketHtml(t)); })
+        import('@nucleo/utils/ticketPrint')
+            .then(m => { ticketera.current = m; return m.conCodigosDibujados(ticketDeVenta(dte, MARCA_PAPEL, { pagos })); })
+            .then(t => { if (vivo) setHtml(ticketera.current.construirTicketHtml(t)); })
             .catch(e => console.error('VistaTicket', e));
         return () => { vivo = false; };
     }, [dte, pagos]);
@@ -157,7 +159,7 @@ function VistaTicket({ dte, pagos }) {
                 <iframe ref={marco} title="Vista previa del ticket" srcDoc={html} className="block border-0"
                     style={{ width: '80mm', height: `${alto}px` }}
                     onLoad={() => {
-                        const mm = ajustarAltoDePagina(marco.current);
+                        const mm = ticketera.current?.ajustarAltoDePagina(marco.current);
                         if (mm) setAlto(Math.ceil((mm / 25.4) * 96));
                     }} />
             </div>

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import Button from '../components/common/Button';
 import { LogOut } from 'lucide-react';
+import { LoadingState } from '../components/common/StateViews';
 
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useTimeClockEngine } from '@nucleo/hooks/useTimeClockEngine';
@@ -14,7 +15,9 @@ import KioskConfigModal from '../components/timeclock/KioskConfigModal';
 import IdleScanPanel from '../components/timeclock/IdleScanPanel';
 import SelfDeclareShiftPanel from '../components/timeclock/SelfDeclareShiftPanel';
 import { useSearchParams } from 'react-router-dom';
-import CajaDelKiosco from '../components/timeclock/CajaDelKiosco';
+// La caja del kiosco (~18 kB más `bolsas`) sólo se pinta en un equipo de caja:
+// el marcador solo no la baja (Revisión R21, 2026-12-17).
+const CajaDelKiosco = lazy(() => import('../components/timeclock/CajaDelKiosco'));
 import BarraDeDemo from '../components/timeclock/BarraDeDemo';
 import { hora12ConSegundos } from '@nucleo/utils/hora';
 
@@ -314,6 +317,7 @@ const TimeClockView = ({ setView }) => {
       {esCaja ? (
         <>
         {demoKiosco && <BarraDeDemo />}
+        <Suspense fallback={<LoadingState label="Abriendo la caja…" />}>
         <CajaDelKiosco
           ahora={now}
           onSalir={handleLogout}
@@ -322,6 +326,7 @@ const TimeClockView = ({ setView }) => {
           feedbackAbierto={Boolean(feedback)}
           onMarcadorActivo={setMarcadorActivo}
         />
+        </Suspense>
         </>
       ) : (
         <>

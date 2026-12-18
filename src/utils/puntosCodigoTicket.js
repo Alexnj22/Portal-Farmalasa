@@ -22,7 +22,8 @@
 // es lo que permite dictarlos por teléfono sin equivocarse. La partición es
 // SÓLO de presentación: la pantalla acepta el código con guiones, con espacios
 // o pegado, porque limpia todo lo que no sea letra o dígito antes de buscar.
-import { imprimirDocumento, fechaHora } from './ticketPrint';
+import { imprimirDocumento } from './imprimirDiferido';
+import { fechaHora } from './ticketPuro';
 
 /** A dónde lleva el QR del papel. Es la misma que el afiche de la vitrina. */
 export const URL_MIS_PUNTOS = 'https://portal.farmasalud.lat/mis-puntos';

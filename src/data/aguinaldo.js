@@ -122,6 +122,7 @@ export async function leerAguinaldoEsperado(anio) {
         data: {
             filas: data?.filas ?? [], salieron: data?.salieron ?? [], fuentes: data?.fuentes ?? {},
             extras: data?.extras ?? null, corte: data?.corte ?? null, ley: data?.ley ?? null,
+            ve_salario: data?.ve_salario === true,
         },
         error: null,
     };

@@ -102,16 +102,35 @@ export function filaDeInspeccion(esperada, boleta = null) {
         sinComparar: [],
     };
     if (!boleta) return fila;
+
+    // La base ya comparó (`cuadra`, tolerancia de un centavo): se usa eso, no
+    // una segunda comparación aquí. null = no se pudo comparar, nunca «no
+    // coincide». Sin permiso de Salario las cifras no viajan; la marca sí.
+    if (boleta.cuadra) {
+        const q = boleta.cuadra;
+        const diferencias = [];
+        const sinComparar = [];
+        const anotar = (ok, d) => { if (ok === false) diferencias.push(d); else if (ok == null) sinComparar.push(d.texto); };
+        anotar(q.total, { key: 'monto', texto: 'Monto', esperado: calculado, boleta: fila.boleta.monto, dinero: true });
+        anotar(q.dias, { key: 'dias', texto: 'Días', esperado: c.dias ?? null, boleta: leido?.dias ?? null, dinero: false });
+        if ('salario_mensual' in c) {
+            anotar(q.salario_mensual, { key: 'salario_mensual', texto: 'Salario mensual', esperado: c.salario_mensual, boleta: leido?.salario_mensual ?? null, dinero: true });
+            anotar(q.salario_diario, { key: 'salario_diario', texto: 'Salario diario', esperado: c.salario_diario, boleta: leido?.salario_diario ?? null, dinero: true });
+        } else if (boleta.salario_coincide === false) {
+            diferencias.push({ key: 'salario', texto: 'Salario', esperado: null, boleta: null, dinero: true, sinCifras: true });
+        }
+        return { ...fila, estado: diferencias.length ? 'difiere' : 'coincide', diferencias, sinComparar };
+    }
+
+    // Sin `cuadra` (una boleta vieja o la base aún sin esa clave): se compara aquí.
     const r = compararConBoleta(
         { monto: calculado, dias: c.dias, salario_mensual: c.salario_mensual, salario_diario: c.salario_diario },
         { monto: fila.boleta.monto, dias: leido?.dias, salario_mensual: leido?.salario_mensual, salario_diario: leido?.salario_diario },
     );
-    // Sin permiso de Salario la base no manda los números, sólo si coinciden
-    // (usuario, 2026-12-18: «solo quien tiene permiso de salario»).
     const diferencias = [...r.diferencias];
-    if (c.salario_mensual == null && boleta?.salario_coincide === false) {
+    if (!('salario_mensual' in c) && boleta.salario_coincide === false) {
         diferencias.push({ key: 'salario', texto: 'Salario', esperado: null, boleta: null, dinero: true, sinCifras: true });
     }
-    const sinComparar = r.sinComparar.filter((t) => !(c.salario_mensual == null && /^Salario/.test(t)));
+    const sinComparar = r.sinComparar.filter((t) => !(!('salario_mensual' in c) && /^Salario/.test(t)));
     return { ...fila, estado: diferencias.length ? 'difiere' : 'coincide', diferencias, sinComparar };
 }

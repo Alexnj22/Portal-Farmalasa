@@ -21,6 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1659.2 — Aguinaldo: la comparación y el salario los decide la base
+
+De Revisión, con la base final de Funciones:
+
+- **La comparación la hace la base** (`cuadra` por boleta: total, días,
+  salario mensual y diario, con tolerancia de un centavo). La pantalla la
+  lee: `false` es «no coincide», `null` es «no se pudo comparar», nunca al revés.
+  Sólo compara ella misma antes de guardar, porque ahí aún no hay `cuadra`.
+- **El salario lo decide `ve_salario`**, no si llegan cifras. Sin el permiso
+  las claves de salario no viajan, y la marca `salario_coincide` dice si la
+  boleta cuadra sin mostrar números.
+
+Verificado en el entorno de pruebas con la cuenta de Gerente General:
+- con el permiso de Salario, la columna «Salario» aparece;
+- sin él (quitado y devuelto en pruebas), no está la columna y no hay ninguna
+  cifra de salario en la página.
+
+La pantalla publicada no lee la tabla directo: escribe por
+`guardar_boleta_aguinaldo` y lee por `boletas_aguinaldo`, que responde.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1659.1 — Aguinaldo: el salario sólo con su permiso
 
 El salario mensual y el diario los ve sólo quien tiene el permiso de Salario

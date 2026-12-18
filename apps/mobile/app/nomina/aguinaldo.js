@@ -259,7 +259,7 @@ export default function Aguinaldo() {
 
   const compartir = async () => {
     // Sin permiso de Salario la base no manda el salario: la hoja no lleva sus columnas.
-    const conSalario = esperado?.ve_salario ?? (esperado?.filas ?? []).some((f) => f.calculo?.salario_mensual != null);
+    const conSalario = esperado?.ve_salario === true;
     const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario });
     try {
       await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });

@@ -64,7 +64,9 @@ describe('contrato', () => {
 });
 
 describe('sin permiso de salario', () => {
-    const sinSalario = { ...fila, calculo: { ...fila.calculo, salario_mensual: null, salario_diario: null } };
+    // Sin permiso, las claves no viajan (no llegan en null).
+    const { salario_mensual: _m, salario_diario: _d, ...calcSin } = fila.calculo;
+    const sinSalario = { ...fila, calculo: calcSin };
     it('la marca de la base dice si el salario difiere, sin cifras', () => {
         const f = filaDeInspeccion(sinSalario, { monto: 255.36, leido: { dias: 19 }, salario_coincide: false });
         expect(f.estado).toBe('difiere');
@@ -74,6 +76,20 @@ describe('sin permiso de salario', () => {
         const f = filaDeInspeccion(sinSalario, { monto: 255.36, leido: { dias: 19 } });
         expect(f.estado).toBe('coincide');
         expect(f.sinComparar).toEqual([]);
+    });
+});
+
+describe('con cuadra de la base', () => {
+    it('manda la base: false difiere, null no se pudo comparar', () => {
+        const f = filaDeInspeccion(fila, { monto: 255.36, leido: { dias: 19 }, cuadra: { total: true, dias: false, salario_mensual: null, salario_diario: true } });
+        expect(f.estado).toBe('difiere');
+        expect(f.diferencias.map((d) => d.key)).toEqual(['dias']);
+        expect(f.sinComparar).toEqual(['Salario mensual']);
+    });
+    it('sin salario en el cálculo usa salario_coincide', () => {
+        const { salario_mensual: _m, salario_diario: _d, ...calcSin } = fila.calculo;
+        const f = filaDeInspeccion({ ...fila, calculo: calcSin }, { monto: 255.36, cuadra: { total: true, dias: true }, salario_coincide: false });
+        expect(f.diferencias).toEqual([expect.objectContaining({ key: 'salario', sinCifras: true })]);
     });
 });
 

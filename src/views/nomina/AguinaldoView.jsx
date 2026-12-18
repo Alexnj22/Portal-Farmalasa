@@ -206,9 +206,9 @@ export default function AguinaldoView() {
     const total = filas.length;
     const conBoleta = total - faltan.length;
     const visibles = pestana === 'faltan' ? faltan : pestana === 'difieren' ? difieren : filas;
-    // El salario sólo lo ve quien tiene el permiso de Salario: la base lo manda
-    // en null a los demás, y entonces la columna no aparece.
-    const conSalario = esperado?.ve_salario ?? (esperado?.filas ?? []).some((f) => f.calculo?.salario_mensual != null);
+    // El salario sólo lo ve quien tiene el permiso de Salario: lo dice la base
+    // (`ve_salario`), y sin él la columna no aparece.
+    const conSalario = esperado?.ve_salario === true;
 
     const imprimir = () => {
         const win = abrirVentanaDeImpresion({ ancho: 1100, alto: 760 });

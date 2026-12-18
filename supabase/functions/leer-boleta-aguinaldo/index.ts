@@ -36,12 +36,24 @@ Devuelve únicamente este JSON:
   "fecha_pago": "fecha de pago en formato YYYY-MM-DD",
   "periodo_desde": "inicio del período que cubre el aguinaldo, YYYY-MM-DD",
   "periodo_hasta": "fin del período que cubre el aguinaldo, YYYY-MM-DD",
+  "salario_mensual": número con el salario MENSUAL ordinario que dice la boleta,
+  "salario_diario": número con el salario DIARIO que dice la boleta (todos sus decimales),
+  "dias": número de días de salario que aplica la boleta (15, 19, 21 o el proporcional),
+  "promedio_extras": número con el promedio de ingresos extra POR DÍA laboral que suma la boleta (horas extra, nocturnidad, asuetos), todos sus decimales,
+  "total": número con el TOTAL del aguinaldo según la boleta,
+  "forma_pago": "forma de pago tal como está escrita (efectivo, transferencia, cheque…)",
   "es_boleta_de_aguinaldo": true o false según si el documento es de verdad un pago de aguinaldo
 }`
 
 const fechaValida = (v: unknown) =>
   typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null
 const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
+// Un número de la boleta, con todos sus decimales; si no se lee, null (la
+// pantalla lo dice como «no se pudo comparar», no como una diferencia).
+const numero = (v: unknown) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").replace(/[^0-9.]/g, ""))
+  return v != null && String(v).trim() !== "" && Number.isFinite(n) && n > 0 ? n : null
+}
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = { ...getCorsHeaders(req), "Access-Control-Allow-Methods": "POST, OPTIONS" }
@@ -85,7 +97,9 @@ Deno.serve(async (req: Request) => {
         inlineData: [{ mimeType: mime, data: b64 }],
         jsonOutput: true,
         temperature: 0,
-        thinkingBudget: 0,
+        // El techo de pensamiento por defecto (128), no 0: con 0 la lectura de
+        // una boleta difícil se derrumba entera (medido, `_shared/gemini.ts`), y
+        // esta lee once números para compararlos al centavo.
       }))
     } catch (e) {
       console.error("leer-boleta-aguinaldo: lectura", e)
@@ -100,6 +114,12 @@ Deno.serve(async (req: Request) => {
       fecha_pago: fechaValida(r?.fecha_pago),
       periodo_desde: fechaValida(r?.periodo_desde),
       periodo_hasta: fechaValida(r?.periodo_hasta),
+      salario_mensual: numero(r?.salario_mensual),
+      salario_diario: numero(r?.salario_diario),
+      dias: numero(r?.dias),
+      promedio_extras: numero(r?.promedio_extras),
+      total: numero(r?.total),
+      forma_pago: texto(r?.forma_pago),
       es_boleta_de_aguinaldo: r?.es_boleta_de_aguinaldo === false ? false : true,
     }
 

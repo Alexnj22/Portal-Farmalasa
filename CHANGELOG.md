@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.4 — Aguinaldo: el cálculo esperado y la lectura completa de la boleta
+
+El portal calcula el aguinaldo de cada persona con lo que ya sabe, para que
+quien carga sólo suba la foto y compare (pedido del usuario, 2026-12-18).
+
+- `aguinaldo_esperado(anio)`: por persona activa, el ingreso, la antigüedad
+  al 12 de diciembre, el rango del Art. 198 con sus días, el salario mensual
+  y diario, y el monto. Avisa cuando la fecha del contrato no coincide con la
+  de ingreso. Quien salió en el año va aparte: cobra el proporcional en su
+  liquidación (Art. 202 CT, Art. 9 de la Ley de renuncia voluntaria).
+- La ley en un solo lugar: `aguinaldo_ley()` y `aguinaldo_calculo()`, con su
+  artículo. El redondeo copia la boleta de la empresa (Josué: $214.65 base y
+  $215.99 con su promedio de extras).
+- Extras: el portal no tiene planillas ni marcaciones de junio a noviembre;
+  el promedio sale de la boleta.
+- El lector de la boleta lee también salario, días, promedio de extras,
+  total y forma de pago. `boletas_aguinaldo` devuelve lo leído y la cuenta
+  con ese promedio.
+- Migración `20261218180107_aguinaldo_esperado`.
+
+Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
+Gemelo: nomina — sólo base y lector; la pantalla la hace Diseño.
+
 ## v2.1658.3 — Aguinaldo en producción
 
 Une la pantalla del aguinaldo (v2.1658.0–2.1658.2, rama de Diseño, revisada APTA) con la ficha de producto de main (v2.1657.9). Sin choques de código.

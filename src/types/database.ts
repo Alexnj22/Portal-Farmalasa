@@ -37691,10 +37691,22 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
       }
+      aguinaldo_calculo: {
+        Args: {
+          p_corte: string
+          p_ingreso: string
+          p_mensual: number
+          p_promedio_extras?: number
+        }
+        Returns: Json
+      }
       aguinaldo_empleados_visibles: {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
+      aguinaldo_esperado: { Args: { p_anio: number }; Returns: Json }
+      aguinaldo_ley: { Args: Record<PropertyKey, never>; Returns: Json }
+      aguinaldo_numero: { Args: { p: string }; Returns: number }
       aguinaldo_puede_ver: { Args: { p_employee: string }; Returns: boolean }
       aguinaldo_puede_ver_archivo: {
         Args: { p_objeto: string }

@@ -91,7 +91,27 @@
    "por": "manual",
    "manual": true
   },
+  "aguinaldo_calculo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "aguinaldo_empleados_visibles": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_esperado": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_ley": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "aguinaldo_numero": {
    "area": "nomina",
    "por": "manual",
    "manual": true

@@ -71,11 +71,34 @@ export type ClienteAdmin = {
   auth: { getUser: (jwt?: string) => Promise<any> };
 };
 
+// El rol que DICE el token, sin verificar la firma: sirve sólo para no llamar a
+// Auth cuando es seguro que no hay persona. Ante la duda (no se puede leer),
+// contesta que sí, y decide Auth como siempre.
+function tokenEsDePersona(token: string): boolean {
+  const partes = token.split(".");
+  if (partes.length !== 3) return false;
+  try {
+    const b64 = partes[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)));
+    return payload?.role === "authenticated";
+  } catch {
+    return true;
+  }
+}
+
 export async function requireAuthUser(req: Request) {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) return null;
   const token = authHeader.replace("Bearer ", "").trim();
   if (!token) return null;
+  // Sin sesión de persona no se le pregunta a Auth (2026-12-18). Antes del
+  // login el portal llama con la llave anónima, y `getUser` con esa llave
+  // contestaba 403 en cada intento: ~200 rechazos al día en los registros de
+  // Auth, sin ningún efecto (la respuesta igual era «sin usuario»). Sólo se
+  // salta cuando el token NO es de una persona: una llave que no es JWT, o un
+  // JWT cuyo rol no es `authenticated`. Un JWT que dice ser de una persona
+  // sigue yendo a Auth, que es quien lo verifica; esto nunca acepta más.
+  if (!tokenEsDePersona(token)) return null;
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const anon = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const client = createClient(url, anon);

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1656.13 — La foto de perfil ya no sale rota
+
+- **La foto de cada empleado se firma antes de pintarla.** 46 de 59 fichas guardan la foto como dirección «pública» del almacén `empleados`, que es privado: las pantallas que pintaban `photo_url` tal cual pedían esa dirección y el almacén contestaba 400 (unas 28 por día). Hook nuevo `useFotoFirmada` (firma una vez y reutiliza la firma; mientras tanto se ven las iniciales), usado en `AvatarConEstado` y en el aviso del kiosco (`FeedbackOverlay`). `necesitaFirma` en `storageFiles.js`. El almacén sigue privado.
+- **`requireAuthUser` ya no le pregunta a Auth cuando el token no es de una persona** (la llave anónima antes del inicio de sesión): eran ~200 rechazos 403 por día en los registros, sin efecto. Esta versión ya estaba desplegada en `ensure_user_by_code` (v93); acá queda en el repositorio para que el próximo despliegue no la revierta.
+
+Novedades: no — no cambia nada que vea el personal fuera de que la foto ahora carga.
+
 ## v2.1656.12 — El costo de los lotes no sale por la API
 
 - **El costo de compra de los lotes ya no sale por la API** a quien no tiene permiso de ver costos. Antes, cualquier empleado podía leer `lotes.costo_unidad` y `costo_confirmado`. El permiso de la tabla ahora es por columna, derivado del catálogo, y un event trigger lo reaplica si la tabla cambia. Ninguna pantalla leía esas columnas. Aprobado por el usuario: «si. debe ver los costos solo quien tenga permiso en permisos.»

@@ -7,6 +7,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { leerEstado, pedirEstado, suscribirse, hayQuePreguntar as hayQuePreguntarPor, estadoDesdeRemoto } from '@nucleo/data/estadosDePersonas';
 import { fetchFotoDeEmpleado } from '@nucleo/data/notifications';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
+import { useFotoFirmada } from '@nucleo/hooks/useFotoFirmada';
 import { etiquetaMes } from '@nucleo/utils/fecha';
 import { antiguedadDePersona, pendientesDePersona } from '@nucleo/utils/alertasDePersona';
 import { agruparFaltantes } from '@nucleo/utils/expediente';
@@ -264,6 +265,11 @@ export default function AvatarConEstado({ emp: crudo, px, className = '', mostra
     return () => { vivo = false; };
   }, [faltaEnTodo, emp?.id]);
 
+  // La foto que trae quien llama puede venir CRUDA: la URL «pública» de un
+  // bucket privado, que pintada tal cual da 400 (2026-12-18). Varias pantallas
+  // pasan `photo_url` directo de su consulta. Se firma acá, una vez para todas.
+  const fotoPropia = useFotoFirmada(ficha?.photo || ficha?.photo_url || emp?.photo || emp?.photo_url || null);
+
   const historialCompleto = useStaffStore(s => s.historialCompleto);
   const local = useMemo(() => estadoDePersona(ficha || emp), [ficha, emp]);
 
@@ -404,7 +410,7 @@ export default function AvatarConEstado({ emp: crudo, px, className = '', mostra
       <span className={`block h-full w-full overflow-hidden rounded-full ${marca ? '' : marco}`}
         style={sombraAro ? { boxShadow: sombraAro } : undefined}>
         <LiquidAvatar
-          src={ficha?.photo || ficha?.photo_url || emp?.photo || emp?.photo_url || (faltaEnTodo ? fotoRemota : null)}
+          src={fotoPropia || (faltaEnTodo ? fotoRemota : null)}
           alt={emp?.name || 'Empleado'}
           fallbackText={shortEmployeeName(emp)}
           className="h-full w-full"

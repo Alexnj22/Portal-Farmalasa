@@ -14,6 +14,16 @@ import * as almacen from '@plataforma/almacen';
 const PRIVATE_BUCKETS = ['documents', 'payment-proofs', 'empleados', 'purchase-dte', 'sales-dte', 'inventario-evidencia', 'dist-comprobantes', 'marketing', 'app-clientes-archivos', 'encargos-fotos', 'recetario-medico'];
 const STORAGE_PATH_RE = /\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+?)(?:\?.*)?$/;
 
+// ¿Hay que firmarla antes de pintarla? (2026-12-18) Sí cuando es la URL
+// «pública» o «authenticated» de un bucket PRIVADO: pintada tal cual, el
+// almacén contesta 400 y el avatar sale roto. Una URL ya firmada (`/sign/`),
+// de un bucket público o externa se pinta como viene.
+export const necesitaFirma = (url) => {
+    if (!url) return false;
+    const m = String(url).match(STORAGE_PATH_RE);
+    return !!m && PRIVATE_BUCKETS.includes(m[1]) && !String(url).includes('/storage/v1/object/sign/');
+};
+
 /**
  * Cómo se defiende la subida de un almacén que guarda y no contesta.
  *

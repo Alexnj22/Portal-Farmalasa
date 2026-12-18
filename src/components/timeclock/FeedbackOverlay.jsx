@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from '../common/Button';
 import { Baby, CheckSquare, Clock, Megaphone, AlertTriangle, CheckCircle2, TimerReset } from 'lucide-react';
 import { shortEmployeeName, employeeInitials } from '@nucleo/utils/nameUtils';
+import { useFotoFirmada } from '@nucleo/hooks/useFotoFirmada';
 import { IconoDelKiosco } from './iconosDelKiosco';
 import TituloDeSeccion from '../common/TituloDeSeccion';
 
@@ -23,6 +24,8 @@ export default function FeedbackOverlay({
   onEarlyExtra,
 }) {
   const [isSuccess, setIsSuccess] = useState(false);
+  // Antes del `return` temprano: un hook no puede saltarse en algunos renders.
+  const foto = useFotoFirmada(feedback?.employee?.photo || feedback?.employee?.photo_url || null);
 
   if (!feedback) return null;
 
@@ -97,9 +100,9 @@ export default function FeedbackOverlay({
                 {/* Contenedor de la Foto */}
                 <div
                   className={`relative h-36 w-36 md:h-44 md:w-44 [@media(min-height:801px)_and_(max-height:900px)]:!h-32 [@media(min-height:801px)_and_(max-height:900px)]:!w-32 [@media(max-height:800px)]:!h-24 [@media(max-height:800px)]:!w-24 rounded-modal md:rounded-header flex items-center justify-center border bg-white/[0.03] backdrop-blur-3xl shadow-[var(--shadow-glass-5)] overflow-hidden transition-all duration-[var(--dur-lento)] ${color === 'red' ? `${theme.border} animate-pulse` : 'border-white/10'}`}>
-                  {(employee?.photo || employee?.photo_url) ? (
+                  {foto ? (
                     <img
-                      src={employee.photo || employee.photo_url}
+                      src={foto}
                       alt={employee?.name || 'Empleado'}
                       className="w-full h-full object-cover"
                     />

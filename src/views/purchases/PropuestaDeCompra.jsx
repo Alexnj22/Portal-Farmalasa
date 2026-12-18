@@ -1145,9 +1145,14 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                         {r.parte ? 'Cambiar separación' : 'Separar en productos'}
                                                     </Button>
                                                 )}
-                                                {!aj.servicio && !conProducto && !aj.erroneo && (
+                                                {/* También con el producto ya confirmado (2026-12-18): un renglón
+                                                    confirmado MAL («Siempre así» con otro producto) no tenía cómo
+                                                    decir «es nuevo», y «Es otro producto» sólo busca existentes.
+                                                    Crear lo confirma con el nuevo y eso reemplaza la memoria de
+                                                    ese código del proveedor (`confirmar_alias_producto` hace upsert). */}
+                                                {!aj.servicio && !aj.erroneo && (
                                                     <Button size="xs" icon={PackagePlus} onClick={() => setCreando(i)}
-                                                        variant={r.producto_id && r.match_origen === 'parecido' ? 'ghost' : 'primary'}>
+                                                        variant={conProducto || (r.producto_id && r.match_origen === 'parecido') ? 'ghost' : 'primary'}>
                                                         Es nuevo
                                                     </Button>
                                                 )}

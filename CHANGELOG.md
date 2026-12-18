@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1661.4 — Es nuevo en un producto ya confirmado
+
+Une «Es nuevo» también en un producto ya confirmado (v2.1661.3, rama de Diseño) con main, sobre los lotes de Montreal (01475b195).
+
+Gemelo: compras — es una unión; el gemelo de la app viene en 91c352b1e
+Novedades: no — el gate la valoró 0/4: sólo se muestra un botón que ya existía
+
+## v2.1661.3 — Compras: «Es nuevo» también en un renglón ya confirmado
+
+Un renglón confirmado con el producto equivocado («Siempre así») no tenía cómo
+decir «es nuevo»: el botón se escondía y «Es otro producto» sólo busca entre los
+existentes. Ahora «Es nuevo» sale también en un renglón confirmado (discreto, al
+lado de «Es otro producto»), en el portal y en la app. Crear el producto lo
+confirma con el nuevo, y eso reemplaza lo aprendido para ese código del
+proveedor: la próxima factura ya no vuelve al equivocado.
+
+Pendiente, sin tocar hoy: cuando el nombre de la factura dice otra cosa
+(otra concentración, «Forte»), «¿Cambió la presentación?» sugiere cambiar el
+nombre del producto, que en ese caso sería el error.
+
 ## v2.1661.2 — Leer finiquito en producción
 
 Une «Leer finiquito» (v2.1661.0–2.1661.1, rama de Diseño, revisada APTA con sus tres menores corregidos) y «Ver finiquito» sólo con permiso, sobre la base de Funciones d3f46c583.

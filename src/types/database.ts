@@ -19547,6 +19547,132 @@ export type Database = {
         }
         Relationships: []
       }
+      finiquitos: {
+        Row: {
+          aguinaldo: number | null
+          confirmado_at: string
+          confirmado_por: string
+          created_at: string
+          descuentos: NonNullable<Json>
+          documento_id: string
+          employee_id: string
+          evento_id: string | null
+          fecha_pago: string | null
+          id: number
+          indemnizacion: number | null
+          leido: Json | null
+          monto_acordado: number | null
+          nombre_en_documento: string | null
+          otros: NonNullable<Json>
+          prestacion_renuncia: number | null
+          quincena25: number | null
+          reemplazado_el: string | null
+          reemplazado_por: number | null
+          salario_pendiente: number | null
+          total: number | null
+          vacaciones: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          aguinaldo?: number | null
+          confirmado_at?: string
+          confirmado_por: string
+          created_at?: string
+          descuentos?: NonNullable<Json>
+          documento_id: string
+          employee_id: string
+          evento_id?: string | null
+          fecha_pago?: string | null
+          id?: never
+          indemnizacion?: number | null
+          leido?: Json | null
+          monto_acordado?: number | null
+          nombre_en_documento?: string | null
+          otros?: NonNullable<Json>
+          prestacion_renuncia?: number | null
+          quincena25?: number | null
+          reemplazado_el?: string | null
+          reemplazado_por?: number | null
+          salario_pendiente?: number | null
+          total?: number | null
+          vacaciones?: number | null
+        }
+        Update: {
+          aguinaldo?: number | null
+          confirmado_at?: string
+          confirmado_por?: string
+          created_at?: string
+          descuentos?: NonNullable<Json>
+          documento_id?: string
+          employee_id?: string
+          evento_id?: string | null
+          fecha_pago?: string | null
+          id?: never
+          indemnizacion?: number | null
+          leido?: Json | null
+          monto_acordado?: number | null
+          nombre_en_documento?: string | null
+          otros?: NonNullable<Json>
+          prestacion_renuncia?: number | null
+          quincena25?: number | null
+          reemplazado_el?: string | null
+          reemplazado_por?: number | null
+          salario_pendiente?: number | null
+          total?: number | null
+          vacaciones?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finiquitos_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "employee_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_evento_id_fkey"
+            columns: ["evento_id"]
+            isOneToOne: false
+            referencedRelation: "employee_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finiquitos_reemplazado_por_fkey"
+            columns: ["reemplazado_por"]
+            isOneToOne: false
+            referencedRelation: "finiquitos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           created_at: string | null
@@ -37724,15 +37850,20 @@ export type Database = {
       aguinaldo_salidas: {
         Args: { p_desde: string; p_hasta: string }
         Returns: {
+          aguinaldo: number
           codigo: string
           con_finiquito: boolean
+          confirmado_at: string
+          confirmado_por_nombre: string
           documentos: Json
           employee_id: string
           fecha_baja: string
           hire_date: string
+          monto_acordado: number
           motivo_baja: string
           nombre_corto: string
           nota: string
+          total: number
         }[]
       }
       ajustar_resumen_promocion: {
@@ -39651,6 +39782,10 @@ export type Database = {
       confirmar_conteo: { Args: { p_ids: number[] }; Returns: number }
       confirmar_envio_pedido: {
         Args: { p_ajustes?: Json; p_pedido_id: string; p_sucursal_id: number }
+        Returns: Json
+      }
+      confirmar_finiquito: {
+        Args: { p_documento: string; p_leido?: Json; p_rubros: Json }
         Returns: Json
       }
       confirmar_foto_pendiente: { Args: { p_url: string }; Returns: number }
@@ -41649,6 +41784,22 @@ export type Database = {
           gap_size: number
           gap_start: number
         }[]
+      }
+      finiquito_baja_del_documento: {
+        Args: { p_documento: string }
+        Returns: {
+          con_finiquito: boolean
+          employee_id: string
+          evento_id: string
+          fecha_baja: string
+          monto_acordado: number
+        }[]
+      }
+      finiquito_lista: { Args: { p: Json; p_clave: string }; Returns: Json }
+      finiquito_monto: { Args: { p: Json; p_clave: string }; Returns: number }
+      finiquitos_por_confirmar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       formas_de_abono_en_efectivo: {
         Args: Record<PropertyKey, never>

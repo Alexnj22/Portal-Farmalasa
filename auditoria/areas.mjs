@@ -266,13 +266,15 @@ export const AREAS = [
                  // 2026-10-14: el seguro de vida colectivo (póliza, pago anual y su
                  // listado) y las órdenes de descuento de préstamos.
                  'seguro_vida_poliza', 'seguro_vida_pagos', 'seguro_vida_cubiertos',
-                 'ordenes_descuento'],
+                 'ordenes_descuento',
+                 // 2026-12-18: el desglose confirmado de cada finiquito de una baja.
+                 'finiquitos'],
         // `subir-foto-de-captura` la creó otra sesión el 2026-08-27 y quedó sin
         // mapear, lo que bloquea el gate para todo el mundo. Va acá porque el
         // efecto es una foto de PERSONAL: escribe en el bucket `empleados`.
         // Si esa sesión la ubica en otro lado, gana su decisión.
         edge: ['apply-scheduled-employee-events', 'check-employee-doc-expiry', 'leer-dui',
-               'subir-foto-de-captura',
+               'subir-foto-de-captura', 'leer-finiquito',
                // El buzón del expediente: mueve a `employees/<id>/` lo que una
                // ficha nombra y borra lo que nadie nombra.
                'ordenar-documentos-de-personal',

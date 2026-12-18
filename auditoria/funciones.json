@@ -1878,6 +1878,11 @@
    "area": "pedidos",
    "por": "código"
   },
+  "confirmar_finiquito": {
+   "area": "personal",
+   "por": "manual",
+   "manual": true
+  },
   "confirmar_foto_pendiente": {
    "area": "sistema",
    "por": "código"
@@ -3619,6 +3624,26 @@
   "find_sync_gaps": {
    "area": "ventas",
    "por": "código"
+  },
+  "finiquito_baja_del_documento": {
+   "area": "personal",
+   "por": "manual",
+   "manual": true
+  },
+  "finiquito_lista": {
+   "area": "personal",
+   "por": "manual",
+   "manual": true
+  },
+  "finiquito_monto": {
+   "area": "personal",
+   "por": "manual",
+   "manual": true
+  },
+  "finiquitos_por_confirmar": {
+   "area": "personal",
+   "por": "manual",
+   "manual": true
   },
   "firmar_quien_decide": {
    "area": "solicitudes",

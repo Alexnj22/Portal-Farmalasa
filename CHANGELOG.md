@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1660.2 — Finiquitos leídos y confirmados
+
+Usuario (2026-12-18), sobre el aguinaldo del finiquito: «que lo lea, siempre
+de ahora en adelante».
+
+- Tabla `finiquitos`: el desglose CONFIRMADO de cada finiquito (salario
+  pendiente, vacaciones, aguinaldo, Quincena 25, indemnización, prestación por
+  renuncia, otros, descuentos, total), ligado al documento, con quién y cuándo
+  lo confirmó y lo que leyó el lector. Corregir deja la anterior en el historial.
+- Edge `leer-finiquito` (JWT, staff_detail con editar): lee un finiquito ya
+  subido o al subirlo; no guarda nada. `es_finiquito: false` no se puede confirmar.
+- `confirmar_finiquito` guarda y marca si el total cuadra con el monto acordado;
+  `finiquitos_por_confirmar` lista lo que falta.
+- `aguinaldo_esperado.salieron`: el monto es el aguinaldo confirmado, con
+  `aguinaldo_estado` (confirmado / sin_confirmar / sin_documento); el documento
+  sólo llega a quien ve los datos del personal.
+- Migraciones `20261218185133_finiquitos_leidos` y `20261218185251_finiquito_quincena25`.
+
+Novedades: no — la pantalla de leer y confirmar todavía no sale; la novedad va con ella.
+Gemelo: personal — sólo base y función; la pantalla la hace Diseño.
+
 ## v2.1660.1 — PDF por sucursal del aguinaldo en producción
 
 Une el «PDF por sucursal» del aguinaldo (v2.1660.0, rama de Diseño, revisada APTA) con main, junto con «Ya cobraron» / «Salieron sin aguinaldo» con la forma de c1357784c. Sin choques de código.

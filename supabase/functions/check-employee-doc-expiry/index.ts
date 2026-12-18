@@ -58,6 +58,9 @@ Deno.serve(async (req) => {
     const today = todayCST();
     const hoy = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
     let created = 0;
+    // Un aviso que falla para UNA persona no corta el ciclo ni el resumen de
+    // TH: se anota y la corrida termina en error al final (revisión, 2026-12-18).
+    const errores: string[] = [];
     // Por persona: sus documentos vencidos o que vencen en los próximos días.
     const resumen = new Map<string, { nombre: string; peor: number; docs: { dias: number; texto: string }[] }>();
     const anotar = (emp: any, nombre: string, label: string, fecha: string, dias: number) => {
@@ -138,7 +141,7 @@ Deno.serve(async (req) => {
           .select('id')
           .filter('metadata->>check_key', 'eq', checkKey)
           .limit(1);
-        if (existingErr) throw new Error(`notifications(${checkKey}): ${existingErr.message}`);
+        if (existingErr) { errores.push(`notifications(${checkKey}): ${existingErr.message}`); continue; }
         if (existing && existing.length > 0) continue;
 
         // A la persona, una vez por etapa. Talento Humano lo ve en el resumen.
@@ -160,7 +163,7 @@ Deno.serve(async (req) => {
           p_push: true,
           p_branch_id: emp.branch_id ?? null,
         });
-        if (notifyErr) throw notifyErr;
+        if (notifyErr) { errores.push(`notify_employees(${checkKey}): ${notifyErr.message}`); continue; }
         created++;
       }
     }
@@ -195,7 +198,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(JSON.stringify({ ok: true, created, personas_en_resumen: resumen.size, resumen: resumenEnviado }), {
+    if (errores.length) console.error('check-employee-doc-expiry: avisos que fallaron:', errores);
+    return new Response(JSON.stringify({ ok: errores.length === 0, created, personas_en_resumen: resumen.size, resumen: resumenEnviado, errores }), {
+      status: errores.length ? 500 : 200,
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err) {

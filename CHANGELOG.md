@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.4 — Margen de mayoristas sólo con permiso de costos
+
+- **Mayoristas:** el «Margen (interno)» de cada cliente lo ve sólo quien tiene permiso de ver costos. Los demás ven «—». La columna `costo` de `mayoristas_resumen_mensual` sale de la API igual que la de lotes. Aprobado por el usuario: «solo que lo vea quien ve costos».
+- Se borra `ventas_del_monto`, sin uso. Aprobado por el usuario: «si».
+- **Avisos de documentos:** si falla el aviso de UNA persona, se anota y se sigue, y el resumen de TH sale igual (revisión de b26ea0d49).
+
+Novedades: no — el personal de sucursal deja de ver un dato interno; no hay nada que aprender.
+Gemelo: mayoristas — la pantalla ya muestra «—» cuando falta el margen; el cambio es de la base.
+
 ## v2.1657.3 — Avisos de documentos: un resumen al día
 
 - **Avisos de documentos de empleados:** cada persona recibe su aviso una vez por etapa (por vencer y vencido), en segunda persona. Talento Humano recibe UN resumen al día con todo lo vencido o que vence en 30 días, DUI incluido, una línea por persona, hasta que se renueve. `avisar_dui_por_vencer` deja de mandar su propio resumen (migración 20261218154649).

@@ -54,6 +54,18 @@ try {
   anterior = leerVersion(git('git show HEAD:src/version.js'));
 } catch { /* primer commit */ }
 
+// Una UNIÓN de ramas (2026-12-18, producción en la 3.0): cada lado trae su
+// propio número, y el sucesor válido es el del MAYOR de los dos padres. Sin
+// esto, unir una rama que viene más adelante se lee como el «salto de más» de
+// un barrido, y la única salida era `--no-verify`.
+try {
+  // stderr callado: fuera de una unión, MERGE_HEAD no existe y git lo grita.
+  const otro = leerVersion(execSync('git show MERGE_HEAD:src/version.js', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  const num = (v) => String(v ?? '').split('.').map(Number);
+  const mayor = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i] ? a : b; } return a; };
+  if (otro && anterior) anterior = mayor(anterior, otro);
+} catch { /* no es una unión */ }
+
 const preparados = git('git diff --cached --name-only').split('\n').filter(Boolean);
 const cambios = preparados.filter(f => f.startsWith('src/') && f !== 'src/version.js');
 

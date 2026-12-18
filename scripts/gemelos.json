@@ -759,6 +759,10 @@
         "apps/mobile/componentes/perfil/codigoDeKiosco.js"
       ]
     },
+    "aguinaldo": {
+      "web": ["src/views/nomina/AguinaldoView.jsx"],
+      "app": ["apps/mobile/app/nomina/aguinaldo.js"]
+    },
     "payroll": {
       "web": [
         "src/components/UnifiedModal.jsx",
@@ -767,7 +771,7 @@
       "app": [
         "apps/mobile/app/boleta/[id].js",
         "apps/mobile/app/nomina.js",
-        "apps/mobile/app/nomina/**"
+        "apps/mobile/app/nomina/periodo.js", "apps/mobile/app/nomina/fila/**"
       ]
     },
     "pedidos": {

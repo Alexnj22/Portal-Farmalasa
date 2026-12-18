@@ -26,7 +26,7 @@ export const MENU_GROUPS = [
     { key: 'documentos',    label: 'Documentos',    icono: 'FolderOpen',    modules: ['emp_documents']                       },
     { key: 'clima',         label: 'Clima organizacional', icono: 'BarChart2', modules: ['encuesta', 'encuesta_admin']       },
     { key: 'personal',      label: 'Personal',      icono: 'User',          modules: ['staff_list']                         },
-    { key: 'nomina',        label: 'Nómina',        icono: 'DollarSign',    modules: ['payroll']                            },
+    { key: 'nomina',        label: 'Nómina',        icono: 'DollarSign',    modules: ['payroll', 'aguinaldo']                            },
     { key: 'asistencia',    label: 'Asistencia',    icono: 'Monitor',       modules: ['monitor', 'time_audit']               },
     { key: 'horarios',      label: 'Horarios',      icono: 'Calendar',      modules: ['schedules', 'vacation_plan']          },
     { key: 'rrhh',          label: 'RRHH',          icono: 'Users',         modules: ['entrevistas']                        },

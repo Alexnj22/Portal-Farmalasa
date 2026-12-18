@@ -73,6 +73,7 @@ export default function Nomina() {
   const puedeVerCuentas = !!hasPermission?.('payroll', 'can_approve');
   const todas = getScope?.('payroll') === 'ALL';
   const puedeDescargar = !!hasPermission?.('payroll_descargar');
+  const puedeVerAguinaldo = !!hasPermission?.('aguinaldo', 'can_view');
   // Crear una quincena exige EDITAR (la policy de payroll_periods pide can_edit).
   const puedeEditar = !!hasPermission?.('payroll', 'can_edit');
   const puedeDecidir = !!(hasPermission?.('payroll', 'can_approve') || hasPermission?.('payroll', 'can_edit'));
@@ -319,6 +320,17 @@ export default function Nomina() {
             </Vidrio>
           </Pressable>
         ) : null}
+
+        {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
+        {puedeVerAguinaldo ? <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/nomina/aguinaldo'); }} style={{ marginHorizontal: 16 }}
+          accessibilityRole="button" accessibilityLabel="Aguinaldo">
+          <Vidrio radio={16}>
+            <View style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>Aguinaldo</Text>
+              <Text style={{ color: MARCA.azulClaro, fontSize: 13, fontWeight: '600' }}>Boletas ›</Text>
+            </View>
+          </Vidrio>
+        </Pressable> : null}
 
         {periodo && conRenglones ? (
           <>

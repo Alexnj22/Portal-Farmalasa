@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1658.3 — Aguinaldo en producción
+
+Une la pantalla del aguinaldo (v2.1658.0–2.1658.2, rama de Diseño, revisada APTA) con la ficha de producto de main (v2.1657.9). Sin choques de código.
+
+También trae a main el arreglo de `gate:version` que ya estaba en la 3.0: en una unión, el sucesor válido se cuenta desde el mayor de los dos padres.
+
+Gemelo: aguinaldo — es una unión; la pantalla trae su gemelo en la app desde e07c58fe3
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
 ## v2.1657.9 — Ficha de producto: funciones de la base
 
 Las funciones de la ficha de producto de la 3.0 (contrato con Diseño). Una por
@@ -46,6 +55,80 @@ sección, cada una devuelve `{permitido, datos}`:
 
 Novedades: no — la ficha todavía no tiene pantalla; la novedad va con ella.
 Gemelo: productos — sólo base; las pantallas (portal y app) las hace Diseño.
+## v2.1658.2 — Aguinaldo: la salida de datos se anota como «aguinaldo»
+
+De la revisión de `sesion/aguinaldo`: imprimir y exportar la lista anotaban
+el egreso como `payroll`, pero la ven cargos sin Nómina (Gerente General,
+Administrador, jefe y subjefe). Los tres sitios —imprimir y exportar en el
+portal, compartir en la app— anotan ahora `aguinaldo`. `registrar_egreso` no
+valida el módulo: sólo cambia cómo se lee el registro.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+Gemelo: aguinaldo — el mismo cambio en los dos lados (AguinaldoView.jsx y app/nomina/aguinaldo.js)
+
+## v2.1658.1 — Aguinaldo: su propia entrada en el menú, con el permiso «Aguinaldo»
+
+El usuario aprobó un permiso propio (2026-12-18): «solo talento y supervisor,
+y consultar admin (todos) y jefe / subjefe los de su sucursal». Funciones lo
+dejó en `role_permissions` (v2.1657.8); acá va la parte de la pantalla.
+
+- `MODULE_MAP.aguinaldo` (`/nomina/aguinaldo`, ícono de regalo) y en el grupo
+  Nómina del menú. La app lo muestra en su menú por el mismo mapa.
+- La ruta se guarda con `PermissionGuard moduleKey="aguinaldo"`. Qué boletas
+  ve cada quien y quién carga sigue saliendo de `boletas_aguinaldo`.
+- El botón «Aguinaldo» dentro de Nómina (portal y app) sólo sale con ese
+  permiso: quien tiene Nómina sin Aguinaldo ya no llega a una pantalla vacía.
+- `gemelos.json`: el módulo tiene su propia entrada; `areas.mjs`: va en el
+  área `nomina`.
+- `gate:novedades`: «aguinaldo» va a `SIN_NOVEDAD_POR_DECISION` con la
+  respuesta del usuario. No se toca el baseline.
+
+Verificado en el navegador contra el entorno de pruebas, con la cuenta de
+Gerente General: el menú muestra Nómina › Aguinaldo, la ruta abre y no ofrece
+«Subir boleta» (sólo consulta).
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
+
+## v2.1658.0 — Nómina → Aguinaldo: las boletas firmadas, una por persona
+
+Pedido del usuario (2026-12-18): «iria agregando una por una, que detecte en el
+nombre para que lo asigne a ese empleado de un solo, y guarda los datos». El
+portal no calcula el aguinaldo: guarda la boleta firmada de cada persona para
+mostrarla en una inspección. La base (tabla, lectura y emparejador) es de
+Funciones, en v2.1657.x (`aguinaldo_pagos`, `leer-boleta-aguinaldo`).
+
+- **`/nomina/aguinaldo`** (`src/views/nomina/AguinaldoView.jsx`). Subir la foto
+  o el PDF (en la computadora también desde el teléfono, con el editor de
+  recorte). La base la lee y dice de quién es (`claro`); si duda, se proponen
+  los parecidos y se busca. Todo lo leído se corrige y se guarda con Enter.
+  Si la persona ya tiene su boleta del año se avisa al elegirla y se confirma
+  al guardar; lo reemplazado queda en el historial.
+- **Inspección:** «N de M empleados activos con boleta», pestañas «Con boleta»
+  (un clic abre la boleta firmada) y «Faltan», imprimir y exportar (las dos
+  anotadas como egreso). La hoja impresa sale del núcleo
+  (`utils/aguinaldoDePapel.js`) y es la misma en la app.
+- **Quién ve y quién carga lo decide la base** (`boletas_aguinaldo`:
+  `puede_cargar`, `alcance`; 42501 sin acceso). La ruta no cuelga de Nómina:
+  la ven cargos sin ella (Gerente General, Administrador, jefe y subjefe de su
+  sucursal). La guarda con el módulo `aguinaldo` va en el commit siguiente.
+- **El archivo** va a la carpeta de la persona en `documents`, como
+  `aguinaldo-<año>-<id>-<hora>.<ext>` y sólo con pdf/jpg/jpeg/png/webp: con un
+  espacio o una tilde el jefe no podría abrirlo (revisión).
+- **Expediente:** `BOLETA_AGUINALDO_<año>` se nombra «Boleta de aguinaldo
+  <año>», grupo «Cada año», ícono de recibo (`documentosDelExpediente.js`,
+  prueba en `tests/unit/boletaAguinaldoExpediente.test.js`).
+- **App del personal:** `app/nomina/aguinaldo.js`, la misma pantalla nativa,
+  enlazada desde Nómina y registrada en `pantallas.js`. `src/data/aguinaldo.js`
+  acepta la foto y el archivo de la app.
+- Nómina (portal y app) lleva un botón «Aguinaldo».
+
+Verificado en el navegador contra el entorno de pruebas a 1366×768 y 1024×768:
+subir, guardar con Enter, reemplazar, «Faltan», abrir la boleta, y en la base
+la fila reemplazada, el expediente con su historial y el nombre del archivo.
+La lectura automática no se pudo probar ahí (el entorno no tiene la clave del
+lector). Datos de prueba borrados.
+
+Novedades: no — el usuario (2026-12-18): «sin novedades»
 
 ## v2.1657.8 — Aguinaldo: permiso propio y ajustes de revisión
 

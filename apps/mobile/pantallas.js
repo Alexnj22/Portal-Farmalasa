@@ -61,6 +61,7 @@ export const PANTALLAS_DE_LA_APP = {
   '/preventa': true, // vender desde el teléfono: cliente, productos con lote y precio, cobro y enviar a caja; y las preventas de la sucursal
   '/novedades': true, // lo nuevo por cargo (con la animación de cada una); quien edita, «Quién las vio» y la prueba de Android
   '/nomina': true, // la quincena por sala y la boleta de cada persona
+  '/nomina/aguinaldo': true, // las boletas de aguinaldo firmadas: subir, quién falta y la lista
   '/auditoria-de-tiempos': true, // día y quincena: marcas, faltas, tardanza; corregir, revisar, aprobar, cerrar y turnos extra
   '/monitor': true, // quién trabaja, está en pausa o no ha marcado, ahora; y quién llegó tarde
   '/promociones': true, // vigentes, el detalle con lo vendido por sala, el descuento, quién paga, el reparto y Rebajas

@@ -128,6 +128,7 @@ const base = new Set(BASE.sin_novedad);
 const SIN_NOVEDAD_POR_DECISION = {
     trazabilidad: 'el usuario, al pedirlo (2026-12-02): «3. no» — informe para auditoría, sólo admin y Compras',
     inventario_inicial: 'el usuario (2026-12-15): módulo para un equipo reducido, sin anuncio',
+    aguinaldo: 'el usuario (2026-12-18), preguntado por Integración con título y pasos: «sin novedades»',
 };
 for (const k of [...vigilados].sort()) {
     if (cubiertos.has(k) || base.has(k) || SIN_NOVEDAD_POR_DECISION[k]) continue;

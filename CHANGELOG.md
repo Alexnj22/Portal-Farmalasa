@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1660.3 — Aguinaldo: «Ver finiquito» sólo para quien ve el expediente
+
+Hallazgo de Revisión: en «Ya cobraron», «Ver finiquito» salía sin mirar permisos. Un cargo sin «Datos del personal» (staff_detail) lo tocaba, la firma del archivo fallaba y le salía «No se pudo abrir el finiquito». Ahora el botón sale sólo con `hasPermission('staff_detail', 'can_view')`; sin él, «—».
+
+Gemelo: aguinaldo — «Ya cobraron» no existe en la app.
+
 ## v2.1660.2 — Finiquitos leídos y confirmados
 
 Usuario (2026-12-18), sobre el aguinaldo del finiquito: «que lo lea, siempre

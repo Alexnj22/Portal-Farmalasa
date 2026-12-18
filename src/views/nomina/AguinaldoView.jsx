@@ -17,6 +17,7 @@ import usePestanaEnUrl from '../../plataforma/usePestanaEnUrl';
 import { abrirVentanaDeImpresion, escribirEImprimir, VENTANA_BLOQUEADA } from '../../plataforma/ventanaDeImpresion';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -51,6 +52,10 @@ const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
 
 export default function AguinaldoView() {
     const showToast = useToastStore((s) => s.showToast);
+    // El finiquito es un documento del expediente: sólo lo abre quien ve los
+    // datos del personal. Sin ese permiso la firma falla, así que no se ofrece.
+    const { hasPermission } = useAuth();
+    const veExpediente = hasPermission('staff_detail', 'can_view');
     const employees = useStaffStore((s) => s.employees);
     const branches = useStaffStore((s) => s.branches);
     const [pestana, setPestana] = usePestanaEnUrl(PESTANAS.map((p) => p.key), 'todos');
@@ -399,7 +404,7 @@ export default function AguinaldoView() {
                                         <DataCell align="right">
                                             {f.aguinaldo_monto != null
                                                 ? <span className="tabular-nums">{dinero(f.aguinaldo_monto)}</span>
-                                                : (f.finiquito ?? []).length
+                                                : veExpediente && (f.finiquito ?? []).length
                                                     ? (f.finiquito ?? []).map((d) => (
                                                         <Button key={d.id} variant="ghost" size="sm" icon={FileText}
                                                             onClick={() => openStoredFile(d.url).catch((err) => showToast('No se pudo abrir el finiquito', mensajeAmigable(err), 'error'))}>

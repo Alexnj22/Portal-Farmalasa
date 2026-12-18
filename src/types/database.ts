@@ -542,6 +542,25 @@ export type Database = {
         }
         Relationships: []
       }
+      app_android_intentos: {
+        Row: {
+          created_at: string
+          id: number
+          ip: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          ip: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          ip?: string
+        }
+        Relationships: []
+      }
       app_banners: {
         Row: {
           creada_por: string | null
@@ -38044,6 +38063,10 @@ export type Database = {
       }
       app_android_acceso: { Args: { p_email: string }; Returns: string }
       app_android_dui: { Args: { p_dui: string }; Returns: string }
+      app_android_frenar: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       app_android_registrar: {
         Args: { p_dui: string; p_email: string }
         Returns: string
@@ -39825,6 +39848,13 @@ export type Database = {
         Returns: {
           employee_id: string
           ventas: number
+        }[]
+      }
+      costo_fuera_de_la_api: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          columnas: string[]
+          tabla: unknown
         }[]
       }
       count_docs_sin_numero_control: {
@@ -46333,8 +46363,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
-      regrant_lotes_columns: {
-        Args: Record<PropertyKey, never>
+      regrant_sin_costo: {
+        Args: { p_fuera: string[]; p_tabla: unknown }
         Returns: undefined
       }
       reimprimir_impresion: { Args: { p_id: number }; Returns: number }

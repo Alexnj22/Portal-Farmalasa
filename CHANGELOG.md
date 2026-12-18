@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1657.1 — El costo del kardex y de las presentaciones no sale por la API
+
+- **El costo del kardex de lotes y de las presentaciones de producto ya no sale por la API** a quien no tiene permiso de ver costos. Mismo cierre que el de los lotes, con una sola función para las tres tablas (`costo_fuera_de_la_api()` + `regrant_sin_costo`). Aprobado por el usuario: «si cierralo».
+- **Rastreo y búsqueda de lotes** (`lote_rastreo_json`, `lotes_buscar_json`) nombran sus columnas: leían la fila entera y, con el costo cerrado, daban «permission denied».
+- **Entorno de pruebas:** el mantenimiento diario sale en rojo si el branch tiene llaves de la caja o de Hacienda.
+
+Novedades: no — no cambia nada que vea el personal.
+
 ## v2.1657.0 — Cargar compra con foto o QR
 
 Pedido del usuario (2026-12-18): «al cargar compras subiendo el pdf (que permita jpg?, que permite escanear el qr a través del teléfono?) así que sea más práctico», y «cree un producto desde ahí, no supe dónde poner que era regulado».

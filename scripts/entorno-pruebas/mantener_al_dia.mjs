@@ -278,6 +278,28 @@ async function asegurarOrigenes(ref) {
     await api('POST', `/projects/${ref}/secrets`, [{ name: 'PORTAL_ORIGIN', value: ORIGENES_DE_PRUEBAS }]);
 }
 
+// Las funciones SÍ están desplegadas en el branch (cada push las sube), y lo
+// único que impide que una escriba en la caja real o transmita a Hacienda es
+// que el branch no tiene sus llaves. Freno barato hasta la guarda de la 3.1
+// (revisión, 2026-12-17): si aparece una, la corrida sale en ROJO. Sólo se
+// leen los NOMBRES; los valores no se piden ni se imprimen.
+const SECRETOS_PROHIBIDOS = [
+    /^ERP_[A-Z_]*CREDS$/,            // cuentas del sistema de la caja (cortes, facturación, clientes…)
+    /^ERP_(INV_)?BRANCH_MAP$/,
+    /MH_/,                           // Hacienda: MH_PORTAL_*, FARM_MH_*, DIST_MH_*
+    /^DTE_RESPONSABLE_ANULACION$/,
+];
+async function sinLlavesDeProduccion(ref) {
+    const lista = await api('GET', `/projects/${ref}/secrets`);
+    const malos = (lista || []).map((x) => x.name).filter((n) => SECRETOS_PROHIBIDOS.some((r) => r.test(n)));
+    if (malos.length) {
+        console.error(`✗ El branch tiene llaves de producción: ${malos.join(', ')}. Hay que borrarlas: con ellas sus funciones escriben en la caja real o transmiten a Hacienda.`);
+        process.exitCode = 1;
+    } else {
+        console.log('✓ Sin llaves de la caja ni de Hacienda.');
+    }
+}
+
 async function rehacer(viejo) {
     console.log('→ rehaciendo el branch desde cero…');
     if (viejo) {
@@ -409,6 +431,7 @@ async function escribirEnv(ref) {
         refTocado = b.project_ref;
         await herramientas(b.project_ref);
         await avisarAVercel(b.project_ref);
+        await sinLlavesDeProduccion(b.project_ref);
         if (vercelPendiente) process.exitCode = 1;
         return;
     }
@@ -455,6 +478,7 @@ async function escribirEnv(ref) {
         await herramientas(b.project_ref);
         console.log('✓ Fechas a hoy y permisos de la cuenta de pruebas al día.');
     }
+    await sinLlavesDeProduccion(b.project_ref);
     if (vercelPendiente) process.exitCode = 1;
 })().catch(async (e) => {
     console.error(`✗ ${e.message}`);

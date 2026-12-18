@@ -104,8 +104,15 @@ policy `USING (true)` lo expone por la API aunque ninguna pantalla lo pida: pas�
 con `lotes.costo_unidad` / `costo_confirmado` (migración `20261217231216`).
 
 Cuando la salida es quitar columnas, se hace **por columna** y la lista se
-DERIVA del catálogo (`regrant_lotes_columns()`), con un event trigger que la
-reaplica en cada `ALTER TABLE` (`trg_regrant_lotes`). Escrita a mano, una
-columna nueva nace sin permiso y cualquier `select('*')` da 403 entero: es la
-trampa de `employees_safe` (`trg_regrant_employees_safe`). Una columna de costo
-nueva en `lotes` se agrega a `v_fuera` de esa función.
+DERIVA del catálogo (`regrant_sin_costo(tabla, columnas)`), con un event trigger
+que la reaplica en cada `ALTER TABLE` (`trg_regrant_sin_costo`). Escrita a mano,
+una columna nueva nace sin permiso y cualquier `select('*')` da 403 entero: es
+la trampa de `employees_safe` (`trg_regrant_employees_safe`). Las tablas y sus
+columnas de costo viven en `costo_fuera_de_la_api()` (hoy `lotes`,
+`lote_kardex`, `producto_presentaciones`): una tabla nueva es una línea ahí.
+
+**Antes de cerrar una columna, revisar TODAS las funciones INVOKER que leen la
+tabla**, no sólo los selects del frente: un `%ROWTYPE`, un `SELECT *` o un
+`alias.*` pide la fila entera y da «permission denied» aunque no use el costo
+(pasó con `lote_rastreo_json` y `lotes_buscar_json`, 20261217231601). Se
+prueban con `SET LOCAL ROLE authenticated` dentro de un `ROLLBACK`.

@@ -1151,6 +1151,8 @@
     "bolsas": "ve",
     "caja_vales": "ve",
     "chat_clientes": "ve",
+    "clientes": "ve",
+    "clientes_crear": "v",
     "conteo_inventario": "ve",
     "conteo_inventario_descargar": "v",
     "cortes_caja": "ve",

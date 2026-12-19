@@ -130,6 +130,58 @@ export async function subirFotoDeAviso(employeeId, archivo) {
     return ruta;
 }
 
+/**
+ * Sube un documento del aviso (2026-12-19): el original y, si tiene, su vista
+ * legible en JSON (`utils/vistaDeDocumento.js`). Misma carpeta que las fotos;
+ * al guardar el aviso, la base agrega las dos rutas a `imagenes` y la regla
+ * del bucket las abre a quien ve el aviso.
+ * @param {string|number} employeeId
+ * @param {Blob|{ body, contentType }} archivo
+ * @param {{ ext: string, mime: string, vista?: object|null }} tipo
+ * @returns {Promise<{ ruta: string, vista: string|null }>}
+ */
+export async function subirDocumentoDeAviso(employeeId, archivo, { ext, mime, vista = null }) {
+    const nuevo = () => globalThis.crypto?.randomUUID?.() ?? uuidV4();
+    const ruta = `${employeeId}/${nuevo()}.${ext}`;
+    const url = await subirArchivo('avisos', ruta, archivo?.body ?? archivo, { contentType: mime });
+    if (!url) throw new Error('La subida no devolvió una URL.');
+    if (!vista) return { ruta, vista: null };
+    const rutaVista = `${employeeId}/${nuevo()}.json`;
+    // Como texto: sirve igual en el navegador y en la app (sin `Blob`).
+    const urlVista = await subirArchivo('avisos', rutaVista, JSON.stringify(vista), { contentType: 'application/json' });
+    if (!urlVista) throw new Error('La subida no devolvió una URL.');
+    return { ruta, vista: rutaVista };
+}
+
+/** La vista legible de un documento del aviso (el JSON que se subió con él). */
+export async function leerVistaDeDocumento(rutaVista) {
+    const vista = JSON.parse(await leerDelAviso(rutaVista));
+    if (vista?.formato !== 1) throw new Error('La vista del documento no se pudo leer.');
+    return vista;
+}
+
+/** Una URL firmada para ver (`descargar` = el nombre con que se baja) un archivo del aviso. */
+export async function urlDeDocumentoDeAviso(ruta, descargar = null) {
+    const { data, error } = await supabase.storage.from('avisos')
+        .createSignedUrl(ruta, 600, descargar ? { download: descargar } : undefined);
+    if (error) throw error;
+    return data.signedUrl;
+}
+
+/** El texto de un .txt del aviso, tal cual. */
+export function leerTextoDeDocumento(ruta) {
+    return leerDelAviso(ruta);
+}
+
+// Por URL firmada y `fetch`: igual en el navegador y en la app (en la app un
+// `Blob` no tiene `.text()`).
+async function leerDelAviso(ruta) {
+    const url = await urlDeDocumentoDeAviso(ruta);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('No se pudo abrir el documento.');
+    return r.text();
+}
+
 /** Los avisos fijos sin leer de quien llama (la app los pide al abrir y al volver). */
 export function leerMisAvisosFijos() {
     return supabase.rpc('mis_avisos_fijos');

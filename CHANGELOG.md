@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.0 — Avisos con documento adjunto
+
+Un aviso puede llevar hasta 5 documentos (PDF, Word, Excel, CSV o texto, 15 MB cada uno), y cada uno dice qué es: Memorándum, Circular, Reglamento, Formulario o Documento. El documento sale completo dentro del aviso, donde está su `[documento N]`: el PDF con todas sus páginas, el Word con sus párrafos, títulos, listas y negritas, el Excel o CSV como tabla por hoja, y el texto tal cual. Un .doc o .xls viejo se puede abrir, pero no se ve dentro del aviso.
+
+- El portal lee el Word y el Excel al adjuntarlos y guarda una vista en bloques junto al original. Se pinta como texto y tabla, nunca como HTML (`src/plataforma/documentoDeAviso.js`, `src/utils/vistaDeDocumento.js`). pdf.js se carga diferido.
+- En la app se adjunta con el selector de archivos y la clase se elige tocando la fila. El PDF se ve en un WebView (Android con pdf.js, como el visor). Un Word o Excel adjuntado desde el teléfono se abre con «Abrir»; para que se vea dentro del aviso hay que adjuntarlo desde el portal.
+- La base (bucket, CHECK y trigger) es de Funciones: `20261219171307_avisos_documentos`.
+- Verificado en el entorno de pruebas: se adjuntaron y vieron los 5 tipos en escritorio y teléfono, y se publicó un aviso con Word y texto. Los datos de prueba se borraron.
+
+Gemelo: notificaciones — el gemelo del portal es del módulo avisos (EditorDeAviso, ContenidoDeAviso y DocumentoDelAviso) y va en este mismo commit
+
 ## v2.1663.5 — Reservas: rechazado o sin existencia pueden ir a caja
 
 Une la corrección de Diseño (v2.1663.4, revisada APTA): el freno de Reservas sólo para lo que viene en camino, igual que el servidor. Una reserva con el traslado rechazado o sin existencia, apartada con existencia propia, vuelve a poder ir a caja.

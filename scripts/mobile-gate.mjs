@@ -103,6 +103,9 @@ const EXCEPCIONES = {
     'src/views/schedule-tabs/components/ScheduleCalendar.jsx': {
         'tabla-a-mano': 'Calendario semanal: la fila no es un registro, es un empleado cruzado con siete días. Siete columnas no entran en 390px de ninguna forma y deslizar un calendario es lo que se espera de un calendario.',
     },
+    'src/components/common/DocumentoDelAviso.jsx': {
+        'tabla-a-mano': 'Reproduce la hoja de un Excel o CSV adjunto a un aviso (2026-12-19): sus filas y columnas son las del archivo, no registros del portal. En el teléfono se desliza de lado dentro del aviso, como el documento original.',
+    },
     'src/views/contabilidad/CorteZView.jsx': {
         'tabla-a-mano': 'Corte Z: documento fiscal con su formato propio, no una lista del portal.',
     },

@@ -91,6 +91,11 @@
    "por": "manual",
    "manual": true
   },
+  "aguinaldo_puede_ver_red": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "aguinaldo_calculo": {
    "area": "nomina",
    "por": "manual",

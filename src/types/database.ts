@@ -38254,6 +38254,10 @@ export type Database = {
         Args: { p_objeto: string }
         Returns: boolean
       }
+      aguinaldo_puede_ver_red: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       aguinaldo_salidas: {
         Args: { p_desde: string; p_hasta: string }
         Returns: {

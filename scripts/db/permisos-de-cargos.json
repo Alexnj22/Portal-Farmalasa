@@ -1,10 +1,11 @@
 {
  "_comment": "Foto de role_permissions de producción por cargo: módulo → letras (v=can_view, e=can_edit, a=can_approve). La usa scripts/novedades-gate.mjs para auditar que cada novedad le salga sólo a quien puede abrir lo que explica. Regenerar con: npm run gate:novedades -- --sql (imprime la consulta) y guardar el resultado aquí.",
- "_generado": "2026-12-17",
+ "_generado": "2026-12-19",
  "cargos": {
   "2": {
    "nombre": "Gerente General",
    "p": {
+    "aguinaldo": "v",
     "announcements": "ve",
     "bitacoras": "ve",
     "bitacoras_configurar": "ve",
@@ -142,6 +143,8 @@
     "ofertas_clientes": "ve",
     "overview": "ve",
     "pagos_en_linea": "ve",
+    "payroll": "ve",
+    "payroll_descargar": "ve",
     "pedidos": "ve",
     "pedidos_descargar": "v",
     "pedidos_tab_generar": "v",
@@ -454,6 +457,7 @@
   "11": {
    "nombre": "Jefe/a de Talento Humano",
    "p": {
+    "aguinaldo": "ve",
     "announcements": "vea",
     "auditview": "vea",
     "bitacoras": "vea",
@@ -729,6 +733,7 @@
   "13": {
    "nombre": "Supervisor/a de Ventas",
    "p": {
+    "aguinaldo": "ve",
     "announcements": "ve",
     "auditview": "ve",
     "bitacoras": "ve",

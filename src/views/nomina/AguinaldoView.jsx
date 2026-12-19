@@ -6,6 +6,7 @@ import Button from '../../components/common/Button';
 import Notice from '../../components/common/Notice';
 import Badge from '../../components/common/Badge';
 import LiquidSelect from '../../components/common/LiquidSelect';
+import SegmentedControl from '../../components/common/SegmentedControl';
 import PortalInput from '../../components/common/PortalInput';
 import FileField from '../../components/common/FileField';
 import ConfirmModal from '../../components/common/ConfirmModal';
@@ -28,12 +29,12 @@ import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
-import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
+import { filaDeInspeccion, compararConBoleta, pagoDeLey, salidaDelPago, PAGOS_DE_LEY } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import { motivoCorto } from '@nucleo/utils/motivoCorto';
 import {
-    leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado,
+    leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado, leerQuincena25Esperada,
 } from '@nucleo/data/aguinaldo';
 
 /**
@@ -42,8 +43,12 @@ import {
  * (`aguinaldo_esperado`): la pantalla lo muestra antes de abrir nada y lo
  * compara contra la boleta (usuario, 2026-12-18: «como tienes toda la info,
  * ya la debes de mostrar, y yo solo subir la foto»). El portal no recalcula.
+ *
+ * La Quincena 25 vive en la misma pantalla (2026-12-19): mismas boletas, otro
+ * `concepto`, y lo calcula `quincena25_esperado`. No tiene antigüedad ni
+ * rango: cuenta días del año. El pago elegido va en la dirección (`?pago=`).
  */
-const ANIO = 2026;
+const CONCEPTOS = Object.keys(PAGOS_DE_LEY);
 const PESTANAS = [{ key: 'todos', label: 'Todos' }, { key: 'faltan', label: 'Faltan' }, { key: 'difieren', label: 'No coinciden' }, { key: 'salieron', label: 'Ya cobraron' }, { key: 'sin_aguinaldo', label: 'Salieron sin aguinaldo' }];
 const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta: '' };
 
@@ -64,6 +69,10 @@ export default function AguinaldoView() {
     const employees = useStaffStore((s) => s.employees);
     const branches = useStaffStore((s) => s.branches);
     const [pestana, setPestana] = usePestanaEnUrl(PESTANAS.map((p) => p.key), 'todos');
+    const [concepto, setConcepto] = usePestanaEnUrl(CONCEPTOS, 'aguinaldo', 'pago');
+    const P = pagoDeLey(concepto);
+    const ANIO = P.anio;
+    const esQ25 = concepto === 'quincena25';
 
     const [lista, setLista] = useState(null); // { boletas, activos } | null mientras carga
     const [errorLista, setErrorLista] = useState(null);
@@ -71,14 +80,15 @@ export default function AguinaldoView() {
     const [vuelta, setVuelta] = useState(0);
     useEffect(() => {
         let vivo = true;
-        leerBoletasAguinaldo(ANIO).then(({ data, error, sinAcceso: sin }) => {
+        setLista(null);
+        leerBoletasAguinaldo(ANIO, concepto).then(({ data, error, sinAcceso: sin }) => {
             if (!vivo) return;
             setSinAcceso(Boolean(sin));
             setErrorLista(sin ? null : error);
             setLista(data);
         });
         return () => { vivo = false; };
-    }, [vuelta]);
+    }, [vuelta, ANIO, concepto]);
 
     // Lo calculado. Si no se puede leer, la lista de boletas sigue sirviendo:
     // se avisa y las columnas calculadas quedan vacías.
@@ -86,13 +96,14 @@ export default function AguinaldoView() {
     const [errorEsperado, setErrorEsperado] = useState(null);
     useEffect(() => {
         let vivo = true;
-        leerAguinaldoEsperado(ANIO).then(({ data, error, sinAcceso: sin }) => {
+        setEsperado(null);
+        (esQ25 ? leerQuincena25Esperada : leerAguinaldoEsperado)(ANIO).then(({ data, error, sinAcceso: sin }) => {
             if (!vivo) return;
             setErrorEsperado(sin ? null : error);
             setEsperado(data ?? { filas: [], salieron: [], fuentes: {} });
         });
         return () => { vivo = false; };
-    }, [vuelta]);
+    }, [vuelta, ANIO, esQ25]);
     const esperadoPorId = useMemo(() => new Map((esperado?.filas ?? []).map((f) => [String(f.employee_id), f])), [esperado]);
 
     const empPorId = useMemo(() => new Map((employees || []).map((e) => [String(e.id), e])), [employees]);
@@ -119,6 +130,8 @@ export default function AguinaldoView() {
     const [subida, setSubida] = useState(null); // { employeeId, url }
 
     const empezarDeNuevo = () => { setArchivo(null); setLeido(null); setForm(VACIO_FORM); setSubida(null); };
+    // Otra boleta, otro pago: lo que se estaba subiendo no sigue.
+    useEffect(() => { setArchivo(null); setLeido(null); setForm(VACIO_FORM); setSubida(null); }, [concepto]);
 
     const alElegirArchivo = async (f) => {
         setArchivo(f);
@@ -127,7 +140,7 @@ export default function AguinaldoView() {
         if (!f) return;
         setLeyendo(true);
         try {
-            const r = await leerBoletaAguinaldo(f);
+            const r = await leerBoletaAguinaldo(f, concepto);
             setLeido(r);
             const c = r.candidatos ?? [];
             setForm({
@@ -170,12 +183,12 @@ export default function AguinaldoView() {
         if (!listo && !reemplazar) return;
         setGuardando(true);
         try {
-            const url = subida?.employeeId === form.employeeId ? subida.url : await subirBoletaAguinaldo(form.employeeId, ANIO, archivo);
+            const url = subida?.employeeId === form.employeeId ? subida.url : await subirBoletaAguinaldo(form.employeeId, ANIO, archivo, concepto);
             setSubida({ employeeId: form.employeeId, url });
             const { data, error } = await guardarBoletaAguinaldo({
                 anio: ANIO, employeeId: form.employeeId, monto: Number(form.monto), fechaPago: form.fechaPago,
                 desde: form.desde, hasta: form.hasta, archivoUrl: url, reemplazar,
-                leido: leido?.leido ?? null, nombreArchivo: archivo?.name ?? null,
+                leido: leido?.leido ?? null, nombreArchivo: archivo?.name ?? null, concepto,
             });
             if (error) throw error;
             if (data?.ya_tenia && !data?.ok) {
@@ -183,8 +196,8 @@ export default function AguinaldoView() {
                 return;
             }
             const quien = shortEmployeeName(empPorId.get(form.employeeId));
-            useStaffStore.getState().appendAuditLog(reemplazar ? 'AGUINALDO_BOLETA_REEMPLAZADA' : 'AGUINALDO_BOLETA_GUARDADA',
-                String(form.employeeId), { anio: ANIO, monto: Number(form.monto) });
+            useStaffStore.getState().appendAuditLog(`${P.auditoria}_BOLETA_${reemplazar ? 'REEMPLAZADA' : 'GUARDADA'}`,
+                String(form.employeeId), { anio: ANIO, monto: Number(form.monto), concepto });
             showToast('Boleta guardada', `${quien}, ${formatMoney(Number(form.monto))}.`, 'success');
             empezarDeNuevo();
             setVuelta((n) => n + 1);
@@ -216,7 +229,7 @@ export default function AguinaldoView() {
     // «Ya cobraron» = bajas del año CON finiquito; el monto es el que dice el
     // finiquito, y si todavía no se leyó, no se inventa: se abre el documento.
     const salieron = esperado?.salieron ?? [];
-    const sinAguinaldo = esperado?.salieronSinAguinaldo ?? [];
+    const sinAguinaldo = esperado?.salieronSinAguinaldo ?? esperado?.salieronSinQuincena25 ?? [];
     const total = filas.length;
     const conBoleta = total - faltan.length;
     const visibles = pestana === 'faltan' ? faltan : pestana === 'difieren' ? difieren : filas;
@@ -226,19 +239,19 @@ export default function AguinaldoView() {
 
     const imprimir = () => {
         const win = abrirVentanaDeImpresion({ ancho: 1100, alto: 760 });
-        const doc = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario });
+        const doc = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario, titulo: P.titulo, conPeriodo: esQ25 });
         const r = escribirEImprimir(win, doc);
         if (r?.ok === false) { showToast('No se abrió la ventana de impresión', VENTANA_BLOQUEADA, 'warning'); return; }
-        registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO } });
+        registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: concepto, anio: ANIO } });
     };
 
     const exportar = () => {
         const n = (v) => (v == null ? '' : Number(v).toFixed(2));
-        exportCsv(['Empleado', 'Sucursal', 'Ingreso', 'Antigüedad', 'Rango', ...(conSalario ? ['Salario mensual', 'Salario diario'] : []), 'Calculado', 'Boleta', 'Estado', 'Diferencias'],
-            filas.map((f) => [f.nombre_completo ?? f.nombre, f.sucursal ?? '', f.fecha_ingreso ?? '', f.antiguedad ?? '', f.rango ?? '',
+        exportCsv(['Empleado', 'Sucursal', 'Ingreso', ...(esQ25 ? ['Días'] : ['Antigüedad', 'Rango']), ...(conSalario ? ['Salario mensual', 'Salario diario'] : []), 'Calculado', 'Boleta', 'Estado', 'Diferencias'],
+            filas.map((f) => [f.nombre_completo ?? f.nombre, f.sucursal ?? '', f.fecha_ingreso ?? '', ...(esQ25 ? [f.periodo ?? ''] : [f.antiguedad ?? '', f.rango ?? '']),
                 ...(conSalario ? [n(f.salario_mensual), n(f.salario_diario)] : []), n(f.calculado), n(f.boleta?.monto), ESTADO[f.estado],
                 f.diferencias.map((d) => d.texto).join(', ')]),
-            `aguinaldo-${ANIO}.csv`, 'aguinaldo');
+            `${concepto}-${ANIO}.csv`, 'aguinaldo');
     };
 
     // ── PDF de comprobantes por sucursal (2026-12-18) ──────────────────────
@@ -257,12 +270,12 @@ export default function AguinaldoView() {
         setArmando({ hechos: 0, total: 0 });
         try {
             const { descargarComprobantesDeAguinaldo } = await import('@plataforma/aguinaldoComprobantesPdf');
-            const nombre = secciones.length === 1 ? `aguinaldo-${ANIO}-${secciones[0].nombre}` : `aguinaldo-${ANIO}-todas-las-sucursales`;
-            const { fallidas } = await descargarComprobantesDeAguinaldo({ anio: ANIO, secciones, nombre,
+            const nombre = secciones.length === 1 ? `${concepto}-${ANIO}-${secciones[0].nombre}` : `${concepto}-${ANIO}-todas-las-sucursales`;
+            const { fallidas } = await descargarComprobantesDeAguinaldo({ anio: ANIO, secciones, nombre, titulo: P.titulo,
                 onAvance: (hechos, tot) => setArmando({ hechos, total: tot }) });
             const filasPdf = secciones.reduce((n, s) => n + s.conBoleta.length + s.sinBoleta.length, 0);
             registrarEgreso('aguinaldo', { formato: 'pdf', filas: filasPdf,
-                detalle: { que: 'comprobantes', anio: ANIO, sucursal: salaElegida === 'todas' ? 'todas' : salaElegida } });
+                detalle: { que: 'comprobantes', concepto, anio: ANIO, sucursal: salaElegida === 'todas' ? 'todas' : salaElegida } });
             if (fallidas) showToast('PDF listo', `${fallidas === 1 ? 'Una boleta no se pudo abrir' : `${fallidas} boletas no se pudieron abrir`}: en su hoja lo dice.`, 'warning');
             else showToast('PDF listo', 'Se descargó el PDF de comprobantes.', 'success');
         } catch (err) {
@@ -280,8 +293,8 @@ export default function AguinaldoView() {
 
     if (sinAcceso) {
         return (
-            <GlassViewLayout icon={Gift} title="Aguinaldo" transparentBody>
-                <EmptyState icon={Lock} title="Sin acceso a las boletas de aguinaldo" />
+            <GlassViewLayout icon={Gift} title={P.titulo} transparentBody>
+                <EmptyState icon={Lock} title={`Sin acceso a las boletas de ${P.minuscula}`} />
             </GlassViewLayout>
         );
     }
@@ -294,14 +307,16 @@ export default function AguinaldoView() {
                 message="Si sigues, la boleta guardada se reemplaza por esta."
                 confirmText="Reemplazar" isDestructive />
 
-            <GlassViewLayout icon={Gift} title="Aguinaldo" transparentBody>
+            <GlassViewLayout icon={Gift} title={P.titulo} transparentBody>
                 <div className="flex flex-col gap-4 px-2 md:px-0">
+                    <SegmentedControl value={concepto} onChange={setConcepto} label="Pago" className="self-start"
+                        options={CONCEPTOS.map((k) => ({ value: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
                     {puedeEditar && (
                         <section data-surface="card" className="p-4 space-y-3 max-w-3xl">
                             <TituloDeSeccion nivel="tarjeta" as="h2">Subir boleta</TituloDeSeccion>
                             <FileField label="Boleta firmada" accept="application/pdf,image/*" maxSizeMB={15}
                                 file={archivo} onChange={alElegirArchivo} busy={leyendo} busyLabel="Leyendo la boleta…"
-                                tipoDeDocumento="boleta" etiquetaParaTelefono="la boleta de aguinaldo" />
+                                tipoDeDocumento="boleta" etiquetaParaTelefono={`la boleta de ${P.minuscula}`} />
                             {archivo && !leyendo && leido && (
                                 <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); guardar(); }}>
                                     {leido.leido?.nombre && (
@@ -362,6 +377,9 @@ export default function AguinaldoView() {
                                     aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance} aria-label="Avance de boletas">
                                     <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${avance}%` }} />
                                 </div>
+                                {esQ25 && esperado?.corte && (
+                                    <p className="mt-2 text-caption text-content-3">{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fecha(esperado.corte)}.`}</p>
+                                )}
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                                 {!deSucursal && salasConFilas.length > 1 && (
@@ -384,6 +402,7 @@ export default function AguinaldoView() {
                         )}
 
                         <ViewTabBar tabs={PESTANAS.filter((p) => (p.key !== 'salieron' || salieron.length) && (p.key !== 'sin_aguinaldo' || sinAguinaldo.length)).map((p) => ({ ...p,
+                            label: p.key === 'sin_aguinaldo' ? `Salieron sin ${P.minuscula}` : p.label,
                             cuenta: { todos: total, faltan: faltan.length, difieren: difieren.length, salieron: salieron.length, sin_aguinaldo: sinAguinaldo.length }[p.key] }))}
                             activeTab={pestana} onTabChange={setPestana} showSearch={false} />
 
@@ -393,10 +412,10 @@ export default function AguinaldoView() {
                         ) : pestana === 'salieron' ? (
                             <DataTable columns={[
                                 { key: 'emp', label: 'Empleado' }, { key: 'baja', label: 'Salió' },
-                                { key: 'motivo', label: 'Motivo', hideBelow: 'md' }, { key: 'monto', label: 'Aguinaldo en el finiquito', align: 'right' },
+                                { key: 'motivo', label: 'Motivo', hideBelow: 'md' }, { key: 'monto', label: `${P.titulo} en el finiquito`, align: 'right' },
                             ]} loading={esperado === null} movil={{ usarAccionDeFila: false }}
                                 empty={{ icon: Users, message: 'Nadie salió este año' }}>
-                                {salieron.map((f, i) => (
+                                {salieron.map((f, i) => { const sal = salidaDelPago(f, concepto); return (
                                     <DataRow key={f.employee_id} index={i}>
                                         <DataCell>
                                             <PersonaConFoto id={f.employee_id} nombre={f.nombre_corto ?? f.nombre} px={28} />
@@ -409,12 +428,12 @@ export default function AguinaldoView() {
                                         <DataCell align="right">
                                             {/* El monto es el del finiquito CONFIRMADO; si falta, no se inventa. */}
                                             <div className="flex flex-col items-end gap-1">
-                                                {f.aguinaldo_estado === 'confirmado' ? (
+                                                {sal.estado === 'confirmado' ? (
                                                     <>
-                                                        <span className="tabular-nums">{dinero(f.aguinaldo_monto)}</span>
+                                                        <span className="tabular-nums">{dinero(sal.monto)}</span>
                                                         {f.cuadra_con_acordado === false && <Badge variant="warning" size="sm">No cuadra con el monto acordado</Badge>}
                                                     </>
-                                                ) : f.aguinaldo_estado === 'sin_documento' ? (
+                                                ) : sal.estado === 'sin_documento' ? (
                                                     <span className="text-content-3">Sin finiquito</span>
                                                 ) : (
                                                     <>
@@ -436,14 +455,14 @@ export default function AguinaldoView() {
                                             </div>
                                         </DataCell>
                                     </DataRow>
-                                ))}
+                                ); })}
                             </DataTable>
                         ) : pestana === 'sin_aguinaldo' ? (
                             <DataTable columns={[
                                 { key: 'emp', label: 'Empleado' }, { key: 'baja', label: 'Salió' },
                                 { key: 'motivo', label: 'Motivo' }, { key: 'nota', label: 'Nota', hideBelow: 'md' },
                             ]} loading={esperado === null} movil={{ usarAccionDeFila: false }}
-                                empty={{ icon: Users, message: 'Nadie salió sin aguinaldo' }}>
+                                empty={{ icon: Users, message: `Nadie salió sin ${P.minuscula}` }}>
                                 {sinAguinaldo.map((f, i) => (
                                     <DataRow key={f.employee_id} index={i}>
                                         <DataCell>
@@ -461,7 +480,8 @@ export default function AguinaldoView() {
                         ) : (
                             <DataTable columns={[
                                 { key: 'emp', label: 'Empleado' }, { key: 'ing', label: 'Ingreso', hideBelow: 'lg' },
-                                { key: 'ant', label: 'Antigüedad', hideBelow: 'md' }, { key: 'rango', label: 'Rango' },
+                                ...(esQ25 ? [{ key: 'dias', label: 'Días' }]
+                                    : [{ key: 'ant', label: 'Antigüedad', hideBelow: 'md' }, { key: 'rango', label: 'Rango' }]),
                                 ...(conSalario ? [{ key: 'sal', label: 'Salario', align: 'right', hideBelow: 'md' }] : []),
                                 { key: 'calc', label: 'Calculado', align: 'right' }, { key: 'boleta', label: 'Boleta', align: 'right' },
                             ]} loading={lista === null} movil={{ usarAccionDeFila: true, apilada: true }}
@@ -478,11 +498,17 @@ export default function AguinaldoView() {
                                             <span className="block">{fecha(f.fecha_ingreso)}</span>
                                             {f.contrato_desde && <span className="block text-caption text-content-3">{`Contrato desde ${fecha(f.contrato_desde)}`}</span>}
                                         </DataCell>
-                                        <DataCell><span className="whitespace-nowrap">{f.antiguedad ?? '—'}</span></DataCell>
-                                        <DataCell>
-                                            <span className="block whitespace-nowrap">{f.rango ?? '—'}</span>
-                                            {f.articulo && <span className="block text-caption text-content-3">{f.articulo}</span>}
-                                        </DataCell>
+                                        {esQ25 ? (
+                                            <DataCell><span className="whitespace-nowrap">{f.periodo ?? '—'}</span></DataCell>
+                                        ) : (
+                                            <>
+                                                <DataCell><span className="whitespace-nowrap">{f.antiguedad ?? '—'}</span></DataCell>
+                                                <DataCell>
+                                                    <span className="block whitespace-nowrap">{f.rango ?? '—'}</span>
+                                                    {f.articulo && <span className="block text-caption text-content-3">{f.articulo}</span>}
+                                                </DataCell>
+                                            </>
+                                        )}
                                         {conSalario && (
                                         <DataCell align="right">
                                                 <span className="block tabular-nums">{dinero(f.salario_mensual)}</span>

@@ -15,8 +15,8 @@ import Refrescar from '../../componentes/Refrescar';
 import { Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado } from '@nucleo/data/aguinaldo';
-import { filaDeInspeccion, compararConBoleta } from '@nucleo/utils/aguinaldoComparar';
+import { leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado, leerQuincena25Esperada } from '@nucleo/data/aguinaldo';
+import { filaDeInspeccion, compararConBoleta, pagoDeLey, PAGOS_DE_LEY } from '@nucleo/utils/aguinaldoComparar';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
@@ -40,7 +40,8 @@ import { leerComoArchivo } from '../../componentes/sucursal/elegirArchivo';
 import { compartirPdf } from '../../componentes/pdf';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
-const ANIO = 2026;
+// Aguinaldo o Quincena 25: mismas boletas, otro `concepto` (2026-12-19).
+const CONCEPTOS = Object.keys(PAGOS_DE_LEY);
 const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta: '' };
 const SEGMENTOS = [{ id: 'todos', label: 'Todos' }, { id: 'faltan', label: 'Faltan' }, { id: 'difieren', label: 'No coinciden' }];
 const dinero = (v) => (v == null ? '—' : formatMoney(Number(v)));
@@ -86,7 +87,9 @@ function ElegirPersona({ elegida, onElegir, candidatos, empleados }) {
   );
 }
 
-function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
+function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada, concepto }) {
+  const P = pagoDeLey(concepto);
+  const ANIO = P.anio;
   const [fotos, setFotos] = useState([]);
   const [leyendo, setLeyendo] = useState(false);
   const [leido, setLeido] = useState(null);
@@ -100,7 +103,7 @@ function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
     if (!f) return;
     setLeyendo(true);
     try {
-      const r = await leerBoletaAguinaldo(f);
+      const r = await leerBoletaAguinaldo(f, concepto);
       setLeido(r);
       const c = r.candidatos ?? [];
       setForm({
@@ -139,14 +142,14 @@ function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
     try {
       let url = urlYaSubida;
       if (!url) {
-        const archivo = await leerComoArchivo(fotos[0], `aguinaldo-${ANIO}`);
+        const archivo = await leerComoArchivo(fotos[0], `${concepto}-${ANIO}`);
         if (!archivo) { setGuardando(false); fallo('No se pudo leer el archivo', ''); return; }
-        url = await subirBoletaAguinaldo(form.employeeId, ANIO, archivo);
+        url = await subirBoletaAguinaldo(form.employeeId, ANIO, archivo, concepto);
       }
       const { data, error } = await guardarBoletaAguinaldo({
         anio: ANIO, employeeId: form.employeeId, monto: Number(form.monto), fechaPago: form.fechaPago,
         desde: form.desde, hasta: form.hasta, archivoUrl: url, reemplazar,
-        leido: leido?.leido ?? null, nombreArchivo: fotos[0]?.nombre ?? null,
+        leido: leido?.leido ?? null, nombreArchivo: fotos[0]?.nombre ?? null, concepto,
       });
       if (error) throw error;
       const emp = empleados.find((e) => String(e.id) === String(form.employeeId));
@@ -160,8 +163,8 @@ function SubirBoleta({ empleados, boletas, esperadoPorId, onGuardada }) {
         ]);
         return;
       }
-      useStaffStore.getState().appendAuditLog(reemplazar ? 'AGUINALDO_BOLETA_REEMPLAZADA' : 'AGUINALDO_BOLETA_GUARDADA',
-        String(form.employeeId), { anio: ANIO, monto: Number(form.monto), via: 'app' });
+      useStaffStore.getState().appendAuditLog(`${P.auditoria}_BOLETA_${reemplazar ? 'REEMPLAZADA' : 'GUARDADA'}`,
+        String(form.employeeId), { anio: ANIO, monto: Number(form.monto), concepto, via: 'app' });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       listo('Boleta guardada', `${quien}, ${formatMoney(Number(form.monto))}`);
       setFotos([]); setLeido(null); setForm(VACIO_FORM);
@@ -215,6 +218,10 @@ export default function Aguinaldo() {
   const employees = useStaffStore((s) => s.employees);
   const branches = useStaffStore((s) => s.branches);
   const [vista, setVista] = useState('todos');
+  const [concepto, setConcepto] = useState('aguinaldo');
+  const P = pagoDeLey(concepto);
+  const ANIO = P.anio;
+  const esQ25 = concepto === 'quincena25';
   const [lista, setLista] = useState(null);
   const [esperado, setEsperado] = useState(null);
   const [errorEsperado, setErrorEsperado] = useState(null);
@@ -223,11 +230,11 @@ export default function Aguinaldo() {
   const [recargando, setRecargando] = useState(false);
 
   const cargar = useCallback(async () => {
-    const [b, c] = await Promise.all([leerBoletasAguinaldo(ANIO), leerAguinaldoEsperado(ANIO)]);
+    const [b, c] = await Promise.all([leerBoletasAguinaldo(ANIO, concepto), (esQ25 ? leerQuincena25Esperada : leerAguinaldoEsperado)(ANIO)]);
     setSinAcceso(Boolean(b.sinAcceso)); setError(b.sinAcceso ? null : b.error); setLista(b.data);
     setErrorEsperado(c.sinAcceso ? null : c.error); setEsperado(c.data ?? { filas: [], salieron: [] });
-  }, []);
-  useEffect(() => { cargar(); }, [cargar]);
+  }, [ANIO, concepto, esQ25]);
+  useEffect(() => { setLista(null); setEsperado(null); cargar(); }, [cargar]);
 
   const empleados = useMemo(() => soloPersonalEnPlanilla(employees || []).filter(activo), [employees]);
   const porId = useMemo(() => new Map((employees || []).map((e) => [String(e.id), e])), [employees]);
@@ -261,10 +268,10 @@ export default function Aguinaldo() {
   const compartir = async () => {
     // Sin permiso de Salario la base no manda el salario: la hoja no lleva sus columnas.
     const conSalario = esperado?.ve_salario === true;
-    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario });
+    const html = documentoDeAguinaldo({ anio: ANIO, conBoleta, total, corte: esperado?.corte, filas, conSalario, titulo: P.titulo, conPeriodo: esQ25 });
     try {
-      await compartirPdf({ html, nombre: `aguinaldo-${ANIO}` });
-      registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: 'aguinaldo', anio: ANIO, via: 'app' } });
+      await compartirPdf({ html, nombre: `${concepto}-${ANIO}` });
+      registrarEgreso('aguinaldo', { formato: 'pdf', filas: filas.length, detalle: { que: concepto, anio: ANIO, via: 'app' } });
     } catch (e) { fallo('No se pudo armar la lista', mensajeAmigable(e) || ''); }
   };
 
@@ -290,12 +297,12 @@ export default function Aguinaldo() {
           firmadas.set(String(f.employee_id), await getSignedFileUrl(f.boleta.url).catch(() => null));
         }
       }
-      const html = htmlDeComprobantes({ anio: ANIO, secciones, firmadas });
-      const nombre = secciones.length === 1 ? `Aguinaldo ${ANIO} ${secciones[0].nombre}` : `Aguinaldo ${ANIO} todas las sucursales`;
+      const html = htmlDeComprobantes({ anio: ANIO, secciones, firmadas, titulo: P.titulo });
+      const nombre = secciones.length === 1 ? `${P.titulo} ${ANIO} ${secciones[0].nombre}` : `${P.titulo} ${ANIO} todas las sucursales`;
       listo('PDF listo', nombre);
       if (await compartirPdf({ html, nombre })) {
         registrarEgreso('aguinaldo', { formato: 'pdf', filas: secciones.reduce((n, s) => n + s.conBoleta.length + s.sinBoleta.length, 0),
-          detalle: { que: 'comprobantes', anio: ANIO, sucursal: sala, via: 'app' } });
+          detalle: { que: 'comprobantes', concepto, anio: ANIO, sucursal: sala, via: 'app' } });
       }
     } catch (e) { fallo('No se pudo armar el PDF', mensajeAmigable(e) || ''); }
     setArmando(false); setEligiendoSala(false);
@@ -309,7 +316,7 @@ export default function Aguinaldo() {
 
   return (
     <>
-      <Stack.Screen options={{ ...BARRA_FIJA, title: 'Aguinaldo' }} />
+      <Stack.Screen options={{ ...BARRA_FIJA, title: P.titulo }} />
       <FijoArriba>
         <Segmentos activa={vista} onCambiar={setVista}
           opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: total, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
@@ -318,6 +325,8 @@ export default function Aguinaldo() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
           contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive"
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
+          <Opciones valor={concepto} onCambiar={setConcepto}
+            opciones={CONCEPTOS.map((k) => ({ id: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
           <View style={{ gap: 8 }}>
             <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
               {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
@@ -326,11 +335,14 @@ export default function Aguinaldo() {
               accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
               <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
             </View>
+            {esQ25 && esperado?.corte ? (
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fechaTexto(esperado.corte, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</Text>
+            ) : null}
           </View>
 
-          {puedeEditar ? <SubirBoleta empleados={empleados} boletas={lista?.boletas} esperadoPorId={esperadoPorId} onGuardada={cargar} /> : null}
+          {puedeEditar ? <SubirBoleta key={concepto} concepto={concepto} empleados={empleados} boletas={lista?.boletas} esperadoPorId={esperadoPorId} onGuardada={cargar} /> : null}
 
-          {sinAcceso ? <Vacio titulo="Sin acceso a las boletas de aguinaldo" /> : error ? (
+          {sinAcceso ? <Vacio titulo={`Sin acceso a las boletas de ${P.minuscula}`} /> : error ? (
             <Vacio titulo="No se pudieron leer las boletas" detalle={mensajeAmigable(error)}
               accion={<BotonGrande texto="Reintentar" onPress={cargar} />} />
           ) : lista === null ? <Cargando /> : visibles.length ? (
@@ -339,7 +351,7 @@ export default function Aguinaldo() {
               {visibles.map((f) => (
                 <View key={f.employee_id} style={{ gap: 2 }}>
                   <Persona emp={f.emp} nombre={f.nombre}
-                    detalle={[f.sucursal, f.fecha_ingreso ? `desde ${fecha(f.fecha_ingreso)}` : null, f.antiguedad, f.contrato_desde ? `contrato ${fecha(f.contrato_desde)}` : null].filter(Boolean).join(' · ')}
+                    detalle={[f.sucursal, f.fecha_ingreso ? `desde ${fecha(f.fecha_ingreso)}` : null, esQ25 ? f.periodo : f.antiguedad, f.contrato_desde ? `contrato ${fecha(f.contrato_desde)}` : null].filter(Boolean).join(' · ')}
                     onPress={f.boleta?.url ? () => abrir(f.boleta.url) : undefined}
                     derecha={(
                       <View style={{ alignItems: 'flex-end' }}>

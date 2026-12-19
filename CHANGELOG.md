@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.0 — Nómina: Quincena 25 en la pantalla de Aguinaldo
+
+Nómina → Aguinaldo tiene arriba un selector «Aguinaldo 2026 | Quincena 25 2027»
+(queda en la dirección, `?pago=quincena25`). Con la Quincena 25 la pantalla es la
+misma —subir y leer la boleta, comparar con lo calculado, «No coinciden», PDF por
+sucursal, imprimir y exportar— pero lee `quincena25_esperado` y las boletas con
+`concepto: 'quincena25'`. En vez de antigüedad y rango muestra los días que cuenta
+(«Completa, 365 días» o «127 de 365 días») y una línea con el corte del 14 de
+enero. «Ya cobraron» lee el monto de Quincena 25 del finiquito. La lista impresa,
+el PDF de comprobantes y el CSV llevan el título del pago. Portal y app.
+
+Verificado en el entorno de pruebas con dos fichas de muestra (devueltas a como
+estaban): $600 desde 2020 → completa, $300.00; $450 desde el 10 sep 2026 → 127 de
+365 días, $78.29. Aguinaldo sigue con sus columnas.
+
+Gemelo: aguinaldo — en apps/mobile/app/nomina/aguinaldo.js
+
 ## v2.1662.13 — Alta: códigos con decimales
 
 El control de códigos repetidos del alta reconoce los códigos de presentación que el sistema guarda con decimales («8941100358719.00», 270 filas; 16 códigos sólo existían así y no se veían). Un producto con dos presentaciones del mismo código sale una vez. Migración `20261219160803_alta_codigos_decimales` (hallazgo de Revisión).

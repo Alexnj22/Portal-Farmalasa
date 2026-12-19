@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.6 — Precios por laboratorio: lecturas y escrituras para la pantalla
+
+`src/data/preciosLaboratorio.js`: propuesta por laboratorio, excepciones
+(paginadas, todo o nada), margen mínimo, historial, confirmar excepción y
+guardar margen. Las pide Diseño para las pantallas.
+
+Novedades: no — sólo src/data, sin pantalla todavía.
+Gemelo: productos — sólo src/data; la pantalla va en los dos lados con Diseño.
+
 ## v2.1664.5 — Precios por laboratorio: base (excepciones, historial, margen mínimo)
 
 Con las tres respuestas del usuario: el margen mínimo «solo avisa» (10 %,

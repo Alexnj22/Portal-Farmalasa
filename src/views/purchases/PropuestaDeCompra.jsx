@@ -4,7 +4,7 @@
 // necesitaba (2026-11-06, gate:bundle).
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
-import { PackagePlus, AlertTriangle, CheckCircle2, BookMarked, Search, HelpCircle, CalendarRange, Truck, Archive, Split, Layers } from 'lucide-react';
+import { PackagePlus, X, AlertTriangle, CheckCircle2, BookMarked, Search, HelpCircle, CalendarRange, Truck, Archive, Split, Layers } from 'lucide-react';
 import Notice from '../../components/common/Notice';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -15,6 +15,8 @@ import SegmentedControl from '../../components/common/SegmentedControl';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import Checkbox from '../../components/common/Checkbox';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
+import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { saveDraft, loadDraft, clearDraft } from '@nucleo/utils/draftUtils';
 import { fetchLotesEnExistencia, factorParaProducto, resolverDocumento, fetchPropuesta, confirmarProducto, simularCarga, simularProductoNuevo, crearProductoNuevo, enviarCarga, fetchPedidosDeVence, pedirVencesASala, cancelarPedidoDeVence, refrescarCatalogo } from '@nucleo/data/cargarCompra';
@@ -24,7 +26,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
-    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, huellaDe, claveDe, MOTIVOS_VENCIDOS,
+    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
@@ -58,35 +60,72 @@ const USOS = [
 // si es exento— y sólo pide lo que el modelo no puede saber. Por ahora revisa
 // el alta sin crearla: crear de verdad se enciende después de la primera
 // carga con Bodega mirando.
-const ROTULO_PRECIO = ['Precio 1', 'Precio 2', 'Precio 3', 'Precio 4', 'Precio 5', 'Precio 6', 'Precio 7'];
+// Los niveles que se ven y se editan en el alta, con los rótulos de la ficha.
+// Los demás (Premium y el séptimo) van como los propone el parecido.
+const NIVELES_DEL_ALTA = NIVELES_DE_PRECIO.slice(0, 5);
 
 /* El alta de un producto que la factura trae y Bodega no tiene. Pide lo
  * mismo que el formulario de productos del sistema, pero llega prellenado:
  * proveedor de la factura, y del producto parecido (si lo hay) la categoría,
- * el laboratorio, la marca, las casillas y un precio con su mismo margen.
- * La persona sólo corrige lo que no calce. */
+ * el laboratorio, la marca, las casillas y los precios con su mismo margen.
+ * La persona sólo corrige lo que no calce.
+ * 2026-12-19 (usuario): varios códigos de barras, los precios y su % de
+ * descuento editables, y el formulario en secciones (Datos, Códigos, Precios,
+ * Control) con el resumen y el botón al final. */
 const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null };
+
+// Un bloque del alta: título chico y una línea arriba, sin tarjeta (va dentro del modal).
+function SeccionDelAlta({ titulo, nota, children }) {
+    return (
+        <section className="flex flex-col gap-3 pt-4 first:pt-0 border-t border-border-subtle first:border-t-0">
+            <div className="flex items-baseline justify-between gap-3">
+                <TituloDeSeccion nivel="seccion">{titulo}</TituloDeSeccion>
+                {nota && <span className="text-micro text-content-3 truncate">{nota}</span>}
+            </div>
+            {children}
+        </section>
+    );
+}
 
 function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar, onCreado, onUsar }) {
     const costo = Number(renglon.costo) / (Number(factor) > 0 ? Number(factor) : 1);
     const clave = `producto-nuevo:${documentId ?? `m${manualId}`}:${renglon.codigo_proveedor ?? renglon.descripcion}`;
-    const [f, setF] = useState(() => loadDraft(clave)?.f ?? {
-        nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO,
+    const borrador = useMemo(() => loadDraft(clave), [clave]);
+    const [f, setF] = useState(() => {
+        const base = borrador?.f ?? {
+            nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO,
+        };
+        // Un borrador de antes trae un solo código: pasa a la lista.
+        return { ...base, barras: base.barras ?? (base.barcode ? [base.barcode] : []) };
     });
-    const [modelo, setModelo]   = useState(() => loadDraft(clave)?.modelo
+    // {índice de nivel: { valor, por: 'precio' | 'pct' }}; null = todavía no llegó la propuesta.
+    const [niveles, setNiveles] = useState(() => borrador?.niveles ?? null);
+    const [codigo, setCodigo]   = useState('');
+    const [errCodigo, setErrCodigo] = useState('');
+    const [modelo, setModelo]   = useState(() => borrador?.modelo
         ?? (renglon.producto_id ? { id: renglon.producto_id, nombre: renglon.producto } : null));
     const [eligiendo, setElig]  = useState(false);
     const [catalogos, setCat]   = useState(null);
     const [res, setRes]         = useState(null);   // la última revisión; null = cambió algo
+    const [propuesta, setProp]  = useState(null);   // los 7 precios que propuso la última revisión
     const [revisando, setRev]   = useState(false);
     const [creando, setCreando] = useState(false);
     const [error, setError]     = useState('');
+    const detalle = useMemo(() => detalleDelRenglon(renglon.descripcion), [renglon.descripcion]);
 
-    useEffect(() => { saveDraft(clave, { f, modelo }); }, [clave, f, modelo]);
+    useEffect(() => { saveDraft(clave, { f, modelo, niveles }); }, [clave, f, modelo, niveles]);
+
+    const regular = Number(f.precio) || 0;
+    // Los 7 precios que se mandan: Regular, los editados y el resto como se propuso.
+    const { precios, descuentos } = useMemo(
+        () => preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos }),
+        [propuesta, niveles, regular]);
 
     const datos = (campos) => ({
         documentId, manualId, modeloId: modelo?.id ?? null, costo: Math.round(costo * 1e4) / 1e4,
-        nombre: campos.nombre, barcode: campos.barcode, precio: Number(campos.precio) || null,
+        nombre: campos.nombre, barcode: campos.barras[0] ?? '', barcodes: campos.barras,
+        precio: Number(campos.precio) || null,
+        ...(precios ? { precios, descuentos } : {}),
         ...Object.fromEntries(Object.keys(VACIO).filter(k => campos[k] != null).map(k => [k, campos[k]])),
     });
 
@@ -98,14 +137,23 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         if (resultado.catalogos) setCat(resultado.catalogos);
         const r = resultado.revision;
         // Lo que la persona no tocó toma lo sugerido.
+        const reg = campos.precio !== '' ? Number(campos.precio) : Number(r.precio_sugerido);
         setF(x => ({
             ...x,
             ...Object.fromEntries(Object.keys(VACIO).map(k => [k, x[k] ?? r.valores[k]])),
             precio: x.precio !== '' ? x.precio : (r.precio_sugerido != null ? String(r.precio_sugerido) : ''),
         }));
+        if (Array.isArray(r.precios) && r.precios.length) {
+            setProp(Object.assign([...r.precios], { descuentos: r.descuentos_modelo ?? r.descuentos ?? null }));
+            // Los niveles quedan como % del Regular: si cambia el Regular, bajan con él.
+            setNiveles(n => n ?? Object.fromEntries(NIVELES_DEL_ALTA.slice(1).map((_, i) => {
+                const k = i + 1;
+                return [k, { valor: String(pctContraRegular(r.precios[k], r.precios[0] || reg) ?? ''), por: 'pct' }];
+            })));
+        }
         setRes(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `datos` lee el estado del momento
-    }, [modelo?.id, documentId, manualId, costo]);
+    }, [modelo?.id, documentId, manualId, costo, precios, descuentos]);
 
     // Al abrir y al cambiar el parecido: pedir sugerencias de nuevo, soltando
     // lo que venía del parecido anterior.
@@ -115,9 +163,20 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     }, [modelo?.id]);
 
     const poner = (k, v) => { setF(x => ({ ...x, [k]: v })); setRes(null); };
+    const ponerNivel = (k, valor, por) => { setNiveles(n => ({ ...(n ?? {}), [k]: { valor, por } })); setRes(null); };
+    const agregarCodigo = () => {
+        const c = codigo.trim();
+        if (!c) return false;
+        const p = problemaDelCodigo(c, f.barras);
+        if (p) { setErrCodigo(p); return true; }
+        poner('barras', [...f.barras, c]); setCodigo(''); setErrCodigo('');
+        return true;
+    };
+    const quitarCodigo = (c) => poner('barras', f.barras.filter(x => x !== c));
     const elegirModelo = (prod) => {
         setElig(false);
         setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
+        setNiveles(null); setProp(null);
         setModelo(prod);
     };
     // Lo que la base dice que YA es este producto, o se le parece: elegirlo
@@ -132,84 +191,156 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         onCreado(resultado.producto, resultado.notas ?? []);
     };
 
-    const margen = Number(f.precio) > 0 ? Math.round((1 - costo / Number(f.precio)) * 100) : null;
+    const margen = regular > 0 ? Math.round((1 - costo / regular) * 100) : null;
     const opciones = (k) => catalogos?.[k] ?? [];
+    const problemasDePrecio = niveles ? NIVELES_DEL_ALTA.slice(1).map((_, i) => problemaDelNivel(niveles[i + 1], regular)) : [];
+    const preciosMal = problemasDePrecio.some(Boolean);
+    const puedeCrear = res?.listo && !preciosMal && !creando;
+    // Enter revisa; crear pide el botón (un Enter de más no da de alta un producto).
+    const enviar = (e) => {
+        e.preventDefault();
+        if (!res?.listo && !revisando && f.nombre.trim()) revisar(f, !catalogos);
+    };
+    const detalleTexto = [detalle.lote && `Lote ${detalle.lote}`, detalle.cantidad && `${detalle.cantidad} unidades`, detalle.vence && `vence ${detalle.vence}`].filter(Boolean);
+
+    const select = (k, rotulo, lista) => (
+        <div className="min-w-0">
+            <span id={`pn-${k}`} className={rotuloCampo('text-content-3')}>{rotulo}</span>
+            <LiquidSelect value={f[k] ?? ''} onChange={v => poner(k, v || '')} options={opciones(lista)}
+                placeholder={`Elige ${rotulo.toLowerCase()}`} ariaLabelledBy={`pn-${k}`} clearable={false} isLoading={!catalogos} />
+        </div>
+    );
 
     return (
-        <LiquidModal open onClose={onCerrar} maxWidth="max-w-2xl" ariaLabel="Producto nuevo">
-            <LiquidModal.Header titulo="Producto nuevo" subtitulo={renglon.descripcion} icono={PackagePlus} onClose={onCerrar} />
+        <LiquidModal open onClose={onCerrar} maxWidth="max-w-3xl" ariaLabel="Producto nuevo">
+            <LiquidModal.Header titulo="Producto nuevo" subtitulo={textoDelRenglon(renglon.descripcion)} icono={PackagePlus} onClose={onCerrar} />
             <LiquidModal.Body>
-                {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
-                <div className="mb-3">
-                    <p className="text-micro text-content-3 mb-1">
-                        Parecido a… <span className="text-content-3">(de él se copian categoría, laboratorio, marca, si lleva lote y el margen)</span>
-                    </p>
-                    {modelo && !eligiendo ? (
-                        <div className="flex items-center gap-2">
-                            <Badge variant="info" size="sm">{modelo.nombre}</Badge>
-                            <Button size="xs" variant="ghost" onClick={() => setElig(true)}>Cambiar</Button>
+                <form id="form-producto-nuevo" onSubmit={enviar} className="flex flex-col gap-4">
+                    {detalleTexto.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-micro text-content-3">La factura dice:</span>
+                            {detalleTexto.map(t => <Badge key={t} variant="neutral" size="sm">{t}</Badge>)}
                         </div>
-                    ) : eligiendo || !modelo ? (
-                        <BuscadorProducto onElegir={elegirModelo} onCancelar={() => setElig(false)} />
-                    ) : null}
-                </div>
+                    )}
+                    {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="sm:col-span-2">
-                        <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)} />
-                    </div>
-                    <PortalInput label="Código de barras" value={f.barcode} inputMode="numeric"
-                        onChange={e => poner('barcode', e.target.value)} />
-                    <PortalInput label="Precio de venta por unidad" inputMode="decimal" maskType="DECIMAL" prefix="$"
-                        value={f.precio} onChange={e => poner('precio', e.target.value)}
-                        helperText={`costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`} />
-                    <LiquidSelect value={f.proveedor ?? ''} onChange={v => poner('proveedor', v || '')} options={opciones('proveedores')}
-                        placeholder="Proveedor" ariaLabel="Proveedor" clearable={false} isLoading={!catalogos} />
-                    <LiquidSelect value={f.laboratorio ?? ''} onChange={v => poner('laboratorio', v || '')} options={opciones('laboratorios')}
-                        placeholder="Laboratorio" ariaLabel="Laboratorio" clearable={false} isLoading={!catalogos} />
-                    <LiquidSelect value={f.categoria ?? ''} onChange={v => poner('categoria', v || '')} options={opciones('categorias')}
-                        placeholder="Categoría" ariaLabel="Categoría" clearable={false} isLoading={!catalogos} />
-                    <PortalInput label="Marca" value={f.marca ?? ''} onChange={e => poner('marca', e.target.value)} />
-                </div>
-                <div className="flex flex-wrap gap-4 mt-3">
-                    {/* «Lleva lote» es la casilla regulado de la ficha (usuario,
-                        2026-12-18: no estaba aquí y hubo que editarlo después). */}
-                    <Checkbox size="sm" label="Lleva lote (regulado)" checked={!!f.regulado} onChange={() => poner('regulado', !f.regulado)} />
-                    <Checkbox size="sm" label="Vence" checked={!!f.perecedero} onChange={() => poner('perecedero', !f.perecedero)} />
-                    <Checkbox size="sm" label="Exento de IVA" checked={!!f.exento} onChange={() => poner('exento', !f.exento)} />
-                    <Checkbox size="sm" label="Se vende por fracción" checked={!!f.decimal} onChange={() => poner('decimal', !f.decimal)} />
-                </div>
+                    <SeccionDelAlta titulo="Datos">
+                        <div>
+                            <p className={rotuloCampo('text-content-3')}>Parecido a</p>
+                            {modelo && !eligiendo ? (
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Badge variant="info" size="sm">{modelo.nombre}</Badge>
+                                    <Button size="xs" variant="ghost" onClick={() => setElig(true)}>Cambiar</Button>
+                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio, la marca y los precios.</span>
+                                </div>
+                            ) : (
+                                <BuscadorProducto onElegir={elegirModelo} onCancelar={() => setElig(false)} />
+                            )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="sm:col-span-2">
+                                <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)} />
+                            </div>
+                            <PortalInput label="Marca" value={f.marca ?? ''} onChange={e => poner('marca', e.target.value)} />
+                            {select('proveedor', 'Proveedor', 'proveedores')}
+                            {select('laboratorio', 'Laboratorio', 'laboratorios')}
+                            {select('categoria', 'Categoría', 'categorias')}
+                        </div>
+                    </SeccionDelAlta>
 
-                {res && !res.listo && (
-                    <div className="mt-4">
+                    <SeccionDelAlta titulo="Códigos de barras" nota="Enter para agregar otro">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {f.barras.map((c, i) => (
+                                <span key={c} className="inline-flex items-center gap-1 rounded-full bg-surface-2 border border-border-subtle pl-3 pr-1 min-h-[var(--tap-min)]">
+                                    <span className="font-mono text-body-sm text-content">{c}</span>
+                                    {i === 0 && f.barras.length > 1 && <span className="text-caption text-content-3">principal</span>}
+                                    <Button size="xs" variant="ghost" icon={X} aria-label={`Quitar ${c}`} onClick={() => quitarCodigo(c)} />
+                                </span>
+                            ))}
+                            <div className="flex-1 min-w-[14rem]">
+                                <PortalInput aria-label="Agregar código de barras" placeholder={f.barras.length ? 'Otro código' : 'Escanea o escribe el código'}
+                                    value={codigo} inputMode="numeric" compact
+                                    onChange={e => { setCodigo(e.target.value.replace(/\D/g, '')); setErrCodigo(''); }}
+                                    onKeyDown={e => {
+                                        if ((e.key === 'Enter' || e.key === ',') && codigo.trim()) { e.preventDefault(); agregarCodigo(); }
+                                        else if (e.key === 'Backspace' && !codigo && f.barras.length) quitarCodigo(f.barras[f.barras.length - 1]);
+                                    }}
+                                    onBlur={() => { if (codigo.trim()) agregarCodigo(); }}
+                                    hasError={!!errCodigo} aria-describedby={errCodigo ? 'pn-err-codigo' : undefined} />
+                            </div>
+                        </div>
+                        {errCodigo && <p id="pn-err-codigo" role="alert" className="text-label font-bold text-danger-text">{errCodigo}</p>}
+                    </SeccionDelAlta>
+
+                    <SeccionDelAlta titulo="Precios" nota={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+                        <p className="text-micro text-content-3 -mt-1">Escribe el precio o el %: abajo va cuánto menos que el Regular. Vacío, esa lista no se usa.</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            {NIVELES_DEL_ALTA.map((n, k) => {
+                                if (k === 0) return (
+                                    <div key={n.key} className="min-w-0">
+                                        <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact
+                                            value={f.precio} onChange={e => poner('precio', e.target.value)} />
+                                    </div>
+                                );
+                                const nv = niveles?.[k];
+                                const { precio, pct } = nivelDelAlta(nv, regular);
+                                const mal = niveles ? problemasDePrecio[k - 1] : null;
+                                return (
+                                    <div key={n.key} className="min-w-0 flex flex-col gap-1">
+                                        <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact
+                                            disabled={!niveles}
+                                            value={nv?.por === 'precio' ? nv.valor : (precio != null ? precio.toFixed(2) : '')}
+                                            onChange={e => ponerNivel(k, e.target.value, 'precio')}
+                                            hasError={!!mal} aria-describedby={mal ? `pn-err-${k}` : undefined} />
+                                        <PortalInput aria-label={`% de descuento de ${n.label}`} inputMode="decimal" maskType="DECIMAL" compact
+                                            disabled={!niveles} placeholder="% menos"
+                                            value={nv?.por === 'pct' ? nv.valor : (pct != null ? String(pct) : '')}
+                                            onChange={e => ponerNivel(k, e.target.value, 'pct')} />
+                                        {mal && <p id={`pn-err-${k}`} role="alert" className="text-caption font-bold text-danger-text">{mal}</p>}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </SeccionDelAlta>
+
+                    <SeccionDelAlta titulo="Control">
+                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                            {/* «Lleva lote» es la casilla regulado de la ficha (usuario,
+                                2026-12-18: no estaba aquí y hubo que editarlo después). */}
+                            <Checkbox size="sm" label="Lleva lote (regulado)" checked={!!f.regulado} onChange={() => poner('regulado', !f.regulado)} />
+                            <Checkbox size="sm" label="Vence" checked={!!f.perecedero} onChange={() => poner('perecedero', !f.perecedero)} />
+                            <Checkbox size="sm" label="Exento de IVA" checked={!!f.exento} onChange={() => poner('exento', !f.exento)} />
+                            <Checkbox size="sm" label="Se vende por fracción" checked={!!f.decimal} onChange={() => poner('decimal', !f.decimal)} />
+                        </div>
+                    </SeccionDelAlta>
+
+                    {[...(res?.existentes ?? []), ...(res?.parecidos ?? [])].some(x => x.activo) && (
+                        <div className="flex flex-col gap-1.5">
+                            <p className="text-micro text-content-3">
+                                {res.existentes?.length ? '¿Es éste?' : 'Se parece a productos que ya existen. Si es uno de ellos, úsalo:'}
+                            </p>
+                            {[...(res.existentes ?? []), ...(res.parecidos ?? [])].filter(x => x.activo).map(x => (
+                                <div key={x.id} className="flex items-center gap-2">
+                                    <span className="text-label text-content flex-1 min-w-0 truncate">{x.nombre}</span>
+                                    <Button size="xs" variant="secondary" onClick={() => usarExistente(x)}>Usar este</Button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {res && !res.listo && (
                         <Notice variant="warning" icon={AlertTriangle}>
                             <ul className="list-disc pl-5">{res.problemas.map((x, k) => <li key={k}>{x}</li>)}</ul>
                         </Notice>
-                    </div>
-                )}
-                {[...(res?.existentes ?? []), ...(res?.parecidos ?? [])].some(x => x.activo) && (
-                    <div className="mt-3 flex flex-col gap-1.5">
-                        <p className="text-micro text-content-3">
-                            {res.existentes?.length ? '¿Es éste?' : 'Se parece a productos que ya existen. Si es uno de ellos, úsalo:'}
-                        </p>
-                        {[...(res.existentes ?? []), ...(res.parecidos ?? [])].filter(x => x.activo).map(x => (
-                            <div key={x.id} className="flex items-center gap-2">
-                                <span className="text-label text-content flex-1 min-w-0 truncate">{x.nombre}</span>
-                                <Button size="xs" variant="secondary" onClick={() => usarExistente(x)}>Usar este</Button>
-                            </div>
-                        ))}
-                    </div>
-                )}
-                {res?.listo && (
-                    <div className="mt-4">
+                    )}
+                    {res?.listo && !preciosMal && (
                         <Notice variant="success" icon={CheckCircle2}>
-                            Listo para crear <b>{res.nombre}</b>, presentación de 1 unidad a {formatMoney(res.precio)}.
+                            Listo para crear <b>{res.nombre}</b>: 1 unidad a {formatMoney(regular)}
+                            {f.barras.length ? `, ${f.barras.length === 1 ? '1 código' : `${f.barras.length} códigos`}` : ', sin código'}.
                         </Notice>
-                        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 mt-2">
-                            {res.precios.map((p, k) => <Dato key={k} titulo={ROTULO_PRECIO[k]} valor={formatMoney(p)} />)}
-                        </div>
-                    </div>
-                )}
+                    )}
+                    {/* Enter en cualquier campo revisa. */}
+                    <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+                </form>
             </LiquidModal.Body>
             <LiquidModal.Footer>
                 <div className="flex items-center gap-2 w-full flex-wrap">
@@ -218,11 +349,11 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                     </p>
                     <Button size="sm" variant="ghost" onClick={onCerrar}>Cerrar</Button>
                     {res?.listo ? (
-                        <Button size="sm" disabled={creando} onClick={crear} icon={creando ? undefined : PackagePlus}>
+                        <Button size="sm" disabled={!puedeCrear} onClick={crear} icon={creando ? undefined : PackagePlus}>
                             {creando ? 'Creando…' : 'Crear producto'}
                         </Button>
                     ) : (
-                        <Button size="sm" disabled={revisando || !f.nombre.trim()} onClick={() => revisar(f, !catalogos)}>
+                        <Button size="sm" type="submit" form="form-producto-nuevo" disabled={revisando || !f.nombre.trim()}>
                             {revisando ? 'Revisando…' : 'Revisar'}
                         </Button>
                     )}

@@ -21,6 +21,46 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.5 — Producto nuevo: varios códigos y precios editables
+
+Une la primera parte del modal «Producto nuevo» (v2.1662.3–2.1662.4, rama de Diseño, revisada APTA): varios códigos de barras, precios editables por nivel y el Premium que sigue al Regular.
+
+Gemelo: compras — es una unión; la app trae su gemelo en 05ad8e69c
+Novedades: no — el gate la valoró 0/4: es el mismo formulario de Compras, reordenado
+
+## v2.1662.4 — Compras: el Premium del producto nuevo sigue al Regular
+
+Revisión, sobre la v2.1662.3: los niveles que no se editan (Premium y el
+séptimo) se copiaban con el precio de la propuesta. Si se cambiaba el Regular
+sugerido, el Premium quedaba viejo: se creaba barato, o el alta se frenaba con
+«mayor que el Regular» en los 474 productos con Premium de 90 % o más. Ahora
+siguen al Regular en la misma proporción; el $0.01 se queda. La unidad lleva
+hasta 4 códigos (no 5), lo que acepta la función.
+
+Gemelo: cargar_compra — sólo la regla compartida; la app usa la misma
+Novedades: no — corrige la v2.1662.3, que aún no sale.
+
+## v2.1662.3 — Compras: producto nuevo con varios códigos, precios editables y en secciones
+
+El usuario, sobre el alta de un producto que trae la factura: «SI TENGO MAS DE 1
+CODIGO DE BARRAS? NO ME PERMITE EDITAR LOS % DE DESCUENTO. MEJORALO VISUALMENTE.»
+
+- Varios códigos de barras (hasta 5): Enter agrega otro, la ✕ lo quita y el
+  primero es el principal. La función crea una presentación por código.
+- Precios editables con los nombres de la ficha (Regular, Público, Preferente,
+  Mayoreo, Mayoreo Plus): cada uno por precio o por % menos que el Regular, y
+  el otro se recalcula. Vacío = esa lista no se usa. Premium y el séptimo van
+  como los propone el parecido (el séptimo es $0.01 en casi todo el catálogo).
+  Se mandan los 7 precios y los 7 %; antes los % iban siempre en 0.
+- En secciones: Datos, Códigos de barras, Precios y Control. Proveedor,
+  laboratorio y categoría con su rótulo. El nombre sale limpio y el lote, la
+  cantidad y el vencimiento que pega la factura van aparte («CAPSULASLOTE:»).
+- El resumen y el botón al final. Enter revisa; crear pide el botón.
+- Lo mismo en la app.
+
+Gemelo: cargar_compra — los dos lados en este commit
+Novedades: no — `gate:novedades --valorar` dice que no hace falta preguntar.
+
 ## v2.1662.2 — Quincena 25: boletas y cálculo en la base
 
 - **Quincena 25 (D. L. 499), la gemela del aguinaldo, en la base.** `aguinaldo_pagos` lleva `concepto` (`aguinaldo` | `quincena25`); `guardar_boleta_aguinaldo` y `boletas_aguinaldo` lo reciben con `aguinaldo` por defecto. Nuevas `quincena25_ley`, `quincena25_calculo` (50% del salario ≤ $1,500; completa con un año al 14 de enero, si no proporcional por días/365; más de $1,500 queda excluido) y `quincena25_esperado(anio)`, con el mismo alcance y la misma regla de salario que el aguinaldo. Las bajas sólo cuentan desde 2027.

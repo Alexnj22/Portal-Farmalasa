@@ -1,0 +1,62 @@
+import { describe, it, expect } from 'vitest';
+import {
+    detalleDelRenglon, nombreDelRenglon, textoDelRenglon, pctContraRegular, precioConPct, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta,
+} from '@nucleo/utils/cargaDeCompra.js';
+
+// La descripción de la factura trae el lote pegado al nombre (usuario,
+// 2026-12-19: se leía «CAPSULASLOTE: …» en el alta de un producto nuevo).
+describe('detalleDelRenglon', () => {
+    it('lee lote, cantidad y vencimiento con salto escrito', () => {
+        expect(detalleDelRenglon('PIERSAN|BETA-2-PAN AMP. N/D\\rLote: 05628 Cant.: 70. Fecha Exp.: 01/05/2031'))
+            .toEqual({ lote: '05628', cantidad: '70', vence: '01/05/2031' });
+    });
+    it('lee el lote aunque venga pegado al nombre', () => {
+        expect(detalleDelRenglon('OMEPRAZOL 20MG X 30 CAPSULASLOTE: A123 CANT.: 12 FECHA EXP.: 03/2028'))
+            .toEqual({ lote: 'A123', cantidad: '12', vence: '03/2028' });
+    });
+    it('sin detalle, todo null', () => {
+        expect(detalleDelRenglon('LORATADINA 10MG X 10')).toEqual({ lote: null, cantidad: null, vence: null });
+        expect(detalleDelRenglon(null)).toEqual({ lote: null, cantidad: null, vence: null });
+    });
+});
+
+describe('el nombre limpio', () => {
+    it('corta el lote pegado', () => {
+        expect(nombreDelRenglon('OMEPRAZOL 20MG X 30 CAPSULASLOTE: A123 CANT.: 12')).toBe('OMEPRAZOL 20MG X 30 CAPSULAS');
+        expect(textoDelRenglon('OMEPRAZOL 20MG X 30 CAPSULASLOTE: A123')).toBe('OMEPRAZOL 20MG X 30 CAPSULAS');
+    });
+    it('sin lote, igual que antes', () => {
+        expect(nombreDelRenglon('loratadina  10mg|x')).toBe('LORATADINA 10MG');
+    });
+});
+describe('precios del alta contra el Regular', () => {
+    it('precio y % se derivan uno del otro', () => {
+        expect(pctContraRegular(9, 10)).toBe(10);
+        expect(precioConPct(10, 15)).toBe(8.5);
+        expect(nivelDelAlta({ valor: '8.5', por: 'precio' }, 10)).toEqual({ precio: 8.5, pct: 15 });
+        expect(nivelDelAlta({ valor: '20', por: 'pct' }, 12.5)).toEqual({ precio: 10, pct: 20 });
+    });
+    it('un nivel más caro que el Regular no pasa; vacío es «no se usa»', () => {
+        expect(problemaDelNivel({ valor: '11', por: 'precio' }, 10)).toMatch(/caro/);
+        expect(problemaDelNivel({ valor: '', por: 'precio' }, 10)).toBeNull();
+        expect(problemaDelNivel({ valor: '-5', por: 'pct' }, 10)).toMatch(/caro/);
+        expect(problemaDelNivel({ valor: '120', por: 'pct' }, 10)).toMatch(/negativo/);
+        expect(problemaDelNivel({ valor: '10', por: 'pct' }, 10)).toBeNull();
+    });
+    it('códigos de barras', () => {
+        expect(problemaDelCodigo('7401234567890', [])).toBeNull();
+        expect(problemaDelCodigo('123', [])).toMatch(/dígitos/);
+        expect(problemaDelCodigo('7401234567890', ['7401234567890'])).toMatch(/Ya está/);
+        expect(problemaDelCodigo('7401234567890', ['11111111', '22222222', '33333333', '44444444'])).toMatch(/máximo/);
+    });
+    it('arma los 7 precios y los 7 %: lo editado, y el resto sigue al Regular', () => {
+        const r = preciosDelAlta({
+            regular: 10, propuesta: [8, 7, 6, 5, 4, 3, 0.01], descuentosModelo: [0, 1, 2, 3, 4, 5, 6],
+            niveles: { 1: { valor: '10', por: 'pct' }, 2: { valor: '8', por: 'precio' }, 3: { valor: '', por: 'precio' }, 4: { valor: '50', por: 'pct' } },
+        });
+        // Premium 3 de un Regular propuesto de 8 → 3.75 con Regular 10; el $0.01 se queda.
+        expect(r.precios).toEqual([10, 9, 8, 0, 5, 3.75, 0.01]);
+        expect(r.descuentos).toEqual([0, 10, 20, 0, 50, 5, 6]);
+        expect(preciosDelAlta({ regular: 0, propuesta: [1] }).precios).toBeNull();
+    });
+});

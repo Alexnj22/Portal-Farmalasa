@@ -235,14 +235,90 @@ export const conCarga = (aj, r, valor) => {
 
 // Producto nuevo desde un renglón: el nombre y el código de barras que trae la
 // descripción de la factura.
-export const nombreDelRenglon = (t) => String(t ?? '').split('|')[0].replace(/\s+/g, ' ').trim().toUpperCase();
+// El nombre de un producto nuevo: sin el lote ni el vencimiento que algunos
+// proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»).
+export const nombreDelRenglon = (t) => String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
+    .split('|')[0].replace(/\s+/g, ' ').trim().toUpperCase();
+/**
+ * Lo que el proveedor pega en la descripción después del nombre: «Lote: 05628
+ * Cant.: 70. Fecha Exp.: 01/05/2031», con o sin salto antes (a veces llega
+ * pegado: «CAPSULASLOTE: …»). Cada campo es `null` si no viene.
+ */
+export function detalleDelRenglon(t) {
+    const s = String(t ?? '');
+    const lote = /lote\s*:\s*([^\s,;]+)/i.exec(s)?.[1]?.replace(/[.]$/, '') ?? null;
+    const cantidad = /cant(?:idad)?\.?\s*:\s*([\d.,]+)/i.exec(s)?.[1]?.replace(/[.,]$/, '') ?? null;
+    const vence = /(?:fecha\s*)?(?:exp|venc\w*)\.?\s*:\s*([\d/.-]+)/i.exec(s)?.[1]?.replace(/[.]$/, '') ?? null;
+    return { lote, cantidad, vence };
+}
+// Los precios del alta, contra el Regular (usuario, 2026-12-19: «no me permite
+// editar los % de descuento»). Cada nivel se edita por precio o por %, y el otro
+// se deriva: `{ valor, por: 'precio' | 'pct' }`.
+export const pctContraRegular = (precio, regular) => (Number(regular) > 0 && Number(precio) > 0
+    ? Math.round((1 - Number(precio) / Number(regular)) * 1000) / 10 : null);
+export const precioConPct = (regular, pct) => (Number(regular) > 0 && pct !== '' && pct != null && Number.isFinite(Number(pct))
+    ? Math.round(Number(regular) * (1 - Number(pct) / 100) * 100) / 100 : null);
+/** El precio y el % de un nivel, con lo que se tecleó y el Regular de ahora. */
+export function nivelDelAlta(nivel, regular) {
+    if (!nivel) return { precio: null, pct: null };
+    if (nivel.por === 'pct') return { precio: precioConPct(regular, nivel.valor), pct: nivel.valor === '' ? null : Number(nivel.valor) };
+    const precio = nivel.valor === '' ? null : Number(nivel.valor);
+    return { precio, pct: pctContraRegular(precio, regular) };
+}
+/** Qué tiene mal un nivel. Vacío o en 0 vale: esa lista no se usa. */
+export function problemaDelNivel(nivel, regular) {
+    const { precio, pct } = nivelDelAlta(nivel, regular);
+    if (precio == null || precio === 0) return null;
+    if (precio < 0 || pct >= 100) return 'No puede quedar en negativo.';
+    if (Number(regular) > 0 && precio > Number(regular) + 0.004) return 'Más caro que el Regular.';
+    return null;
+}
+/**
+ * Los 7 precios y los 7 % que se mandan al crear. Regular primero; los niveles
+ * editados salen de lo tecleado, y los que no se editan (Premium y el séptimo,
+ * que casi siempre es $0.01 en el catálogo) siguen al Regular en la proporción
+ * que traía la propuesta.
+ */
+export function preciosDelAlta({ regular, niveles, propuesta, descuentosModelo }) {
+    if (!Array.isArray(propuesta) || !(Number(regular) > 0)) return { precios: null, descuentos: null };
+    const precios = propuesta.map((p, k) => {
+        if (k === 0) return Number(regular);
+        // Sin tocar, sigue al Regular en la misma proporción que en la propuesta:
+        // copiarlo tal cual dejaba el Premium viejo al cambiar el Regular (se
+        // creaba barato, o mayor que el Regular). El $0.01 se queda.
+        if (!niveles?.[k]) {
+            const v = Number(p) || 0;
+            return v > 0.05 && Number(propuesta[0]) > 0 ? Math.round(v / Number(propuesta[0]) * Number(regular) * 100) / 100 : v;
+        }
+        const v = nivelDelAlta(niveles[k], regular).precio;
+        return v > 0 ? v : 0;
+    });
+    const descuentos = precios.map((p, k) => {
+        if (k === 0 || !niveles?.[k]) return Number(descuentosModelo?.[k]) || 0;
+        const d = pctContraRegular(p, regular);
+        return d > 0 && d < 100 ? d : 0;
+    });
+    return { precios, descuentos };
+}
+// La unidad lleva hasta 4 códigos: el sistema de origen pone cada uno en un
+// tipo «UNIDAD» distinto y no hay más (Funciones, 2026-12-19).
+export const MAX_CODIGOS = 4;
+/** Un código de barras que se puede agregar: de 8 a 14 dígitos y que no esté ya. */
+export function problemaDelCodigo(codigo, lista = []) {
+    const c = String(codigo ?? '').trim();
+    if (!/^\d{8,14}$/.test(c)) return 'Son de 8 a 14 dígitos.';
+    if (lista.includes(c)) return 'Ya está en la lista.';
+    if (lista.length >= MAX_CODIGOS) return `Son ${MAX_CODIGOS} como máximo.`;
+    return null;
+}
+
 // Lo que dice la factura de un renglón, para leerlo: algunos proveedores meten
 // el lote y el vencimiento en la descripción, separados por un «\r» que llega
 // ESCRITO (barra y r) o como salto real. El lote y el vence ya tienen su campo:
 // aquí se corta antes, y el «LAB|NOMBRE» se lee con un punto medio.
 export const textoDelRenglon = (t) => String(t ?? '')
     .split(/\\r|\\n|[\r\n]/)[0]
-    .split(/\s+lote:/i)[0]
+    .split(/\s*lote\s*:/i)[0]
     .split('|').map(x => x.trim()).filter(Boolean).join(' · ')
     .replace(/\s+/g, ' ').trim();
 export const barrasDelRenglon = (t) => /\b(\d{12,14})\b/.exec(String(t ?? ''))?.[1] ?? '';

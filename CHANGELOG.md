@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.0 — Caja: salida «Traslado entre sucursales» en el portal y la app
+
+La pantalla de la salida que armó Funciones (2c4b60d4b). Se ofrece en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`). Las reglas salen del tipo de la caja y no del código del motivo:
+
+- **Sólo en sus sucursales**: si el tipo trae `sucursales`, el motivo se ofrece sólo en ésas (hoy Salud 1, 2 y 3).
+- **$1 fijo**: con `monto_fijo`, el monto se muestra y no se escribe. El servidor impone el mismo.
+- **Siempre de la caja**, nunca de una bolsa. Lo pidió el usuario: «salida de efectivo de caja». Esas reglas sólo las aplica `operar-caja`, y una bolsa no pasa por ahí. Si la caja no alcanza, dice «Sale de la caja, y en la caja no alcanza.», y la pantalla que no opera una caja no lo ofrece.
+- **Traslados que lleva (opcional)**: si el tipo tiene `liga_traslados`, aparece una lista de varios con `fetchTrasladosPorPagar`. Muestra sólo los que salen de esta sucursal o llegan a ella, que es lo que acepta el juez. Viajan como `traslados` en la salida y cuestan $1 por viaje, no por traslado.
+- Quien se lleva el efectivo se identifica igual que en el retiro: con su carné, o con su usuario y contraseña.
+
+La app ganó `Opciones` con varias marcadas (`valor` como lista) para el selector.
+
+Probado con `tests/unit/salidaTrasladoEntreSucursales.test.jsx`, 5 casos: no se ofrece fuera de las sucursales, no se ofrece sin caja, $1 fijo con la lista filtrada y los elegidos en la salida, no sale de una bolsa si la caja no alcanza, y sale sin traslados. La prueba de «no sale de una bolsa» cae si se quita la regla. No se vio en el navegador: el entorno de pruebas todavía no tiene la migración de la salida.
+
+Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
+
 ## v2.1664.8 — Caja: salida «Traslado entre sucursales» ($1 por viaje)
 
 Pedido del usuario: «salida de caja, solo es valido para salud 1,2,3 … se debe

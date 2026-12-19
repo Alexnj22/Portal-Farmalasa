@@ -34,7 +34,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   anotarSalida, anularSalida, boletaYaRegistrada, estadoDeCaja, fetchBolsas, fetchConceptosDeOtroLado, fetchEntidadesDeSalida, fetchSaldos,
-  fetchTiposDeMovimiento, fetchTiposDeSalida, guardarLecturaDeBoleta, leerBoleta, registrarSalida,
+  fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar, guardarLecturaDeBoleta, leerBoleta, registrarSalida,
 } from '@nucleo/data/bolsas';
 import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
@@ -44,6 +44,7 @@ const ICONO_MOTIVO = { NO_DIERON: 'Receipt', LLEGA_DESPUES: 'Clock', ANTICIPO: '
 import { disponibles, elegirOrigen, totalDisponible } from '@nucleo/utils/bolsasReparto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
+import { fechaTexto } from '@nucleo/utils/fecha';
 import {
   avisoDeLaFoto as avisoDeLaFotoSalida, loQuePoneLaFoto, problemaDeLaBoleta as problemaDeLaBoletaSalida,
   problemaDeLaFoto as problemaDeLaFotoSalida, textoDeLoCorregido, textoDeLoTomado,
@@ -57,6 +58,11 @@ import Identidad from '../componentes/Identidad';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { comprobanteDelMovimiento, reimprimirEtiqueta, valeDeLaSalida } from '../componentes/cortes/papel';
+
+// Las reglas de estos tipos sólo las aplica `operar-caja`: salen siempre de la caja.
+function soloDeLaCaja(c) {
+  return !!c && (c.monto_fijo != null || !!c.liga_traslados || !!c.sucursales?.length);
+}
 
 export default function SacarDinero() {
   usePantallaDespierta('sacar-dinero'); // se cuenta efectivo: la pantalla no se apaga
@@ -144,6 +150,34 @@ export default function SacarDinero() {
   }, [sala]);
 
   const t = tipos.find((x) => x.codigo === tipo && x.activo) || null;
+  /* Un tipo de la caja con reglas propias —sucursales, monto fijo, traslados:
+   * el «Traslado entre sucursales», 2026-12-19— sólo lo aplica `operar-caja`:
+   * sale SIEMPRE de la caja y sólo se ofrece en sus sucursales. Igual que
+   * `SalidaDeBolsa` en el portal. */
+  const tipoCaja = tiposCaja.find((c) => c.codigo === t?.caja_tipo) || null;
+  const soloCaja = soloDeLaCaja(tipoCaja);
+  const montoFijo = tipoCaja?.monto_fijo != null ? Number(tipoCaja.monto_fijo) : null;
+  const ofrecidos = tipos.filter((x) => {
+    if (!x.activo) return false;
+    const c = tiposCaja.find((y) => y.codigo === x.caja_tipo);
+    if (!c) return true;
+    if (soloDeLaCaja(c) && !delCajonPermitido) return false;
+    return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
+  });
+  // Los traslados que paga el vale: opcional, varios, de los que salen de esta sucursal o llegan a ella.
+  const ligaTraslados = !!tipoCaja?.liga_traslados;
+  const [traslados, setTraslados] = useState([]);
+  const [lecturaTraslados, setLecturaTraslados] = useState({ para: null, data: [], error: null });
+  useEffect(() => {
+    if (!ligaTraslados) return undefined;
+    let vivo = true;
+    fetchTrasladosPorPagar().then(({ data, error }) => {
+      if (!vivo) return;
+      const deAqui = (data ?? []).filter((x) => !sala || Number(x.origen_id) === Number(sala) || Number(x.destino_id) === Number(sala));
+      setLecturaTraslados({ para: tipo, data: deAqui, error });
+    });
+    return () => { vivo = false; };
+  }, [ligaTraslados, tipo, sala]);
   const opcionesEntidad = entidades.filter((e) => e.tipo === tipo).map((e) => e.nombre);
   // Igual que el portal: el papel manda cuando el motivo exige foto y boleta.
   const laFotoManda = t?.foto === 'OBLIGATORIA' && !!t?.pide_boleta;
@@ -201,10 +235,10 @@ export default function SacarDinero() {
     setBoletaCerrada(campos.boleta != null);
     setSentido(choqueDeSentido(r, false));
   };
-  const n = String(monto).trim() === '' ? NaN : Number(String(monto).replace(',', '.'));
+  const n = montoFijo ?? (String(monto).trim() === '' ? NaN : Number(String(monto).replace(',', '.')));
   const eleccion = useMemo(() => elegirOrigen({
-    efectivoEnCaja: delCajonPermitido ? efectivo : null, puedeElCajon: !!t?.caja_tipo, lista: bolsas, monto: Number.isFinite(n) ? n : 0,
-  }), [delCajonPermitido, efectivo, t, bolsas, n]);
+    efectivoEnCaja: delCajonPermitido ? efectivo : null, puedeElCajon: !!t?.caja_tipo, lista: soloCaja ? [] : bolsas, monto: Number.isFinite(n) ? n : 0,
+  }), [delCajonPermitido, efectivo, t, bolsas, n, soloCaja]);
   const delCajon = eleccion.origen === 'CAJA';
   // Bolsa primero y la caja el resto (`elegirOrigen`): dos escrituras ligadas.
   const mixta = eleccion.origen === 'MIXTO';
@@ -253,6 +287,7 @@ export default function SacarDinero() {
     : laFotoManda && !revision ? 'La foto no se revisó: vuelve a elegirla.'
     : leyendo ? 'Leyendo la foto…'
     : !(n > 0) ? 'Escribe el monto.'
+      : !eleccion.alcanza && soloCaja ? 'Sale de la caja, y en la caja no alcanza.'
       : !eleccion.alcanza ? `En la sucursal hay ${formatMoney(totalDisponible(bolsas))} en bolsas${delCajonPermitido && efectivo != null ? ' y en la caja tampoco alcanza' : ''}. No alcanza.`
         : pideEntidad && !entidad.trim() ? `Falta ${t.etiqueta_entidad.toLowerCase()}.`
           : t.pide_boleta && !boleta.trim() ? 'Falta el número de boleta.'
@@ -281,6 +316,7 @@ export default function SacarDinero() {
           boleta: boleta.trim() || null, fotoUrl,
           recibidoPor: t.pide_receptor ? identidad?.persona?.id : null, vale: t.pide_receptor ? identidad?.vale : null,
           recibe: t.pide_receptor ? '' : entidad.trim(), clave,
+          traslados: ligaTraslados && traslados.length ? traslados : null,
           motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
           lectura: fotoUrl ? lectura : null,
         });
@@ -377,8 +413,8 @@ export default function SacarDinero() {
           ) : null}
 
           <Seccion titulo="Motivo">
-            <Opciones opciones={tipos.filter((x) => x.activo).map((x) => ({ id: x.codigo, label: x.etiqueta, detalle: x.leyenda || null }))}
-              valor={tipo} onCambiar={(v) => { setTipo(v); setEntidad(''); setBoleta(''); setFotos([]); setIdentidad(null); olvidarLectura(); }} />
+            <Opciones opciones={ofrecidos.map((x) => ({ id: x.codigo, label: x.etiqueta, detalle: x.leyenda || null }))}
+              valor={tipo} onCambiar={(v) => { setTipo(v); setEntidad(''); setBoleta(''); setFotos([]); setIdentidad(null); setTraslados([]); olvidarLectura(); }} />
           </Seccion>
 
           {t ? (
@@ -392,9 +428,25 @@ export default function SacarDinero() {
               {!leyendo && pisados.length ? <Aviso tono="cuidado" texto={textoDeLoCorregido(pisados)} /> : null}
               {!leyendo && deLaFoto.length ? <Aviso tono="nota" texto={textoDeLoTomado(deLaFoto)} /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15 }}>{montoCerrado ? 'Monto (confirmado por la boleta)' : 'Monto'}</Text>
-                <View style={{ minWidth: 140 }}><Campo multiline={false} value={monto} editable={!montoCerrado} onChangeText={(v) => setMonto(v.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" placeholder="$0.00" style={{ textAlign: 'center' }} /></View>
+                <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15 }}>{montoFijo != null ? 'Monto (fijo)' : montoCerrado ? 'Monto (confirmado por la boleta)' : 'Monto'}</Text>
+                {montoFijo != null
+                  ? <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(montoFijo)}</Text>
+                  : <View style={{ minWidth: 140 }}><Campo multiline={false} value={monto} editable={!montoCerrado} onChangeText={(v) => setMonto(v.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" placeholder="$0.00" style={{ textAlign: 'center' }} /></View>}
               </View>
+              {ligaTraslados ? (
+                <View style={{ gap: 4 }}>
+                  <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>Traslados que lleva (opcional)</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Es ${formatMoney(montoFijo ?? 1)} por viaje, aunque lleve varios.`}</Text>
+                  {lecturaTraslados.para !== tipo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Buscando traslados…</Text>
+                    : lecturaTraslados.error ? <Aviso tono="cuidado" texto={`${lecturaTraslados.error} Puedes registrarlo sin elegir traslados.`} />
+                    : !lecturaTraslados.data.length ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>No hay traslados aprobados por pagar.</Text>
+                    : <Opciones valor={traslados}
+                        onCambiar={(id) => setTraslados((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]))}
+                        opciones={lecturaTraslados.data.map((x) => ({ id: x.id, label: `${x.origen} → ${x.destino}`,
+                          detalle: [x.unidades != null ? `${x.unidades} ${Number(x.unidades) === 1 ? 'producto' : 'productos'}` : null,
+                            x.aprobado ? `aprobado ${fechaTexto(x.aprobado, { day: 'numeric', month: 'short' })}` : null].filter(Boolean).join(' · ') || null }))} />}
+                </View>
+              ) : null}
               {n > 0 && eleccion.alcanza ? (
                 <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
                   {delCajon ? 'Sale de la caja.' : `Sale de ${eleccion.repartos.map((r) => `${bolsas.find((b) => b.id === r.bolsa_id)?.folio ?? 'una bolsa'} (${formatMoney(r.monto)})`).join(', ')}${mixta ? ` y la caja pone el resto (${formatMoney(eleccion.delCajon)}). Sale un solo vale que dice cuánto salió de cada lado` : ''}.`}

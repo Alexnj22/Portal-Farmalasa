@@ -825,6 +825,8 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             // La clave del envío: si esta misma salida llega dos veces, el
             // servidor contesta con la que ya escribió. Ver `unaSolaVez`.
             clave: datos.clave,
+            // Los traslados que paga el vale («Traslado entre sucursales»).
+            traslados: datos.traslados,
             // El texto entero. `concepto` va recortado a 50 porque es lo que le
             // cabe al sistema de la caja; esto es lo que alguien escribió, y sin
             // guardarlo la cola se perdía en los dos lados.

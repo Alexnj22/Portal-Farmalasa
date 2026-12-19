@@ -1275,7 +1275,7 @@ export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono 
 export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, recibe = '', recibidoPor = null, vale = null, detalle = null,
     lectura = null, clave = null, operacionBolsa = null, montoCotejado = false, aplicar = null,
-    motivoSinComprobante = '' }) {
+    motivoSinComprobante = '', traslados = null }) {
     return operar({
         accion: 'salida', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, recibe,
         // El vale que aplica el anticipo de lo apartado al retirarlo
@@ -1300,6 +1300,10 @@ export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta 
         // proveedor, gasto): la salida se hace y queda pendiente de
         // autorización. Ver `caja_movimiento_regla`.
         ...(motivoSinComprobante ? { motivo_sin_comprobante: motivoSinComprobante } : {}),
+        // «Traslado entre sucursales» (2026-12-19): los traslados que paga este
+        // vale, cero, uno o varios. `operar-caja` los liga y cada uno se paga
+        // una sola vez.
+        ...(Array.isArray(traslados) && traslados.length ? { traslados } : {}),
     });
 }
 

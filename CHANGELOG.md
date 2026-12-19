@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.3 — Quincena 25 y reservas sin traslado completo
+
+Une a producción la pantalla de la Quincena 25 (v2.1663.0–2.1663.2: selector «Aguinaldo | Quincena 25», el botón sólo para quien ve las boletas) y el freno de Reservas (no se manda a caja una reserva cuyo traslado no llegó completo). Revisadas APTAS.
+
+Gemelo: aguinaldo — es una unión; la app trae su gemelo en los mismos commits
+Novedades: no — el usuario lo decidió el 2026-12-19
+
 ## v2.1663.2 — Nómina: el botón de Aguinaldo sólo para quien ve las boletas
 
 Las boletas de Aguinaldo y Quincena 25 ahora las ve sólo quien ve toda la red
@@ -77,6 +84,17 @@ PLANILLA Y QUINCENA Y DEJALO SOLO A TALENTO HUMANO, SUPERVISION Y GERENCIA».
 
 Novedades: no — sólo quita acceso; nadie gana una pantalla que tenga que aprender.
 Gemelo: payroll — sólo base y `src/data`; la pantalla la ajusta Diseño en los dos lados.
+## v2.1662.14 — Reservas: no se manda a caja sin el traslado completo
+
+Las 16 preventas de reserva fallidas eran 3 reservas con el traslado sin recibir o
+incompleto, reintentadas una y otra vez (diagnóstico de Revisión). «Enviar a caja»
+ahora se frena antes de llamar a la caja y lo dice: «Falta recibir el traslado:
+llegaron 1 de 2.», o «El traslado no viene. Primero resuélvela.» si lo rechazaron
+o no se consigue. La regla vive una vez en el núcleo (`faltaDelTraslado`) y la usan
+el portal y la app; la base la vuelve a decidir. En producción, todo traslado
+`recibido` llegó completo.
+
+Gemelo: reservas — en apps/mobile/componentes/reservas/useAccionesDeReserva.js
 
 ## v2.1662.13 — Alta: códigos con decimales
 

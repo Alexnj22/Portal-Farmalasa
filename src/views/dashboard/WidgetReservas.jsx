@@ -36,7 +36,7 @@ import {
 import { anotarSalida } from '@nucleo/data/bolsas';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
-import { cierreAlFacturar, puedeEnviarPreventa, textoDePreventa } from '@nucleo/utils/preventa';
+import { cierreAlFacturar, faltaDelTraslado, puedeEnviarPreventa, textoDePreventa } from '@nucleo/utils/preventa';
 import { opcionesCerrarConVenta,
     accionesDeReservaNucleo, agruparPorPedido, codigoCompleto as codigoCompletoDe, codigoLimpio, coincideCodigo, conteoDeReservas, esPagoDePrueba, listaDePrecioDelGrupo,
     modoDeProrroga, origenDelSaldo, plazoDeRetiro, quienRevisaLaReceta, renglonesDelPedido, reservasAbiertas, saldosAFavor, seccionesDeReservas, textoDeNivel,
@@ -368,6 +368,9 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
     const enviarACaja = async (r) => {
         const ids = (r.renglones ?? [r]).filter(puedeEnviarPreventa).map((x) => x.id);
         if (!ids.length) return;
+        // Sin el traslado completo la caja no puede facturarla: se frena aquí.
+        const falta = faltaDelTraslado(r);
+        if (falta) { showToast('Todavía no se puede enviar a caja', falta, 'warning'); return; }
         setOcupada(r.id);
         try {
             const res = await enviarPreventa(ids);

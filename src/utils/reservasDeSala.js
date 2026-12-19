@@ -6,7 +6,7 @@ import { codigoDeEncargo, codigoDeReserva, reservaPorResolver, reservaPorTraer }
 import { fechaTexto } from './fecha';
 import { formatMoney } from './formatNumber';
 import { fechaHora12 } from './hora';
-import { puedeEnviarPreventa } from './preventa';
+import { faltaDelTraslado, puedeEnviarPreventa } from './preventa';
 
 const ABIERTAS = ['en_revision', 'pendiente', 'lista'];
 
@@ -355,7 +355,7 @@ export function accionesDeReservaNucleo(r, { soloLectura = false, puedeRecetas =
         ? 'Sólo si el producto está completo en el estante. La existencia de la sucursal no alcanza'
         : 'El cliente vino: cobra lo que falta y entrégala' });
     if (puedePreventa && filas.some(puedeEnviarPreventa)) lista.push({ k: 'caja', label: 'Enviar a caja',
-        title: 'Deja la venta armada en caja: producto, cliente y tú como vendedor' });
+        title: faltaDelTraslado(r) ?? 'Deja la venta armada en caja: producto, cliente y tú como vendedor' });
     if (!porResolverDe && porTraerDe) lista.push({ k: 'traer', label: 'Traer de otra sucursal', renglon: porTraerDe,
         title: `Si esta sucursal no tiene ${porTraerDe.producto}, pídelo a otra sucursal o a Bodega` });
     // Avisarle que está lista cuando no lo está es mandarlo a la sala por nada.

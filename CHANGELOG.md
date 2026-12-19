@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.7 — Compras: el nombre del producto nuevo no toma la marca registrada
+
+Revisión, sobre la v2.1662.6: tomar lo de después del «|» rompía el caso común,
+«PRODUCTO | (R)» (32 de 33 renglones reales): «CIPROP FORTE X 240 ML | (R)» daba
+«(R)». Ahora se descartan primero las partes que son sólo marcas («(R)»,
+«(R) (A)», menos de 4 letras); con dos o más que quedan es «LABORATORIO|PRODUCTO»
+y va lo de después, y con una, ésa. Un nombre con menos de 4 letras no avanza.
+«Parece que ya existe» compara las palabras en orden: «500 MG X 100» ya no es
+«100 MG X 500».
+
+Gemelo: cargar_compra — sólo la regla compartida; la app usa la misma
+Novedades: no — corrige la v2.1662.6, que aún no sale.
+
 ## v2.1662.6 — Compras: el producto nuevo toma bien el nombre y la marca
 
 El usuario, sobre una factura con «Bayer · Cardioaspirina x 30 Tabletas»:

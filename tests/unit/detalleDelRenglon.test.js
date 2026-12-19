@@ -30,15 +30,22 @@ describe('el nombre limpio', () => {
     it('«LABORATORIO|PRODUCTO»: el nombre es el producto, no el laboratorio', () => {
         expect(nombreDelRenglon('Bayer|Cardioaspirina x 30 Tabletas')).toBe('CARDIOASPIRINA X 30 TABLETAS');
         expect(nombreDelRenglon('loratadina  10mg')).toBe('LORATADINA 10MG');
+        expect(nombreDelRenglon('PIERSAN|BETA-2-PAN AMP. N/D')).toBe('BETA-2-PAN AMP. N/D');
+    });
+    it('«PRODUCTO | (R)»: la marca registrada no es el nombre', () => {
+        expect(nombreDelRenglon('CIPROP FORTE X 240 ML | (R)')).toBe('CIPROP FORTE X 240 ML');
+        expect(nombreDelRenglon('CIPROP FORTE X 240 ML | (R) (A)')).toBe('CIPROP FORTE X 240 ML');
     });
     it('no deja un nombre igual al laboratorio o al proveedor', () => {
         expect(problemaDelNombre('BAYER', { laboratorio: 'Bayer', proveedor: 'COFARSAL' })).toMatch(/laboratorio/);
         expect(problemaDelNombre('cofarsal', { laboratorio: 'Bayer', proveedor: 'COFARSAL' })).toMatch(/proveedor/);
         expect(problemaDelNombre('CARDIOASPIRINA X 30', { laboratorio: 'Bayer' })).toBeNull();
+        expect(problemaDelNombre('(R)')).toMatch(/completo/);
     });
     it('reconoce el mismo producto con otro empaque', () => {
         expect(pareceElMismoProducto('CARDIOASPIRINA X 30 TABLETAS', 'Cardioaspirina Bote x 30 Tabletas')).toBe(true);
         expect(pareceElMismoProducto('CARDIOASPIRINA X 30 TABLETAS', 'Cardioaspirina x 100 Tabletas')).toBe(false);
+        expect(pareceElMismoProducto('ACETAMINOFEN 500 MG X 100', 'ACETAMINOFEN 100 MG X 500')).toBe(false);
     });
 });
 describe('precios del alta contra el Regular', () => {

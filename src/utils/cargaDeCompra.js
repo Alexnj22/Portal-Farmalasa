@@ -237,12 +237,19 @@ export const conCarga = (aj, r, valor) => {
 // descripción de la factura.
 // El nombre de un producto nuevo: sin el lote ni el vencimiento que algunos
 // proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»). Si la
-// descripción es «LABORATORIO|PRODUCTO», el nombre es lo de después: tomar lo
-// de antes dejó productos llamados «BAYER» (usuario, 2026-12-19).
+// descripción trae «|», primero se descartan las partes que son sólo marcas
+// («(R)», «(R) (A)», menos de 4 letras): lo común es «PRODUCTO | (R)». Si
+// quedan dos o más es «LABORATORIO|PRODUCTO» y el nombre es lo de después
+// (tomar lo de antes dejó productos llamados «BAYER», usuario 2026-12-19); si
+// queda una, ésa.
+const letrasDe = (t) => (String(t ?? '').normalize('NFD').match(/[A-Za-z]/g) ?? []).length;
+const esSoloMarca = (t) => /^(\([A-Za-z]\)\s*)+$/.test(t) || letrasDe(t) < 4;
 export const nombreDelRenglon = (t) => {
     const partes = String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
         .split('|').map((x) => x.trim()).filter(Boolean);
-    return (partes.length > 1 ? partes.slice(1).join(' ') : partes[0] ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const utiles = partes.filter((x) => !esSoloMarca(x));
+    const nombre = utiles.length > 1 ? utiles.slice(1).join(' ') : (utiles[0] ?? partes[0] ?? '');
+    return nombre.replace(/\s+/g, ' ').trim().toUpperCase();
 };
 const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     .replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -250,6 +257,7 @@ const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u
 export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
     const n = normalNombre(nombre);
     if (!n) return 'Escribe el nombre del producto.';
+    if (letrasDe(n) < 4) return 'Escribe el nombre completo del producto.';
     if (laboratorio && n === normalNombre(laboratorio)) return 'Ése es el laboratorio. Escribe el nombre del producto.';
     if (proveedor && n === normalNombre(proveedor)) return 'Ése es el proveedor. Escribe el nombre del producto.';
     return null;
@@ -257,16 +265,14 @@ export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
 // Lo que no cambia el producto: el empaque y las palabras de enlace.
 const EMPAQUE = new Set(['BOTE', 'FRASCO', 'CAJA', 'BLISTER', 'SOBRE', 'TUBO', 'X', 'DE', 'CON', 'EN', 'Y', 'POR']);
 /**
- * ¿El parecido es el MISMO producto? Mismo nombre normalizado y mismo tamaño,
- * sin contar el empaque: «Cardioaspirina x 30 Tabletas» = «Cardioaspirina Bote
- * x 30 Tabletas». Sirve para avisar antes de crear un duplicado.
+ * ¿El parecido es el MISMO producto? Las mismas palabras EN EL MISMO ORDEN, sin
+ * contar el empaque: «Cardioaspirina x 30 Tabletas» = «Cardioaspirina Bote x 30
+ * Tabletas», pero «500 MG X 100» ≠ «100 MG X 500». Avisa antes de un duplicado.
  */
 export function pareceElMismoProducto(a, b) {
     const tokens = (t) => normalNombre(t).split(' ').filter((w) => w && !EMPAQUE.has(w));
     const ta = tokens(a); const tb = tokens(b);
-    if (!ta.length || !tb.length || ta.length !== tb.length) return false;
-    const sa = new Set(ta);
-    return tb.every((w) => sa.has(w));
+    return ta.length > 0 && ta.length === tb.length && ta.every((w, i) => w === tb[i]);
 }
 /**
  * Lo que el proveedor pega en la descripción después del nombre: «Lote: 05628

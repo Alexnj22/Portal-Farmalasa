@@ -312,6 +312,57 @@ export function problemaDelCodigo(codigo, lista = []) {
     return null;
 }
 
+// ── Otras presentaciones del alta (usuario, 2026-12-19: «si se venderá en otra
+// presentación, blíster, unidad, y de cuánto viene el factor») ──
+export const MAX_PRESENTACIONES = 6;
+const r2c = (n) => Math.round(n * 100) / 100;
+/**
+ * Los 7 precios de una presentación de `unidades` unidades. Sin nada tecleado,
+ * `null`: la función los calcula (precio de la unidad × factor). Con el Regular
+ * o un nivel tecleado, los demás niveles toman el mismo % de la unidad; Premium
+ * y el séptimo se multiplican, salvo los de $0.01 o $0, que se quedan.
+ */
+export function preciosDePresentacion(p, preciosUnidad) {
+    if (!p || !Array.isArray(preciosUnidad) || !(preciosUnidad[0] > 0)) return null;
+    const editado = (p.regular ?? '') !== '' || (p.niveles && Object.keys(p.niveles).length > 0);
+    if (!editado) return null;
+    const n = Number(p.unidades) || 0;
+    const reg = (p.regular ?? '') !== '' ? Number(p.regular) : r2c(preciosUnidad[0] * n);
+    return preciosUnidad.map((u, k) => {
+        if (k === 0) return reg;
+        if (k <= 4) {
+            if (p.niveles?.[k]) { const v = nivelDelAlta(p.niveles[k], reg).precio; return v > 0 ? v : 0; }
+            return u > 0 ? precioConPct(reg, pctContraRegular(u, preciosUnidad[0])) : 0;
+        }
+        return u <= 0.01 ? u : r2c(u * n);
+    });
+}
+/** Lo que se ve de una presentación (aunque no se haya tecleado nada). */
+export const preciosVistosDePresentacion = (p, preciosUnidad) => preciosDePresentacion(p, preciosUnidad)
+    ?? (Array.isArray(preciosUnidad) && Number(p?.unidades) > 0
+        ? preciosUnidad.map((u) => (u <= 0.01 ? u : r2c(u * Number(p.unidades)))) : null);
+/** Qué tiene mal una presentación, mirando a las otras y a los códigos de la unidad. */
+export function problemaDePresentacion(p, todas = [], codigosUnidad = []) {
+    if (!p?.idPp) return 'Elige el tipo.';
+    const n = Number(p.unidades);
+    if (!Number.isInteger(n) || n < 2) return 'El factor es un número entero de 2 en adelante.';
+    const otras = todas.filter((x) => x !== p);
+    if (otras.some((x) => String(x.idPp) === String(p.idPp))) return 'Ese tipo ya está.';
+    if (otras.some((x) => Number(x.unidades) === n)) return 'Ese factor ya está.';
+    const c = String(p.barcode ?? '').trim();
+    if (c) {
+        if (!/^\d{8,14}$/.test(c)) return 'El código son de 8 a 14 dígitos.';
+        if (codigosUnidad.includes(c) || otras.some((x) => String(x.barcode ?? '').trim() === c)) return 'Ese código ya está.';
+    }
+    return null;
+}
+/** Lo que se manda a la función: `[{ idPp, unidades, barcode?, precios? }]`. */
+export const presentacionesParaEnviar = (lista, preciosUnidad) => (lista ?? []).map((p) => {
+    const precios = preciosDePresentacion(p, preciosUnidad);
+    const c = String(p.barcode ?? '').trim();
+    return { idPp: Number(p.idPp), unidades: Number(p.unidades), ...(c ? { barcode: c } : {}), ...(precios ? { precios } : {}) };
+});
+
 // Lo que dice la factura de un renglón, para leerlo: algunos proveedores meten
 // el lote y el vencimiento en la descripción, separados por un «\r» que llega
 // ESCRITO (barra y r) o como salto real. El lote y el vence ya tienen su campo:

@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.5 — Compras: el producto nuevo pregunta por otras presentaciones
+
+El usuario: «AL MOMENTO DE CREAR TAMBIEN DEBE PREGUNTAR SI SE VENDERA EN OTRA
+PRESENTACION, BLISTER, UNIDAD, Y DE CUANTO VIENE EL FACTOR.»
+
+- Sección «Presentaciones» en el alta: «+ Agregar presentación» con el tipo
+  del catálogo, el factor (cuántas unidades trae), el código opcional y el
+  Regular. Hasta 6.
+- Sin tocar nada, el precio es el de la unidad × factor y la función lo
+  calcula. Con el Regular o un nivel tecleado, los demás niveles toman el
+  mismo % de la unidad; «Editar niveles» los abre por precio o por %.
+- Se valida que el tipo, el factor y el código no se repitan. Una fila vacía
+  frena el alta y el pie dice qué falta.
+- El resumen lista lo que se va a crear («BLISTER de 10 a $40.00»).
+- Lo mismo en la app.
+
+Gemelo: cargar_compra — los dos lados en este commit
+Novedades: no — es parte del mismo arreglo del alta, que todavía no sale.
+
 ## v2.1662.4 — Compras: el Premium del producto nuevo sigue al Regular
 
 Revisión, sobre la v2.1662.3: los niveles que no se editan (Premium y el

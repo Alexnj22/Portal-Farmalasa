@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     detalleDelRenglon, nombreDelRenglon, textoDelRenglon, pctContraRegular, precioConPct, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta,
+    preciosDePresentacion, preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar,
 } from '@nucleo/utils/cargaDeCompra.js';
 
 // La descripción de la factura trae el lote pegado al nombre (usuario,
@@ -58,5 +59,27 @@ describe('precios del alta contra el Regular', () => {
         expect(r.precios).toEqual([10, 9, 8, 0, 5, 3.75, 0.01]);
         expect(r.descuentos).toEqual([0, 10, 20, 0, 50, 5, 6]);
         expect(preciosDelAlta({ regular: 0, propuesta: [1] }).precios).toBeNull();
+    });
+});
+
+describe('otras presentaciones', () => {
+    const unidad = [1, 0.9, 0.8, 0.5, 0, 0.75, 0.01];
+    it('sin tocar nada, no manda precios y muestra la unidad × factor', () => {
+        expect(preciosDePresentacion({ idPp: 3, unidades: 10 }, unidad)).toBeNull();
+        expect(preciosVistosDePresentacion({ idPp: 3, unidades: 10 }, unidad)).toEqual([10, 9, 8, 5, 0, 7.5, 0.01]);
+        expect(presentacionesParaEnviar([{ idPp: '3', unidades: '10', barcode: '' }], unidad)).toEqual([{ idPp: 3, unidades: 10 }]);
+    });
+    it('con el Regular tecleado, los niveles siguen el % de la unidad', () => {
+        expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '9' }, unidad)).toEqual([9, 8.1, 7.2, 4.5, 0, 7.5, 0.01]);
+        expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '9', niveles: { 1: { valor: '8.5', por: 'precio' } } }, unidad)[1]).toBe(8.5);
+    });
+    it('valida tipo, factor y código', () => {
+        const a = { idPp: 3, unidades: 10 }; const b = { idPp: 3, unidades: 20 }; const c = { idPp: 4, unidades: 10 };
+        expect(problemaDePresentacion({ unidades: 10 })).toMatch(/tipo/);
+        expect(problemaDePresentacion({ idPp: 3, unidades: 1 })).toMatch(/factor/);
+        expect(problemaDePresentacion(b, [a, b])).toMatch(/tipo ya/);
+        expect(problemaDePresentacion(c, [a, c])).toMatch(/factor ya/);
+        expect(problemaDePresentacion({ idPp: 5, unidades: 30, barcode: '7401234567890' }, [], ['7401234567890'])).toMatch(/código ya/);
+        expect(problemaDePresentacion(a, [a])).toBeNull();
     });
 });

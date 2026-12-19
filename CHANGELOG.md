@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.13 — Alta: códigos con decimales
+
+El control de códigos repetidos del alta reconoce los códigos de presentación que el sistema guarda con decimales («8941100358719.00», 270 filas; 16 códigos sólo existían así y no se veían). Un producto con dos presentaciones del mismo código sale una vez. Migración `20261219160803_alta_codigos_decimales` (hallazgo de Revisión).
+
+Novedades: no — sólo frena un caso más.
+Gemelo: compras — sólo base.
+
 ## v2.1662.12 — Alta de productos: códigos alternos, costo de las cajas y marca
 
 Alta de productos desde la compra (avisos de Revisión y pedido del usuario):

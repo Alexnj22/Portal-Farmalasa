@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.5 — Reservas: rechazado o sin existencia pueden ir a caja
+
+Une la corrección de Diseño (v2.1663.4, revisada APTA): el freno de Reservas sólo para lo que viene en camino, igual que el servidor. Una reserva con el traslado rechazado o sin existencia, apartada con existencia propia, vuelve a poder ir a caja.
+
+Gemelo: preventa — es una unión; la app usa la misma función del núcleo
+Novedades: no — corrige un freno publicado hoy, nadie llegó a verlo
+
+## v2.1663.4 — Reservas: la rechazada o sin existencia ya puede ir a caja
+
+Nota de Revisión sobre v2.1663.3. «Enviar a caja» frenaba toda reserva cuyo traslado no estaba
+`recibido`, incluidas las de «No la mandan» (`rechazado`), «No se consigue» (`sin_existencia`) y
+«parcial» sin nada por llegar. Esas no vienen: la sucursal las resuelve («Resolver» o apartándolas
+con su existencia), pero apartar no cambia el estado del traslado, así que quedaban frenadas para
+siempre. `faltaDelTraslado` ahora frena sólo lo que viene en camino (`pedido`, `enviado`,
+`bodega` o con unidades por llegar), igual que el freno del servidor en `preventa_preparar`
+(20261219163840). Portal y app usan la misma función.
+
+Gemelo: reservas — la app usa la misma `faltaDelTraslado` (`useAccionesDeReserva.js`)
+
 ## v2.1663.3 — Quincena 25 y reservas sin traslado completo
 
 Une a producción la pantalla de la Quincena 25 (v2.1663.0–2.1663.2: selector «Aguinaldo | Quincena 25», el botón sólo para quien ve las boletas) y el freno de Reservas (no se manda a caja una reserva cuyo traslado no llegó completo). Revisadas APTAS.

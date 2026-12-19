@@ -175,22 +175,26 @@ export function puedeEnviarPreventa(r) {
     return !PREVENTA_VIVA.includes(r.preventa_estado);
 }
 
-// Lo que viene en camino y todavía puede llegar; lo demás ya no viene.
-const TRASLADO_EN_CAMINO = ['pedido', 'enviado', 'parcial', 'bodega'];
+// Lo que todavía viene en camino: igual que el freno del servidor
+// (`preventa_preparar`, 20261219163840). «Rechazado», «sin existencia» o un
+// «parcial» sin nada por llegar NO viene: la sucursal lo resuelve (Resolver o
+// Apartar con su existencia) y desde ahí sí puede ir a caja (2026-12-19,
+// nota de Revisión: frenarlas aquí las dejaba sin salida, porque apartar no
+// cambia el estado del traslado).
+const TRASLADO_EN_CAMINO = ['pedido', 'enviado', 'bodega'];
+const vieneEnCamino = (f) => TRASLADO_EN_CAMINO.includes(f.traslado_estado) || (Number(f.traslado_por_llegar) || 0) > 0;
 
 /**
  * ¿Falta el traslado para mandarla a caja? (2026-12-19). Las preventas de
  * reserva que fallaron una y otra vez eran reservas con el traslado sin
- * recibir o incompleto: la caja no puede facturar lo que no llegó. En
- * producción, todo traslado `recibido` llegó completo; cualquier otro estado
- * es que falta. Devuelve la frase para decirlo, o null si no falta nada.
+ * recibir o incompleto: la caja no puede facturar lo que no llegó. Devuelve la
+ * frase para decirlo, o null si no falta nada.
  * @param {object} r  una reserva o un pedido con `renglones`
  */
 export function faltaDelTraslado(r) {
     const filas = (r?.renglones ?? [r]).filter((x) => x && puedeEnviarPreventa(x));
-    const x = filas.find((f) => f.traslado_estado && f.traslado_estado !== 'recibido');
+    const x = filas.find(vieneEnCamino);
     if (!x) return null;
-    if (!TRASLADO_EN_CAMINO.includes(x.traslado_estado)) return 'El traslado no viene. Primero resuélvela.';
     const llegaron = Math.max(0, Number(x.traslado_llegaron) || 0);
     return `Falta recibir el traslado: llegaron ${llegaron} de ${Number(x.cantidad) || 0}.`;
 }

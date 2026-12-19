@@ -7,12 +7,16 @@
 //
 // Sólo la llama el servidor: `Authorization: Bearer <secreto del circuito sync>`,
 // mandado desde SQL con el secreto leído de la bóveda dentro de la base.
-// Cuerpo: { lista: [{ id, viejo, nuevo }] }, 15 como mucho por llamada (cada
+// Cuerpo: { lista: [{ id, viejo, nuevo, codigo? }] }, 15 como mucho por llamada (cada
 // uno es leer + escribir + releer, y la respuesta vive 150 s).
 //
 // Por producto: si el nombre actual no es `viejo`, no lo toca (alguien lo
 // cambió). `editarFicha` escribe y relee, y lanza si lo releído no es lo
 // pedido. Después se actualiza el nombre en el catálogo del portal.
+//
+// `codigo: { de, a }` (Novafer, id 2392, aprobado por el usuario el mismo día):
+// el código de una presentación que el sistema guardó como «7410010667033.00»
+// no pasa el control de códigos, y sin corregirlo no se puede guardar nada.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { requireInvokeSecret } from "../_shared/security.ts";
 import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
@@ -25,7 +29,7 @@ const json = (status: number, body: unknown) =>
 
 Deno.serve(async (req) => {
   if (!requireInvokeSecret(req, "sync")) return json(401, { error: "no autorizado" });
-  let cuerpo: { lista?: { id: number; viejo: string; nuevo: string }[] };
+  let cuerpo: { lista?: { id: number; viejo: string; nuevo: string; codigo?: { de: string; a: string } }[] };
   try { cuerpo = await req.json(); } catch { return json(400, { error: "cuerpo inválido" }); }
   const lista = Array.isArray(cuerpo?.lista) ? cuerpo.lista : [];
   if (!lista.length || lista.length > 15) return json(400, { error: "de 1 a 15 productos por llamada" });
@@ -40,7 +44,11 @@ Deno.serve(async (req) => {
       const actual = await leerFichaDe(cookie, id);
       if (actual.nombre.trim() === nuevo) { out.push({ id, ok: true, nombre: nuevo }); continue; }
       if (actual.nombre.trim() !== viejo.trim()) throw new Error(`el nombre actual es «${actual.nombre}», no el esperado`);
-      const { despues } = await editarFicha(cookie, id, (f) => ({ ...f, nombre: nuevo }));
+      const cod = x?.codigo && /^\d{8,14}$/.test(String(x.codigo.a)) ? x.codigo : null;
+      const { despues } = await editarFicha(cookie, id, (f) => ({
+        ...f, nombre: nuevo,
+        presentaciones: cod ? f.presentaciones.map((p) => (p.bar === cod.de ? { ...p, bar: cod.a } : p)) : f.presentaciones,
+      }));
       if (despues.nombre.trim() !== nuevo) throw new Error(`quedó «${despues.nombre}»`);
       const { error } = await admin.from("products").update({ nombre: despues.nombre }).eq("id", id);
       if (error) throw new Error(`catálogo del portal: ${error.message}`);

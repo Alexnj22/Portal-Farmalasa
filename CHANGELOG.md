@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.11 — Novafer: código de su presentación y nombre
+
+NOVAFER X 10 BEBIBLES (id 2392) quedó sin «(R)» (53 de 53) y con el código de su presentación corregido de «7410010667033.00» a 7410010667033 (aprobado por el usuario; nadie más tenía ese código). `renombrar-productos` aceptó para eso `codigo: { de, a }`. Esta versión del archivo queda como registro: la función se borra en el commit siguiente.
+
+Novedades: no — limpieza de datos.
+Gemelo: productos — sin pantalla, sólo datos.
+
 ## v2.1662.10 — Familias: lectura y escritura desde el portal
 
 `src/data/familias.js`: las lecturas y escrituras de las familias de productos (propuestas, confirmar, descartar, agregar, separar, unidades base, pausar, reemplazo, ficha de familia y lista para desactivar), para las pantallas de Familias. Las lecturas devuelven `{ data, error }`; las escrituras `{ ok, problemas }` y nunca lanzan.

@@ -291,10 +291,20 @@ export default function AguinaldoView() {
     const puedeEditar = lista?.puedeCargar === true;
     const deSucursal = lista?.alcance === 'sucursal';
 
+    // El selector va también en «Sin acceso»: quien no puede ver un pago no
+    // queda encerrado en él y vuelve al otro (Revisión, 2026-12-19).
+    const selectorDePago = (
+        <SegmentedControl value={concepto} onChange={setConcepto} label="Pago" className="self-start"
+            options={CONCEPTOS.map((k) => ({ value: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
+    );
+
     if (sinAcceso) {
         return (
             <GlassViewLayout icon={Gift} title={P.titulo} transparentBody>
-                <EmptyState icon={Lock} title={`Sin acceso a las boletas de ${P.minuscula}`} />
+                <div className="flex flex-col gap-4 px-2 md:px-0">
+                    {selectorDePago}
+                    <EmptyState icon={Lock} title={`Sin acceso a las boletas de ${P.minuscula}`} />
+                </div>
             </GlassViewLayout>
         );
     }
@@ -309,8 +319,7 @@ export default function AguinaldoView() {
 
             <GlassViewLayout icon={Gift} title={P.titulo} transparentBody>
                 <div className="flex flex-col gap-4 px-2 md:px-0">
-                    <SegmentedControl value={concepto} onChange={setConcepto} label="Pago" className="self-start"
-                        options={CONCEPTOS.map((k) => ({ value: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
+                    {selectorDePago}
                     {puedeEditar && (
                         <section data-surface="card" className="p-4 space-y-3 max-w-3xl">
                             <TituloDeSeccion nivel="tarjeta" as="h2">Subir boleta</TituloDeSeccion>

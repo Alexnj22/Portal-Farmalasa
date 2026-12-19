@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.1 — Nómina: el selector de pago sale también sin acceso
+
+Revisión: quien no tiene acceso a la Quincena 25 la elegía y quedaba encerrado en
+«Sin acceso», sin el selector para volver a Aguinaldo. Ahora el selector sale también
+en ese estado. Esconder la opción a quien no la puede ver espera la marca de la base.
+
+Gemelo: aguinaldo — en la app el selector ya estaba arriba del «Sin acceso»
+
 ## v2.1663.0 — Nómina: Quincena 25 en la pantalla de Aguinaldo
 
 Nómina → Aguinaldo tiene arriba un selector «Aguinaldo 2026 | Quincena 25 2027»

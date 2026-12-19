@@ -875,6 +875,8 @@ export type Modelo = {
   precios: number[] | null;
   /** El costo de esa misma presentación (para sugerir el precio con su margen). */
   costo?: number | null;
+  /** Los 7 % de «Precios automáticos» de la ficha (`desc0`…`desc6`). */
+  descuentos?: number[] | null;
 };
 
 const seleccionado = (html: string, id: string): string | null => {
@@ -922,6 +924,11 @@ export function leerModelo(id: number, html: string): Modelo {
     decimal: marcado(html, "decimal"), regulado: marcado(html, "regulado"),
     antibiotico: marcado(html, "antibiotico"),
     marca: valorDe(html, "marca"), precios, costo,
+    descuentos: [0, 1, 2, 3, 4, 5, 6].map((k) => {
+      const tag = new RegExp(`<input[^>]*class=["'][^"']*\\bdesc${k}\\b[^"']*["'][^>]*>`).exec(html)?.[0] ?? "";
+      const n = Number(/\bvalue=["']([^"']*)["']/.exec(tag)?.[1]);
+      return Number.isFinite(n) && n >= 0 && n < 100 ? n : 0;
+    }),
   };
 }
 
@@ -941,13 +948,52 @@ export function preciosDelNuevo(modelo: number[], precio: number): number[] {
   });
 }
 
+/**
+ * Lo que está mal en los 7 precios que escribe la persona (2026-12-19,
+ * «NO ME PERMITE EDITAR LOS % DE DESCUENTO»). El Regular (el primero) va
+ * sobre el costo —eso lo revisa quien llama—; los demás, de 0 al Regular. Un 0
+ * es una lista que no se usa y $0.01 en «Precio 7» es como lo tiene casi todo
+ * el catálogo (7,930 de 8,186): los dos valen.
+ */
+export function problemasDePrecios(precios: unknown, descuentos: unknown): string[] {
+  const out: string[] = [];
+  if (precios != null) {
+    if (!Array.isArray(precios) || precios.length !== 7 || !precios.every((p) => typeof p === "number" && Number.isFinite(p))) {
+      out.push("Van los 7 precios, en números.");
+    } else {
+      const reg = precios[0];
+      if (!(reg > 0)) out.push("Falta el precio Regular.");
+      precios.slice(1).forEach((p, i) => {
+        if (p < 0) out.push(`El precio ${i + 2} no puede ser negativo.`);
+        else if (reg > 0 && p > reg) out.push(`El precio ${i + 2} ($${p.toFixed(2)}) es mayor que el Regular ($${reg.toFixed(2)}).`);
+      });
+    }
+  }
+  if (descuentos != null) {
+    if (!Array.isArray(descuentos) || descuentos.length !== 7
+      || !descuentos.every((d) => typeof d === "number" && Number.isFinite(d) && d >= 0 && d < 100)) {
+      out.push("Van los 7 % de descuento, de 0 a menos de 100.");
+    }
+  }
+  return out;
+}
+
 export function sobreDeProductoNuevo(
-  m: Modelo, n: { nombre: string; barcode: string; costo: number; precio: number },
+  m: Modelo,
+  n: { nombre: string; barcode: string; barcodes?: string[]; costo: number; precio: number; precios?: number[] | null; descuentos?: number[] | null },
 ): Record<string, string> {
-  const precios = preciosDelNuevo(m.precios ?? [n.precio, 0, 0, 0, 0, 0, 0], n.precio);
+  // Los que escribe la persona mandan; si no, los del modelo en proporción.
+  const precios = n.precios?.length === 7
+    ? n.precios.map(r2)
+    : preciosDelNuevo(m.precios ?? [n.precio, 0, 0, 0, 0, 0, 0], n.precio);
   // id_pp 1 = «UNIDAD» del catálogo de presentaciones; descripción «1X1» como
-  // la de todos los modelos medidos.
-  const lista = `1,1X1,1,0,0,${n.costo.toFixed(4)},${n.barcode},${precios.map((p) => p.toFixed(4)).join("#")}#;`;
+  // la de todos los modelos medidos. Un código ALTERNO va como otra
+  // presentación 1X1 con su código (2026-12-19): así lo escribe Bodega a mano
+  // —82 productos activos tienen dos 1X1 con códigos distintos— y la caja
+  // encuentra el producto por cualquiera de los dos.
+  const codigos = [...new Set([n.barcode, ...(n.barcodes ?? [])].map((c) => String(c ?? "").trim()).filter(Boolean))];
+  const fila = (bar: string) => `1,1X1,1,0,0,${n.costo.toFixed(4)},${bar},${precios.map((p) => p.toFixed(4)).join("#")}#;`;
+  const lista = (codigos.length ? codigos : [""]).map(fila).join("");
   // El formulario original manda la cadena «undefined» en lo que no está
   // marcado (`$('#x:checked').val()`); se reproduce igual.
   const casilla = (b: boolean) => (b ? "1" : "undefined");
@@ -955,11 +1001,13 @@ export function sobreDeProductoNuevo(
     process: "insert", id_producto: "0", barcode: n.barcode, descripcion: n.nombre,
     exento: casilla(m.exento), proveedor: m.proveedor ?? "", id_categoria: m.categoria ?? "",
     perecedero: casilla(m.perecedero), lista, marca: m.marca, minimo: "undefined",
-    cuantos: "1", estado: "undefined", decimals: casilla(m.decimal), composicion: "",
+    cuantos: String(Math.max(1, codigos.length)), estado: "undefined", decimals: casilla(m.decimal), composicion: "",
     id_laboratorio: m.laboratorio ?? "", json_arr: "[]",
     regulado: m.regulado ? "1" : "0", antibiotico: m.antibiotico ? "1" : "0",
   };
-  for (let i = 0; i < 7; i++) sobre[`desc${i}`] = "0";
+  // Los % de «Precios automáticos»: los que escribe la persona, o los del
+  // modelo. Antes iban siempre en 0 y el producto nuevo los perdía.
+  for (let i = 0; i < 7; i++) sobre[`desc${i}`] = String(n.descuentos?.[i] ?? m.descuentos?.[i] ?? 0);
   return sobre;
 }
 

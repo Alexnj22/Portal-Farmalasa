@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
+import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, problemasDePrecios, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
 import { fraccionDePaquete as fraccionNavegador } from '@nucleo/utils/cargaDeCompra';
 
 /* Presentaciones reales de Bodega, leídas el 2026-10-29 con `consultar_stock`
@@ -470,5 +470,45 @@ describe('pistasDeDiferencia: qué revisar cuando el total no cuadra', () => {
             renglones: [{ renglon: 0, descripcion: 'X', armado: 80, cobrado: 100 }, { renglon: 1, descripcion: 'REGALO', armado: 20, cobrado: 0 }],
         });
         expect(p.some(t => t.startsWith('Producto'))).toBe(false);
+    });
+});
+
+describe('producto nuevo: precios, % y varios códigos (2026-12-19)', () => {
+    const html = readFileSync(path.join(process.cwd(), 'tests/fixtures/erp/editar-producto-5106.html'), 'utf8');
+    const base = leerModelo(5106, html);
+
+    it('lee los % de «Precios automáticos» del modelo', () => {
+        const h = html + '<input type="text" class="form-control desc0" value="0"><input class="desc1 form-control" value="5"><input class="desc2" value="8.5">';
+        expect(leerModelo(5106, h).descuentos).toEqual([0, 5, 8.5, 0, 0, 0, 0]);
+    });
+
+    it('los precios y % que escribe la persona mandan', () => {
+        const s = sobreDeProductoNuevo({ ...base, descuentos: [0, 5, 0, 0, 0, 0, 0] }, {
+            nombre: 'X NUEVO', barcode: '7401090899999', costo: 0.6, precio: 2,
+            precios: [2, 1.9, 1.8, 1.7, 0, 0, 0.01], descuentos: [0, 5, 10, 15, 0, 0, 0],
+        });
+        expect(s.lista).toBe('1,1X1,1,0,0,0.6000,7401090899999,2.0000#1.9000#1.8000#1.7000#0.0000#0.0000#0.0100#;');
+        expect([0, 1, 2, 3].map((i) => s[`desc${i}`])).toEqual(['0', '5', '10', '15']);
+    });
+
+    it('sin % propios, copia los del modelo (antes iban en 0)', () => {
+        const s = sobreDeProductoNuevo({ ...base, descuentos: [0, 5, 8.5, 0, 0, 0, 0] }, { nombre: 'X', barcode: '', costo: 0.6, precio: 1 });
+        expect([s.desc1, s.desc2]).toEqual(['5', '8.5']);
+    });
+
+    it('cada código alterno es otra presentación 1X1 con su código', () => {
+        const s = sobreDeProductoNuevo(base, { nombre: 'X', barcode: '7401090899999', barcodes: ['7401090899999', '12345678'], costo: 0.6, precio: 1 });
+        expect(s.cuantos).toBe('2');
+        expect(s.barcode).toBe('7401090899999');
+        expect(s.lista.split(';').filter(Boolean).map((f) => f.split(',')[6])).toEqual(['7401090899999', '12345678']);
+    });
+
+    it('valida los precios y los %', () => {
+        expect(problemasDePrecios([2, 1.9, 1.8, 1.7, 0, 0, 0.01], [0, 5, 10, 15, 0, 0, 0])).toEqual([]);
+        expect(problemasDePrecios([2, 2.5, 0, 0, 0, 0, 0], null)[0]).toMatch(/mayor que el Regular/);
+        expect(problemasDePrecios([2, -1, 0, 0, 0, 0, 0], null)[0]).toMatch(/negativo/);
+        expect(problemasDePrecios([2, 1], null)[0]).toMatch(/7 precios/);
+        expect(problemasDePrecios(null, [0, 100, 0, 0, 0, 0, 0])[0]).toMatch(/descuento/);
+        expect(problemasDePrecios(null, null)).toEqual([]);
     });
 });

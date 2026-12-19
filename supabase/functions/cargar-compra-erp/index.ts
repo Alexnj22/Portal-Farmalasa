@@ -35,7 +35,7 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
-  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
+  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, problemasDePrecios, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
 import { coincideConControl, fechaCercana } from "../_shared/numeroDeControl.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
@@ -751,7 +751,7 @@ async function leerDeVueltaRapido(
  */
 async function crearProducto(
   admin: any, cookie: string, sobre: Record<string, string>,
-  x: { nombre: string; barcode: string; modeloId: number; costo: number; precio: number; quien: string; regulado: boolean; perecedero: boolean },
+  x: { nombre: string; barcode: string; barcodes?: string[]; modeloId: number; costo: number; precio: number; quien: string; regulado: boolean; perecedero: boolean },
 ) {
   const { data: fila, error: eF } = await admin.from("producto_alta_portal").insert({
     nombre: x.nombre, barcode: x.barcode || null, modelo_id: x.modeloId,
@@ -806,6 +806,7 @@ async function crearProducto(
   if (!leido.precios) notas.push("no tiene presentación de 1 unidad activa");
   else if (Math.abs(leido.precios[0] - x.precio) > 0.005) notas.push(`el precio quedó en $${leido.precios[0].toFixed(2)}`);
   if (leido.regulado !== x.regulado) notas.push(leido.regulado ? "quedó con control de lote" : "quedó sin control de lote");
+  for (const c of x.barcodes ?? []) if (!html.includes(c)) notas.push(`no se ve el código ${c}`);
   await marcar(notas.length ? "sin_verificar" : "creado", { erp_product_id: id, error: notas.length ? notas.join(" · ") : null });
 
   const { error: eP } = await admin.rpc("upsert_products_minimal", { p_rows: [{ id, nombre: leido.nombre || x.nombre }] });
@@ -2581,10 +2582,18 @@ async function recibirPorLlegar(admin: any, id: number, recibidos: unknown, quie
 async function productoNuevo(admin: any, body: any, creaQuien: string | null = null) {
   const problemas: string[] = [];
   const nombre = String(body?.nombre ?? "").replace(/\s+/g, " ").trim().toUpperCase();
-  const barcode = String(body?.barcode ?? "").trim();
+  // Varios códigos de barras (2026-12-19): `barcodes`, el primero es el
+  // principal. `barcode` sigue valiendo para quien manda uno solo.
+  const barcodes = [...new Set((Array.isArray(body?.barcodes) ? body.barcodes : [body?.barcode])
+    .map((c: unknown) => String(c ?? "").trim()).filter(Boolean))] as string[];
+  const barcode = barcodes[0] ?? "";
   const modeloId = Number(body?.modelo_id) || null;
   const costo = Number(body?.costo);
-  const precioPedido = Number(body?.precio);
+  // Los 7 precios y los 7 % que escribe la persona (opcionales): mandan sobre
+  // los del modelo. El Regular es el primero de `precios`.
+  const preciosPedidos: number[] | null = Array.isArray(body?.precios) ? body.precios : null;
+  const descuentosPedidos: number[] | null = Array.isArray(body?.descuentos) ? body.descuentos : null;
+  const precioPedido = preciosPedidos ? Number(preciosPedidos[0]) : Number(body?.precio);
 
   const cookie = await sesionEn(ERP_BODEGA, login);
   const form = await pedir(cookie, `${BASE}/agregar_producto.php`, undefined, { extra: { Referer: `${BASE}/admin_producto.php` } });
@@ -2648,7 +2657,9 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   const precio = precioPedido > 0 ? precioPedido : (precioSugerido ?? 0);
 
   if (nombre.length < 4 || nombre.length > 120) problemas.push("El nombre tiene que tener entre 4 y 120 letras.");
-  if (barcode && !/^\d{8,14}$/.test(barcode)) problemas.push("El código de barras son de 8 a 14 dígitos.");
+  for (const c of barcodes) if (!/^\d{8,14}$/.test(c)) problemas.push(`El código de barras ${c} no es válido: son de 8 a 14 dígitos.`);
+  if (barcodes.length > 5) problemas.push("Son 5 códigos de barras como mucho.");
+  problemas.push(...problemasDePrecios(preciosPedidos, descuentosPedidos));
   if (!(costo > 0)) problemas.push("Falta el costo por unidad.");
   if (!(precio > 0)) problemas.push("Falta el precio de venta.");
   else if (costo > 0 && precio <= costo) problemas.push(`El precio ($${precio.toFixed(2)}) no es mayor que el costo ($${costo.toFixed(4)}).`);
@@ -2682,10 +2693,18 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   // Que no exista ya. La base compara sin tildes, signos ni espacios («OREO X 12»
   // = «OREO X12»), mira también las altas del portal que el catálogo todavía no
   // copió, y aparte devuelve los PARECIDOS — ésos sólo avisan.
-  const { data: cmp, error: eI } = await admin.rpc("producto_alta_iguales", { p_nombre: nombre, p_barcode: barcode || null });
-  if (eI) throw eI;
-  const existentes = (cmp?.iguales ?? []).map((x: any) => ({ id: x.id, nombre: x.nombre, activo: x.activo !== false, por: x.por }));
-  const parecidos = (cmp?.parecidos ?? []).map((x: any) => ({ id: x.id, nombre: x.nombre, activo: x.activo !== false }));
+  // Cada código se compara aparte: un alterno que ya es de otro producto
+  // también frena. Un mismo producto encontrado dos veces se nombra una.
+  const comparados = await Promise.all((barcodes.length ? barcodes : [null]).map(async (c) => {
+    const { data, error } = await admin.rpc("producto_alta_iguales", { p_nombre: nombre, p_barcode: c });
+    if (error) throw error;
+    return data;
+  }));
+  const unicos = <T extends { id: unknown }>(xs: T[]) => [...new Map(xs.map((x) => [String(x.id), x])).values()];
+  const existentes = unicos(comparados.flatMap((cmp: any) => (cmp?.iguales ?? [])
+    .map((x: any) => ({ id: x.id, nombre: x.nombre, activo: x.activo !== false, por: x.por }))));
+  const parecidos = unicos(comparados.flatMap((cmp: any) => (cmp?.parecidos ?? [])
+    .map((x: any) => ({ id: x.id, nombre: x.nombre, activo: x.activo !== false }))));
   for (const x of existentes) {
     const como = x.por === "codigo" ? "con ese código de barras" : "con ese nombre";
     problemas.push(x.activo
@@ -2695,22 +2714,32 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
 
   const base = {
     id: 0, nombre: "", regulado: valores.regulado, antibiotico: false, precios: m?.precios ?? null,
+    descuentos: m?.descuentos ?? null,
     proveedor: valores.proveedor, categoria: valores.categoria, laboratorio: valores.laboratorio,
     marca: valores.marca, perecedero: valores.perecedero, exento: valores.exento, decimal: valores.decimal,
   };
-  const sobre = sobreDeProductoNuevo(base as any, { nombre, barcode, costo: costo > 0 ? costo : 0, precio: precio > 0 ? precio : 0 });
+  const preciosValidos = preciosPedidos && problemasDePrecios(preciosPedidos, null).length === 0 ? preciosPedidos : null;
+  const descuentosValidos = descuentosPedidos && problemasDePrecios(null, descuentosPedidos).length === 0 ? descuentosPedidos : null;
+  const sobre = sobreDeProductoNuevo(base as any, {
+    nombre, barcode, barcodes, costo: costo > 0 ? costo : 0, precio: precio > 0 ? precio : 0,
+    precios: preciosValidos, descuentos: descuentosValidos,
+  });
   if (creaQuien) {
     if (problemas.length) return { error: problemas.join(" ") };
-    return await crearProducto(admin, cookie, sobre, { nombre, barcode, modeloId: modeloId ?? 0, costo, precio, quien: creaQuien, regulado: valores.regulado, perecedero: valores.perecedero });
+    return await crearProducto(admin, cookie, sobre, { nombre, barcode, barcodes, modeloId: modeloId ?? 0, costo, precio, quien: creaQuien, regulado: valores.regulado, perecedero: valores.perecedero });
   }
   return {
     simulacro: true,
     catalogos: body?.catalogos ? catalogos : undefined,
     revision: {
       problemas, listo: problemas.length === 0, existentes, parecidos,
-      nombre, barcode: barcode || null, valores, sugerido, precio, precio_sugerido: precioSugerido,
+      nombre, barcode: barcode || null, barcodes, valores, sugerido, precio, precio_sugerido: precioSugerido,
       modelo: m ? { id: m.id, nombre: m.nombre } : null,
-      precios: sobre.lista.split(",").slice(7).join(",").replace(/;$/, "").split("#").filter(Boolean).map(Number),
+      // Lo que se va a guardar: los 7 precios de la primera presentación y los
+      // 7 % de «Precios automáticos».
+      precios: sobre.lista.split(";")[0].split(",").slice(7).join(",").split("#").filter(Boolean).map(Number),
+      descuentos: [0, 1, 2, 3, 4, 5, 6].map((i) => Number(sobre[`desc${i}`])),
+      descuentos_modelo: m?.descuentos ?? null,
     },
   };
 }

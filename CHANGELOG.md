@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.10 — Familias: lectura y escritura desde el portal
+
+`src/data/familias.js`: las lecturas y escrituras de las familias de productos (propuestas, confirmar, descartar, agregar, separar, unidades base, pausar, reemplazo, ficha de familia y lista para desactivar), para las pantallas de Familias. Las lecturas devuelven `{ data, error }`; las escrituras `{ ok, problemas }` y nunca lanzan.
+
+Novedades: no — todavía sin pantalla; la novedad va con ella.
+Gemelo: productos — sólo datos, la pantalla llega después.
+
 ## v2.1662.9 — Productos: nombres sin (R) ni (A)
 
 Se quitó «(R)» y «(A)» del nombre de 52 de los 53 productos que lo tenían (lo pidió el usuario). Cada nombre se cambió en el sistema y se releyó; no se tocó ninguna otra marca. El que falta, NOVAFER X 10 BEBIBLES (id 2392), tiene un código de barras mal guardado («….00») y no se pudo escribir. Lo hizo `renombrar-productos`, una función de un solo uso que sólo llama el servidor. Respaldo de viejo → nuevo en `.qa-tmp/respaldo-nombres-R-A-2026-12-19.tsv` (local).

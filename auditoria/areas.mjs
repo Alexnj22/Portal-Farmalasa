@@ -1062,6 +1062,7 @@ export const AREAS = [
             'src/data/productos.js', 'src/data/presentaciones.js', 'src/data/laboratorios.js',
             'src/data/srs.js',   // el registro sanitario (salió de 3 copias en pantallas, F3)
             'src/data/minmaxLabs.js',
+            'src/data/familias.js',   // familias de productos, etapa A (2026-12-19)
             'src/utils/presentacion.js', 'src/utils/unidadesInventario.js',
         ],
         tablas: ['products', 'products_changelog', 'products_sync_log', 'presentaciones', 'catalogo_revisiones',

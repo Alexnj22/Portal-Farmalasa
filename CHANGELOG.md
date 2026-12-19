@@ -29,7 +29,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 - Fuente legal leída en prensa y en un despacho de abogados, no en el texto oficial.
 
 Novedades: no — la pantalla de Quincena 25 todavía no existe; la novedad va con ella.
-Gemelo: personal — sólo base, capa de datos y cálculo; la pantalla viene después en los dos lados.
+Gemelo: staff_list — sólo base, capa de datos y cálculo; la pantalla viene después en los dos lados.
 
 ## v2.1662.1 — Avisos: arreglos de Revisión
 
@@ -143,7 +143,7 @@ de ahora en adelante».
 - Migraciones `20261218185133_finiquitos_leidos` y `20261218185251_finiquito_quincena25`.
 
 Novedades: no — la pantalla de leer y confirmar todavía no sale; la novedad va con ella.
-Gemelo: personal — sólo base y función; la pantalla la hace Diseño.
+Gemelo: staff_list — sólo base y función; la pantalla la hace Diseño.
 
 ## v2.1660.1 — PDF por sucursal del aguinaldo en producción
 
@@ -166,7 +166,7 @@ tienen en el finiquito, de ahi se debe tomar el dato.»
 - Migración `20261218183856_aguinaldo_salidas_del_finiquito`.
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
-Gemelo: nomina — sólo base; la pantalla la hace Diseño.
+Gemelo: aguinaldo — sólo base; la pantalla la hace Diseño.
 ## v2.1660.0 — Aguinaldo: PDF de comprobantes por sucursal
 
 Usuario (2026-12-18): «necesito un botón para generar un pdf con los comprobantes por sucursal».
@@ -203,7 +203,7 @@ colores de la paleta del portal, fotos y «fijo en pantalla» sin ser urgente.
 - Migración `20261218181719_avisos_formato_fijo_fotos`.
 
 Novedades: no — la pantalla con formato todavía no sale; la novedad va con ella.
-Gemelo: avisos — sólo base y lista de buckets; las pantallas de portal y app las hace Diseño.
+Gemelo: announcements — sólo base y lista de buckets; las pantallas de portal y app las hace Diseño.
 
 ## v2.1659.3 — Aguinaldo calculado en producción
 
@@ -231,7 +231,7 @@ Decisión del usuario (2026-12-18): «solo quien tiene permiso de salario».
   `20261218181131_aguinaldo_ocultar_promedio_extras`.
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
-Gemelo: nomina — sólo base y lector; la pantalla la hace Diseño.
+Gemelo: aguinaldo — sólo base y lector; la pantalla la hace Diseño.
 
 ## v2.1658.4 — Aguinaldo: el cálculo esperado y la lectura completa de la boleta
 
@@ -254,7 +254,7 @@ quien carga sólo suba la foto y compare (pedido del usuario, 2026-12-18).
 - Migración `20261218180107_aguinaldo_esperado`.
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
-Gemelo: nomina — sólo base y lector; la pantalla la hace Diseño.
+Gemelo: aguinaldo — sólo base y lector; la pantalla la hace Diseño.
 ## v2.1659.2 — Aguinaldo: la comparación y el salario los decide la base
 
 De Revisión, con la base final de Funciones:
@@ -449,7 +449,7 @@ Novedades: no — el usuario (2026-12-18): «sin novedades»
 - Migración `20261218170941_aguinaldo_permiso_y_ajustes_revision`.
 
 Novedades: no — la pantalla de aguinaldo todavía no sale; la novedad va con ella.
-Gemelo: nomina — sólo base, lector y registro de permisos; la pantalla la hace Diseño.
+Gemelo: aguinaldo — sólo base, lector y registro de permisos; la pantalla la hace Diseño.
 
 ## v2.1657.7 — Aguinaldo: boletas firmadas en la base
 
@@ -468,7 +468,7 @@ cada persona para mostrarla en una inspección.
   policy propia en `documents` abre sólo el archivo de la boleta.
 
 Novedades: no — sólo base y lector; la pantalla la publica Diseño con su entrada.
-Gemelo: nomina — sin pantalla en este commit; las dos pantallas van en el de Diseño.
+Gemelo: aguinaldo — sin pantalla en este commit; las dos pantallas van en el de Diseño.
 
 ## v2.1657.6 — Pedidos: el aviso de un movimiento con error ya no rompe la vista
 

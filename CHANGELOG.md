@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.2 — Quincena 25: boletas y cálculo en la base
+
+- **Quincena 25 (D. L. 499), la gemela del aguinaldo, en la base.** `aguinaldo_pagos` lleva `concepto` (`aguinaldo` | `quincena25`); `guardar_boleta_aguinaldo` y `boletas_aguinaldo` lo reciben con `aguinaldo` por defecto. Nuevas `quincena25_ley`, `quincena25_calculo` (50% del salario ≤ $1,500; completa con un año al 14 de enero, si no proporcional por días/365; más de $1,500 queda excluido) y `quincena25_esperado(anio)`, con el mismo alcance y la misma regla de salario que el aguinaldo. Las bajas sólo cuentan desde 2027.
+- Liquidación: la Quincena 25 ya no sale «a revisar»: una baja de 2026 no la lleva y desde 2027 se suma, proporcional desde el 15 de enero.
+- `leer-boleta-aguinaldo` lee también la boleta de Quincena 25 (`concepto`); el expediente la nombra «Boleta de Quincena 25 <año>».
+- Fuente legal leída en prensa y en un despacho de abogados, no en el texto oficial.
+
+Novedades: no — la pantalla de Quincena 25 todavía no existe; la novedad va con ella.
+Gemelo: personal — sólo base, capa de datos y cálculo; la pantalla viene después en los dos lados.
+
 ## v2.1662.1 — Avisos: arreglos de Revisión
 
 Une v2.1662.0 con main y corrige dos cosas que vio Revisión:

@@ -6695,6 +6695,21 @@
    "area": "personal",
    "por": "tablas"
   },
+  "quincena25_calculo": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "quincena25_esperado": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
+  "quincena25_ley": {
+   "area": "nomina",
+   "por": "manual",
+   "manual": true
+  },
   "quitar_extra_de_pedido": {
    "area": "pedidos",
    "por": "código"

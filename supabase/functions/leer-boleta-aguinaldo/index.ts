@@ -45,6 +45,25 @@ Devuelve únicamente este JSON:
   "es_boleta_de_aguinaldo": true o false según si el documento es de verdad un pago de aguinaldo
 }`
 
+// La Quincena 25 (D. L. 499): 50% del salario, completa o proporcional a los
+// días desde el ingreso hasta el 14 de enero. No lleva extras.
+const PROMPT_QUINCENA25 = `Eres un lector de documentos de El Salvador. La imagen o PDF es una boleta (recibo) de pago de la QUINCENA 25 (Quincena Veinticinco) de un empleado, normalmente firmada.
+Lee SOLO lo que está escrito. No inventes ni completes nada: si un dato no aparece o no se lee con seguridad, devuelve null.
+Devuelve únicamente este JSON:
+{
+  "nombre": "nombre completo del EMPLEADO que recibe el pago, tal como está escrito (no el de la empresa ni el de quien firma por la empresa)",
+  "dui": "número de DUI del empleado si aparece, solo dígitos y guion",
+  "monto": número con el monto recibido por el empleado, sin signo de moneda,
+  "fecha_pago": "fecha de pago en formato YYYY-MM-DD",
+  "periodo_desde": "inicio del período que cubre, YYYY-MM-DD",
+  "periodo_hasta": "fin del período que cubre, YYYY-MM-DD",
+  "salario_mensual": número con el salario MENSUAL que dice la boleta,
+  "dias": número de días que aplica la boleta (365 si es completa, o el proporcional),
+  "total": número con el TOTAL de la Quincena 25 según la boleta,
+  "forma_pago": "forma de pago tal como está escrita (efectivo, transferencia, cheque…)",
+  "es_boleta_de_quincena25": true o false según si el documento es de verdad un pago de Quincena 25
+}`
+
 const fechaValida = (v: unknown) =>
   typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null
 const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
@@ -89,11 +108,14 @@ Deno.serve(async (req: Request) => {
     if (!b64) return json({ ok: false, error: "MISSING_FIELDS" })
     if (Math.floor(b64.length * 3 / 4) > TOPE_BYTES) return json({ ok: false, error: "ARCHIVO_MUY_GRANDE" })
     const mime = typeof body?.mime === "string" && MIMES.has(body.mime) ? body.mime : "image/jpeg"
+    // Quincena 25 (2026-12-18): la misma boleta, otro concepto. El aguinaldo es
+    // el valor por defecto: las llamadas de antes no cambian.
+    const concepto = body?.concepto === "quincena25" ? "quincena25" : "aguinaldo"
 
     let r: Record<string, unknown>
     try {
       r = parseGeminiJson<Record<string, unknown>>(await callGemini({
-        prompt: PROMPT,
+        prompt: concepto === "quincena25" ? PROMPT_QUINCENA25 : PROMPT,
         inlineData: [{ mimeType: mime, data: b64 }],
         jsonOutput: true,
         temperature: 0,
@@ -122,7 +144,8 @@ Deno.serve(async (req: Request) => {
       promedio_extras: numero(r?.promedio_extras),
       total: numero(r?.total),
       forma_pago: texto(r?.forma_pago),
-      es_boleta_de_aguinaldo: r?.es_boleta_de_aguinaldo === false ? false : true,
+      es_boleta_de_aguinaldo: concepto === "aguinaldo" ? (r?.es_boleta_de_aguinaldo === false ? false : true) : null,
+      es_boleta_de_quincena25: concepto === "quincena25" ? (r?.es_boleta_de_quincena25 === false ? false : true) : null,
     }
 
     let claro = false
@@ -137,7 +160,7 @@ Deno.serve(async (req: Request) => {
       candidatos = Array.isArray((data as { candidatos?: unknown[] })?.candidatos) ? (data as { candidatos: unknown[] }).candidatos : []
     }
 
-    return json({ ok: true, leido, claro, candidatos })
+    return json({ ok: true, concepto, leido, claro, candidatos })
   } catch (e) {
     console.error("leer-boleta-aguinaldo:", e)
     return json({ ok: false, error: "INTERNAL", details: (e as Error)?.message ?? String(e) })

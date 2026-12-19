@@ -157,6 +157,7 @@ export type Database = {
         Row: {
           anio: number
           archivo: string
+          concepto: string
           creado_por: string | null
           created_at: string
           datos_leidos: Json | null
@@ -173,6 +174,7 @@ export type Database = {
         Insert: {
           anio: number
           archivo: string
+          concepto?: string
           creado_por?: string | null
           created_at?: string
           datos_leidos?: Json | null
@@ -188,6 +190,7 @@ export type Database = {
         Update: {
           anio?: number
           archivo?: string
+          concepto?: string
           creado_por?: string | null
           created_at?: string
           datos_leidos?: Json | null
@@ -37863,6 +37866,7 @@ export type Database = {
           motivo_baja: string
           nombre_corto: string
           nota: string
+          quincena25: number
           total: number
         }[]
       }
@@ -38904,7 +38908,10 @@ export type Database = {
         Args: { p_branch_id: number; p_numero_boleta: string }
         Returns: Json
       }
-      boletas_aguinaldo: { Args: { p_anio: number }; Returns: Json }
+      boletas_aguinaldo: {
+        Args: { p_anio: number; p_concepto?: string }
+        Returns: Json
+      }
       bolsa_ajena: {
         Args: { p_branch_id?: number; p_codigo: string }
         Returns: Json
@@ -43671,6 +43678,7 @@ export type Database = {
         Args: {
           p_anio: number
           p_archivo_url: string
+          p_concepto?: string
           p_datos_leidos?: Json
           p_desde: string
           p_employee: string
@@ -46140,6 +46148,12 @@ export type Database = {
           via: string
         }[]
       }
+      quincena25_calculo: {
+        Args: { p_corte: string; p_ingreso: string; p_mensual: number }
+        Returns: Json
+      }
+      quincena25_esperado: { Args: { p_anio: number }; Returns: Json }
+      quincena25_ley: { Args: Record<PropertyKey, never>; Returns: Json }
       quitar_extra_de_pedido: {
         Args: { p_item_id: number }
         Returns: undefined

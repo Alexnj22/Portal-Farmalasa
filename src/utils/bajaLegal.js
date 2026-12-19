@@ -28,6 +28,9 @@ const DIA = 86400000;
  *  con la baja el número que se usó. */
 export const SALARIO_MINIMO_INICIAL = 408.8;
 
+/** La Quincena 25 (D. L. 499) es obligatoria en el sector privado desde esta fecha. */
+export const QUINCENA25_DESDE = '2027-01-01';
+
 /** 'AAAA-MM-DD' → fecha UTC a mediodía, o null. */
 function fecha(v) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
@@ -397,17 +400,21 @@ export function liquidacionEstimada({ motivo, salarioMensual, ingreso, baja, sal
                 : 'Con causa justa no se paga (Art. 202 CT). El de un 12 de diciembre ya pasado, si no se pagó, sí.' },
     ];
 
-    // Quincena 25: 50% del salario nominal (sólo hasta $1,500), proporcional a
-    // los días desde el último 15 de enero (o desde el ingreso). En el sector
-    // privado es obligatoria desde enero de 2027; la prensa dice que lo
-    // acumulado va en la liquidación. Sin el instructivo oficial: `revisar`.
+    // Quincena 25 (D. L. 499): 50% del salario nominal (sólo hasta $1,500),
+    // proporcional a los días desde el último 15 de enero (o desde el ingreso).
+    // En el sector privado es obligatoria desde el 1 de enero de 2027: una baja
+    // anterior no la lleva (usuario, 2026-12-18: las bajas de 2026 quedan fuera).
+    // El texto oficial no se ha leído: va según prensa y un despacho de abogados.
     if (sm <= 1500) {
         let inicioQ = `${b.getUTCFullYear()}-01-15`;
         if (baja < inicioQ) inicioQ = `${b.getUTCFullYear() - 1}-01-15`;
         const desdeQ = ingreso > inicioQ ? ingreso : inicioQ;
         const diasQ = Math.min(365, Math.max(0, dias(desdeQ, baja) + 1));
-        rubros.push({ clave: 'quincena25', texto: 'Quincena 25 proporcional', monto: redondear(sm * 0.5 * (diasQ / 365)), aplica: 'revisar',
-            base: `50% del salario × ${diasQ} de 365 días desde el 15 de enero. Obligatoria desde 2027: confirmar con el contador si va en esta liquidación.` });
+        const obligatoria = baja >= QUINCENA25_DESDE;
+        rubros.push({ clave: 'quincena25', texto: 'Quincena 25 proporcional', monto: obligatoria ? redondear(sm * 0.5 * (diasQ / 365)) : 0, aplica: obligatoria,
+            base: obligatoria
+                ? `50% del salario × ${diasQ} de 365 días desde el 15 de enero (D. L. 499).`
+                : 'Obligatoria en el sector privado desde el 1 de enero de 2027: esta baja es anterior.' });
     }
 
     if (despidoInjusto) {

@@ -23,6 +23,7 @@ const MENSAJE = {
     FALTAN_DATOS: 'Faltan datos de la boleta.',
     ARCHIVO_INVALIDO: 'El archivo no quedó en la carpeta de esa persona. Vuelve a subirlo.',
     EMPLEADO_NO_EXISTE: 'Esa persona ya no está en el personal.',
+    CONCEPTO_INVALIDO: 'Ese pago no se reconoce.',
 };
 
 /**
@@ -34,11 +35,11 @@ const MENSAJE = {
  * o con 0.75 de parecido y 0.25 de ventaja). Si no, elige quien sube.
  * @returns {Promise<{ leido: object, claro: boolean, candidatos: Array<{ employee_id: string, nombre_corto: string, parecido: number, por: 'dui'|'nombre' }> }>}
  */
-export async function leerBoletaAguinaldo(archivo) {
+export async function leerBoletaAguinaldo(archivo, concepto = 'aguinaldo') {
     const esPdf = (archivo?.type || archivo?.tipo) === 'application/pdf' || /\.pdf$/i.test(String(archivo?.name || archivo?.nombre || ''));
     const mime = esPdf ? 'application/pdf' : 'image/jpeg';
     const { data, error } = await supabase.functions.invoke('leer-boleta-aguinaldo', {
-        body: { archivo: await aBase64Reducido(archivo), mime },
+        body: { archivo: await aBase64Reducido(archivo), mime, concepto },
     });
     if (error) throw error;
     if (!data?.ok) throw new Error(MENSAJE[data?.error] || 'No se pudo leer la boleta.');
@@ -54,7 +55,7 @@ export async function leerBoletaAguinaldo(archivo) {
  * @param {number} anio
  * @param {any} archivo  `File` en el portal; en la app, `{ name, body, contentType }` de `leerComoArchivo`
  */
-export async function subirBoletaAguinaldo(employeeId, anio, archivo) {
+export async function subirBoletaAguinaldo(employeeId, anio, archivo, concepto = 'aguinaldo') {
     const tipo = archivo?.contentType || archivo?.type || '';
     const nombre = String(archivo?.name || '');
     // Sólo [a-z0-9-] en el nombre: con un espacio o una tilde la URL guardada
@@ -63,7 +64,7 @@ export async function subirBoletaAguinaldo(employeeId, anio, archivo) {
     // La base sólo acepta estas extensiones (`guardar_boleta_aguinaldo` → ARCHIVO_INVALIDO).
     const crudo = (tipo === 'application/pdf' ? 'pdf' : (nombre.includes('.') ? nombre.split('.').pop() : 'jpg')).toLowerCase();
     const ext = EXTENSIONES.has(crudo) ? crudo : 'jpg';
-    const url = await subirArchivo('documents', `employees/${employeeId}/aguinaldo-${anio}-${employeeId}-${Date.now()}.${ext}`,
+    const url = await subirArchivo('documents', `employees/${employeeId}/${concepto === 'quincena25' ? 'quincena25' : 'aguinaldo'}-${anio}-${employeeId}-${Date.now()}.${ext}`,
         archivo?.body ?? archivo, { contentType: tipo || undefined });
     if (!url) throw new Error('La subida no devolvió una URL.');
     return url;
@@ -76,11 +77,11 @@ export async function subirBoletaAguinaldo(employeeId, anio, archivo) {
  * reemplazado no se borra: queda en el historial.
  * @returns {Promise<{ data: { ok: boolean, ya_tenia: boolean, actual?: object } | null, error: any }>}
  */
-export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPago, desde, hasta, archivoUrl, reemplazar = false, leido = null, nombreArchivo = null }) {
+export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPago, desde, hasta, archivoUrl, reemplazar = false, leido = null, nombreArchivo = null, concepto = 'aguinaldo' }) {
     const { data, error } = await supabase.rpc('guardar_boleta_aguinaldo', {
         p_anio: anio, p_employee: employeeId, p_monto: monto, p_fecha_pago: fechaPago || null,
         p_desde: desde || null, p_hasta: hasta || null, p_archivo_url: archivoUrl, p_reemplazar: reemplazar,
-        p_datos_leidos: leido, p_nombre_archivo: nombreArchivo,
+        p_datos_leidos: leido, p_nombre_archivo: nombreArchivo, p_concepto: concepto,
     });
     if (error) return { data: null, error };
     if (data && !data.ok && !data.ya_tenia) return { data: null, error: new Error(MENSAJE[data.error] || data.error || 'No se pudo guardar.') };
@@ -95,8 +96,8 @@ export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPag
  * sucursal): la pantalla NO filtra. Sin acceso, `sinAcceso: true` (42501).
  * @returns {Promise<{ data: { boletas: object[], activos: string[], puedeCargar: boolean, alcance: 'red'|'sucursal', branchId: any } | null, error: any, sinAcceso?: boolean }>}
  */
-export async function leerBoletasAguinaldo(anio) {
-    const { data, error } = await supabase.rpc('boletas_aguinaldo', { p_anio: anio });
+export async function leerBoletasAguinaldo(anio, concepto = 'aguinaldo') {
+    const { data, error } = await supabase.rpc('boletas_aguinaldo', { p_anio: anio, p_concepto: concepto });
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
@@ -122,6 +123,27 @@ export async function leerAguinaldoEsperado(anio) {
         data: {
             filas: data?.filas ?? [], salieron: data?.salieron ?? [], salieronSinAguinaldo: data?.salieron_sin_aguinaldo ?? [], fuentes: data?.fuentes ?? {},
             extras: data?.extras ?? null, corte: data?.corte ?? null, ley: data?.ley ?? null,
+            ve_salario: data?.ve_salario === true,
+        },
+        error: null,
+    };
+}
+
+/**
+ * Quincena 25 (D. L. 499): lo que le toca a cada quien, calculado por la base
+ * (`quincena25_esperado`). `anio` es el año del PAGO (enero); el corte es el 14
+ * de enero de ese año. Misma forma y alcance que el aguinaldo. `salieron` sólo
+ * cuenta bajas desde 2027 (antes no era obligatoria). Las boletas van por
+ * `leerBoletasAguinaldo(anio, 'quincena25')`.
+ * @returns {Promise<{ data: { filas: object[], salieron: object[], salieronSinQuincena25: object[], fuentes: object, corte: string, desde: string, ley: any, ve_salario: boolean } | null, error: any, sinAcceso?: boolean }>}
+ */
+export async function leerQuincena25Esperada(anio) {
+    const { data, error } = await supabase.rpc('quincena25_esperado', { p_anio: anio });
+    if (error) return { data: null, error, sinAcceso: error.code === '42501' };
+    return {
+        data: {
+            filas: data?.filas ?? [], salieron: data?.salieron ?? [], salieronSinQuincena25: data?.salieron_sin_quincena25 ?? [],
+            fuentes: data?.fuentes ?? {}, corte: data?.corte ?? null, desde: data?.desde ?? null, ley: data?.ley ?? null,
             ve_salario: data?.ve_salario === true,
         },
         error: null,

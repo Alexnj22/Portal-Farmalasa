@@ -21,3 +21,13 @@ describe('boleta de aguinaldo en el expediente', () => {
         expect(rotuloDeCategoria(null)).toBeNull();
     });
 });
+
+describe('boleta de Quincena 25 en el expediente', () => {
+    it('se nombra con su año, en el grupo de cada año y con ícono de recibo', () => {
+        expect(rotuloDeCategoria('BOLETA_QUINCENA25_2027')).toBe('Boleta de Quincena 25 2027');
+        expect(grupoDeCategoria('BOLETA_QUINCENA25_2027')).toBe('Cada año');
+        expect(nombreDelIconoDeCategoria('BOLETA_QUINCENA25_2027')).toBe('Receipt');
+        expect(rotuloDeCategoria('BOLETA_AGUINALDO_2026')).toBe('Boleta de aguinaldo 2026');
+        expect(rotuloDeCategoria('BOLETA_QUINCENA25_27')).toBeNull();
+    });
+});

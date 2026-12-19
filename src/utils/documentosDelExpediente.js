@@ -144,14 +144,15 @@ const esSuelto = (categoria) => typeof categoria === 'string' && categoria.start
 
 // La boleta de aguinaldo firmada: una por año, con el año en la clave
 // (`BOLETA_AGUINALDO_2026`). La escribe `guardar_boleta_aguinaldo` desde
-// Nómina → Aguinaldo.
-const AGUINALDO = /^BOLETA_AGUINALDO_(\d{4})$/;
-const anioDeAguinaldo = (categoria) => (typeof categoria === 'string' ? categoria.match(AGUINALDO)?.[1] ?? null : null);
+// Nómina → Aguinaldo. La de Quincena 25 igual (`BOLETA_QUINCENA25_2027`).
+const AGUINALDO = /^BOLETA_(AGUINALDO|QUINCENA25)_(\d{4})$/;
+const anioDeAguinaldo = (categoria) => (typeof categoria === 'string' ? categoria.match(AGUINALDO)?.[2] ?? null : null);
 
 /** El rótulo del catálogo, o `null`. NUNCA la clave: quien no encuentra, no inventa. */
 export const rotuloDeCategoria = (categoria) => {
     const anio = anioDeAguinaldo(categoria);
-    return anio ? `Boleta de aguinaldo ${anio}` : ROTULOS[categoria] || null;
+    if (anio) return categoria.startsWith('BOLETA_QUINCENA25_') ? `Boleta de Quincena 25 ${anio}` : `Boleta de aguinaldo ${anio}`;
+    return ROTULOS[categoria] || null;
 };
 
 /** El grupo al que pertenece la categoría, o `null`. */

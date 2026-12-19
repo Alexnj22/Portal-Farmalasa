@@ -124,12 +124,21 @@ describe('liquidación estimada', () => {
         const l = liquidacionEstimada({ ...base, ingreso: '2026-11-10', motivo: 'DESPIDO_CON_RESPONSABILIDAD' });
         expect(l.rubros.find((r) => r.clave === 'indemnizacion').aplica).toBe('revisar');
     });
-    it('quincena 25: 50% proporcional desde el 15 de enero, fuera del total', () => {
-        const l = liquidacionEstimada({ ...base, motivo: 'RENUNCIA' });
+    it('quincena 25: una baja de 2026 no la lleva (obligatoria desde 2027)', () => {
+        const q = liquidacionEstimada({ ...base, motivo: 'RENUNCIA' }).rubros.find((r) => r.clave === 'quincena25');
+        expect(q.aplica).toBe(false);
+        expect(q.monto).toBe(0);
+    });
+    it('quincena 25 desde 2027: 50% proporcional desde el 15 de enero, en el total', () => {
+        const l = liquidacionEstimada({ ...base, baja: '2027-03-15', motivo: 'RENUNCIA' });
         const q = l.rubros.find((r) => r.clave === 'quincena25');
-        expect(q.aplica).toBe('revisar');
-        expect(q.monto).toBeCloseTo(300 * (320 / 365), 1);
-        expect(liquidacionEstimada({ ...base, salarioMensual: 2000, motivo: 'RENUNCIA' }).rubros.some((r) => r.clave === 'quincena25')).toBe(false);
+        expect(q.aplica).toBe(true);
+        // 15-ene a 15-mar 2027, inclusive: 60 días.
+        expect(q.monto).toBeCloseTo(300 * (60 / 365), 2);
+        // Una baja antes del 15-ene cuenta desde el 15-ene del año anterior.
+        const ene = liquidacionEstimada({ ...base, baja: '2027-01-10', motivo: 'RENUNCIA' }).rubros.find((r) => r.clave === 'quincena25');
+        expect(ene.monto).toBeCloseTo(300 * (361 / 365), 2);
+        expect(liquidacionEstimada({ ...base, baja: '2027-03-15', salarioMensual: 2000, motivo: 'RENUNCIA' }).rubros.some((r) => r.clave === 'quincena25')).toBe(false);
     });
     it('sin salario no calcula', () => expect(liquidacionEstimada({ ...base, salarioMensual: null, motivo: 'RENUNCIA' })).toBeNull());
     it('días de aguinaldo por antigüedad', () => {

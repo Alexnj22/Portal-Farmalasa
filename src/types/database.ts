@@ -19550,6 +19550,255 @@ export type Database = {
         }
         Relationships: []
       }
+      familia_historial: {
+        Row: {
+          accion: string
+          antes: Json | null
+          created_at: string
+          despues: Json | null
+          familia_id: number | null
+          id: number
+          por: string
+          product_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          familia_id?: number | null
+          id?: never
+          por: string
+          product_id?: number | null
+        }
+        Update: {
+          accion?: string
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          familia_id?: number | null
+          id?: never
+          por?: string
+          product_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_historial_familia_id_fkey"
+            columns: ["familia_id"]
+            isOneToOne: false
+            referencedRelation: "familias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_historial_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_historial_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      familia_minmax: {
+        Row: {
+          calculado_at: string
+          created_at: string
+          erp_sucursal_id: number
+          familia_id: number
+          max_base: number
+          min_base: number
+          velocidad_base: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          calculado_at?: string
+          created_at?: string
+          erp_sucursal_id: number
+          familia_id: number
+          max_base: number
+          min_base: number
+          velocidad_base?: number | null
+        }
+        Update: {
+          calculado_at?: string
+          created_at?: string
+          erp_sucursal_id?: number
+          familia_id?: number
+          max_base?: number
+          min_base?: number
+          velocidad_base?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_minmax_familia_id_fkey"
+            columns: ["familia_id"]
+            isOneToOne: false
+            referencedRelation: "familias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      familia_propuesta_descartada: {
+        Row: {
+          clave: string
+          created_at: string
+          por: string
+        }
+        ComputedFields: never
+        Insert: {
+          clave: string
+          created_at?: string
+          por: string
+        }
+        Update: {
+          clave?: string
+          created_at?: string
+          por?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_propuesta_descartada_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familia_propuesta_descartada_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      familia_variantes: {
+        Row: {
+          created_at: string
+          familia_id: number
+          id: number
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          familia_id: number
+          id?: never
+          nombre: string
+        }
+        Update: {
+          created_at?: string
+          familia_id?: number
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familia_variantes_familia_id_fkey"
+            columns: ["familia_id"]
+            isOneToOne: false
+            referencedRelation: "familias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      familias: {
+        Row: {
+          confirmada_at: string
+          confirmada_por: string
+          created_at: string
+          estado: string
+          id: number
+          laboratorio_id: number | null
+          medicamento_id: number | null
+          nombre: string
+          unidad_base: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmada_at?: string
+          confirmada_por: string
+          created_at?: string
+          estado?: string
+          id?: never
+          laboratorio_id?: number | null
+          medicamento_id?: number | null
+          nombre: string
+          unidad_base: string
+          updated_at?: string
+        }
+        Update: {
+          confirmada_at?: string
+          confirmada_por?: string
+          created_at?: string
+          estado?: string
+          id?: never
+          laboratorio_id?: number | null
+          medicamento_id?: number | null
+          nombre?: string
+          unidad_base?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "familias_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familias_confirmada_por_fkey"
+            columns: ["confirmada_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "familias_medicamento_id_fkey"
+            columns: ["medicamento_id"]
+            isOneToOne: false
+            referencedRelation: "medicamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      familias_config: {
+        Row: {
+          created_at: string
+          id: number
+          modo: string
+          precio_tolerancia: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          modo?: string
+          precio_tolerancia?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          modo?: string
+          precio_tolerancia?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       finiquitos: {
         Row: {
           aguinaldo: number | null
@@ -23475,6 +23724,55 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "dte_rechazos_vigentes"
             referencedColumns: ["customer_id"]
+          },
+        ]
+      }
+      medicamentos: {
+        Row: {
+          concentracion: string | null
+          created_at: string
+          forma: string | null
+          id: number
+          nombre: string
+          principio_activo_norm: string | null
+          validado_at: string | null
+          validado_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          concentracion?: string | null
+          created_at?: string
+          forma?: string | null
+          id?: never
+          nombre: string
+          principio_activo_norm?: string | null
+          validado_at?: string | null
+          validado_por?: string | null
+        }
+        Update: {
+          concentracion?: string | null
+          created_at?: string
+          forma?: string | null
+          id?: never
+          nombre?: string
+          principio_activo_norm?: string | null
+          validado_at?: string | null
+          validado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "medicamentos_validado_por_fkey"
+            columns: ["validado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "medicamentos_validado_por_fkey"
+            columns: ["validado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -27983,6 +28281,69 @@ export type Database = {
           },
         ]
       }
+      producto_familia: {
+        Row: {
+          confirmado_at: string
+          confirmado_por: string
+          created_at: string
+          familia_id: number
+          origen: string
+          product_id: number
+          unidades_base: number
+          variante_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          confirmado_at?: string
+          confirmado_por: string
+          created_at?: string
+          familia_id: number
+          origen: string
+          product_id: number
+          unidades_base: number
+          variante_id?: number | null
+        }
+        Update: {
+          confirmado_at?: string
+          confirmado_por?: string
+          created_at?: string
+          familia_id?: number
+          origen?: string
+          product_id?: number
+          unidades_base?: number
+          variante_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_familia_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_familia_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_familia_familia_id_fkey"
+            columns: ["familia_id"]
+            isOneToOne: false
+            referencedRelation: "familias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_familia_variante_id_fkey"
+            columns: ["variante_id"]
+            isOneToOne: false
+            referencedRelation: "familia_variantes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       producto_ficha: {
         Row: {
           categoria_erp: string | null
@@ -28157,6 +28518,46 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto_reemplazo: {
+        Row: {
+          confirmado_por: string
+          created_at: string
+          id: number
+          nuevo_id: number
+          viejo_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          confirmado_por: string
+          created_at?: string
+          id?: never
+          nuevo_id: number
+          viejo_id: number
+        }
+        Update: {
+          confirmado_por?: string
+          created_at?: string
+          id?: never
+          nuevo_id?: number
+          viejo_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_reemplazo_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_reemplazo_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -41719,10 +42120,51 @@ export type Database = {
         Args: { p_accion: string; p_branch_id: number }
         Returns: undefined
       }
+      familia_agregar: {
+        Args: {
+          p_familia: number
+          p_origen?: string
+          p_product_id: number
+          p_unidades_base: number
+        }
+        Returns: Json
+      }
+      familia_cambiar_unidades: {
+        Args: { p_product_id: number; p_unidades_base: number }
+        Returns: Json
+      }
+      familia_confirmar: {
+        Args: {
+          p_clave?: string
+          p_laboratorio_id?: number
+          p_nombre: string
+          p_productos: Json
+          p_unidad_base: string
+        }
+        Returns: Json
+      }
+      familia_de_producto: { Args: { p_product_id: number }; Returns: Json }
       familia_de_tratamiento: {
         Args: { p_nombre: string; p_principio_activo: string }
         Returns: string
       }
+      familia_descartar_propuesta: { Args: { p_clave: string }; Returns: Json }
+      familia_estado: {
+        Args: { p_estado: string; p_familia: number }
+        Returns: Json
+      }
+      familia_nombre_base: { Args: { p_nombre: string }; Returns: Json }
+      familia_para_desactivar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      familia_propuestas: { Args: Record<PropertyKey, never>; Returns: Json }
+      familia_separar: { Args: { p_product_id: number }; Returns: Json }
+      familia_validar_productos: {
+        Args: { p_familia?: number; p_productos: Json }
+        Returns: string[]
+      }
+      familias_lista: { Args: Record<PropertyKey, never>; Returns: Json }
       farmacia_estado: { Args: Record<PropertyKey, never>; Returns: Json }
       ficha_compras: { Args: { p_product: number }; Returns: Json }
       ficha_costos_de_presentaciones: {
@@ -45388,6 +45830,10 @@ export type Database = {
         Returns: boolean
       }
       producto_llave_nombre: { Args: { p: string }; Returns: string }
+      producto_reemplazo_anotar: {
+        Args: { p_nuevo: number; p_unidades_base?: number; p_viejo: number }
+        Returns: Json
+      }
       productos_parados_de_sala: {
         Args: { p_erp_sucursal_id: number }
         Returns: Json

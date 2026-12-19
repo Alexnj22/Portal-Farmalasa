@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.6 — Familias de productos: la base y la confirmación
+
+Etapa A de las familias de productos (medicamento → familia → variante → empaque). Nueve tablas nuevas con RLS (se leen con el permiso de productos y se escriben sólo por funciones con `productos_editar_datos`) y las funciones para proponer, confirmar, descartar, agregar, separar, cambiar las unidades base, pausar, anotar un reemplazo, la ficha de familia con precio por unidad base y la lista «para desactivar» (sólo lista; nada se desactiva solo). Ningún cálculo cambia: Mín/Máx y pedido siguen igual hasta la etapa B. Migración `20261219152836_familias_base`.
+
+Novedades: no — todavía no hay pantalla; la novedad va con la pantalla de Familias.
+Gemelo: productos — sin pantalla todavía, sólo la base.
+
 ## v2.1662.5 — Producto nuevo: varios códigos y precios editables
 
 Une la primera parte del modal «Producto nuevo» (v2.1662.3–2.1662.4, rama de Diseño, revisada APTA): varios códigos de barras, precios editables por nivel y el Premium que sigue al Regular.

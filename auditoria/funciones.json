@@ -3549,8 +3549,56 @@
    "area": "sucursales",
    "por": "tablas"
   },
+  "familia_agregar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_cambiar_unidades": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_confirmar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_de_producto": {
+   "area": "productos",
+   "por": "tablas"
+  },
   "familia_de_tratamiento": {
    "area": "app-clientes",
+   "por": "tablas"
+  },
+  "familia_descartar_propuesta": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_estado": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_nombre_base": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_para_desactivar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_propuestas": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_separar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_validar_productos": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familias_lista": {
+   "area": "productos",
    "por": "tablas"
   },
   "farmacia_estado": {
@@ -6060,6 +6108,10 @@
   "producto_llave_nombre": {
    "area": "facturacion-dte",
    "por": "llamada"
+  },
+  "producto_reemplazo_anotar": {
+   "area": "productos",
+   "por": "tablas"
   },
   "productos_parados_de_sala": {
    "area": "inventario",

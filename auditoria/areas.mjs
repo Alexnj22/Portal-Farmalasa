@@ -1077,7 +1077,10 @@ export const AREAS = [
                  'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos',
                  'inv_estado', 'inv_movimientos', 'inv_saldos', 'inv_diferencias', 'inv_cuadre',
                  'inventario_inicial', 'inventario_inicial_equipo', 'inventario_inicial_lineas', 'inventario_inicial_costos', 'inventario_inicial_productos_nuevos',
-                 'lector_remoto', 'lector_remoto_lecturas'],
+                 'lector_remoto', 'lector_remoto_lecturas',
+                 // Familias de productos, etapa A (2026-12-19): medicamento → familia → variante → empaque.
+                 'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
+                 'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.

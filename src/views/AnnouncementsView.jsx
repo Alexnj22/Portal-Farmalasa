@@ -206,6 +206,8 @@ const AnnouncementsView = ({ openModal }) => {
   const [fijo, setFijo] = useState(true);
   // Las fotos del aviso en el orden en que se subieron: `[foto N]` = fotos[N-1].
   const [fotos, setFotos] = useState([]);
+  // Los documentos (memorándum, circular…), igual: `[documento N]` = documentos[N-1].
+  const [documentos, setDocumentos] = useState([]);
   const [modoVista, setModoVista] = useState('escritorio');
 
   const [publishImmediately, setPublishImmediately] = useState(true);
@@ -251,6 +253,7 @@ const AnnouncementsView = ({ openModal }) => {
     setPriority('NORMAL');
     setFijo(true);
     setFotos([]);
+    setDocumentos([]);
     setPublishImmediately(true);
     setScheduledDate('');
   }, [isBranchScoped, user?.branchId]);
@@ -306,12 +309,14 @@ const AnnouncementsView = ({ openModal }) => {
     // Con formato se abre en el editor nuevo: sus marcas, no el texto plano
     // (si no, guardar borraría el formato).
     if (ann.contenido?.length) {
-      const { texto, fotos: rutas } = textoDe(ann.contenido);
+      const { texto, fotos: rutas, documentos: docs } = textoDe(ann.contenido);
       setMessage(texto);
       setFotos(rutas);
+      setDocumentos(docs);
     } else {
       setMessage(ann.message);
       setFotos([]);
+      setDocumentos([]);
     }
     setFijo(ann.fijo !== false || ann.priority === 'URGENT');
     setTargetType(ann.targetType);
@@ -332,7 +337,7 @@ const AnnouncementsView = ({ openModal }) => {
   }, [setListTab]);
 
   // Lo que se va a guardar y lo que pinta la vista previa salen de lo mismo.
-  const contenido = useMemo(() => bloquesDe(message, fotos), [message, fotos]);
+  const contenido = useMemo(() => bloquesDe(message, fotos, documentos), [message, fotos, documentos]);
   const fijoEfectivo = priority === 'URGENT' ? true : fijo;
   const avisoEnBorrador = useMemo(() => ({
     title: title.trim(), message: contenido ? textoPlanoDe(contenido) : message, contenido, priority, fijo: fijoEfectivo,
@@ -615,6 +620,7 @@ const AnnouncementsView = ({ openModal }) => {
                 <div>
                   <label className={rotuloCampo('text-content-3')}>Contenido</label>
                   <EditorDeAviso texto={message} onTexto={setMessage} fotos={fotos} onFotos={setFotos}
+                    documentos={documentos} onDocumentos={setDocumentos}
                     employeeId={user?.id} disabled={isSubmitting} />
                 </div>
 

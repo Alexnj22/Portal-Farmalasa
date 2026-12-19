@@ -63,9 +63,10 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
   const programadoAntes = e0?.scheduledFor && new Date(e0.scheduledFor) > new Date();
   const [titulo, setTitulo] = useState(e0?.title ?? '');
   // Con formato se edita con sus marcas, no con el texto plano (guardar lo borraría).
-  const [inicio] = useState(() => (e0?.contenido?.length ? textoDe(e0.contenido) : { texto: e0?.message ?? '', fotos: [] }));
+  const [inicio] = useState(() => (e0?.contenido?.length ? textoDe(e0.contenido) : { texto: e0?.message ?? '', fotos: [], documentos: [] }));
   const [mensaje, setMensaje] = useState(inicio.texto);
   const [fotos, setFotos] = useState(inicio.fotos);
+  const [documentos, setDocumentos] = useState(inicio.documentos ?? []);
   // Fijo en pantalla (2026-12-18): marcado al crear; urgente obliga fijo.
   const [fijo, setFijo] = useState(e0 ? e0.fijo !== false : true);
   const { user } = useAuth();
@@ -80,7 +81,7 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
   const [enviando, setEnviando] = useState(false);
 
   const destinoListo = tipo === 'GLOBAL' || (tipo === 'BRANCH' && sala) || (tipo === 'ROLE' && cargo) || (tipo === 'EMPLOYEE' && personas.size);
-  const contenido = useMemo(() => bloquesDe(mensaje, fotos), [mensaje, fotos]);
+  const contenido = useMemo(() => bloquesDe(mensaje, fotos, documentos), [mensaje, fotos, documentos]);
   const problema = problemaDe(contenido);
   const fijoEfectivo = urgente || fijo;
   const valido = titulo.trim() && mensaje.trim() && destinoListo && (!programar || dia > hoySV()) && !problema;
@@ -105,7 +106,7 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
       } else {
         await createAnnouncement(datos);
         listo(programar ? 'Aviso programado' : 'Aviso publicado', titulo.trim());
-        setTitulo(''); setMensaje(''); setFotos([]); setFijo(true); setUrgente(false); setPersonas(new Set()); setProgramar(false);
+        setTitulo(''); setMensaje(''); setFotos([]); setDocumentos([]); setFijo(true); setUrgente(false); setPersonas(new Set()); setProgramar(false);
       }
       onCerrar();
     } catch (e) { fallo(e0 ? 'No se pudo guardar' : 'No se pudo publicar', mensajeAmigable(e, 'Vuelve a intentar.')); }
@@ -121,7 +122,7 @@ function Nuevo({ abierto, onCerrar, salas, salaFija, cargos, empleados, editando
           <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
             <Seccion titulo="El aviso">
               <Campo multiline={false} value={titulo} onChangeText={setTitulo} placeholder="Título" />
-              <EditorDeAviso texto={mensaje} onTexto={setMensaje} fotos={fotos} onFotos={setFotos} employeeId={user?.id} deshabilitado={enviando} />
+              <EditorDeAviso texto={mensaje} onTexto={setMensaje} fotos={fotos} onFotos={setFotos} documentos={documentos} onDocumentos={setDocumentos} employeeId={user?.id} deshabilitado={enviando} />
               {problema ? <Aviso tono="cuidado" texto={problema} /> : null}
             </Seccion>
             {titulo.trim() || mensaje.trim() ? (

@@ -8,6 +8,7 @@ import { Image, Text, View } from 'react-native';
 import { getSignedFileUrl, urlPublicaDe } from '@nucleo/utils/storageFiles';
 import { colorSistema } from '../Formulario';
 import { MARCA } from '../inicio/marca';
+import DocumentoDelAviso from './DocumentoDelAviso';
 
 // Se lee al pintar (gate:app-colores): el azul sigue al modo del sistema.
 const colorDeTono = (tono) => ({
@@ -74,6 +75,7 @@ export default function ContenidoDeAviso({ aviso, tamano = 17, color }) {
           );
         }
         if (b.tipo === 'imagen') return <Foto key={i} ruta={b.ruta} pie={b.pie} />;
+        if (b.tipo === 'documento') return <DocumentoDelAviso key={i} doc={b} Partes={Partes} base={base} />;
         return <Text key={i} style={base}><Partes partes={b.partes} /></Text>;
       })}
     </View>

@@ -1,5 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { urlPublicaDe, getSignedFileUrl } from '@nucleo/utils/storageFiles';
+import { nombreDeClase } from '@nucleo/utils/contenidoDeAviso';
+
+// El documento adjunto (2026-12-19) se carga recién cuando un aviso lo trae:
+// los avisos fijos se pintan al arrancar.
+const DocumentoDelAviso = lazy(() => import('./DocumentoDelAviso'));
 
 /**
  * Pinta un aviso: con `contenido` recorre sus bloques (negrita, color, títulos,
@@ -85,11 +90,21 @@ export default function ContenidoDeAviso({ aviso, className = '', tamano = 'norm
                     );
                 }
                 if (b.tipo === 'imagen') return sobreOscuro ? null : <Foto key={i} ruta={b.ruta} pie={b.pie} />;
+                if (b.tipo === 'documento') {
+                    return sobreOscuro ? null : (
+                        <Suspense key={i} fallback={<div className="skeleton h-24 rounded-2xl" />}>
+                            <DocumentoDelAviso doc={b} Partes={Partes} />
+                        </Suspense>
+                    );
+                }
                 return <p key={i} className="m-0 whitespace-pre-wrap"><Partes partes={b.partes} oscuro={sobreOscuro} /></p>;
             })}
             {sobreOscuro && bloques.some((b) => b.tipo === 'imagen') && (
                 <p className="m-0 text-body-sm text-white/50">Tiene foto, mírala en la app.</p>
             )}
+            {sobreOscuro && bloques.filter((b) => b.tipo === 'documento').map((b, i) => (
+                <p key={`d${i}`} className="m-0 text-body-sm text-white/50">{nombreDeClase(b.clase)} adjunto: {b.nombre}. Míralo en la app.</p>
+            ))}
         </div>
     );
 }

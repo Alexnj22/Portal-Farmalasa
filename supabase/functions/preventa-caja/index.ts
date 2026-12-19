@@ -1,7 +1,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { leerLotesBloqueados } from "../_shared/lotesBloqueados.ts";
 import { enHoraHabil } from "../_shared/horaHabil.ts";
-import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
+import { anotarAccionDeCuenta, type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import {
   borrarPreventaDeLaCaja, buscarPreventaEnLaCaja, enviarPreventaALaCaja, fechaDeLaCaja, finalizarEnLaCaja, guardarEnLaCaja, listaDeLaCaja,
@@ -92,6 +92,13 @@ Deno.serve(async (req) => {
     const { data: datos, error: ePrep } = await admin.rpc("preventa_preparar", { p_employee: quien.id, p_reservas: ids });
     if (ePrep) {
       const m = String(ePrep.message ?? "");
+      // Un freno de la base (traslado sin recibir, sin existencia, otra preventa
+      // viva…) se anota aquí: dentro de `preventa_preparar` el RAISE deshace
+      // cualquier INSERT, así que la bitácora sólo puede escribirla quien llama.
+      if (m !== "FORBIDDEN") {
+        await anotarAccionDeCuenta(admin, quien, "RESERVA_PREVENTA_FRENADA", ids.join(","),
+          { reservas: ids, sucursal: ramas[0], motivo: MENSAJES[m] ?? m }, "INFO");
+      }
       return responder({ ok: false, error: MENSAJES[m] ?? m }, m === "FORBIDDEN" ? 403 : 409);
     }
     const preventaId = Number(datos.preventa_id);

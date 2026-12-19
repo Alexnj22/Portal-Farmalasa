@@ -1330,6 +1330,18 @@
    "area": "cortes-efectivo",
    "por": "trigger"
   },
+  "caja_movimiento_traslados_al_anular": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_tipo_condiciones": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_traslados_por_pagar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_movimiento_regla": {
    "area": "cortes-efectivo",
    "por": "código"

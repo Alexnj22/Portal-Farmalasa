@@ -2192,6 +2192,30 @@ Deno.serve(async (req) => {
         // autorización: la lleva la salida de la bolsa (2026-10-22).
         pideAutorizacion = regla?.autoriza === true && !body.operacion_bolsa;
       }
+      /* ── Sucursal, monto fijo y traslados del tipo (2026-12-19) ──────────
+       *
+       * «Traslado entre sucursales» vale sólo en Salud 1, 2 y 3, paga $1 por
+       * viaje (el monto lo pone el TIPO, no la pantalla) y puede llevar los
+       * traslados que paga: cero, uno o varios, cada uno una sola vez. El juez
+       * es `caja_tipo_condiciones`; sin él no se escribe. */
+      const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const traslados: string[] = Array.isArray(body.traslados)
+        ? [...new Set((body.traslados as unknown[]).map(String))] : [];
+      if (traslados.some((x) => !UUID.test(x))) return json({ ok: false, error: "Uno de los traslados no es válido." }, 400);
+      if (!esAbono) {
+        const { data: cond, error: errCond } = await supabase.rpc("caja_tipo_condiciones", {
+          p_tipo: body.tipo ? String(body.tipo) : null, p_branch_id: sala,
+          p_traslados: traslados.length ? traslados : null,
+        });
+        if (errCond) {
+          console.error(`[operar-caja] ${accion} condiciones: ${errCond.message}`);
+          return json({ ok: false, error: "No se pudo revisar el movimiento. Vuelve a intentarlo." }, 503);
+        }
+        if (cond?.error) return json({ ok: false, error: String(cond.error) }, 400);
+        if (cond?.monto_fijo != null) monto = Number(cond.monto_fijo);
+      } else if (traslados.length) {
+        return json({ ok: false, error: "Ese movimiento no lleva traslados." }, 400);
+      }
       /* Sin comprobante en un tipo que lo pide, el efectivo igual se mueve —la
        * sala no puede quedarse esperando— y queda pendiente de autorización
        * (pedido del usuario, 2026-10-21). Lo que no es efectivo ya tenía su
@@ -2717,6 +2741,24 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
       }
       if (errFila) throw new Error(`guardando el movimiento: ${errFila.message}`);
+
+      /* Los traslados que paga este vale. Se ligan ANTES de mandarlo a la caja:
+       * si otro vale ganó uno en el medio (índice `caja_movimiento_traslados_una_vez`),
+       * este se anula sin haber salido de aquí. */
+      if (traslados.length) {
+        const { error: errLig } = await supabase.from("caja_movimiento_traslados")
+          .insert(traslados.map((traslado_id) => ({ movimiento_id: fila.id, traslado_id })));
+        if (errLig) {
+          console.error(`[operar-caja] ${accion} traslados mov=${fila.id}: ${errLig.message}`);
+          const { error: errAn } = await supabase.from("caja_movimientos_portal")
+            .update({ anulado_at: new Date().toISOString(), anulado_por: quien.id,
+                      anulado_motivo: "No se pudieron ligar los traslados del vale." })
+            .eq("id", fila.id);
+          if (errAn) console.error(`[operar-caja] ${accion} anular mov=${fila.id}: ${errAn.message}`);
+          return json({ ok: false, error: errLig.code === "23505"
+            ? "Uno de los traslados ya se pagó en otro vale." : "No se pudieron ligar los traslados. Vuelve a intentarlo." }, 409);
+        }
+      }
 
       let abono: Record<string, unknown> | null = null;
       if (esAbono) {

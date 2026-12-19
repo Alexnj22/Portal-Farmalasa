@@ -580,11 +580,28 @@ const BUCKET_COMPROBANTES = 'payment-proofs';
  */
 export async function fetchTiposDeMovimiento() {
     const { data, error } = await supabase.from('caja_tipos_movimiento')
-        .select('codigo, etiqueta, sentido, pide_boleta, pide_persona, identifica_receptor, foto, lleva_comprobante, leyenda, sin_comprobante_autoriza')
+        .select('codigo, etiqueta, sentido, pide_boleta, pide_persona, identifica_receptor, foto, lleva_comprobante, leyenda, sin_comprobante_autoriza, monto_fijo, sucursales, liga_traslados')
         .eq('activo', true)
         .order('orden');
     if (error) { console.error('caja: fetchTiposDeMovimiento failed:', error.message); return []; }
     return data || [];
+}
+
+/**
+ * Traslados aprobados de los últimos 3 días entre las sucursales del tipo
+ * «Traslado entre sucursales», que todavía no se pagaron en un vale. Para el
+ * selector (opcional, cero, uno o varios) de esa salida. El vale manda los
+ * elegidos en `traslados` y `operar-caja` los liga; cada traslado se paga una
+ * sola vez.
+ * @returns {Promise<{ data: Array<{ id: string, creado: string, aprobado: string, origen_id: number, origen: string, destino_id: number, destino: string, unidades: number|null }>|null, error: string|null }>}
+ */
+export async function fetchTrasladosPorPagar() {
+    const { data, error } = await supabase.rpc('caja_traslados_por_pagar');
+    if (error) {
+        console.error('caja: fetchTrasladosPorPagar failed:', error.message);
+        return { data: null, error: 'No se pudieron leer los traslados.' };
+    }
+    return { data: data ?? [], error: null };
 }
 
 /**

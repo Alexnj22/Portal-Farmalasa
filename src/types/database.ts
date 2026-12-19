@@ -6182,6 +6182,46 @@ export type Database = {
         }
         Relationships: []
       }
+      caja_movimiento_traslados: {
+        Row: {
+          created_at: string
+          id: number
+          movimiento_id: number
+          traslado_id: string
+          vivo: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          movimiento_id: number
+          traslado_id: string
+          vivo?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          movimiento_id?: number
+          traslado_id?: string
+          vivo?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "caja_movimiento_traslados_movimiento_id_fkey"
+            columns: ["movimiento_id"]
+            isOneToOne: false
+            referencedRelation: "caja_movimientos_portal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "caja_movimiento_traslados_traslado_id_fkey"
+            columns: ["traslado_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       caja_movimientos_portal: {
         Row: {
           anulado_at: string | null
@@ -6425,12 +6465,15 @@ export type Database = {
           foto: string
           identifica_receptor: boolean
           leyenda: string | null
+          liga_traslados: boolean
           lleva_comprobante: boolean
+          monto_fijo: number | null
           orden: number
           pide_boleta: boolean
           pide_persona: boolean
           sentido: string
           sin_comprobante_autoriza: boolean
+          sucursales: number[] | null
         }
         ComputedFields: never
         Insert: {
@@ -6441,12 +6484,15 @@ export type Database = {
           foto?: string
           identifica_receptor?: boolean
           leyenda?: string | null
+          liga_traslados?: boolean
           lleva_comprobante?: boolean
+          monto_fijo?: number | null
           orden?: number
           pide_boleta?: boolean
           pide_persona?: boolean
           sentido: string
           sin_comprobante_autoriza?: boolean
+          sucursales?: number[] | null
         }
         Update: {
           activo?: boolean
@@ -6456,12 +6502,15 @@ export type Database = {
           foto?: string
           identifica_receptor?: boolean
           leyenda?: string | null
+          liga_traslados?: boolean
           lleva_comprobante?: boolean
+          monto_fijo?: number | null
           orden?: number
           pide_boleta?: boolean
           pide_persona?: boolean
           sentido?: string
           sin_comprobante_autoriza?: boolean
+          sucursales?: number[] | null
         }
         Relationships: []
       }
@@ -39844,6 +39893,11 @@ export type Database = {
       }
       caja_pos_de_la_lectura: { Args: { p_lectura: Json }; Returns: Json }
       caja_sala_de_terminal: { Args: { p_lectura: Json }; Returns: number }
+      caja_tipo_condiciones: {
+        Args: { p_branch_id: number; p_tipo: string; p_traslados?: string[] }
+        Returns: Json
+      }
+      caja_traslados_por_pagar: { Args: { p_tipo?: string }; Returns: Json }
       caja_vales_pendientes: {
         Args: Record<PropertyKey, never>
         Returns: {

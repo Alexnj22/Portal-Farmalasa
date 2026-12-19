@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.8 — Caja: salida «Traslado entre sucursales» ($1 por viaje)
+
+Pedido del usuario: «salida de caja, solo es valido para salud 1,2,3 … se debe
+escanear o poner nombre y usuario de la persona que lo retira»; «el o los
+traslados. si aplica»; «por viaje.».
+
+- `caja_tipos_movimiento` aprende `monto_fijo`, `sucursales` y `liga_traslados`;
+  tipo nuevo TRASLADO_SUCURSALES ($1, sucursales 4/25/27, confirma quien retira).
+- `caja_movimiento_traslados`: qué traslados pagó cada vale; un traslado se paga
+  una vez mientras su vale esté vivo (se libera al anular).
+- `operar-caja` (v116) pregunta a `caja_tipo_condiciones`: rechaza el tipo fuera
+  de sus sucursales, impone el monto del tipo y liga los traslados antes de
+  mandar el vale a la caja.
+- `caja_traslados_por_pagar` + `fetchTrasladosPorPagar` para el selector.
+- Revisión de 1e53a9925: REVOKE TRUNCATE en las tablas nuevas de precios.
+
+Novedades: no — la pantalla (monto fijo y selector) la hace Diseño; la novedad va con ella.
+Gemelo: cortes — sólo base y src/data; la pantalla va en los dos lados con Diseño.
+
 ## v2.1664.7 — App de clientes: el arte de una oferta se ve entero
 
 El usuario reportó: «el arte de la rinokem al ver todas las promociones en la app se ve como con zoom». El arte estaba bien: los cuatro artes miden 1200×675. La falla era la portada de la tarjeta. Tenía un alto fijo, y la primera de la lista (la destacada) medía 300 de alto; en un teléfono de ~370 de ancho el `cover` recortaba un tercio de los lados. Ahora, con arte, la portada toma su forma (16:9) en la lista y en el detalle. Sin arte, queda el alto de siempre. `apps/clientes/componentes/TarjetaOferta.js`; va por OTA a la app de clientes.

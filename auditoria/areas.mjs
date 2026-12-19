@@ -746,6 +746,7 @@ export const AREAS = [
                  'caja_motivos_cierre_con_diferencia', 'caja_cierres_con_diferencia',
                  'cortes_caja_vistazos',
                  'caja_vales_portal', 'caja_aperturas_del_portal', 'caja_movimientos_portal', 'caja_terminales_pos',
+                 'caja_movimiento_traslados',   // traslados que paga un vale (2026-12-19)
                  'caja_tipos_movimiento', 'caja_conceptos_de_otro_lado', 'abonos_de_cliente', 'creditos_abonos_portal',
                  'creditos_de_clientes', 'creditos_sync', 'creditos_lectura_sala', 'pos_proveedores',
                  'creditos_cobros_por_aprobar', 'creditos_cobro_envios', 'creditos_abonos_por_reponer',

@@ -134,6 +134,13 @@ function techoDeclarado(d, filas, horas) {
  * apagado a propósito que vuelve a correr también es una decisión. */
 const CRONS = [
   {
+    job: 'familias-recalcular-minmax', slug: null, cadencia: '*/15 * * * *',
+    corridasDia: 96, sistema: 0,
+    motivo: 'Familias de productos, etapa B (2026-12-19, modo observar aprobado por el usuario): el Mín/Máx de '
+          + 'cada familia confirmada por sucursal, en unidades base, sale de la velocidad ya calculada de sus '
+          + 'empaques. Un INSERT … ON CONFLICT con IS DISTINCT FROM sobre decenas de filas. Sólo la base propia.',
+  },
+  {
     job: 'avisar-bolsas-entregadas-sin-recibir', slug: null, cadencia: '23 12-23,0-3 * * *',
     corridasDia: 16, sistema: 0,
     motivo: 'Traslados (2026-11-12): una bolsa que la ruta de reparto dio por entregada hace más de 24 h '

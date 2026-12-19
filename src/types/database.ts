@@ -42165,7 +42165,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      familia_pedido_observar: {
+        Args: { p_sucursal_ids?: number[] }
+        Returns: Json
+      }
       familia_propuestas: { Args: Record<PropertyKey, never>; Returns: Json }
+      familia_recalcular_minmax: { Args: { p_familia?: number }; Returns: Json }
       familia_separar: { Args: { p_product_id: number }; Returns: Json }
       familia_validar_productos: {
         Args: { p_familia?: number; p_productos: Json }

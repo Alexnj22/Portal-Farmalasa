@@ -3570,6 +3570,14 @@
    "area": "productos",
    "por": "tablas"
   },
+  "familia_pedido_observar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "familia_recalcular_minmax": {
+   "area": "productos",
+   "por": "tablas"
+  },
   "familia_de_tratamiento": {
    "area": "app-clientes",
    "por": "tablas"

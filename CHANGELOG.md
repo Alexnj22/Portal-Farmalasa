@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.6 — Familias: Mín/Máx de la familia y lo que pediría, en modo observar
+
+Etapa B de familias, en `observar` (aprobado por el usuario: «SI» a una semana
+en observar). El pedido NO cambia: `calculate_stock_params` y
+`get_pedido_preview` no se tocaron, y el md5 del pedido de todas las sucursales
+dio idéntico antes y después de confirmar 3 familias (prueba con ROLLBACK).
+
+- `familia_recalcular_minmax()`: Mín/Máx de cada familia confirmada por
+  sucursal, en unidades base, con la misma fórmula; velocidad = la ya limpia de
+  cada empaque × sus unidades base. Cron `familias-recalcular-minmax` cada 15 min,
+  sólo base propia.
+- `familia_pedido_observar()` y `leerFamiliasEnPedido()` en `src/data/familias.js`:
+  lo que pediría la familia al lado de lo que el pedido de hoy manda a sus empaques.
+- Pendiente (etapa C, «exigir»): la rama en las dos funciones, juntas, y los
+  Mín/Máx manuales de los empaques.
+
+Novedades: no — sólo base y la lectura; la pantalla la hace Diseño y su novedad va con ella.
+Gemelo: productos — sólo base y `src/data`; la pantalla va en los dos lados con Diseño.
+
 ## v2.1663.5 — Reservas: rechazado o sin existencia pueden ir a caja
 
 Une la corrección de Diseño (v2.1663.4, revisada APTA): el freno de Reservas sólo para lo que viene en camino, igual que el servidor. Una reserva con el traslado rechazado o sin existencia, apartada con existencia propia, vuelve a poder ir a caja.

@@ -1089,7 +1089,9 @@ export const AREAS = [
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',
                 'avisar-factores-sospechosos', 'empujar-precios-erp',
                 'lotes-al-dia', 'lotes-cierre-del-dia', 'precio-sigue-al-lote', 'lotes-traslados',
-                'inventario-propio-alimentar', 'inventario-propio-cierre', 'purgar-lectores-remotos-daily'],
+                'inventario-propio-alimentar', 'inventario-propio-cierre', 'purgar-lectores-remotos-daily',
+                // Familias, etapa B (2026-12-19): Mín/Máx de la familia en unidades base.
+                'familias-recalcular-minmax'],
         docs: ['docs/PRODUCTOS-LA-PRESENTACION-Y-EL-FACTOR-2026-08-24.md'],
     },
     {

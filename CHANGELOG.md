@@ -45,6 +45,7 @@ estaban): $600 desde 2020 → completa, $300.00; $450 desde el 10 sep 2026 → 1
 365 días, $78.29. Aguinaldo sigue con sus columnas.
 
 Gemelo: aguinaldo — en apps/mobile/app/nomina/aguinaldo.js
+Novedades: no — el usuario lo decidió el 2026-12-19
 
 ## v2.1662.13 — Alta: códigos con decimales
 

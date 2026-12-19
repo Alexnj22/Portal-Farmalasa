@@ -715,6 +715,14 @@ export function tamanoDeCajaEnLaDescripcion(t: string): number | null {
   const s = String(t ?? "");
   const doc = factorEnLaDescripcion(s) ?? factorDebilEnLaDescripcion(s);
   if (doc) return doc;
+  // VITAL MEDICAL (2026-12-19) escribe el empaque como `N'u` (N unidades):
+  // «SONDA FOLEY 14 FR 2 VIAS SECURITY MEDICAL 10'u» es un paquete de 10, y
+  // «RECOLECTOR … 2000ml.1'u» uno de 1. Con el apóstrofo no se confunde con
+  // nada más (medido en 180 días: sólo este proveedor lo usa). Dos distintos
+  // («Tiras50'u +Lancetas100'u», un kit) no se adivinan.
+  const us = [...new Set([...s.matchAll(/(\d{1,3})\s*'\s*u\b/gi)].map((m) => Number(m[1])).filter((x) => x >= 1 && x <= 500))];
+  if (us.length === 1) return us[0];
+  if (us.length > 1) return null;
   if (!empaqueEnLaDescripcion(s)) return null;
   const re = new RegExp(`\\bX\\s*(\\d{1,3})(?:\\b|${PIEZA_PEGADA})(?!\\s*(?:[.,]\\d|%|(?:ML|CC|L|LT|LTS|G|GR|GRS|GRAMOS|MG|MCG|KG|OZ|UI)\\b))`, "gi");
   const n = [...new Set([...s.matchAll(re)]

@@ -141,3 +141,19 @@ describe('tamanoDeCajaEnLaDescripcion — un decimal pegado a la medida no es un
         expect(elegirFactor({ delDoc: null, aprendido: 26, costoNeto: 7.53, costoUnidad: 0.3429, presentaciones: [1, 24] }).factor).toBe(22);
     });
 });
+
+describe("VITAL MEDICAL: el empaque como N'u", () => {
+    it("lee el tamaño del paquete", () => {
+        expect(tamanoDeCajaEnLaDescripcion("SONDA FOLEY 14 FR 2 VIAS SECURITY MEDICAL 10'u")).toBe(10);
+        expect(tamanoDeCajaEnLaDescripcion("RECOLECTOR NIPRO Orina p' Cama 2000ml.1'u")).toBe(1);
+        expect(tamanoDeCajaEnLaDescripcion("RECOLECTOR  NIPRO Orina p' Cama 2000ml 1'u")).toBe(1);
+        expect(tamanoDeCajaEnLaDescripcion("AGUJA Hipoderm 21G x1 1/2\" 100'u CAD MED")).toBe(100);
+        expect(tamanoDeCajaEnLaDescripcion("SONDA 10 ' u")).toBe(10);
+    });
+    it("un kit con dos tamaños no se adivina", () => {
+        expect(tamanoDeCajaEnLaDescripcion("KIT GLUCOMETRO PREMIER Tiras50'u +Lancetas100'u")).toBe(null);
+    });
+    it("el apóstrofo de «p' Cama» no es un tamaño", () => {
+        expect(tamanoDeCajaEnLaDescripcion("RECOLECTOR NIPRO Orina p' Cama 2000ml")).toBe(null);
+    });
+});

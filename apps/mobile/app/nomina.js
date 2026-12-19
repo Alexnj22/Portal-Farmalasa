@@ -30,6 +30,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
 import { ESTADO_PLANILLA, csvDelBanco, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
@@ -73,7 +74,15 @@ export default function Nomina() {
   const puedeVerCuentas = !!hasPermission?.('payroll', 'can_approve');
   const todas = getScope?.('payroll') === 'ALL';
   const puedeDescargar = !!hasPermission?.('payroll_descargar');
-  const puedeVerAguinaldo = !!hasPermission?.('aguinaldo', 'can_view');
+  // Las boletas las ve sólo quien ve toda la red: lo dice la base, como en el portal.
+  const tieneModuloAguinaldo = !!hasPermission?.('aguinaldo', 'can_view');
+  const [puedeVerAguinaldo, setPuedeVerAguinaldo] = useState(false);
+  useEffect(() => {
+    if (!tieneModuloAguinaldo) return undefined;
+    let vivo = true;
+    leerPermisoAguinaldo().then((p) => { if (vivo) setPuedeVerAguinaldo(p.ver); });
+    return () => { vivo = false; };
+  }, [tieneModuloAguinaldo]);
   // Crear una quincena exige EDITAR (la policy de payroll_periods pide can_edit).
   const puedeEditar = !!hasPermission?.('payroll', 'can_edit');
   const puedeDecidir = !!(hasPermission?.('payroll', 'can_approve') || hasPermission?.('payroll', 'can_edit'));

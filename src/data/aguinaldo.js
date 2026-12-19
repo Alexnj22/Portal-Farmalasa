@@ -149,3 +149,17 @@ export async function leerQuincena25Esperada(anio) {
         error: null,
     };
 }
+
+/**
+ * Si quien llama ve el aguinaldo y la Quincena 25 (es el mismo permiso), y si
+ * puede cargar boletas. Sale de `aguinaldo_puede_ver_red()`, el mismo juez de
+ * las funciones: desde el 2026-12-19 sólo Talento Humano, Supervisión y
+ * Gerencia, y nunca «su sucursal». Con `ver: false` la pantalla no ofrece ni
+ * Aguinaldo ni Quincena 25. Si no se pudo leer, `ver: false` y el error.
+ * @returns {Promise<{ ver: boolean, cargar: boolean, error: any }>}
+ */
+export async function leerPermisoAguinaldo() {
+    const { data, error } = await supabase.rpc('aguinaldo_puede_ver_red');
+    if (error) return { ver: false, cargar: false, error };
+    return { ver: data?.ver === true, cargar: data?.cargar === true, error: null };
+}

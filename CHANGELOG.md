@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1663.2 — Nómina: el botón de Aguinaldo sólo para quien ve las boletas
+
+Las boletas de Aguinaldo y Quincena 25 ahora las ve sólo quien ve toda la red
+(Talento Humano y Supervisión, en la base). En Nómina, el botón «Aguinaldo» del
+portal y de la app sale sólo si `leerPermisoAguinaldo()` dice `ver`: con el
+permiso del módulo solo, a un jefe de sucursal le quedaba una pantalla vacía.
+Trae también la unión con origin/main.
+
+Gemelo: payroll — en apps/mobile/app/nomina.js
+
 ## v2.1663.1 — Nómina: el selector de pago sale también sin acceso
 
 Revisión: quien no tiene acceso a la Quincena 25 la elegía y quedaba encerrado en
@@ -46,6 +56,27 @@ estaban): $600 desde 2020 → completa, $300.00; $450 desde el 10 sep 2026 → 1
 
 Gemelo: aguinaldo — en apps/mobile/app/nomina/aguinaldo.js
 Novedades: no — el usuario lo decidió el 2026-12-19
+## v2.1662.14 — Aguinaldo, Quincena 25 y planilla: sólo Talento Humano, Supervisión y Gerencia
+
+Decisión del usuario (2026-12-19): «QUITA EL PERMISO APRA TODOS DE AGUINALDO,
+PLANILLA Y QUINCENA Y DEJALO SOLO A TALENTO HUMANO, SUPERVISION Y GERENCIA».
+
+- `role_permissions`: aguinaldo (también da la Q25) queda para 2, 11 y 13; lo
+  pierden Administrador (3), Jefe/a (19) y Subjefe/a de Sala (20) — 9 personas.
+  Planilla y su descarga se le dan al Gerente General (2). QA (33) sin tocar.
+- `aguinaldo_alcance` ya no da acceso con alcance de sucursal: esperado,
+  Q25, boletas, guardar, emparejar, el lector y el archivo (todas pasan por ahí).
+- `documents_select`: la rama de staff_detail ya no abre
+  `employees/*/aguinaldo-*` ni `quincena25-*`; cada quien sigue viendo la suya.
+- Marca nueva `aguinaldo_puede_ver_red()` → `{ver, cargar}` y su lectura
+  `leerPermisoAguinaldo()` en `src/data/aguinaldo.js`, para que la pantalla no
+  ofrezca Aguinaldo ni Quincena 25 a quien no los ve.
+- Verificado en producción impersonando jefe, Administrador, Gerencia y Talento
+  Humano: los dos primeros reciben 42501 en las cinco funciones y no ven
+  archivos; los otros dos, sin cambio.
+
+Novedades: no — sólo quita acceso; nadie gana una pantalla que tenga que aprender.
+Gemelo: payroll — sólo base y `src/data`; la pantalla la ajusta Diseño en los dos lados.
 
 ## v2.1662.13 — Alta: códigos con decimales
 

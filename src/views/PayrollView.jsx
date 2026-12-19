@@ -26,6 +26,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
 import { abrirVentanaDeImpresion, escribirEImprimir } from '../plataforma/ventanaDeImpresion';
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -213,7 +214,16 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
 const PayrollView = ({ openModal }) => {
     const { user, hasPermission, getScope } = useAuth();
     const navigate = useNavigate();
-    const puedeVerAguinaldo = hasPermission('aguinaldo', 'can_view');
+    // El módulo solo no alcanza (2026-12-19): las boletas las ve sólo quien ve
+    // toda la red, y eso lo dice la base. A un jefe de sucursal le quedaría vacía.
+    const tieneModuloAguinaldo = hasPermission('aguinaldo', 'can_view');
+    const [puedeVerAguinaldo, setPuedeVerAguinaldo] = useState(false);
+    useEffect(() => {
+        if (!tieneModuloAguinaldo) return undefined;
+        let vivo = true;
+        leerPermisoAguinaldo().then((p) => { if (vivo) setPuedeVerAguinaldo(p.ver); });
+        return () => { vivo = false; };
+    }, [tieneModuloAguinaldo]);
     const canApprove             = hasPermission('payroll', 'can_approve');
     // Crear una quincena escribe `payroll_periods`, cuya policy pide `can_edit`.
     // Sin él el botón se ofrecía y el guardado rebotaba con el RLS.

@@ -4,14 +4,23 @@
 // pdf.js (cdnjs, versión fija) dibuja cada página en un canvas al ancho de la
 // pantalla. El PDF lo baja la APP (sin CORS) y se le pasa en base64: pedido
 // desde la página, un servidor sin CORS lo negaba y se quedaba en «Cargando…».
+//
+// Seguridad (Revisión, 2026-12-19): la 3.11.174 tenía la CVE-2024-4367, que
+// permite que un PDF hecho a propósito ejecute código. Ahora va la 4.10.38
+// (corregida desde la 4.2.67) como módulo, y además `isEvalSupported: false`,
+// que es la mitigación del propio pdf.js para esa vía.
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38';
+
 export const paginaPdf = (datos) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
 <style>html,body{margin:0;background:#525659}canvas{display:block;margin:8px auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 #m{color:#fff;font:15px -apple-system,Roboto,sans-serif;text-align:center;padding:40px 16px}</style></head><body><div id="m">Cargando…</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>
-pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+<script type="module">
 const msg=document.getElementById('m');
-pdfjsLib.getDocument({data:Uint8Array.from(atob(${JSON.stringify(datos)}),c=>c.charCodeAt(0))}).promise.then(async(pdf)=>{
+const falla=()=>{msg.textContent='No se pudo mostrar el documento. Prueba con «Navegador», arriba.';};
+try{
+  const pdfjsLib=await import('${PDFJS}/pdf.min.mjs');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='${PDFJS}/pdf.worker.min.mjs';
+  const pdf=await pdfjsLib.getDocument({data:Uint8Array.from(atob(${JSON.stringify(datos)}),c=>c.charCodeAt(0)),isEvalSupported:false}).promise;
   msg.remove();
   const ancho=document.body.clientWidth-16, dpr=window.devicePixelRatio||1;
   for(let i=1;i<=pdf.numPages;i++){
@@ -20,5 +29,5 @@ pdfjsLib.getDocument({data:Uint8Array.from(atob(${JSON.stringify(datos)}),c=>c.c
     c.width=v.width; c.height=v.height; c.style.width=(v.width/dpr)+'px'; c.style.height=(v.height/dpr)+'px';
     document.body.appendChild(c); await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
   }
-}).catch(()=>{msg.textContent='No se pudo mostrar el documento. Prueba con «Navegador», arriba.';});
+}catch(e){falla();}
 </script></body></html>`;

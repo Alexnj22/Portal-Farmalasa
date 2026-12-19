@@ -978,9 +978,43 @@ export function problemasDePrecios(precios: unknown, descuentos: unknown): strin
   return out;
 }
 
+/**
+ * Los tipos «UNIDAD» del catálogo de presentaciones. El sistema no acepta dos
+ * presentaciones del MISMO tipo en un producto, así que Bodega pone cada
+ * código alterno en otro tipo UNIDAD (medido 2026-12-19: 81 de 82 productos
+ * con dos códigos para la misma cantidad usan tipos distintos, p. ej. 1 y
+ * 102). El primero es el de la presentación base.
+ */
+export const TIPOS_UNIDAD = [1, 102, 108, 230];
+
+/** Una presentación extra del alta: blíster, caja… con su factor. */
+export type PresentacionExtra = { idPp: number; unidades: number; barcode?: string | null; precios?: number[] | null };
+
+/** Lo que está mal en las presentaciones extra y los códigos del alta. */
+export function problemasDePresentaciones(extras: unknown, codigos: string[]): string[] {
+  const out: string[] = [];
+  if (codigos.length > TIPOS_UNIDAD.length) out.push(`Son ${TIPOS_UNIDAD.length} códigos de barras como mucho para la unidad.`);
+  if (extras == null) return out;
+  if (!Array.isArray(extras) || extras.length > 6) return [...out, "Las presentaciones van en una lista de 6 como mucho."];
+  const tipos = new Set<number>(TIPOS_UNIDAD.slice(0, Math.max(1, codigos.length)));
+  const unidades = new Set<number>([1]);
+  for (const e of extras as PresentacionExtra[]) {
+    const u = Number(e?.unidades), t = Number(e?.idPp);
+    if (!Number.isInteger(t) || t <= 0) { out.push("Elige el tipo de cada presentación."); continue; }
+    if (tipos.has(t)) out.push("Hay dos presentaciones del mismo tipo.");
+    tipos.add(t);
+    if (!Number.isInteger(u) || u < 2 || u > 10000) out.push(`El factor de cada presentación es un entero de 2 en adelante (vino ${e?.unidades}).`);
+    else if (unidades.has(u)) out.push(`Hay dos presentaciones de ${u} unidades.`);
+    else unidades.add(u);
+    if (e?.barcode && !/^\d{8,14}$/.test(String(e.barcode))) out.push(`El código ${e.barcode} no es válido: son de 8 a 14 dígitos.`);
+    if (e?.precios != null) out.push(...problemasDePrecios(e.precios, null).map((x) => `${u} unidades: ${x}`));
+  }
+  return out;
+}
+
 export function sobreDeProductoNuevo(
   m: Modelo,
-  n: { nombre: string; barcode: string; barcodes?: string[]; costo: number; precio: number; precios?: number[] | null; descuentos?: number[] | null },
+  n: { nombre: string; barcode: string; barcodes?: string[]; costo: number; precio: number; precios?: number[] | null; descuentos?: number[] | null; presentaciones?: PresentacionExtra[] | null },
 ): Record<string, string> {
   // Los que escribe la persona mandan; si no, los del modelo en proporción.
   const precios = n.precios?.length === 7
@@ -988,12 +1022,22 @@ export function sobreDeProductoNuevo(
     : preciosDelNuevo(m.precios ?? [n.precio, 0, 0, 0, 0, 0, 0], n.precio);
   // id_pp 1 = «UNIDAD» del catálogo de presentaciones; descripción «1X1» como
   // la de todos los modelos medidos. Un código ALTERNO va como otra
-  // presentación 1X1 con su código (2026-12-19): así lo escribe Bodega a mano
-  // —82 productos activos tienen dos 1X1 con códigos distintos— y la caja
-  // encuentra el producto por cualquiera de los dos.
-  const codigos = [...new Set([n.barcode, ...(n.barcodes ?? [])].map((c) => String(c ?? "").trim()).filter(Boolean))];
-  const fila = (bar: string) => `1,1X1,1,0,0,${n.costo.toFixed(4)},${bar},${precios.map((p) => p.toFixed(4)).join("#")}#;`;
-  const lista = (codigos.length ? codigos : [""]).map(fila).join("");
+  // presentación 1X1 con su código, en otro tipo UNIDAD (`TIPOS_UNIDAD`), y
+  // la caja encuentra el producto por cualquiera de los dos.
+  const codigos = [...new Set([n.barcode, ...(n.barcodes ?? [])].map((c) => String(c ?? "").trim()).filter(Boolean))]
+    .slice(0, TIPOS_UNIDAD.length);
+  const fila = (idPp: number, u: number, costo: number, bar: string, ps: number[]) =>
+    `${idPp},1X${u},${u},0,0,${costo.toFixed(4)},${bar},${ps.map((p) => p.toFixed(4)).join("#")}#;`;
+  const filas = (codigos.length ? codigos : [""]).map((c, i) => fila(TIPOS_UNIDAD[i], 1, n.costo, c, precios));
+  // Las presentaciones de más de una unidad (2026-12-19, «SI SE VENDERA EN
+  // OTRA PRESENTACION, BLISTER, UNIDAD, Y DE CUANTO VIENE EL FACTOR»): costo
+  // = costo × factor; precios = los que vengan, o los de la unidad × factor.
+  for (const e of n.presentaciones ?? []) {
+    const u = Number(e.unidades);
+    const ps = e.precios?.length === 7 ? e.precios.map(r2) : precios.map((p) => (p > 0.05 ? r2(p * u) : p));
+    filas.push(fila(Number(e.idPp), u, n.costo * u, String(e.barcode ?? "").trim(), ps));
+  }
+  const lista = filas.join("");
   // El formulario original manda la cadena «undefined» en lo que no está
   // marcado (`$('#x:checked').val()`); se reproduce igual.
   const casilla = (b: boolean) => (b ? "1" : "undefined");
@@ -1001,7 +1045,7 @@ export function sobreDeProductoNuevo(
     process: "insert", id_producto: "0", barcode: n.barcode, descripcion: n.nombre,
     exento: casilla(m.exento), proveedor: m.proveedor ?? "", id_categoria: m.categoria ?? "",
     perecedero: casilla(m.perecedero), lista, marca: m.marca, minimo: "undefined",
-    cuantos: String(Math.max(1, codigos.length)), estado: "undefined", decimals: casilla(m.decimal), composicion: "",
+    cuantos: String(filas.length), estado: "undefined", decimals: casilla(m.decimal), composicion: "",
     id_laboratorio: m.laboratorio ?? "", json_arr: "[]",
     regulado: m.regulado ? "1" : "0", antibiotico: m.antibiotico ? "1" : "0",
   };

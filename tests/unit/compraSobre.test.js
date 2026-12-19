@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, problemasDePrecios, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
+import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, problemasDePrecios, problemasDePresentaciones, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
 import { fraccionDePaquete as fraccionNavegador } from '@nucleo/utils/cargaDeCompra';
 
 /* Presentaciones reales de Bodega, leídas el 2026-10-29 con `consultar_stock`
@@ -500,7 +500,29 @@ describe('producto nuevo: precios, % y varios códigos (2026-12-19)', () => {
         const s = sobreDeProductoNuevo(base, { nombre: 'X', barcode: '7401090899999', barcodes: ['7401090899999', '12345678'], costo: 0.6, precio: 1 });
         expect(s.cuantos).toBe('2');
         expect(s.barcode).toBe('7401090899999');
-        expect(s.lista.split(';').filter(Boolean).map((f) => f.split(',')[6])).toEqual(['7401090899999', '12345678']);
+        const filas = s.lista.split(';').filter(Boolean).map((f) => f.split(','));
+        expect(filas.map((f) => f[6])).toEqual(['7401090899999', '12345678']);
+        // Cada código en otro tipo UNIDAD: el sistema no acepta dos del mismo tipo.
+        expect(filas.map((f) => f[0])).toEqual(['1', '102']);
+    });
+
+    it('una presentación extra lleva su factor, su costo y sus precios × factor', () => {
+        const s = sobreDeProductoNuevo(base, {
+            nombre: 'X', barcode: '7401090899999', costo: 0.25, precio: 0.5, precios: [0.5, 0.45, 0, 0, 0, 0, 0.01],
+            presentaciones: [{ idPp: 21, unidades: 10, barcode: '7401090899990' }, { idPp: 9, unidades: 100, precios: [40, 38, 0, 0, 0, 0, 0.01] }],
+        });
+        expect(s.cuantos).toBe('3');
+        const filas = s.lista.split(';').filter(Boolean);
+        expect(filas[1]).toBe('21,1X10,10,0,0,2.5000,7401090899990,5.0000#4.5000#0.0000#0.0000#0.0000#0.0000#0.0100#');
+        expect(filas[2]).toBe('9,1X100,100,0,0,25.0000,,40.0000#38.0000#0.0000#0.0000#0.0000#0.0000#0.0100#');
+    });
+
+    it('valida las presentaciones extra', () => {
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 10 }], ['7401090899999'])).toEqual([]);
+        expect(problemasDePresentaciones([{ idPp: 1, unidades: 10 }], ['7401090899999'])[0]).toMatch(/mismo tipo/);
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 1 }], [])[0]).toMatch(/factor/);
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 10 }, { idPp: 9, unidades: 10 }], [])[0]).toMatch(/dos presentaciones de 10/);
+        expect(problemasDePresentaciones(null, ['1', '2', '3', '4', '5'])[0]).toMatch(/4 códigos/);
     });
 
     it('valida los precios y los %', () => {

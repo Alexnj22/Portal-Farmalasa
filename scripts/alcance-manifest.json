@@ -491,11 +491,14 @@
     "leer-boleta-aguinaldo": {
       "guarda": "sin-sala",
       "motivo": "Lee la boleta que manda quien carga y la empareja con toda la planilla. Quién puede usarla lo decide aguinaldo_alcance() con la sesión de quien llama (módulo «Aguinaldo» con editar); la consulta por sucursal vive en la base."
-    }
-,
+    },
     "leer-finiquito": {
       "guarda": "sin-sala",
       "motivo": "Lee un finiquito y devuelve su desglose; no guarda. Quién puede usarla lo decide auth_can_edit_any(staff_detail) con la sesión de quien llama, y el archivo se baja con esa misma sesión (el RLS de employee_documents y las policies del bucket deciden qué documento abre)."
+    },
+    "respaldar-permisos-erp": {
+      "guarda": "cron",
+      "motivo": "Herramienta que se corre a mano con ADMIN_INVOKE_SECRET (2026-12-19): lee los permisos de los usuarios del sistema de origen, sólo GET, y los guarda en erp_permisos_respaldo. No recibe sucursal ni la llama el navegador."
     }
   },
   "rpc": {

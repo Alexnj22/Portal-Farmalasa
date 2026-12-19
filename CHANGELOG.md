@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.4 — Respaldo de permisos del sistema de origen antes del 1 de enero
+
+Aprobado por el usuario («si. asi ante cualquier cosa los dejas igual.»).
+Edge `respaldar-permisos-erp` (sólo login + GET, pausa de 2 s, todo o nada) y
+tabla `erp_permisos_respaldo` (lectura sólo Gerente General y Talento Humano,
+escritura sólo del servidor). Sin claves, hashes ni código express. Primera
+tanda: 17 usuarios, 3,400 casillas, 379 marcadas. Restaurar no está construido:
+necesita su propio sí.
+
+Novedades: no — sólo base y servidor, nadie del personal lo usa.
+Gemelo: sistema — sólo base y servidor, sin pantalla.
+
 ## v2.1664.3 — App: PDF seguro en avisos
 
 Une el arreglo de seguridad de Diseño (v2.1664.2, revisado APTO): la app pinta los PDF con pdf.js 4.10.38 y isEvalSupported:false (la 3.11 tenía la CVE-2024-4367), y la pintada vieja de un PDF ya no borra la nueva.

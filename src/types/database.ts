@@ -19300,6 +19300,52 @@ export type Database = {
           },
         ]
       }
+      erp_permisos_respaldo: {
+        Row: {
+          administrador: boolean | null
+          controles: NonNullable<Json>
+          created_at: string
+          empleado_erp: Json | null
+          id: number
+          id_usuario_erp: number
+          leido_at: string
+          nombre: string | null
+          permisos: NonNullable<Json>
+          precio: string | null
+          tanda: string
+          usuario: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          administrador?: boolean | null
+          controles?: NonNullable<Json>
+          created_at?: string
+          empleado_erp?: Json | null
+          id?: never
+          id_usuario_erp: number
+          leido_at?: string
+          nombre?: string | null
+          permisos?: NonNullable<Json>
+          precio?: string | null
+          tanda: string
+          usuario?: string | null
+        }
+        Update: {
+          administrador?: boolean | null
+          controles?: NonNullable<Json>
+          created_at?: string
+          empleado_erp?: Json | null
+          id?: never
+          id_usuario_erp?: number
+          leido_at?: string
+          nombre?: string | null
+          permisos?: NonNullable<Json>
+          precio?: string | null
+          tanda?: string
+          usuario?: string | null
+        }
+        Relationships: []
+      }
       erp_sucursal_map: {
         Row: {
           branch_id: number

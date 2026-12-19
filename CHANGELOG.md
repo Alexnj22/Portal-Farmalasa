@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.12 — Alta de productos: códigos alternos, costo de las cajas y marca
+
+Alta de productos desde la compra (avisos de Revisión y pedido del usuario):
+- Un código de barras que ya es de otro producto frena el alta también cuando es ALTERNO o de una caja (`producto_presentaciones.codigo`, `producto_codigos`), no sólo el principal. El alta guarda todos sus códigos en `producto_alta_portal.barcodes`, para que la siguiente los compare aunque el catálogo no los haya copiado. Migración `20261219155951_alta_codigos`.
+- Una presentación de varias unidades no se crea con un precio igual o menor que su costo (costo × factor).
+- La marca es el laboratorio elegido («LABORATORIO ES "LA MARCA"»); el servidor ignora la que llegue, así el proveedor ya no entra como marca.
+- Se borra `renombrar-productos` (la herramienta de un uso de los nombres con «(R)»/«(A)»): ya cumplió y no queda publicada.
+
+Novedades: no — el alta funciona igual; sólo frena más casos.
+Gemelo: compras — sólo servidor; el modal lo cambia Diseño.
+
 ## v2.1662.11 — Novafer: código de su presentación y nombre
 
 NOVAFER X 10 BEBIBLES (id 2392) quedó sin «(R)» (53 de 53) y con el código de su presentación corregido de «7410010667033.00» a 7410010667033 (aprobado por el usuario; nadie más tenía ese código). `renombrar-productos` aceptó para eso `codigo: { de, a }`. Esta versión del archivo queda como registro: la función se borra en el commit siguiente.

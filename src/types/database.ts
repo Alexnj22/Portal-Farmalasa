@@ -27831,6 +27831,7 @@ export type Database = {
       producto_alta_portal: {
         Row: {
           barcode: string | null
+          barcodes: string[] | null
           costo: number
           creado_por: string | null
           created_at: string
@@ -27846,6 +27847,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           barcode?: string | null
+          barcodes?: string[] | null
           costo: number
           creado_por?: string | null
           created_at?: string
@@ -27860,6 +27862,7 @@ export type Database = {
         }
         Update: {
           barcode?: string | null
+          barcodes?: string[] | null
           costo?: number
           creado_por?: string | null
           created_at?: string

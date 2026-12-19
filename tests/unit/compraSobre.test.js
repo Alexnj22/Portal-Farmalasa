@@ -520,6 +520,10 @@ describe('producto nuevo: precios, % y varios códigos (2026-12-19)', () => {
     it('valida las presentaciones extra', () => {
         expect(problemasDePresentaciones([{ idPp: 21, unidades: 10 }], ['7401090899999'])).toEqual([]);
         expect(problemasDePresentaciones([{ idPp: 1, unidades: 10 }], ['7401090899999'])[0]).toMatch(/mismo tipo/);
+        // Una caja no se crea por debajo de su costo (costo × factor).
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 10 }], [], 1, 1.5)).toEqual([]);
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 10, precios: [9, 0, 0, 0, 0, 0, 0] }], [], 1, 1.5)[0]).toMatch(/no es mayor que el costo \(\$10\.00\)/);
+        expect(problemasDePresentaciones([{ idPp: 21, unidades: 10, precios: [12, 0, 0, 0, 0, 0, 0] }], [], 1, 1.5)).toEqual([]);
         expect(problemasDePresentaciones([{ idPp: 21, unidades: 1 }], [])[0]).toMatch(/factor/);
         expect(problemasDePresentaciones([{ idPp: 21, unidades: 10 }, { idPp: 9, unidades: 10 }], [])[0]).toMatch(/dos presentaciones de 10/);
         expect(problemasDePresentaciones(null, ['1', '2', '3', '4', '5'])[0]).toMatch(/4 códigos/);

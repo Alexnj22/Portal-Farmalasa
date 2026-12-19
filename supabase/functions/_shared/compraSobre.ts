@@ -990,8 +990,14 @@ export const TIPOS_UNIDAD = [1, 102, 108, 230];
 /** Una presentación extra del alta: blíster, caja… con su factor. */
 export type PresentacionExtra = { idPp: number; unidades: number; barcode?: string | null; precios?: number[] | null };
 
-/** Lo que está mal en las presentaciones extra y los códigos del alta. */
-export function problemasDePresentaciones(extras: unknown, codigos: string[]): string[] {
+/**
+ * Lo que está mal en las presentaciones extra y los códigos del alta.
+ * `costo` y `regular` son los de UNA unidad: el Regular de cada presentación
+ * (el suyo, o el de la unidad × factor) tiene que quedar por encima de su
+ * costo (costo × factor) — una caja no se crea por debajo del costo (aviso de
+ * Revisión, 2026-12-19).
+ */
+export function problemasDePresentaciones(extras: unknown, codigos: string[], costo?: number, regular?: number): string[] {
   const out: string[] = [];
   if (codigos.length > TIPOS_UNIDAD.length) out.push(`Son ${TIPOS_UNIDAD.length} códigos de barras como mucho para la unidad.`);
   if (extras == null) return out;
@@ -1008,6 +1014,11 @@ export function problemasDePresentaciones(extras: unknown, codigos: string[]): s
     else unidades.add(u);
     if (e?.barcode && !/^\d{8,14}$/.test(String(e.barcode))) out.push(`El código ${e.barcode} no es válido: son de 8 a 14 dígitos.`);
     if (e?.precios != null) out.push(...problemasDePrecios(e.precios, null).map((x) => `${u} unidades: ${x}`));
+    const c = Number(costo);
+    if (c > 0 && Number.isInteger(u) && u >= 2) {
+      const reg = Array.isArray(e?.precios) && e.precios.length ? Number(e.precios[0]) : Number(regular) * u;
+      if (reg > 0 && reg <= c * u) out.push(`${u} unidades: el precio ($${reg.toFixed(2)}) no es mayor que el costo ($${(c * u).toFixed(2)}).`);
+    }
   }
   return out;
 }

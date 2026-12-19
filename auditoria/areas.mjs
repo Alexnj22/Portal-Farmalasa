@@ -1082,7 +1082,7 @@ export const AREAS = [
                  // Familias de productos, etapa A (2026-12-19): medicamento → familia → variante → empaque.
                  'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
                  'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
-        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios', 'renombrar-productos'],
+        edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',

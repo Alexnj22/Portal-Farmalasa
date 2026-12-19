@@ -755,6 +755,9 @@ async function crearProducto(
 ) {
   const { data: fila, error: eF } = await admin.from("producto_alta_portal").insert({
     nombre: x.nombre, barcode: x.barcode || null, modelo_id: x.modeloId,
+    // Todos los códigos (unidad, alternos y presentaciones): la próxima alta
+    // los compara aunque el catálogo todavía no los haya copiado.
+    barcodes: x.barcodes?.length ? x.barcodes : (x.barcode ? [x.barcode] : null),
     costo: x.costo, precio: x.precio, creado_por: x.quien,
   }).select("id").single();
   if (eF) {
@@ -2637,7 +2640,6 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     proveedor: provFactura ?? m?.proveedor ?? "",
     categoria: m?.categoria ?? "",
     laboratorio: m?.laboratorio ?? "",
-    marca: m?.marca ?? "",
     perecedero: m?.perecedero ?? true,
     exento: m?.exento ?? false,
     decimal: m?.decimal ?? false,
@@ -2654,11 +2656,16 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   const dato = (k: keyof typeof sugerido) => (body?.[k] !== undefined && body?.[k] !== null ? body[k] : sugerido[k]);
   const valores = {
     proveedor: String(dato("proveedor") ?? ""), categoria: String(dato("categoria") ?? ""),
-    laboratorio: String(dato("laboratorio") ?? ""), marca: String(dato("marca") ?? "").trim().toUpperCase(),
+    laboratorio: String(dato("laboratorio") ?? ""), marca: "",
     perecedero: Boolean(dato("perecedero")), exento: Boolean(dato("exento")), decimal: Boolean(dato("decimal")),
     regulado: Boolean(dato("regulado")),
   };
   const precio = precioPedido > 0 ? precioPedido : (precioSugerido ?? 0);
+  // La marca ES el laboratorio (usuario, 2026-12-19: «LABORATORIO ES "LA
+  // MARCA"»). Se toma del laboratorio elegido y no de lo que llegue: el
+  // parecido traía en `marca` al proveedor («COFARSAL»), y eso no puede volver
+  // a entrar. La pantalla ya no la pide.
+  valores.marca = (catalogos.laboratorios.find((o) => o.value === valores.laboratorio)?.label ?? "").toUpperCase();
 
   if (nombre.length < 4 || nombre.length > 120) problemas.push("El nombre tiene que tener entre 4 y 120 letras.");
   for (const c of barcodes) if (!/^\d{8,14}$/.test(c)) problemas.push(`El código de barras ${c} no es válido: son de 8 a 14 dígitos.`);
@@ -2666,7 +2673,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   // Presentaciones extra: `[{ idPp, unidades, barcode?, precios? }]`. El tipo
   // tiene que existir en el catálogo de presentaciones.
   const extras = Array.isArray(body?.presentaciones) ? body.presentaciones : null;
-  const problemasPres = problemasDePresentaciones(extras, barcodes);
+  const problemasPres = problemasDePresentaciones(extras, barcodes, costo, precio);
   problemas.push(...problemasPres);
   let tiposPres: { id: number; tipo: string }[] = [];
   {

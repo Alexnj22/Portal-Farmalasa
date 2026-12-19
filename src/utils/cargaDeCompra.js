@@ -276,13 +276,20 @@ export function problemaDelNivel(nivel, regular) {
 /**
  * Los 7 precios y los 7 % que se mandan al crear. Regular primero; los niveles
  * editados salen de lo tecleado, y los que no se editan (Premium y el séptimo,
- * que casi siempre es $0.01 en el catálogo) van como los propuso la revisión.
+ * que casi siempre es $0.01 en el catálogo) siguen al Regular en la proporción
+ * que traía la propuesta.
  */
 export function preciosDelAlta({ regular, niveles, propuesta, descuentosModelo }) {
     if (!Array.isArray(propuesta) || !(Number(regular) > 0)) return { precios: null, descuentos: null };
     const precios = propuesta.map((p, k) => {
         if (k === 0) return Number(regular);
-        if (!niveles?.[k]) return Number(p) || 0;
+        // Sin tocar, sigue al Regular en la misma proporción que en la propuesta:
+        // copiarlo tal cual dejaba el Premium viejo al cambiar el Regular (se
+        // creaba barato, o mayor que el Regular). El $0.01 se queda.
+        if (!niveles?.[k]) {
+            const v = Number(p) || 0;
+            return v > 0.05 && Number(propuesta[0]) > 0 ? Math.round(v / Number(propuesta[0]) * Number(regular) * 100) / 100 : v;
+        }
         const v = nivelDelAlta(niveles[k], regular).precio;
         return v > 0 ? v : 0;
     });
@@ -293,7 +300,9 @@ export function preciosDelAlta({ regular, niveles, propuesta, descuentosModelo }
     });
     return { precios, descuentos };
 }
-export const MAX_CODIGOS = 5;
+// La unidad lleva hasta 4 códigos: el sistema de origen pone cada uno en un
+// tipo «UNIDAD» distinto y no hay más (Funciones, 2026-12-19).
+export const MAX_CODIGOS = 4;
 /** Un código de barras que se puede agregar: de 8 a 14 dígitos y que no esté ya. */
 export function problemaDelCodigo(codigo, lista = []) {
     const c = String(codigo ?? '').trim();

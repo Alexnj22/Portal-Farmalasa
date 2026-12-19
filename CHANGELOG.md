@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.4 — Compras: el Premium del producto nuevo sigue al Regular
+
+Revisión, sobre la v2.1662.3: los niveles que no se editan (Premium y el
+séptimo) se copiaban con el precio de la propuesta. Si se cambiaba el Regular
+sugerido, el Premium quedaba viejo: se creaba barato, o el alta se frenaba con
+«mayor que el Regular» en los 474 productos con Premium de 90 % o más. Ahora
+siguen al Regular en la misma proporción; el $0.01 se queda. La unidad lleva
+hasta 4 códigos (no 5), lo que acepta la función.
+
+Gemelo: cargar_compra — sólo la regla compartida; la app usa la misma
+Novedades: no — corrige la v2.1662.3, que aún no sale.
+
 ## v2.1662.3 — Compras: producto nuevo con varios códigos, precios editables y en secciones
 
 El usuario, sobre el alta de un producto que trae la factura: «SI TENGO MAS DE 1

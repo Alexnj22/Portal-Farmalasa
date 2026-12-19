@@ -47,14 +47,15 @@ describe('precios del alta contra el Regular', () => {
         expect(problemaDelCodigo('7401234567890', [])).toBeNull();
         expect(problemaDelCodigo('123', [])).toMatch(/dígitos/);
         expect(problemaDelCodigo('7401234567890', ['7401234567890'])).toMatch(/Ya está/);
-        expect(problemaDelCodigo('7401234567890', ['11111111', '22222222', '33333333', '44444444', '55555555'])).toMatch(/máximo/);
+        expect(problemaDelCodigo('7401234567890', ['11111111', '22222222', '33333333', '44444444'])).toMatch(/máximo/);
     });
-    it('arma los 7 precios y los 7 %: lo editado, y el resto como se propuso', () => {
+    it('arma los 7 precios y los 7 %: lo editado, y el resto sigue al Regular', () => {
         const r = preciosDelAlta({
             regular: 10, propuesta: [8, 7, 6, 5, 4, 3, 0.01], descuentosModelo: [0, 1, 2, 3, 4, 5, 6],
             niveles: { 1: { valor: '10', por: 'pct' }, 2: { valor: '8', por: 'precio' }, 3: { valor: '', por: 'precio' }, 4: { valor: '50', por: 'pct' } },
         });
-        expect(r.precios).toEqual([10, 9, 8, 0, 5, 3, 0.01]);
+        // Premium 3 de un Regular propuesto de 8 → 3.75 con Regular 10; el $0.01 se queda.
+        expect(r.precios).toEqual([10, 9, 8, 0, 5, 3.75, 0.01]);
         expect(r.descuentos).toEqual([0, 10, 20, 0, 50, 5, 6]);
         expect(preciosDelAlta({ regular: 0, propuesta: [1] }).precios).toBeNull();
     });

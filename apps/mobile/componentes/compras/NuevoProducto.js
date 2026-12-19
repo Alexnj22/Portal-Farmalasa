@@ -6,7 +6,8 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { crearProductoNuevo, simularProductoNuevo } from '@nucleo/data/cargarCompra';
-import { barrasDelRenglon, nombreDelRenglon } from '@nucleo/utils/cargaDeCompra';
+import { barrasDelRenglon, nombreDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta } from '@nucleo/utils/cargaDeCompra';
+import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import ConAurora from '../ConAurora';
@@ -20,14 +21,25 @@ import { trabajando, cerrarProgreso } from '../Progreso';
 import BuscadorProducto from './BuscadorProducto';
 import { Accion, CampoDeEleccion, ElegirDeLista, Rotulo } from './carga';
 
-const ROTULO_PRECIO = ['Precio 1', 'Precio 2', 'Precio 3', 'Precio 4', 'Precio 5', 'Precio 6', 'Precio 7'];
+// Los niveles que se editan, con los rótulos de la ficha (2026-12-19, usuario:
+// «no me permite editar los % de descuento»). El resto va como lo propone el parecido.
+const NIVELES_DEL_ALTA = NIVELES_DE_PRECIO.slice(0, 5);
 const VACIO = { proveedor: null, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null };
 const LISTAS = { proveedor: ['proveedores', 'Proveedor'], laboratorio: ['laboratorios', 'Laboratorio'], categoria: ['categorias', 'Categoría'] };
 
 export default function NuevoProducto({ renglon, factor, documentId, manualId = null, pausada, onCerrar, onCreado, onUsar }) {
   const costo = Number(renglon.costo) / (Number(factor) > 0 ? Number(factor) : 1);
   const clave = `producto-nuevo:${documentId ?? `m${manualId}`}:${renglon.codigo_proveedor ?? renglon.descripcion}`;
-  const [f, setF] = useState(() => loadDraft(clave)?.f ?? { nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO });
+  const [f, setF] = useState(() => {
+    const base = loadDraft(clave)?.f ?? { nombre: nombreDelRenglon(renglon.descripcion), barcode: barrasDelRenglon(renglon.descripcion), precio: '', ...VACIO };
+    return { ...base, barras: base.barras ?? (base.barcode ? [base.barcode] : []) };
+  });
+  // {índice de nivel: { valor, por: 'precio' | 'pct' }}; null = todavía no llegó la propuesta.
+  const [niveles, setNiveles] = useState(() => loadDraft(clave)?.niveles ?? null);
+  const [propuesta, setProp] = useState(null);
+  const [codigo, setCodigo] = useState('');
+  const [errCodigo, setErrCodigo] = useState('');
+  const detalle = detalleDelRenglon(renglon.descripcion);
   const [modelo, setModelo] = useState(() => loadDraft(clave)?.modelo ?? (renglon.producto_id ? { id: renglon.producto_id, nombre: renglon.producto } : null));
   const [eligiendo, setElig] = useState(false);
   const [lista, setLista] = useState(null);   // qué catálogo se está eligiendo
@@ -37,11 +49,13 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const [creando, setCreando] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { saveDraft(clave, { f, modelo }); }, [clave, f, modelo]);
+  useEffect(() => { saveDraft(clave, { f, modelo, niveles }); }, [clave, f, modelo, niveles]);
+  const regular = Number(f.precio) || 0;
+  const { precios, descuentos } = preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos });
 
   const datos = (campos) => ({
     documentId, manualId, modeloId: modelo?.id ?? null, costo: Math.round(costo * 1e4) / 1e4,
-    nombre: campos.nombre, barcode: campos.barcode, precio: Number(campos.precio) || null,
+    nombre: campos.nombre, barcode: campos.barras[0] ?? '', barcodes: campos.barras, precio: Number(campos.precio) || null, ...(precios ? { precios, descuentos } : {}),
     ...Object.fromEntries(Object.keys(VACIO).filter((k) => campos[k] != null).map((k) => [k, campos[k]])),
   });
   const revisar = async (campos, conCatalogos) => {
@@ -54,6 +68,11 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     // Lo que la persona no tocó toma lo sugerido.
     setF((x) => ({ ...x, ...Object.fromEntries(Object.keys(VACIO).map((k) => [k, x[k] ?? r.valores[k]])),
       precio: x.precio !== '' ? x.precio : (r.precio_sugerido != null ? String(r.precio_sugerido) : '') }));
+    if (Array.isArray(r.precios) && r.precios.length) {
+      setProp(Object.assign([...r.precios], { descuentos: r.descuentos_modelo ?? r.descuentos ?? null }));
+      // Los niveles quedan como % del Regular: si cambia el Regular, bajan con él.
+      setNiveles((n) => n ?? Object.fromEntries(NIVELES_DEL_ALTA.slice(1).map((_, i) => [i + 1, { valor: String(pctContraRegular(r.precios[i + 1], r.precios[0]) ?? ''), por: 'pct' }])));
+    }
     setRes(r);
   };
   // Al abrir y al cambiar el parecido: pedir sugerencias de nuevo.
@@ -61,9 +80,19 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   useEffect(() => { revisar(f, !catalogos); }, [modelo?.id]);
 
   const poner = (k, v) => { setF((x) => ({ ...x, [k]: v })); setRes(null); };
+  const ponerNivel = (k, valor, por) => { setNiveles((n) => ({ ...(n ?? {}), [k]: { valor, por } })); setRes(null); };
+  const agregarCodigo = () => {
+    const c = codigo.trim();
+    if (!c) return;
+    const p = problemaDelCodigo(c, f.barras);
+    if (p) { setErrCodigo(p); return; }
+    poner('barras', [...f.barras, c]); setCodigo(''); setErrCodigo('');
+  };
+  const quitarCodigo = (c) => poner('barras', f.barras.filter((x) => x !== c));
   const elegirModelo = (prod) => {
     setElig(false);
     setF((x) => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
+    setNiveles(null); setProp(null);
     setModelo({ id: prod.id, nombre: prod.nombre });
   };
   const usarExistente = (x) => { clearDraft(clave); onUsar({ id: x.id, nombre: x.nombre }); };
@@ -75,7 +104,10 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     clearDraft(clave);
     onCreado(resultado.producto, resultado.notas ?? []);
   };
-  const margen = Number(f.precio) > 0 ? Math.round((1 - costo / Number(f.precio)) * 100) : null;
+  const margen = regular > 0 ? Math.round((1 - costo / regular) * 100) : null;
+  const problemasDePrecio = niveles ? NIVELES_DEL_ALTA.slice(1).map((_, i) => problemaDelNivel(niveles[i + 1], regular)) : [];
+  const preciosMal = problemasDePrecio.some(Boolean);
+  const detalleTexto = [detalle.lote && `Lote ${detalle.lote}`, detalle.cantidad && `${detalle.cantidad} unidades`, detalle.vence && `vence ${detalle.vence}`].filter(Boolean).join(' · ');
   const opciones = (k) => (catalogos?.[LISTAS[k][0]] ?? []).map((o) => ({ id: String(o.value), label: o.label }));
   const rotuloDe = (k) => opciones(k).find((o) => o.id === String(f[k] ?? ''))?.label;
   const otros = [...(res?.existentes ?? []), ...(res?.parecidos ?? [])].filter((x) => x.activo);
@@ -83,9 +115,10 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={() => !creando && onCerrar()}>
       <ConAurora>
-        <EncabezadoDeHoja titulo="Producto nuevo" subtitulo={renglon.descripcion} onCerrar={onCerrar} ocupado={creando} />
+        <EncabezadoDeHoja titulo="Producto nuevo" subtitulo={textoDelRenglon(renglon.descripcion)} onCerrar={onCerrar} ocupado={creando} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            {detalleTexto ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`La factura dice: ${detalleTexto}`}</Text> : null}
             {error ? <Aviso tono="freno" texto={error} /> : null}
             <Seccion titulo="Parecido a…" pie="De él se copian categoría, laboratorio, marca y el margen.">
               {modelo && !eligiendo ? (
@@ -98,11 +131,6 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
             <Seccion titulo="Datos">
               <Rotulo>Nombre</Rotulo>
               <Campo value={f.nombre} onChangeText={(v) => poner('nombre', v)} autoCapitalize="characters" />
-              <Rotulo>Código de barras</Rotulo>
-              <Campo multiline={false} keyboardType="number-pad" value={f.barcode} onChangeText={(v) => poner('barcode', v)} />
-              <Rotulo>Precio de venta por unidad ($)</Rotulo>
-              <Campo multiline={false} keyboardType="decimal-pad" value={f.precio} onChangeText={(v) => poner('precio', String(v).replace(/[^\d.]/g, ''))} />
-              <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}</Text>
               {Object.keys(LISTAS).map((k) => (
                 <View key={k} style={{ gap: 4 }}>
                   <Rotulo>{LISTAS[k][1]}</Rotulo>
@@ -111,6 +139,51 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
               ))}
               <Rotulo>Marca</Rotulo>
               <Campo multiline={false} value={f.marca ?? ''} onChangeText={(v) => poner('marca', v)} />
+            </Seccion>
+            <Seccion titulo="Códigos de barras" pie="Agrega todos los que trae el producto. El primero es el principal.">
+              {f.barras.map((c, i) => (
+                <View key={c} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+                  <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontVariant: ['tabular-nums'] }}>{i === 0 && f.barras.length > 1 ? `${c} · principal` : c}</Text>
+                  <Accion texto="Quitar" onPress={() => quitarCodigo(c)} />
+                </View>
+              ))}
+              <Campo multiline={false} keyboardType="number-pad" returnKeyType="done" placeholder={f.barras.length ? 'Otro código' : 'Escribe el código'}
+                value={codigo} onChangeText={(v) => { setCodigo(String(v).replace(/\D/g, '')); setErrCodigo(''); }}
+                onSubmitEditing={agregarCodigo} onBlur={agregarCodigo} />
+              {errCodigo ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{errCodigo}</Text> : null}
+            </Seccion>
+            <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+              {NIVELES_DEL_ALTA.map((n, k) => {
+                if (k === 0) return (
+                  <View key={n.key} style={{ gap: 4 }}>
+                    <Rotulo>{`${n.label} ($)`}</Rotulo>
+                    <Campo multiline={false} keyboardType="decimal-pad" value={f.precio} onChangeText={(v) => poner('precio', String(v).replace(/[^\d.]/g, ''))} />
+                  </View>
+                );
+                const nv = niveles?.[k];
+                const { precio, pct } = nivelDelAlta(nv, regular);
+                const mal = niveles ? problemasDePrecio[k - 1] : null;
+                return (
+                  <View key={n.key} style={{ gap: 4 }}>
+                    <Rotulo>{n.label}</Rotulo>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Campo multiline={false} keyboardType="decimal-pad" editable={!!niveles} placeholder="$" accessibilityLabel={`Precio ${n.label}`}
+                          value={nv?.por === 'precio' ? nv.valor : (precio != null ? precio.toFixed(2) : '')}
+                          onChangeText={(v) => ponerNivel(k, String(v).replace(/[^\d.]/g, ''), 'precio')} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Campo multiline={false} keyboardType="decimal-pad" editable={!!niveles} placeholder="% menos" accessibilityLabel={`% de descuento de ${n.label}`}
+                          value={nv?.por === 'pct' ? nv.valor : (pct != null ? String(pct) : '')}
+                          onChangeText={(v) => ponerNivel(k, String(v).replace(/[^\d.-]/g, ''), 'pct')} />
+                      </View>
+                    </View>
+                    {mal ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{mal}</Text> : <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>% menos que Regular</Text>}
+                  </View>
+                );
+              })}
+            </Seccion>
+            <Seccion titulo="Control">
               {[['regulado', 'Lleva lote (regulado)'], ['perecedero', 'Vence'], ['exento', 'Exento de IVA'], ['decimal', 'Se vende por fracción']].map(([k, t]) => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
                   <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{t}</Text>
@@ -129,16 +202,15 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
                 ))}
               </Seccion>
             ) : null}
-            {res?.listo ? (
+            {res?.listo && !preciosMal ? (
               <Seccion titulo="Listo para crear">
-                <Text style={{ color: MARCA.verde, fontSize: 15, fontWeight: '700' }}>{`${res.nombre}, presentación de 1 unidad a ${formatMoney(res.precio)}.`}</Text>
-                <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{res.precios.map((p, k) => `${ROTULO_PRECIO[k]} ${formatMoney(p)}`).join(' · ')}</Text>
+                <Text style={{ color: MARCA.verde, fontSize: 15, fontWeight: '700' }}>{`${res.nombre}: 1 unidad a ${formatMoney(regular)}${f.barras.length ? `, ${f.barras.length === 1 ? '1 código' : `${f.barras.length} códigos`}` : ', sin código'}.`}</Text>
               </Seccion>
             ) : null}
             {pausada ? <Aviso tono="cuidado" texto="Con las compras en pausa no se crean productos." /> : null}
             <Aviso texto={res?.listo ? 'Se crea y queda elegido aquí.' : 'Revisa los datos antes de crearlo.'} />
             {res?.listo
-              ? <BotonGrande texto={creando ? 'Creando…' : 'Crear producto'} deshabilitado={creando || pausada} onPress={crear} />
+              ? <BotonGrande texto={creando ? 'Creando…' : 'Crear producto'} deshabilitado={creando || pausada || preciosMal} onPress={crear} />
               : <BotonGrande texto={revisando ? 'Revisando…' : 'Revisar'} deshabilitado={revisando || !f.nombre.trim()} onPress={() => revisar(f, !catalogos)} />}
           </ScrollView>
         </KeyboardAvoidingView>

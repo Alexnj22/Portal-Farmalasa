@@ -110,11 +110,33 @@ function leerRegla(obj: any): Regla {
 const mismaRegla = (a: Regla | null, b: Regla | null) =>
   LISTAS_CON_REGLA.every((l) => (a?.[l] ?? null) === (b?.[l] ?? null));
 
-/** Guarda la regla de un laboratorio o de un producto; todas vacías = se quita. */
+/**
+ * Guarda la regla de un laboratorio o de un producto; todas vacías = se quita.
+ *
+ * Se cambia EN SU LUGAR, nunca borrar y volver a crear. El historial
+ * (`precio_reglas_anotar`) firma con `actualizado_por` porque aquí escribe el
+ * servidor sin sesión. Borrar y crear dejaba el «quitar» firmado por el editor
+ * ANTERIOR, y una excepción ya confirmada volvía por revisar, sin motivo y con
+ * otro id. Antes de quitar se firma la fila: así el «quitar» lleva a quien quitó.
+ */
 async function guardarRegla(admin: Admin, clave: { laboratorio_id: number } | { product_id: number }, regla: Regla, empleadoId: string) {
-  const { error: eD } = await admin.from("precio_reglas").delete().match(clave);
-  if (eD) throw new Error(`quitar la regla anterior: ${eD.message}`);
-  if (LISTAS_CON_REGLA.every((l) => regla[l] == null)) return;
+  const { data: actual, error: eL } = await admin.from("precio_reglas").select("id").match(clave).maybeSingle();
+  if (eL) throw new Error(`leer la regla: ${eL.message}`);
+  const vacia = LISTAS_CON_REGLA.every((l) => regla[l] == null);
+  if (vacia) {
+    if (!actual) return;
+    const { error: eF } = await admin.from("precio_reglas").update({ actualizado_por: empleadoId }).eq("id", actual.id);
+    if (eF) throw new Error(`firmar la regla antes de quitarla: ${eF.message}`);
+    const { error: eD } = await admin.from("precio_reglas").delete().eq("id", actual.id);
+    if (eD) throw new Error(`quitar la regla: ${eD.message}`);
+    return;
+  }
+  if (actual) {
+    const { error: eU } = await admin.from("precio_reglas")
+      .update({ ...regla, actualizado_por: empleadoId, updated_at: new Date().toISOString() }).eq("id", actual.id);
+    if (eU) throw new Error(`guardar la regla: ${eU.message}`);
+    return;
+  }
   const { error: eR } = await admin.from("precio_reglas").insert({ ...clave, ...regla, actualizado_por: empleadoId });
   if (eR) throw new Error(`guardar la regla: ${eR.message}`);
 }

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.5 — Precios por laboratorio: base (excepciones, historial, margen mínimo)
+
+Con las tres respuestas del usuario: el margen mínimo «solo avisa» (10 %,
+editable en `precios_config`); las reglas por producto «quedan marcados como
+excepcion a revisar» (las 3,399 en `por_revisar`, ningún precio cambia); el
+ajuste para competir lo hace «admin» con permiso propio
+`precios_ajuste_competencia` y «queda historial de quien hizo que»
+(`precio_reglas_historial`, append-only, por trigger). Lecturas y escrituras:
+`precio_regla_propuesta`, `precio_excepcion_confirmar`, `precios_config_guardar`;
+tabla `precio_ajustes` para el porqué de cada ajuste. Las pantallas las hace Diseño.
+
+Novedades: no — sólo base; la novedad va con las pantallas.
+Gemelo: productos — sólo base; la pantalla va en los dos lados con Diseño.
+
 ## v2.1664.4 — Respaldo de permisos del sistema de origen antes del 1 de enero
 
 Aprobado por el usuario («si. asi ante cualquier cosa los dejas igual.»).

@@ -26776,6 +26776,83 @@ export type Database = {
           },
         ]
       }
+      precio_ajustes: {
+        Row: {
+          competidor: string | null
+          creado_por: string
+          created_at: string
+          descuento_erp_id: number | null
+          desde: string
+          estado: string
+          hasta: string
+          id: number
+          laboratorio_id: number | null
+          monto: number
+          motivo: string
+          precio_competidor: number | null
+          productos: number[]
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          competidor?: string | null
+          creado_por: string
+          created_at?: string
+          descuento_erp_id?: number | null
+          desde: string
+          estado?: string
+          hasta: string
+          id?: never
+          laboratorio_id?: number | null
+          monto: number
+          motivo: string
+          precio_competidor?: number | null
+          productos?: number[]
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          competidor?: string | null
+          creado_por?: string
+          created_at?: string
+          descuento_erp_id?: number | null
+          desde?: string
+          estado?: string
+          hasta?: string
+          id?: never
+          laboratorio_id?: number | null
+          monto?: number
+          motivo?: string
+          precio_competidor?: number | null
+          productos?: number[]
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_ajustes_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_ajustes_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_ajustes_laboratorio_id_fkey"
+            columns: ["laboratorio_id"]
+            isOneToOne: false
+            referencedRelation: "laboratorios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       precio_cambios: {
         Row: {
           antes: number | null
@@ -26863,9 +26940,11 @@ export type Database = {
           clinica: number | null
           created_at: string
           descuento_1: number | null
+          excepcion_estado: string | null
           id: number
           laboratorio_id: number | null
           mayoreo: number | null
+          motivo: string | null
           premium: number | null
           product_id: number | null
           updated_at: string
@@ -26877,9 +26956,11 @@ export type Database = {
           clinica?: number | null
           created_at?: string
           descuento_1?: number | null
+          excepcion_estado?: string | null
           id?: never
           laboratorio_id?: number | null
           mayoreo?: number | null
+          motivo?: string | null
           premium?: number | null
           product_id?: number | null
           updated_at?: string
@@ -26890,9 +26971,11 @@ export type Database = {
           clinica?: number | null
           created_at?: string
           descuento_1?: number | null
+          excepcion_estado?: string | null
           id?: never
           laboratorio_id?: number | null
           mayoreo?: number | null
+          motivo?: string | null
           premium?: number | null
           product_id?: number | null
           updated_at?: string
@@ -26932,6 +27015,104 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      precio_reglas_historial: {
+        Row: {
+          accion: string
+          antes: Json | null
+          created_at: string
+          despues: Json | null
+          id: number
+          laboratorio_id: number | null
+          motivo: string | null
+          objeto: string
+          objeto_id: number | null
+          por: string | null
+          product_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          id?: never
+          laboratorio_id?: number | null
+          motivo?: string | null
+          objeto: string
+          objeto_id?: number | null
+          por?: string | null
+          product_id?: number | null
+        }
+        Update: {
+          accion?: string
+          antes?: Json | null
+          created_at?: string
+          despues?: Json | null
+          id?: never
+          laboratorio_id?: number | null
+          motivo?: string | null
+          objeto?: string
+          objeto_id?: number | null
+          por?: string | null
+          product_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_reglas_historial_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_reglas_historial_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      precios_config: {
+        Row: {
+          actualizado_por: string | null
+          created_at: string
+          id: number
+          margen_minimo: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actualizado_por?: string | null
+          created_at?: string
+          id?: number
+          margen_minimo?: number
+          updated_at?: string
+        }
+        Update: {
+          actualizado_por?: string | null
+          created_at?: string
+          id?: number
+          margen_minimo?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precios_config_actualizado_por_fkey"
+            columns: ["actualizado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precios_config_actualizado_por_fkey"
+            columns: ["actualizado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -45696,6 +45877,18 @@ export type Database = {
           p_vip: number
         }
         Returns: number
+      }
+      precio_excepcion_confirmar: {
+        Args: { p_motivo: string; p_regla_id: number }
+        Returns: Json
+      }
+      precio_regla_propuesta: {
+        Args: { p_laboratorio_id?: number }
+        Returns: Json
+      }
+      precios_config_guardar: {
+        Args: { p_margen_minimo: number; p_motivo?: string }
+        Returns: Json
       }
       precios_por_lote_pendientes: {
         Args: Record<PropertyKey, never>

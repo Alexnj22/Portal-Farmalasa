@@ -5939,6 +5939,26 @@
    "por": "código",
    "manual": true
   },
+  "precio_excepcion_confirmar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "precio_regla_propuesta": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "precio_reglas_anotar": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "precio_reglas_estado_por_defecto": {
+   "area": "productos",
+   "por": "tablas"
+  },
+  "precios_config_guardar": {
+   "area": "productos",
+   "por": "tablas"
+  },
   "precio_con_descuento": {
    "area": "productos",
    "por": "manual",

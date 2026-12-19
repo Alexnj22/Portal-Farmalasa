@@ -36,12 +36,15 @@ export async function abrirPdf(url) {
         pintar(n, canvas, ancho) {
             let tarea = null;
             let cancelada = false;
-            const hecho = this._pintar(n, canvas, ancho, (t) => { tarea = t; if (cancelada) t.cancel(); });
+            const hecho = this._pintar(n, canvas, ancho, () => cancelada, (t) => { tarea = t; if (cancelada) t.cancel(); });
             hecho.catch(() => {});
             return () => { cancelada = true; tarea?.cancel(); };
         },
-        async _pintar(n, canvas, ancho, alEmpezar) {
+        async _pintar(n, canvas, ancho, cancelada, alEmpezar) {
             const pagina = await doc.getPage(n);
+            // Cancelada mientras esperaba la página: no tocar el lienzo, que ya
+            // es de la pintada nueva (al redimensionar, lo borraría).
+            if (cancelada()) return;
             const base = pagina.getViewport({ scale: 1 });
             const densidad = Math.min(2, globalThis.devicePixelRatio || 1);
             const vp = pagina.getViewport({ scale: (ancho / base.width) * densidad });

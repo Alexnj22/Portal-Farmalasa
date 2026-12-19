@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.2 — Seguridad: pdf.js de la app al día
+
+- App (Android): el PDF se dibujaba con pdf.js 3.11.174, que tiene la CVE-2024-4367 (un PDF hecho a propósito puede ejecutar código). Ahora usa la 4.10.38, cargada como módulo, más `isEvalSupported: false`. Lo usan el visor y el documento de un aviso (`apps/mobile/componentes/pdfEnWebView.js`). Es sólo JS, así que va por OTA. Probado en Chrome, el mismo motor del WebView de Android.
+- Portal: una pintada de PDF que se cancela mientras espera su página ya no toca el lienzo. Antes, al redimensionar, borraba lo que la pintada nueva había dibujado (`src/plataforma/pdfEnPaginas.js`). El portal ya usaba pdfjs-dist 6.1.200, que no tiene la falla.
+
+Gemelo: notificaciones — es la pieza interna que dibuja el PDF; el portal usa pdfjs-dist 6, que no tiene la falla
+
 ## v2.1664.1 — Avisos con documento
 
 Une la pantalla de avisos con documento (v2.1664.0, rama de Diseño, revisada APTA): hasta 5 documentos por aviso (PDF, Word, Excel, CSV y texto) con su clase (Memorándum, Circular, Reglamento, Formulario), y cada uno se ve completo dentro del aviso.

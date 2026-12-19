@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.7 — App de clientes: el arte de una oferta se ve entero
+
+El usuario reportó: «el arte de la rinokem al ver todas las promociones en la app se ve como con zoom». El arte estaba bien: los cuatro artes miden 1200×675. La falla era la portada de la tarjeta. Tenía un alto fijo, y la primera de la lista (la destacada) medía 300 de alto; en un teléfono de ~370 de ancho el `cover` recortaba un tercio de los lados. Ahora, con arte, la portada toma su forma (16:9) en la lista y en el detalle. Sin arte, queda el alto de siempre. `apps/clientes/componentes/TarjetaOferta.js`; va por OTA a la app de clientes.
+
 ## v2.1664.6 — Precios por laboratorio: lecturas y escrituras para la pantalla
 
 `src/data/preciosLaboratorio.js`: propuesta por laboratorio, excepciones

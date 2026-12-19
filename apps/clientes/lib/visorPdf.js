@@ -24,10 +24,14 @@
 // (vista web vieja, acceso a archivos bloqueado), la página avisa «reintentar»
 // ANTES de pintar nada y la app vuelve al camino de siempre, con el base64
 // adentro (`htmlVisorPdf`).
-const VERSION = '3.11.174';
+// 2026-12-19 (Revisión): la 3.11.174 tenía la CVE-2024-4367 (un PDF hecho a
+// propósito ejecutaba código). Ahora la 4.10.38, que es un módulo: se carga
+// con `import()` y su huella va en un `modulepreload` y en el mapa de
+// importación; además `isEvalSupported: false`.
+const VERSION = '4.10.38';
 export const ORIGEN_PDFJS = 'https://cdnjs.cloudflare.com/';
 const BASE = `${ORIGEN_PDFJS}ajax/libs/pdf.js/${VERSION}`;
-const SRI = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+const SRI = 'sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7';
 
 // La página con pdf.js; `cargar` es una expresión JS que devuelve una promesa
 // con los bytes del PDF (Uint8Array). Si falla ANTES de tener los bytes o la
@@ -40,17 +44,18 @@ html,body{margin:0;padding:0;background:${fondo}}
 #p{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0 40px}
 canvas{width:calc(100vw - 24px);height:auto;background:#fff;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
 </style>
-<script src="${BASE}/pdf.min.js" integrity="${SRI}" crossorigin="anonymous"></script>
-</head><body><div id="p"></div><script>
+<script type="importmap">{"integrity":{"${BASE}/pdf.min.mjs":"${SRI}"}}</script>
+<link rel="modulepreload" href="${BASE}/pdf.min.mjs" integrity="${SRI}" crossorigin="anonymous">
+</head><body><div id="p"></div><script type="module">
 (function(){
   var avisar=function(t){ if(window.ReactNativeWebView) window.ReactNativeWebView.postMessage(t); };
   var listo=false, abierto=false;
   (async function(){
     try{
-      if(typeof pdfjsLib==='undefined') throw new Error('sin pdf.js');
-      pdfjsLib.GlobalWorkerOptions.workerSrc='${BASE}/pdf.worker.min.js';
+      var pdfjsLib=await import('${BASE}/pdf.min.mjs');
+      pdfjsLib.GlobalWorkerOptions.workerSrc='${BASE}/pdf.worker.min.mjs';
       var u=await (${cargar});
-      var doc=await pdfjsLib.getDocument({data:u}).promise;
+      var doc=await pdfjsLib.getDocument({data:u,isEvalSupported:false}).promise;
       abierto=true;
       var ancho=Math.max(200,document.documentElement.clientWidth-24);
       var dpr=Math.min(window.devicePixelRatio||1,3);

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.9 — Productos: nombres sin (R) ni (A)
+
+Se quitó «(R)» y «(A)» del nombre de 52 de los 53 productos que lo tenían (lo pidió el usuario). Cada nombre se cambió en el sistema y se releyó; no se tocó ninguna otra marca. El que falta, NOVAFER X 10 BEBIBLES (id 2392), tiene un código de barras mal guardado («….00») y no se pudo escribir. Lo hizo `renombrar-productos`, una función de un solo uso que sólo llama el servidor. Respaldo de viejo → nuevo en `.qa-tmp/respaldo-nombres-R-A-2026-12-19.tsv` (local).
+
+Novedades: no — es una limpieza de nombres, no cambia cómo se trabaja.
+Gemelo: productos — sin pantalla, sólo datos.
+
 ## v2.1662.8 — Producto nuevo: presentaciones, nombre limpio y aviso de repetido
 
 Une la segunda parte del modal «Producto nuevo» (v2.1662.5–2.1662.7, rama de Diseño, revisada APTA): otras presentaciones (blíster, caja) con su factor y precio, el nombre limpio sin el laboratorio ni las marcas «(R)», sin el campo Marca (va el laboratorio), la línea de dónde salen los % y el aviso «Parece que ya existe».

@@ -307,6 +307,10 @@
       ],
       "motivo": "Módulo que hoy sólo tienen cargos de toda la red: no compara la sala porque no hay sala que comparar. Si un cargo de sala lo recibe, el gate falla."
     },
+    "renombrar-productos": {
+      "guarda": "cron",
+      "motivo": "Herramienta de un uso (2026-12-19): la llama el servidor con el secreto del circuito sync; cambia sólo nombres de productos, sin sucursal."
+    },
     "renombrar-usuario-empleado": {
       "guarda": "modulo-de-red",
       "modulos": [

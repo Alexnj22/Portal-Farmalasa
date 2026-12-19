@@ -236,9 +236,44 @@ export const conCarga = (aj, r, valor) => {
 // Producto nuevo desde un renglón: el nombre y el código de barras que trae la
 // descripción de la factura.
 // El nombre de un producto nuevo: sin el lote ni el vencimiento que algunos
-// proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»).
-export const nombreDelRenglon = (t) => String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
-    .split('|')[0].replace(/\s+/g, ' ').trim().toUpperCase();
+// proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»). Si la
+// descripción trae «|», primero se descartan las partes que son sólo marcas
+// («(R)», «(R) (A)», menos de 4 letras): lo común es «PRODUCTO | (R)». Si
+// quedan dos o más es «LABORATORIO|PRODUCTO» y el nombre es lo de después
+// (tomar lo de antes dejó productos llamados «BAYER», usuario 2026-12-19); si
+// queda una, ésa.
+const letrasDe = (t) => (String(t ?? '').normalize('NFD').match(/[A-Za-z]/g) ?? []).length;
+const esSoloMarca = (t) => /^(\([A-Za-z]\)\s*)+$/.test(t) || letrasDe(t) < 4;
+export const nombreDelRenglon = (t) => {
+    const partes = String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
+        .split('|').map((x) => x.trim()).filter(Boolean);
+    const utiles = partes.filter((x) => !esSoloMarca(x));
+    const nombre = utiles.length > 1 ? utiles.slice(1).join(' ') : (utiles[0] ?? partes[0] ?? '');
+    return nombre.replace(/\s+/g, ' ').trim().toUpperCase();
+};
+const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ').trim();
+/** El nombre no puede ser el del laboratorio ni el del proveedor. */
+export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
+    const n = normalNombre(nombre);
+    if (!n) return 'Escribe el nombre del producto.';
+    if (letrasDe(n) < 4) return 'Escribe el nombre completo del producto.';
+    if (laboratorio && n === normalNombre(laboratorio)) return 'Ése es el laboratorio. Escribe el nombre del producto.';
+    if (proveedor && n === normalNombre(proveedor)) return 'Ése es el proveedor. Escribe el nombre del producto.';
+    return null;
+}
+// Lo que no cambia el producto: el empaque y las palabras de enlace.
+const EMPAQUE = new Set(['BOTE', 'FRASCO', 'CAJA', 'BLISTER', 'SOBRE', 'TUBO', 'X', 'DE', 'CON', 'EN', 'Y', 'POR']);
+/**
+ * ¿El parecido es el MISMO producto? Las mismas palabras EN EL MISMO ORDEN, sin
+ * contar el empaque: «Cardioaspirina x 30 Tabletas» = «Cardioaspirina Bote x 30
+ * Tabletas», pero «500 MG X 100» ≠ «100 MG X 500». Avisa antes de un duplicado.
+ */
+export function pareceElMismoProducto(a, b) {
+    const tokens = (t) => normalNombre(t).split(' ').filter((w) => w && !EMPAQUE.has(w));
+    const ta = tokens(a); const tb = tokens(b);
+    return ta.length > 0 && ta.length === tb.length && ta.every((w, i) => w === tb[i]);
+}
 /**
  * Lo que el proveedor pega en la descripción después del nombre: «Lote: 05628
  * Cant.: 70. Fecha Exp.: 01/05/2031», con o sin salto antes (a veces llega
@@ -311,6 +346,60 @@ export function problemaDelCodigo(codigo, lista = []) {
     if (lista.length >= MAX_CODIGOS) return `Son ${MAX_CODIGOS} como máximo.`;
     return null;
 }
+
+// ── Otras presentaciones del alta (usuario, 2026-12-19: «si se venderá en otra
+// presentación, blíster, unidad, y de cuánto viene el factor») ──
+export const MAX_PRESENTACIONES = 6;
+const r2c = (n) => Math.round(n * 100) / 100;
+/**
+ * Los 7 precios de una presentación de `unidades` unidades. Sin nada tecleado,
+ * `null`: la función los calcula (precio de la unidad × factor). Con el Regular
+ * o un nivel tecleado, los demás niveles toman el mismo % de la unidad; Premium
+ * y el séptimo se multiplican, salvo los de $0.01 o $0, que se quedan.
+ */
+export function preciosDePresentacion(p, preciosUnidad) {
+    if (!p || !Array.isArray(preciosUnidad) || !(preciosUnidad[0] > 0)) return null;
+    const editado = (p.regular ?? '') !== '' || (p.niveles && Object.keys(p.niveles).length > 0);
+    if (!editado) return null;
+    const n = Number(p.unidades) || 0;
+    const reg = (p.regular ?? '') !== '' ? Number(p.regular) : r2c(preciosUnidad[0] * n);
+    return preciosUnidad.map((u, k) => {
+        if (k === 0) return reg;
+        if (k <= 4) {
+            if (p.niveles?.[k]) { const v = nivelDelAlta(p.niveles[k], reg).precio; return v > 0 ? v : 0; }
+            return u > 0 ? precioConPct(reg, pctContraRegular(u, preciosUnidad[0])) : 0;
+        }
+        // Premium y el séptimo siguen al Regular de ESTA presentación en la
+        // proporción de la unidad (multiplicar quedaba por encima de un Regular
+        // tecleado más bajo, y la función frena). El simbólico se queda.
+        return u <= 0.05 ? u : precioConPct(reg, pctContraRegular(u, preciosUnidad[0]));
+    });
+}
+/** Lo que se ve de una presentación (aunque no se haya tecleado nada). */
+export const preciosVistosDePresentacion = (p, preciosUnidad) => preciosDePresentacion(p, preciosUnidad)
+    ?? (Array.isArray(preciosUnidad) && Number(p?.unidades) > 0
+        ? preciosUnidad.map((u) => (u <= 0.05 ? u : r2c(u * Number(p.unidades)))) : null);
+/** Qué tiene mal una presentación, mirando a las otras y a los códigos de la unidad. */
+export function problemaDePresentacion(p, todas = [], codigosUnidad = []) {
+    if (!p?.idPp) return 'Elige el tipo.';
+    const n = Number(p.unidades);
+    if (!Number.isInteger(n) || n < 2) return 'El factor es un número entero de 2 en adelante.';
+    const otras = todas.filter((x) => x !== p);
+    if (otras.some((x) => String(x.idPp) === String(p.idPp))) return 'Ese tipo ya está.';
+    if (otras.some((x) => Number(x.unidades) === n)) return 'Ese factor ya está.';
+    const c = String(p.barcode ?? '').trim();
+    if (c) {
+        if (!/^\d{8,14}$/.test(c)) return 'El código son de 8 a 14 dígitos.';
+        if (codigosUnidad.includes(c) || otras.some((x) => String(x.barcode ?? '').trim() === c)) return 'Ese código ya está.';
+    }
+    return null;
+}
+/** Lo que se manda a la función: `[{ idPp, unidades, barcode?, precios? }]`. */
+export const presentacionesParaEnviar = (lista, preciosUnidad) => (lista ?? []).map((p) => {
+    const precios = preciosDePresentacion(p, preciosUnidad);
+    const c = String(p.barcode ?? '').trim();
+    return { idPp: Number(p.idPp), unidades: Number(p.unidades), ...(c ? { barcode: c } : {}), ...(precios ? { precios } : {}) };
+});
 
 // Lo que dice la factura de un renglón, para leerlo: algunos proveedores meten
 // el lote y el vencimiento en la descripción, separados por un «\r» que llega

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.8 — Producto nuevo: presentaciones, nombre limpio y aviso de repetido
+
+Une la segunda parte del modal «Producto nuevo» (v2.1662.5–2.1662.7, rama de Diseño, revisada APTA): otras presentaciones (blíster, caja) con su factor y precio, el nombre limpio sin el laboratorio ni las marcas «(R)», sin el campo Marca (va el laboratorio), la línea de dónde salen los % y el aviso «Parece que ya existe».
+
+Gemelo: compras — es una unión; la app trae su gemelo en los commits de la rama
+Novedades: no — el gate la valoró: es el mismo formulario de Compras
+
 ## v2.1662.6 — Familias de productos: la base y la confirmación
 
 Etapa A de las familias de productos (medicamento → familia → variante → empaque). Nueve tablas nuevas con RLS (se leen con el permiso de productos y se escriben sólo por funciones con `productos_editar_datos`) y las funciones para proponer, confirmar, descartar, agregar, separar, cambiar las unidades base, pausar, anotar un reemplazo, la ficha de familia con precio por unidad base y la lista «para desactivar» (sólo lista; nada se desactiva solo). Ningún cálculo cambia: Mín/Máx y pedido siguen igual hasta la etapa B. Migración `20261219152836_familias_base`.
@@ -34,6 +41,61 @@ Une la primera parte del modal «Producto nuevo» (v2.1662.3–2.1662.4, rama de
 
 Gemelo: compras — es una unión; la app trae su gemelo en 05ad8e69c
 Novedades: no — el gate la valoró 0/4: es el mismo formulario de Compras, reordenado
+## v2.1662.7 — Compras: el nombre del producto nuevo no toma la marca registrada
+
+Revisión, sobre la v2.1662.6: tomar lo de después del «|» rompía el caso común,
+«PRODUCTO | (R)» (32 de 33 renglones reales): «CIPROP FORTE X 240 ML | (R)» daba
+«(R)». Ahora se descartan primero las partes que son sólo marcas («(R)»,
+«(R) (A)», menos de 4 letras); con dos o más que quedan es «LABORATORIO|PRODUCTO»
+y va lo de después, y con una, ésa. Un nombre con menos de 4 letras no avanza.
+«Parece que ya existe» compara las palabras en orden: «500 MG X 100» ya no es
+«100 MG X 500».
+
+Gemelo: cargar_compra — sólo la regla compartida; la app usa la misma
+Novedades: no — corrige la v2.1662.6, que aún no sale.
+
+## v2.1662.6 — Compras: el producto nuevo toma bien el nombre y la marca
+
+El usuario, sobre una factura con «Bayer · Cardioaspirina x 30 Tabletas»:
+«MARCA, PARA QUE SIRVE ? QUE ES? LABORATORIO ES "LA MARCA". ADEMAS ESOS PRECIOS,
+LOS % DE DONDE SALEN?»
+
+- El nombre salía «BAYER»: de «LABORATORIO|PRODUCTO» se tomaba lo de antes.
+  Ahora es el producto. Además, el alta no avanza si el nombre es el del
+  laboratorio o el del proveedor.
+- Ya no hay campo «Marca»: salía el proveedor. Al sistema se le manda como
+  marca el nombre del laboratorio elegido.
+- En Precios, una línea dice de dónde salen: «Los % salen de <el parecido>. El
+  Regular sugerido es el costo con su margen (41 %).»
+- Si el parecido es el mismo producto (mismo nombre y tamaño, sin contar el
+  empaque), un aviso arriba: «Parece que ya existe: … ¿Es este?», con el botón
+  para usarlo en vez de crear otro.
+- Revisión, sobre «Presentaciones»: el Premium de una presentación sigue a SU
+  Regular en la proporción de la unidad, no unidad × factor (quedaba por encima
+  de un Regular tecleado más bajo). El precio simbólico es hasta $0.05.
+- Lo mismo en la app.
+
+Gemelo: cargar_compra — los dos lados en este commit
+Novedades: no — corrige el alta de producto nuevo; no cambia qué hace nadie.
+
+## v2.1662.5 — Compras: el producto nuevo pregunta por otras presentaciones
+
+El usuario: «AL MOMENTO DE CREAR TAMBIEN DEBE PREGUNTAR SI SE VENDERA EN OTRA
+PRESENTACION, BLISTER, UNIDAD, Y DE CUANTO VIENE EL FACTOR.»
+
+- Sección «Presentaciones» en el alta: «+ Agregar presentación» con el tipo
+  del catálogo, el factor (cuántas unidades trae), el código opcional y el
+  Regular. Hasta 6.
+- Sin tocar nada, el precio es el de la unidad × factor y la función lo
+  calcula. Con el Regular o un nivel tecleado, los demás niveles toman el
+  mismo % de la unidad; «Editar niveles» los abre por precio o por %.
+- Se valida que el tipo, el factor y el código no se repitan. Una fila vacía
+  frena el alta y el pie dice qué falta.
+- El resumen lista lo que se va a crear («BLISTER de 10 a $40.00»).
+- Lo mismo en la app.
+
+Gemelo: cargar_compra — los dos lados en este commit
+Novedades: no — es parte del mismo arreglo del alta, que todavía no sale.
 
 ## v2.1662.4 — Compras: el Premium del producto nuevo sigue al Regular
 

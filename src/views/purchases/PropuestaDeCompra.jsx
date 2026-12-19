@@ -4,7 +4,7 @@
 // necesitaba (2026-11-06, gate:bundle).
 
 import { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
-import { PackagePlus, X, AlertTriangle, CheckCircle2, BookMarked, Search, HelpCircle, CalendarRange, Truck, Archive, Split, Layers } from 'lucide-react';
+import { PackagePlus, X, Plus, AlertTriangle, CheckCircle2, BookMarked, Search, HelpCircle, CalendarRange, Truck, Archive, Split, Layers } from 'lucide-react';
 import Notice from '../../components/common/Notice';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
@@ -26,7 +26,8 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
-    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, huellaDe, claveDe, MOTIVOS_VENCIDOS,
+    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
+    preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
@@ -100,6 +101,8 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     });
     // {índice de nivel: { valor, por: 'precio' | 'pct' }}; null = todavía no llegó la propuesta.
     const [niveles, setNiveles] = useState(() => borrador?.niveles ?? null);
+    // Otras presentaciones (blíster, caja…): { id, idPp, unidades, barcode, regular, niveles, abierto }.
+    const [pres, setPres] = useState(() => borrador?.pres ?? []);
     const [codigo, setCodigo]   = useState('');
     const [errCodigo, setErrCodigo] = useState('');
     const [modelo, setModelo]   = useState(() => borrador?.modelo
@@ -113,7 +116,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const [error, setError]     = useState('');
     const detalle = useMemo(() => detalleDelRenglon(renglon.descripcion), [renglon.descripcion]);
 
-    useEffect(() => { saveDraft(clave, { f, modelo, niveles }); }, [clave, f, modelo, niveles]);
+    useEffect(() => { saveDraft(clave, { f, modelo, niveles, pres }); }, [clave, f, modelo, niveles, pres]);
 
     const regular = Number(f.precio) || 0;
     // Los 7 precios que se mandan: Regular, los editados y el resto como se propuso.
@@ -121,12 +124,18 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         () => preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos }),
         [propuesta, niveles, regular]);
 
+    const etiquetaDe = (lista, v) => (v == null || v === '' ? null
+        : (catalogos?.[lista] ?? []).find(o => String(o.value) === String(v))?.label ?? null);
     const datos = (campos) => ({
         documentId, manualId, modeloId: modelo?.id ?? null, costo: Math.round(costo * 1e4) / 1e4,
         nombre: campos.nombre, barcode: campos.barras[0] ?? '', barcodes: campos.barras,
         precio: Number(campos.precio) || null,
         ...(precios ? { precios, descuentos } : {}),
-        ...Object.fromEntries(Object.keys(VACIO).filter(k => campos[k] != null).map(k => [k, campos[k]])),
+        ...(pres.length ? { presentaciones: presentacionesParaEnviar(pres, precios) } : {}),
+        // La marca ES el laboratorio (usuario, 2026-12-19: «laboratorio es "la
+        // marca"»). Se manda su nombre; nunca la del parecido, que traía al proveedor.
+        ...Object.fromEntries(Object.keys(VACIO).filter(k => k !== 'marca' && campos[k] != null).map(k => [k, campos[k]])),
+        marca: etiquetaDe('laboratorios', campos.laboratorio) ?? '',
     });
 
     const revisar = useCallback(async (campos, conCatalogos) => {
@@ -153,7 +162,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         }
         setRes(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `datos` lee el estado del momento
-    }, [modelo?.id, documentId, manualId, costo, precios, descuentos]);
+    }, [modelo?.id, documentId, manualId, costo, precios, descuentos, pres]);
 
     // Al abrir y al cambiar el parecido: pedir sugerencias de nuevo, soltando
     // lo que venía del parecido anterior.
@@ -173,6 +182,12 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         return true;
     };
     const quitarCodigo = (c) => poner('barras', f.barras.filter(x => x !== c));
+    const ponerPres = (id, cambio) => { setPres(l => l.map(p => (p.id === id ? { ...p, ...cambio } : p))); setRes(null); };
+    const ponerNivelPres = (id, k, valor, por) => {
+        setPres(l => l.map(p => (p.id === id ? { ...p, niveles: { ...(p.niveles ?? {}), [k]: { valor, por } } } : p))); setRes(null);
+    };
+    const agregarPres = () => { setPres(l => [...l, { id: Date.now(), idPp: '', unidades: '', barcode: '', regular: '', niveles: null, abierto: false }]); setRes(null); };
+    const quitarPres = (id) => { setPres(l => l.filter(p => p.id !== id)); setRes(null); };
     const elegirModelo = (prod) => {
         setElig(false);
         setF(x => ({ ...x, categoria: null, laboratorio: null, marca: null, perecedero: null, exento: null, decimal: null, regulado: null, precio: '' }));
@@ -195,11 +210,17 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const opciones = (k) => catalogos?.[k] ?? [];
     const problemasDePrecio = niveles ? NIVELES_DEL_ALTA.slice(1).map((_, i) => problemaDelNivel(niveles[i + 1], regular)) : [];
     const preciosMal = problemasDePrecio.some(Boolean);
-    const puedeCrear = res?.listo && !preciosMal && !creando;
+    const problemasDePres = pres.map(p => problemaDePresentacion(p, pres, f.barras));
+    const presMal = problemasDePres.some(Boolean);
+    const nombreDePres = (id) => opciones('presentaciones').find(o => String(o.value) === String(id))?.label ?? 'Presentación';
+    const malNombre = problemaDelNombre(f.nombre, { laboratorio: etiquetaDe('laboratorios', f.laboratorio), proveedor: etiquetaDe('proveedores', f.proveedor) });
+    const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
+    const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
+    const puedeCrear = res?.listo && !preciosMal && !presMal && !malNombre && !creando;
     // Enter revisa; crear pide el botón (un Enter de más no da de alta un producto).
     const enviar = (e) => {
         e.preventDefault();
-        if (!res?.listo && !revisando && f.nombre.trim()) revisar(f, !catalogos);
+        if (!res?.listo && !revisando && f.nombre.trim() && !malNombre) revisar(f, !catalogos);
     };
     const detalleTexto = [detalle.lote && `Lote ${detalle.lote}`, detalle.cantidad && `${detalle.cantidad} unidades`, detalle.vence && `vence ${detalle.vence}`].filter(Boolean);
 
@@ -223,6 +244,14 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                         </div>
                     )}
                     {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
+                    {mismo && (
+                        <Notice variant="warning" icon={AlertTriangle}>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <span className="flex-1 min-w-0">Parece que ya existe: <b>{modelo.nombre}</b>. ¿Es este?</span>
+                                <Button size="xs" variant="secondary" onClick={() => usarExistente(modelo)}>Sí, usar este</Button>
+                            </div>
+                        </Notice>
+                    )}
 
                     <SeccionDelAlta titulo="Datos">
                         <div>
@@ -231,17 +260,18 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="info" size="sm">{modelo.nombre}</Badge>
                                     <Button size="xs" variant="ghost" onClick={() => setElig(true)}>Cambiar</Button>
-                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio, la marca y los precios.</span>
+                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio y los precios.</span>
                                 </div>
                             ) : (
                                 <BuscadorProducto onElegir={elegirModelo} onCancelar={() => setElig(false)} />
                             )}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="sm:col-span-2">
-                                <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)} />
+                            <div className="sm:col-span-3">
+                                <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)}
+                                    hasError={!!malNombre} aria-describedby={malNombre ? 'pn-err-nombre' : undefined} />
+                                {malNombre && <p id="pn-err-nombre" role="alert" className="text-caption font-bold text-danger-text mt-1">{malNombre}</p>}
                             </div>
-                            <PortalInput label="Marca" value={f.marca ?? ''} onChange={e => poner('marca', e.target.value)} />
                             {select('proveedor', 'Proveedor', 'proveedores')}
                             {select('laboratorio', 'Laboratorio', 'laboratorios')}
                             {select('categoria', 'Categoría', 'categorias')}
@@ -273,6 +303,12 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                     </SeccionDelAlta>
 
                     <SeccionDelAlta titulo="Precios" nota={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+                        {modelo && (
+                            <p className="text-micro text-content-2 -mt-1">
+                                Los % salen de <b>{modelo.nombre}</b> (el parecido).
+                                {margenSugerido != null && ` El Regular sugerido es el costo con su margen (${margenSugerido} %).`}
+                            </p>
+                        )}
                         <p className="text-micro text-content-3 -mt-1">Escribe el precio o el %: abajo va cuánto menos que el Regular. Vacío, esa lista no se usa.</p>
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                             {NIVELES_DEL_ALTA.map((n, k) => {
@@ -301,6 +337,69 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                                 );
                             })}
                         </div>
+                    </SeccionDelAlta>
+
+                    <SeccionDelAlta titulo="Presentaciones" nota="La unidad es la de arriba">
+                        {pres.length === 0 && <p className="text-micro text-content-3 -mt-1">¿Se vende también en blíster, caja u otra presentación? Agrégala con cuántas unidades trae.</p>}
+                        {pres.map((p, i) => {
+                            const vistos = preciosVistosDePresentacion(p, precios);
+                            // Una fila recién agregada no regaña; igual frena el alta hasta llenarla.
+                            const mal = (p.idPp || p.unidades || p.barcode || p.regular) ? problemasDePres[i] : null;
+                            return (
+                                <div key={p.id} className="flex flex-col gap-2 rounded-xl border border-border-subtle p-3">
+                                    <div className="grid grid-cols-2 sm:grid-cols-[1.5fr_0.7fr_1.3fr_1fr_auto] gap-3 items-end">
+                                        <div className="min-w-0 col-span-2 sm:col-span-1">
+                                            <span id={`pn-pres-${p.id}`} className={rotuloCampo('text-content-3')}>Tipo</span>
+                                            <LiquidSelect value={p.idPp ?? ''} onChange={v => ponerPres(p.id, { idPp: v || '' })} options={opciones('presentaciones')}
+                                                placeholder="Blíster, caja…" ariaLabelledBy={`pn-pres-${p.id}`} clearable={false} isLoading={!catalogos} />
+                                        </div>
+                                        <PortalInput label="Factor" inputMode="numeric" compact placeholder="Unidades"
+                                            value={p.unidades} onChange={e => ponerPres(p.id, { unidades: e.target.value.replace(/\D/g, '') })} />
+                                        <PortalInput label="Código" inputMode="numeric" compact placeholder="Opcional"
+                                            value={p.barcode} onChange={e => ponerPres(p.id, { barcode: e.target.value.replace(/\D/g, '') })} />
+                                        <PortalInput label="Regular" inputMode="decimal" maskType="DECIMAL" prefix="$" compact
+                                            placeholder={vistos ? vistos[0].toFixed(2) : ''}
+                                            value={p.regular} onChange={e => ponerPres(p.id, { regular: e.target.value })} />
+                                        <Button size="sm" variant="ghost" icon={X} aria-label={`Quitar ${nombreDePres(p.idPp)}`} onClick={() => quitarPres(p.id)} />
+                                    </div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <Button size="xs" variant="ghost" aria-expanded={!!p.abierto} onClick={() => ponerPres(p.id, { abierto: !p.abierto })}>
+                                            {p.abierto ? 'Ocultar niveles' : 'Editar niveles'}
+                                        </Button>
+                                        {!p.abierto && vistos && (
+                                            <span className="text-micro text-content-3 truncate">
+                                                {NIVELES_DEL_ALTA.slice(1).map((n, j) => `${n.label} ${formatMoney(vistos[j + 1])}`).join(' · ')}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {p.abierto && (
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                            {NIVELES_DEL_ALTA.slice(1).map((n, j) => {
+                                                const k = j + 1;
+                                                const reg = vistos?.[0] ?? 0;
+                                                const nv = p.niveles?.[k];
+                                                const precio = nv ? nivelDelAlta(nv, reg).precio : vistos?.[k] ?? null;
+                                                const pct = nv ? nivelDelAlta(nv, reg).pct : pctContraRegular(vistos?.[k], reg);
+                                                return (
+                                                    <div key={n.key} className="min-w-0 flex flex-col gap-1">
+                                                        <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact
+                                                            value={nv?.por === 'precio' ? nv.valor : (precio != null ? precio.toFixed(2) : '')}
+                                                            onChange={e => ponerNivelPres(p.id, k, e.target.value, 'precio')} />
+                                                        <PortalInput aria-label={`% de descuento de ${n.label}`} inputMode="decimal" maskType="DECIMAL" compact placeholder="% menos"
+                                                            value={nv?.por === 'pct' ? nv.valor : (pct != null ? String(pct) : '')}
+                                                            onChange={e => ponerNivelPres(p.id, k, e.target.value, 'pct')} />
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    {mal && <p role="alert" className="text-caption font-bold text-danger-text">{mal}</p>}
+                                </div>
+                            );
+                        })}
+                        {pres.length < MAX_PRESENTACIONES && (
+                            <div><Button size="sm" variant="secondary" icon={Plus} onClick={agregarPres}>Agregar presentación</Button></div>
+                        )}
                     </SeccionDelAlta>
 
                     <SeccionDelAlta titulo="Control">
@@ -332,10 +431,11 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                             <ul className="list-disc pl-5">{res.problemas.map((x, k) => <li key={k}>{x}</li>)}</ul>
                         </Notice>
                     )}
-                    {res?.listo && !preciosMal && (
+                    {res?.listo && !preciosMal && !presMal && (
                         <Notice variant="success" icon={CheckCircle2}>
                             Listo para crear <b>{res.nombre}</b>: 1 unidad a {formatMoney(regular)}
-                            {f.barras.length ? `, ${f.barras.length === 1 ? '1 código' : `${f.barras.length} códigos`}` : ', sin código'}.
+                            {f.barras.length ? `, ${f.barras.length === 1 ? '1 código' : `${f.barras.length} códigos`}` : ', sin código'}
+                            {(res.presentaciones ?? []).filter(x => x.unidades > 1).map(x => `; ${nombreDePres(x.idPp)} de ${x.unidades} a ${formatMoney(x.precios?.[0])}`).join('')}.
                         </Notice>
                     )}
                     {/* Enter en cualquier campo revisa. */}
@@ -345,7 +445,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
             <LiquidModal.Footer>
                 <div className="flex items-center gap-2 w-full flex-wrap">
                     <p className="text-micro text-content-3 flex-1 min-w-[12rem]">
-                        {res?.listo ? 'Se crea y queda elegido aquí.' : 'Revisa los datos antes de crearlo.'}
+                        {presMal ? 'Completa o quita la presentación que falta.' : res?.listo ? 'Se crea y queda elegido aquí.' : 'Revisa los datos antes de crearlo.'}
                     </p>
                     <Button size="sm" variant="ghost" onClick={onCerrar}>Cerrar</Button>
                     {res?.listo ? (
@@ -353,7 +453,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                             {creando ? 'Creando…' : 'Crear producto'}
                         </Button>
                     ) : (
-                        <Button size="sm" type="submit" form="form-producto-nuevo" disabled={revisando || !f.nombre.trim()}>
+                        <Button size="sm" type="submit" form="form-producto-nuevo" disabled={revisando || !f.nombre.trim() || !!malNombre}>
                             {revisando ? 'Revisando…' : 'Revisar'}
                         </Button>
                     )}

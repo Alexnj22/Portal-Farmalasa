@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1664.4 — Seguridad: pdf.js al día en la app de clientes, con huella
+
+- App de clientes (Android): el visor de facturas usaba pdf.js 3.11.174, que tiene la CVE-2024-4367. Ahora usa la 4.10.38 como módulo, con `isEvalSupported: false` (`apps/clientes/lib/visorPdf.js`). Va por OTA.
+- Las dos apps verifican la huella SRI del módulo de pdf.js con un `modulepreload` y el mapa de importación. Es la misma huella que midió Revisión y que medí yo.
+- Probado en Chrome: las dos apps dibujan el PDF, y con una huella falsa no dibujan nada.
+
+Gemelo: notificaciones — es la pieza interna que dibuja el PDF; el portal usa pdfjs-dist 6, que no tiene la falla
+
 ## v2.1664.3 — App: PDF seguro en avisos
 
 Une el arreglo de seguridad de Diseño (v2.1664.2, revisado APTO): la app pinta los PDF con pdf.js 4.10.38 y isEvalSupported:false (la 3.11 tenía la CVE-2024-4367), y la pintada vieja de un PDF ya no borra la nueva.

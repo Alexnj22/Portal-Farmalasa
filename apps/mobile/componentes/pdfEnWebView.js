@@ -10,10 +10,15 @@
 // (corregida desde la 4.2.67) como módulo, y además `isEvalSupported: false`,
 // que es la mitigación del propio pdf.js para esa vía.
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38';
+// Huella del módulo principal (medida el 2026-12-19). Va en el `modulepreload`
+// y en el mapa de importación, para que el `import()` use la copia verificada.
+const SRI = 'sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7';
 
 export const paginaPdf = (datos) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
 <style>html,body{margin:0;background:#525659}canvas{display:block;margin:8px auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
-#m{color:#fff;font:15px -apple-system,Roboto,sans-serif;text-align:center;padding:40px 16px}</style></head><body><div id="m">Cargando…</div>
+#m{color:#fff;font:15px -apple-system,Roboto,sans-serif;text-align:center;padding:40px 16px}</style>
+<script type="importmap">{"integrity":{"${PDFJS}/pdf.min.mjs":"${SRI}"}}</script>
+<link rel="modulepreload" href="${PDFJS}/pdf.min.mjs" integrity="${SRI}" crossorigin="anonymous"></head><body><div id="m">Cargando…</div>
 <script type="module">
 const msg=document.getElementById('m');
 const falla=()=>{msg.textContent='No se pudo mostrar el documento. Prueba con «Navegador», arriba.';};

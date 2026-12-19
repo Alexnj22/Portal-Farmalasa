@@ -175,6 +175,26 @@ export function puedeEnviarPreventa(r) {
     return !PREVENTA_VIVA.includes(r.preventa_estado);
 }
 
+// Lo que viene en camino y todavía puede llegar; lo demás ya no viene.
+const TRASLADO_EN_CAMINO = ['pedido', 'enviado', 'parcial', 'bodega'];
+
+/**
+ * ¿Falta el traslado para mandarla a caja? (2026-12-19). Las preventas de
+ * reserva que fallaron una y otra vez eran reservas con el traslado sin
+ * recibir o incompleto: la caja no puede facturar lo que no llegó. En
+ * producción, todo traslado `recibido` llegó completo; cualquier otro estado
+ * es que falta. Devuelve la frase para decirlo, o null si no falta nada.
+ * @param {object} r  una reserva o un pedido con `renglones`
+ */
+export function faltaDelTraslado(r) {
+    const filas = (r?.renglones ?? [r]).filter((x) => x && puedeEnviarPreventa(x));
+    const x = filas.find((f) => f.traslado_estado && f.traslado_estado !== 'recibido');
+    if (!x) return null;
+    if (!TRASLADO_EN_CAMINO.includes(x.traslado_estado)) return 'El traslado no viene. Primero resuélvela.';
+    const llegaron = Math.max(0, Number(x.traslado_llegaron) || 0);
+    return `Falta recibir el traslado: llegaron ${llegaron} de ${Number(x.cantidad) || 0}.`;
+}
+
 /**
  * Qué pasa con la reserva cuando la caja factura su preventa: la frase del
  * aviso tras «Enviar a caja», en el portal y en la app. Con anticipo, la base

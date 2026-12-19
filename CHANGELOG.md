@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.14 — Reservas: no se manda a caja sin el traslado completo
+
+Las 16 preventas de reserva fallidas eran 3 reservas con el traslado sin recibir o
+incompleto, reintentadas una y otra vez (diagnóstico de Revisión). «Enviar a caja»
+ahora se frena antes de llamar a la caja y lo dice: «Falta recibir el traslado:
+llegaron 1 de 2.», o «El traslado no viene. Primero resuélvela.» si lo rechazaron
+o no se consigue. La regla vive una vez en el núcleo (`faltaDelTraslado`) y la usan
+el portal y la app; la base la vuelve a decidir. En producción, todo traslado
+`recibido` llegó completo.
+
+Gemelo: reservas — en apps/mobile/componentes/reservas/useAccionesDeReserva.js
+
 ## v2.1662.13 — Alta: códigos con decimales
 
 El control de códigos repetidos del alta reconoce los códigos de presentación que el sistema guarda con decimales («8941100358719.00», 270 filas; 16 códigos sólo existían así y no se veían). Un producto con dos presentaciones del mismo código sale una vez. Migración `20261219160803_alta_codigos_decimales` (hallazgo de Revisión).

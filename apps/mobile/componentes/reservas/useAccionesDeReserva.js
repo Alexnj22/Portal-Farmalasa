@@ -12,7 +12,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   amarrarReservaAVenta, cambiarEstadoReserva, codigoDeReserva, enviarPreventa, marcarAvisadaPorWhatsapp, mensajeDeReservaLista, prorrogarReserva, ventasDelError, whatsappDe,
 } from '@nucleo/data/reservas';
-import { cierreAlFacturar, puedeEnviarPreventa } from '@nucleo/utils/preventa';
+import { cierreAlFacturar, faltaDelTraslado, puedeEnviarPreventa } from '@nucleo/utils/preventa';
 import { modoDeProrroga, opcionesCerrarConVenta } from '@nucleo/utils/reservasDeSala';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -166,6 +166,9 @@ export function useAccionesDeReserva({ sala, nombreSala = '', verTodas = false, 
   const enviarACaja = (r) => {
     const ids = (r.renglones ?? [r]).filter(puedeEnviarPreventa).map((x) => x.id);
     if (!ids.length) return;
+    // Sin el traslado completo la caja no puede facturarla, como en el portal.
+    const falta = faltaDelTraslado(r);
+    if (falta) { Alert.alert('Todavía no se puede enviar a caja', falta); return; }
     Alert.alert('Enviar a caja', 'Deja la venta armada en la caja con el producto, el cliente y tú como vendedor.', [
       { text: 'Volver', style: 'cancel' },
       { text: 'Enviar', onPress: async () => {

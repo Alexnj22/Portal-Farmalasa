@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { crearProductoNuevo, simularProductoNuevo } from '@nucleo/data/cargarCompra';
-import { barrasDelRenglon, nombreDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta,
+import { barrasDelRenglon, nombreDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
   preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES } from '@nucleo/utils/cargaDeCompra';
 import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
@@ -61,7 +61,9 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
     documentId, manualId, modeloId: modelo?.id ?? null, costo: Math.round(costo * 1e4) / 1e4,
     nombre: campos.nombre, barcode: campos.barras[0] ?? '', barcodes: campos.barras, precio: Number(campos.precio) || null, ...(precios ? { precios, descuentos } : {}),
     ...(pres.length ? { presentaciones: presentacionesParaEnviar(pres, precios) } : {}),
-    ...Object.fromEntries(Object.keys(VACIO).filter((k) => campos[k] != null).map((k) => [k, campos[k]])),
+    ...Object.fromEntries(Object.keys(VACIO).filter((k) => k !== 'marca' && campos[k] != null).map((k) => [k, campos[k]])),
+    // La marca ES el laboratorio (usuario, 2026-12-19); nunca la del parecido, que traía al proveedor.
+    marca: (catalogos?.laboratorios ?? []).find((o) => String(o.value) === String(campos.laboratorio ?? ''))?.label ?? '',
   });
   const revisar = async (campos, conCatalogos) => {
     setRev(true); setError('');
@@ -123,6 +125,9 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
   const detalleTexto = [detalle.lote && `Lote ${detalle.lote}`, detalle.cantidad && `${detalle.cantidad} unidades`, detalle.vence && `vence ${detalle.vence}`].filter(Boolean).join(' · ');
   const opciones = (k) => (catalogos?.[LISTAS[k][0]] ?? []).map((o) => ({ id: String(o.value), label: o.label }));
   const rotuloDe = (k) => opciones(k).find((o) => o.id === String(f[k] ?? ''))?.label;
+  const malNombre = problemaDelNombre(f.nombre, { laboratorio: rotuloDe('laboratorio'), proveedor: rotuloDe('proveedor') });
+  const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
+  const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
   const otros = [...(res?.existentes ?? []), ...(res?.parecidos ?? [])].filter((x) => x.activo);
 
   return (
@@ -133,7 +138,13 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
           <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {detalleTexto ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`La factura dice: ${detalleTexto}`}</Text> : null}
             {error ? <Aviso tono="freno" texto={error} /> : null}
-            <Seccion titulo="Parecido a…" pie="De él se copian categoría, laboratorio, marca y el margen.">
+            {mismo ? (
+              <Seccion titulo="Parece que ya existe">
+                <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{`${modelo.nombre}. ¿Es este?`}</Text>
+                <Accion texto="Sí, usar este" onPress={() => usarExistente(modelo)} />
+              </Seccion>
+            ) : null}
+            <Seccion titulo="Parecido a…" pie="De él se copian la categoría, el laboratorio y los precios.">
               {modelo && !eligiendo ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <Pildora texto={modelo.nombre} color={MARCA.azulClaro} />
@@ -144,14 +155,13 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
             <Seccion titulo="Datos">
               <Rotulo>Nombre</Rotulo>
               <Campo value={f.nombre} onChangeText={(v) => poner('nombre', v)} autoCapitalize="characters" />
+              {malNombre ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{malNombre}</Text> : null}
               {Object.keys(LISTAS).map((k) => (
                 <View key={k} style={{ gap: 4 }}>
                   <Rotulo>{LISTAS[k][1]}</Rotulo>
                   <CampoDeEleccion texto={rotuloDe(k)} vacio={catalogos ? `Elegir ${LISTAS[k][1].toLowerCase()}` : 'Cargando…'} deshabilitado={!catalogos} onPress={() => setLista(k)} />
                 </View>
               ))}
-              <Rotulo>Marca</Rotulo>
-              <Campo multiline={false} value={f.marca ?? ''} onChangeText={(v) => poner('marca', v)} />
             </Seccion>
             <Seccion titulo="Códigos de barras" pie="Agrega todos los que trae el producto. El primero es el principal.">
               {f.barras.map((c, i) => (
@@ -166,6 +176,7 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
               {errCodigo ? <Text style={{ color: MARCA.rojo, fontSize: 13 }}>{errCodigo}</Text> : null}
             </Seccion>
             <Seccion titulo="Precios" pie={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+              {modelo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Los % salen de ${modelo.nombre} (el parecido).${margenSugerido != null ? ` El Regular sugerido es el costo con su margen (${margenSugerido} %).` : ''}`}</Text> : null}
               {NIVELES_DEL_ALTA.map((n, k) => {
                 if (k === 0) return (
                   <View key={n.key} style={{ gap: 4 }}>
@@ -278,8 +289,8 @@ export default function NuevoProducto({ renglon, factor, documentId, manualId = 
             {pausada ? <Aviso tono="cuidado" texto="Con las compras en pausa no se crean productos." /> : null}
             <Aviso texto={presMal ? 'Completa o quita la presentación que falta.' : res?.listo ? 'Se crea y queda elegido aquí.' : 'Revisa los datos antes de crearlo.'} />
             {res?.listo
-              ? <BotonGrande texto={creando ? 'Creando…' : 'Crear producto'} deshabilitado={creando || pausada || preciosMal || presMal} onPress={crear} />
-              : <BotonGrande texto={revisando ? 'Revisando…' : 'Revisar'} deshabilitado={revisando || !f.nombre.trim()} onPress={() => revisar(f, !catalogos)} />}
+              ? <BotonGrande texto={creando ? 'Creando…' : 'Crear producto'} deshabilitado={creando || pausada || preciosMal || presMal || !!malNombre} onPress={crear} />
+              : <BotonGrande texto={revisando ? 'Revisando…' : 'Revisar'} deshabilitado={revisando || !f.nombre.trim() || !!malNombre} onPress={() => revisar(f, !catalogos)} />}
           </ScrollView>
         </KeyboardAvoidingView>
         <ElegirDeLista visible={!!lista} titulo={lista ? LISTAS[lista][1] : ''} valor={lista ? String(f[lista] ?? '') : ''} opciones={lista ? opciones(lista) : []}

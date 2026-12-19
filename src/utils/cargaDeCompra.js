@@ -236,9 +236,38 @@ export const conCarga = (aj, r, valor) => {
 // Producto nuevo desde un renglón: el nombre y el código de barras que trae la
 // descripción de la factura.
 // El nombre de un producto nuevo: sin el lote ni el vencimiento que algunos
-// proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»).
-export const nombreDelRenglon = (t) => String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
-    .split('|')[0].replace(/\s+/g, ' ').trim().toUpperCase();
+// proveedores pegan al final, aunque venga pegado («CAPSULASLOTE: …»). Si la
+// descripción es «LABORATORIO|PRODUCTO», el nombre es lo de después: tomar lo
+// de antes dejó productos llamados «BAYER» (usuario, 2026-12-19).
+export const nombreDelRenglon = (t) => {
+    const partes = String(t ?? '').split(/\\r|\\n|[\r\n]/)[0].split(/\s*lote\s*:/i)[0]
+        .split('|').map((x) => x.trim()).filter(Boolean);
+    return (partes.length > 1 ? partes.slice(1).join(' ') : partes[0] ?? '').replace(/\s+/g, ' ').trim().toUpperCase();
+};
+const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ').trim();
+/** El nombre no puede ser el del laboratorio ni el del proveedor. */
+export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
+    const n = normalNombre(nombre);
+    if (!n) return 'Escribe el nombre del producto.';
+    if (laboratorio && n === normalNombre(laboratorio)) return 'Ése es el laboratorio. Escribe el nombre del producto.';
+    if (proveedor && n === normalNombre(proveedor)) return 'Ése es el proveedor. Escribe el nombre del producto.';
+    return null;
+}
+// Lo que no cambia el producto: el empaque y las palabras de enlace.
+const EMPAQUE = new Set(['BOTE', 'FRASCO', 'CAJA', 'BLISTER', 'SOBRE', 'TUBO', 'X', 'DE', 'CON', 'EN', 'Y', 'POR']);
+/**
+ * ¿El parecido es el MISMO producto? Mismo nombre normalizado y mismo tamaño,
+ * sin contar el empaque: «Cardioaspirina x 30 Tabletas» = «Cardioaspirina Bote
+ * x 30 Tabletas». Sirve para avisar antes de crear un duplicado.
+ */
+export function pareceElMismoProducto(a, b) {
+    const tokens = (t) => normalNombre(t).split(' ').filter((w) => w && !EMPAQUE.has(w));
+    const ta = tokens(a); const tb = tokens(b);
+    if (!ta.length || !tb.length || ta.length !== tb.length) return false;
+    const sa = new Set(ta);
+    return tb.every((w) => sa.has(w));
+}
 /**
  * Lo que el proveedor pega en la descripción después del nombre: «Lote: 05628
  * Cant.: 70. Fecha Exp.: 01/05/2031», con o sin salto antes (a veces llega
@@ -334,13 +363,16 @@ export function preciosDePresentacion(p, preciosUnidad) {
             if (p.niveles?.[k]) { const v = nivelDelAlta(p.niveles[k], reg).precio; return v > 0 ? v : 0; }
             return u > 0 ? precioConPct(reg, pctContraRegular(u, preciosUnidad[0])) : 0;
         }
-        return u <= 0.01 ? u : r2c(u * n);
+        // Premium y el séptimo siguen al Regular de ESTA presentación en la
+        // proporción de la unidad (multiplicar quedaba por encima de un Regular
+        // tecleado más bajo, y la función frena). El simbólico se queda.
+        return u <= 0.05 ? u : precioConPct(reg, pctContraRegular(u, preciosUnidad[0]));
     });
 }
 /** Lo que se ve de una presentación (aunque no se haya tecleado nada). */
 export const preciosVistosDePresentacion = (p, preciosUnidad) => preciosDePresentacion(p, preciosUnidad)
     ?? (Array.isArray(preciosUnidad) && Number(p?.unidades) > 0
-        ? preciosUnidad.map((u) => (u <= 0.01 ? u : r2c(u * Number(p.unidades)))) : null);
+        ? preciosUnidad.map((u) => (u <= 0.05 ? u : r2c(u * Number(p.unidades)))) : null);
 /** Qué tiene mal una presentación, mirando a las otras y a los códigos de la unidad. */
 export function problemaDePresentacion(p, todas = [], codigosUnidad = []) {
     if (!p?.idPp) return 'Elige el tipo.';

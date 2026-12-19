@@ -26,7 +26,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
-    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta,
+    cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
     preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
     decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
@@ -124,13 +124,18 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
         () => preciosDelAlta({ regular, niveles, propuesta, descuentosModelo: propuesta?.descuentos }),
         [propuesta, niveles, regular]);
 
+    const etiquetaDe = (lista, v) => (v == null || v === '' ? null
+        : (catalogos?.[lista] ?? []).find(o => String(o.value) === String(v))?.label ?? null);
     const datos = (campos) => ({
         documentId, manualId, modeloId: modelo?.id ?? null, costo: Math.round(costo * 1e4) / 1e4,
         nombre: campos.nombre, barcode: campos.barras[0] ?? '', barcodes: campos.barras,
         precio: Number(campos.precio) || null,
         ...(precios ? { precios, descuentos } : {}),
         ...(pres.length ? { presentaciones: presentacionesParaEnviar(pres, precios) } : {}),
-        ...Object.fromEntries(Object.keys(VACIO).filter(k => campos[k] != null).map(k => [k, campos[k]])),
+        // La marca ES el laboratorio (usuario, 2026-12-19: «laboratorio es "la
+        // marca"»). Se manda su nombre; nunca la del parecido, que traía al proveedor.
+        ...Object.fromEntries(Object.keys(VACIO).filter(k => k !== 'marca' && campos[k] != null).map(k => [k, campos[k]])),
+        marca: etiquetaDe('laboratorios', campos.laboratorio) ?? '',
     });
 
     const revisar = useCallback(async (campos, conCatalogos) => {
@@ -208,11 +213,14 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     const problemasDePres = pres.map(p => problemaDePresentacion(p, pres, f.barras));
     const presMal = problemasDePres.some(Boolean);
     const nombreDePres = (id) => opciones('presentaciones').find(o => String(o.value) === String(id))?.label ?? 'Presentación';
-    const puedeCrear = res?.listo && !preciosMal && !presMal && !creando;
+    const malNombre = problemaDelNombre(f.nombre, { laboratorio: etiquetaDe('laboratorios', f.laboratorio), proveedor: etiquetaDe('proveedores', f.proveedor) });
+    const mismo = modelo && !eligiendo && pareceElMismoProducto(f.nombre, modelo.nombre);
+    const margenSugerido = res?.precio_sugerido > 0 ? Math.round((1 - costo / res.precio_sugerido) * 100) : null;
+    const puedeCrear = res?.listo && !preciosMal && !presMal && !malNombre && !creando;
     // Enter revisa; crear pide el botón (un Enter de más no da de alta un producto).
     const enviar = (e) => {
         e.preventDefault();
-        if (!res?.listo && !revisando && f.nombre.trim()) revisar(f, !catalogos);
+        if (!res?.listo && !revisando && f.nombre.trim() && !malNombre) revisar(f, !catalogos);
     };
     const detalleTexto = [detalle.lote && `Lote ${detalle.lote}`, detalle.cantidad && `${detalle.cantidad} unidades`, detalle.vence && `vence ${detalle.vence}`].filter(Boolean);
 
@@ -236,6 +244,14 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                         </div>
                     )}
                     {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
+                    {mismo && (
+                        <Notice variant="warning" icon={AlertTriangle}>
+                            <div className="flex items-center gap-3 flex-wrap">
+                                <span className="flex-1 min-w-0">Parece que ya existe: <b>{modelo.nombre}</b>. ¿Es este?</span>
+                                <Button size="xs" variant="secondary" onClick={() => usarExistente(modelo)}>Sí, usar este</Button>
+                            </div>
+                        </Notice>
+                    )}
 
                     <SeccionDelAlta titulo="Datos">
                         <div>
@@ -244,17 +260,18 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                                 <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="info" size="sm">{modelo.nombre}</Badge>
                                     <Button size="xs" variant="ghost" onClick={() => setElig(true)}>Cambiar</Button>
-                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio, la marca y los precios.</span>
+                                    <span className="text-micro text-content-3">De él salen la categoría, el laboratorio y los precios.</span>
                                 </div>
                             ) : (
                                 <BuscadorProducto onElegir={elegirModelo} onCancelar={() => setElig(false)} />
                             )}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div className="sm:col-span-2">
-                                <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)} />
+                            <div className="sm:col-span-3">
+                                <PortalInput label="Nombre" value={f.nombre} onChange={e => poner('nombre', e.target.value)}
+                                    hasError={!!malNombre} aria-describedby={malNombre ? 'pn-err-nombre' : undefined} />
+                                {malNombre && <p id="pn-err-nombre" role="alert" className="text-caption font-bold text-danger-text mt-1">{malNombre}</p>}
                             </div>
-                            <PortalInput label="Marca" value={f.marca ?? ''} onChange={e => poner('marca', e.target.value)} />
                             {select('proveedor', 'Proveedor', 'proveedores')}
                             {select('laboratorio', 'Laboratorio', 'laboratorios')}
                             {select('categoria', 'Categoría', 'categorias')}
@@ -286,6 +303,12 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                     </SeccionDelAlta>
 
                     <SeccionDelAlta titulo="Precios" nota={`Costo ${formatMoney(costo)}${margen != null ? ` · margen ${margen} %` : ''}${res?.precio_sugerido ? ` · sugerido ${formatMoney(res.precio_sugerido)}` : ''}`}>
+                        {modelo && (
+                            <p className="text-micro text-content-2 -mt-1">
+                                Los % salen de <b>{modelo.nombre}</b> (el parecido).
+                                {margenSugerido != null && ` El Regular sugerido es el costo con su margen (${margenSugerido} %).`}
+                            </p>
+                        )}
                         <p className="text-micro text-content-3 -mt-1">Escribe el precio o el %: abajo va cuánto menos que el Regular. Vacío, esa lista no se usa.</p>
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                             {NIVELES_DEL_ALTA.map((n, k) => {
@@ -430,7 +453,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                             {creando ? 'Creando…' : 'Crear producto'}
                         </Button>
                     ) : (
-                        <Button size="sm" type="submit" form="form-producto-nuevo" disabled={revisando || !f.nombre.trim()}>
+                        <Button size="sm" type="submit" form="form-producto-nuevo" disabled={revisando || !f.nombre.trim() || !!malNombre}>
                             {revisando ? 'Revisando…' : 'Revisar'}
                         </Button>
                     )}

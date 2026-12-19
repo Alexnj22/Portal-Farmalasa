@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     detalleDelRenglon, nombreDelRenglon, textoDelRenglon, pctContraRegular, precioConPct, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta,
     preciosDePresentacion, preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar,
+    problemaDelNombre, pareceElMismoProducto,
 } from '@nucleo/utils/cargaDeCompra.js';
 
 // La descripción de la factura trae el lote pegado al nombre (usuario,
@@ -26,8 +27,18 @@ describe('el nombre limpio', () => {
         expect(nombreDelRenglon('OMEPRAZOL 20MG X 30 CAPSULASLOTE: A123 CANT.: 12')).toBe('OMEPRAZOL 20MG X 30 CAPSULAS');
         expect(textoDelRenglon('OMEPRAZOL 20MG X 30 CAPSULASLOTE: A123')).toBe('OMEPRAZOL 20MG X 30 CAPSULAS');
     });
-    it('sin lote, igual que antes', () => {
-        expect(nombreDelRenglon('loratadina  10mg|x')).toBe('LORATADINA 10MG');
+    it('«LABORATORIO|PRODUCTO»: el nombre es el producto, no el laboratorio', () => {
+        expect(nombreDelRenglon('Bayer|Cardioaspirina x 30 Tabletas')).toBe('CARDIOASPIRINA X 30 TABLETAS');
+        expect(nombreDelRenglon('loratadina  10mg')).toBe('LORATADINA 10MG');
+    });
+    it('no deja un nombre igual al laboratorio o al proveedor', () => {
+        expect(problemaDelNombre('BAYER', { laboratorio: 'Bayer', proveedor: 'COFARSAL' })).toMatch(/laboratorio/);
+        expect(problemaDelNombre('cofarsal', { laboratorio: 'Bayer', proveedor: 'COFARSAL' })).toMatch(/proveedor/);
+        expect(problemaDelNombre('CARDIOASPIRINA X 30', { laboratorio: 'Bayer' })).toBeNull();
+    });
+    it('reconoce el mismo producto con otro empaque', () => {
+        expect(pareceElMismoProducto('CARDIOASPIRINA X 30 TABLETAS', 'Cardioaspirina Bote x 30 Tabletas')).toBe(true);
+        expect(pareceElMismoProducto('CARDIOASPIRINA X 30 TABLETAS', 'Cardioaspirina x 100 Tabletas')).toBe(false);
     });
 });
 describe('precios del alta contra el Regular', () => {
@@ -70,7 +81,12 @@ describe('otras presentaciones', () => {
         expect(presentacionesParaEnviar([{ idPp: '3', unidades: '10', barcode: '' }], unidad)).toEqual([{ idPp: 3, unidades: 10 }]);
     });
     it('con el Regular tecleado, los niveles siguen el % de la unidad', () => {
-        expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '9' }, unidad)).toEqual([9, 8.1, 7.2, 4.5, 0, 7.5, 0.01]);
+        // Premium 0.75 de una unidad de 1 = 25 % menos → 6.75 con Regular 9 (no 7.5, que es unidad × factor).
+        expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '9' }, unidad)).toEqual([9, 8.1, 7.2, 4.5, 0, 6.75, 0.01]);
+        // Regular por debajo de unidad × factor: el Premium no queda por encima.
+        const p = preciosDePresentacion({ idPp: 3, unidades: 10, regular: '7' }, unidad);
+        expect(p[5]).toBeLessThanOrEqual(p[0]);
+        expect(preciosVistosDePresentacion({ idPp: 3, unidades: 10 }, [1, 0.9, 0.8, 0.5, 0, 0.75, 0.05])[6]).toBe(0.05);
         expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '9', niveles: { 1: { valor: '8.5', por: 'precio' } } }, unidad)[1]).toBe(8.5);
     });
     it('valida tipo, factor y código', () => {

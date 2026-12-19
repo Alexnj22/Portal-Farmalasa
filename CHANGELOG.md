@@ -21,6 +21,30 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1662.6 — Compras: el producto nuevo toma bien el nombre y la marca
+
+El usuario, sobre una factura con «Bayer · Cardioaspirina x 30 Tabletas»:
+«MARCA, PARA QUE SIRVE ? QUE ES? LABORATORIO ES "LA MARCA". ADEMAS ESOS PRECIOS,
+LOS % DE DONDE SALEN?»
+
+- El nombre salía «BAYER»: de «LABORATORIO|PRODUCTO» se tomaba lo de antes.
+  Ahora es el producto. Además, el alta no avanza si el nombre es el del
+  laboratorio o el del proveedor.
+- Ya no hay campo «Marca»: salía el proveedor. Al sistema se le manda como
+  marca el nombre del laboratorio elegido.
+- En Precios, una línea dice de dónde salen: «Los % salen de <el parecido>. El
+  Regular sugerido es el costo con su margen (41 %).»
+- Si el parecido es el mismo producto (mismo nombre y tamaño, sin contar el
+  empaque), un aviso arriba: «Parece que ya existe: … ¿Es este?», con el botón
+  para usarlo en vez de crear otro.
+- Revisión, sobre «Presentaciones»: el Premium de una presentación sigue a SU
+  Regular en la proporción de la unidad, no unidad × factor (quedaba por encima
+  de un Regular tecleado más bajo). El precio simbólico es hasta $0.05.
+- Lo mismo en la app.
+
+Gemelo: cargar_compra — los dos lados en este commit
+Novedades: no — corrige el alta de producto nuevo; no cambia qué hace nadie.
+
 ## v2.1662.5 — Compras: el producto nuevo pregunta por otras presentaciones
 
 El usuario: «AL MOMENTO DE CREAR TAMBIEN DEBE PREGUNTAR SI SE VENDERA EN OTRA

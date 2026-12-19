@@ -57,12 +57,12 @@ const celda = (text, extra = {}) => ({ text: String(text ?? ''), fontSize: 9, ..
  *   por employee_id: las imágenes ya listas de su boleta (una por página)
  * @param {Date} [p.ahora]
  */
-export function documentoDeComprobantes({ anio, secciones, paginas, ahora = new Date() }) {
+export function documentoDeComprobantes({ anio, secciones, paginas, ahora = new Date(), titulo = 'Aguinaldo' }) {
     const content = [];
     secciones.forEach((s, i) => {
         const total = s.conBoleta.length + s.sinBoleta.length;
         content.push(
-            { text: `Aguinaldo ${anio}`, fontSize: 18, bold: true, ...(i ? { pageBreak: 'before' } : {}) },
+            { text: `${titulo} ${anio}`, fontSize: 18, bold: true, ...(i ? { pageBreak: 'before' } : {}) },
             { text: s.nombre, fontSize: 14, bold: true, margin: [0, 2, 0, 2] },
             { text: `Generado el ${fecha(ahora)} · ${s.conBoleta.length} de ${total} empleados con boleta`, fontSize: 10, margin: [0, 0, 0, 12] },
             {
@@ -103,7 +103,7 @@ export function documentoDeComprobantes({ anio, secciones, paginas, ahora = new 
     return {
         pageSize: 'LETTER',
         pageMargins: [36, 36, 36, 36],
-        info: { title: `Aguinaldo ${anio}` },
+        info: { title: `${titulo} ${anio}` },
         defaultStyle: { font: 'Roboto', color: 'black' }, // el papel no tiene tema
         content,
     };
@@ -117,12 +117,12 @@ const html = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
  * un HTML, así que su hoja dice que se abre desde la lista.
  * @param {{ anio: number, secciones: object[], firmadas: Map<string, string|null>, ahora?: Date }} p
  */
-export function htmlDeComprobantes({ anio, secciones, firmadas, ahora = new Date() }) {
+export function htmlDeComprobantes({ anio, secciones, firmadas, ahora = new Date(), titulo = 'Aguinaldo' }) {
     const hoja = 'page-break-before:always;break-before:page';
     const partes = secciones.map((s, i) => {
         const tot = s.conBoleta.length + s.sinBoleta.length;
         const filas = s.conBoleta.map((f) => `<tr><td>${html(f.nombre_completo ?? f.nombre)}</td><td>${html(f.cargo ?? '—')}</td><td>${html(fecha(f.boleta.fecha_pago))}</td><td class="n">${html(formatMoney(Number(f.boleta.monto) || 0))}</td></tr>`).join('');
-        const portada = `<section style="${i ? hoja : ''}"><h1>Aguinaldo ${anio}</h1><h2>${html(s.nombre)}</h2>`
+        const portada = `<section style="${i ? hoja : ''}"><h1>${html(titulo)} ${anio}</h1><h2>${html(s.nombre)}</h2>`
             + `<p>Generado el ${html(fecha(ahora))} · ${s.conBoleta.length} de ${tot} empleados con boleta</p>`
             + `<table><thead><tr><th>Empleado</th><th>Cargo</th><th>Fecha de pago</th><th class="n">Monto</th></tr></thead><tbody>${filas}`
             + `<tr><th>Total</th><td></td><td></td><th class="n">${html(formatMoney(s.total))}</th></tr></tbody></table></section>`;
@@ -130,7 +130,7 @@ export function htmlDeComprobantes({ anio, secciones, firmadas, ahora = new Date
             const nombre = `${html(f.nombre_completo ?? f.nombre)} · ${html(s.nombre)}`;
             const url = firmadas.get(String(f.employee_id));
             const cuerpo = esPdf(f.boleta.url)
-                ? '<p>Esta boleta es un PDF: ábrela desde la lista de aguinaldo.</p>'
+                ? '<p>Esta boleta es un PDF: ábrela desde la lista.</p>'
                 : url ? `<img src="${html(url)}" alt="">` : '<p>No se pudo abrir la boleta. Ábrela desde la lista.</p>';
             return `<section class="boleta" style="${hoja}">${cuerpo}<p class="pie">${nombre}</p></section>`;
         }).join('');
@@ -139,7 +139,7 @@ export function htmlDeComprobantes({ anio, secciones, firmadas, ahora = new Date
             + '</section>';
         return portada + boletas + sin;
     }).join('');
-    return `<!doctype html><html><head><meta charset="utf-8"><title>Aguinaldo ${anio}</title><style>
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${html(titulo)} ${anio}</title><style>
 @page{size:letter;margin:0.5in}body{font-family:-apple-system,system-ui,sans-serif;color:#000;margin:0}h1{font-size:20px;margin:0}h2{font-size:16px;margin:4px 0}p{font-size:12px;margin:0 0 12px}
 table{width:100%;border-collapse:collapse;font-size:11px}th,td{border-bottom:1px solid #000;padding:5px 4px;text-align:left}.n{text-align:right}
 .boleta{display:flex;flex-direction:column;align-items:center;height:9.6in}.boleta img{max-width:100%;max-height:9.2in;object-fit:contain}.pie{font-size:10px;margin-top:6px;text-align:center}

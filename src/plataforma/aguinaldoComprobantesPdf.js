@@ -94,7 +94,7 @@ async function paginasDePdf(blob) {
  * @param {(hechos: number, total: number) => void} [p.onAvance]
  * @returns {Promise<{ fallidas: number }>}
  */
-export async function descargarComprobantesDeAguinaldo({ anio, secciones, nombre, onAvance }) {
+export async function descargarComprobantesDeAguinaldo({ anio, secciones, nombre, onAvance, titulo = 'Aguinaldo' }) {
     const archivos = archivosDe(secciones);
     const pdfMakeListo = getPdfMake();
     const paginas = new Map();
@@ -120,6 +120,6 @@ export async function descargarComprobantesDeAguinaldo({ anio, secciones, nombre
         onAvance?.(i + 1, archivos.length);
     }
     const pdfMake = await pdfMakeListo;
-    await descargarPdf(pdfMake.createPdf(documentoDeComprobantes({ anio, secciones, paginas })), `${nombre}.pdf`);
+    await descargarPdf(pdfMake.createPdf(documentoDeComprobantes({ anio, secciones, paginas, titulo })), `${nombre}.pdf`);
     return { fallidas };
 }

@@ -92,6 +92,8 @@ export function filaDeInspeccion(esperada, boleta = null) {
         contrato_desde: esperada?.ingreso_y_contrato_distintos ? esperada?.inicio_de_contrato ?? null : null,
         antiguedad: antiguedadTexto(c.antiguedad_anios, c.antiguedad_dias),
         rango: rangoTexto(c),
+        // Quincena 25: no tiene rango; cuenta días del año.
+        periodo: diasDelAnioTexto(c),
         articulo: c.articulo ?? null,
         salario_mensual: c.salario_mensual ?? null,
         salario_diario: c.salario_diario ?? null,
@@ -134,4 +136,28 @@ export function filaDeInspeccion(esperada, boleta = null) {
     }
     const sinComparar = r.sinComparar.filter((t) => !(!('salario_mensual' in c) && /^Salario/.test(t)));
     return { ...fila, estado: diferencias.length ? 'difiere' : 'coincide', diferencias, sinComparar };
+}
+
+/**
+ * Los dos pagos de ley que viven en la misma pantalla (2026-12-19): el
+ * aguinaldo (diciembre) y la Quincena 25 (D. L. 499, enero). Mismas boletas,
+ * otro `concepto`. `anio` es el año del PAGO: la Quincena 25 de 2027 cuenta
+ * los días del 15 de enero de 2026 al 14 de enero de 2027.
+ */
+export const PAGOS_DE_LEY = {
+    aguinaldo: { concepto: 'aguinaldo', titulo: 'Aguinaldo', anio: 2026, auditoria: 'AGUINALDO', minuscula: 'aguinaldo' },
+    quincena25: { concepto: 'quincena25', titulo: 'Quincena 25', anio: 2027, auditoria: 'QUINCENA25', minuscula: 'Quincena 25' },
+};
+export const pagoDeLey = (concepto) => PAGOS_DE_LEY[concepto] ?? PAGOS_DE_LEY.aguinaldo;
+
+/** Lo que dice el finiquito de una salida, sea cual sea el pago. */
+export const salidaDelPago = (f, concepto) => ({
+    monto: f?.[`${concepto}_monto`] ?? null,
+    estado: f?.[`${concepto}_estado`] ?? null,
+});
+
+/** Los días que cuenta la Quincena 25: «Completa, 365 días» o «120 de 365 días». */
+export function diasDelAnioTexto(calculo) {
+    if (calculo?.dias == null || calculo?.dias_del_anio == null) return null;
+    return calculo.completa ? `Completa, ${calculo.dias_del_anio} días` : `${calculo.dias} de ${calculo.dias_del_anio} días`;
 }

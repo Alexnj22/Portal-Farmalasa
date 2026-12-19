@@ -98,6 +98,9 @@ export function Plazo({ fin, color }) {
   );
 }
 
+// El arte de una oferta se hace a 1200×675 (ver la memoria del arte de promociones).
+const PROPORCION_DEL_ARTE = 1200 / 675;
+
 /** La foto (o el degradado del acento) con la etiqueta y el título encima. */
 export function PortadaOferta({ oferta: o, alto = 230, conTitulo = true, compartible = true }) {
   const t = useTema();
@@ -116,7 +119,11 @@ export function PortadaOferta({ oferta: o, alto = 230, conTitulo = true, compart
   const estiloEtiqueta = useAnimatedStyle(() => ({ transform: [{ scale: 0.85 + etiqueta.value * 0.15 }] }));
 
   return (
-    <View style={{ height: alto, overflow: 'hidden', backgroundColor: a.fuerte }}>
+    // Con arte, la portada toma la forma del arte (1200×675, 16:9) y no un alto
+    // fijo (2026-12-19, usuario: «el arte de la rinokem… se ve como con zoom»).
+    // La destacada medía 300 de alto: en un teléfono de ~370 de ancho el
+    // `cover` recortaba un tercio del arte. Sin arte, el alto de siempre.
+    <View style={[{ overflow: 'hidden', backgroundColor: a.fuerte }, o.imagen ? { width: '100%', aspectRatio: PROPORCION_DEL_ARTE } : { height: alto }]}>
       {o.imagen ? (
         <Animated.View style={[StyleSheet.absoluteFill, estiloFoto]}>
           {/* expo-image con clave estable: la URL firmada cambia, la foto no se vuelve a bajar. */}

@@ -178,11 +178,15 @@ export function Campo({ multiline = true, style, onSiguiente, ...props }) {
 }
 
 /** Una lista de opciones con palomita (una sola elegida). */
+// `valor` como lista = varias a la vez (2026-12-19, los traslados que paga un
+// vale): `onCambiar(id)` avisa el toque y quien llama agrega o quita.
 export function Opciones({ opciones, valor, onCambiar, color = MARCA.azulClaro }) {
+  const varias = Array.isArray(valor);
   return (
     <View>
       {opciones.map((o, i) => {
         const id = typeof o === 'string' ? o : o.id;
+        const marcada = varias ? valor.includes(id) : valor === id;
         const rotulo = typeof o === 'string' ? o : o.label;
         const detalle = typeof o === 'string' ? null : o.detalle;
         return (
@@ -195,11 +199,13 @@ export function Opciones({ opciones, valor, onCambiar, color = MARCA.azulClaro }
             </View>
             {ANDROID ? (
               // Android: el botón de opción de Material 3, no la palomita de iOS.
-              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
-                borderColor: valor === id ? colorSistema.acento : colorSistema.texto2 }}>
-                {valor === id ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colorSistema.acento }} /> : null}
+              // Con varias, la casilla cuadrada de Material 3.
+              <View style={{ width: 20, height: 20, borderRadius: varias ? 4 : 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+                borderColor: marcada ? colorSistema.acento : colorSistema.texto2, backgroundColor: varias && marcada ? colorSistema.acento : 'transparent' }}>
+                {marcada && !varias ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colorSistema.acento }} /> : null}
+                {marcada && varias ? <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800', lineHeight: 15 }}>✓</Text> : null}
               </View>
-            ) : valor === id ? <Text style={{ color, fontSize: 19, fontWeight: '700' }}>✓</Text> : null}
+            ) : marcada ? <Text style={{ color, fontSize: 19, fontWeight: '700' }}>✓</Text> : null}
           </Pressable>
         );
       })}

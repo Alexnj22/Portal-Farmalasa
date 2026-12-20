@@ -4,6 +4,7 @@ import { irAlCampo } from '../../plataforma/irAlCampo';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import { AlertTriangle, ArrowLeft, ArrowRight, HandCoins, Package, ScanLine } from 'lucide-react';
 import Button from '../common/Button';
+import Checkbox from '../common/Checkbox';
 import FileField from '../common/FileField';
 import IdentidadDeQuienRetira from './IdentidadDeQuienRetira';
 import LiquidModal from '../common/LiquidModal';
@@ -14,7 +15,7 @@ import PortalInput from '../common/PortalInput';
 import PortalTextarea from '../common/PortalTextarea';
 import {
     anularSalida, boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
-    fetchTiposDeMovimiento, fetchTiposDeSalida,
+    fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar,
     guardarLecturaDeBoleta, leerBoleta, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
@@ -30,6 +31,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { hora12 } from '@nucleo/utils/hora';
+import { fechaTexto } from '@nucleo/utils/fecha';
 
 /* El editor de la foto se baja al elegir el archivo, no al abrir el formulario:
  * arrastra el canónico de recorte, y la mayoría de las salidas del día no piden
@@ -118,6 +120,12 @@ const EditorDeDocumento = lazy(() => import('../common/EditorDeDocumento'));
  *                       no se ofrece — las pantallas que no operan la caja
  *                       siguen sacando de las bolsas, como siempre.
  */
+/** Un tipo de la caja cuyas reglas sólo aplica `operar-caja` (sucursales,
+ * monto fijo, traslados que liga) sale siempre del cajón, nunca de una bolsa. */
+function soloDeLaCaja(c) {
+    return !!c && (c.monto_fijo != null || !!c.liga_traslados || !!c.sucursales?.length);
+}
+
 export default function SalidaDeBolsa({
     abierto, bolsas, saldos, sala = null, efectivoEnCaja = null,
     onSalidaDeCaja = null, onClose, onHecho,
@@ -128,6 +136,8 @@ export default function SalidaDeBolsa({
     const [tipos, setTipos] = useState([]);
     const [entidades, setEntidades] = useState([]);
     const [tipo, setTipo] = useState('');
+    // Los traslados que paga el vale (tipos con `liga_traslados`).
+    const [traslados, setTraslados] = useState([]);
     const [monto, setMonto] = useState('');
     const [entidad, setEntidad] = useState('');
     const [boleta, setBoleta] = useState('');
@@ -303,8 +313,20 @@ export default function SalidaDeBolsa({
         () => tipos.find((x) => x.codigo === tipo && x.activo) || null,
         [tipos, tipo],
     );
-    /* Los que se OFRECEN. Aparte del catálogo completo por lo mismo de arriba. */
-    const ofrecidos = useMemo(() => tipos.filter((x) => x.activo), [tipos]);
+    /* Los que se OFRECEN. Aparte del catálogo completo por lo mismo de arriba.
+     *
+     * Un tipo de la caja con reglas propias —sucursales, monto fijo, traslados
+     * que liga: el «Traslado entre sucursales», 2026-12-19— sólo lo aplica
+     * `operar-caja`, así que sale SIEMPRE del cajón (`soloDeLaCaja`): sin
+     * cajón en esta pantalla no se ofrece, y con `sucursales` sólo en ésas. El
+     * servidor frena igual. */
+    const ofrecidos = useMemo(() => tipos.filter((x) => {
+        if (!x.activo) return false;
+        const c = tiposCaja.find((y) => y.codigo === x.caja_tipo);
+        if (!c) return true;
+        if (soloDeLaCaja(c) && !onSalidaDeCaja) return false;
+        return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
+    }), [tipos, tiposCaja, sala, onSalidaDeCaja]);
 
     /** Las opciones del campo «entidad» de ESTE motivo. Vacío = campo libre. */
     const opciones = useMemo(
@@ -330,7 +352,7 @@ export default function SalidaDeBolsa({
     const elegirMotivo = useCallback((codigo) => {
         setTipo(codigo); setEntidad(''); setPersona(null); setVale(null);
         setFoto(null); setPorEditar(null); setLectura(null);
-        setBoleta(''); setRepetida([]);
+        setBoleta(''); setRepetida([]); setTraslados([]);
         // El monto y la nota, sólo si los había puesto la foto: lo escrito a
         // mano es una decisión de la persona y sobrevive al cambio de motivo,
         // como siempre.
@@ -341,7 +363,39 @@ export default function SalidaDeBolsa({
         });
     }, []);
 
-    const lista = useMemo(() => disponibles(bolsas, saldos), [bolsas, saldos]);
+    // El tipo de la caja en que se convierte este motivo, con sus reglas.
+    const tipoCaja = useMemo(
+        () => tiposCaja.find((c) => c.codigo === t?.caja_tipo) || null,
+        [tiposCaja, t],
+    );
+    // Sale siempre del cajón: sin bolsas en la lista, `elegirOrigen` no las usa.
+    const soloCaja = soloDeLaCaja(tipoCaja);
+    // Monto fijo del tipo ($1 por viaje en el traslado): no se escribe.
+    const montoFijo = tipoCaja?.monto_fijo != null ? Number(tipoCaja.monto_fijo) : null;
+    const lista = useMemo(
+        () => (soloCaja ? [] : disponibles(bolsas, saldos)),
+        [bolsas, saldos, soloCaja],
+    );
+
+    /* Los traslados que paga este vale: opcional, cero, uno o varios, de los
+     * que salen de esta sucursal o llegan a ella (el juez acepta sólo ésos).
+     * Se leen al elegir el motivo (`para` dice de cuál es la lectura) y la
+     * elección se vacía al cambiarlo (`elegirMotivo`). */
+    const ligaTraslados = !!tipoCaja?.liga_traslados;
+    const [lecturaTraslados, setLecturaTraslados] = useState({ para: null, data: [], error: null });
+    useEffect(() => {
+        if (!ligaTraslados) return undefined;
+        let vivo = true;
+        fetchTrasladosPorPagar().then(({ data, error }) => {
+            if (!vivo) return;
+            const deAqui = (data ?? []).filter((x) => !sala
+                || Number(x.origen_id) === Number(sala) || Number(x.destino_id) === Number(sala));
+            setLecturaTraslados({ para: tipo, data: deAqui, error });
+        });
+        return () => { vivo = false; };
+    }, [ligaTraslados, tipo, sala]);
+    const cargandoTraslados = ligaTraslados && lecturaTraslados.para !== tipo;
+    const alternarTraslado = (id, si) => setTraslados((xs) => (si ? [...new Set([...xs, id])] : xs.filter((x) => x !== id)));
 
     /* ── Cuándo la FOTO viene antes que los datos ───────────────────────────
      *
@@ -391,7 +445,7 @@ export default function SalidaDeBolsa({
      * `NaN` es lo correcto acá y no un 0 de cortesía: «no hay monto escrito» no
      * es «hay un monto y vale cero». `falta` ya exige `n > 0` y `elegirBolsas`
      * recibe 0 cuando no es finito, así que el resto no cambia. */
-    const n = String(monto).trim() === '' ? NaN : Number(String(monto).trim().replace(',', '.'));
+    const n = montoFijo ?? (String(monto).trim() === '' ? NaN : Number(String(monto).trim().replace(',', '.')));
     /* De dónde sale: el CAJÓN primero, las bolsas después. El paso —en cuánto
      * se reparte— lo dispara el MONTO y no el motivo: $2,000 sale en billetes
      * redondos y las monedas se quedan donde estaban, $125.75 sale exacto. Ver
@@ -411,11 +465,6 @@ export default function SalidaDeBolsa({
         [lista, n, t, efectivoEnCaja, onSalidaDeCaja],
     );
     const delCajon = eleccion.origen === 'CAJA';
-    // El tipo de la caja en que se convierte este motivo, con sus reglas.
-    const tipoCaja = useMemo(
-        () => tiposCaja.find((c) => c.codigo === t?.caja_tipo) || null,
-        [tiposCaja, t],
-    );
     const esOtro = TIPOS_OTRO.includes(t?.caja_tipo);
     // Sin foto en un tipo que la pide como prueba: sale igual —del cajón o de
     // una bolsa— y queda pendiente de autorización (2026-10-22).
@@ -697,6 +746,8 @@ export default function SalidaDeBolsa({
             if (!lectura) return 'La foto no se revisó: vuelve a elegirla.';
         }
         if (!Number.isFinite(n) || n <= 0) return 'Falta cuánto.';
+        // Un tipo que sale sólo de la caja no mira las bolsas: no se nombran.
+        if (!eleccion.alcanza && soloCaja) return 'Sale de la caja, y en la caja no alcanza.';
         if (!eleccion.alcanza) {
             /* Con la regla del paso activa el techo BAJA, y decir el total a
              * secas dejaría un botón trabado sobre un número que sí alcanza:
@@ -752,7 +803,7 @@ export default function SalidaDeBolsa({
         return null;
     }, [t, n, eleccion, lista, entidad, boleta, foto, bloqueoDeLaFoto, problemaDeLaBoleta,
         laFotoManda, puedeSalirDelCajon, lectura, leyendo, esOtro, nota, conceptos,
-        sinComprobante, motivoSinFoto, motivoCodigo, avisoSentido, sentidoConfirmado]);
+        sinComprobante, motivoSinFoto, motivoCodigo, avisoSentido, sentidoConfirmado, soloCaja]);
 
     const faltaDeIdentidad = 'Falta identificar a quien se lo lleva.';
     const falta = useMemo(() => {
@@ -865,6 +916,7 @@ export default function SalidaDeBolsa({
                     fotoUrl,
                     recibidoPor: t.pide_receptor ? persona?.id : null,
                     vale: t.pide_receptor ? vale : null,
+                    ...(ligaTraslados && traslados.length ? { traslados } : {}),
                     // Sin carné no hay a quién atribuirlo: el receptor no es de
                     // la casa (un cliente, un cobrador) y el campo del otro lado
                     // es texto. Se manda la entidad cuando la hay.
@@ -976,7 +1028,7 @@ export default function SalidaDeBolsa({
             setGuardando(false);
         }
     }, [falta, guardando, foto, eleccion, bolsas, user, t, n, entidad, boleta, nota,
-        persona, vale, lectura, olvidarLaIdentidad, showToast, onHecho, onClose, descartar,
+        persona, vale, lectura, olvidarLaIdentidad, showToast, onHecho, onClose, descartar, ligaTraslados, traslados,
         delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo]);
 
     const enIdentidad = paso === 'IDENTIDAD' && !!t?.pide_receptor;
@@ -1031,13 +1083,41 @@ export default function SalidaDeBolsa({
      * aceptaba el punto en una caja y sólo la coma en la otra — y la tecla
      * rechazada no avisa, se pierde. En dinero eso es un monto equivocado. La
      * máscara acepta las dos y deja siempre punto. */
-    const campoMonto = montoLoTrajoLaFoto ? datoDeLaBoleta('Cuánto', formatMoney(n)) : (
+    const campoMontoEscrito = montoFijo != null ? datoDeLaBoleta('Cuánto (fijo)', formatMoney(montoFijo))
+        : montoLoTrajoLaFoto ? datoDeLaBoleta('Cuánto', formatMoney(n)) : (
         <PortalInput
             label="Cuánto" name="monto" inputMode="decimal"
             maskType="DECIMAL" icon={HandCoins}
             value={monto} onChange={(e) => setMonto(e.target.value)}
             placeholder="0.00" inputClassName="tabular-nums"
         />
+    );
+    /* Con un tipo que liga traslados, la lista va debajo del monto: es parte
+     * de cuánto se paga (un viaje, aunque lleve varios). */
+    const campoMonto = !ligaTraslados ? campoMontoEscrito : (
+        <div className="flex flex-col gap-3 sm:col-span-2">
+            {campoMontoEscrito}
+            <div data-campo="traslados" className="flex flex-col gap-2">
+                <span className="text-caption font-black uppercase tracking-widest text-content-3 ml-1 block">
+                    Traslados que lleva (opcional)
+                </span>
+                <p className="m-0 text-body-sm text-content-3">
+                    {`Es ${formatMoney(montoFijo ?? 1)} por viaje, aunque lleve varios.`}
+                </p>
+                {cargandoTraslados ? <div className="skeleton h-11 rounded-xl" />
+                    : lecturaTraslados.error ? <Notice variant="warning" compact>{`${lecturaTraslados.error} Puedes registrarlo sin elegir traslados.`}</Notice>
+                    : lecturaTraslados.data.length === 0 ? <p className="m-0 text-body-sm text-content-3">No hay traslados aprobados por pagar.</p>
+                    : lecturaTraslados.data.map((x) => (
+                        <Checkbox key={x.id} checked={traslados.includes(x.id)}
+                            onChange={(v) => alternarTraslado(x.id, !!v)}
+                            label={`${x.origen} → ${x.destino}`}
+                            description={[
+                                x.unidades != null ? `${x.unidades} ${Number(x.unidades) === 1 ? 'producto' : 'productos'}` : null,
+                                x.aprobado ? `aprobado ${fechaTexto(x.aprobado, { day: 'numeric', month: 'short' })}` : null,
+                            ].filter(Boolean).join(' · ')} />
+                    ))}
+            </div>
+        </div>
     );
 
     /* Si el campo tiene lista propia —las remesadoras—, es un desplegable: así

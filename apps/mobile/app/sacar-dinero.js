@@ -159,8 +159,11 @@ export default function SacarDinero() {
   const montoFijo = tipoCaja?.monto_fijo != null ? Number(tipoCaja.monto_fijo) : null;
   const ofrecidos = tipos.filter((x) => {
     if (!x.activo) return false;
+    if (!x.caja_tipo) return true;
+    // Cerrado: sin su tipo de la caja (cargando o falló), no se ofrece. Abierto
+    // salía como un retiro común, con monto libre y de una bolsa.
     const c = tiposCaja.find((y) => y.codigo === x.caja_tipo);
-    if (!c) return true;
+    if (!c) return false;
     if (soloDeLaCaja(c) && !delCajonPermitido) return false;
     return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
   });

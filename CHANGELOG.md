@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.1 — Caja: el traslado no se ofrece sin su tipo de la caja
+
+Endurecimiento que pidió Revisión sobre cedea1c54. El filtro de motivos de «Sacar dinero» (portal `SalidaDeBolsa` y app `sacar-dinero`) quedaba abierto: si el tipo de la caja todavía no llegaba, o `fetchTiposDeMovimiento` fallaba (devuelve `[]` en silencio), «Traslado entre sucursales» se ofrecía como un retiro común, con el monto libre y permitido de una bolsa. Ahora queda cerrado: un motivo con `caja_tipo` sólo se ofrece si su tipo de la caja está en el catálogo leído. Los motivos sin `caja_tipo` siguen igual.
+
+En producción, los 8 motivos activos apuntan a un tipo de la caja activo, así que en el día a día no desaparece ninguno. Si la lectura del catálogo de la caja falla, la lista se queda sin esos motivos hasta volver a abrir: es la falla segura.
+
+Prueba nueva en `tests/unit/salidaTrasladoEntreSucursales.test.jsx`, y cae si se vuelve a abrir el filtro.
+
+Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
+
 ## v2.1665.0 — Caja: salida «Traslado entre sucursales» en el portal y la app
 
 La pantalla de la salida que armó Funciones (2c4b60d4b). Se ofrece en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`). Las reglas salen del tipo de la caja y no del código del motivo:

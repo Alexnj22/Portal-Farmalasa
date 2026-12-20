@@ -17,10 +17,11 @@ const TIPOS = [
       etiqueta_entidad: null, pide_boleta: false, foto: 'NO',
       pide_receptor: true, entidad_la_dice_el_papel: false, activo: true, caja_tipo: 'TRASLADO_SUCURSALES' },
 ];
-const TIPOS_CAJA = [
+const TIPOS_CAJA_COMPLETO = [
     { codigo: 'GASTO' },
     { codigo: 'TRASLADO_SUCURSALES', monto_fijo: 1, sucursales: [4, 25, 27], liga_traslados: true },
 ];
+let TIPOS_CAJA = TIPOS_CAJA_COMPLETO;
 const TRASLADOS = [
     { id: 'a1', origen_id: 4, origen: 'Salud 1', destino_id: 25, destino: 'Salud 2', unidades: 12, aprobado: '2026-12-19T15:00:00Z' },
     { id: 'b2', origen_id: 27, origen: 'Salud 3', destino_id: 4, destino: 'Salud 1', unidades: 1, aprobado: '2026-12-19T16:00:00Z' },
@@ -73,11 +74,19 @@ const abrirMotivos = async () => {
     await act(async () => {});
 };
 
-beforeEach(() => registrarSalida.mockClear());
+beforeEach(() => { registrarSalida.mockClear(); TIPOS_CAJA = TIPOS_CAJA_COMPLETO; });
 
 describe('SalidaDeBolsa — Traslado entre sucursales', () => {
     it('sólo se ofrece en sus sucursales', async () => {
         await abrir({ sala: 3 });
+        await abrirMotivos();
+        expect(screen.queryByText('Traslado entre sucursales')).toBeNull();
+        expect(screen.getByText('Gasto o compra urgente')).toBeTruthy();
+    });
+
+    it('si su tipo de la caja no llegó, no se ofrece como un retiro común', async () => {
+        TIPOS_CAJA = [{ codigo: 'GASTO' }];
+        await abrir({ sala: 4 });
         await abrirMotivos();
         expect(screen.queryByText('Traslado entre sucursales')).toBeNull();
         expect(screen.getByText('Gasto o compra urgente')).toBeTruthy();

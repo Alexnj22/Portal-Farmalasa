@@ -322,8 +322,12 @@ export default function SalidaDeBolsa({
      * servidor frena igual. */
     const ofrecidos = useMemo(() => tipos.filter((x) => {
         if (!x.activo) return false;
+        if (!x.caja_tipo) return true;
+        /* Cerrado: si el tipo de la caja no llegó (todavía cargando, o la
+         * lectura falló y devolvió vacío), el motivo NO se ofrece. Abierto,
+         * el traslado salía como un retiro común: monto libre y de una bolsa. */
         const c = tiposCaja.find((y) => y.codigo === x.caja_tipo);
-        if (!c) return true;
+        if (!c) return false;
         if (soloDeLaCaja(c) && !onSalidaDeCaja) return false;
         return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
     }), [tipos, tiposCaja, sala, onSalidaDeCaja]);

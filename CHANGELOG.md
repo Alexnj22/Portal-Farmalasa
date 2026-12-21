@@ -21,15 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.22 — Una salida que no llegó a la caja también se manda desde Mi caja
+## v2.1666.22 — Unión: la caja no cobra dos veces un movimiento sin respuesta
 
-- Una salida que la caja no contestó queda viva y sin número. Ahora también
-  frena el corte y el cierre, igual que un ingreso, y el corte intenta
-  mandarla antes de frenar.
-- En Mi caja (portal y app) aparece «Mandarla a la caja» en esa salida. El
-  servidor revisa la caja primero y la manda sólo si no está; un vale del
-  retiro sólo se revisa. «Quedó en la caja» sale sólo cuando la caja la tiene.
-- El aviso del corte nombra el botón como se ve en pantalla.
+Une e493992ab + 0b4b7245f (Funciones), de la auditoría de caja de Revisión. Revisión: APTO.
+- Salida, corrección a efectivo, vale del retiro y anticipo de apartado: si la caja no contesta, la fila queda viva «sin confirmar» con su clave. El reintento mira la caja antes de mandar, y un reclamo de 90 s frena el envío doble.
+- Cobro con abonos: el progreso va aparte (`abonos_en_curso`). `abonos` siempre es una lista, y un reintento a mitad de camino dice que se están aplicando, no que no se hizo.
+- La bitácora de un abono que no se pudo anotar avisa al cajero.
+- `_shared/erpBase.ts` lee el entorno sin romper las pruebas unitarias.
+- Corrige tres líneas «Gemelo:» viejas que nombraban módulos inexistentes (sistema, kiosk, cortes).
+
+La pantalla de la salida mixta va aparte, con Diseño.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -82,7 +83,7 @@ Toda falla queda anotada y le llega al usuario agrupada. El usuario lo pidió (�
 - **Funciones:** `_shared/errores.ts` (`conReporte`, `reportarFalla`) anota los 5xx y las excepciones, no los 4xx. Nunca lanza, y tarda 2 s como mucho. La primera en usarlo es `preventa-caja`.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-Gemelo: sistema — sólo base y funciones; la pantalla del registro llega aparte
+Gemelo: monitor — sólo base y funciones; la pantalla del registro llega aparte
 ## v2.1666.18 — Pedidos se refresca solo y el mapa lee sólo su ruta
 
 Corrige lo que Revisión marcó en la versión anterior (sin tiempo real en Pedidos y Rutas).
@@ -200,7 +201,7 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 El usuario, sobre el aviso de sin conexión: «sin conexión con el servidor parece que es error del portal». Ahora dice: «No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.» Vale para todo error de red (lo traduce `mensajeAmigable`) y para el kiosco, que tenía su propia frase.
 
-Gemelo: kiosk — el kiosco no tiene pantalla en la app; el texto de la app sale del mismo traductor.
+Gemelo: preventa — el kiosco no tiene pantalla en la app; el texto de la app sale del mismo traductor.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.10 — Ningún error de máquina llega a la pantalla
@@ -483,7 +484,7 @@ traslados. si aplica»; «por viaje.».
 - Revisión de 1e53a9925: REVOKE TRUNCATE en las tablas nuevas de precios.
 
 Novedades: no — la pantalla (monto fijo y selector) la hace Diseño; la novedad va con ella.
-Gemelo: cortes — sólo base y src/data; la pantalla va en los dos lados con Diseño.
+Gemelo: cortes_caja — sólo base y src/data; la pantalla va en los dos lados con Diseño.
 
 ## v2.1664.7 — App de clientes: el arte de una oferta se ve entero
 

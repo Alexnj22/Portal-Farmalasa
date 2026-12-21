@@ -31,7 +31,7 @@ export const FORMA_DE_ABONO: Record<string, string> = {
 };
 
 export interface Abono { pago: string; monto: number; detalle?: Record<string, unknown> }
-export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string }
+export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string; sin_bitacora?: boolean }
 
 /** El documento que se anota con el abono: lo que identifica el pago (boleta, referencia, cheque). */
 export function documentoDelAbono(a: Abono): string {
@@ -116,16 +116,41 @@ export async function abonarVentaACredito(admin: Db, args: {
     } catch (e) {
       console.error(`[abonoDeVenta] releer credito=${credito.id}: ${(e as Error).message}`);
     }
-    const { error: eLog } = await admin.from("creditos_abonos_portal").insert({
+    /* Esta fila es lo que suma `cobros_portal_en_efectivo`: sin ella, el
+     * efectivo del abono queda fuera del esperado del corte (Revisión,
+     * 2026-12-21). Se reintenta, y si igual no entra, se anota la falla con
+     * la fila entera —para escribirla a mano— y se avisa a Soporte. */
+    const filaAbono = {
       branch_id: args.sala, credito_erp: credito.id, factura_erp: vivo.factura_erp, cliente: vivo.cliente,
       monto, forma, documento: documentoDelAbono(a) || null, saldo_antes: saldo, saldo_despues: saldoDespues,
       abonado_por: args.quien, erp_abono_id: r.datos.id_abono_credito ? String(r.datos.id_abono_credito) : null,
-    });
-    if (eLog) console.error(`[abonoDeVenta] bitácora credito=${credito.id}: ${eLog.message}`);
+    };
+    let eLog: { message: string } | null = null;
+    for (let intento = 0; intento < 3; intento++) {
+      if (intento) await new Promise((ok) => setTimeout(ok, 500 * intento));
+      ({ error: eLog } = await admin.from("creditos_abonos_portal").insert(filaAbono));
+      if (!eLog) break;
+    }
+    if (eLog) {
+      console.error(`[abonoDeVenta] bitácora credito=${credito.id}: ${eLog.message}`);
+      try {
+        const { error: eFalla } = await admin.rpc("registrar_error_servidor", {
+          p_funcion: "abono-de-venta", p_accion: "bitacora", p_mensaje: `El abono entró y no quedó anotado: ${eLog.message}`.slice(0, 1000),
+          p_detalle: { fila: filaAbono }, p_employee: args.quien, p_branch: args.sala,
+        });
+        if (eFalla) console.error(`[abonoDeVenta] no se anotó la falla: ${eFalla.message}`);
+      } catch (e) {
+        console.error(`[abonoDeVenta] no se anotó la falla: ${(e as Error).message}`);
+      }
+    }
+    const avisos = [
+      eLog ? "El abono entró, pero no quedó anotado en el portal y no va a sumar en el corte. Avísale a Soporte." : null,
+      Math.abs(saldoDespues - esperado) > 0.004 ? `El abono entró, pero el crédito quedó en ${saldoDespues.toFixed(2)} y se esperaba ${esperado.toFixed(2)}.` : null,
+    ].filter(Boolean);
     resultados.push({
       ok: true, monto, pago: a.pago, saldo_despues: saldoDespues,
-      ...(eLog ? { error: "El abono entró, pero no se pudo anotar quién lo recibió. Avísale a Soporte." } : {}),
-      ...(Math.abs(saldoDespues - esperado) > 0.004 ? { error: `El abono entró, pero el crédito quedó en ${saldoDespues.toFixed(2)} y se esperaba ${esperado.toFixed(2)}.` } : {}),
+      ...(eLog ? { sin_bitacora: true } : {}),
+      ...(avisos.length ? { error: avisos.join(" ") } : {}),
     });
     saldo = saldoDespues;
   }
@@ -136,4 +161,44 @@ async function espejo(admin: Db, sala: number, filas: Awaited<ReturnType<typeof 
   if (!filas.length) return;
   const { error } = await admin.rpc("sync_creditos_batch", { p_filas: filas.map((c) => ({ ...c, branch_id: sala })) });
   if (error) console.error(`[abonoDeVenta] espejo: ${error.message}`);
+}
+
+/* Los abonos de un cobro mixto, SIEMPRE como lista. Sin la lista final,
+ * `respuestas` sólo tiene el progreso (`abonos_en_curso`, o el objeto que
+ * dejaban las corridas de antes en `abonos`), y eso puede ser dos cosas:
+ *  - la primera corrida SIGUE VIVA (Revisión, 2026-12-21: `finalizada` se
+ *    anota antes de abonar). Si el cobro se tocó hace menos de 3 min, los que
+ *    faltan van como «se están aplicando», con `abonos_aplicandose`;
+ *  - la corrida murió: los anteriores al que se estaba mandando entraron, de
+ *    ése no se sabe y los de después no se intentaron, con `abonos_sin_aplicar`.
+ * Nunca se reintentan solos: reabonar uno que sí entró lo cobra dos veces. */
+const ABONOS_VIVOS_MS = 3 * 60_000;
+// deno-lint-ignore no-explicit-any
+export function abonosDelCobro(c: Record<string, any>, ahora = Date.now()): { abonos: unknown[] | null; abonos_sin_aplicar?: true; abonos_aplicandose?: true } {
+  const r = c.respuestas ?? {};
+  if (Array.isArray(r.abonos)) return { abonos: r.abonos };
+  // deno-lint-ignore no-explicit-any
+  const partes = (Array.isArray(c.detalle?.mixto) ? c.detalle.mixto : []).filter((x: any) => x?.pago !== "credito");
+  if (!partes.length) return { abonos: null };
+  const enCurso = r.abonos_en_curso ?? (r.abonos && typeof r.abonos === "object" ? r.abonos : null);
+  const i = enCurso ? Number(enCurso.abonando ?? 0) : 0;
+  const tocado = Date.parse(String(c.updated_at ?? ""));
+  const vivo = Number.isFinite(tocado) && ahora - tocado < ABONOS_VIVOS_MS;
+  if (vivo) {
+    // deno-lint-ignore no-explicit-any
+    const abonos = partes.map((a: any, k: number) => {
+      const base = { monto: Number(a.monto), pago: String(a.pago) };
+      if (enCurso && k < i) return { ok: true, ...base };
+      return { ok: false, en_curso: true, ...base, error: "Los abonos se están aplicando. Espera un minuto y revisa." };
+    });
+    return { abonos, abonos_aplicandose: true };
+  }
+  // deno-lint-ignore no-explicit-any
+  const abonos = partes.map((a: any, k: number) => {
+    const base = { monto: Number(a.monto), pago: String(a.pago) };
+    if (enCurso && k < i) return { ok: true, ...base };
+    if (enCurso && k === i) return { ok: false, ...base, error: "No se sabe si este abono entró: revísalo en Cuentas por cobrar antes de abonar." };
+    return { ok: false, ...base, error: "Este abono no se hizo: abónalo desde Cuentas por cobrar." };
+  });
+  return { abonos, abonos_sin_aplicar: true };
 }

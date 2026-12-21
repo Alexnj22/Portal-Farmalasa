@@ -10,9 +10,15 @@
 const REAL = "https://clientesdte3.oss.com.sv";
 const PROD_REF = "sacecdkdmsdvgqnrsett";
 
+// `globalThis.Deno?` y no `Deno` a secas: este archivo también lo importan las
+// pruebas de vitest (por los `_shared/erp-*.ts`), donde `Deno` no existe y la
+// importación lanzaba. Sin Deno no hay variables: queda la real.
+const variable = (k: string): string =>
+  (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(k) ?? "";
+
 function origen(): string {
-  const pedido = (Deno.env.get("ERP_BASE_URL") ?? "").trim().replace(/\/+$/, "");
-  const proyecto = (Deno.env.get("SUPABASE_URL") ?? "").trim();
+  const pedido = variable("ERP_BASE_URL").trim().replace(/\/+$/, "");
+  const proyecto = variable("SUPABASE_URL").trim();
   // Falla cerrada: sin saber en qué proyecto corre, o si es producción, la real.
   if (!pedido || !proyecto || proyecto.includes(PROD_REF)) return REAL;
   return pedido;

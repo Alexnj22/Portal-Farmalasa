@@ -5068,6 +5068,10 @@
    "area": "ventas",
    "por": "código"
   },
+  "ingreso_en_curso_de_la_sala": {
+   "area": "pedidos",
+   "por": "código"
+  },
   "items_sin_ingresar": {
    "area": "pedidos",
    "por": "código"
@@ -6285,6 +6289,18 @@
    "por": "código"
   },
   "promocion_descuentos_a_poner": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_renglon_al_quitar_restaura": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_renglon_al_reabrir_fija": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_volver_a_fijar": {
    "area": "promociones",
    "por": "código"
   },

@@ -45023,6 +45023,10 @@ export type Database = {
         Args: { p_branch_id?: number }
         Returns: Json
       }
+      ingreso_en_curso_de_la_sala: {
+        Args: { p_pedido_id: string; p_sucursal_id: number }
+        Returns: Json
+      }
       items_sin_ingresar: {
         Args: { p_pedido_id: string; p_sucursal_id: number }
         Returns: number[]
@@ -46432,6 +46436,10 @@ export type Database = {
           p_tipo: string
         }
         Returns: string
+      }
+      promocion_volver_a_fijar: {
+        Args: { p_renglon_id: number }
+        Returns: number
       }
       promocional_ajustar: {
         Args: {

@@ -29,7 +29,7 @@ export function FranjaUnete({ enCarrito = false, estilo }) {
       backgroundColor: suave(t.color.magenta, t.oscuro ? 0.24 : 0.1), borderWidth: 1, borderColor: suave(t.color.magenta, 0.3),
     }, estilo]}>
       <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: colorSistema.texto }}>
-        Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas.
+        Regístrate y paga menos: precio de cliente, puntos y ofertas exclusivas.
       </Text>
       <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar('/registro'); }}
         accessibilityRole="button" accessibilityLabel="Unirme"
@@ -69,7 +69,7 @@ export function UneteParaUsar() {
           <Icono sf="person.crop.circle.badge.plus" respaldo="+" tam={24} color={t.color.magentaTexto} />
         </View>
         <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '800', color: colorSistema.texto, textAlign: 'center' }}>Únete para usar esto</Text>
-        <Texto nivel={2} estilo={{ textAlign: 'center' }}>Tus puntos, tus reservas y el precio de socio, con tu cuenta.</Texto>
+        <Texto nivel={2} estilo={{ textAlign: 'center' }}>Tus puntos, tus reservas y el precio de cliente, con tu cuenta.</Texto>
         <View style={{ alignSelf: 'stretch', gap: 10 }}>
           <Boton alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
           <Boton tipo="secundario" alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>

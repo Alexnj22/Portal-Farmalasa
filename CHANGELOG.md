@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.6 — Comprar sin cuenta: el precio de cliente registrado y arreglos de pago
+
+Hallazgos de Revisión sobre v2.1667.5 y la decisión del usuario sobre el precio.
+
+- Sin cuenta se ve primero el precio que se paga hoy y debajo «$5.35 si te registras como cliente», con un enlace para registrarse. En el carrito y al pagar, sólo el precio normal.
+- Una compra en duda ya no guarda nombre, DUI ni teléfono: sólo la clave y qué se compró.
+- Si no se pudo leer lo guardado en el teléfono, no se manda ni se escribe encima: las reservas pagadas no se pierden.
+- Con una compra en duda y otro carrito, se pregunta en qué quedó la anterior. No se vuelve a mandar.
+- Cuando una reserva pasa a pagada, se vacía el carrito si sigue siendo esa compra.
+- «Ese pago ya venció» sólo sale si el servidor lo dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.5 — Unión con main
 
 Une `origin/main` (8ff7d9d20). Sin cambios propios.

@@ -17,6 +17,7 @@ import { useReservasInvitado } from '../lib/reservasInvitado';
 export default function ReservasSinCuenta() {
   const lista = useReservasInvitado((s) => s.lista);
   const listo = useReservasInvitado((s) => s.listo);
+  const noSeLeyo = useReservasInvitado((s) => s.noSeLeyo);
   const [refrescando, setRefrescando] = useState(false);
   const [fallo, setFallo] = useState(false);
   const releer = useCallback(async () => { setFallo((await useReservasInvitado.getState().refrescar()).fallo); }, []);
@@ -25,6 +26,7 @@ export default function ReservasSinCuenta() {
     <Pantalla conPestanas={false} conBurbuja={false} refrescando={refrescando}
       alRefrescar={async () => { setRefrescando(true); await releer(); setRefrescando(false); }}>
       {fallo && lista.length ? <Aviso tipo="aviso">No pudimos actualizar. Mostramos lo último que guardó tu teléfono.</Aviso> : null}
+      {noSeLeyo ? <Aviso tipo="aviso">No pudimos leer las reservas de tu teléfono. Cierra la app y ábrela de nuevo.</Aviso> : null}
       {listo && !lista.length ? (
         <>
           <Vacio titulo="No tienes reservas">Aquí aparecen las que hagas sin cuenta en este teléfono.</Vacio>
@@ -62,7 +64,9 @@ function Reserva({ x }) {
       const { reserva } = await useReservasInvitado.getState().refrescar(x.token);
       if (!reserva) { Alert.alert('No pudimos abrir el pago', 'Revisa tu conexión e intenta de nuevo.'); return; }
       if (reserva.estado !== 'por_pagar') return;
-      if (!reserva.pago_url) { Alert.alert('Ese pago ya venció', 'No se cobró nada. Vuelve a hacer tu reserva desde el Carrito.'); return; }
+      // «No se cobró» sólo si lo dice el servidor; sin enlace no se sabe por qué.
+      if (reserva.pago_vencido === true) { Alert.alert('Ese pago ya venció', 'No se cobró nada. Vuelve a hacer tu reserva desde el Carrito.'); return; }
+      if (!reserva.pago_url) { Alert.alert('No pudimos abrir el pago', 'Si ya pagaste, espera un minuto y desliza hacia abajo para actualizar.'); return; }
       await sinBloquear(() => abrirPago(reserva.pago_url, 'puntossalud://reservas'));
       await useReservasInvitado.getState().refrescar(x.token);
     } catch { Alert.alert('No pudimos abrir el pago', 'Intenta de nuevo.'); } finally { setAbriendo(false); }

@@ -25,11 +25,12 @@ import { useSinCuenta } from '../lib/invitado';
 import { navegar } from '../lib/navegar';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
 import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
-import { nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
+import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
 
 const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
+const SIN_LEER = 'No pudimos leer las reservas de tu teléfono, así que no hicimos otra. Cierra la app, ábrela e intenta de nuevo.';
 const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
 const IOS = Platform.OS === 'ios';
 const BARRA_DUI = 'reserva-dui';
@@ -67,6 +68,7 @@ export default function ReservaSinCuenta() {
     setError(null); setEnviando(true);
     try {
       const { fallo } = await useReservasInvitado.getState().refrescar();
+      if (!useReservasInvitado.getState().listo) { setError(SIN_LEER); return; }
       if (sinResolver(useReservasInvitado.getState().lista)) {
         irAMisReservas('Ya tienes una reserva sin terminar', fallo ? 'No pudimos revisar si ya está pagada. Mírala en Mis reservas antes de hacer otra.' : 'Si ya la pagaste, espera un minuto. Si no, págala en Mis reservas.');
         return;
@@ -88,12 +90,13 @@ export default function ReservaSinCuenta() {
         total_esperado: Math.round(total * 100) / 100, acepta_terminos: version,
       }, await idDispositivo());
       if (envio.estado === 'sin_confirmar') { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
+      if (envio.estado === 'sin_leer') { setError(SIN_LEER); return; }
       if (envio.estado === 'sin_espacio') { setError(SIN_ESPACIO); return; }
       if (envio.estado !== 'creada') { setError(envio.mensaje ?? SIN_SENAL); return; }
       const { r } = envio;
 
       // Sin el token guardado, quien paga no tendría cómo ver su código: no se cobra.
-      const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido });
+      const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido, compra: envio.anterior ? null : huellaDeItems(items) });
       if (!guardada) { setError(SIN_ESPACIO); return; }
       await envioResuelto();
       // La que había quedado sin saber no es lo que hay ahora en el carrito.
@@ -121,7 +124,7 @@ export default function ReservaSinCuenta() {
         return;
       }
       irAMisReservas(abrio ? 'No vemos tu pago todavía' : 'No pudimos abrir el pago',
-        abrio ? 'Si ya pagaste, espera un minuto y revisa Mis reservas. No pagues otra vez.' : 'No se cobró nada. Tu reserva quedó guardada: págala en Mis reservas.');
+        abrio ? 'Si ya pagaste, espera un minuto y revisa Mis reservas. No pagues otra vez.' : 'Tu reserva quedó guardada. Págala en Mis reservas.');
     } finally { setEnviando(false); tocando.current = false; }
   };
 

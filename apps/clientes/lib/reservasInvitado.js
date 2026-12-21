@@ -11,7 +11,8 @@ import { create } from 'zustand';
 import { guardar, leer } from './almacen';
 import { llamar } from './api';
 import { guardarSecreto, HAY_LLAVERO, leerSecreto } from './llavero';
-import { vivas } from './reservaInvitada';
+import { carritoYaPagado, vivas } from './reservaInvitada';
+import { useCarrito } from './carrito';
 
 const CLAVE = 'puntos_salud_reservas_invitado';
 const CLAVE_CODIGOS = 'puntos_salud_codigos_invitado';
@@ -19,13 +20,15 @@ const CLAVE_COPIA = 'reservas_invitado';
 // El llavero admite 2048 bytes por valor: con tokens de ~64 caben de sobra.
 const MAXIMO = 15;
 
+/** La lista, o `null` si no se pudo leer (que no es lo mismo que no tener). */
 async function leerTokens() {
-  const lista = await leerSecreto(CLAVE);
-  return Array.isArray(lista) ? lista.filter((x) => x?.token) : [];
+  const { ok, valor } = await leerSecreto(CLAVE);
+  if (!ok) return null;
+  return Array.isArray(valor) ? valor.filter((x) => x?.token) : [];
 }
 
 /** Devuelve si de verdad quedó guardado: quien va a cobrar necesita saberlo. */
-const guardarTokens = (lista) => guardarSecreto(CLAVE, lista.map(({ token, pedido }) => ({ token, pedido })));
+const guardarTokens = (lista) => guardarSecreto(CLAVE, lista.map(({ token, pedido, compra }) => ({ token, pedido, ...(compra ? { compra } : {}) })));
 
 // Con el código se retira: va al llavero, aparte de los tokens para no pasar el
 // tope por valor. En el navegador no se guarda; se lee de nuevo con el token.
@@ -37,24 +40,29 @@ async function guardarCopia(lista) {
 const conCodigo = (reserva, codigo) => (reserva ? { ...reserva, codigo: codigo ?? null } : null);
 
 export const useReservasInvitado = create((set, get) => ({
-  // [{ token, pedido, reserva }] — la más nueva primero.
+  // [{ token, pedido, compra, reserva }] — la más nueva primero. `compra` dice
+  // qué carrito era, y se quita cuando ya se pagó.
   lista: [],
   listo: false,
+  // No se pudo leer el llavero. Mientras siga así no se escribe nada encima.
+  noSeLeyo: false,
   cargar: async () => {
     if (get().listo) return;
-    const [tokens, copia, codigos] = await Promise.all([leerTokens(), leer(CLAVE_COPIA), HAY_LLAVERO ? leerSecreto(CLAVE_CODIGOS) : null]);
+    const [tokens, copia, codigos] = await Promise.all([leerTokens(), leer(CLAVE_COPIA), HAY_LLAVERO ? leerSecreto(CLAVE_CODIGOS) : { ok: true, valor: null }]);
     if (get().listo) return;
+    if (!tokens || !codigos.ok) { set({ noSeLeyo: true }); return; }
     // Si mientras se leía ya se agregó una, no se pierde.
     const nuevas = get().lista;
-    set({ listo: true, lista: [...nuevas, ...tokens.filter((x) => !nuevas.some((n) => n.token === x.token))
-      .map((x) => ({ ...x, reserva: conCodigo(copia?.[x.pedido], codigos?.[x.pedido]) }))] });
+    set({ listo: true, noSeLeyo: false, lista: [...nuevas, ...tokens.filter((x) => !nuevas.some((n) => n.token === x.token))
+      .map((x) => ({ ...x, reserva: conCodigo(copia?.[x.pedido], codigos.valor?.[x.pedido]) }))] });
   },
-  agregar: async ({ token, pedido, reserva = null }) => {
+  agregar: async ({ token, pedido, compra = null, reserva = null }) => {
     await get().cargar();
+    if (!get().listo) return false;
     const resto = get().lista.filter((x) => x.token !== token);
     // Si no cabe, sale primero una cerrada; una viva nunca se tira en silencio.
     const conviven = [...vivas(resto), ...resto.filter((x) => !vivas([x]).length).slice(0, Math.max(0, MAXIMO - 1 - vivas(resto).length))];
-    const lista = [{ token, pedido, reserva }, ...resto.filter((x) => conviven.includes(x))];
+    const lista = [{ token, pedido, compra, reserva }, ...resto.filter((x) => conviven.includes(x))];
     const guardado = await guardarTokens(lista);
     if (guardado) { set({ lista }); guardarCopia(lista); }
     return guardado;
@@ -62,6 +70,7 @@ export const useReservasInvitado = create((set, get) => ({
   /** Relee una (o todas las vivas). Devuelve la reserva pedida, o null. */
   refrescar: async (token = null) => {
     await get().cargar();
+    if (!get().listo) return { fallo: true, reserva: null };
     const cuales = token ? get().lista.filter((x) => x.token === token) : vivas(get().lista);
     const leidas = await Promise.all(cuales.map(async (x) => [x.token, await llamar('invitado_reserva', { token: x.token })]));
     // La que el servidor dice que no existe se quita: no puede frenar la siguiente.
@@ -71,11 +80,19 @@ export const useReservasInvitado = create((set, get) => ({
     if (nuevas.size) {
       const lista = get().lista.map((x) => (nuevas.has(x.token) ? { ...x, reserva: nuevas.get(x.token) } : x));
       set({ lista }); guardarCopia(lista);
+      // Pagada: el carrito de esa compra se vacía, para no pagarla otra vez.
+      if (carritoYaPagado(lista, useCarrito.getState().items)) useCarrito.getState().vaciar();
+      if (lista.some((x) => x.compra && x.reserva && x.reserva.estado !== 'por_pagar')) {
+        const sinCompra = lista.map((x) => (x.reserva && x.reserva.estado !== 'por_pagar' ? { ...x, compra: null } : x));
+        set({ lista: sinCompra }); await guardarTokens(sinCompra);
+      }
     }
     return { fallo: nuevas.size + inexistentes.length < cuales.length, reserva: token ? nuevas.get(token) ?? null : null };
   },
   /** Ya pasaron a la cuenta, o la persona las quitó del teléfono. */
   olvidar: async (tokens) => {
+    await get().cargar();
+    if (!get().listo) return;
     const lista = get().lista.filter((x) => !tokens.includes(x.token));
     set({ lista }); await guardarTokens(lista); guardarCopia(lista);
   },

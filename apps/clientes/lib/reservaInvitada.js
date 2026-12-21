@@ -35,9 +35,23 @@ export function comoSeMuestra(reserva) {
 
 /**
  * La que todavía se puede pagar, o la que no se ha podido leer (quizá ya está
- * pagada). Mientras haya una no se crea otra: sería pagar dos veces.
+ * pagada). Mientras haya una no se crea otra: sería pagar dos veces. Sólo deja
+ * de contar si el servidor dice que ese pago venció (`pago_vencido`).
  */
-export const sinResolver = (lista) => (lista ?? []).find((x) => !x.reserva || (x.reserva.estado === 'por_pagar' && !!x.reserva.pago_url)) ?? null;
+export const sinResolver = (lista) => (lista ?? []).find((x) => !x.reserva || (x.reserva.estado === 'por_pagar' && x.reserva.pago_vencido !== true)) ?? null;
+
+/** Qué productos y cuántos, en corto: dice si el carrito sigue siendo esa compra. */
+export function huellaDeItems(items) {
+  const s = (items ?? []).map((x) => `${x.id}:${Number(x.factor) || 1}:${x.cantidad}`).sort().join(',');
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${(items ?? []).length}-${h.toString(36)}`;
+}
+
+const YA_PAGADA = new Set(['pagada', 'lista', 'retirada']);
+/** ¿Hay que vaciar el carrito? Sí, si una de éstas ya se pagó y el carrito sigue siendo esa compra. */
+export const carritoYaPagado = (lista, items) => !!items?.length
+  && (lista ?? []).some((x) => x.compra && YA_PAGADA.has(x.reserva?.estado) && x.compra === huellaDeItems(items));
 
 /** Las que todavía importan: ni retiradas ni cerradas. */
 export const vivas = (lista) => (lista ?? []).filter((x) => !comoSeMuestra(x.reserva).cerrada);

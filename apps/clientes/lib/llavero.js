@@ -6,9 +6,13 @@ import * as SecureStore from 'expo-secure-store';
 
 export const HAY_LLAVERO = Platform.OS !== 'web';
 
-/** Lo guardado, ya interpretado, o null. */
+/**
+ * `{ ok: true, valor }` con lo guardado (`null` si no hay nada), o `{ ok: false }`
+ * si no se pudo leer. No es lo mismo: escribir encima de lo que no se pudo leer
+ * borra las reservas ya pagadas (Revisión, 2026-12-21).
+ */
 export async function leerSecreto(clave) {
-  try { return JSON.parse((HAY_LLAVERO ? await SecureStore.getItemAsync(clave) : localStorage.getItem(clave)) ?? 'null'); } catch { return null; }
+  try { return { ok: true, valor: JSON.parse((HAY_LLAVERO ? await SecureStore.getItemAsync(clave) : localStorage.getItem(clave)) ?? 'null') }; } catch { return { ok: false, valor: null }; }
 }
 
 /** Con `null` lo borra. Devuelve si quedó hecho: quien va a cobrar necesita saberlo. */

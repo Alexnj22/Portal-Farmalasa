@@ -21,7 +21,7 @@ import { nombreProducto } from '../lib/catalogo';
 import { dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
 import { useSesion } from '../lib/sesion';
-import { datosDePrecio, mayoreoSoloEnCaja, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../lib/precioTuyo';
 import { seguirSiYaReservado } from '../lib/reservaDuplicada';
 import { suave, useTema } from '../tema/tema';
 
@@ -157,6 +157,8 @@ function Hoja({ p }) {
                           <Text style={{ fontSize: 16, fontWeight: '700', color: colorSistema.texto }}>{nombreProducto(x.tipo)}</Text>
                           {suyo || precioDeSocio(x) != null ? (
                             <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto }}>{suyo ?? 'Precio Preferente'}</Text>
+                          ) : precioAlRegistrarse(x) != null ? (
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
                           ) : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>

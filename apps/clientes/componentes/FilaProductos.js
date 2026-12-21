@@ -12,7 +12,7 @@ import { navegar } from '../lib/navegar';
 import { dolares } from '../lib/formato';
 import { nombreProducto } from '../lib/catalogo';
 import { useTema } from '../tema/tema';
-import { precioFinal } from '../lib/precioTuyo';
+import { precioAlRegistrarse, precioFinal } from '../lib/precioTuyo';
 
 export default function FilaProductos({ titulo, sf, productos, accion, sinAgregar = false }) {
   const t = useTema();
@@ -42,6 +42,7 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
                 nombreProducto(p.nombre),
                 p.precio != null ? `${dolares(final)}${final < p.precio ? `, antes ${dolares(p.precio)}` : ''}` : null,
                 ahorro >= 1 ? `${ahorro}% de descuento` : null,
+                precioAlRegistrarse(p) != null ? `${dolares(precioAlRegistrarse(p))} si te registras como cliente` : null,
               ].filter(Boolean).join('. ')}
               style={({ pressed }) => ({ width: 150, borderRadius: 20, padding: 8, gap: 6,
                 backgroundColor: t.oscuro ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
@@ -60,6 +61,9 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
                   <Text style={{ fontSize: 16, fontWeight: '900', color: colorSistema.texto }}>{dolares(final)}</Text>
                   {final < p.precio ? <Text style={{ fontSize: 11, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(p.precio)}</Text> : null}
                 </View>
+              ) : null}
+              {precioAlRegistrarse(p) != null ? (
+                <Text style={{ fontSize: 11, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(p))} si te registras</Text>
               ) : null}
             </Presionable>
           );

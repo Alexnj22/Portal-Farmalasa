@@ -55,6 +55,9 @@ const sinSesion = () => !useSesion.getState().token;
 /** El Preferente de esta presentación si quien mira tiene cuenta; si no, null. */
 export const precioDeSocio = (x) => (sinSesion() ? null : x?.precio_vip ?? null);
 
+/** Sin cuenta: lo que costaría siendo cliente registrado, si es menos. Nunca es lo que se paga hoy. */
+export const precioAlRegistrarse = (x) => (sinSesion() && x?.precio_vip != null && x.precio_vip < x.precio ? x.precio_vip : null);
+
 /** El precio que paga esta persona: el suyo de mayoreo (sólo la caja), el Preferente o el de viñeta. */
 export const precioFinal = (x) => (sinSesion() ? (x?.precio ?? 0)
   : ((mayoreoVale(x) ? x.precio_tuyo : null) ?? x?.precio_vip ?? x?.precio ?? 0));

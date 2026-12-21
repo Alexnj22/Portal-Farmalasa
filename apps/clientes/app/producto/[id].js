@@ -33,7 +33,7 @@ import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
-import { datosDePrecio, mayoreoSoloEnCaja, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
 
 export default function Producto() {
@@ -204,6 +204,10 @@ export default function Producto() {
                     {ahorro >= 0.01 ? (
                       <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto }}>Ahorras {dolares(ahorro)}{suyo ? '' : ' con tu tarjeta de Puntos Salud'}</Text>
                     ) : null}
+                    {/* Sin cuenta: el de la derecha es el que se paga hoy; éste, el de cliente registrado. */}
+                    {precioAlRegistrarse(x) != null ? (
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
+                    ) : null}
                     {suyo && x.precio_tuyo_sin_puntos ? (
                       <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>A precio de personal no acumula puntos</Text>
                     ) : null}
@@ -228,10 +232,6 @@ export default function Producto() {
                     ) : (
                       <>
                         <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
-                        {/* Sin cuenta: lo que pagaría con ella, como motivo para unirse. */}
-                        {!conSesion && x.precio_vip != null && x.precio_vip < x.precio ? (
-                          <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>Con cuenta {dolares(x.precio_vip)}</Text>
-                        ) : null}
                       </>
                     )}
                   </View>
@@ -240,10 +240,16 @@ export default function Producto() {
             );
           })}
         </View>
-        <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
-          {conSesion ? 'El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.'
-            : 'Regístrate en Puntos Salud y paga el precio Preferente.'}
-        </Text>
+        {conSesion ? (
+          <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
+            El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.
+          </Text>
+        ) : (p.presentaciones ?? []).some((x) => precioAlRegistrarse(x) != null) ? (
+          <Presionable onPress={() => { router.back(); setTimeout(() => navegar('/registro'), 300); }} accessibilityRole="link"
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', marginHorizontal: 32, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: t.color.magentaTexto, textDecorationLine: 'underline' }}>Regístrate y paga el precio de cliente</Text>
+          </Presionable>
+        ) : null}
         {/* Con precio de mayoreo y más de una presentación: por qué las unidades no lo llevan. */}
         {(p.presentaciones ?? []).some((x) => rotuloPrecioTuyo(x)) && (p.presentaciones ?? []).length > 1 ? (
           <Text style={{ fontSize: 13, color: colorSistema.texto2, marginHorizontal: 32, marginTop: 6 }}>

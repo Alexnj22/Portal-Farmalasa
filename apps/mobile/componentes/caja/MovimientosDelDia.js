@@ -8,8 +8,8 @@
 // si alguien pidió corregirlo y en qué quedó, y se abre para ver el detalle y
 // la boleta. Desde aquí, igual que en el portal, quien opera la caja puede
 // pedir una corrección, reenviar con más pruebas un ingreso rechazado y mandar
-// a la caja un ingreso que no llegó (`mandarALaCaja`: el servidor mira si la
-// caja ya lo tiene y, si no, lo manda; nunca lo cobra dos veces).
+// a la caja un ingreso o una salida que no llegó (`mandarALaCaja`: el servidor
+// mira si la caja ya lo tiene y, si no, lo manda; nunca lo cobra dos veces).
 import { useState } from 'react';
 import { Alert, Image, Text, View } from 'react-native';
 import { router } from 'expo-router';
@@ -101,16 +101,20 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
   // Las mismas condiciones que el portal (`Movimiento` de MiCajaView).
   // Rechazado no es anulado: espera más pruebas y se puede volver a mandar.
   const puedeReenviar = puedeOperar && l.movimiento && !l.anulado && l.autorizacion === 'RECHAZADA';
-  // Una salida sin número no se manda desde aquí: se revisa en la caja.
-  const puedeMandar = puedeOperar && l.sinCaja && l.movimiento?.tipo === 'ENTRADA' && !mandado && salaDelMovimiento != null;
+  // También una salida sin número (2026-12-21): el servidor la busca en la
+  // caja primero y la manda sólo si no está. Sin esto frena el corte.
+  const esSalida = l.movimiento?.tipo === 'SALIDA';
+  const puedeMandar = puedeOperar && l.sinCaja && ['ENTRADA', 'SALIDA'].includes(l.movimiento?.tipo) && !mandado && salaDelMovimiento != null;
 
   const reenviar = () => router.push({ pathname: '/reenviar-ingreso', params: { id: String(l.movimiento.id), sala: String(salaDelMovimiento ?? '') } });
-  const mandar = () => Alert.alert('¿Mandarlo a la caja?',
-    `${l.titulo || 'Este ingreso'} · ${formatMoney(l.monto)}.\nSi la caja ya lo tiene, no se cobra dos veces.`, [
+  const mandar = () => Alert.alert(esSalida ? '¿Mandarla a la caja?' : '¿Mandarlo a la caja?',
+    esSalida
+      ? `${l.titulo || 'Esta salida'} · ${formatMoney(l.monto)}.\nPrimero se revisa la caja: si ya la tiene, no sale dos veces.`
+      : `${l.titulo || 'Este ingreso'} · ${formatMoney(l.monto)}.\nSi la caja ya lo tiene, no se cobra dos veces.`, [
       { text: 'Cancelar', style: 'cancel' },
-      { text: 'Mandarlo', onPress: async () => {
+      { text: esSalida ? 'Mandarla' : 'Mandarlo', onPress: async () => {
         setMandando(true);
-        trabajando('Mandándolo a la caja…');
+        trabajando(esSalida ? 'Revisando la caja…' : 'Mandándolo a la caja…');
         const r = await mandarALaCaja({ sala: salaDelMovimiento, movimiento: l.movimiento.id }).catch((e) => ({ error: e }));
         setMandando(false);
         if (r?.error) { fallo('No se pudo mandar', mensajeAmigable(r.error)); return; }
@@ -209,7 +213,7 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
           {puedeReenviar || puedeMandar || puedePedirCobro || (puedeOperar && onCorregir && l.movimiento && !l.anulado) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {puedeReenviar ? <Accion texto="Reenviar con más pruebas" color={MARCA.azulClaro} onPress={reenviar} /> : null}
-              {puedeMandar ? <Accion texto={mandando ? 'Mandando…' : 'Mandarlo a la caja'} color={MARCA.azulClaro} deshabilitado={mandando} onPress={mandar} /> : null}
+              {puedeMandar ? <Accion texto={mandando ? 'Mandando…' : esSalida ? 'Mandarla a la caja' : 'Mandarlo a la caja'} color={MARCA.azulClaro} deshabilitado={mandando} onPress={mandar} /> : null}
               {puedeOperar && onCorregir && l.movimiento && !l.anulado ? <Accion texto="Pedir una corrección" color={MARCA.ambar} onPress={() => onCorregir(l.movimiento)} /> : null}
               {puedePedirCobro ? <Accion texto="Pedir una corrección" color={MARCA.ambar} onPress={pedirCobro} /> : null}
             </View>

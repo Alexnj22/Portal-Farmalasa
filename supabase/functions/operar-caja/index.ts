@@ -1183,12 +1183,15 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (!estado.abierta || !estado.aper) return json({ ok: true, pendientes: 0, mandados: [], fallidos: [], sin_caja_abierta: true });
       const { data: pend, error: errPend } = await supabase.from("caja_movimientos_portal")
         .select("*")
-        .eq("branch_id", sala).eq("tipo", "ENTRADA")
+        // La salida sin número también (Revisión, 2026-12-21): el mismo juez la
+        // busca en la caja y sólo la manda si no está; un vale del retiro sólo
+        // se mira.
+        .eq("branch_id", sala).in("tipo", ["ENTRADA", "SALIDA"])
         .is("anulado_at", null).is("erp_movimiento_id", null)
         .eq("erp_apertura_id", Number(estado.aper))
         .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
         .order("id", { ascending: true }).limit(30);
-      if (errPend) throw new Error(`leyendo los ingresos pendientes: ${errPend.message}`);
+      if (errPend) throw new Error(`leyendo los movimientos pendientes: ${errPend.message}`);
       const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true }[] = [];
       const fallidos: { id: number; monto: number; concepto: string; error: string }[] = [];
       for (const mov of pend ?? []) {

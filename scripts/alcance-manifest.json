@@ -254,6 +254,10 @@
       "guarda": "cron",
       "motivo": "Avisos al teléfono de los clientes: lo llama sólo el cron `avisos-clientes-15min` con x-cron-secret; no recibe sala ni ficha del cuerpo (salvo la prueba de cumpleaños, que también exige el secreto)."
     },
+    "esperar-impresion": {
+      "guarda": "publica",
+      "motivo": "La espera de la caja de impresión (2026-12-21): la llama el agente de la caja, no una sesión. Se identifica con device + token, validados por `impresion_esperar_estado` (sólo service_role) antes de abrir nada; token malo o caja desconocida = 401. Devuelve sólo si hay algo que imprimir en SU sucursal (la del aparato, nunca del cuerpo); el ticket lo saca después con `reclamar_impresion`."
+    },
     "app-actualizaciones": {
       "guarda": "publica",
       "motivo": "Actualizaciones por aire de la app de clientes: la llama expo-updates al abrir, antes de que haya sesión. Sólo lee: devuelve el paquete activo de la plataforma y la huella nativa que pide, con URLs firmadas de un día. No recibe sala ni ficha y entrega código que ya viaja en cada instalación."

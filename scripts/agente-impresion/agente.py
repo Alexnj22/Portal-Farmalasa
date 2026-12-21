@@ -88,6 +88,33 @@ INTERVALO_SEG = 2.0
 ESCALONES_QUIETA = ((600, 15.0), (120, 5.0))
 
 
+# Impresión al instante (2026-12-21, diseño v2): con la cola vacía, en vez de
+# dormir, la caja espera el aviso en `esperar-impresion` (hasta ~50 s). Si la
+# espera falla 3 veces seguidas, vuelve 10 minutos al escalonado de arriba y
+# prueba de nuevo. Con el interruptor apagado la función contesta «sondeo» y la
+# caja también vuelve al escalonado, preguntando otra vez a los 10 minutos.
+ESPERA_TIMEOUT_SEG = 60
+ESPERA_FALLOS_MAX = 3
+ESPERA_PAUSA_SEG = 600
+
+
+def esperar_aviso(cfg, version, canal):
+    """Espera hasta que haya algo que imprimir. Devuelve 'hay', 'nada' o 'sondeo'.
+    Cualquier otra cosa (sin red, 5xx, 401, se colgó) lanza: cuenta como falla."""
+    url = cfg["SUPABASE_URL"].rstrip("/") + "/functions/v1/esperar-impresion"
+    datos = json.dumps({"device": cfg["DEVICE_ID"], "token": cfg["DEVICE_TOKEN"],
+                        "version": version[:12], "canal": canal}).encode("utf-8")
+    req = urllib.request.Request(url, data=datos, method="POST")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("apikey", cfg["SUPABASE_ANON_KEY"])
+    req.add_header("Authorization", "Bearer " + cfg["SUPABASE_ANON_KEY"])
+    with urllib.request.urlopen(req, timeout=ESPERA_TIMEOUT_SEG) as r:
+        resp = json.loads(r.read().decode("utf-8") or "null") or {}
+    if resp.get("modo") == "sondeo":
+        return "sondeo"
+    return "hay" if resp.get("hay") else "nada"
+
+
 def espera_quieta(segundos_sin_trabajo):
     """Cuánto esperar con la cola vacía, según cuánto lleva sin llegar nada."""
     for desde, espera in ESCALONES_QUIETA:
@@ -562,6 +589,9 @@ def main():
     # dia sola antes del primer ticket del dia.
     proxima_revision = 0.0
     ultimo_trabajo = time.monotonic()
+    espera_fallos = 0
+    escalonado_hasta = 0.0     # mientras sea futuro, no se usa la espera
+    aviso_sin_ticket = False   # «hay» y el reclamo vino vacío: no martillar
     while True:
         try:
             # El canal se mira EN CADA VUELTA y no una vez al arrancar: el
@@ -595,7 +625,34 @@ def main():
                         # levanta en diez segundos con el archivo nuevo.
                         print("Reiniciando con la version nueva.", flush=True)
                         return 0
-                time.sleep(espera)
+                if aviso_sin_ticket:
+                    aviso_sin_ticket = False
+                    time.sleep(1.0)
+                if time.monotonic() < escalonado_hasta:
+                    time.sleep(espera)
+                    continue
+                try:
+                    t0 = time.monotonic()
+                    r = esperar_aviso(cfg, version, canal_de(cfg))
+                    espera_fallos = 0
+                    # «nada» que vuelve enseguida no es una espera: algo la está
+                    # cortando. No se le pregunta en bucle.
+                    if r == "nada" and time.monotonic() - t0 < 10:
+                        time.sleep(espera)
+                except Exception as e:                        # noqa: BLE001
+                    espera_fallos += 1
+                    if espera_fallos >= ESPERA_FALLOS_MAX:
+                        espera_fallos = 0
+                        escalonado_hasta = time.monotonic() + ESPERA_PAUSA_SEG
+                        print("  la espera fallo {} veces ({}): 10 min preguntando escalonado"
+                              .format(ESPERA_FALLOS_MAX, str(e)[:120]), flush=True)
+                    time.sleep(espera)
+                    continue
+                if r == "sondeo":
+                    escalonado_hasta = time.monotonic() + ESPERA_PAUSA_SEG
+                    time.sleep(espera)
+                elif r == "hay":
+                    aviso_sin_ticket = True
                 continue
 
             for job in filas:
@@ -631,6 +688,9 @@ def main():
                     })
                 except Exception as e:                        # noqa: BLE001
                     print("  no se pudo avisar al portal: {}".format(e), flush=True)
+            # Con algo impreso se vuelve a reclamar enseguida, hasta vaciar la cola.
+            aviso_sin_ticket = False
+            continue
 
         except KeyboardInterrupt:
             print("\nAgente detenido.", flush=True)

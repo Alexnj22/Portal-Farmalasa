@@ -1391,7 +1391,7 @@ export const AREAS = [
             'scripts/agente-impresion/', 'scripts/publicar-agente.mjs',
         ],
         tablas: ['cola_impresion', 'impresion_dispositivos'],
-        edge: [],
+        edge: ['esperar-impresion'],
         crons: ['purgar-cola-impresion-diario', 'impresion-mantener-1min'],
         docs: ['docs/IMPRESION-EN-TICKETERA-2026-08-13.md'],
     },

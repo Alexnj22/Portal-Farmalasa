@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.8 — La caja espera el ticket en vez de preguntar (apagado hasta encenderlo)
+
+Pedido del usuario: «quiero que para enero salga la nueva version del ticket». Revisión: APTO.
+
+- Función `esperar-impresion`: la caja espera hasta ~50 s y sale apenas entra
+  un ticket (aviso por Realtime). Valida la caja con su token; caja
+  desconocida → 401. Sin suscripción, mira la cola cada 5 s.
+- Agente: con la cola vacía espera el aviso en vez de dormir. Si la espera
+  falla 3 veces, o el interruptor está apagado, vuelve 10 min al escalonado.
+  Después de imprimir vacía la cola de corrido.
+- **Sigue apagado** (`security_config.impresion_espera = observar`): las cajas
+  se actualizan solas y siguen preguntando escalonado. Encenderlo es otra
+  decisión del usuario.
+- Probado en el entorno de pruebas: el ticket salió entre 0,50 y 0,59 s
+  después de pedirlo (3 de 3); apagado, 1,7 s; con la función caída, 3
+  fallas y escalonado.
+
+Gemelo: impresion — el agente corre en la caja; no hay pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
 ## v2.1666.7 — La impresión al instante queda instalada, apagada
 
 Autorizado por el usuario: «si» (aplicar en producción, instalado apagado).

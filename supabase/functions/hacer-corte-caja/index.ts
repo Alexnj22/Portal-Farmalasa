@@ -846,16 +846,33 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
      * `simular` es una sonda: no manda ni frena. */
     const ingresosSinCaja = async () => {
       const { data, error } = await supabase.from("caja_movimientos_portal")
-        .select("id, monto, concepto")
-        .eq("branch_id", sala).eq("tipo", "ENTRADA")
+        .select("id, tipo, monto, concepto, clave_envio")
+        .eq("branch_id", sala)
+        // También la SALIDA (Revisión, 2026-12-21): una salida que la caja no
+        // contestó queda viva y sin número, y cortar así deja el esperado de la
+        // caja con plata que ya no está en el cajón.
+        .in("tipo", ["ENTRADA", "SALIDA"])
         .is("anulado_at", null).is("erp_movimiento_id", null)
         .eq("erp_apertura_id", Number(viva.aper))
         .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
-        .order("id", { ascending: true }).limit(30);
+        // Tope deliberado y amplio: el filtro de los bonos de abajo va DESPUÉS,
+        // y con un tope chico podría esconder uno de verdad (sin número en una
+        // apertura hay uno o dos; 200 es imposible).
+        .order("id", { ascending: true }).limit(200);
       // Un error NO se lee como «no hay ninguno»: sería cortar justo cuando no
       // se pudo comprobar que la caja tuviera todo.
-      if (error) throw new Error(`revisando los ingresos que no llegaron a la caja: ${error.message}`);
-      return (data ?? []) as { id: number; monto: number | string; concepto: string | null }[];
+      if (error) throw new Error(`revisando los movimientos que no llegaron a la caja: ${error.message}`);
+      const filas = (data ?? []) as { id: number; tipo: string; monto: number | string; concepto: string | null; clave_envio: string | null }[];
+      /* Un pago de bono que el jefe de sucursal ya confirmó a mano («sí salió»,
+       * `resolver_pago_bono_sin_confirmar`) queda pagado y sin número: está
+       * resuelto y no frena (Revisión F2, 2026-12-21). */
+      const bonos = filas.filter((f) => String(f.clave_envio ?? "").startsWith("bono-")).map((f) => f.id);
+      if (!bonos.length) return filas;
+      const { data: pagados, error: errPag } = await supabase.from("promocion_pago")
+        .select("movimiento_id").in("movimiento_id", bonos).eq("estado", "pagado");
+      if (errPag) throw new Error(`revisando los pagos de bonos: ${errPag.message}`);
+      const resueltos = new Set((pagados ?? []).map((x: { movimiento_id: number }) => Number(x.movimiento_id)));
+      return filas.filter((f) => !resueltos.has(f.id));
     };
     let sinCaja = simular ? [] : await ingresosSinCaja();
     if (sinCaja.length) {
@@ -890,13 +907,24 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       const primero = sinCaja[0];
       const cual = `$${Number(primero.monto).toFixed(2)} ${String(primero.concepto ?? "").slice(0, 40)}`
         + (sinCaja.length > 1 ? ` y ${sinCaja.length - 1} más` : "");
+      const todasSalidas = sinCaja.every((m) => m.tipo === "SALIDA");
+      const todosIngresos = sinCaja.every((m) => m.tipo === "ENTRADA");
+      const nombre = todosIngresos ? ["Un ingreso en efectivo", "ingresos en efectivo"]
+        : todasSalidas ? ["Una salida", "salidas"] : ["Un movimiento", "movimientos"];
       const cuantos = sinCaja.length === 1
-        ? "Un ingreso en efectivo no llegó a la caja y no se pudo mandar"
-        : `${sinCaja.length} ingresos en efectivo no llegaron a la caja y no se pudieron mandar`;
+        ? `${nombre[0]} no llegó a la caja y no se pudo ${todasSalidas ? "confirmar" : "mandar"}`
+        : `${sinCaja.length} ${nombre[1]} no llegaron a la caja y no se pudieron ${todasSalidas ? "confirmar" : "mandar"}`;
+      // Un pago de bono no se manda desde Mi caja: lo resuelve el jefe de
+      // sucursal en Bonos de promoción, mirando la caja.
+      const soloBonos = sinCaja.every((m) => String(m.clave_envio ?? "").startsWith("bono-"));
+      const hayBonos = sinCaja.some((m) => String(m.clave_envio ?? "").startsWith("bono-"));
+      const queHacer = soloBonos
+        ? "En Bonos de promoción, revisa en la caja si salió y resuélvelo"
+        : `En Mi caja, aprieta ${todasSalidas ? "«Mandarla a la caja»" : todosIngresos ? "«Mandarlo a la caja»" : "«Mandarlo a la caja» en cada uno"}`
+          + (hayBonos ? "; el pago del bono se resuelve en Bonos de promoción," : "");
       return json({
         ok: false, ingresos_sin_caja: true, ingresos: sinCaja,
-        error: `${cuantos} (${cual}). Mándalo desde Mi caja con «Mandar a la caja» antes de `
-          + (esZ ? "cerrar el día." : "hacer el corte."),
+        error: `${cuantos} (${cual}). ${queHacer} antes de ` + (esZ ? "cerrar el día." : "hacer el corte."),
       }, 409);
     }
 

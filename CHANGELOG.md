@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.2 — Unión con la versión publicada
+
+Une `origin/main` (996e20c00) a la rama de comprar sin cuenta. Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
 ## v2.1667.1 — Clientes: reservar y pagar sin cuenta
 
 Segunda mitad de «comprar sin cuenta» en la app de clientes. **No se publica
@@ -45,6 +52,36 @@ Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del r
 - **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
 - **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
 - **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
+
+## v2.1666.24 — El precio de una promoción queda fijo en la caja y vuelve solo al terminar
+
+Decisión del usuario sobre las promociones 48 y 49: «mejor deja fijo ese
+precio y quita los otros (al terminar la promocion que los vuelva a poner)».
+
+- Mientras la promoción está abierta, la caja ofrece dos montos: el Regular
+  (viñeta) y el Público (precio de la promoción). Preferente, Mayoreo y
+  Mayoreo Plus quedan iguales a la viñeta.
+- Antes de fijarlo se guarda la foto de los precios en el historial de la
+  promoción. Al cerrar el renglón (vence o se agota) se vuelven a poner solos,
+  por la misma cola de precios.
+- Mientras está fijo, ningún otro cambio de precio de ese producto entra a la
+  cola, y la subida de precio por lote espera a que termine.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — sólo base de datos; no cambia ninguna pantalla
+
+## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
+
+- Una salida que la caja no contestó queda viva y sin número. Ahora también
+  frena el corte y el cierre, igual que un ingreso, y el corte intenta
+  mandarla antes de frenar. Sólo cuentan los movimientos de esa sucursal.
+- En Mi caja (portal y app) aparece «Mandarla a la caja» en esa salida. El
+  servidor revisa la caja primero y la manda sólo si no está; un vale del
+  retiro sólo se revisa. «Quedó en la caja» sale sólo cuando la caja la tiene.
+- Lo que el servidor sabe que no salió queda anulado y ya no frena el corte.
+- Un pago de bono que el jefe de sucursal confirmó a mano («sí salió») ya no
+  frena el corte. Uno sin resolver manda a «Bonos de promoción», no a Mi caja.
+- El aviso del corte nombra el botón como se ve en pantalla.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

@@ -958,16 +958,23 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * núcleo de la base, el mismo de `anular_salida_de_bolsa`, que deja su
      * evento en `bolsas_eventos`; además queda en `audit_logs`. Idempotente:
      * si la pantalla ya la anuló, no hace nada. Nunca lanza. */
-    const anularBolsaQueNoSalio = async (opId: unknown, movId: number) => {
+    const anularBolsaQueNoSalio = async (opId: unknown, movId: number): Promise<boolean> => {
+      // Devuelve `true` sólo si la bolsa quedó SIN anular (P3, Revisión
+      // 2026-12-21): quien llama lo dice en la respuesta, y aquí se avisa a
+      // quien recibe los avisos de cortes de esa sucursal.
       const op = Number(opId);
-      if (!opId || !Number.isFinite(op)) return;
+      if (!opId || !Number.isFinite(op)) return false;
       const { data: ya, error: errYa } = await supabase.from("bolsas_operaciones")
         .select("anulada_at").eq("id", op).maybeSingle();
-      if (errYa) { console.error(`[operar-caja] bolsa ${op}: leer: ${errYa.message}`); return; }
-      if (!ya || ya.anulada_at) return;
+      let errAn: { message: string } | null = errYa ? { message: `leer: ${errYa.message}` } : null;
+      if (!errAn && (!ya || ya.anulada_at)) return false;
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
-      const { error: errAn } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
-        p_operacion_id: op, p_motivo: "La caja no aceptó la salida: no salió dinero.", p_por: por });
+      if (!errAn) {
+        const { error } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
+          p_operacion_id: op, p_motivo: "La caja no aceptó la salida: no salió dinero.", p_por: por });
+        // La pantalla pudo anularla entre la lectura y aquí: eso es éxito.
+        if (error && !/ya está anulada/i.test(error.message)) errAn = error;
+      }
       if (errAn) console.error(`[operar-caja] bolsa ${op} (mov ${movId}): anular: ${errAn.message}`);
       const { error: errLog } = await supabase.from("audit_logs").insert({
         action: "CAJA_BOLSA_ANULADA_SIN_SALIDA", target_id: String(op), user_id: por, user_name: por ? null : "Sistema",
@@ -975,7 +982,24 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         details: { movimiento_del_portal: movId, operacion_bolsa: op, anulada: !errAn, error: errAn?.message ?? null },
       });
       if (errLog) console.error(`[operar-caja] bolsa ${op}: bitácora: ${errLog.message}`);
+      if (!errAn) return false;
+      const { data: dest, error: errDest } = await supabase.rpc("destinatarios_de_cortes", { p_branch_id: sala });
+      if (errDest) console.error(`[operar-caja] bolsa ${op}: destinatarios del aviso: ${errDest.message}`);
+      if (Array.isArray(dest) && dest.length) {
+        const { data: suc, error: errSuc } = await supabase.from("branches").select("name").eq("id", sala).maybeSingle();
+        if (errSuc) console.error(`[operar-caja] bolsa ${op}: nombre de la sucursal: ${errSuc.message}`);
+        const { error: errAviso } = await supabase.rpc("notify_employees", {
+          p_recipients: dest, p_type: "CAJA_BOLSA",
+          p_title: `${suc?.name ?? "Una sucursal"}: una salida de bolsa quedó sin anular`,
+          p_body: "La caja no aceptó la salida y no salió dinero, pero la parte de la bolsa no se pudo anular. Revísala en Bolsas de efectivo.",
+          p_link: "/bolsas", p_metadata: { origen: "bolsa-sin-anular", operacion_bolsa: op, movimiento_del_portal: movId },
+          p_push: true, p_branch_id: sala,
+        });
+        if (errAviso) console.error(`[operar-caja] bolsa ${op}: aviso: ${errAviso.message}`);
+      }
+      return true;
     };
+    const AVISO_BOLSA_SIN_ANULAR = " La parte de la bolsa no se pudo anular: ya se avisó a tu jefe de sucursal.";
 
     /* Suelta el reclamo de 90 s cuando NO se mandó nada (no se pudo mirar la
      * caja, o la caja contestó que no): el siguiente intento no tiene por qué
@@ -987,7 +1011,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     };
 
     const resolverSinNumero = async (mov: Record<string, unknown>):
-      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true; no_salio?: true }> => {
+      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true; no_salio?: true; bolsa_sin_anular?: true }> => {
       /* Qué se reconcilia (Revisión, 2026-12-21): el ingreso común, el
        * anticipo de un apartado (APARTADO: sin esto el corte y el cierre
        * quedaban frenados sin salida) y la SALIDA, incluida la parte del cajón
@@ -1077,9 +1101,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             await soltarReclamo(Number(mov.id));
             return { ok: false, status: 502, error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." };
           }
-          await anularBolsaQueNoSalio(mov.bolsa_operacion_id, Number(mov.id));
-          return { ok: false, status: 409, sabido: true, no_salio: true,
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}` };
+          const sinAnular = await anularBolsaQueNoSalio(mov.bolsa_operacion_id, Number(mov.id));
+          return { ok: false, status: 409, sabido: true, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true as const } : {}),
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ? AVISO_BOLSA_SIN_ANULAR : ""}` };
         }
         try { idMov = Number(JSON.parse(r)?.id_mov) || null; } catch { idMov = null; }
         reenviado = true;
@@ -1155,7 +1179,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       }
       if (cajaSimulada && !simular) return json({ ok: false, error: "En el entorno de pruebas la caja es simulada." }, 409);
       const r = await resolverSinNumero(mov);
-      if (!r.ok) return json({ ok: false, ...(r.no_salio ? { no_salio: true } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: mov.id, error: r.error }, r.status);
+      if (!r.ok) return json({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: mov.id, error: r.error }, r.status);
       return json({ ok: true, movimiento_del_portal: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
     }
 
@@ -1183,19 +1207,22 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (!estado.abierta || !estado.aper) return json({ ok: true, pendientes: 0, mandados: [], fallidos: [], sin_caja_abierta: true });
       const { data: pend, error: errPend } = await supabase.from("caja_movimientos_portal")
         .select("*")
-        .eq("branch_id", sala).eq("tipo", "ENTRADA")
+        // La salida sin número también (Revisión, 2026-12-21): el mismo juez la
+        // busca en la caja y sólo la manda si no está; un vale del retiro sólo
+        // se mira.
+        .eq("branch_id", sala).in("tipo", ["ENTRADA", "SALIDA"])
         .is("anulado_at", null).is("erp_movimiento_id", null)
         .eq("erp_apertura_id", Number(estado.aper))
         .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
         .order("id", { ascending: true }).limit(30);
-      if (errPend) throw new Error(`leyendo los ingresos pendientes: ${errPend.message}`);
-      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true }[] = [];
+      if (errPend) throw new Error(`leyendo los movimientos pendientes: ${errPend.message}`);
+      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true; bolsa_sin_anular?: true }[] = [];
       const fallidos: { id: number; monto: number; concepto: string; error: string }[] = [];
       for (const mov of pend ?? []) {
         const r = await resolverSinNumero(mov);
         if (r.ok) mandados.push({ id: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
         // Lo que seguro no salió ya quedó anulado: no frena el corte.
-        else if (r.no_salio) mandados.push({ id: mov.id, movimiento_en_caja: null, reenviado: false, no_salio: true });
+        else if (r.no_salio) mandados.push({ id: mov.id, movimiento_en_caja: null, reenviado: false, no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true as const } : {}) });
         else fallidos.push({ id: mov.id, monto: Number(mov.monto), concepto: String(mov.concepto ?? ""), error: r.error });
       }
       console.log(`[operar-caja] mandar_pendientes sala=${sala}${automatico ? " (cierre automático)" : ""}: `
@@ -2377,7 +2404,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             const r = await resolverSinNumero(ya);
             if (!r.ok) {
               // `sabido`: la caja contestó que no lo tiene; no hay nada sin confirmar.
-              return json({ ok: false, ...(r.no_salio ? { no_salio: true } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
+              return json({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
             }
             ya.erp_movimiento_id = r.idMov;
           }
@@ -3352,10 +3379,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             return json({ ok: false, movimiento_del_portal: fila.id,
               error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." }, 502);
           }
-          await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id));
+          const sinAnular = await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id));
           return json({
-            ok: false, no_salio: true, movimiento_del_portal: fila.id,
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo} Si sigue igual, avisa a Soporte.`,
+            ok: false, no_salio: true, movimiento_del_portal: fila.id, ...(sinAnular ? { bolsa_sin_anular: true } : {}),
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ? AVISO_BOLSA_SIN_ANULAR : " Si sigue igual, avisa a Soporte."}`,
           }, 502);
         }
         return json({

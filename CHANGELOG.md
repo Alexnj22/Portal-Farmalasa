@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.28 — Unión: el servidor de caja de main (la salida sin número)
+
+Une `origin/main` hasta 92f8f6274: una salida sin número frena el corte y se manda desde Mi caja, y el servidor avisa si no pudo anular la bolsa de una salida que no salió. Nota: la v2.1666.23 queda dos veces, la de esta rama y la de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
 ## v2.1666.27 — Caja: la bolsa que el servidor ya anuló no se da por fallada
 
 P1 de Revisión. En una salida mixta rechazada, el servidor ya anula la parte de la bolsa. La pantalla la anulaba también, recibía «Esa salida ya está anulada» y mandaba a la persona a anularla a mano.
@@ -81,6 +88,22 @@ Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la p
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Gemelo: cortes_caja — la salida va en los dos lados en este commit
 Gemelo: preventa — el kiosco no tiene pantalla en la app
+
+## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
+
+- Una salida que la caja no contestó queda viva y sin número. Ahora también
+  frena el corte y el cierre, igual que un ingreso, y el corte intenta
+  mandarla antes de frenar. Sólo cuentan los movimientos de esa sucursal.
+- En Mi caja (portal y app) aparece «Mandarla a la caja» en esa salida. El
+  servidor revisa la caja primero y la manda sólo si no está; un vale del
+  retiro sólo se revisa. «Quedó en la caja» sale sólo cuando la caja la tiene.
+- Lo que el servidor sabe que no salió queda anulado y ya no frena el corte.
+- Un pago de bono que el jefe de sucursal confirmó a mano («sí salió») ya no
+  frena el corte. Uno sin resolver manda a «Bonos de promoción», no a Mi caja.
+- El aviso del corte nombra el botón como se ve en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.22 — Unión: la caja no cobra dos veces un movimiento sin respuesta
 
 Une e493992ab + 0b4b7245f (Funciones), de la auditoría de caja de Revisión. Revisión: APTO.

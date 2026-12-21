@@ -2282,12 +2282,15 @@ function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, o
                                 </Button>
                             )}
                             {/* Mira la caja antes de mandarlo: si ya lo tiene,
-                                sólo lo liga. Una salida sin número no se manda
-                                desde acá — se revisa en la caja. */}
-                            {puedeOperar && l.sinCaja && l.movimiento?.tipo === 'ENTRADA' && onMandar && (
+                                sólo lo liga. Vale también para una salida sin
+                                número (2026-12-21): el servidor la busca primero
+                                y la manda sólo si no está; un vale del retiro
+                                sólo se mira. Sin esto, la salida frena el corte
+                                y no hay cómo destrabarlo. */}
+                            {puedeOperar && l.sinCaja && ['ENTRADA', 'SALIDA'].includes(l.movimiento?.tipo) && onMandar && (
                                 <Button variant="secondary" size="sm" icon={RefreshCw}
                                     disabled={ocupado} onClick={() => onMandar(l.movimiento)}>
-                                    Mandarlo a la caja
+                                    {l.movimiento.tipo === 'SALIDA' ? 'Mandarla a la caja' : 'Mandarlo a la caja'}
                                 </Button>
                             )}
                             {puedeOperar && l.movimiento && !l.anulado && (

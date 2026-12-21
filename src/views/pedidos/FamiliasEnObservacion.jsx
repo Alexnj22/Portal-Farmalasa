@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Layers } from 'lucide-react';
 import Notice from '../../components/common/Notice';
 import Button from '../../components/common/Button';
@@ -25,14 +25,27 @@ export default function FamiliasEnObservacion({ sucursales }) {
     const [leyendo, setLeyendo] = useState(false);
     const clave = [...(sucursales ?? [])].sort().join(',');
 
+    // Cada lectura cuesta un pedido entero: nunca dos a la vez (abrir,
+    // cerrar y reabrir rápido lanzaba otra), y una respuesta que llega para
+    // otras sucursales se descarta. Con refs, no con estado: dos toques antes
+    // del siguiente render verían el mismo `leyendo` viejo.
+    const enVuelo = useRef(false);
+    const claveActual = useRef(clave);
+    useEffect(() => { claveActual.current = clave; }, [clave]);
+
     const leer = async () => {
+        if (enVuelo.current) return;
+        enVuelo.current = true;
         setLeyendo(true);
+        const para = clave;
         const ids = sucursales?.length ? [...sucursales] : null;
         const { data, error } = await leerFamiliasEnPedido(ids);
+        enVuelo.current = false;
+        setLeyendo(false);
+        if (para !== claveActual.current) return;
         // La función devuelve `{ modo, familias: [...] }` (no un arreglo).
         const familias = Array.isArray(data?.familias) ? data.familias : Array.isArray(data) ? data : [];
-        setLectura({ para: clave, data: familias, error });
-        setLeyendo(false);
+        setLectura({ para, data: familias, error });
     };
     const alternar = () => {
         const abrir = !abierta;
@@ -46,7 +59,8 @@ export default function FamiliasEnObservacion({ sucursales }) {
         .map((f) => ({ ...f, diferencia: Number(f.pediria_base || 0) - Number(f.pedido_hoy_base || 0) }))
         .filter((f) => Math.round(f.diferencia) !== 0)
         .sort((a, b) => Math.abs(b.diferencia) - Math.abs(a.diferencia)), [lectura]);
-    const vieja = lectura && lectura.para !== clave;
+    // Sin lectura (se descartó una respuesta vieja) cuenta como vieja.
+    const vieja = !lectura || lectura.para !== clave;
 
     return (
         <div data-surface="card" className="p-4 flex flex-col gap-3">
@@ -79,7 +93,8 @@ export default function FamiliasEnObservacion({ sucursales }) {
                         </Notice>
                     )}
                     {leyendo ? <div className="skeleton h-24 rounded-xl" />
-                        : lectura?.error ? (
+                        : !lectura ? null
+                        : lectura.error ? (
                             <Notice variant="danger" compact icon={AlertTriangle}>
                                 <span className="flex flex-wrap items-center justify-between gap-2">
                                     <span>{lectura.error}</span>

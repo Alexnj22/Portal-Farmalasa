@@ -51,4 +51,27 @@ describe('FamiliasEnObservacion', () => {
         await act(async () => {});
         expect(leerFamiliasEnPedido).toHaveBeenCalledWith(null);
     });
+
+    it('abrir, cerrar y reabrir mientras lee no lanza otra lectura', async () => {
+        let soltar;
+        leerFamiliasEnPedido.mockImplementationOnce(() => new Promise((ok) => { soltar = ok; }));
+        render(<FamiliasEnObservacion sucursales={[1]} />);
+        const boton = screen.getByRole('button', { expanded: false });
+        fireEvent.click(boton); fireEvent.click(boton); fireEvent.click(boton);
+        expect(leerFamiliasEnPedido).toHaveBeenCalledTimes(1);
+        await act(async () => { soltar({ data: { modo: 'observar', familias: FILAS }, error: null }); });
+        expect(screen.getByText('Amoxicilina 500')).toBeTruthy();
+    });
+
+    it('descarta la respuesta si cambiaron las sucursales', async () => {
+        let soltar;
+        leerFamiliasEnPedido.mockImplementationOnce(() => new Promise((ok) => { soltar = ok; }));
+        const { rerender } = render(<FamiliasEnObservacion sucursales={[1]} />);
+        fireEvent.click(screen.getByRole('button', { expanded: false }));
+        rerender(<FamiliasEnObservacion sucursales={[2]} />);
+        await act(async () => { soltar({ data: { modo: 'observar', familias: FILAS }, error: null }); });
+        expect(screen.queryByText('Amoxicilina 500')).toBeNull();
+        expect(screen.queryByText(/Todavía no hay familias/)).toBeNull();
+        expect(screen.getByRole('button', { name: 'Ver con éstas' })).toBeTruthy();
+    });
 });

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.5 — Pedidos: las familias no repiten una lectura en curso
+
+Lo pidió Revisión. Cada lectura de `familia_pedido_observar` cuesta un pedido entero.
+- Mientras una lectura está en curso no se lanza otra. Antes, abrir, cerrar y reabrir rápido lanzaba dos. La guarda es una ref, porque dos toques antes del siguiente render verían el mismo estado viejo.
+- Una respuesta que llega para otras sucursales (cambiaron mientras leía) se descarta, y se ofrece «Ver con éstas».
+
+Dos pruebas nuevas en `tests/unit/familiasEnObservacion.test.jsx` (6 en total).
+
+Gemelo: pedidos — es una observación temporal de la etapa B para quien revisa las familias, no para generar; cuando la familia calcule el pedido irá también en `apps/mobile/app/pedido/generar.js`
+Novedades: no — el usuario: "y no va en novedades"
+
 ## v2.1665.4 — Pedidos: las familias en observación, al lado del pedido de hoy
 
 La pantalla del modo observar de Funciones (9ac070cac, c616b0f81). En Pedidos › Generar, debajo de las sucursales, una sección plegada **«Familias»** con la marca «Observando». Al abrirla lee `familia_pedido_observar` (con las sucursales elegidas o, si no hay ninguna, todas). Lo hace una sola vez y no al entrar a Pedidos, porque pesa como un pedido entero.

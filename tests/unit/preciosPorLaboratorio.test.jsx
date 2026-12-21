@@ -23,7 +23,7 @@ const appendAuditLog = vi.fn();
 vi.mock('@nucleo/data/preciosLaboratorio', () => ({
     leerPropuestaPorLaboratorio: vi.fn(async (id) => ({ data: id ? PROPUESTA.filter((p) => p.laboratorio_id === id) : PROPUESTA, error: null })),
     leerExcepciones: vi.fn(async () => ({ data: EXCEPCIONES, error: null })),
-    leerHistorialDePrecios: vi.fn(async () => ({ data: [], error: null })),
+    leerHistorialDePrecios: vi.fn(async () => ({ data: [{ id: 1, objeto: 'regla', product_id: 777, accion: 'quitar', antes: { descuento_1: 8 }, despues: null, motivo: null, por: null, created_at: '2026-12-21T15:00:00Z' }], error: null })),
     leerMargenMinimo: vi.fn(async () => ({ data: { margen_minimo: 10 }, error: null })),
     guardarMargenMinimo: vi.fn(async () => ({ ok: true, error: null })),
     confirmarExcepcion: (...a) => confirmarExcepcion(...a),
@@ -34,6 +34,7 @@ vi.mock('@nucleo/data/precios', () => ({
     verPrecios: vi.fn(), vistaPreviaPrecios: vi.fn(), guardarPrecios: vi.fn(),
     laboratoriosParaReglas: vi.fn(async () => []), historialDePrecios: vi.fn(async () => []),
 }));
+vi.mock('@nucleo/data/compras', () => ({ fetchNombresDeProductos: vi.fn(async () => new Map([['777', 'Producto ya alineado']])) }));
 vi.mock('@nucleo/store/staffStore', () => {
     const estado = { employees: [], appendAuditLog: (...a) => appendAuditLog(...a) };
     const useStaffStore = (sel) => (sel ? sel(estado) : estado);
@@ -81,5 +82,12 @@ describe('Precios por laboratorio', () => {
         await act(async () => {});
         expect(reglaDePrecios).toHaveBeenLastCalledWith({ product_id: 501 }, expect.any(Object), true);
         expect(appendAuditLog).toHaveBeenCalledWith('PRECIOS_EXCEPCION_ALINEAR', '501', expect.any(Object));
+    });
+
+    it('el historial nombra un producto ya alineado por su id', async () => {
+        render(<PreciosDelLaboratorio laboratorioId={7} nombre="Lab Siete" inicial="historial" />);
+        await act(async () => {});
+        expect(screen.getByText(/Alineado a la regla del laboratorio · Producto ya alineado/)).toBeTruthy();
+        expect(screen.getByText(/Público sin regla \(antes 8 %\)/)).toBeTruthy();
     });
 });

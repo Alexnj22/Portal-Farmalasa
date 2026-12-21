@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.2 — Productos: el historial de precios nombra al producto aunque ya esté alineado
+
+Arreglo de Revisión. El historial sacaba el nombre de los productos de sus precios propios vivos. Un producto ya alineado ya no tiene regla, así que salía como «Producto 1234». Ahora los nombres salen de `products` por los ids del historial, con `fetchNombresDeProductos` (`src/data/compras.js`). Hay una prueba nueva en `tests/unit/preciosPorLaboratorio.test.jsx`.
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
+
 ## v2.1666.1 — Productos: precios por laboratorio — textos del historial y de alinear
 
 Lo que se vio al probarla en el entorno de pruebas:

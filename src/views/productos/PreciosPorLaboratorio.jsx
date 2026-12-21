@@ -12,6 +12,7 @@ import {
     leerMargenMinimo, leerPropuestaPorLaboratorio,
 } from '@nucleo/data/preciosLaboratorio';
 import { reglaDePrecios } from '@nucleo/data/precios';
+import { fetchNombresDeProductos } from '@nucleo/data/compras';
 import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
@@ -369,13 +370,14 @@ function HistorialDelLaboratorio({ laboratorioId }) {
 
     useEffect(() => {
         let vivo = true;
-        Promise.all([
-            leerHistorialDePrecios({ laboratorioId: Number(laboratorioId) }),
-            leerExcepciones(Number(laboratorioId)),
-        ]).then(([h, ex]) => {
+        // Los nombres salen de `products` por los ids del historial, no de las
+        // excepciones vivas: un producto ya alineado ya no tiene regla y
+        // saldría como «Producto 1234».
+        leerHistorialDePrecios({ laboratorioId: Number(laboratorioId) }).then(async (h) => {
+            const ids = (h.data ?? []).map((x) => x.product_id).filter((x) => x != null);
+            const mapa = ids.length ? await fetchNombresDeProductos(ids) : new Map();
             if (!vivo) return;
-            setFilas(h.data ?? []); setError(h.error);
-            setNombres(new Map((ex.data ?? []).map((x) => [x.product_id, x.products?.nombre])));
+            setFilas(h.data ?? []); setError(h.error); setNombres(mapa);
         });
         return () => { vivo = false; };
     }, [laboratorioId]);
@@ -387,7 +389,7 @@ function HistorialDelLaboratorio({ laboratorioId }) {
         <ol className="m-0 p-0 list-none flex flex-col gap-2">
             {filas.map((h) => {
                 const emp = quien(h.por, empleados);
-                const que = h.product_id ? (nombres.get(h.product_id) ?? `Producto ${h.product_id}`) : 'Regla del laboratorio';
+                const que = h.product_id ? (nombres.get(String(h.product_id)) ?? `Producto ${h.product_id}`) : 'Regla del laboratorio';
                 const cambios = cambiosDe(h.antes, h.despues);
                 return (
                     <li key={h.id} data-surface="card" className="p-3 flex items-start gap-3">

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.5 — Unión: las familias no se traban si la lectura falla
+
+Une 6faca270a a main. Revisión: APTO.
+
+Gemelo: pedidos — sección de escritorio de Generar; en la app no se generan pedidos.
+Novedades: no — el usuario: «y no va en novedades».
+
 ## v2.1666.4 — Unión: familias en el pedido (observando)
 
 Une 28eb646ca y ae21195e3 (Familias en Pedidos › Generar, sólo lectura) a main. Revisión: APTO.
@@ -41,6 +48,13 @@ Novedades: no — el usuario: «sin novedades».
 
 Novedades: no — corrección de datos del historial, la pantalla no cambia.
 Gemelo: productos — sólo base y un comentario de src/data; ninguna pantalla cambia.
+## v2.1665.6 — Pedidos: las familias no se traban si la lectura falla
+
+Lo pidió Revisión. Si `leerFamiliasEnPedido` lanzaba (por ejemplo, sin red), la guarda de lectura en curso quedaba puesta y la sección no volvía a leer hasta recargar. Ahora un `try/finally` la suelta siempre. El fallo se muestra como «No se pudo completar. Intenta de nuevo.» con «Reintentar». Hay una prueba nueva (7 en total).
+
+Gemelo: pedidos — es una observación temporal de la etapa B para quien revisa las familias, no para generar; cuando la familia calcule el pedido irá también en `apps/mobile/app/pedido/generar.js`
+Novedades: no — el usuario: "y no va en novedades"
+
 ## v2.1665.5 — Pedidos: las familias no repiten una lectura en curso
 
 Lo pidió Revisión. Cada lectura de `familia_pedido_observar` cuesta un pedido entero.

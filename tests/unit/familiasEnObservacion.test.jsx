@@ -74,4 +74,16 @@ describe('FamiliasEnObservacion', () => {
         expect(screen.queryByText(/Todavía no hay familias/)).toBeNull();
         expect(screen.getByRole('button', { name: 'Ver con éstas' })).toBeTruthy();
     });
+
+    it('si la lectura lanza, avisa y deja reintentar', async () => {
+        leerFamiliasEnPedido.mockRejectedValueOnce(new Error('red'));
+        render(<FamiliasEnObservacion sucursales={[1]} />);
+        fireEvent.click(screen.getByRole('button', { expanded: false }));
+        await act(async () => {});
+        expect(screen.getByText('No se pudo completar. Intenta de nuevo.')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+        await act(async () => {});
+        expect(leerFamiliasEnPedido).toHaveBeenCalledTimes(2);
+        expect(screen.getByText('Amoxicilina 500')).toBeTruthy();
+    });
 });

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.6 — Pedidos: las familias no se traban si la lectura falla
+
+Lo pidió Revisión. Si `leerFamiliasEnPedido` lanzaba (por ejemplo, sin red), la guarda de lectura en curso quedaba puesta y la sección no volvía a leer hasta recargar. Ahora un `try/finally` la suelta siempre. El fallo se muestra como «No se pudo completar. Intenta de nuevo.» con «Reintentar». Hay una prueba nueva (7 en total).
+
+Gemelo: pedidos — es una observación temporal de la etapa B para quien revisa las familias, no para generar; cuando la familia calcule el pedido irá también en `apps/mobile/app/pedido/generar.js`
+Novedades: no — el usuario: "y no va en novedades"
+
 ## v2.1665.5 — Pedidos: las familias no repiten una lectura en curso
 
 Lo pidió Revisión. Cada lectura de `familia_pedido_observar` cuesta un pedido entero.

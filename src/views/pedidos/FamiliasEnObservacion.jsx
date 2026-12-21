@@ -39,9 +39,17 @@ export default function FamiliasEnObservacion({ sucursales }) {
         setLeyendo(true);
         const para = clave;
         const ids = sucursales?.length ? [...sucursales] : null;
-        const { data, error } = await leerFamiliasEnPedido(ids);
-        enVuelo.current = false;
-        setLeyendo(false);
+        let data = null; let error = null;
+        try {
+            ({ data, error } = await leerFamiliasEnPedido(ids));
+        } catch (e) {
+            // Si la lectura lanza, la sección no se queda trabada.
+            console.error('[familias] leer:', e?.message ?? e);
+            error = 'No se pudo completar. Intenta de nuevo.';
+        } finally {
+            enVuelo.current = false;
+            setLeyendo(false);
+        }
         if (para !== claveActual.current) return;
         // La función devuelve `{ modo, familias: [...] }` (no un arreglo).
         const familias = Array.isArray(data?.familias) ? data.familias : Array.isArray(data) ? data : [];

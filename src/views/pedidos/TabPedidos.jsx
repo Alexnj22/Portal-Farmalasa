@@ -899,6 +899,7 @@ export default function TabPedidos({ searchTerm = '' }) {
         filteredRows,
         completadosEnPeriodo,
         sucursalCounts,
+        actualizar,
     } = usePedidosData({ searchTerm });
 
     // Supervisión es el CARGO, no el alcance. Bodega tiene alcance «todas las
@@ -1109,7 +1110,9 @@ export default function TabPedidos({ searchTerm = '' }) {
                         );
                     })()}
                 </CarrilCards>
-                    <div className="flex justify-end min-w-0">
+                    <div className="flex items-center justify-end gap-2 min-w-0">
+                        <Button variant="secondary" size="sm" icon={RefreshCw} onClick={actualizar}
+                            title="Trae los cambios de los pedidos">Actualizar</Button>
                         <FilterPill isBranch={isBranch} filterSuc={filterSuc} setFilterSuc={setFilterSuc} filterStatus={filterStatus} setFilterStatus={setFilterStatus} filterOptions={filterOptions} filterDate={filterDate} setFilterDate={setFilterDate} />
                     </div>
                 </div>

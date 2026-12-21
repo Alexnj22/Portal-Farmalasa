@@ -10,12 +10,13 @@ import useMontadoParaSalida from '../../plataforma/useMontadoParaSalida';
 import { hora12 } from '@nucleo/utils/hora';
 import { escucharCambios } from '@nucleo/data/tiempoReal';
 import { conductorEnVivo, ordenarParadas, avanceDeEntrega, INTERVALO_POSICION_CONDUCTOR_MS } from '@nucleo/utils/rutasDeEntrega';
-import { fetchCoordenadasDeSucursales } from '@nucleo/data/rutasDeEntrega';
+import { fetchCoordenadasDeSucursales, fetchRutasDeEntrega } from '@nucleo/data/rutasDeEntrega';
 import { hayRastreoDeFondo } from '../../plataforma/rastreoRuta';
 import { claveDePuntos, crearCache, debeRecalcular } from './logicaDeRutas';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 // ── Lo que no cambia mientras la página vive ────────────────────────────────
 // Cada trazado por carretera es una petición que se paga. Abrir el mapa de la
 // misma ruta dos veces pedía dos trazados idénticos, y cada apertura volvía a
@@ -92,17 +93,18 @@ export default function RutaMapModal({ ruta, open, onClose, currentUserId }) {
   // ── Sync GPS pos → ref (evita stale closures en intervalos) ────────────────
   useEffect(() => { latestGpsPosRef.current = gpsPos; }, [gpsPos]);
 
-  // ── Suscripción live a ruta_pedidos (actualiza marcadores sin reabrir modal) ─
-  useEffect(() => {
-    if (!open || !ruta?.id) return;
-    return escucharCambios(`ruta-stops-live-${ruta.id}`,
-      [{ tabla: 'ruta_pedidos', evento: 'UPDATE', filtro: `ruta_id=eq.${ruta.id}` }], (payload) => {
-        setLocalParadas(prev => {
-          const base = prev ?? [...(ruta?.ruta_pedidos ?? [])];
-          return base.map(s => s.id === payload.new.id ? { ...s, ...payload.new } : s);
-        });
-      });
-  }, [open, ruta?.id]); // eslint-disable-line
+  // ── Paradas al día sin tiempo real (2026-12-21) ─────────────────────────────
+  // Antes escuchaba `ruta_pedidos` por el canal. Ahora, con el mapa abierto y a
+  // la vista, relee la ruta cada minuto y actualiza los marcadores.
+  const releerParadas = useCallback(async () => {
+    if (!ruta?.id) return;
+    try {
+      const todas = await fetchRutasDeEntrega();
+      const r = todas.find((x) => String(x.id) === String(ruta.id));
+      if (r?.ruta_pedidos) setLocalParadas(r.ruta_pedidos);
+    } catch (e) { console.warn('[RutaMapModal]', e?.message); }
+  }, [ruta?.id]);
+  useRefrescoEnVivo(releerParadas, { ms: 60_000, activo: !!(open && ruta?.id) });
 
   // ── Reset al cerrar ─────────────────────────────────────────────────────────
   useEffect(() => {

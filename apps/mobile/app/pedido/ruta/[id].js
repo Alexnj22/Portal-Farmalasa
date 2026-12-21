@@ -43,6 +43,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { MARCA } from '../../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../../componentes/Progreso';
 
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 const INDIGO = '#6366f1';
 const coord = (p) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -95,10 +96,8 @@ export default function RutaDeReparto() {
     } catch (e) { setError(mensajeAmigable(e)); setRuta((r) => r ?? false); }
   }, [id]);
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => escucharCambios(`ruta-app-${id}`, [
-    { tabla: 'ruta_pedidos', evento: 'UPDATE', filtro: `ruta_id=eq.${id}` },
-    { tabla: 'rutas', evento: 'UPDATE', filtro: `id=eq.${id}` },
-  ], () => { cargar(); }), [id, cargar]);
+  // Sin tiempo real (2026-12-21): la ruta se relee cada minuto con la app a la vista.
+  useRefrescoEnVivo(cargar, { ms: 60_000 });
   useEffect(() => {
     // Con caché del núcleo: las coordenadas de las salas no cambian en el día.
     fetchCoordenadasDeSucursales()

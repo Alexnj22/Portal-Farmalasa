@@ -2,7 +2,7 @@
 // Gemelo de `AjusteEnCaja` del portal: mismo store, mismas reglas. Se refresca
 // solo mientras quede algo en cola; «Reintentar» no repite lo ya hecho.
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -32,7 +32,8 @@ export default function AjusteDelInventario({ conteoId }) {
   const enCola = n('PENDIENTE') + n('APLICANDO');
   useEffect(() => {
     if (!enCola) return undefined;
-    const t = setInterval(cargar, 15000);
+    // Sólo con la app a la vista (2026-12-21).
+    const t = setInterval(() => { if (AppState.currentState === 'active') cargar(); }, 15000);
     return () => clearInterval(t);
   }, [enCola, cargar]);
   if (!datos) return null;

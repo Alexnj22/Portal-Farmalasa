@@ -43,6 +43,7 @@ const warnIfOutrageous = (field, numVal, row) => {
 // `estadoAjuste` y el filtro de la sala viven en el núcleo (`revisionDeSala`):
 // la app del teléfono revisa la sala con las mismas reglas.
 import { estadoAjuste, filaPasaFiltros, cuentaADescartar, motivoDeSaltoDelCalculo, mensajeDePublicacion, ordenarFilasDeMinMax, filasParaOcultar } from '../utils/revisionDeSala';
+import { visibilidad } from '@plataforma/cicloDeVida';
 export { estadoAjuste };
 
 export function useMinMaxData({ searchTerm = '', lockedErpId }) {
@@ -235,7 +236,8 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
     // idéntico (no full-reload).
     useEffect(() => {
         if (selectedErp !== 6) return;
-        const POLL_MS = 5000;
+        // 5 s → 30 s (2026-12-21, a pedido del usuario), y sólo a la vista.
+        const POLL_MS = 30_000;
         let cancelled = false;
         let cursor = new Date().toISOString();
         let cursorProductId = 0; // keyset: (updated_at, erp_product_id) — ver fetchStockParamsUpdates (B-1)
@@ -272,7 +274,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             }));
         };
 
-        const timer = setInterval(poll, POLL_MS);
+        const timer = setInterval(() => { if (visibilidad() === 'visible') poll(); }, POLL_MS);
         return () => { cancelled = true; clearInterval(timer); };
     }, [selectedErp]);
 

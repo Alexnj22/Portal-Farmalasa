@@ -452,7 +452,8 @@ export default function DistribucionVentaView() {
     }, []);
     useEffect(() => {
         if (cargando) return undefined;
-        const t = setInterval(() => { releerReservas(); setAhora(Date.now()); }, 15000);
+        // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
+        const t = setInterval(() => { if (document.visibilityState === 'visible') { releerReservas(); setAhora(Date.now()); } }, 15000);
         return () => clearInterval(t);
     }, [cargando, releerReservas]);
     const minutosReserva = miReserva?.vence_at ? Math.ceil((new Date(miReserva.vence_at).getTime() - ahora) / 60000) : null;
@@ -872,7 +873,7 @@ export default function DistribucionVentaView() {
     }, []);
     useEffect(() => {
         if (corrigiendo) return undefined;
-        const t = setInterval(releerPendientes, 60000);
+        const t = setInterval(() => { if (document.visibilityState === 'visible') releerPendientes(); }, 60000);
         return () => clearInterval(t);
     }, [corrigiendo, releerPendientes]);
 

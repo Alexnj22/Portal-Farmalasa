@@ -22,7 +22,8 @@ export default function PropuestasDeLote() {
     const cargar = useCallback(() => fetchPropuestasDeMiSala().then(setLista), []);
     useEffect(() => {
         cargar();
-        const t = setInterval(cargar, 60_000);
+        // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
+        const t = setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 60_000);
         return () => clearInterval(t);
     }, [cargar]);
 

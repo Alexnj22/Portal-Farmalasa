@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.16 — Los sondeos se pausan con la pantalla oculta
+
+Punto #9 del recorte tras el cuelgue de la base del 2026-12-21, aprobado por el usuario. Un `setInterval` suelto sigue consultando con la pestaña oculta y con la app en segundo plano: justo donde nadie mira el resultado. Ahora cada vuelta pregunta primero si la pantalla está a la vista.
+
+- Min/Max (`useMinMaxData`): además, **5 s → 30 s**.
+- Auditoría, Sucursales, el dato pendiente del Inicio, el ajuste en caja, la venta de distribución (reservas y pendientes) y las propuestas de lote.
+- App: el ajuste del inventario, la venta de distribución y «Por decidir» de las pestañas (al volver a la app ya se relee solo).
+
+Lo que se ve no cambia; con la pantalla a la vista, el ritmo es el de antes (salvo Min/Max).
+
+Gemelo: minmax — cambio de cadencia en el hook del núcleo; la app no tiene ese sondeo.
+Gemelo: auditview — sólo cadencia; la pantalla de la app no sondea.
+Gemelo: branches — sólo cadencia; la pantalla de la app no sondea.
+Gemelo: overview — sólo cadencia del Inicio del portal.
+Gemelo: inventario — el ajuste en caja se pausa en los dos lados en este commit.
+Gemelo: distribucion — la venta se pausa en los dos lados en este commit.
+Gemelo: traslados — sólo cadencia de las propuestas de lote del portal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.15 — Menos consultas: fotos, estado de datos e Inicio
 
 Recorte de memoria y consultas tras el cuelgue de la base del 2026-12-21. Son los puntos #6, #7 y #10 del relevamiento de Revisión; el usuario aprobó los tres. Lo que se ve en pantalla no cambia; cambia cuántas veces se pregunta.

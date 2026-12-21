@@ -1375,6 +1375,10 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_puede_resolver": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_resolver_pendiente": {
    "area": "cortes-efectivo",
    "por": "código"

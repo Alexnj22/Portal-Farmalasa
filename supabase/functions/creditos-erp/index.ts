@@ -1492,6 +1492,97 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       return responder({ ok: true, id, repuesto: Boolean(anotado), anotado });
     }
 
+    // ── RESOLVER A MANO UN COBRO QUE QUEDÓ A MEDIAS (2026-12-21) ─────────
+    //
+    // Un envío de cobro de crédito en duda («ambiguo» al retomar, o cortado sin
+    // poder retomarse) frena el corte. Pasada media hora lo resuelve uno de los
+    // 4 cargos de administración, con motivo. «No entró» va directo por
+    // `caja_resolver_pendiente`; «entró» pasa por acá porque hay que ANOTAR el
+    // abono en el portal —es lo que suma el efectivo al esperado del corte— y
+    // el abono se comprueba contra el historial de la caja: el número lo dice
+    // quien resuelve, el monto, la forma y el documento los dice la caja.
+    //
+    // body: { clave, motivo, abonos: [{ credito, abono }] }
+    if (accion === "resolver_envio") {
+      const clave = String(body.clave ?? "").trim();
+      const motivo = String(body.motivo ?? "").trim().slice(0, 500);
+      const pedidos = (Array.isArray(body.abonos) ? body.abonos : [])
+        .map((a: Record<string, unknown>) => ({ credito: String(a?.credito ?? "").trim(), abono: String(a?.abono ?? "").trim() }))
+        .filter((a: { credito: string; abono: string }) => a.credito && a.abono);
+      if (!clave) return responder({ ok: false, error: "Falta cuál." }, 400);
+      if (motivo.length < 10) return responder({ ok: false, codigo: "MOTIVO_CORTO", error: "Explica qué revisaste en la caja." }, 400);
+      if (!pedidos.length) return responder({ ok: false, error: "Escribe el número del abono en la caja." }, 400);
+
+      // El mismo freno que la función de la base, con la sesión de quien llama.
+      const comoQuien = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+        { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+      const { data: puede, error: ePuede } = await comoQuien.rpc("caja_puede_resolver");
+      if (ePuede) return responder({ ok: false, error: `No se pudo comprobar tu cargo: ${ePuede.message}` }, 503);
+      if (puede !== true) return responder({ ok: false, codigo: "PERMISSION_DENIED", error: "Esto lo resuelve administración." }, 403);
+
+      const { data: env, error: eEnv } = await supabase.from("creditos_cobro_envios")
+        .select("clave, branch_id, estado, tomado_por, tomado_at, created_at").eq("clave", clave).maybeSingle();
+      if (eEnv) throw new Error(`leyendo el envío ${clave}: ${eEnv.message}`);
+      if (!env || env.estado !== "en_curso") return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro ya no está pendiente." }, 409);
+      if (Date.parse(env.tomado_at) > Date.now() - 30 * 60_000) {
+        return responder({ ok: false, codigo: "TODAVIA_NO", error: "Todavía se está intentando. Espera media hora." }, 409);
+      }
+      const sala = Number(env.branch_id);
+      const entrada = mapa.find((e) => e.branchId === sala);
+      if (!entrada) return responder({ ok: false, error: "Esa sucursal no está configurada." }, 400);
+
+      // Cada abono, contra la caja y contra lo que el portal ya anotó.
+      const filas: Record<string, unknown>[] = [];
+      for (const ped of pedidos) {
+        const enCaja = (await abonosDelCredito(cookie, entrada.erpId, ped.credito)).find((a) => String(a.erp_id) === ped.abono);
+        if (!enCaja) return responder({ ok: false, error: `El abono n.º ${ped.abono} no está en el crédito ${ped.credito}.` }, 409);
+        const { data: ya, error: eYa } = await supabase.from("creditos_abonos_portal").select("id")
+          .eq("branch_id", sala).eq("erp_abono_id", ped.abono).is("anulado_at", null).limit(1);
+        if (eYa) throw new Error(`leyendo los abonos anotados: ${eYa.message}`);
+        if (ya?.length) return responder({ ok: false, error: `El abono n.º ${ped.abono} ya está anotado como otro cobro.` }, 409);
+        const { data: esp, error: eEsp } = await supabase.from("creditos_de_clientes")
+          .select("cliente, factura_erp, saldo").eq("branch_id", sala).eq("credito_erp", ped.credito).maybeSingle();
+        if (eEsp) throw new Error(`leyendo el crédito ${ped.credito}: ${eEsp.message}`);
+        const monto = Number(Number(enCaja.monto).toFixed(2));
+        const saldoDespues = esp?.saldo == null ? null : Number(esp.saldo);
+        filas.push({
+          branch_id: sala, credito_erp: ped.credito, factura_erp: esp?.factura_erp ?? null,
+          cliente: String(esp?.cliente ?? ""), monto, forma: enCaja.forma,
+          documento: enCaja.documento || null,
+          saldo_antes: saldoDespues == null ? null : Number((saldoDespues + monto).toFixed(2)),
+          saldo_despues: saldoDespues,
+          // Quien cobró, y cuando se cobró: el corte de ESE día lo cuenta.
+          abonado_por: env.tomado_por ?? null, created_at: env.created_at,
+          erp_abono_id: ped.abono,
+        });
+      }
+
+      // Se RECLAMA antes de anotar: si en el medio se resolvió, no se toca nada.
+      const ahora = new Date().toISOString();
+      const { data: reclamado, error: eRec } = await supabase.from("creditos_cobro_envios")
+        .update({ estado: "hecho", terminado_at: ahora,
+                  respuesta: { ok: true, a_mano: true, motivo, por: quien.id, abonos: pedidos } })
+        .eq("clave", clave).eq("estado", "en_curso").select("clave");
+      if (eRec) throw new Error(`cerrando el envío ${clave}: ${eRec.message}`);
+      if (!(reclamado ?? []).length) return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro se resolvió mientras tanto." }, 409);
+
+      const { error: eIns } = await supabase.from("creditos_abonos_portal").insert(filas);
+      if (eIns) {
+        // Sin anotar no queda resuelto: el envío vuelve a estar pendiente.
+        const { error: eSol } = await supabase.from("creditos_cobro_envios")
+          .update({ estado: "en_curso", terminado_at: null, respuesta: null }).eq("clave", clave);
+        if (eSol) console.error(`[creditos-erp] reabriendo el envío ${clave}: ${eSol.message}`);
+        return responder({ ok: false, error: `No se pudo anotar el cobro: ${eIns.message}` }, 500);
+      }
+      const { error: eAudit } = await supabase.from("audit_logs").insert({
+        user_id: quien.id, action: "CAJA_PENDIENTE_RESUELTO_A_MANO", target_id: clave, branch_id: sala,
+        source: "ADMIN_PANEL", severity: "WARNING",
+        details: { clase: "cobro_credito", decision: "entro", motivo, abonos: filas.map((f) => ({ credito: f.credito_erp, abono: f.erp_abono_id, monto: f.monto, forma: f.forma })) },
+      });
+      if (eAudit) console.error("[creditos-erp] auditoría de resolver_envio:", eAudit.message);
+      return responder({ ok: true, clase: "cobro_credito", id: clave, decision: "entro", queda: "hecho", anotados: filas.length });
+    }
+
     // ── PAGAR — un documento que cubre uno o VARIOS créditos ─────────────
     //
     // Pregunta del usuario (2-sep): «¿qué pasa si hace una sola transferencia

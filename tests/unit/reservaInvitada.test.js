@@ -1,6 +1,6 @@
 // Comprar sin cuenta (2026-12-21): las reglas de la app que no tocan el teléfono.
 import { describe, expect, it } from 'vitest';
-import { comoSeMuestra, nombreLimpio, nombreSirve, vivas } from '../../apps/clientes/lib/reservaInvitada';
+import { comoSeMuestra, nombreLimpio, nombreSirve, sinResolver, vivas } from '../../apps/clientes/lib/reservaInvitada';
 
 describe('nombres y apellidos', () => {
   it('quita los espacios de sobra', () => expect(nombreLimpio('  María   José ')).toBe('María José'));
@@ -33,5 +33,16 @@ describe('cómo se muestra una reserva', () => {
   it('cuentan las abiertas y las que todavía no se pudieron leer', () => {
     const lista = [{ reserva: null }, { reserva: { estado: 'lista' } }, { reserva: { estado: 'retirada' } }, { reserva: { estado: 'vencida' } }];
     expect(vivas(lista)).toHaveLength(2);
+  });
+});
+
+describe('sinResolver: con una reserva por pagar no se crea otra', () => {
+  it('frena la que se puede pagar y la que no se pudo leer', () => {
+    expect(sinResolver([{ token: 'a', reserva: { estado: 'por_pagar', pago_url: 'u' } }])?.token).toBe('a');
+    expect(sinResolver([{ token: 'b', reserva: null }])?.token).toBe('b');
+  });
+  it('no frena la pagada, la cerrada ni la que ya no se puede pagar', () => {
+    expect(sinResolver([{ reserva: { estado: 'pagada' } }, { reserva: { estado: 'vencida' } }, { reserva: { estado: 'por_pagar', pago_url: null } }])).toBeNull();
+    expect(sinResolver(null)).toBeNull();
   });
 });

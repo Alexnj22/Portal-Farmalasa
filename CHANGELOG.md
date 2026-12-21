@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.4 — Comprar sin cuenta: una compra que se cortó no se paga dos veces
+
+Hallazgos de Revisión sobre v2.1667.3.
+
+- Una compra que se cortó ya no puede pagarse dos veces. Lo que se mandó se guarda en el llavero con su clave antes de mandarlo, y la clave sólo cambia cuando se sabe en qué quedó. Salir de la pantalla o cerrar la app no hace otra reserva.
+- Con una reserva por pagar, o que no se pudo leer, no se crea otra: se abre desde Mis reservas.
+- El código para retirar se guarda en el llavero, no con los datos comunes. En el navegador no se guarda.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.3 — Comprar sin cuenta: DUI, saldo a favor y reglamento completo
 
 Lo que pide el reglamento de reservas a quien compra sin cuenta en la app de clientes.

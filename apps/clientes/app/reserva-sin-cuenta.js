@@ -4,9 +4,9 @@
 // Llega del Carrito con la sucursal ya elegida (que tiene todo).
 //
 // El orden importa: 1) el servidor crea la reserva y devuelve su token; 2) el
-// token se guarda en el llavero; 3) recién entonces se abre el pago. La
-// `clave` es una por visita a esta pantalla: si se corta la señal, tocar otra
-// vez «Pagar» no crea otra reserva.
+// token se guarda en el llavero; 3) recién entonces se abre el pago. Si no se
+// supo en qué quedó, la próxima vez va con la misma clave (lib/envioInvitado),
+// y con una reserva por pagar no se crea otra: se paga ésa en Mis reservas.
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -24,14 +24,15 @@ import { duiValido } from '../lib/fiscal';
 import { useSinCuenta } from '../lib/invitado';
 import { navegar } from '../lib/navegar';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
-import { nombreLimpio, nombreSirve } from '../lib/reservaInvitada';
+import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
+import { nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
 
+const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
 const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
 const IOS = Platform.OS === 'ios';
 const BARRA_DUI = 'reserva-dui';
-const nuevaClave = () => `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
 
 export default function ReservaSinCuenta() {
   const t = useTema();
@@ -44,7 +45,6 @@ export default function ReservaSinCuenta() {
   const [terminos, setTerminos] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
-  const clave = useRef(nuevaClave());
   const tocando = useRef(false);
   const apellidosRef = useRef(null);
   const duiRef = useRef(null);
@@ -58,11 +58,19 @@ export default function ReservaSinCuenta() {
   const duiMalo = f.documento.replace(/\D/g, '').length === 9 && !duiValido(f.documento);
   const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && duiValido(f.documento) && telefonoValido(f.telefono) && !!sala && items.length > 0;
 
+  const irAMisReservas = (titulo, texto) => Alert.alert(titulo, texto,
+    [{ text: 'Cerrar', style: 'cancel' }, { text: 'Mis reservas', onPress: () => navegar('/reservas-sin-cuenta') }]);
+
   const verCondiciones = async () => {
     if (!listo || tocando.current) return;
     tocando.current = true;
     setError(null); setEnviando(true);
     try {
+      const { fallo } = await useReservasInvitado.getState().refrescar();
+      if (sinResolver(useReservasInvitado.getState().lista)) {
+        irAMisReservas('Ya tienes una reserva sin terminar', fallo ? 'No pudimos revisar si ya está pagada. Mírala en Mis reservas antes de hacer otra.' : 'Si ya la pagaste, espera un minuto. Si no, págala en Mis reservas.');
+        return;
+      }
       const r = await llamar('reserva_terminos');
       if (r?.ok && r.version) setTerminos(r);
       else setError(r?.mensaje ?? SIN_SENAL);
@@ -74,18 +82,23 @@ export default function ReservaSinCuenta() {
     tocando.current = true;
     setTerminos(null); setError(null); setEnviando(true);
     try {
-      const r = await llamar('invitado_reservar', {
+      const envio = await enviarReserva({
         nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos), documento: f.documento, telefono: f.telefono.replace(/\D/g, ''),
         branch_id: Number(sala), items: items.map((x) => ({ id: x.id, factor: Number(x.factor) || 1, cantidad: x.cantidad })),
         total_esperado: Math.round(total * 100) / 100, acepta_terminos: version,
-        clave_envio: clave.current, id_dispositivo: await idDispositivo(),
-      });
-      if (r?.sinConfirmar) { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
-      if (!r?.ok || !r.token || !r.pago?.url) { setError(r?.mensaje ?? SIN_SENAL); return; }
+      }, await idDispositivo());
+      if (envio.estado === 'sin_confirmar') { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
+      if (envio.estado === 'sin_espacio') { setError(SIN_ESPACIO); return; }
+      if (envio.estado !== 'creada') { setError(envio.mensaje ?? SIN_SENAL); return; }
+      const { r } = envio;
 
       // Sin el token guardado, quien paga no tendría cómo ver su código: no se cobra.
       const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido });
-      if (!guardada) { setError('Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.'); return; }
+      if (!guardada) { setError(SIN_ESPACIO); return; }
+      await envioResuelto();
+      // La que había quedado sin saber no es lo que hay ahora en el carrito.
+      if (envio.anterior) { irAMisReservas('Ya tenías una reserva', 'La anterior sí se hizo. Revísala en Mis reservas antes de hacer otra.'); return; }
+      if (!r.pago?.url) { irAMisReservas('No pudimos abrir el pago', 'Tu reserva quedó guardada. Ábrela en Mis reservas.'); return; }
 
       let vuelta = null;
       let abrio = true;
@@ -107,9 +120,8 @@ export default function ReservaSinCuenta() {
         router.replace('/reservas-sin-cuenta');
         return;
       }
-      Alert.alert(abrio ? 'No vemos tu pago todavía' : 'No pudimos abrir el pago',
-        abrio ? 'Si ya pagaste, espera un minuto y revisa Mis reservas. No pagues otra vez.' : 'Toca «Pagar» para intentar de nuevo. No se cobró nada.',
-        abrio ? [{ text: 'Cerrar', style: 'cancel' }, { text: 'Mis reservas', onPress: () => navegar('/reservas-sin-cuenta') }] : undefined);
+      irAMisReservas(abrio ? 'No vemos tu pago todavía' : 'No pudimos abrir el pago',
+        abrio ? 'Si ya pagaste, espera un minuto y revisa Mis reservas. No pagues otra vez.' : 'No se cobró nada. Tu reserva quedó guardada: págala en Mis reservas.');
     } finally { setEnviando(false); tocando.current = false; }
   };
 

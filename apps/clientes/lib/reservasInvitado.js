@@ -2,42 +2,39 @@
 //
 // Sin sesión, lo único que abre una reserva es su token: quien lo tiene ve el
 // código, y con el código se retira. Por eso los tokens van al llavero
-// (SecureStore) y no a `almacen`. Se guarda el token ANTES de abrir el pago: si
+// (lib/llavero) y no a `almacen`. Se guarda el token ANTES de abrir el pago: si
 // el sistema cierra la app mientras se paga, la reserva se encuentra al volver.
 //
-// La última respuesta de cada una se guarda en `almacen` para poder mostrar el
-// código sin señal dentro de la sucursal.
-import { Platform } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+// La última respuesta de cada una se guarda para poder mostrarla sin señal
+// dentro de la sucursal: lo que se ve, en `almacen`; el código, en el llavero.
 import { create } from 'zustand';
 import { guardar, leer } from './almacen';
 import { llamar } from './api';
+import { guardarSecreto, HAY_LLAVERO, leerSecreto } from './llavero';
 import { vivas } from './reservaInvitada';
 
 const CLAVE = 'puntos_salud_reservas_invitado';
+const CLAVE_CODIGOS = 'puntos_salud_codigos_invitado';
 const CLAVE_COPIA = 'reservas_invitado';
 // El llavero admite 2048 bytes por valor: con tokens de ~64 caben de sobra.
 const MAXIMO = 15;
-const WEB = Platform.OS === 'web';
 
 async function leerTokens() {
-  try {
-    const v = WEB ? localStorage.getItem(CLAVE) : await SecureStore.getItemAsync(CLAVE);
-    const lista = JSON.parse(v ?? '[]');
-    return Array.isArray(lista) ? lista.filter((x) => x?.token) : [];
-  } catch { return []; }
+  const lista = await leerSecreto(CLAVE);
+  return Array.isArray(lista) ? lista.filter((x) => x?.token) : [];
 }
 
 /** Devuelve si de verdad quedó guardado: quien va a cobrar necesita saberlo. */
-async function guardarTokens(lista) {
-  const v = JSON.stringify(lista.map(({ token, pedido }) => ({ token, pedido })));
-  try {
-    if (WEB) localStorage.setItem(CLAVE, v); else await SecureStore.setItemAsync(CLAVE, v);
-    return true;
-  } catch { return false; }
-}
+const guardarTokens = (lista) => guardarSecreto(CLAVE, lista.map(({ token, pedido }) => ({ token, pedido })));
 
-const guardarCopia = (lista) => guardar(CLAVE_COPIA, Object.fromEntries(lista.filter((x) => x.reserva).map((x) => [x.pedido, x.reserva])));
+// Con el código se retira: va al llavero, aparte de los tokens para no pasar el
+// tope por valor. En el navegador no se guarda; se lee de nuevo con el token.
+async function guardarCopia(lista) {
+  const con = lista.filter((x) => x.reserva);
+  if (HAY_LLAVERO) await guardarSecreto(CLAVE_CODIGOS, Object.fromEntries(con.filter((x) => x.reserva.codigo).map((x) => [x.pedido, x.reserva.codigo])));
+  await guardar(CLAVE_COPIA, Object.fromEntries(con.map((x) => [x.pedido, { ...x.reserva, codigo: null }])));
+}
+const conCodigo = (reserva, codigo) => (reserva ? { ...reserva, codigo: codigo ?? null } : null);
 
 export const useReservasInvitado = create((set, get) => ({
   // [{ token, pedido, reserva }] — la más nueva primero.
@@ -45,12 +42,12 @@ export const useReservasInvitado = create((set, get) => ({
   listo: false,
   cargar: async () => {
     if (get().listo) return;
-    const [tokens, copia] = await Promise.all([leerTokens(), leer(CLAVE_COPIA)]);
+    const [tokens, copia, codigos] = await Promise.all([leerTokens(), leer(CLAVE_COPIA), HAY_LLAVERO ? leerSecreto(CLAVE_CODIGOS) : null]);
     if (get().listo) return;
     // Si mientras se leía ya se agregó una, no se pierde.
     const nuevas = get().lista;
     set({ listo: true, lista: [...nuevas, ...tokens.filter((x) => !nuevas.some((n) => n.token === x.token))
-      .map((x) => ({ ...x, reserva: copia?.[x.pedido] ?? null }))] });
+      .map((x) => ({ ...x, reserva: conCodigo(copia?.[x.pedido], codigos?.[x.pedido]) }))] });
   },
   agregar: async ({ token, pedido, reserva = null }) => {
     await get().cargar();
@@ -67,12 +64,15 @@ export const useReservasInvitado = create((set, get) => ({
     await get().cargar();
     const cuales = token ? get().lista.filter((x) => x.token === token) : vivas(get().lista);
     const leidas = await Promise.all(cuales.map(async (x) => [x.token, await llamar('invitado_reserva', { token: x.token })]));
+    // La que el servidor dice que no existe se quita: no puede frenar la siguiente.
+    const inexistentes = leidas.filter(([, r]) => r?.no_existe === true).map(([k]) => k);
+    if (inexistentes.length) await get().olvidar(inexistentes);
     const nuevas = new Map(leidas.filter(([, r]) => r?.ok && r.reserva).map(([k, r]) => [k, r.reserva]));
     if (nuevas.size) {
       const lista = get().lista.map((x) => (nuevas.has(x.token) ? { ...x, reserva: nuevas.get(x.token) } : x));
       set({ lista }); guardarCopia(lista);
     }
-    return { fallo: nuevas.size < cuales.length, reserva: token ? nuevas.get(token) ?? null : null };
+    return { fallo: nuevas.size + inexistentes.length < cuales.length, reserva: token ? nuevas.get(token) ?? null : null };
   },
   /** Ya pasaron a la cuenta, o la persona las quitó del teléfono. */
   olvidar: async (tokens) => {

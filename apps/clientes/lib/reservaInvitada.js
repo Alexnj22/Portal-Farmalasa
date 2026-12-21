@@ -33,5 +33,11 @@ export function comoSeMuestra(reserva) {
   return { pagable: false, cerrada: false, ...e, codigo: e.codigo === true && !!reserva.codigo };
 }
 
+/**
+ * La que todavía se puede pagar, o la que no se ha podido leer (quizá ya está
+ * pagada). Mientras haya una no se crea otra: sería pagar dos veces.
+ */
+export const sinResolver = (lista) => (lista ?? []).find((x) => !x.reserva || (x.reserva.estado === 'por_pagar' && !!x.reserva.pago_url)) ?? null;
+
 /** Las que todavía importan: ni retiradas ni cerradas. */
 export const vivas = (lista) => (lista ?? []).filter((x) => !comoSeMuestra(x.reserva).cerrada);

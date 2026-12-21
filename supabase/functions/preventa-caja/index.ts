@@ -9,7 +9,7 @@ import {
   prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja,
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
-import { abonarVentaACredito, type Abono } from "../_shared/abonoDeVenta.ts";
+import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta } from "../../../src/utils/preventa.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarVineta, leerFichaDe } from "../_shared/erp-regulado.ts";
@@ -714,7 +714,12 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     return responder({ ok: false, error: "No se sabe si la caja finalizó la venta. Revísala en la caja." }, 502);
   }
   let respuestasFin = { ...fila.respuestas, finalizado: f.resp };
-  await anotar({ estado: "finalizada", efectivo, respuestas: respuestasFin, error: null });
+  // Con pago mixto, `finalizada` se anota ANTES de los abonos: se marca ya que
+  // están por empezar, para que un reintento en ese hueco no lea «no se hizo».
+  const hayAbonos = Array.isArray(fila.detalle?.mixto)
+    && (fila.detalle.mixto as Abono[]).some((x) => x.pago !== "credito");
+  await anotar({ estado: "finalizada", efectivo, error: null,
+    respuestas: hayAbonos ? { ...respuestasFin, abonos_en_curso: { abonando: 0 } } : respuestasFin });
 
   // ── Pago mixto: los abonos al crédito de esta factura ── Después de
   // finalizar, porque el crédito lo crea la caja al finalizar. Un abono que
@@ -726,7 +731,10 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     const r = await abonarVentaACredito(admin, {
       sala: Number(pv.branch_id), erpSucursal: Number(mapa.erp_sucursal_id), facturaErp: externo, abonos, quien: quien.id,
       creds: getCortesCreds(),
-      anotar: (p) => anotar({ respuestas: { ...progreso, abonos: p } }),
+      // El progreso va en SU clave (Revisión, 2026-12-21): en `abonos` era un
+      // objeto donde la pantalla espera la lista, y un reintento tras una
+      // corrida muerta tumbaba el kiosco sin decir que faltaban abonos.
+      anotar: (p) => anotar({ respuestas: { ...progreso, abonos_en_curso: p } }),
     });
     respuestasFin = { ...respuestasFin, credito: r.credito, abonos: r.abonos };
     await anotar({ respuestas: respuestasFin });
@@ -836,7 +844,7 @@ function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
     mh: c.mh ?? null, pago: c.pago ?? "contado", detalle: c.detalle ?? {},
     // Pago mixto: el crédito de la venta, el resultado de cada abono y el vuelto del efectivo.
     ...(Array.isArray(c.detalle?.mixto) ? {
-      pago: "mixto", credito: c.respuestas?.credito ?? null, abonos: c.respuestas?.abonos ?? null,
+      pago: "mixto", credito: c.respuestas?.credito ?? null, ...abonosDelCobro(c),
       vuelto: c.detalle.mixto.reduce((s: number, x: { vuelto?: number }) => s + Number(x.vuelto ?? 0), 0),
     } : {}),
     // El ticket OFICIAL de la caja, tal como lo arma ella al finalizar: el

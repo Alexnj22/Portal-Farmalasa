@@ -1,3 +1,4 @@
+import { ERP_RAIZ } from "./erpBase.ts";
 // ─── Los DESCUENTOS por producto del sistema de la caja ────────────────────
 //
 // El sistema de la caja tiene una pantalla para esto («Admin Promociones») y lo
@@ -40,7 +41,7 @@
 // columna «Porcentaje»/«Descuento» —eso es un rótulo— sino del símbolo `%`/`$`
 // del monto, que es el valor que la base guarda.
 
-const BASE = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE = `${ERP_RAIZ}/`;
 const LOGIN_URL = `${BASE}login.php`;
 const FORM_URL = `${BASE}promocion.php`;
 const LISTA_URL = `${BASE}admin_promocion_dt.php`;

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Baja el DTE de una venta —el JSON y el PDF— y lo archiva en `sales-dte`.
@@ -22,7 +23,7 @@ import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 // eso, y porque el Art. 147 CT pide conservar el documento.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const BASE   = "https://clientesdte3.oss.com.sv/farma_salud/downloads";
+const BASE   = `${ERP_RAIZ}/downloads`;
 const BUCKET = "sales-dte";
 const PARALELO = 4;          // el primero del lote paga caché frío (4-5s); el resto ~1.3s
 

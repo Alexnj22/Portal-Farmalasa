@@ -1,4 +1,5 @@
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // E4 del PLAN-CONTABILIDAD-2026-08-02: el maestro de proveedores del ERP.
 //
@@ -27,7 +28,7 @@ import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 //   plan   : cruza lo leído contra el portal y devuelve qué cambiaría.
 //   (la escritura es un paso aparte, después de mirar el plan)
 
-const BASE      = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE      = `${ERP_RAIZ}/`;
 const LOGIN_URL = `${BASE}login.php`;
 const LISTA_URL = `${BASE}admin_proveedor.php`;
 const FICHA_URL = `${BASE}editar_proveedor.php`;

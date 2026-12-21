@@ -42,8 +42,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
 import { esperaHoraHabil, proximaApertura } from "../_shared/horaHabil.ts";
 import { esDeMesCerrado, MENSAJE_MES_CERRADO } from "../_shared/mesCerrado.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
-const EMISOR = "https://clientesdte3.oss.com.sv/farma_salud/downloads";
+const EMISOR = `${ERP_RAIZ}/downloads`;
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TOPE_CORREOS_DIA = 40; // por persona que atiende: un error de dedo no se vuelve una ráfaga
 const selloValido = (s: unknown) => typeof s === "string" && s.length === 40;

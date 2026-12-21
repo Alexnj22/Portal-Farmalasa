@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, getErpCredsByBranch, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
     loginForm.append("password", password);
     loginForm.append("m", "1");
 
-    const loginRes = await fetch("https://clientesdte3.oss.com.sv/farma_salud/login.php", {
+    const loginRes = await fetch(`${ERP_RAIZ}/login.php`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: loginForm.toString(),
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
     if (!sessionCookie) throw new Error("Fallo de autenticación en el ERP.");
 
     // 2. PETICIÓN JSON (Usando startDate y endDate calculados)
-    const jsonUrl = `https://clientesdte3.oss.com.sv/farma_salud/ventas_vendedor_hora_json.php?fini=${startDate}&ffin=${endDate}`;
+    const jsonUrl = `${ERP_RAIZ}/ventas_vendedor_hora_json.php?fini=${startDate}&ffin=${endDate}`;
     const dataRes = await fetch(jsonUrl, {
       method: "GET",
       headers: { "Cookie": sessionCookie },

@@ -28,8 +28,9 @@ import {
   armarFinalizado, armarGuardado, clienteDePreventa, CODIGO_DE_PAGO, datosExtrasDelPago, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar,
   problemaDelPago, totalesDeCobro,
 } from "../../../src/utils/cobroDeCaja.js";
+import { ERP_RAIZ } from "./erpBase.ts";
 
-export const BASE = "https://clientesdte3.oss.com.sv/farma_salud/";
+export const BASE = `${ERP_RAIZ}/`;
 
 export interface Http {
   post(path: string, datos: Record<string, string>): Promise<string>;

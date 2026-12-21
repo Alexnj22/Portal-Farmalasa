@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Completa `sales_invoices.numero_control` — el número de control fiscal del
 // DTE, que es columna obligatoria de los libros de IVA de ventas.
@@ -19,7 +20,7 @@ import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 // no este archivo: si mañana cambia un libro, cambia allá y los dos modos quedan
 // alineados solos.
 
-const DTEQR = "https://clientesdte3.oss.com.sv/farma_salud/downloads/dteqr_json.php";
+const DTEQR = `${ERP_RAIZ}/downloads/dteqr_json.php`;
 
 // Mismo rol que el resto de las alertas técnicas: quien puede hacer algo con
 // esto es sistemas, no las 59 personas del portal.

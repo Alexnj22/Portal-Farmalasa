@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret, getErpBranchMap, getErpCredsByBranch } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Quién tiene la caja abierta en cada sala, a qué hora la abrió y cuánto
@@ -45,7 +46,7 @@ import { getCorsHeaders, requireInvokeSecret, getErpBranchMap, getErpCredsByBran
 // todavía no abrieron. Ver el bloque del modo, más abajo.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const CORTE_URL  = `${BASE}admin_corte.php`;

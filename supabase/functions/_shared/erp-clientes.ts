@@ -1,3 +1,4 @@
+import { ERP_RAIZ } from "./erpBase.ts";
 // La ficha de cliente del ERP: leerla, escribirla y verificar que quedó.
 //
 // ⚠️ DUPLICADO CONSCIENTE. Este parseo nació en `push-cliente-erp/index.ts` y
@@ -8,7 +9,7 @@
 //
 // El original manda mientras tanto: si difieren, gana `push-cliente-erp`.
 
-export const BASE = "https://clientesdte3.oss.com.sv/farma_salud";
+export const BASE = `${ERP_RAIZ}`;
 
 export interface Ficha {
   campos: Record<string, string>;

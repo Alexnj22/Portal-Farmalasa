@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Trae el GRAN Z mensual del origen, por sucursal, y lo guarda tal cual.
@@ -22,7 +23,7 @@ import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared
 // se traería la del usuario y se guardaría como si fuera la pedida.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const Z_URL      = `${BASE}reportez.php`;

@@ -98,6 +98,35 @@ if (check.status !== 0) {
   console.log('  ✓ deno check: 0 errores de tipos en supabase/functions/');
 }
 
+// ── 1b. La dirección del sistema de la caja vive en UN lugar ──────────────
+// (2026-12-21, Revisión): `_shared/erpBase.ts`. Escrita a mano en otra
+// función, el entorno de pruebas le pegaría a la caja REAL aunque tenga
+// `ERP_BASE_URL` apuntando a la de mentira. Los comentarios no cuentan.
+{
+  const { readdirSync, statSync } = await import("node:fs");
+  const HOST = /clientesdte3\.oss\.com\.sv/;
+  const hallados = [];
+  const recorrer = (d) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) { recorrer(p); continue; }
+      if (!/\.(ts|js|mjs)$/.test(n) || p.endsWith(join("_shared", "erpBase.ts"))) continue;
+      readFileSync(p, "utf8").split("\n").forEach((l, i) => {
+        const t = l.trim();
+        if (HOST.test(l) && !t.startsWith("//") && !t.startsWith("*")) hallados.push(`${relative(RAIZ, p)}:${i + 1}`);
+      });
+    }
+  };
+  recorrer(join(RAIZ, OBJETIVO));
+  if (hallados.length) {
+    fallo = true;
+    console.log(`  ✗ dirección de la caja escrita a mano (${hallados.length}); va por ERP_RAIZ / ERP_ORIGEN de _shared/erpBase.ts:`);
+    for (const h of hallados) console.log(`      ${h}`);
+  } else {
+    console.log("  ✓ dirección de la caja: sólo en _shared/erpBase.ts");
+  }
+}
+
 // ── 2. Lint, contra el baseline ────────────────────────────────────────────
 if (!soloCheck) {
   const lint = deno(['lint', '--config', CONFIG, '--json', OBJETIVO]);

@@ -4,6 +4,7 @@ import {
 } from "../_shared/security.ts";
 import { hora12 } from "../_shared/hora.ts";
 import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Los actos de caja que faltaban en el portal: ABRIR, anotar un INGRESO o una
@@ -64,7 +65,7 @@ import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 // lo contesta como éxito (ver «CERRAR UNA CAJA QUE EL Z YA CERRÓ»).
 // ═══════════════════════════════════════════════════════════════════════════
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const CORTE_URL  = `${BASE}admin_corte.php`;

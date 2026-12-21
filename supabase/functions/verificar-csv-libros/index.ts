@@ -12,6 +12,7 @@ import { compararPorConjunto, clavesPorMapa, normalizar, crudo } from "../_share
 // comparar por índice haría que todo saliera distinto y este verificador
 // quedaría rojo para siempre. Ver el encabezado de `anexo-spec.json`.
 import anexoSpec from "../_shared/anexo-spec.json" with { type: "json" };
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Compara, línea por línea, el CSV que produce el portal contra el archivo real
 // del ERP — por reporte y por sucursal.
@@ -34,7 +35,7 @@ import anexoSpec from "../_shared/anexo-spec.json" with { type: "json" };
 // `npm run verificar:libros`, que baja el archivo apretando el botón real con
 // Playwright— y ése sí es un testigo distinto.
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 

@@ -5,6 +5,7 @@ import { lineasDelLibro, sellosDeLasCompras, motivoParaRechazarElLibro, type Com
 import { lineasDeMonto, montosDeLasCompras } from "../_shared/montoDeCompra.ts";
 import { emisoresDelLibro, nitsParaLasFichas, type LineaDeEmisor } from "../_shared/nitDeProveedor.ts";
 import { deshacerCruce } from "../_shared/cruceDeLotes.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 function getPurchaseCreds(): { username: string; password: string } {
   const raw = Deno.env.get("ERP_PURCHASES_CREDS");
@@ -15,8 +16,8 @@ function getPurchaseCreds(): { username: string; password: string } {
 // Sincroniza compras/recepciones del ERP → purchase_receipts + purchase_receipt_items.
 // URL: descargar_compras_json.php?fini=YYYY-MM-DD&ffin=YYYY-MM-DD&id_sucursal=N
 
-const LOGIN_URL    = "https://clientesdte3.oss.com.sv/farma_salud/login.php";
-const COMPRAS_BASE = "https://clientesdte3.oss.com.sv/farma_salud/descargar_compras_json.php";
+const LOGIN_URL    = `${ERP_RAIZ}/login.php`;
+const COMPRAS_BASE = `${ERP_RAIZ}/descargar_compras_json.php`;
 
 // Bodega concentra la mayoría de las compras pero NO todas: en junio 2026 las
 // otras cinco sucursales sumaron 54 documentos y $5,949.85 que este sync no
@@ -400,10 +401,10 @@ async function syncBranch(
 //    sucursal, así que el cruce es por número Y emisor (2026-10-26,
 //    `_shared/montoDeCompra.ts`).
 
-const ADMIN_DT_URL = "https://clientesdte3.oss.com.sv/farma_salud/admin_compras_fecha_dt.php";
-const LIBRO_CSV    = "https://clientesdte3.oss.com.sv/farma_salud/libro_compras_iva_csv.php";
-const RETEN_CSV    = "https://clientesdte3.oss.com.sv/farma_salud/libro_retencion_iva_csv.php";
-const SESION_URL   = "https://clientesdte3.oss.com.sv/farma_salud/cambio_sesion.php";
+const ADMIN_DT_URL = `${ERP_RAIZ}/admin_compras_fecha_dt.php`;
+const LIBRO_CSV    = `${ERP_RAIZ}/libro_compras_iva_csv.php`;
+const RETEN_CSV    = `${ERP_RAIZ}/libro_retencion_iva_csv.php`;
+const SESION_URL   = `${ERP_RAIZ}/cambio_sesion.php`;
 
 async function traer(url: string, cookie: string, ms = 60_000): Promise<string> {
   const res = await withRetry(() => fetch(url, {

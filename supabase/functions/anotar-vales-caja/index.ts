@@ -3,6 +3,7 @@ import {
   getCorsHeaders, requireInvokeSecret, getErpBranchMap,
   permisoDeModulo, requireActiveEmployeeUser,
 } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El vale que el portal le anota a la caja por las salidas de bolsa.
@@ -49,7 +50,7 @@ import {
 // no de la sesión, así que no hacen falta credenciales por caja.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const CORTE_URL  = `${BASE}admin_corte.php`;

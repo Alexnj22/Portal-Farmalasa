@@ -1,8 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
-const LOGIN_URL    = 'https://clientesdte3.oss.com.sv/farma_salud/login.php';
-const PRODUCTS_URL = 'https://clientesdte3.oss.com.sv/farma_salud/descargar_productos_json.php';
+const LOGIN_URL    = `${ERP_RAIZ}/login.php`;
+const PRODUCTS_URL = `${ERP_RAIZ}/descargar_productos_json.php`;
 const CHUNK        = 500;
 
 // Credenciales ERP desde Supabase Secret ERP_PRODUCTS_CREDS (JSON {username,password}).

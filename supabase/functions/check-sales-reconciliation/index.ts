@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Cuadre diario de VENTAS contra el origen — el equivalente de
 // `check-purchases-reconciliation`, que ya existía para compras y no para ventas.
@@ -27,7 +28,7 @@ import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared
 // depende de cuál sea, y en un caso —el registro perdido del lado del origen—
 // no hay nada que el portal pueda hacer.
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const LIBRO      = `${BASE}libro_ventas_consumidor_csv.php`;

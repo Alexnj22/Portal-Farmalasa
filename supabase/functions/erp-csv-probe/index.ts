@@ -1,4 +1,5 @@
 import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared/security.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Herramienta de diagnóstico: baja los CSV de los libros del ERP y devuelve su
 // ENCABEZADO y unas pocas filas, para poder replicar el formato columna por
@@ -13,7 +14,7 @@ import { getCorsHeaders, requireInvokeSecret, getErpBranchMap } from "../_shared
 // URL entera), sólo hace GET, y devuelve un tope de líneas. Va detrás de
 // ADMIN_INVOKE_SECRET como el resto.
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 

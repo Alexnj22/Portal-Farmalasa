@@ -42,6 +42,7 @@ import { mensajePush } from "../_shared/avisoPrivado.ts";
 import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts";
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -3702,7 +3703,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       let trabajo = enCurso.get(ruta);
       if (!trabajo) {
         trabajo = (async (): Promise<{ ruta: string } | { mensaje: string }> => {
-          const origen = `https://clientesdte3.oss.com.sv/farma_salud/downloads/dteqr_${formato}.php?codigoGeneracion=${cg}`;
+          const origen = `${ERP_RAIZ}/downloads/dteqr_${formato}.php?codigoGeneracion=${cg}`;
           let buf: Uint8Array | null = null;
           try {
             const res = await fetch(origen, { signal: AbortSignal.timeout(30_000) });

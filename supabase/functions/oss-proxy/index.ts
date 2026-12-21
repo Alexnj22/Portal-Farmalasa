@@ -1,6 +1,7 @@
+import { ERP_ORIGEN } from "../_shared/erpBase.ts";
 import { requireAuthUser, getCorsHeaders } from "../_shared/security.ts";
 
-const TARGET      = "https://clientesdte3.oss.com.sv";
+const TARGET      = ERP_ORIGEN;
 const PROXY_PFX   = "/functions/v1/oss-proxy";
 
 // Headers we never forward to the client

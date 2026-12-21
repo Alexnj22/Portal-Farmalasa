@@ -1,13 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, getErpBranchMap, getErpInvMap, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { selectAllByIn } from "../_shared/db.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // ERP credentials are loaded from Supabase Secret ERP_BRANCH_MAP and ERP_INV_BRANCH_MAP (JSON arrays).
 // Never hardcode credentials here — set the secrets in the Supabase Dashboard → Edge Functions → Secrets.
 
-const LOGIN_URL = "https://clientesdte3.oss.com.sv/farma_salud/login.php";
-const DTE_BASE  = "https://clientesdte3.oss.com.sv/farma_salud/descarga_dte_emitidos_json.php";
-const INV_BASE  = "https://clientesdte3.oss.com.sv/farma_salud/reporte_inventario_json.php";
+const LOGIN_URL = `${ERP_RAIZ}/login.php`;
+const DTE_BASE  = `${ERP_RAIZ}/descarga_dte_emitidos_json.php`;
+const INV_BASE  = `${ERP_RAIZ}/reporte_inventario_json.php`;
 
 /**
  * La huella de un inventario: qué hay, en qué cantidad y con qué nombre.
@@ -189,7 +190,7 @@ async function pedirJson(
   }
 }
 
-const REIMPRIMIR = "https://clientesdte3.oss.com.sv/farma_salud/reimprimir_factura.php";
+const REIMPRIMIR = `${ERP_RAIZ}/reimprimir_factura.php`;
 
 /**
  * A qué cliente pertenece una factura, según el ERP.

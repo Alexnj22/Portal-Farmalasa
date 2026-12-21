@@ -1,3 +1,4 @@
+import { ERP_RAIZ } from "./erpBase.ts";
 // ─── Leer los créditos del sistema de la caja ───────────────────────────────
 //
 // Vive acá y no dentro de una función porque lo usan DOS: `creditos-erp` (la
@@ -6,7 +7,7 @@
 // las dos copias se queda vieja y nadie se entera — es lo que ya costó
 // `turno_del_dia` con cuatro respuestas distintas a la misma pregunta.
 
-const BASE       = "https://clientesdte3.oss.com.sv/farma_salud/";
+const BASE       = `${ERP_RAIZ}/`;
 const LOGIN_URL  = `${BASE}login.php`;
 const SESION_URL = `${BASE}cambio_sesion.php`;
 const LISTA_URL  = `${BASE}admin_credito_dt.php`;

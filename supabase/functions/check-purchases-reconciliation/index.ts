@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders, getErpBranchMap, secretoDeCircuito } from "../_shared/security.ts";
 import { selectAllPaged } from "../_shared/db.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
 // Cuadre diario del libro de compras: ERP contra portal, por sucursal y mes.
 //
@@ -43,9 +44,9 @@ import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 // (Bodega). Se piden los totales a propósito: sin ellos, una compra editada en
 // el ERP —mismo conteo, otro monto— pasaría de largo.
 
-const LOGIN_URL   = "https://clientesdte3.oss.com.sv/farma_salud/login.php";
-const SESION_URL  = "https://clientesdte3.oss.com.sv/farma_salud/cambio_sesion.php";
-const ADMIN_DT    = "https://clientesdte3.oss.com.sv/farma_salud/admin_compras_fecha_dt.php";
+const LOGIN_URL   = `${ERP_RAIZ}/login.php`;
+const SESION_URL  = `${ERP_RAIZ}/cambio_sesion.php`;
+const ADMIN_DT    = `${ERP_RAIZ}/admin_compras_fecha_dt.php`;
 
 const BODEGA_BRANCH_ID = 30;
 const BODEGA_ERP_ID    = 6;

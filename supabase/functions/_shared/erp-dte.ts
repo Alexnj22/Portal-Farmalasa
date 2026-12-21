@@ -1,3 +1,4 @@
+import { ERP_RAIZ } from "./erpBase.ts";
 // La conversación con el ERP y, a través de él, con Hacienda.
 //
 // Vive acá y no dentro de una función porque hay DOS que la necesitan:
@@ -42,7 +43,7 @@
 // sucursal de la SESIÓN. Toda escritura abre antes su sucursal con
 // `cambio_sesion.php`, como ya hacían las otras nueve funciones.
 
-const BASE        = "https://clientesdte3.oss.com.sv/farma_salud";
+const BASE        = `${ERP_RAIZ}`;
 const LOGIN_URL   = `${BASE}/login.php`;
 const GENERAR_DTE = `${BASE}/generar_dte.php`;
 const ANULAR_DTE  = `${BASE}/anular_dte.php`;

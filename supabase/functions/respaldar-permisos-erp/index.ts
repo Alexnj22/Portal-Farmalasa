@@ -20,8 +20,9 @@
 import { requireInvokeSecret } from "../_shared/security.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { login } from "../_shared/erp-dte.ts";
+import { ERP_RAIZ } from "../_shared/erpBase.ts";
 
-const BASE = "https://clientesdte3.oss.com.sv/farma_salud";
+const BASE = `${ERP_RAIZ}`;
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 

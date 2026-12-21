@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.21 — Unión: el chat abre un solo canal
+
+Une ed8986a86 (Diseño). Revisión: APTO.
+
+Menos tráfico en vivo del chat con clientes. Todos siguen viendo todas las conversaciones.
+
+- **Un solo canal por pestaña.** Todo lo que mira una tabla con el mismo filtro en una pestaña comparte una suscripción de tiempo real (`src/hooks/canalDeTabla.js`, usado por `useRefrescoEnVivo`). La burbuja, el número de sin leer y la bandeja del chat abrían tres canales a `app_chat_conversaciones` por persona; ahora es uno. La burbuja del portal usa `useSinLeerDelChat`, igual que la de la app.
+- **Mensajes filtrados por la conversación abierta** (portal y app): el servidor sólo manda los mensajes de ese hilo (`conversacion_id=eq.N`).
+- Verificado en el entorno de pruebas: con dos conversaciones, el mensaje de la otra no llega al canal del hilo abierto y el de la abierta aparece solo; las conversaciones llegan una vez cada una.
+- Pendiente fuera de esta rama: las reacciones no tienen `conversacion_id` (no se pueden filtrar en el servidor) y «está escribiendo» sigue en la fila porque la app de clientes lo lee de ahí.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: chat_clientes — la burbuja de la app ya usaba `useSinLeerDelChat`; el filtro va en los dos lados
+
+
 ## v2.1666.20 — Ningún error sale en inglés ni como código
 
 Regla del usuario: ningún error en inglés. Lo auditó Revisión sobre origin/main.

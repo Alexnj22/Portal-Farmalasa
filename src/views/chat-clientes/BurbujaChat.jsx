@@ -1,10 +1,8 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import Contador from '../../components/common/Contador';
-import { useAlLlegarAviso } from '@nucleo/hooks/avisosRecibidos';
-import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
-import { fetchSinLeerDelChat } from '@nucleo/data/chatClientes';
+import { useSinLeerDelChat } from '@nucleo/hooks/useSinLeerDelChat';
 
 /**
  * La burbuja flotante del chat con clientes (2026-10-12), «estilo Messenger».
@@ -15,7 +13,7 @@ import { fetchSinLeerDelChat } from '@nucleo/data/chatClientes';
  * número y una consulta.
  *
  * El número es la suma de `sin_leer_equipo` de las conversaciones abiertas, en
- * vivo por realtime sobre `app_chat_conversaciones` (con el reloj de respaldo
+ * vivo por realtime sobre `app_chat_conversaciones` (`useSinLeerDelChat`, con el reloj de respaldo
  * de `useRefrescoEnVivo`).
  *
  * Dónde se para: abajo a la derecha, por encima de las áreas seguras y de la
@@ -41,55 +39,12 @@ const PanelDelChat = lazy(cargarPanel);
 
 export default function BurbujaChat({ oculta = false }) {
     const { pathname } = useLocation();
-    const [porConversacion, setPorConversacion] = useState(() => new Map());
     const [abierto, setAbierto] = useState(false);
-    const [late, setLate] = useState(0);   // el instante en que empezó a latir
     const enLaVista = pathname === '/chat-clientes' || pathname.startsWith('/chat-clientes/');
-    const sinLeer = useMemo(() => [...porConversacion.values()].reduce((s, n) => s + n, 0), [porConversacion]);
-
-    const leer = useCallback(async () => {
-        try {
-            setPorConversacion(await fetchSinLeerDelChat());
-        } catch (err) {
-            console.error('BurbujaChat: no se pudo leer cuántos mensajes esperan', err);
-        }
-    }, []);
-    useEffect(() => {
-        fetchSinLeerDelChat().then(setPorConversacion)
-            .catch((err) => console.error('BurbujaChat: no se pudo leer cuántos mensajes esperan', err));
-    }, []);
-
-    // Cada aviso trae la fila entera (RLS incluido): se aplica sin preguntar.
-    const aplicar = useCallback((payload) => {
-        const fila = payload?.new;
-        if (payload?.eventType === 'DELETE' || fila?.id == null) return false;
-        const n = fila.estado === 'abierta' ? Number(fila.sin_leer_equipo) || 0 : 0;
-        setPorConversacion((prev) => {
-            if ((prev.get(fila.id) ?? 0) === n) return prev;
-            const nuevo = new Map(prev);
-            if (n > 0) nuevo.set(fila.id, n); else nuevo.delete(fila.id);
-            return nuevo;
-        });
-        return true;
-    }, []);
-    useRefrescoEnVivo(leer, { ms: 30_000, tabla: 'app_chat_conversaciones', esperaMs: 600, ignorar: aplicar });
-    useAlLlegarAviso('CHAT_CLIENTE', leer);
-
-    // Late un momento cuando el número sube (no al bajar ni al cargar).
-    const previoRef = useRef(null);
-    useEffect(() => {
-        const previo = previoRef.current;
-        previoRef.current = sinLeer;
-        if (previo == null || sinLeer <= previo) return undefined;
-        const t = setTimeout(() => setLate(Date.now()), 0);
-        return () => clearTimeout(t);
-    }, [sinLeer]);
-    // Se apaga solo; otra subida mientras late lo reinicia.
-    useEffect(() => {
-        if (!late) return undefined;
-        const t = setTimeout(() => setLate(0), 2400);
-        return () => clearTimeout(t);
-    }, [late]);
+    // El número, el latido y el canal salen del mismo hook que la burbuja de la
+    // app (2026-12-21): así la burbuja, el número y la bandeja comparten UNA
+    // suscripción a las conversaciones en vez de abrir cada una la suya.
+    const { sinLeer, late, leer } = useSinLeerDelChat();
 
     if (enLaVista) return null;
 

@@ -1367,6 +1367,10 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_salidas_sin_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_sala_de_terminal": {
    "area": "cortes-efectivo",
    "por": "tablas"

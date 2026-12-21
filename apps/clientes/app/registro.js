@@ -6,10 +6,11 @@
 // (iOS no tiene casillas de verificación).
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { InputAccessoryView, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Text } from 'react-native';
 import * as Device from 'expo-device';
 import { BotonSistema, colorSistema, FilaCampo, FilaInterruptor, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso } from '../componentes/ui';
+import BarraTeclado from '../componentes/BarraTeclado';
 import { llamar } from '../lib/api';
 import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
@@ -171,21 +172,5 @@ export default function Registro() {
       ) : null}
       <BotonSistema etiqueta={enviando ? 'Enviando…' : 'Unirme'} alTocar={enviar} deshabilitado={!listo || enviando} color={t.color.magenta} />
     </Formulario>
-  );
-}
-
-// La barra sobre el teclado numérico (sólo iOS): un botón a la derecha, como
-// la de los formularios del sistema.
-function BarraTeclado({ id, etiqueta, color, alTocar }) {
-  return (
-    <InputAccessoryView nativeID={id}>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 8,
-        backgroundColor: colorSistema.barra, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
-        <Pressable onPress={alTocar} accessibilityRole="button" hitSlop={6}
-          style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, opacity: pressed ? 0.5 : 1 })}>
-          <Text style={{ fontSize: 17, fontWeight: '600', color }}>{etiqueta}</Text>
-        </Pressable>
-      </View>
-    </InputAccessoryView>
   );
 }

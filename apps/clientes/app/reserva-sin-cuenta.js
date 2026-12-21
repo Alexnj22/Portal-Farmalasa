@@ -1,4 +1,6 @@
-// Reservar sin cuenta (2026-12-21): nombres, apellidos y teléfono, y al pago.
+// Reservar sin cuenta (2026-12-21): nombres, apellidos, DUI y teléfono, y al
+// pago. El DUI lo pide el reglamento de reservas (cláusula 2): la persona queda
+// registrada como cliente, sin cuenta de la app, y con él usa su saldo a favor.
 // Llega del Carrito con la sucursal ya elegida (que tiene todo).
 //
 // El orden importa: 1) el servidor crea la reserva y devuelve su token; 2) el
@@ -6,17 +8,19 @@
 // `clave` es una por visita a esta pantalla: si se corta la señal, tocar otra
 // vez «Pagar» no crea otra reserva.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, View } from 'react-native';
+import { Alert, Modal, Platform, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BotonSistema, colorSistema, FilaCampo, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso, Boton } from '../componentes/ui';
+import BarraTeclado from '../componentes/BarraTeclado';
 import CondicionesReserva from '../componentes/CondicionesReserva';
 import { llamar } from '../lib/api';
 import { sinBloquear } from '../lib/bloqueo';
 import { useCarrito } from '../lib/carrito';
 import { idDispositivo } from '../lib/dispositivo';
-import { dolares, telefonoEscrito, telefonoValido } from '../lib/formato';
+import { documentoEscrito, dolares, telefonoEscrito, telefonoValido } from '../lib/formato';
+import { duiValido } from '../lib/fiscal';
 import { useSinCuenta } from '../lib/invitado';
 import { navegar } from '../lib/navegar';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
@@ -25,6 +29,8 @@ import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
 
 const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
+const IOS = Platform.OS === 'ios';
+const BARRA_DUI = 'reserva-dui';
 const nuevaClave = () => `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
 
 export default function ReservaSinCuenta() {
@@ -34,13 +40,14 @@ export default function ReservaSinCuenta() {
   const items = useCarrito((s) => s.items);
   // Sin cuenta se paga el precio normal; el servidor lo vuelve a calcular.
   const total = items.reduce((n, x) => n + Number(x.precio ?? 0) * x.cantidad, 0);
-  const [f, setF] = useState({ nombres: '', apellidos: '', telefono: '' });
+  const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '' });
   const [terminos, setTerminos] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
   const clave = useRef(nuevaClave());
   const tocando = useRef(false);
   const apellidosRef = useRef(null);
+  const duiRef = useRef(null);
   const telRef = useRef(null);
   const cambiar = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -48,7 +55,8 @@ export default function ReservaSinCuenta() {
   useEffect(() => { if (!sinCuenta && router.canGoBack()) router.back(); }, [sinCuenta]);
 
   const telMalo = f.telefono.replace(/\D/g, '').length === 8 && !telefonoValido(f.telefono);
-  const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && telefonoValido(f.telefono) && !!sala && items.length > 0;
+  const duiMalo = f.documento.replace(/\D/g, '').length === 9 && !duiValido(f.documento);
+  const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && duiValido(f.documento) && telefonoValido(f.telefono) && !!sala && items.length > 0;
 
   const verCondiciones = async () => {
     if (!listo || tocando.current) return;
@@ -67,7 +75,7 @@ export default function ReservaSinCuenta() {
     setTerminos(null); setError(null); setEnviando(true);
     try {
       const r = await llamar('invitado_reservar', {
-        nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos), telefono: f.telefono.replace(/\D/g, ''),
+        nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos), documento: f.documento, telefono: f.telefono.replace(/\D/g, ''),
         branch_id: Number(sala), items: items.map((x) => ({ id: x.id, factor: Number(x.factor) || 1, cantidad: x.cantidad })),
         total_esperado: Math.round(total * 100) / 100, acepta_terminos: version,
         clave_envio: clave.current, id_dispositivo: await idDispositivo(),
@@ -108,16 +116,25 @@ export default function ReservaSinCuenta() {
   return (
     <>
       <Formulario>
-        <Grupo titulo="Quién reserva" pie={telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Usamos tu teléfono sólo para avisarte de esta reserva.'}>
+        <Grupo titulo="Quién reserva" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Con estos datos te registramos como cliente y te avisamos de tu reserva.'}>
           <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words" autoCorrect={false}
             textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
             onSubmitEditing={() => apellidosRef.current?.focus()} />
           <FilaCampo ref={apellidosRef} placeholder="Apellidos" value={f.apellidos} onChangeText={cambiar('apellidos')} autoCapitalize="words" autoCorrect={false}
             textContentType="familyName" autoComplete="family-name" returnKeyType="next" blurOnSubmit={false}
-            onSubmitEditing={() => telRef.current?.focus()} />
-          <FilaCampo ref={telRef} placeholder="Teléfono" value={f.telefono} keyboardType="phone-pad"
+            onSubmitEditing={() => duiRef.current?.focus()} />
+          <FilaCampo ref={duiRef} placeholder="DUI" accessibilityLabel="DUI" value={f.documento} autoCorrect={false}
+            keyboardType="number-pad" autoComplete="off" textContentType="none" inputAccessoryViewID={IOS ? BARRA_DUI : undefined}
+            returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => telRef.current?.focus()}
+            onChangeText={(v) => cambiar('documento')(documentoEscrito(v))} />
+          <FilaCampo ref={telRef} placeholder="Teléfono" accessibilityLabel="Teléfono" value={f.telefono} keyboardType="phone-pad"
             textContentType="telephoneNumber" autoComplete="tel" onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
         </Grupo>
+        {IOS ? <BarraTeclado id={BARRA_DUI} etiqueta="Siguiente" color={t.color.magentaTexto} alTocar={() => telRef.current?.focus()} /> : null}
+        <Text onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
+          style={{ fontSize: 14, lineHeight: 20, marginHorizontal: 32, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>
+          Aviso de privacidad
+        </Text>
         <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar.">
           <FilaTexto>{items.length === 1 ? '1 producto' : `${items.length} productos`}{nombreSala ? ` · Retiras en ${nombreSala}` : ''}</FilaTexto>
           <FilaTexto style={{ fontWeight: '800' }}>Total {dolares(total)}</FilaTexto>
@@ -127,7 +144,8 @@ export default function ReservaSinCuenta() {
       </Formulario>
       <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
-          <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}>
+          <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}
+            verReglamento={() => { setTerminos(null); navegar('/legal?doc=reservas'); }}>
             <Boton alTocar={() => pagar(terminos.version)}>{`Aceptar y pagar ${dolares(total)}`}</Boton>
           </CondicionesReserva>
         </View>

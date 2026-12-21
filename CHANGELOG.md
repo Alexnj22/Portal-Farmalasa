@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.3 — Comprar sin cuenta: DUI, saldo a favor y reglamento completo
+
+Lo que pide el reglamento de reservas a quien compra sin cuenta en la app de clientes.
+
+- La hoja de datos pide también el DUI y lo valida, como el registro (cláusula 2).
+- Antes de pagar y junto al código dice: «Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año» (cláusula 8). Una reserva vencida o cancelada dice cómo usarlo.
+- Las condiciones enlazan el reglamento completo, dentro de la app. Página nueva `/reglamento-reservas`, generada del documento vigente con `npm run legal:web`. Tiene que estar publicada antes que la app.
+- Al entrar a la cuenta, las reservas de ese teléfono pasan solas: el servidor liga las que llevan el DUI de quien entró.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.2 — Unión con la versión publicada
 
 Une `origin/main` (996e20c00) a la rama de comprar sin cuenta. Sin cambios propios.

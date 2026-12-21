@@ -11,7 +11,7 @@ import { sinBloquear } from '../lib/bloqueo';
 import { diaDelPlazo, dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
 import { abrirPago } from '../lib/pagoEnLinea';
-import { comoSeMuestra } from '../lib/reservaInvitada';
+import { comoSeMuestra, SALDO_SIN_RETIRAR } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 
 export default function ReservasSinCuenta() {
@@ -84,6 +84,7 @@ function Reserva({ x }) {
         {[r.sala, r.total != null ? dolares(r.total) : null, e.codigo && r.vence_at ? `retira hasta ${diaDelPlazo(r.vence_at, Date.now(), { absoluto: true })}` : null].filter(Boolean).join(' · ')}
       </Texto>
       {(r.productos ?? []).map((p, i) => <Texto key={i} nivel={3} estilo={{ fontSize: 14 }}>{p.cantidad} × {p.nombre}</Texto>)}
+      {e.codigo ? <Texto nivel={3} estilo={{ fontSize: 13, textAlign: 'center' }}>{SALDO_SIN_RETIRAR}</Texto> : null}
       {e.pagable ? <Boton alTocar={pagar} cargando={abriendo}>Pagar</Boton> : null}
       {e.cerrada ? <Boton tipo="secundario" alTocar={quitar}>Quitar de este teléfono</Boton> : null}
     </Tarjeta>

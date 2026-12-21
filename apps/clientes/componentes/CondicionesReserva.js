@@ -22,6 +22,7 @@ import { FlechaDesplegable } from './animacion';
 import { colorSistema } from './sistema';
 import { RADIO } from './ui';
 import { dolares } from '../lib/formato';
+import { SALDO_SIN_RETIRAR } from '../lib/reservaInvitada';
 import { useTema } from '../tema/tema';
 
 // Los puntos clave: los que deciden si a alguien le conviene reservar. El
@@ -34,9 +35,10 @@ function puntosClave({ reglas, resumen }) {
   // Con resumen, el plazo ya va en «Hasta cuándo»; sin él, se dice acá.
   if (!resumen) lista.push(`Desde ese aviso tienes ${sinPago} días para retirarla (más si la pagas).`);
   if (resumen?.receta) lista.push('Tu receta se revisa primero: hasta que la aprueben no se cobra nada.');
-  // Sin cuenta no hay saldo a favor donde dejar el dinero ni desde dónde
-  // cancelarla (2026-12-21): no se promete ninguna de las dos.
+  // Sin cuenta el saldo queda igual en su ficha, por DUI o teléfono (reglamento
+  // de reservas, cláusula 8), pero no se cancela desde la app: no se promete.
   if (resumen?.sinCuenta) {
+    lista.push(SALDO_SIN_RETIRAR);
     lista.push('Quien presente el código puede retirarla. Guárdalo.');
     return lista;
   }
@@ -61,9 +63,10 @@ function textoDePago(resumen) {
 /**
  * `terminos`: lo que devolvió `reserva_terminos` ({ titulo, puntos, version, reglas }).
  * `resumen` (opcional): { total, sala, pago, domicilio, receta, porConfirmar }.
+ * `verReglamento` (opcional): abre el reglamento completo, el publicado.
  * `alCerrar` (opcional): pinta «Cerrar» arriba. `children`: el botón de aceptar.
  */
-export default function CondicionesReserva({ terminos, resumen = null, alCerrar = null, children }) {
+export default function CondicionesReserva({ terminos, resumen = null, alCerrar = null, verReglamento = null, children }) {
   const t = useTema();
   const ins = useSafeAreaInsets();
   const [verTodas, setVerTodas] = useState(false);
@@ -137,6 +140,13 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
             </View>
           ))}
         </Animated.View>
+      ) : null}
+
+      {verReglamento ? (
+        <Presionable onPress={verReglamento} accessibilityRole="link"
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: t.color.magentaTexto, textDecorationLine: 'underline' }}>Leer el reglamento de reservas</Text>
+        </Presionable>
       ) : null}
 
       {children}

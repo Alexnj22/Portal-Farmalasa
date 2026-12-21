@@ -24,6 +24,9 @@ describe('cómo se muestra una reserva', () => {
     }
   });
   it('pagada sin código no promete uno', () => expect(comoSeMuestra({ estado: 'pagada', codigo: null }).codigo).toBe(false));
+  it('lo pagado que no se retiró se dice: saldo a favor por 1 año', () => {
+    for (const estado of ['vencida', 'cancelada']) expect(comoSeMuestra({ estado }).detalle).toMatch(/saldo a favor por 1 año/);
+  });
   it('un estado desconocido no se da por cerrado ni por cobrable', () => {
     expect(comoSeMuestra({ estado: 'otro', codigo: 'R-1' })).toMatchObject({ codigo: true, pagable: false, cerrada: false });
   });

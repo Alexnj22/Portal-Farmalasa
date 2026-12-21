@@ -67,24 +67,22 @@ const OSCURO_ANDROID = { ...DarkTheme, colors: { ...DarkTheme.colors, background
 const MODAL_ANDROID = ANDROID ? { animation: 'slide_from_bottom' } : {};
 // Las pantallas de comprar sin cuenta (2026-12-21), además de las pestañas.
 const SIN_CUENTA = new Set(['reserva-sin-cuenta', 'reservas-sin-cuenta']);
-// Una vez por arranque: quien dice «Ahora no» no lo vuelve a ver a cada rato.
-let ligarOfrecido = false;
-async function ofrecerLigar() {
-  if (ligarOfrecido) return;
-  await useReservasInvitado.getState().cargar();
-  const abiertas = vivas(useReservasInvitado.getState().lista);
-  if (!abiertas.length || ligarOfrecido) return;
-  ligarOfrecido = true;
-  const una = abiertas.length === 1;
-  Alert.alert(una ? 'Tienes una reserva sin cuenta' : `Tienes ${abiertas.length} reservas sin cuenta`,
-    una ? 'Se hizo en este teléfono. ¿La pasamos a tu cuenta?' : 'Se hicieron en este teléfono. ¿Las pasamos a tu cuenta?', [
-      { text: 'Ahora no', style: 'cancel' },
-      { text: 'Pasar a mi cuenta', onPress: async () => {
-        const r = await useSesion.getState().pedir('invitado_ligar', { tokens: abiertas.map((x) => x.token) });
-        if (r?.ok && r.ligadas?.length) { await useReservasInvitado.getState().olvidar(r.ligadas); router.push('/reservas'); return; }
-        Alert.alert('No se pudieron pasar', r?.mensaje ?? 'Siguen guardadas en este teléfono. Intenta más tarde.');
-      } },
-    ]);
+// Al entrar a la cuenta, las reservas hechas sin cuenta en este teléfono pasan a
+// ella. No se pregunta: el servidor sólo liga las que llevan el DUI de quien
+// entró; las de otra persona se quedan en el teléfono.
+let ligando = false;
+async function ligarReservas() {
+  if (ligando) return;
+  ligando = true;
+  try {
+    await useReservasInvitado.getState().cargar();
+    const abiertas = vivas(useReservasInvitado.getState().lista);
+    if (!abiertas.length) return;
+    const r = await useSesion.getState().pedir('invitado_ligar', { tokens: abiertas.map((x) => x.token) });
+    if (!r?.ok || !r.ligadas?.length) return;
+    await useReservasInvitado.getState().olvidar(r.ligadas);
+    Alert.alert(r.ligadas.length === 1 ? 'Tu reserva ya está en tu cuenta' : 'Tus reservas ya están en tu cuenta', 'Las ves en Mis reservas.');
+  } finally { ligando = false; }
 }
 const PUBLICAS = new Set(['bienvenida', 'entrar', 'registro']);
 // Se ven con o sin sesión: la vitrina, las sucursales y el detalle de una oferta.
@@ -150,7 +148,7 @@ function Guardia() {
   // …y se le ofrece pasar a su cuenta lo que reservó sin ella. Con la sesión
   // ya abierta: vale igual si entró, se registró o pasó por el código. Quien
   // decide si se puede es el servidor; lo que no pasa se queda en el teléfono.
-  useEffect(() => { if (token && !conCodigo) ofrecerLigar(); }, [token, conCodigo]);
+  useEffect(() => { if (token && !conCodigo) ligarReservas(); }, [token, conCodigo]);
   // La reserva en la pantalla bloqueada se pone al día aunque no se abra Mis
   // reservas: al volver a la app y al llegar un aviso de reserva (2026-10-15).
   useEffect(() => { if (token) vigilarReservasVivas(); }, [token]);

@@ -10,13 +10,17 @@ export const nombreSirve = (v) => {
   return (s.match(/\p{L}/gu) ?? []).length >= 2 && !/\d/.test(s);
 };
 
+/** Lo pagado de una reserva que no se retira (reglamento de reservas, cláusula 8). */
+export const SALDO_SIN_RETIRAR = 'Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año.';
+const USAR_SALDO = 'queda como saldo a favor por 1 año. Úsalo en cualquier sucursal con tu DUI o tu teléfono.';
+
 const ESTADOS = {
   por_pagar: { titulo: 'Falta el pago', detalle: 'Tu reserva se confirma al pagar.', codigo: false, pagable: true },
   pagada: { titulo: 'Reserva pagada', detalle: 'La sucursal la está preparando.', codigo: true },
   lista: { titulo: 'Lista para retirar', detalle: 'Presenta este código en la sucursal.', codigo: true },
   retirada: { titulo: 'Retirada', detalle: 'Ya retiraste esta reserva.', cerrada: true },
-  cancelada: { titulo: 'Cancelada', detalle: 'Esta reserva se canceló. Consulta en la sucursal.', cerrada: true },
-  vencida: { titulo: 'Vencida', detalle: 'Se terminó el plazo. Consulta en la sucursal.', cerrada: true },
+  cancelada: { titulo: 'Cancelada', detalle: `Esta reserva se canceló. Si la pagaste, lo pagado ${USAR_SALDO}`, cerrada: true },
+  vencida: { titulo: 'Vencida', detalle: `Se terminó el plazo para retirarla. Si la pagaste, lo pagado ${USAR_SALDO}`, cerrada: true },
 };
 
 /**

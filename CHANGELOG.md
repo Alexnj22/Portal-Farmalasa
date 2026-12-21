@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.5 — Unión con main
+
+Une `origin/main` (8ff7d9d20). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — unión, sin cambios de pantalla propios
+
 ## v2.1667.4 — Comprar sin cuenta: una compra que se cortó no se paga dos veces
 
 Hallazgos de Revisión sobre v2.1667.3.
@@ -73,6 +80,50 @@ Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del r
 - **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
 - **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
 - **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
+
+## v2.1666.26 — Promoción de precio fijo: quitar y reabrir restauran y vuelven a fijar
+
+Hallazgos de Revisión sobre v2.1666.24.
+
+- H3: quitar un producto de la promoción lo BORRA, y la restauración sólo se
+  disparaba al cerrarlo: la caja quedaba con el precio de la promoción para
+  siempre. Ahora un trigger antes de borrar restaura.
+- H2: reactivar la promoción o extender un producto cerrado lo reabre, y el
+  precio no se volvía a fijar. Ahora `promocion_volver_a_fijar`: cancela lo de
+  la restauración que no salió, no reabre si hay otro cambio de precio en
+  camino, toma una foto nueva (la anterior más lo aplicado después, con los %)
+  y vuelve a encolar los precios fijados; lo que valía la viñeta toma la
+  viñeta nueva.
+- `precios-catalogo`: un precio que llega a 10 intentos sin entrar avisa a
+  quien edita precios (antes se detenía en silencio).
+- Datos: los niveles Preferente, Mayoreo, Mayoreo Plus, Premium y P7 de 1878 y
+  4887 quedan en la viñeta (el 0 salía como opción vendible en la caja).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — es la base y una función del servidor; ninguna pantalla cambia
+
+## v2.1666.25 — Promoción de precio fijo: % automáticos en 0 y regla que no se corta
+
+Decisión del usuario al ver Buclifeno en la caja: «Debería solo de aparecer dos
+precios, el precio de viñeta y el precio del descuento… Deberías de poner a 0
+los demás precios… Tienes que modificar el porcentaje de descuento».
+
+- Migración `promocion_descuentos_a_poner`: con el precio fijo vigente, los %
+  automáticos de la ficha viajan en 0; mientras quede por enviar la
+  restauración, viajan los de la foto; si no, los de la regla.
+- `precios-catalogo`: el envío de precios le pregunta a esa función (antes
+  mandaba siempre los % de la regla y la caja recalculaba las otras listas), y
+  `comparar` devuelve también los % de la ficha.
+- H1 (Revisión): la regla por laboratorio salta los productos con precio fijo
+  (van a `saltados` con su motivo) y la de un producto da 409 sin guardar nada.
+  Antes el primero con precio fijo cortaba el ciclo con la regla guardada a
+  medias.
+- Datos: foto nueva con los % leídos de la caja y precios fijados con las 6
+  listas (Público = promoción, el resto en 0) para 1878 y 4887; releído de la
+  caja.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — es la base y una función del servidor; ninguna pantalla cambia
 
 ## v2.1666.24 — El precio de una promoción queda fijo en la caja y vuelve solo al terminar
 

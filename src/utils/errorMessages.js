@@ -309,7 +309,7 @@ const REGLAS = [
     [/signal timed out|timeout|timed out|aborted|ETIMEDOUT/i,
         'La operación tardó demasiado. Revisa tu conexión e intenta de nuevo.'],
     [/failed to fetch|network|networkerror|ERR_INTERNET|offline|ECONNREFUSED|load failed/i,
-        'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'],
+        'No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.'],
     [/\b(502|503|504)\b|bad gateway|service unavailable|gateway timeout/i,
         'El servidor no está respondiendo. Intenta de nuevo en unos minutos.'],
 

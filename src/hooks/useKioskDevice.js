@@ -112,7 +112,7 @@ export default function useKioskDevice() {
       const result = await validateKioskToken(local.deviceId, local.deviceToken);
 
       if (result?.networkError) {
-        setLastError('Sin conexión con el servidor de verificación.');
+        setLastError('No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.');
         const ageMs = local.lastVerifiedAt ? Date.now() - new Date(local.lastVerifiedAt).getTime() : Infinity;
         if (ageMs <= GRACE_MS) {
           return { config: resolveCachedConfig(local), networkError: true };

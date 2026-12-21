@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.11 — Sin conexión ya no parece un error del portal
+
+El usuario, sobre el aviso de sin conexión: «sin conexión con el servidor parece que es error del portal». Ahora dice: «No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.» Vale para todo error de red (lo traduce `mensajeAmigable`) y para el kiosco, que tenía su propia frase.
+
+Gemelo: kiosk — el kiosco no tiene pantalla en la app; el texto de la app sale del mismo traductor.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.10 — Ningún error de máquina llega a la pantalla
 
 Regla del usuario del 2026-12-21, al ver en Cargar compra el aviso «Could not query the database for the schema cache. Retrying.» durante el cuelgue de la base: «jamás deben salir errores en inglés de este tipo. Todos los errores deben ser amigables».

@@ -1035,7 +1035,7 @@ export const AREAS = [
             'src/data/promocionesPreventa.js',
             // Reglas de dosis que valida el médico (ola de la venta, 17).
             'src/data/dosis.js',
-            'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx',
+            'src/views/ProductosView.jsx', 'src/views/productos/TabCatalogo.jsx', 'src/views/productos/FichaDeProducto.jsx', 'src/views/productos/BuscarEnSrs.jsx',
             'src/views/productos/TabLaboratorios.jsx', 'src/components/common/CargadorDeFoto.jsx', 'src/views/productos/TabPresentaciones.jsx',
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
             // Precios desde el portal (2026-12-07): reglas por laboratorio o

@@ -344,6 +344,7 @@ const GRUPOS_CRUDOS = [
                 // reglas por laboratorio o producto. Lo pidió el usuario para
                 // el jefe de compras y logística y la administración.
                 { key: 'productos_editar_precios', label: 'Cambiar precios', tipo: 'cap' },
+                { key: 'productos_editar_datos', label: 'Crear productos y cambiar sus datos', tipo: 'cap' },
             ]},
             // La cola para completar foto y principio activo (2026-10-30). Editar
             // deja escribir SÓLO esas dos cosas, no la ficha: para dárselo a una

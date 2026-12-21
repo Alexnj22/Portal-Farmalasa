@@ -10,7 +10,7 @@ import {
     Package, FlaskConical, Check,
     ChevronLeft, ChevronRight, ChevronDown, AlertTriangle, Info,
     Camera, TrendingDown, ShieldAlert, Plus, X, Building2, Tag,
-    Sparkles, History, MapPin, Search, Eye, RotateCcw, Ban, EyeOff, Smartphone, PackageSearch, ImagePlus, Pencil, Percent,
+    Sparkles, History, MapPin, Search, Eye, RotateCcw, Ban, EyeOff, Smartphone, PackageSearch, ImagePlus, Pencil, Percent, PackagePlus,
 } from 'lucide-react';
 import LiquidModal from '../../components/common/LiquidModal';
 import { EditorDePrecios } from './EditorDePrecios';
@@ -32,6 +32,9 @@ import { useExpedienteMovil } from '../../components/common/usarExpediente';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import SrsBuscadorWidget from '../../components/srs/SrsBuscadorWidget';
 const SrsEnriquecerModal = lazy(() => import('../../components/srs/SrsEnriquecerModal'));
+// La ficha completa del producto (2026-12-21): crear y cambiar sus datos,
+// presentaciones y códigos. Sólo se baja al abrirla.
+const FichaDeProducto = lazy(() => import('./FichaDeProducto'));
 import SegmentedControl from '../../components/common/SegmentedControl';
 import {
     guardarPrincipiosActivos,
@@ -725,6 +728,10 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
     // tiene la capacidad. La tabla de solo lectura se cambia por el editor.
     const puedeCambiarPrecios = hasPermission('productos_editar_precios') && !comoPanel;
     const [editandoPrecios, setEditandoPrecios] = useState(false);
+    // Nombre, laboratorio, banderas, presentaciones y códigos: los mismos que
+    // cambian precios (`productos_editar_datos`), en escritorio.
+    const puedeEditarDatos = hasPermission('productos_editar_datos') && !comoPanel;
+    const [editandoDatos, setEditandoDatos] = useState(false);
     const canSeeCosts = hasPermission('productos_ver_costos');
 
     // ── Expanded-row theme tokens ────────────────────────────────────────────
@@ -960,6 +967,18 @@ export function ExpandedProductRow({ product, data, loadingRow, onPhotoUpdated, 
                     >
                         {enApp === false ? 'Oculto en la app' : 'Se ve en la app'}
                     </Button>
+
+                    {puedeEditarDatos && (
+                        <Button size="sm" variant="secondary" icon={Pencil} onClick={() => setEditandoDatos(true)}>
+                            Editar datos
+                        </Button>
+                    )}
+                    {editandoDatos && (
+                        <Suspense fallback={null}>
+                            <FichaDeProducto productId={product.id} onCerrar={() => setEditandoDatos(false)}
+                                onGuardado={() => onPreciosGuardados?.(product.id)} />
+                        </Suspense>
+                    )}
 
                     {/* ── Insumo: no se aparta, se encarga (2026-10-20) ── */}
                     {(puedeMarcarInsumo || insumo) && (
@@ -1366,6 +1385,7 @@ export default function TabCatalogo({
     const [specialLossMap,  setSpecialLossMap]   = useState({});
 
     const [showEnriquecer, setShowEnriquecer] = useState(false);
+    const [creandoProducto, setCreandoProducto] = useState(false);
 
     // Margin stats (loaded once, used for stat cards)
     const [marginStats,       setMarginStats]       = useState(null);
@@ -1614,6 +1634,12 @@ export default function TabCatalogo({
                     <SrsEnriquecerModal onClose={() => setShowEnriquecer(false)} />
                 </Suspense>
             )}
+            {creandoProducto && (
+                <Suspense fallback={null}>
+                    <FichaDeProducto onCerrar={() => setCreandoProducto(false)}
+                        onGuardado={(f) => { if (f?.id) setExpandedId(f.id); }} />
+                </Suspense>
+            )}
 
             {/* ── Stats + filter pill row ──
                 Nota: el wrapper de stat cards NO lleva flex-1/min-w-0 a
@@ -1708,13 +1734,18 @@ export default function TabCatalogo({
                     </FilterBar>
 
                     {/* Acción, fuera de la barra de filtros (§17) */}
-                    {filterLab && hasPermission('productos_editar_precios') && (
-                        <Button variant="secondary" icon={Percent} onClick={() => { setSeccionPrecios('regla'); setVerReglaLab(true); }}>Precios del laboratorio</Button>
-                    )}
-                    {!filterLab && hasPermission('productos_editar_precios') && (
-                        <Button variant="secondary" icon={Percent} onClick={() => setVerResumenPrecios(true)}>Precios por laboratorio</Button>
-                    )}
-                    <Button tone="chart-3" icon={FlaskConical} onClick={() => setShowEnriquecer(true)}>Enriquecer SRS</Button>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                        {filterLab && hasPermission('productos_editar_precios') && (
+                            <Button variant="secondary" icon={Percent} onClick={() => { setSeccionPrecios('regla'); setVerReglaLab(true); }}>Precios del laboratorio</Button>
+                        )}
+                        {!filterLab && hasPermission('productos_editar_precios') && (
+                            <Button variant="secondary" icon={Percent} onClick={() => setVerResumenPrecios(true)}>Precios por laboratorio</Button>
+                        )}
+                        <Button tone="chart-3" icon={FlaskConical} onClick={() => setShowEnriquecer(true)}>Enriquecer SRS</Button>
+                        {hasPermission('productos_editar_datos') && (
+                            <Button icon={PackagePlus} onClick={() => setCreandoProducto(true)}>Nuevo producto</Button>
+                        )}
+                    </div>
                 </div>
             </div>
 

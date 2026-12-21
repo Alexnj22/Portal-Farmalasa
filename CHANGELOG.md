@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.0 — Productos: crear un producto y cambiar sus datos, presentaciones y códigos
+
+Fuera de una compra no había forma de crear un producto en el portal. Tampoco de cambiarle el nombre, el laboratorio, las banderas, las presentaciones o los códigos de barra. Por eso 29 de los 39 productos nuevos de los últimos 30 días se crearon en el ERP. El servidor (`ficha-producto`) y `src/data/fichaProducto.js` ya estaban en producción; faltaba la pantalla. Es la de la 3.0 (`FichaDeProducto.jsx`, fase 2 de `docs/PLAN-FICHA-DE-PRODUCTO-2026-12-07.md`), pasada a la piel de producción.
+- **Productos**: botón «Nuevo producto» junto a «Enriquecer SRS», y «Editar datos» en el panel de cada producto. Lo ven los cargos con `productos_editar_datos` (Administrador, Gerente General, Jefe/a de Compras y Logística, Jefe/a de Talento Humano, Supervisor/a de Ventas), que ahora también aparece en Permisos como «Crear productos y cambiar sus datos».
+- **La ficha**: nombre, laboratorio, categoría, proveedor, códigos (el principal y otros), banderas (bajo receta, lote, vence, exento, fracción), presentaciones con costo y Regular, y el % de cada lista. Antes de crear busca iguales por nombre y por código y frena si ya existe. Lo escrito queda como borrador.
+- **Piezas de la 3.0 que producción no tiene**: la fila de cada bandera es un botón con su `Switch`; el nombre se muestra tal cual; y los cuatro ánimos de Salvi de producción reemplazan a `animoSegunEstado`. `BuscarEnSrs` se copia a `src/views/productos/` con tarjeta y filas de producción.
+- **Productos**: las tres acciones (precios, SRS, nuevo producto) quedan en una fila bajo los filtros, no en columna. Revisado a 1366 y a 1024.
+- Cada campo de la ficha lleva `name`: sin él, `PortalInput` de producción no ata el rótulo al campo.
+- Cargar compra no cambia: su «Producto nuevo» ya crea con varios códigos, presentaciones y los 7 precios, y además usa el costo y el producto modelo de la compra.
+
+**Revisado en el entorno de pruebas** (el branch no tiene las claves del ERP):
+- Probado: los dos botones, la ficha abre, el formulario completo (con las listas simuladas en el navegador), y la revisión de verdad contra la base. Frenó por código igual y por nombre igual (producto 457). `crear` llegó al servidor y se detuvo en el ingreso al ERP, sin escribir nada (0 productos y 0 códigos nuevos).
+- **Sin probar**: que cree, guarde datos, agregue u oculte una presentación, y agregue o quite un código. Todo eso escribe primero en el ERP, así que se prueba en producción o cuando el ERP simulado tenga la ficha. Tampoco se usó «Buscar en la SRS», que consulta un sitio externo; el código es el de la 3.0 y sólo cambió la piel.
+- Pruebas: `tests/unit/fichaDeProductoPantalla.test.jsx` (banderas, frena con un igual, crea y anota) más las 4 del núcleo.
+
+Gemelo: productos — editar el catálogo es trabajo de computadora; la app se queda con compras/NuevoProducto
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.5 — Unión: las familias no se traban si la lectura falla
 
 Une 6faca270a a main. Revisión: APTO.

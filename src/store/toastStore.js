@@ -6,7 +6,7 @@ import { mensajeAmigable, esTextoTecnico, MENSAJE_GENERICO } from '../utils/erro
 // llamarlo — y esa es exactamente la forma en que se filtró
 // `sync_inventory_batch: <!DOCTYPE html>…` a un usuario en producción.
 //
-// Así que el store también revisa. Solo sobre los toasts de tipo 'error': son
+// Así que el store también revisa. Solo sobre los toasts de tipo 'error' y 'warning': son
 // los únicos cuyo texto puede venir de una máquina. Los avisos escritos por RRHH
 // pasan por `humano: true` — texto de una persona, con sus URLs y su largo, que
 // no se toca.
@@ -15,7 +15,7 @@ import { mensajeAmigable, esTextoTecnico, MENSAJE_GENERICO } from '../utils/erro
 // olvidarse del flag arruina un aviso, olvidarse del saneo expone la base de
 // datos. El olvido tiene que caer del lado barato.
 const sanear = (message, type, humano) => {
-    if (humano || type !== 'error') return message;
+    if (humano || (type !== 'error' && type !== 'warning')) return message;
     if (typeof message !== 'string') return mensajeAmigable(message);
     if (!esTextoTecnico(message)) return message;
     console.error('[toast bloqueado: texto técnico]', message);

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.20 — Ningún error sale en inglés ni como código
+
+Regla del usuario: ningún error en inglés. Lo auditó Revisión sobre origin/main.
+- El traductor trata como técnico un texto que es sólo un código en mayúsculas, y uno en inglés sin ninguna marca del español. Suma tres reglas: la frase de «fila no encontrada», los códigos de sesión de las funciones y las fallas internas.
+- Los avisos de tipo advertencia también se sanean.
+- Pasan por el traductor el motivo de traslados (aplicar y responder la propuesta de lote), corregir lote, distribución, la ficha del cliente y la factura en papel.
+- En la app, las alertas de falla y de aviso traducen lo que no es una frase en español.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cargar_compra — el portal recibe el mismo motivo ya traducido desde la capa de datos compartida
+
 ## v2.1666.19 — Unión: menos carga en la base (sondeos, canales, pedidos)
 
 Une `sesion/recargas-dev` (293e59417, 79d81fbd4, 886124aa8), revisada por Revisión.

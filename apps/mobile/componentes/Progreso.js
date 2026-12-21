@@ -21,6 +21,7 @@ import { Host, Icon } from '@expo/ui';
 import Vidrio from './Vidrio';
 import { colorSistema } from './Formulario';
 import IconoFijo from './IconoFijo';
+import { esTextoTecnico, mensajeAmigable } from '@nucleo/utils/errorMessages';
 
 const OK = Icon.select({ ios: 'checkmark.circle.fill', android: require('@expo/material-symbols/check_circle.xml') });
 
@@ -44,12 +45,22 @@ export function listo(titulo, texto) {
   cierre = setTimeout(() => publicar(null), 2000);
 }
 
+// Lo que llega a la alerta lo lee una persona: un texto en inglés, un código o
+// un volcado pasa por el traductor (regla del usuario, 2026-12-21: ningún
+// error en inglés). Una frase propia en español sale igual. El largo no se
+// juzga acá: hay avisos escritos por el portal que pasan de 240 caracteres.
+function legible(texto) {
+  if (texto == null || texto === '') return undefined;
+  if (typeof texto === 'string' && !esTextoTecnico(texto.slice(0, 240))) return texto;
+  return mensajeAmigable(texto);
+}
+
 /** Termina mal: la alerta del sistema, que se cierra con «Aceptar». */
 export function fallo(titulo, texto) {
   clearTimeout(cierre);
   publicar(null);
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-  Alert.alert(titulo || 'No se pudo', texto || undefined, [{ text: 'Aceptar' }]);
+  Alert.alert(titulo || 'No se pudo', legible(texto), [{ text: 'Aceptar' }]);
 }
 
 /** Terminó, pero con algo que hay que leer (se hizo a medias, o distinto de
@@ -58,7 +69,7 @@ export function avisar(titulo, texto) {
   clearTimeout(cierre);
   publicar(null);
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-  Alert.alert(titulo || 'Atención', texto || undefined, [{ text: 'Aceptar' }]);
+  Alert.alert(titulo || 'Atención', legible(texto), [{ text: 'Aceptar' }]);
 }
 
 /** El resultado de `decidirSolicitud`: su `aviso` si el store dejó uno (el

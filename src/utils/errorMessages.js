@@ -84,6 +84,11 @@ const MARCAS_TECNICAS = [
     /https?:\/\/|\b[a-z0-9-]+\.(supabase\.co|com|net|org)\b/i,
 ];
 
+// Las usa `esTextoTecnico`, después de las marcas.
+const CODIGO_SOLO = /^(?=.{4,}$)[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/;
+const MARCA_ESPANOL = /[áéíóúüñ¿¡]|\b(no|el|la|los|las|de|del|sin|falta|faltan|ya|hay|al|en|se|que|un|una|por|para|con|es)\b/i;
+const PALABRA_INGLESA = /\b(the|not|is|could|failed|invalid|missing|returned|found|allowed|error|request|object|function|read|load)\b/i;
+
 /**
  * ¿Este texto se puede mostrar tal cual? Un mensaje que escribió el portal
  * (`'Selecciona una sucursal para continuar.'`) pasa; uno que escribió Postgres,
@@ -96,7 +101,15 @@ export function esTextoTecnico(texto) {
     // Un mensaje larguísimo es un volcado, no una frase. El toast igual lo
     // cortaría a la mitad de una etiqueta HTML.
     if (t.length > 240) return true;
-    return MARCAS_TECNICAS.some(re => re.test(t));
+    if (MARCAS_TECNICAS.some(re => re.test(t))) return true;
+    // Un texto que es SÓLO un código en mayúsculas (`UNAUTHORIZED`, `DB_ERROR`,
+    // `MISSING_FIELDS`) lo escribió una máquina. Los códigos que sí tienen
+    // traducción (`FACTURA_ANULADA`, `META_*`) los atrapan antes las REGLAS.
+    if (CODIGO_SOLO.test(t)) return true;
+    // Inglés: ninguna marca del español y alguna palabra inglesa común.
+    // Revisión lo midió contra 6298 mensajes del portal: 0 falsos positivos.
+    if (!MARCA_ESPANOL.test(t) && PALABRA_INGLESA.test(t)) return true;
+    return false;
 }
 
 // ── Traducciones conocidas ──────────────────────────────────────────────────
@@ -112,7 +125,7 @@ const REGLAS = [
     // PGRST116 «Cannot coerce the result to a single JSON object». Pasa al
     // abrir desde un aviso una solicitud que ya se decidió o se borró
     // (2026-10-12, Avisos): el texto crudo no le dice nada a nadie.
-    [/PGRST116|Cannot coerce the result to a single JSON object/i, 'Ya no está disponible: puede que alguien ya la haya resuelto o borrado.'],
+    [/PGRST116|Cannot coerce the result to a single JSON object|JSON object requested|rows returned/i, 'Ya no está disponible: puede que alguien ya la haya resuelto o borrado.'],
     // — Contraseñas (Supabase Auth) —
     // Auth contesta en inglés. «known to be weak» es la protección de
     // contraseñas filtradas (la clave aparece en listas públicas): salió en
@@ -145,6 +158,9 @@ const REGLAS = [
     // — Sesión —
     [/JWT expired|token (is )?expired|refresh_token_not_found|invalid refresh token|session_not_found|session from session_id claim/i,
         'Tu sesión expiró. Vuelve a iniciar sesión para continuar.'],
+    // Los códigos de sesión de las edge functions viajan solos y en inglés.
+    [/^UNAUTHORIZED$|\bUnauthorized\b|INVALID_TOKEN|MISSING_AUTH_HEADER/,
+        'Tu sesión ya no es válida. Vuelve a iniciar sesión.'],
     [/not authenticated|no authorization|jwt|bad_jwt/i,
         'Tu sesión ya no es válida. Vuelve a iniciar sesión.', ['401']],
 
@@ -338,6 +354,9 @@ const REGLAS = [
     // — Esquema roto: nunca es culpa del usuario, así que nunca se le nombra —
     [/does not exist|schema cache|PGRST202|undefined_function|undefined_table|undefined_column/i,
         'Esta función no está disponible en este momento. Avisa a Soporte.'],
+
+    // — Fallas internas de una edge function: no hay nada que la persona pueda hacer —
+    [/^(INTERNAL|UNHANDLED\w*|DB_ERROR)$/, MENSAJE_GENERICO],
 
     // — Archivos —
     [/payload too large|file too large|exceeded the maximum/i,

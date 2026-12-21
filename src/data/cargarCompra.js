@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { buscarProductos as buscarPorRegla } from './busquedaProductos';
 import { anotar } from './audit';
+import { mensajeAmigable } from '../utils/errorMessages';
 
 // Cargar compra desde el documento — la capa de datos.
 //
@@ -580,9 +581,11 @@ async function invocarPapel(body, fallo) {
     if (error) {
         let msg = error.message;
         try { msg = (await error.context?.json?.())?.error ?? msg; } catch { /* sin cuerpo */ }
-        return { data: null, error: msg ?? fallo };
+        return { data: null, error: mensajeAmigable(msg, fallo) };
     }
-    return { data, error: data?.error ?? null };
+    // El motivo lo pintan las dos pantallas tal cual (portal y app): si viene
+    // en inglés o como código, pasa por el traductor.
+    return { data, error: data?.error ? mensajeAmigable(data.error, fallo) : null };
 }
 
 /**

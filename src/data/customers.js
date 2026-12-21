@@ -4,6 +4,7 @@
 // cada token hace OR sobre search_name/nit/dui/phone/erp_id.
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
+import { mensajeAmigable } from '../utils/errorMessages';
 
 /**
  * Buscar clientes con la regla del portal (`busqueda_clientes` en la base:
@@ -120,7 +121,7 @@ export function codigoDeError(err) {
 }
 
 export function mensajeDeError(err) {
-    return ERRORES[codigoDeError(err)] || err?.message || 'No se pudo guardar. Intenta de nuevo.';
+    return ERRORES[codigoDeError(err)] || mensajeAmigable(err, 'No se pudo guardar. Intenta de nuevo.');
 }
 
 /**

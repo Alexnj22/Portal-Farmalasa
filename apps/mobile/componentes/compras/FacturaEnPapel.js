@@ -10,6 +10,7 @@ import { sumaDeFacturaEnPapel } from '@nucleo/utils/cargaDeCompra';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hoySV } from '@nucleo/utils/fecha';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import ConAurora from '../ConAurora';
 import EncabezadoDeHoja from '../EncabezadoDeHoja';
 import Segmentos from '../Segmentos';
@@ -42,7 +43,7 @@ export default function FacturaEnPapel({ inicial, onCerrar, onGuardada }) {
   useEffect(() => { saveDraft(clave, { f }); }, [clave, f]);
   useEffect(() => {
     let vivo = true;
-    fetchProveedoresParaPapel().then(({ proveedores: p, error: e }) => { if (!vivo) return; setProv(p); if (e) setError(e); });
+    fetchProveedoresParaPapel().then(({ proveedores: p, error: e }) => { if (!vivo) return; setProv(p); if (e) setError(mensajeAmigable(e, 'No se pudo leer la lista de proveedores.')); });
     return () => { vivo = false; };
   }, []);
 
@@ -58,7 +59,7 @@ export default function FacturaEnPapel({ inicial, onCerrar, onGuardada }) {
       renglones: f.renglones.map((r) => ({ codigo: r.codigo, descripcion: r.descripcion, cantidad: Number(r.cantidad), importe: Number(r.importe), exento: r.exento })),
     });
     setG(false);
-    if (e) { fallo('No se pudo guardar', e); setError(e); return; }
+    if (e) { const m = mensajeAmigable(e, 'No se pudo guardar la factura.'); fallo('No se pudo guardar', m); setError(m); return; }
     listo('Factura guardada', f.numero.trim());
     clearDraft(clave);
     onGuardada(manualId);

@@ -47,8 +47,17 @@ export const mayoreoSoloEnCaja = (presentaciones) => {
     : { ...x, factor_mayor: caja, precio_tuyo: null, precio_tuyo_nombre: null, precio_tuyo_sin_puntos: false }));
 };
 
+// Sin sesión no hay precio de socio (2026-12-21, comprar sin cuenta): se paga
+// el normal, el de viñeta. El Preferente se muestra sólo como lo que se gana
+// al unirse (`precioDeSocio`).
+const sinSesion = () => !useSesion.getState().token;
+
+/** El Preferente de esta presentación si quien mira tiene cuenta; si no, null. */
+export const precioDeSocio = (x) => (sinSesion() ? null : x?.precio_vip ?? null);
+
 /** El precio que paga esta persona: el suyo de mayoreo (sólo la caja), el Preferente o el de viñeta. */
-export const precioFinal = (x) => ((mayoreoVale(x) ? x.precio_tuyo : null) ?? x?.precio_vip ?? x?.precio ?? 0);
+export const precioFinal = (x) => (sinSesion() ? (x?.precio ?? 0)
+  : ((mayoreoVale(x) ? x.precio_tuyo : null) ?? x?.precio_vip ?? x?.precio ?? 0));
 
 /** «Mayoreo» / «Mayoreo Plus»: sólo el nombre del precio (2026-10-12, pedido del usuario: sin «Tu precio»). */
 export const rotuloPrecioTuyo = (x) => (mayoreoVale(x) ? (x.precio_tuyo_nombre ?? 'Mayoreo') : null);

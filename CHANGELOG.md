@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.0 — App de clientes: comprar sin cuenta (Tienda y Carrito)
+
+Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del recorrido acordado). Sin terminar: falta reservar y pagar (paso 4), que depende del servidor.
+
+- **Bienvenida:** «Ver productos sin cuenta» abre la Tienda y el Carrito. Inicio, Bienestar y Cuenta muestran «Únete para usar esto», con «Quiero unirme» y «Ya soy cliente».
+- **Precio:** sin sesión se paga el precio normal (el de viñeta) en la Tienda, la hoja de agregar, la ficha y el Carrito (`precioFinal`, `precioDeSocio`). La ficha dice «Con cuenta $X» como motivo para unirse.
+- **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
+- **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
+- **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.22 — Unión: la caja no cobra dos veces un movimiento sin respuesta
 
 Une e493992ab + 0b4b7245f (Funciones), de la auditoría de caja de Revisión. Revisión: APTO.

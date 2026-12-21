@@ -47,6 +47,9 @@ import { sinBloquear } from '../../../lib/bloqueo';
 import { estadoDeAlcance } from '../../../componentes/DondeLoHay';
 import SoloConDocumento from '../../../componentes/SoloConDocumento';
 import CondicionesReserva from '../../../componentes/CondicionesReserva';
+import { FranjaUnete } from '../../../componentes/SinCuenta';
+import { useSinCuenta } from '../../../lib/invitado';
+import { llamar } from '../../../lib/api';
 
 const CLAVE_TERMINOS = 'puntos_salud_terminos_reserva';
 
@@ -61,7 +64,11 @@ function Carrito() {
   const t = useTema();
   const items = useCarrito((s) => s.items);
   const { cantidad, quitar, vaciar } = useCarrito.getState();
-  const pedir = useSesion((s) => s.pedir);
+  const pedirConSesion = useSesion((s) => s.pedir);
+  // Sin cuenta (2026-12-21): sólo retiro, pago en línea y factura normal; las
+  // existencias se piden sin sesión, y reservar pide nombre y teléfono aparte.
+  const sinCuenta = useSinCuenta();
+  const pedir = useMemo(() => (sinCuenta ? (accion, datos) => llamar(accion, datos) : pedirConSesion), [sinCuenta, pedirConSesion]);
   const pendiente = useCuenta((s) => !!s.resumen?.pendiente);
   const resumen = useCuenta((s) => s.resumen);
   // Las reservas abiertas se ven acá también (2026-10-09): al entrar se
@@ -158,13 +165,13 @@ function Carrito() {
   // A la sucursal elegida le falta algo: no se cobra; se envía para confirmar.
   const faltan = salas?.find((x) => x.id === sala)?.faltan ?? 0;
   // Con receta no se cobra antes de que la sucursal la apruebe.
-  const pagoReal = faltan || conReceta || !enLineaLista ? 'al_retirar' : pago;
+  const pagoReal = sinCuenta ? 'en_linea' : faltan || conReceta || !enLineaLista ? 'al_retirar' : pago;
 
   useFocusEffect(useCallback(() => { cargarSalas(); }, [cargarSalas]));
 
   const normal = items.reduce((s, x) => s + x.precio * x.cantidad, 0);
   const subtotal = items.reduce((s, x) => s + precioFinal(x) * x.cantidad, 0);
-  const aDomicilio = entrega === 'domicilio' && !!envioCfg?.activo;
+  const aDomicilio = !sinCuenta && entrega === 'domicilio' && !!envioCfg?.activo;
   const envio = aDomicilio ? (envioCfg.gratis_desde != null && subtotal >= envioCfg.gratis_desde ? 0 : envioCfg.costo) : 0;
   const total = subtotal + envio;
   const faltaDireccion = aDomicilio && direccion.trim().length < 10;
@@ -185,6 +192,8 @@ function Carrito() {
     try {
       // Sin existencias (`salas` null) no se envía: ver el botón (2026-11-04).
       if (enviando || !sala || salas == null) return;
+      // Sin cuenta: nombre, apellidos y teléfono en su propia hoja, y el pago.
+      if (sinCuenta) { navegar(`/reserva-sin-cuenta?sala=${sala}`); return; }
       if (!confirmada && inusuales.length) {
         Alert.alert('¿Las cantidades son correctas?',
           `${inusuales.map((x) => `${x.cantidad} × ${nombreProducto(x.nombre)}`).join('\n')}\n\nEs más de lo que se lleva normalmente de ${inusuales.length === 1 ? 'este producto' : 'estos productos'}.`,
@@ -369,6 +378,7 @@ function Carrito() {
     return (
       <Pantalla conBurbuja={false} refLista={refLista} bajoBarra={barra} encima={<AvisoQuitado />}>
         <TusReservas resumen={resumen} />
+        <FranjaUnete enCarrito />
         <Vacio titulo="Tu carrito está vacío">Agrega productos desde el catálogo y resérvalos para retirar en la sucursal que prefieras.</Vacio>
         <Boton alTocar={() => navegar('/catalogo')}>Ir a la Tienda</Boton>
       </Pantalla>
@@ -378,6 +388,7 @@ function Carrito() {
   return (
     <Pantalla conBurbuja={false} refLista={refLista} bajoBarra={barra} encima={<AvisoQuitado />}>
       <TusReservas resumen={resumen} />
+      <FranjaUnete enCarrito />
       {items.map((x) => {
         const yaReservado = reservasDelProducto(resumen, x.id)[0];
         return (
@@ -437,7 +448,7 @@ function Carrito() {
       })}
 
       {/* Cómo lo recibes: retiro o a domicilio (si el portal lo tiene activo). */}
-      {envioCfg?.activo ? (
+      {envioCfg?.activo && !sinCuenta ? (
         <>
           <Seccion texto="Cómo lo recibes" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -488,6 +499,7 @@ function Carrito() {
       </Tarjeta>
 
       {/* Cómo pagas. */}
+      {sinCuenta ? null : <>
       <Seccion texto="Cómo pagas" />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {enLineaLista ? <Opcion sf="creditcard.fill" titulo="En línea ahora" detalle={conReceta ? 'Después de revisar tu receta' : faltan ? 'No disponible: falta existencia' : 'Tarjeta Visa o Mastercard'}
@@ -500,7 +512,17 @@ function Carrito() {
         </Texto>
       ) : null}
 
+      </>}
+
+      {/* Sin cuenta se paga en línea: con todo en la sucursal elegida. */}
+      {sinCuenta && faltan ? (
+        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>
+          A esta sucursal no le alcanza para {faltan === 1 ? '1 producto' : `${faltan} productos`} de tu pedido. Elige una sucursal que tenga todo.
+        </Texto>
+      ) : null}
+
       {/* Qué documento quieres. */}
+      {sinCuenta ? null : <>
       <Seccion texto="Comprobante" />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Opcion sf="doc.text.fill" titulo="Consumidor final" detalle="Factura normal" elegida={documento === 'consumidor_final'} alTocar={() => setDocumento('consumidor_final')} />
@@ -534,6 +556,7 @@ function Carrito() {
           )}
         </Tarjeta>
       ) : null}
+      </>}
 
       <Tarjeta estilo={{ gap: 6 }}>
         <Fila etiqueta="Precio normal" valor={dolares(normal)} tachado />
@@ -555,8 +578,8 @@ function Carrito() {
           {errorSalas ? 'Para enviar el pedido necesitamos revisar en qué sucursales hay. Toca «Reintentar» arriba.' : 'Revisando en qué sucursales hay…'}
         </Texto>
       ) : null}
-      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri)}>
-        {conReceta ? 'Enviar para revisión' : faltan ? 'Enviar para confirmar' : pagoReal === 'en_linea' ? `Pagar ${dolares(total)}` : aDomicilio ? 'Pedir · pagar al recibir' : 'Reservar · pagar al retirar'}
+      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri) || (sinCuenta && (faltan > 0 || conReceta))}>
+        {sinCuenta ? `Reservar y pagar ${dolares(total)}` : conReceta ? 'Enviar para revisión' : faltan ? 'Enviar para confirmar' : pagoReal === 'en_linea' ? `Pagar ${dolares(total)}` : aDomicilio ? 'Pedir · pagar al recibir' : 'Reservar · pagar al retirar'}
       </Boton>
       {/* «Seguir comprando si quiero agregar más» (2026-11-03): a la Tienda, con
           el carrito tal cual. */}

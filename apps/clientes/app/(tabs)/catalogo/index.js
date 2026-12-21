@@ -33,6 +33,7 @@ import BannerPromos from '../../../componentes/BannerPromos';
 import FilaProductos from '../../../componentes/FilaProductos';
 import BotonAgregar from '../../../componentes/BotonAgregar';
 import HojaAgregar, { AvisoAgregado } from '../../../componentes/HojaAgregar';
+import { FranjaUnete } from '../../../componentes/SinCuenta';
 import { Entrada } from '../../../componentes/animacion';
 import { llamar } from '../../../lib/api';
 import { dolares } from '../../../lib/formato';
@@ -44,7 +45,7 @@ import { esListaDelDocumento } from '../../../lib/documentoWeb';
 const WEB = Platform.OS === 'web';
 // Precio de mayoreo (2026-10-12): el catálogo se pide con la sesión, y a quien
 // le corresponde el servidor le agrega `precio_tuyo` (lib/precioTuyo.js).
-import { datosDePrecio, precioFinal, rotuloPrecioTuyo } from '../../../lib/precioTuyo';
+import { datosDePrecio, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../../lib/precioTuyo';
 
 // Cuántos trae cada «Ver más productos».
 const POR_TANDA = 30;
@@ -257,6 +258,8 @@ export default function Catalogo() {
     <View style={{ gap: 12, marginBottom: 6 }}>
       {/* Promociones arriba, el buscador siempre abierto debajo (2026-11-09: en
           Android la barra del sistema no salía abierta como en iOS). */}
+      {/* Sin cuenta: una línea con lo que se gana al unirse (componentes/SinCuenta). */}
+      {!q ? <FranjaUnete estilo={{ marginHorizontal: 16, marginBottom: 12 }} /> : null}
       {!q ? <BannerPromos titulo="Promociones" /> : null}
       {/* El lugar que ocupa el buscador, que va fuera de la lista. */}
       <View style={{ height: ALTO_BUSCADOR }} onLayout={(e) => { posBuscador.value = e.nativeEvent.layout.y + 16; }} />
@@ -387,7 +390,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         nombreProducto(p.nombre),
         p.bajo_receta ? 'Bajo Receta' : null,
         p.disponible ? null : 'Sin existencia',
-        `Precio ${dolares(p.precio)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : p.precio_vip != null ? `, Preferente ${dolares(p.precio_vip)}` : ''}`,
+        `Precio ${dolares(p.precio)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : ''}`,
         ahorro >= 0.01 ? `${Math.round((ahorro / p.precio) * 100)}% de descuento` : null,
       ].filter(Boolean).join('. ')}
       style={({ pressed }) => ({ flex: 1, borderRadius: 22, padding: 10, gap: 8,
@@ -434,13 +437,13 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
               <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10, fontWeight: '800', color: t.color.magentaTexto }}>{suyo}</Text>
             </View>
           </>
-        ) : p.precio_vip != null ? (
+        ) : precioDeSocio(p) != null ? (
           <>
             <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>
               {dolares(p.precio)}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 }}>
-              <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(p.precio_vip)}</Text>
+              <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioDeSocio(p))}</Text>
               <Text style={{ fontSize: 11, fontWeight: '800', color: t.color.magentaTexto }}>PREFERENTE</Text>
             </View>
           </>

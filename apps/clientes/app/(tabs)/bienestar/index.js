@@ -22,6 +22,8 @@ import { ESCENAS } from '../../../componentes/juegos/Escena';
 import { colorSistema } from '../../../componentes/sistema';
 import { useTema } from '../../../tema/tema';
 import { navegar } from '../../../lib/navegar';
+import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import { useSinCuenta } from '../../../lib/invitado';
 
 // Botiquín (2026-11-04): el de juntar al caer, con física. Reemplazó al de
 // unir piezas en tablero, que tenía el mismo nombre y ruta.
@@ -80,7 +82,12 @@ function TarjetaJuego({ e, grande = false }) {
   );
 }
 
-export default function Bienestar() {
+// Sin cuenta (2026-12-21) la pestaña dice qué se gana al unirse.
+export default function BienestarSegunCuenta() {
+  return useSinCuenta() ? <UneteParaUsar /> : <Bienestar />;
+}
+
+function Bienestar() {
   const t = useTema();
   // El contenido saltaba arriba y abajo en iPhone (2026-11-11, el usuario: «tomé
   // captura y se hizo para arriba la vista»). Es lo mismo que el Carrito: con

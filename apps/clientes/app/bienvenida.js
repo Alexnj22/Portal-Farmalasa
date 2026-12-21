@@ -11,6 +11,8 @@ import { suave, useTema } from '../tema/tema';
 import { colorSistema } from '../componentes/sistema';
 import Icono from '../componentes/Icono';
 import { navegar } from '../lib/navegar';
+import { router } from 'expo-router';
+import { useInvitado } from '../lib/invitado';
 
 const QUE_TRAE = [
   { sf: 'star.fill', simbolo: '★', titulo: 'Tus puntos', detalle: 'Tu saldo en dólares y lo que vence.', tono: 'verde' },
@@ -82,6 +84,8 @@ export default function Bienvenida() {
         {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>Tu sesión terminó. Vuelve a entrar para ver tus puntos.</Texto> : null}
         <Boton alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
         <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
+        {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. */}
+        <Boton tipo="secundario" alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }}>Ver productos sin cuenta</Boton>
       </View>
     </View>
   );

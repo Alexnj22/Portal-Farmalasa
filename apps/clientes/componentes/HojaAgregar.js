@@ -20,7 +20,8 @@ import { MAX_UNIDADES, useCarrito } from '../lib/carrito';
 import { nombreProducto } from '../lib/catalogo';
 import { dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
-import { datosDePrecio, mayoreoSoloEnCaja, precioFinal, rotuloPrecioTuyo } from '../lib/precioTuyo';
+import { useSesion } from '../lib/sesion';
+import { datosDePrecio, mayoreoSoloEnCaja, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../lib/precioTuyo';
 import { seguirSiYaReservado } from '../lib/reservaDuplicada';
 import { suave, useTema } from '../tema/tema';
 
@@ -71,7 +72,8 @@ function Hoja({ p }) {
       if (!vivo) return;
       const pres = r?.ok ? mayoreoSoloEnCaja(r.producto.presentaciones) ?? [] : [];
       // Sin datos, o sin existencia (encargo, receta): lo resuelve la ficha.
-      if (!pres.length || !(r.producto.existencias ?? []).length) {
+      // Bajo receta y sin cuenta, también: ahí se dice que hay que registrarse.
+      if (!pres.length || !(r.producto.existencias ?? []).length || (r.producto.bajo_receta && !useSesion.getState().token)) {
         cerrarYa();
         navegar(`/producto/${p.id}`);
         return;
@@ -153,7 +155,7 @@ function Hoja({ p }) {
                         <Icono sf={activa ? 'checkmark.circle.fill' : 'circle'} respaldo={activa ? '●' : '○'} tam={22} color={activa ? t.color.magenta : colorSistema.texto3} />
                         <View style={{ flex: 1 }}>
                           <Text style={{ fontSize: 16, fontWeight: '700', color: colorSistema.texto }}>{nombreProducto(x.tipo)}</Text>
-                          {suyo || x.precio_vip != null ? (
+                          {suyo || precioDeSocio(x) != null ? (
                             <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto }}>{suyo ?? 'Precio Preferente'}</Text>
                           ) : null}
                         </View>

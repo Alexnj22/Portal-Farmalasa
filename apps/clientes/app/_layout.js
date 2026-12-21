@@ -16,6 +16,7 @@ import { useBarraWeb } from '../componentes/MargenWeb';
 import * as SystemUI from 'expo-system-ui';
 import * as SplashScreen from 'expo-splash-screen';
 import { useConCodigo, useSesion } from '../lib/sesion';
+import { useInvitado } from '../lib/invitado';
 import { conReporte } from '../lib/errores';
 import { llamar } from '../lib/api';
 import { useCuenta } from '../lib/cuenta';
@@ -116,7 +117,13 @@ function Guardia() {
   // La sesión de código, o la del modo de prueba que la simula (2026-10-20).
   const conCodigo = useConCodigo();
   const segmentos = useSegments();
-  useEffect(() => { cargar(); }, [cargar]);
+  // Comprar sin cuenta (2026-12-21): quien eligió mirar sin registrarse se
+  // queda en las pestañas; Inicio, Bienestar y Cuenta le muestran «Únete».
+  const invitado = useInvitado((s) => s.activo);
+  const invitadoListo = useInvitado((s) => s.listo);
+  useEffect(() => { cargar(); useInvitado.getState().cargar(); }, [cargar]);
+  // Al entrar o registrarse deja de ser invitado.
+  useEffect(() => { if (token && useInvitado.getState().activo) useInvitado.getState().salir(); }, [token]);
   // La reserva en la pantalla bloqueada se pone al día aunque no se abra Mis
   // reservas: al volver a la app y al llegar un aviso de reserva (2026-10-15).
   useEffect(() => { if (token) vigilarReservasVivas(); }, [token]);
@@ -134,10 +141,11 @@ function Guardia() {
       .catch(() => {});
   }, [lista, token]);
   useEffect(() => {
-    if (!lista) return;
+    if (!lista || !invitadoListo) return;
     if (token && conCodigo && SOLO_COMPLETA.has(segmentos[0])) { router.replace('/completar'); return; }
     if (ABIERTAS.has(segmentos[0])) return;
     const publica = PUBLICAS.has(segmentos[0]);
+    if (!token && invitado && (segmentos[0] === '(tabs)')) return;
     // Sin sesión se limpia TODO lo que la sesión anterior dejó en memoria: en un
     // teléfono compartido, el siguiente cliente no debe ver ni un instante las
     // ofertas exclusivas ni el saldo del anterior.
@@ -149,7 +157,7 @@ function Guardia() {
     // abierta con la sesión viva, hasta que entre o vuelva atrás.
     if (token && completando && segmentos[0] === 'entrar') return;
     if (token && (publica || !segmentos.length)) { limpiarPila(); router.replace('/puntos'); }
-  }, [token, lista, segmentos, conCodigo, completando]);
+  }, [token, lista, segmentos, conCodigo, completando, invitado, invitadoListo]);
   return null;
 }
 

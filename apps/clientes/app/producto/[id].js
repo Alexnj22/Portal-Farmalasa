@@ -33,7 +33,7 @@ import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
-import { datosDePrecio, mayoreoSoloEnCaja, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
 
 export default function Producto() {
@@ -217,7 +217,7 @@ export default function Producto() {
                           <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio_tuyo)}</Text>
                         </View>
                       </>
-                    ) : x.precio_vip != null ? (
+                    ) : precioDeSocio(x) != null ? (
                       <>
                         <Text style={{ fontSize: 13, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
@@ -226,7 +226,13 @@ export default function Producto() {
                         </View>
                       </>
                     ) : (
-                      <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
+                      <>
+                        <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
+                        {/* Sin cuenta: lo que pagaría con ella, como motivo para unirse. */}
+                        {!conSesion && x.precio_vip != null && x.precio_vip < x.precio ? (
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>Con cuenta {dolares(x.precio_vip)}</Text>
+                        ) : null}
+                      </>
                     )}
                   </View>
                 </Presionable>
@@ -235,7 +241,8 @@ export default function Producto() {
           })}
         </View>
         <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
-          El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.
+          {conSesion ? 'El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.'
+            : 'Regístrate en Puntos Salud y paga el precio Preferente.'}
         </Text>
         {/* Con precio de mayoreo y más de una presentación: por qué las unidades no lo llevan. */}
         {(p.presentaciones ?? []).some((x) => rotuloPrecioTuyo(x)) && (p.presentaciones ?? []).length > 1 ? (
@@ -243,7 +250,7 @@ export default function Producto() {
             El precio {rotuloPrecioTuyo((p.presentaciones ?? []).find((x) => rotuloPrecioTuyo(x)))} es por la presentación completa. En unidades sueltas pagas el precio Preferente.
           </Text>
         ) : null}
-        {p.bajo_receta ? (
+        {p.bajo_receta && conSesion ? (
           <Text style={{ fontSize: 13, color: colorSistema.texto2, marginHorizontal: 32, marginTop: 6 }}>
             Bajo receta: al reservarlo te pedimos una foto de tu receta, y la sucursal la revisa antes de confirmar tu pedido.
           </Text>
@@ -262,9 +269,19 @@ export default function Producto() {
 
       {/* Abajo, fijos: agregar al carrito (la presentación mayor) y consultar. */}
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 12, ...posAvisoWeb(ins, { conPestanas: false, aire: 0 }), ...(Platform.OS === 'web' ? { bottom: ins.bottom + 12 } : null), flexDirection: 'row', gap: 10 }}>
-        {!p.bajo_receta && !(p.existencias ?? []).length ? (
+        {p.bajo_receta && !conSesion ? (
+          // Bajo receta y sin cuenta (2026-12-21, decisión del usuario): no se
+          // agrega al carrito; se pide unirse. La receta se revisa con la cuenta.
+          <Presionable onPress={() => { router.back(); setTimeout(() => navegar('/registro'), 300); }} accessibilityRole="button"
+            accessibilityLabel="Para este producto necesitas registrarte. Quiero unirme"
+            style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
+              backgroundColor: t.color.magenta, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Para este producto necesitas registrarte</Text>
+            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>Quiero unirme</Text>
+          </Presionable>
+        ) : !p.bajo_receta && !(p.existencias ?? []).length ? (
           // No hay en ninguna sucursal: se pide por encargo (2026-10-07).
-          <Presionable onPress={() => setEncargando(true)} accessibilityRole="button" accessibilityLabel="Pedir por encargo"
+          <Presionable onPress={() => (conSesion ? setEncargando(true) : (router.back(), setTimeout(() => navegar('/registro'), 300)))} accessibilityRole="button" accessibilityLabel={conSesion ? 'Pedir por encargo' : 'Pedir por encargo. Para encargar necesitas registrarte'}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
               backgroundColor: t.color.magenta, transform: [{ scale: pressed ? 0.97 : 1 }],
               shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } })}>

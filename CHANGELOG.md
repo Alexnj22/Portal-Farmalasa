@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.24 — El precio de una promoción queda fijo en la caja y vuelve solo al terminar
+
+Decisión del usuario sobre las promociones 48 y 49: «mejor deja fijo ese
+precio y quita los otros (al terminar la promocion que los vuelva a poner)».
+
+- Mientras la promoción está abierta, la caja ofrece dos montos: el Regular
+  (viñeta) y el Público (precio de la promoción). Preferente, Mayoreo y
+  Mayoreo Plus quedan iguales a la viñeta.
+- Antes de fijarlo se guarda la foto de los precios en el historial de la
+  promoción. Al cerrar el renglón (vence o se agota) se vuelven a poner solos,
+  por la misma cola de precios.
+- Mientras está fijo, ningún otro cambio de precio de ese producto entra a la
+  cola, y la subida de precio por lote espera a que termine.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: precios — sólo base de datos; no cambia ninguna pantalla
+
 ## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
 
 - Una salida que la caja no contestó queda viva y sin número. Ahora también

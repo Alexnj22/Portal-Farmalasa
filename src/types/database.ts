@@ -46406,6 +46406,14 @@ export type Database = {
         }
         Returns: number
       }
+      promocion_precio_fijo_vigente: {
+        Args: { p_product_id: number }
+        Returns: number
+      }
+      promocion_restaurar_precios: {
+        Args: { p_renglon_id: number }
+        Returns: number
+      }
       promocion_soltar_descuento_erp: {
         Args: { p_descuento: number }
         Returns: number

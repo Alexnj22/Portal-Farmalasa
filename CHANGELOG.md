@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.23 — Chat: el número de sin leer se repasa cada 2 minutos
+
+El reloj de respaldo del número de mensajes sin leer (la burbuja del portal y la de la app) pasa de 30 s a 2 minutos. El número sigue llegando en vivo por el canal; el reloj solo cubre un canal caído. Igual que en la 3.0.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: chat_clientes — el hook es común a la burbuja del portal y la de la app
+
 ## v2.1666.22 — Caja: una salida que la caja no confirmó no se repite ni se anula
 
 Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la pantalla podía sacar dos veces el mismo dinero.

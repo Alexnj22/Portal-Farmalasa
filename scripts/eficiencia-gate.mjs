@@ -198,11 +198,12 @@ const CRONS = [
           + '`auth.users`/`auth.sessions` (~130 filas) y `employees`. Sólo la base propia.',
   },
   {
-    job: 'impresion-vencer-2min', slug: null, cadencia: '1-59/2 * * * *',
-    corridasDia: 720, sistema: 0,
-    motivo: 'Vence el ticket que esperó más de 10 min en la cola aunque la caja siga apagada, y le avisa '
-          + 'a quien lo mandó con «Reimprimir» (2026-10-28). Un UPDATE sobre `cola_impresion`, que se '
-          + 'purga a diario (cientos de filas). Sólo la base propia.',
+    job: 'impresion-mantener-1min', slug: null, cadencia: '* * * * *',
+    corridasDia: 1440, sistema: 0,
+    motivo: 'La limpieza de la cola de impresión (2026-12-21): devuelve a la cola lo trabado, pasa a ERROR '
+          + 'lo que falló 3 veces y vence lo que esperó más de 10 min (avisando a quien lo mandó). Antes '
+          + 'corría dentro de CADA pregunta de cada caja (~129K/día); ahora una vez por minuto. Tres UPDATE '
+          + 'sobre `cola_impresion`, que se purga a diario. Sólo la base propia.',
   },
   {
     job: 'puntos-cupones-diario', slug: null, cadencia: '15 13 * * *',

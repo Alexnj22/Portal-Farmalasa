@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.6 — La caja pregunta menos cuando no hay nada que imprimir
+
+Pedido del usuario: «si, pero empecemos a trabajar ya en la nueva forma».
+
+- Agente de impresión: con la cola quieta pregunta cada 2 s, pasados 2 min
+  cada 5 s y pasados 10 min cada 15 s; el primer ticket lo vuelve a 2 s. Las
+  cajas eran ~45% de todas las llamadas al portal (~129K/día). Llega a las
+  cajas solo, por su actualización automática.
+- `reclamar_impresion` ya no limpia la cola en cada pregunta: lo hace
+  `mantener_cola_impresion` en el cron `impresion-mantener-1min` (reemplaza a
+  `impresion-vencer-2min`). El reclamo no se lleva lo que la limpieza va a
+  descartar (3 intentos, más de 10 min). Probado en el entorno de pruebas.
+- El latido sigue: «la caja contesta» se mira a 2 min y el agente más lento
+  late a lo sumo cada ~45 s.
+- `npm run publicar` cuenta un cambio de `scripts/agente-impresion/` como web:
+  si no, nunca llegaba a las cajas.
+
+Gemelo: impresion — el agente corre en la caja; no hay pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
 ## v2.1666.5 — Unión: las familias no se traban si la lectura falla
 
 Une 6faca270a a main. Revisión: APTO.

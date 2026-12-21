@@ -80,6 +80,21 @@ INTERVALO_ACTUALIZAR_SEG = 900
 MINIMO_BYTES_AGENTE = 4000
 
 INTERVALO_SEG = 2.0
+# Con la cola quieta se pregunta menos (2026-12-21, pedido del usuario): las
+# cajas preguntaban cada 2 s todo el día, ~45% de todas las llamadas al portal.
+# Pasados 2 minutos sin ticket, cada 5 s; pasados 10, cada 15. El primer ticket
+# vuelve a los 2 s. Lo peor que espera un ticket es 15 s, y sólo en una caja que
+# llevaba diez minutos sin imprimir.
+ESCALONES_QUIETA = ((600, 15.0), (120, 5.0))
+
+
+def espera_quieta(segundos_sin_trabajo):
+    """Cuánto esperar con la cola vacía, según cuánto lleva sin llegar nada."""
+    for desde, espera in ESCALONES_QUIETA:
+        if segundos_sin_trabajo >= desde:
+            return espera
+    return INTERVALO_SEG
+
 # Al fallar la red no se pregunta más rápido: si el portal está caído, mil
 # consultas por minuto no lo levantan y sí llenan su registro.
 INTERVALO_ERROR_SEG = 15.0
@@ -546,6 +561,7 @@ def main():
     # Se revisa apenas arranca: una caja que se prende a la mañana se pone al
     # dia sola antes del primer ticket del dia.
     proxima_revision = 0.0
+    ultimo_trabajo = time.monotonic()
     while True:
         try:
             # El canal se mira EN CADA VUELTA y no una vez al arrancar: el
@@ -553,7 +569,9 @@ def main():
             # tomado, asi que una foto del arranque miente en la pantalla — y
             # justamente miente en el caso que importa.
             filas = reclamar(cfg, version, canal_de(cfg))
-            espera = INTERVALO_SEG
+            if filas:
+                ultimo_trabajo = time.monotonic()
+            espera = espera_quieta(time.monotonic() - ultimo_trabajo)
 
             # Sin trabajos la cola contesta una lista vacia: es lo normal, no un
             # error, y no se imprime nada en la consola para que el registro no

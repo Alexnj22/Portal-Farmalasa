@@ -5315,6 +5315,10 @@
    "por": "manual",
    "manual": true
   },
+  "mantener_cola_impresion": {
+   "area": "impresion",
+   "por": "cron"
+  },
   "mantener_nombre_corto": {
    "area": "personal",
    "por": "trigger"

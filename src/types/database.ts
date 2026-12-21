@@ -45209,6 +45209,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      mantener_cola_impresion: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       mapfre_cotizar: {
         Args: { p_branch_id: number; p_invoice_id: number }
         Returns: Json

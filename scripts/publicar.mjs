@@ -25,7 +25,14 @@ if (sh(`git merge-base --is-ancestor ${prod} ${main} && echo si || echo no`) !==
   console.error('produccion no es un ancestro de main: alguien la movió a mano. Revisar antes de publicar.');
   process.exit(1);
 }
-const web = sh(`git diff --name-only ${prod} ${main} -- . ${FUERA}`).split('\n').filter(Boolean);
+// El agente de la caja vive en `scripts/` pero viaja CON la web: el build lo
+// copia a `public/agente-impresion/` y las cajas se actualizan desde ahí. Sin
+// esta línea, un cambio sólo del agente nunca llegaba a las cajas (2026-12-21).
+const AGENTE = 'scripts/agente-impresion';
+const web = [
+  ...sh(`git diff --name-only ${prod} ${main} -- . ${FUERA}`).split('\n'),
+  ...sh(`git diff --name-only ${prod} ${main} -- ${AGENTE}`).split('\n'),
+].filter(Boolean);
 const commits = sh(`git log --oneline ${prod}..${main}`).split('\n').filter(Boolean);
 console.log(`${commits.length} commits desde la última publicación; ${web.length} archivos de la web:`);
 for (const f of web.slice(0, 30)) console.log('  ' + f);

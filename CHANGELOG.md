@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.3 — Unión: precios por laboratorio
+
+Une 2edd19cc9, 3cfe2a300 y 5acb8783c (la pantalla de Precios por laboratorio) a main. Revisión: APTO.
+
+Gemelo: productos — configuración de precios de escritorio, sin pantalla en la app.
+Novedades: no — el usuario: «sin novedades».
+
 ## v2.1665.3 — Caja: los motivos avisan si no se pudieron leer
 
 Dos ajustes que pidió Revisión sobre 5e7a9e85d, en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`):
@@ -31,6 +38,40 @@ Dos ajustes que pidió Revisión sobre 5e7a9e85d, en «Sacar dinero» del portal
 Prueba nueva (falla y reintento) en `tests/unit/salidaTrasladoEntreSucursales.test.jsx`.
 
 Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
+## v2.1666.2 — Productos: el historial de precios nombra al producto aunque ya esté alineado
+
+Arreglo de Revisión. El historial sacaba el nombre de los productos de sus precios propios vivos. Un producto ya alineado ya no tiene regla, así que salía como «Producto 1234». Ahora los nombres salen de `products` por los ids del historial, con `fetchNombresDeProductos` (`src/data/compras.js`). Hay una prueba nueva en `tests/unit/preciosPorLaboratorio.test.jsx`.
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
+
+## v2.1666.1 — Productos: precios por laboratorio — textos del historial y de alinear
+
+Lo que se vio al probarla en el entorno de pruebas:
+- El historial decía «Público — → 5 %». Ahora dice «Público 5 %» al crear, «Público 8 → 5 %» al cambiar y «Público sin regla (antes 8 %)» al quitar.
+- La vista previa de Alinear decía «1 precio cambia», pero la cuenta es de productos, no de precios. Ahora dice «Toma la regla del laboratorio (Público 5 % · Preferente 10 %) y sus precios cambian».
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
+
+## v2.1666.0 — Productos: precios por laboratorio — margen mínimo, excepciones por revisar e historial
+
+La pantalla de lo que armó Funciones (1e53a9925, 9b5c0e6a5 y 9e8dacb56). Vive DENTRO del catálogo, como la regla del laboratorio, porque así lo pidió el usuario el 2026-12-07. Sólo la ve quien puede cambiar precios (`productos_editar_precios`).
+
+- **«Precios por laboratorio»** (botón del catálogo, sin laboratorio filtrado): el margen mínimo y la lista de laboratorios con precios propios. Por omisión muestra sólo los que tienen algo por revisar, con su regla o la que se propone. Elegir uno lo filtra y abre sus precios.
+- **Margen mínimo**: «Sólo avisa. Bajo el costo sí frena.» Se cambia con un motivo opcional y queda en el historial.
+- **«Precios de <laboratorio>»** tiene tres secciones:
+  - **Regla**: el formulario de siempre, con vista previa. Si el laboratorio no tiene regla, arranca con la propuesta (la más común entre sus productos) y dice cuántos la siguen.
+  - **Por revisar (N)**: cada producto con precio propio se **confirma** con un motivo (3 letras o más) o se **alinea** a la regla del laboratorio con vista previa: cuántos precios cambian, y si quedaría con pérdida no deja. Alinear es la acción `regla` de `precios-catalogo` con la regla vacía, que quita la del producto y firma quien la quita.
+  - **Historial**: quién hizo qué (foto y nombre corto), cuándo, los porcentajes de antes y después, y el motivo.
+- Toda acción pasa por `appendAuditLog`.
+
+El ajuste para competir no está todavía: falta su escritura, y la hace Funciones.
+
+Probado con `tests/unit/preciosPorLaboratorio.test.jsx` (3 casos). Visto en el entorno de pruebas con una regla y dos precios propios sembrados (y borrados después): resumen, filtro del laboratorio, «Por revisar», Confirmar con motivo y la vista previa de Alinear contra `precios-catalogo`. Falta que el historial traiga los precios propios: sus filas guardan `laboratorio_id` nulo (pedido a Funciones).
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
 
 ## v2.1665.1 — Unión: salida «Traslado entre sucursales» en la caja
 

@@ -6268,6 +6268,10 @@
    "area": "promociones",
    "por": "código"
   },
+  "promocion_descuentos_a_poner": {
+   "area": "promociones",
+   "por": "código"
+  },
   "promocion_restaurar_precios": {
    "area": "promociones",
    "por": "código"

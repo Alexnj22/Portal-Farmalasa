@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.4 — Historial de precios con el laboratorio de cada excepción
+
+- El historial de precios anota la regla de un producto con el laboratorio del producto: el historial de un laboratorio ya muestra sus excepciones («Precio propio confirmado», «Alineado»). Relleno de las filas viejas.
+- `leerFamiliasEnPedido`: el JSDoc dice lo que devuelve (`{ modo, familias }`).
+
+Novedades: no — corrección de datos del historial, la pantalla no cambia.
+Gemelo: productos — sólo base y un comentario de src/data; ninguna pantalla cambia.
+
 ## v2.1665.3 — Caja: los motivos avisan si no se pudieron leer
 
 Dos ajustes que pidió Revisión sobre 5e7a9e85d, en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`):

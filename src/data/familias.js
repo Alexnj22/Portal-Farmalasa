@@ -77,7 +77,8 @@ export const leerParaDesactivar = () => leer('familia_para_desactivar');
  * Modo observar (etapa B): por familia y sucursal, lo que pediría la familia
  * al lado de lo que el pedido de hoy les manda a sus empaques. Sólo lectura: el
  * pedido no cambia. `sucursales` son `erp_sucursal_id`; sin ellas, todas.
- * Cada fila: { familia_id, nombre, unidad_base, erp_sucursal_id, existencia_base,
+ * Devuelve `{ modo, familias: [...] }` (no una lista suelta).
+ * Cada fila de `familias`: { familia_id, nombre, unidad_base, erp_sucursal_id, existencia_base,
  * min_base, max_base, velocidad_base, pediria_base, pedido_hoy_base,
  * empaques: [{ product_id, nombre, unidades_base, existencia, pedido_hoy }] }.
  * Pesa como un pedido entero: se pide al abrir, no en cada render.

@@ -114,6 +114,10 @@ import TituloDeSeccion from '../components/common/TituloDeSeccion';
  */
 const VACIO = [];
 
+/* Lo que el diálogo de la salida necesita saber de un rechazo por otro día. */
+const deOtroDia = (e) => (e?.codigo === 'otro_dia'
+    ? { codigo: 'otro_dia', noFueHoy: !!e.noFueHoy, bolsaSinAnular: !!e.bolsaSinAnular, diaCaja: e.diaCaja ?? null } : {});
+
 /* Qué escribir en «Detalle», por tipo.
  *
  * Un `placeholder` genérico no enseña nada, y este campo es justo el que decide
@@ -716,6 +720,8 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             showToast('No se pudo', mensajeAmigable(r.error), 'error');
             // La pantalla se quedó en un día que ya no es el de la caja.
             if (r.error.codigo === 'otro_dia') cargar();
+            // Dijo que el dinero no se movió hoy: no hay nada más que anotar aquí.
+            if (r.error.noFueHoy) setDialogo(null);
             return null;
         }
         /* ── El `aviso` del servidor GANA sobre el mensaje de éxito ─────────
@@ -817,6 +823,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             const r = await anotarSalida({
                 sala,
                 diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
+                preguntarDia: datos.preguntarDia !== false,
                 monto: datos.monto,
                 concepto: datos.concepto,
                 tipo: datos.tipo,
@@ -833,7 +840,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             if (r?.error || !r?.ok) {
                 const no = !!r?.error?.noSalio;
                 if (r?.error?.codigo === 'otro_dia') cargar();
-                return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+                return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(r?.error), error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
             }
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
             return { ok: true, movimiento: r.movimiento };
@@ -845,6 +852,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         const escrita = await anotarSalida({
             sala,
             diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
+            preguntarDia: datos.preguntarDia !== false,
             monto: datos.monto,
             concepto: datos.concepto,
             tipo: datos.tipo,
@@ -876,7 +884,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         if (escrita?.error) {
             const no = !!escrita.error.noSalio;
             if (escrita.error.codigo === 'otro_dia') cargar();
-            return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(escrita.error) };
+            return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(escrita.error), error: mensajeAmigable(escrita.error) };
         }
         const r = await correr(async () => escrita, 'Salida anotada.');
         // `correr` ya mostró el motivo en un aviso y dejó el diálogo abierto:
@@ -1675,6 +1683,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     <SalidaDeBolsa abierto bolsas={bolsas} saldos={null}
                         sala={sala} efectivoEnCaja={estado?.efectivo ?? null}
                         onSalidaDeCaja={anotarSalidaDelCajon}
+                        diaCaja={estado?.abierta ? estado?.dia ?? null : null}
                         onClose={() => setDialogo(null)}
                         onHecho={trasLaSalidaDeBolsa} />
                 </Suspense>

@@ -58,6 +58,13 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
         setSinGuardar(null);
         setLocal(null);
     }, [sala]);
+    /** La que la caja rechazó por ser de otro día: deja de frenar y queda para revisar. */
+    const apartar = useCallback((registro) => {
+        if (!apartarParaRevisar(sala, registro)) return false;
+        olvidar();
+        setPorRevisar(leerPorRevisar(sala));
+        return true;
+    }, [sala, olvidar]);
     /** «Ya la revisé»: sólo la que ya no se puede mandar, y nunca sin rastro. */
     const quitar = useCallback(async (p) => {
         const reg = p?.registro;
@@ -81,16 +88,14 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
         if (!r.ok || !mia || r.filas.some((f) => f.clave_envio === mia.clave)) return;
         const destino = await fetchDestinoDeSalida(mia.clave);
         if (destino.estado === 'no_esta' && esDeOtroDia(mia)) {
-            if (salaRef.current !== sala || leerMia()?.clave !== mia.clave || !apartarParaRevisar(sala, mia)) return;
-            olvidar();
-            setPorRevisar(leerPorRevisar(sala));
+            if (salaRef.current !== sala || leerMia()?.clave !== mia.clave || !apartar(mia)) return;
             return;
         }
         if (!['confirmada', 'no_salio', 'anulada'].includes(destino.estado)) return;
         if (pausaRef.current || salaRef.current !== sala || leerMia()?.clave !== mia.clave) return;
         olvidar();
         alResolverRef.current?.(destino, mia);
-    }, [sala, leerMia, olvidar]);
+    }, [sala, leerMia, olvidar, apartar]);
 
     useEffect(() => {
         if (!activo || sala == null) return;
@@ -105,5 +110,5 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
     // Si la lectura falló se vuelve a intentar sola: puede haber una de otro equipo.
     useRefrescoEnVivo(releer, { ms: 30_000, activo: activo && !pausa && (porConfirmar || fallo) });
 
-    return { pendientes, bloquea: porConfirmar, fallo, noSeGuardo: !!local && sinGuardar === local.clave, guardar, olvidar, quitar, releer };
+    return { pendientes, bloquea: porConfirmar, fallo, noSeGuardo: !!local && sinGuardar === local.clave, guardar, olvidar, apartar, quitar, releer };
 }

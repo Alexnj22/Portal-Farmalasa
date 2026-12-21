@@ -109,6 +109,18 @@ describe('useSalidasSinConfirmar', () => {
         expect(result.current.pendientes).toHaveLength(0);
     });
 
+    it('la que la caja rechazó por ser de otro día pasa a revisión: no se olvida ni frena', async () => {
+        guardarSalidaSinConfirmar(8, mia);
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'no_esta', movimiento: null });
+        const { result } = renderHook(() => useSalidasSinConfirmar(8));
+        await waitFor(() => expect(result.current.bloquea).toBe(true));
+        act(() => { expect(result.current.apartar({ ...mia, bolsaAnulada: true })).toBe(true); });
+        expect(result.current.bloquea).toBe(false);
+        expect(result.current.pendientes).toMatchObject([{ clave: 'k', estado: 'dia_cerrado', bolsaAnulada: true }]);
+        expect(leerSalidaSinConfirmar(8)).toBeNull();
+    });
+
     it('de otro día pero sin poder preguntar en qué quedó: sigue frenando', async () => {
         guardarSalidaSinConfirmar(3, { ...mia, dia: '2026-01-05' });
         lectura.mockResolvedValue({ ok: true, filas: [] });

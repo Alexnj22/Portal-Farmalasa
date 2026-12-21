@@ -29,7 +29,7 @@ import {
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
-    TEXTO_SIN_CONFIRMAR, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+    TEXTO_DE_OTRA_CAJA, TEXTO_SIN_CONFIRMAR, esDeOtraCaja, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -133,7 +133,7 @@ function soloDeLaCaja(c) {
 
 export default function SalidaDeBolsa({
     abierto, bolsas, saldos, sala = null, efectivoEnCaja = null,
-    onSalidaDeCaja = null, onClose, onHecho,
+    onSalidaDeCaja = null, diaCaja = null, onClose, onHecho,
 }) {
     const { user } = useAuth();
     const showToast = useToastStore((s) => s.showToast);
@@ -220,6 +220,12 @@ export default function SalidaDeBolsa({
      * sobre la misma salida, reponiéndolo, la vuelve a mandar con la misma
      * clave. Una clave nueva es, para el servidor, otra salida. */
     const [claveDeEnvio, setClaveDeEnvio] = useState(null);
+    /* El día de caja de esta salida. Viaja con la clave en el borrador: recargar
+     * al día siguiente no la vuelve de hoy (Revisión, 2026-12-21). */
+    const [dia, setDia] = useState(null);
+    const estrenarClave = useCallback((d = null) => { setClaveDeEnvio(nuevaClaveDeEnvio()); setDia(d); }, []);
+    // El primero que se supo: si la caja cambia de día con esto abierto, sigue siendo el de antes.
+    if (abierto && !dia && diaCaja) setDia(diaCaja);
 
     /* ── La salida a medio escribir se guarda sola ───────────────────────────
      *
@@ -237,7 +243,7 @@ export default function SalidaDeBolsa({
      * a alguien en la pantalla de confirmación sobre datos que no revisó en esta
      * sesión es pedirle que confirme a ciegas un movimiento de dinero. */
     const { recuperado, cuando, descartar } = useBorrador(
-        'salida_de_bolsa', { tipo, monto, entidad, boleta, nota, clave: claveDeEnvio }, { activo: abierto },
+        'salida_de_bolsa', { tipo, monto, entidad, boleta, nota, clave: claveDeEnvio, dia }, { activo: abierto },
     );
 
     /* ── El borrador se OFRECE, no se repone solo ──────────────────────────
@@ -268,7 +274,7 @@ export default function SalidaDeBolsa({
         // formulario recién abierto— no es trabajo de nadie.
         // La clave sola no es trabajo de nadie: siempre está.
         setOfrecerBorrador(!!recuperado && Object.entries(recuperado).some(
-            ([k, v]) => k !== 'clave' && String(v ?? '').trim() !== '',
+            ([k, v]) => k !== 'clave' && k !== 'dia' && String(v ?? '').trim() !== '',
         ));
     }, [abierto, recuperado]);
 
@@ -279,6 +285,7 @@ export default function SalidaDeBolsa({
         if (recuperado?.boleta) setBoleta(recuperado.boleta);
         if (recuperado?.nota) setNota(recuperado.nota);
         if (recuperado?.clave) setClaveDeEnvio(recuperado.clave);
+        if (recuperado?.dia) setDia(recuperado.dia);
         setOfrecerBorrador(false);
     }, [recuperado]);
 
@@ -298,7 +305,7 @@ export default function SalidaDeBolsa({
         fetchEntidadesDeSalida().then(setEntidades);
         leerCatalogoCaja();
         fetchConceptosDeOtroLado().then(setConceptos);
-        setClaveDeEnvio(nuevaClaveDeEnvio());
+        estrenarClave();
 
         // ── El motor de impresión se baja ANTES de escribir ─────────────────
         // Los dos papeles se arman con `import()` y eso los deja atados a un
@@ -312,7 +319,7 @@ export default function SalidaDeBolsa({
         // desde acá—, lo adelanta a un momento en que recargar no cuesta nada.
         import('@nucleo/utils/ticketPrint').catch(() => {});
         import('@nucleo/utils/bolsaComprobante').catch(() => {});
-    }, [abierto, leerCatalogoCaja]);
+    }, [abierto, leerCatalogoCaja, estrenarClave]);
 
     // Al cerrar se olvida TODO, y el vale el primero: es un permiso de un solo
     // uso que vive 5 minutos. El motivo también: si sobrevive, la próxima
@@ -467,12 +474,12 @@ export default function SalidaDeBolsa({
     const [confirmando, setConfirmando] = useState(null);
     const {
         pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes, noSeGuardo, quitar: quitarPendiente,
-        guardar: guardarPendiente, olvidar: olvidarPendiente, releer: releerPendientes,
+        guardar: guardarPendiente, olvidar: olvidarPendiente, apartar: apartarPendiente, releer: releerPendientes,
     } = useSalidasSinConfirmar(salaId, {
         activo: !!abierto, pausa: guardando || !!confirmando,
         alResolver: (destino, reg) => {
             if (destino.estado === 'no_salio') {
-                setClaveDeEnvio(nuevaClaveDeEnvio());
+                estrenarClave();
                 setError('La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
                 return;
             }
@@ -967,7 +974,7 @@ export default function SalidaDeBolsa({
                     // 50 y sin esto la cola se perdía (vacío en las 506).
                     conceptoCompleto: [t.etiqueta, entidadDicha, nota.trim()]
                         .filter(Boolean).join(' · '),
-                    clave: claveDeEnvio,
+                    clave: claveDeEnvio, diaCaja: dia,
                     motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
                     boleta: boleta.trim() || null,
                     fotoUrl,
@@ -990,12 +997,12 @@ export default function SalidaDeBolsa({
                      * que se lee igual que «monto confirmado». */
                     lectura,
                 };
-                const dia = hoySV();
+                const diaDeHoy = hoySV();
                 const r = await onSalidaDeCaja(datosCaja);
                 /* La caja no confirmó: no se sabe si salió. Se guarda para
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) }, bolsa: null, motivo: r?.error || null };
+                    const registro = { clave: claveDeEnvio, dia: diaDeHoy, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) }, bolsa: null, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();
                     descartar();
@@ -1006,7 +1013,8 @@ export default function SalidaDeBolsa({
                     // `no_salio`: esa clave ya quedó anulada en el servidor. Se
                     // estrena otra (también en el borrador): si no, reintentar
                     // con la vieja da 409 para siempre (Revisión, 2026-12-21).
-                    setClaveDeEnvio(nuevaClaveDeEnvio());
+                    if (r?.noFueHoy) { descartar(); showToast?.('No se mandó', r.error, 'warning', 10000); onClose?.(); return; }
+                    estrenarClave(r?.diaCaja);
                     if (t.pide_receptor) olvidarLaIdentidad();
                     // `error` puede venir vacío a propósito: quien escribe ya
                     // mostró el motivo. Repetirlo en rojo acá diría lo mismo
@@ -1073,16 +1081,16 @@ export default function SalidaDeBolsa({
                     fotoUrl,
                     recibe: t.pide_receptor ? '' : entidad.trim(),
                     operacionBolsa: data.id,
-                    clave: claveDeEnvio,
+                    clave: claveDeEnvio, diaCaja: dia,
                 };
-                const dia = hoySV();
+                const diaDeHoy = hoySV();
                 const r = await onSalidaDeCaja(datosCaja);
                 /* No se sabe si la caja escribió su parte: la de la bolsa NO
                  * se anula (sería sacar de la caja sin descontarlo de ningún
                  * lado) y no se dice «No se sacó nada». Se guarda para
                  * confirmarla con la misma clave; el vale sale al confirmar. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) },
+                    const registro = { clave: claveDeEnvio, dia: diaDeHoy, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) },
                         bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();
@@ -1091,7 +1099,8 @@ export default function SalidaDeBolsa({
                     return;
                 }
                 if (!r?.ok) {
-                    setClaveDeEnvio(nuevaClaveDeEnvio());
+                    if (r?.noFueHoy) { descartar(); showToast?.('No se mandó', r.error, 'warning', 10000); onClose?.(); return; }
+                    estrenarClave(r?.diaCaja);
                     if (t.pide_receptor) olvidarLaIdentidad();
                     // La bolsa ya la anuló el servidor en la misma operación;
                     // si no pudo, su texto lo dice (`bolsa_sin_anular`).
@@ -1117,7 +1126,7 @@ export default function SalidaDeBolsa({
         }
     }, [falta, guardando, foto, eleccion, bolsas, user, t, n, entidad, boleta, nota,
         persona, vale, lectura, olvidarLaIdentidad, showToast, onHecho, onClose, descartar, ligaTraslados, traslados,
-        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo, claveDeEnvio,
+        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo, claveDeEnvio, dia, estrenarClave,
         guardarPendiente, releerPendientes]);
 
     /* ── Confirmar con la caja la salida que quedó sin confirmar ────────────
@@ -1141,7 +1150,7 @@ export default function SalidaDeBolsa({
                 await releerPendientes();
                 return;
             }
-            const r = await onSalidaDeCaja(reg.caja);
+            const r = await onSalidaDeCaja({ ...reg.caja, preguntarDia: false });
             if (r?.ok) {
                 olvidarPendiente();
                 if (reg.bolsa) {
@@ -1156,17 +1165,23 @@ export default function SalidaDeBolsa({
                 setError(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
                 return;
             }
+            // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.
+            if (esDeOtraCaja(r)) {
+                if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && !r.bolsaSinAnular })) estrenarClave();
+                setError(TEXTO_DE_OTRA_CAJA);
+                return;
+            }
             // La caja la rechazó: no salió. Se olvida y se estrena clave. Si era
             // mixta, la bolsa ya la anuló el servidor (o su texto dice que no pudo).
             olvidarPendiente();
-            setClaveDeEnvio(nuevaClaveDeEnvio());
+            estrenarClave();
             setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
         } catch (e) {
             setError(mensajeAmigable(e, 'No se pudo confirmar. Vuelve a intentar en un momento.'));
         } finally {
             setConfirmando(null);
         }
-    }, [onSalidaDeCaja, confirmando, salaId, showToast, onHecho, onClose, guardarPendiente, olvidarPendiente, releerPendientes]);
+    }, [onSalidaDeCaja, confirmando, salaId, showToast, onHecho, onClose, guardarPendiente, olvidarPendiente, apartarPendiente, estrenarClave, releerPendientes]);
 
     const enIdentidad = paso === 'IDENTIDAD' && !!t?.pide_receptor;
 

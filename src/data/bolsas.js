@@ -6,6 +6,8 @@ import { encolarFoto } from './fotosEnEspera';
 import { recordarIngresoEnEspera } from './ingresosEnEspera';
 import { repartoDeUnaSalida } from '../utils/repartoDeSalida';
 import { hoySV } from '../utils/fecha';
+import { formatMoney } from '../utils/formatNumber';
+import { preguntarSiFueHoy } from '../utils/preguntaDiaDeCaja';
 import { anotar } from './audit';
 import { fetchCortesResumen, fetchCortesDelDiaDeSala, fetchDiasConDiferencia, fetchDiferencias } from './cortes';
 import { conTramoPorSalaYDia } from '../utils/cortesDiagnostico';
@@ -1184,23 +1186,66 @@ export async function iniciarTurno(sala, { simular = false } = {}) {
  *
  * Sale de la CAJA y nunca del reloj del equipo: el que trae la pantalla
  * (`diaCaja`) o, si no lo tiene, el de `caja_estado` al enviar. Se queda pegado
- * a la clave del envío: reintentar mañana lo de hoy sigue diciendo hoy. Cuando
- * el servidor contesta `otro_dia` con `no_salio` se suelta: no quedó nada escrito. */
+ * a la clave del envío: reintentar mañana lo de hoy sigue diciendo hoy.
+ *
+ * Con `otro_dia` + `no_salio` no quedó nada escrito, pero el dinero pudo moverse
+ * ayer: se PREGUNTA. «Sí, fue hoy» lo manda con el día nuevo; «No» no lo manda y
+ * avisa. Una salida mixta no se puede mandar de nuevo tal cual, porque el
+ * servidor ya anuló su parte de la bolsa: hay que registrarla otra vez.
+ *
+ * `preguntar: false` es para el reenvío de una salida SIN confirmar: ésa no se
+ * pregunta, pasa a revisión (`salidaSinConfirmar`). */
 const diaPorClave = new Map();
 /** El día de caja con el que se mandó esta clave, o `null`. */
 export const diaDeLaClave = (clave) => (clave && diaPorClave.get(clave)) || null;
 
-async function moverDinero(body, diaCaja) {
+const diaAbiertoAhora = async (sala) => {
+    const e = await estadoDeCaja(sala).catch(() => null);
+    return e?.abierta ? e.dia ?? null : null;
+};
+
+/** Le avisa al jefe de sucursal que quedó dinero de otro día sin anotar. */
+async function avisarDineroDeOtroDia(body, dia) {
+    try {
+        const { data, error } = await supabase.rpc('caja_avisar_de_otro_dia', {
+            p_branch_id: Number(body.sala), p_dia: dia, p_sentido: body.accion === 'salida' ? 'SALIDA' : 'ENTRADA',
+            p_monto: Number(body.monto), p_concepto: String(body.concepto ?? 'Abono').slice(0, 120), p_clave: body.clave_envio ?? null,
+        });
+        return !error && data === true;
+    } catch { return false; }
+}
+
+async function resolverOtroDia(body, dia, r) {
+    const con = (texto, mas) => ({ error: Object.assign(new Error(texto),
+        { userFacing: true, codigo: 'otro_dia', noSalio: true, conCuerpo: true }, mas) });
+    const fueHoy = await preguntarSiFueHoy({ dia, dinero: formatMoney(Number(body.monto)) });
+    if (fueHoy === null) return r;
+    if (!fueHoy) {
+        // Sigue siendo de aquel día: otro intento con esta clave vuelve a preguntar.
+        if (body.clave_envio) diaPorClave.set(body.clave_envio, dia);
+        const avisado = await avisarDineroDeOtroDia(body, dia);
+        return con(`No se mandó a la caja. ${avisado ? 'Ya se avisó a tu jefe de sucursal.' : 'Avísale a tu jefe de sucursal.'}`, { noFueHoy: true });
+    }
+    // El día lo dice el mismo que lo comparó; `caja_estado` puede ir atrasado.
+    const e = await estadoDeCajaEnElOrigen(body.sala);
+    const hoy = e?.abierta ? e.dia ?? null : e?.error ? await diaAbiertoAhora(body.sala) : null;
+    if (!hoy) return con('La caja no está abierta. Ábrela y vuelve a anotarlo.');
+    if (body.operacion_bolsa) {
+        return r.error.bolsaSinAnular ? r : con('La parte de la bolsa se anuló. Registra la salida otra vez.', { diaCaja: hoy });
+    }
+    if (body.clave_envio) diaPorClave.set(body.clave_envio, hoy);
+    return operar({ ...body, dia_caja: hoy });
+}
+
+async function moverDinero(body, diaCaja, preguntar = true) {
     const clave = body.clave_envio;
     let dia = diaDeLaClave(clave) ?? diaCaja ?? null;
-    if (!dia) {
-        const e = await estadoDeCaja(body.sala).catch(() => null);
-        dia = e?.abierta ? e.dia ?? null : null;
-    }
+    if (!dia) dia = await diaAbiertoAhora(body.sala);
     if (clave && dia) diaPorClave.set(clave, dia);
     const r = await operar(dia ? { ...body, dia_caja: dia } : body);
-    if (r?.error?.codigo === 'otro_dia' && r.error.noSalio) diaPorClave.delete(clave);
-    return r;
+    if (r?.error?.codigo !== 'otro_dia' || !r.error.noSalio) return r;
+    diaPorClave.delete(clave);
+    return preguntar ? resolverOtroDia(body, dia, r) : r;
 }
 
 export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta = null,
@@ -1302,7 +1347,7 @@ export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono 
 export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, recibe = '', recibidoPor = null, vale = null, detalle = null,
     lectura = null, clave = null, operacionBolsa = null, montoCotejado = false, aplicar = null,
-    motivoSinComprobante = '', traslados = null, diaCaja = null }) {
+    motivoSinComprobante = '', traslados = null, diaCaja = null, preguntarDia = true }) {
     return moverDinero({
         accion: 'salida', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, recibe,
         // El vale que aplica el anticipo de lo apartado al retirarlo
@@ -1331,7 +1376,7 @@ export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta 
         // vale, cero, uno o varios. `operar-caja` los liga y cada uno se paga
         // una sola vez.
         ...(Array.isArray(traslados) && traslados.length ? { traslados } : {}),
-    }, diaCaja);
+    }, diaCaja, preguntarDia);
 }
 
 /**
@@ -1468,7 +1513,7 @@ async function motivoDelServidor(error) {
         if (cuerpo && typeof cuerpo === 'object') {
             return Object.assign(new Error(cuerpo.error || 'NO_SE_PUDO'), { conCuerpo: true },
                 cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {},
-                cuerpo.codigo ? { codigo: cuerpo.codigo } : {});
+                cuerpo.codigo ? { codigo: cuerpo.codigo } : {}, cuerpo.bolsa_sin_anular ? { bolsaSinAnular: true } : {});
         }
     } catch { /* la respuesta no era JSON: queda el error tal cual */ }
     return error;
@@ -1497,7 +1542,7 @@ async function operar(body) {
         if (!data || data.ok !== true) {
             return { error: Object.assign(new Error(data?.error || 'NO_SE_PUDO'), data ? { conCuerpo: true } : {},
                 data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {},
-                data?.codigo ? { codigo: data.codigo } : {}) };
+                data?.codigo ? { codigo: data.codigo } : {}, data?.bolsa_sin_anular ? { bolsaSinAnular: true } : {}) };
         }
         return data;
     } catch (err) {

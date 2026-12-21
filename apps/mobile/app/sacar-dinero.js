@@ -40,7 +40,7 @@ import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
 import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
 import {
-  TEXTO_SIN_CONFIRMAR, conMotivo, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+  TEXTO_DE_OTRA_CAJA, TEXTO_SIN_CONFIRMAR, conMotivo, esDeOtraCaja, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import Motivos from '../componentes/formulario/Motivos';
@@ -125,7 +125,7 @@ export default function SacarDinero() {
   const [confirmando, setConfirmando] = useState(null);
   const {
     pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes, noSeGuardo, quitar: quitarPendiente,
-    guardar: guardarPendiente, olvidar: olvidarPendiente, releer: releerPendientes,
+    guardar: guardarPendiente, olvidar: olvidarPendiente, apartar: apartarPendiente, releer: releerPendientes,
   } = useSalidasSinConfirmar(sala, {
     pausa: guardando || !!confirmando,
     alResolver: (destino, reg) => {
@@ -144,11 +144,11 @@ export default function SacarDinero() {
    * tomarse y revisarse. Y se OFRECE, no se repone: lo que vuelve es el motivo
    * por el que sale dinero, y reponerlo en silencio es registrarlo sin mirarlo. */
   const { recuperado, cuando, descartar } = useBorrador(
-    sala ? `salida_de_bolsa_${sala}` : null, { tipo, monto, entidad, boleta, nota, clave },
+    sala ? `salida_de_bolsa_${sala}` : null, { tipo, monto, entidad, boleta, nota, clave, dia: diaCaja },
   );
   const [borradorVisto, setBorradorVisto] = useState(false);
   const ofrecerBorrador = !borradorVisto && !!recuperado
-    && Object.entries(recuperado).some(([k, v]) => k !== 'clave' && String(v ?? '').trim() !== '');
+    && Object.entries(recuperado).some(([k, v]) => k !== 'clave' && k !== 'dia' && String(v ?? '').trim() !== '');
   const reponerBorrador = () => {
     if (recuperado?.tipo) setTipo(recuperado.tipo);
     if (recuperado?.monto) setMonto(recuperado.monto);
@@ -156,6 +156,7 @@ export default function SacarDinero() {
     if (recuperado?.boleta) setBoleta(recuperado.boleta);
     if (recuperado?.nota) setNota(recuperado.nota);
     if (recuperado?.clave) setClave(recuperado.clave);
+    if (recuperado?.dia) setDiaCaja(recuperado.dia);
     setBorradorVisto(true);
   };
   const leerCaja = (sigue = () => true) => estadoDeCaja(sala).then((e) => {
@@ -406,7 +407,7 @@ export default function SacarDinero() {
         await releerPendientes();
         return;
       }
-      const r = await anotarSalida(reg.caja);
+      const r = await anotarSalida({ ...reg.caja, preguntarDia: false });
       if (!r?.error && r?.ok) {
         olvidarPendiente();
         await papelDeLaConfirmada(reg, r.movimiento, r.aviso || null);
@@ -417,6 +418,12 @@ export default function SacarDinero() {
         const motivo = r?.error ? mensajeAmigable(r.error) : reg.motivo || null;
         guardarPendiente({ ...reg, motivo });
         fallo('La caja no confirmó', conMotivo(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR, motivo));
+        return;
+      }
+      // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.
+      if (esDeOtraCaja(r)) {
+        if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && !r.error.bolsaSinAnular })) setClave(nuevaClaveDeEnvio('app-'));
+        fallo('No se mandó', TEXTO_DE_OTRA_CAJA);
         return;
       }
       // `no_salio`: la clave vieja quedó anulada; se estrena otra (Revisión). La
@@ -460,6 +467,7 @@ export default function SacarDinero() {
           fallo('La caja no confirmó', conMotivo(TEXTO_SIN_CONFIRMAR, motivo));
           return;
         }
+        if (r?.error?.noFueHoy) { descartar(); fallo('No se mandó', mensajeAmigable(r.error)); router.back(); return; }
         if (r?.error) { setClave(nuevaClaveDeEnvio('app-')); if (t.pide_receptor) setIdentidad(null); throw r.error; }
         descartar(); // el dinero ya salió: el borrador se va
         const papel = r?.movimiento ? await comprobanteDelMovimiento(r.movimiento, {
@@ -510,7 +518,9 @@ export default function SacarDinero() {
             fallo('La caja no confirmó', conMotivo(textoMixtaSinConfirmar(data.folio), motivo));
             return;
           }
+          if (rc?.error?.noFueHoy) { descartar(); fallo('No se mandó', mensajeAmigable(rc.error)); router.back(); return; }
           if (rc?.error || !rc?.ok) {
+            if (rc?.error?.codigo === 'otro_dia') leerCaja();
             setClave(nuevaClaveDeEnvio('app-'));
             if (t.pide_receptor) setIdentidad(null);
             // La bolsa ya la anuló el servidor; si no pudo, su texto lo dice.

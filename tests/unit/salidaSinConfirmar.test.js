@@ -12,7 +12,7 @@ vi.mock('@nucleo/supabaseClient', () => ({
 const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
-    nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes, esDeOtroDia,
+    nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes, esDeOtraCaja, esDeOtroDia,
     apartarParaRevisar, leerPorRevisar, quitarPorRevisar,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
@@ -176,6 +176,17 @@ describe('una de otro día no se vuelve a mandar: entraría en la caja de hoy', 
     it('si era mixta, dice que la parte de la bolsa sigue registrada', () => {
         const [p] = unirPendientes(null, [], [{ ...lunes, bolsa: { operacion: { folio: 'V-9' } } }]);
         expect(textoPendiente(p, dinero)).toMatch(/La parte de la bolsa \(V-9\) sigue registrada/);
+    });
+    it('si el servidor ya anuló la parte de la bolsa, no dice que sigue registrada', () => {
+        const [p] = unirPendientes(null, [], [{ ...lunes, bolsaAnulada: true, bolsa: { operacion: { folio: 'V-9' } } }]);
+        expect(textoPendiente(p, dinero)).toMatch(/\(V-9\) ya se anuló/);
+        expect(textoPendiente(p, dinero)).not.toMatch(/sigue registrada/);
+    });
+    it('sólo «de otro día» con no_salio va a revisión', () => {
+        expect(esDeOtraCaja({ error: { codigo: 'otro_dia', noSalio: true } })).toBe(true);
+        expect(esDeOtraCaja({ codigo: 'otro_dia', noSalio: true })).toBe(true);
+        expect(esDeOtraCaja({ error: { codigo: 'otro_dia' } })).toBe(false);
+        expect(esDeOtraCaja({ error: { noSalio: true } })).toBe(false);
     });
     it('dice si quedó guardada', () => {
         expect(guardarSalidaSinConfirmar(5, lunes)).toBe(true);

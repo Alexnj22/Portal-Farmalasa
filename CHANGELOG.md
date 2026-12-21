@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.37 — Un movimiento de otro día de caja se pregunta
+
+Ajustes de Revisión sobre los movimientos de otro día de caja.
+
+- Si un movimiento se anotó en la caja de otro día, se pregunta «¿El dinero se movió hoy?». Con «Sí» se manda a la caja de hoy. Con «No» no se manda y se avisa al jefe de sucursal.
+- Una salida sin confirmar que resulta ser de otro día ya no se olvida: queda para revisar, y dice si la parte de la bolsa ya se anuló.
+- El borrador de una salida guarda su día: recargar no lo cambia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.36 — Cada movimiento de caja lleva su día
 
 Hallazgo de Revisión: el servidor ya no acepta un movimiento de otro día, pero ninguna pantalla le decía de qué día era.

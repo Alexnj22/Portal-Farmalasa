@@ -73,6 +73,10 @@ export function nuevaClaveDeEnvio(prefijo = '') {
 /** ¿El servidor dijo, con su marca, que el dinero NO salió? (`no_salio`). */
 export const noSalio = (r) => r?.noSalio === true || r?.error?.noSalio === true;
 
+/** La caja contestó que es de otro día y que no la escribió: a revisión, no al olvido. */
+export const esDeOtraCaja = (r) => noSalio(r) && (r?.codigo ?? r?.error?.codigo) === 'otro_dia';
+export const TEXTO_DE_OTRA_CAJA = 'Esa salida es de la caja de otro día y no se mandó. Quedó para revisar.';
+
 /**
  * ¿Queda pendiente? Todo lo que no es `ok` ni `no_salio` (2026-12-21,
  * Revisión): la pantalla no adivina por el código HTTP. Un 500, un 503, un 409
@@ -100,7 +104,7 @@ export function textoMixtaSinConfirmar(folio) {
 export function unirPendientes(local, filas, porRevisar = []) {
     const delEquipo = (reg, estado) => ({
         clave: reg.clave, movimiento: null, monto: reg.monto, etiqueta: reg.etiqueta ?? null, motivo: reg.motivo ?? null,
-        quien: null, registrado_at: null, folio: reg.bolsa?.operacion?.folio ?? null, estado, enElServidor: false, registro: reg,
+        quien: null, registrado_at: null, folio: reg.bolsa?.operacion?.folio ?? null, bolsaAnulada: reg.bolsaAnulada === true, estado, enElServidor: false, registro: reg,
     });
     const deLaBase = (filas ?? []).map((f) => {
         const mia = local && f.clave_envio === local.clave ? local : null;
@@ -125,7 +129,8 @@ export function textoPendiente(p, dinero, nombre = '') {
     if (p.estado === 'dia_cerrado') {
         const revisar = `${cual}: ese día ya cerró y no se confirmó. Revísala en la caja.`;
         // La que nunca llegó al servidor tampoco anuló su parte de la bolsa.
-        return p.enElServidor || !p.folio ? revisar
+        if (p.enElServidor || !p.folio) return revisar;
+        return p.bolsaAnulada ? `${revisar} La parte de la bolsa (${p.folio}) ya se anuló.`
             : `${revisar} La parte de la bolsa (${p.folio}) sigue registrada: si el dinero no salió, anúlala.`;
     }
     const aviso = p.enElServidor

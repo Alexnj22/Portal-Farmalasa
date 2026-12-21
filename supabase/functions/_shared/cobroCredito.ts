@@ -97,6 +97,86 @@ export function abonoQueYaEntro(
   return null;
 }
 
+// ── La marca del abono y el retome sin adivinar (2026-12-21) ─────────────────
+//
+// Decisión del usuario: «no cree falsos abonos o que no se abone el crédito».
+// Un abono en efectivo llegaba a la caja sin documento, así que al retomar un
+// envío cortado sólo quedaba emparejar por monto y fecha — y un abono igual
+// hecho en la caja ese día pasaba por el nuestro. Ahora:
+//   · el efectivo lleva `num_doc` = «PORTAL A{id del envío}», generado y
+//     guardado en el envío (`plan.marca`) ANTES de abonar;
+//   · las otras formas guardan los ids de abonos que el crédito ya tenía
+//     (`plan.ids_antes[credito]`) antes de abonar;
+//   · al retomar, si con eso no se puede saber, es «ambiguo» y no se toca la
+//     caja: lo resuelve administración a mano.
+
+/** Lo que el envío guarda antes de tocar la caja. */
+export interface PlanDelEnvio {
+  marca: string | null;
+  ids_antes: Record<string, string[]>;
+}
+
+export const esEfectivo = (forma: unknown) => String(forma ?? "").trim().toUpperCase() === "EFECTIVO";
+
+export function marcaDeAbono(envioId: number | string): string {
+  return `PORTAL A${envioId}`;
+}
+
+/** El plan de un envío nuevo: la marca sólo si es efectivo sin documento. */
+export function planNuevo(envioId: number | string, forma: unknown, documento: unknown): PlanDelEnvio {
+  const conDoc = String(documento ?? "").trim() !== "";
+  return { marca: esEfectivo(forma) && !conDoc ? marcaDeAbono(envioId) : null, ids_antes: {} };
+}
+
+/** El `num_doc` que va a la caja: el documento del pago, o la marca. */
+export function documentoParaLaCaja(documento: unknown, plan: PlanDelEnvio | null): string {
+  const d = String(documento ?? "").trim();
+  return d || plan?.marca || "";
+}
+
+/** ¿Hace falta guardar los ids de antes de este crédito? Sólo sin marca. */
+export const necesitaIdsAntes = (plan: PlanDelEnvio | null) => !plan?.marca;
+
+export type AlRetomar =
+  | { estado: "entro"; abono: AbonoVisto }
+  | { estado: "no_entro" }
+  | { estado: "ambiguo"; candidatos: AbonoVisto[] };
+
+/**
+ * Al RETOMAR un envío cortado: ¿el abono de este crédito ya entró?
+ *
+ * - `plan` null (un envío de antes de la marca): sin documento no hay forma de
+ *   distinguir el nuestro de uno de la caja → cualquier candidato es ambiguo.
+ * - Con plan y sin la foto de este crédito: la foto se guarda ANTES de abonar,
+ *   así que ese crédito nunca se llegó a abonar → no entró.
+ * - Con marca o documento: decide el documento (uno = entró, más = ambiguo).
+ * - Con la foto: decide lo que apareció después de ella (uno = entró, más =
+ *   ambiguo).
+ */
+export function abonoAlRetomar(
+  abonos: AbonoVisto[],
+  buscado: { credito: string; monto: number; forma: string; documento?: string | null; desde: string },
+  plan: PlanDelEnvio | null,
+  usados: Set<string> = new Set(),
+): AlRetomar {
+  const doc = normalizarDoc(documentoParaLaCaja(buscado.documento, plan));
+  const foto = plan?.ids_antes?.[buscado.credito];
+  if (plan && !doc && !foto) return { estado: "no_entro" };
+  const antes = foto ? new Set(foto.map(String)) : null;
+  const candidatos = abonos.filter((a) => {
+    if (a.erp_id && usados.has(a.erp_id)) return false;
+    if (Math.abs(Number(a.monto) - Number(buscado.monto)) > CENTAVO) return false;
+    if (!a.fecha || a.fecha < buscado.desde) return false;
+    if (String(a.forma ?? "").toUpperCase() !== String(buscado.forma ?? "").toUpperCase()) return false;
+    if (doc && normalizarDoc(a.documento) !== doc) return false;
+    if (antes && a.erp_id && antes.has(String(a.erp_id))) return false;
+    return true;
+  });
+  if (!candidatos.length) return { estado: "no_entro" };
+  if (candidatos.length === 1 && (doc || antes)) return { estado: "entro", abono: candidatos[0] };
+  return { estado: "ambiguo", candidatos };
+}
+
 // ── La firma de la lectura del comprobante (HA5) ─────────────────────────────
 //
 // `leer-pago-de-credito` decide si el beneficiario del comprobante es la

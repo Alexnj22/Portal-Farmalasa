@@ -11,8 +11,8 @@ import {
   reposicionPendiente, type PorReponer,
 } from "../_shared/reponerAbono.ts";
 import {
-  abonoQueYaEntro, decidirAprobacion, notaDeAprobacion, revisarContraElSaldoVivo, verificarLectura,
-  type CreditoVivo,
+  abonoAlRetomar, decidirAprobacion, documentoParaLaCaja, necesitaIdsAntes, notaDeAprobacion, planNuevo,
+  revisarContraElSaldoVivo, verificarLectura, type AlRetomar, type CreditoVivo, type PlanDelEnvio,
 } from "../_shared/cobroCredito.ts";
 import { conReporte } from "../_shared/errores.ts";
 
@@ -92,6 +92,33 @@ async function terminarEnvio(db: Db, clave: string, respuesta: Record<string, un
     .eq("clave", clave);
   if (error) console.error(`[creditos-erp] cerrando el envío ${clave}: ${error.message}`);
 }
+/**
+ * La marca y los ids de antes (2026-12-21). Un envío NUEVO nace con su plan
+ * guardado antes de tocar la caja; uno RETOMADO lee el que dejó la ejecución
+ * anterior (null si es de antes de la marca). Sin poder guardarlo, no se abona.
+ */
+async function planDelEnvio(db: Db, clave: string, retomado: boolean, forma: string, documento: string): Promise<PlanDelEnvio | null> {
+  const { data, error } = await db.from("creditos_cobro_envios").select("id, plan").eq("clave", clave).single();
+  if (error) throw new Error(`leyendo el envío ${clave}: ${error.message}`);
+  if (data.plan) return data.plan as PlanDelEnvio;
+  if (retomado) return null;
+  const plan = planNuevo(data.id, forma, documento);
+  await guardarPlan(db, clave, plan);
+  return plan;
+}
+async function guardarPlan(db: Db, clave: string, plan: PlanDelEnvio) {
+  const { error } = await db.from("creditos_cobro_envios").update({ plan }).eq("clave", clave).eq("estado", "en_curso");
+  if (error) throw new Error(`guardando el plan del envío ${clave}: ${error.message}`);
+}
+/** Antes de abonar sin marca: la foto de los abonos que el crédito ya tenía. */
+async function fotoAntesDeAbonar(db: Db, clave: string, plan: PlanDelEnvio, ids: () => Promise<string[]>, credito: string) {
+  if (!necesitaIdsAntes(plan) || plan.ids_antes[credito]) return;
+  plan.ids_antes[credito] = await ids();
+  await guardarPlan(db, clave, plan);
+}
+const MENSAJE_AMBIGUO = "Este cobro quedó a medias y no se puede saber solo si ya entró a la caja. "
+  + "No lo vuelvas a enviar: lo revisa administración en Cuentas por cobrar.";
+
 /** Sólo cuando NADA llegó a la caja: deja reintentar con la misma clave. */
 async function soltarEnvio(db: Db, clave: string) {
   const { error } = await db.from("creditos_cobro_envios")
@@ -980,6 +1007,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
 
       try {
         await abrirSala(cookie, entrada.erpId);
+        let plan = await planDelEnvio(supabase, claveEnvio, Boolean(toma.retomado), formaDelPago, docDelPago);
 
         /* ── El saldo VIVO, justo antes de abonar (HA1) ──────────────────
          *
@@ -1011,6 +1039,32 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         }
         const desde = toma.retomado && toma.desde ? diaSV(Date.parse(toma.desde)) : null;
         const usados = new Set<string>();
+        /* Retomando: se decide TODO antes de escribir nada. Si un solo crédito
+         * es ambiguo, no se toca la caja y el envío queda abierto. */
+        const alRetomar = new Map<string, AlRetomar>();
+        if (desde && !yaAplicado) {
+          for (const r of renglones) {
+            const c = String(r.credito ?? "");
+            if (decisiones.find((x) => String(x.credito) === c)?.decision === "RECHAZADO") continue;
+            const v = abonoAlRetomar(await abonosDelCredito(cookie, entrada.erpId, c),
+              { credito: c, monto: Number(r.monto), forma: formaDelPago, documento: docDelPago, desde }, plan, usados);
+            if (v.estado === "entro" && v.abono.erp_id) usados.add(v.abono.erp_id);
+            alRetomar.set(c, v);
+          }
+          if ([...alRetomar.values()].some((v) => v.estado === "ambiguo")) {
+            console.error(`[creditos-erp] ${claveEnvio}: retome ambiguo, queda para revisar`);
+            return responder({ ok: false, codigo: "abono_ambiguo", error: MENSAJE_AMBIGUO }, 409);
+          }
+        }
+        if (!plan) {
+          // Un envío de antes de la marca que se retoma sin ambigüedad: desde
+          // acá en adelante lleva la suya.
+          const { data: env, error: eEnv } = await supabase.from("creditos_cobro_envios").select("id").eq("clave", claveEnvio).single();
+          if (eEnv) throw new Error(`leyendo el envío ${claveEnvio}: ${eEnv.message}`);
+          plan = planNuevo(env.id, formaDelPago, docDelPago);
+          await guardarPlan(supabase, claveEnvio, plan);
+        }
+        const planListo: PlanDelEnvio = plan;
 
         for (const r of renglones) {
           const credito = String(r.credito ?? "");
@@ -1026,21 +1080,16 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
             }
             /* Retomando un envío que otra ejecución dejó a medias: lo que ésa
              * alcanzó a abonar ya está en el historial del crédito. */
-            if (desde) {
-              const previo = abonoQueYaEntro(
-                await abonosDelCredito(cookie, entrada.erpId, credito),
-                { monto, forma: formaDelPago, documento: docDelPago, desde }, usados);
-              if (previo) {
-                if (previo.erp_id) usados.add(previo.erp_id);
-                entraron.push({
-                  credito, monto, erp: { id_abono_credito: previo.erp_id },
-                  cliente: String(r.cliente ?? ""),
-                  factura_erp: String(r.factura_erp ?? ""),
-                  saldo_antes: Number(r.saldo_antes ?? 0),
-                });
-                resultado.push({ ...r, decision: "APROBADO", motivo: null });
-                continue;
-              }
+            const previo = alRetomar.get(credito);
+            if (previo?.estado === "entro") {
+              entraron.push({
+                credito, monto, erp: { id_abono_credito: previo.abono.erp_id },
+                cliente: String(r.cliente ?? ""),
+                factura_erp: String(r.factura_erp ?? ""),
+                saldo_antes: Number(r.saldo_antes ?? 0),
+              });
+              resultado.push({ ...r, decision: "APROBADO", motivo: null });
+              continue;
             }
             const frenado = frenadoPor.get(credito);
             if (frenado) {
@@ -1048,8 +1097,11 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
               resultado.push({ ...r, decision: null, motivo: null });
               continue;
             }
+            await fotoAntesDeAbonar(supabase, claveEnvio, planListo,
+              async () => (await abonosDelCredito(cookie, entrada.erpId, credito)).map((a) => String(a.erp_id ?? "")).filter(Boolean),
+              credito);
             tocoLaCaja = true;
-            const ok = await abonarEnOrigen(cookie, credito, monto, formaDelPago, docDelPago);
+            const ok = await abonarEnOrigen(cookie, credito, monto, formaDelPago, documentoParaLaCaja(docDelPago, planListo));
             if (!ok.ok) {
               /* No entró. La solicitud NO se cierra por este renglón —se informa
                * y el renglón queda sin decidir— porque cerrarla diría que el
@@ -1730,17 +1782,31 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         /* Retomando un intento que otra ejecución dejó a medias: lo que ésa
          * alcanzó a abonar ya está en el historial de cada crédito y NO se vuelve
          * a escribir — ni se cuenta contra el saldo, que ya lo descontó. */
+        const retomado = Boolean(toma?.tomado && toma.retomado);
+        let plan = await planDelEnvio(supabase, claveEnvio!, retomado, forma, documento);
         const yaEntraron = new Map<string, string | null>();
         if (toma?.tomado && toma.retomado && toma.desde) {
           const desde = diaSV(Date.parse(toma.desde));
           const usados = new Set<string>();
           for (const a of limpias) {
-            const previo = abonoQueYaEntro(
+            const v = abonoAlRetomar(
               await abonosDelCredito(cookie, entrada.erpId, a.credito),
-              { monto: a.monto, forma, documento, desde }, usados);
-            if (previo) { yaEntraron.set(a.credito, previo.erp_id); if (previo.erp_id) usados.add(previo.erp_id); }
+              { credito: a.credito, monto: a.monto, forma, documento, desde }, plan, usados);
+            if (v.estado === "ambiguo") {
+              // No se toca la caja y el envío queda abierto: lo ve el juez.
+              console.error(`[creditos-erp] ${claveEnvio}: retome ambiguo en ${a.credito}, queda para revisar`);
+              return responder({ ok: false, codigo: "abono_ambiguo", error: MENSAJE_AMBIGUO }, 409);
+            }
+            if (v.estado === "entro") { yaEntraron.set(a.credito, v.abono.erp_id); if (v.abono.erp_id) usados.add(v.abono.erp_id); }
           }
         }
+        if (!plan) {
+          const { data: env, error: eEnv } = await supabase.from("creditos_cobro_envios").select("id").eq("clave", claveEnvio!).single();
+          if (eEnv) throw new Error(`leyendo el envío ${claveEnvio}: ${eEnv.message}`);
+          plan = planNuevo(env.id, forma, documento);
+          await guardarPlan(supabase, claveEnvio!, plan);
+        }
+        const planListo: PlanDelEnvio = plan;
 
         for (const a of limpias) {
           if (yaEntraron.has(a.credito)) continue;
@@ -1911,8 +1977,11 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
                           erp: { id_abono_credito: yaEntraron.get(a.credito) } });
             continue;
           }
+          await fotoAntesDeAbonar(supabase, claveEnvio!, planListo,
+            async () => (await abonosDelCredito(cookie, entrada.erpId, a.credito)).map((x) => String(x.erp_id ?? "")).filter(Boolean),
+            a.credito);
           tocoLaCaja = true;
-          const r = await abonarEnOrigen(cookie, a.credito, a.monto, forma, documento);
+          const r = await abonarEnOrigen(cookie, a.credito, a.monto, forma, documentoParaLaCaja(documento, planListo));
           if (!r.ok) {
             fallidos.push(`${a.credito} (${a.monto.toFixed(2)})`);
             continue;

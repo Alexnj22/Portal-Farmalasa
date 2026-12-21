@@ -1311,6 +1311,14 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_dinero_sin_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_hay_por_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_familia_de_boleta": {
    "area": "plataforma",
    "por": "llamada"
@@ -1364,6 +1372,10 @@
    "por": "trigger"
   },
   "caja_pos_de_la_lectura": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_salidas_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
   },

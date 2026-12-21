@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    abonoQueYaEntro, decidirAprobacion, firmarLectura, notaDeAprobacion, revisarContraElSaldoVivo,
+    abonoAlRetomar, abonoQueYaEntro, decidirAprobacion, documentoParaLaCaja, planNuevo, firmarLectura, notaDeAprobacion, revisarContraElSaldoVivo,
     verificarLectura, VIGENCIA_LECTURA_MS,
 } from '../../supabase/functions/_shared/cobroCredito.ts';
 
@@ -176,5 +176,58 @@ describe('notaDeAprobacion — quien firma entiende por qué espera', () => {
             forma: 'Otro', monto: 5, pideElNavegador: true, hayLectura: false, lectura: sinFirma,
             decision: { porBeneficiario: false, porLecturaSinFirma: false }, motivo: 'pago con cupón',
         })).toBe('pago con cupón');
+    });
+});
+
+describe('abonoAlRetomar — la marca y los ids de antes (2026-12-21)', () => {
+    const ab = (erp_id, monto, forma, documento = '', fecha = '2026-12-21') => ({ erp_id, fecha, hora: '10:00', forma, documento, monto });
+    const desde = '2026-12-21';
+
+    it('el efectivo lleva la marca del envío y la caja la devuelve', () => {
+        const plan = planNuevo(77, 'Efectivo', '');
+        expect(plan.marca).toBe('PORTAL A77');
+        expect(documentoParaLaCaja('', plan)).toBe('PORTAL A77');
+        const abonos = [ab('1', 5, 'Efectivo'), ab('2', 5, 'Efectivo', 'PORTAL A77')];
+        const r = abonoAlRetomar(abonos, { credito: 'C', monto: 5, forma: 'Efectivo', documento: '', desde }, plan);
+        expect(r.estado).toBe('entro');
+        expect(r.abono.erp_id).toBe('2');
+    });
+
+    it('un abono igual hecho en la caja NO pasa por el nuestro', () => {
+        const plan = planNuevo(77, 'Efectivo', '');
+        const r = abonoAlRetomar([ab('1', 5, 'Efectivo')], { credito: 'C', monto: 5, forma: 'Efectivo', desde }, plan);
+        expect(r.estado).toBe('no_entro');
+    });
+
+    it('con documento propio no lleva marca y decide el documento', () => {
+        const plan = planNuevo(8, 'Transferencia', 'BAM123');
+        expect(plan.marca).toBeNull();
+        expect(documentoParaLaCaja('BAM123', plan)).toBe('BAM123');
+    });
+
+    it('sin documento, decide lo que apareció después de la foto', () => {
+        const plan = { marca: null, ids_antes: { C: ['1'] } };
+        const abonos = [ab('1', 5, 'Tarjeta'), ab('9', 5, 'Tarjeta')];
+        const r = abonoAlRetomar(abonos, { credito: 'C', monto: 5, forma: 'Tarjeta', desde }, plan);
+        expect(r.estado).toBe('entro');
+        expect(r.abono.erp_id).toBe('9');
+    });
+
+    it('dos abonos iguales después de la foto: ambiguo, no se adivina', () => {
+        const plan = { marca: null, ids_antes: { C: [] } };
+        const r = abonoAlRetomar([ab('8', 5, 'Tarjeta'), ab('9', 5, 'Tarjeta')], { credito: 'C', monto: 5, forma: 'Tarjeta', desde }, plan);
+        expect(r.estado).toBe('ambiguo');
+    });
+
+    it('sin foto de ese crédito: nunca se llegó a abonar', () => {
+        const plan = { marca: null, ids_antes: {} };
+        const r = abonoAlRetomar([ab('9', 5, 'Tarjeta')], { credito: 'C', monto: 5, forma: 'Tarjeta', desde }, plan);
+        expect(r.estado).toBe('no_entro');
+    });
+
+    it('un envío de antes de la marca, sin documento: cualquier candidato es ambiguo', () => {
+        const r = abonoAlRetomar([ab('9', 5, 'Efectivo')], { credito: 'C', monto: 5, forma: 'Efectivo', desde }, null);
+        expect(r.estado).toBe('ambiguo');
+        expect(abonoAlRetomar([], { credito: 'C', monto: 5, forma: 'Efectivo', desde }, null).estado).toBe('no_entro');
     });
 });

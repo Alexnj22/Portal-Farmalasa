@@ -85,7 +85,7 @@ export async function registrarReenvio({ pedidoId, sucId, cajas = [], electrolit
  *
  * Si ya está entrando, no hace nada: `enCurso`. La tarjeta pudo quedar vieja.
  *
- * @returns {Promise<{ enCurso: true } | { nada: true, reenvio? } | { pedidos, entraron, completo, reenvio? }>}
+ * @returns {Promise<{ enCurso?: true, nada?: true, pedidos?: number, entraron?: number, completo?: boolean, reenvio?: any }>}
  */
 export async function reintentarIngreso({ pedidoId, sucId, reenviar = false }) {
     if ((await fetchIngresoEnCurso(pedidoId, sucId)).ingresando) return { enCurso: true };

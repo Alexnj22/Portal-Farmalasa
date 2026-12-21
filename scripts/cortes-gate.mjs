@@ -292,8 +292,15 @@ WITH vivos AS (
   SELECT m.id, m.branch_id, m.fecha, m.tipo, m.tipo_codigo, m.monto, m.concepto,
          m.registrado_at, public.caja_familia_de_boleta(m.tipo_codigo, m.forma_pago) AS familia,
          public.caja_sala_de_terminal(m.foto_lectura) AS terminal,
-         ltrim(regexp_replace(coalesce(m.numero_boleta, ''), '\\D', '', 'g'), '0') AS num
+         ltrim(regexp_replace(coalesce(m.numero_boleta, ''), '\\D', '', 'g'), '0') AS num,
+         ia.factura AS iny_factura, ia.linea AS iny_linea, ia.n AS iny_n
     FROM public.caja_movimientos_portal m
+    -- Una fila por movimiento: qué línea de factura cobró (si cobró una sola).
+    LEFT JOIN LATERAL (
+      SELECT CASE WHEN count(DISTINCT (a.invoice_id, a.linea_num)) = 1 THEN min(a.invoice_id) END AS factura,
+             CASE WHEN count(DISTINCT (a.invoice_id, a.linea_num)) = 1 THEN min(a.linea_num) END AS linea,
+             count(*) AS n
+        FROM public.inyeccion_aplicaciones a WHERE a.cobro_id = m.id) ia ON true
    WHERE m.anulado_at IS NULL
 ),
 por_boleta AS (
@@ -317,6 +324,15 @@ por_rafaga AS (
    GROUP BY branch_id, fecha, tipo_codigo, monto, concepto
   HAVING count(*) > 1
      AND extract(epoch FROM (max(registrado_at) - min(registrado_at))) <= 15
+     -- Varias aplicaciones de la MISMA línea de factura seguidas son reales si
+     -- la línea trae esa cantidad (2026-12-19: Mesygest y Neurobion, 2 ampollas
+     -- facturadas, 2 cobros en 8-12 s). Un doble toque sobre una línea de 1 sí
+     -- se sigue acusando.
+     AND NOT (tipo_codigo = 'APLICACION'
+              AND count(iny_factura) = count(*)
+              AND count(DISTINCT iny_factura) = 1 AND count(DISTINCT iny_linea) = 1
+              AND sum(iny_n) <= (SELECT coalesce(max(i.cantidad), 0) FROM public.sales_invoice_items i
+                                WHERE i.invoice_id = max(vivos.iny_factura) AND i.linea_num = max(vivos.iny_linea)))
 )
 SELECT b.name AS sala, d.fecha::text AS fecha, d.regla, d.detalle,
        array_to_string(d.ids, ', ') AS ids

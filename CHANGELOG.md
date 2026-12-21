@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.2 — Caja: los motivos avisan si no se pudieron leer
+
+Dos ajustes que pidió Revisión sobre 5e7a9e85d, en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`):
+
+1. **El fallo se ve.** `fetchTiposDeMovimiento` devuelve `[]` cuando falla, y desde el filtro cerrado los 8 motivos activos tienen `caja_tipo`, así que la lista quedaba vacía sin decir nada. Como un catálogo activo vacío no existe, vacío se toma como falla: aparece «No se pudieron leer los motivos. Vuelve a intentarlo.» con «Reintentar».
+2. **El motivo elegido sale de lo ofrecido** y no del catálogo completo. Antes, un borrador repuesto con «Traslado entre sucursales» antes de que llegara su tipo de la caja quedaba con las reglas apagadas: monto libre y de una bolsa.
+
+Prueba nueva (falla y reintento) en `tests/unit/salidaTrasladoEntreSucursales.test.jsx`.
+
+Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
+
 ## v2.1665.1 — Caja: el traslado no se ofrece sin su tipo de la caja
 
 Endurecimiento que pidió Revisión sobre cedea1c54. El filtro de motivos de «Sacar dinero» (portal `SalidaDeBolsa` y app `sacar-dinero`) quedaba abierto: si el tipo de la caja todavía no llegaba, o `fetchTiposDeMovimiento` fallaba (devuelve `[]` en silencio), «Traslado entre sucursales» se ofrecía como un retiro común, con el monto libre y permitido de una bolsa. Ahora queda cerrado: un motivo con `caja_tipo` sólo se ofrece si su tipo de la caja está en el catálogo leído. Los motivos sin `caja_tipo` siguen igual.

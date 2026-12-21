@@ -92,6 +92,18 @@ describe('SalidaDeBolsa — Traslado entre sucursales', () => {
         expect(screen.getByText('Gasto o compra urgente')).toBeTruthy();
     });
 
+    it('si el catálogo de la caja no se pudo leer, lo dice y deja reintentar', async () => {
+        TIPOS_CAJA = [];
+        await abrir({ sala: 4 });
+        expect(screen.getByText('No se pudieron leer los motivos. Vuelve a intentarlo.')).toBeTruthy();
+        TIPOS_CAJA = TIPOS_CAJA_COMPLETO;
+        fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+        await act(async () => {});
+        expect(screen.queryByText('No se pudieron leer los motivos. Vuelve a intentarlo.')).toBeNull();
+        await abrirMotivos();
+        expect(screen.getByText('Traslado entre sucursales')).toBeTruthy();
+    });
+
     it('sin caja en la pantalla no se ofrece (no puede salir de una bolsa)', async () => {
         await abrir({ conCaja: false });
         await abrirMotivos();

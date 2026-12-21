@@ -5,6 +5,7 @@
 //   (lib/invitado.js). Sin hojas largas: una frase y un botón.
 // · UneteParaUsar — lo que ven Inicio, Bienestar y Cuenta sin cuenta: una
 //   tarjeta con «Quiero unirme» y «Ya soy cliente».
+import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Presionable from './Presionable';
@@ -13,6 +14,8 @@ import { Boton, Tarjeta, Texto } from './ui';
 import { colorSistema } from './sistema';
 import { suave, useTema } from '../tema/tema';
 import { navegar } from '../lib/navegar';
+import { useReservasInvitado } from '../lib/reservasInvitado';
+import { vivas } from '../lib/reservaInvitada';
 import { franjaVisible, useInvitado, useSinCuenta } from '../lib/invitado';
 
 export function FranjaUnete({ enCarrito = false, estilo }) {
@@ -44,6 +47,18 @@ export function FranjaUnete({ enCarrito = false, estilo }) {
   );
 }
 
+/** «Mis reservas (N)»: sólo si este teléfono tiene reservas hechas sin cuenta. */
+export function ReservasDeInvitado({ siempre = false }) {
+  // `siempre`: la bienvenida, donde todavía no se eligió entrar sin cuenta.
+  const invitado = useSinCuenta();
+  const sinCuenta = siempre || invitado;
+  const lista = useReservasInvitado((s) => s.lista);
+  useEffect(() => { if (sinCuenta) useReservasInvitado.getState().cargar(); }, [sinCuenta]);
+  if (!sinCuenta || !lista.length) return null;
+  const n = vivas(lista).length;
+  return <Boton tipo="secundario" alTocar={() => { if (!invitado) useInvitado.getState().entrar(); navegar('/reservas-sin-cuenta'); }}>{n ? `Mis reservas (${n})` : 'Mis reservas'}</Boton>;
+}
+
 export function UneteParaUsar() {
   const t = useTema();
   return (
@@ -58,6 +73,7 @@ export function UneteParaUsar() {
         <View style={{ alignSelf: 'stretch', gap: 10 }}>
           <Boton alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
           <Boton tipo="secundario" alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
+          <ReservasDeInvitado />
         </View>
       </Tarjeta>
     </View>

@@ -47,7 +47,7 @@ import { sinBloquear } from '../../../lib/bloqueo';
 import { estadoDeAlcance } from '../../../componentes/DondeLoHay';
 import SoloConDocumento from '../../../componentes/SoloConDocumento';
 import CondicionesReserva from '../../../componentes/CondicionesReserva';
-import { FranjaUnete } from '../../../componentes/SinCuenta';
+import { FranjaUnete, ReservasDeInvitado } from '../../../componentes/SinCuenta';
 import { useSinCuenta } from '../../../lib/invitado';
 import { llamar } from '../../../lib/api';
 
@@ -68,7 +68,8 @@ function Carrito() {
   // Sin cuenta (2026-12-21): sólo retiro, pago en línea y factura normal; las
   // existencias se piden sin sesión, y reservar pide nombre y teléfono aparte.
   const sinCuenta = useSinCuenta();
-  const pedir = useMemo(() => (sinCuenta ? (accion, datos) => llamar(accion, datos) : pedirConSesion), [sinCuenta, pedirConSesion]);
+  const pedir = useMemo(() => (sinCuenta
+    ? (accion, datos) => llamar(accion === 'carrito_existencias' ? 'invitado_existencias' : accion, datos) : pedirConSesion), [sinCuenta, pedirConSesion]);
   const pendiente = useCuenta((s) => !!s.resumen?.pendiente);
   const resumen = useCuenta((s) => s.resumen);
   // Las reservas abiertas se ven acá también (2026-10-09): al entrar se
@@ -79,6 +80,8 @@ function Carrito() {
   const [deSalas, setDeSalas] = useState(null);
   const [errorSalas, setErrorSalas] = useState(false);
   const [sala, setSala] = useState(null);
+  // Sin cuenta sólo se paga en línea: si el cobro no está disponible, se dice.
+  const [pagoInvitado, setPagoInvitado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [terminos, setTerminos] = useState(null);
   const [hecho, setHecho] = useState(null);
@@ -136,6 +139,7 @@ function Carrito() {
     // Si falla, «Reintentar» en vez de la rueda girando para siempre (2026-10-12).
     if (!r?.ok) { setDeSalas(null); setErrorSalas(true); return; }
     setEnvioCfg(r.envio ?? null);
+    setPagoInvitado(r.pago_en_linea === true);
     setRecetaIds(new Set((r.receta_ids ?? []).map(Number)));
     // En UNIDADES, por producto (2026-10-19). Un servidor viejo no lo manda.
     setHabitual(r.habitual ?? null);
@@ -192,12 +196,15 @@ function Carrito() {
     try {
       // Sin existencias (`salas` null) no se envía: ver el botón (2026-11-04).
       if (enviando || !sala || salas == null) return;
-      // Sin cuenta: nombre, apellidos y teléfono en su propia hoja, y el pago.
-      if (sinCuenta) { navegar(`/reserva-sin-cuenta?sala=${sala}`); return; }
       if (!confirmada && inusuales.length) {
         Alert.alert('¿Las cantidades son correctas?',
           `${inusuales.map((x) => `${x.cantidad} × ${nombreProducto(x.nombre)}`).join('\n')}\n\nEs más de lo que se lleva normalmente de ${inusuales.length === 1 ? 'este producto' : 'estos productos'}.`,
           [{ text: 'Cambiar', style: 'cancel' }, { text: 'Sí, son correctas', onPress: () => { tocando.current = false; reservar(true); } }]);
+        return;
+      }
+      // Sin cuenta: nombres, apellidos y teléfono en su pantalla, y el pago.
+      if (sinCuenta) {
+        navegar(`/reserva-sin-cuenta?sala=${sala}&nombre=${encodeURIComponent(salas.find((s) => s.id === sala)?.sala ?? '')}`);
         return;
       }
       if (problemaFiscal) { Alert.alert('Faltan datos del crédito fiscal', problemaFiscal); return; }
@@ -378,6 +385,7 @@ function Carrito() {
     return (
       <Pantalla conBurbuja={false} refLista={refLista} bajoBarra={barra} encima={<AvisoQuitado />}>
         <TusReservas resumen={resumen} />
+        <ReservasDeInvitado />
         <FranjaUnete enCarrito />
         <Vacio titulo="Tu carrito está vacío">Agrega productos desde el catálogo y resérvalos para retirar en la sucursal que prefieras.</Vacio>
         <Boton alTocar={() => navegar('/catalogo')}>Ir a la Tienda</Boton>
@@ -388,6 +396,7 @@ function Carrito() {
   return (
     <Pantalla conBurbuja={false} refLista={refLista} bajoBarra={barra} encima={<AvisoQuitado />}>
       <TusReservas resumen={resumen} />
+      <ReservasDeInvitado />
       <FranjaUnete enCarrito />
       {items.map((x) => {
         const yaReservado = reservasDelProducto(resumen, x.id)[0];
@@ -521,6 +530,13 @@ function Carrito() {
         </Texto>
       ) : null}
 
+      {sinCuenta && salas != null && !pagoInvitado ? (
+        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>El pago en línea no está disponible ahora. Regístrate para reservar y pagar al retirar.</Texto>
+      ) : null}
+      {sinCuenta && conReceta ? (
+        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>Tu carrito lleva un producto bajo receta. Regístrate para reservarlo, o quítalo.</Texto>
+      ) : null}
+
       {/* Qué documento quieres. */}
       {sinCuenta ? null : <>
       <Seccion texto="Comprobante" />
@@ -559,15 +575,16 @@ function Carrito() {
       </>}
 
       <Tarjeta estilo={{ gap: 6 }}>
-        <Fila etiqueta="Precio normal" valor={dolares(normal)} tachado />
+        {/* Sin cuenta se paga el precio normal: tacharlo diría que hay un descuento. */}
+        {sinCuenta ? null : <Fila etiqueta="Precio normal" valor={dolares(normal)} tachado />}
         {normal - subtotal >= 0.01 ? <Fila etiqueta="Ahorro con tu tarjeta de Puntos Salud" valor={`−${dolares(normal - subtotal)}`} color={t.color.verdeTexto} /> : null}
         {aDomicilio ? <Fila etiqueta="Envío a domicilio" valor={envio ? dolares(envio) : 'Gratis'} /> : null}
         <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginVertical: 4 }} />
         <Fila etiqueta="Total" valor={dolares(total)} grande />
-        <Texto nivel={3} estilo={{ fontSize: 12 }}>El precio se confirma al reservar. La sucursal recibe tu pedido al instante y te avisamos cuando esté listo.</Texto>
+        <Texto nivel={3} estilo={{ fontSize: 12 }}>{sinCuenta ? 'El precio se confirma al reservar. La sucursal recibe tu pedido cuando pagas.' : 'El precio se confirma al reservar. La sucursal recibe tu pedido al instante y te avisamos cuando esté listo.'}</Texto>
       </Tarjeta>
 
-      {conReceta ? <RecetaFoto foto={fotoReceta} alCambiar={setFotoReceta}
+      {conReceta && !sinCuenta ? <RecetaFoto foto={fotoReceta} alCambiar={setFotoReceta}
         productos={items.filter((x) => x.receta || recetaIds.has(x.id)).map((x) => ({ nombre: nombreProducto(x.nombre), unidades: x.cantidad * (Number(x.factor) || 1) }))} /> : null}
 
       {/* Sin existencias no se sabe qué le falta a la sala elegida (2026-11-04):
@@ -578,7 +595,7 @@ function Carrito() {
           {errorSalas ? 'Para enviar el pedido necesitamos revisar en qué sucursales hay. Toca «Reintentar» arriba.' : 'Revisando en qué sucursales hay…'}
         </Texto>
       ) : null}
-      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri) || (sinCuenta && (faltan > 0 || conReceta))}>
+      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri) || (sinCuenta && (faltan > 0 || conReceta || !pagoInvitado))}>
         {sinCuenta ? `Reservar y pagar ${dolares(total)}` : conReceta ? 'Enviar para revisión' : faltan ? 'Enviar para confirmar' : pagoReal === 'en_linea' ? `Pagar ${dolares(total)}` : aDomicilio ? 'Pedir · pagar al recibir' : 'Reservar · pagar al retirar'}
       </Boton>
       {/* «Seguir comprando si quiero agregar más» (2026-11-03): a la Tienda, con

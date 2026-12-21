@@ -1,0 +1,137 @@
+// Reservar sin cuenta (2026-12-21): nombres, apellidos y teléfono, y al pago.
+// Llega del Carrito con la sucursal ya elegida (que tiene todo).
+//
+// El orden importa: 1) el servidor crea la reserva y devuelve su token; 2) el
+// token se guarda en el llavero; 3) recién entonces se abre el pago. La
+// `clave` es una por visita a esta pantalla: si se corta la señal, tocar otra
+// vez «Pagar» no crea otra reserva.
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Modal, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { BotonSistema, colorSistema, FilaCampo, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
+import { Aviso, Boton } from '../componentes/ui';
+import CondicionesReserva from '../componentes/CondicionesReserva';
+import { llamar } from '../lib/api';
+import { sinBloquear } from '../lib/bloqueo';
+import { useCarrito } from '../lib/carrito';
+import { idDispositivo } from '../lib/dispositivo';
+import { dolares, telefonoEscrito, telefonoValido } from '../lib/formato';
+import { useSinCuenta } from '../lib/invitado';
+import { navegar } from '../lib/navegar';
+import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
+import { nombreLimpio, nombreSirve } from '../lib/reservaInvitada';
+import { useReservasInvitado } from '../lib/reservasInvitado';
+import { useTema } from '../tema/tema';
+
+const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
+const nuevaClave = () => `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 12)}`;
+
+export default function ReservaSinCuenta() {
+  const t = useTema();
+  const { sala, nombre: nombreSala } = useLocalSearchParams();
+  const sinCuenta = useSinCuenta();
+  const items = useCarrito((s) => s.items);
+  // Sin cuenta se paga el precio normal; el servidor lo vuelve a calcular.
+  const total = items.reduce((n, x) => n + Number(x.precio ?? 0) * x.cantidad, 0);
+  const [f, setF] = useState({ nombres: '', apellidos: '', telefono: '' });
+  const [terminos, setTerminos] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState(null);
+  const clave = useRef(nuevaClave());
+  const tocando = useRef(false);
+  const apellidosRef = useRef(null);
+  const telRef = useRef(null);
+  const cambiar = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+
+  // Quien entró a su cuenta con esta pantalla abierta reserva desde el Carrito.
+  useEffect(() => { if (!sinCuenta && router.canGoBack()) router.back(); }, [sinCuenta]);
+
+  const telMalo = f.telefono.replace(/\D/g, '').length === 8 && !telefonoValido(f.telefono);
+  const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && telefonoValido(f.telefono) && !!sala && items.length > 0;
+
+  const verCondiciones = async () => {
+    if (!listo || tocando.current) return;
+    tocando.current = true;
+    setError(null); setEnviando(true);
+    try {
+      const r = await llamar('reserva_terminos');
+      if (r?.ok && r.version) setTerminos(r);
+      else setError(r?.mensaje ?? SIN_SENAL);
+    } finally { setEnviando(false); tocando.current = false; }
+  };
+
+  const pagar = async (version) => {
+    if (tocando.current) return;
+    tocando.current = true;
+    setTerminos(null); setError(null); setEnviando(true);
+    try {
+      const r = await llamar('invitado_reservar', {
+        nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos), telefono: f.telefono.replace(/\D/g, ''),
+        branch_id: Number(sala), items: items.map((x) => ({ id: x.id, factor: Number(x.factor) || 1, cantidad: x.cantidad })),
+        total_esperado: Math.round(total * 100) / 100, acepta_terminos: version,
+        clave_envio: clave.current, id_dispositivo: await idDispositivo(),
+      });
+      if (r?.sinConfirmar) { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
+      if (!r?.ok || !r.token || !r.pago?.url) { setError(r?.mensaje ?? SIN_SENAL); return; }
+
+      // Sin el token guardado, quien paga no tendría cómo ver su código: no se cobra.
+      const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido });
+      if (!guardada) { setError('Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.'); return; }
+
+      let vuelta = null;
+      let abrio = true;
+      try { vuelta = estadoDeVuelta(await sinBloquear(() => abrirPago(r.pago.url, 'puntossalud://reservas'))); } catch { abrio = false; }
+      // n1co avisa al servidor por su lado: se le da unos segundos. Con
+      // `pendiente` (rechazado o cancelado) no hace falta esperar.
+      let reserva = null;
+      for (let i = 0; abrio && i < (vuelta === 'pendiente' ? 1 : 5); i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, 2000));
+        reserva = (await useReservasInvitado.getState().refrescar(r.token)).reserva;
+        if (reserva && reserva.estado !== 'por_pagar') break;
+      }
+      const pagada = !!reserva && reserva.estado !== 'por_pagar';
+      if (pagada || vuelta === 'recibido') {
+        // Pagada, o la página dijo que se recibió y falta la confirmación: el
+        // carrito se vacía igual, para no invitar a pagarlo dos veces.
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        useCarrito.getState().vaciar();
+        router.replace('/reservas-sin-cuenta');
+        return;
+      }
+      Alert.alert(abrio ? 'No vemos tu pago todavía' : 'No pudimos abrir el pago',
+        abrio ? 'Si ya pagaste, espera un minuto y revisa Mis reservas. No pagues otra vez.' : 'Toca «Pagar» para intentar de nuevo. No se cobró nada.',
+        abrio ? [{ text: 'Cerrar', style: 'cancel' }, { text: 'Mis reservas', onPress: () => navegar('/reservas-sin-cuenta') }] : undefined);
+    } finally { setEnviando(false); tocando.current = false; }
+  };
+
+  return (
+    <>
+      <Formulario>
+        <Grupo titulo="Quién reserva" pie={telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Usamos tu teléfono sólo para avisarte de esta reserva.'}>
+          <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words" autoCorrect={false}
+            textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
+            onSubmitEditing={() => apellidosRef.current?.focus()} />
+          <FilaCampo ref={apellidosRef} placeholder="Apellidos" value={f.apellidos} onChangeText={cambiar('apellidos')} autoCapitalize="words" autoCorrect={false}
+            textContentType="familyName" autoComplete="family-name" returnKeyType="next" blurOnSubmit={false}
+            onSubmitEditing={() => telRef.current?.focus()} />
+          <FilaCampo ref={telRef} placeholder="Teléfono" value={f.telefono} keyboardType="phone-pad"
+            textContentType="telephoneNumber" autoComplete="tel" onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
+        </Grupo>
+        <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar.">
+          <FilaTexto>{items.length === 1 ? '1 producto' : `${items.length} productos`}{nombreSala ? ` · Retiras en ${nombreSala}` : ''}</FilaTexto>
+          <FilaTexto style={{ fontWeight: '800' }}>Total {dolares(total)}</FilaTexto>
+        </Grupo>
+        {error ? <View accessibilityLiveRegion="polite"><Aviso>{error}</Aviso></View> : null}
+        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={verCondiciones} deshabilitado={!listo || enviando} color={t.color.magenta} />
+      </Formulario>
+      <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
+        <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
+          <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}>
+            <Boton alTocar={() => pagar(terminos.version)}>{`Aceptar y pagar ${dolares(total)}`}</Boton>
+          </CondicionesReserva>
+        </View>
+      </Modal>
+    </>
+  );
+}

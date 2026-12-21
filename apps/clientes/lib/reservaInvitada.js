@@ -1,0 +1,33 @@
+// Las reglas de una reserva sin cuenta (2026-12-21), sin nada del teléfono:
+// se prueban solas (tests/unit/reservaInvitada.test.js).
+
+/** Un nombre como se guarda: sin espacios de sobra. */
+export const nombreLimpio = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+
+/** ¿Sirve como nombres (o como apellidos)? Al menos dos letras y ningún número. */
+export const nombreSirve = (v) => {
+  const s = nombreLimpio(v);
+  return (s.match(/\p{L}/gu) ?? []).length >= 2 && !/\d/.test(s);
+};
+
+const ESTADOS = {
+  por_pagar: { titulo: 'Falta el pago', detalle: 'Tu reserva se confirma al pagar.', codigo: false, pagable: true },
+  pagada: { titulo: 'Reserva pagada', detalle: 'La sucursal la está preparando.', codigo: true },
+  lista: { titulo: 'Lista para retirar', detalle: 'Presenta este código en la sucursal.', codigo: true },
+  retirada: { titulo: 'Retirada', detalle: 'Ya retiraste esta reserva.', cerrada: true },
+  cancelada: { titulo: 'Cancelada', detalle: 'Esta reserva se canceló. Consulta en la sucursal.', cerrada: true },
+  vencida: { titulo: 'Vencida', detalle: 'Se terminó el plazo. Consulta en la sucursal.', cerrada: true },
+};
+
+/**
+ * Cómo se muestra una reserva. Un estado que esta versión no conoce no se
+ * inventa: se dice que se consulte, y el código se muestra si vino.
+ */
+export function comoSeMuestra(reserva) {
+  const e = ESTADOS[reserva?.estado];
+  if (!e) return { titulo: 'Reserva', detalle: 'Consulta el estado en la sucursal.', codigo: !!reserva?.codigo, pagable: false, cerrada: false };
+  return { pagable: false, cerrada: false, ...e, codigo: e.codigo === true && !!reserva.codigo };
+}
+
+/** Las que todavía importan: ni retiradas ni cerradas. */
+export const vivas = (lista) => (lista ?? []).filter((x) => !comoSeMuestra(x.reserva).cerrada);

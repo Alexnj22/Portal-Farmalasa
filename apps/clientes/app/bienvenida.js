@@ -13,6 +13,7 @@ import Icono from '../componentes/Icono';
 import { navegar } from '../lib/navegar';
 import { router } from 'expo-router';
 import { useInvitado } from '../lib/invitado';
+import { ReservasDeInvitado } from '../componentes/SinCuenta';
 
 const QUE_TRAE = [
   { sf: 'star.fill', simbolo: '★', titulo: 'Tus puntos', detalle: 'Tu saldo en dólares y lo que vence.', tono: 'verde' },
@@ -86,6 +87,7 @@ export default function Bienvenida() {
         <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
         {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. */}
         <Boton tipo="secundario" alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }}>Ver productos sin cuenta</Boton>
+        <ReservasDeInvitado siempre />
       </View>
     </View>
   );

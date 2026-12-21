@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.1 — Clientes: reservar y pagar sin cuenta
+
+_(pendiente de redactar)_
+
 ## v2.1667.0 — App de clientes: comprar sin cuenta (Tienda y Carrito)
 
 Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del recorrido acordado). Sin terminar: falta reservar y pagar (paso 4), que depende del servidor.

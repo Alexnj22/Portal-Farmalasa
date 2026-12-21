@@ -34,6 +34,12 @@ function puntosClave({ reglas, resumen }) {
   // Con resumen, el plazo ya va en «Hasta cuándo»; sin él, se dice acá.
   if (!resumen) lista.push(`Desde ese aviso tienes ${sinPago} días para retirarla (más si la pagas).`);
   if (resumen?.receta) lista.push('Tu receta se revisa primero: hasta que la aprueben no se cobra nada.');
+  // Sin cuenta no hay saldo a favor donde dejar el dinero ni desde dónde
+  // cancelarla (2026-12-21): no se promete ninguna de las dos.
+  if (resumen?.sinCuenta) {
+    lista.push('Quien presente el código puede retirarla. Guárdalo.');
+    return lista;
+  }
   lista.push('Si no la retiras a tiempo, vuelve a la venta. Lo que hayas pagado queda como saldo a favor.');
   lista.push('Puedes cancelarla desde la app mientras no la hayas retirado.');
   return lista.slice(0, 4);

@@ -73,7 +73,7 @@ export function conReporte(funcion: string, handler: (req: Request) => Promise<R
     } catch (e) {
       enSegundoPlano((async () => {
         await reportarFalla({ funcion, accion: await leerAccion(copia), status: 500,
-          mensaje: (e as Error).message ?? String(e),
+          mensaje: String((e as Error)?.message ?? e),
           detalle: { pila: String((e as Error).stack ?? "").slice(0, 1500) } });
       })());
       throw e;

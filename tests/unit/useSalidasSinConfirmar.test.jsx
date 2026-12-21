@@ -11,10 +11,13 @@ vi.mock('@nucleo/data/bolsas', () => ({
     fetchDestinoDeSalida: (...a) => destino(...a),
 }));
 
+const anotar = vi.fn();
+vi.mock('@nucleo/data/audit', () => ({ anotar: (...a) => anotar(...a) }));
 const { useSalidasSinConfirmar } = await import('@nucleo/hooks/useSalidasSinConfirmar');
+const { hoySV } = await import('@nucleo/utils/fecha');
 const { guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar } = await import('@nucleo/utils/salidaSinConfirmar');
 
-const mia = { clave: 'k', monto: 10, etiqueta: 'Remesa', caja: { clave: 'k' }, bolsa: null };
+const mia = { dia: hoySV(), clave: 'k', monto: 10, etiqueta: 'Remesa', caja: { clave: 'k' }, bolsa: null };
 const fila = (x) => ({ movimiento: 7, clave_envio: 'otra', monto: 5, concepto: 'x', estado: 'sin_confirmar', registrado_por: null, operacion_bolsa: null, ...x });
 
 describe('useSalidasSinConfirmar', () => {
@@ -87,5 +90,46 @@ describe('useSalidasSinConfirmar', () => {
         await act(async () => {});
         expect(alResolver).not.toHaveBeenCalled();
         expect(leerSalidaSinConfirmar(3)?.clave).toBe('k');
+    });
+
+    it('de otro día y que nunca llegó: no frena, y se quita sólo si quedó anotado', async () => {
+        guardarSalidaSinConfirmar(3, { ...mia, dia: '2026-01-05' });
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'no_esta', movimiento: null });
+        const { result } = renderHook(() => useSalidasSinConfirmar(3));
+        await waitFor(() => expect(result.current.pendientes[0]?.estado).toBe('dia_cerrado'));
+        expect(result.current.bloquea).toBe(false);
+        anotar.mockResolvedValueOnce(null);
+        await act(async () => { expect(await result.current.quitar(result.current.pendientes[0])).toBe(false); });
+        expect(result.current.pendientes).toHaveLength(1);
+        anotar.mockResolvedValueOnce({ id: 1 });
+        await act(async () => { expect(await result.current.quitar(result.current.pendientes[0])).toBe(true); });
+        expect(anotar).toHaveBeenLastCalledWith('SALIDA_SIN_CONFIRMAR_QUITADA', 'k', expect.objectContaining({ sala: 3, dia: '2026-01-05' }));
+        expect(leerSalidaSinConfirmar(3)).toBeNull();
+        expect(result.current.pendientes).toHaveLength(0);
+    });
+
+    it('de otro día pero sin poder preguntar en qué quedó: sigue frenando', async () => {
+        guardarSalidaSinConfirmar(3, { ...mia, dia: '2026-01-05' });
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'no_se_sabe', movimiento: null });
+        const { result } = renderHook(() => useSalidasSinConfirmar(3));
+        await waitFor(() => expect(destino).toHaveBeenCalled());
+        expect(result.current.bloquea).toBe(true);
+    });
+
+    it('si el equipo no deja guardar, lo dice y la sigue confirmando', async () => {
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'confirmada', movimiento: { id: 9 } });
+        const alResolver = vi.fn();
+        const { result } = renderHook(() => useSalidasSinConfirmar(3, { alResolver }));
+        await act(async () => {});
+        const circular = { ...mia }; circular.yo = circular;
+        act(() => result.current.guardar(circular));
+        expect(result.current.noSeGuardo).toBe(true);
+        expect(result.current.bloquea).toBe(true);
+        await act(async () => { await result.current.releer(); });
+        expect(alResolver).toHaveBeenCalledTimes(1);
+        expect(result.current.noSeGuardo).toBe(false);
     });
 });

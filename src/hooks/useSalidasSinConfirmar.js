@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { anotar } from '../data/audit';
 import { fetchDestinoDeSalida, fetchSalidasSinConfirmar } from '../data/bolsas';
 import {
-    guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar, unirPendientes,
+    apartarParaRevisar, esDeOtroDia, guardarSalidaSinConfirmar, leerPorRevisar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
+    quitarPorRevisar, unirPendientes,
 } from '../utils/salidaSinConfirmar';
 import { useRefrescoEnVivo } from './useRefrescoEnVivo';
 
@@ -20,6 +22,10 @@ const VACIO = [];
  * pendientes, se pregunta en qué quedó (`fetchDestinoDeSalida`) y sólo con esa
  * respuesta se olvida. Si no se pudo leer, no se olvida nada.
  *
+ * Una del equipo que es de OTRO día y que la base no tiene no se manda más:
+ * entraría en la caja de hoy. Queda para revisar, no frena, y `quitar` la saca de
+ * la lista dejando el rastro en la bitácora.
+ *
  * `alResolver(destino, registro)` avisa una sola vez en qué quedó la del equipo.
  * `pausa` mientras se manda algo: si no, la lectura y el envío resolverían la
  * misma salida a la vez y el vale saldría dos veces.
@@ -27,6 +33,10 @@ const VACIO = [];
 export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alResolver = null } = {}) {
     const [leido, setLeido] = useState({ sala: null, filas: VACIO, fallo: false });
     const [local, setLocal] = useState(null);
+    const [porRevisar, setPorRevisar] = useState(VACIO);
+    // La que el equipo no dejó guardar: vive sólo mientras la pantalla siga abierta.
+    const [sinGuardar, setSinGuardar] = useState(null);
+    const enMemoria = useRef(null);
     const alResolverRef = useRef(alResolver);
     const pausaRef = useRef(pausa);
     const salaRef = useRef(sala);
@@ -35,12 +45,30 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
     useEffect(() => { salaRef.current = sala; }, [sala]);
 
     const guardar = useCallback((registro) => {
-        guardarSalidaSinConfirmar(sala, registro);
+        const quedo = guardarSalidaSinConfirmar(sala, registro);
+        enMemoria.current = quedo ? null : { sala, registro };
+        setSinGuardar(quedo ? null : registro.clave);
         setLocal(registro);
     }, [sala]);
+    const leerMia = useCallback(() => leerSalidaSinConfirmar(sala)
+        ?? (enMemoria.current?.sala === sala ? enMemoria.current.registro : null), [sala]);
     const olvidar = useCallback(() => {
         olvidarSalidaSinConfirmar(sala);
+        enMemoria.current = null;
+        setSinGuardar(null);
         setLocal(null);
+    }, [sala]);
+    /** «Ya la revisé»: sólo la que ya no se puede mandar, y nunca sin rastro. */
+    const quitar = useCallback(async (p) => {
+        const reg = p?.registro;
+        if (!reg || p.enElServidor || p.estado !== 'dia_cerrado') return false;
+        const anotado = await anotar('SALIDA_SIN_CONFIRMAR_QUITADA', reg.clave, {
+            sala, dia: reg.dia ?? null, monto: reg.monto, motivo: reg.etiqueta ?? null,
+            boleta: reg.caja?.boleta ?? null, bolsa: p.folio ?? null,
+        });
+        if (!anotado || !quitarPorRevisar(sala, reg.clave)) return false;
+        setPorRevisar(leerPorRevisar(sala));
+        return true;
     }, [sala]);
 
     const releer = useCallback(async () => {
@@ -49,27 +77,33 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
         if (salaRef.current !== sala) return;
         // Una lectura fallida no es «no hay»: se queda lo último que se supo.
         setLeido((a) => ({ sala, filas: r.ok ? r.filas : a.sala === sala ? a.filas : VACIO, fallo: !r.ok }));
-        const mia = leerSalidaSinConfirmar(sala);
+        const mia = leerMia();
         if (!r.ok || !mia || r.filas.some((f) => f.clave_envio === mia.clave)) return;
         const destino = await fetchDestinoDeSalida(mia.clave);
+        if (destino.estado === 'no_esta' && esDeOtroDia(mia)) {
+            if (salaRef.current !== sala || leerMia()?.clave !== mia.clave || !apartarParaRevisar(sala, mia)) return;
+            olvidar();
+            setPorRevisar(leerPorRevisar(sala));
+            return;
+        }
         if (!['confirmada', 'no_salio', 'anulada'].includes(destino.estado)) return;
-        if (pausaRef.current || salaRef.current !== sala || leerSalidaSinConfirmar(sala)?.clave !== mia.clave) return;
-        olvidarSalidaSinConfirmar(sala);
-        setLocal(null);
+        if (pausaRef.current || salaRef.current !== sala || leerMia()?.clave !== mia.clave) return;
+        olvidar();
         alResolverRef.current?.(destino, mia);
-    }, [sala]);
+    }, [sala, leerMia, olvidar]);
 
     useEffect(() => {
         if (!activo || sala == null) return;
-        setLocal(leerSalidaSinConfirmar(sala)); // eslint-disable-line react-hooks/set-state-in-effect -- lo guardado en el equipo, al abrir
+        setLocal(leerMia()); // eslint-disable-line react-hooks/set-state-in-effect -- lo guardado en el equipo, al abrir
+        setPorRevisar(leerPorRevisar(sala));
         releer();
-    }, [activo, sala, releer]);
+    }, [activo, sala, releer, leerMia]);
 
-    const pendientes = unirPendientes(local, leido.sala === sala ? leido.filas : VACIO);
+    const pendientes = unirPendientes(local, leido.sala === sala ? leido.filas : VACIO, porRevisar);
     const porConfirmar = pendientes.some((p) => p.estado === 'sin_confirmar');
     const fallo = leido.sala === sala && leido.fallo;
     // Si la lectura falló se vuelve a intentar sola: puede haber una de otro equipo.
     useRefrescoEnVivo(releer, { ms: 30_000, activo: activo && !pausa && (porConfirmar || fallo) });
 
-    return { pendientes, bloquea: porConfirmar, fallo, guardar, olvidar, releer };
+    return { pendientes, bloquea: porConfirmar, fallo, noSeGuardo: !!local && sinGuardar === local.clave, guardar, olvidar, quitar, releer };
 }

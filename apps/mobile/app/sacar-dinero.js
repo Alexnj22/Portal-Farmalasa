@@ -40,7 +40,7 @@ import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
 import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
 import {
-  TEXTO_SIN_CONFIRMAR, conMotivo, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+  TEXTO_SIN_CONFIRMAR, conMotivo, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import Motivos from '../componentes/formulario/Motivos';
@@ -49,7 +49,7 @@ import { disponibles, elegirOrigen, totalDisponible } from '@nucleo/utils/bolsas
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import {
   avisoDeLaFoto as avisoDeLaFotoSalida, loQuePoneLaFoto, problemaDeLaBoleta as problemaDeLaBoletaSalida,
   problemaDeLaFoto as problemaDeLaFotoSalida, textoDeLoCorregido, textoDeLoTomado,
@@ -122,7 +122,7 @@ export default function SacarDinero() {
    * día ya cerrado sólo se revisa, y no frena. */
   const [confirmando, setConfirmando] = useState(null);
   const {
-    pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes,
+    pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes, noSeGuardo, quitar: quitarPendiente,
     guardar: guardarPendiente, olvidar: olvidarPendiente, releer: releerPendientes,
   } = useSalidasSinConfirmar(sala, {
     pausa: guardando || !!confirmando,
@@ -382,9 +382,17 @@ export default function SacarDinero() {
   const confirmarConLaCaja = async (p) => {
     const reg = p.registro;
     if (confirmando) return;
+    // Una de otro día no se vuelve a mandar: entraría en la caja de hoy. Si el
+    // servidor la tiene, él sabe de qué día es; si no, sólo se pregunta.
+    const deOtroDia = !!reg && esDeOtroDia(reg);
+    if (deOtroDia && !p.enElServidor) {
+      setConfirmando(p.clave);
+      try { await releerPendientes(); } finally { setConfirmando(null); }
+      return;
+    }
     setConfirmando(p.clave); trabajando('Confirmando con la caja…');
     try {
-      if (!reg) {
+      if (!reg || deOtroDia) {
         const r = await mandarALaCaja({ sala, movimiento: p.movimiento });
         if (r?.error) fallo('La caja no confirmó', mensajeAmigable(r.error));
         else listo('Salida confirmada', p.folio ? `Imprime el vale ${p.folio} desde el detalle de la bolsa.` : `De la caja · ${formatMoney(p.monto)}`);
@@ -434,11 +442,12 @@ export default function SacarDinero() {
           motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
           lectura: fotoUrl ? lectura : null,
         };
+        const dia = hoySV();
         const r = await anotarSalida(datosCaja);
         // No se sabe si salió: se guarda para confirmarla con la misma clave.
         if (esSinConfirmar(r)) {
           const motivo = r?.error ? mensajeAmigable(r.error) : null;
-          const registro = { clave, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo,
+          const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo,
             papel: { etiqueta: t.etiqueta, detalle: [entidadDicha, nota.trim()].filter(Boolean).join(' · '), persona: identidad?.persona?.name || entidad.trim() } };
           guardarPendiente(registro); releerPendientes(); descartar();
           fallo('La caja no confirmó', conMotivo(TEXTO_SIN_CONFIRMAR, motivo));
@@ -482,12 +491,13 @@ export default function SacarDinero() {
             operacionBolsa: data.id,
             clave,
           };
+          const dia = hoySV();
           const rc = await anotarSalida(datosCaja);
           /* No se sabe si la caja escribió su parte: la de la bolsa NO se anula
            * y no se dice «No se sacó nada». El vale sale al confirmar. */
           if (esSinConfirmar(rc)) {
             const motivo = rc?.error ? mensajeAmigable(rc.error) : null;
-            const registro = { clave, monto: n, etiqueta: t.etiqueta, caja: datosCaja, motivo,
+            const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, motivo,
               bolsa: { operacion: data, repartos: eleccion.repartos } };
             guardarPendiente(registro); releerPendientes();
             fallo('La caja no confirmó', conMotivo(textoMixtaSinConfirmar(data.folio), motivo));
@@ -530,14 +540,19 @@ export default function SacarDinero() {
             <Seccion titulo={pendientes.length === 1 ? 'Salida sin confirmar' : 'Salidas sin confirmar'}>
               {pendientes.map((p) => (
                 <View key={p.clave} style={{ gap: 8 }} accessibilityLiveRegion="polite">
-                  <Aviso tono={p.estado === 'dia_cerrado' ? 'nota' : 'cuidado'} texto={textoPendiente(p, formatMoney, shortEmployeeName(p.quien?.nombre))} />
-                  {p.estado === 'dia_cerrado' ? null : (
+                  <Aviso tono={p.estado === 'dia_cerrado' ? 'nota' : 'cuidado'} texto={textoPendiente(p, formatMoney, p.quien?.nombre ? shortEmployeeName(p.quien.nombre) : '')} />
+                  {p.estado === 'dia_cerrado' ? (p.enElServidor ? null : (
+                    <BotonGrande borde texto="Ya la revisé" deshabilitado={guardando} onPress={async () => {
+                      if (!await quitarPendiente(p)) fallo('No se pudo quitar', 'Vuelve a intentar en un momento.');
+                    }} />
+                  )) : (
                     <BotonGrande borde texto={confirmando === p.clave ? 'Confirmando…' : 'Confirmar con la caja'} deshabilitado={!!confirmando || guardando} onPress={() => confirmarConLaCaja(p)} />
                   )}
                 </View>
               ))}
             </Seccion>
           ) : null}
+          {noSeGuardo ? <Aviso tono="cuidado" texto="Este teléfono no pudo guardar la salida. No cierres esta pantalla hasta que se confirme." /> : null}
           {falloPendientes ? <Aviso tono="nota" texto="No se pudo revisar si hay salidas sin confirmar. Míralo en la lista de hoy antes de anotar otra." /> : null}
 
           {ofrecerBorrador ? (

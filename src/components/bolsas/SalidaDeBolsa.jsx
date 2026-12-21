@@ -29,13 +29,13 @@ import {
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
-    TEXTO_SIN_CONFIRMAR, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
+    TEXTO_SIN_CONFIRMAR, esDeOtroDia, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
 import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 
 /* El editor de la foto se baja al elegir el archivo, no al abrir el formulario:
@@ -466,7 +466,7 @@ export default function SalidaDeBolsa({
      * veces. Una de un día ya cerrado sólo se revisa, y no frena. */
     const [confirmando, setConfirmando] = useState(null);
     const {
-        pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes,
+        pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes, noSeGuardo, quitar: quitarPendiente,
         guardar: guardarPendiente, olvidar: olvidarPendiente, releer: releerPendientes,
     } = useSalidasSinConfirmar(salaId, {
         activo: !!abierto, pausa: guardando || !!confirmando,
@@ -990,11 +990,12 @@ export default function SalidaDeBolsa({
                      * que se lee igual que «monto confirmado». */
                     lectura,
                 };
+                const dia = hoySV();
                 const r = await onSalidaDeCaja(datosCaja);
                 /* La caja no confirmó: no se sabe si salió. Se guarda para
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo: r?.error || null };
+                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();
                     descartar();
@@ -1074,13 +1075,14 @@ export default function SalidaDeBolsa({
                     operacionBolsa: data.id,
                     clave: claveDeEnvio,
                 };
+                const dia = hoySV();
                 const r = await onSalidaDeCaja(datosCaja);
                 /* No se sabe si la caja escribió su parte: la de la bolsa NO
                  * se anula (sería sacar de la caja sin descontarlo de ningún
                  * lado) y no se dice «No se sacó nada». Se guarda para
                  * confirmarla con la misma clave; el vale sale al confirmar. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
+                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
                         bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();
@@ -1125,10 +1127,14 @@ export default function SalidaDeBolsa({
     const confirmarConLaCaja = useCallback(async (p) => {
         const reg = p.registro;
         if (confirmando || (reg && !onSalidaDeCaja)) return;
+        // Una de otro día no se vuelve a mandar: entraría en la caja de hoy. Si
+        // el servidor la tiene, él sabe de qué día es; si no, sólo se pregunta.
+        const deOtroDia = !!reg && esDeOtroDia(reg);
         setConfirmando(p.clave);
         setError(null);
         try {
-            if (!reg) {
+            if (deOtroDia && !p.enElServidor) { await releerPendientes(); return; }
+            if (!reg || deOtroDia) {
                 const r = await mandarALaCaja({ sala: salaId, movimiento: p.movimiento });
                 if (r?.error) setError(mensajeAmigable(r.error));
                 else showToast?.('Salida confirmada', p.folio ? `Imprime el vale ${p.folio} desde el detalle de la bolsa.` : `De la caja · ${formatMoney(p.monto)}`, 'success');
@@ -1430,8 +1436,16 @@ export default function SalidaDeBolsa({
                 {pendientes.map((p) => (
                     <Notice key={p.clave} variant={p.estado === 'dia_cerrado' ? 'info' : 'warning'} icon={AlertTriangle}>
                         <span className="flex flex-col gap-2" aria-live="polite">
-                            <span>{textoPendiente(p, formatMoney, shortEmployeeName(p.quien?.nombre))}</span>
-                            {p.estado === 'dia_cerrado' ? null : onSalidaDeCaja ? (
+                            <span>{textoPendiente(p, formatMoney, p.quien?.nombre ? shortEmployeeName(p.quien.nombre) : '')}</span>
+                            {p.estado === 'dia_cerrado' ? (p.enElServidor ? null : (
+                                <span>
+                                    <Button variant="secondary" size="sm" disabled={guardando} onClick={async () => {
+                                        if (!await quitarPendiente(p)) setError('No se pudo quitar. Vuelve a intentar en un momento.');
+                                    }}>
+                                        Ya la revisé
+                                    </Button>
+                                </span>
+                            )) : onSalidaDeCaja ? (
                                 <span>
                                     <Button variant="secondary" size="sm" loading={confirmando === p.clave}
                                         disabled={!!confirmando || guardando} onClick={() => confirmarConLaCaja(p)}>
@@ -1442,6 +1456,9 @@ export default function SalidaDeBolsa({
                         </span>
                     </Notice>
                 ))}
+                {noSeGuardo && (
+                    <Notice variant="warning" icon={AlertTriangle}>Este equipo no pudo guardar la salida. No cierres esta página hasta que se confirme.</Notice>
+                )}
                 {falloPendientes && (
                     <Notice variant="info">No se pudo revisar si hay salidas sin confirmar. Míralo en la lista de hoy antes de anotar otra.</Notice>
                 )}

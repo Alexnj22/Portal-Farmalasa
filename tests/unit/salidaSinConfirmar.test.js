@@ -12,7 +12,8 @@ vi.mock('@nucleo/supabaseClient', () => ({
 const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
-    nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes,
+    nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes, esDeOtroDia,
+    apartarParaRevisar, leerPorRevisar, quitarPorRevisar,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
 const errorHttp = (status, cuerpo) => Object.assign(new Error('Edge Function returned a non-2xx status code'), {
@@ -149,5 +150,37 @@ describe('la del equipo y las de la base, juntas (D2/D4)', () => {
         const [p] = unirPendientes(null, [fila({ estado: 'dia_cerrado' })]);
         expect(p.estado).toBe('dia_cerrado');
         expect(textoPendiente(p, dinero)).toMatch(/Revísala en la caja\.$/);
+    });
+});
+
+describe('una de otro día no se vuelve a mandar: entraría en la caja de hoy', () => {
+    const dinero = (n) => `$${n}`;
+    const lunes = { clave: 'k', dia: '2026-12-21', monto: 20, etiqueta: 'Remesa' };
+    it('de qué día es; sin día no se da por de hoy', () => {
+        expect(esDeOtroDia(lunes, '2026-12-21')).toBe(false);
+        expect(esDeOtroDia(lunes, '2026-12-24')).toBe(true);
+        expect(esDeOtroDia({ clave: 'k' }, '2026-12-24')).toBe(true);
+    });
+    it('la apartada no frena, y una nueva sin confirmar no la pisa', () => {
+        guardarSalidaSinConfirmar(5, lunes);
+        expect(apartarParaRevisar(5, lunes)).toBe(true);
+        expect(leerSalidaSinConfirmar(5)).toBeNull();
+        const nueva = { clave: 'n', dia: '2026-12-24', monto: 3 };
+        guardarSalidaSinConfirmar(5, nueva);
+        expect(unirPendientes(leerSalidaSinConfirmar(5), [], leerPorRevisar(5)).map((p) => [p.clave, p.estado]))
+            .toEqual([['n', 'sin_confirmar'], ['k', 'dia_cerrado']]);
+        quitarPorRevisar(5, 'k');
+        expect(leerPorRevisar(5)).toEqual([]);
+        olvidarSalidaSinConfirmar(5);
+    });
+    it('si era mixta, dice que la parte de la bolsa sigue registrada', () => {
+        const [p] = unirPendientes(null, [], [{ ...lunes, bolsa: { operacion: { folio: 'V-9' } } }]);
+        expect(textoPendiente(p, dinero)).toMatch(/La parte de la bolsa \(V-9\) sigue registrada/);
+    });
+    it('dice si quedó guardada', () => {
+        expect(guardarSalidaSinConfirmar(5, lunes)).toBe(true);
+        olvidarSalidaSinConfirmar(5);
+        const circular = {}; circular.yo = circular;
+        expect(guardarSalidaSinConfirmar(5, circular)).toBe(false);
     });
 });

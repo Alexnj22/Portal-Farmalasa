@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.34 — Caja: una salida de otro día no se manda a la caja de hoy
+
+Hallazgo de Revisión: una salida que nunca llegó al servidor se podía mandar días después, y la caja la restaba del efectivo de ese otro día.
+
+- La salida sin confirmar guarda su día. Si ya es otro día no se vuelve a mandar: se pregunta en qué quedó y, si el servidor no la tiene, queda para revisar en la caja. Ya no frena anotar otra.
+- «Ya la revisé» la quita de la lista y deja el rastro en la bitácora. Si el rastro no se pudo anotar, no se quita.
+- Las de otro día van en su propia lista: una nueva sin confirmar no las pisa.
+- Si era mixta, el aviso dice que la parte de la bolsa sigue registrada.
+- Si el equipo no pudo guardar la salida, se dice en la pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
 ## v2.1666.33 — Caja: la salida pendiente no se pierde al salir
 
 Hallazgos de Revisión sobre v2.1666.31.

@@ -1,4 +1,5 @@
 import * as almacen from '@plataforma/almacen';
+import { hoySV } from './fecha';
 
 /**
  * La salida que la caja no confirmó (2026-12-21).
@@ -24,16 +25,44 @@ import * as almacen from '@plataforma/almacen';
  * la SUCURSAL, no de quien lo anotó, y sólo se va cuando se sabe en qué quedó. */
 const llave = (sala) => `caja_salida_sin_confirmar_${sala ?? 'sin-sala'}`;
 
-/** `{ clave, monto, etiqueta, caja, bolsa, motivo }` o `null`. */
+/** `{ clave, dia, monto, etiqueta, caja, bolsa, motivo }` o `null`. */
 export function leerSalidaSinConfirmar(sala) {
     try { return JSON.parse(almacen.leer(llave(sala)) ?? 'null'); } catch { return null; }
 }
+/** Devuelve si quedó guardada: si no, la pantalla lo dice. */
 export function guardarSalidaSinConfirmar(sala, registro) {
-    try { almacen.guardar(llave(sala), JSON.stringify(registro)); } catch (e) { console.error('[salidaSinConfirmar] no se pudo guardar:', e); }
+    try { almacen.guardar(llave(sala), JSON.stringify(registro)); return true; }
+    catch (e) { console.error('[salidaSinConfirmar] no se pudo guardar:', e); return false; }
 }
 export function olvidarSalidaSinConfirmar(sala) {
     try { almacen.borrar(llave(sala)); } catch { /* sin almacén no había nada guardado */ }
 }
+
+/**
+ * ¿Se anotó en otro día de caja? (Revisión, 2026-12-21). `operar-caja` escribe
+ * en el día ABIERTO: mandar el jueves una salida del lunes que nunca llegó la
+ * resta del efectivo del jueves. Ésa no se vuelve a mandar. Sin `dia` no se sabe
+ * de cuándo es, así que tampoco.
+ */
+export const esDeOtroDia = (registro, hoy = hoySV()) => registro?.dia !== hoy;
+
+/* Las de otro día que nunca llegaron al servidor. Van aparte porque ya no frenan:
+ * la siguiente sin confirmar ocuparía su lugar y se perderían sin revisarse. */
+const llavePorRevisar = (sala) => `caja_salidas_por_revisar_${sala ?? 'sin-sala'}`;
+export function leerPorRevisar(sala) {
+    try { const l = JSON.parse(almacen.leer(llavePorRevisar(sala)) ?? '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
+}
+function guardarPorRevisar(sala, lista) {
+    try { almacen.guardar(llavePorRevisar(sala), JSON.stringify(lista)); return true; } catch { return false; }
+}
+/** La pasa a «por revisar». Si no se pudo guardar ahí, se queda donde estaba. */
+export function apartarParaRevisar(sala, registro) {
+    const lista = [...leerPorRevisar(sala).filter((r) => r.clave !== registro.clave), registro];
+    if (!guardarPorRevisar(sala, lista)) return false;
+    olvidarSalidaSinConfirmar(sala);
+    return true;
+}
+export const quitarPorRevisar = (sala, clave) => guardarPorRevisar(sala, leerPorRevisar(sala).filter((r) => r.clave !== clave));
 
 /** Una clave nueva: una por salida, la misma para todos sus reintentos. */
 export function nuevaClaveDeEnvio(prefijo = '') {
@@ -64,8 +93,15 @@ export function textoMixtaSinConfirmar(folio) {
  * Una que está en los dos lados sale una vez: el estado lo pone la base y el
  * motivo y lo necesario para mandarla de nuevo, el equipo. Con el día ya
  * cerrado no se manda nada y no impide anotar otra (D4).
+ *
+ * `porRevisar`: las de otro día que la base contestó que no tiene. Se tratan como
+ * día cerrado. Mientras la base no conteste, la del equipo sigue frenando.
  */
-export function unirPendientes(local, filas) {
+export function unirPendientes(local, filas, porRevisar = []) {
+    const delEquipo = (reg, estado) => ({
+        clave: reg.clave, movimiento: null, monto: reg.monto, etiqueta: reg.etiqueta ?? null, motivo: reg.motivo ?? null,
+        quien: null, registrado_at: null, folio: reg.bolsa?.operacion?.folio ?? null, estado, enElServidor: false, registro: reg,
+    });
     const deLaBase = (filas ?? []).map((f) => {
         const mia = local && f.clave_envio === local.clave ? local : null;
         return {
@@ -76,12 +112,9 @@ export function unirPendientes(local, filas) {
             enElServidor: true, registro: mia,
         };
     });
-    if (!local || deLaBase.some((p) => p.registro)) return deLaBase;
-    return [{
-        clave: local.clave, movimiento: null, monto: local.monto, etiqueta: local.etiqueta ?? null, motivo: local.motivo ?? null,
-        quien: null, registrado_at: null, folio: local.bolsa?.operacion?.folio ?? null, estado: 'sin_confirmar',
-        enElServidor: false, registro: local,
-    }, ...deLaBase];
+    const viejas = porRevisar.map((reg) => delEquipo(reg, 'dia_cerrado'));
+    if (!local || deLaBase.some((p) => p.registro)) return [...deLaBase, ...viejas];
+    return [delEquipo(local, 'sin_confirmar'), ...deLaBase, ...viejas];
 }
 
 /** Lo que se lee de una pendiente. `nombre` ya viene corto. */
@@ -89,7 +122,12 @@ export function textoPendiente(p, dinero, nombre = '') {
     if (!p) return '';
     const cual = [`Salida${p.monto != null ? ` de ${dinero(p.monto)}` : ''}`, p.etiqueta ? ` (${p.etiqueta})` : '',
         nombre ? `, de ${nombre}` : ''].join('');
-    if (p.estado === 'dia_cerrado') return `${cual}: ese día ya cerró y no se confirmó. Revísala en la caja.`;
+    if (p.estado === 'dia_cerrado') {
+        const revisar = `${cual}: ese día ya cerró y no se confirmó. Revísala en la caja.`;
+        // La que nunca llegó al servidor tampoco anuló su parte de la bolsa.
+        return p.enElServidor || !p.folio ? revisar
+            : `${revisar} La parte de la bolsa (${p.folio}) sigue registrada: si el dinero no salió, anúlala.`;
+    }
     const aviso = p.enElServidor
         ? `Confirmando con la caja… ${cual}. No la anotes otra vez.`
         : `${cual}: no sabemos si llegó a la caja. Toca «Confirmar con la caja» antes de anotar otra.`;

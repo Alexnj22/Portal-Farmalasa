@@ -27,6 +27,15 @@ Une cedea1c54 (v2.1665.0) a main. Revisión: APTO. El motivo de la bolsa sigue a
 
 Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
 Novedades: no — la valoración no pide preguntar; el motivo está apagado.
+## v2.1665.2 — Caja: el traslado no se ofrece sin su tipo de la caja
+
+Endurecimiento que pidió Revisión sobre cedea1c54. El filtro de motivos de «Sacar dinero» (portal `SalidaDeBolsa` y app `sacar-dinero`) quedaba abierto: si el tipo de la caja todavía no llegaba, o `fetchTiposDeMovimiento` fallaba (devuelve `[]` en silencio), «Traslado entre sucursales» se ofrecía como un retiro común, con el monto libre y permitido de una bolsa. Ahora queda cerrado: un motivo con `caja_tipo` sólo se ofrece si su tipo de la caja está en el catálogo leído. Los motivos sin `caja_tipo` siguen igual.
+
+En producción, los 8 motivos activos apuntan a un tipo de la caja activo, así que en el día a día no desaparece ninguno. Si la lectura del catálogo de la caja falla, la lista se queda sin esos motivos hasta volver a abrir: es la falla segura.
+
+Prueba nueva en `tests/unit/salidaTrasladoEntreSucursales.test.jsx`, y cae si se vuelve a abrir el filtro.
+
+Gemelo: cortes_caja — en apps/mobile/app/sacar-dinero.js
 
 ## v2.1665.0 — Caja: salida «Traslado entre sucursales» en el portal y la app
 

@@ -726,7 +726,10 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     const r = await abonarVentaACredito(admin, {
       sala: Number(pv.branch_id), erpSucursal: Number(mapa.erp_sucursal_id), facturaErp: externo, abonos, quien: quien.id,
       creds: getCortesCreds(),
-      anotar: (p) => anotar({ respuestas: { ...progreso, abonos: p } }),
+      // El progreso va en SU clave (Revisión, 2026-12-21): en `abonos` era un
+      // objeto donde la pantalla espera la lista, y un reintento tras una
+      // corrida muerta tumbaba el kiosco sin decir que faltaban abonos.
+      anotar: (p) => anotar({ respuestas: { ...progreso, abonos_en_curso: p } }),
     });
     respuestasFin = { ...respuestasFin, credito: r.credito, abonos: r.abonos };
     await anotar({ respuestas: respuestasFin });
@@ -825,6 +828,31 @@ async function reimprimir(req: Request, body: Record<string, unknown>, responder
   return responder({ ok: true, ticket, pago, venta });
 }
 
+/* Los abonos de un cobro mixto, SIEMPRE como lista. Si la corrida murió a la
+ * mitad, `respuestas` sólo tiene el progreso (`abonos_en_curso`, o el objeto
+ * que dejaban las corridas de antes en `abonos`): los anteriores al que se
+ * estaba mandando entraron, de ése no se sabe, y los de después no se
+ * intentaron. Se dicen así —con `abonos_sin_aplicar`— y no se reintentan
+ * solos: reabonar uno que sí entró sería cobrarlo dos veces. */
+// deno-lint-ignore no-explicit-any
+function abonosDelCobro(c: Record<string, any>): { abonos: unknown[] | null; abonos_sin_aplicar?: true } {
+  const r = c.respuestas ?? {};
+  if (Array.isArray(r.abonos)) return { abonos: r.abonos };
+  // deno-lint-ignore no-explicit-any
+  const partes = (Array.isArray(c.detalle?.mixto) ? c.detalle.mixto : []).filter((x: any) => x?.pago !== "credito");
+  if (!partes.length) return { abonos: null };
+  const enCurso = r.abonos_en_curso ?? (r.abonos && typeof r.abonos === "object" ? r.abonos : null);
+  const i = enCurso ? Number(enCurso.abonando ?? 0) : 0;
+  // deno-lint-ignore no-explicit-any
+  const abonos = partes.map((a: any, k: number) => {
+    const base = { monto: Number(a.monto), pago: String(a.pago) };
+    if (enCurso && k < i) return { ok: true, ...base };
+    if (enCurso && k === i) return { ok: false, ...base, error: "No se sabe si este abono entró: revísalo en Cuentas por cobrar antes de abonar." };
+    return { ok: false, ...base, error: "Este abono no se hizo: abónalo desde Cuentas por cobrar." };
+  });
+  return { abonos, abonos_sin_aplicar: true };
+}
+
 function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
   const total = Number(c.total ?? 0);
   const efectivo = Number(c.efectivo ?? 0);
@@ -836,7 +864,7 @@ function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
     mh: c.mh ?? null, pago: c.pago ?? "contado", detalle: c.detalle ?? {},
     // Pago mixto: el crédito de la venta, el resultado de cada abono y el vuelto del efectivo.
     ...(Array.isArray(c.detalle?.mixto) ? {
-      pago: "mixto", credito: c.respuestas?.credito ?? null, abonos: c.respuestas?.abonos ?? null,
+      pago: "mixto", credito: c.respuestas?.credito ?? null, ...abonosDelCobro(c),
       vuelto: c.detalle.mixto.reduce((s: number, x: { vuelto?: number }) => s + Number(x.vuelto ?? 0), 0),
     } : {}),
     // El ticket OFICIAL de la caja, tal como lo arma ella al finalizar: el

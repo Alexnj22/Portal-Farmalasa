@@ -112,6 +112,31 @@ describe('abonarVentaACredito', () => {
     });
 });
 
+describe('abonarVentaACredito · la bitácora del abono', () => {
+    // Revisión (2026-12-21): sin la fila en creditos_abonos_portal el efectivo
+    // queda fuera de `cobros_portal_en_efectivo`. Ya no vuelve ok en silencio.
+    it('si el registro falla 3 veces, avisa, marca sin_bitacora y anota la falla con la fila', async () => {
+        const admin = adminFalso();
+        let intentos = 0;
+        const rpcs = [];
+        admin.from = () => ({
+            insert: () => { intentos += 1; return Promise.resolve({ error: { message: 'sin conexión' } }); },
+            select: () => ({ then: (ok) => Promise.resolve({ data: [], error: null }).then(ok), eq() { return this; }, is() { return this; }, lt() { return this; }, limit() { return this; } }),
+        });
+        admin.rpc = (nombre, args) => { rpcs.push({ nombre, args }); return Promise.resolve({ error: null }); };
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+        const p = abonarVentaACredito(admin, base(admin, [{ pago: 'contado', monto: 10, detalle: { recibido: 10, vuelto: 0 } }]));
+        await vi.runAllTimersAsync();
+        const r = await p;
+        vi.useRealTimers();
+        expect(intentos).toBe(3);
+        expect(r.abonos[0]).toMatchObject({ ok: true, monto: 10, sin_bitacora: true });
+        expect(r.abonos[0].error).toMatch(/no va a sumar en el corte/);
+        const falla = rpcs.find((x) => x.nombre === 'registrar_error_servidor');
+        expect(falla.args.p_detalle.fila).toMatchObject({ monto: 10, forma: 'Efectivo', credito_erp: '1912' });
+    });
+});
+
 describe('documentoDelAbono', () => {
     it('la tarjeta lleva boleta, últimos 4 y autorización; nunca el número entero', () => {
         expect(documentoDelAbono({ pago: 'tarjeta', monto: 5, detalle: { boleta: '55', ultimos4: '1234', autorizacion: 'a1b2' } }))

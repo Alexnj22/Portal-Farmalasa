@@ -10,7 +10,7 @@ import useMontadoParaSalida from '../../plataforma/useMontadoParaSalida';
 import { hora12 } from '@nucleo/utils/hora';
 import { escucharCambios } from '@nucleo/data/tiempoReal';
 import { conductorEnVivo, ordenarParadas, avanceDeEntrega, INTERVALO_POSICION_CONDUCTOR_MS } from '@nucleo/utils/rutasDeEntrega';
-import { fetchCoordenadasDeSucursales, fetchRutasDeEntrega } from '@nucleo/data/rutasDeEntrega';
+import { fetchCoordenadasDeSucursales, fetchRutaDeEntrega } from '@nucleo/data/rutasDeEntrega';
 import { hayRastreoDeFondo } from '../../plataforma/rastreoRuta';
 import { claveDePuntos, crearCache, debeRecalcular } from './logicaDeRutas';
 
@@ -99,8 +99,7 @@ export default function RutaMapModal({ ruta, open, onClose, currentUserId }) {
   const releerParadas = useCallback(async () => {
     if (!ruta?.id) return;
     try {
-      const todas = await fetchRutasDeEntrega();
-      const r = todas.find((x) => String(x.id) === String(ruta.id));
+      const r = await fetchRutaDeEntrega(ruta.id);
       if (r?.ruta_pedidos) setLocalParadas(r.ruta_pedidos);
     } catch (e) { console.warn('[RutaMapModal]', e?.message); }
   }, [ruta?.id]);

@@ -8,12 +8,11 @@ import Badge from '../../components/common/Badge';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import Notice from '../../components/common/Notice';
 import { SkeletonText } from '../../components/common/StateViews';
-import { m as motion, AnimatePresence } from 'framer-motion';
 import {
     ChevronDown, ChevronRight, CheckCircle2, History,
     Package, Building2, AlertTriangle,
     Truck, Pause, Play, Home,
-    X, Send, RotateCcw, Flag,
+    X, RotateCcw, Flag,
     ClipboardList, UserPlus, Inbox, FileDown, Box, Zap, Map as MapIcon,
     CalendarClock, Ban, Star, Search, Radio, RefreshCw, PackageX, PackageCheck, Store,
 } from 'lucide-react';
@@ -840,7 +839,6 @@ export default function TabPedidos({ searchTerm = '' }) {
         reenvioLlegadaModal, setReenvioLlegadaModal,
         reenviarConfirmModal, setReenviarConfirmModal,
         finalizarModal, setFinalizarModal,
-        newAlert, setNewAlert,
         pauseModal, setPauseModal,
         pauseHistory,
         pauseRazon, setPauseRazon,
@@ -1061,24 +1059,6 @@ export default function TabPedidos({ searchTerm = '' }) {
     return (
         <div className="space-y-4 p-4">
 
-            {/* `Notice` y no una caja con su propio par bg/borde/texto: es el
-                canónico del aviso inline (§15.6), y el botón de descarte va en
-                su ranura `action`. La exclamación se va por §34.7 — el portal no
-                festeja en el feedback del sistema; la lista de los tres sitios
-                donde sí va es cerrada y esto no está en ella. */}
-            <AnimatePresence>
-                {newAlert && (
-                    <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}>
-                        <Notice
-                            variant="info"
-                            icon={Send}
-                            action={<Button variant="ghost" icon={X} iconOnly aria-label="Descartar aviso" onClick={() => setNewAlert(null)} />}
-                        >
-                            Pedido #{newAlert.numero} en camino a {branchName}
-                        </Notice>
-                    </motion.div>
-                )}
-            </AnimatePresence>
 
             {/* ── FILTROS + CARDS SUCURSALES ─────────────────────────── */}
             <div>

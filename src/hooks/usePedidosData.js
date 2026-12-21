@@ -24,6 +24,7 @@ import { seguirPosicion } from '@plataforma/ubicacion';
 import { mensajeAmigable } from '../utils/errorMessages';
 import { fetchEmployeesPublicByIds } from '../data/employees';
 
+import { useRefrescoEnVivo } from './useRefrescoEnVivo';
 // Cuánto se esperan los avisos de Realtime antes de recargar. Un UPDATE sobre
 // los renglones de un pedido llega como UN aviso por renglón, casi juntos: con
 // esta ventana, los 206 de una recepción se vuelven una o dos recargas.
@@ -173,7 +174,6 @@ export function usePedidosData({ searchTerm = '' }) {
     const [reenvioLlegadaModal,  setReenvioLlegadaModal]  = useState(null); // { pedidoId, sucId, key, ciclo, cajasCiclo }
     const [reenviarConfirmModal, setReenviarConfirmModal] = useState(null); // { pedidoId, sucId, numero, cajas, electrolits, especiales }
     const [finalizarModal,     setFinalizarModal]      = useState(null); // { pedidoId, sucId, numero, key, rows }
-    const [newAlert,      setNewAlert]      = useState(null);
 
     // Pause modal
     const [pauseModal,   setPauseModal]   = useState(null);
@@ -440,6 +440,8 @@ export function usePedidosData({ searchTerm = '' }) {
         const meta = expandedMetaRef.current;
         if (meta) recargarDetalle(expandedRef.current, meta.pedidoId, meta.sucId);
     }, [recargarActivos, recargarRutas, recargarDetalle]);
+    // Y solo, cada 2 minutos con la pestaña a la vista (Revisión, 2026-12-21).
+    useRefrescoEnVivo(actualizar, { ms: 2 * 60_000 });
 
     // ── Rutas activas: mapa (pedido, sala) → { ruta, stop, driverOnline } ────
     //
@@ -1818,7 +1820,6 @@ export function usePedidosData({ searchTerm = '' }) {
         reenvioLlegadaModal, setReenvioLlegadaModal,
         reenviarConfirmModal, setReenviarConfirmModal,
         finalizarModal, setFinalizarModal,
-        newAlert, setNewAlert,
         pauseModal, setPauseModal,
         pauseHistory,
         pauseRazon, setPauseRazon,

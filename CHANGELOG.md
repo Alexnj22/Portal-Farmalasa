@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.18 — Pedidos se refresca solo y el mapa lee sólo su ruta
+
+Corrige lo que Revisión marcó en la versión anterior (sin tiempo real en Pedidos y Rutas).
+
+- **El tablero de Pedidos se refresca solo** cada 2 minutos con la pestaña a la vista. Relee los pedidos en curso, las rutas y el pedido abierto. El botón «Actualizar» sigue para no esperar.
+- **El mapa de una ruta lee sólo esa ruta** (`fetchRutaDeEntrega`, por id), no todas las recientes cada minuto. El detalle de la ruta en la app, igual.
+- **El aviso de pedido despachado no se pierde:** ya lo manda la base a la campana de la sucursal destino, con push (`trg_avisar_salida_de_ruta`, «Pedido #N en camino»). Medido en producción: en 30 días los 44 pedidos despachados tuvieron su aviso. En el portal la campana lo muestra al llegar; en la app, el push. Por eso se borran el estado y el aviso de Pedidos que dependían del canal y ya no se encendían.
+- Revisado: ningún otro aviso dependía de los canales quitados. El de ventas perdidas sólo movía el contador; los de rutas sólo recargaban listas y marcadores.
+
+Gemelo: pedidos — los dos lados en este commit.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.17 — Pedidos, rutas y ventas perdidas sin tiempo real
 
 Recorte de suscripciones tras el cuelgue de la base del 2026-12-21, aprobado por el usuario. Cada fila que cambiaba en estas tablas viajaba por el canal a cada pantalla abierta.

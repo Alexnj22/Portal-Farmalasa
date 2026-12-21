@@ -22,7 +22,7 @@ import SinMapa, { hayMapa } from '../../../componentes/SinMapa';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { completarRuta, fetchRutaLocationSingle, iniciarRuta, updateRutaPedidoEntregado, upsertRutaLocation } from '@nucleo/data/pedidos';
 import { cerrarRutaConMotivo, marcarParadaNoEntregada, MSG_FUNCION_DE_RUTA_FALTA } from '@nucleo/data/rutas';
-import { fetchCoordenadasDeSucursales, fetchRutasDeEntrega } from '@nucleo/data/rutasDeEntrega';
+import { fetchCoordenadasDeSucursales, fetchRutaDeEntrega } from '@nucleo/data/rutasDeEntrega';
 import { escucharCambios } from '@nucleo/data/tiempoReal';
 import { INTERVALO_POSICION_CONDUCTOR_MS, avanceDeEntrega, conductorEnVivo, distanciaTexto, estadoDeRuta, ordenarParadas, trazoDeReparto } from '@nucleo/utils/rutasDeEntrega';
 import { encuadre } from '@nucleo/utils/encuadreDelMapa';
@@ -89,8 +89,7 @@ export default function RutaDeReparto() {
 
   const cargar = useCallback(async () => {
     try {
-      const todas = await fetchRutasDeEntrega();
-      const r = todas.find((x) => String(x.id) === String(id));
+      const r = await fetchRutaDeEntrega(id);
       setRuta(r ?? false);
       setError(r ? '' : 'Esta ruta ya no está entre las recientes.');
     } catch (e) { setError(mensajeAmigable(e)); setRuta((r) => r ?? false); }

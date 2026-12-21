@@ -23,7 +23,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1667.1 — Clientes: reservar y pagar sin cuenta
 
-_(pendiente de redactar)_
+Segunda mitad de «comprar sin cuenta» en la app de clientes. **No se publica
+todavía:** el servidor aún no tiene las acciones `invitado_*` de `app-clientes`,
+y sin ellas el Carrito sin cuenta no puede revisar existencias.
+
+- Reservar pide nombres, apellidos y teléfono, muestra las condiciones y abre el
+  pago. El token de la reserva se guarda en el teléfono antes de cobrar.
+- Al pagar sale el código, que se puede guardar o compartir como imagen.
+- «Mis reservas (N)» en la bienvenida y en el Carrito.
+- El registro pide nombres y apellidos por separado, los dos obligatorios.
+- Al entrar o registrarse se ofrece pasar esas reservas a la cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1667.0 — App de clientes: comprar sin cuenta (Tienda y Carrito)
 

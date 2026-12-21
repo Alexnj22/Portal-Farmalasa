@@ -13,7 +13,8 @@ import {
     Sparkles, History, MapPin, Search, Eye, RotateCcw, Ban, EyeOff, Smartphone, PackageSearch, ImagePlus, Pencil, Percent,
 } from 'lucide-react';
 import LiquidModal from '../../components/common/LiquidModal';
-import { EditorDePrecios, ReglaDePreciosLaboratorio } from './EditorDePrecios';
+import { EditorDePrecios } from './EditorDePrecios';
+import { PreciosDelLaboratorio, ResumenDePreciosPorLaboratorio } from './PreciosPorLaboratorio';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import FilterBar from '../../components/common/FilterBar';
 import StatCard from '../../components/common/StatCard';
@@ -1338,6 +1339,11 @@ export default function TabCatalogo({
     const [loadingExpandedId, setLoadingExpandedId] = useState(null);
     const productoEnPanel = useMemo(() => products.find(p => p.id === expandedId) ?? null, [products, expandedId]);
     const [verReglaLab, setVerReglaLab] = useState(false);
+    // El resumen de precios por laboratorio (2026-12-19): sin laboratorio
+    // filtrado, lista los que tienen precios propios por revisar. Elegir uno
+    // lo filtra y abre sus precios en «Por revisar».
+    const [verResumenPrecios, setVerResumenPrecios] = useState(false);
+    const [seccionPrecios, setSeccionPrecios] = useState('regla');
     const nombreLabFiltrado = labOptions.find(o => String(o.value) === String(filterLab))?.label ?? 'el laboratorio';
 
     // Margin filter (controlled by stat cards in body)
@@ -1703,7 +1709,10 @@ export default function TabCatalogo({
 
                     {/* Acción, fuera de la barra de filtros (§17) */}
                     {filterLab && hasPermission('productos_editar_precios') && (
-                        <Button variant="secondary" icon={Percent} onClick={() => setVerReglaLab(true)}>Precios del laboratorio</Button>
+                        <Button variant="secondary" icon={Percent} onClick={() => { setSeccionPrecios('regla'); setVerReglaLab(true); }}>Precios del laboratorio</Button>
+                    )}
+                    {!filterLab && hasPermission('productos_editar_precios') && (
+                        <Button variant="secondary" icon={Percent} onClick={() => setVerResumenPrecios(true)}>Precios por laboratorio</Button>
                     )}
                     <Button tone="chart-3" icon={FlaskConical} onClick={() => setShowEnriquecer(true)}>Enriquecer SRS</Button>
                 </div>
@@ -1855,7 +1864,23 @@ export default function TabCatalogo({
                 <LiquidModal.Header icono={Percent} tono="brand" titulo={`Precios de ${nombreLabFiltrado}`}
                     subtitulo="Cada lista, un porcentaje menos que el Regular" onClose={() => setVerReglaLab(false)} />
                 <LiquidModal.Body>
-                    {filterLab && <ReglaDePreciosLaboratorio laboratorioId={filterLab} nombre={nombreLabFiltrado} />}
+                    {filterLab && <PreciosDelLaboratorio key={`${filterLab}-${seccionPrecios}`} laboratorioId={filterLab} nombre={nombreLabFiltrado} inicial={seccionPrecios} />}
+                </LiquidModal.Body>
+            </LiquidModal>
+
+            <LiquidModal open={verResumenPrecios} onClose={() => setVerResumenPrecios(false)} maxWidth="max-w-4xl"
+                ariaLabel="Precios por laboratorio">
+                <LiquidModal.Header icono={Percent} tono="brand" titulo="Precios por laboratorio"
+                    subtitulo="Margen mínimo y precios propios por revisar" onClose={() => setVerResumenPrecios(false)} />
+                <LiquidModal.Body>
+                    {verResumenPrecios && (
+                        <ResumenDePreciosPorLaboratorio onElegir={(f) => {
+                            setVerResumenPrecios(false);
+                            setFilterLab?.(Number(f.laboratorio_id));
+                            setSeccionPrecios(f.por_revisar > 0 ? 'excepciones' : 'regla');
+                            setVerReglaLab(true);
+                        }} />
+                    )}
                 </LiquidModal.Body>
             </LiquidModal>
 

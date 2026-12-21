@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.0 — Productos: precios por laboratorio — margen mínimo, excepciones por revisar e historial
+
+La pantalla de lo que armó Funciones (1e53a9925, 9b5c0e6a5 y 9e8dacb56). Vive DENTRO del catálogo, como la regla del laboratorio, porque así lo pidió el usuario el 2026-12-07. Sólo la ve quien puede cambiar precios (`productos_editar_precios`).
+
+- **«Precios por laboratorio»** (botón del catálogo, sin laboratorio filtrado): el margen mínimo y la lista de laboratorios con precios propios. Por omisión muestra sólo los que tienen algo por revisar, con su regla o la que se propone. Elegir uno lo filtra y abre sus precios.
+- **Margen mínimo**: «Sólo avisa. Bajo el costo sí frena.» Se cambia con un motivo opcional y queda en el historial.
+- **«Precios de <laboratorio>»** tiene tres secciones:
+  - **Regla**: el formulario de siempre, con vista previa. Si el laboratorio no tiene regla, arranca con la propuesta (la más común entre sus productos) y dice cuántos la siguen.
+  - **Por revisar (N)**: cada producto con precio propio se **confirma** con un motivo (3 letras o más) o se **alinea** a la regla del laboratorio con vista previa: cuántos precios cambian, y si quedaría con pérdida no deja. Alinear es la acción `regla` de `precios-catalogo` con la regla vacía, que quita la del producto y firma quien la quita.
+  - **Historial**: quién hizo qué (foto y nombre corto), cuándo, los porcentajes de antes y después, y el motivo.
+- Toda acción pasa por `appendAuditLog`.
+
+El ajuste para competir no está todavía: falta su escritura, y la hace Funciones.
+
+Probado con `tests/unit/preciosPorLaboratorio.test.jsx` (3 casos). No se vio en el navegador: la base del entorno de pruebas no respondía (ni el inicio de sesión ni el MCP).
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
+
 ## v2.1665.1 — Unión: salida «Traslado entre sucursales» en la caja
 
 Une cedea1c54 (v2.1665.0) a main. Revisión: APTO. El motivo de la bolsa sigue apagado hasta que estén la guarda de `registrar_salida_de_bolsa` y el blindaje del filtro.

@@ -208,21 +208,33 @@ function ReglaVigente({ regla }) {
 const REGLA_VACIA = Object.fromEntries(CON_REGLA.map((n) => [n.key, '']));
 
 /** La regla de un laboratorio: porcentajes, «Ver qué cambia» y aplicar. */
-export function ReglaDePreciosLaboratorio({ laboratorioId, nombre }) {
+/**
+ * `propuesta` (opcional, `{ nivel: { valor, siguen } }`): si el laboratorio no
+ * tiene regla, el formulario arranca con la regla más común de sus productos.
+ */
+export function ReglaDePreciosLaboratorio({ laboratorioId, nombre, propuesta = null }) {
     const lab = laboratorioId;
     const [regla, setRegla] = useState(REGLA_VACIA);
     const [previa, setPrevia] = useState(null);
     const [error, setError] = useState(null);
     const [trabajando, setTrabajando] = useState(false);
     const [hecho, setHecho] = useState(null);
+    // Si el formulario arrancó con la propuesta y no con una regla guardada.
+    const [desdePropuesta, setDesdePropuesta] = useState(false);
 
     useEffect(() => {
         let vivo = true;
         reglaDeLaboratorio(Number(lab))
-            .then((r) => { if (vivo) setRegla(r ? Object.fromEntries(CON_REGLA.map((n) => [n.key, r[n.key] ?? ''])) : REGLA_VACIA); })
+            .then((r) => {
+                if (!vivo) return;
+                setDesdePropuesta(!r && !!propuesta);
+                if (r) setRegla(Object.fromEntries(CON_REGLA.map((n) => [n.key, r[n.key] ?? ''])));
+                else if (propuesta) setRegla(Object.fromEntries(CON_REGLA.map((n) => [n.key, propuesta[n.key]?.valor ?? ''])));
+                else setRegla(REGLA_VACIA);
+            })
             .catch((e) => { if (vivo) setError(e.message); });
         return () => { vivo = false; };
-    }, [lab]);
+    }, [lab, propuesta]);
 
     const revisar = async () => {
         setTrabajando(true); setError(null); setHecho(null);
@@ -244,6 +256,13 @@ export function ReglaDePreciosLaboratorio({ laboratorioId, nombre }) {
             <Notice variant="info" icon={FlaskConical}>
                 Cada lista es un porcentaje menos que el Regular. Vale para todos los productos del laboratorio, salvo los que tienen su propia regla. Un producto que quedaría con pérdida no se cambia.
             </Notice>
+            {desdePropuesta && (
+                <Notice variant="warning" compact>
+                    {`Este laboratorio no tiene regla. Se propone la más común entre sus productos con precio propio: ${CON_REGLA
+                        .filter((n) => propuesta?.[n.key]?.valor != null)
+                        .map((n) => `${n.label} ${propuesta[n.key].valor} % (la siguen ${propuesta[n.key].siguen})`).join(', ')}. Revísala antes de aplicar.`}
+                </Notice>
+            )}
             {(
                 <>
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

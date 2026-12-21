@@ -1040,7 +1040,7 @@ export const AREAS = [
             'src/views/productos/TabPoliticaVencimiento.jsx', 'src/views/productos/TabRentabilidad.jsx',
             // Precios desde el portal (2026-12-07): reglas por laboratorio o
             // producto, sin pérdidas, escritos también en el ERP hasta la 3.0.
-            'src/views/productos/EditorDePrecios.jsx', 'src/data/precios.js',
+            'src/views/productos/EditorDePrecios.jsx', 'src/views/productos/PreciosPorLaboratorio.jsx', 'src/data/precios.js',
             // Inventario inicial de una sucursal (2026-12-15). La pantalla web es
             // una página aparte ya compilada: `public/inventario-inicial.html`.
             'src/data/fichaProducto.js', 'src/utils/fichaDeProducto.js', 'tests/unit/fichaDeProducto.test.js',

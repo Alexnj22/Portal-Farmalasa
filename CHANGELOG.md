@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.36 — Cada movimiento de caja lleva su día
+
+Hallazgo de Revisión: el servidor ya no acepta un movimiento de otro día, pero ninguna pantalla le decía de qué día era.
+
+- Cada salida, ingreso, vale y abono, en el portal y en la app, lleva el día de la caja abierta. Sale de la caja, no del reloj del equipo.
+- Reintentar mañana algo de hoy sigue diciendo que es de hoy, y el servidor no lo mete en la caja de mañana.
+- Si la pantalla se quedó en otro día, avisa y se pone al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.35 — Unión con main
 
 Une `origin/main` (b6bfa18ba). Sin cambios propios.

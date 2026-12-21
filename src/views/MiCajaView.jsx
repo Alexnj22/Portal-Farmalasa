@@ -697,6 +697,11 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const bolsasDeHoy = useMemo(() => bolsasDelDia(bolsas, diaAbierto), [bolsas, diaAbierto]);
     const yaEmbolsado = useMemo(() => embolsadoDelDia(bolsasDeHoy), [bolsasDeHoy]);
 
+    // El día de la caja abierta, para cada envío (`dia_caja`). En una ref: si no,
+    // `anotarSalidaDelCajon` se reharía con cada lectura del estado.
+    const diaDeLaCaja = useRef(null);
+    useEffect(() => { diaDeLaCaja.current = estado?.abierta ? estado.dia ?? null : null; }, [estado]);
+
     const correr = useCallback(async (fn, exito) => {
         setOcupado(true);
         const r = await fn();
@@ -707,7 +712,12 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
          * default — que es `'success'`. Un rechazo de la caja salía con el
          * ícono de festejo y «error» de subtítulo (visto en Salud 3 el 2-sep
          * al intentar abrir una caja que ya estaba abierta). */
-        if (r.error) { showToast('No se pudo', mensajeAmigable(r.error), 'error'); return null; }
+        if (r.error) {
+            showToast('No se pudo', mensajeAmigable(r.error), 'error');
+            // La pantalla se quedó en un día que ya no es el de la caja.
+            if (r.error.codigo === 'otro_dia') cargar();
+            return null;
+        }
         /* ── El `aviso` del servidor GANA sobre el mensaje de éxito ─────────
          *
          * `operar-caja` contesta `ok: true` con un `aviso` cuando el acto salió
@@ -806,6 +816,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         if (datos.operacionBolsa) {
             const r = await anotarSalida({
                 sala,
+                diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
                 monto: datos.monto,
                 concepto: datos.concepto,
                 tipo: datos.tipo,
@@ -821,6 +832,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             // diálogo NO anula la bolsa (Revisión, 2026-12-21).
             if (r?.error || !r?.ok) {
                 const no = !!r?.error?.noSalio;
+                if (r?.error?.codigo === 'otro_dia') cargar();
                 return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
             }
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
@@ -832,6 +844,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         setOcupado(true);
         const escrita = await anotarSalida({
             sala,
+            diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
             monto: datos.monto,
             concepto: datos.concepto,
             tipo: datos.tipo,
@@ -862,6 +875,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         setOcupado(false);
         if (escrita?.error) {
             const no = !!escrita.error.noSalio;
+            if (escrita.error.codigo === 'otro_dia') cargar();
             return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(escrita.error) };
         }
         const r = await correr(async () => escrita, 'Salida anotada.');
@@ -880,7 +894,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             });
         }
         return { ok: true };
-    }, [correr, sala, imprimirMovimiento, showToast]);
+    }, [correr, sala, imprimirMovimiento, showToast, cargar]);
 
 
     /* Las acciones de la vista son un DESCRIPTOR, no botones a mano (§15.5): la
@@ -1353,6 +1367,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                         onGuardar={async (datos) => {
                             setOcupado(true);
                             const r = await anotarAbono({
+                                diaCaja: diaDeLaCaja.current,
                                 sala, monto: datos.monto,
                                 clienteNombre: datos.cliente_nombre,
                                 clienteTelefono: datos.cliente_telefono,
@@ -1400,7 +1415,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                             // para que frene si no coincide.
                             const r = await correr(
                                 () => anotarIngreso({
-                                    sala, monto, clave, tipo: 'MAPFRE',
+                                    diaCaja: diaDeLaCaja.current, sala, monto, clave, tipo: 'MAPFRE',
                                     concepto: tipo?.etiqueta || 'Pago de asegurado Mapfre',
                                     mapfre: { invoice_id: factura.id, customer_id: asegurado.id },
                                     fotoUrl: comprobante.url,
@@ -1458,7 +1473,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                              * la pantalla mostró, para que frene si no coincide. */
                             const r = await correr(
                                 () => anotarIngreso({
-                                    sala, monto, clave, tipo: 'APLICACION', aplicacion,
+                                    diaCaja: diaDeLaCaja.current, sala, monto, clave, tipo: 'APLICACION', aplicacion,
                                     concepto: tipo?.etiqueta || 'Aplicacion de inyeccion',
                                     fotoUrl: comprobante.url,
                                     ...datosDeFormaDePago(pago, comprobante.url),
@@ -1501,7 +1516,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 onClose={() => setDialogo(null)}
                 onAnotar={async (datos, tipoElegido, identificada) => {
                     const r = await correr(
-                        () => anotarIngreso({ sala, ...datos }),
+                        () => anotarIngreso({ diaCaja: diaDeLaCaja.current, sala, ...datos }),
                         'Ingreso anotado.',
                     );
                     // El papel se arma con la fila que devolvió el servidor —con

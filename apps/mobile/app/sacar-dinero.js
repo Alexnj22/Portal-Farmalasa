@@ -33,7 +33,7 @@ import useBorrador from '@nucleo/hooks/useBorrador';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
-  anotarSalida, boletaYaRegistrada, estadoDeCaja, fetchBolsas, fetchConceptosDeOtroLado, fetchEntidadesDeSalida, fetchSaldos,
+  anotarSalida, boletaYaRegistrada, diaDeLaClave, estadoDeCaja, fetchBolsas, fetchConceptosDeOtroLado, fetchEntidadesDeSalida, fetchSaldos,
   fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar, guardarLecturaDeBoleta, leerBoleta, mandarALaCaja, registrarSalida,
 } from '@nucleo/data/bolsas';
 import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
@@ -80,6 +80,8 @@ export default function SacarDinero() {
   const [tipos, setTipos] = useState([]);
   const [entidades, setEntidades] = useState([]);
   const [efectivo, setEfectivo] = useState(null);
+  // El día de la caja abierta al entrar: viaja con la salida (`dia_caja`).
+  const [diaCaja, setDiaCaja] = useState(null);
   const [bolsas, setBolsas] = useState([]);
   const [tipo, setTipo] = useState(null);
   const [monto, setMonto] = useState('');
@@ -156,6 +158,11 @@ export default function SacarDinero() {
     if (recuperado?.clave) setClave(recuperado.clave);
     setBorradorVisto(true);
   };
+  const leerCaja = (sigue = () => true) => estadoDeCaja(sala).then((e) => {
+    if (!sigue()) return;
+    setEfectivo(e?.error ? null : (e?.efectivo ?? null));
+    setDiaCaja(e?.abierta ? e.dia ?? null : null);
+  });
   const tirarBorrador = () => { descartar(); setBorradorVisto(true); };
 
   useEffect(() => {
@@ -164,7 +171,7 @@ export default function SacarDinero() {
     fetchEntidadesDeSalida().then((x) => vivo && setEntidades(x));
     fetchConceptosDeOtroLado().then((x) => vivo && setConceptos(x));
     if (sala) {
-      estadoDeCaja(sala).then((e) => vivo && setEfectivo(e?.error ? null : (e?.efectivo ?? null)));
+      leerCaja(() => vivo);
       fetchBolsas({ estados: ['ABIERTA'] }).then(async (lista) => {
         const mias = (lista || []).filter((b) => String(b.branch_id) === String(sala));
         const saldos = await fetchSaldos(mias.map((b) => b.id));
@@ -430,7 +437,7 @@ export default function SacarDinero() {
       const entidadDicha = t.entidad_la_dice_el_papel ? '' : entidad.trim();
       if (delCajon) {
         const datosCaja = {
-          sala, monto: n, tipo: t.caja_tipo,
+          sala, diaCaja, monto: n, tipo: t.caja_tipo,
           concepto: [t.etiqueta, entidadDicha, nota.trim()].filter(Boolean).join(' · ').slice(0, 50),
           // El concepto ENTERO para la base (el portal lo manda como `conceptoCompleto`
           // y Mi caja lo pasa en `detalle`); la nota suelta, sin el rótulo, es la del papel.
@@ -447,7 +454,7 @@ export default function SacarDinero() {
         // No se sabe si salió: se guarda para confirmarla con la misma clave.
         if (esSinConfirmar(r)) {
           const motivo = r?.error ? mensajeAmigable(r.error) : null;
-          const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo,
+          const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(clave) }, bolsa: null, motivo,
             papel: { etiqueta: t.etiqueta, detalle: [entidadDicha, nota.trim()].filter(Boolean).join(' · '), persona: identidad?.persona?.name || entidad.trim() } };
           guardarPendiente(registro); releerPendientes(); descartar();
           fallo('La caja no confirmó', conMotivo(TEXTO_SIN_CONFIRMAR, motivo));
@@ -483,7 +490,7 @@ export default function SacarDinero() {
         let avisoCaja = null;
         if (mixta) {
           const datosCaja = {
-            sala, monto: eleccion.delCajon, tipo: t.caja_tipo,
+            sala, diaCaja, monto: eleccion.delCajon, tipo: t.caja_tipo,
             concepto: [t.etiqueta, data.folio, entidadDicha, nota.trim()].filter(Boolean).join(' · ').slice(0, 50),
             detalle: [t.etiqueta, `resto de ${data.folio}`, entidadDicha, nota.trim()].filter(Boolean).join(' · '),
             boleta: boleta.trim() || null, fotoUrl,
@@ -497,7 +504,7 @@ export default function SacarDinero() {
            * y no se dice «No se sacó nada». El vale sale al confirmar. */
           if (esSinConfirmar(rc)) {
             const motivo = rc?.error ? mensajeAmigable(rc.error) : null;
-            const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, motivo,
+            const registro = { clave, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(clave) }, motivo,
               bolsa: { operacion: data, repartos: eleccion.repartos } };
             guardarPendiente(registro); releerPendientes();
             fallo('La caja no confirmó', conMotivo(textoMixtaSinConfirmar(data.folio), motivo));
@@ -518,6 +525,8 @@ export default function SacarDinero() {
       }
       router.back();
     } catch (e) {
+      // La pantalla se quedó en un día que ya no es el de la caja.
+      if (e?.codigo === 'otro_dia') leerCaja();
       fallo('No se pudo registrar', mensajeAmigable(e, 'Vuelve a intentar en un momento.'));
     } finally {
       setGuardando(false);

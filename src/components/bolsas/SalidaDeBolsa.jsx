@@ -14,7 +14,7 @@ import AvisoDeBorrador from '../common/AvisoDeBorrador';
 import PortalInput from '../common/PortalInput';
 import PortalTextarea from '../common/PortalTextarea';
 import {
-    boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
+    boletaYaRegistrada, diaDeLaClave, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
     fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar,
     guardarLecturaDeBoleta, leerBoleta, mandarALaCaja, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
@@ -995,7 +995,7 @@ export default function SalidaDeBolsa({
                 /* La caja no confirmó: no se sabe si salió. Se guarda para
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo: r?.error || null };
+                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) }, bolsa: null, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();
                     descartar();
@@ -1082,7 +1082,7 @@ export default function SalidaDeBolsa({
                  * lado) y no se dice «No se sacó nada». Se guarda para
                  * confirmarla con la misma clave; el vale sale al confirmar. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
+                    const registro = { clave: claveDeEnvio, dia, monto: n, etiqueta: t.etiqueta, caja: { ...datosCaja, diaCaja: diaDeLaClave(claveDeEnvio) },
                         bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
                     guardarPendiente(registro);
                     releerPendientes();

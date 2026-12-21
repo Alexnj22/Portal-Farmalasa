@@ -1176,10 +1176,37 @@ export async function iniciarTurno(sala, { simular = false } = {}) {
     return operar({ accion: 'iniciar_turno', sala, ...(simular ? { simular: true } : {}) });
 }
 
+/* ── EL DÍA DE CAJA DE CADA ENVÍO (2026-12-21, Revisión) ───────────────────
+ *
+ * Todo lo que mueve dinero viaja con `dia_caja`: el día de la caja abierta en
+ * que se anotó. `operar-caja` no lo manda si la caja abierta es la de otro día:
+ * restaría del efectivo de una jornada que no es la suya.
+ *
+ * Sale de la CAJA y nunca del reloj del equipo: el que trae la pantalla
+ * (`diaCaja`) o, si no lo tiene, el de `caja_estado` al enviar. Se queda pegado
+ * a la clave del envío: reintentar mañana lo de hoy sigue diciendo hoy. Cuando
+ * el servidor contesta `otro_dia` con `no_salio` se suelta: no quedó nada escrito. */
+const diaPorClave = new Map();
+/** El día de caja con el que se mandó esta clave, o `null`. */
+export const diaDeLaClave = (clave) => (clave && diaPorClave.get(clave)) || null;
+
+async function moverDinero(body, diaCaja) {
+    const clave = body.clave_envio;
+    let dia = diaDeLaClave(clave) ?? diaCaja ?? null;
+    if (!dia) {
+        const e = await estadoDeCaja(body.sala).catch(() => null);
+        dia = e?.abierta ? e.dia ?? null : null;
+    }
+    if (clave && dia) diaPorClave.set(clave, dia);
+    const r = await operar(dia ? { ...body, dia_caja: dia } : body);
+    if (r?.error?.codigo === 'otro_dia' && r.error.noSalio) diaPorClave.delete(clave);
+    return r;
+}
+
 export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, vendedor = '', conceptoCompleto = null, lectura = null, clave = null,
     aplicacion = null, formaPago = 'EFECTIVO', comprobanteTotal = null, motivoSinComprobante = '',
-    mapfre = null, apartado = null, montoCotejado = false }) {
+    mapfre = null, apartado = null, montoCotejado = false, diaCaja = null }) {
     // `mapfre` sólo con el tipo MAPFRE: `{ invoice_id, customer_id }`. El
     // servidor pone el monto desde el renglón de puntos de la factura.
     //
@@ -1198,7 +1225,7 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
     //
     // `lectura` es lo que la máquina leyó de la foto, para poder auditarla
     // después: sin ese rastro, un monto mal leído no deja ninguna huella.
-    const r = await operar({
+    const r = await moverDinero({
         accion: 'ingreso', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, vendedor,
         detalle: conceptoCompleto, lectura,
         // «Lo comparé con el papel», para un monto que la foto no comprobó.
@@ -1219,7 +1246,7 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
          * tipo con `sin_comprobante_autoriza` («Otro») sin foto entra igual y
          * queda pendiente de autorización, y el servidor exige el motivo. */
         ...(motivoSinComprobante ? { motivo_sin_comprobante: motivoSinComprobante } : {}),
-    });
+    }, diaCaja);
     // La caja no contestó y el ingreso quedó anotado sin su número: este
     // equipo lo manda solo cuando responda (ver `data/ingresosEnEspera`). El
     // aviso para la sala ya viene en `r.aviso`.
@@ -1250,15 +1277,15 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
  * con eso y no con lo que el navegador creía estar mandando.
  */
 export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono = null,
-    clienteErpId = null, renglones = [], total = null, venceEl, clave = null }) {
-    return operar({
+    clienteErpId = null, renglones = [], total = null, venceEl, clave = null, diaCaja = null }) {
+    return moverDinero({
         accion: 'abono', sala, monto,
         cliente_nombre: clienteNombre, cliente_telefono: clienteTelefono,
         cliente_erp_id: clienteErpId, renglones, total, vence_el: venceEl,
         /* Ver `anotarIngreso`: un abono entra al cajón por el mismo camino, así
          * que hereda la misma protección contra el envío repetido. */
         clave_envio: clave,
-    });
+    }, diaCaja);
 }
 
 /**
@@ -1275,8 +1302,8 @@ export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono 
 export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, recibe = '', recibidoPor = null, vale = null, detalle = null,
     lectura = null, clave = null, operacionBolsa = null, montoCotejado = false, aplicar = null,
-    motivoSinComprobante = '', traslados = null }) {
-    return operar({
+    motivoSinComprobante = '', traslados = null, diaCaja = null }) {
+    return moverDinero({
         accion: 'salida', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, recibe,
         // El vale que aplica el anticipo de lo apartado al retirarlo
         // (`{ reserva_id }` o `{ encargo_id }`). El monto lo valida el servidor.
@@ -1304,7 +1331,7 @@ export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta 
         // vale, cero, uno o varios. `operar-caja` los liga y cada uno se paga
         // una sola vez.
         ...(Array.isArray(traslados) && traslados.length ? { traslados } : {}),
-    });
+    }, diaCaja);
 }
 
 /**
@@ -1440,7 +1467,8 @@ async function motivoDelServidor(error) {
         // `conCuerpo`: contestó la función; el código HTTP ya no se interpreta.
         if (cuerpo && typeof cuerpo === 'object') {
             return Object.assign(new Error(cuerpo.error || 'NO_SE_PUDO'), { conCuerpo: true },
-                cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {});
+                cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {},
+                cuerpo.codigo ? { codigo: cuerpo.codigo } : {});
         }
     } catch { /* la respuesta no era JSON: queda el error tal cual */ }
     return error;
@@ -1468,7 +1496,8 @@ async function operar(body) {
         if (error) return { error: marcar(await motivoDelServidor(error), error) };
         if (!data || data.ok !== true) {
             return { error: Object.assign(new Error(data?.error || 'NO_SE_PUDO'), data ? { conCuerpo: true } : {},
-                data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {}) };
+                data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {},
+                data?.codigo ? { codigo: data.codigo } : {}) };
         }
         return data;
     } catch (err) {

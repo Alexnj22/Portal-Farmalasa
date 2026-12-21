@@ -5,6 +5,7 @@ import {
 import { hora12 } from "../_shared/hora.ts";
 import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { clasificarRespuesta } from "../_shared/respuestaDeLaCaja.ts";
 import { conReporte } from "../_shared/errores.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -773,6 +774,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // probar del cobro con tarjeta.
     // Y el vale del retiro de lo apartado (2026-10-20): es la salida que hay
     // que poder probar del retiro al contado.
+    /* La pantalla vieja de producción crea la clave al ABRIR el diálogo: si
+     * se aprieta «Guardar» otra vez, vuelve la misma clave y contesta lo mismo.
+     * Lo que ya quedó anulado se anota de nuevo desde cero (Revisión,
+     * 2026-12-21). La app se reconoce por el cliente que manda. */
+    const desdeLaApp = /react-native|expo|okhttp|cfnetwork|darwin/i.test(
+      `${req.headers.get("x-client-info") ?? ""} ${req.headers.get("user-agent") ?? ""}`);
+    const anotarDeNuevo = desdeLaApp ? "Sal y vuelve a entrar, y anótala de nuevo." : "Cierra esta ventana y anótala de nuevo.";
     const valeDeRetiro = accion === "salida" && String(body.tipo ?? "") === "APLICA_ANTICIPO";
     if (cajaSimulada && !valeDeRetiro && !(simular && accion === "salida") && !["estado", "ingreso", "corregir", "aplicar_correccion", "rechazar_autorizacion", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "En el entorno de pruebas la caja es simulada: sólo se puede mirar, anotar ingresos y corregirlos." }, 409);
@@ -818,7 +826,22 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         // el reenvío automático de uno que ya está anotado.
         await anotarFallaDeLaCaja(supabase, quienOAuto?.id ?? null, sala, accion, e,
           puede || ["reenviar_a_caja", "mandar_pendientes"].includes(accion));
-        if (!puede) throw e;
+        /* La caja no contesta ni para entrar, y la clave YA tiene fila (F4,
+         * 2026-12-21): es el reintento de algo que quedó sin confirmar. Un 500
+         * genérico haría que la pantalla lo diera por perdido; se dice que
+         * sigue sin saberse, con su movimiento. */
+        if (!puede) {
+          const claveYa = String(body.clave_envio ?? "").trim().slice(0, 100);
+          if (claveYa && ["ingreso", "salida", "abono"].includes(accion)) {
+            const { data: ya, error: errYa } = await supabase.from("caja_movimientos_portal")
+              .select("id, tipo, anulado_at, erp_movimiento_id").eq("clave_envio", claveYa).maybeSingle();
+            if (!errYa && ya && !ya.anulado_at && !ya.erp_movimiento_id) {
+              return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
+                error: "No se pudo revisar la caja: sigue sin saberse si se hizo. No lo repitas como otro: vuelve a intentarlo en un minuto." }, 503);
+            }
+          }
+          throw e;
+        }
         const { data: ap, error: errAp } = await supabase.from("cortes_caja_aperturas")
           .select("erp_apertura_id").eq("branch_id", sala).is("cerrada_at", null)
           .order("abierta_el", { ascending: false }).limit(1);
@@ -902,11 +925,56 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       const v = String(simular.visto ?? "no");
       return v === "si" ? { id: 900000 + Number(mov.id) } : v === "?" ? null : { id: null };
     };
-    const enviarALaCajaParaPrueba = async (mov: Record<string, unknown>): Promise<string | undefined> => {
+    const enviarALaCajaParaPrueba = async (mov: Record<string, unknown>): Promise<{ status: number; texto: string } | undefined> => {
       if (!simular) return undefined;
       if (simular.caja === "timeout") throw new Error("simulado: la caja no contestó");
-      if (simular.caja === "rechazo") return JSON.stringify({ typeinfo: "Error", msg: "simulado: la caja no lo aceptó" });
-      return JSON.stringify({ typeinfo: "Success", id_mov: 800000 + Number(mov.id) });
+      if (simular.caja === "rechazo") return { status: 200, texto: JSON.stringify({ typeinfo: "Error", msg: "simulado: la caja no lo aceptó" }) };
+      if (simular.caja === "ilegible") return { status: 502, texto: "<html><body>502 Bad Gateway</body></html>" };
+      return { status: 200, texto: JSON.stringify({ typeinfo: "Success", id_mov: 800000 + Number(mov.id) }) };
+    };
+    /* Un pedido a la caja con su código HTTP: sin él no se distingue un rechazo
+     * de una página de error (ver `clasificarRespuesta`). */
+    const pedirALaCaja = async (url: string, campos: Record<string, string>): Promise<{ status: number; texto: string }> => {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
+        body: new URLSearchParams(campos).toString(),
+        signal: AbortSignal.timeout(45_000),
+      });
+      return { status: r.status, texto: await r.text() };
+    };
+    /* Lo que no es ni éxito ni un rechazo claro es «no se sabe»: se lanza, y el
+     * que llama lo trata como un corte de la red (mira la caja por `P{id}`). */
+    const exigirRespuestaLegible = (rr: { status: number; texto: string }) => {
+      if (!exito(rr.texto) && clasificarRespuesta(rr.status, rr.texto) !== "rechazo") {
+        throw new Error(`respuesta ilegible de la caja (HTTP ${rr.status}): ${rr.texto.slice(0, 200)}`);
+      }
+      return rr.texto;
+    };
+
+    /* La parte de la BOLSA de una mixta cuya parte de caja seguro no salió
+     * (2026-12-21, decisión de Integración): se anula aquí, en la misma
+     * operación, para no depender de que alguien abra la pantalla. Por el
+     * núcleo de la base, el mismo de `anular_salida_de_bolsa`, que deja su
+     * evento en `bolsas_eventos`; además queda en `audit_logs`. Idempotente:
+     * si la pantalla ya la anuló, no hace nada. Nunca lanza. */
+    const anularBolsaQueNoSalio = async (opId: unknown, movId: number) => {
+      const op = Number(opId);
+      if (!opId || !Number.isFinite(op)) return;
+      const { data: ya, error: errYa } = await supabase.from("bolsas_operaciones")
+        .select("anulada_at").eq("id", op).maybeSingle();
+      if (errYa) { console.error(`[operar-caja] bolsa ${op}: leer: ${errYa.message}`); return; }
+      if (!ya || ya.anulada_at) return;
+      const por = (quienOAuto as { id?: string } | null)?.id ?? null;
+      const { error: errAn } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
+        p_operacion_id: op, p_motivo: "La caja no aceptó la salida: no salió dinero.", p_por: por });
+      if (errAn) console.error(`[operar-caja] bolsa ${op} (mov ${movId}): anular: ${errAn.message}`);
+      const { error: errLog } = await supabase.from("audit_logs").insert({
+        action: "CAJA_BOLSA_ANULADA_SIN_SALIDA", target_id: String(op), user_id: por, user_name: por ? null : "Sistema",
+        source: "SYSTEM", severity: errAn ? "CRITICAL" : "WARNING", branch_id: sala,
+        details: { movimiento_del_portal: movId, operacion_bolsa: op, anulada: !errAn, error: errAn?.message ?? null },
+      });
+      if (errLog) console.error(`[operar-caja] bolsa ${op}: bitácora: ${errLog.message}`);
     };
 
     /* Suelta el reclamo de 90 s cuando NO se mandó nada (no se pudo mirar la
@@ -919,7 +987,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     };
 
     const resolverSinNumero = async (mov: Record<string, unknown>):
-      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true }> => {
+      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true; no_salio?: true }> => {
       /* Qué se reconcilia (Revisión, 2026-12-21): el ingreso común, el
        * anticipo de un apartado (APARTADO: sin esto el corte y el cierre
        * quedaban frenados sin salida) y la SALIDA, incluida la parte del cajón
@@ -966,7 +1034,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (!idMov && esValeDeRetiro) {
         // La caja NO lo tiene: el vale no salió. Se anula y lo apartado vuelve.
         await anularValeSinSalida(Number(mov.id), "La caja no tiene el vale");
-        return { ok: false, status: 409, sabido: true, error: "Ese vale no llegó a la caja: no salió dinero. Vuelve a intentarlo." };
+        return { ok: false, status: 409, sabido: true, no_salio: true, error: `Ese vale no llegó a la caja: no salió dinero. ${anotarDeNuevo}` };
       }
       if (!idMov && esSalida) {
         let recibe = String(mov.recibido_texto ?? "");
@@ -980,22 +1048,38 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           }
           recibe = String(rec?.name ?? "");
         }
-        const r = (await enviarALaCajaParaPrueba(mov)) ?? await (await fetch(SALIDA, {
-          method: "POST",
-          headers: { Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
-          body: new URLSearchParams({
+        /* Un corte en el reenvío (Revisión F4, 2026-12-21) es otra vez «no se
+         * sabe»: el reclamo de 90 s se queda —no se suelta— y el siguiente
+         * intento vuelve a mirar la caja antes de mandar. */
+        let r = "";
+        try {
+        r = exigirRespuestaLegible((await enviarALaCajaParaPrueba(mov)) ?? await pedirALaCaja(SALIDA, {
             process: "salida", id_apertura: estado.aper!, id_empleado: estado.emp!,
             turno: estado.turno!, monto: dosDecimales(Number(mov.monto)),
             concepto: `P${mov.id} ${mov.concepto}`.slice(0, 50),
             proveedor: "", tipo_doc: "", n_doc: String(mov.numero_boleta ?? ""),
             recibe: recibe.slice(0, 60), id_tipo: ID_TIPO,
-          }).toString(),
-          signal: AbortSignal.timeout(45_000),
-        })).text();
+          }));
+        } catch (e) {
+          console.error(`[operar-caja] sin número mov=${mov.id}: salida sin respuesta: ${String((e as Error)?.message ?? e)}`);
+          return { ok: false, status: 504,
+            error: "La caja no contestó y no se sabe si la salida se hizo. Vuelve a intentarlo en un minuto: el portal revisa la caja antes de mandarla." };
+        }
         if (!exito(r)) {
           console.error(`[operar-caja] sin número mov=${mov.id}: salida en caja: ${r.slice(0, 1000)}`);
-          await soltarReclamo(Number(mov.id));
-          return { ok: false, status: 502, error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." };
+          /* Se miró, no estaba, se mandó y la caja dijo que no: seguro no
+           * salió. Se anula —con su bolsa, si es mixta— y se dice `no_salio`. */
+          const { data: an, error: errAnR } = await supabase.from("caja_movimientos_portal")
+            .update({ anulado_at: new Date().toISOString(), anulado_motivo: "La caja no aceptó la salida", updated_at: new Date().toISOString() })
+            .eq("id", mov.id as number).is("erp_movimiento_id", null).is("anulado_at", null).select("id");
+          if (errAnR || !an?.length) {
+            if (errAnR) console.error(`[operar-caja] sin número mov=${mov.id}: anular tras el rechazo: ${errAnR.message}`);
+            await soltarReclamo(Number(mov.id));
+            return { ok: false, status: 502, error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." };
+          }
+          await anularBolsaQueNoSalio(mov.bolsa_operacion_id, Number(mov.id));
+          return { ok: false, status: 409, sabido: true, no_salio: true,
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}` };
         }
         try { idMov = Number(JSON.parse(r)?.id_mov) || null; } catch { idMov = null; }
         reenviado = true;
@@ -1010,18 +1094,20 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           await soltarReclamo(Number(mov.id));
           return { ok: false, status: 503, error: "No se pudo leer quién anotó el ingreso. Vuelve a intentarlo." };
         }
-        const r = (await enviarALaCajaParaPrueba(mov)) ?? await (await fetch(INGRESO, {
-          method: "POST",
-          headers: { Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
-          body: new URLSearchParams({
+        let r = "";
+        try {
+        r = exigirRespuestaLegible((await enviarALaCajaParaPrueba(mov)) ?? await pedirALaCaja(INGRESO, {
             process: "ingreso", id_apertura: estado.aper!, id_empleado: estado.emp!,
             turno: estado.turno!, monto: dosDecimales(Number(mov.monto)),
             concepto: `P${mov.id} ${mov.concepto}`.slice(0, 50), id_tipo: ID_TIPO,
             // A nombre de quien lo ANOTÓ, no de quien lo reintenta.
             codigo_vendedor: String(autor?.code ?? ""),
-          }).toString(),
-          signal: AbortSignal.timeout(45_000),
-        })).text();
+          }));
+        } catch (e) {
+          console.error(`[operar-caja] sin número mov=${mov.id}: ingreso sin respuesta: ${String((e as Error)?.message ?? e)}`);
+          return { ok: false, status: 504,
+            error: "La caja no contestó y no se sabe si el ingreso entró. Vuelve a intentarlo en un minuto: el portal revisa la caja antes de mandarlo." };
+        }
         if (!exito(r)) {
           console.error(`[operar-caja] sin número mov=${mov.id}: ingreso en caja: ${r.slice(0, 1000)}`);
           await soltarReclamo(Number(mov.id));
@@ -1069,7 +1155,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       }
       if (cajaSimulada && !simular) return json({ ok: false, error: "En el entorno de pruebas la caja es simulada." }, 409);
       const r = await resolverSinNumero(mov);
-      if (!r.ok) return json({ ok: false, error: r.error }, r.status);
+      if (!r.ok) return json({ ok: false, ...(r.no_salio ? { no_salio: true } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: mov.id, error: r.error }, r.status);
       return json({ ok: true, movimiento_del_portal: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
     }
 
@@ -1103,11 +1189,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
         .order("id", { ascending: true }).limit(30);
       if (errPend) throw new Error(`leyendo los ingresos pendientes: ${errPend.message}`);
-      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean }[] = [];
+      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true }[] = [];
       const fallidos: { id: number; monto: number; concepto: string; error: string }[] = [];
       for (const mov of pend ?? []) {
         const r = await resolverSinNumero(mov);
         if (r.ok) mandados.push({ id: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
+        // Lo que seguro no salió ya quedó anulado: no frena el corte.
+        else if (r.no_salio) mandados.push({ id: mov.id, movimiento_en_caja: null, reenviado: false, no_salio: true });
         else fallidos.push({ id: mov.id, monto: Number(mov.monto), concepto: String(mov.concepto ?? ""), error: r.error });
       }
       console.log(`[operar-caja] mandar_pendientes sala=${sala}${automatico ? " (cierre automático)" : ""}: `
@@ -1521,18 +1609,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             }
             let r = "";
             try {
-            r = (await enviarALaCajaParaPrueba(mov)) ?? await (await fetch(INGRESO, {
-              method: "POST",
-              headers: { Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
-              body: new URLSearchParams({
+            r = exigirRespuestaLegible((await enviarALaCajaParaPrueba(mov)) ?? await pedirALaCaja(INGRESO, {
                 process: "ingreso", id_apertura: estado.aper!, id_empleado: estado.emp!,
                 turno: estado.turno!, monto: dosDecimales(Number(mov.monto)),
                 concepto: `P${mov.id} ${mov.concepto}`.slice(0, 50), id_tipo: ID_TIPO,
                 // A nombre de quien lo ANOTÓ, no de quien aprueba: el ingreso es suyo.
                 codigo_vendedor: String(autor?.code ?? ""),
-              }).toString(),
-              signal: AbortSignal.timeout(45_000),
-            })).text();
+              }));
             } catch (e) {
               // No se sabe si entró. La solicitud sigue pendiente y el próximo
               // intento mira la caja por `P{id}` antes de mandarlo.
@@ -2255,7 +2338,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             return json({ ok: false, ...(sinSaber ? { sin_confirmar: true } : {}), ...(noSalio ? { no_salio: true } : {}), movimiento_del_portal: ya.id,
               error: sinSaber
                 ? "Ese intento quedó anulado sin saber si la caja lo anotó. Revisa en la caja si salió antes de repetirlo."
-                : "Ese intento no entró a la caja. Vuelve a intentarlo." }, 409);
+                : `Ese intento no entró a la caja. ${anotarDeNuevo}` }, 409);
           }
           /* El pago de un bono (H20) tampoco es «ya estaba» si no tiene el
            * número de la caja: anulado, no salió; vivo y sin número, la caja
@@ -2266,7 +2349,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           const delBono = claveEnvio.startsWith("bono-");
           if (delBono && ya.anulado_at) {
             return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
-              error: "Ese pago del bono no salió de la caja y quedó anulado. Vuelve a pagarlo desde la lista." }, 409);
+              error: "Ese pago del bono no salió de la caja y quedó anulado. Cierra esta ventana y vuelve a pagarlo desde la lista." }, 409);
           }
           /* Una salida anulada no es «ya estaba» (Revisión D5, 2026-12-21): o
            * la caja la rechazó, o una corrección la anuló en las dos partes. En
@@ -2274,7 +2357,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
            * la pantalla diera por hecha una salida que no está. */
           if (ya.tipo === "SALIDA" && ya.anulado_at) {
             return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
-              error: "Esa salida no se hizo: quedó anulada y no salió dinero. Si hace falta, anótala de nuevo." }, 409);
+              error: `Esa salida no se hizo: quedó anulada y no salió dinero. ${anotarDeNuevo}` }, 409);
           }
           if (delBono && !ya.erp_movimiento_id && (!cajaSimulada || simular)) {
             return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
@@ -2294,7 +2377,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             const r = await resolverSinNumero(ya);
             if (!r.ok) {
               // `sabido`: la caja contestó que no lo tiene; no hay nada sin confirmar.
-              return json({ ok: false, ...(r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
+              return json({ ok: false, ...(r.no_salio ? { no_salio: true } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
             }
             ya.erp_movimiento_id = r.idMov;
           }
@@ -3112,13 +3195,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       };
       let resp = "";
       try {
-      resp = simular ? (await enviarALaCajaParaPrueba(fila))! : (cajaSimulada || cajaEnEspera) ? "" : await (await fetch(esEntrada ? INGRESO : SALIDA, {
-        method: "POST",
-        headers: {
-          Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-        body: new URLSearchParams(esEntrada
+      resp = simular ? exigirRespuestaLegible((await enviarALaCajaParaPrueba(fila))!) : (cajaSimulada || cajaEnEspera) ? "" : exigirRespuestaLegible(await pedirALaCaja(esEntrada ? INGRESO : SALIDA, esEntrada
           ? {
             process: "ingreso", id_apertura: estado.aper!, id_empleado: estado.emp!,
             turno: estado.turno!, monto: dosDecimales(monto),
@@ -3147,9 +3224,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             // tecleó y no quién lo recibió — justo el dato que el papel existe
             // para conservar.
             recibe: String(body.recibe ?? "").slice(0, 60), id_tipo: ID_TIPO,
-          }).toString(),
-        signal: AbortSignal.timeout(45_000),
-      })).text();
+          }));
       } catch (e) {
         /* Una salida sin respuesta: la caja pudo haberla anotado. Antes de
          * decidir se mira la caja por `P{id}` (Revisión, 2026-12-21): anular
@@ -3277,9 +3352,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             return json({ ok: false, movimiento_del_portal: fila.id,
               error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." }, 502);
           }
+          await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id));
           return json({
             ok: false, no_salio: true, movimiento_del_portal: fila.id,
-            error: "La caja no aceptó la salida: no salió dinero. Revisa los datos y vuelve a intentarlo; si sigue igual, avisa a Soporte.",
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo} Si sigue igual, avisa a Soporte.`,
           }, 502);
         }
         return json({

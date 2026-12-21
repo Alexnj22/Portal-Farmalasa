@@ -807,9 +807,12 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 // La misma clave en cada reintento: el servidor reconcilia en vez de repetir.
                 clave: datos.clave,
             });
-            // No se sabe si la caja la escribió: el diálogo NO anula la bolsa.
-            if (r?.error?.sinConfirmar) return { ok: false, sinConfirmar: true, error: mensajeAmigable(r.error) };
-            if (r?.error || !r?.ok) return { ok: false, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+            // Sólo `no_salio` dice que no salió; lo demás queda pendiente y el
+            // diálogo NO anula la bolsa (Revisión, 2026-12-21).
+            if (r?.error || !r?.ok) {
+                const no = !!r?.error?.noSalio;
+                return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+            }
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
             return { ok: true, movimiento: r.movimiento };
         }
@@ -847,7 +850,10 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             motivoSinComprobante: datos.motivoSinComprobante || '',
         });
         setOcupado(false);
-        if (escrita?.error?.sinConfirmar) return { ok: false, sinConfirmar: true, error: mensajeAmigable(escrita.error) };
+        if (escrita?.error) {
+            const no = !!escrita.error.noSalio;
+            return { ok: false, noSalio: no, sinConfirmar: !no, error: mensajeAmigable(escrita.error) };
+        }
         const r = await correr(async () => escrita, 'Salida anotada.');
         // `correr` ya mostró el motivo en un aviso y dejó el diálogo abierto:
         // se devuelve sin texto para no decir lo mismo dos veces.

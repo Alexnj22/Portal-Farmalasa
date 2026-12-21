@@ -1435,7 +1435,13 @@ async function motivoDelServidor(error) {
         // `sin_confirmar` (pago de bono, H20): la caja no confirmó y no se sabe
         // si el efectivo salió. Viaja como marca para que la pantalla lleve a
         // resolverlo en vez de invitar a repetir.
-        if (cuerpo?.error) return Object.assign(new Error(cuerpo.error), cuerpo.sin_confirmar ? { sinConfirmar: true } : {});
+        // `no_salio` (2026-12-21, Revisión): la ÚNICA marca de que el dinero no
+        // salió y se puede anular la bolsa. Sin ella, un error no dice nada.
+        // `conCuerpo`: contestó la función; el código HTTP ya no se interpreta.
+        if (cuerpo && typeof cuerpo === 'object') {
+            return Object.assign(new Error(cuerpo.error || 'NO_SE_PUDO'), { conCuerpo: true },
+                cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {});
+        }
     } catch { /* la respuesta no era JSON: queda el error tal cual */ }
     return error;
 }
@@ -1444,7 +1450,8 @@ async function motivoDelServidor(error) {
  * que no llegó no es un «no»: la red cortada, o un 502/504 del camino sin el
  * cuerpo de la función, dejan sin saber si el movimiento quedó escrito. Se
  * marcan `sinConfirmar` igual que lo que contesta la función, para que la
- * pantalla ofrezca reintentar con la MISMA clave y no diga «no salió». */
+ * pantalla ofrezca reintentar con la MISMA clave y no diga «no salió». Si
+ * hay cuerpo JSON, manda el cuerpo y el código no se mira (D3, Revisión). */
 const CON_CLAVE = new Set(['salida', 'ingreso', 'abono']);
 const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
     || error?.name === 'FunctionsRelayError'
@@ -1453,13 +1460,16 @@ const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
 
 async function operar(body) {
     const marcar = (error, original) => {
-        if (!CON_CLAVE.has(body?.accion) || error?.sinConfirmar || !sinSaberSiLlego(original)) return error;
+        if (!CON_CLAVE.has(body?.accion) || error?.sinConfirmar || error?.conCuerpo || !sinSaberSiLlego(original)) return error;
         return Object.assign(error instanceof Error ? error : new Error(String(error?.message ?? error)), { sinConfirmar: true });
     };
     try {
         const { data, error } = await supabase.functions.invoke('operar-caja', { body });
         if (error) return { error: marcar(await motivoDelServidor(error), error) };
-        if (!data || data.ok !== true) return { error: new Error(data?.error || 'NO_SE_PUDO') };
+        if (!data || data.ok !== true) {
+            return { error: Object.assign(new Error(data?.error || 'NO_SE_PUDO'), data ? { conCuerpo: true } : {},
+                data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {}) };
+        }
         return data;
     } catch (err) {
         return { error: marcar(err, err) };

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.25 — Caja: sólo «no salió» del servidor anula una salida
+
+Corrige lo que Revisión encontró en la v2.1666.22: la pantalla adivinaba por el código HTTP si la salida había salido.
+
+- **D1.** Una salida sin confirmar se anula y se olvida **sólo** si el servidor contesta `no_salio: true`. Un 500, 503, 409 o 400 sin esa marca sigue pendiente, en el portal y en la app (`esSinConfirmar` = ni `ok` ni `no_salio`). Lo mismo al primer envío y en «Confirmar con la caja».
+- **D3.** `operar()`: si la respuesta trae cuerpo JSON, manda el cuerpo y el código no se mira. Sólo sin cuerpo (red cortada, 502/504 del camino) vale el código. Un `ok: false` dentro de un 200 también lee la marca.
+- D2 (la pendiente desde la base) y D4 van en la siguiente, con la lectura de Funciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el predicado es común; la app usa el mismo
+
 ## v2.1666.24 — Unión: el servidor de caja de main
 
 Une `origin/main` hasta 8250d4230 (el servidor de caja: `sin_confirmar` en la salida, el vale vivo y `abonos_aplicandose`) a la rama de los arreglos de pantalla de caja. Nota: la v2.1666.22 quedó dos veces, la de esta rama y la de main.

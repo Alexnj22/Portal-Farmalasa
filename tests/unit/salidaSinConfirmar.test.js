@@ -11,7 +11,7 @@ vi.mock('@nucleo/supabaseClient', () => ({
 
 const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
-    esSinConfirmar, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
+    esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
     nuevaClaveDeEnvio, textoPendiente,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
@@ -38,11 +38,33 @@ describe('operar-caja: cuándo no se sabe si salió', () => {
         expect(esSinConfirmar(await anotarIngreso({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' }))).toBe(true);
     });
 
-    it('un rechazo de verdad (400 con motivo) sí es un «no»', async () => {
-        respuesta.actual = () => ({ data: null, error: errorHttp(400, { ok: false, error: 'No alcanza.' }) });
+    it('un rechazo con no_salio es el único «no»', async () => {
+        respuesta.actual = () => ({ data: null, error: errorHttp(400, { ok: false, no_salio: true, error: 'No alcanza.' }) });
         const r = await anotarSalida({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' });
+        expect(noSalio(r)).toBe(true);
         expect(esSinConfirmar(r)).toBe(false);
         expect(r.error.message).toBe('No alcanza.');
+    });
+
+    it('500, 503 y 409 sin la marca siguen pendientes (D1)', async () => {
+        for (const st of [500, 503, 409, 400]) {
+            respuesta.actual = () => ({ data: null, error: errorHttp(st, { ok: false, error: 'Algo pasó.' }) });
+            expect(esSinConfirmar(await anotarSalida({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' }))).toBe(true);
+        }
+    });
+
+    it('un 502 CON cuerpo manda el cuerpo, no el código (D3)', async () => {
+        respuesta.actual = () => ({ data: null, error: errorHttp(502, { ok: false, no_salio: true, error: 'La caja la rechazó.' }) });
+        const r = await anotarSalida({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' });
+        expect(r.error.sinConfirmar).toBeUndefined();
+        expect(noSalio(r)).toBe(true);
+    });
+
+    it('un ok:false dentro de un 200 también lee la marca', async () => {
+        respuesta.actual = () => ({ data: { ok: false, no_salio: true, error: 'No.' }, error: null });
+        expect(noSalio(await anotarSalida({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' }))).toBe(true);
+        respuesta.actual = () => ({ data: { ok: false, error: 'No sé.' }, error: null });
+        expect(esSinConfirmar(await anotarSalida({ sala: 1, monto: 5, concepto: 'x', clave: 'k1' }))).toBe(true);
     });
 
     it('la clave y la operación de la bolsa viajan en el cuerpo', async () => {

@@ -31,8 +31,16 @@ export function nuevaClaveDeEnvio(prefijo = '') {
         ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 }
 
-/** ¿La respuesta dice que no se sabe si salió? (`{ sinConfirmar }` o su error). */
-export const esSinConfirmar = (r) => r?.sinConfirmar === true || r?.error?.sinConfirmar === true;
+/** ¿El servidor dijo, con su marca, que el dinero NO salió? (`no_salio`). */
+export const noSalio = (r) => r?.noSalio === true || r?.error?.noSalio === true;
+
+/**
+ * ¿Queda pendiente? Todo lo que no es `ok` ni `no_salio` (2026-12-21,
+ * Revisión): la pantalla no adivina por el código HTTP. Un 500, un 503, un 409
+ * o la red cortada pueden haber escrito la salida; sólo la marca explícita del
+ * servidor deja anular la bolsa y olvidar la pendiente.
+ */
+export const esSinConfirmar = (r) => !r?.ok && !noSalio(r);
 
 export const TEXTO_SIN_CONFIRMAR = 'La caja no confirmó la salida y puede que ya haya salido. No la anotes otra vez: toca «Confirmar con la caja» en un momento.';
 

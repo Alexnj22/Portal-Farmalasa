@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.8 — Comprar sin cuenta: salida cuando lo guardado no se lee
+
+Dos ajustes de Revisión.
+
+- Si la reserva ya estaba hecha, lleva a Mis reservas en vez de abrir otro pago.
+- Si lo guardado en el teléfono no se puede leer nunca más, Mis reservas deja borrarlo, avisando que se pierden las reservas de ese teléfono. Antes vuelve a leer, y sólo borra lo que sigue sin leerse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.7 — Unión con main
 
 Une `origin/main` (b6bfa18ba). Sin cambios propios.

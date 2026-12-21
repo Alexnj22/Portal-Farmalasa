@@ -39,6 +39,11 @@ describe('enviarReserva', () => {
     }
   });
 
+  it('si el servidor dice que ya existía, se devuelve como anterior y de la misma compra', async () => {
+    llamar.mockResolvedValue({ ok: true, token: 't1', pedido: 'P1', anterior: true });
+    expect(await (await abrirApp()).enviarReserva(DATOS, 'x')).toMatchObject({ estado: 'creada', anterior: true, mismaCompra: true });
+  });
+
   it('no guarda nombre, DUI ni teléfono', async () => {
     llamar.mockResolvedValue({ ok: false, sinConfirmar: true });
     await (await abrirApp()).enviarReserva({ ...DATOS, documento: '012345678' }, 'x');
@@ -148,5 +153,19 @@ describe('el código para retirar', () => {
     llamar.mockResolvedValue({ ok: true, reserva: { estado: 'pagada', codigo: 'C' } });
     await s.refrescar('t1'); await s.refrescar('t1');
     expect(vaciar).toHaveBeenCalledTimes(1);
+  });
+
+  it('la salida borra sólo lo que sigue sin leerse', async () => {
+    llavero.set('puntos_salud_reservas_invitado', JSON.stringify([{ token: 'a', pedido: 'P0' }])); seLee = false;
+    const s = await abrirReservas();
+    await s.cargar();
+    seLee = true; // ya se deja leer: no se pierde nada
+    expect(await s.borrarIlegible()).toBe(true);
+    expect(llavero.get('puntos_salud_reservas_invitado')).toContain('"a"');
+    seLee = false; vi.resetModules();
+    const s2 = await abrirReservas();
+    await s2.cargar();
+    await s2.borrarIlegible();
+    expect(llavero.has('puntos_salud_reservas_invitado')).toBe(false);
   });
 });

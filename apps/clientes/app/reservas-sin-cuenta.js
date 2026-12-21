@@ -26,7 +26,12 @@ export default function ReservasSinCuenta() {
     <Pantalla conPestanas={false} conBurbuja={false} refrescando={refrescando}
       alRefrescar={async () => { setRefrescando(true); await releer(); setRefrescando(false); }}>
       {fallo && lista.length ? <Aviso tipo="aviso">No pudimos actualizar. Mostramos lo último que guardó tu teléfono.</Aviso> : null}
-      {noSeLeyo ? <Aviso tipo="aviso">No pudimos leer las reservas de tu teléfono. Cierra la app y ábrela de nuevo.</Aviso> : null}
+      {noSeLeyo ? (
+        <>
+          <Aviso tipo="aviso">No pudimos leer las reservas de tu teléfono. Cierra la app y ábrela de nuevo.</Aviso>
+          <Boton tipo="secundario" alTocar={borrarIlegible}>Sigue igual, borrar lo guardado</Boton>
+        </>
+      ) : null}
       {listo && !lista.length ? (
         <>
           <Vacio titulo="No tienes reservas">Aquí aparecen las que hagas sin cuenta en este teléfono.</Vacio>
@@ -43,6 +48,14 @@ export default function ReservasSinCuenta() {
     </Pantalla>
   );
 }
+
+const borrarIlegible = () => Alert.alert('¿Borrar lo guardado?',
+  'Se pierden las reservas que hiciste sin cuenta en este teléfono, con sus códigos. Si pagaste una y no la has retirado, llama antes a la sucursal.', [
+    { text: 'Cancelar', style: 'cancel' },
+    { text: 'Borrar', style: 'destructive', onPress: async () => {
+      if (!(await useReservasInvitado.getState().borrarIlegible())) Alert.alert('No se pudo borrar', 'Cierra la app, ábrela e intenta de nuevo.');
+    } },
+  ]);
 
 function Reserva({ x }) {
   const [abriendo, setAbriendo] = useState(false);

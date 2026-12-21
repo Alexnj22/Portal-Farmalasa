@@ -10,6 +10,7 @@
 import { create } from 'zustand';
 import { guardar, leer } from './almacen';
 import { llamar } from './api';
+import { CLAVE_ENVIO } from './envioInvitado';
 import { guardarSecreto, HAY_LLAVERO, leerSecreto } from './llavero';
 import { carritoYaPagado, vivas } from './reservaInvitada';
 import { useCarrito } from './carrito';
@@ -50,7 +51,8 @@ export const useReservasInvitado = create((set, get) => ({
     if (get().listo) return;
     const [tokens, copia, codigos] = await Promise.all([leerTokens(), leer(CLAVE_COPIA), HAY_LLAVERO ? leerSecreto(CLAVE_CODIGOS) : { ok: true, valor: null }]);
     if (get().listo) return;
-    if (!tokens || !codigos.ok) { set({ noSeLeyo: true }); return; }
+    // Los códigos que no se leyeron los vuelve a dar el servidor con el token.
+    if (!tokens) { set({ noSeLeyo: true }); return; }
     // Si mientras se leía ya se agregó una, no se pierde.
     const nuevas = get().lista;
     set({ listo: true, noSeLeyo: false, lista: [...nuevas, ...tokens.filter((x) => !nuevas.some((n) => n.token === x.token))
@@ -88,6 +90,19 @@ export const useReservasInvitado = create((set, get) => ({
       }
     }
     return { fallo: nuevas.size + inexistentes.length < cuales.length, reserva: token ? nuevas.get(token) ?? null : null };
+  },
+  /**
+   * La salida cuando lo guardado quedó ilegible para siempre (JSON dañado, o un
+   * Android restaurado con otra clave). Sólo la llama la persona, avisada.
+   * Vuelve a leer antes: borra únicamente lo que sigue sin leerse.
+   */
+  borrarIlegible: async () => {
+    for (const clave of [CLAVE, CLAVE_ENVIO]) {
+      if (!(await leerSecreto(clave)).ok && !(await guardarSecreto(clave, null))) return false;
+    }
+    set({ noSeLeyo: false });
+    await get().cargar();
+    return get().listo;
   },
   /** Ya pasaron a la cuenta, o la persona las quitó del teléfono. */
   olvidar: async (tokens) => {

@@ -30,7 +30,7 @@ import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
 
 const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
-const SIN_LEER = 'No pudimos leer las reservas de tu teléfono, así que no hicimos otra. Cierra la app, ábrela e intenta de nuevo.';
+const SIN_LEER = 'No hicimos otra reserva ni se cobró nada. Cierra la app y ábrela de nuevo. Si sigue igual, entra a Mis reservas.';
 const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
 const IOS = Platform.OS === 'ios';
 const BARRA_DUI = 'reserva-dui';
@@ -62,13 +62,16 @@ export default function ReservaSinCuenta() {
   const irAMisReservas = (titulo, texto) => Alert.alert(titulo, texto,
     [{ text: 'Cerrar', style: 'cancel' }, { text: 'Mis reservas', onPress: () => navegar('/reservas-sin-cuenta') }]);
 
+  // Con la marca, Mis reservas ofrece la salida.
+  const sinLeer = () => { useReservasInvitado.setState({ noSeLeyo: true }); irAMisReservas('No pudimos leer tus reservas', SIN_LEER); };
+
   const verCondiciones = async () => {
     if (!listo || tocando.current) return;
     tocando.current = true;
     setError(null); setEnviando(true);
     try {
       const { fallo } = await useReservasInvitado.getState().refrescar();
-      if (!useReservasInvitado.getState().listo) { setError(SIN_LEER); return; }
+      if (!useReservasInvitado.getState().listo) { sinLeer(); return; }
       if (sinResolver(useReservasInvitado.getState().lista)) {
         irAMisReservas('Ya tienes una reserva sin terminar', fallo ? 'No pudimos revisar si ya está pagada. Mírala en Mis reservas antes de hacer otra.' : 'Si ya la pagaste, espera un minuto. Si no, págala en Mis reservas.');
         return;
@@ -90,16 +93,16 @@ export default function ReservaSinCuenta() {
         total_esperado: Math.round(total * 100) / 100, acepta_terminos: version,
       }, await idDispositivo());
       if (envio.estado === 'sin_confirmar') { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
-      if (envio.estado === 'sin_leer') { setError(SIN_LEER); return; }
+      if (envio.estado === 'sin_leer') { sinLeer(); return; }
       if (envio.estado === 'sin_espacio') { setError(SIN_ESPACIO); return; }
       if (envio.estado !== 'creada') { setError(envio.mensaje ?? SIN_SENAL); return; }
       const { r } = envio;
 
       // Sin el token guardado, quien paga no tendría cómo ver su código: no se cobra.
-      const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido, compra: envio.anterior ? null : huellaDeItems(items) });
+      const guardada = await useReservasInvitado.getState().agregar({ token: r.token, pedido: r.pedido, compra: envio.mismaCompra ? huellaDeItems(items) : null });
       if (!guardada) { setError(SIN_ESPACIO); return; }
       await envioResuelto();
-      // La que había quedado sin saber no es lo que hay ahora en el carrito.
+      // Ya estaba hecha: se revisa ahí, quizá ya está pagada.
       if (envio.anterior) { irAMisReservas('Ya tenías una reserva', 'La anterior sí se hizo. Revísala en Mis reservas antes de hacer otra.'); return; }
       if (!r.pago?.url) { irAMisReservas('No pudimos abrir el pago', 'Tu reserva quedó guardada. Ábrela en Mis reservas.'); return; }
 

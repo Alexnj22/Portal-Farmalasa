@@ -14,15 +14,16 @@ import { llamar } from './api';
 import { guardarSecreto, leerSecreto } from './llavero';
 import { huellaDeItems } from './reservaInvitada';
 
-const CLAVE = 'puntos_salud_envio_invitado';
+export const CLAVE_ENVIO = 'puntos_salud_envio_invitado';
+const CLAVE = CLAVE_ENVIO;
 const azar = () => Math.random().toString(36).slice(2, 12);
 const nuevaClave = () => `inv-${Date.now().toString(36)}-${azar()}${azar()}`;
 const compraDe = (d) => `${d.branch_id}|${d.total_esperado}|${huellaDeItems(d.items)}`;
 
 /**
  * Manda la reserva. Devuelve:
- *   { estado: 'creada', r, anterior }  `anterior`: es la que había quedado sin
- *                                      saber, y no lo que hay ahora en el carrito
+ *   { estado: 'creada', r, anterior, mismaCompra }  `anterior`: ya estaba hecha.
+ *                                      `mismaCompra`: es lo que hay en el carrito
  *   { estado: 'rechazada', mensaje }   no se creó nada
  *   { estado: 'sin_confirmar' }        no se sabe: la próxima va con la misma clave
  *   { estado: 'sin_leer' }             no se pudo leer lo guardado: no se mandó
@@ -36,7 +37,7 @@ export async function enviarReserva(datos, idDispositivo) {
   let envio = leido.valor?.clave ? leido.valor : null;
   if (envio && envio.compra !== compraDe(datos)) {
     const c = await llamar('invitado_envio', { clave_envio: envio.clave });
-    if (c?.ok && c.existe === true && c.token) return { estado: 'creada', r: c, anterior: true };
+    if (c?.ok && c.existe === true && c.token) return { estado: 'creada', r: c, anterior: true, mismaCompra: false };
     if (!(c?.ok && c.existe === false)) return { estado: 'sin_confirmar' };
     envio = null;
   }
@@ -45,7 +46,8 @@ export async function enviarReserva(datos, idDispositivo) {
     if (!(await guardarSecreto(CLAVE, envio))) return { estado: 'sin_espacio' };
   }
   const r = await llamar('invitado_reservar', { ...datos, clave_envio: envio.clave, id_dispositivo: idDispositivo });
-  if (r?.ok && r.token) return { estado: 'creada', r, anterior: false };
+  // `anterior` también lo dice el servidor: esa clave ya tenía reserva.
+  if (r?.ok && r.token) return { estado: 'creada', r, anterior: r.anterior === true, mismaCompra: true };
   if (r?.rechazada !== true) return { estado: 'sin_confirmar' };
   await envioResuelto();
   return { estado: 'rechazada', mensaje: r.mensaje };

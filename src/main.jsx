@@ -5,6 +5,10 @@ import "./index.css";
 import { anotar, entorno, iniciarPulso, iniciarSondaRotacion, recogerPulso } from "./plataforma/cajaNegra";
 import { APP_VERSION } from "./version";
 import { marcarVersionNueva } from "@nucleo/utils/versionNueva";
+import { instalarReporteDeErrores } from "@nucleo/data/reporteDeErrores";
+
+// Cada error que se traduce para la persona le llega también a Soporte.
+instalarReporteDeErrores(() => window.location.pathname, APP_VERSION);
 
 // Supabase uses the Web Locks API internally to serialize token refreshes.
 // When multiple async auth operations fire simultaneously (validateSession +

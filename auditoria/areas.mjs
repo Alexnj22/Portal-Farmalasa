@@ -1414,7 +1414,7 @@ export const AREAS = [
             'supabase/functions/_shared/procesosDeSalvi.ts',
             'src/plataforma/archivosEnEspera.js', 'src/data/fotosEnEspera.js', 'src/hooks/useColasEnEspera.js', 'src/data/ingresosEnEspera.js',
             'src/components/forms/FormAuditDetail.jsx',
-            'src/data/egreso.js',
+            'src/data/egreso.js', 'src/data/reporteDeErrores.js',
             // 2026-11-04: Saly, ayuda en pantalla.
             'src/components/saly/', 'src/utils/salyAyuda.js', 'src/data/salyAyuda.js',
         ],

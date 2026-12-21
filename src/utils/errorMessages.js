@@ -46,7 +46,7 @@ function reportar(err, crudo) {
     if (ahora - (reportadoHace.get(crudo) ?? 0) < 60_000) return;
     reportadoHace.set(crudo, ahora);
     if (reportadoHace.size > 200) reportadoHace.clear();
-    try { Promise.resolve(reportero({ crudo, codigo: err?.code ?? err?.status ?? null })).catch(() => {}); } catch { /* nunca lanza */ }
+    try { Promise.resolve(reportero({ crudo, codigo: err?.code ?? null, status: err?.status ?? err?.context?.status ?? null })).catch(() => {}); } catch { /* nunca lanza */ }
 }
 
 // ── Qué cuenta como "texto técnico" ─────────────────────────────────────────

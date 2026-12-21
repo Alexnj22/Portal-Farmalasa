@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.14 — Cada error que ve la persona le llega a Soporte
+
+La otra mitad de la regla del usuario del 2026-12-21: «para un usuario normal solo decir que algo falló … y avisarme a mí que falló algo».
+
+- `src/data/reporteDeErrores.js` conecta `ponerReportero` con `registrar_error(pantalla, accion, mensaje, detalle)`. Ese receptor es de Funciones: la base firma al empleado y la sucursal con la sesión, deduplica y nunca lanza.
+- Se manda la ruta, el texto real y `detalle: {codigo, status, version}`. Un token que venga dentro del mensaje se reemplaza por `[token]`.
+- Se instala al arrancar, en el portal (`main.jsx`) y en la app (`_layout.js`, con la ruta de los segmentos y la versión de la app).
+- Nunca lanza ni se muestra. Hasta que el receptor llegue a producción, el «function does not exist» se traga. Del lado del equipo, el mismo texto no se repite antes de un minuto.
+
+Verificado en el entorno de pruebas, forzando un 503 en Cargar compra: la persona ve «El sistema está ocupado…» y sale una sola llamada con `pantalla: "/cargar-compra"`, el mensaje de PostgREST, `codigo: "PGRST002"` y la versión. Ahí el receptor todavía no existe y nada se nota.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.13 — Un 403 dice que no hay permiso, no que venció la sesión
 
 Lo encontró Revisión en la versión anterior. La regla de sesión tenía el 403 en su lista de códigos y los códigos se comparaban en la misma pasada que el texto, así que todo 403 salía como «Tu sesión ya no es válida». Pasaba con un RLS del almacenamiento y con la frase propia de una edge function («No tienes permiso para anular en esa sucursal.»).
@@ -31,7 +44,6 @@ Lo encontró Revisión en la versión anterior. La regla de sesión tenía el 40
 
 Pruebas: RLS con 403, frase propia con `context.status` 403, el 401 y la boleta.
 
-Gemelo: errores — es el núcleo compartido; portal y app lo leen igual.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.12 — Un monto en la frase ya no se lee como código de error
@@ -45,7 +57,6 @@ Arreglo: esos códigos salen de las expresiones y van como tercer elemento de su
 
 Pruebas: nueve frases propias con montos y números, con `code: 'P0001'`, pasan tal cual. Entre ellas, las cinco de Revisión y las de canje, total cambiado y depósito pendiente. Los códigos en `code`/`status` se siguen traduciendo. La prueba vieja que esperaba que «El renglón 403…» sin marca se tradujera era el error mismo: ahora pasa tal cual.
 
-Gemelo: errores — es el núcleo compartido; portal y app lo leen igual.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.11 — Sin conexión ya no parece un error del portal

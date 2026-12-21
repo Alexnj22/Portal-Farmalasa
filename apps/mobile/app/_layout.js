@@ -10,6 +10,13 @@ import { AuthProvider, useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useNotificationsChannel } from '@nucleo/hooks/useNotificationsChannel';
 import { notificarActividad } from '@plataforma/cicloDeVida';
+import Constants from 'expo-constants';
+import { instalarReporteDeErrores } from '@nucleo/data/reporteDeErrores';
+
+// Cada error que se traduce para la persona le llega también a Soporte, con la
+// pantalla en la que estaba (la escribe el layout en cada cambio de ruta).
+let rutaActual = null;
+instalarReporteDeErrores(() => rutaActual, `app ${Constants.expoConfig?.version ?? ''}`.trim());
 import { useTema } from '../tema/tema';
 import BotonCampana from '../componentes/BotonCampana';
 import { CapaDeProgreso } from '../componentes/Progreso';
@@ -47,6 +54,8 @@ function GuardiaDeSesion() {
   const { isAuthenticated, loading, user } = useAuth();
   const fetchBoot = useStaffStore((s) => s.fetchBoot);
   const segmentos = useSegments();
+  const ruta = '/' + segmentos.join('/');
+  useEffect(() => { rutaActual = ruta; }, [ruta]);
   useEffect(() => { if (isAuthenticated) fetchBoot(); }, [isAuthenticated, fetchBoot]);
   // Con sesión, el teléfono recibe los avisos de esta persona.
   useEffect(() => { if (isAuthenticated) registrarAvisos(); }, [isAuthenticated]);

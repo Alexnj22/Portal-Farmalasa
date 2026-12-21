@@ -804,12 +804,20 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 recibe: datos.recibe,
                 detalle: datos.conceptoCompleto,
                 operacionBolsa: datos.operacionBolsa,
+                // La misma clave en cada reintento: el servidor reconcilia en vez de repetir.
+                clave: datos.clave,
             });
+            // No se sabe si la caja la escribió: el diálogo NO anula la bolsa.
+            if (r?.error?.sinConfirmar) return { ok: false, sinConfirmar: true, error: mensajeAmigable(r.error) };
             if (r?.error || !r?.ok) return { ok: false, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
             return { ok: true, movimiento: r.movimiento };
         }
-        const r = await correr(() => anotarSalida({
+        /* Se escribe ANTES de `correr`: si la caja no confirmó, `correr` diría
+         * «No se pudo» y el diálogo ofrecería repetir. Se devuelve la marca y el
+         * diálogo guarda la salida para confirmarla con la misma clave. */
+        setOcupado(true);
+        const escrita = await anotarSalida({
             sala,
             monto: datos.monto,
             concepto: datos.concepto,
@@ -837,7 +845,10 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             detalle: datos.conceptoCompleto,
             // Sin comprobante: sale y queda pendiente de autorización.
             motivoSinComprobante: datos.motivoSinComprobante || '',
-        }), 'Salida anotada.');
+        });
+        setOcupado(false);
+        if (escrita?.error?.sinConfirmar) return { ok: false, sinConfirmar: true, error: mensajeAmigable(escrita.error) };
+        const r = await correr(async () => escrita, 'Salida anotada.');
         // `correr` ya mostró el motivo en un aviso y dejó el diálogo abierto:
         // se devuelve sin texto para no decir lo mismo dos veces.
         if (!r?.ok) return { ok: false };

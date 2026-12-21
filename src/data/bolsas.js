@@ -1440,14 +1440,29 @@ async function motivoDelServidor(error) {
     return error;
 }
 
+/* Las acciones que escriben dinero con `clave_envio`. En ellas, una respuesta
+ * que no llegó no es un «no»: la red cortada, o un 502/504 del camino sin el
+ * cuerpo de la función, dejan sin saber si el movimiento quedó escrito. Se
+ * marcan `sinConfirmar` igual que lo que contesta la función, para que la
+ * pantalla ofrezca reintentar con la MISMA clave y no diga «no salió». */
+const CON_CLAVE = new Set(['salida', 'ingreso', 'abono']);
+const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
+    || error?.name === 'FunctionsRelayError'
+    || error?.name === 'TypeError'
+    || [502, 504].includes(error?.context?.status);
+
 async function operar(body) {
+    const marcar = (error, original) => {
+        if (!CON_CLAVE.has(body?.accion) || error?.sinConfirmar || !sinSaberSiLlego(original)) return error;
+        return Object.assign(error instanceof Error ? error : new Error(String(error?.message ?? error)), { sinConfirmar: true });
+    };
     try {
         const { data, error } = await supabase.functions.invoke('operar-caja', { body });
-        if (error) return { error: await motivoDelServidor(error) };
+        if (error) return { error: marcar(await motivoDelServidor(error), error) };
         if (!data || data.ok !== true) return { error: new Error(data?.error || 'NO_SE_PUDO') };
         return data;
     } catch (err) {
-        return { error: err };
+        return { error: marcar(err, err) };
     }
 }
 

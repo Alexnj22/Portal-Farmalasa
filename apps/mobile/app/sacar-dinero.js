@@ -39,6 +39,10 @@ import {
 import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
 import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
+import {
+  TEXTO_SIN_CONFIRMAR, esSinConfirmar, guardarSalidaSinConfirmar, leerSalidaSinConfirmar,
+  nuevaClaveDeEnvio, olvidarSalidaSinConfirmar, textoMixtaSinConfirmar, textoPendiente,
+} from '@nucleo/utils/salidaSinConfirmar';
 import Motivos from '../componentes/formulario/Motivos';
 const ICONO_MOTIVO = { NO_DIERON: 'Receipt', LLEGA_DESPUES: 'Clock', ANTICIPO: 'HandCoins', SE_PERDIO: 'SearchX', OTRO: 'MasOpciones' };
 import { disponibles, elegirOrigen, totalDisponible } from '@nucleo/utils/bolsasReparto';
@@ -109,7 +113,14 @@ export default function SacarDinero() {
   // El porqué se ELIGE (2026-12-05, `utils/sinComprobante`); el texto es el detalle.
   const [motivoCodigo, setMotivoCodigo] = useState('');
   const [sentidoConfirmado, setSentidoConfirmado] = useState(null);
-  const [clave] = useState(() => `app-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  /* Una clave por salida, la misma en cada reintento, y viaja en el borrador:
+   * recuperar la salida la vuelve a mandar con la misma clave (2026-12-21). */
+  const [clave, setClave] = useState(() => nuevaClaveDeEnvio('app-'));
+  /* La salida que la caja no confirmó (`utils/salidaSinConfirmar`, igual que el
+   * portal). Mientras exista no se anota otra: podría ser la misma. */
+  const [pendiente, setPendiente] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
+  useEffect(() => { if (sala) setPendiente(leerSalidaSinConfirmar(sala)); }, [sala]);
 
   /* La salida a medio escribir se guarda sola, como en el portal
    * (`SalidaDeBolsa`): la sesión de sala se cierra a los 5 minutos. La foto y
@@ -117,17 +128,18 @@ export default function SacarDinero() {
    * tomarse y revisarse. Y se OFRECE, no se repone: lo que vuelve es el motivo
    * por el que sale dinero, y reponerlo en silencio es registrarlo sin mirarlo. */
   const { recuperado, cuando, descartar } = useBorrador(
-    sala ? `salida_de_bolsa_${sala}` : null, { tipo, monto, entidad, boleta, nota },
+    sala ? `salida_de_bolsa_${sala}` : null, { tipo, monto, entidad, boleta, nota, clave },
   );
   const [borradorVisto, setBorradorVisto] = useState(false);
   const ofrecerBorrador = !borradorVisto && !!recuperado
-    && Object.values(recuperado).some((v) => String(v ?? '').trim() !== '');
+    && Object.entries(recuperado).some(([k, v]) => k !== 'clave' && String(v ?? '').trim() !== '');
   const reponerBorrador = () => {
     if (recuperado?.tipo) setTipo(recuperado.tipo);
     if (recuperado?.monto) setMonto(recuperado.monto);
     if (recuperado?.entidad) setEntidad(recuperado.entidad);
     if (recuperado?.boleta) setBoleta(recuperado.boleta);
     if (recuperado?.nota) setNota(recuperado.nota);
+    if (recuperado?.clave) setClave(recuperado.clave);
     setBorradorVisto(true);
   };
   const tirarBorrador = () => { descartar(); setBorradorVisto(true); };
@@ -299,7 +311,8 @@ export default function SacarDinero() {
 
   // El mismo orden de `faltaEnElFormulario` del portal.
   const pideEntidad = !!t?.etiqueta_entidad && !t?.entidad_la_dice_el_papel;
-  const falta = !t ? 'Elige el motivo.'
+  const falta = pendiente ? 'Primero confirma con la caja la salida pendiente.'
+    : !t ? 'Elige el motivo.'
     : laFotoManda && pideEntidad && !entidad.trim() ? `Falta ${t.etiqueta_entidad.toLowerCase()}.`
     : laFotoManda && leyendo ? 'Revisando la boleta…'
     : laFotoManda && !fotos.length ? 'Falta la foto del comprobante.'
@@ -320,13 +333,71 @@ export default function SacarDinero() {
                 : t.pide_receptor && !identidad ? 'Falta identificar a quien se lo lleva.'
                   : null;
 
+  // El vale y la etiqueta nueva de cada bolsa tocada: sin la etiqueta, la
+  // bolsa diría lo guardado y no lo que le queda.
+  const papelDeLaBolsa = async (data, repartos, avisoCaja, resumen) => {
+    const vale = await valeDeLaSalida(data.id, data.branch_id ?? sala);
+    const etiquetas = [];
+    for (const { bolsa_id } of repartos) {
+      const b = bolsas.find((x) => x.id === bolsa_id);
+      if (b) etiquetas.push(await reimprimirEtiqueta(b, nombreSala, user?.name || ''));
+    }
+    const malos = [!vale.ok && `el vale (${vale.detalle})`, etiquetas.some((e) => !e.ok) && 'alguna etiqueta'].filter(Boolean);
+    if (malos.length) fallo('Salida registrada, pero falta papel', `No salió ${malos.join(' ni ')}. Imprímelo desde el detalle de la bolsa.`);
+    else if (avisoCaja) fallo('Salida registrada, con un pendiente', avisoCaja);
+    else listo('Salida registrada', resumen);
+  };
+
+  /* Confirmar con la caja la salida que quedó sin confirmar: la MISMA clave.
+   * Si la caja dice que no de verdad, la de la bolsa se anula como antes; si
+   * sigue sin saberse, se queda guardada. */
+  const confirmarConLaCaja = async () => {
+    const reg = pendiente;
+    if (!reg || confirmando) return;
+    setConfirmando(true); trabajando('Confirmando con la caja…');
+    try {
+      const r = await anotarSalida(reg.caja);
+      if (!r?.error && r?.ok) {
+        olvidarSalidaSinConfirmar(sala); setPendiente(null);
+        if (reg.bolsa) await papelDeLaBolsa(reg.bolsa.operacion, reg.bolsa.repartos, r.aviso || null, `${reg.bolsa.operacion.folio} · ${formatMoney(reg.monto)}`);
+        else {
+          const papel = r.movimiento && reg.papel ? await comprobanteDelMovimiento(r.movimiento, {
+            ...reg.papel, comoSeComprobo: r.movimiento.recibido_metodo,
+          }, sala, nombreSala, user?.name || '') : { ok: true };
+          if (r.aviso) fallo('Salida anotada, con un pendiente', r.aviso);
+          else if (!papel.ok) fallo('Salida anotada, pero el comprobante no salió', papel.detalle);
+          else listo('Salida confirmada', `De la caja · ${formatMoney(reg.monto)}`);
+        }
+        router.back();
+        return;
+      }
+      if (esSinConfirmar(r)) {
+        fallo('La caja no confirmó', reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
+        return;
+      }
+      olvidarSalidaSinConfirmar(sala); setPendiente(null);
+      if (reg.bolsa) {
+        const { error: errAnular } = await anularSalida(reg.bolsa.operacion.id, 'La caja no aceptó su parte: la salida no se completó');
+        fallo('No se pudo registrar', errAnular
+          ? `La caja no aceptó su parte y la salida ${reg.bolsa.operacion.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
+          : `${mensajeAmigable(r?.error || 'La caja no aceptó su parte.')} No se sacó nada: vuelve a anotarla.`);
+      } else {
+        fallo('No se pudo registrar', `${mensajeAmigable(r?.error || 'La caja no aceptó la salida.')} No se sacó nada: vuelve a anotarla.`);
+      }
+    } catch (e) {
+      fallo('No se pudo confirmar', mensajeAmigable(e, 'Vuelve a intentar en un momento.'));
+    } finally {
+      setConfirmando(false);
+    }
+  };
+
   const guardar = async () => {
     setGuardando(true); trabajando('Registrando la salida…');
     try {
       const fotoUrl = fotos.length ? (await subirFotosOEncolar(fotos, { bucket: 'payment-proofs', carpeta: `bolsas/${sala ?? 'sin-sala'}/${user?.id ?? 'anon'}` })).urls[0] ?? null : null;
       const entidadDicha = t.entidad_la_dice_el_papel ? '' : entidad.trim();
       if (delCajon) {
-        const r = await anotarSalida({
+        const datosCaja = {
           sala, monto: n, tipo: t.caja_tipo,
           concepto: [t.etiqueta, entidadDicha, nota.trim()].filter(Boolean).join(' · ').slice(0, 50),
           // El concepto ENTERO para la base (el portal lo manda como `conceptoCompleto`
@@ -338,7 +409,16 @@ export default function SacarDinero() {
           traslados: ligaTraslados && traslados.length ? traslados : null,
           motivoSinComprobante: sinComprobante ? notaSinComprobante('SALIDA', motivoCodigo, motivoSinFoto) : '',
           lectura: fotoUrl ? lectura : null,
-        });
+        };
+        const r = await anotarSalida(datosCaja);
+        // No se sabe si salió: se guarda para confirmarla con la misma clave.
+        if (esSinConfirmar(r)) {
+          const registro = { clave, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null,
+            papel: { etiqueta: t.etiqueta, detalle: [entidadDicha, nota.trim()].filter(Boolean).join(' · '), persona: identidad?.persona?.name || entidad.trim() } };
+          guardarSalidaSinConfirmar(sala, registro); setPendiente(registro); descartar();
+          fallo('La caja no confirmó', TEXTO_SIN_CONFIRMAR);
+          return;
+        }
         if (r?.error) { if (t.pide_receptor) setIdentidad(null); throw r.error; }
         descartar(); // el dinero ya salió: el borrador se va
         const papel = r?.movimiento ? await comprobanteDelMovimiento(r.movimiento, {
@@ -368,14 +448,25 @@ export default function SacarDinero() {
          * su comprobante: el vale de la bolsa es el único papel. */
         let avisoCaja = null;
         if (mixta) {
-          const rc = await anotarSalida({
+          const datosCaja = {
             sala, monto: eleccion.delCajon, tipo: t.caja_tipo,
             concepto: [t.etiqueta, data.folio, entidadDicha, nota.trim()].filter(Boolean).join(' · ').slice(0, 50),
             detalle: [t.etiqueta, `resto de ${data.folio}`, entidadDicha, nota.trim()].filter(Boolean).join(' · '),
             boleta: boleta.trim() || null, fotoUrl,
             recibe: t.pide_receptor ? '' : entidad.trim(),
             operacionBolsa: data.id,
-          });
+            clave,
+          };
+          const rc = await anotarSalida(datosCaja);
+          /* No se sabe si la caja escribió su parte: la de la bolsa NO se anula
+           * y no se dice «No se sacó nada». El vale sale al confirmar. */
+          if (esSinConfirmar(rc)) {
+            const registro = { clave, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
+              bolsa: { operacion: data, repartos: eleccion.repartos } };
+            guardarSalidaSinConfirmar(sala, registro); setPendiente(registro);
+            fallo('La caja no confirmó', textoMixtaSinConfirmar(data.folio));
+            return;
+          }
           if (rc?.error || !rc?.ok) {
             const { error: errAnular } = await anularSalida(data.id, 'La caja no aceptó su parte: la salida no se completó');
             if (t.pide_receptor) setIdentidad(null);
@@ -386,18 +477,7 @@ export default function SacarDinero() {
           }
           avisoCaja = rc.aviso || null;
         }
-        // El vale y la etiqueta nueva de cada bolsa tocada: sin la etiqueta, la
-        // bolsa diría lo guardado y no lo que le queda.
-        const vale = await valeDeLaSalida(data.id, data.branch_id ?? sala);
-        const etiquetas = [];
-        for (const { bolsa_id } of eleccion.repartos) {
-          const b = bolsas.find((x) => x.id === bolsa_id);
-          if (b) etiquetas.push(await reimprimirEtiqueta(b, nombreSala, user?.name || ''));
-        }
-        const malos = [!vale.ok && `el vale (${vale.detalle})`, etiquetas.some((e) => !e.ok) && 'alguna etiqueta'].filter(Boolean);
-        if (malos.length) fallo('Salida registrada, pero falta papel', `No salió ${malos.join(' ni ')}. Imprímelo desde el detalle de la bolsa.`);
-        else if (avisoCaja) fallo('Salida registrada, con un pendiente', avisoCaja);
-        else listo('Salida registrada', mixta
+        await papelDeLaBolsa(data, eleccion.repartos, avisoCaja, mixta
           ? `${data.folio} · ${formatMoney(eleccion.deBolsas)} de la bolsa y ${formatMoney(eleccion.delCajon)} de la caja`
           : `${data.folio} · ${formatMoney(n)}`);
       }
@@ -420,6 +500,13 @@ export default function SacarDinero() {
             <Dato primero rotulo="En la caja" valor={efectivo != null && delCajonPermitido ? formatMoney(efectivo) : '—'} />
             <Dato rotulo="En bolsas" valor={formatMoney(totalDisponible(bolsas))} />
           </Seccion>
+
+          {pendiente ? (
+            <Seccion titulo="Salida sin confirmar">
+              <Aviso tono="cuidado" texto={textoPendiente(pendiente, formatMoney)} />
+              <BotonGrande texto={confirmando ? 'Confirmando…' : 'Confirmar con la caja'} deshabilitado={confirmando} onPress={confirmarConLaCaja} />
+            </Seccion>
+          ) : null}
 
           {ofrecerBorrador ? (
             <Seccion titulo="Salida sin terminar">

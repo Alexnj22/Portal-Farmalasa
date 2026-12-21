@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.22 — Caja: una salida que la caja no confirmó no se repite ni se anula
+
+Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la pantalla podía sacar dos veces el mismo dinero.
+
+- **Salida del cajón y salida mixta, en el portal y en la app.** Si `operar-caja` contesta `sin_confirmar` (o se corta la red, o llega un 502/504 sin cuerpo):
+  - La parte de la bolsa **no se anula** y no se dice «No se sacó nada».
+  - La salida se guarda en el equipo con su `clave_envio` (`utils/salidaSinConfirmar.js`). El diálogo ofrece «Confirmar con la caja», que la vuelve a mandar con la misma clave, y no deja anotar otra mientras esté pendiente.
+  - Si la caja la rechaza de verdad, se anula la bolsa como antes.
+  - La parte de la caja de una mixta ahora manda su clave. La clave viaja en el borrador: cerrar y reabrir el diálogo sobre la misma salida la conserva.
+- **Kiosco de preventa:** con la red cortada o un 502/504 ya no dice «No se cobró». Dice que se revise la venta en la caja antes de repetir; el cobro no se manda dos veces.
+- **Abonos de un cobro mixto:**
+  - `abonos` como objeto ya no rompe la pantalla.
+  - Se avisan también los abonos que entraron con `error` o `sin_bitacora`, los de `abonos_sin_aplicar`, y `abonos_aplicandose` / `en_curso`. Con estos dos últimos se dice que se están aplicando, sin ofrecer abonar.
+- Pruebas: `salidaSinConfirmar.test.js` (la marca en `operar`, la clave en el cuerpo y lo guardado) y `abonosDelCobro.test.js`. En pantalla no se pudo abrir: el entorno de pruebas no tiene caja abierta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — la salida va en los dos lados en este commit
+Gemelo: preventa — el kiosco no tiene pantalla en la app
+
 ## v2.1666.21 — Unión: el chat abre un solo canal
 
 Une ed8986a86 (Diseño). Revisión: APTO.

@@ -9,7 +9,7 @@ import {
   prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja,
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
-import { abonarVentaACredito, type Abono } from "../_shared/abonoDeVenta.ts";
+import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta } from "../../../src/utils/preventa.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarVineta, leerFichaDe } from "../_shared/erp-regulado.ts";
@@ -714,7 +714,12 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     return responder({ ok: false, error: "No se sabe si la caja finalizó la venta. Revísala en la caja." }, 502);
   }
   let respuestasFin = { ...fila.respuestas, finalizado: f.resp };
-  await anotar({ estado: "finalizada", efectivo, respuestas: respuestasFin, error: null });
+  // Con pago mixto, `finalizada` se anota ANTES de los abonos: se marca ya que
+  // están por empezar, para que un reintento en ese hueco no lea «no se hizo».
+  const hayAbonos = Array.isArray(fila.detalle?.mixto)
+    && (fila.detalle.mixto as Abono[]).some((x) => x.pago !== "credito");
+  await anotar({ estado: "finalizada", efectivo, error: null,
+    respuestas: hayAbonos ? { ...respuestasFin, abonos_en_curso: { abonando: 0 } } : respuestasFin });
 
   // ── Pago mixto: los abonos al crédito de esta factura ── Después de
   // finalizar, porque el crédito lo crea la caja al finalizar. Un abono que
@@ -826,31 +831,6 @@ async function reimprimir(req: Request, body: Record<string, unknown>, responder
   const ticket = ticketDeLaCaja(undefined, t);
   if (!ticket) return responder({ ok: false, error: "La caja no dijo a qué impresora mandarlo." }, 409);
   return responder({ ok: true, ticket, pago, venta });
-}
-
-/* Los abonos de un cobro mixto, SIEMPRE como lista. Si la corrida murió a la
- * mitad, `respuestas` sólo tiene el progreso (`abonos_en_curso`, o el objeto
- * que dejaban las corridas de antes en `abonos`): los anteriores al que se
- * estaba mandando entraron, de ése no se sabe, y los de después no se
- * intentaron. Se dicen así —con `abonos_sin_aplicar`— y no se reintentan
- * solos: reabonar uno que sí entró sería cobrarlo dos veces. */
-// deno-lint-ignore no-explicit-any
-function abonosDelCobro(c: Record<string, any>): { abonos: unknown[] | null; abonos_sin_aplicar?: true } {
-  const r = c.respuestas ?? {};
-  if (Array.isArray(r.abonos)) return { abonos: r.abonos };
-  // deno-lint-ignore no-explicit-any
-  const partes = (Array.isArray(c.detalle?.mixto) ? c.detalle.mixto : []).filter((x: any) => x?.pago !== "credito");
-  if (!partes.length) return { abonos: null };
-  const enCurso = r.abonos_en_curso ?? (r.abonos && typeof r.abonos === "object" ? r.abonos : null);
-  const i = enCurso ? Number(enCurso.abonando ?? 0) : 0;
-  // deno-lint-ignore no-explicit-any
-  const abonos = partes.map((a: any, k: number) => {
-    const base = { monto: Number(a.monto), pago: String(a.pago) };
-    if (enCurso && k < i) return { ok: true, ...base };
-    if (enCurso && k === i) return { ok: false, ...base, error: "No se sabe si este abono entró: revísalo en Cuentas por cobrar antes de abonar." };
-    return { ok: false, ...base, error: "Este abono no se hizo: abónalo desde Cuentas por cobrar." };
-  });
-  return { abonos, abonos_sin_aplicar: true };
 }
 
 function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {

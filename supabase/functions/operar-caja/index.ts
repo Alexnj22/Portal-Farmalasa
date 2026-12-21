@@ -2815,7 +2815,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           foto_url: body.foto_url ? String(body.foto_url) : null,
           // Se manda ahora mismo: un reenvío no lo toma en los próximos 90 s
           // (ver `resolverSinNumero`). En espera, queda libre para el primero.
-          envio_intentado_at: (!noEfectivo && !cajaSimulada && !cajaEnEspera) ? new Date().toISOString() : null,
+          envio_intentado_at: (!noEfectivo && (!cajaSimulada || simular) && !cajaEnEspera) ? new Date().toISOString() : null,
           /* QUÉ LEYÓ la máquina de esa foto, tal cual lo contestó.
            *
            * `bolsas_operaciones` ya lo guardaba y el cajón no. La boleta 018540
@@ -3151,19 +3151,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             // Salió: sigue como si la caja hubiera contestado que sí.
             console.error(`[operar-caja] retiro fila=${fila.id}: sin respuesta, pero la caja lo tiene (${visto.id})`);
             resp = JSON.stringify({ typeinfo: "Success", id_mov: visto.id });
-          } else if (visto) {
-            // La caja no lo tiene: no salió. Se anula y lo apartado vuelve.
-            await anularValeDeRetiro("La caja no contestó y no tiene el vale");
-            if (apartadoRes) {
-              const { error: errDeshacer } = await supabase.rpc("apartado_deshacer", { p_movimiento: fila.id });
-              if (errDeshacer) console.error("[operar-caja] apartado_deshacer:", errDeshacer.message);
-            }
-            return json({ ok: false, movimiento_del_portal: fila.id,
-              error: "La caja no contestó y el vale no quedó en la caja: no salió dinero. Vuelve a intentarlo." }, 504);
           } else {
-            // No se puede saber: el vale queda vivo y sin número. El reintento
-            // con la misma clave vuelve a mirar la caja (`resolverSinNumero`).
-            console.error(`[operar-caja] retiro fila=${fila.id}: sin respuesta y sin poder mirar la caja: ${String((e as Error)?.message ?? e)}`);
+            /* No aparece o no se pudo mirar: el vale queda VIVO y sin número
+             * (Revisión, 2026-12-21). Que no esté recién cortada la respuesta
+             * no prueba que no salió: la caja puede anotarlo segundos después.
+             * Lo anula `resolverSinNumero`, y sólo si la caja sigue sin tenerlo
+             * cuando el reclamo de 90 s del envío ya venció. */
+            console.error(`[operar-caja] retiro fila=${fila.id}: sin respuesta; la caja ${visto ? "todavía no lo tiene" : "no se pudo mirar"}: ${String((e as Error)?.message ?? e)}`);
             await anotarFallaDeLaCaja(supabase, quien.id, sala, accion, e, false);
             return json({ ok: false, sin_confirmar: true, movimiento_del_portal: fila.id,
               error: "La caja no contestó y no se sabe si el vale salió. No lo repitas con otro: vuelve a apretar «Guardar» y el portal revisa en la caja." }, 504);

@@ -162,3 +162,43 @@ async function espejo(admin: Db, sala: number, filas: Awaited<ReturnType<typeof 
   const { error } = await admin.rpc("sync_creditos_batch", { p_filas: filas.map((c) => ({ ...c, branch_id: sala })) });
   if (error) console.error(`[abonoDeVenta] espejo: ${error.message}`);
 }
+
+/* Los abonos de un cobro mixto, SIEMPRE como lista. Sin la lista final,
+ * `respuestas` sólo tiene el progreso (`abonos_en_curso`, o el objeto que
+ * dejaban las corridas de antes en `abonos`), y eso puede ser dos cosas:
+ *  - la primera corrida SIGUE VIVA (Revisión, 2026-12-21: `finalizada` se
+ *    anota antes de abonar). Si el cobro se tocó hace menos de 3 min, los que
+ *    faltan van como «se están aplicando», con `abonos_aplicandose`;
+ *  - la corrida murió: los anteriores al que se estaba mandando entraron, de
+ *    ése no se sabe y los de después no se intentaron, con `abonos_sin_aplicar`.
+ * Nunca se reintentan solos: reabonar uno que sí entró lo cobra dos veces. */
+const ABONOS_VIVOS_MS = 3 * 60_000;
+// deno-lint-ignore no-explicit-any
+export function abonosDelCobro(c: Record<string, any>, ahora = Date.now()): { abonos: unknown[] | null; abonos_sin_aplicar?: true; abonos_aplicandose?: true } {
+  const r = c.respuestas ?? {};
+  if (Array.isArray(r.abonos)) return { abonos: r.abonos };
+  // deno-lint-ignore no-explicit-any
+  const partes = (Array.isArray(c.detalle?.mixto) ? c.detalle.mixto : []).filter((x: any) => x?.pago !== "credito");
+  if (!partes.length) return { abonos: null };
+  const enCurso = r.abonos_en_curso ?? (r.abonos && typeof r.abonos === "object" ? r.abonos : null);
+  const i = enCurso ? Number(enCurso.abonando ?? 0) : 0;
+  const tocado = Date.parse(String(c.updated_at ?? ""));
+  const vivo = Number.isFinite(tocado) && ahora - tocado < ABONOS_VIVOS_MS;
+  if (vivo) {
+    // deno-lint-ignore no-explicit-any
+    const abonos = partes.map((a: any, k: number) => {
+      const base = { monto: Number(a.monto), pago: String(a.pago) };
+      if (enCurso && k < i) return { ok: true, ...base };
+      return { ok: false, en_curso: true, ...base, error: "Los abonos se están aplicando. Espera un minuto y revisa." };
+    });
+    return { abonos, abonos_aplicandose: true };
+  }
+  // deno-lint-ignore no-explicit-any
+  const abonos = partes.map((a: any, k: number) => {
+    const base = { monto: Number(a.monto), pago: String(a.pago) };
+    if (enCurso && k < i) return { ok: true, ...base };
+    if (enCurso && k === i) return { ok: false, ...base, error: "No se sabe si este abono entró: revísalo en Cuentas por cobrar antes de abonar." };
+    return { ok: false, ...base, error: "Este abono no se hizo: abónalo desde Cuentas por cobrar." };
+  });
+  return { abonos, abonos_sin_aplicar: true };
+}

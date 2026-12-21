@@ -5,6 +5,7 @@ import { hora12 } from "../_shared/hora.ts";
 import { leerReferencias, leerReferenciasDePagina } from "../_shared/preventaCaja.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { conReporte } from "../_shared/errores.ts";
+import { avisoSinCaja } from "../_shared/avisoSinCaja.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El corte de caja, hecho desde el portal — con el conteo A CIEGAS.
@@ -904,27 +905,10 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       // Corto a propósito, como el de las preventas: la pantalla cambia por el
       // genérico todo mensaje de más de 240 caracteres. La lista va entera en
       // `ingresos`.
-      const primero = sinCaja[0];
-      const cual = `$${Number(primero.monto).toFixed(2)} ${String(primero.concepto ?? "").slice(0, 40)}`
-        + (sinCaja.length > 1 ? ` y ${sinCaja.length - 1} más` : "");
-      const todasSalidas = sinCaja.every((m) => m.tipo === "SALIDA");
-      const todosIngresos = sinCaja.every((m) => m.tipo === "ENTRADA");
-      const nombre = todosIngresos ? ["Un ingreso en efectivo", "ingresos en efectivo"]
-        : todasSalidas ? ["Una salida", "salidas"] : ["Un movimiento", "movimientos"];
-      const cuantos = sinCaja.length === 1
-        ? `${nombre[0]} no llegó a la caja y no se pudo ${todasSalidas ? "confirmar" : "mandar"}`
-        : `${sinCaja.length} ${nombre[1]} no llegaron a la caja y no se pudieron ${todasSalidas ? "confirmar" : "mandar"}`;
-      // Un pago de bono no se manda desde Mi caja: lo resuelve el jefe de
-      // sucursal en Bonos de promoción, mirando la caja.
-      const soloBonos = sinCaja.every((m) => String(m.clave_envio ?? "").startsWith("bono-"));
-      const hayBonos = sinCaja.some((m) => String(m.clave_envio ?? "").startsWith("bono-"));
-      const queHacer = soloBonos
-        ? "En Bonos de promoción, revisa en la caja si salió y resuélvelo"
-        : `En Mi caja, aprieta ${todasSalidas ? "«Mandarla a la caja»" : todosIngresos ? "«Mandarlo a la caja»" : "«Mandarlo a la caja» en cada uno"}`
-          + (hayBonos ? "; el pago del bono se resuelve en Bonos de promoción," : "");
+      // Un solo texto, corto, para el corte y el cierre automático (≤240).
       return json({
         ok: false, ingresos_sin_caja: true, ingresos: sinCaja,
-        error: `${cuantos} (${cual}). ${queHacer} antes de ` + (esZ ? "cerrar el día." : "hacer el corte."),
+        error: avisoSinCaja(sinCaja, esZ ? "dia" : "corte"),
       }, 409);
     }
 

@@ -958,16 +958,16 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * núcleo de la base, el mismo de `anular_salida_de_bolsa`, que deja su
      * evento en `bolsas_eventos`; además queda en `audit_logs`. Idempotente:
      * si la pantalla ya la anuló, no hace nada. Nunca lanza. */
-    const anularBolsaQueNoSalio = async (opId: unknown, movId: number | null, motivo = "La caja no aceptó la salida: no salió dinero."): Promise<boolean> => {
+    const anularBolsaQueNoSalio = async (opId: unknown, movId: number | null, motivo = "La caja no aceptó la salida: no salió dinero."): Promise<string | null> => {
       // Devuelve `true` sólo si la bolsa quedó SIN anular (P3, Revisión
       // 2026-12-21): quien llama lo dice en la respuesta, y aquí se avisa a
       // quien recibe los avisos de cortes de esa sucursal.
       const op = Number(opId);
-      if (!opId || !Number.isFinite(op)) return false;
+      if (!opId || !Number.isFinite(op)) return null;
       const { data: ya, error: errYa } = await supabase.from("bolsas_operaciones")
         .select("anulada_at").eq("id", op).maybeSingle();
       let errAn: { message: string } | null = errYa ? { message: `leer: ${errYa.message}` } : null;
-      if (!errAn && (!ya || ya.anulada_at)) return false;
+      if (!errAn && (!ya || ya.anulada_at)) return null;
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
       if (!errAn) {
         const { error } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
@@ -982,9 +982,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         details: { movimiento_del_portal: movId, operacion_bolsa: op, anulada: !errAn, error: errAn?.message ?? null },
       });
       if (errLog) console.error(`[operar-caja] bolsa ${op}: bitácora: ${errLog.message}`);
-      if (!errAn) return false;
+      if (!errAn) return null;
       const { data: dest, error: errDest } = await supabase.rpc("destinatarios_de_cortes", { p_branch_id: sala });
       if (errDest) console.error(`[operar-caja] bolsa ${op}: destinatarios del aviso: ${errDest.message}`);
+      let avisado = false;
       if (Array.isArray(dest) && dest.length) {
         const { data: suc, error: errSuc } = await supabase.from("branches").select("name").eq("id", sala).maybeSingle();
         if (errSuc) console.error(`[operar-caja] bolsa ${op}: nombre de la sucursal: ${errSuc.message}`);
@@ -996,10 +997,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           p_push: true, p_branch_id: sala,
         });
         if (errAviso) console.error(`[operar-caja] bolsa ${op}: aviso: ${errAviso.message}`);
+        else avisado = true;
       }
-      return true;
+      // Sólo se dice «ya se avisó» si el aviso salió (Revisión P3).
+      return avisado
+        ? " La parte de la bolsa no se pudo anular: ya se avisó a tu jefe de sucursal."
+        : " La parte de la bolsa no se pudo anular: avísale a tu jefe de sucursal.";
     };
-    const AVISO_BOLSA_SIN_ANULAR = " La parte de la bolsa no se pudo anular: ya se avisó a tu jefe de sucursal.";
 
     /* Suelta el reclamo de 90 s cuando NO se mandó nada (no se pudo mirar la
      * caja, o la caja contestó que no): el siguiente intento no tiene por qué
@@ -1103,7 +1107,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           }
           const sinAnular = await anularBolsaQueNoSalio(mov.bolsa_operacion_id, Number(mov.id));
           return { ok: false, status: 409, sabido: true, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true as const } : {}),
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ? AVISO_BOLSA_SIN_ANULAR : ""}` };
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ?? ""}` };
         }
         try { idMov = Number(JSON.parse(r)?.id_mov) || null; } catch { idMov = null; }
         reenviado = true;
@@ -2245,24 +2249,24 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       errFilaDeLaClave = error ?? null;
     }
     const salidaSinFila = accion === "salida" && !!claveTemprana && !errFilaDeLaClave && !filaDeLaClave;
-    const anularBolsaPropiaSinCaja = async (opRaw: unknown): Promise<boolean> => {
+    const anularBolsaPropiaSinCaja = async (opRaw: unknown): Promise<string | null> => {
       const op = Number(opRaw);
-      if (opRaw == null || opRaw === "" || !Number.isFinite(op)) return false;
+      if (opRaw == null || opRaw === "" || !Number.isFinite(op)) return null;
       const { data: o, error: errO } = await supabase.from("bolsas_operaciones")
         .select("id, branch_id, registrado_por, anulada_at").eq("id", op).maybeSingle();
-      if (errO) { console.error(`[operar-caja] bolsa ${op}: leer antes de anular: ${errO.message}`); return false; }
+      if (errO) { console.error(`[operar-caja] bolsa ${op}: leer antes de anular: ${errO.message}`); return null; }
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
-      if (!o || o.anulada_at || Number(o.branch_id) !== sala || o.registrado_por !== por) return false;
+      if (!o || o.anulada_at || Number(o.branch_id) !== sala || o.registrado_por !== por) return null;
       const { data: viva, error: errViva } = await supabase.from("caja_movimientos_portal")
         .select("id").eq("bolsa_operacion_id", op).is("anulado_at", null).limit(1);
-      if (errViva) { console.error(`[operar-caja] bolsa ${op}: su parte de caja: ${errViva.message}`); return false; }
-      if (viva?.length) return false;
+      if (errViva) { console.error(`[operar-caja] bolsa ${op}: su parte de caja: ${errViva.message}`); return null; }
+      if (viva?.length) return null;
       return await anularBolsaQueNoSalio(op, null, "La salida no se hizo: no salió dinero de la caja.");
     };
     const rechazarSalida = async (cuerpo: { ok: false; error: string } & Record<string, unknown>, status: number) => {
       if (!salidaSinFila) return json(cuerpo, status);
       const sinAnular = await anularBolsaPropiaSinCaja(body.operacion_bolsa);
-      return json({ ...cuerpo, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true, error: `${cuerpo.error}${AVISO_BOLSA_SIN_ANULAR}` } : {}) }, status);
+      return json({ ...cuerpo, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true, error: `${cuerpo.error}${sinAnular}` } : {}) }, status);
     };
 
     // De acá para abajo hace falta una caja abierta.
@@ -3079,12 +3083,12 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             .eq("id", fila.id);
           if (errAn) console.error(`[operar-caja] ${accion} anular mov=${fila.id}: ${errAn.message}`);
           // La fila quedó anulada antes de tocar la caja: no salió (G1).
-          const sinAnular = !errAn && !esEntrada ? await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id), "La salida no se hizo: no salió dinero de la caja.") : false;
+          const sinAnular = !errAn && !esEntrada ? await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id), "La salida no se hizo: no salió dinero de la caja.") : null;
           return json({ ok: false, ...(!errAn && !esEntrada ? { no_salio: true, movimiento_del_portal: fila.id } : {}),
             ...(sinAnular ? { bolsa_sin_anular: true } : {}),
             error: (errLig.code === "23505"
               ? "Uno de los traslados ya se pagó en otro vale." : "No se pudieron ligar los traslados. Vuelve a intentarlo.")
-              + (sinAnular ? AVISO_BOLSA_SIN_ANULAR : "") }, 409);
+              + (sinAnular ?? "") }, 409);
         }
       }
 
@@ -3430,7 +3434,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           const sinAnular = await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id));
           return json({
             ok: false, no_salio: true, movimiento_del_portal: fila.id, ...(sinAnular ? { bolsa_sin_anular: true } : {}),
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ? AVISO_BOLSA_SIN_ANULAR : " Si sigue igual, avisa a Soporte."}`,
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ?? " Si sigue igual, avisa a Soporte."}`,
           }, 502);
         }
         return json({

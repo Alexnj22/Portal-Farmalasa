@@ -145,8 +145,8 @@ const REGLAS = [
     // — Sesión —
     [/JWT expired|token (is )?expired|refresh_token_not_found|invalid refresh token|session_not_found|session from session_id claim/i,
         'Tu sesión expiró. Vuelve a iniciar sesión para continuar.'],
-    [/\b(401|403)\b|not authenticated|no authorization|jwt|bad_jwt/i,
-        'Tu sesión ya no es válida. Vuelve a iniciar sesión.'],
+    [/not authenticated|no authorization|jwt|bad_jwt/i,
+        'Tu sesión ya no es válida. Vuelve a iniciar sesión.', ['401', '403']],
 
     // — Permisos —
     [/row-level security|permission denied|insufficient_privilege|must be owner/i,
@@ -304,14 +304,14 @@ const REGLAS = [
     // roto. Salió así, en inglés, en Cargar compra el 2026-12-21.
     [/PGRST002|could not query the database|connection pool|too many connections|remaining connection slots/i,
         'El sistema está ocupado. Intenta de nuevo en un momento.'],
-    [/statement timeout|canceling statement|query timeout|57014/i,
-        'La consulta tardó demasiado. Intenta de nuevo en un momento.'],
+    [/statement timeout|canceling statement|query timeout/i,
+        'La consulta tardó demasiado. Intenta de nuevo en un momento.', ['57014']],
     [/signal timed out|timeout|timed out|aborted|ETIMEDOUT/i,
         'La operación tardó demasiado. Revisa tu conexión e intenta de nuevo.'],
     [/failed to fetch|network|networkerror|ERR_INTERNET|offline|ECONNREFUSED|load failed/i,
         'No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.'],
-    [/\b(502|503|504)\b|bad gateway|service unavailable|gateway timeout/i,
-        'El servidor no está respondiendo. Intenta de nuevo en unos minutos.'],
+    [/bad gateway|service unavailable|gateway timeout/i,
+        'El servidor no está respondiendo. Intenta de nuevo en unos minutos.', ['502', '503', '504']],
 
     // — Integridad de datos —
     // El vale de caja va ANTES del genérico de arriba: «ya existe un registro»
@@ -320,28 +320,28 @@ const REGLAS = [
     [/caja_vales_portal_abierto_unico/i,
         'Esta sucursal ya tiene un vale de caja abierto de un corte anterior. '
         + 'Avisa a Soporte para cerrarlo antes de volver a cortar.'],
-    [/duplicate key|unique constraint|23505/i, 'Ya existe un registro con esos datos.'],
-    [/foreign key constraint|23503/i, 'No se puede completar: hay otros registros que dependen de este.'],
+    [/duplicate key|unique constraint/i, 'Ya existe un registro con esos datos.', ['23505']],
+    [/foreign key constraint/i, 'No se puede completar: hay otros registros que dependen de este.', ['23503']],
     // Los campos que la persona tiene que llenar los valida el formulario
     // ANTES de mandar, señalando cuál. Un NOT NULL que llega hasta la base es
     // un dato que el portal debió poner y no puso: decir «falta llenar un
     // campo» mandaba a buscar algo que no existe (alta de empleado, 22-oct).
-    [/not-null constraint|null value in column|23502/i,
+    [/not-null constraint|null value in column/i,
         'No se pudo guardar por un error del sistema. '
-        + 'Lo escrito sigue en pantalla. Avisa a Soporte.'],
+        + 'Lo escrito sigue en pantalla. Avisa a Soporte.', ['23502']],
     // Antes que la genérica: el contenido de un aviso lo arma el editor, así que
     // si la base lo rechaza la persona sólo puede tocar las fotos y las marcas.
     [/announcements_contenido_valido/i, 'No se pudo guardar el formato del aviso. Revisa las fotos y las marcas de color.'],
-    [/check constraint|23514/i, 'Uno de los valores está fuera del rango permitido.'],
-    [/invalid input syntax|22P02|out of range|22003/i, 'Uno de los valores tiene un formato incorrecto.'],
+    [/check constraint/i, 'Uno de los valores está fuera del rango permitido.', ['23514']],
+    [/invalid input syntax|22P02|out of range/i, 'Uno de los valores tiene un formato incorrecto.', ['22003']],
 
     // — Esquema roto: nunca es culpa del usuario, así que nunca se le nombra —
     [/does not exist|schema cache|PGRST202|undefined_function|undefined_table|undefined_column/i,
         'Esta función no está disponible en este momento. Avisa a Soporte.'],
 
     // — Archivos —
-    [/payload too large|file too large|413|exceeded the maximum/i,
-        'El archivo es demasiado grande.'],
+    [/payload too large|file too large|exceeded the maximum/i,
+        'El archivo es demasiado grande.', ['413']],
     [/mime type|not allowed|invalid_mime/i, 'Ese tipo de archivo no está permitido.'],
 ];
 
@@ -364,10 +364,18 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
 
     const crudo = typeof err === 'string'
         ? err
-        : [err.message, err.details, err.hint, err.error_description, err.code]
+        : [err.message, err.details, err.hint, err.error_description,
+            // Un código sólo de dígitos NO entra al texto que se compara: las
+            // frases propias llevan montos y números de documento, y «Faltan
+            // $413.20» se leía como «archivo demasiado grande» (Revisión,
+            // 2026-12-21). Esos códigos se comparan aparte, contra `code` y
+            // `status`, en el tercer elemento de cada regla.
+            /^\d+$/.test(String(err.code ?? '')) ? null : err.code]
             .filter(Boolean).join(' · ');
+    const codigos = typeof err === 'string' ? [] : [err.code, err.status, err.context?.status]
+        .filter((c) => c != null && c !== '').map(String);
 
-    if (!crudo) return fallback;
+    if (!crudo && !codigos.length) return fallback;
 
     // Un error marcado `userFacing` lo escribió el portal PARA una persona
     // (`Object.assign(new Error('…'), { userFacing: true })`): se muestra tal
@@ -386,8 +394,8 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
     if (typeof console !== 'undefined') console.error('[error crudo]', err);
     reportar(err, crudo);
 
-    for (const [re, amigable] of REGLAS) {
-        if (re.test(crudo)) return amigable;
+    for (const [re, amigable, porCodigo] of REGLAS) {
+        if (re.test(crudo) || porCodigo?.some((c) => codigos.includes(c))) return amigable;
     }
 
     // Sin traducción conocida: si el texto es presentable, se muestra; si tiene

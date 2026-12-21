@@ -43,10 +43,11 @@ describe('mensajeAmigable · errores marcados userFacing', () => {
     it('se muestra tal cual aunque nombre algo que una regla traduciría', () => {
         const e = Object.assign(new Error('Falta que Talento Humano decida: 1 persona con incapacidad sin validar (en Solicitudes).'), { userFacing: true });
         expect(mensajeAmigable(e, 'No se pudo actualizar el estado.')).toBe(e.message);
-        // «403» sin la marca se leería como sesión vencida.
         const sala = Object.assign(new Error('El renglón 403 no tiene sueldo base.'), { userFacing: true });
         expect(mensajeAmigable(sala)).toBe('El renglón 403 no tiene sueldo base.');
-        expect(mensajeAmigable(new Error('El renglón 403 no tiene sueldo base.'))).not.toContain('renglón');
+        // Hasta el 2026-12-21 el «403» sin la marca se leía como sesión vencida:
+        // los códigos de puros dígitos ya sólo se comparan contra code/status.
+        expect(mensajeAmigable(new Error('El renglón 403 no tiene sueldo base.'))).toBe('El renglón 403 no tiene sueldo base.');
     });
 
     it('la marca no deja pasar un volcado interpolado', () => {
@@ -54,5 +55,37 @@ describe('mensajeAmigable · errores marcados userFacing', () => {
         expect(mensajeAmigable(e)).not.toContain('employee_branches');
         const largo = Object.assign(new Error('x'.repeat(300)), { userFacing: true });
         expect(mensajeAmigable(largo)).toBe(MENSAJE_GENERICO);
+    });
+});
+
+// Revisión, 2026-12-21: las reglas comparaban códigos de puros dígitos (401,
+// 413, 503, 23505…) contra el MENSAJE, y las frases propias llevan montos y
+// números de documento. «Faltan $413.20» salía como «archivo demasiado grande».
+describe('mensajeAmigable · un número en la frase no es un código', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const propias = [
+        'Faltan $413.20 en el efectivo contado.',
+        'El corte esperaba $401.00 y se contaron $380.00.',
+        'La boleta 503 ya está registrada en esta caja.',
+        'El traslado 23505 ya fue recibido.',
+        'El pedido 1413 ya salió de Bodega.',
+        'Con ese canje la venta queda bajo el mínimo a pagar ($502.50).',
+        'Los puntos sólo pagan los productos que canjean: hasta $403.00 (4030 puntos) en esta venta.',
+        'El total cambió de $23.50 a $57.01 desde que lo viste. Revisa la venta y envía de nuevo.',
+        'Quedan $22003.00 sin depositar.',
+    ];
+    for (const message of propias) {
+        it(`pasa tal cual: ${message}`, () => {
+            expect(mensajeAmigable({ message, code: 'P0001', details: null, hint: null })).toBe(message);
+        });
+    }
+
+    it('el código numérico sí se traduce cuando viene en code o status', () => {
+        expect(mensajeAmigable({ message: 'algo', code: '23505' })).toBe('Ya existe un registro con esos datos.');
+        expect(mensajeAmigable({ message: 'x', status: 503 })).toMatch(/servidor no está respondiendo/);
+        expect(mensajeAmigable({ message: '', status: 401 })).toMatch(/sesión ya no es válida/);
+        expect(mensajeAmigable({ message: 'Payload too large' })).toBe('El archivo es demasiado grande.');
     });
 });

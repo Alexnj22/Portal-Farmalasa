@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.12 — Un monto en la frase ya no se lee como código de error
+
+Lo encontró Revisión en el barrido de errores: las reglas del traductor comparaban códigos de puros dígitos (401, 403, 413, 502–504, 23502/3/5, 23514, 22003, 57014) contra el TEXTO del error. Las frases propias llevan montos y números de documento, y este barrido empezó a pasar caja, cortes y traslados por el traductor. Así quedaban:
+- «Faltan $413.20 en el efectivo contado.» → «El archivo es demasiado grande.»
+- «El corte esperaba $401.00…» → «Tu sesión ya no es válida.»
+- «La boleta 503 ya está registrada…» → «El servidor no está respondiendo.»
+
+Arreglo: esos códigos salen de las expresiones y van como tercer elemento de su regla. Se comparan sólo contra `code`, `status` y `context.status`, y un `code` de puros dígitos ya no entra al texto que se compara. Las frases técnicas (`bad gateway`, `duplicate key`, `payload too large`…) siguen en la expresión.
+
+Pruebas: nueve frases propias con montos y números, con `code: 'P0001'`, pasan tal cual. Entre ellas, las cinco de Revisión y las de canje, total cambiado y depósito pendiente. Los códigos en `code`/`status` se siguen traduciendo. La prueba vieja que esperaba que «El renglón 403…» sin marca se tradujera era el error mismo: ahora pasa tal cual.
+
+Gemelo: errores — es el núcleo compartido; portal y app lo leen igual.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.11 — Sin conexión ya no parece un error del portal
 
 El usuario, sobre el aviso de sin conexión: «sin conexión con el servidor parece que es error del portal». Ahora dice: «No se pudo conectar. Revisa el internet de este equipo e intenta de nuevo.» Vale para todo error de red (lo traduce `mensajeAmigable`) y para el kiosco, que tenía su propia frase.

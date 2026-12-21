@@ -44535,6 +44535,19 @@ export type Database = {
         Args: { p_deshacer?: boolean; p_id: number; p_motivo: string }
         Returns: undefined
       }
+      impresion_esperar_estado: {
+        Args: {
+          p_canal: string
+          p_device: string
+          p_token: string
+          p_version: string
+        }
+        Returns: Json
+      }
+      impresion_reclamable: {
+        Args: { p_creado: string; p_estado: string; p_intentos: number }
+        Returns: boolean
+      }
       impresion_token_ok: {
         Args: { p_dado: string; p_hash: string }
         Returns: boolean

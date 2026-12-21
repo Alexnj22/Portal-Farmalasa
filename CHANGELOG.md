@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.7 — La impresión al instante queda instalada, apagada
+
+Autorizado por el usuario: «si» (aplicar en producción, instalado apagado).
+
+- Base lista para que la caja espere el aviso en vez de preguntar:
+  `impresion_reclamable` (una regla para reclamar y para «hay algo»),
+  `impresion_esperar_estado` (valida la caja, late, dice si hay algo) y el
+  aviso por Realtime cuando un ticket queda pendiente.
+- **Apagado**: `security_config.impresion_espera = observar`. Las cajas siguen
+  preguntando escalonado; nada cambia hasta encenderlo.
+- Falta la función que espera y el agente nuevo (en el entorno de pruebas).
+
+Gemelo: impresion — sólo base; no hay pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
 ## v2.1666.6 — La caja pregunta menos cuando no hay nada que imprimir
 
 Pedido del usuario: «si, pero empecemos a trabajar ya en la nueva forma».

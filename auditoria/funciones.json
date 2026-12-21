@@ -909,6 +909,10 @@
    "area": "traslados",
    "por": "cron"
   },
+  "avisar_impresion_pendiente": {
+   "area": "impresion",
+   "por": "trigger"
+  },
   "avisar_incidentes_datos": {
    "area": "datos-personales",
    "por": "manual",
@@ -4699,6 +4703,14 @@
   },
   "ignorar_renglon_pendiente": {
    "area": "compras",
+   "por": "código"
+  },
+  "impresion_esperar_estado": {
+   "area": "impresion",
+   "por": "código"
+  },
+  "impresion_reclamable": {
+   "area": "impresion",
    "por": "código"
   },
   "impresion_token_ok": {

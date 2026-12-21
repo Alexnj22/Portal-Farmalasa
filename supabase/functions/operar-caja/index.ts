@@ -894,6 +894,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * En el entorno de pruebas no hay caja (`cajaSimulada`), así que el corte
      * de la red no se puede provocar. `body.simular` lo provoca SÓLO ahí:
      *   simular.caja = "timeout"          → el envío lanza como un corte;
+ *   simular.caja = "rechazo"          → la caja contesta que no;
      *   simular.visto = "si" | "no" | "?" → lo que contesta la búsqueda de P{id}.
      * En producción `cajaSimulada` es falso y nada de esto existe. */
     const buscarCajaParaPrueba = async (mov: Record<string, unknown>): Promise<{ id: number | null } | null | undefined> => {
@@ -904,6 +905,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     const enviarALaCajaParaPrueba = async (mov: Record<string, unknown>): Promise<string | undefined> => {
       if (!simular) return undefined;
       if (simular.caja === "timeout") throw new Error("simulado: la caja no contestó");
+      if (simular.caja === "rechazo") return JSON.stringify({ typeinfo: "Error", msg: "simulado: la caja no lo aceptó" });
       return JSON.stringify({ typeinfo: "Success", id_mov: 800000 + Number(mov.id) });
     };
 
@@ -2247,7 +2249,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
              * «no entró» invitaba a sacarlo dos veces (Revisión). Hoy sólo se
              * anula lo que la caja rechazó o no tiene. */
             const sinSaber = String(ya.anulado_motivo ?? "") === "La caja no contestó";
-            return json({ ok: false, ...(sinSaber ? { sin_confirmar: true } : {}), movimiento_del_portal: ya.id,
+            // Un vale anulado por algo que se sabe (la caja lo rechazó o no lo
+            // tiene) no sacó dinero: `no_salio`, la marca que deja olvidarlo.
+            const noSalio = !sinSaber && ya.tipo === "SALIDA";
+            return json({ ok: false, ...(sinSaber ? { sin_confirmar: true } : {}), ...(noSalio ? { no_salio: true } : {}), movimiento_del_portal: ya.id,
               error: sinSaber
                 ? "Ese intento quedó anulado sin saber si la caja lo anotó. Revisa en la caja si salió antes de repetirlo."
                 : "Ese intento no entró a la caja. Vuelve a intentarlo." }, 409);
@@ -2260,7 +2265,16 @@ Deno.serve(conReporte("operar-caja", async (req) => {
            * `reservar_pago_bono` (SIN_CONFIRMAR), esto evita el falso «listo». */
           const delBono = claveEnvio.startsWith("bono-");
           if (delBono && ya.anulado_at) {
-            return json({ ok: false, error: "Ese pago del bono no salió de la caja y quedó anulado. Vuelve a pagarlo desde la lista." }, 409);
+            return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
+              error: "Ese pago del bono no salió de la caja y quedó anulado. Vuelve a pagarlo desde la lista." }, 409);
+          }
+          /* Una salida anulada no es «ya estaba» (Revisión D5, 2026-12-21): o
+           * la caja la rechazó, o una corrección la anuló en las dos partes. En
+           * ninguno de los dos casos hay dinero fuera, y contestar ok haría que
+           * la pantalla diera por hecha una salida que no está. */
+          if (ya.tipo === "SALIDA" && ya.anulado_at) {
+            return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
+              error: "Esa salida no se hizo: quedó anulada y no salió dinero. Si hace falta, anótala de nuevo." }, 409);
           }
           if (delBono && !ya.erp_movimiento_id && (!cajaSimulada || simular)) {
             return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
@@ -3211,7 +3225,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         }
       }
 
-      if (!cajaSimulada && !cajaEnEspera && !exito(resp)) {
+      if ((!cajaSimulada || simular) && !cajaEnEspera && !exito(resp)) {
         console.error(`[operar-caja] ${accion} sala=${sala} fila=${fila.id}: ${resp.slice(0, 1000)}`);
         await anularValeDeRetiro("La caja no aceptó el vale");
         /* La caja CONTESTÓ que no: el bono no salió. Se anula la fila —sin
@@ -3226,10 +3240,47 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             .eq("id", fila.id);
           if (errAnB) console.error(`[operar-caja] bono fila=${fila.id}: anular: ${errAnB.message}`);
         }
+        /* Una SALIDA que la caja rechazó con todas las letras no salió
+         * (Revisión, 2026-12-21). Antes quedaba viva, sin número y con su
+         * intento anotado: el corte la frenaba y `anular_salida_de_bolsa` se
+         * negaba a anular la bolsa de una mixta, con el dinero de la bolsa ya
+         * descontado. Se anula —la clave se queda, para que el reintento con la
+         * misma clave conteste lo mismo— y se dice `no_salio`: es la única marca
+         * con la que la pantalla puede anular la bolsa y olvidar la pendiente.
+         * El vale del retiro y el bono ya se anularon arriba por su camino. */
+        const esSalida = String(fila.tipo) === "SALIDA";
+        if (esSalida && !aplicaRef && !claveEnvio?.startsWith("bono-")) {
+          const { error: errAnS } = await supabase.from("caja_movimientos_portal")
+            .update({ anulado_at: new Date().toISOString(), anulado_motivo: "La caja no aceptó la salida", anulado_por: quien.id,
+              updated_at: new Date().toISOString() })
+            .eq("id", fila.id).is("erp_movimiento_id", null);
+          if (errAnS) {
+            // Sin anular, no se puede decir que no salió con la fila viva: se
+            // contesta el rechazo sin la marca y la fila sigue su camino.
+            console.error(`[operar-caja] salida fila=${fila.id}: anular tras el rechazo: ${errAnS.message}`);
+            return json({ ok: false, movimiento_del_portal: fila.id,
+              error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." }, 502);
+          }
+        }
         // El efectivo no entró: la reserva o el encargo vuelven a como estaban.
         if (apartadoRes) {
           const { error: errDes } = await supabase.rpc("apartado_deshacer", { p_movimiento: fila.id });
           if (errDes) console.error(`[operar-caja] anticipo fila=${fila.id}: deshacer: ${errDes.message}`);
+        }
+        if (esSalida) {
+          // La marca sólo si la fila quedó anulada de verdad (por cualquiera
+          // de los tres caminos de arriba): con la fila viva, no se sabe.
+          const { data: quedo, error: errQuedo } = await supabase.from("caja_movimientos_portal")
+            .select("anulado_at").eq("id", fila.id).maybeSingle();
+          if (errQuedo || !quedo?.anulado_at) {
+            console.error(`[operar-caja] salida fila=${fila.id}: rechazada pero sin anular: ${errQuedo?.message ?? "viva"}`);
+            return json({ ok: false, movimiento_del_portal: fila.id,
+              error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." }, 502);
+          }
+          return json({
+            ok: false, no_salio: true, movimiento_del_portal: fila.id,
+            error: "La caja no aceptó la salida: no salió dinero. Revisa los datos y vuelve a intentarlo; si sigue igual, avisa a Soporte.",
+          }, 502);
         }
         return json({
           ok: false, movimiento_del_portal: fila.id,

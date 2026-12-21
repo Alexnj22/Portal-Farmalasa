@@ -222,6 +222,7 @@ const FilaDeSala = React.memo(function FilaDeSala({
     // Contado y sin entrar al inventario (y no entrando ahora mismo). Se dice
     // con el producto en la fila cerrada y con el motivo en la abierta.
     const sinIngreso = !ingresoCorriendo && (ingreso?.sin_ingresar ?? 0) > 0;
+    const ingresando = !!ingresoCorriendo && (ingreso?.sin_ingresar ?? 0) > 0;
     const sinIngresoTxt = !sinIngreso ? null
         : `No entró al inventario: ${(ingreso.detalle ?? []).map(d => `${d.producto} (${d.cantidad})`).join(' · ')
             || `${ingreso.sin_ingresar} producto${ingreso.sin_ingresar > 1 ? 's' : ''}`}`;
@@ -303,7 +304,7 @@ const FilaDeSala = React.memo(function FilaDeSala({
                         // «sin ingresar» sería un susto y su reintento una
                         // carrera contra algo que ya está en marcha.
                         if (ingresoCorriendo && ing.sin_ingresar > 0) return (
-                            <Badge variant="chart-3" uppercase={false}>entrando al inventario…</Badge>
+                            <Badge variant="chart-3" uppercase={false}>Se está ingresando…</Badge>
                         );
                         if (ing.sin_ingresar > 0) return (
                             <>
@@ -689,6 +690,7 @@ const FilaDeSala = React.memo(function FilaDeSala({
         // escondía (la regla de abajo excluye los completados).
         : sinIngreso ? { Icono: AlertTriangle, cls: 'text-danger-text', txt: 'No entró al inventario' }
         : danadas.length > 0 ? { Icono: AlertTriangle, cls: 'text-warning-text', txt: 'Caja dañada' }
+        : ingresando ? { Icono: RefreshCw, cls: 'text-brand-text', txt: 'Se está ingresando' }
         // El resto de lo que cuenta como «con observación» (llegada
         // incompleta, Electrolit faltante, algo sin ingresar): la tarjeta lo
         // marcaba con un anillo, y sin esto la fila no lo decía en ningún lado.
@@ -747,6 +749,7 @@ const FilaDeSala = React.memo(function FilaDeSala({
                             : stage === 'preparado' && row.entrega_programada_at ? `Sale ${fmtEntrega(row.entrega_programada_at).replace(/^\p{Lu}/u, c => c.toLowerCase())}`
                             : difsDeLaSala > 0 ? `${difsDeLaSala} diferencia${difsDeLaSala > 1 ? 's' : ''} por resolver`
                             : sinIngreso ? sinIngresoTxt
+                            : ingresando ? 'Se está ingresando…'
                             : [rutaDeLaFila ? `Ruta #${rutaDeLaFila.numero}` : null, tiempoEnEtapa ?? fmtRelative(row.enviado_at ?? row.created_at)].filter(Boolean).join(' · ')}
                     </span>
                 </div>

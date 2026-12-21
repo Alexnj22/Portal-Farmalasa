@@ -10,7 +10,7 @@ import { tokenMatch } from '../utils/searchUtils';
 import { ERP_NAMES, SUCURSALES as ERP_ORDER } from '../constants/erp';
 import { printFromPedidoItems } from '../utils/pedidoPrint';
 import { getBranchStage, etapasPorPedido, claveParada, currentMonthRange, necesitaAtencion, tieneObservacion, filtrarPedidos, pedidosPorSala } from '../utils/tableroDePedidos';
-import { avanzarEtapaDePedidoEnSala, fetchActiveRutas, fetchApoyoForPedido, fetchApoyoForPedidos, fetchAttendancePunches, fetchBranchNamesForSucursales, fetchDetalleSinIngresar, fetchEmployeeBranchId, fetchEntregasDePedidos, fetchPausaHistorial, fetchPedidoItemEventosAll, fetchPedidoItemsAll, fetchPedidoSucursalStatus, fetchPedidosEnCurso, fetchResumenDeRenglonesPorPedido, fetchResumenIngresoPedidos, fetchRutaLocations, fetchTrasladosDePedidos, marcarRastreoDeFondo, noReenviarEspeciales, resolverRenglonDePedido, sucursalDeLaSala, tieneEtiquetaDeDespacho, updateRutaPedidoEntregado, upsertRutaLocation } from '../data/pedidos';
+import { avanzarEtapaDePedidoEnSala, fetchActiveRutas, fetchApoyoForPedido, fetchApoyoForPedidos, fetchAttendancePunches, fetchBranchNamesForSucursales, fetchDetalleSinIngresar, fetchEmployeeBranchId, fetchEntregasDePedidos, fetchIngresoEnCurso, fetchPausaHistorial, fetchPedidoItemEventosAll, fetchPedidoItemsAll, fetchPedidoSucursalStatus, fetchPedidosEnCurso, fetchResumenDeRenglonesPorPedido, fetchResumenIngresoPedidos, fetchRutaLocations, fetchTrasladosDePedidos, marcarRastreoDeFondo, noReenviarEspeciales, resolverRenglonDePedido, sucursalDeLaSala, tieneEtiquetaDeDespacho, updateRutaPedidoEntregado, upsertRutaLocation } from '../data/pedidos';
 import {
     fetchDevolucionesDePedido,
     subirEvidencia, moverDevoluciones, recibirDevoluciones,
@@ -199,6 +199,9 @@ export function usePedidosData({ searchTerm = '' }) {
     const [ingresoEnCurso, setIngresoEnCurso] = useState({});
     // Los relojes de esa vigilancia, para poder apagarlos al desmontar.
     const vigilanciaRef = useRef({});
+    // `loadActive` la necesita y se define antes.
+    const vigilarIngresoRef = useRef(null);
+    const loadActiveRef = useRef(null);
     const [cardStats,  setCardStats]  = useState({}); // cardKey → { enviados, sinStock, porRegla, pendientes, sinResolver }
     const [entregaMap, setEntregaMap] = useState({}); // cardKey → { entregado_at, entregado_por, ruta }
 
@@ -321,6 +324,14 @@ export function usePedidosData({ searchTerm = '' }) {
             setTrasladoStats(prev => conservarIgualesEnMapa(prev, traslados));
             setIngresoStats(prev => conservarIgualesEnMapa(prev, ingresos));
             setEntregaMap(prev => conservarIgualesEnMapa(prev, entregas));
+
+            // Lo que está entrando AHORA, lo haya mandado quien lo haya mandado.
+            // Sólo se pregunta por las tarjetas con algo sin ingresar.
+            await Promise.all(Object.entries(ingresos).map(async ([k, ing]) => {
+                if (!(ing.sin_ingresar > 0) || vigilanciaRef.current[k]) return;
+                const { ingresando } = await fetchIngresoEnCurso(ing.pedido_id, ing.erp_sucursal_id);
+                if (ingresando && turno === cargaActivosRef.current) vigilarIngresoRef.current?.(ing.pedido_id, ing.erp_sucursal_id);
+            }));
             return rows;
         } catch (e) {
             // Un tropiezo de red no puede convertirse en «no se pudo finalizar»
@@ -1242,8 +1253,16 @@ export function usePedidosData({ searchTerm = '' }) {
     const handleReintentarIngreso = useCallback(async (pedidoId, sucId, { reenviar = false } = {}) => {
         if (busyAction) { useToastStore.getState().showToast('Espera', 'Hay una operación en curso, intenta de nuevo.', 'info'); return; }
         setBusyAction('ingreso');
+        const dejarDeVigilar = () => vigilanciaRef.current[`act_${pedidoId}_${sucId}`]?.fin();
         try {
+            // Desde que se toca, la tarjeta dice que está entrando.
+            vigilarIngresoRef.current?.(pedidoId, sucId);
             const r = await reintentarIngreso({ pedidoId, sucId, reenviar });
+            if (!r.enCurso) dejarDeVigilar();
+            else {
+                useToastStore.getState().showToast('Se está ingresando', 'Los productos están entrando al inventario. No hace falta reintentar.', 'info');
+                return;
+            }
             // Lo que Bodega volvió a mandar se dice aparte: es otro paso, y
             // si falló hay que saberlo aunque lo demás haya entrado.
             if (r.reenvio && !r.reenvio.ok) {
@@ -1283,7 +1302,10 @@ export function usePedidosData({ searchTerm = '' }) {
             await loadActive();
         } catch (e) {
             console.error(e);
+            dejarDeVigilar();
             useToastStore.getState().showToast('No se pudo ingresar', mensajeAmigable(e), 'error');
+            // Si se cortó la espera pero sigue entrando, la recarga lo ve.
+            loadActive();
         } finally { setBusyAction(null); }
     }, [busyAction, loadActive]);
 
@@ -1295,8 +1317,12 @@ export function usePedidosData({ searchTerm = '' }) {
     // vuelve a preguntar, así que hasta la próxima recarga se quedaba con la foto
     // de antes —en rojo, invitando a un reintento innecesario—.
     //
+    // Desde el 2026-12-21 también arranca sola al cargar el tablero, si algo está
+    // entrando: antes sólo lo sabía la pestaña que había confirmado.
+    //
     // Se pregunta sólo por ESTE pedido y sólo por el resumen: una fila, no la
-    // vista entera. Y para de preguntar en cuanto no queda nada pendiente o a los
+    // vista entera. Para también si lleva tres vueltas sin moverse nada (la
+    // corrida terminó o se cortó). Y para de preguntar en cuanto no queda nada pendiente o a los
     // 4 minutos, que es más de lo que tarda el pedido más grande medido.
     const vigilarIngreso = useCallback((pedidoId, sucId) => {
         const cardKey = `act_${pedidoId}_${sucId}`;
@@ -1310,9 +1336,13 @@ export function usePedidosData({ searchTerm = '' }) {
         };
 
         let vueltas = 0;
+        let quietas = 0;
         const timer = setInterval(async () => {
             vueltas += 1;
-            const { data, error } = await fetchResumenIngresoPedidos([pedidoId]);
+            const [{ data, error }, { ingresando }] = await Promise.all([
+                fetchResumenIngresoPedidos([pedidoId]), fetchIngresoEnCurso(pedidoId, sucId),
+            ]);
+            quietas = ingresando ? 0 : quietas + 1;
             if (error) { console.error('vigilarIngreso:', error.message); fin(); return; }
             const fila = (data ?? []).find(r => r.erp_sucursal_id === sucId);
             // El resumen no trae el detalle: se conserva el que había, y se
@@ -1321,12 +1351,14 @@ export function usePedidosData({ searchTerm = '' }) {
                 ...p,
                 [cardKey]: { ...fila, detalle: fila.sin_ingresar > 0 ? (p[cardKey]?.detalle ?? []) : [] },
             }));
-            // Terminó cuando no queda nada por ingresar. Si el sistema dejó algo
-            // afuera, el tope corta y la tarjeta lo dice con su reintento.
-            if (!fila || fila.sin_ingresar === 0 || vueltas >= 20) fin();
+            // Terminó cuando no queda nada por ingresar. Si quedó algo afuera, la
+            // tarjeta lo dice con su motivo y su reintento: por eso se recarga.
+            if (!fila || fila.sin_ingresar === 0) { fin(); return; }
+            if (quietas >= 3 || vueltas >= 20) { fin(); loadActiveRef.current?.(); }
         }, 12_000);
-        vigilanciaRef.current[cardKey] = { timer };
+        vigilanciaRef.current[cardKey] = { timer, fin };
     }, []);
+    useEffect(() => { vigilarIngresoRef.current = vigilarIngreso; loadActiveRef.current = loadActive; }, [vigilarIngreso, loadActive]);
 
     useEffect(() => () => {
         Object.values(vigilanciaRef.current).forEach(v => clearInterval(v.timer));

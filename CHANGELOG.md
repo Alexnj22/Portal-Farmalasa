@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.7 — Unión con main
+
+Une `origin/main` (b6bfa18ba). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: pedidos — unión, sin cambios de pantalla propios
+
 ## v2.1667.6 — Comprar sin cuenta: el precio de cliente registrado y arreglos de pago
 
 Hallazgos de Revisión sobre v2.1667.5 y la decisión del usuario sobre el precio.
@@ -93,6 +100,20 @@ Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del r
 - **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
 - **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
 - **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
+
+
+## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
+
+La Popular tocó «Reintentar» tres veces mientras entraban sus 178 productos: sólo la pestaña que confirmaba la recepción sabía que el ingreso estaba corriendo.
+
+- La tarjeta lo lee de la base (`ingreso_en_curso_de_la_sala`, migración 20261221230348: el último producto que se movió, de ese pedido y esa sucursal, y hace cuántos segundos según la base). Mientras entra dice «Se está ingresando…», no ofrece «Reintentar» y se pone al día sola cada 12 segundos.
+- La edad la calcula la base, no el equipo: con la hora corrida, para atrás o para adelante, la tarjeta dice lo mismo (hallazgo de Revisión).
+- Si la corrida se corta, a los 3 minutos sin moverse vuelve el aviso en rojo con «Reintentar».
+- Tocar «Reintentar» con la tarjeta vieja ya no manda nada si está entrando: lo dice.
+- La app hace lo mismo en los datos del pedido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: pedidos — el cambio va en los dos lados en este commit
 
 ## v2.1666.26 — Promoción de precio fijo: quitar y reabrir restauran y vuelven a fijar
 

@@ -26,12 +26,19 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 // Lo que nunca sale: valores de campos de clave/código y cualquier hash.
-const SENSIBLE = /clave|pass|pwd|express|hash|token|codigo_?acceso|pin/i;
+// `pwwd`/`ussr` (2026-12-21): la pantalla de anulación trae la contraseña y el
+// usuario del MH en campos ocultos con nombres abreviados; `pwd` no calzaba con
+// «pwwd». Todo campo OCULTO pierde su valor: lo que se mira aquí es la forma.
+const SENSIBLE = /clave|pass|pw+d|us+r|express|hash|token|codigo_?acceso|pin|secret/i;
 export function sinSecretos(html: string): string {
   return html
     // <input ... name="clave" value="..."> → sin value
     .replace(/<input\b[^>]*>/gi, (tag) =>
-      (SENSIBLE.test(tag) || /type\s*=\s*["']?password/i.test(tag)) ? tag.replace(/\svalue\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ' value=""') : tag)
+      (SENSIBLE.test(tag) || /type\s*=\s*["']?(password|hidden)/i.test(tag)) ? tag.replace(/\svalue\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, ' value=""') : tag)
+    // <textarea id="tok">…</textarea> y cualquier JWT o «Bearer …» suelto
+    .replace(/(<textarea\b[^>]*>)[\s\S]*?(<\/textarea>)/gi, "$1$2")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[token]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [token]")
     // cadenas con forma de hash (32+ hex, bcrypt)
     .replace(/\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}/g, "[hash]")
     .replace(/\b[a-f0-9]{32,}\b/gi, "[hash]");

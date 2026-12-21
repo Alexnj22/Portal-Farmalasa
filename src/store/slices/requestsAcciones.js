@@ -5,7 +5,7 @@
 
 import { useToastStore } from '../toastStore';
 import { notifyEmployees } from '../../utils/notify';
-import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchShiftsBasic, fetchPublishedRostersForSwap, updateEmployeeRosterById, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
+import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchShiftsBasic, fetchPublishedRostersForSwap, updateEmployeeRosterById, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, revisarCajaAntesDeRechazar, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
 import { MODULO_QUE_DECIDE } from '../../constants/solicitudModulos';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { guardarDiaDeHorario } from '../../data/schedules';
@@ -1569,6 +1569,22 @@ export const createRequestsSlice = (set, get) => ({
              * habría visto un error. */
             if (req?.type === 'ABONO_APROBACION') {
                 return await get()._aprobarCaja(requestId, req, approverId, approverNote, null, 'reject');
+            }
+
+            /* Un paso a EFECTIVO que quedó sin confirmar en la caja: antes de
+             * rechazarlo se mira la caja (2026-12-21). Si la caja ya tiene el
+             * efectivo, rechazar dejaría el movimiento en tarjeta con la plata
+             * adentro, y ni el corte lo vería. */
+            if (req?.type === 'CAJA_MOVIMIENTO_CHANGE') {
+                const meta = parseMeta(req.metadata);
+                if (meta?.que === 'FORMA' && meta?.forma_nueva === 'EFECTIVO') {
+                    const r = await revisarCajaAntesDeRechazar(requestId, meta.branch_id);
+                    if (!r?.ok) {
+                        useToastStore.getState().showToast(r?.en_la_caja ? 'No se puede rechazar' : 'No se rechazó',
+                            mensajeAmigable(r?.error) || 'El servidor no devolvió respuesta.', r?.en_la_caja ? 'warning' : 'error');
+                        return YA_AVISADO;
+                    }
+                }
             }
 
             /* Rechazar un descuento de Distribución también toca la venta: sus

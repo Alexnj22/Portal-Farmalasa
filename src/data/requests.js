@@ -516,6 +516,30 @@ export async function aplicarCorreccionDeCaja(requestId, sala, approverNote = ''
     }
 }
 
+/**
+ * Antes de rechazar el paso a EFECTIVO de un movimiento de caja (2026-12-21).
+ *
+ * Si al aprobarlo la caja no contestó, el movimiento sigue en tarjeta y la caja
+ * puede tener el efectivo. La función mira la caja: si lo tiene, no se rechaza
+ * (hay que aprobarla); si no, suelta el intento y el rechazo sigue como
+ * siempre. Sin intento anotado contesta `libre` sin mirar nada.
+ *
+ * Devuelve `{ ok, libre }` o `{ ok:false, error, en_la_caja? }`. Nunca lanza.
+ */
+export async function revisarCajaAntesDeRechazar(requestId, sala) {
+    try {
+        const { data, error } = await supabase.functions.invoke('operar-caja', {
+            body: { accion: 'rechazar_correccion', sala, solicitud: requestId },
+        });
+        if (!error) return data ?? { ok: false, error: 'El servidor no devolvió respuesta.' };
+        let cuerpo = null;
+        try { cuerpo = await error.context?.json(); } catch { /* sin cuerpo legible */ }
+        return { ok: false, error: cuerpo?.error || error.message, en_la_caja: !!cuerpo?.en_la_caja };
+    } catch (e) {
+        return { ok: false, error: e?.message || String(e) };
+    }
+}
+
 export async function aplicarMovimientoInventarioEnErp(requestId, approverNote = '', aceptadas = null) {
     try {
         const { data, error } = await supabase.functions.invoke('aplicar-movimiento-inventario', {

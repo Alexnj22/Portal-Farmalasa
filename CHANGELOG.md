@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.24 — Rechazar un paso a efectivo mira la caja antes
+
+Un paso a efectivo de un movimiento de caja que quedó sin confirmar ya no se
+rechaza a ciegas: antes se mira la caja. Si la caja ya tiene el efectivo, no se
+deja rechazar (hay que aprobarla); si no, se suelta el intento y el rechazo
+sigue como siempre. `operar-caja` acción `rechazar_correccion`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: solicitudes — la app no aprueba ni rechaza correcciones de caja
+
 ## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
 
 - Una salida que la caja no contestó queda viva y sin número. Ahora también

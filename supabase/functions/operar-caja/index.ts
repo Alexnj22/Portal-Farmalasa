@@ -470,7 +470,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // caja» ni el reenvío automático mandaron nunca nada. Lo destapó un ingreso
     // de $32.89 de Salud 3 que quedó fuera de la caja tras una caída de 4 min.
     if (!["abrir", "iniciar_turno", "ingreso", "salida", "abono", "cerrar", "estado", "corregir",
-          "aplicar_correccion", "rechazar_autorizacion", "enlace_apartado",
+          "aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion", "enlace_apartado",
           "reenviar_a_caja", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "Acción desconocida." }, 400);
     }
@@ -548,7 +548,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      *    (`requests_caja` `can_approve`). Cobrarla con `caja_vales` dejaría que
      *    quien se equivocó se aprobara a sí mismo, que es exactamente lo que la
      *    solicitud existe para impedir. */
-    const [modulo, accionDelPermiso]: [string, "can_view" | "can_edit" | "can_approve"] = ["aplicar_correccion", "rechazar_autorizacion"].includes(accion)
+    const [modulo, accionDelPermiso]: [string, "can_view" | "can_edit" | "can_approve"] = ["aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion"].includes(accion)
       ? ["requests_caja", "can_approve"]
       : ["caja_vales", accion === "estado" ? "can_view" : "can_edit"];   // `abono` incluido: es un ingreso
     // En automático no hay a quién preguntarle: lo autorizó el secreto de arriba
@@ -558,7 +558,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     const permiso = permisoOAuto as NonNullable<typeof permisoOAuto>;
     if (!sinPreguntar && permiso.roto) return json({ ok: false, error: permiso.roto }, 503);
     if (!sinPreguntar && !permiso.puede) {
-      return json({ ok: false, error: ["aplicar_correccion", "rechazar_autorizacion"].includes(accion)
+      return json({ ok: false, error: ["aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion"].includes(accion)
         ? "No tienes permiso para decidir las correcciones de caja."
         : "No tienes permiso para operar la caja desde el portal." }, 403);
     }
@@ -774,7 +774,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // Y el vale del retiro de lo apartado (2026-10-20): es la salida que hay
     // que poder probar del retiro al contado.
     const valeDeRetiro = accion === "salida" && String(body.tipo ?? "") === "APLICA_ANTICIPO";
-    if (cajaSimulada && !valeDeRetiro && !(simular && accion === "salida") && !["estado", "ingreso", "corregir", "aplicar_correccion", "rechazar_autorizacion", "mandar_pendientes"].includes(accion)) {
+    if (cajaSimulada && !valeDeRetiro && !(simular && accion === "salida") && !["estado", "ingreso", "corregir", "aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "En el entorno de pruebas la caja es simulada: sólo se puede mirar, anotar ingresos y corregirlos." }, 409);
     }
 
@@ -1294,6 +1294,56 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       return json({ ok: true, rechazado: true, anulado: true });
     }
 
+    /* ── RECHAZAR UN PASO A EFECTIVO QUE QUEDÓ SIN CONFIRMAR (2026-12-21) ──
+     *
+     * Revisión: aprobar el paso a EFECTIVO manda el ingreso a la caja. Si la
+     * caja no contestó, el movimiento sigue en tarjeta con su intento anotado,
+     * y la caja puede tener el efectivo. Rechazar en ese momento dejaba el
+     * descuadre escondido: el corte y «Mandar a la caja» sólo miran efectivo.
+     *
+     * Así que, antes de que la pantalla marque el rechazo, se mira la caja:
+     *  - se está mandando (90 s)  → 409, espera;
+     *  - la caja lo tiene         → 409, no se rechaza: el efectivo ya entró;
+     *  - la caja no lo tiene      → se borra el intento y la pantalla rechaza;
+     *  - no se puede mirar        → 503.
+     * Sin intento anotado no hay nada que mirar: `libre`. Esto no escribe la
+     * solicitud: el rechazo y sus avisos siguen en la pantalla, como siempre. */
+    if (accion === "rechazar_correccion") {
+      const solId = String(body.solicitud ?? "");
+      if (!solId) return json({ ok: false, error: "Falta la solicitud." }, 400);
+      const { data: sol, error: errSol } = await supabase.from("approval_requests")
+        .select("id, type, status, metadata").eq("id", solId).maybeSingle();
+      if (errSol) throw new Error(`leyendo la solicitud: ${errSol.message}`);
+      if (!sol || sol.type !== "CAJA_MOVIMIENTO_CHANGE") return json({ ok: false, error: "Esa solicitud no existe." }, 404);
+      if (sol.status !== "PENDING") return json({ ok: false, error: "Esa solicitud ya se resolvió." }, 409);
+      const meta = (sol.metadata ?? {}) as Record<string, unknown>;
+      if (Number(meta.branch_id) !== sala) return json({ ok: false, error: "Esa corrección es de otra sucursal." }, 400);
+      if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(meta.branch_id)) {
+        return json({ ok: false, error: "Esa corrección es de otra sucursal." }, 403);
+      }
+      if (meta.que !== "FORMA" || String(meta.forma_nueva ?? "") !== "EFECTIVO") return json({ ok: true, libre: true });
+      const { data: mov, error: errMov } = await supabase.from("caja_movimientos_portal")
+        .select("id, fecha, erp_movimiento_id, anulado_at, envio_intentado_at")
+        .eq("id", Number(meta.movimiento_portal)).maybeSingle();
+      if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
+      if (!mov || mov.anulado_at || mov.erp_movimiento_id || !mov.envio_intentado_at) return json({ ok: true, libre: true });
+      if (Date.now() - Date.parse(String(mov.envio_intentado_at)) < 90_000) {
+        return json({ ok: false, error: "Esa corrección se está aplicando en este momento. Espera un minuto y vuelve a intentarlo." }, 409);
+      }
+      const pr = await buscarCajaParaPrueba(mov);
+      const visto = pr !== undefined ? pr : cajaSimulada ? { id: null } : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id));
+      if (!visto) return json({ ok: false, error: "No se pudo revisar la caja. Vuelve a intentarlo en un momento." }, 503);
+      if (visto.id) {
+        console.error(`[operar-caja] rechazar corrección mov=${mov.id}: la caja ya tiene el efectivo (${visto.id})`);
+        return json({ ok: false, en_la_caja: true,
+          error: "La caja ya tiene ese efectivo: no la rechaces. Apruébala para que quede en efectivo." }, 409);
+      }
+      const { error: errLib } = await supabase.from("caja_movimientos_portal")
+        .update({ envio_intentado_at: null }).eq("id", mov.id).is("erp_movimiento_id", null);
+      if (errLib) throw new Error(`soltando el intento: ${errLib.message}`);
+      return json({ ok: true, libre: true, revisado: true });
+    }
+
     if (accion === "aplicar_correccion") {
       const solId = String(body.solicitud ?? "");
       if (!solId) return json({ ok: false, error: "Falta la solicitud." }, 400);
@@ -1329,7 +1379,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
 
       const { data: mov, error: errMov } = await supabase
         .from("caja_movimientos_portal")
-        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha")
+        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha, envio_intentado_at")
         .eq("id", Number(meta.movimiento_portal)).maybeSingle();
       if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
       if (!mov) return json({ ok: false, error: "Ese movimiento ya no existe." }, 404);
@@ -1349,8 +1399,15 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * justo lo que no se podía hacer: el duplicado sin número de Salud 3
        * (23-oct) no tenía forma de anularse, y por eso se anuló el bueno. */
       let nuncaLlego = false;
-      if (!soloPortal && !cajaSimulada && !mov.erp_movimiento_id) {
-        const visto = await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id));
+      // Recién mandado (90 s): la caja todavía puede estar guardándolo, y
+      // mirar ahora diría «nunca llegó» de algo que sí entra (Revisión, 2026-12-21).
+      if (!soloPortal && !mov.erp_movimiento_id && mov.envio_intentado_at
+          && Date.now() - Date.parse(String(mov.envio_intentado_at)) < 90_000) {
+        return json({ ok: false, error: "Ese movimiento se está mandando a la caja en este momento. Espera un minuto." }, 409);
+      }
+      if (!soloPortal && (!cajaSimulada || simular) && !mov.erp_movimiento_id) {
+        const pr = await buscarCajaParaPrueba(mov);
+        const visto = pr !== undefined ? pr : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id));
         if (!visto) return json({ ok: false, error: "No se pudo revisar la caja. Vuelve a intentarlo en un momento." }, 503);
         if (visto.id) {
           const { error: errLigar } = await supabase.from("caja_movimientos_portal")

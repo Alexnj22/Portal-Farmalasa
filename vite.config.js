@@ -176,6 +176,11 @@ export default defineConfig(({ mode }) => ({
     },
   },
   server: {
+    // Lo que escribe un build no es fuente (2026-12-21, visto al investigar el
+    // cuelgue de las 17:03 UTC): un `npm run build` en este árbol con un `vite` de
+    // desarrollo abierto recargaba la página 12 veces en 18 s —cada .html de
+    // `dist-*`—, y cada recarga volvía a pedir el arranque y el Inicio enteros.
+    watch: { ignored: ['**/dist/**', '**/dist-*/**'] },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
       // `Cross-Origin-Embedder-Policy: require-corp` estuvo acá y bloqueaba

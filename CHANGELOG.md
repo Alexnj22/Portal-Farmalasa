@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.9 — Un build ya no recarga el portal abierto en desarrollo
+
+Visto al investigar el cuelgue de la base del 2026-12-21 (17:03 UTC). La causa de ese cuelgue fue la memoria de la instancia, no esto. Un `npm run build` en un árbol que un `vite` de desarrollo está sirviendo **recargaba la página 12 veces en 18 s**, más 4 recargas de estilos. Cada recarga vuelve a pedir el arranque entero, con las fotos firmadas, y la pantalla abierta. Si ese `vite` apunta a producción, son cientos de peticiones contra producción sin que nadie toque nada.
+
+Por qué recargaba:
+- `vite` vigilaba las salidas del build: cada `.html` de `dist-*` era una recarga completa.
+- El `prebuild` reescribía, aunque no cambiaran, `public/privacidad.html`, `public/reglamento-puntos*.html`, el agente de impresión en `public/` y `src/generated/formularioDatos.js`.
+
+Arreglo:
+- `server.watch.ignored` con `dist/` y `dist-*/` en `vite.config.js`.
+- `documento-legal-web.mjs`, `formulario-datos-js.mjs` y `publicar-agente.mjs` escriben sólo si el contenido cambió.
+
+Medido en el entorno de pruebas, en la 3.0 (bfed18d91): el mismo build con la pestaña abierta da 0 recargas y 0 actualizaciones de estilo (antes, 12 y 4).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.8 — La caja espera el ticket en vez de preguntar (apagado hasta encenderlo)
 
 Pedido del usuario: «quiero que para enero salga la nueva version del ticket». Revisión: APTO.

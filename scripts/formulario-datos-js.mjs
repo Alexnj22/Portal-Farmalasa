@@ -19,7 +19,7 @@
  *
  *   node scripts/formulario-datos-js.mjs
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const FUENTE = 'docs/legal/formulario-solicitud-datos.html';
 const SALIDA = 'src/generated/formularioDatos.js';
@@ -96,5 +96,8 @@ export function papelDeSolicitudDeDatos(folio) {
 }
 `;
 
-writeFileSync(SALIDA, js, 'utf8');
+// Sólo se escribe si cambió (2026-12-21): reescribir lo mismo en cada build
+// hacía que un `vite` de desarrollo abierto sobre este árbol recargara la página
+// y el Inicio volviera a pedir todo (medido: 12 recargas en 18 s).
+if (!existsSync(SALIDA) || readFileSync(SALIDA, 'utf8') !== js) writeFileSync(SALIDA, js, 'utf8');
 console.log('Papel escrito en', SALIDA, `(${Math.round(js.length / 1024)} kB)`);

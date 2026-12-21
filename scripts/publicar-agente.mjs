@@ -32,11 +32,18 @@ const agente = await readFile(join(ORIGEN, 'agente.py'));
 const firma = createHash('sha256').update(agente).digest('hex');
 
 await mkdir(DESTINO, { recursive: true });
+// Sólo se escribe si cambió (2026-12-21): reescribir lo mismo en cada build
+// hacía que un `vite` de desarrollo abierto sobre este árbol recargara la página
+// y el Inicio volviera a pedir todo (medido: 12 recargas en 18 s).
+const escribirSiCambio = async (ruta, datos) => {
+    const antes = await readFile(ruta).catch(() => null);
+    if (!antes || !Buffer.from(datos).equals(antes)) await writeFile(ruta, datos);
+};
 for (const nombre of ARCHIVOS) {
-    await writeFile(join(DESTINO, nombre), await readFile(join(ORIGEN, nombre)));
+    await escribirSiCambio(join(DESTINO, nombre), await readFile(join(ORIGEN, nombre)));
 }
 // Sin salto de línea al final: el agente compara contra esto tras un `.strip()`,
 // pero `actualizar.sh` lo lee con `head -c 64` y un byte de más lo rompería.
-await writeFile(join(DESTINO, 'agente.sha256'), firma);
+await escribirSiCambio(join(DESTINO, 'agente.sha256'), firma);
 
 console.log(`agente publicado — ${firma.slice(0, 12)} (${agente.length} bytes)`);

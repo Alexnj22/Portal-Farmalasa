@@ -37,7 +37,7 @@
  * reglamento manda avisar con anticipación— sin dejar sin respaldo a quien
  * reclama por algo de hoy. Es texto fijo, sin JavaScript, igual que el resto.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const posicionales = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -147,5 +147,8 @@ ${cuerpo}
 </html>
 `;
 
-writeFileSync(resolve(salida), html, 'utf8');
+// Sólo se escribe si cambió (2026-12-21): reescribir lo mismo en cada build
+// hacía que un `vite` de desarrollo abierto sobre este árbol recargara la página
+// y el Inicio volviera a pedir todo (medido: 12 recargas en 18 s).
+if (!existsSync(resolve(salida)) || readFileSync(resolve(salida), 'utf8') !== html) writeFileSync(resolve(salida), html, 'utf8');
 console.log('Página escrita en', salida, `(${Math.round(html.length / 1024)} kB)`);

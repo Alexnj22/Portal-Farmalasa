@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-21T16:08:00.113Z",
+  "generado": "2026-12-21T18:18:51.079Z",
   "tablas": [
     "abonos_de_cliente",
     "actividades_economicas",
@@ -264,6 +264,9 @@
     "envio_linea",
     "erp_permisos_respaldo",
     "erp_sucursal_map",
+    "errores_avisos",
+    "errores_destinatarios",
+    "errores_portal",
     "espejo_conflictos",
     "export_log",
     "factores_sospechosos_avisados",
@@ -644,6 +647,7 @@
     "encuestas-quejas-del-dia",
     "ensayo-cobro-caja",
     "ensayo-cobro-comparar",
+    "errores-avisar-pendientes",
     "espejo-descuentos",
     "estados-de-venta-desconocidos",
     "facturas-descuadradas",

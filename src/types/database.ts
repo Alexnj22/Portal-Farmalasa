@@ -19434,6 +19434,108 @@ export type Database = {
           },
         ]
       }
+      errores_avisos: {
+        Row: {
+          created_at: string
+          ejemplo: NonNullable<Json>
+          huella: string
+          pendientes: number
+          ultimo_aviso_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ejemplo?: NonNullable<Json>
+          huella: string
+          pendientes?: number
+          ultimo_aviso_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          ejemplo?: NonNullable<Json>
+          huella?: string
+          pendientes?: number
+          ultimo_aviso_at?: string | null
+        }
+        Relationships: []
+      }
+      errores_destinatarios: {
+        Row: {
+          created_at: string
+          employee_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "errores_destinatarios_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "errores_destinatarios_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      errores_portal: {
+        Row: {
+          accion: string
+          branch_id: number | null
+          created_at: string
+          detalle: NonNullable<Json>
+          employee_id: string | null
+          huella: string
+          id: number
+          mensaje: string
+          origen: string
+          pantalla: string
+          ultimo_at: string
+          veces: number
+        }
+        ComputedFields: never
+        Insert: {
+          accion?: string
+          branch_id?: number | null
+          created_at?: string
+          detalle?: NonNullable<Json>
+          employee_id?: string | null
+          huella: string
+          id?: never
+          mensaje: string
+          origen: string
+          pantalla: string
+          ultimo_at?: string
+          veces?: number
+        }
+        Update: {
+          accion?: string
+          branch_id?: number | null
+          created_at?: string
+          detalle?: NonNullable<Json>
+          employee_id?: string | null
+          huella?: string
+          id?: never
+          mensaje?: string
+          origen?: string
+          pantalla?: string
+          ultimo_at?: string
+          veces?: number
+        }
+        Relationships: []
+      }
       espejo_conflictos: {
         Row: {
           campo: string
@@ -38413,6 +38515,18 @@ export type Database = {
         }[]
       }
       _dui_digito_ok: { Args: { d: string }; Returns: boolean }
+      _errores_anotar: {
+        Args: {
+          p_accion: string
+          p_branch: number
+          p_detalle: Json
+          p_employee: string
+          p_mensaje: string
+          p_origen: string
+          p_pantalla: string
+        }
+        Returns: boolean
+      }
       _ruta_puede_operar: { Args: { p_ruta_id: string }; Returns: boolean }
       _sala_que_reporta: { Args: { p_branch_id: number }; Returns: number }
       abonar_diferencia_corte: {
@@ -42292,6 +42406,20 @@ export type Database = {
         }[]
       }
       erp_conectado: { Args: { p_circuito: string }; Returns: boolean }
+      error_huella: {
+        Args: {
+          p_accion: string
+          p_mensaje: string
+          p_origen: string
+          p_pantalla: string
+        }
+        Returns: string
+      }
+      errores_avisar: { Args: { p_huella: string }; Returns: boolean }
+      errores_avisar_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       errores_producto_lista: {
         Args: { p_dias?: number; p_estado?: string; p_product?: number }
         Returns: Json
@@ -47313,6 +47441,26 @@ export type Database = {
           p_modulo: string
         }
         Returns: string
+      }
+      registrar_error: {
+        Args: {
+          accion: string
+          detalle?: Json
+          mensaje: string
+          pantalla: string
+        }
+        Returns: boolean
+      }
+      registrar_error_servidor: {
+        Args: {
+          p_accion: string
+          p_branch?: number
+          p_detalle?: Json
+          p_employee?: string
+          p_funcion: string
+          p_mensaje: string
+        }
+        Returns: boolean
       }
       registrar_lectura_bitacora: {
         Args: {

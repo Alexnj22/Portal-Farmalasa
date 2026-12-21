@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.16 — Registro de fallas del portal y de las funciones
+
+Toda falla queda anotada y le llega al usuario agrupada. El usuario lo pidió («Y AVISARME A MI QUE FALLO ALGO») y lo condicionó a que no subiera la memoria de la base. Se aplicó con la lectura del panel de las 18:05 UTC en la mano.
+
+- **Base** (`20261221181750_errores_portal`):
+  - Tablas `errores_portal`, `errores_destinatarios` y `errores_avisos`, con RLS de lectura para `auditview`. Sólo se escriben por funciones.
+  - `registrar_error(pantalla, accion, mensaje, detalle)` para el portal y la app, firmada por la sesión. `registrar_error_servidor` para las edge functions.
+  - Las fallas iguales se agrupan por huella (números e ids fuera). La misma falla dentro de 60 s suma `veces`, y hay un tope de 20 fallas distintas por persona y minuto.
+  - Se avisa como mucho una vez cada 15 min por huella: campana y push.
+  - No agrega cron que corra: el repaso de pendientes nace como fila apagada y lo recogerá `tick-minuto-sql`.
+  - Retención de 90 días dentro de `purge-sync-logs-daily`.
+- **Funciones:** `_shared/errores.ts` (`conReporte`, `reportarFalla`) anota los 5xx y las excepciones, no los 4xx. Nunca lanza, y tarda 2 s como mucho. La primera en usarlo es `preventa-caja`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: sistema — sólo base y funciones; la pantalla del registro llega aparte
+
 ## v2.1666.15 — Menos consultas: fotos, estado de datos e Inicio
 
 Recorte de memoria y consultas tras el cuelgue de la base del 2026-12-21. Son los puntos #6, #7 y #10 del relevamiento de Revisión; el usuario aprobó los tres. Lo que se ve en pantalla no cambia; cambia cuántas veces se pregunta.

@@ -1415,6 +1415,8 @@ export const AREAS = [
             'src/plataforma/archivosEnEspera.js', 'src/data/fotosEnEspera.js', 'src/hooks/useColasEnEspera.js', 'src/data/ingresosEnEspera.js',
             'src/components/forms/FormAuditDetail.jsx',
             'src/data/egreso.js', 'src/data/reporteDeErrores.js',
+            // 2026-12-21: las edge functions anotan sus fallas en errores_portal.
+            'supabase/functions/_shared/errores.ts',
             // 2026-11-04: Saly, ayuda en pantalla.
             'src/components/saly/', 'src/utils/salyAyuda.js', 'src/data/salyAyuda.js',
         ],
@@ -1424,7 +1426,9 @@ export const AREAS = [
                  // 2026-11-03: las fallas de servicio que ve el portal y sus avisos.
                  'fallas_de_servicio', 'avisos_de_servicio',
                  // 2026-11-04: Saly, ayuda en pantalla.
-                 'saly_ayuda_registro', 'saly_ayuda_memoria'],
+                 'saly_ayuda_registro', 'saly_ayuda_memoria',
+                 // 2026-12-21: toda falla del portal y de las funciones, y a quién se le avisa.
+                 'errores_portal', 'errores_destinatarios', 'errores_avisos'],
         edge: ['check-sync-health-alerts', 'backup-critical-tables', 'oss-proxy', 'saly-ai', 'saly-ayuda', 'respaldar-permisos-erp'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
@@ -1433,7 +1437,9 @@ export const AREAS = [
                 // 2026-10-28: la vigilancia de seguridad (PENDIENTES 13).
                 'seguridad-vigilancia-diaria',
                 // 2026-11-10: el despachador de los crons que sólo encolan HTTP.
-                'tick-minuto'],
+                'tick-minuto',
+                // 2026-12-21: repaso de avisos de fallas (fila apagada; la corre tick-minuto-sql).
+                'errores-avisar-pendientes'],
         docs: ['docs/SISTEMA-LA-BITACORA-LOS-RESPALDOS-Y-LA-SALUD-2026-08-24.md',
                'docs/SEGURIDAD-Y-ACCESO.md',
                'docs/INCIDENTE-CAIDA-2026-09-14.md',

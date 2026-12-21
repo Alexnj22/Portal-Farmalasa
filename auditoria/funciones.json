@@ -40,6 +40,11 @@
    "por": "manual",
    "manual": true
   },
+  "_errores_anotar": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "_ruta_puede_operar": {
    "area": "traslados",
    "por": "manual",
@@ -3442,6 +3447,21 @@
   },
   "erp_conectado": {
    "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "error_huella": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_avisar": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_avisar_pendientes": {
+   "area": "sistema",
    "por": "manual",
    "manual": true
   },
@@ -7026,6 +7046,16 @@
   "registrar_egreso": {
    "area": "sistema",
    "por": "código"
+  },
+  "registrar_error": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "registrar_error_servidor": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
   },
   "registrar_lectura_bitacora": {
    "area": "bitacoras",

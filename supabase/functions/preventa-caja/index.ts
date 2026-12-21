@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { conReporte } from "../_shared/errores.ts";
 import { leerLotesBloqueados } from "../_shared/lotesBloqueados.ts";
 import { enHoraHabil } from "../_shared/horaHabil.ts";
 import { anotarAccionDeCuenta, type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
@@ -54,10 +55,16 @@ const MENSAJES: Record<string, string> = {
 // deno-lint-ignore no-explicit-any
 const lotesBloqueados = (admin: any, _venta: unknown) => leerLotesBloqueados(admin);
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("preventa-caja", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const responder = (b: unknown, s = 200) => json(b, s, cors);
+  // Toda respuesta que no es 2xx deja su causa en el registro (Revisión,
+  // 2026-12-21: siete 502 del 12-17 sin motivo escrito). Los 5xx además van a
+  // errores_portal por `conReporte`.
+  const responder = (b: unknown, s = 200) => {
+    if (s >= 300) console.warn(`[preventa-caja] ${s}:`, String((b as { error?: unknown })?.error ?? "").slice(0, 300));
+    return json(b, s, cors);
+  };
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -152,7 +159,7 @@ Deno.serve(async (req) => {
     console.error("[preventa-caja]", (e as Error).message);
     return responder({ ok: false, error: "No se pudo enviar la preventa." }, 500);
   }
-});
+}));
 
 
 // ═══════════════════════════════════════════════════════════════════════════

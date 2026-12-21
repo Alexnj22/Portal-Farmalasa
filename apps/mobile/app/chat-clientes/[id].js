@@ -320,7 +320,8 @@ export default function ConversacionDelChat() {
       if (puedeResponder && nuevos.some((m) => m.autor === 'cliente')) Promise.resolve(tomarConversacion(id)).catch(() => {});
     } catch { /* el siguiente refresco lo vuelve a intentar */ }
   }, [id, puedeResponder, asegurarEquipo, leerReacciones]);
-  useRefrescoEnVivo(traerNuevos, { ms: 20_000, tabla: 'app_chat_mensajes', esperaMs: 250 });
+  // Filtrado por esta conversación (2026-12-21): el servidor sólo manda los suyos.
+  useRefrescoEnVivo(traerNuevos, { ms: 20_000, tabla: 'app_chat_mensajes', filtro: `conversacion_id=eq.${Number(id)}`, esperaMs: 250 });
 
   // ── Enviar: el globo aparece AL TOCAR (igual que el portal y la app de puntos) ──
   const enviarMensaje = useCallback(async (envio, previo = null) => {

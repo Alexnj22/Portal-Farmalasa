@@ -220,13 +220,14 @@ export default function Conversacion({ conversacion: c, puedeResponder, equipo, 
         }
     }, [id, puedeResponder, asegurarEquipo, onCambio, leerReacciones]);
     // Realtime es el camino; el reloj (10 s con la pestaña a la vista) y el
-    // aviso de la campana de ESTA conversación, el respaldo. El canal trae los
-    // mensajes de TODAS las conversaciones: los de otra no releen este hilo.
+    // aviso de la campana de ESTA conversación, el respaldo. El canal viene
+    // filtrado por esta conversación (2026-12-21): el servidor ya no manda los
+    // mensajes de todas. `deOtraConversacion` queda de red por si llega uno.
     const deOtraConversacion = useCallback((payload) => {
         const conv = payload?.new?.conversacion_id;
         return conv != null && String(conv) !== String(id);
     }, [id]);
-    useRefrescoEnVivo(traerNuevos, { ms: 10_000, tabla: 'app_chat_mensajes', esperaMs: 250, ignorar: deOtraConversacion });
+    useRefrescoEnVivo(traerNuevos, { ms: 10_000, tabla: 'app_chat_mensajes', filtro: `conversacion_id=eq.${Number(id)}`, esperaMs: 250, ignorar: deOtraConversacion });
     useAlLlegarAviso('CHAT_CLIENTE', (aviso) => {
         const conv = aviso?.metadata?.conversacion_id;
         if (conv == null || String(conv) === String(id)) traerNuevos();

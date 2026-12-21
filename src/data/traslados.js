@@ -5,6 +5,21 @@ import { rangoDeSemana } from '../utils/semana';
 import { lotesConocidosDeInventario } from '../utils/loteDeCaja';
 import { lotesEnUnidades } from '../utils/unidadesInventario';
 import { conSobrantePorConfirmar } from './envios';
+import { mensajeAmigable } from '../utils/errorMessages';
+
+// El motivo que manda el servidor se muestra tal cual en el portal y en la app:
+// si viene en inglés o como código, pasa por el traductor. Una frase propia en
+// español queda igual.
+function conMotivoLegible(r) {
+    if (!r || typeof r !== 'object') return r;
+    const t = (x) => (x ? mensajeAmigable(x) : x);
+    const out = { ...r };
+    if (r.error) out.error = t(r.error);
+    if (r.faltante_error) out.faltante_error = t(r.faltante_error);
+    if (r.sobrante_error) out.sobrante_error = t(r.sobrante_error);
+    if (r.sobrante?.ok === false && r.sobrante.error) out.sobrante = { ...r.sobrante, error: t(r.sobrante.error) };
+    return out;
+}
 
 // Datos del traslado entre salas.
 //
@@ -273,18 +288,18 @@ export async function fetchTrasladosPorRecibir({ branchId = null } = {}) {
 async function invocar(body) {
     try {
         const { data, error } = await supabase.functions.invoke('aplicar-traslado-inventario', { body });
-        if (!error) return data ?? { ok: false, error: 'El servidor no devolvió respuesta.' };
+        if (!error) return data ? conMotivoLegible(data) : { ok: false, error: 'El servidor no devolvió respuesta.' };
 
         // `functions.invoke` marca error para cualquier status >= 400, pero el
         // motivo real viaja en el cuerpo — sin leerlo, todo fallo se ve como un
         // "non-2xx status code" indistinguible.
         try {
             const cuerpo = await error.context?.json?.();
-            if (cuerpo) return cuerpo;
+            if (cuerpo) return conMotivoLegible(cuerpo);
         } catch { /* el cuerpo no era JSON */ }
-        return { ok: false, error: error.message ?? 'No se pudo aplicar.' };
+        return { ok: false, error: mensajeAmigable(error, 'No se pudo aplicar.') };
     } catch (e) {
-        return { ok: false, error: e?.message ?? String(e) };
+        return { ok: false, error: mensajeAmigable(e, 'No se pudo aplicar.') };
     }
 }
 
@@ -377,8 +392,8 @@ export async function responderPropuestaDeLote(requestId, acepta) {
     const { data, error } = await supabase.rpc('traslado_responder_propuesta', {
         p_request_id: requestId, p_acepta: Boolean(acepta),
     });
-    if (error) return { ok: false, error: error.message };
-    return data ?? { ok: false, error: 'Sin respuesta.' };
+    if (error) return { ok: false, error: mensajeAmigable(error) };
+    return data ? conMotivoLegible(data) : { ok: false, error: 'Sin respuesta.' };
 }
 
 /**

@@ -4,6 +4,7 @@ import { buscarProductos, buscarIdsDeProducto, enElOrdenDe } from './busquedaPro
 import { hoySV, relojSV, sumarDias } from '../utils/fecha';
 import { sumaUnidades, unidadesDe, unidadesEnSala, lotesEnUnidades } from '../utils/unidadesInventario';
 import { anotar } from './audit';
+import { mensajeAmigable } from '../utils/errorMessages';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { correccionDeCaja } from '../utils/loteDeEnvio';
 
@@ -461,5 +462,6 @@ export async function corregirLoteEnSala({ erpSucursalId, erpProductId, descripc
         de: { lote, vence }, a: { lote: data?.lote ?? loteNuevo, vence: data?.vence ?? venceNuevo },
         motivo, error: msg,
     });
-    return { resultado: msg ? null : data, error: msg };
+    // La bitácora guarda el texto real; la pantalla, la frase del traductor.
+    return { resultado: msg ? null : data, error: msg ? mensajeAmigable(msg, 'No se pudo corregir el lote.') : null };
 }

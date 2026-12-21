@@ -10,6 +10,7 @@
 // con emisor propio, y lo que falta para el primer DTE real—:
 // `docs/DISTRIBUCION-COMO-FUNCIONA-2026-10-24.md`.
 import { supabase } from '../supabaseClient';
+import { mensajeAmigable } from '../utils/errorMessages';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { subirArchivo } from '../utils/storageFiles';
 import { shortEmployeeName } from '../utils/nameUtils';
@@ -54,7 +55,9 @@ export function mensajeDeDistribucion(error) {
     }
     // La función del servidor manda el motivo sin el código (y a veces en
     // minúscula, como lo escribió la base): la pantalla lo empieza en mayúscula.
-    return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : 'No se pudo completar la operación.';
+    // Si es inglés o un código, el traductor lo cambia por una frase del portal.
+    const amigable = mensajeAmigable(texto ? error : null, 'No se pudo completar la operación.');
+    return amigable.charAt(0).toUpperCase() + amigable.slice(1);
 }
 
 // ── Emisor ─────────────────────────────────────────────────────────────────

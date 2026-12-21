@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mensajeAmigable, MENSAJE_GENERICO } from '@nucleo/utils/errorMessages.js';
+import { mensajeAmigable, MENSAJE_GENERICO, esTextoTecnico } from '@nucleo/utils/errorMessages.js';
 
 // `mensajeAmigable` compara contra una tira que junta message + details + hint +
 // code, porque varias reglas matchean por CÓDIGO (`23505`, `22P02`). Lo que se
@@ -110,5 +110,49 @@ describe('mensajeAmigable · el 403 no es sesión vencida', () => {
     it('un número de boleta seguido de dos puntos no es un código técnico', () => {
         expect(mensajeAmigable({ message: 'Boleta 12345: ya registrada en esta caja.', code: 'P0001' }))
             .toBe('Boleta 12345: ya registrada en esta caja.');
+    });
+});
+
+// Regla del usuario (2026-12-21): ningún error sale en inglés ni como código.
+describe('mensajeAmigable · inglés y códigos sueltos', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it.each(['MISSING_FIELDS', 'PERMISSION_CHECK_FAILED', 'AUTH_UPDATE_ERROR', 'METHOD_NOT_ALLOWED'])(
+        'un código solo (%s) no sale tal cual', (c) => {
+            expect(mensajeAmigable(c)).toBe(MENSAJE_GENERICO);
+            expect(esTextoTecnico(c)).toBe(true);
+        });
+    it.each(['UNAUTHORIZED', 'INVALID_TOKEN', 'MISSING_AUTH_HEADER', 'Unauthorized'])(
+        '%s es sesión', (c) => {
+            expect(mensajeAmigable(c)).toMatch(/sesión ya no es válida/);
+        });
+    it.each(['INTERNAL', 'UNHANDLED', 'UNHANDLED_ERROR', 'DB_ERROR'])('%s es el genérico', (c) => {
+        expect(mensajeAmigable(c)).toBe(MENSAJE_GENERICO);
+    });
+    it('la frase de PGRST116 sin su código', () => {
+        expect(mensajeAmigable('JSON object requested, multiple (or no) rows returned'))
+            .toMatch(/^Ya no está disponible/);
+    });
+    it.each(['Failed to read the file', 'Invalid request body', 'Object not found', 'Could not load data',
+        'the operation is not allowed'])('inglés: «%s» cae al genérico o a su regla', (t) => {
+        const r = mensajeAmigable(t);
+        expect(r).not.toBe(t);
+        expect(esTextoTecnico(r)).toBe(false);
+    });
+    it('los códigos con traducción siguen traduciéndose', () => {
+        expect(mensajeAmigable('FACTURA_ANULADA')).toMatch(/ya está anulada/);
+        expect(mensajeAmigable('META_YA_OFICIAL')).toMatch(/ya está aprobada/);
+        expect(mensajeAmigable('META_EN_APROBACION')).toMatch(/espera al gerente/);
+    });
+    it.each([
+        'Faltan $413.20 para cerrar el corte.',
+        'Boleta 12345: ya registrada en esta caja.',
+        'Error al guardar el horario.',
+        'Ese producto ya tiene 3 cajas en camino.',
+        'Selecciona una sucursal para continuar.',
+        'Total $1,250.00',
+    ])('una frase propia sale tal cual: «%s»', (t) => {
+        expect(mensajeAmigable({ message: t, code: 'P0001' })).toBe(t);
     });
 });

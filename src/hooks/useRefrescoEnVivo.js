@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
-import { supabase } from '../supabaseClient';
+import { useCallback, useEffect, useRef } from 'react';
+import { escucharTabla } from './canalDeTabla';
 import { visibilidad, escucharVisibilidad, soltarVisibilidad } from '@plataforma/cicloDeVida';
 
 /**
@@ -46,13 +46,11 @@ import { visibilidad, escucharVisibilidad, soltarVisibilidad } from '@plataforma
  * misma fila, y releer la bandeja entera por cada tecla sería una consulta
  * cara por una señal que el propio aviso ya trae.
  */
-// Cuántos canales se abrieron en esta pestaña: hace único el tema de cada uno.
-let montajes = 0;
-
 export function useRefrescoEnVivo(recargar, {
     ms = 20_000,
     activo = true,
     tabla = null,
+    filtro = null,
     esperaMs = 400,
     ignorar = null,
 } = {}) {
@@ -123,52 +121,36 @@ export function useRefrescoEnVivo(recargar, {
     }, [ms, activo, leer]);
 
     // ── El aviso de la base ─────────────────────────────────────────────────
-    /* El nombre del canal lleva el `useId` del componente: dos vistas mirando la
-     * misma tabla a la vez pedirían el mismo tema y una se quedaría sin recibir
-     * — un modo de falla mudo, que es el que no se puede permitir acá. */
-    /* …y además un número de MONTAJE, porque `useId` no alcanza (2026-10-12):
-     * el id sale de la posición en el árbol, así que un componente que se
-     * desmonta y se vuelve a montar en el mismo sitio —el hilo del chat al
-     * cambiar de conversación (`key`), o el doble montaje de StrictMode— pide
-     * el MISMO tema. `supabase.channel(tema)` devuelve el canal existente si
-     * todavía está en la lista, y el viejo sigue ahí mientras su `leave` viaja:
-     * el `.on()` se cuelga de un canal que se está yendo, `subscribe()` no hace
-     * nada (sólo se une un canal `closed`) y al llegar el `leave` el canal se
-     * cierra y sale de la lista. Sin error y sin aviso: la pantalla deja de
-     * enterarse hasta que se sale y se vuelve a entrar. */
-    const idDelCanal = useId();
+    /* El canal es COMPARTIDO (2026-12-21, `canalDeTabla.js`): todo lo que mira
+     * la misma tabla con el mismo filtro en esta pestaña escucha UNA
+     * suscripción, y el aviso se reparte acá. Antes cada montaje abría la suya
+     * —el chat llegó a tener tres sobre `app_chat_conversaciones` por persona—.
+     * El tema único por montaje (el problema del `leave` en viaje) lo resuelve
+     * ahora ese módulo con su número de serie.
+     *
+     * `filtro` (opcional) es el de Realtime, `columna=eq.valor`: el servidor
+     * sólo manda lo de esa fila. Un DELETE no pasa por el filtro (no trae más
+     * que la clave), así que `ignorar` sigue haciendo falta para esos. */
     useEffect(() => {
         if (!tabla) return undefined;
-        montajes += 1;
-        const tema = `refresco-${tabla}-${idDelCanal}-${montajes}`;
 
         /* Coalescido a propósito. Confirmar un conteo de treinta bolsas es un
          * UPDATE por bolsa: sin esto serían treinta lecturas completas de la
          * pantalla, todas devolviendo lo mismo. Se espera a que el ruido pare y
          * se lee UNA vez. */
         let plazo = null;
-        let yaUnido = false;
         const avisar = () => {
             if (!activoRef.current) { pendienteRef.current = true; return; }
             clearTimeout(plazo);
             plazo = setTimeout(leer, esperaMs);
         };
-        const canal = supabase
-            .channel(tema)
-            .on('postgres_changes', { event: '*', schema: 'public', table: tabla }, (payload) => {
-                if (ignorarRef.current?.(payload)) return;
-                avisar();
-            })
-            /* Un canal que se cayó y se volvió a unir no recupera lo que pasó
-             * mientras tanto: cada REunión cuenta como un aviso. */
-            .subscribe((estado) => {
-                if (estado !== 'SUBSCRIBED') return;
-                if (yaUnido) avisar();
-                yaUnido = true;
-            });
+        const soltar = escucharTabla(tabla, filtro, (payload) => {
+            if (ignorarRef.current?.(payload)) return;
+            avisar();
+        }, avisar);   // una REunión cuenta como aviso: lo de mientras no llegó
 
-        return () => { clearTimeout(plazo); supabase.removeChannel(canal); };
-    }, [tabla, esperaMs, leer, idDelCanal]);
+        return () => { clearTimeout(plazo); soltar(); };
+    }, [tabla, filtro, esperaMs, leer]);
 }
 
 export default useRefrescoEnVivo;

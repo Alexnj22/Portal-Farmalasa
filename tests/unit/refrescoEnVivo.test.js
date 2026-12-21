@@ -191,11 +191,36 @@ describe('el refresco en vivo', () => {
         expect(canales.at(-1).quitado).toBe(true);
     });
 
-    it('dos vistas sobre la misma tabla no comparten el tema del canal', () => {
-        renderHook(() => useRefrescoEnVivo(vi.fn(), { tabla: 'bolsas' }));
-        renderHook(() => useRefrescoEnVivo(vi.fn(), { tabla: 'bolsas' }));
+    /* Desde el 2026-12-21 el canal es COMPARTIDO (`canalDeTabla.js`): el chat
+     * abría tres suscripciones a la misma tabla por persona. */
+    it('dos vistas sobre la misma tabla comparten UN canal y las dos se enteran', () => {
+        const a = vi.fn();
+        const b = vi.fn();
+        const va = renderHook(() => useRefrescoEnVivo(a, { tabla: 'bolsas', esperaMs: 0 }));
+        const vb = renderHook(() => useRefrescoEnVivo(b, { tabla: 'bolsas', esperaMs: 0 }));
+        expect(canales).toHaveLength(1);
 
+        avisoDeLaBase();
+        act(() => { vi.advanceTimersByTime(10); });
+        expect(a).toHaveBeenCalledTimes(1);
+        expect(b).toHaveBeenCalledTimes(1);
+
+        // Se quita cuando se va la ÚLTIMA vista, no la primera.
+        va.unmount();
+        expect(canales[0].quitado).toBe(false);
+        vb.unmount();
+        expect(canales[0].quitado).toBe(true);
+    });
+
+    it('otro filtro es otro canal, y volver a montar no reusa el que se fue', () => {
+        const v1 = renderHook(() => useRefrescoEnVivo(vi.fn(), { tabla: 'mensajes', filtro: 'conversacion_id=eq.1' }));
+        const v2 = renderHook(() => useRefrescoEnVivo(vi.fn(), { tabla: 'mensajes', filtro: 'conversacion_id=eq.2' }));
         expect(canales).toHaveLength(2);
-        expect(canales[0].topico).not.toBe(canales[1].topico);
+        v1.unmount(); v2.unmount();
+
+        const v3 = renderHook(() => useRefrescoEnVivo(vi.fn(), { tabla: 'mensajes', filtro: 'conversacion_id=eq.1' }));
+        expect(canales).toHaveLength(3);
+        expect(canales[2].topico).not.toBe(canales[0].topico);
+        v3.unmount();
     });
 });

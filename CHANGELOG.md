@@ -22,6 +22,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.27 — Pedidos: el reloj del equipo ya no decide si se está ingresando
+
+Hallazgo de Revisión: con el reloj del equipo atrasado, un ingreso ya terminado seguía contando como en curso y escondía «Reintentar».
+
+- Hace cuánto se movió el último producto lo calcula ahora la base (`ingreso_en_curso_de_la_sala`), no el equipo. Con la hora corrida, para atrás o para adelante, la tarjeta dice lo mismo.
+- Si la función todavía no está, la tarjeta queda como antes: ofrece «Reintentar».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: pedidos — la lectura es la misma para el portal y la app
+
 ## v2.1666.26 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 
 La Popular tocó «Reintentar» tres veces mientras entraban sus 178 productos: sólo la pestaña que confirmaba la recepción sabía que el ingreso estaba corriendo.

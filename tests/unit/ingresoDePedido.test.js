@@ -1,20 +1,28 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { estaIngresando } from '@nucleo/utils/ingresoDePedido';
 
 /* Andy, La Popular, 2026-12-21: tocó «Reintentar» tres veces mientras entraban
  * sus 178 productos. La tarjeta tiene que saberlo por la base, y una corrida
  * cortada no puede esconder el botón para siempre. */
-const hace = (s) => ({ updated_at: new Date(Date.parse('2026-12-21T20:45:40Z') - s * 1000).toISOString() });
-const ahora = Date.parse('2026-12-21T20:45:40Z');
-
 describe('estaIngresando', () => {
-    it('con un producto tomado hace poco, sí', () => expect(estaIngresando({ estado: 'recibiendo', ...hace(53) }, ahora)).toBe(true));
-    it('entre un producto y el siguiente, también', () => expect(estaIngresando({ estado: 'recibida', ...hace(1) }, ahora)).toBe(true));
-    it('una corrida cortada deja de contar y vuelve el reintento', () => expect(estaIngresando({ estado: 'recibiendo', ...hace(200) }, ahora)).toBe(false));
-    it('si ya terminó, no', () => expect(estaIngresando({ estado: 'recibida', ...hace(30) }, ahora)).toBe(false));
+    afterEach(() => vi.useRealTimers());
+
+    it('con un producto tomado hace poco, sí', () => expect(estaIngresando({ estado: 'recibiendo', hace_s: 53 })).toBe(true));
+    it('entre un producto y el siguiente, también', () => expect(estaIngresando({ estado: 'recibida', hace_s: 0.6 })).toBe(true));
+    it('una corrida cortada deja de contar y vuelve el reintento', () => expect(estaIngresando({ estado: 'recibiendo', hace_s: 200 })).toBe(false));
+    it('si ya terminó, no', () => expect(estaIngresando({ estado: 'recibida', hace_s: 30 })).toBe(false));
     it('sin nada que mirar, no', () => {
-        for (const v of [null, undefined, {}, { estado: 'recibiendo', updated_at: null }]) expect(estaIngresando(v, ahora)).toBe(false);
+        for (const v of [null, undefined, {}, { estado: 'recibiendo', hace_s: null }, { estado: 'recibiendo', hace_s: '' }]) expect(estaIngresando(v)).toBe(false);
     });
+
+    for (const [como, horas] of [['atrasado', -1], ['adelantado', 1], ['muy atrasado', -48]]) {
+        it(`con el reloj del equipo ${como} contesta lo mismo`, () => {
+            vi.useFakeTimers({ now: Date.now() + horas * 3_600_000 });
+            expect(estaIngresando({ estado: 'recibida', hace_s: 30 })).toBe(false);
+            expect(estaIngresando({ estado: 'recibiendo', hace_s: 200 })).toBe(false);
+            expect(estaIngresando({ estado: 'recibiendo', hace_s: 2 })).toBe(true);
+        });
+    }
 });
 
 const enCurso = vi.fn();

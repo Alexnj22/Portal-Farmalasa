@@ -13,15 +13,17 @@
 // y sólo otro intento lo rescata: sin plazo, la tarjeta diría «Se está
 // ingresando…» para siempre y escondería el único botón que lo arregla. Uno vivo
 // tarda hasta unos 90 s.
-const TOMADA_MS = 3 * 60_000;
-const ENTRE_DOS_MS = 5_000;
+//
+// La edad la calcula la BASE, nunca el reloj del equipo (Revisión): con la hora
+// atrasada, un ingreso ya terminado contaba como en curso durante todo el atraso.
+const TOMADA_S = 3 * 60;
+const ENTRE_DOS_S = 5;
 
-/** @param {{ estado?: string, updated_at?: string } | null | undefined} ultima */
-export function estaIngresando(ultima, ahora = Date.now()) {
-    const cuando = Date.parse(ultima?.updated_at ?? '');
-    if (!Number.isFinite(cuando)) return false;
-    const hace = ahora - cuando;
-    if (ultima.estado === 'recibiendo') return hace < TOMADA_MS;
-    if (ultima.estado === 'recibida') return hace < ENTRE_DOS_MS;
+/** @param {any} ultima `{ estado, hace_s }`, de `ingreso_en_curso_de_la_sala`. */
+export function estaIngresando(ultima) {
+    const hace = ultima?.hace_s;
+    if (typeof hace !== 'number' || !Number.isFinite(hace)) return false;
+    if (ultima.estado === 'recibiendo') return hace < TOMADA_S;
+    if (ultima.estado === 'recibida') return hace < ENTRE_DOS_S;
     return false;
 }

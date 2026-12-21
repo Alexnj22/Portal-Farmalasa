@@ -619,15 +619,14 @@ export async function fetchItemsSinIngresar(pedidoId, sucId) {
 
 /**
  * ¿Está entrando al inventario ahora mismo lo de esta sala? Lee UNA fila —el
- * último producto que se movió—, del pedido y la sucursal. Si no se pudo leer,
+ * último producto que se movió—, del pedido y la sucursal, con su edad medida
+ * por la base. Si no se pudo leer,
  * `ingresando` es false y va el `error`: la tarjeta queda como antes.
  */
 export async function fetchIngresoEnCurso(pedidoId, sucId) {
-    const { data, error } = await supabase.from('pedido_traslado_linea')
-        .select('estado, updated_at')
-        .eq('pedido_id', pedidoId).eq('erp_sucursal_id', sucId)
-        .in('estado', ['recibiendo', 'recibida'])
-        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await supabase.rpc('ingreso_en_curso_de_la_sala', {
+        p_pedido_id: pedidoId, p_sucursal_id: sucId,
+    });
     if (error) console.error('fetchIngresoEnCurso:', error.message);
     return { ingresando: !error && estaIngresando(data), error };
 }

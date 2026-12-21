@@ -5052,6 +5052,10 @@
    "area": "ventas",
    "por": "código"
   },
+  "ingreso_en_curso_de_la_sala": {
+   "area": "pedidos",
+   "por": "código"
+  },
   "items_sin_ingresar": {
    "area": "pedidos",
    "por": "código"

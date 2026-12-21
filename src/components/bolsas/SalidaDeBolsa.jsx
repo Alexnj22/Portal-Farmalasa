@@ -983,6 +983,10 @@ export default function SalidaDeBolsa({
                     return;
                 }
                 if (!r?.ok) {
+                    // `no_salio`: esa clave ya quedó anulada en el servidor. Se
+                    // estrena otra (también en el borrador): si no, reintentar
+                    // con la vieja da 409 para siempre (Revisión, 2026-12-21).
+                    setClaveDeEnvio(nuevaClaveDeEnvio());
                     if (t.pide_receptor) olvidarLaIdentidad();
                     // `error` puede venir vacío a propósito: quien escribe ya
                     // mostró el motivo. Repetirlo en rojo acá diría lo mismo
@@ -1066,6 +1070,7 @@ export default function SalidaDeBolsa({
                     return;
                 }
                 if (!r?.ok) {
+                    setClaveDeEnvio(nuevaClaveDeEnvio());
                     const { error: errAnular } = await anularSalida(data.id,
                         'La caja no aceptó su parte: la salida no se completó');
                     if (t.pide_receptor) olvidarLaIdentidad();
@@ -1120,9 +1125,11 @@ export default function SalidaDeBolsa({
                 setError(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
                 return;
             }
-            // La caja la rechazó: no salió. Se olvida y, si era mixta, se anula la bolsa.
+            // La caja la rechazó: no salió. Se olvida, se estrena clave y, si era
+            // mixta, se anula la bolsa.
             olvidarSalidaSinConfirmar(salaId);
             setPendiente(null);
+            setClaveDeEnvio(nuevaClaveDeEnvio());
             if (reg.bolsa) {
                 const { error: errAnular } = await anularSalida(reg.bolsa.operacion.id,
                     'La caja no aceptó su parte: la salida no se completó');

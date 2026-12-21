@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.26 — Caja: con «no salió» se estrena clave
+
+Nota de Revisión: la clave del envío viaja en el borrador. Con `no_salio`, esa clave queda anulada en el servidor; si el borrador la conservaba, cada reintento daba 409. Ahora se estrena una clave nueva en la salida simple, en la mixta y al confirmar, en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
 ## v2.1666.25 — Caja: sólo «no salió» del servidor anula una salida
 
 Corrige lo que Revisión encontró en la v2.1666.22: la pantalla adivinaba por el código HTTP si la salida había salido.

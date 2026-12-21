@@ -375,7 +375,8 @@ export default function SacarDinero() {
         fallo('La caja no confirmó', reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
         return;
       }
-      olvidarSalidaSinConfirmar(sala); setPendiente(null);
+      // `no_salio`: la clave vieja quedó anulada; se estrena otra (Revisión).
+      olvidarSalidaSinConfirmar(sala); setPendiente(null); setClave(nuevaClaveDeEnvio('app-'));
       if (reg.bolsa) {
         const { error: errAnular } = await anularSalida(reg.bolsa.operacion.id, 'La caja no aceptó su parte: la salida no se completó');
         fallo('No se pudo registrar', errAnular
@@ -419,7 +420,7 @@ export default function SacarDinero() {
           fallo('La caja no confirmó', TEXTO_SIN_CONFIRMAR);
           return;
         }
-        if (r?.error) { if (t.pide_receptor) setIdentidad(null); throw r.error; }
+        if (r?.error) { setClave(nuevaClaveDeEnvio('app-')); if (t.pide_receptor) setIdentidad(null); throw r.error; }
         descartar(); // el dinero ya salió: el borrador se va
         const papel = r?.movimiento ? await comprobanteDelMovimiento(r.movimiento, {
           etiqueta: t.etiqueta, detalle: [entidadDicha, nota.trim()].filter(Boolean).join(' · '),
@@ -468,6 +469,7 @@ export default function SacarDinero() {
             return;
           }
           if (rc?.error || !rc?.ok) {
+            setClave(nuevaClaveDeEnvio('app-'));
             const { error: errAnular } = await anularSalida(data.id, 'La caja no aceptó su parte: la salida no se completó');
             if (t.pide_receptor) setIdentidad(null);
             fallo('No se pudo registrar', errAnular

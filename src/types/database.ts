@@ -46437,6 +46437,10 @@ export type Database = {
         }
         Returns: string
       }
+      promocion_volver_a_fijar: {
+        Args: { p_renglon_id: number }
+        Returns: number
+      }
       promocional_ajustar: {
         Args: {
           p_branch: number

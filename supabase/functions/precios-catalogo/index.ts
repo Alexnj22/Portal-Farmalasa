@@ -242,6 +242,30 @@ async function registrar(
  * lista de cada presentación, en una sola edición de la ficha. Si sale bien,
  * marca las filas y copia al espejo; si no, suma el intento y guarda el error.
  */
+/** Un precio que no entró a la caja en 10 intentos queda detenido: se avisa a
+ *  quien edita precios (Revisión, 2026-12-21). Antes se detenía en silencio. */
+async function avisarPrecioDetenido(admin: Admin, productId: number, motivo: string) {
+  const { data: perm, error: eP } = await admin.from("role_permissions").select("role_id")
+    .eq("module_key", "productos_editar_precios").eq("can_edit", true);
+  if (eP) throw eP;
+  const ids = (perm ?? []).map((p: any) => p.role_id);
+  if (!ids.length) return;
+  const { data: gente, error: eG } = await admin.from("employees").select("id")
+    .eq("status", "ACTIVO").or(`role_id.in.(${ids.join(",")}),secondary_role_id.in.(${ids.join(",")})`)
+    .or("tipo_ficha.is.null,tipo_ficha.eq.empleado");
+  if (eG) throw eG;
+  if (!gente?.length) return;
+  const { data: prod, error: eN } = await admin.from("products").select("nombre").eq("id", productId).maybeSingle();
+  if (eN) throw eN;
+  const { error } = await admin.rpc("notify_employees", {
+    p_recipients: gente.map((e: any) => e.id), p_type: "PRECIO_DETENIDO",
+    p_title: "Un precio no llegó a la caja",
+    p_body: `${prod?.nombre ?? `Producto ${productId}`}: se intentó 10 veces y no entró. ${motivo}`.slice(0, 240),
+    p_link: "/productos", p_metadata: { origen: "precios-catalogo", product_id: productId }, p_push: true,
+  });
+  if (error) throw error;
+}
+
 async function empujarProducto(admin: Admin, cookie: string, productId: number, soloDescuentos = false) {
   const { data: pend, error } = await admin.from("precio_cambios")
     .select("id, id_presentacion, lista, despues, erp_intentos")
@@ -277,6 +301,11 @@ async function empujarProducto(admin: Admin, cookie: string, productId: number, 
       const { error: eU } = await admin.from("precio_cambios")
         .update({ erp_error: msg, erp_intentos: Number(r.erp_intentos) + 1 }).eq("id", r.id);
       if (eU) throw new Error(`anotar el error: ${eU.message}`);
+    }
+    // El último intento: el cron ya no lo vuelve a mandar. Se avisa una vez.
+    if ((pend as any[]).some((r) => Number(r.erp_intentos) + 1 === MAX_INTENTOS)) {
+      try { await avisarPrecioDetenido(admin, productId, msg); }
+      catch (eA) { console.error(`[precios-catalogo] aviso del precio detenido ${productId}: ${(eA as Error)?.message ?? eA}`); }
     }
     return { product_id: productId, enviado: false, error: msg };
   }

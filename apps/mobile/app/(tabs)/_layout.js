@@ -27,7 +27,8 @@ function useMantenerPorDecidir() {
     if (!auth.user) return undefined;
     const leer = () => cargar(auth);
     leer();
-    const reloj = setInterval(leer, CADA);
+    // Sólo con la app a la vista (2026-12-21); al volver ya relee el `change`.
+    const reloj = setInterval(() => { if (AppState.currentState === 'active') leer(); }, CADA);
     const app = AppState.addEventListener('change', (e) => { if (e === 'active') leer(); });
     const aviso = Notifications.addNotificationReceivedListener(() => leer());
     return () => { clearInterval(reloj); app.remove(); aviso.remove(); };

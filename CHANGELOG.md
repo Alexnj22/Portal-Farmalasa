@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.19 — Unión: menos carga en la base (sondeos, canales, pedidos)
+
+Une `sesion/recargas-dev` (293e59417, 79d81fbd4, 886124aa8), revisada por Revisión.
+- Los sondeos se pausan con la pantalla oculta; Mín·Máx pasa de 5 s a 30 s.
+- Sin tiempo real en ventas perdidas, pedidos y rutas; el tablero de Pedidos se relee cada 2 min y el aviso de despacho sigue por la campana. Bolsas y la ubicación del conductor siguen en vivo.
+- El mapa de una ruta la lee por id.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.16 — Registro de fallas del portal y de las funciones
 
 Toda falla queda anotada y le llega al usuario agrupada. El usuario lo pidió («Y AVISARME A MI QUE FALLO ALGO») y lo condicionó a que no subiera la memoria de la base. Se aplicó con la lectura del panel de las 18:05 UTC en la mano.
@@ -36,6 +45,53 @@ Toda falla queda anotada y le llega al usuario agrupada. El usuario lo pidió (�
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Gemelo: sistema — sólo base y funciones; la pantalla del registro llega aparte
+## v2.1666.18 — Pedidos se refresca solo y el mapa lee sólo su ruta
+
+Corrige lo que Revisión marcó en la versión anterior (sin tiempo real en Pedidos y Rutas).
+
+- **El tablero de Pedidos se refresca solo** cada 2 minutos con la pestaña a la vista. Relee los pedidos en curso, las rutas y el pedido abierto. El botón «Actualizar» sigue para no esperar.
+- **El mapa de una ruta lee sólo esa ruta** (`fetchRutaDeEntrega`, por id), no todas las recientes cada minuto. El detalle de la ruta en la app, igual.
+- **El aviso de pedido despachado no se pierde:** ya lo manda la base a la campana de la sucursal destino, con push (`trg_avisar_salida_de_ruta`, «Pedido #N en camino»). Medido en producción: en 30 días los 44 pedidos despachados tuvieron su aviso. En el portal la campana lo muestra al llegar; en la app, el push. Por eso se borran el estado y el aviso de Pedidos que dependían del canal y ya no se encendían.
+- Revisado: ningún otro aviso dependía de los canales quitados. El de ventas perdidas sólo movía el contador; los de rutas sólo recargaban listas y marcadores.
+
+Gemelo: pedidos — los dos lados en este commit.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.17 — Pedidos, rutas y ventas perdidas sin tiempo real
+
+Recorte de suscripciones tras el cuelgue de la base del 2026-12-21, aprobado por el usuario. Cada fila que cambiaba en estas tablas viajaba por el canal a cada pantalla abierta.
+
+- **Ventas perdidas (el contador del menú):** sin canal. Se relee al cambiar de pantalla y cada 5 minutos con la pestaña a la vista.
+- **Pedidos:** sin canal sobre `pedidos`, `pedido_items`, `pedido_sucursal_status` ni `pedido_item_eventos`. El tablero se lee al entrar. Un botón **Actualizar** nuevo relee los pedidos en curso, las rutas y el pedido abierto. En la app se lee al entrar, al jalar hacia abajo y cada 5 minutos a la vista. Se va el aviso de «Bodega te mandó el pedido» que dependía del canal.
+- **Rutas:** sin canal sobre `rutas` ni `ruta_pedidos`. La lista se relee cada 2 minutos a la vista; el mapa de una ruta y su detalle en la app, cada minuto mientras están abiertos. **`ruta_locations` (la posición del conductor) sigue en vivo.**
+- **Bolsas** sigue en vivo, como pidió el usuario.
+
+Verificado en el entorno de pruebas, interceptando las uniones a canales: al entrar a Pedidos y a Rutas de entrega no se une ningún canal. Bolsas sigue uniéndose al suyo. «Actualizar» trae `get_pedidos_en_curso` y `rutas`.
+
+Funciones puede sacar de la publicación `ventas_perdidas`, `pedidos`, `pedido_items`, `pedido_sucursal_status`, `pedido_item_eventos`, `rutas` y `ruta_pedidos`. Antes tienen que publicarse este cambio y la app del personal.
+
+Gemelo: pedidos — los dos lados en este commit.
+Gemelo: ventas_perdidas — el contador vive en el menú del portal; la app no lo tiene.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.16 — Los sondeos se pausan con la pantalla oculta
+
+Punto #9 del recorte tras el cuelgue de la base del 2026-12-21, aprobado por el usuario. Un `setInterval` suelto sigue consultando con la pestaña oculta y con la app en segundo plano: justo donde nadie mira el resultado. Ahora cada vuelta pregunta primero si la pantalla está a la vista.
+
+- Min/Max (`useMinMaxData`): además, **5 s → 30 s**.
+- Auditoría, Sucursales, el dato pendiente del Inicio, el ajuste en caja, la venta de distribución (reservas y pendientes) y las propuestas de lote.
+- App: el ajuste del inventario, la venta de distribución y «Por decidir» de las pestañas (al volver a la app ya se relee solo).
+
+Lo que se ve no cambia; con la pantalla a la vista, el ritmo es el de antes (salvo Min/Max).
+
+Gemelo: minmax — cambio de cadencia en el hook del núcleo; la app no tiene ese sondeo.
+Gemelo: auditview — sólo cadencia; la pantalla de la app no sondea.
+Gemelo: branches — sólo cadencia; la pantalla de la app no sondea.
+Gemelo: overview — sólo cadencia del Inicio del portal.
+Gemelo: inventario — el ajuste en caja se pausa en los dos lados en este commit.
+Gemelo: distribucion — la venta se pausa en los dos lados en este commit.
+Gemelo: traslados — sólo cadencia de las propuestas de lote del portal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.15 — Menos consultas: fotos, estado de datos e Inicio
 

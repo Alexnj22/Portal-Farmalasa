@@ -23,9 +23,9 @@
 // y anotar un extra. El plazo lo decide la base.
 //
 // Como el tablero del portal: buscador por número (y nota), la lista se
-// actualiza sola cuando cambia un pedido (`escucharCambios`) y, para una sala,
-// un aviso cuando Bodega le manda un pedido nuevo.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// lee al entrar, al jalar hacia abajo y cada 5 minutos con la app a la vista
+// (sin tiempo real desde el 2026-12-21).
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
@@ -33,7 +33,6 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fetchPedidosEnCurso } from '@nucleo/data/pedidos';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { ESTADOS_DEL_TABLERO, filtrarPedidos, pedidosPorSala, puedeReportarError, rangoDeMes, tieneObservacion } from '@nucleo/utils/tableroDePedidos';
 import { esCargoDeSupervision } from '@nucleo/utils/decisionDiferencia';
@@ -53,6 +52,7 @@ import Metricas from '../componentes/pedidos/Metricas';
 import { ETAPA, etapaDeLaTarjeta, PASOS, pasoDeLaEtapa } from '../componentes/pedidos/etapa';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 const PERIODOS = [
   { id: 'mes', label: 'Este mes', rango: () => rangoDeMes(0) },
   { id: 'anterior', label: 'Mes anterior', rango: () => rangoDeMes(-1) },
@@ -169,7 +169,6 @@ export default function Pedidos() {
   const [error, setError] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const [buscar, setBuscar] = useState('');
-  const [nuevo, setNuevo] = useState(null);   // { numero } del pedido que acaba de salir a mi sala
 
   const cargar = useCallback(async () => {
     const { data, error: e } = await fetchPedidosEnCurso();
@@ -178,31 +177,9 @@ export default function Pedidos() {
   }, []);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
-  // En vivo, como el portal: un cambio de un pedido o del estado de una sala
-  // recarga (juntando ráfagas en una sola lectura). A una sala, además, se le
-  // avisa cuando Bodega le manda un pedido nuevo.
-  const espera = useRef(null);
-  const aviso = useRef(null);
-  const avisados = useRef(new Set());
-  useEffect(() => {
-    const recargar = () => { clearTimeout(espera.current); espera.current = setTimeout(cargar, 800); };
-    const quitar = escucharCambios('pedidos-app', [
-      { tabla: 'pedidos', alCambiar: (payload) => {
-        recargar();
-        const ids = payload.new?.sucursal_ids ?? [];
-        if (!todas && miErp != null && payload.new?.status === 'enviado' && ids.map(Number).includes(Number(miErp))
-          && !avisados.current.has(payload.new.id)) {
-          avisados.current.add(payload.new.id);   // un pedido avisa una vez, aunque se siga actualizando
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          setNuevo({ numero: payload.new.numero });
-          clearTimeout(aviso.current);
-          aviso.current = setTimeout(() => setNuevo(null), 8000);
-        }
-      } },
-      { tabla: 'pedido_sucursal_status', alCambiar: recargar },
-    ]);
-    return () => { quitar(); clearTimeout(espera.current); clearTimeout(aviso.current); };
-  }, [cargar, todas, miErp]);
+  // Sin tiempo real (2026-12-21, aprobado por el usuario): se lee al entrar, al
+  // jalar hacia abajo y cada 5 minutos con la app a la vista.
+  useRefrescoEnVivo(cargar, { ms: 5 * 60_000 });
 
   const rango = PERIODOS.find((p) => p.id === periodo)?.rango() ?? null;
   // Lo de mi alcance: mi sala, o la elegida, o todas.
@@ -259,7 +236,6 @@ export default function Pedidos() {
         {vista === 'metricas' ? <Metricas /> : (
           <>
             <FiltrosActivos grupos={grupos} />
-            {nuevo ? <View style={{ marginHorizontal: 16 }}><Aviso tono="nota" texto={`Bodega te mandó el pedido #${nuevo.numero}. Ya va en camino.`} /></View> : null}
             {!todas && miErp == null ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="No tienes asignada una sucursal que reciba pedidos." /></View> : null}
             {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
             {/* Generar a la vista (2026-11-11, usuario: «¿por qué no se puede

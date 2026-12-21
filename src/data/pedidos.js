@@ -306,6 +306,11 @@ export async function fetchRutasConParadas() {
     return { data, error: null };
 }
 
+/** Una sola ruta con sus paradas, por id (el mapa abierto y el detalle de la app). */
+export function fetchRutaConParadas(rutaId) {
+    return supabase.from('rutas').select(RUTAS_SELECT).eq('id', rutaId).maybeSingle();
+}
+
 export function fetchPedidoNumerosByIds(pedidoIds) {
     return supabase.from('pedidos').select('id, numero').in('id', pedidoIds);
 }

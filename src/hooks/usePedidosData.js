@@ -23,8 +23,8 @@ import { seguirPosicion } from '@plataforma/ubicacion';
 
 import { mensajeAmigable } from '../utils/errorMessages';
 import { fetchEmployeesPublicByIds } from '../data/employees';
-import { escucharCambios } from '../data/tiempoReal';
 
+import { useRefrescoEnVivo } from './useRefrescoEnVivo';
 // Cuánto se esperan los avisos de Realtime antes de recargar. Un UPDATE sobre
 // los renglones de un pedido llega como UN aviso por renglón, casi juntos: con
 // esta ventana, los 206 de una recepción se vuelven una o dos recargas.
@@ -174,7 +174,6 @@ export function usePedidosData({ searchTerm = '' }) {
     const [reenvioLlegadaModal,  setReenvioLlegadaModal]  = useState(null); // { pedidoId, sucId, key, ciclo, cajasCiclo }
     const [reenviarConfirmModal, setReenviarConfirmModal] = useState(null); // { pedidoId, sucId, numero, cajas, electrolits, especiales }
     const [finalizarModal,     setFinalizarModal]      = useState(null); // { pedidoId, sucId, numero, key, rows }
-    const [newAlert,      setNewAlert]      = useState(null);
 
     // Pause modal
     const [pauseModal,   setPauseModal]   = useState(null);
@@ -429,48 +428,20 @@ export function usePedidosData({ searchTerm = '' }) {
         });
     }, [juntar]);
 
-    useEffect(() => escucharCambios('tab-pedidos-rt', [
-        { tabla: 'pedidos', alCambiar: (payload) => {
-            recargarActivos();
-            recargarRutas(); // rutas/ruta_pedidos pueden no estar en la pub; pedidos sí
-            const s = payload.new?.status;
-            const sala = erpSucursalIdRef.current;
-            if (isBranchRef.current && s === 'enviado') {
-                const ids = payload.new?.sucursal_ids ?? [];
-                if (sala && ids.includes(sala)) {
-                    setNewAlert({ numero: payload.new.numero });
-                    setTimeout(() => setNewAlert(null), 8000);
-                }
-            }
-            const meta = expandedMetaRef.current;
-            const affectedId = payload.new?.id ?? payload.old?.id;
-            if (meta && meta.pedidoId === affectedId) recargarDetalle(expandedRef.current, meta.pedidoId, meta.sucId);
-        } },
-        { tabla: 'pedido_sucursal_status', alCambiar: () => { recargarActivos(); } },
-        { tabla: 'pedido_item_eventos', evento: 'INSERT', alCambiar: (payload) => {
-            const { pedido_id, erp_sucursal_id } = payload.new ?? {};
-            if (!pedido_id) return;
-            recargarDetalle(`act_${pedido_id}_${erp_sucursal_id}`, pedido_id, erp_sucursal_id);
-            recargarActivos();
-        } },
-    ]), [recargarActivos, recargarRutas, recargarDetalle]);
-
-    // Los renglones, SÓLO del pedido abierto (2026-10-08). El canal de arriba
-    // escuchaba todo UPDATE de `pedido_items` sin filtro: cada renglón contado en
-    // cualquier sala llegaba a cada navegador con el tablero abierto —206
-    // avisos por recepción, por navegador— para descartarse acá casi siempre.
-    // Con el filtro la base sólo manda los del pedido que alguien mira.
-    const pedidoAbierto = expandedMeta?.pedidoId ?? null;
-    useEffect(() => {
-        if (!pedidoAbierto) return undefined;
-        return escucharCambios(`tab-pedidos-items-${pedidoAbierto}`, [
-            { tabla: 'pedido_items', evento: 'UPDATE', filtro: `pedido_id=eq.${pedidoAbierto}`, alCambiar: (payload) => {
-                const { pedido_id, erp_sucursal_id } = payload.new ?? {};
-                if (!pedido_id) return;
-                recargarDetalle(`act_${pedido_id}_${erp_sucursal_id}`, pedido_id, erp_sucursal_id);
-            } },
-        ]);
-    }, [pedidoAbierto, recargarDetalle]);
+    /* Sin tiempo real (2026-12-21, aprobado por el usuario tras el cuelgue de
+     * la base): `pedidos`, `pedido_items`, `pedido_sucursal_status` y
+     * `pedido_item_eventos` viajaban por el canal a cada navegador con el
+     * tablero abierto. Ahora el tablero se lee al entrar y con el botón
+     * «Actualizar» (`actualizar`), que relee los activos, las rutas y el
+     * pedido abierto por la misma cola (`juntar`). */
+    const actualizar = useCallback(() => {
+        recargarActivos();
+        recargarRutas();
+        const meta = expandedMetaRef.current;
+        if (meta) recargarDetalle(expandedRef.current, meta.pedidoId, meta.sucId);
+    }, [recargarActivos, recargarRutas, recargarDetalle]);
+    // Y solo, cada 2 minutos con la pestaña a la vista (Revisión, 2026-12-21).
+    useRefrescoEnVivo(actualizar, { ms: 2 * 60_000 });
 
     // ── Rutas activas: mapa (pedido, sala) → { ruta, stop, driverOnline } ────
     //
@@ -622,14 +593,7 @@ export function usePedidosData({ searchTerm = '' }) {
         })();
         return () => { vivo = false; };
     }, [activeRows, pedidoRutaMap, entregaMap, empMap]);
-    useEffect(() => escucharCambios('pedido-rutas-rt', [
-        // Por la misma cola que el canal principal (`juntar`): crear una ruta de
-        // cinco paradas son seis avisos casi juntos, y cada uno recargaba las
-        // rutas y el tablero enteros. `ruta_locations` ya NO se escucha acá:
-        // ver `PULSO_GPS_MS`.
-        { tabla: 'rutas',        alCambiar: () => { recargarRutas(); recargarActivos(); } },
-        { tabla: 'ruta_pedidos', alCambiar: () => { recargarRutas(); recargarActivos(); } },
-    ]), [recargarRutas, recargarActivos]);
+    // `rutas` y `ruta_pedidos` tampoco se escuchan (2026-12-21): entran con `actualizar`.
 
     // ── GPS background persistente — conductor con ruta en_ruta ──────────────
     // Corre independiente del RutaMapModal: pantalla apagada o modal cerrado.
@@ -1856,7 +1820,6 @@ export function usePedidosData({ searchTerm = '' }) {
         reenvioLlegadaModal, setReenvioLlegadaModal,
         reenviarConfirmModal, setReenviarConfirmModal,
         finalizarModal, setFinalizarModal,
-        newAlert, setNewAlert,
         pauseModal, setPauseModal,
         pauseHistory,
         pauseRazon, setPauseRazon,
@@ -1879,6 +1842,7 @@ export function usePedidosData({ searchTerm = '' }) {
         empMap,
         loadActive,
         loadActiveRutas,
+        actualizar,
         fetchItems,
         asegurarItems,
         toggleExpand,

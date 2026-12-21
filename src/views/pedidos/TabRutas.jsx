@@ -28,7 +28,7 @@ import {
   cifrasDeRutas, completadasEnPeriodo, conductoresDeRutas, PERIODOS_RUTAS,
 } from '@nucleo/utils/rutasDeEntrega';
 import { hora12 } from '@nucleo/utils/hora';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 
 // El estado, la distancia, el orden y el avance salen del núcleo
 // (`utils/rutasDeEntrega.js`): la app pinta las mismas rutas.
@@ -355,10 +355,9 @@ export default function TabRutas({ searchTerm = '' }) {
 
   useEffect(() => { loadRutas(); }, [loadRutas]);
 
-  // Realtime: recarga cuando cambia el estado de rutas o paradas
-  useEffect(() => {
-    return escucharCambios('rutas-realtime', [{ tabla: 'rutas' }, { tabla: 'ruta_pedidos' }], () => loadRutas());
-  }, [loadRutas]);
+  // Sin tiempo real (2026-12-21, aprobado por el usuario): se relee cada 2
+  // minutos con la pestaña a la vista. Lo que se hace aquí ya relee solo.
+  useRefrescoEnVivo(loadRutas, { ms: 2 * 60_000 });
 
   // ── Filtros (2026-10-07) ─────────────────────────────────────────────
   // Antes la pestaña pintaba TODAS las rutas —las activas y las últimas 50

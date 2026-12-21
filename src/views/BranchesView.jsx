@@ -393,7 +393,8 @@ const BranchesView = ({ openModal }) => {
         };
 
         refreshData();
-        const timer = setInterval(refreshData, 60000); // Se refresca en silencio cada minuto
+        // Se refresca en silencio cada minuto, sólo con la pestaña a la vista.
+        const timer = setInterval(() => { if (document.visibilityState === 'visible') refreshData(); }, 60000);
         return () => { isMounted = false; clearInterval(timer); };
     }, [branches]);
 

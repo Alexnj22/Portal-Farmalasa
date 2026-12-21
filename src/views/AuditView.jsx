@@ -185,7 +185,8 @@ const AuditView = ({ openModal }) => {
 
         let interval;
         if (isLive) {
-            interval = setInterval(() => { fetchAuditLogs(); }, 10000);
+            // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
+            interval = setInterval(() => { if (document.visibilityState === 'visible') fetchAuditLogs(); }, 10000);
         }
 
         return () => {

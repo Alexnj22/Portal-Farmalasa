@@ -22,7 +22,7 @@ import SinMapa, { hayMapa } from '../../../componentes/SinMapa';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { completarRuta, fetchRutaLocationSingle, iniciarRuta, updateRutaPedidoEntregado, upsertRutaLocation } from '@nucleo/data/pedidos';
 import { cerrarRutaConMotivo, marcarParadaNoEntregada, MSG_FUNCION_DE_RUTA_FALTA } from '@nucleo/data/rutas';
-import { fetchCoordenadasDeSucursales, fetchRutasDeEntrega } from '@nucleo/data/rutasDeEntrega';
+import { fetchCoordenadasDeSucursales, fetchRutaDeEntrega } from '@nucleo/data/rutasDeEntrega';
 import { escucharCambios } from '@nucleo/data/tiempoReal';
 import { INTERVALO_POSICION_CONDUCTOR_MS, avanceDeEntrega, conductorEnVivo, distanciaTexto, estadoDeRuta, ordenarParadas, trazoDeReparto } from '@nucleo/utils/rutasDeEntrega';
 import { encuadre } from '@nucleo/utils/encuadreDelMapa';
@@ -43,6 +43,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { MARCA } from '../../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../../componentes/Progreso';
 
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 const INDIGO = '#6366f1';
 const coord = (p) => ({ latitude: p.lat, longitude: p.lng });
 
@@ -88,17 +89,14 @@ export default function RutaDeReparto() {
 
   const cargar = useCallback(async () => {
     try {
-      const todas = await fetchRutasDeEntrega();
-      const r = todas.find((x) => String(x.id) === String(id));
+      const r = await fetchRutaDeEntrega(id);
       setRuta(r ?? false);
       setError(r ? '' : 'Esta ruta ya no está entre las recientes.');
     } catch (e) { setError(mensajeAmigable(e)); setRuta((r) => r ?? false); }
   }, [id]);
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => escucharCambios(`ruta-app-${id}`, [
-    { tabla: 'ruta_pedidos', evento: 'UPDATE', filtro: `ruta_id=eq.${id}` },
-    { tabla: 'rutas', evento: 'UPDATE', filtro: `id=eq.${id}` },
-  ], () => { cargar(); }), [id, cargar]);
+  // Sin tiempo real (2026-12-21): la ruta se relee cada minuto con la app a la vista.
+  useRefrescoEnVivo(cargar, { ms: 60_000 });
   useEffect(() => {
     // Con caché del núcleo: las coordenadas de las salas no cambian en el día.
     fetchCoordenadasDeSucursales()

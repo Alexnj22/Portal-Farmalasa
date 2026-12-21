@@ -137,7 +137,8 @@ export default function WidgetDatoPedido({ onVacio } = {}) {
 
     useEffect(() => { cargar(); }, [cargar]);
     useEffect(() => {
-        const id = setInterval(cargar, REFRESCO_MS);
+        // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
+        const id = setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, REFRESCO_MS);
         return () => clearInterval(id);
     }, [cargar]);
 

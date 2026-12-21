@@ -18,7 +18,7 @@ import { router, Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fetchRutasDeEntrega } from '@nucleo/data/rutasDeEntrega';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import {
   avanceDeEntrega, cifrasDeRutas, completadasEnPeriodo, conductoresDeRutas, distanciaTexto, estadoDeRuta, filtrarRutas, ordenarParadas, separarRutas,
 } from '@nucleo/utils/rutasDeEntrega';
@@ -88,8 +88,8 @@ export default function RutasDeReparto() {
     catch (e) { setError(mensajeAmigable(e)); setRutas((r) => r ?? []); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
-  // Como el portal: cualquier cambio de una ruta o de una parada se ve solo.
-  useEffect(() => escucharCambios('rutas-app', [{ tabla: 'rutas' }, { tabla: 'ruta_pedidos' }], () => { cargar(); }), [cargar]);
+  // Como el portal, sin tiempo real (2026-12-21): cada 2 minutos con la app a la vista.
+  useRefrescoEnVivo(cargar, { ms: 2 * 60_000 });
 
   const { activas: todasActivas, completadas: todasCompletadas } = useMemo(() => separarRutas(filtrarRutas(rutas ?? [], buscar)
     .filter((r) => !conductor || r.conductor_nombre === conductor)), [rutas, buscar, conductor]);

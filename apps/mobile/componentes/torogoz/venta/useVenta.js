@@ -17,7 +17,7 @@
 //     (`ticketProvisional`, núcleo) para imprimirlo o compartirlo.
 // Todo eso cuelga de facturar, que sigue detrás de `ACCIONES_DE_DINERO`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import useBorrador from '@nucleo/hooks/useBorrador';
@@ -268,7 +268,8 @@ export default function useVenta({ pedidoId = null, desde = null, clienteInicial
   }, []);
   useEffect(() => {
     if (cargando) return undefined;
-    const t = setInterval(() => { releerReservas(); setAhora(Date.now()); }, 15000);
+    // Sólo con la app a la vista (2026-12-21).
+    const t = setInterval(() => { if (AppState.currentState === 'active') { releerReservas(); setAhora(Date.now()); } }, 15000);
     return () => clearInterval(t);
   }, [cargando, releerReservas]);
   const minutosReserva = miReserva?.vence_at ? Math.ceil((new Date(miReserva.vence_at).getTime() - ahora) / 60000) : null;

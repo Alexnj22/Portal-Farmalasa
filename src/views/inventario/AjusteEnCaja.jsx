@@ -43,7 +43,8 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar }) {
     const enCola = cuenta('PENDIENTE') + cuenta('APLICANDO');
     useEffect(() => {
         if (!enCola) return undefined;
-        const t = setInterval(cargar, 15_000);
+        // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
+        const t = setInterval(() => { if (document.visibilityState === 'visible') cargar(); }, 15_000);
         return () => clearInterval(t);
     }, [enCola, cargar]);
 

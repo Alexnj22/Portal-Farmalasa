@@ -64,7 +64,7 @@ import { shortEmployeeName, tieneNombreQueElegir } from '@nucleo/utils/nameUtils
 import { remontarAlGirar, contarRenderShell } from '../../plataforma/cajaNegra';
 import { useHayDialogo } from '../common/dialogosAbiertos';
 import { hoySV } from '@nucleo/utils/fecha';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 
 import PuntoDeEstado from '../common/PuntoDeEstado';
 // Los grupos del menú viven en el núcleo (`constants/menuGroups.js`) para que
@@ -145,17 +145,20 @@ const AppLayout = ({ children, handleLogout }) => {
         );
     }, [myBirthday, user?.id, user?.name]);
 
-    const [vpPending, setVpPending] = useState(0);
-    useEffect(() => {
-        const load = async () => {
-            const { count } = await fetchVentasPerdidasPendingCount();
-            setVpPending(count || 0);
-        };
-        load();
-        return escucharCambios('vp-badge', [{ tabla: 'ventas_perdidas' }], load);
-    }, []);
     const navigate = useNavigate();
     const location = useLocation();
+
+    // El contador de ventas perdidas pendientes. Sin tiempo real (2026-12-21,
+    // aprobado por el usuario): cada fila nueva viajaba por el canal a todas
+    // las pantallas abiertas. Se relee al cambiar de pantalla y cada 5 minutos
+    // con la pestaña a la vista.
+    const [vpPending, setVpPending] = useState(0);
+    const cargarVp = useCallback(async () => {
+        const { count } = await fetchVentasPerdidasPendingCount();
+        setVpPending(count || 0);
+    }, []);
+    useEffect(() => { cargarVp(); }, [cargarVp, location.pathname]); // eslint-disable-line react-hooks/set-state-in-effect -- lectura al cambiar de pantalla
+    useRefrescoEnVivo(cargarVp, { ms: 5 * 60_000 });
 
     useSyncMonitor();
     useNotificationsChannel();

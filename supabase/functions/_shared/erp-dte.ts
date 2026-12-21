@@ -285,6 +285,10 @@ export async function enviarDteAlMH(
     cuerpoJson: payload,
     extra: { Authorization: token },
     timeoutMs: 60_000,
+    // UN intento (Revisión, 2026-12-21): si Hacienda selló y tardó, repetirlo
+    // puede volver 004 y perder el sello bueno; y 3 × 60 s pasa los 150 s
+    // que vive una función.
+    reintentos: 1,
   });
   let mh: Record<string, unknown>;
   try { mh = JSON.parse(bruto); }

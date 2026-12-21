@@ -9,7 +9,7 @@
 // y la bitácora; estas funciones lanzan si la parte principal falla y
 // devuelven lo que pasó con la parte que puede fallar sola.
 import {
-    avanzarEtapaDePedidoEnSala, crearRuta, despacharTrasladoPedido, fetchItemsSinIngresar, reenviarNoSalidos,
+    avanzarEtapaDePedidoEnSala, crearRuta, despacharTrasladoPedido, fetchIngresoEnCurso, fetchItemsSinIngresar, reenviarNoSalidos,
     recibirTrasladoPedido, updateRutaStatus,
 } from './pedidos';
 import { finalizarSalaConCajas, pedirReenvioSala } from './pasosDelPedido';
@@ -83,9 +83,12 @@ export async function registrarReenvio({ pedidoId, sucId, cajas = [], electrolit
  * y sin esto el botón no podía arreglarlo (pedido 11-311026-3-S2, 2026-11-03).
  * Lo que no se pudo reenviar viaja en `reenvio` para decirlo.
  *
- * @returns {Promise<{ nada: true, reenvio? } | { pedidos, entraron, completo, reenvio? }>}
+ * Si ya está entrando, no hace nada: `enCurso`. La tarjeta pudo quedar vieja.
+ *
+ * @returns {Promise<{ enCurso: true } | { nada: true, reenvio? } | { pedidos, entraron, completo, reenvio? }>}
  */
 export async function reintentarIngreso({ pedidoId, sucId, reenviar = false }) {
+    if ((await fetchIngresoEnCurso(pedidoId, sucId)).ingresando) return { enCurso: true };
     let reenvio = null;
     if (reenviar) {
         const r = await reenviarNoSalidos(pedidoId, sucId);

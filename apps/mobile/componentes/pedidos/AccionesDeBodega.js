@@ -22,10 +22,11 @@ import { anularPedidoConMotivo, anularSalaDelPedido, etapaDePedido } from '@nucl
 import { reintentarIngreso } from '@nucleo/data/accionesDeBodega';
 import {
   fetchActiveRutas, fetchApoyoForPedido, fetchEmployeeByKioskPin, fetchPedidoItemsAll,
-  fetchResumenIngresoPedidos, upsertPedidoApoyo,
+  fetchIngresoEnCurso, fetchResumenIngresoPedidos, upsertPedidoApoyo,
 } from '@nucleo/data/pedidos';
 import { anulacionDelPedido, puedeAnularLaSala, claveParada, faltantesDeLaSala, puedeDespacharse, puedePrepararse } from '@nucleo/utils/tableroDePedidos';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { ERP_NAMES } from '@nucleo/constants/erp';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
@@ -42,6 +43,7 @@ export default function AccionesDeBodega({ row, etapa, etapas, onCambio }) {
   const { user, hasPermission } = useAuth();
   const [ocupado, setOcupado] = useState(false);
   const [ingreso, setIngreso] = useState(null);
+  const [ingresando, setIngresando] = useState(false);
   const [enRuta, setEnRuta] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
   const [apoyo, setApoyo] = useState([]);
@@ -55,8 +57,12 @@ export default function AccionesDeBodega({ row, etapa, etapas, onCambio }) {
 
   // Lo que entró al inventario, y si el conductor sigue en ruta con este pedido.
   const leer = useCallback(() => {
-    Promise.resolve(fetchResumenIngresoPedidos([row.pedido_id])).then(({ data }) => {
-      setIngreso((data ?? []).find((x) => Number(x.erp_sucursal_id) === Number(row.erp_sucursal_id)) ?? null);
+    Promise.resolve(fetchResumenIngresoPedidos([row.pedido_id])).then(async ({ data, error }) => {
+      if (error) return;
+      const mio = (data ?? []).find((x) => Number(x.erp_sucursal_id) === Number(row.erp_sucursal_id)) ?? null;
+      // Está entrando ahora, lo haya mandado quien lo haya mandado: no se ofrece reintentar.
+      const corre = mio?.sin_ingresar > 0 && (await fetchIngresoEnCurso(row.pedido_id, row.erp_sucursal_id)).ingresando;
+      setIngreso(mio); setIngresando(corre);
     }).catch(() => {});
     Promise.resolve(fetchActiveRutas(hoyIso())).then(({ data }) => {
       const clave = claveParada(row.pedido_id, row.erp_sucursal_id);
@@ -65,6 +71,8 @@ export default function AccionesDeBodega({ row, etapa, etapas, onCambio }) {
     }).catch(() => {});
   }, [row.pedido_id, row.erp_sucursal_id]);
   useEffect(() => { leer(); }, [leer]);
+  // Mientras entra, se vuelve a leer sola (cada 12 s, como el portal).
+  useRefrescoEnVivo(leer, { ms: 12_000, activo: ingresando });
 
   const avanzar = async (stage, titulo) => {
     setOcupado(true);
@@ -178,7 +186,8 @@ export default function AccionesDeBodega({ row, etapa, etapas, onCambio }) {
     setOcupado(true);
     try {
       const r = await reintentarIngreso({ pedidoId: row.pedido_id, sucId: row.erp_sucursal_id });
-      if (r.nada) listo('Nada que ingresar', 'Todo lo confirmado ya está en el inventario.');
+      if (r.enCurso) listo('Se está ingresando', 'Los productos están entrando al inventario. No hace falta reintentar.');
+      else if (r.nada) listo('Nada que ingresar', 'Todo lo confirmado ya está en el inventario.');
       else {
         useStaffStore.getState().appendAuditLog?.('REINTENTAR_INGRESO_INVENTARIO', row.pedido_id, {
           sucursal_id: row.erp_sucursal_id, items_count: r.pedidos, entraron: r.entraron, completo: r.completo, desde: 'app',
@@ -213,14 +222,15 @@ export default function AccionesDeBodega({ row, etapa, etapas, onCambio }) {
   if (puedeDespacharse(row)) botones.push(<BotonGrande key="ruta" texto="Armar ruta de reparto" color={MARCA.violetaClaro} deshabilitado={ocupado} onPress={() => router.push({ pathname: '/pedido/ruta/nueva', params: { con: claveParada(row.pedido_id, row.erp_sucursal_id) } })} />);
   if (puedePapel) botones.push(<BotonGrande key="pdf" texto="Hoja de despacho" borde deshabilitado={ocupado} onPress={elegirPapel} />);
   if (faltan.hay && !faltan.enCamino && !enRuta) botones.push(<BotonGrande key="ree" texto="Reenviar lo que no llegó" color={MARCA.rojo} deshabilitado={ocupado} onPress={() => router.push({ pathname: '/pedido/reenviar', params })} />);
-  if (ingreso?.sin_ingresar > 0) botones.push(<BotonGrande key="ing" texto={`Reintentar ingreso (${ingreso.sin_ingresar})`} color={MARCA.rojo} borde deshabilitado={ocupado} onPress={pedirReintento} />);
+  if (ingreso?.sin_ingresar > 0 && !ingresando) botones.push(<BotonGrande key="ing" texto={`Reintentar ingreso (${ingreso.sin_ingresar})`} color={MARCA.rojo} borde deshabilitado={ocupado} onPress={pedirReintento} />);
   if (anular.puede) botones.push(<BotonGrande key="anu" texto={anularSala ? 'Anular todo el pedido' : 'Anular pedido'} color={MARCA.rojo} borde deshabilitado={ocupado} onPress={pedirAnular} />);
   if (anularSala) botones.push(<BotonGrande key="anus" texto={`Anular ${nombreDeLaSala}`} color={MARCA.rojo} borde deshabilitado={ocupado} onPress={pedirAnularSala} />);
-  if (!botones.length) return null;
+  if (!botones.length && !ingresando) return null;
 
   return (
     <View style={{ gap: 8 }}>
-      {ingreso?.sin_ingresar > 0 ? <Aviso tono="freno" texto={`${ingreso.sin_ingresar} producto${ingreso.sin_ingresar === 1 ? '' : 's'} contado${ingreso.sin_ingresar === 1 ? '' : 's'} y sin ingresar al inventario. La sucursal todavía no los puede facturar.`} />
+      {ingresando ? <Aviso texto="Se está ingresando…" />
+        : ingreso?.sin_ingresar > 0 ? <Aviso tono="freno" texto={`${ingreso.sin_ingresar} producto${ingreso.sin_ingresar === 1 ? '' : 's'} contado${ingreso.sin_ingresar === 1 ? '' : 's'} y sin ingresar al inventario. La sucursal todavía no los puede facturar.`} />
         : ingreso?.ingresadas > 0 ? <Aviso texto={`${ingreso.ingresadas} en el inventario.`} /> : null}
       {faltan.hay && !faltan.enCamino && enRuta ? <Aviso texto="Esperando que el motorista regrese para reenviar." /> : null}
       {botones}

@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.25 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
+
+La Popular tocó «Reintentar» tres veces mientras entraban sus 178 productos: sólo la pestaña que confirmaba la recepción sabía que el ingreso estaba corriendo.
+
+- La tarjeta lo lee de la base (`fetchIngresoEnCurso`: el último producto que se movió, de ese pedido y esa sucursal). Mientras entra dice «Se está ingresando…», no ofrece «Reintentar» y se pone al día sola cada 12 segundos.
+- Si la corrida se corta, a los 3 minutos sin moverse vuelve el aviso en rojo con «Reintentar».
+- Tocar «Reintentar» con la tarjeta vieja ya no manda nada si está entrando: lo dice.
+- La app hace lo mismo en los datos del pedido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: pedidos — el cambio va en los dos lados en este commit
+
 ## v2.1666.24 — El precio de una promoción queda fijo en la caja y vuelve solo al terminar
 
 Decisión del usuario sobre las promociones 48 y 49: «mejor deja fijo ese

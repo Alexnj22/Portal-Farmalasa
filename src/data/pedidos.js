@@ -14,6 +14,7 @@
 // while-loop (pedido_items, pedido_item_eventos) ahora usan
 // fetchAllRows (utils/supabaseUtils.js), el helper que ya existe en el
 // proyecto para esto.
+import { estaIngresando } from '../utils/ingresoDePedido';
 import { supabase } from '../supabaseClient';
 import { marcarRastreoDeFondo as marcarRastreoEnPlataforma, hayRastreoDeFondo as hayRastreoEnPlataforma } from '@plataforma/rastreoRuta';
 import { fetchAllRows } from '../utils/supabaseUtils';
@@ -614,6 +615,21 @@ export async function fetchItemsSinIngresar(pedidoId, sucId) {
         p_pedido_id: pedidoId, p_sucursal_id: sucId,
     });
     return { itemIds: data ?? [], error };
+}
+
+/**
+ * ¿Está entrando al inventario ahora mismo lo de esta sala? Lee UNA fila —el
+ * último producto que se movió—, del pedido y la sucursal. Si no se pudo leer,
+ * `ingresando` es false y va el `error`: la tarjeta queda como antes.
+ */
+export async function fetchIngresoEnCurso(pedidoId, sucId) {
+    const { data, error } = await supabase.from('pedido_traslado_linea')
+        .select('estado, updated_at')
+        .eq('pedido_id', pedidoId).eq('erp_sucursal_id', sucId)
+        .in('estado', ['recibiendo', 'recibida'])
+        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    if (error) console.error('fetchIngresoEnCurso:', error.message);
+    return { ingresando: !error && estaIngresando(data), error };
 }
 
 /** El avance del traslado de una sucursal, por estado y por hoja. */

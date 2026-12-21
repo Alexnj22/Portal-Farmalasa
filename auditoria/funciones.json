@@ -6272,6 +6272,18 @@
    "area": "promociones",
    "por": "código"
   },
+  "promocion_renglon_al_quitar_restaura": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_renglon_al_reabrir_fija": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_volver_a_fijar": {
+   "area": "promociones",
+   "por": "código"
+  },
   "promocion_restaurar_precios": {
    "area": "promociones",
    "por": "código"

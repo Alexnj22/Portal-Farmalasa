@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.26 — Promoción de precio fijo: quitar y reabrir restauran y vuelven a fijar
+
+Hallazgos de Revisión sobre v2.1666.24.
+
+- H3: quitar un producto de la promoción lo BORRA, y la restauración sólo se
+  disparaba al cerrarlo: la caja quedaba con el precio de la promoción para
+  siempre. Ahora un trigger antes de borrar restaura.
+- H2: reactivar la promoción o extender un producto cerrado lo reabre, y el
+  precio no se volvía a fijar. Ahora `promocion_volver_a_fijar`: cancela lo de
+  la restauración que no salió, no reabre si hay otro cambio de precio en
+  camino, toma una foto nueva (la anterior más lo aplicado después, con los %)
+  y vuelve a encolar los precios fijados; lo que valía la viñeta toma la
+  viñeta nueva.
+- `precios-catalogo`: un precio que llega a 10 intentos sin entrar avisa a
+  quien edita precios (antes se detenía en silencio).
+- Datos: los niveles Preferente, Mayoreo, Mayoreo Plus, Premium y P7 de 1878 y
+  4887 quedan en la viñeta (el 0 salía como opción vendible en la caja).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — es la base y una función del servidor; ninguna pantalla cambia
+
 ## v2.1666.25 — Promoción de precio fijo: % automáticos en 0 y regla que no se corta
 
 Decisión del usuario al ver Buclifeno en la caja: «Debería solo de aparecer dos

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.1 — Productos: precios por laboratorio — textos del historial y de alinear
+
+Lo que se vio al probarla en el entorno de pruebas:
+- El historial decía «Público — → 5 %». Ahora dice «Público 5 %» al crear, «Público 8 → 5 %» al cambiar y «Público sin regla (antes 8 %)» al quitar.
+- La vista previa de Alinear decía «1 precio cambia», pero la cuenta es de productos, no de precios. Ahora dice «Toma la regla del laboratorio (Público 5 % · Preferente 10 %) y sus precios cambian».
+
+Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
+Novedades: no — el usuario: "sin novedades"
+
 ## v2.1666.0 — Productos: precios por laboratorio — margen mínimo, excepciones por revisar e historial
 
 La pantalla de lo que armó Funciones (1e53a9925, 9b5c0e6a5 y 9e8dacb56). Vive DENTRO del catálogo, como la regla del laboratorio, porque así lo pidió el usuario el 2026-12-07. Sólo la ve quien puede cambiar precios (`productos_editar_precios`).
@@ -35,7 +44,7 @@ La pantalla de lo que armó Funciones (1e53a9925, 9b5c0e6a5 y 9e8dacb56). Vive D
 
 El ajuste para competir no está todavía: falta su escritura, y la hace Funciones.
 
-Probado con `tests/unit/preciosPorLaboratorio.test.jsx` (3 casos). No se vio en el navegador: la base del entorno de pruebas no respondía (ni el inicio de sesión ni el MCP).
+Probado con `tests/unit/preciosPorLaboratorio.test.jsx` (3 casos). Visto en el entorno de pruebas con una regla y dos precios propios sembrados (y borrados después): resumen, filtro del laboratorio, «Por revisar», Confirmar con motivo y la vista previa de Alinear contra `precios-catalogo`. Falta que el historial traiga los precios propios: sus filas guardan `laboratorio_id` nulo (pedido a Funciones).
 
 Gemelo: productos — es configuración de precios de escritorio; en la app del personal no se cambian precios
 Novedades: no — el usuario: "sin novedades"

@@ -248,7 +248,7 @@ function ExcepcionesDelLaboratorio({ laboratorioId, reglaDelLab, onCambio }) {
                 ) : (
                     <div className="flex flex-col gap-2">
                         {filas.map((x) => (
-                            <Excepcion key={x.id} fila={x} puedeAlinear={!!reglaDelLab} onHecho={hecho} />
+                            <Excepcion key={x.id} fila={x} reglaDelLab={reglaDelLab} onHecho={hecho} />
                         ))}
                     </div>
                 )}
@@ -256,7 +256,8 @@ function ExcepcionesDelLaboratorio({ laboratorioId, reglaDelLab, onCambio }) {
     );
 }
 
-function Excepcion({ fila: x, puedeAlinear, onHecho }) {
+function Excepcion({ fila: x, reglaDelLab, onHecho }) {
+    const puedeAlinear = !!reglaDelLab;
     const [modo, setModo] = useState(null); // null | 'confirmar' | 'alinear'
     const [motivo, setMotivo] = useState(x.motivo ?? '');
     const [previa, setPrevia] = useState(null);
@@ -324,8 +325,8 @@ function Excepcion({ fila: x, puedeAlinear, onHecho }) {
                             {previa.saltados?.length
                                 ? `Con la regla del laboratorio quedaría con pérdida, así que no se puede alinear: ${previa.saltados[0].motivo}`
                                 : previa.cambian
-                                    ? `Toma la regla del laboratorio: ${previa.cambian} ${previa.cambian === 1 ? 'precio cambia' : 'precios cambian'}${previa.sin_cambio ? ` y ${previa.sin_cambio} ${previa.sin_cambio === 1 ? 'queda' : 'quedan'} igual` : ''}.`
-                                    : 'Toma la regla del laboratorio y ningún precio cambia.'}
+                                    ? `Toma la regla del laboratorio (${textoDeRegla(reglaDelLab) || 'sin porcentajes'}) y sus precios cambian.`
+                                    : 'Toma la regla del laboratorio y sus precios quedan igual.'}
                         </Notice>
                     )}
                     <div className="flex justify-end gap-2">
@@ -352,7 +353,12 @@ const ACCIONES = {
 function cambiosDe(antes, despues) {
     const a = antes ?? {}; const d = despues ?? {};
     return NIVELES.filter((n) => (a[n.key] ?? null) !== (d[n.key] ?? null))
-        .map((n) => `${n.label} ${a[n.key] ?? '—'} → ${d[n.key] ?? '—'} %`).join(' · ');
+        .map((n) => {
+            const antes = a[n.key] ?? null; const despues = d[n.key] ?? null;
+            if (antes === null) return `${n.label} ${Number(despues)} %`;
+            if (despues === null) return `${n.label} sin regla (antes ${Number(antes)} %)`;
+            return `${n.label} ${Number(antes)} → ${Number(despues)} %`;
+        }).join(' · ');
 }
 
 function HistorialDelLaboratorio({ laboratorioId }) {

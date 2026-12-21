@@ -76,7 +76,7 @@ describe('Precios por laboratorio', () => {
         await act(async () => {});
         expect(reglaDePrecios).toHaveBeenLastCalledWith({ product_id: 501 },
             { descuento_1: null, vip: null, clinica: null, mayoreo: null, premium: null }, false);
-        expect(screen.getByText(/2 precios cambian y 1 queda igual/)).toBeTruthy();
+        expect(screen.getByText(/Toma la regla del laboratorio \(Público 5 % · Preferente 10 %\) y sus precios cambian/)).toBeTruthy();
         fireEvent.click(screen.getAllByRole('button', { name: 'Alinear' }).at(-1));
         await act(async () => {});
         expect(reglaDePrecios).toHaveBeenLastCalledWith({ product_id: 501 }, expect.any(Object), true);

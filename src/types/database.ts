@@ -46342,6 +46342,10 @@ export type Database = {
         }[]
       }
       promocion_descuentos: { Args: { p_id: number }; Returns: Json }
+      promocion_descuentos_a_poner: {
+        Args: { p_product_id: number }
+        Returns: Json
+      }
       promocion_guardar_condiciones: {
         Args: {
           p_condiciones_extra?: string
@@ -46404,6 +46408,14 @@ export type Database = {
           p_ref?: string
           p_unidades: number
         }
+        Returns: number
+      }
+      promocion_precio_fijo_vigente: {
+        Args: { p_product_id: number }
+        Returns: number
+      }
+      promocion_restaurar_precios: {
+        Args: { p_renglon_id: number }
         Returns: number
       }
       promocion_soltar_descuento_erp: {

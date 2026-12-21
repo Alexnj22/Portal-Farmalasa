@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.32 — Unión con main
+
+Une `origin/main` (4c24cb3a3). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
 ## v2.1666.31 — Caja: las salidas sin confirmar se ven desde cualquier equipo
 
 D2 y D4 de Revisión, la parte de la pantalla. Necesita la función `caja_salidas_sin_confirmar` en la base.
@@ -129,6 +136,46 @@ Gemelo: preventa — el kiosco no tiene pantalla en la app
 - Todavía no la usa ninguna pantalla.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.25 — Promoción de precio fijo: % automáticos en 0 y regla que no se corta
+
+Decisión del usuario al ver Buclifeno en la caja: «Debería solo de aparecer dos
+precios, el precio de viñeta y el precio del descuento… Deberías de poner a 0
+los demás precios… Tienes que modificar el porcentaje de descuento».
+
+- Migración `promocion_descuentos_a_poner`: con el precio fijo vigente, los %
+  automáticos de la ficha viajan en 0; mientras quede por enviar la
+  restauración, viajan los de la foto; si no, los de la regla.
+- `precios-catalogo`: el envío de precios le pregunta a esa función (antes
+  mandaba siempre los % de la regla y la caja recalculaba las otras listas), y
+  `comparar` devuelve también los % de la ficha.
+- H1 (Revisión): la regla por laboratorio salta los productos con precio fijo
+  (van a `saltados` con su motivo) y la de un producto da 409 sin guardar nada.
+  Antes el primero con precio fijo cortaba el ciclo con la regla guardada a
+  medias.
+- Datos: foto nueva con los % leídos de la caja y precios fijados con las 6
+  listas (Público = promoción, el resto en 0) para 1878 y 4887; releído de la
+  caja.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — es la base y una función del servidor; ninguna pantalla cambia
+
+## v2.1666.24 — El precio de una promoción queda fijo en la caja y vuelve solo al terminar
+
+Decisión del usuario sobre las promociones 48 y 49: «mejor deja fijo ese
+precio y quita los otros (al terminar la promocion que los vuelva a poner)».
+
+- Mientras la promoción está abierta, la caja ofrece dos montos: el Regular
+  (viñeta) y el Público (precio de la promoción). Preferente, Mayoreo y
+  Mayoreo Plus quedan iguales a la viñeta.
+- Antes de fijarlo se guarda la foto de los precios en el historial de la
+  promoción. Al cerrar el renglón (vence o se agota) se vuelven a poner solos,
+  por la misma cola de precios.
+- Mientras está fijo, ningún otro cambio de precio de ese producto entra a la
+  cola, y la subida de precio por lote espera a que termine.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — sólo base de datos; no cambia ninguna pantalla
 
 ## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
 

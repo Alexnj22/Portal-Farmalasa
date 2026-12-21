@@ -5991,6 +5991,10 @@
    "por": "código",
    "manual": true
   },
+  "precio_cambios_respeta_promocion": {
+   "area": "promociones",
+   "por": "código"
+  },
   "precio_excepcion_confirmar": {
    "area": "productos",
    "por": "tablas"
@@ -6259,6 +6263,22 @@
   "promocion_mover_lote": {
    "area": "promociones",
    "por": "tablas"
+  },
+  "promocion_precio_fijo_vigente": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_renglon_al_cerrar_restaura": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_descuentos_a_poner": {
+   "area": "promociones",
+   "por": "código"
+  },
+  "promocion_restaurar_precios": {
+   "area": "promociones",
+   "por": "código"
   },
   "promocion_soltar_descuento_erp": {
    "area": "promociones",

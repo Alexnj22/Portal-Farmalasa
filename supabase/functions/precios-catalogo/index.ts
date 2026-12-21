@@ -119,6 +119,30 @@ const mismaRegla = (a: Regla | null, b: Regla | null) =>
  * ANTERIOR, y una excepción ya confirmada volvía por revisar, sin motivo y con
  * otro id. Antes de quitar se firma la fila: así el «quitar» lleva a quien quitó.
  */
+// ── Precio fijo de una promoción (Revisión H1, 2026-12-21) ─────────────────
+// Mientras una promoción tiene fijo el precio de un producto, la base rechaza
+// cualquier cambio suyo que no venga de la promoción. Se mira ANTES de guardar
+// nada: si no, el primero con precio fijo cortaba el ciclo y la regla quedaba
+// guardada a medias.
+const MOTIVO_PRECIO_FIJO = "Tiene el precio fijo de una promoción. Se puede cambiar cuando la promoción termine.";
+async function conPrecioFijo(admin: Admin, pids: number[]): Promise<Set<number>> {
+  const candidatos = new Set<number>();
+  // Pocos renglones abiertos por producto: 200 ids nunca traen 1000 filas.
+  for (let i = 0; i < pids.length; i += 200) {
+    const { data, error } = await admin.from("promocion_renglon").select("erp_product_id")
+      .eq("estado", "abierto").in("erp_product_id", pids.slice(i, i + 200));
+    if (error) throw new Error(`leyendo las promociones abiertas: ${error.message}`);
+    for (const r of data ?? []) candidatos.add(Number(r.erp_product_id));
+  }
+  const fijos = new Set<number>();
+  await Promise.all([...candidatos].map(async (pid) => {
+    const { data, error } = await admin.rpc("promocion_precio_fijo_vigente", { p_product_id: pid });
+    if (error) throw new Error(`mirando el precio fijo de ${pid}: ${error.message}`);
+    if (data != null) fijos.add(pid);
+  }));
+  return fijos;
+}
+
 async function guardarRegla(admin: Admin, clave: { laboratorio_id: number } | { product_id: number }, regla: Regla, empleadoId: string) {
   const { data: actual, error: eL } = await admin.from("precio_reglas").select("id").match(clave).maybeSingle();
   if (eL) throw new Error(`leer la regla: ${eL.message}`);
@@ -228,8 +252,16 @@ async function empujarProducto(admin: Admin, cookie: string, productId: number, 
   // Los % de la regla que aplica viajan con los precios, a los «Precios
   // automáticos» de la ficha (desc1…desc5): así el ERP dice lo mismo que el
   // portal. Una lista sin regla deja el % que el ERP tenga.
+  //
+  // Con el precio fijo de una promoción, los % van en 0 (si no, la caja
+  // vuelve a calcular las otras listas), y al restaurarla vuelven los de la
+  // foto. Lo decide la base: `promocion_descuentos_a_poner`.
   const { efectiva } = await reglasDe(admin, productId);
-  const descuentos = [null, ...LISTAS_CON_REGLA.map((l) => efectiva[l] ?? null), null];
+  const { data: dePromo, error: eDp } = await admin.rpc("promocion_descuentos_a_poner", { p_product_id: productId });
+  if (eDp) throw new Error(`leer los % de la promoción: ${eDp.message}`);
+  const descuentos: (number | null)[] = Array.isArray(dePromo)
+    ? dePromo.map((x: unknown) => (x == null || String(x).trim() === "" ? null : Number(x)))
+    : [null, ...LISTAS_CON_REGLA.map((l) => efectiva[l] ?? null), null];
 
   const ultimo = new Map<number, Partial<Record<Lista, number>>>();
   for (const r of pend as any[]) ultimo.set(r.id_presentacion, { ...(ultimo.get(r.id_presentacion) ?? {}), [r.lista]: Number(r.despues) });
@@ -277,7 +309,7 @@ async function comparar(admin: Admin, productIds: unknown) {
   for (const id of ids) {
     const [ficha, pres] = await Promise.all([leerFichaDe(cookie, id), presentacionesDe(admin, id)]);
     out.push({
-      id, nombre: ficha.nombre,
+      id, nombre: ficha.nombre, descuentos: ficha.descuentos,
       ficha: ficha.presentaciones.map((p) => ({ id_pp: p.id_pp, des: p.des, unidad: p.unidad, exis: p.exis, oculta: p.oculta, costo: p.costo, precios: p.precios })),
       portal: pres.map((p) => ({ id_presentacion: p.id_presentacion, descripcion: p.descripcion, factor: p.factor, costo: p.costo, precios: p.precios })),
     });
@@ -419,6 +451,7 @@ Deno.serve(async (req) => {
       const r = calcular(pres, reglaEfectiva(reglaProducto, reglas.deLaboratorio), cambios);
       if (cuerpo.accion === "vista_previa") return json(req, 200, { ...r, regla_cambia: reglaCambia });
       if (r.bloquea) return json(req, 422, { error: "Hay precios que dejan pérdida. Corrígelos antes de guardar.", ...r });
+      if ((await conPrecioFijo(admin, [productId])).size) return json(req, 409, { error: MOTIVO_PRECIO_FIJO, precio_fijo: true });
       if (!r.diferencias.length && !reglaCambia) return json(req, 200, { ...r, guardado: false, mensaje: "No hay cambios." });
       if (reglaCambia) await guardarRegla(admin, { product_id: productId }, reglaProducto ?? {}, empleado.id);
       const conectado = await erpConectado(admin);
@@ -434,12 +467,19 @@ Deno.serve(async (req) => {
       const regla = leerRegla(cuerpo.regla);
 
       const productos = lab != null ? await productosDeLaboratorio(admin, lab) : [prod!];
+      const fijos = await conPrecioFijo(admin, productos);
+      // De un producto solo: no se guarda nada. De un laboratorio: se salta.
+      if (prod != null && fijos.size) return json(req, 409, { error: MOTIVO_PRECIO_FIJO, precio_fijo: true });
       // Cómo quedaría cada producto con la regla nueva puesta en su lugar.
       const resultado = { cambian: 0, sin_cambio: 0, saltados: [] as { product_id: number; nombre: string; motivo: string }[], ejemplos: [] as unknown[] };
       const aGuardar: { product_id: number; difs: any[] }[] = [];
       for (const pid of productos) {
         const [pres, reglas] = await Promise.all([presentacionesDe(admin, pid), reglasDe(admin, pid)]);
         if (!pres.length) continue;
+        if (fijos.has(pid)) {
+          resultado.saltados.push({ product_id: pid, nombre: reglas.producto.nombre, motivo: MOTIVO_PRECIO_FIJO });
+          continue;
+        }
         const efectiva = lab != null ? reglaEfectiva(reglas.deProducto, regla) : reglaEfectiva(regla, reglas.deLaboratorio);
         const r = calcular(pres, efectiva, []);
         if (r.bloquea) {

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.30 — Unión: la lectura de salidas sin confirmar
+
+Une 427f81e64 (Funciones): `fetchSalidasSinConfirmar`. Todavía sin revisar; la función de la base espera el visto bueno para producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
 ## v2.1666.29 — Caja: el motivo del servidor junto al aviso de salida sin confirmar
 
 G1 de Revisión, la parte de la pantalla (el servidor manda `no_salio` en los rechazos de validación por su lado).
@@ -98,6 +105,16 @@ Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la p
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Gemelo: cortes_caja — la salida va en los dos lados en este commit
 Gemelo: preventa — el kiosco no tiene pantalla en la app
+
+## v2.1666.24 — La lista de salidas sin confirmar sale de la base
+
+- `fetchSalidasSinConfirmar(sala)` en `src/data/bolsas.js`: las salidas que se
+  mandaron a la caja y no se sabe si salieron, con su parte de bolsa. Las
+  lee `caja_salidas_sin_confirmar` en la base. Un día ya cerrado sale como
+  'dia_cerrado': no se reenvía, sólo se revisa. Nunca lanza.
+- Todavía no la usa ninguna pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
 

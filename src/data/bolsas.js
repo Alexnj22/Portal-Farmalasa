@@ -2020,3 +2020,33 @@ export async function fetchEstadosDeDiferenciaDeCortes({ desde, hasta }) {
     }
     return m;
 }
+
+/**
+ * Las salidas que se mandaron a la caja y no se sabe si salieron (D2,
+ * 2026-12-21), para la lista de Mi caja. Las lee `caja_salidas_sin_confirmar`
+ * en la base, con el RLS de quien mira.
+ *
+ * Cada fila: `{ movimiento, clave_envio, monto, concepto, tipo_codigo,
+ * recibido_texto, registrado_por: {id, nombre}, registrado_at, intentado_at,
+ * operacion_bolsa: {id, folio, monto, repartos: [{bolsa, folio, monto, estado}]} | null,
+ * estado: 'sin_confirmar' | 'dia_cerrado' }`.
+ *
+ * 'dia_cerrado' no se reenvía nunca: sólo se revisa en la caja de ese día.
+ * Nunca lanza: `{ ok: false, filas: [] }` si no se pudo leer, para que la
+ * pantalla diga «no se pudo revisar» en vez de «no hay ninguna».
+ * @param {number} sala
+ * @returns {Promise<{ok: boolean, filas: object[]}>}
+ */
+export async function fetchSalidasSinConfirmar(sala) {
+    try {
+        const { data, error } = await supabase.rpc('caja_salidas_sin_confirmar', { p_branch_id: Number(sala) });
+        if (error) {
+            console.error('[fetchSalidasSinConfirmar]', error.message);
+            return { ok: false, filas: [] };
+        }
+        return { ok: true, filas: Array.isArray(data) ? data : [] };
+    } catch (e) {
+        console.error('[fetchSalidasSinConfirmar]', e);
+        return { ok: false, filas: [] };
+    }
+}

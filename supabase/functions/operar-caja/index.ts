@@ -958,7 +958,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * núcleo de la base, el mismo de `anular_salida_de_bolsa`, que deja su
      * evento en `bolsas_eventos`; además queda en `audit_logs`. Idempotente:
      * si la pantalla ya la anuló, no hace nada. Nunca lanza. */
-    const anularBolsaQueNoSalio = async (opId: unknown, movId: number): Promise<boolean> => {
+    const anularBolsaQueNoSalio = async (opId: unknown, movId: number | null, motivo = "La caja no aceptó la salida: no salió dinero."): Promise<boolean> => {
       // Devuelve `true` sólo si la bolsa quedó SIN anular (P3, Revisión
       // 2026-12-21): quien llama lo dice en la respuesta, y aquí se avisa a
       // quien recibe los avisos de cortes de esa sucursal.
@@ -971,7 +971,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
       if (!errAn) {
         const { error } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
-          p_operacion_id: op, p_motivo: "La caja no aceptó la salida: no salió dinero.", p_por: por });
+          p_operacion_id: op, p_motivo: motivo, p_por: por });
         // La pantalla pudo anularla entre la lectura y aquí: eso es éxito.
         if (error && !/ya está anulada/i.test(error.message)) errAn = error;
       }
@@ -2223,8 +2223,50 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       }
     }
 
+    /* ── G1 (Revisión, 2026-12-21): la clave se busca ANTES de rechazar ────
+     *
+     * Una salida rechazada antes de escribir su fila no sacó dinero, pero la
+     * pantalla sólo lo puede olvidar si se lo decimos (`no_salio`). Y sólo se
+     * puede decir si se buscó la clave y no hay fila: si la hay, es un
+     * reintento y lo contesta la fila, no el rechazo. Por eso la búsqueda va
+     * aquí arriba, antes del primer rechazo, y el bloque de abajo la reusa.
+     *
+     * Con `no_salio` la pantalla ya no anula la parte de la bolsa: la anula el
+     * servidor, y sólo si es de esta sucursal, la registró quien llama y no
+     * tiene ya una parte de caja viva. */
+    const claveTemprana = (accion === "ingreso" || accion === "salida" || accion === "abono")
+      ? (String(body.clave_envio ?? "").trim().slice(0, 100) || null) : null;
+    let filaDeLaClave: Record<string, any> | null = null;
+    let errFilaDeLaClave: { message: string } | null = null;
+    if (claveTemprana) {
+      const { data, error } = await supabase.from("caja_movimientos_portal")
+        .select("*").eq("clave_envio", claveTemprana).maybeSingle();
+      filaDeLaClave = data ?? null;
+      errFilaDeLaClave = error ?? null;
+    }
+    const salidaSinFila = accion === "salida" && !!claveTemprana && !errFilaDeLaClave && !filaDeLaClave;
+    const anularBolsaPropiaSinCaja = async (opRaw: unknown): Promise<boolean> => {
+      const op = Number(opRaw);
+      if (opRaw == null || opRaw === "" || !Number.isFinite(op)) return false;
+      const { data: o, error: errO } = await supabase.from("bolsas_operaciones")
+        .select("id, branch_id, registrado_por, anulada_at").eq("id", op).maybeSingle();
+      if (errO) { console.error(`[operar-caja] bolsa ${op}: leer antes de anular: ${errO.message}`); return false; }
+      const por = (quienOAuto as { id?: string } | null)?.id ?? null;
+      if (!o || o.anulada_at || Number(o.branch_id) !== sala || o.registrado_por !== por) return false;
+      const { data: viva, error: errViva } = await supabase.from("caja_movimientos_portal")
+        .select("id").eq("bolsa_operacion_id", op).is("anulado_at", null).limit(1);
+      if (errViva) { console.error(`[operar-caja] bolsa ${op}: su parte de caja: ${errViva.message}`); return false; }
+      if (viva?.length) return false;
+      return await anularBolsaQueNoSalio(op, null, "La salida no se hizo: no salió dinero de la caja.");
+    };
+    const rechazarSalida = async (cuerpo: { ok: false; error: string } & Record<string, unknown>, status: number) => {
+      if (!salidaSinFila) return json(cuerpo, status);
+      const sinAnular = await anularBolsaPropiaSinCaja(body.operacion_bolsa);
+      return json({ ...cuerpo, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true, error: `${cuerpo.error}${AVISO_BOLSA_SIN_ANULAR}` } : {}) }, status);
+    };
+
     // De acá para abajo hace falta una caja abierta.
-    if (!estado.abierta) return json({ ok: false, error: "Esa sucursal no tiene una caja abierta." }, 409);
+    if (!estado.abierta) return await rechazarSalida({ ok: false, error: "Esa sucursal no tiene una caja abierta." }, 409);
 
     // ── INGRESO y SALIDA del cajón ──────────────────────────────────────────
     //
@@ -2241,8 +2283,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       // `let`: la aplicación de inyección lo recalcula con el precio vigente.
       let monto = Number(body.monto);
       let concepto = String(body.concepto ?? "").trim();
-      if (!(Number.isFinite(monto) && monto > 0)) return json({ ok: false, error: "Falta el monto." }, 400);
-      if (!esAbono && !concepto) return json({ ok: false, error: "Falta el concepto." }, 400);
+      if (!(Number.isFinite(monto) && monto > 0)) return await rechazarSalida({ ok: false, error: "Falta el monto." }, 400);
+      if (!esAbono && !concepto) return await rechazarSalida({ ok: false, error: "Falta el concepto." }, 400);
 
       /* ── CÓMO SE PAGÓ (2026-10-17) ───────────────────────────────────────
        *
@@ -2260,7 +2302,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * dinero no está en ningún cajón que alguien pueda contar. */
       const formaPago = esEntrada ? String(body.forma_pago ?? "EFECTIVO").toUpperCase() : "EFECTIVO";
       if (!["EFECTIVO", "TARJETA", "TRANSFERENCIA"].includes(formaPago)) {
-        return json({ ok: false, error: "La forma de pago no es válida." }, 400);
+        return await rechazarSalida({ ok: false, error: "La forma de pago no es válida." }, 400);
       }
       const noEfectivo = formaPago !== "EFECTIVO";
       /* Con foto, el total y el número también son obligatorios (2026-11-04):
@@ -2274,7 +2316,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       const sinComprobante = sinFoto || sinDatos;
       const motivoSinComprobante = String(body.motivo_sin_comprobante ?? "").trim();
       if (sinComprobante && motivoSinComprobante.length < 5) {
-        return json({ ok: false, error: sinFoto
+        return await rechazarSalida({ ok: false, error: sinFoto
           ? "Sin foto del comprobante, explica por qué para pedir la autorización."
           : "Escribe el total y el número del comprobante, o explica por qué no se puede para pedir la autorización." }, 400);
       }
@@ -2285,10 +2327,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (noEfectivo && body.comprobante_total != null && body.comprobante_total !== "") {
         comprobanteTotal = Number(body.comprobante_total);
         if (!Number.isFinite(comprobanteTotal) || comprobanteTotal <= 0) {
-          return json({ ok: false, error: "El total del comprobante no es válido." }, 400);
+          return await rechazarSalida({ ok: false, error: "El total del comprobante no es válido." }, 400);
         }
         if (comprobanteTotal < monto - 0.004) {
-          return json({ ok: false, error: "El ingreso no puede ser mayor que el total del comprobante." }, 400);
+          return await rechazarSalida({ ok: false, error: "El ingreso no puede ser mayor que el total del comprobante." }, 400);
         }
       }
 
@@ -2312,7 +2354,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * esa clave sería una salida suelta que el bono no ve, y se podría pagar
        * otra vez desde la lista (H20). */
       if (String(body.tipo ?? "") === "BONO_PROMOCION" && !claveEnvio?.startsWith("bono-")) {
-        return json({ ok: false, error: "El bono se paga desde «Bonos de promoción por pagar»." }, 400);
+        return await rechazarSalida({ ok: false, error: "El bono se paga desde «Bonos de promoción por pagar»." }, 400);
       }
       /* El vale de una solventación (2026-11-25): una venta de un mes ya
        * declarado se repone con una de hoy (`solventar-venta`). Si la original
@@ -2322,19 +2364,19 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * que estar ya finalizada en la caja. */
       if (String(body.tipo ?? "") === "SOLVENTA_VENTA") {
         const m = /^solventa-(\d+)$/.exec(claveEnvio ?? "");
-        if (esEntrada || !m) return json({ ok: false, error: "Este vale sólo lo hace la solventación de una venta." }, 400);
+        if (esEntrada || !m) return await rechazarSalida({ ok: false, error: "Este vale sólo lo hace la solventación de una venta." }, 400);
         const { data: sv, error: errSv } = await supabase.from("solventaciones")
           .select("branch_id, estado, pago, total_caja").eq("id", Number(m[1])).maybeSingle();
-        if (errSv) return json({ ok: false, error: errSv.message }, 503);
+        if (errSv) return await rechazarSalida({ ok: false, error: errSv.message }, 503);
         if (!sv || Number(sv.branch_id) !== sala || sv.estado !== "finalizada" || sv.pago !== "contado"
             || Math.abs(Number(sv.total_caja ?? -1) - monto) > 0.004) {
-          return json({ ok: false, error: "Ese vale no corresponde a una solventación lista para él." }, 409);
+          return await rechazarSalida({ ok: false, error: "Ese vale no corresponde a una solventación lista para él." }, 409);
         }
       }
       if (claveEnvio) {
-        const { data: ya, error: errYa } = await supabase
-          .from("caja_movimientos_portal")
-          .select("*").eq("clave_envio", claveEnvio).maybeSingle();
+        // Ya se buscó arriba (G1), antes del primer rechazo.
+        const ya = filaDeLaClave;
+        const errYa = errFilaDeLaClave;
         // Un fallo de LECTURA no puede frenar el movimiento: se sigue, y el
         // índice único de abajo es el que no deja pasar el duplicado.
         if (errYa) console.error(`[operar-caja] ${accion} clave=${claveEnvio}: ${errYa.message}`);
@@ -2362,7 +2404,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             // Un vale anulado por algo que se sabe (la caja lo rechazó o no lo
             // tiene) no sacó dinero: `no_salio`, la marca que deja olvidarlo.
             const noSalio = !sinSaber && ya.tipo === "SALIDA";
-            return json({ ok: false, ...(sinSaber ? { sin_confirmar: true } : {}), ...(noSalio ? { no_salio: true } : {}), movimiento_del_portal: ya.id,
+            return await rechazarSalida({ ok: false, ...(sinSaber ? { sin_confirmar: true } : {}), ...(noSalio ? { no_salio: true } : {}), movimiento_del_portal: ya.id,
               error: sinSaber
                 ? "Ese intento quedó anulado sin saber si la caja lo anotó. Revisa en la caja si salió antes de repetirlo."
                 : `Ese intento no entró a la caja. ${anotarDeNuevo}` }, 409);
@@ -2375,7 +2417,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
            * `reservar_pago_bono` (SIN_CONFIRMAR), esto evita el falso «listo». */
           const delBono = claveEnvio.startsWith("bono-");
           if (delBono && ya.anulado_at) {
-            return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
+            return await rechazarSalida({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
               error: "Ese pago del bono no salió de la caja y quedó anulado. Cierra esta ventana y vuelve a pagarlo desde la lista." }, 409);
           }
           /* Una salida anulada no es «ya estaba» (Revisión D5, 2026-12-21): o
@@ -2383,11 +2425,11 @@ Deno.serve(conReporte("operar-caja", async (req) => {
            * ninguno de los dos casos hay dinero fuera, y contestar ok haría que
            * la pantalla diera por hecha una salida que no está. */
           if (ya.tipo === "SALIDA" && ya.anulado_at) {
-            return json({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
+            return await rechazarSalida({ ok: false, no_salio: true, movimiento_del_portal: ya.id,
               error: `Esa salida no se hizo: quedó anulada y no salió dinero. ${anotarDeNuevo}` }, 409);
           }
           if (delBono && !ya.erp_movimiento_id && (!cajaSimulada || simular)) {
-            return json({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
+            return await rechazarSalida({ ok: false, sin_confirmar: true, movimiento_del_portal: ya.id,
               error: "Ese pago del bono ya se mandó a la caja y todavía no está confirmado. No lo repitas: revisa en la caja si salió." }, 409);
           }
           /* Y lo mismo para cualquier movimiento en efectivo (2026-10-24): vivo
@@ -2404,7 +2446,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             const r = await resolverSinNumero(ya);
             if (!r.ok) {
               // `sabido`: la caja contestó que no lo tiene; no hay nada sin confirmar.
-              return json({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
+              return await rechazarSalida({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
             }
             ya.erp_movimiento_id = r.idMov;
           }
@@ -2465,9 +2507,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         // es exactamente el hueco que esto cierra.
         if (errRegla) {
           console.error(`[operar-caja] ${accion} regla: ${errRegla.message}`);
-          return json({ ok: false, error: "No se pudo revisar el movimiento. Vuelve a intentarlo." }, 503);
+          return await rechazarSalida({ ok: false, error: "No se pudo revisar el movimiento. Vuelve a intentarlo." }, 503);
         }
-        if (regla?.error) return json({ ok: false, error: String(regla.error) }, 400);
+        if (regla?.error) return await rechazarSalida({ ok: false, error: String(regla.error) }, 400);
         // La parte del cajón de una salida mixta no pide su propia
         // autorización: la lleva la salida de la bolsa (2026-10-22).
         pideAutorizacion = regla?.autoriza === true && !body.operacion_bolsa;
@@ -2481,7 +2523,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const traslados: string[] = Array.isArray(body.traslados)
         ? [...new Set((body.traslados as unknown[]).map(String))] : [];
-      if (traslados.some((x) => !UUID.test(x))) return json({ ok: false, error: "Uno de los traslados no es válido." }, 400);
+      if (traslados.some((x) => !UUID.test(x))) return await rechazarSalida({ ok: false, error: "Uno de los traslados no es válido." }, 400);
       if (!esAbono) {
         const { data: cond, error: errCond } = await supabase.rpc("caja_tipo_condiciones", {
           p_tipo: body.tipo ? String(body.tipo) : null, p_branch_id: sala,
@@ -2489,21 +2531,21 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         });
         if (errCond) {
           console.error(`[operar-caja] ${accion} condiciones: ${errCond.message}`);
-          return json({ ok: false, error: "No se pudo revisar el movimiento. Vuelve a intentarlo." }, 503);
+          return await rechazarSalida({ ok: false, error: "No se pudo revisar el movimiento. Vuelve a intentarlo." }, 503);
         }
-        if (cond?.error) return json({ ok: false, error: String(cond.error) }, 400);
+        if (cond?.error) return await rechazarSalida({ ok: false, error: String(cond.error) }, 400);
         if (cond?.monto_fijo != null) monto = Number(cond.monto_fijo);
       } else if (traslados.length) {
-        return json({ ok: false, error: "Ese movimiento no lleva traslados." }, 400);
+        return await rechazarSalida({ ok: false, error: "Ese movimiento no lleva traslados." }, 400);
       }
       /* Sin comprobante en un tipo que lo pide, el efectivo igual se mueve —la
        * sala no puede quedarse esperando— y queda pendiente de autorización
        * (pedido del usuario, 2026-10-21). Lo que no es efectivo ya tenía su
        * propio pedido arriba (`sinComprobante`) con la misma exigencia. */
       if (pideAutorizacion && !noEfectivo && motivoSinComprobante.length < 5) {
-        return json({ ok: false, error: "Sin foto del comprobante, explica por qué: queda pendiente de autorización." }, 400);
+        return await rechazarSalida({ ok: false, error: "Sin foto del comprobante, explica por qué: queda pendiente de autorización." }, 400);
       }
-      if (Number(dosDecimales(monto)) <= 0) return json({ ok: false, error: "Falta el monto." }, 400);
+      if (Number(dosDecimales(monto)) <= 0) return await rechazarSalida({ ok: false, error: "Falta el monto." }, 400);
 
       /* ── Esa boleta ya se anotó en esta sala ─────────────────────────────
        *
@@ -2615,13 +2657,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           .select("lleva_comprobante").eq("codigo", "APLICACION").maybeSingle();
         if (errTipo) console.error(`[operar-caja] aplicacion: leyendo el tipo: ${errTipo.message}`);
         if (errTipo || tipoApl?.lleva_comprobante !== false) {
-          return json({ ok: false, error: "Falta elegir la venta, o decir que el cliente trajo la inyección." }, 400);
+          return await rechazarSalida({ ok: false, error: "Falta elegir la venta, o decir que el cliente trajo la inyección." }, 400);
         }
       }
       if (esAplicacion && aplicacion) {
         const origen = String(aplicacion.origen ?? "");
         if (!["COMPRADA", "TRAIDA"].includes(origen)) {
-          return json({ ok: false, error: "Falta decir si la inyección se compró aquí o la trajo el cliente." }, 400);
+          return await rechazarSalida({ ok: false, error: "Falta decir si la inyección se compró aquí o la trajo el cliente." }, 400);
         }
         /* La traída exige la FICHA del cliente (2026-10-28, «unas están sin
          * nombre, eso no puede pasar»): sin ella la aplicación quedaba en la
@@ -2635,7 +2677,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             : { data: null, error: null };
           if (errF) console.error(`[operar-caja] aplicacion: ficha ${fichaId}: ${errF.message}`);
           if (!ficha) {
-            return json({ ok: false, error: "Falta el cliente. Búscalo o regístralo antes de cobrar." }, 400);
+            return await rechazarSalida({ ok: false, error: "Falta el cliente. Búscalo o regístralo antes de cobrar." }, 400);
           }
         }
         const { data: cot, error: errCot } = await supabase.rpc("inyeccion_cotizar", {
@@ -2649,11 +2691,11 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         });
         if (errCot || !cot) {
           console.error(`[operar-caja] aplicacion sala=${sala}: cotizar: ${errCot?.message}`);
-          return json({ ok: false, error: errCot?.message || "No se pudo calcular el cobro." }, 409);
+          return await rechazarSalida({ ok: false, error: errCot?.message || "No se pudo calcular el cobro." }, 409);
         }
         const cotizado = Number((cot as { monto?: number }).monto);
         if (Math.abs(cotizado - monto) > 0.004) {
-          return json({ ok: false, precio_cambio: true,
+          return await rechazarSalida({ ok: false, precio_cambio: true,
             error: `El cobro es de $${cotizado.toFixed(2)} y la pantalla decía $${monto.toFixed(2)}. Vuelve a abrir el cobro.` }, 409);
         }
         monto = cotizado;
@@ -2683,25 +2725,25 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         const m = (body.mapfre && typeof body.mapfre === "object") ? body.mapfre as { invoice_id?: unknown; customer_id?: unknown } : {};
         mapfreFactura = Number(m.invoice_id) || null;
         mapfreAsegurado = Number(m.customer_id) || null;
-        if (!mapfreFactura) return json({ ok: false, error: "Elige la factura de Mapfre." }, 400);
-        if (!mapfreAsegurado) return json({ ok: false, error: "Elige al asegurado del listado de clientes." }, 400);
+        if (!mapfreFactura) return await rechazarSalida({ ok: false, error: "Elige la factura de Mapfre." }, 400);
+        if (!mapfreAsegurado) return await rechazarSalida({ ok: false, error: "Elige al asegurado del listado de clientes." }, 400);
         const { data: cot, error: errCot } = await supabase.rpc("mapfre_cotizar", {
           p_branch_id: sala, p_invoice_id: mapfreFactura,
         });
         if (errCot || !cot) {
-          return json({ ok: false, error: errCot?.message || "No se pudo leer la factura de Mapfre." }, 409);
+          return await rechazarSalida({ ok: false, error: errCot?.message || "No se pudo leer la factura de Mapfre." }, 409);
         }
         const c = cot as { monto: number; correlativo: string };
         if (Math.abs(Number(c.monto) - monto) > 0.004) {
-          return json({ ok: false, error: `La factura dice que el asegurado paga $${Number(c.monto).toFixed(2)} y la pantalla decía $${monto.toFixed(2)}. Vuelve a abrir el cobro.` }, 409);
+          return await rechazarSalida({ ok: false, error: `La factura dice que el asegurado paga $${Number(c.monto).toFixed(2)} y la pantalla decía $${monto.toFixed(2)}. Vuelve a abrir el cobro.` }, 409);
         }
         const { data: asegurado, error: errAseg } = await supabase.from("customers")
           .select("id, name").eq("id", mapfreAsegurado).maybeSingle();
         if (errAseg) {
           console.error(`[operar-caja] mapfre: asegurado ${mapfreAsegurado}: ${errAseg.message}`);
-          return json({ ok: false, error: "No se pudieron leer los datos del asegurado. Vuelve a intentarlo." }, 503);
+          return await rechazarSalida({ ok: false, error: "No se pudieron leer los datos del asegurado. Vuelve a intentarlo." }, 503);
         }
-        if (!asegurado) return json({ ok: false, error: "Ese asegurado no está en el listado de clientes." }, 400);
+        if (!asegurado) return await rechazarSalida({ ok: false, error: "Ese asegurado no está en el listado de clientes." }, 400);
         monto = Number(c.monto);
         const factura = String(c.correlativo ?? "").replace(/^0+/, "").split("_")[0];
         /* La gestión de Mapfre (2026-12-11): viaja en la nota de la preventa
@@ -2737,12 +2779,12 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       let apartadoCot: { cliente?: string; detalle?: string; codigo?: string; minimo: number; maximo: number } | null = null;
       if (esAnticipo) {
         apartado = (body.apartado && typeof body.apartado === "object") ? body.apartado as Record<string, unknown> : null;
-        if (!apartado) return json({ ok: false, error: "Falta qué se aparta." }, 400);
+        if (!apartado) return await rechazarSalida({ ok: false, error: "Falta qué se aparta." }, 400);
         const { data: cot, error: errCot } = await supabase.rpc("apartado_cotizar", { p_branch_id: sala, p_apartado: apartado });
-        if (errCot || !cot) return json({ ok: false, error: errCot?.message || "No se pudo leer lo que se aparta." }, 409);
+        if (errCot || !cot) return await rechazarSalida({ ok: false, error: errCot?.message || "No se pudo leer lo que se aparta." }, 409);
         apartadoCot = cot as { cliente?: string; detalle?: string; codigo?: string; minimo: number; maximo: number };
         if (monto < Number(apartadoCot!.minimo) - 0.004 || monto > Number(apartadoCot!.maximo) + 0.004) {
-          return json({ ok: false, error: `El cobro va de $${Number(apartadoCot!.minimo).toFixed(2)} a $${Number(apartadoCot!.maximo).toFixed(2)}.` }, 409);
+          return await rechazarSalida({ ok: false, error: `El cobro va de $${Number(apartadoCot!.minimo).toFixed(2)} a $${Number(apartadoCot!.maximo).toFixed(2)}.` }, 409);
         }
         const texto = `Anticipo${apartadoCot!.codigo ? ` ${apartadoCot!.codigo}` : ""} · ${apartadoCot!.detalle ?? ""} · ${apartadoCot!.cliente ?? ""}`;
         concepto = texto.slice(0, 50);
@@ -2763,19 +2805,19 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       let aplicaRef: { reserva_id?: number; encargo_id?: number; saldo_uso_id?: number } | null = null;
       if (esAplicaAnticipo) {
         const ref = body.aplicar && typeof body.aplicar === "object" ? body.aplicar as Record<string, unknown> : null;
-        if (!ref || !(ref.reserva_id || ref.encargo_id || ref.saldo_uso_id)) return json({ ok: false, error: "Falta qué se retira." }, 400);
+        if (!ref || !(ref.reserva_id || ref.encargo_id || ref.saldo_uso_id)) return await rechazarSalida({ ok: false, error: "Falta qué se retira." }, 400);
         // Un saldo a favor apartado para pagar una factura (2026-11-21) se aplica igual que un anticipo.
         aplicaRef = ref.reserva_id ? { reserva_id: Number(ref.reserva_id) }
           : ref.encargo_id ? { encargo_id: Number(ref.encargo_id) } : { saldo_uso_id: Number(ref.saldo_uso_id) };
         const { data: v, error: errV } = await supabase.rpc("apartado_para_retirar", { p_branch_id: sala, p_apartado: aplicaRef });
-        if (errV || !v) return json({ ok: false, error: errV?.message || "No se pudo leer lo apartado." }, 409);
-        if (v.aplicado) return json({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
-        if (!v.listo) return json({ ok: false, error: "Todavía no está listo para retirar." }, 409);
+        if (errV || !v) return await rechazarSalida({ ok: false, error: errV?.message || "No se pudo leer lo apartado." }, 409);
+        if (v.aplicado) return await rechazarSalida({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+        if (!v.listo) return await rechazarSalida({ ok: false, error: "Todavía no está listo para retirar." }, 409);
         if (Number(v.otras_formas) > 0.004 || Number(v.en_linea) > 0.004) {
-          return json({ ok: false, error: "Parte del anticipo no fue en efectivo: se factura al crédito y se abona." }, 409);
+          return await rechazarSalida({ ok: false, error: "Parte del anticipo no fue en efectivo: se factura al crédito y se abona." }, 409);
         }
         if (!(Number(v.efectivo) > 0) || Math.abs(Number(v.efectivo) - monto) > 0.004) {
-          return json({ ok: false, error: `El vale es por el anticipo en efectivo: $${Number(v.efectivo).toFixed(2)}.` }, 409);
+          return await rechazarSalida({ ok: false, error: `El vale es por el anticipo en efectivo: $${Number(v.efectivo).toFixed(2)}.` }, 409);
         }
         const texto = `Aplica anticipo ${v.codigo} a su factura · ${v.cliente ?? ""}`;
         concepto = texto.slice(0, 50);
@@ -2812,13 +2854,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         renglones = Array.isArray(body.renglones) ? body.renglones : [];
         total = body.total == null || body.total === "" ? null : Number(body.total);
         venceEl = String(body.vence_el ?? "").trim();
-        if (cliente.length < 3) return json({ ok: false, error: "Falta el nombre del cliente." }, 400);
-        if (!renglones.length) return json({ ok: false, error: "Falta qué se está apartando." }, 400);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(venceEl)) return json({ ok: false, error: "Falta hasta cuándo vale la reserva." }, 400);
+        if (cliente.length < 3) return await rechazarSalida({ ok: false, error: "Falta el nombre del cliente." }, 400);
+        if (!renglones.length) return await rechazarSalida({ ok: false, error: "Falta qué se está apartando." }, 400);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(venceEl)) return await rechazarSalida({ ok: false, error: "Falta hasta cuándo vale la reserva." }, 400);
         // El total NO puede ser menor que lo que ya pagó: sería un saldo
         // negativo impreso en un comprobante que el cliente se lleva.
         if (total != null && Number.isFinite(total) && total < monto) {
-          return json({ ok: false, error: "El abono no puede ser mayor que el total del producto." }, 400);
+          return await rechazarSalida({ ok: false, error: "El abono no puede ser mayor que el total del producto." }, 400);
         }
 
         const { data: f, error: errFolio } = await supabase
@@ -2827,7 +2869,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         // inventado acá no coincidiría con la serie que la función lleva.
         if (errFolio || !f) {
           console.error(`[operar-caja] abono sala=${sala}: folio: ${errFolio?.message}`);
-          return json({ ok: false, error: "No se pudo generar el numero del comprobante." }, 503);
+          return await rechazarSalida({ ok: false, error: "No se pudo generar el numero del comprobante." }, 503);
         }
         folio = String(f);
         // El concepto que ve la caja lleva el folio: es lo único que ata el
@@ -2871,22 +2913,22 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       let operacionBolsa: { id: number; recibido_por: string | null; recibido_metodo: string | null } | null = null;
       if (!esEntrada && body.operacion_bolsa != null && body.operacion_bolsa !== "") {
         const opId = Number(body.operacion_bolsa);
-        if (!Number.isFinite(opId)) return json({ ok: false, error: "La parte de la bolsa no es válida." }, 400);
+        if (!Number.isFinite(opId)) return await rechazarSalida({ ok: false, error: "La parte de la bolsa no es válida." }, 400);
         const { data: op, error: errOp } = await supabase.from("bolsas_operaciones")
           .select("id, branch_id, registrado_por, registrado_at, anulada_at, recibido_por, recibido_metodo")
           .eq("id", opId).maybeSingle();
         if (errOp) throw new Error(`leyendo la parte de la bolsa: ${errOp.message}`);
         if (!op || op.anulada_at) {
-          return json({ ok: false, error: "La parte de la bolsa no existe o ya se anuló." }, 409);
+          return await rechazarSalida({ ok: false, error: "La parte de la bolsa no existe o ya se anuló." }, 409);
         }
         if (Number(op.branch_id) !== sala) {
-          return json({ ok: false, error: "La parte de la bolsa es de otra sucursal." }, 400);
+          return await rechazarSalida({ ok: false, error: "La parte de la bolsa es de otra sucursal." }, 400);
         }
         if (op.registrado_por !== quien.id) {
-          return json({ ok: false, error: "La parte de la bolsa la registró otra persona." }, 403);
+          return await rechazarSalida({ ok: false, error: "La parte de la bolsa la registró otra persona." }, 403);
         }
         if (Date.now() - new Date(op.registrado_at).getTime() > 15 * 60_000) {
-          return json({ ok: false, error: "La parte de la bolsa se registró hace demasiado: anúlala y vuelve a registrar la salida entera." }, 409);
+          return await rechazarSalida({ ok: false, error: "La parte de la bolsa se registró hace demasiado: anúlala y vuelve a registrar la salida entera." }, 409);
         }
         operacionBolsa = op as { id: number; recibido_por: string | null; recibido_metodo: string | null };
       }
@@ -2903,7 +2945,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           });
         if (errVale) {
           console.error(`[operar-caja] salida sala=${sala}: identidad: ${errVale.message}`);
-          return json({ ok: false, error: errVale.message }, 403);
+          return await rechazarSalida({ ok: false, error: errVale.message }, 403);
         }
         recibidoPor = String(body.recibido_por);
         recibidoMetodo = metodo ? String(metodo) : null;
@@ -3018,7 +3060,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         return json({ ok: false, error: "Esa factura de Mapfre ya tiene su pago anotado." }, 409);
       }
       if (errFila?.code === "23505" && aplicaRef) {
-        return json({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+        // Esta fila no se escribió y otro vale ya tiene ese anticipo: este no salió.
+        return json({ ok: false, no_salio: true, error: "El anticipo de esto ya se aplicó." }, 409);
       }
       if (errFila) throw new Error(`guardando el movimiento: ${errFila.message}`);
 
@@ -3035,8 +3078,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
                       anulado_motivo: "No se pudieron ligar los traslados del vale." })
             .eq("id", fila.id);
           if (errAn) console.error(`[operar-caja] ${accion} anular mov=${fila.id}: ${errAn.message}`);
-          return json({ ok: false, error: errLig.code === "23505"
-            ? "Uno de los traslados ya se pagó en otro vale." : "No se pudieron ligar los traslados. Vuelve a intentarlo." }, 409);
+          // La fila quedó anulada antes de tocar la caja: no salió (G1).
+          const sinAnular = !errAn && !esEntrada ? await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id), "La salida no se hizo: no salió dinero de la caja.") : false;
+          return json({ ok: false, ...(!errAn && !esEntrada ? { no_salio: true, movimiento_del_portal: fila.id } : {}),
+            ...(sinAnular ? { bolsa_sin_anular: true } : {}),
+            error: (errLig.code === "23505"
+              ? "Uno de los traslados ya se pagó en otro vale." : "No se pudieron ligar los traslados. Vuelve a intentarlo.")
+              + (sinAnular ? AVISO_BOLSA_SIN_ANULAR : "") }, 409);
         }
       }
 

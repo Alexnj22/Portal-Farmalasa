@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '../../components/common/StateViews';
 import PedidoModal from './PedidoModal';
+import FamiliasEnObservacion from './FamiliasEnObservacion';
 import { resumenPorSala } from './logicaDeRutas';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -508,6 +509,9 @@ export default function TabGenerar({ searchTerm = '' }) {
                     No hay resultados exactos para &ldquo;{searchTerm}&rdquo;. Estos se parecen.
                 </Notice>
             )}
+            {/* ── Familias, en observación (etapa B, 2026-12-19) ─ */}
+            <FamiliasEnObservacion sucursales={[...selected]} />
+
             {/* ── Sin-bodega table (DataTable estándar) ────── */}
             <DataTable
                 columns={SIN_BODEGA_COLS}

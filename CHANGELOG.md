@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1665.4 — Pedidos: las familias en observación, al lado del pedido de hoy
+
+La pantalla del modo observar de Funciones (9ac070cac, c616b0f81). En Pedidos › Generar, debajo de las sucursales, una sección plegada **«Familias»** con la marca «Observando». Al abrirla lee `familia_pedido_observar` (con las sucursales elegidas o, si no hay ninguna, todas). Lo hace una sola vez y no al entrar a Pedidos, porque pesa como un pedido entero.
+
+- Muestra sólo las familias y sucursales donde lo que pediría la familia no coincide con lo que el pedido de hoy les manda a sus empaques. La mayor diferencia va primero.
+- Cada fila dice cuánto pediría la familia, cuánto va hoy y la diferencia, en la unidad base. Debajo: existencia, Mín/Máx de la familia y cuánto va de cada empaque.
+- Si cambian las sucursales elegidas, avisa y ofrece «Ver con éstas». Si la lectura falla, lo dice y ofrece «Reintentar».
+- Es sólo lectura: el pedido no cambia.
+
+Probado con `tests/unit/familiasEnObservacion.test.jsx` (4 casos: no lee hasta abrir, pasa las sucursales, sin familias lo dice, sin sucursales pide todas). Visto en el entorno de pruebas, que no tiene familias confirmadas: abre, lee y dice que no hay.
+
+Gemelo: pedidos — es una observación temporal de la etapa B para quien revisa las familias, no para generar; cuando la familia calcule el pedido irá también en `apps/mobile/app/pedido/generar.js`
+Novedades: no — el usuario: "y no va en novedades"
+
 ## v2.1665.3 — Caja: los motivos avisan si no se pudieron leer
 
 Dos ajustes que pidió Revisión sobre 5e7a9e85d, en «Sacar dinero» del portal (`SalidaDeBolsa`) y de la app (`sacar-dinero`):

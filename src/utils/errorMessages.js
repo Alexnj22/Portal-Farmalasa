@@ -66,7 +66,7 @@ const MARCAS_TECNICAS = [
     // de cinco letras antes de dos puntos contaba como código — «antes de
     // hacer el corte: puede ser…» tapó el motivo de las preventas y Salud 2
     // vio el genérico nueve veces (2026-10-28).
-    /\bPGRST\d+\b|\b(?=[0-9A-Z]*\d)[0-9A-Z]{5}\b:\s/,
+    /\bPGRST\d+\b|\b(?=[0-9A-Z]*\d)(?=[0-9A-Z]*[A-Z])[0-9A-Z]{5}\b:\s/,
     /\bSQLSTATE\b|\berror code\b/i,
     // Prosa de Postgres / PostgREST / supabase-js. Toda en inglés: el portal no
     // muestra inglés a nadie, así que estas frases no pueden ser copy legítima.
@@ -146,7 +146,7 @@ const REGLAS = [
     [/JWT expired|token (is )?expired|refresh_token_not_found|invalid refresh token|session_not_found|session from session_id claim/i,
         'Tu sesión expiró. Vuelve a iniciar sesión para continuar.'],
     [/not authenticated|no authorization|jwt|bad_jwt/i,
-        'Tu sesión ya no es válida. Vuelve a iniciar sesión.', ['401', '403']],
+        'Tu sesión ya no es válida. Vuelve a iniciar sesión.', ['401']],
 
     // — Permisos —
     [/row-level security|permission denied|insufficient_privilege|must be owner/i,
@@ -394,9 +394,16 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
     if (typeof console !== 'undefined') console.error('[error crudo]', err);
     reportar(err, crudo);
 
-    for (const [re, amigable, porCodigo] of REGLAS) {
-        if (re.test(crudo) || porCodigo?.some((c) => codigos.includes(c))) return amigable;
+    // Dos pasadas: primero TODAS las reglas de texto, después los códigos. Un
+    // código nunca le gana a una regla de texto más específica (Revisión,
+    // 2026-12-21: un RLS de almacenamiento con status 403 salía como «sesión
+    // vencida»). El 403 no está en ninguna lista: es «sin permiso», y lo dice
+    // el texto que viene con él.
+    for (const [re, amigable] of REGLAS) {
+        if (re.test(crudo)) return amigable;
     }
+    const porSuCodigo = REGLAS.find(([, , porCodigo]) => porCodigo?.some((c) => codigos.includes(c)));
+    if (porSuCodigo) return porSuCodigo[1];
 
     // Sin traducción conocida: si el texto es presentable, se muestra; si tiene
     // forma de volcado técnico, se cambia por el genérico.

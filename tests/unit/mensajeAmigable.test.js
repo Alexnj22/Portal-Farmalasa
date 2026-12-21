@@ -89,3 +89,26 @@ describe('mensajeAmigable · un número en la frase no es un código', () => {
         expect(mensajeAmigable({ message: 'Payload too large' })).toBe('El archivo es demasiado grande.');
     });
 });
+
+// Revisión, 2026-12-21: con el 403 en la regla de sesión y los códigos en la
+// misma pasada que el texto, todo 403 salía como «sesión vencida».
+describe('mensajeAmigable · el 403 no es sesión vencida', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it('un RLS del almacenamiento con status 403 dice que no hay permiso', () => {
+        const e = { message: 'new row violates row-level security policy', statusCode: '403', status: 403 };
+        expect(mensajeAmigable(e)).toMatch(/^No tienes permiso/);
+    });
+    it('la frase propia de una edge function con 403 pasa tal cual', () => {
+        const e = { message: 'No tienes permiso para anular en esa sucursal.', context: { status: 403 } };
+        expect(mensajeAmigable(e)).toBe('No tienes permiso para anular en esa sucursal.');
+    });
+    it('el 401 sigue siendo sesión vencida', () => {
+        expect(mensajeAmigable({ message: '', status: 401 })).toMatch(/sesión ya no es válida/);
+    });
+    it('un número de boleta seguido de dos puntos no es un código técnico', () => {
+        expect(mensajeAmigable({ message: 'Boleta 12345: ya registrada en esta caja.', code: 'P0001' }))
+            .toBe('Boleta 12345: ya registrada en esta caja.');
+    });
+});

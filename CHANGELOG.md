@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.13 — Un 403 dice que no hay permiso, no que venció la sesión
+
+Lo encontró Revisión en la versión anterior. La regla de sesión tenía el 403 en su lista de códigos y los códigos se comparaban en la misma pasada que el texto, así que todo 403 salía como «Tu sesión ya no es válida». Pasaba con un RLS del almacenamiento y con la frase propia de una edge function («No tienes permiso para anular en esa sucursal.»).
+
+- Dos pasadas: primero todas las reglas de texto y después los códigos. Un código nunca le gana a una regla de texto más específica.
+- El 403 sale de toda lista: lo explica el texto que viene con él. El 401 sigue siendo sesión vencida.
+- `esTextoTecnico`: el token de cinco caracteres antes de «: » tiene que llevar una letra. «Boleta 12345: ya registrada…» ya no se toma por un código SQLSTATE.
+
+Pruebas: RLS con 403, frase propia con `context.status` 403, el 401 y la boleta.
+
+Gemelo: errores — es el núcleo compartido; portal y app lo leen igual.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.12 — Un monto en la frase ya no se lee como código de error
 
 Lo encontró Revisión en el barrido de errores: las reglas del traductor comparaban códigos de puros dígitos (401, 403, 413, 502–504, 23502/3/5, 23514, 22003, 57014) contra el TEXTO del error. Las frases propias llevan montos y números de documento, y este barrido empezó a pasar caja, cortes y traslados por el traductor. Así quedaban:

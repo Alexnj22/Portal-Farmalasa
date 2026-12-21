@@ -189,6 +189,18 @@ export default function SalidaDeBolsa({
      * (`sin_comprobante_autoriza`), y la lista de conceptos dice qué no va en
      * «Otro». Las dos son las MISMAS que usa el servidor; acá sólo avisan. */
     const [tiposCaja, setTiposCaja] = useState([]);
+    /* Si el catálogo de la caja se pudo leer. `fetchTiposDeMovimiento` devuelve
+     * `[]` cuando falla, y un catálogo activo vacío no existe: vacío = falló.
+     * Sin esto, la lista de motivos quedaba vacía sin decir nada (los motivos
+     * con `caja_tipo` no se ofrecen sin su tipo). */
+    const [catalogoCaja, setCatalogoCaja] = useState('cargando');
+    const leerCatalogoCaja = useCallback(() => {
+        setCatalogoCaja('cargando');
+        fetchTiposDeMovimiento().then((x) => {
+            setTiposCaja(x || []);
+            setCatalogoCaja(x?.length ? 'listo' : 'fallo');
+        });
+    }, []);
     const [conceptos, setConceptos] = useState([]);
     const [motivoSinFoto, setMotivoSinFoto] = useState('');
     // El porqué se ELIGE (2026-12-05, `utils/sinComprobante`); el texto es el detalle.
@@ -273,7 +285,7 @@ export default function SalidaDeBolsa({
         // la selección: hasta que no hay motivo, no hay campos de motivo.
         fetchTiposDeSalida().then(setTipos);
         fetchEntidadesDeSalida().then(setEntidades);
-        fetchTiposDeMovimiento().then(setTiposCaja);
+        leerCatalogoCaja();
         fetchConceptosDeOtroLado().then(setConceptos);
         claveDeEnvio.current = globalThis.crypto?.randomUUID?.()
             ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -290,7 +302,7 @@ export default function SalidaDeBolsa({
         // desde acá—, lo adelanta a un momento en que recargar no cuesta nada.
         import('@nucleo/utils/ticketPrint').catch(() => {});
         import('@nucleo/utils/bolsaComprobante').catch(() => {});
-    }, [abierto]);
+    }, [abierto, leerCatalogoCaja]);
 
     // Al cerrar se olvida TODO, y el vale el primero: es un permiso de un solo
     // uso que vive 5 minutos. El motivo también: si sobrevive, la próxima
@@ -309,10 +321,6 @@ export default function SalidaDeBolsa({
      * con él puesto y dejaría registrar por una casilla que ya no se ofrece.
      * Pasó a existir el 2-sep, cuando «Remesa» se apagó a favor de «POS
      * Promerica» con borradores de remesa a medio escribir en los teléfonos. */
-    const t = useMemo(
-        () => tipos.find((x) => x.codigo === tipo && x.activo) || null,
-        [tipos, tipo],
-    );
     /* Los que se OFRECEN. Aparte del catálogo completo por lo mismo de arriba.
      *
      * Un tipo de la caja con reglas propias —sucursales, monto fijo, traslados
@@ -331,6 +339,13 @@ export default function SalidaDeBolsa({
         if (soloDeLaCaja(c) && !onSalidaDeCaja) return false;
         return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
     }), [tipos, tiposCaja, sala, onSalidaDeCaja]);
+    /* El motivo elegido sale de lo OFRECIDO, no del catálogo: un borrador
+     * repuesto con «Traslado entre sucursales» mientras su tipo de la caja no
+     * llegó quedaría con sus reglas apagadas (monto libre, de una bolsa). */
+    const t = useMemo(
+        () => ofrecidos.find((x) => x.codigo === tipo) || null,
+        [ofrecidos, tipo],
+    );
 
     /** Las opciones del campo «entidad» de ESTE motivo. Vacío = campo libre. */
     const opciones = useMemo(
@@ -1372,6 +1387,14 @@ export default function SalidaDeBolsa({
                                     «Remesa» y «Gasto o compra». Lo dice el
                                     propio componente en su contrato: en un
                                     formulario de datos va otra palabra. */}
+                                {catalogoCaja === 'fallo' && (
+                                    <Notice variant="warning" compact>
+                                        <span className="flex flex-wrap items-center justify-between gap-2">
+                                            <span>No se pudieron leer los motivos. Vuelve a intentarlo.</span>
+                                            <Button variant="secondary" size="sm" onClick={leerCatalogoCaja}>Reintentar</Button>
+                                        </span>
+                                    </Notice>
+                                )}
                                 <LiquidSelect
                                     value={tipo} onChange={elegirMotivo}
                                     options={ofrecidos.map((x) => ({ value: x.codigo, label: x.etiqueta }))}

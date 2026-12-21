@@ -136,7 +136,6 @@ export default function SacarDinero() {
     let vivo = true;
     fetchTiposDeSalida().then((x) => vivo && setTipos(x));
     fetchEntidadesDeSalida().then((x) => vivo && setEntidades(x));
-    fetchTiposDeMovimiento().then((x) => vivo && setTiposCaja(x));
     fetchConceptosDeOtroLado().then((x) => vivo && setConceptos(x));
     if (sala) {
       estadoDeCaja(sala).then((e) => vivo && setEfectivo(e?.error ? null : (e?.efectivo ?? null)));
@@ -149,14 +148,25 @@ export default function SacarDinero() {
     return () => { vivo = false; };
   }, [sala]);
 
-  const t = tipos.find((x) => x.codigo === tipo && x.activo) || null;
+  /* El catálogo de la caja, con su estado. `fetchTiposDeMovimiento` devuelve
+   * `[]` si falla, y un catálogo activo vacío no existe: vacío = falló. Sin
+   * esto, la lista de motivos quedaba vacía sin decir nada. */
+  const [catalogoCaja, setCatalogoCaja] = useState('cargando');
+  const [intentoCatalogo, setIntentoCatalogo] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    fetchTiposDeMovimiento().then((x) => {
+      if (!vivo) return;
+      setTiposCaja(x || []);
+      setCatalogoCaja(x?.length ? 'listo' : 'fallo');
+    });
+    return () => { vivo = false; };
+  }, [intentoCatalogo]);
+  const reintentarCatalogo = () => { setCatalogoCaja('cargando'); setIntentoCatalogo((n) => n + 1); };
   /* Un tipo de la caja con reglas propias —sucursales, monto fijo, traslados:
    * el «Traslado entre sucursales», 2026-12-19— sólo lo aplica `operar-caja`:
    * sale SIEMPRE de la caja y sólo se ofrece en sus sucursales. Igual que
    * `SalidaDeBolsa` en el portal. */
-  const tipoCaja = tiposCaja.find((c) => c.codigo === t?.caja_tipo) || null;
-  const soloCaja = soloDeLaCaja(tipoCaja);
-  const montoFijo = tipoCaja?.monto_fijo != null ? Number(tipoCaja.monto_fijo) : null;
   const ofrecidos = tipos.filter((x) => {
     if (!x.activo) return false;
     if (!x.caja_tipo) return true;
@@ -167,6 +177,12 @@ export default function SacarDinero() {
     if (soloDeLaCaja(c) && !delCajonPermitido) return false;
     return !c.sucursales?.length || c.sucursales.map(Number).includes(Number(sala));
   });
+  // El motivo sale de lo OFRECIDO: un borrador repuesto con el traslado antes
+  // de que llegue su tipo de la caja no puede quedar con las reglas apagadas.
+  const t = ofrecidos.find((x) => x.codigo === tipo) || null;
+  const tipoCaja = tiposCaja.find((c) => c.codigo === t?.caja_tipo) || null;
+  const soloCaja = soloDeLaCaja(tipoCaja);
+  const montoFijo = tipoCaja?.monto_fijo != null ? Number(tipoCaja.monto_fijo) : null;
   // Los traslados que paga el vale: opcional, varios, de los que salen de esta sucursal o llegan a ella.
   const ligaTraslados = !!tipoCaja?.liga_traslados;
   const [traslados, setTraslados] = useState([]);
@@ -416,6 +432,12 @@ export default function SacarDinero() {
           ) : null}
 
           <Seccion titulo="Motivo">
+            {catalogoCaja === 'fallo' ? (
+              <View style={{ gap: 8 }}>
+                <Aviso tono="cuidado" texto="No se pudieron leer los motivos. Vuelve a intentarlo." />
+                <BotonGrande texto="Reintentar" borde onPress={reintentarCatalogo} />
+              </View>
+            ) : null}
             <Opciones opciones={ofrecidos.map((x) => ({ id: x.codigo, label: x.etiqueta, detalle: x.leyenda || null }))}
               valor={tipo} onCambiar={(v) => { setTipo(v); setEntidad(''); setBoleta(''); setFotos([]); setIdentidad(null); setTraslados([]); olvidarLectura(); }} />
           </Seccion>

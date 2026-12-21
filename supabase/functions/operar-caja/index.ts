@@ -2272,6 +2272,24 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // De acá para abajo hace falta una caja abierta.
     if (!estado.abierta) return await rechazarSalida({ ok: false, error: "Esa sucursal no tiene una caja abierta." }, 409);
 
+    /* ── El día de la pantalla (2026-12-21) ──────────────────────────────
+     * La pantalla manda `dia_caja`: el día de caja en que se anotó. Si no es
+     * el que la caja tiene abierto, no se manda: lo pendiente de un día viejo
+     * reenviado después restaría del efectivo de OTRO día. Sin fila de esa
+     * clave no se escribió nada → `no_salio` (y la salida suelta su bolsa).
+     * Con fila, queda como está para el juez: puede haber salido aquel día.
+     * Sin el campo (pantallas viejas), igual que antes. */
+    const diaDeLaPantalla = String(body.dia_caja ?? "").trim().slice(0, 10);
+    if ((accion === "ingreso" || accion === "salida" || accion === "abono")
+        && /^\d{4}-\d{2}-\d{2}$/.test(diaDeLaPantalla) && diaDeLaPantalla !== String(diaAbierto).slice(0, 10)) {
+      const ddmm = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
+      const error = `Esto es de la caja del ${ddmm(diaDeLaPantalla)} y la caja abierta es la del ${ddmm(String(diaAbierto))}. `
+        + "No se manda a la caja de otro día.";
+      if (filaDeLaClave || errFilaDeLaClave) return json({ ok: false, codigo: "otro_dia", error }, 409);
+      if (salidaSinFila) return await rechazarSalida({ ok: false, codigo: "otro_dia", error }, 409);
+      return json({ ok: false, codigo: "otro_dia", no_salio: true, error }, 409);
+    }
+
     // ── INGRESO y SALIDA del cajón ──────────────────────────────────────────
     //
     // Los dos por el mismo camino porque son el mismo acto con el signo dado

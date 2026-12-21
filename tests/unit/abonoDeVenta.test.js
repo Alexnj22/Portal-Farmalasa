@@ -195,3 +195,12 @@ describe('abonosDelCobro · un reintento lee los abonos', () => {
         expect(abonosDelCobro({ detalle: {}, respuestas: {} }, ahora)).toEqual({ abonos: null });
     });
 });
+
+describe('documentoEnviado — la marca del efectivo (2026-12-21)', () => {
+    it('el efectivo sin documento lleva PORTAL V{factura}-{n}', async () => {
+        const { documentoEnviado } = await import('../../supabase/functions/_shared/abonoDeVenta.ts');
+        expect(documentoEnviado({ pago: 'contado', monto: 5 }, '9001', 2)).toBe('PORTAL V9001-2');
+        expect(documentoEnviado({ pago: 'tarjeta', monto: 5, detalle: { boleta: '77' } }, '9001', 1)).toBe('BOL 77');
+        expect(documentoEnviado({ pago: 'tarjeta', monto: 5 }, '9001', 1)).toBe('');
+    });
+});

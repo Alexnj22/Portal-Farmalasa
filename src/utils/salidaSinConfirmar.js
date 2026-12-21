@@ -20,7 +20,7 @@ import { clearDraft, loadDraft, saveDraft } from './draftUtils';
 
 const llave = (sala) => `salida_sin_confirmar_${sala ?? 'sin-sala'}`;
 
-/** `{ clave, monto, etiqueta, caja, bolsa }` o `null`. */
+/** `{ clave, monto, etiqueta, caja, bolsa, motivo }` o `null`. */
 export const leerSalidaSinConfirmar = (sala) => loadDraft(llave(sala));
 export const guardarSalidaSinConfirmar = (sala, registro) => saveDraft(llave(sala), registro);
 export const olvidarSalidaSinConfirmar = (sala) => clearDraft(llave(sala));
@@ -52,5 +52,17 @@ export function textoPendiente(registro, dinero) {
     if (!registro) return '';
     const monto = registro.monto != null ? ` de ${dinero(registro.monto)}` : '';
     const que = registro.etiqueta ? ` (${registro.etiqueta})` : '';
-    return `Hay una salida${monto}${que} que la caja no ha confirmado. Confírmala antes de anotar otra.`;
+    const aviso = `Hay una salida${monto}${que} que la caja no ha confirmado. Confírmala antes de anotar otra.`;
+    return conMotivo(aviso, registro.motivo);
+}
+
+/**
+ * El motivo que dio el servidor, delante del aviso (Revisión G1, 2026-12-21).
+ * Sin él, una boleta repetida se leía sólo como «la caja no confirmó» y nadie
+ * sabía qué corregir. Se guarda en el registro: sigue ahí al reabrir.
+ */
+export function conMotivo(aviso, motivo) {
+    const m = typeof motivo === 'string' ? motivo.trim() : '';
+    if (!m || m === aviso) return aviso;
+    return `${/[.!?…]$/.test(m) ? m : `${m}.`} ${aviso}`;
 }

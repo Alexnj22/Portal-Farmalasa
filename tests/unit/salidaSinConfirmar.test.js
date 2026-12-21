@@ -4,15 +4,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * una respuesta que no llegó NO es un «no», y lo guardado sobrevive al diálogo
  * para volver a mandarlo con la MISMA clave. */
 
-const respuesta = { actual: null, rpc: null };
+const respuesta = { actual: null };
 vi.mock('@nucleo/supabaseClient', () => ({
-    supabase: { functions: { invoke: vi.fn(async () => respuesta.actual()) }, rpc: vi.fn(async () => respuesta.rpc) },
+    supabase: { functions: { invoke: vi.fn(async () => respuesta.actual()) } },
 }));
 
-const { anotarSalida, anotarIngreso, anularBolsaRechazada } = await import('@nucleo/data/bolsas');
+const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
-    nuevaClaveDeEnvio, textoPendiente,
+    nuevaClaveDeEnvio, textoPendiente, conMotivo,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
 const errorHttp = (status, cuerpo) => Object.assign(new Error('Edge Function returned a non-2xx status code'), {
@@ -99,16 +99,19 @@ describe('lo guardado en el equipo', () => {
     });
 });
 
-describe('la bolsa de una mixta rechazada', () => {
-    it('si el servidor ya la anuló, está hecho', async () => {
-        respuesta.rpc = { data: null, error: { message: 'Esa salida ya está anulada.' } };
-        expect((await anularBolsaRechazada(7)).error).toBeNull();
-        respuesta.rpc = { data: {}, error: null };
-        expect((await anularBolsaRechazada(7)).error).toBeNull();
+describe('el motivo del servidor acompaña al aviso', () => {
+    it('va delante, con su punto', () => {
+        expect(conMotivo('Aviso.', 'Esa boleta ya se usó')).toBe('Esa boleta ya se usó. Aviso.');
+        expect(conMotivo('Aviso.', 'Ese vale ya venció.')).toBe('Ese vale ya venció. Aviso.');
     });
 
-    it('cualquier otro error sí se dice', async () => {
-        respuesta.rpc = { data: null, error: { message: 'La bolsa B-1 ya salió de la sala: esta salida no se puede anular.' } };
-        expect((await anularBolsaRechazada(7)).error).not.toBeNull();
+    it('sin motivo queda el aviso solo', () => {
+        for (const m of [null, undefined, '', '  ', {}, 'Aviso.']) expect(conMotivo('Aviso.', m)).toBe('Aviso.');
+    });
+
+    it('se guarda con la salida y sigue al reabrir', () => {
+        guardarSalidaSinConfirmar(5, { clave: 'k', monto: 10, etiqueta: 'Remesa', motivo: 'La caja está cerrada.' });
+        expect(textoPendiente(leerSalidaSinConfirmar(5), (n) => `$${n}`)).toMatch(/^La caja está cerrada\. Hay una salida de \$10/);
+        olvidarSalidaSinConfirmar(5);
     });
 });

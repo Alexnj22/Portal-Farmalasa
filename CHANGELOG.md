@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.29 — Caja: el motivo del servidor junto al aviso de salida sin confirmar
+
+G1 de Revisión, la parte de la pantalla (el servidor manda `no_salio` en los rechazos de validación por su lado).
+
+- El motivo que da el servidor sale siempre con el aviso de salida sin confirmar, en el portal y en la app. Se guarda con la salida y sigue ahí al cerrar y volver a abrir. Antes una boleta repetida se leía sólo como «la caja no confirmó».
+- Con `no_salio`, la pantalla ya no anula la bolsa: lo hace el servidor en la misma operación, y si no pudo, su texto lo dice. Necesita el servidor de la v2.1666.23 desplegado antes que esta pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
 ## v2.1666.28 — Unión: el servidor de caja de main (la salida sin número)
 
 Une `origin/main` hasta 92f8f6274: una salida sin número frena el corte y se manda desde Mi caja, y el servidor avisa si no pudo anular la bolsa de una salida que no salió. Nota: la v2.1666.23 queda dos veces, la de esta rama y la de main.

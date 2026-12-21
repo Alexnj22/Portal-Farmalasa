@@ -14,7 +14,7 @@ import AvisoDeBorrador from '../common/AvisoDeBorrador';
 import PortalInput from '../common/PortalInput';
 import PortalTextarea from '../common/PortalTextarea';
 import {
-    anularBolsaRechazada, boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
+    boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
     fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar,
     guardarLecturaDeBoleta, leerBoleta, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
@@ -975,7 +975,7 @@ export default function SalidaDeBolsa({
                 /* La caja no confirmó: no se sabe si salió. Se guarda para
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
-                    const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null };
+                    const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo: r?.error || null };
                     guardarSalidaSinConfirmar(salaId, registro);
                     setPendiente(registro);
                     descartar();
@@ -1062,7 +1062,7 @@ export default function SalidaDeBolsa({
                  * confirmarla con la misma clave; el vale sale al confirmar. */
                 if (esSinConfirmar(r)) {
                     const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
-                        bolsa: { operacion: data, repartos: eleccion.repartos } };
+                        bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
                     guardarSalidaSinConfirmar(salaId, registro);
                     setPendiente(registro);
                     descartar();
@@ -1071,11 +1071,10 @@ export default function SalidaDeBolsa({
                 }
                 if (!r?.ok) {
                     setClaveDeEnvio(nuevaClaveDeEnvio());
-                    const { error: errAnular } = await anularBolsaRechazada(data.id);
                     if (t.pide_receptor) olvidarLaIdentidad();
-                    setError(errAnular
-                        ? `La caja no aceptó su parte y la salida ${data.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-                        : r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
+                    // La bolsa ya la anuló el servidor en la misma operación;
+                    // si no pudo, su texto lo dice (`bolsa_sin_anular`).
+                    setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
                     return;
                 }
             }
@@ -1121,22 +1120,18 @@ export default function SalidaDeBolsa({
                 return;
             }
             if (esSinConfirmar(r)) {
+                const conSuMotivo = { ...reg, motivo: r?.error || reg.motivo || null };
+                guardarSalidaSinConfirmar(salaId, conSuMotivo);
+                setPendiente(conSuMotivo);
                 setError(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
                 return;
             }
-            // La caja la rechazó: no salió. Se olvida, se estrena clave y, si era
-            // mixta, se anula la bolsa.
+            // La caja la rechazó: no salió. Se olvida y se estrena clave. Si era
+            // mixta, la bolsa ya la anuló el servidor (o su texto dice que no pudo).
             olvidarSalidaSinConfirmar(salaId);
             setPendiente(null);
             setClaveDeEnvio(nuevaClaveDeEnvio());
-            if (reg.bolsa) {
-                const { error: errAnular } = await anularBolsaRechazada(reg.bolsa.operacion.id);
-                setError(errAnular
-                    ? `La caja no aceptó su parte y la salida ${reg.bolsa.operacion.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-                    : r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
-            } else {
-                setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
-            }
+            setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
         } catch (e) {
             setError(mensajeAmigable(e, 'No se pudo confirmar. Vuelve a intentar en un momento.'));
         } finally {

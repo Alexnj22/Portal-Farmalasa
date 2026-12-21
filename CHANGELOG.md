@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
+
+- Una salida que la caja no contestó queda viva y sin número. Ahora también
+  frena el corte y el cierre, igual que un ingreso, y el corte intenta
+  mandarla antes de frenar.
+- En Mi caja (portal y app) aparece «Mandarla a la caja» en esa salida. El
+  servidor revisa la caja primero y la manda sólo si no está; un vale del
+  retiro sólo se revisa. «Quedó en la caja» sale sólo cuando la caja la tiene.
+- El aviso del corte nombra el botón como se ve en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.22 — Unión: la caja no cobra dos veces un movimiento sin respuesta
 
 Une e493992ab + 0b4b7245f (Funciones), de la auditoría de caja de Revisión. Revisión: APTO.

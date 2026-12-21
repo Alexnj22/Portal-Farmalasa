@@ -112,6 +112,21 @@ describe('el motivo del servidor acompaña al aviso', () => {
     });
 });
 
+describe('no es un borrador: sólo se olvida cuando se sabe en qué quedó', () => {
+    it('sobrevive a salir, a que entre otra persona y a pasadas las 24 horas', async () => {
+        const { borrarTodosLosBorradores, fijarDuenoDeBorradores } = await import('@nucleo/utils/draftUtils');
+        guardarSalidaSinConfirmar(8, { clave: 'k8', monto: 20 });
+        borrarTodosLosBorradores();
+        fijarDuenoDeBorradores('otra-persona');
+        vi.useFakeTimers({ now: Date.now() + 3 * 86_400_000 });
+        expect(leerSalidaSinConfirmar(8)?.clave).toBe('k8');
+        vi.useRealTimers();
+        expect(leerSalidaSinConfirmar(9)).toBeNull();
+        olvidarSalidaSinConfirmar(8);
+        expect(leerSalidaSinConfirmar(8)).toBeNull();
+    });
+});
+
 describe('la del equipo y las de la base, juntas (D2/D4)', () => {
     const dinero = (n) => `$${n}`;
     const local = { clave: 'k', monto: 10, etiqueta: 'Remesa', motivo: 'La caja no contestó.', caja: { clave: 'k' } };

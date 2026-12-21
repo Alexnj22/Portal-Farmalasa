@@ -130,6 +130,8 @@ export default function SacarDinero() {
       if (destino.estado === 'no_salio') {
         setClave(nuevaClaveDeEnvio('app-'));
         fallo('La caja no aceptó la salida', 'No salió dinero. Vuelve a anotarla.');
+      } else if (destino.estado === 'anulada') {
+        fallo('Esa salida se anuló', `${formatMoney(reg.monto)}. Revísala en los movimientos de hoy antes de anotar otra.`);
       } else if (destino.estado === 'confirmada') papelDeLaConfirmada(reg, destino.movimiento, null);
     },
   });

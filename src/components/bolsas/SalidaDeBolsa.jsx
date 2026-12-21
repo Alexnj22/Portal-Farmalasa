@@ -476,6 +476,10 @@ export default function SalidaDeBolsa({
                 setError('La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
                 return;
             }
+            if (destino.estado === 'anulada') {
+                showToast?.('Esa salida se anuló', `${formatMoney(reg.monto)}. Revísala en los movimientos de hoy antes de anotar otra.`, 'info', 8000);
+                return;
+            }
             if (destino.estado !== 'confirmada') return;
             showToast?.('Salida confirmada', `${reg.bolsa ? reg.bolsa.operacion.folio : 'De la caja'} · ${formatMoney(reg.monto)}`, 'success');
             // El vale de una mixta sale al confirmarse, no antes.

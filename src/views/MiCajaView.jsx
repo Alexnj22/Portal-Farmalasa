@@ -49,7 +49,7 @@ import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cor
  * acá se miran porque el dinero entra por esta caja. */
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte, repartirPorCorte } from '@nucleo/utils/cortesDiagnostico';
-import { conMayuscula, cuentaDelCajon, estaConfirmandose, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
+import { conMayuscula, algunaSeResolvio, cuentaDelCajon, estaConfirmandose, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
 
 /* Sacar dinero de una bolsa se mudó acá desde Bolsas (pedido del usuario,
  * 29-ago): todo lo que mueve efectivo vive en la caja. Es el MISMO componente,
@@ -577,7 +577,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const confirmandose = movimientos.filter(estaConfirmandose).map((m) => m.id);
     useRefrescoEnVivo(async () => {
         const r = await fetchSalidasSinConfirmar(sala);
-        if (r.ok && confirmandose.some((id) => !r.filas.some((f) => f.movimiento === id && f.estado === 'sin_confirmar'))) cargar();
+        if (r.ok && algunaSeResolvio(confirmandose, r.filas)) cargar();
     }, { ms: 30_000, activo: confirmandose.length > 0 && !dialogo });
 
     // Las facturas de Mapfre sin el pago del asegurado. Un fallo no se lee

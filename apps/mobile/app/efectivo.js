@@ -43,7 +43,7 @@ import {
 } from '@nucleo/data/bolsas';
 import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cortes';
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
-import { conMayuscula, estaConfirmandose } from '@nucleo/utils/cajaDelDia';
+import { algunaSeResolvio, conMayuscula, estaConfirmandose } from '@nucleo/utils/cajaDelDia';
 import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { accionDeLaCaja } from '@nucleo/utils/corteDeCaja';
 import { BRANCH_A_ERP, ERP_BODEGA, ordenDeSala } from '@nucleo/constants/erp';
@@ -186,7 +186,7 @@ export default function Efectivo() {
   const confirmandose = (dia.sala === sala ? dia.movimientos : VACIO).filter(estaConfirmandose).map((m) => m.id);
   useRefrescoEnVivo(async () => {
     const r = await fetchSalidasSinConfirmar(sala);
-    if (r.ok && confirmandose.some((id) => !r.filas.some((f) => f.movimiento === id && f.estado === 'sin_confirmar'))) cargar();
+    if (r.ok && algunaSeResolvio(confirmandose, r.filas)) cargar();
   }, { ms: 30_000, activo: confirmandose.length > 0 && enfocada });
 
   const noSePudo = estado?.error ?? null;

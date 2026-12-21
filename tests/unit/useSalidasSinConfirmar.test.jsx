@@ -54,6 +54,19 @@ describe('useSalidasSinConfirmar', () => {
         expect(leerSalidaSinConfirmar(3)?.clave).toBe('k');
     });
 
+    it('sin nada en el equipo, una lectura fallida se reintenta sola', async () => {
+        vi.useFakeTimers();
+        try {
+            lectura.mockResolvedValueOnce({ ok: false, filas: [] }).mockResolvedValue({ ok: true, filas: [fila()] });
+            const { result } = renderHook(() => useSalidasSinConfirmar(3));
+            await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+            expect(result.current.fallo).toBe(true);
+            await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+            expect(result.current.fallo).toBe(false);
+            expect(result.current.bloquea).toBe(true);
+        } finally { vi.useRealTimers(); }
+    });
+
     it('la que anotó otro equipo también frena; la de un día cerrado, no', async () => {
         lectura.mockResolvedValue({ ok: true, filas: [fila()] });
         const { result } = renderHook(() => useSalidasSinConfirmar(3));

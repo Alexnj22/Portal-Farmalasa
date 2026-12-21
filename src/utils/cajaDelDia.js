@@ -14,6 +14,14 @@ import { hoySV } from './fecha';
 export const estaConfirmandose = (m) => m?.tipo === 'SALIDA' && !m.anulado_at && !m.erp_movimiento_id
     && !!m.envio_intentado_at && m.fecha === hoySV();
 
+/** ¿Alguna de `ids` ya no está entre las pendientes de `filas`? Los números se
+ *  comparan como texto: uno viene de la tabla y el otro de una función, y un
+ *  `"23"` contra `23` recargaría la vista cada 30 s sin motivo. */
+export const algunaSeResolvio = (ids, filas) => {
+    const siguen = new Set((filas ?? []).filter((f) => f.estado === 'sin_confirmar').map((f) => String(f.movimiento)));
+    return ids.some((id) => !siguen.has(String(id)));
+};
+
 /** Sale del dato, no de una lista escrita a mano: `efectivo` → `Efectivo`. */
 export const conMayuscula = (t) => {
     const s = String(t || '').trim();

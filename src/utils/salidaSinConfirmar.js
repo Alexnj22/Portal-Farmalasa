@@ -1,4 +1,4 @@
-import { clearDraft, loadDraft, saveDraft } from './draftUtils';
+import * as almacen from '@plataforma/almacen';
 
 /**
  * La salida que la caja no confirmó (2026-12-21).
@@ -19,12 +19,21 @@ import { clearDraft, loadDraft, saveDraft } from './draftUtils';
  * Lo comparten el portal (`SalidaDeBolsa`) y la app (`sacar-dinero`).
  */
 
-const llave = (sala) => `salida_sin_confirmar_${sala ?? 'sin-sala'}`;
+/* NO es un borrador (Revisión, 2026-12-21): los borradores se borran al salir, al
+ * entrar otra persona y a las 24 horas, y esto es dinero que quizá salió. Es de
+ * la SUCURSAL, no de quien lo anotó, y sólo se va cuando se sabe en qué quedó. */
+const llave = (sala) => `caja_salida_sin_confirmar_${sala ?? 'sin-sala'}`;
 
 /** `{ clave, monto, etiqueta, caja, bolsa, motivo }` o `null`. */
-export const leerSalidaSinConfirmar = (sala) => loadDraft(llave(sala));
-export const guardarSalidaSinConfirmar = (sala, registro) => saveDraft(llave(sala), registro);
-export const olvidarSalidaSinConfirmar = (sala) => clearDraft(llave(sala));
+export function leerSalidaSinConfirmar(sala) {
+    try { return JSON.parse(almacen.leer(llave(sala)) ?? 'null'); } catch { return null; }
+}
+export function guardarSalidaSinConfirmar(sala, registro) {
+    try { almacen.guardar(llave(sala), JSON.stringify(registro)); } catch (e) { console.error('[salidaSinConfirmar] no se pudo guardar:', e); }
+}
+export function olvidarSalidaSinConfirmar(sala) {
+    try { almacen.borrar(llave(sala)); } catch { /* sin almacén no había nada guardado */ }
+}
 
 /** Una clave nueva: una por salida, la misma para todos sus reintentos. */
 export function nuevaClaveDeEnvio(prefijo = '') {

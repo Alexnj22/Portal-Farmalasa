@@ -67,7 +67,9 @@ export function useSalidasSinConfirmar(sala, { activo = true, pausa = false, alR
 
     const pendientes = unirPendientes(local, leido.sala === sala ? leido.filas : VACIO);
     const porConfirmar = pendientes.some((p) => p.estado === 'sin_confirmar');
-    useRefrescoEnVivo(releer, { ms: 30_000, activo: activo && !pausa && porConfirmar });
+    const fallo = leido.sala === sala && leido.fallo;
+    // Si la lectura falló se vuelve a intentar sola: puede haber una de otro equipo.
+    useRefrescoEnVivo(releer, { ms: 30_000, activo: activo && !pausa && (porConfirmar || fallo) });
 
-    return { pendientes, bloquea: porConfirmar, fallo: leido.sala === sala && leido.fallo, guardar, olvidar, releer };
+    return { pendientes, bloquea: porConfirmar, fallo, guardar, olvidar, releer };
 }

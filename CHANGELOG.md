@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.33 — Caja: la salida pendiente no se pierde al salir
+
+Hallazgos de Revisión sobre v2.1666.31.
+
+- La salida pendiente deja de guardarse como borrador: ya no se pierde al salir, al entrar otra persona ni a las 24 horas. Se guarda por sucursal y sólo se va cuando se sabe en qué quedó.
+- Si no se pudo revisar si hay salidas sin confirmar, se vuelve a intentar solo cada 30 segundos.
+- Si la salida se anuló, se dice.
+- Los números de movimiento se comparan como texto, para no recargar Efectivo sin motivo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
 ## v2.1666.32 — Unión con main
 
 Une `origin/main` (4c24cb3a3). Sin cambios propios.

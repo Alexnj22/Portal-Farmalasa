@@ -22,6 +22,7 @@ import { MARCA, FONDO_CONTROL } from '../inicio/marca';
 import { fallo, listo } from '../Progreso';
 import { imprimirEnLaSala } from '../imprimir';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 function Boton({ texto, onPress, deshabilitado, color = MARCA.azulClaro }) {
   return (
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button"
@@ -48,7 +49,7 @@ export default function CodigoDeAcceso({ customerId, nombre, telefono, puedeEdit
   const conError = (accion) => async (fn) => {
     setOcupado(true);
     try { await fn(); } catch (e) {
-      fallo('No se pudo', e?.message === 'FORBIDDEN' ? `No tienes permiso para ${accion}.` : `No se pudo ${accion}. ${e?.message ?? 'Intenta de nuevo.'}`);
+      fallo('No se pudo', e?.message === 'FORBIDDEN' ? `No tienes permiso para ${accion}.` : `No se pudo ${accion}. ${mensajeAmigable(e, 'Intenta de nuevo.')}`);
     } finally { setOcupado(false); }
   };
   const valor = async () => codigo ?? (await verCodigoAcceso(customerId));

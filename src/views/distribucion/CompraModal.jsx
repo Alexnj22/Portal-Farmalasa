@@ -30,6 +30,7 @@ import {
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { LoadingState } from '../../components/common/StateViews';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Una compra a proveedor, de la captura a la bodega.
 //
 // El ERP la carga como una lista de productos y un total escrito a mano, y
@@ -153,7 +154,7 @@ export default function CompraModal({ compraId = null, emisor, proveedores, cata
             setJsonCrudo(json);
             await aplicarJson(json);
         } catch (err) {
-            setError(err instanceof SyntaxError ? 'El archivo no es un JSON válido.' : (err?.message || 'No se pudo leer el archivo.'));
+            setError(err instanceof SyntaxError ? 'El archivo no es un JSON válido.' : (mensajeAmigable(err, 'No se pudo leer el archivo.')));
         }
     };
 

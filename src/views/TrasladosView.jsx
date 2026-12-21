@@ -43,6 +43,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 const RepartosDeCompra = lazy(() => import('./traslados/RepartosDeCompra'));
 import PropuestasDeLote from './traslados/PropuestasDeLote';
 import Notice from '../components/common/Notice';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const GrupoPorRecibir = lazy(() => import('./traslados/GrupoPorRecibir'));
 // El historial es la pestaña que menos se abre, y trae sus tarjetas propias.
 const HistorialTraslados = lazy(() => import('./traslados/HistorialTraslados'));
@@ -271,7 +272,7 @@ export default function TrasladosView() {
             fetchFaltantes(),
         ]);
         const fallo = b.error ?? d.error ?? g2.error;
-        setErrorColas(fallo ? (fallo.message ?? 'No se pudo leer.') : '');
+        setErrorColas(fallo ? (mensajeAmigable(fallo, 'No se pudo leer.')) : '');
         setPorRecibir(b.filas);
         setEnvios(d.envios);
         setFaltantes(g2.faltantes);
@@ -299,7 +300,7 @@ export default function TrasladosView() {
             fetchEnviosHistorial(200, { branchId: salaQueRecorta, semana }),
         ]);
         const fallo = c.error ?? e.error;
-        setErrorArchivo(fallo ? (fallo.message ?? 'No se pudo leer el historial.') : '');
+        setErrorArchivo(fallo ? (mensajeAmigable(fallo, 'No se pudo leer el historial.')) : '');
         setHistorial(c.filas);
         setEnviosCerrados(e.envios);
         setEnviosIncompletos(!!e.incompleto);

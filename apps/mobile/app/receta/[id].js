@@ -44,6 +44,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import Tocable from '../../componentes/Tocable';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 // El vencimiento siempre con año, como el portal.
 const fmtVence = (f) => (f ? fechaTexto(String(f).slice(0, 10), { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 const num = (t) => (String(t).trim() === '' ? null : Number(String(t).replace(',', '.')));
@@ -205,7 +206,7 @@ export default function CompletarReceta() {
       listo('Receta completa', fotoUrl ? renglon.producto_nombre : `${renglon.producto_nombre} · falta la foto de la receta`);
       router.back();
     } catch (e) {
-      fallo('No se pudo guardar', e?.message);
+      fallo('No se pudo guardar', mensajeSiHay(e));
     } finally {
       setEnviando(false);
     }

@@ -41,6 +41,7 @@ import { promocionElegida } from '../../componentes/promociones/elegida';
 import AvisoDescuentoPorMover from '../../componentes/promociones/AvisoDescuentoPorMover';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const Titulo = ({ texto, sub }) => (
   <View style={{ marginHorizontal: 4, marginTop: 6 }}>
     <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '700', textTransform: MAYUSCULAS, letterSpacing: 0.4 }}>{texto}</Text>
@@ -213,7 +214,7 @@ export default function Promocion() {
                 {(detalle.vendedores || []).length ? (
                   <Pressable hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center' }} onPress={() => {
                     const c = csvVendedoresDePromocion(detalle.vendedores, detalle.nombre);
-                    compartirCsv({ ...c, modulo: 'promociones' }).catch((err) => fallo('No se pudo compartir', err?.message || ''));
+                    compartirCsv({ ...c, modulo: 'promociones' }).catch((err) => fallo('No se pudo compartir', mensajeSiHay(err, '')));
                   }}>
                     <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>Exportar CSV</Text>
                   </Pressable>

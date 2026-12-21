@@ -43,6 +43,7 @@ import { fallo } from '../componentes/Progreso';
 import { Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Un día de calendario (`issue_date`) se lee tal cual; un instante (`created_at`)
 // en la hora de El Salvador — cortarlo a 10 caracteres daba el día UTC.
 const fecha = (f) => (f ? fechaTexto(String(f).length > 10 ? f : String(f).slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }) : null);
@@ -97,7 +98,7 @@ export default function MisDocumentos() {
   const abrir = async (d) => {
     if (!d.meta?.docUrl) return;
     Haptics.selectionAsync().catch(() => {});
-    try { await openStoredFile(d.meta.docUrl); } catch (e) { fallo('No se pudo abrir el documento', e?.message ?? String(e)); }
+    try { await openStoredFile(d.meta.docUrl); } catch (e) { fallo('No se pudo abrir el documento', mensajeAmigable(e)); }
   };
 
   return (

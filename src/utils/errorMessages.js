@@ -26,7 +26,28 @@
 // Una regla que solo vive en prosa se rompe; ésta vive en las tres.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const MENSAJE_GENERICO = 'No se pudo completar la operación. Intenta de nuevo.';
+// El texto lo pidió el usuario (2026-12-21), al ver en Cargar compra el error en
+// inglés de PostgREST durante el cuelgue de la base: «para un usuario normal
+// solo decir que algo falló».
+export const MENSAJE_GENERICO = 'Algo falló. Intenta de nuevo en un momento.';
+
+// ── Quién se entera ─────────────────────────────────────────────────────────
+// La persona ve la frase amable; el texto real tiene que llegar a alguien que
+// lo pueda arreglar. El núcleo no sabe cómo mandarlo (no conoce al navegador
+// ni a la base): la plataforma registra el reportero al arrancar. Nunca lanza
+// y no repite el mismo texto antes de un minuto — hay pantallas que traducen
+// el error en cada pintada.
+let reportero = null;
+const reportadoHace = new Map();
+export function ponerReportero(fn) { reportero = typeof fn === 'function' ? fn : null; }
+function reportar(err, crudo) {
+    if (!reportero) return;
+    const ahora = Date.now();
+    if (ahora - (reportadoHace.get(crudo) ?? 0) < 60_000) return;
+    reportadoHace.set(crudo, ahora);
+    if (reportadoHace.size > 200) reportadoHace.clear();
+    try { Promise.resolve(reportero({ crudo, codigo: err?.code ?? err?.status ?? null })).catch(() => {}); } catch { /* nunca lanza */ }
+}
 
 // ── Qué cuenta como "texto técnico" ─────────────────────────────────────────
 // La detección es por FORMA, no por diccionario: un diccionario de mensajes
@@ -278,6 +299,11 @@ const REGLAS = [
         'Mín y Máx no forman un par válido. Con Mín 1 o más, el Máx debe ser mayor. Con Mín 0, el Máx solo puede ser 0 o 1.'],
 
     // — Conexión y tiempo —
+    // PostgREST sin base (PGRST002, «Could not query the database for the
+    // schema cache. Retrying.»): es la base caída o saturada, no un esquema
+    // roto. Salió así, en inglés, en Cargar compra el 2026-12-21.
+    [/PGRST002|could not query the database|connection pool|too many connections|remaining connection slots/i,
+        'El sistema está ocupado. Intenta de nuevo en un momento.'],
     [/statement timeout|canceling statement|query timeout|57014/i,
         'La consulta tardó demasiado. Intenta de nuevo en un momento.'],
     [/signal timed out|timeout|timed out|aborted|ETIMEDOUT/i,
@@ -311,7 +337,7 @@ const REGLAS = [
 
     // — Esquema roto: nunca es culpa del usuario, así que nunca se le nombra —
     [/does not exist|schema cache|PGRST202|undefined_function|undefined_table|undefined_column/i,
-        'Esta función no está disponible en este momento. Avisa al equipo de sistemas.'],
+        'Esta función no está disponible en este momento. Avisa a Soporte.'],
 
     // — Archivos —
     [/payload too large|file too large|413|exceeded the maximum/i,
@@ -358,6 +384,7 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
     // Se registra siempre que se traduce: es el único rastro que queda del texto
     // real una vez que la UI lo reemplaza.
     if (typeof console !== 'undefined') console.error('[error crudo]', err);
+    reportar(err, crudo);
 
     for (const [re, amigable] of REGLAS) {
         if (re.test(crudo)) return amigable;
@@ -378,6 +405,16 @@ export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {
         ? err
         : (err.message || err.error_description || crudo);
     return esTextoTecnico(visible) ? fallback : visible.trim();
+}
+
+/**
+ * Para el `setError(x?.message ?? '')` de siempre: sin error, lo que la
+ * pantalla usaba para «nada» (`null` o `''`); con error, la frase amable.
+ * `mensajeAmigable(null)` devuelve el genérico, así que reemplazarlo a ciegas
+ * mostraría un error donde no lo hay.
+ */
+export function mensajeSiHay(err, siNoHay = null) {
+    return err == null || err === '' ? siNoHay : mensajeAmigable(err);
 }
 
 /**

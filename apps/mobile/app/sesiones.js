@@ -37,6 +37,7 @@ import EncabezadoDeHoja from '../componentes/EncabezadoDeHoja';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Más de esto en una sola persona merece mirarse (sesiones olvidadas, o algo raro).
 const MUCHAS = 5;
 
@@ -51,7 +52,7 @@ function Ficha({ p, onCerrar, puedeCerrar, puedeBloquear, onCerrarConexion, onRe
     setOcupado(true);
     const { data, error } = await bloquearPersona(p.ficha_id, hastaDeBloqueo(duracion), motivo.trim(), { persona: p.empleado, cuenta: p.cuenta });
     setOcupado(false);
-    if (error) { fallo('No se pudo bloquear', error.message || 'Vuelve a intentar.'); return; }
+    if (error) { fallo('No se pudo bloquear', mensajeAmigable(error, 'Vuelve a intentar.')); return; }
     listo('Persona bloqueada', `Se cerraron ${data} conexiones y ya no puede entrar.`);
     onRecargar(); onCerrar();
   };
@@ -59,7 +60,7 @@ function Ficha({ p, onCerrar, puedeCerrar, puedeBloquear, onCerrarConexion, onRe
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Quitar', onPress: async () => {
       const { error } = await desbloquearPersona(p.ficha_id, { persona: p.empleado, cuenta: p.cuenta });
-      if (error) { fallo('No se pudo desbloquear', error.message || ''); return; }
+      if (error) { fallo('No se pudo desbloquear', mensajeAmigable(error)); return; }
       listo('Bloqueo quitado', 'Ya puede volver a entrar al portal.');
       onRecargar(); onCerrar();
     } },

@@ -16,7 +16,7 @@ import {
 } from '@nucleo/utils/colasDeFacturacion';
 import { fechaTexto, relojSV } from '@nucleo/utils/fecha';
 import { fechaHora12 } from '@nucleo/utils/hora';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { colorSistema } from '../Formulario';
 import { Aviso, Cargando, Vacio } from '../formulario/Piezas';
@@ -42,7 +42,7 @@ export default function Saltos({ sala, nombreSala, recarga, canEdit = false, use
   const [todos, setTodos] = useState(false);
   const cargar = useCallback(async () => {
     const [g, n, r, nr] = await Promise.all([fetchSalesInvoiceGaps(sala), fetchSalesInvoiceNulls(sala), fetchGapResolutions(), fetchNullResolutionIds()]);
-    setError(g.error?.message || n.error?.message || r.error?.message || nr.error?.message || null);
+    setError(mensajeSiHay(g.error) || mensajeSiHay(n.error) || mensajeSiHay(r.error) || mensajeSiHay(nr.error));
     setD({ gaps: g.data || [], nulls: n.data || [], res: r.data || [], nullRes: new Set((nr.data || []).map((x) => x.null_id)) });
   }, [sala]);
   useEffect(() => { cargar(); }, [cargar, recarga]); // eslint-disable-line react-hooks/set-state-in-effect -- carga de datos

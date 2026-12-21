@@ -53,6 +53,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import SinNumeroDeFicha from '../componentes/clientes/SinNumeroDeFicha';
 import Seguimiento from '../componentes/clientes/Seguimiento';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 // «Por revisar»: fichas que no se completaron solas a propósito.
 function PorRevisar() {
   const { hasPermission } = useAuth();
@@ -62,14 +63,14 @@ function PorRevisar() {
   const [error, setError] = useState(null);
   const cargar = useCallback(async () => {
     try { setD(await fetchClientesPorRevisar({ familia, pageSize: 200 })); setError(null); }
-    catch (e) { setError(e?.message || 'No se pudo cargar la lista.'); setD((x) => x ?? { total: 0, congelado: 0, repetido: 0, rows: [] }); }
+    catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar la lista.')); setD((x) => x ?? { total: 0, congelado: 0, repetido: 0, rows: [] }); }
   }, [familia]);
   useEffect(() => { cargar(); }, [cargar]);
   const marcar = (fila) => Alert.alert(fila.descartado_at ? 'Volver a la lista' : 'Marcar revisado', fila.name, [
     { text: 'Cancelar', style: 'cancel' },
     { text: fila.descartado_at ? 'Volver' : 'Marcar', onPress: async () => {
       try { await descartarClientePorRevisar(fila.id, !!fila.descartado_at, { nombre: fila.name, motivo: fila.motivo }); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); cargar(); }
-      catch (e) { fallo('No se pudo guardar', e?.message || ''); }
+      catch (e) { fallo('No se pudo guardar', mensajeSiHay(e, '')); }
     } },
   ]);
   if (!d) return <Cargando />;

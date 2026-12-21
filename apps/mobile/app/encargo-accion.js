@@ -27,7 +27,7 @@ import { vigenciaDelSaldo } from '@nucleo/utils/abonoTicket';
 import { ROTULOS_DE_ENCARGO as ROT, encargoConRiesgo, fichaDeProductoNuevo, pagadoDeEncargo } from '@nucleo/utils/reservasDeSala';
 import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
@@ -79,7 +79,7 @@ function EncargoAccion() {
   const ficha = e.producto_nuevo ? (
     <Seccion titulo="Producto que no está en el catálogo">
       <Text style={{ color: colorSistema.texto, fontSize: 14 }}>{fichaDeProductoNuevo(e)}</Text>
-      {e.foto_url ? <Enlace texto="Ver la foto" onPress={() => openStoredFile(e.foto_url).catch((err) => fallo('No se pudo abrir la foto', err?.message ?? ''))} /> : null}
+      {e.foto_url ? <Enlace texto="Ver la foto" onPress={() => openStoredFile(e.foto_url).catch((err) => fallo('No se pudo abrir la foto', mensajeSiHay(err, '')))} /> : null}
     </Seccion>
   ) : null;
 

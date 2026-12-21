@@ -31,6 +31,7 @@ import { MARCA } from '../inicio/marca';
 import { fallo, listo, trabajando, cerrarProgreso } from '../Progreso';
 import { Accion, Cuenta, Rotulo, VencesDeLoRecibido, colorDe } from './carga';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const POR_PAGINA = 40;
 const DIAS_PARA_RECLAMAR = 15;
 
@@ -580,7 +581,7 @@ export function PestanaRegistro({ busca }) {
         ]),
         nombre: `registro-de-compras-${rango.desde}-a-${rango.hasta}`, modulo: 'cargar_compra', detalle: { desde: rango.desde, hasta: rango.hasta },
       });
-    } catch (e) { fallo('No se pudo compartir', e?.message || ''); }
+    } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); }
   };
 
   return (

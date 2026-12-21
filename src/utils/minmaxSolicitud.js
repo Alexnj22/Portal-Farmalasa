@@ -1,3 +1,4 @@
+import { mensajeAmigable } from './errorMessages';
 /**
  * Las reglas de una propuesta de MIN·MAX — las mismas que vigila la base.
  *
@@ -170,14 +171,16 @@ export function solicitudDeMinMax({ producto, erpSucursalId, actual, ventas, min
 }
 
 /** Lo que dice la base cuando rechaza una solicitud de Min/Max, en palabras. */
-export function mensajeDeMinMax(msg = '', sala = 'la sucursal') {
+export function mensajeDeMinMax(error = '', sala = 'la sucursal') {
+    // Recibe el error o su texto: dos pantallas le pasan el objeto entero.
+    const msg = typeof error === 'string' ? error : String(error?.message ?? '');
     if (msg.includes('row-level security')) return 'No tienes permiso para crear solicitudes de Ajuste de Mín/Máx.';
     if (msg.includes('mmcr_reason_required')) return 'Este ajuste necesita un motivo.';
     if (msg.includes('mmcr_pair_valid')) return 'Ese par de Mín y Máx no es válido.';
     if (msg.includes('MMCR_PRODUCTO_OCULTO')) return `Este producto está oculto en ${sala}. Primero hay que mostrarlo de nuevo en Mín/Máx.`;
     if (msg.includes('MMCR_SIN_CAMBIO')) return `${sala} ya está así. Esta solicitud no cambiaría nada.`;
     if (msg.includes('MMCR_BODEGA')) return 'Bodega no admite estas solicitudes. Su Mín y su Máx salen de la suma de las sucursales.';
-    return msg || 'Error al enviar';
+    return mensajeAmigable(msg || null, 'No se pudo enviar la solicitud.');
 }
 
 // ── La presentación de referencia (2026-10-09), portal y app ────────────────

@@ -41,6 +41,7 @@ import CajaDelVendedor from './CajaDelVendedor';
 import DiaElegido from './DiaElegido';
 import { ACCIONES_DE_DINERO, SeHaceEnElPortal } from '../soloConsulta';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const soloMonto = (v) => v.replace(',', '.').replace(/[^0-9.]/g, '');
 
 export default function Liquidacion({ fecha, onFecha, vendedor, onVendedor, puedeConfigurar, emisor, recarga = 0 }) {
@@ -116,8 +117,8 @@ export default function Liquidacion({ fecha, onFecha, vendedor, onVendedor, pued
   const papel = () => {
     const t = ticketDeLiquidacion(liq, MARCA_PAPEL, emisor ?? {});
     elegir('Liquidación', [
-      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-      { texto: 'Compartir', accion: () => compartirTicket(t, `Liquidación ${shortEmployeeName(liq.vendedor)} ${fecha}`).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
+      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+      { texto: 'Compartir', accion: () => compartirTicket(t, `Liquidación ${shortEmployeeName(liq.vendedor)} ${fecha}`).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
     ]);
   };
 

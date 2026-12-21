@@ -9,6 +9,7 @@ import TimePicker12 from '../common/TimePicker12';
 import LiquidDatePicker from '../common/LiquidDatePicker';
 import { LoadingState } from '../common/StateViews';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
     borrarHorarioEspecial, fetchFeriadosNacionales, fetchHorariosEspeciales, guardarHorarioEspecial,
 } from '@nucleo/data/horarios';
@@ -53,7 +54,7 @@ export default function HorariosEspeciales({ branchId, weeklyHours }) {
             setEspeciales(esp);
             setFeriados(fer);
         } catch (e) {
-            setError(e?.message || 'No se pudieron leer los horarios especiales.');
+            setError(mensajeAmigable(e, 'No se pudieron leer los horarios especiales.'));
             setEspeciales((x) => x ?? []);
         }
     }, [branchId, hoy]);
@@ -77,7 +78,7 @@ export default function HorariosEspeciales({ branchId, weeklyHours }) {
             setF(VACIO);
             await cargar();
         } catch (e) {
-            setError(e?.message || 'No se pudo guardar el horario especial.');
+            setError(mensajeAmigable(e, 'No se pudo guardar el horario especial.'));
         } finally {
             setGuardando(false);
         }
@@ -90,7 +91,7 @@ export default function HorariosEspeciales({ branchId, weeklyHours }) {
             setPorBorrar(null);
             await cargar();
         } catch (err) {
-            setError(err?.message || 'No se pudo borrar el horario especial.');
+            setError(mensajeAmigable(err, 'No se pudo borrar el horario especial.'));
         } finally {
             setBorrando(null);
         }

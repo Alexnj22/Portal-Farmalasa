@@ -31,7 +31,7 @@ import { aplicarDuiLeido, avisoDeCaras, juntarCambiosDelDui } from '@nucleo/util
 import { carasConElVencimientoDelDui, documentoReemplazado, parcheDeArchivoNuevo } from '@nucleo/utils/documentosDelExpediente';
 import { getStoragePathFromUrl, openStoredFile } from '@nucleo/utils/storageFiles';
 import { hoySV } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../../Formulario';
 import { Seccion } from '../../formulario/Piezas';
 import { MARCA } from '../../inicio/marca';
@@ -44,7 +44,7 @@ import { MAYUSCULAS } from '../../../tema/mayusculas';
 const MODOS = [{ id: 'caras', label: 'Frente y reverso' }, { id: 'uno', label: 'Un solo archivo' }];
 
 function Casilla({ rotulo, doc, ocupado, onSubir }) {
-  const abrir = async () => { try { await openStoredFile(doc.url); } catch (e) { fallo('No se pudo abrir', e?.message || ''); } };
+  const abrir = async () => { try { await openStoredFile(doc.url); } catch (e) { fallo('No se pudo abrir', mensajeSiHay(e, '')); } };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
       <View style={{ flex: 1 }}>

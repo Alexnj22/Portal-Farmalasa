@@ -13,6 +13,7 @@ import { fetchClientesPorRevisar, descartarClientePorRevisar } from '@nucleo/dat
 import { MOTIVO_POR_REVISAR } from '@nucleo/utils/clientesPorRevisar';
 import SinNumeroDeFicha from './SinNumeroDeFicha';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // El rótulo de cada motivo: núcleo (`clientesPorRevisar`), el mismo de la app.
 const MOTIVO = MOTIVO_POR_REVISAR;
 
@@ -36,7 +37,7 @@ export default function TabPorRevisar({ openModal }) {
         try {
             setDatos(await fetchClientesPorRevisar({ familia, pageSize: 200 }));
         } catch (e) {
-            setError(e?.message || 'No se pudo cargar la lista.');
+            setError(mensajeAmigable(e, 'No se pudo cargar la lista.'));
         } finally {
             setLoading(false);
         }
@@ -50,7 +51,7 @@ export default function TabPorRevisar({ openModal }) {
             await descartarClientePorRevisar(fila.id, deshacer, { nombre: fila.name, motivo: fila.motivo });
             cargar();
         } catch (e) {
-            setError(e?.message || 'No se pudo guardar la decisión.');
+            setError(mensajeAmigable(e, 'No se pudo guardar la decisión.'));
         }
     }, [cargar]);
 

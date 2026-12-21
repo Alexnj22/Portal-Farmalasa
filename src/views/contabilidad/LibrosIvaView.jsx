@@ -35,6 +35,7 @@ import { descargarArchivo } from '../../plataforma/descargas';
 import { calcularTotales, debitoDeConsumidor } from '@nucleo/utils/librosIva';
 import { correrMes, etiquetaMes, mesSV, rangoDelMes } from '@nucleo/utils/fecha';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ─────────────────────────────────────────────────────────────────────────────
 // Los siete libros y anexos de IVA del ERP, generados desde el portal:
 // ventas desde `sales_invoices`, compras desde `purchase_receipts`.
@@ -457,7 +458,7 @@ function SeccionRetencionVentas({ filas, loading, mes, empty, sufijoArchivo, nom
 
     const correr = async (clave, fn) => {
         setBajando(clave);
-        try { await fn(); } catch (e) { onError(e.message); } finally { setBajando(null); }
+        try { await fn(); } catch (e) { onError(mensajeAmigable(e)); } finally { setBajando(null); }
     };
 
     return (
@@ -674,7 +675,7 @@ export default function LibrosIvaView({ openModal }) {
         // acá eso se declara a Hacienda. Vale doble para Retención y Sujeto
         // Excluido, que salen vacíos aun cuando todo funciona.
         const fallo = c.error || k.error || a.error || co.error || pe.error || re.error || nc.error || rt.error || fu.error || rv.error || cn.error;
-        setError(fallo ? fallo.message : null);
+        setError(fallo ? mensajeAmigable(fallo) : null);
         setConsumidor(c.data || []);
         setContribuyente(k.data || []);
         setAnulados(a.data || []);
@@ -797,7 +798,7 @@ export default function LibrosIvaView({ openModal }) {
                 descargarArchivo(paquete.blob, paquete.nombre);
                 registrarEgreso('libros_iva', { formato: 'zip', filas: paquete.archivos ?? null, detalle: { mes, paquete: 'mes-completo' } });
             })
-            .catch(e => setError(e?.message || 'No se pudo generar el paquete.'))
+            .catch(e => setError(mensajeAmigable(e, 'No se pudo generar el paquete.')))
             .finally(() => setZipeando(false));
     };
 

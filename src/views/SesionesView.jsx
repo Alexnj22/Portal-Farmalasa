@@ -23,6 +23,7 @@ import useSobreviveAlCierre from '@nucleo/hooks/useSobreviveAlCierre';
 import useRefrescoEnVivo from '@nucleo/hooks/useRefrescoEnVivo';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const EMPTY_ARRAY = [];
 const POLL_MS = 60_000;
 
@@ -148,7 +149,7 @@ const SesionesView = () => {
             { persona: porBloquear.empleado, cuenta: porBloquear.cuenta });
         setBloqueando(false);
         if (error) {
-            showToast?.('No se pudo bloquear', error.message || 'Vuelve a intentar.', 'error');
+            showToast?.('No se pudo bloquear', mensajeAmigable(error, 'Vuelve a intentar.'), 'error');
         } else {
             showToast?.('Persona bloqueada',
                 `Se cerraron ${data} conexiones y ya no puede entrar.`, 'success');
@@ -162,7 +163,7 @@ const SesionesView = () => {
         const { error } = await desbloquearPersona(persona.ficha_id,
             { persona: persona.empleado, cuenta: persona.cuenta });
         if (error) {
-            showToast?.('No se pudo desbloquear', error.message || 'Vuelve a intentar.', 'error');
+            showToast?.('No se pudo desbloquear', mensajeAmigable(error, 'Vuelve a intentar.'), 'error');
         } else {
             showToast?.('Bloqueo quitado', 'Ya puede volver a entrar al portal.', 'success');
         }

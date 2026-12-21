@@ -16,6 +16,7 @@ import { BotonGrande } from '../formulario/Piezas';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo, trabajando, cerrarProgreso } from '../Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 function elegir(titulo, opciones) {
   return new Promise((resolver) => {
     if (Platform.OS !== 'web') { // en Android lo dibuja HojasAndroid: Alert sólo muestra 3 botones
@@ -52,7 +53,7 @@ export function useCarneDePapel() {
         const r = await entregarCarneDePapel({
           employeeId, nombre, cargo, motivo,
           sala: sala || destino.nombre, salaId: destino.id, salaElegida: true, emitidoPor: user?.name || '',
-        }).catch((e) => ({ ok: false, emitido: false, motivo: e?.message }));
+        }).catch((e) => ({ ok: false, emitido: false, motivo: mensajeSiHay(e) }));
         if (r.ok) listo('Carné del día', `Sale en la caja de ${destino.nombre} en unos segundos. Vale hasta medianoche.`);
         else if (r.emitido) fallo('Se emitió pero no salió papel', `${r.motivo || ''} Vuelve a imprimirlo. El de antes ya no sirve.`);
         else fallo('No se emitió el carné', r.motivo || 'Intenta de nuevo.');

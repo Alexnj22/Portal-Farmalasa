@@ -20,7 +20,7 @@ import { DOS_CARAS, SECCIONES_DE_DOCUMENTOS, VARIAS_HOJAS, documentoReemplazado,
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { hoySV } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { Seccion } from '../../formulario/Piezas';
 import { cerrarProgreso, fallo, listo, trabajando } from '../../Progreso';
 import { colorSistema } from '../../Formulario';
@@ -46,7 +46,7 @@ export default function DocumentosDeLaFicha({ form, setForm, empleadoId, quien }
   const docs = form.employee_documents || [];
   const docDe = (cat) => docs.find((d) => d.category === cat);
   const firma = { quien: quien?.name || '', quienId: quien?.id || null, hoy: hoySV() };
-  const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir', e?.message || ''));
+  const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir', mensajeSiHay(e, '')));
 
   const conSubida = async (clave, alSubir) => {
     setSubiendo(clave);

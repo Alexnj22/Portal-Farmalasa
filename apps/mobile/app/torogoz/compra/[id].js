@@ -50,6 +50,7 @@ import RenglonDeCompra from '../../../componentes/torogoz/comercial/RenglonDeCom
 import FormularioProveedor from '../../../componentes/torogoz/comercial/FormularioProveedor';
 import { MAYUSCULAS } from '../../../tema/mayusculas';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 /** Un monto del papel; si se sabe cuánto DEBERÍA ser y no lo es, lo dice. */
@@ -180,7 +181,7 @@ export default function CompraTorogoz() {
       setJsonCrudo(json); setPegando(false); setTextoJson('');
       listo('Factura leída', 'Revisa los productos, el lote y el vencimiento.');
     } catch (e) {
-      fallo('No se pudo leer', e instanceof SyntaxError ? 'El texto no es un JSON válido.' : (e?.message || 'No se pudo leer la factura.'));
+      fallo('No se pudo leer', e instanceof SyntaxError ? 'El texto no es un JSON válido.' : (mensajeAmigable(e, 'No se pudo leer la factura.')));
     }
   };
 
@@ -196,7 +197,7 @@ export default function CompraTorogoz() {
       setJsonCrudo(json);
       listo('Factura leída', 'Revisa los productos, el lote y el vencimiento.');
     } catch (e) {
-      fallo('No se pudo leer', e instanceof SyntaxError ? 'El archivo no es un JSON válido.' : (e?.message || 'No se pudo leer la factura.'));
+      fallo('No se pudo leer', e instanceof SyntaxError ? 'El archivo no es un JSON válido.' : (mensajeAmigable(e, 'No se pudo leer la factura.')));
     }
   };
 

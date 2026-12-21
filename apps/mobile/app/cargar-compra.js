@@ -40,6 +40,7 @@ import { PestanaErroneos, PestanaPorLlegar, PestanaRegistro } from '../component
 import FacturaEnPapel from '../componentes/compras/FacturaEnPapel';
 import Escaner from '../componentes/Escaner';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 // Lo que contesta el Ministerio de Hacienda al buscar la factura de un QR.
 const DEL_QR = {
   no_esta: 'El Ministerio de Hacienda no la tiene. Si es de papel, escríbela con «Factura en papel».',
@@ -84,7 +85,7 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
   const cargar = useCallback(async () => {
     cargarPapeles();
     const { filas: f, error: e } = await fetchDocumentosSinCargar(Number(dias));
-    setError(e?.message ?? '');
+    setError(mensajeSiHay(e, ''));
     setFilas(f ?? []);
     const ids = (f ?? []).map((x) => x.document_id);
     const [{ estados: es }, { pistas: ps }] = await Promise.all([fetchEstadosDeCarga(ids), fetchPistasSinCargar(ids)]);
@@ -254,7 +255,7 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
     const n = ++pedido.current;
     const { filas: f, error: e } = await fetchProductosPorConfirmar(estado, buscaQ);
     if (n !== pedido.current) return;
-    setError(e?.message ?? '');
+    setError(mensajeSiHay(e, ''));
     setFilas(f ?? []);
   }, [estado, buscaQ]);
   useEffect(() => { setFilas(null); cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga al cambiar el estado
@@ -273,7 +274,7 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
     trabajando('Leyendo las facturas…');
     for (let vuelta = 0; vuelta < 30; vuelta++) {
       const { resultado, error: e } = await barrerDocumentos({ dias: 90, tanda: 40 });
-      if (e) { fallo('No se pudo actualizar', String(e?.message ?? e)); return; }
+      if (e) { fallo('No se pudo actualizar', String(mensajeSiHay(e) ?? e)); return; }
       trabajando(`Leídos ${resultado.leidos} · quedan ${resultado.restantes}`);
       if (resultado.leidos === 0 || resultado.restantes === 0) break;
     }
@@ -286,7 +287,7 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
       setOcupado(f.id);
       const { error: e } = await confirmarProducto(f.emisor_nit, f.llave, producto.id, { proveedor: f.proveedor, producto: producto.nombre, renglones: f.renglones, desde: 'app' });
       setOcupado(null);
-      if (e) { fallo('No se pudo confirmar', String(e?.message ?? e)); return; }
+      if (e) { fallo('No se pudo confirmar', String(mensajeSiHay(e) ?? e)); return; }
       listo('Confirmado', producto.nombre); setAbierto(null); await cargar();
     } },
   ]);
@@ -296,7 +297,7 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
       setOcupado(f.id);
       const { error: e } = await apartarRenglon(f.id, deshacer, { proveedor: f.proveedor, codigo: f.codigo_proveedor, descripcion: f.descripcion, renglones: f.renglones, desde: 'app' });
       setOcupado(null);
-      if (e) { fallo('No se pudo', String(e?.message ?? e)); return; }
+      if (e) { fallo('No se pudo', String(mensajeSiHay(e) ?? e)); return; }
       await cargar();
     } },
   ]);

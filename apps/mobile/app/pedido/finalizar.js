@@ -31,7 +31,7 @@ import {
 } from '@nucleo/utils/finalizarCajas';
 import { ERP_NAMES } from '@nucleo/constants/erp';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
@@ -109,7 +109,7 @@ function FinalizarPedido() {
     let vivo = true;
     lanzarSimulacroTraslado(pedidoId, suc).then(({ trasladoId, error }) => {
       if (!vivo) return;
-      if (error) setSimuError(String(error?.message ?? error));
+      if (error) setSimuError(String(mensajeSiHay(error) ?? error));
       else setSimuId(trasladoId);
     }).catch((e) => { if (vivo) setSimuError(mensajeAmigable(e)); });
     return () => { vivo = false; };

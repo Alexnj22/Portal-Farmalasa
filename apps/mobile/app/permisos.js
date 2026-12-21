@@ -89,7 +89,7 @@ export default function Permisos() {
 
   const cargar = useCallback(async () => {
     const [r, p] = await Promise.all([fetchRolesForPermissions(), fetchRolePermissions()]);
-    if (r.error || p.error) setError((r.error || p.error).message);
+    if (r.error || p.error) setError(mensajeAmigable(r.error || p.error));
     const orden = cargosNivelANivel(r.data || []);
     setRoles(orden);
     setMapa(mapaDePermisos(p.data || [], orden, CLAVES));

@@ -38,6 +38,7 @@ import Escaner from '../../componentes/Escaner';
 import UnirCaras from '../../componentes/UnirCaras';
 import { escanearDocumento } from '../../componentes/escanearDocumento';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // El mismo tamaño que la web (`reducirParaMandar`): 1600 px del lado mayor al
 // 85% deja un papel legible en ~400 kB y nunca se agranda una foto chica.
 const LADO = 1600;
@@ -224,7 +225,7 @@ export default function FotoParaLaComputadora() {
       return resultado(await mandarBase64(String(secreto), aBase64(pdf), 'application/pdf'));
     } catch (e) {
       // Las hojas se quedan: reintentar es volver a mandar, no volver a tomar.
-      fallo(e?.message || 'No se pudieron unir las fotos. Quita alguna e intenta de nuevo.');
+      fallo(mensajeAmigable(e, 'No se pudieron unir las fotos. Quita alguna e intenta de nuevo.'));
     }
   };
 

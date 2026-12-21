@@ -15,6 +15,7 @@ import {
 import SearchInput from '../../../components/common/SearchInput';
 import { EmptyState } from '../../../components/common/StateViews';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export default function LabsPanel({ onClose, onChanged }) {
     const [labs,      setLabs]      = useState([]);
     const [counts,    setCounts]    = useState({});  // laboratorio_id → product count
@@ -48,14 +49,14 @@ export default function LabsPanel({ onClose, onChanged }) {
         const { error, errorDesocultar } = await cambiarVisibilidadLaboratorioMinMax(lab.id, newVal, { lab: lab.nombre });
         if (!error) {
             if (errorDesocultar) {
-                setErr(`Algunos productos no se pudieron volver a mostrar: ${errorDesocultar.message}`);
+                setErr(`Algunos productos no se pudieron volver a mostrar: ${mensajeAmigable(errorDesocultar)}`);
                 setSaving(null);
                 return;
             }
             setLabs(prev => prev.map(l => l.id === lab.id ? { ...l, ocultar_en_minmax: newVal } : l));
             onChanged?.();
         } else {
-            setErr(error.message);
+            setErr(mensajeAmigable(error));
         }
         setSaving(null);
     };

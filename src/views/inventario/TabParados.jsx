@@ -25,6 +25,7 @@ import {
 } from '@nucleo/utils/gestionDeStock';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const EnviarProductoModal = lazy(() => import('../dashboard/EnviarProductoModal'));
 
 /** Filas a la vista por destino; el resto detrás de «Ver los N». */
@@ -124,7 +125,7 @@ export default function TabParados({ sala, onSala, searchTerm = '' }) {
         const id = ++pedido.current;
         return fetchProductosParadosDeSala({ p_erp_sucursal_id: sala }).then(({ data, error: e }) => {
             if (id !== pedido.current) return;
-            if (e) { setError(e.message); setCargando(false); return; }
+            if (e) { setError(mensajeAmigable(e)); setCargando(false); return; }
             const rows = Array.isArray(data) ? data : [];
             setFilas(rows);
             setCargando(false);

@@ -33,6 +33,8 @@
 // primero, se buscan los datos después, y recién entonces se escribe.
 // ═══════════════════════════════════════════════════════════════════════════
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+
 export const VENTANA_BLOQUEADA = 'El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes de este sitio y vuelve a intentarlo.';
 
 /**
@@ -70,7 +72,7 @@ export function escribirEImprimir(win, html, { retardo = 400, imprimir = true } 
         return { ok: true };
     } catch (err) {
         try { win.close(); } catch { /* ya no está */ }
-        return { ok: false, motivo: err?.message || 'No se pudo armar el papel.' };
+        return { ok: false, motivo: mensajeAmigable(err, 'No se pudo armar el papel.') };
     }
 }
 

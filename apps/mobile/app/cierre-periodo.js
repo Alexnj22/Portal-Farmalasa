@@ -51,7 +51,7 @@ export default function CierrePeriodo() {
 
   const cargar = useCallback(async () => {
     setError('');
-    try { setFilas(await fetchPeriodosFiscales()); } catch (e) { setError(e?.message || 'No se pudo cargar'); setFilas([]); }
+    try { setFilas(await fetchPeriodosFiscales()); } catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar')); setFilas([]); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
   const cadena = useMemo(() => cadenaDelRemanente(filas, declarable), [filas, declarable]);

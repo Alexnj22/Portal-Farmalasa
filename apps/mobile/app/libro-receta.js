@@ -38,6 +38,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { compartirCsv } from '../componentes/fiscal/csv';
 import { fallo } from '../componentes/Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const COLOR = { warning: MARCA.ambar, success: MARCA.verde, get neutral() { return colorSistema.texto2; }, danger: MARCA.rojo };
 
 export default function LibroReceta() {
@@ -113,7 +114,7 @@ export default function LibroReceta() {
         </View>
         {delLibro.length ? (
           <Pressable hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end', marginHorizontal: 20, minHeight: 32, justifyContent: 'center' }}
-            onPress={() => compartirCsv({ ...csvDelLibroBajoReceta(delLibro, { clase, sucursalNombre: nombre, periodo: mes }), modulo: 'bitacoras' }).catch((e) => fallo('No se pudo compartir', e?.message || ''))}>
+            onPress={() => compartirCsv({ ...csvDelLibroBajoReceta(delLibro, { clase, sucursalNombre: nombre, periodo: mes }), modulo: 'bitacoras' }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')))}>
             <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>{`Descargar ${LIBROS.find((l) => l.clave === clase)?.label.toLowerCase() ?? 'el libro'} (CSV)`}</Text>
           </Pressable>
         ) : null}

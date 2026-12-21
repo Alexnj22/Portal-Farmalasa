@@ -38,7 +38,7 @@ import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { ordenDeSala } from '@nucleo/constants/erp';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
@@ -213,7 +213,7 @@ export default function Nomina() {
       if (r.action === Share.sharedAction) {
         registrarEgreso('planilla_banco', { formato: 'csv', filas: visibles.length, detalle: { periodo: periodo.name || null, cuentas_visibles: puedeVerCuentas, via: 'app' } });
       }
-    } catch (e) { fallo('No se pudo armar el CSV', e?.message || ''); }
+    } catch (e) { fallo('No se pudo armar el CSV', mensajeSiHay(e, '')); }
   };
 
   const papeles = () => {
@@ -239,7 +239,7 @@ export default function Nomina() {
         try {
           if (i === 0) { if (await compartirPdf({ html: html(), nombre })) anotar('pdf'); }
           else if (i === 1) { if (await imprimirPapel(html())) anotar('impresion'); }
-        } catch (e) { fallo('No se pudo armar el papel', e?.message || ''); }
+        } catch (e) { fallo('No se pudo armar el papel', mensajeSiHay(e, '')); }
       },
     );
   };

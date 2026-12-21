@@ -54,6 +54,7 @@ import {
 } from '../../../componentes/torogoz/fiscal/papel';
 import { ACCIONES_DE_DINERO, SeHaceEnElPortal } from '../../../componentes/torogoz/soloConsulta';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const VISTAS = [
   { id: 'detalle', label: 'Detalle' },
   { id: 'ticket', label: 'Ticket' },
@@ -173,11 +174,11 @@ export default function Documento() {
       'Pedir', () => anularVenta(id, motivo.trim()), 'DISTRIBUCION_INVALIDACION_PEDIDA', () => { setPidiendo(null); setMotivo(''); }));
 
   const papeles = () => elegir('Papeles de la factura', [
-    { texto: 'Compartir la factura (PDF)', accion: () => compartirDocumento(d).catch((e) => fallo('No se pudo armar el PDF', e?.message ?? '')) },
-    { texto: 'Imprimir la factura', accion: () => imprimirDocumentoCarta(d).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-    { texto: 'Imprimir el ticket', accion: () => imprimirTicket(ticket).then((salio) => { if (salio) anotar('DISTRIBUCION_TICKET_IMPRESO', { ok: true }); }).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-    { texto: 'Compartir el ticket', accion: () => compartirTicket(ticket, `Ticket ${nombre}`).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
-    { texto: 'Archivo JSON', accion: () => compartirJson(d).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
+    { texto: 'Compartir la factura (PDF)', accion: () => compartirDocumento(d).catch((e) => fallo('No se pudo armar el PDF', mensajeSiHay(e, ''))) },
+    { texto: 'Imprimir la factura', accion: () => imprimirDocumentoCarta(d).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+    { texto: 'Imprimir el ticket', accion: () => imprimirTicket(ticket).then((salio) => { if (salio) anotar('DISTRIBUCION_TICKET_IMPRESO', { ok: true }); }).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+    { texto: 'Compartir el ticket', accion: () => compartirTicket(ticket, `Ticket ${nombre}`).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
+    { texto: 'Archivo JSON', accion: () => compartirJson(d).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
     ...(d.estado === 'sellado' ? [{ texto: 'Ver en el MH', accion: () => WebBrowser.openBrowserAsync(urlConsultaPublica(d)).catch(() => {}) }] : []),
   ]);
 

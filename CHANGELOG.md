@@ -21,6 +21,61 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.10 — Ningún error de máquina llega a la pantalla
+
+Regla del usuario del 2026-12-21, al ver en Cargar compra el aviso «Could not query the database for the schema cache. Retrying.» durante el cuelgue de la base: «jamás deben salir errores en inglés de este tipo. Todos los errores deben ser amigables».
+
+**La fuga.** El traductor (`mensajeAmigable`) y la categoría `error-crudo` de `gate:design` ya existían. Pero el patrón de setters del gate exigía algo entre `set` y `Error` (`set[A-Z]\w*Error`), así que el `setError(e.message)` a secas nunca le contó. Y sólo miraba `src/`: la app del personal no tenía nada. Quedaban **~240 sitios** en el portal y en la app pintando el texto crudo del error: banners, `fallo(…)`, `detalle`/`motivo` de un resultado, toasts.
+
+**La capa** (`src/utils/errorMessages.js`):
+- El genérico ahora es el texto que pidió el usuario: «Algo falló. Intenta de nuevo en un momento.»
+- La base caída o saturada (`PGRST002`, «Could not query the database», pool sin conexiones) se dice: «El sistema está ocupado. Intenta de nuevo en un momento.» Antes caía en «esquema roto».
+- «Avisa al equipo de sistemas» → «Avisa a Soporte» (vocabulario del portal).
+- `mensajeSiHay(err, siNoHay)`: para el `setError(x?.message ?? '')` de siempre. Sin error devuelve lo que la pantalla usaba para «nada»; `mensajeAmigable(null)` devuelve el genérico, y reemplazarlo a ciegas habría mostrado un error donde no lo hay.
+- `ponerReportero(fn)`: el punto donde la plataforma conecta el aviso a Soporte de cada falla (pantalla, texto real). Nunca lanza y no repite el mismo texto antes de un minuto. Se conecta cuando esté el receptor.
+
+**El barrido**, portal y app: todo lo que pintaba `.message`/`.details`/`.hint` de un error ahora pasa por `mensajeAmigable` o `mensajeSiHay`. Donde el texto crudo alimenta una DECISIÓN (`msg.includes('row-level security')`, `=== 'FORBIDDEN'`, `startsWith('WINDOW_ERROR:')`), la comparación sigue con el crudo y sólo lo que se muestra pasa por el traductor. `mensajeDeMinMax` acepta el error entero (dos pantallas le pasaban el objeto) y su último caso ya no devuelve el texto crudo.
+
+**El gate** (`gate:errores`, `scripts/errores-gate.mjs`, en el pre-commit): mira `src/views`, `src/components`, `src/hooks`, `src/plataforma` y la app. Falla con cualquier `.message`/`.details`/`.hint` de un error en un canal visible sin pasar por el traductor. Se le fabricó la regresión (`setError(e?.message ?? '')` en un archivo de prueba) y la caza.
+
+Verificado en el entorno de pruebas, en Cargar compra, forzando cada respuesta:
+- 503 `PGRST002` → «El sistema está ocupado. Intenta de nuevo en un momento.»
+- 500 → «Esta función no está disponible en este momento. Avisa a Soporte.»
+- 401 → «Tu sesión expiró. Vuelve a iniciar sesión para continuar.»
+- Sin conexión → «Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.»
+
+Gemelo: aguinaldo — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: announcements — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: auditview — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: carne_temporal — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: cierre_periodo — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: compras — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: cotizaciones — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: datos_personales — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: emp_documents — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: encuesta_admin — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: encuestas_clientes — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: facturacion — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: facturas_compra — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: galeria — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: impresion — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: laboratorios — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: libro_compras_completo — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: marketing — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: metas — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: notificaciones — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: orphan_objects — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: overview — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: pedidos — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: permissions — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: promociones — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: reservas — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: resumen_fiscal — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: roles — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: time_audit — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Gemelo: ventas — el barrido arregla cada fuga donde está; el otro lado no la tenía o ya va en este commit.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.9 — Un build ya no recarga el portal abierto en desarrollo
 
 Visto al investigar el cuelgue de la base del 2026-12-21 (17:03 UTC). La causa de ese cuelgue fue la memoria de la instancia, no esto. Un `npm run build` en un árbol que un `vite` de desarrollo está sirviendo **recargaba la página 12 veces en 18 s**, más 4 recargas de estilos. Cada recarga vuelve a pedir el arranque entero, con las fotos firmadas, y la pantalla abierta. Si ese `vite` apunta a producción, son cientos de peticiones contra producción sin que nadie toque nada.

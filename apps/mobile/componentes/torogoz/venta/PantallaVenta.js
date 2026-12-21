@@ -47,6 +47,7 @@ import { tomarClienteNuevo } from '../pedidos/elegido';
 import { compartirTicket, imprimirTicket } from '../fiscal/papel';
 import IconoFijo from '../../IconoFijo';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const RESULTADOS = 8;
 
 function BotonIcono({ icono, etiqueta, onPress, color = colorSistema.acento }) {
@@ -136,7 +137,7 @@ export default function PantallaVenta({ pedidoId = null, desde = null, cliente: 
       // El ticket provisional (`ticketProvisional`, núcleo), como el portal:
       // a la impresora o compartido como PDF.
       const nombre = `Provisional ${r.sinSenal.codigo_generacion.slice(0, 8)}`;
-      const papel = (fn) => () => Promise.resolve(fn()).catch((e) => Alert.alert('No se pudo', e?.message ?? String(e)));
+      const papel = (fn) => () => Promise.resolve(fn()).catch((e) => Alert.alert('No se pudo', mensajeAmigable(e)));
       Alert.alert('Venta guardada sin señal',
         `Se factura en contingencia sola al volver la señal.\nCódigo de generación ${r.sinSenal.codigo_generacion.slice(0, 8)}…`,
         r.ticket ? [

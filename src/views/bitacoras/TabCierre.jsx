@@ -10,7 +10,7 @@ import { LoadingState } from '../../components/common/StateViews';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { cerrarMes, fetchCierres, fetchCuadreAntibioticos, fetchLibroPendientes, fetchMesImpreso, fetchResumenMes, periodoDe, reabrirMes } from '@nucleo/data/bitacoras';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { cumplimiento, nombreDelPeriodo, puedeFirmarElCierre, rotularCumplimiento, tonoDelCumplimiento } from '@nucleo/utils/cierreDeBitacoras';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { abrirVentanaDeImpresion, VENTANA_BLOQUEADA } from '../../plataforma/ventanaDeImpresion';
@@ -214,7 +214,7 @@ export default function TabCierre({ branchId, periodo }) {
         setResumen(r);
         setCierres(c);
         setLibroPend(p);
-        setError(e1?.message ?? null);
+        setError(mensajeSiHay(e1));
         setCargando(false);
     }, [branchId, periodo]);
 
@@ -278,7 +278,7 @@ export default function TabCierre({ branchId, periodo }) {
         setImprimiendo(false);
         if (err || !papel) {
             try { win.close(); } catch { /* ya no está */ }
-            setError(err ? (err.message ?? 'No se pudo armar el mes para imprimir.')
+            setError(err ? (mensajeAmigable(err, 'No se pudo armar el mes para imprimir.'))
                 : 'No se pudo preparar la impresión. Revisa tu conexión y vuelve a intentar.');
             return;
         }

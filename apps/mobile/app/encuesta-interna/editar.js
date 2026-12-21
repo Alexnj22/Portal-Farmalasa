@@ -34,6 +34,7 @@ import Segmentos from '../../componentes/Segmentos';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo } from '../../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Hay borrador si se escribió algo: título, descripción, fechas o a quién va.
 const hayAlgoEscrito = (b) => !!b && ['sfNombre', 'sfDescripcion', 'sfFechaInicio', 'sfFechaFin'].some((k) => String(b[k] ?? '').trim() !== '')
   || (!!b && Array.isArray(b.sfScopeIds) && b.sfScopeIds.length > 0);
@@ -114,7 +115,7 @@ export default function EditarEncuestaInterna() {
     };
     const { error } = e ? await actualizarEncuesta(e.id, payload) : await insertSurvey(payload);
     setGuardando(false);
-    if (error) { fallo(e ? 'No se pudo actualizar' : 'No se pudo crear', error.message || ''); return; }
+    if (error) { fallo(e ? 'No se pudo actualizar' : 'No se pudo crear', mensajeAmigable(error)); return; }
     if (creando) descartar(); // la encuesta existe: el borrador ya no sirve
     listo(e ? 'Encuesta actualizada' : 'Encuesta creada', f.nombre.trim());
     router.back();

@@ -105,7 +105,7 @@ export default function Marketing() {
       const firmas = await firmarDisenos(piezas);
       setDatos({ fila, piezas, firmas });
       setError(null);
-    } catch (e) { setError(e?.message || 'No se pudo cargar el mes.'); setDatos({ fila: null, piezas: [], firmas: new Map() }); }
+    } catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar el mes.')); setDatos({ fila: null, piezas: [], firmas: new Map() }); }
   }, [mes]);
   useEffect(() => { setDatos(null); setAbierta(null); }, [mes]);
   // Al volver de una pieza se relee: lo aprobado allá tiene que verse acá.

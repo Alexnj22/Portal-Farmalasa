@@ -23,6 +23,7 @@ import { Pildora } from '../avisos/Piezas';
 import Kpi, { FilaDeKpis } from '../inicio/Kpi';
 import { MARCA } from '../inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 function Llamar({ numero }) {
   if (!numero) return <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Sin teléfono</Text>;
   const limpio = String(numero).replace(/[^\d+]/g, '');
@@ -43,7 +44,7 @@ export default function Seguimiento({ lista }) {
 
   const cargar = useCallback(async () => {
     const { data, error: e } = await fetchSeguimientoDeClientes(lista, sala);
-    if (e) setError(e.message); else { setError(null); setDatos(data); }
+    if (e) setError(mensajeAmigable(e)); else { setError(null); setDatos(data); }
   }, [lista, sala]);
   useEffect(() => { cargar(); }, [cargar]);
 

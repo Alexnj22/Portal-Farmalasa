@@ -18,6 +18,7 @@ import { csvDelLibroBajoReceta, loteDelRenglon, vencidoAlVender as venceAntesDeL
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Se abre al tocar un folio: no tiene por qué viajar con la pestaña.
 const DetalleDeFolio = lazy(() => import('../../components/bitacoras/DetalleDeFolio'));
 
@@ -131,7 +132,7 @@ export default function TabBajoReceta({
             <Notice variant="danger" icon={AlertTriangle}>
                 {error.code === '42501'
                     ? 'Tu cargo no tiene acceso a Bitácoras. Se activa en Permisos.'
-                    : (error.message || 'No se pudo cargar el libro.')}
+                    : (mensajeAmigable(error, 'No se pudo cargar el libro.'))}
             </Notice>
         );
     }

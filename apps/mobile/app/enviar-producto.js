@@ -57,6 +57,7 @@ import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { imprimirEnLaSala } from '../componentes/imprimir';
 import { olvidarEnvioSugerido, verEnvioSugerido } from '../componentes/inventario/envioSugerido';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const estante = (erp, vencidos) => `${ERP_NAMES[erp] ?? erp}${vencidos ? ' · vencidos' : ''}`;
 
 export default function EnviarProducto() {
@@ -117,7 +118,7 @@ export default function EnviarProducto() {
         setMotivo(sugerido.motivo ?? null);
         setNota(sugerido.nota ?? '');
       })
-      .catch((e) => { if (vivo) fallo('No se pudo armar el traslado', e?.message); })
+      .catch((e) => { if (vivo) fallo('No se pudo armar el traslado', mensajeSiHay(e)); })
       .finally(() => { if (vivo) setPrecargando(false); });
     return () => { vivo = false; };
   }, [sugerido]);
@@ -313,7 +314,7 @@ export default function EnviarProducto() {
       else listo('Producto en camino', [`A ${ERP_NAMES[destino]} · pega el ticket en el paquete`, avisoMinMax].filter(Boolean).join('\n'));
       router.back();
     } catch (e) {
-      fallo('No se pudo enviar', e?.message);
+      fallo('No se pudo enviar', mensajeSiHay(e));
     } finally {
       setEnviando(false);
     }

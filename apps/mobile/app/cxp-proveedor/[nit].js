@@ -33,6 +33,7 @@ import { Pildora } from '../../componentes/avisos/Piezas';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo } from '../../componentes/Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 export default function ProveedorPorPagar() {
   const { nit, nombre } = useLocalSearchParams();
   const { hasPermission } = useAuth();
@@ -54,7 +55,7 @@ export default function ProveedorPorPagar() {
     setDocs(d.filas);
     const f = (cxp.filas || []).find((x) => String(x.emisor_nit) === String(nit)) ?? null;
     setFila(f);
-    setError(d.error?.message ?? cxp.error?.message ?? null);
+    setError(mensajeSiHay(d.error) ?? mensajeSiHay(cxp.error));
     return f;
   }, [nit]);
   useEffect(() => {

@@ -21,7 +21,7 @@ import { desgloseConIva, totalesDeCotizacion } from '@nucleo/utils/cotizacion';
 import { buildPrintHTML } from '@nucleo/utils/cotizacionPapel';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, BotonGrande, Dato, Seccion } from '../../componentes/formulario/Piezas';
@@ -64,12 +64,12 @@ export default function Cotizacion() {
   const compartir = async () => {
     setOcupado(true);
     try { if (await compartirPdf({ html: papel(), nombre: `Cotización ${c.numero} ${c.customer_name || ''}` })) anotar('pdf'); }
-    catch (e) { fallo('No se pudo armar el PDF', e?.message || ''); }
+    catch (e) { fallo('No se pudo armar el PDF', mensajeSiHay(e, '')); }
     finally { setOcupado(false); }
   };
   const imprimir = async () => {
     try { if (await imprimirPapel(papel())) anotar('impresion'); }
-    catch (e) { fallo('No se pudo imprimir', e?.message || ''); }
+    catch (e) { fallo('No se pudo imprimir', mensajeSiHay(e, '')); }
   };
   const menu = () => {
     Haptics.selectionAsync().catch(() => {});

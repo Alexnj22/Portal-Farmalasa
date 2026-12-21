@@ -22,6 +22,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import IconoEnCaja from '../../components/common/IconoEnCaja';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /**
  * El código de acceso a «Mis puntos», en la ficha.
  *
@@ -75,7 +76,7 @@ export default function CodigoDeAcceso({ customerId, nombre, telefono, puedeEdit
             aviso('No se pudo',
                 e?.message === 'FORBIDDEN'
                     ? `No tienes permiso para ${accion}.`
-                    : `No se pudo ${accion}. ${e?.message ?? 'Intenta de nuevo.'}`,
+                    : `No se pudo ${accion}. ${mensajeAmigable(e, 'Intenta de nuevo.')}`,
                 'error');
         } finally { setOcupado(false); }
     };

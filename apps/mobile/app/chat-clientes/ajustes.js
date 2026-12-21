@@ -29,6 +29,7 @@ import { ErrorConReintento } from '../../componentes/ListaPaginada';
 import { EstadoDeLaFarmacia } from '../../componentes/chat/Encabezado';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const CAMPOS = [
   { clave: 'mensaje_abierto', rotulo: 'Con sucursales en horario', ayuda: 'Lo recibe quien escribe mientras alguna sucursal está abierta.' },
   { clave: 'mensaje_cerrado', rotulo: 'Fuera de horario', ayuda: 'Lo recibe quien escribe con todas las sucursales cerradas. Conviene decir cuándo abren: {abre}.' },
@@ -100,7 +101,7 @@ export default function AjustesDelChat() {
     setError(''); // eslint-disable-line react-hooks/set-state-in-effect -- reintento
     fetchAjustesDelChat()
       .then((r) => { if (!vivo) return; setFila(r ?? {}); setF({ mensaje_abierto: r?.mensaje_abierto ?? '', mensaje_cerrado: r?.mensaje_cerrado ?? '' }); })
-      .catch((e) => { if (vivo) setError(e?.message || 'No se pudieron leer los mensajes.'); });
+      .catch((e) => { if (vivo) setError(mensajeAmigable(e, 'No se pudieron leer los mensajes.')); });
     return () => { vivo = false; };
   }, [intento]);
   const editor = useMemo(() => (fila?.updated_by ? (empleados || []).find((e) => String(e.id) === String(fila.updated_by)) ?? null : null), [empleados, fila]);
@@ -114,7 +115,7 @@ export default function AjustesDelChat() {
     try {
       setFila(await guardarRespuestasAutomaticas({ encendidas: v, employeeId: user.id }));
       listo(v ? 'Respuestas automáticas encendidas' : 'Respuestas automáticas apagadas', '');
-    } catch (e) { fallo('No se pudo guardar', e?.message || ''); }
+    } catch (e) { fallo('No se pudo guardar', mensajeSiHay(e, '')); }
     setCambiandoAuto(false);
   };
 
@@ -125,7 +126,7 @@ export default function AjustesDelChat() {
       setFila(r);
       setF({ mensaje_abierto: r.mensaje_abierto, mensaje_cerrado: r.mensaje_cerrado });
       listo('Mensajes guardados', 'Los próximos clientes ya los reciben.');
-    } catch (e) { fallo('No se pudieron guardar', e?.message || ''); }
+    } catch (e) { fallo('No se pudieron guardar', mensajeSiHay(e, '')); }
     setGuardando(false);
   };
 

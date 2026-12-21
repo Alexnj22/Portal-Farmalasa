@@ -14,6 +14,7 @@ import { esLoteGenerico } from '@nucleo/utils/unidadesInventario';
 import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { modoDeCorreccion, filasACorregir } from '@nucleo/utils/corregirLote';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // La sala corrige el lote o el vencimiento de lo que ya tiene, sin sumar ni
 // restar unidades (usuario, 2026-11-16: «sin necesidad de hacer descartes,
 // envío o cosas raras. Solo se ajustaría lote / vence»). Nació de una
@@ -74,7 +75,7 @@ export default function CorregirLoteSala({ erpSucursalId, branchName, enConteo =
             const { filas, error: e } = await buscarConExistencia({ erpSucursalId, texto: q });
             if (!vivo) return;
             setCargando(false);
-            if (e) { setError(e.message ?? String(e)); return; }
+            if (e) { setError(mensajeAmigable(e)); return; }
             const vistos = new Set();
             setCandidatos((filas ?? []).filter(f => !vistos.has(f.erp_product_id) && vistos.add(f.erp_product_id)));
         }, 300);
@@ -91,7 +92,7 @@ export default function CorregirLoteSala({ erpSucursalId, branchName, enConteo =
             fetchExigenciasDe([producto.erp_product_id]),
         ]).then(([r, ex]) => {
             if (!vivo) return;
-            if (r.error) setError(r.error.message ?? String(r.error));
+            if (r.error) setError(mensajeAmigable(r.error));
             setLotes(r.lotes);
             setExige(ex.get(Number(producto.erp_product_id)) ?? { regulado: false, perecedero: false });
         });
@@ -158,7 +159,7 @@ export default function CorregirLoteSala({ erpSucursalId, branchName, enConteo =
             if (e) { setError(e); return; }
             setHecho(resultado);
         } catch (err) {
-            setError(err?.message ?? String(err));
+            setError(mensajeAmigable(err));
         } finally {
             setEnviando(false);
         }

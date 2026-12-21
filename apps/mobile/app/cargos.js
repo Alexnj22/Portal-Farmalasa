@@ -36,6 +36,7 @@ import EditorDeCargo from '../componentes/sistema/EditorDeCargo';
 import Organigrama from '../componentes/sistema/Organigrama';
 import { fallo } from '../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export default function Cargos() {
   const { hasPermission } = useAuth();
   const puedeEditar = hasPermission('roles', 'can_edit');
@@ -65,7 +66,7 @@ export default function Cargos() {
           f.write(b64, { encoding: 'base64' });
           await Share.share({ url: f.uri, title: 'Organigrama' });
         } catch (e) {
-          fallo('No se pudo exportar', e?.message || 'Hubo un problema al generar la imagen.');
+          fallo('No se pudo exportar', mensajeAmigable(e, 'Hubo un problema al generar la imagen.'));
         } finally { setExportando(false); }
       });
     }, 80);

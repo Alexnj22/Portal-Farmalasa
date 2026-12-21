@@ -25,6 +25,7 @@ import Escaner from '../Escaner';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo } from '../Progreso';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const cuantos = (n) => `${n} producto${n === 1 ? '' : 's'}`;
 
 function Fila({ primero, titulo, detalle, etiqueta, tonoEtiqueta, acciones }) {
@@ -73,7 +74,7 @@ export default function BolsasDeLaRuta({ ruta, paradas, coords, puedeOperar, pos
 
   const cargar = useCallback(async () => {
     const r = await fetchBolsasDeRuta(ruta?.id);
-    if (r.error) { setError(r.error.message ?? 'No se pudieron leer los paquetes.'); return; }
+    if (r.error) { setError(mensajeAmigable(r.error, 'No se pudieron leer los paquetes.')); return; }
     setError('');
     setDatos({ llevas: r.llevas, sugeridas: r.sugeridas });
   }, [ruta?.id]);
@@ -105,7 +106,7 @@ export default function BolsasDeLaRuta({ ruta, paradas, coords, puedeOperar, pos
         if (!r?.ok) throw new Error(r?.error ?? 'No se pudo.');
         listo(exito);
         await cargar();
-      } catch (e) { fallo(`No se pudo: ${boton.toLowerCase()}`, e?.message); }
+      } catch (e) { fallo(`No se pudo: ${boton.toLowerCase()}`, mensajeSiHay(e)); }
       finally { setOcupado(false); }
     } },
   ]);
@@ -123,7 +124,7 @@ export default function BolsasDeLaRuta({ ruta, paradas, coords, puedeOperar, pos
           if (!r?.ok) throw new Error(r?.error ?? 'No se pudo.');
           listo('Paquete entregado');
           await cargar();
-        } catch (e) { fallo('No se pudo entregar', e?.message); }
+        } catch (e) { fallo('No se pudo entregar', mensajeSiHay(e)); }
         finally { setOcupado(false); }
       } }]),
       { text: 'Firma con carné', onPress: () => { setAvisoFirma(null); setFirmando(b); } },

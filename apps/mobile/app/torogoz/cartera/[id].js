@@ -48,6 +48,7 @@ import { fallo, listo, trabajando } from '../../../componentes/Progreso';
 import { compartirTicket, elegir, imprimirTicket } from '../../../componentes/torogoz/fiscal/papel';
 import { ACCIONES_DE_DINERO, SeHaceEnElPortal } from '../../../componentes/torogoz/soloConsulta';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const aC = (n) => Math.round(Number(n || 0) * 100);
 const soloMonto = (v) => v.replace(',', '.').replace(/[^0-9.]/g, '');
 
@@ -136,14 +137,14 @@ export default function CuentaDelCliente() {
 
   const papelDelRecibo = (r) => ticketDeRecibo(r, MARCA_PAPEL, emisor ?? {});
   const sacarRecibo = (r) => elegir(`Recibo ${r.id}`, [
-    { texto: 'Imprimir', accion: () => imprimirTicket(papelDelRecibo(r)).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-    { texto: 'Compartir', accion: () => compartirTicket(papelDelRecibo(r), `Recibo ${r.id} ${p.nombre ?? ''}`).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
+    { texto: 'Imprimir', accion: () => imprimirTicket(papelDelRecibo(r)).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+    { texto: 'Compartir', accion: () => compartirTicket(papelDelRecibo(r), `Recibo ${r.id} ${p.nombre ?? ''}`).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
   ]);
   const estadoDeCuenta = () => {
     const t = ticketDeEstadoDeCuenta({ cliente: p.nombre, estado, marca: MARCA_PAPEL, emisor: emisor ?? {} });
     elegir('Estado de cuenta', [
-      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-      { texto: 'Compartir', accion: () => compartirTicket(t, `Estado de cuenta ${p.nombre ?? ''}`).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
+      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+      { texto: 'Compartir', accion: () => compartirTicket(t, `Estado de cuenta ${p.nombre ?? ''}`).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
     ]);
   };
 

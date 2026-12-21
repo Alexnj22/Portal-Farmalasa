@@ -29,7 +29,7 @@ import { fetchOrdenes, leerOrden, subirFotoDeOrden, guardarOrden, borrarOrden } 
 import { loQueFalta, camposDesdeLectura, finDesdePlazo } from '@nucleo/utils/ordenDeDescuento';
 import { cruzarConElPadron } from '@nucleo/data/documentosCompartidos';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { colorSistema } from '../../Formulario';
@@ -73,7 +73,7 @@ function Orden({ o, primero, puedeEditar, onEditar, onBorrar }) {
   const estado = vigente ? (f.terminada ? 'Ya debió terminar' : 'Vigente') : o.estado === 'FINALIZADA' ? 'Finalizada' : 'Cancelada';
   const colorEstado = vigente ? (f.terminada ? MARCA.ambar : MARCA.azulClaro) : colorSistema.texto2;
   const archivos = o.archivos || [];
-  const abrir = (url) => Promise.resolve(openStoredFile(url)).catch((e) => fallo('No se pudo abrir', e?.message || ''));
+  const abrir = (url) => Promise.resolve(openStoredFile(url)).catch((e) => fallo('No se pudo abrir', mensajeSiHay(e, '')));
   return (
     <View style={{ gap: 6, paddingTop: primero ? 0 : 12, borderTopWidth: primero ? 0 : 0.5, borderTopColor: colorSistema.separador }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
@@ -149,7 +149,7 @@ function EditorDeOrden({ inicial, empleado, onCancelar, onGuardar }) {
         setAviso(`El documento dice «${campos.banco_leido}» y no está en la lista de bancos. Elígelo a mano o usa «Otro».`);
       }
     } catch (e) {
-      setFalla(mensajeAmigable(e) || e?.message || 'No se pudo leer el documento. Llena los datos a mano.');
+      setFalla(mensajeAmigable(e, 'No se pudo leer el documento. Llena los datos a mano.'));
     } finally { setLeyendo(false); }
   };
 
@@ -172,7 +172,7 @@ function EditorDeOrden({ inicial, empleado, onCancelar, onGuardar }) {
       await onGuardar({ ...f, archivos: [...(f.archivos || []), ...subidas] });
       descartar();
     } catch (e) {
-      setFalla(mensajeAmigable(e) || e?.message || 'No se pudo guardar.');
+      setFalla(mensajeAmigable(e, 'No se pudo guardar.'));
       setGuardando(false);
     }
   };
@@ -289,7 +289,7 @@ export default function OrdenesDeDescuento({ empleado, puedeEditar }) {
           appendAuditLog?.('ORDEN_DESCUENTO_BORRAR', String(id), { orden: o.id, banco: o.banco });
           listo('Orden borrada', o.banco || '');
           cargar();
-        } catch (e) { fallo('No se pudo borrar', mensajeAmigable(e) || e?.message); }
+        } catch (e) { fallo('No se pudo borrar', mensajeAmigable(e)); }
       } },
     ]);
 

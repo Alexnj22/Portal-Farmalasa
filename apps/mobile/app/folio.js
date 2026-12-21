@@ -25,6 +25,7 @@ import { Pildora } from '../componentes/avisos/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const COLOR = { warning: MARCA.ambar, success: MARCA.verde, get neutral() { return colorSistema.texto2; }, danger: MARCA.rojo };
 const fmtFecha = (f) => (f ? fechaTexto(f, { day: '2-digit', month: 'long', year: 'numeric' }) : '—');
 const num = (v) => (v === null || v === undefined ? '—' : String(Number(v)));
@@ -46,13 +47,13 @@ export default function Folio() {
 
   const cargar = useCallback(async () => {
     const { renglon, error: e } = await fetchFolio(sala, Number(anio), Number(folio), clase);
-    setError(e ? (e.message || 'No se pudo cargar el folio.') : (!renglon ? 'Ese folio no existe en esta sucursal.' : null));
+    setError(e ? (mensajeAmigable(e, 'No se pudo cargar el folio.')) : (!renglon ? 'Ese folio no existe en esta sucursal.' : null));
     setD(renglon ?? false);
   }, [sala, anio, folio, clase]);
   useEffect(() => { cargar(); }, [cargar]);
 
   const abrir = async (ruta) => {
-    try { await openStoredFile(ruta); } catch (e) { fallo('No se pudo abrir el archivo', e?.message ?? String(e)); }
+    try { await openStoredFile(ruta); } catch (e) { fallo('No se pudo abrir el archivo', mensajeAmigable(e)); }
   };
 
   const est = d ? (ESTADO_RENGLON[d.estado] || ESTADO_RENGLON.pendiente) : null;

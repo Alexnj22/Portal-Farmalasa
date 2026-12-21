@@ -30,6 +30,7 @@ import { compartirPdf, imprimirPapel } from '../../componentes/pdf';
 import Avatar from '../../componentes/Avatar';
 import Vidrio from '../../componentes/Vidrio';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 export default function Boleta() {
   const { id } = useLocalSearchParams();
   const e = useStaffStore((s) => (s.payrollEntries || []).find((x) => String(x.id) === String(id)));
@@ -58,14 +59,14 @@ export default function Boleta() {
       const nombre = `Boleta ${empleado.name ? shortEmployeeName(empleado) : ''} ${periodo ? rotuloDePeriodo(periodo.start_date, periodo.end_date) : ''}`;
       if (await compartirPdf({ html: papel(), nombre })) anotar('pdf');
     } catch (err) {
-      fallo('No se pudo armar el PDF', err?.message || '');
+      fallo('No se pudo armar el PDF', mensajeSiHay(err, ''));
     } finally {
       setArmando(false);
     }
   };
   const imprimir = async () => {
     try { if (await imprimirPapel(papel())) anotar('impresion'); }
-    catch (err) { fallo('No se pudo imprimir', err?.message || ''); }
+    catch (err) { fallo('No se pudo imprimir', mensajeSiHay(err, '')); }
   };
   const menu = () => {
     Haptics.selectionAsync().catch(() => {});

@@ -35,7 +35,7 @@ const FormSetPassword = ({ formData, onClose }) => {
             if (fnErr) {
                 setError('No hubo respuesta. Revisa tu conexión y vuelve a intentar.');
             } else if (!data?.ok) {
-                setError(`${data?.error || 'Error'}${data?.details ? ': ' + data.details : ''}`);
+                setError(mensajeAmigable([data?.error, data?.details].filter(Boolean).join(': ') || null, 'No se pudo cambiar la contraseña. Intenta de nuevo.'));
             } else {
                 setDone(true);
                 const { showToast } = useToastStore.getState();

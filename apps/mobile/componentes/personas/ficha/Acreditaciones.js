@@ -25,7 +25,7 @@ import { normalizarCarne, porQueNoSirve } from '@nucleo/utils/carneDeDependiente
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { leerVencimientoDelCarne } from '@nucleo/data/carneDeDependiente';
 import { hoySV } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { Seccion } from '../../formulario/Piezas';
 import { cerrarProgreso, fallo, trabajando } from '../../Progreso';
 import Fecha from '../../formulario/Fecha';
@@ -59,7 +59,7 @@ function Comprobante({ form, setForm, categoria, empleadoId, quien, campo }) {
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
         <Nota tono={doc?.url ? (vencido ? 'cuidado' : 'bien') : 'cuidado'} texto={doc?.url ? (vencido ? 'Comprobante vencido' : 'Comprobante cargado') : 'Sin comprobante'} />
-        {doc?.url ? <Enlace texto="Ver" onPress={() => openStoredFile(doc.url).catch((e) => fallo('No se pudo abrir', e?.message || ''))} /> : null}
+        {doc?.url ? <Enlace texto="Ver" onPress={() => openStoredFile(doc.url).catch((e) => fallo('No se pudo abrir', mensajeSiHay(e, '')))} /> : null}
         <Enlace texto={subiendo ? 'Subiendo…' : doc?.url ? 'Cambiar' : 'Subir'} onPress={subir} deshabilitado={subiendo} />
       </View>
       {doc?.url && !SIN_VENCIMIENTO.has(categoria) ? (

@@ -111,7 +111,7 @@ export default function Producto() {
       setDetalle({ precios: precios || [], changelog: changelog || [], prodLog: prodLog || [], principles: principles || [], purchases: purchases || [], precioHistory: precioHistory || [] });
       setUbicaciones(ub?.data || []);
     } catch (e) {
-      setError(e?.message ?? String(e));
+      setError(mensajeAmigable(e));
       setFilas((x) => x ?? []);
     }
   }, [productId, conCosto]);

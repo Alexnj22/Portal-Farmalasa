@@ -23,6 +23,7 @@ import { Rotulo } from '../../personas/Formulario';
 import HojaDeEleccion from '../../HojaDeEleccion';
 import { PETROLEO as COLOR_PETROLEO } from '../../inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const ANDROID = Platform.OS === 'android';
 
 /** El color de la distribuidora (COLORES_DISTRIBUIDORA.petroleo). */
@@ -38,7 +39,7 @@ export function useEmisor() {
   const [error, setError] = useState(null);
   const cargar = useCallback(() => fetchEmisor()
     .then((e) => { setError(null); setEmisor(e); })
-    .catch((e) => { setError(e?.message || 'No se pudieron cargar los datos de la empresa.'); setEmisor(null); }), []);
+    .catch((e) => { setError(mensajeAmigable(e, 'No se pudieron cargar los datos de la empresa.')); setEmisor(null); }), []);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
   return { emisor, error, recargar: cargar };
 }

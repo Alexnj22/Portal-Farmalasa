@@ -40,6 +40,7 @@ import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const PAGINA = 40;
 
 export default function LibroComprasCompleto() {
@@ -92,7 +93,7 @@ export default function LibroComprasCompleto() {
           sin_registrar: t.sinCompra,
         });
       }
-    } catch (e) { fallo('No se pudo armar el CSV', e?.message || ''); }
+    } catch (e) { fallo('No se pudo armar el CSV', mensajeSiHay(e, '')); }
   };
   const grupos = todas && !esDecl ? [{ id: 'sala', titulo: 'Sucursal', activa: sala, porDefecto: 'ALL', onCambiar: setSala,
     opciones: [{ id: 'ALL', label: 'Todas' }, ...[...(sucursales || [])].sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id)).map((b) => ({ id: String(b.id), label: b.name }))] }] : [];

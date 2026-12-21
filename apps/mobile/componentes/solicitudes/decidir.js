@@ -12,6 +12,7 @@ import { cargarFilaDeAviso, paraDecidir } from '@nucleo/data/solicitudDeAviso';
 import { decidirSolicitud } from '@nucleo/hooks/useDecidirSolicitud';
 import { fallo, listo, listoODecirAviso, trabajando } from '../Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // El store deja el porqué de un «no» en su única ranura de toast (la app no
 // dibuja toasts): se lee de ahí para decirlo.
 const ultimoMotivo = () => {
@@ -29,7 +30,7 @@ export async function decidirConAjustes({ clave, modo, nota = '', aceptadas = nu
     const fila = await cargarFilaDeAviso({ metadata: { request_id: minmax ? String(clave).slice(7) : clave, request_type: minmax ? 'MINMAX' : null } });
     req = paraDecidir(fila, minmax);
   } catch (e) {
-    fallo('No se pudo abrir la solicitud', e?.message ?? String(e));
+    fallo('No se pudo abrir la solicitud', mensajeAmigable(e));
     return false;
   }
   if (!req) { fallo('Ya no está', 'Esta solicitud ya no está disponible.'); return false; }

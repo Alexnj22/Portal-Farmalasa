@@ -25,7 +25,7 @@ import {
 import {
   crearCodigoDeVinculacion, eliminarCajaDeImpresion, encolarImpresion, fetchCajasDeImpresion, fetchColaDeImpresion, fetchVersionPublicadaDelAgente,
 } from '@nucleo/data/impresion';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { APP_VERSION } from '@nucleo/version';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
@@ -99,8 +99,8 @@ export default function Impresion() {
     listo('Mandado a la caja', `${r.detalle} Abajo dice qué contestó.`);
     setTimeout(cargar, 5000);
   };
-  const airprint = () => Promise.resolve(html && imprimirPapel(html)).catch((e) => fallo('No se imprimió', e?.message || ''));
-  const comoPdf = () => Promise.resolve(html && compartirPdf({ html, nombre: 'Prueba de impresión' })).catch((e) => fallo('No se compartió', e?.message || ''));
+  const airprint = () => Promise.resolve(html && imprimirPapel(html)).catch((e) => fallo('No se imprimió', mensajeSiHay(e, '')));
+  const comoPdf = () => Promise.resolve(html && compartirPdf({ html, nombre: 'Prueba de impresión' })).catch((e) => fallo('No se compartió', mensajeSiHay(e, '')));
 
   const probar = async (c) => {
     if (probando) return;

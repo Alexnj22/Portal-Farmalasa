@@ -27,6 +27,7 @@ import { Aviso, Campo, Opciones, Seccion, Vacio } from '../formulario/Piezas';
 import Fecha from '../formulario/Fecha';
 import { MARCA } from '../inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const larga = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 
 // Lo que se le entregó, artículo por artículo (gemelo del segmentado de la
@@ -100,7 +101,7 @@ export default function BajaLegal({ f, pon, emp }) {
       nombre: `Terminacion ${emp?.name || ''}`.trim(),
       titulo: 'Acta y carta de terminación',
       alTerminar: (via) => registrarEgreso('personal', { formato: 'pdf', filas: 1, detalle: { papel: 'acta_y_carta_de_terminacion', employee_id: emp?.id, via: `app-${via}` } }),
-      alFallar: (e) => fallo('No se pudo preparar el papel', e?.message || 'Intenta de nuevo.'),
+      alFallar: (e) => fallo('No se pudo preparar el papel', mensajeAmigable(e, 'Intenta de nuevo.')),
     });
   };
 

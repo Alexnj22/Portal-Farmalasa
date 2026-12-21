@@ -12,6 +12,7 @@ import { ESTADO_RENGLON, fetchFolio } from '@nucleo/data/bitacoras';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaTexto } from '@nucleo/utils/fecha';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ═══════════════════════════════════════════════════════════════════════════
 // Un folio, abierto.
 //
@@ -93,7 +94,7 @@ export default function DetalleDeFolio({ renglon, branchId, onCambio }) {
         fetchFolio(branchId, renglon.anio, renglon.folio, renglon.clase)
             .then(({ renglon: d, error: err }) => {
                 if (!vivo) return;
-                if (err) setError(err.message || 'No se pudo cargar el folio.');
+                if (err) setError(mensajeAmigable(err, 'No se pudo cargar el folio.'));
                 setDetalle(d);
                 setCargando(false);
             });

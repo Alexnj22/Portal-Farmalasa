@@ -37,6 +37,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { avisar, fallo, listo, trabajando } from '../componentes/Progreso';
 import LoteDeLaCaja from '../componentes/LoteDeLaCaja';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 // El vencimiento se guarda como día 1 del mes: se muestra como en el empaque.
 const fmtVence = (d) => {
   const m = /^(\d{4})-(\d{2})/.exec(String(d ?? ''));
@@ -103,7 +104,7 @@ export default function CorregirLote() {
     buscarConExistencia({ erpSucursalId, texto: q }).then(({ filas, error }) => {
       if (!vivo) return;
       setBuscando(false);
-      if (error) { fallo('No se pudo buscar', error.message ?? String(error)); return; }
+      if (error) { fallo('No se pudo buscar', mensajeAmigable(error)); return; }
       const vistos = new Set();
       setCandidatos((filas ?? []).filter((f) => (vistos.has(f.erp_product_id) ? false : vistos.add(f.erp_product_id))));
     });
@@ -120,10 +121,10 @@ export default function CorregirLote() {
       fetchExigenciasDe([producto.erp_product_id]),
     ]).then(([r, ex]) => {
       if (!vivo) return;
-      if (r.error) fallo('No se pudieron leer los lotes', r.error.message ?? String(r.error));
+      if (r.error) fallo('No se pudieron leer los lotes', mensajeAmigable(r.error));
       setLotes(r.lotes ?? []);
       setExige(ex.get(Number(producto.erp_product_id)) ?? { regulado: false, perecedero: false });
-    }).catch((e) => { if (vivo) { setLotes([]); fallo('No se pudieron leer los lotes', e?.message); } });
+    }).catch((e) => { if (vivo) { setLotes([]); fallo('No se pudieron leer los lotes', mensajeSiHay(e)); } });
     return () => { vivo = false; };
   }, [producto, erpSucursalId, vuelta]);
 
@@ -190,7 +191,7 @@ export default function CorregirLote() {
       if (resultado?.avisos?.length) avisar(tituloHecho, [texto, ...resultado.avisos].join('\n\n'));
       else listo(tituloHecho, texto);
     } catch (e) {
-      fallo('No se pudo corregir', e?.message ?? String(e));
+      fallo('No se pudo corregir', mensajeAmigable(e));
     } finally {
       setEnviando(false);
     }

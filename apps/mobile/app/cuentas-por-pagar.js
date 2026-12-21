@@ -36,6 +36,7 @@ import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo } from '../componentes/Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const COLOR = { warning: MARCA.ambar, success: MARCA.verde, get neutral() { return colorSistema.texto2; } };
 const forma = (v) => FORMAS_DE_PAGO.find((f) => f.value === v)?.label ?? v ?? '—';
 
@@ -53,7 +54,7 @@ export default function CuentasPorPagar() {
   const cargar = useCallback(async () => {
     const [a, b] = await Promise.all([fetchCuentasPorPagar(desde === 'todo' ? null : desde), fetchPagos(null, 180)]);
     setFilas(a.filas); setPagos(b.filas);
-    setError(a.error?.message || b.error?.message || null);
+    setError(mensajeSiHay(a.error) || mensajeSiHay(b.error));
   }, [desde]);
   useEffect(() => { cargar(); }, [cargar]);
 

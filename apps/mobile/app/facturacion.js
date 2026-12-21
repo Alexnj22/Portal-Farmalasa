@@ -153,7 +153,7 @@ export default function Facturacion() {
         confirmadasMes: confirmadas,
         conNulos: nulos,
       });
-    } catch (e) { setError(e?.message || 'No se pudo cargar'); setDatos({ mh: [], obs: [], obsSolventadas: [], nulas: [], nulasSolventadasMes: 0 }); }
+    } catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar')); setDatos({ mh: [], obs: [], obsSolventadas: [], nulas: [], nulasSolventadasMes: 0 }); }
   }, [sala]);
   useEffect(() => { setDatos(null); cargar(); }, [cargar]);
   useEffect(() => { setPaginas(1); setAbierta(null); }, [cola, texto, obsCode, salaElegida]);

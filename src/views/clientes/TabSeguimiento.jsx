@@ -12,6 +12,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { exportCsv } from '@nucleo/utils/csvExport';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
     fetchSeguimientoDeClientes, cuandoLeToca, cadaCuanto, FILTROS_RECOMPRA, pasaFiltroRecompra, csvDeSeguimiento, LISTAS,
 } from '@nucleo/data/clientesSeguimiento';
@@ -62,7 +63,7 @@ export default function TabSeguimiento({ lista, openModal }) {
     const cargar = useCallback(async () => {
         setLoading(true); setError('');
         const { data, error: e } = await fetchSeguimientoDeClientes(lista, sala);
-        if (e) setError(e.message); else setDatos(data);
+        if (e) setError(mensajeAmigable(e)); else setDatos(data);
         setLoading(false);
     }, [lista, sala]);
 

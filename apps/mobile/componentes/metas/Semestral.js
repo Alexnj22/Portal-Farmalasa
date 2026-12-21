@@ -20,7 +20,7 @@ import {
 } from '@nucleo/utils/metasUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { Aviso, BotonGrande, Campo, Cargando } from '../formulario/Piezas';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { Pildora } from '../avisos/Piezas';
@@ -141,7 +141,7 @@ export default function Semestral({ canApprove }) {
           </FilaDeKpis>
           {r.personas.length ? (
             <Tocable hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-end', marginHorizontal: 20, minHeight: 32, justifyContent: 'center' }}
-              onPress={() => compartirCsv({ ...csvDelSemestre(r, sem), modulo: 'metas' }).catch((e) => fallo('No se pudo compartir', e?.message || ''))}>
+              onPress={() => compartirCsv({ ...csvDelSemestre(r, sem), modulo: 'metas' }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')))}>
               <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>Descargar la hoja (CSV)</Text>
             </Tocable>
           ) : null}

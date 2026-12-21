@@ -14,6 +14,7 @@ import {
 import { fetchEnviosVivos, momentoDelEnvio } from '@nucleo/data/envios';
 import Notice from '../../components/common/Notice';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Widget «Traslados entre Salas».
 //
 // Es el otro extremo de la lista de faltantes de Consulta de Inventario: allá
@@ -477,7 +478,7 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
             fetchEnviosVivos(),
         ]);
         if (a.error || b.error || c.error) {
-            setError((a.error ?? b.error ?? c.error).message ?? 'No se pudo leer.');
+            setError(mensajeAmigable(a.error ?? b.error ?? c.error, 'No se pudo leer.'));
         } else {
             setError(null);
         }

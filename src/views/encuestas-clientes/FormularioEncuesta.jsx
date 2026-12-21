@@ -13,6 +13,7 @@ import { nuevaReferencia } from '@nucleo/data/encuestasClientes';
 import useMediaQuery from '../../plataforma/useMediaQuery';
 import { CORTE_TELEFONO } from '../../components/common/usarExpediente';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /**
  * El cuestionario tal como lo contesta el cliente: una sección por pantalla,
  * las preguntas condicionadas aparecen o desaparecen según lo contestado y, al
@@ -156,7 +157,7 @@ export default function FormularioEncuesta({
             setResultado(r || null);
             setTerminado(true);
         } catch (err) {
-            setErrorEnvio(err?.message || 'No se pudo enviar. Intenta de nuevo.');
+            setErrorEnvio(mensajeAmigable(err, 'No se pudo enviar. Intenta de nuevo.'));
         } finally {
             setEnviando(false);
         }
@@ -194,7 +195,7 @@ export default function FormularioEncuesta({
                                 await onEntregarMuestra(resultado.id);
                                 setResultado((x) => ({ ...x, incentivo: { ...x.incentivo, estado: 'entregado' } }));
                             } catch (err) {
-                                setErrorEnvio(err?.message || 'No se pudo marcar la entrega.');
+                                setErrorEnvio(mensajeAmigable(err, 'No se pudo marcar la entrega.'));
                             } finally {
                                 setEntregando(false);
                             }

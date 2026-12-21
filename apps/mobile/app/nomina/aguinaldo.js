@@ -26,7 +26,7 @@ import { filtrar } from '@nucleo/utils/busqueda';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Opciones, Seccion, Vacio, Cargando } from '../../componentes/formulario/Piezas';
@@ -312,7 +312,7 @@ export default function Aguinaldo() {
     else setEligiendoSala((v) => !v);
   };
 
-  const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir la boleta', e?.message ?? ''));
+  const abrir = (url) => openStoredFile(url).catch((e) => fallo('No se pudo abrir la boleta', mensajeSiHay(e, '')));
 
   return (
     <>

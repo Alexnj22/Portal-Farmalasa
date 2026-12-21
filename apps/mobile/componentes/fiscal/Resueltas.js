@@ -25,6 +25,7 @@ import { Vacio } from '../formulario/Piezas';
 import { colorDeVariante } from '../colorDeVariante';
 import { metaObs } from '@nucleo/utils/colasDeFacturacion';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const COLUMNAS = 'id, correlativo, erp_invoice_id, branch_id, tipo_documento, cliente, fecha, total';
 
 async function facturasPorId(ids) {
@@ -62,7 +63,7 @@ export default function Resueltas({ cola, sala, nombreSala, verMontos, recarga }
       const porSello = selladas.map((f) => ({ id: `s${f.id}`, factura: f, sellada: true, resolved_at: f.fecha }));
       setFilas([...porSello, ...aMano].sort((a, b) => String(b.resolved_at || '').localeCompare(String(a.resolved_at || ''))));
       setError(null);
-    } catch (e) { setFilas([]); setError(e?.message || 'No se pudo cargar el historial.'); }
+    } catch (e) { setFilas([]); setError(mensajeAmigable(e, 'No se pudo cargar el historial.')); }
   }, [cola, sala, mes]);
   useEffect(() => { if (abierto) cargar(); }, [abierto, cargar, recarga]);
 

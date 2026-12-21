@@ -10,6 +10,7 @@ import { opcionesDePresentacion } from '../utils/presentacion';
 import { ERP_NAMES as NOMBRE_SALA, BRANCH_A_ERP as MI_ERP_POR_BRANCH, ERP_BODEGA } from '../constants/erp';
 import { avisosDelPedido, claveOrigen, diasHasta, faltaParaEnviar, fmtVence } from '../utils/pedirTraslado';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ═══════════════════════════════════════════════════════════════════════════
 // Pedir un producto a otra sala — el estado y las reglas, sin pantalla.
 //
@@ -633,7 +634,7 @@ export function usePedirTraslado({ productoInicial = null, alCerrar, alTerminar,
             const msg = String(e?.message ?? '');
             throw new Error(msg.includes('approval_requests_un_traslado_pendiente')
                 ? 'Ya hay una solicitud de ese producto a esa sucursal esperando respuesta.'
-                : msg.includes('row-level security') ? 'No tienes permiso para solicitar traslados.' : (e?.message ?? 'No se pudo pedir el traslado.'));
+                : msg.includes('row-level security') ? 'No tienes permiso para solicitar traslados.' : mensajeAmigable(e, 'No se pudo pedir el traslado.'));
         }
     };
 
@@ -704,7 +705,7 @@ export function usePedirTraslado({ productoInicial = null, alCerrar, alTerminar,
                       + 'Si necesitas más, súbele la cantidad a esa solicitud o pídeselo a otra sucursal.'
                 : msg.includes('row-level security')
                     ? 'No tienes permiso para solicitar traslados.'
-                : (e?.message ?? 'No se pudo enviar la solicitud.'),
+                : (mensajeAmigable(e, 'No se pudo enviar la solicitud.')),
             );
             setEnviando(false);
         }

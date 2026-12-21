@@ -34,6 +34,7 @@ import { compartirTicket, elegir, imprimirTicket } from '../fiscal/papel';
 import DiaElegido from './DiaElegido';
 import { ACCIONES_DE_DINERO, SeHaceEnElPortal } from '../soloConsulta';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const soloMonto = (v) => v.replace(',', '.').replace(/[^0-9.]/g, '');
 
 export default function CierreDelDia({ fecha, onFecha, onVendedor, emisor, recarga = 0 }) {
@@ -93,8 +94,8 @@ export default function CierreDelDia({ fecha, onFecha, onVendedor, emisor, recar
   const papel = () => {
     const t = ticketDeCierreDia(d, MARCA_PAPEL, emisor ?? {});
     elegir('Cierre del día', [
-      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', e?.message ?? '')) },
-      { texto: 'Compartir', accion: () => compartirTicket(t, `Cierre del día ${fecha}`).catch((e) => fallo('No se pudo compartir', e?.message ?? '')) },
+      { texto: 'Imprimir', accion: () => imprimirTicket(t).catch((e) => fallo('No se pudo imprimir', mensajeSiHay(e, ''))) },
+      { texto: 'Compartir', accion: () => compartirTicket(t, `Cierre del día ${fecha}`).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))) },
     ]);
   };
 

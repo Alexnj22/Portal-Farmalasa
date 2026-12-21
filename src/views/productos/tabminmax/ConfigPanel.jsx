@@ -11,6 +11,7 @@ import { usuarioDeLaSesion } from '@nucleo/data/auth';
 import { payloadDeConfigMinMax, validarConfigMinMax } from '@nucleo/utils/configMinMax';
 import Notice from '../../../components/common/Notice';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Definido a nivel de módulo — dentro del componente, React lo recreaba en cada render
 // y desmontaba/remontaba el <input>, perdiendo el foco tras cada tecla (M-4).
 const Field = ({ form, set, label, k, unit, min = 0, max, step = 1 }) => (
@@ -51,7 +52,7 @@ export default function ConfigPanel({ config, onSave, onClose }) {
             onSave({ ...payload });
             setSaved(true);
             setTimeout(() => setSaved(false), 2000);
-        } catch (e) { setErr(e.message); }
+        } catch (e) { setErr(mensajeAmigable(e)); }
         finally { setSaving(false); }
     };
 

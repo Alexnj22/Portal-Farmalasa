@@ -10,7 +10,7 @@ import { fetchPromocionLaboratorio } from '@nucleo/data/promociones';
 import { csvMatrizDeLaboratorio, fmtMoneda, fmtUnidades, mesesRecientes, rotuloMes } from '@nucleo/utils/promocionesUtils';
 import { compartirCsv } from '../fiscal/csv';
 import { fallo } from '../Progreso';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../Formulario';
 import { Aviso, Cargando, Vacio } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
@@ -65,7 +65,7 @@ export default function Matriz({ promocionId }) {
         {salas.length ? (
           <Tocable hitSlop={8} accessibilityRole="button" onPress={() => {
             const c = csvMatrizDeLaboratorio(datos, promocionId);
-            compartirCsv({ ...c, modulo: 'promociones' }).catch((e) => fallo('No se pudo compartir', e?.message || ''));
+            compartirCsv({ ...c, modulo: 'promociones' }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')));
           }}>
             <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>Exportar</Text>
           </Tocable>

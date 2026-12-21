@@ -13,6 +13,7 @@ import { Aviso, BotonGrande, Cargando, Vacio } from '../formulario/Piezas';
 import Vidrio from '../Vidrio';
 import { MARCA } from '../inicio/marca';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const POR_PAGINA = 30;
 
 export default function ProductosComprados({ busqueda, verMontos }) {
@@ -31,7 +32,7 @@ export default function ProductosComprados({ busqueda, verMontos }) {
     const from = pagina * POR_PAGINA;
     const { data, count, error: e } = await fetchProductPurchaseSummaryPage(from, from + POR_PAGINA - 1, busqueda || null);
     if (yo !== turno.current) return;
-    setError(e?.message ?? null);
+    setError(mensajeSiHay(e));
     setFilas((f) => (pagina === 0 ? (data || []) : [...f, ...(data || [])]));
     setTotal(count || 0);
     setCargando(false);

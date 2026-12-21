@@ -36,6 +36,7 @@ import { codigoGeneracionDeTexto } from '@nucleo/utils/codigoDeGeneracion';
 import useCoarsePointer from '../../plataforma/useCoarsePointer';
 import { hayCamaraEnVivo } from '@plataforma/leerQrDeFoto';
 
+import { mensajeSiHay, mensajeAmigable } from '@nucleo/utils/errorMessages';
 // La cámara y el QR para el teléfono: sólo al apretar el botón (`@zxing`).
 const LectorDeCodigo = lazy(() => import('../../components/common/LectorDeCodigo'));
 const DialogoDeCaptura = lazy(() => import('../../components/common/DialogoDeCaptura'));
@@ -919,7 +920,7 @@ export function TabPorConfirmar({ puedeEditar, busca = '' }) {
         const n = ++pedido.current;
         const { filas: f, error: e } = await fetchProductosPorConfirmar(estado, buscaQ);
         if (n !== pedido.current) return;
-        setError(e?.message ?? '');
+        setError(mensajeSiHay(e, ''));
         setFilas(f);
     }, [estado, buscaQ]);
 
@@ -1434,7 +1435,7 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
                     poner(id, { estado: 'consultando', detalle: cod });
                     await traer(id, cod, null, null);
                 } catch (e) {
-                    poner(id, { estado: 'error', detalle: e?.message ?? 'No se pudo abrir la foto.' });
+                    poner(id, { estado: 'error', detalle: mensajeAmigable(e, 'No se pudo abrir la foto.') });
                 }
                 return;
             }
@@ -1446,7 +1447,7 @@ export function SubirPdfDeCompra({ onCerrar, onTraidas, onAbrir, onEscribirPapel
                 poner(id, { estado: 'consultando', detalle: cod });
                 await traer(id, cod, aBase64(buf), archivo.name);
             } catch (e) {
-                poner(id, { estado: 'error', detalle: e?.message ?? 'No se pudo leer el PDF.' });
+                poner(id, { estado: 'error', detalle: mensajeAmigable(e, 'No se pudo leer el PDF.') });
             }
         });
     };

@@ -19,6 +19,7 @@ import { BotonGrande, Aviso } from './formulario/Piezas';
 import { MARCA, FONDO_CONTROL } from './inicio/marca';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const campo = {
   minHeight: 46, paddingHorizontal: 12, borderRadius: 12, fontSize: 16,
   get color() { return colorSistema.texto; }, backgroundColor: FONDO_CONTROL,
@@ -40,7 +41,7 @@ export default function Identidad({ identidad, onIdentidad, titulo = 'Escanea el
       return true;
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-    setError(r?.motivo || r?.error?.message || 'No se pudo confirmar quién es.');
+    setError(r?.motivo || mensajeAmigable(r?.error, 'No se pudo confirmar quién es.'));
     return false;
   };
 

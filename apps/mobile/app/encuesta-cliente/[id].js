@@ -103,7 +103,7 @@ export default function EncuestaCliente() {
       setEncuesta(e || false);
       if (e && ['publicada', 'cerrada', 'archivada'].includes(e.estado)) {
         fetchResultados(id, sala, filtros).then((d) => { if (n === vigente.current) setDatos(d); })
-          .catch((x) => setError(x?.message || 'No se pudieron cargar los resultados.'));
+          .catch((x) => setError(mensajeAmigable(x, 'No se pudieron cargar los resultados.')));
         fetchComentarios(id, sala, filtros).then((c) => { if (n === vigente.current) setComentarios(c); }).catch(() => setComentarios([]));
         fetchAvance(id).then(setAvance).catch(() => setAvance(null));
         fetchRondas(id).then(setRondas).catch(() => setRondas([]));
@@ -115,7 +115,7 @@ export default function EncuestaCliente() {
         setEventos(ev || []);
         try { setPersonas(await fetchPersonas((ev || []).map((x) => x.autor_id))); } catch { /* el historial se pinta sin caras */ }
       }).catch(() => setEventos([]));
-    }).catch((x) => { setError(x?.message || 'No se pudo cargar la encuesta.'); setEncuesta(false); });
+    }).catch((x) => { setError(mensajeAmigable(x, 'No se pudo cargar la encuesta.')); setEncuesta(false); });
   }, [id, sala, filtros]);
   useEffect(() => { cargar(); }, [cargar]);
   // Al volver de diseñar las preguntas, «Falta para enviarla» se relee.

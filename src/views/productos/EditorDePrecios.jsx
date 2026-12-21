@@ -12,6 +12,7 @@ import { NIVELES_DE_PRECIO } from '@nucleo/utils/preciosDeProducto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Precios desde el portal (2026-12-07). Decisiones del usuario: las listas van
 // por laboratorio o por producto (el producto gana), ningún precio deja
 // pérdida, y quien tiene el permiso los cambia directo. La cuenta y la
@@ -232,7 +233,7 @@ export function ReglaDePreciosLaboratorio({ laboratorioId, nombre, propuesta = n
                 else if (propuesta) setRegla(Object.fromEntries(CON_REGLA.map((n) => [n.key, propuesta[n.key]?.valor ?? ''])));
                 else setRegla(REGLA_VACIA);
             })
-            .catch((e) => { if (vivo) setError(e.message); });
+            .catch((e) => { if (vivo) setError(mensajeAmigable(e)); });
         return () => { vivo = false; };
     }, [lab, propuesta]);
 

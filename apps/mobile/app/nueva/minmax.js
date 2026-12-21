@@ -128,7 +128,7 @@ export default function MinMax() {
       listo('Ajuste enviado', `${producto.nombre} · ${sala}: Mín ${nMin} · Máx ${nMax}`);
       router.dismissTo('/solicitudes');
     } catch (e) {
-      fallo('No se pudo enviar', mensajeDeMinMax(e?.message ?? '', sala));
+      fallo('No se pudo enviar', mensajeDeMinMax(e, sala));
     } finally {
       setEnviando(false);
     }

@@ -29,6 +29,7 @@ import Indicador from './Indicador';
 import { colorSistema } from './Formulario';
 import { BotonGrande, Cargando, Vacio } from './formulario/Piezas';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 /** Cuántas columnas caben con un ancho mínimo por tarjeta (1 en teléfono). */
 export function useColumnas(minAncho = 360, maximo = 3) {
   const { width } = useWindowDimensions();
@@ -85,7 +86,7 @@ export default function ListaPaginada({
       alCargarRef.current?.(pagina);
     } catch (e) {
       if (mio !== turno.current) return;
-      setError(e?.message || ''); setEstado('error');
+      setError(mensajeSiHay(e, '')); setEstado('error');
     }
   }, [pedir, porPagina]);
 
@@ -102,7 +103,7 @@ export default function ListaPaginada({
       const todas = filas.concat(pagina);
       setFilas(todas); setHayMas(pagina.length === porPagina);
       alCargarRef.current?.(todas);
-    } catch (e) { if (mio === turno.current) setError(e?.message || ''); }
+    } catch (e) { if (mio === turno.current) setError(mensajeSiHay(e, '')); }
     finally { setMasCargando(false); }
   };
 

@@ -36,6 +36,7 @@ import Avatar from '../../componentes/Avatar';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const corto = (d) => (d ? fechaTexto(d, { weekday: 'short', day: 'numeric', month: 'short' }) : '');
 const largo = (d) => (d ? fechaTexto(d, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const masDias = (d, n) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -134,7 +135,7 @@ export default function NuevaPersonal() {
       listo('Solicitud enviada', REQUEST_TYPES[tipo]?.label ?? '');
       router.dismissTo('/solicitudes');
     } catch (e) {
-      fallo('No se pudo enviar', e?.message);
+      fallo('No se pudo enviar', mensajeSiHay(e));
     } finally {
       setEnviando(false);
     }

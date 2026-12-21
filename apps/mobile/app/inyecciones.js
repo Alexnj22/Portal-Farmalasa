@@ -36,7 +36,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import { correrMes, fechaNumerica, fechaTexto, hoySV, mesSV, rangoDelMes, sumarDias } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
@@ -293,7 +293,7 @@ function Bitacora({ busqueda, limpiarBusqueda, sala, periodo, libre, setLibre, e
       // Con los datos del libro de inyectables, como el CSV del portal.
       const datosLibro = await fetchLibroDeInyectables((d.filas || []).filter((f) => f.estado === 'APLICADA').map((f) => f.id));
       await compartirCsv({ headers: CABECERA_CSV_BITACORA, rows: filasCsvBitacora(d.filas, datosLibro), nombre: `aplicaciones_${desde || 'historial'}_${hasta || hoySV()}`, modulo: 'inyecciones' });
-    } catch (e) { fallo('No se pudo compartir', e?.message || ''); }
+    } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); }
   };
   return (
     <>

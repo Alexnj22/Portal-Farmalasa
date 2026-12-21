@@ -49,6 +49,7 @@ import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Cada libro: qué se llama el impuesto en él y si es de ventas o de compras.
 // `tab` es la pestaña del portal que da el permiso (`libros_iva_tab_<tab>`).
 const LIBROS = [
@@ -91,7 +92,7 @@ export default function LibrosIva() {
       if (!p) { fallo('Paquete del mes', 'No hay libros con datos en este período.'); return; }
       await compartirZip({ entradas: p.entradas, nombre: p.nombre, modulo: 'libros_iva', detalle: { mes, paquete: 'mes-completo' } });
     } catch (e) {
-      fallo('No se pudo armar el paquete', e?.message || 'Intenta de nuevo.');
+      fallo('No se pudo armar el paquete', mensajeAmigable(e, 'Intenta de nuevo.'));
     } finally { setZipeando(false); }
   };
   const [salaElegida, setSala] = useState('ALL');
@@ -112,7 +113,7 @@ export default function LibrosIva() {
     ]);
     const cn = cofNoche ? await cofNoche : null;
     const fallo = r.find((x) => x.error)?.error;
-    setError(fallo ? fallo.message : null);
+    setError(fallo ? mensajeAmigable(fallo) : null);
     const [c, k, a, co, pe, re, nc, rt, fu, rv] = r.map((x) => x.data || []);
     setDatos({ libros: { consumidor: c, contribuyente: k, anulados: a, compras: co, percepcion: pe, retencion: re, notas: nc, renta: rt, retencionVentas: rv }, fuera: fu[0] ?? null, cofNoche: cn?.data ?? null });
   }, [mes, sala, verCofNoche]);

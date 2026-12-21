@@ -34,6 +34,7 @@ import { iconoDe } from '../../tema/iconos';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 import { FONDO_CONTROL, MARCA } from '../inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const IOS = Platform.OS === 'ios';
 const tocar = () => Haptics.selectionAsync().catch(() => {});
 // El borde va SIEMPRE (transparente si no está marcada): si sólo lo llevara la
@@ -355,7 +356,7 @@ export default function Formulario({ encuesta, onEnviar, onEntregarMuestra, onRe
       const r = await onEnviar(limpias, conDatos ? { consiente: true, telefono: contacto.telefono.trim(), nombre: contacto.nombre.trim() } : null, segundos, referencia.current);
       sentido.current = 1; setDuracion(segundos); setResultado(r || null);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    } catch (e) { setError(e?.message || 'No se pudo enviar. Intenta de nuevo.'); }
+    } catch (e) { setError(mensajeAmigable(e, 'No se pudo enviar. Intenta de nuevo.')); }
     setEnviando(false);
   };
   const salir = () => {
@@ -478,7 +479,7 @@ export default function Formulario({ encuesta, onEnviar, onEntregarMuestra, onRe
         <Pie>
           {inc?.tipo === 'muestra' && inc.estado !== 'entregado' && onEntregarMuestra && resultado?.id ? (
             <Boton texto="Ya la entregué" onPress={async () => {
-              try { await onEntregarMuestra(resultado.id); setResultado((x) => ({ ...x, incentivo: { ...x.incentivo, estado: 'entregado' } })); } catch (e) { setError(e?.message || 'No se pudo marcar la entrega.'); }
+              try { await onEntregarMuestra(resultado.id); setResultado((x) => ({ ...x, incentivo: { ...x.incentivo, estado: 'entregado' } })); } catch (e) { setError(mensajeAmigable(e, 'No se pudo marcar la entrega.')); }
             }} />
           ) : (
             <>

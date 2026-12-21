@@ -29,6 +29,7 @@ import { FONDO_CONTROL, MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
 import Tocable from '../componentes/Tocable';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 function Detalle({ pieza, firmadas, onCerrar }) {
   const medios = mediosDe(pieza);
   const texto = textoParaPublicar(pieza);
@@ -38,7 +39,7 @@ function Detalle({ pieza, firmadas, onCerrar }) {
     try {
       const r = await Share.share({ message: texto || pieza.titulo, url });
       if (r.action === Share.sharedAction) registrarEgreso('galeria', { formato: 'diseno', filas: medios.length, detalle: { pieza: pieza.id, via: 'app' } });
-    } catch (e) { fallo('No se pudo compartir', e?.message || ''); }
+    } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); }
   };
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onCerrar}>
@@ -77,7 +78,7 @@ export default function Galeria() {
       setPiezas(ps);
       setFirmadas(await firmarDisenos(ps));
       setError(null);
-    } catch (e) { setError(e?.message || 'No se pudo cargar la galería.'); setPiezas([]); }
+    } catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar la galería.')); setPiezas([]); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 

@@ -35,7 +35,8 @@ import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo } from '../componentes/Progreso';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
-const textoDelError = (e) => (typeof e === 'string' ? e : e?.message || 'Intenta de nuevo.');
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+const textoDelError = (e) => (typeof e === 'string' ? e : mensajeAmigable(e, 'Intenta de nuevo.'));
 const hoja = (titulo, opciones, onElegir) => ActionSheetIOS.showActionSheetWithOptions(
   { title: titulo, options: [...opciones.map((o) => o.label), 'Cancelar'], cancelButtonIndex: opciones.length },
   (i) => { if (i < opciones.length) onElegir(opciones[i].value); },

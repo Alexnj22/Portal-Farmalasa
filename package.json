@@ -66,6 +66,7 @@
     "gate:busqueda": "node scripts/busqueda-gate.mjs",
     "gate:nombre": "node scripts/nombre-gate.mjs",
     "gate:hora": "node scripts/hora-gate.mjs",
+    "gate:errores": "node scripts/errores-gate.mjs",
     "gate:nucleo": "node scripts/nucleo-gate.mjs",
     "gate:consultas": "node scripts/consultas-gate.mjs",
     "gate:tokens": "node scripts/exportar-tokens.mjs --revisar",

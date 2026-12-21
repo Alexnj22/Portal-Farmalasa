@@ -11,7 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { ajustesConArchivo, seQuitaDesdeLaApp, seSubeDesdeLaApp } from '@nucleo/utils/expedienteDeSucursal';
 import { sucursalConCambios } from '@nucleo/utils/edicionDeSucursal';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo, trabajando } from '../Progreso';
 import { elegirOrigen, leerComoArchivo } from './elegirArchivo';
@@ -53,7 +53,7 @@ export default function AccionesDelDocumento({ b, d }) {
           try {
             const archivo = await leerComoArchivo(f, d.id);
             if (archivo) await guardar(archivo, d.url ? 'Documento reemplazado' : 'Documento guardado');
-          } catch (e) { fallo('No se pudo leer el archivo', e?.message || ''); }
+          } catch (e) { fallo('No se pudo leer el archivo', mensajeSiHay(e, '')); }
         } },
       ]);
   };

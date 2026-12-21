@@ -238,7 +238,7 @@ function Poliza({ poliza, puedeEditar, onGuardada }) {
     setOcupado(true);
     trabajando('Guardando…');
     try { onGuardada(await guardarPoliza(f)); clearDraft(BORRADOR_POLIZA); }
-    catch (e) { fallo('No se pudo guardar', mensajeAmigable(e) || e?.message || ''); }
+    catch (e) { fallo('No se pudo guardar', mensajeAmigable(e)); }
     finally { setOcupado(false); }
   };
 
@@ -332,7 +332,7 @@ function RegistrarPago({ anio, pagoExistente, prima, activos, onCancelar, onGuar
       clearDraft(claveBorrador);
       onGuardado(r);
     } catch (e) {
-      fallo('No se pudo guardar el pago', mensajeAmigable(e) || e?.message || '');
+      fallo('No se pudo guardar el pago', mensajeAmigable(e));
     } finally { setGuardando(false); }
   };
   const cancelar = () => Alert.alert('¿Descartar lo de este pago?', 'Se pierde el listado revisado.', [

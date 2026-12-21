@@ -75,7 +75,7 @@ export default function SolicitudesDatos() {
   const [periodo, setPeriodo] = useState('todo');
 
   const cargar = useCallback(async () => {
-    try { setFilas(await fetchSolicitudes()); setError(null); } catch (e) { setError(e?.message || 'No se pudo cargar.'); setFilas([]); }
+    try { setFilas(await fetchSolicitudes()); setError(null); } catch (e) { setError(mensajeAmigable(e, 'No se pudo cargar.')); setFilas([]); }
   }, []);
   // Al volver de registrar o resolver una, la lista se relee.
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));

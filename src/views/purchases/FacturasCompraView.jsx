@@ -270,7 +270,7 @@ function DetectCodeAction({ pdfPath, detectedCodigo, serverChecked, onFound, com
                 setResult({ code: detectedCodigo, match });
                 setState(match ? 'found' : 'not_found');
             } catch (e) {
-                if (alive) { setResult({ error: e.message || 'No se pudo buscar el código' }); setState('error'); }
+                if (alive) { setResult({ error: mensajeAmigable(e, 'No se pudo buscar el código') }); setState('error'); }
             }
         })();
         return () => { alive = false; };
@@ -287,7 +287,7 @@ function DetectCodeAction({ pdfPath, detectedCodigo, serverChecked, onFound, com
             setResult({ code, match });
             setState(match ? 'found' : 'not_found');
         } catch (e) {
-            setResult({ error: e.message || 'No se pudo detectar el código' });
+            setResult({ error: mensajeAmigable(e, 'No se pudo detectar el código') });
             setState('error');
         }
     };

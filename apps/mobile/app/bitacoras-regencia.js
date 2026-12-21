@@ -43,6 +43,7 @@ import { fallo, listo } from '../componentes/Progreso';
 import { BotonChico, pedirMotivo } from '../componentes/bitacoras/Piezas';
 import RegistrarVisita from '../componentes/bitacoras/RegistrarVisita';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const VACIO = [];
 const T = ({ children, tenue, fuerte, tam = 15, color, style }) => (
   <Text style={[{ color: color ?? (tenue ? colorSistema.texto2 : colorSistema.texto), fontSize: tam, fontWeight: fuerte ? '700' : '400' }, style]}>{children}</Text>
@@ -89,7 +90,7 @@ export default function RegenciaDeBitacoras() {
         filas: cual === 'rotulo' ? 1 : (regencia?.visitas?.length ?? 0),
         detalle: { papel: cual === 'rotulo' ? 'rotulo_regente' : 'asistencia_regente', branch_id: sala, periodo: mes, via: `app-${via}` },
       }),
-      alFallar: (e) => fallo('No se pudo preparar el papel', e?.message || ''),
+      alFallar: (e) => fallo('No se pudo preparar el papel', mensajeSiHay(e, '')),
     });
   };
 

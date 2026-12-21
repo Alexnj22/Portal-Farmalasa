@@ -33,6 +33,7 @@ import EstadoHacienda from './EstadoHacienda';
 import { useNavigate } from 'react-router-dom';
 import { rutaVolverAVender } from './rutas';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Un documento de Distribución con sus dos papeles a la vista: el TICKET (lo
 // que sale por la ticketera) y el PDF (la representación gráfica del DTE).
 // Los dos se arman del JSON firmado —ver `distribucionDocumento.js`—, así que
@@ -256,7 +257,7 @@ export default function DocumentoModal({ id, puedeVender, imprimirAlAbrir = fals
         setPdf({ blob: null, url: null, error: null });
         pdfDelDocumento(d, MARCA_PAPEL)
             .then(blob => { if (!vivo) return; url = URL.createObjectURL(blob); setPdf({ blob, url, error: null }); })
-            .catch(e => { if (vivo) setPdf({ blob: null, url: null, error: `No se pudo armar el PDF: ${e.message}` }); });
+            .catch(e => { if (vivo) setPdf({ blob: null, url: null, error: `No se pudo armar el PDF: ${mensajeAmigable(e)}` }); });
         return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
     }, [vista, d?.id, selloVisto]); // eslint-disable-line react-hooks/exhaustive-deps
 

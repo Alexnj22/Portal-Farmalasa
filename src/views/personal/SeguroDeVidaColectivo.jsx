@@ -304,7 +304,7 @@ function Poliza({ poliza, canEdit, onGuardada }) {
     const guardar = async () => {
         setGuardando(true); setFallo(null);
         try { onGuardada(await guardarPoliza(f)); clearDraft(BORRADOR_POLIZA); }
-        catch (e) { setFallo(mensajeAmigable(e) || e?.message || 'No se pudo guardar.'); }
+        catch (e) { setFallo(mensajeAmigable(e, 'No se pudo guardar.')); }
         finally { setGuardando(false); }
     };
     const sumaMala = !(Number(f.suma_asegurada) > 0);
@@ -442,7 +442,7 @@ function RegistrarPago({ anio, pagoExistente, prima, activos, onCancelar, onGuar
             clearDraft(claveBorrador);
             onGuardado(r);
         } catch (e) {
-            setFallo(mensajeAmigable(e) || e?.message || 'No se pudo guardar el pago.');
+            setFallo(mensajeAmigable(e, 'No se pudo guardar el pago.'));
         } finally { setGuardando(false); }
     };
 

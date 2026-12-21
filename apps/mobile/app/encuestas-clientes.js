@@ -33,6 +33,7 @@ import { colorDeVariante } from '../componentes/colorDeVariante';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export default function EncuestasClientes() {
   const { hasPermission } = useAuth();
   const puedeEditar = hasPermission('encuestas_clientes', 'can_edit');
@@ -47,7 +48,7 @@ export default function EncuestasClientes() {
   const [recargando, setRecargando] = useState(false);
 
   const cargar = useCallback(async () => {
-    try { setEncuestas(await fetchEncuestas()); setError(null); } catch (e) { setError(e?.message || 'No se pudieron cargar las encuestas.'); setEncuestas([]); }
+    try { setEncuestas(await fetchEncuestas()); setError(null); } catch (e) { setError(mensajeAmigable(e, 'No se pudieron cargar las encuestas.')); setEncuestas([]); }
   }, []);
   // Al volver de una encuesta se relee: lo aprobado o publicado allá tiene que
   // verse acá.

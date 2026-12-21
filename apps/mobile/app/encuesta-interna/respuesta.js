@@ -29,6 +29,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import { encuestaInternaAbierta } from '../../componentes/encuestas/interna';
 import { fallo, listo } from '../../componentes/Progreso';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const LETRAS = ['A', 'B', 'C', 'D'];
 const nombreDe = (e) => shortEmployeeName({ name: `${e?.first_names ?? ''} ${e?.last_names ?? ''}`.trim() });
 
@@ -89,7 +90,7 @@ export default function RespuestaInterna() {
         setEmpleados(e.data || []);
         setRespondieron(new Set((r.data || []).map((x) => x.employee_id)));
       })
-      .catch((x) => { fallo('No se pudo cargar la encuesta', x?.message || ''); setBloques([]); });
+      .catch((x) => { fallo('No se pudo cargar la encuesta', mensajeSiHay(x, '')); setBloques([]); });
   }, [encuesta, editando]);
 
   // Al elegir a alguien (respuesta nueva), P1 y la sucursal salen de su ficha.
@@ -127,7 +128,7 @@ export default function RespuestaInterna() {
         { surveyId: encuesta.id, employeeId: empleadoId })
       : await insertSurveyResponse({ survey_id: encuesta.id, employee_id: empleadoId, is_jefe: jefe, responses: respuestas, comentario: comentario.trim() || null });
     setGuardando(false);
-    if (error) { fallo(editando ? 'No se pudo actualizar' : 'No se pudo guardar', error.message || ''); return; }
+    if (error) { fallo(editando ? 'No se pudo actualizar' : 'No se pudo guardar', mensajeAmigable(error)); return; }
     listo(editando ? 'Respuesta actualizada' : 'Respuesta registrada', elegido ? nombreDe(elegido) : '');
     router.back();
   };
@@ -138,7 +139,7 @@ export default function RespuestaInterna() {
       setGuardando(true);
       const { error } = await deleteSurveyResponse(editando.id, { surveyId: encuesta.id, employeeId: editando.employee_id });
       setGuardando(false);
-      if (error) { fallo('No se pudo eliminar', error.message || ''); return; }
+      if (error) { fallo('No se pudo eliminar', mensajeAmigable(error)); return; }
       listo('Respuesta eliminada', '');
       router.back();
     } },

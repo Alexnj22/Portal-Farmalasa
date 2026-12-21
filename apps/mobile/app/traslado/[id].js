@@ -54,6 +54,7 @@ import LoteDeLaCaja, { LOTE_DE_CAJA_VACIO } from '../../componentes/LoteDeLaCaja
 import VariosLotesDeLaCaja from '../../componentes/traslados/VariosLotesDeLaCaja';
 import { FILA_DE_VARIOS_LOTES, faltaEnVariosLotes, variosLotesParaEnviar } from '@nucleo/utils/loteDeCaja';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 function Bloque({ titulo, children }) {
   return (
     <View style={{ gap: 7 }}>
@@ -382,7 +383,7 @@ export default function Traslado() {
     setOcupado(true); trabajando('Rechazando…');
     const { error } = await rechazarTraslado(fila.id, motivo, texto.trim(), sugerencia);
     setOcupado(false);
-    if (error) { fallo('No se pudo rechazar', error.message ?? String(error)); return; }
+    if (error) { fallo('No se pudo rechazar', mensajeAmigable(error)); return; }
     usePorDecidir.getState().quitar(fila.id);
     listo('Traslado rechazado', sugerencia ? `Se le sugirió: ${sugerencia}` : undefined);
     router.back();

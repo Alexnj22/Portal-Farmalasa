@@ -27,7 +27,7 @@ import {
 import {
   TIPO_MOVIMIENTO, contarPorEstado, csvDelRegistro, enCajas, estadoDeFila, explicarDiferencia, filasDelRegistro, saldoCorrido,
 } from '@nucleo/utils/registroAntibioticos';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { fechaTexto, hoySV, mesSV } from '@nucleo/utils/fecha';
@@ -242,7 +242,7 @@ export default function AntibioticosDeBitacoras() {
       f.producto, f.principio_activo || '', VIA[f.via] || '', VENTA_ANTIBIOTICO[f.venta]?.label || '',
     ]),
     nombre: `listado_antibioticos_${hoySV()}`, modulo: 'bitacoras',
-  }).catch((e) => fallo('No se pudo compartir', e?.message || ''));
+  }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')));
 
   // ── Por lote ─────────────────────────────────────────────────────────────
   const [mesLotes, setMesLotes] = useState(() => mesSV());
@@ -275,7 +275,7 @@ export default function AntibioticosDeBitacoras() {
   const descargarLotes = () => {
     const { headers, rows } = csvDelRegistro(registro, nombreSala);
     compartirCsv({ headers, rows, nombre: `registro-antibioticos-por-lote-${nombreSala || sala}-${mesLotes}`, modulo: 'bitacoras' })
-      .catch((e) => fallo('No se pudo compartir', e?.message || ''));
+      .catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')));
   };
 
   // ── Cuadre del mes ───────────────────────────────────────────────────────
@@ -303,7 +303,7 @@ export default function AntibioticosDeBitacoras() {
       ...(conConteo ? [f.conteo_fisico ?? '', f.conteo_diferencia ?? ''] : []),
     ]),
     nombre: `cuadre-antibioticos-${cuadre?.periodo ?? mesCuadre}`, modulo: 'bitacoras',
-  }).catch((e) => fallo('No se pudo compartir', e?.message || ''));
+  }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, '')));
 
   const recargar = async () => {
     setRecargando(true);

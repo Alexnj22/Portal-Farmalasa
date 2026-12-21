@@ -47,6 +47,7 @@ const ACCEPT_GALERIA = 'image/jpeg,image/png,image/webp';
 import Badge from '../components/common/Badge';
 import { LoadingState } from '../components/common/StateViews';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /* ── El teléfono también AJUSTA, no sólo dispara ────────────────────────────
  *
  * Hasta hoy esta pantalla mandaba la foto tal cual y todo el arreglo pasaba en
@@ -178,7 +179,7 @@ export default function CapturaDeFotoView() {
                siempre: las hojas siguen en pantalla y se puede reintentar o
                quitar alguna. */
             setEstado('error');
-            setMotivo(e?.message || 'No se pudieron unir las fotos. Quita alguna e intenta de nuevo.');
+            setMotivo(mensajeAmigable(e, 'No se pudieron unir las fotos. Quita alguna e intenta de nuevo.'));
         }
     };
 
@@ -320,7 +321,7 @@ export default function CapturaDeFotoView() {
                                 // Sin esto, una foto que no abre deja la pantalla
                                 // en «Mandando…» para siempre.
                                 setEstado('error');
-                                setMotivo(err?.message || 'No se pudo leer la foto. Intenta de nuevo.');
+                                setMotivo(mensajeAmigable(err, 'No se pudo leer la foto. Intenta de nuevo.'));
                             }
                         }} />
                     </label>
@@ -411,7 +412,7 @@ export default function CapturaDeFotoView() {
                             setMotivo(r.motivo);
                         } catch (e) {
                             setEstado('error');
-                            setMotivo(e?.message || 'No se pudieron unir las dos caras. Intenta de nuevo.');
+                            setMotivo(mensajeAmigable(e, 'No se pudieron unir las dos caras. Intenta de nuevo.'));
                         }
                     }}>
                         {caras.frente && caras.reverso ? 'Mandar las dos caras' : 'Toma las dos caras'}

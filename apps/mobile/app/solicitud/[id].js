@@ -58,6 +58,7 @@ import { iconoDe } from '../../tema/iconos';
 import IconoFijo from '../../componentes/IconoFijo';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const COLOR_ESTADO = { PENDING: MARCA.ambar, APPROVED: MARCA.verde, REJECTED: MARCA.rojo, CANCELLED: MARCA.gris };
 
 function Boton({ texto, color, relleno, onPress, deshabilitado, icono }) {
@@ -95,7 +96,7 @@ export default function Solicitud() {
       setError(null);
       setFila(await cargarFilaDeAviso({ metadata: { request_id: idReal, request_type: esMinMax ? 'MINMAX' : null } }));
     } catch (e) {
-      setError(e?.message ?? String(e));
+      setError(mensajeAmigable(e));
       setFila(null);
     }
   }, [idReal, esMinMax]);

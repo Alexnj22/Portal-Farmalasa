@@ -462,7 +462,7 @@ export default function ResolverDiferencia({
             try {
                 evidenciaFoto = await subirEvidenciaDeDiferencia(foto, { salaId: corte?.branch_id, userId: user?.id });
             } catch (e) {
-                setErrorFoto(e.message || 'No se pudo subir la foto.');
+                setErrorFoto(mensajeAmigable(e, 'No se pudo subir la foto.'));
                 setSubiendo(false);
                 return;
             }

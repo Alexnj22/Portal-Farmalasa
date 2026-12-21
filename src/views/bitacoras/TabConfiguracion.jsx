@@ -16,6 +16,7 @@ import { hora12 } from '@nucleo/utils/hora';
 import { hoySV } from '@nucleo/utils/fecha';
 import { areaCambiada, areasAgregables, horariosUnidos, unAnoDespues } from '@nucleo/utils/configuracionDeBitacoras';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ═══════════════════════════════════════════════════════════════════════════
 // Configuración de las áreas.
 //
@@ -544,7 +545,7 @@ export default function TabConfiguracion({ branchId, sucursalNombre, puedeEditar
 
 
     if (cargando) return <LoadingState label="Cargando la configuración…" />;
-    if (error) return <Notice variant="danger" icon={AlertTriangle}>{error.message || 'No se pudo cargar.'}</Notice>;
+    if (error) return <Notice variant="danger" icon={AlertTriangle}>{mensajeAmigable(error, 'No se pudo cargar.')}</Notice>;
 
     return (
         <div className="space-y-4">

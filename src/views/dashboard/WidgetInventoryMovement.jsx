@@ -33,6 +33,7 @@ import PasarAVencidosBodega from './PasarAVencidosBodega';
 import CorregirLoteSala from './CorregirLoteSala';
 import IconoEnCaja from '../../components/common/IconoEnCaja';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Widget «Ajuste de Inventario».
 //
 // Sigue la forma del widget de Facturación: primero se elige QUÉ se va a hacer
@@ -703,7 +704,7 @@ export function FormularioAjuste({ erpSucursalId, branchId, branchName, erpUbica
         } catch (e) {
             setError(String(e?.message ?? '').includes('row-level security')
                 ? 'No tienes permiso para crear solicitudes de inventario.'
-                : (e?.message || 'No se pudo enviar la solicitud.'));
+                : mensajeAmigable(e, 'No se pudo enviar la solicitud.'));
             setSubiendo(false);
             setEnviando(false);
         }

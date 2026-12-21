@@ -21,7 +21,7 @@ import { comoDescuenta, csvRebajas } from '@nucleo/utils/rebajasVenta';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { correrMes, etiquetaMes, fechaTexto, hoySV, mesSV, rangoDelMes } from '@nucleo/utils/fecha';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../Formulario';
 import { Aviso, Cargando } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
@@ -41,7 +41,7 @@ import { MAYUSCULAS } from '../../tema/mayusculas';
 const Vacio = ({ texto }) => <VacioBase titulo={texto} />;
 // «Descargar CSV» de lo que se ve, con el mismo archivo del portal (núcleo).
 export function DescargarCsv({ cuenta, csv }) {
-  const compartir = () => { compartirCsv({ ...csv(), modulo: 'promociones' }).catch((e) => fallo('No se pudo compartir', e?.message || '')); };
+  const compartir = () => { compartirCsv({ ...csv(), modulo: 'promociones' }).catch((e) => fallo('No se pudo compartir', mensajeSiHay(e, ''))); };
   return (
     <View style={{ marginHorizontal: 20, flexDirection: 'row', alignItems: 'center' }}>
       <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{cuenta}</Text>

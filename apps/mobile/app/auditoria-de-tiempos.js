@@ -47,6 +47,7 @@ import { PasoDePeriodo } from '../componentes/personas/Piezas';
 import { fallo, listo } from '../componentes/Progreso';
 import { Cargando } from '../componentes/formulario/Piezas';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 /** Lo que hay que mirar de un día, en píldoras. */
 function senales(a) {
   const s = [];
@@ -133,7 +134,7 @@ export default function AuditoriaDeTiempos() {
       await marcarMarcajesRevisados(delDia, { employeeId: e.id, date: dia, revisadoPor: user?.name });
       setRevisados((prev) => new Set([...prev, ...delDia.map((p) => p.id)]));
       listo('Revisado', `${delDia.length} marcación(es) de ${shortEmployeeName(e)}.`);
-    } catch (err) { fallo('No se pudo marcar como revisado', err?.message || ''); }
+    } catch (err) { fallo('No se pudo marcar como revisado', mensajeSiHay(err, '')); }
   };
   const conAlgo = filas.filter((f) => f.s.length).length;
   const grupos = todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaElegida, porDefecto: 'ALL', onCambiar: setSala,

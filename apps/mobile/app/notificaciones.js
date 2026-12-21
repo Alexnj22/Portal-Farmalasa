@@ -31,6 +31,7 @@ import { abrirAviso } from '../componentes/avisos/abrir';
 import { fallo, listo } from '../componentes/Progreso';
 import ListaPaginada from '../componentes/ListaPaginada';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const POR_PAGINA = 25;
 
 export default function Notificaciones() {
@@ -59,7 +60,7 @@ export default function Notificaciones() {
 
   const restaurar = async (n) => {
     try { await devolver([n.id]); listo('Devuelta a la bandeja', ''); setVuelta((v) => v + 1); }
-    catch (e) { fallo('No se pudo devolver', e?.message || ''); }
+    catch (e) { fallo('No se pudo devolver', mensajeSiHay(e, '')); }
   };
 
   return (

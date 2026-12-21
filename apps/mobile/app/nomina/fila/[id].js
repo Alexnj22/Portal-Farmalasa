@@ -28,6 +28,7 @@ import { Aviso, BotonGrande, Campo, Dato, Opciones, Seccion, PantallaSinDato } f
 import { MARCA } from '../../../componentes/inicio/marca';
 import { fallo, listo } from '../../../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const r2 = (n) => parseFloat((Number(n) || 0).toFixed(2));
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 const GRUPOS = [['horas', 'Horas adicionales'], ['ingresos', 'Otros ingresos'], ['descuentos', 'Descuentos']];
@@ -120,7 +121,7 @@ export default function EditarFila() {
           listo('Fila guardada', `${shortEmployeeName(emp)} · ${formatMoney(vista.net_pay)}`);
           volver('/nomina');
         } catch (e) {
-          fallo('No se pudo guardar', e?.message || 'Intenta de nuevo.');
+          fallo('No se pudo guardar', mensajeAmigable(e, 'Intenta de nuevo.'));
         } finally { setGuardando(false); }
       } },
     ]);

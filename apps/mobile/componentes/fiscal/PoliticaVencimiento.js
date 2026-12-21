@@ -18,7 +18,7 @@ import {
 } from '@nucleo/data/laboratorios';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Campo, Cargando, Vacio } from '../formulario/Piezas';
 import { Pildora } from '../avisos/Piezas';
@@ -64,7 +64,7 @@ export default function PoliticaVencimiento({ texto, canEdit }) {
 
   const cargar = useCallback(async () => {
     const [l, p] = await Promise.all([fetchLaboratoriosBasic(), fetchProveedores()]);
-    setError(l.error?.message || p.error?.message || null);
+    setError(mensajeSiHay(l.error) || mensajeSiHay(p.error));
     const m = {};
     for (const x of p.data || []) (m[x.laboratorio_id] ||= []).push(x);
     setLabs(l.data || []); setProvs(m);

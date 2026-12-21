@@ -17,6 +17,7 @@ import {
 } from '@nucleo/data/cargarCompra';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Bodega pasa producto de su estante a su área de vencidos (usuario,
 // 2026-11-06: «creemos algo para bodega que lo pueda hacer, con motivo, foto»).
 //
@@ -67,7 +68,7 @@ export default function PasarAVencidosBodega({ branchName, onVolver, onHecho, se
             const { filas, error: e } = await buscarConExistencia({ erpSucursalId: 6, texto: q, vencidos: alEstante });
             if (!vivo) return;
             setCargando(false);
-            if (e) { setError(e.message ?? String(e)); return; }
+            if (e) { setError(mensajeAmigable(e)); return; }
             setCandidatos(filas);
         }, 300);
         return () => { vivo = false; clearTimeout(t); };
@@ -108,7 +109,7 @@ export default function PasarAVencidosBodega({ branchName, onVolver, onHecho, se
             if (e) { setError(e); return; }
             setHecho(resultado);
         } catch (err) {
-            setError(err?.message ?? String(err));
+            setError(mensajeAmigable(err));
         } finally {
             setSubiendo(false); setEnviando(false);
         }

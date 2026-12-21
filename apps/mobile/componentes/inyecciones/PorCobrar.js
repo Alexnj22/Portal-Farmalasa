@@ -18,7 +18,7 @@ import {
 import { correrMes, fechaNumerica, hoySV, rangoDelMes } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { formatMoney, formatPct } from '@nucleo/utils/formatNumber';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import Subfiltro from '../Subfiltro';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Cargando, Vacio } from '../formulario/Piezas';
@@ -89,7 +89,7 @@ export default function PorCobrar({ busqueda, sala, nombreSala, puedeAsignar, ra
     try {
       await compartirCsv({ headers: CABECERA_CSV_POR_COBRAR, rows: filasCsvPorCobrar(filtradas, nombreSala),
         nombre: `inyecciones_${fini}_${ffin}`, modulo: 'inyecciones' });
-    } catch (e) { fallo('No se pudo compartir', e?.message || ''); }
+    } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); }
   };
 
   const asignar = (c) => { guardar('inyeccion-cobro', c); router.push('/inyeccion-asignar'); };

@@ -36,6 +36,7 @@ import { hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { LOTE_DE_CAJA_VACIO, FILA_DE_VARIOS_LOTES, faltaEnVariosLotes, variosLotesParaEnviar } from '@nucleo/utils/loteDeCaja';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /* Cuántos lotes entran en la TARJETA. El resto se lee en el detalle: con la
  * rejilla igualando alturas, un traslado de doce lotes estira a todas las demás
  * y empuja el botón fuera de la pantalla. Dos es lo que cabe sin que la tarjeta
@@ -572,7 +573,7 @@ export function DecisionTraslado({ fila, onHecho }) {
         setError(''); setOcupado(true);
         const { error: e } = await rechazarTraslado(fila.id, motivo, texto, sugerencia);
         setOcupado(false);
-        if (e) { setError(e.message ?? 'No se pudo rechazar.'); return; }
+        if (e) { setError(mensajeAmigable(e, 'No se pudo rechazar.')); return; }
         // La bitácora la anota `rechazarTraslado` (capa de datos).
         onHecho('REJECTED');
     };

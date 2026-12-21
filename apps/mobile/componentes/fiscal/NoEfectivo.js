@@ -40,6 +40,7 @@ import Avatar from '../Avatar';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 import { escanearDocumento } from '../escanearDocumento';
 
+import { mensajeSiHay, mensajeAmigable } from '@nucleo/utils/errorMessages';
 const ROTULO = { tarjeta: 'Tarjeta', credito: 'Crédito', transferencia: 'Transferencia', bitcoin: 'Bitcoin', cheque: 'Cheque' };
 const finDeMes = (mes) => { const [a, m] = mes.split('-').map(Number); return `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`; };
 
@@ -106,7 +107,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
 
   const cargar = useCallback(async () => {
     const [inv, ids, h] = await Promise.all([fetchNonCashInvoices(sala, `${mes}-01`, finDeMes(mes), NON_CASH_TYPES), fetchPaymentConfirmationIds(), fetchPaymentConfirmationsHistorial()]);
-    setError(inv === null ? 'No se pudo leer la lista completa.' : (ids.error?.message || h.error?.message || null));
+    setError(inv === null ? 'No se pudo leer la lista completa.' : (mensajeSiHay(ids.error) || mensajeSiHay(h.error)));
     setPend(Array.isArray(inv) ? inv : (inv?.data || []));
     setConfirmadas(new Set((ids.data || []).map((r) => r.invoice_id)));
     setHistorial(await signPhotosDeep(h.data || []).catch(() => h.data || []));
@@ -255,7 +256,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
                       </View>
                       {h.notes ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`«${h.notes}»`}</Text> : null}
                       {h.proof_url ? (
-                        <Tocable onPress={() => Promise.resolve(openStoredFile(h.proof_url)).catch((e) => fallo('No se pudo abrir el comprobante', e?.message ?? String(e)))}
+                        <Tocable onPress={() => Promise.resolve(openStoredFile(h.proof_url)).catch((e) => fallo('No se pudo abrir el comprobante', mensajeAmigable(e)))}
                           style={{ minHeight: 44, justifyContent: 'center' }}>
                           <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '700' }}>Ver el comprobante ›</Text>
                         </Tocable>

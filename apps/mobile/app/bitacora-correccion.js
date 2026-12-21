@@ -26,6 +26,7 @@ import { Aviso, BotonGrande, Campo, Seccion, Cargando } from '../componentes/for
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const decimal = (v) => v.replace(',', '.').replace(/[^\d.-]/g, '');
 
 export default function BitacoraCorreccion() {
@@ -44,7 +45,7 @@ export default function BitacoraCorreccion() {
 
   useEffect(() => {
     fetchBitacoraDia(sala, fecha).then(({ dia: d, error: e }) => {
-      if (e) { setError(e.message || 'No se pudo cargar la bitácora.'); return; }
+      if (e) { setError(mensajeAmigable(e, 'No se pudo cargar la bitácora.')); return; }
       setDia(d);
       const a = (d?.areas || []).find((x) => String(x.id) === String(areaId));
       if (tipo === 'lectura') {

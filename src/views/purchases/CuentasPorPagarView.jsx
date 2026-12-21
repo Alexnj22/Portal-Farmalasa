@@ -29,6 +29,7 @@ import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import { hastaElTope } from '@nucleo/utils/hastaElTope';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 // Vista «Cuentas por pagar».
 //
 // Contesta tres preguntas que hoy no tienen dónde contestarse: **cuánto le
@@ -136,7 +137,7 @@ function PanelProveedor({ fila, puedeEditar, onCerrar, onHecho }) {
 
     const cargar = useCallback(async () => {
         const { filas, error: e } = await fetchDetalleProveedor(fila.emisor_nit);
-        setError(e?.message ?? '');
+        setError(mensajeSiHay(e, ''));
         setDetalle(filas);
     }, [fila.emisor_nit]);
 
@@ -323,7 +324,7 @@ export default function CuentasPorPagarView() {
             fetchCuentasPorPagar(desde || null),
             fetchPagos(null, 180),
         ]);
-        setError(cxp.error?.message ?? pg.error?.message ?? '');
+        setError(mensajeSiHay(cxp.error) ?? mensajeSiHay(pg.error, ''));
         setFilas(cxp.filas);
         setPagos(pg.filas);
     }, [desde]);

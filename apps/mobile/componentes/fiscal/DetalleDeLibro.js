@@ -31,6 +31,7 @@ import { compartirArchivoDelDte, compartirPaqueteDelDte } from './archivosDelDte
 import Tocable from '../Tocable';
 import { MAYUSCULAS } from '../../tema/mayusculas';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const PAGINA = 40;
 
 // Cómo se llama cada columna del mapa en el menú de orden.
@@ -125,7 +126,7 @@ export default function DetalleDeLibro({ tab, titulo, libros, totales, mes, sufi
         : construirLibro(tab, libros, totales);
       if (!libro) { fallo('No se pudo', 'Este libro no tiene archivo.'); return; }
       await compartirCsv({ headers: libro.headers, rows: libro.rows, nombre: `${libro.base}_${sufijo}`, modulo: tab === 'retencionVentas' ? 'libros_iva_retencion' : 'libros_iva', detalle: { libro: tab, mes } });
-    } catch (e) { fallo('No se pudo armar el CSV', e?.message || ''); }
+    } catch (e) { fallo('No se pudo armar el CSV', mensajeSiHay(e, '')); }
   };
 
   return (
@@ -173,7 +174,7 @@ export default function DetalleDeLibro({ tab, titulo, libros, totales, mes, sufi
                   <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
                     {[['JSON', () => compartirArchivoDelDte(r, 'json'), !r.json_path], ['PDF', () => compartirArchivoDelDte(r, 'pdf'), !r.pdf_path], ['Los dos (ZIP)', () => compartirPaqueteDelDte(r), false]].map(([t, fn, off]) => (
                       <Tocable key={t} disabled={off} hitSlop={8} style={{ minHeight: 36, justifyContent: 'center', opacity: off ? 0.4 : 1 }}
-                        onPress={async () => { trabajando('Descargando el archivo…'); try { await fn(); cerrarProgreso(); } catch (e) { fallo('No se pudo compartir', e?.message || ''); } }}>
+                        onPress={async () => { trabajando('Descargando el archivo…'); try { await fn(); cerrarProgreso(); } catch (e) { fallo('No se pudo compartir', mensajeSiHay(e, '')); } }}>
                         <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>{t}</Text>
                       </Tocable>
                     ))}

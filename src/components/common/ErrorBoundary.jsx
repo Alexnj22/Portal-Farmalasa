@@ -4,6 +4,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { anotar } from '../../plataforma/cajaNegra';
 import { marcarVersionNueva } from '@nucleo/utils/versionNueva';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /**
  * ¿Este error es «el chunk no cargó» y no «el código falló»?
  *
@@ -44,12 +45,12 @@ export default class ErrorBoundary extends React.Component {
     }
 
     static getDerivedStateFromError(error) {
-        return { hasError: true, message: error?.message || 'Error desconocido' };
+        return { hasError: true, message: mensajeAmigable(error, 'Error desconocido') };
     }
 
     componentDidCatch(error, info) {
         console.error('[ErrorBoundary]', error, info);
-        const mensaje = error?.message || 'Error desconocido';
+        const mensaje = mensajeAmigable(error, 'Error desconocido');
 
         // ── Acá había una recarga automática, y se la sacó (2026-08-25) ──
         // Se recargaba sola al detectar un error de esta familia, y esa recarga

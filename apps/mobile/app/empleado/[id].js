@@ -51,7 +51,7 @@ import { anotar } from '@nucleo/data/audit';
 import { fijarContrasenaDeEmpleado } from '@nucleo/data/auth';
 import { anularCarneTemporal, carneVigente, fetchCarnesTemporales } from '@nucleo/data/carneTemporal';
 import { vacacionEnCurso, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import { useCarneDePapel } from '../../componentes/personas/CarneDePapel';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
@@ -190,7 +190,7 @@ export default function Empleado() {
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Anular', style: 'destructive', onPress: async () => {
       trabajando('Anulando…');
-      const r = await Promise.resolve(anularCarneTemporal(carne.id, { employeeId: emp.id })).catch((e) => ({ ok: false, motivo: e?.message }));
+      const r = await Promise.resolve(anularCarneTemporal(carne.id, { employeeId: emp.id })).catch((e) => ({ ok: false, motivo: mensajeSiHay(e) }));
       if (r?.ok) listo('Carné anulado', 'Ese papel ya no sirve.'); else fallo('No se anuló', r?.motivo || 'Intenta de nuevo.');
       leerCarne();
     } },

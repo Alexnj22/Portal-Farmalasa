@@ -29,6 +29,7 @@ import { LOTE_DE_CAJA_VACIO, faltaDeLaCaja } from '@nucleo/utils/loteDeCaja';
 import LoteDeLaCaja from '../traslados/LoteDeLaCaja';
 import { ERP_NAMES as NOMBRE_SALA, BRANCH_A_ERP as MI_ERP_POR_BRANCH } from '@nucleo/constants/erp';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Mandarle producto a otra sala sin que te lo pidan.
 //
 // Es el compositor de `PedirTrasladoModal` mirando al otro lado, y por eso se
@@ -234,7 +235,7 @@ export default function EnviarProductoModal({ onClose, onListo, precarga = null 
                 setNota(precarga.nota ?? '');
                 setPestana('lista');
             })
-            .catch(e => { if (!cancelado) setError(e?.message ?? 'No se pudo armar el traslado sugerido.'); })
+            .catch(e => { if (!cancelado) setError(mensajeAmigable(e, 'No se pudo armar el traslado sugerido.')); })
             .finally(() => { if (!cancelado) setPrecargando(false); });
         return () => { cancelado = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al abrir
@@ -773,7 +774,7 @@ export default function EnviarProductoModal({ onClose, onListo, precarga = null 
         let vivo = true;
         fetchUnidadDeDespacho(idsDelEnvio.split(',').map(Number))
             .then(m => { if (vivo) setDespacho(m); })
-            .catch(e => { if (vivo) setError(e?.message ?? 'No se pudo leer cómo se despacha.'); });
+            .catch(e => { if (vivo) setError(mensajeAmigable(e, 'No se pudo leer cómo se despacha.')); });
         return () => { vivo = false; };
     }, [freno, idsDelEnvio]);
     const sueltosABodega = freno
@@ -1003,7 +1004,7 @@ export default function EnviarProductoModal({ onClose, onListo, precarga = null 
             setError(
                 msg.includes('row-level security')
                     ? 'No tienes permiso para trasladar producto a otra sucursal.'
-                    : (e?.message ?? 'No se pudo enviar.'),
+                    : (mensajeAmigable(e, 'No se pudo enviar.')),
             );
             // También si lo que falló fue la subida: el rótulo del botón no
             // puede quedarse en «Subiendo la foto…» sobre un envío que ya se

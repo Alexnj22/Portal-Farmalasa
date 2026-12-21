@@ -54,7 +54,9 @@ export default function LibroInyectableModal({ fila, libro, onClose, onHecho }) 
             showToast('Libro completado', fila.producto, 'success');
             onHecho?.();
         } catch (e) {
-            setError(e?.hint || mensajeAmigable(e, 'No se pudo guardar'));
+            // La pista de la base es la frase para la persona; si no hay, el error.
+            const motivo = e?.hint || e;
+            setError(mensajeAmigable(motivo, 'No se pudo guardar'));
         } finally { setGuardando(false); }
     };
 

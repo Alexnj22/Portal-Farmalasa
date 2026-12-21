@@ -46,6 +46,7 @@ import { compartirCsv } from '../componentes/sistema/csv';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const POR_PAGINA = 50;
 // `clave.direccion` → el `sortConfig` del portal.
 const ORDENES = [
@@ -135,7 +136,7 @@ export default function AuditoriaDelSistema() {
         if ((data || []).length < 1000) break;
       }
       await compartirCsv({ headers: COLUMNAS_CSV_BITACORA, rows: filasCsvDeBitacora(todas, hora12ConSegundos), nombre: `auditoria ${hoySV()}`, modulo: 'auditview' });
-    } catch (e) { fallo('No se pudo exportar', e?.message || ''); }
+    } catch (e) { fallo('No se pudo exportar', mensajeSiHay(e, '')); }
     finally { setExportando(false); }
   };
 

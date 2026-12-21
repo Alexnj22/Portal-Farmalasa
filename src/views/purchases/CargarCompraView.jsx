@@ -23,6 +23,7 @@ import { usePestanaEnUrl } from '../../plataforma/usePestanaEnUrl';
 import { ORIGEN, OTRA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
 import { pareceAnulada, docDePapel } from '@nucleo/utils/cargaDeCompra';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 // Las otras pestañas y el formulario en papel se bajan al abrirlos (CargarCompraPestanas.jsx).
 const TabPorConfirmar = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.TabPorConfirmar })));
 const TabErroneos = lazy(() => import('./CargarCompraPestanas').then((m) => ({ default: m.TabErroneos })));
@@ -187,7 +188,7 @@ export default function CargarCompraView() {
     const cargar = useCallback(async () => {
         cargarPapeles();
         const { filas: f, error: e } = await fetchDocumentosSinCargar(Number(dias));
-        setError(e?.message ?? '');
+        setError(mensajeSiHay(e, ''));
         setFilas(f);
         const ids = (f ?? []).map(x => x.document_id);
         const [{ estados: es }, { pistas: ps, error: ep }] = await Promise.all([

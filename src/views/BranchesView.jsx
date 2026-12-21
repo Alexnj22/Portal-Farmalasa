@@ -481,7 +481,7 @@ const BranchesView = ({ openModal }) => {
             // («No se puede eliminar: Hay empleados…») y se muestra tal cual;
             // un error de la base pasa por la traducción.
             const texto = err instanceof Error && !('code' in err) && err.message
-                ? err.message
+                ? mensajeAmigable(err)
                 : mensajeAmigable(err, 'No se pudo eliminar la sucursal. Intenta de nuevo.');
             useToastStore.getState().showToast('No se eliminó', texto, 'error');
         } finally {

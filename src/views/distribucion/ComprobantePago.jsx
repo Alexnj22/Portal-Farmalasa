@@ -10,6 +10,7 @@ import { leerMonto } from './comun';
 import { revisionDelComprobante, TEXTO_FORMA_COMPROBANTE as TEXTO_FORMA } from '@nucleo/utils/distribucionFacturacion';
 import { LoadingState } from '../../components/common/StateViews';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // Adjuntar el comprobante de un pago y decidir qué pasa si no cuadra.
 //
 // Tres salidas, y ninguna traba la venta:
@@ -41,7 +42,7 @@ export default function ComprobantePago({ forma, montoEsperado, puedeCambiarMont
         } catch (e) {
             // Leer es ayuda: si falla, se sigue a mano con el monto escrito.
             console.error('ComprobantePago: lectura', e);
-            setResultado({ sinLector: true, leido: null, coincide: null, error: e.message });
+            setResultado({ sinLector: true, leido: null, coincide: null, error: mensajeAmigable(e) });
         } finally {
             setLeyendo(false);
         }

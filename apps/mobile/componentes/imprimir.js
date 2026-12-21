@@ -10,6 +10,7 @@
 import { leerAjustesDeImpresion, textoParaElRollo, ticketEnBase64 } from '@nucleo/utils/ticketPrint';
 import { encolarImpresion } from '@nucleo/data/impresion';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export async function imprimirEnLaSala(ticket, sala, titulo = null) {
   if (sala == null) return { ok: false, detalle: 'No se sabe en qué sucursal imprimirlo.' };
   try {
@@ -22,6 +23,6 @@ export async function imprimirEnLaSala(ticket, sala, titulo = null) {
     if (error) return { ok: false, detalle: 'La sucursal no tiene una caja que lo reciba, o tiene demasiados esperando.' };
     return { ok: true, detalle: 'Se mandó a la caja de la sucursal. Sale en unos segundos.' };
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo mandar a imprimir.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo mandar a imprimir.') };
   }
 }

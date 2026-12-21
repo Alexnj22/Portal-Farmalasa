@@ -41,6 +41,7 @@ import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 const COLOR_PLAN = { get DRAFT() { return colorSistema.texto2; }, get PRE_APPROVED() { return MARCA.azulClaro; }, CHANGE_REQUESTED: MARCA.ambar, APPROVED: MARCA.verde,
   get PLANNED() { return MARCA.azulClaro; }, CONFIRMED: MARCA.verde, get TAKEN() { return colorSistema.texto2; }, CANCELLED: MARCA.rojo };
 const corta = (f) => fechaTexto(f, { day: 'numeric', month: 'short' });
@@ -113,7 +114,7 @@ export default function Vacaciones() {
   const generar = () => Alert.alert(encabezado ? 'Rehacer la propuesta' : 'Generar la propuesta', `El portal propone las vacaciones de ${anio}. Lo que esté en borrador se reemplaza.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: encabezado ? 'Rehacer' : 'Generar', onPress: async () => {
-      const r = await Promise.resolve(generateAIPlan(anio)).catch((e) => ({ success: false, error: e?.message }));
+      const r = await Promise.resolve(generateAIPlan(anio)).catch((e) => ({ success: false, error: mensajeSiHay(e) }));
       if (r?.success) { listo('Plan generado', `${r.count} vacaciones propuestas por el portal.`); cargar(); } else fallo('No se generó', r?.error || 'No se pudo generar el plan.');
     } },
   ]);
@@ -133,7 +134,7 @@ export default function Vacaciones() {
     const ops = [['Editar', () => router.push({ pathname: '/vacaciones/plan', params: { id: String(p.id) } })]];
     if (p.status === 'PLANNED') ops.push(['Confirmar', async () => {
       try { await updateVacationPlanStatus(p.id, 'CONFIRMED'); listo('Vacaciones confirmadas', quien); cargar(); }
-      catch (e) { fallo('No se pudo confirmar', e?.message || ''); }
+      catch (e) { fallo('No se pudo confirmar', mensajeSiHay(e, '')); }
     }]);
     ops.push(['Cancelar el plan', () => Alert.alert('Cancelar vacaciones', `Se cancela el plan de ${quien} (${corta(p.start_date)} – ${corta(p.end_date)}).`, [
       { text: 'No', style: 'cancel' },

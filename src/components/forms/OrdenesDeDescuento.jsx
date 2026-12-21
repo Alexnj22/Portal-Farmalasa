@@ -75,7 +75,7 @@ export default function OrdenesDeDescuento({ empleado, canEdit }) {
             appendAuditLog?.('ORDEN_DESCUENTO_BORRAR', String(empleado.id), { orden: aBorrar.id, banco: aBorrar.banco });
             setABorrar(null);
             await cargar();
-        } catch (e) { toast('No se pudo borrar', mensajeAmigable(e) || e?.message, 'error'); }
+        } catch (e) { toast('No se pudo borrar', mensajeAmigable(e), 'error'); }
         finally { setBorrando(false); }
     };
 
@@ -220,7 +220,7 @@ function EditorDeOrden({ inicial, empleado, onCancelar, onGuardar }) {
                 setAviso(`El documento dice «${campos.banco_leido}» y no está en la lista de bancos: elígelo a mano o usa «Otro».`);
             }
         } catch (e) {
-            setFallo(mensajeAmigable(e) || e?.message || 'No se pudo leer el documento. Llena los datos a mano.');
+            setFallo(mensajeAmigable(e, 'No se pudo leer el documento. Llena los datos a mano.'));
         } finally { setLeyendo(false); }
     };
 
@@ -240,7 +240,7 @@ function EditorDeOrden({ inicial, empleado, onCancelar, onGuardar }) {
             await onGuardar({ ...f, archivos: [...(f.archivos || []), ...subidas] });
             clearDraft(claveBorrador);
         } catch (e) {
-            setFallo(mensajeAmigable(e) || e?.message || 'No se pudo guardar.');
+            setFallo(mensajeAmigable(e, 'No se pudo guardar.'));
             setGuardando(false);
         }
     };

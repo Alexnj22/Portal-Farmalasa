@@ -43,6 +43,7 @@ import NuevoProducto from '../../componentes/compras/NuevoProducto';
 import PartirRenglon from '../../componentes/compras/PartirRenglon';
 import FacturaEnPapel from '../../componentes/compras/FacturaEnPapel';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const FILAS_TOTALES = [['gravada', 'Gravado (sin IVA)'], ['exenta', 'Exento / no sujeto'], ['descuento', 'Descuento'], ['iva', 'IVA 13 %'],
   ['percepcion', 'Percepción 1 %'], ['retencion', 'Retención'], ['total', 'Total']];
 
@@ -148,7 +149,7 @@ export default function PropuestaDeCompra() {
     setP(null); setError(''); setRes(null);
     const refresco = refrescarCatalogo();
     const { propuesta, error: e } = await fetchPropuesta(doc.document_id, doc.manual_id ?? null);
-    if (e) { setError(String(e)); return; }
+    if (e) { setError(mensajeAmigable(e)); return; }
     setP(propuesta);
     // Si la actualización del catálogo trajo cambios, se vuelve a pedir y se
     // reemplaza conservando lo que la persona tocó.
@@ -228,7 +229,7 @@ export default function PropuestaDeCompra() {
       setG(k);
       const { error: e } = await confirmarProducto(p.documento.emisor_nit, llave, producto.id, { proveedor: p.documento.emisor, producto: producto.nombre, desde: 'app' }, aprender);
       setG(null);
-      if (e) { fallo('No se pudo confirmar', String(e?.message ?? e)); return; }
+      if (e) { fallo('No se pudo confirmar', String(mensajeSiHay(e) ?? e)); return; }
     }
     setEleg((x) => ({ ...x, [k]: { product_id: producto.id, nombre: producto.nombre, factor, ...(vinetas ? { vinetas } : {}), ...(saldo !== undefined ? { saldo } : {}), ...(numeros?.length ? { numeros } : {}), ...(costoUnidadAntes !== undefined ? { costoUnidadAntes } : {}), ...(regulado !== undefined ? { regulado } : {}) } }));
     setBusc(null); setRes(null);

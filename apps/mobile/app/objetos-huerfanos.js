@@ -22,6 +22,7 @@ import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const COLOR = { candidate: MARCA.ambar, confirmed_orphan: MARCA.rojo, get false_positive() { return colorSistema.texto2; }, resolved: MARCA.verde };
 const OPCIONES = Object.entries(ESTADOS_HUERFANO);
 
@@ -35,7 +36,7 @@ export default function ObjetosHuerfanos() {
 
   const cargar = useCallback(async () => {
     const { data, error } = await Promise.resolve(fetchOrphanObjects()).catch((e) => ({ error: e }));
-    if (error) fallo('No se pudo cargar', error.message || 'Vuelve a intentar.');
+    if (error) fallo('No se pudo cargar', mensajeAmigable(error, 'Vuelve a intentar.'));
     setFilas(data || []);
   }, []);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
@@ -48,7 +49,7 @@ export default function ObjetosHuerfanos() {
         setGuardando(fila.id);
         const { data, error } = await Promise.resolve(updateOrphanObjectStatus(fila.id, estado, { title: fila.title, from: fila.status })).catch((e) => ({ error: e }));
         setGuardando(null);
-        if (error) { fallo('No se pudo cambiar', error.message || 'Vuelve a intentar.'); return; }
+        if (error) { fallo('No se pudo cambiar', mensajeAmigable(error, 'Vuelve a intentar.')); return; }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setFilas((prev) => prev.map((r) => (r.id === fila.id ? { ...r, status: data.status, resolved_at: data.resolved_at } : r)));
       } },

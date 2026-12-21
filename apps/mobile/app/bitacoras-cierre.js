@@ -32,6 +32,7 @@ import { fallo, listo } from '../componentes/Progreso';
 import { compartirPdf, imprimirPapel } from '../componentes/pdf';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const TONO = { success: MARCA.verde, warning: MARCA.ambar, danger: MARCA.rojo };
 
 function Flecha({ texto, onPress, deshabilitado }) {
@@ -90,7 +91,7 @@ export default function CierreDeBitacoras() {
       Promise.resolve(fetchLibroPendientes(sala, periodo)).catch(() => ({ pendientes: 0 })),
     ]);
     setResumen(r ?? null); setCierres(c ?? []); setLibroPend(p ?? 0);
-    setError(e1 ? (e1.message || String(e1)) : null); setCargando(false);
+    setError(e1 ? (mensajeAmigable(e1)) : null); setCargando(false);
   }, [sala, periodo]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial y al cambiar el mes
 
@@ -107,9 +108,9 @@ export default function CierreDeBitacoras() {
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Firmar', onPress: async () => {
         setGuardando(true);
-        const { error } = await Promise.resolve(cerrarMes({ branchId: sala, periodo, observaciones: obs })).catch((e) => ({ error: e?.message || 'No se pudo cerrar.' }));
+        const { error } = await Promise.resolve(cerrarMes({ branchId: sala, periodo, observaciones: obs })).catch((e) => ({ error: mensajeAmigable(e, 'No se pudo cerrar.') }));
         setGuardando(false);
-        if (error) { fallo('No se pudo cerrar el mes', typeof error === 'string' ? error : error.message || ''); return; }
+        if (error) { fallo('No se pudo cerrar el mes', typeof error === 'string' ? error : mensajeAmigable(error)); return; }
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         listo('Mes cerrado y firmado', nombreMes);
         setObs(''); cargar();
@@ -121,9 +122,9 @@ export default function CierreDeBitacoras() {
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Reabrir', style: 'destructive', onPress: async () => {
       setGuardando(true);
-      const { error } = await Promise.resolve(reabrirMes({ branchId: sala, periodo, motivo })).catch((e) => ({ error: e?.message || 'No se pudo reabrir.' }));
+      const { error } = await Promise.resolve(reabrirMes({ branchId: sala, periodo, motivo })).catch((e) => ({ error: mensajeAmigable(e, 'No se pudo reabrir.') }));
       setGuardando(false);
-      if (error) { fallo('No se pudo reabrir', typeof error === 'string' ? error : error.message || ''); return; }
+      if (error) { fallo('No se pudo reabrir', typeof error === 'string' ? error : mensajeAmigable(error)); return; }
       listo('Mes reabierto', nombreMes);
       setMotivo(''); setReabriendo(false); cargar();
     } },
@@ -131,14 +132,14 @@ export default function CierreDeBitacoras() {
 
   const imprimir = async (comoPdf) => {
     const { mes, error } = await Promise.resolve(fetchMesImpreso(sala, periodo)).catch((e) => ({ error: e }));
-    if (error) { fallo('No se pudo armar el mes', error.message ?? ''); return; }
+    if (error) { fallo('No se pudo armar el mes', mensajeAmigable(error)); return; }
     // Sin logo: en el teléfono el papel sale con el nombre de la empresa en
     // texto, igual que el portal cuando el logo no llega.
     const html = armarHtmlDelMes(mes, null);
     try {
       const salio = comoPdf ? await compartirPdf({ html, nombre: `Bitácoras ${mes?.sucursal || nombreSala} ${nombreMes}` }) : await imprimirPapel(html);
       if (salio) registrarEgreso('bitacoras', { formato: 'pdf', filas: mes?.areas?.length ?? null, detalle: { periodo, branch_id: sala, sucursal: mes?.sucursal ?? null, via: 'app' } });
-    } catch (e) { fallo('No se imprimió', e?.message || ''); }
+    } catch (e) { fallo('No se imprimió', mensajeSiHay(e, '')); }
   };
 
   return (

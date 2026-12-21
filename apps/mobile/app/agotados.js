@@ -31,6 +31,7 @@ import { ErrorConReintento, useColumnas } from '../componentes/ListaPaginada';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import { MARCA } from '../componentes/inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const SALAS = ERP_ORDEN.filter((id) => id !== ERP_BODEGA);
 const fecha = (d) => (d ? fechaTexto(d, { day: '2-digit', month: 'short', year: '2-digit' }) : '—');
 
@@ -75,7 +76,7 @@ export default function Agotados() {
 
   const cargar = useCallback(async () => {
     const { data, error } = await fetchQuiebresSala(erp, 30);
-    setResp(error ? { dias_foto: 0, filas: [], error: error.message } : data);
+    setResp(error ? { dias_foto: 0, filas: [], error: mensajeAmigable(error) } : data);
   }, [erp]);
   useEffect(() => { setResp(null); cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga al cambiar de sala
 

@@ -38,6 +38,7 @@ import { leer, guardar } from '../plataforma/almacen';
 import { leerPosicion, ubicacionNegada } from '../plataforma/ubicacion';
 import Formulario from '../componentes/encuestas/Formulario';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 // La misma clave que el portal: lo elegido vale para HOY.
 const CLAVE = 'encuestas.aplicar.donde';
 function leerDonde() {
@@ -77,7 +78,7 @@ export default function EncuestasAplicar() {
       setEncuestas(es.filter((e) => ['entrevista', 'kiosco', 'campo'].some((c) => e.canales.includes(c))));
       setMiSala(sala != null ? Number(sala) : null);
       setError(null);
-    } catch (e) { setError(e?.message || 'No se pudieron cargar las encuestas.'); setEncuestas([]); }
+    } catch (e) { setError(mensajeAmigable(e, 'No se pudieron cargar las encuestas.')); setEncuestas([]); }
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -324,7 +325,7 @@ export default function EncuestasAplicar() {
               {!enCampo && e.canales.includes('kiosco') && s ? (
                 <BotonGrande texto="Modo tablet: que el cliente conteste solo" borde color={MARCA.azulClaro}
                   onPress={() => WebBrowser.openBrowserAsync(enlaceDeEncuesta(s.token_tablet || s.token, true, PORTAL_URL), { presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN })
-                    .catch((err) => fallo('No se pudo abrir', err?.message || ''))} />
+                    .catch((err) => fallo('No se pudo abrir', mensajeSiHay(err, '')))} />
               ) : null}
             </Tarjeta>
           );

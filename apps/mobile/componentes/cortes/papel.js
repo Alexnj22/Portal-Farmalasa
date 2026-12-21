@@ -13,6 +13,7 @@ import { construirComprobanteDeMovimiento } from '@nucleo/utils/movimientoTicket
 import { resultadoDeLaFila } from '@nucleo/utils/cortesDiagnostico';
 import { imprimirEnLaSala } from '../imprimir';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export async function comprobanteDelCorte(corte, sala, hechoPor) {
   try {
     const { corte: fila } = await fetchCorteParaElPapel(corte.id);
@@ -21,7 +22,7 @@ export async function comprobanteDelCorte(corte, sala, hechoPor) {
       resultado: resultadoDeLaFila(fila), sala, hechoPor, hechoAt: new Date().toISOString(),
     }), corte.branch_id);
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo preparar el papel.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo preparar el papel.') };
   }
 }
 
@@ -39,7 +40,7 @@ export async function etiquetaDeLaBolsa(corteId, branchId, sala, cerradaPor) {
     if (r.ok) await marcarEtiquetaImpresa(bolsa.id);
     return { ...r, folio: bolsa.folio };
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo preparar el papel.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo preparar el papel.') };
   }
 }
 
@@ -52,13 +53,13 @@ export async function reimprimirEtiqueta(bolsa, sala, cerradaPor) {
     const salidas = Number(bolsa.salidas) === 0 && bolsa.salidas != null ? [] : salidasParaEtiqueta(await fetchSalidasDeBolsa(bolsa.id));
     const cheques = await fetchChequesDeBolsa(bolsa.id);
     const { data: version, error } = await marcarEtiquetaImpresa(bolsa.id);
-    if (error) return { ok: false, detalle: error.message };
+    if (error) return { ok: false, detalle: mensajeAmigable(error) };
     return await imprimirEnLaSala(construirEtiquetaDeBolsa({
       bolsa, sala, salidas, cheques, cerradaPor,
       version: version ?? (bolsa.etiqueta_version || 0) + 1, impresaAt: new Date().toISOString(),
     }), bolsa.branch_id);
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo preparar el papel.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo preparar el papel.') };
   }
 }
 
@@ -81,7 +82,7 @@ export async function valeDeLaSalida(operacionId, salaId) {
     if (r.ok) await Promise.all(vivas.map((l) => marcarValeImpreso(l.movimiento_id)));
     return { ...r, folio: oper.folio };
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo preparar el vale.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo preparar el vale.') };
   }
 }
 
@@ -93,6 +94,6 @@ export async function comprobanteDelMovimiento(movimiento, { etiqueta, detalle, 
       sala: salaNombre, hechoPor, hechoAt: new Date().toISOString(),
     }), sala);
   } catch (e) {
-    return { ok: false, detalle: e?.message ?? 'No se pudo preparar el comprobante.' };
+    return { ok: false, detalle: mensajeAmigable(e, 'No se pudo preparar el comprobante.') };
   }
 }

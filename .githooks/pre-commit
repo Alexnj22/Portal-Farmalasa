@@ -232,6 +232,12 @@ if git diff --cached --name-only | grep -qE '^(src|supabase/functions)/'; then
   node scripts/hora-gate.mjs --hook || exit 1
 fi
 
+# errores-gate: ningún error de máquina a la pantalla, portal y app. Regla del
+# usuario del 2026-12-21 («jamás deben salir errores en inglés»).
+if git diff --cached --name-only | grep -qE '^(src|apps/mobile)/'; then
+  node scripts/errores-gate.mjs --hook || exit 1
+fi
+
 # nucleo-gate: la lógica (`data`, `utils`, `store`, `hooks`, `context`,
 # `constants`) no gana usos de `window`/`localStorage`/`import.meta.env` ni
 # importa pantallas o íconos. Es la preparación para una app nativa

@@ -19,6 +19,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { ERP_NAMES, ERP_ORDER } from './salasDeStock';
 import { hoySV } from '@nucleo/utils/fecha';
 import { fetchVendidosSinMinMax } from '@nucleo/data/inventarioTab';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
     conteosMinMax, csvSinMinMax, FILTROS_MINMAX, motivoDeMinMax, ordenarSinMinMax, problemaDeMinMax, sugerenciaMinMax,
 } from '@nucleo/utils/gestionDeStock';
@@ -89,7 +90,7 @@ export default function TabSinMinMax({ sala, onSala, searchTerm = '' }) {
             fetchMinMaxIgnored(sala),
         ]).then(([{ data, error: e }, ign]) => {
             if (id !== pedido.current) return;
-            if (e) setError(e.message);
+            if (e) setError(mensajeAmigable(e));
             else setFilas(Array.isArray(data) ? data : []);
             if (!ign?.error) setIgnorados(new Set((ign?.data ?? []).map(r => r.erp_product_id)));
             setCargando(false);

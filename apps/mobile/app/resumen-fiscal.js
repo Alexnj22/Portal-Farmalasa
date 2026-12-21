@@ -24,6 +24,7 @@ import { Aviso, Seccion, Cargando } from '../componentes/formulario/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import { MARCA } from '../componentes/inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 export default function ResumenFiscal() {
   const { getScope } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
@@ -38,7 +39,7 @@ export default function ResumenFiscal() {
     setError('');
     const [desde, hasta] = rangoDelMes(mes);
     const { data, error: err } = await fetchResumenFiscal(desde, hasta, sala === 'ALL' ? null : sala);
-    if (err) { setError(err.message); setDatos(false); }
+    if (err) { setError(mensajeAmigable(err)); setDatos(false); }
     else if (data?.error === 'FORBIDDEN') { setError('No tienes permiso para ver el resumen fiscal.'); setDatos(false); }
     else setDatos(data);
   }, [mes, sala]);

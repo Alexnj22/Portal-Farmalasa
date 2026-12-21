@@ -28,6 +28,7 @@ import { colorSistema } from '../Formulario';
 import { BotonGrande, Campo, Seccion } from '../formulario/Piezas';
 import { MARCA } from '../inicio/marca';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 const limpio = (n) => String(n).replace(/[\\/:*?"<>|]+/g, '-');
 
 function bytesDeBase64(b64) {
@@ -80,7 +81,7 @@ export default function DocumentoParaCliente({ invoiceId: idVenta }) {
     if (r.ok && accion === 'descargar') {
       try { await compartirArchivos(r.archivos, invoiceId); } catch (e) {
         setTrabajando(null);
-        setAviso({ ok: false, texto: e?.message || 'No se pudo preparar el archivo.' });
+        setAviso({ ok: false, texto: mensajeAmigable(e, 'No se pudo preparar el archivo.') });
         return;
       }
     }

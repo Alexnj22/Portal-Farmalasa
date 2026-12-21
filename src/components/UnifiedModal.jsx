@@ -15,7 +15,7 @@ import { LoadingState } from './common/StateViews';
 import useMontadoParaSalida from '../plataforma/useMontadoParaSalida';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import AvisoDeFalta from './common/AvisoDeFalta';
-import { mensajeAmigable, mensajeConPrefijo } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeConPrefijo, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { CATEGORIAS_DOCUMENTO } from './common/catalogos/constantes';
 import { clearDraft } from '@nucleo/utils/draftUtils';
@@ -889,7 +889,7 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                 onClose();
             } catch (err) {
                 console.error("Error al guardar la sucursal:", err);
-                const errorMsg = err?.message || err?.error_description || (typeof err === 'string' ? err : "Error interno al guardar los datos en el servidor.");
+                const errorMsg = mensajeSiHay(err) || err?.error_description || (typeof err === 'string' ? err : "Error interno al guardar los datos en el servidor.");
                 setValidationError(errorMsg);
             } finally {
                 setIsSaving(false);

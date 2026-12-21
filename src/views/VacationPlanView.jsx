@@ -32,6 +32,7 @@ import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // El motivo del rechazo se baja al rechazar, no al entrar (2026-10-24).
 const PromptModal = dialogoDiferido(() => import('../components/common/PromptModal'));
 
@@ -611,7 +612,7 @@ const VacationPlanView = () => {
             } else if (msg.startsWith('OVERLAP_ERROR:')) {
                 useToastStore.getState().showToast('Solapamiento', msg.replace('OVERLAP_ERROR: ', ''), 'error');
             } else {
-                useToastStore.getState().showToast('Error', msg || 'No se pudo guardar.', 'error');
+                useToastStore.getState().showToast('No se guardó', mensajeAmigable(err, 'No se pudo guardar.'), 'error');
             }
         } finally {
             setIsSubmitting(false);

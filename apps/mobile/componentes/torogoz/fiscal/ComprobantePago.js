@@ -20,6 +20,7 @@ import { colorSistema } from '../../Formulario';
 import { PETROLEO } from '../../inicio/marca';
 
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 export default function ComprobantePago({ forma, montoEsperado, puedeCambiarMonto = false, onListo, onCancelar }) {
   const [fotos, setFotos] = useState([]);
   const [leyendo, setLeyendo] = useState(false);
@@ -36,7 +37,7 @@ export default function ComprobantePago({ forma, montoEsperado, puedeCambiarMont
       setResultado(await leerComprobanteBase64(await aBase64Reducido(f), 'image/jpeg', montoEsperado, forma));
     } catch (e) {
       // Leer es ayuda: si falla, se sigue a mano con el monto escrito.
-      setResultado({ sinLector: true, leido: null, coincide: null, error: e?.message });
+      setResultado({ sinLector: true, leido: null, coincide: null, error: mensajeSiHay(e) });
     } finally { setLeyendo(false); }
   };
 

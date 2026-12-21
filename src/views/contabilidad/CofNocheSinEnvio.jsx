@@ -10,6 +10,7 @@ import { etiquetaMes } from '@nucleo/utils/fecha';
 import { fetchCofSinEnvioMh } from '@nucleo/data/librosIva';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ─────────────────────────────────────────────────────────────────────────────
 // La evidencia de los consumidores finales de la noche (2026-10-19).
 //
@@ -48,7 +49,7 @@ export default function CofNocheSinEnvio({ resumen, loading, mes, desde, hasta, 
             const rows = csvCofNoche(data?.detalle);
             exportCsv(CSV_COF_NOCHE_HEADERS, rows, `consumidor-final-despues-de-6pm_${sufijoArchivo}.csv`, 'libros_iva');
         } catch (e) {
-            onError?.(e.message);
+            onError?.(mensajeAmigable(e));
         } finally {
             setBajando(false);
         }

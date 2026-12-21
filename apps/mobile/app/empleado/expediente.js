@@ -41,7 +41,7 @@ import { openStoredFile, subirArchivo } from '@nucleo/utils/storageFiles';
 import { fetchEmployeeDocuments } from '@nucleo/data/employees';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { BotonGrande, Campo, Ficha, Seccion, PantallaSinDato, Vacio } from '../../componentes/formulario/Piezas';
@@ -156,7 +156,7 @@ export default function Expediente() {
       trabajando('Subiendo la foto…');
       const url = await subirArchivo('empleados', `${emp.id}/foto_perfil/${azar()}.${f.ext}`, await bytes(f.uri), { contentType: f.tipo });
       await guardar({ photo_url: url }, 'Foto actualizada');
-    } catch (e) { fallo('No se pudo subir la foto', e?.message || ''); }
+    } catch (e) { fallo('No se pudo subir la foto', mensajeSiHay(e, '')); }
   };
 
   // Un documento: sube a la carpeta del portal y se LEE como en el portal
@@ -184,7 +184,7 @@ export default function Expediente() {
           documento: { category: cat, title: rotuloDelDocumento(cat), url: r.subida.url, file_name: r.subida.file_name,
             expiry_date: r.expiryDate || null, uploaded_at: r.subida.uploaded_at } });
       }
-    } catch (e) { setOcupado(false); fallo('No se pudo subir el documento', e?.message || ''); }
+    } catch (e) { setOcupado(false); fallo('No se pudo subir el documento', mensajeSiHay(e, '')); }
   };
 
   // Las hojas que siguen a la primera viven en `hojas` (la primera, en `url`).
@@ -219,7 +219,7 @@ export default function Expediente() {
       if (!r) { setOcupado(false); return; }
       trabajando('Guardando la hoja…');
       await guardar({ employee_documents: (l) => conHojas(l, cat, (h) => { while (h.length <= idx) h.push({ url: null, file_name: '' }); h[idx] = r; return h; }) }, 'Hoja guardada');
-    } catch (e) { setOcupado(false); fallo('No se pudo subir la hoja', e?.message || ''); }
+    } catch (e) { setOcupado(false); fallo('No se pudo subir la hoja', mensajeSiHay(e, '')); }
   };
   const quitarHoja = (cat, idx, fija) => Alert.alert('Quitar la hoja', '¿Quitar esta hoja del documento?', [
     { text: 'Cancelar', style: 'cancel' },
@@ -242,14 +242,14 @@ export default function Expediente() {
       const ok = await guardar({ employee_documents: (l) => [...l, { category: cat, title: titulo, expiry_date: '', ...r,
         subido_por: user?.name || '', subido_por_id: user?.id || null, subido_el: hoySV() }] }, 'Documento guardado');
       if (ok) setNuevoExtra('');
-    } catch (e) { fallo('No se pudo subir el documento', e?.message || ''); }
+    } catch (e) { fallo('No se pudo subir el documento', mensajeSiHay(e, '')); }
   };
   const quitarExtra = (cat) => Alert.alert('Quitar el documento', '¿Quitar este documento?', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Quitar', style: 'destructive', onPress: () => guardar({ employee_documents: (l) => l.filter((d) => d.category !== cat) }, 'Documento quitado') },
   ]);
   const cambiarVencimiento = (cat, fecha) => guardar({ employee_documents: (l) => documentoReemplazado(l, cat, { expiry_date: fecha }, { quien: user?.name || '', quienId: user?.id || null, hoy: hoySV() }) }, 'Vencimiento guardado');
-  const abrir = async (url) => { try { await openStoredFile(url); } catch (e) { fallo('No se pudo abrir', e?.message || ''); } };
+  const abrir = async (url) => { try { await openStoredFile(url); } catch (e) { fallo('No se pudo abrir', mensajeSiHay(e, '')); } };
 
   const nivel = estudios.nivel;
   const guardarEstudios = () => Alert.alert('Guardar estudios', '¿Guardar los estudios de esta persona?', [

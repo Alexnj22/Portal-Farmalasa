@@ -17,6 +17,7 @@ import { router } from 'expo-router';
 import { abrirRuta, abrirSolicitud } from '../pantallas';
 import { fallo, listo, listoODecirAviso, trabajando } from './Progreso';
 
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 let tokenActual = null;
 
 // Con la app abierta el aviso también se muestra arriba, como en Mensajes.
@@ -109,7 +110,7 @@ export async function rechazarTrasladoDesdeAviso(d, motivo = null, texto = '') {
   if (d.prueba) { listo('Prueba', `Así se vería: rechazado por «${motivo}${texto ? `: ${texto}` : ''}». No se rechazó nada.`); return false; }
   trabajando(`Rechazando traslado${deQue(d)}…`);
   const { error } = await rechazarTraslado(d.solicitud, motivo, texto);
-  if (error) { fallo('No se pudo rechazar', error.message ?? String(error)); return false; }
+  if (error) { fallo('No se pudo rechazar', mensajeAmigable(error)); return false; }
   listo('Traslado rechazado', 'La sucursal que lo pidió recibe el aviso con tu motivo.');
   return true;
 }
@@ -144,7 +145,7 @@ export async function decidirDesdeAviso(d, modo, userId, nota = '') {
   if (d.prueba) { listo('Prueba', modo === 'approve' ? 'Así se vería: aprobada. No se aprobó nada.' : `Así se vería: rechazada («${nota}»). No se rechazó nada.`); return false; }
   trabajando(`${modo === 'approve' ? 'Aprobando' : 'Rechazando'}${deQue(d)}…`);
   let req;
-  try { req = await traerSolicitud(d); } catch (e) { fallo('No se pudo abrir la solicitud', e?.message ?? String(e)); return false; }
+  try { req = await traerSolicitud(d); } catch (e) { fallo('No se pudo abrir la solicitud', mensajeAmigable(e)); return false; }
   if (!req) { fallo('Ya no está', 'Esta solicitud ya no está disponible.'); return false; }
   if (req.status && req.status !== 'PENDING') { fallo('Ya estaba resuelta', 'Alguien más la decidió mientras tanto.'); return false; }
   const r = await decidirSolicitud({ req, modo, nota, aceptadas: null, userId });

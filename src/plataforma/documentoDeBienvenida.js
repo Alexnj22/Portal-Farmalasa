@@ -37,6 +37,7 @@
  */
 
 import { EMPRESA } from '@nucleo/constants/empresa';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { descargarPdf } from '@plataforma/descargas';
 import { comoSeLlamaLaSede } from '@nucleo/utils/marcaDeLaSala';
 
@@ -999,7 +1000,7 @@ export async function descargarDocumentoDeBienvenida(datos) {
         await descargarPdf(pdfMake.createPdf(def), nombreDelArchivo(datos?.nombre));
         return { ok: true };
     } catch (e) {
-        return { ok: false, motivo: String(e?.message || e) };
+        return { ok: false, motivo: mensajeAmigable(e) };
     }
 }
 
@@ -1077,6 +1078,6 @@ export async function descargarHojaDeCarnes(personas, { archivo = 'carnes.pdf' }
         await descargarPdf(pdfMake.createPdf(definicionDeHojaDeCarnes(carnes, { logoPng, iconoPng })), archivo);
         return { ok: true, impresos: carnes.length, sinCodigo };
     } catch (e) {
-        return { ok: false, motivo: String(e?.message || e) };
+        return { ok: false, motivo: mensajeAmigable(e) };
     }
 }

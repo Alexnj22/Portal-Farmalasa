@@ -15,6 +15,7 @@ import { fechaHora12 } from '@nucleo/utils/hora';
 import EstadoDeLaFarmacia from './EstadoDeLaFarmacia';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 /**
  * «Ajustes del chat»: los dos mensajes automáticos que recibe un cliente al
  * escribir —uno con la farmacia en horario y otro fuera de él—. Admiten
@@ -113,7 +114,7 @@ export default function AjustesDelChat({ abierto, onClose, estado }) {
                 setFila(r);
                 setF({ mensaje_abierto: r?.mensaje_abierto ?? '', mensaje_cerrado: r?.mensaje_cerrado ?? '' });
             })
-            .catch((e) => { if (vivo) setError(e?.message || 'No se pudieron leer los mensajes.'); })
+            .catch((e) => { if (vivo) setError(mensajeAmigable(e, 'No se pudieron leer los mensajes.')); })
             .finally(() => { if (vivo) setCargando(false); });
         return () => { vivo = false; };
     }, [abierto]);
@@ -134,7 +135,7 @@ export default function AjustesDelChat({ abierto, onClose, estado }) {
         try {
             setFila(await guardarRespuestasAutomaticas({ encendidas: v, employeeId: user.id }));
         } catch (e) {
-            setError(e?.message || 'No se pudo guardar.');
+            setError(mensajeAmigable(e, 'No se pudo guardar.'));
         } finally {
             setCambiandoAuto(false);
         }
@@ -148,7 +149,7 @@ export default function AjustesDelChat({ abierto, onClose, estado }) {
             setF({ mensaje_abierto: r.mensaje_abierto, mensaje_cerrado: r.mensaje_cerrado });
             setGuardado(true);
         } catch (e) {
-            setError(e?.message || 'No se pudieron guardar los mensajes.');
+            setError(mensajeAmigable(e, 'No se pudieron guardar los mensajes.'));
         } finally {
             setGuardando(false);
         }

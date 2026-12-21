@@ -22,6 +22,7 @@ import ComprobantePago from './ComprobantePago';
 import { PETROLEO } from '../../inicio/marca';
 
 
+import { mensajeSiHay } from '@nucleo/utils/errorMessages';
 function Enlace({ texto, onPress, deshabilitado }) {
   return (
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" hitSlop={6}
@@ -76,7 +77,7 @@ export default function PagosDelPedido({ pedidoId, puedeEditar, onCambio }) {
             {v ? <Pildora texto={v.label} color={colorDeVariante(v.variant)} /> : null}
             {v ? (
               <View style={{ flexDirection: 'row', gap: 18 }}>
-                {p.comprobante_url ? <Enlace texto="Ver comprobante" onPress={() => openStoredFile(p.comprobante_url).catch((e) => fallo('No se pudo abrir', e?.message ?? ''))} /> : null}
+                {p.comprobante_url ? <Enlace texto="Ver comprobante" onPress={() => openStoredFile(p.comprobante_url).catch((e) => fallo('No se pudo abrir', mensajeSiHay(e, '')))} /> : null}
                 {/* Adjuntar marca la verificación del pago: sólo consulta → en el portal. */}
                 {puedeEditar && ACCIONES_DE_DINERO && abierto !== p.id ? <Enlace texto={p.comprobante_url ? 'Cambiar comprobante' : 'Adjuntar comprobante'} deshabilitado={guardando} onPress={() => setAbierto(p.id)} /> : null}
               </View>

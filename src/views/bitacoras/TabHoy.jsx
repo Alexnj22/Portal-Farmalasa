@@ -17,6 +17,7 @@ import { momentosDelDia, resumenDelMomento } from '@nucleo/utils/rondaDeBitacora
 import { rango12 } from '@nucleo/utils/hora';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 // ═══════════════════════════════════════════════════════════════════════════
 // La captura del día.
 //
@@ -163,7 +164,7 @@ export default function TabHoy({ dia, cargando, error, puedeAnotar, onRecargar }
             <Notice variant="danger" icon={AlertTriangle}>
                 {error.code === '42501'
                     ? 'Tu cargo no tiene acceso a Bitácoras. Se activa en Permisos.'
-                    : (error.message || 'No se pudo cargar la bitácora.')}
+                    : (mensajeAmigable(error, 'No se pudo cargar la bitácora.'))}
             </Notice>
         );
     }

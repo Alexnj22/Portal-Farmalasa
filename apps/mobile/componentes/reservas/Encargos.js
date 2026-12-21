@@ -18,7 +18,7 @@ import { ROTULOS_DE_ENCARGO as ROT, cifraDeEncargo, encargoPorCobrar, pasosDeEnc
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { colorSistema } from '../Formulario';
@@ -237,7 +237,7 @@ export default function Encargos({ branchId = null, soloLectura = false, recarga
                 onPress={() => router.push({ pathname: '/reserva-anticipo', params: { sala: String(salaDeCobro), vista: 'cobrar', elegir: `e${e.id}` } })} /> : null}
               {!soloLectura && !e.reserva && !e.tiene_app && ['confirmado', 'listo'].includes(e.estado) && whatsappDe(e.telefono)
                 ? <Accion texto={ROT.whatsapp} onPress={() => whatsapp(e)} /> : null}
-              {e.foto_url ? <Accion texto={ROT.foto} onPress={() => openStoredFile(e.foto_url).catch((err) => fallo('No se pudo abrir la foto', err?.message ?? ''))} /> : null}
+              {e.foto_url ? <Accion texto={ROT.foto} onPress={() => openStoredFile(e.foto_url).catch((err) => fallo('No se pudo abrir la foto', mensajeSiHay(err, '')))} /> : null}
               {!soloLectura && e.estado === 'solicitado' ? (
                 <>
                   <Accion texto={ROT.confirmar} color={MARCA.verde} onPress={() => abrir(e, 'confirmar')} />

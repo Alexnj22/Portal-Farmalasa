@@ -760,7 +760,7 @@ function Resolver({ bolsa, ocupado, onResolver, onCancelar, salaId, userId }) {
                 url = await subirComprobante(foto, { salaId, userId });
             } catch (e) {
                 setSubiendo(false);
-                setErrorFoto(e?.message || 'No se pudo subir la foto. Intenta de nuevo.');
+                setErrorFoto(mensajeAmigable(e, 'No se pudo subir la foto. Intenta de nuevo.'));
                 return;
             }
             setSubiendo(false);

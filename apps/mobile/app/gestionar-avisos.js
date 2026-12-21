@@ -43,7 +43,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import MarcaDeEleccion from '../componentes/MarcaDeEleccion';
 import EditorDeAviso from '../componentes/avisos/EditorDeAviso';
-import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import ContenidoDeAviso from '../componentes/avisos/ContenidoDeAviso';
 import { bloquesDe, textoDe, textoPlanoDe, problemaDe } from '@nucleo/utils/contenidoDeAviso';
 
@@ -287,14 +287,14 @@ export default function GestionarAvisos() {
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Archivar', onPress: async () => {
       trabajando('Archivando…');
-      try { await archivar(a.id); listo('Archivado', a.title); setAbierto(null); } catch (e) { fallo('No se pudo archivar', e?.message || ''); }
+      try { await archivar(a.id); listo('Archivado', a.title); setAbierto(null); } catch (e) { fallo('No se pudo archivar', mensajeSiHay(e, '')); }
     } },
   ]);
   const confirmarEliminar = (a) => Alert.alert('¿Eliminar aviso?', `«${a.title}» se borra para siempre. Nadie lo ha leído todavía.`, [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Eliminar', style: 'destructive', onPress: async () => {
       trabajando('Eliminando…');
-      try { await eliminar(a.id); listo('Eliminado', a.title); setAbierto(null); } catch (e) { fallo('No se pudo eliminar', e?.message || ''); }
+      try { await eliminar(a.id); listo('Eliminado', a.title); setAbierto(null); } catch (e) { fallo('No se pudo eliminar', mensajeSiHay(e, '')); }
     } },
   ]);
 

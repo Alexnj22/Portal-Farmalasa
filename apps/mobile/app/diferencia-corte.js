@@ -42,6 +42,7 @@ import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { imprimirEnLaSala } from '../componentes/imprimir';
 
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const avisar = (titulo, texto, tipo) => (tipo === 'error' ? fallo(titulo, texto) : listo(titulo, texto));
 const imprimirTicket = (ticket, { sala }) => imprimirEnLaSala(ticket, sala);
 const dinero = (v) => v.replace(/[^\d.,]/g, '').replace(',', '.');
@@ -234,7 +235,7 @@ export default function DiferenciaCorte() {
     let vivo = true;
     fetchDocumentosParaExplicar(corte.id)
       .then((d) => { if (vivo) { setDocs(d.documentos); setErrorDocs(''); } })
-      .catch((e) => { if (vivo) { setDocs([]); setErrorDocs(e?.message ?? 'No se pudo leer.'); } });
+      .catch((e) => { if (vivo) { setDocs([]); setErrorDocs(mensajeAmigable(e, 'No se pudo leer.')); } });
     return () => { vivo = false; };
   }, [abriendo, via, corte?.id]);
   const conDocumentos = via === 'JUSTIFICA' && elegidos.length > 0;
@@ -274,7 +275,7 @@ export default function DiferenciaCorte() {
         let evidenciaFoto = null;
         if (via === 'JUSTIFICA' && fotos.length) {
           try { [evidenciaFoto] = await subirFotos(fotos, { bucket: 'payment-proofs', carpeta: `cortes/${corte.branch_id ?? 'sin-sala'}/${user?.id ?? 'anon'}` }); }
-          catch (e) { fallo('No se pudo subir la foto', e?.message ?? ''); return; }
+          catch (e) { fallo('No se pudo subir la foto', mensajeSiHay(e, '')); return; }
         }
         const personas = via === 'REPONE' ? marcadas.map((id) => ({ employee_id: id, monto: Number(montos[id] ?? 0), del_turno: !!candidatos.find((c) => c.id === id)?.del_turno })) : [];
         const nombres = personas.map((p) => ({ nombre: candidatos.find((c) => c.id === p.employee_id)?.name || '', monto: p.monto }));

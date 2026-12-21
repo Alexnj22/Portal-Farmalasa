@@ -943,7 +943,8 @@ const CRONS = [
     corridasDia: 72, sistema: 0,
     motivo: 'El precio sigue al lote (2026-12-08): sube la viñeta retenida cuando se acaba la existencia '
           + 'más barata. El cron sólo llama si `precios_por_lote_pendientes()` trae algo y el circuito '
-          + 'está conectado, así que sin nada que subir cuesta 0. Con algo: login + envío + relectura por producto.',
+          + 'está conectado, así que sin nada que subir no toca el sistema (0). Con algo: login + envío + relectura '
+          + 'por producto, sólo los días que se acaba un lote barato: por eso `sistema: 0` es el costo normal.',
   },
   {
     job: 'alta-cliente-erp-10min', slug: 'alta-cliente-erp', cadencia: '7,17,27,37,47,57 * * * *',

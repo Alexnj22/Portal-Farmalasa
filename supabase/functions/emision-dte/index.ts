@@ -67,6 +67,7 @@ import {
   autenticar, consultar, ErrorHacienda, invalidar, reportarContingencia, tokenVigente, transmitirConReintentos,
   type RespuestaRecepcion, type Token,
 } from "../_shared/dte/hacienda.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 type Admin = ClienteAdmin;
 
@@ -629,7 +630,7 @@ async function invalidarDocumento(admin: Admin, c: any, empleadoId: string) {
 
 // ── Entrada ─────────────────────────────────────────────────────────────────
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("emision-dte", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: getCorsHeaders(req) });
   if (req.method !== "POST") return json(req, 405, { error: "método no permitido" });
 
@@ -695,4 +696,4 @@ Deno.serve(async (req) => {
     console.error("emision-dte", e);
     return json(req, 500, { error: (e as Error).message });
   }
-});
+}));

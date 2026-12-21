@@ -5,6 +5,7 @@ import {
 import { hora12 } from "../_shared/hora.ts";
 import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Los actos de caja que faltaban en el portal: ABRIR, anotar un INGRESO o una
@@ -443,7 +444,7 @@ async function efectivoEnElCajon(
   };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("operar-caja", async (req) => {
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), {
@@ -3274,4 +3275,4 @@ Deno.serve(async (req) => {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}));

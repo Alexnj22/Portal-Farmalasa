@@ -14,6 +14,7 @@ import {
   abonoQueYaEntro, decidirAprobacion, notaDeAprobacion, revisarContraElSaldoVivo, verificarLectura,
   type CreditoVivo,
 } from "../_shared/cobroCredito.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LOS CRÉDITOS DE LOS CLIENTES — verlos y abonarles desde el portal.
@@ -98,7 +99,7 @@ async function soltarEnvio(db: Db, clave: string) {
   if (error) console.error(`[creditos-erp] soltando el envío ${clave}: ${error.message}`);
 }
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("creditos-erp", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const responder = (b: unknown, s = 200) => json(b, s, cors);
@@ -2368,4 +2369,4 @@ Deno.serve(async (req) => {
     console.error("creditos-erp:", e);
     return responder({ ok: false, error: (e as Error).message ?? "Error" }, 500);
   }
-});
+}));

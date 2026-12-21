@@ -6,6 +6,7 @@ import {
 } from "../_shared/erp-dte.ts";
 import { creditosDeLaSala, borrarCreditoDelOrigen } from "../_shared/creditos.ts";
 import { esDeMesCerrado } from "../_shared/mesCerrado.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 // Aplica en el ERP la solicitud que el supervisor acaba de aprobar.
 //
@@ -165,7 +166,7 @@ async function quitarSalidaDeAnulacion(
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("aplicar-solicitud-facturacion", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
@@ -1023,4 +1024,4 @@ Deno.serve(async (req) => {
         .then(({ error }) => { if (error) console.error("liberar_solicitud:", error.message); });
     }
   }
-});
+}));

@@ -8,10 +8,11 @@ import { login } from "../_shared/erp-dte.ts";
 import { sesionEn } from "../_shared/erp-traslado.ts";
 import { aplicarAjusteDeConteo, type Movimiento } from "../_shared/erp-ajuste-conteo.ts";
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 const PRESUPUESTO_MS = 100_000;
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("aplicar-conteo-caja", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
@@ -65,4 +66,4 @@ Deno.serve(async (req) => {
     console.error("[conteo-caja]", (e as Error).message);
     return json({ ok: false, error: (e as Error).message, aplicados: hechos.length }, 500);
   }
-});
+}));

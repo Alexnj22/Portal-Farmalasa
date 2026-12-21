@@ -43,6 +43,7 @@ import { finalizarEnLaCaja, guardarEnLaCaja, prepararCobroEnLaCaja, sesionDeCaja
 import { armarFinalizado } from "../../../src/utils/cobroDeCaja.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { esDeMesCerrado } from "../_shared/mesCerrado.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 const selloValido = (s: unknown) => typeof s === "string" && s.length === 40;
 const r2 = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
@@ -62,7 +63,7 @@ class ErrorUsuario extends Error {
 // deno-lint-ignore no-explicit-any
 type Fila = Record<string, any>;
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("solventar-venta", async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (body: unknown, status = 200) =>
@@ -361,7 +362,7 @@ Deno.serve(async (req) => {
       if (error) console.error("solventar-venta: soltar:", error.message);
     }
   }
-});
+}));
 
 /** Lo que va a pasar, armado una vez y guardado con la solventación. */
 async function armarPlan(admin: ClienteAdmin, f: Fila) {

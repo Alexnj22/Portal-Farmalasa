@@ -4,6 +4,7 @@ import {
 import { hora12 } from "../_shared/hora.ts";
 import { leerReferencias, leerReferenciasDePagina } from "../_shared/preventaCaja.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El corte de caja, hecho desde el portal — con el conteo A CIEGAS.
@@ -563,7 +564,7 @@ async function leerTiquete(
   };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("hacer-corte-caja", async (req) => {
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), {
@@ -1956,4 +1957,4 @@ Deno.serve(async (req) => {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}));

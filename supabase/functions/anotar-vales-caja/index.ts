@@ -4,6 +4,7 @@ import {
   permisoDeModulo, requireActiveEmployeeUser,
 } from "../_shared/security.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { conReporte } from "../_shared/errores.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El vale que el portal le anota a la caja por las salidas de bolsa.
@@ -150,7 +151,7 @@ async function yaEscrito(cookie: string, fecha: string, valeId: number): Promise
   return fila ? Number(fila[0]) : null;
 }
 
-Deno.serve(async (req) => {
+Deno.serve(conReporte("anotar-vales-caja", async (req) => {
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const json = (cuerpo: unknown, status = 200) =>
@@ -401,4 +402,4 @@ Deno.serve(async (req) => {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}));

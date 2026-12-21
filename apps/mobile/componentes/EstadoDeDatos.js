@@ -3,10 +3,10 @@
 // fue la última actualización. Lo deciden las funciones del núcleo
 // (`estadoDeSincronizacion`), las mismas de la web.
 //
-// Mismas reglas que allá: sólo lo ve quien tiene `inventario` o `sync_health`
-// (los únicos que pueden leer la tabla); la fila nueva llega por tiempo real y
-// se aplica tal cual, con una relectura cada 90 s como red. Tocarlo abre
-// Actualización de datos si se tiene ese módulo.
+// Mismas reglas que allá: lo ve una sola persona (`veEstadoDeDatos`, a pedido
+// del usuario el 2026-12-21) y se mira cada 5 minutos con la app a la vista,
+// sin tiempo real. Para los demás ni se consulta. Tocarlo abre Actualización de
+// datos si se tiene ese módulo.
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Presionable as Pressable } from './Tocable';
@@ -15,10 +15,10 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fetchInventorySyncLogRecent } from '@nucleo/data/inventory';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { useNowTick } from '@nucleo/hooks/useNowTick';
 import { ERP_NAMES } from '@nucleo/constants/erp';
-import { conCorridaNueva, resumenDeSincronizacion, ultimaPorSala, veEstadoDeDatos } from '@nucleo/utils/estadoDeSincronizacion';
+import { CADA_CUANTO_SE_MIRA, resumenDeSincronizacion, ultimaPorSala, veEstadoDeDatos } from '@nucleo/utils/estadoDeSincronizacion';
 import { colorSistema } from './Formulario';
 import { MARCA } from './inicio/marca';
 import Vidrio from './Vidrio';
@@ -28,21 +28,15 @@ import IconoFijo from './IconoFijo';
 const COLOR = { bien: MARCA.verde, atrasada: MARCA.ambar, caida: MARCA.rojo };
 
 export default function EstadoDeDatos({ margen = 16 }) {
-  const { hasPermission } = useAuth();
-  const ve = veEstadoDeDatos(hasPermission);
+  const { user, hasPermission } = useAuth();
+  const ve = veEstadoDeDatos(user);
   const [salas, setSalas] = useState([]);
   const leer = useCallback(async () => {
     const { data } = await fetchInventorySyncLogRecent();
     if (data) setSalas(ultimaPorSala(data));
   }, []);
-  useEffect(() => {
-    if (!ve) return undefined;
-    leer();
-    const reloj = setInterval(leer, 90_000);
-    const cerrar = escucharCambios('app-estado-de-datos', [{ tabla: 'inventory_sync_log', evento: 'INSERT' }],
-      ({ new: fila }) => setSalas((prev) => conCorridaNueva(prev, fila)));
-    return () => { clearInterval(reloj); cerrar(); };
-  }, [ve, leer]);
+  useEffect(() => { if (ve) leer(); }, [ve, leer]);
+  useRefrescoEnVivo(leer, { ms: CADA_CUANTO_SE_MIRA, activo: ve });
   const ahora = useNowTick();
   if (!ve) return null;
 

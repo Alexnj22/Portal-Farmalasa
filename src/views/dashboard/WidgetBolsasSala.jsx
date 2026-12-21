@@ -62,7 +62,7 @@ const EntregaDeBolsas = lazy(() => import('../../components/bolsas/EntregaDeBols
  * que no hay «próximo retiro» que mostrar: lo que sí se sabe es cuánto lleva
  * esperando la bolsa más vieja. Al cuarto día ya se pasó.
  */
-const REFRESCO_MS = 60 * 1000;
+const REFRESCO_MS = 3 * 60 * 1000;   // 2026-12-21: 1 → 3 min, a pedido del usuario
 const POR_EMBOLSAR_DIAS = 2;
 // Un solo umbral para todo el portal: el mismo que usa el módulo.
 const DIAS_DE_ALARMA = DIAS_DE_ALARMA_BOLSA;

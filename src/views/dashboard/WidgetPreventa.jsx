@@ -52,7 +52,7 @@ export default function WidgetPreventa() {
             .catch((e) => { setLista([]); setError(mensajeAmigable(e, 'No se pudieron leer las preventas.')); });
     }, [sala]);
     useEffect(() => { cargar(); }, [cargar]);
-    useRefrescoEnVivo(cargar, { ms: 60_000 });
+    useRefrescoEnVivo(cargar, { ms: 3 * 60_000 });   // 2026-12-21: 1 → 3 min, a pedido del usuario
 
     const pendientes = (lista ?? []).filter((p) => PENDIENTES.has(p.estado) && !p.cobrada_at);
     const conProblema = pendientes.filter((p) => CON_PROBLEMA.has(p.estado)).length;

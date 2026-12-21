@@ -234,6 +234,17 @@ export const getStoragePathFromUrl = (storedUrl) => {
 // lo que devolvía el render. Se deja la función para no tocar a quien la llama.
 export const webpSignedUrl = (signedUrl) => signedUrl;
 
+// Firmas de a una, recordadas en memoria (2026-12-21). El 21-dic una sola
+// pestaña firmó la misma foto de empleado 20 a 31 veces en 43 s: cada avatar
+// que se montaba pedía su firma aunque otro ya la tuviera, o la estuviera
+// pidiendo en ese mismo momento. Ahora la misma clave (bucket/ruta) comparte la
+// petición en vuelo, y una firma ya hecha se reusa mientras le quede al menos
+// la mitad del plazo que se pidió (y nunca menos de una hora). Sólo en
+// memoria: no se agrega nada a lo que se guarda en el equipo.
+const firmadasDeAUna = new Map();   // `${clave}` → { url, exp }
+const firmandoDeAUna = new Map();   // `${clave}|${expiresIn}` → Promise<string|null>
+const MINIMO_RESTANTE_MS = 60 * 60 * 1000;   // una firma con menos de esto por delante se renueva
+
 export const getSignedFileUrl = async (storedUrl, expiresIn = 3600) => {
     if (!storedUrl) return null;
     const str = String(storedUrl);
@@ -242,12 +253,23 @@ export const getSignedFileUrl = async (storedUrl, expiresIn = 3600) => {
     const [, bucket, rawPath] = m;
     if (!PRIVATE_BUCKETS.includes(bucket)) return str;
     const path = decodeURIComponent(rawPath);
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresIn);
-    if (error || !data?.signedUrl) {
-        console.error('No se pudo firmar URL de storage:', error?.message);
-        return null;
-    }
-    return data.signedUrl;
+    const clave = `${bucket}/${path}`;
+    const ahora = Date.now();
+    const hecha = firmadasDeAUna.get(clave);
+    if (hecha && hecha.exp - ahora > Math.max(MINIMO_RESTANTE_MS, (expiresIn * 1000) / 2)) return hecha.url;
+    const llave = `${clave}|${expiresIn}`;
+    if (firmandoDeAUna.has(llave)) return firmandoDeAUna.get(llave);
+    const pedido = (async () => {
+        const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, expiresIn);
+        if (error || !data?.signedUrl) {
+            console.error('No se pudo firmar URL de storage:', error?.message);
+            return null;
+        }
+        firmadasDeAUna.set(clave, { url: data.signedUrl, exp: Date.now() + expiresIn * 1000 });
+        return data.signedUrl;
+    })().finally(() => firmandoDeAUna.delete(llave));
+    firmandoDeAUna.set(llave, pedido);
+    return pedido;
 };
 
 export const openStoredFile = (storedUrl) =>
@@ -320,7 +342,10 @@ const guardarFirmas = (firmas) => {
 // cerrar sesión se van con el resto del cache (lo llama `clearAuthCache`).
 export const clearSignedUrlCache = () => {
     try { almacen.borrar(LS_FIRMAS); } catch { /* ignore */ }
+    firmadasDeAUna.clear();
 };
+
+const firmandoEnLote = new Map();   // clave → Promise<firmada|null>, mientras vuela
 
 // Firma EN LOTE: recibe URLs crudas y devuelve Map url→firmada (12h default).
 // Las URLs de buckets públicos o externas se mapean a sí mismas.
@@ -331,6 +356,7 @@ export const signStorageUrls = async (urls, expiresIn = 43200) => {
     const firmas = leerFirmas();
     const corte = Date.now() + MARGEN_MS;
     let huboFirmaNueva = false;
+    const esperando = [];   // [url, Promise<firmada|null>] de otra llamada en vuelo
 
     for (const u of urls || []) {
         if (!u || map.has(u)) continue;
@@ -356,10 +382,26 @@ export const signStorageUrls = async (urls, expiresIn = 43200) => {
         // que está en el mapa, la pintaría cruda.
         const yaPedida = enLote.get(clave);
         if (yaPedida) { yaPedida.urls.push(u); continue; }
+        // Otra llamada ya la está firmando en este momento: se espera esa
+        // respuesta en vez de pedirla de nuevo (2026-12-21, las mismas fotos
+        // firmadas 20–31 veces seguidas desde pantallas que se montan juntas).
+        const ajena = firmandoEnLote.get(clave);
+        if (ajena) { esperando.push([u, ajena]); continue; }
         const item = { urls: [u], path, clave };
         enLote.set(clave, item);
         if (!byBucket.has(m[1])) byBucket.set(m[1], []);
         byBucket.get(m[1]).push(item);
+    }
+
+    // Se anuncia lo que esta llamada va a firmar, para que otra que llegue
+    // mientras tanto lo espere en vez de pedirlo de nuevo.
+    const avisar = new Map();
+    for (const items of byBucket.values()) {
+        for (const it of items) {
+            let resolver;
+            firmandoEnLote.set(it.clave, new Promise((res) => { resolver = res; }));
+            avisar.set(it.clave, resolver);
+        }
     }
 
     for (const [bucket, items] of byBucket) {
@@ -377,6 +419,16 @@ export const signStorageUrls = async (urls, expiresIn = 43200) => {
         } catch {
             items.forEach(it => { for (const u of it.urls) map.set(u, u); });
         }
+        for (const it of items) {
+            const firmada = map.get(it.urls[0]);
+            avisar.get(it.clave)?.(firmada && firmada !== it.urls[0] ? firmada : null);
+            firmandoEnLote.delete(it.clave);
+        }
+    }
+
+    for (const [u, promesa] of esperando) {
+        const firmada = await promesa;
+        map.set(u, firmada || u);
     }
 
     if (huboFirmaNueva) guardarFirmas(firmas);

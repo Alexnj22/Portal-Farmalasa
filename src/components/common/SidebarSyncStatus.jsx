@@ -4,9 +4,9 @@ import { fetchInventorySyncLogRecent } from '@nucleo/data/inventory';
 import { usePushSubscription } from '../../plataforma/usePushSubscription';
 import { useNowTick } from '@nucleo/hooks/useNowTick';
 import { useAuth } from '@nucleo/context/AuthContext';
-import { escucharCambios } from '@nucleo/data/tiempoReal';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 // Qué corrida vale por sala y cuándo está al día: núcleo, lo mismo de la app.
-import { conCorridaNueva, nivelDeSala, resumenDeSincronizacion, ultimaPorSala, veEstadoDeDatos } from '@nucleo/utils/estadoDeSincronizacion';
+import { CADA_CUANTO_SE_MIRA, nivelDeSala, resumenDeSincronizacion, ultimaPorSala, veEstadoDeDatos } from '@nucleo/utils/estadoDeSincronizacion';
 
 const CLASE_DE_NIVEL = {
   caida: 'bg-danger shadow-[var(--shadow-glow-danger-sm)]',
@@ -22,8 +22,9 @@ export default function SidebarSyncStatus() {
   // esos dos módulos (regla del usuario: «cada uno solo lo suyo»), así que para
   // los demás el recuadro no se pide ni se dibuja — vacío se leería como «los
   // datos no se actualizan». La campana de al lado es de todos y no cambia.
-  const { hasPermission } = useAuth();
-  const veDatos = veEstadoDeDatos(hasPermission);
+  // Desde el 2026-12-21 lo ve una sola persona (`veEstadoDeDatos`).
+  const { user } = useAuth();
+  const veDatos = veEstadoDeDatos(user);
   const { permission, subscribed, subscribe, isSupported } = usePushSubscription();
 
   const fetchLatest = useCallback(async () => {
@@ -34,24 +35,13 @@ export default function SidebarSyncStatus() {
     setBranches(ultimaPorSala(data));
   }, []);
 
-  // El evento YA trae la fila nueva: se aplica tal cual en vez de volver a
-  // pedir la lista. El sync de inventario inserta ~6 filas por minuto, así que
-  // re-consultar en cada una eran ~6 peticiones por minuto POR PANTALLA ABIERTA
-  // (5,763 en 12 horas el 21-sep) para mover un punto de color. Mismo filtro
-  // que `fetchInventorySyncLogRecent`: sólo las corridas de existencias, no las
-  // de vencidos. El intervalo de 90 s queda como red por si se pierde un evento.
-  const aplicarEvento = useCallback(({ new: fila }) => {
-    setBranches(prev => conCorridaNueva(prev, fila));
-  }, []);
-
+  // Sin tiempo real (2026-12-21): `inventory_sync_log` recibe ~6 filas por
+  // minuto y cada una viajaba por el canal a cada pantalla abierta. Ahora se
+  // mira cada 5 minutos y sólo con la pestaña a la vista.
   useEffect(() => {
-    if (!veDatos) return undefined;
-    fetchLatest(); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
-    const timer = setInterval(fetchLatest, 90_000);
-    const cerrar = escucharCambios('sidebar-sync-status',
-      [{ tabla: 'inventory_sync_log', evento: 'INSERT' }], aplicarEvento);
-    return () => { clearInterval(timer); cerrar(); };
-  }, [fetchLatest, aplicarEvento, veDatos]);
+    if (veDatos) fetchLatest(); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
+  }, [fetchLatest, veDatos]);
+  useRefrescoEnVivo(fetchLatest, { ms: CADA_CUANTO_SE_MIRA, activo: veDatos });
 
   const now = useNowTick();
   const { conErrores: hasErrors, algunaVieja: anyStale, todoBien: allGood, minutosDesdeLaUltima: minsAgoLatest } =

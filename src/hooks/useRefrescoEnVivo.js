@@ -74,7 +74,14 @@ export function useRefrescoEnVivo(recargar, {
     // La pausa, legible desde el callback del canal, que no se vuelve a crear.
     const activoRef = useRef(activo);
 
-    useEffect(() => { ultimaRef.current = Date.now(); }, []);
+    /* Con un ciclo de un minuto o más, la primera vuelta se corre al azar hasta
+     * 10 s (2026-12-21): todas las pantallas que se abren juntas —el Inicio de
+     * varias sucursales a la misma hora— dejan de consultar en el mismo
+     * segundo. La carga inicial no se toca: sólo la fase del reloj. */
+    useEffect(() => {
+        const desfase = ms >= 60_000 ? Math.random() * 10_000 : 0;
+        ultimaRef.current = Date.now() + desfase;
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- sólo al montar
 
     // Por efecto y no durante el render: la función suele venir recreada en cada
     // render del llamador, y escribirle a una ref mientras se renderiza es

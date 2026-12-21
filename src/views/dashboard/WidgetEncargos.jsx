@@ -116,7 +116,7 @@ export default function WidgetEncargos({ branchId = null, soloLectura = false, p
     // La carga inicial acá; el refresco cada 2 min, con `useRefrescoEnVivo`:
     // con la pestaña oculta no consulta y, al volver, lee una vez si ya venció.
     useEffect(() => { cargar(); }, [cargar]);
-    useRefrescoEnVivo(cargar, { ms: 120_000 });
+    useRefrescoEnVivo(cargar, { ms: 5 * 60_000 });   // 2026-12-21: 2 → 5 min, a pedido del usuario
     useEffect(() => { if (recarga) cargar(); }, [recarga, cargar]);
     // Sólo en la sala del retiro: el efectivo entra al cajón de esa sala.
     const cobrable = (e) => !soloLectura && !!onCobrar && salaDeCobro != null && encargoPorCobrar(e) && String(e.branch_id) === String(salaDeCobro);

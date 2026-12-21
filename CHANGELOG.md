@@ -21,6 +21,33 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.15 — Menos consultas: fotos, estado de datos e Inicio
+
+Recorte de memoria y consultas tras el cuelgue de la base del 2026-12-21. Son los puntos #6, #7 y #10 del relevamiento de Revisión; el usuario aprobó los tres. Lo que se ve en pantalla no cambia; cambia cuántas veces se pregunta.
+
+**#6 — Firmas de fotos.** Una sola pestaña firmó la misma foto de empleado 20 a 31 veces en 43 s.
+- `getSignedFileUrl` comparte la petición en vuelo por archivo y reusa en memoria la firma hecha mientras le quede la mitad del plazo pedido (nunca menos de una hora).
+- `signStorageUrls` espera la firma que otra llamada ya está pidiendo, en vez de meterla de nuevo en su lote.
+- Cubre `AvatarConEstado` y las dos firmas de `AuthContext`, que pasan por ahí.
+- Pruebas: cinco avatares juntos = una firma; la firma se reusa; un plazo mucho más largo se vuelve a firmar; dos lotes simultáneos no repiten la misma foto.
+
+**#7 — Estado de datos (los puntos por sucursal y el aviso de caída).** El usuario: «eso solo lo necesito yo. los demás no hace falta».
+- Lo ve una sola ficha, por id en una sola constante: `QUIEN_VE_LA_SINCRONIZACION` en `estadoDeSincronizacion.js`.
+- Para todos los demás no se monta: ni consulta ni canal.
+- Para él, sin tiempo real: se mira cada 5 minutos con la pantalla a la vista (`SidebarSyncStatus`, `useSyncMonitor` y `EstadoDeDatos` de la app).
+- El aviso de caída sigue: tres corridas seguidas sin entrar, una vez por caída (`salasCaidas`).
+- Funciones puede sacar `inventory_sync_log` de la publicación.
+
+**#10 — Cadencia del Inicio.**
+- De 1 a 3 minutos: preventas, cortes y bolsas.
+- De 2 a 5 minutos: reservas, encargos y prórroga.
+- `useRefrescoEnVivo` corre la primera vuelta al azar hasta 10 s cuando el ciclo es de un minuto o más. Así no consultan en el mismo segundo todas las pantallas que se abren juntas. La carga inicial no se demora.
+
+Medido en el entorno de pruebas, Inicio abierto 2 minutos sin tocar (Gerente General, «Todas»): después de la carga salieron **4 peticiones**, todas del chat (el #8 queda para después). Antes, en la misma ventana, eran **21**, con preventas ×12, cortes ×2 y bolsas ×2.
+
+Gemelo: overview — las cadencias del Inicio son del portal; la app tiene su propio Inicio.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.14 — Cada error que ve la persona le llega a Soporte
 
 La otra mitad de la regla del usuario del 2026-12-21: «para un usuario normal solo decir que algo falló … y avisarme a mí que falló algo».

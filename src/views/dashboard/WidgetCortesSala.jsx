@@ -47,7 +47,7 @@ const CorteDetalleModal = lazy(() => import('../../components/cortes/CorteDetall
  * `conTramoPorSalaYDia`: dos pantallas que calculan por su cuenta terminan
  * diciendo cosas distintas del mismo corte.
  */
-const REFRESCO_MS = 60 * 1000;
+const REFRESCO_MS = 3 * 60 * 1000;   // 2026-12-21: 1 → 3 min, a pedido del usuario
 const REFRESCO_MES_MS = 10 * 60 * 1000;
 const DIAS_PENDIENTES = 7;
 

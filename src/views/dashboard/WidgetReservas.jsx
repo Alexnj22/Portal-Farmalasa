@@ -80,7 +80,7 @@ const RevisarReceta = lazy(() => import('./RevisarReceta'));
 const ResolverReserva = lazy(() => import('./ResolverReserva'));
 
 
-const REFRESCO_MS = 2 * 60 * 1000;
+const REFRESCO_MS = 5 * 60 * 1000;   // 2026-12-21: 2 → 5 min, a pedido del usuario
 
 const MAX_FILAS = 6;
 

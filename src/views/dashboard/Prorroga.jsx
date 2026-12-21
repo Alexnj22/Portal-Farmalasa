@@ -114,7 +114,7 @@ export function ProrrogasPorAutorizar({ soloLectura = false }) {
     // prórroga pedida después de abrir el Inicio no esperaba a que alguien
     // recargara. Con la pestaña oculta no consulta (`useRefrescoEnVivo`).
     useEffect(() => { cargar(); }, [cargar]);
-    useRefrescoEnVivo(cargar, { ms: 120_000, activo: puede });
+    useRefrescoEnVivo(cargar, { ms: 5 * 60_000, activo: puede });   // 2026-12-21: 2 → 5 min, a pedido del usuario
 
     if (!puede || !lista.length) return null;
     return (

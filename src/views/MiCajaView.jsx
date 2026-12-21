@@ -30,6 +30,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import useCerrarBolsa from '@nucleo/hooks/useCerrarBolsa';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import useResolverCorte from '../components/cortes/useResolverCorte';
 import {
     abrirCaja, anotarIngreso, anotarSalida, cerrarElDia, estadoDeCaja, iniciarTurno,
@@ -37,7 +38,7 @@ import {
     fetchMovimientosDelPortal, fetchSaldos, fetchSalasConCaja, fetchSalidasDeSalaDelDia,
     anotarAbono, fetchConceptosDeOtroLado, fetchTiposDeMovimiento, fetchUsoDeTipos, fetchTiposDeSalida, fetchValesPendientes, hacerCorte,
     fetchMotivosCierreConDiferencia, revisarVentasDeLaCaja, preventasDeLaCaja,
-    fetchCorreccionesDeCaja, leerBoleta, pedirCorreccion, mandarALaCaja,
+    fetchCorreccionesDeCaja, fetchSalidasSinConfirmar, leerBoleta, pedirCorreccion, mandarALaCaja,
     subirComprobanteOEncolar, boletaYaEnCaja, posDeLaLectura, fetchFacturasMapfre,
 } from '@nucleo/data/bolsas';
 import EntregaDelTurno from '../components/cortes/EntregaDelTurno';
@@ -48,7 +49,7 @@ import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cor
  * acá se miran porque el dinero entra por esta caja. */
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte, repartirPorCorte } from '@nucleo/utils/cortesDiagnostico';
-import { conMayuscula, cuentaDelCajon, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
+import { conMayuscula, cuentaDelCajon, estaConfirmandose, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
 
 /* Sacar dinero de una bolsa se mudó acá desde Bolsas (pedido del usuario,
  * 29-ago): todo lo que mueve efectivo vive en la caja. Es el MISMO componente,
@@ -569,6 +570,15 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     }, [sala, puedeVerBolsas, puedeVerCortes]);
 
     useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial y al cambiar de sala
+
+    /* Mientras haya una salida confirmándose, se mira cada 30 s cómo va (D2). Se
+     * pregunta sólo por ellas y la vista se recarga cuando una cambió: recargarla
+     * entera cada vez le preguntaría a la caja sin necesidad. */
+    const confirmandose = movimientos.filter(estaConfirmandose).map((m) => m.id);
+    useRefrescoEnVivo(async () => {
+        const r = await fetchSalidasSinConfirmar(sala);
+        if (r.ok && confirmandose.some((id) => !r.filas.some((f) => f.movimiento === id && f.estado === 'sin_confirmar'))) cargar();
+    }, { ms: 30_000, activo: confirmandose.length > 0 && !dialogo });
 
     // Las facturas de Mapfre sin el pago del asegurado. Un fallo no se lee
     // como cero ni como alarma: se calla y queda el diálogo, que lo dice.
@@ -2162,7 +2172,7 @@ function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, o
                             {/* A la vista y no sólo en el detalle: entre dos
                                 anotados iguales, es lo que dice cuál es el que
                                 está en la caja (Salud 3, 23-oct). */}
-                            {l.sinCaja && <Marca tono="aviso">No llegó a la caja</Marca>}
+                            {l.sinCaja && <Marca tono="aviso">{l.confirmando ? 'Confirmando con la caja…' : 'No llegó a la caja'}</Marca>}
                             {pendiente && <Marca tono="aviso">Corrección pendiente</Marca>}
                             {!pendiente && corregido && <Marca tono="apagada">Corregido</Marca>}
                             {l.sinEfectivo && <Marca tono="apagada">No entra a la caja</Marca>}

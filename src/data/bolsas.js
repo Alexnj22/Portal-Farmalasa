@@ -1641,7 +1641,7 @@ export async function fetchMovimientosDelPortal(sala, dia = null) {
               // Cómo se pagó y si espera autorización (2026-10-17): lo que no
               // es efectivo no llega a la caja A PROPÓSITO, y la lista tiene
               // que poder distinguirlo de lo que no llegó por un error.
-              + ' forma_pago, comprobante_total, autorizacion, autorizacion_nota,'
+              + ' forma_pago, comprobante_total, autorizacion, autorizacion_nota, fecha, envio_intentado_at,'
               // Campo calculado en la base: la sala de la terminal POS cuando
               // el papel salió de la de OTRA sala (2026-11-03).
               + ' pos_de_otra_sala')
@@ -2048,5 +2048,33 @@ export async function fetchSalidasSinConfirmar(sala) {
     } catch (e) {
         console.error('[fetchSalidasSinConfirmar]', e);
         return { ok: false, filas: [] };
+    }
+}
+
+/**
+ * En qué quedó una salida, por la clave con que se mandó.
+ *
+ * `estado`: 'confirmada' (tiene número de la caja), 'no_salio' (anulada sin
+ * haber salido), 'anulada' (salió y después se corrigió), 'sin_confirmar',
+ * 'no_esta' (el servidor nunca la recibió) o 'no_se_sabe' si no se pudo leer.
+ * Nunca lanza.
+ */
+export async function fetchDestinoDeSalida(clave) {
+    try {
+        const { data, error } = await supabase.from('caja_movimientos_portal')
+            .select('id, branch_id, tipo, monto, concepto, detalle, numero_boleta, erp_movimiento_id, anulado_at,'
+                + ' registrado_at, registrado_por, recibido_metodo, recibido_texto')
+            .eq('clave_envio', clave).maybeSingle();
+        if (error) {
+            console.error('[fetchDestinoDeSalida]', error.message);
+            return { estado: 'no_se_sabe', movimiento: null };
+        }
+        if (!data) return { estado: 'no_esta', movimiento: null };
+        const estado = data.anulado_at ? (data.erp_movimiento_id ? 'anulada' : 'no_salio')
+            : data.erp_movimiento_id ? 'confirmada' : 'sin_confirmar';
+        return { estado, movimiento: data };
+    } catch (e) {
+        console.error('[fetchDestinoDeSalida]', e);
+        return { estado: 'no_se_sabe', movimiento: null };
     }
 }

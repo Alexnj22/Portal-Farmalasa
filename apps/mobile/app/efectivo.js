@@ -33,17 +33,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect, useIsFocused } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   abrirCaja, cerrarElDia, estadoDeCaja, fetchMotivosCierreConDiferencia, revisarVentasDeLaCaja, estadoDeCajaEnElOrigen, fetchCorreccionesDeCaja, fetchMovimientosDelPortal, iniciarTurno,
-  fetchSalidasDeSalaDelDia, fetchTiposDeSalida,
+  fetchSalidasDeSalaDelDia, fetchSalidasSinConfirmar, fetchTiposDeSalida,
 } from '@nucleo/data/bolsas';
 import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cortes';
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
-import { conMayuscula } from '@nucleo/utils/cajaDelDia';
+import { conMayuscula, estaConfirmandose } from '@nucleo/utils/cajaDelDia';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { accionDeLaCaja } from '@nucleo/utils/corteDeCaja';
 import { BRANCH_A_ERP, ERP_BODEGA, ordenDeSala } from '@nucleo/constants/erp';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -127,6 +128,7 @@ export default function Efectivo() {
   const [recarga, setRecarga] = useState(0);
   const [abriendo, setAbriendo] = useState(null);
   const carga = useRef(0);
+  const enfocada = useIsFocused();
 
   useEffect(() => { fetchTiposDeSalida().then((t) => setTipos(t || VACIO)).catch(() => {}); }, []);
 
@@ -178,6 +180,14 @@ export default function Efectivo() {
     setEstado(delOrigen);
   }, [sala, puedeVerBolsas, puedeVerCortes]);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+
+  // Mientras haya una salida confirmándose, cada 30 s se mira cómo va; la
+  // pantalla se recarga sólo si alguna cambió (igual que Mi caja en el portal).
+  const confirmandose = (dia.sala === sala ? dia.movimientos : VACIO).filter(estaConfirmandose).map((m) => m.id);
+  useRefrescoEnVivo(async () => {
+    const r = await fetchSalidasSinConfirmar(sala);
+    if (r.ok && confirmandose.some((id) => !r.filas.some((f) => f.movimiento === id && f.estado === 'sin_confirmar'))) cargar();
+  }, { ms: 30_000, activo: confirmandose.length > 0 && enfocada });
 
   const noSePudo = estado?.error ?? null;
   const cortes = estado?.cortes || [];

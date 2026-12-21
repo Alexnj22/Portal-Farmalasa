@@ -10,10 +10,11 @@ import { clearDraft, loadDraft, saveDraft } from './draftUtils';
  * OTRA salida. Así se saca dos veces el mismo dinero.
  *
  * Lo que se hace ahora: se guarda en este equipo lo que se mandó, con su
- * `clave_envio`, y la pantalla ofrece «Confirmar con la caja», que lo vuelve a
- * mandar con la MISMA clave. El servidor lo reconcilia: si la caja ya lo tiene,
- * lo liga; si no, lo manda una vez. Sobrevive a cerrar el diálogo y a recargar,
- * porque vive en el almacén del equipo y no en el estado del diálogo.
+ * `clave_envio`. El servidor la confirma solo, cada minuto, y la pantalla lee
+ * cómo va (`useSalidasSinConfirmar`). «Confirmar con la caja» la vuelve a mandar
+ * con la MISMA clave: si la caja ya la tiene, la liga; si no, la manda una vez.
+ * Sobrevive a cerrar el diálogo y a recargar, porque vive en el almacén del
+ * equipo y no en el estado del diálogo.
  *
  * Lo comparten el portal (`SalidaDeBolsa`) y la app (`sacar-dinero`).
  */
@@ -42,18 +43,48 @@ export const noSalio = (r) => r?.noSalio === true || r?.error?.noSalio === true;
  */
 export const esSinConfirmar = (r) => !r?.ok && !noSalio(r);
 
-export const TEXTO_SIN_CONFIRMAR = 'La caja no confirmó la salida y puede que ya haya salido. No la anotes otra vez: toca «Confirmar con la caja» en un momento.';
+export const TEXTO_SIN_CONFIRMAR = 'La caja no confirmó la salida y puede que ya haya salido. No la anotes otra vez: la estamos confirmando con la caja.';
 
 export function textoMixtaSinConfirmar(folio) {
-    return `La parte de la bolsa (${folio}) quedó registrada y la de la caja no se confirmó. No la anotes otra vez: toca «Confirmar con la caja» en un momento.`;
+    return `La parte de la bolsa (${folio}) quedó registrada y la de la caja no se confirmó. No la anotes otra vez: la estamos confirmando con la caja.`;
 }
 
-export function textoPendiente(registro, dinero) {
-    if (!registro) return '';
-    const monto = registro.monto != null ? ` de ${dinero(registro.monto)}` : '';
-    const que = registro.etiqueta ? ` (${registro.etiqueta})` : '';
-    const aviso = `Hay una salida${monto}${que} que la caja no ha confirmado. Confírmala antes de anotar otra.`;
-    return conMotivo(aviso, registro.motivo);
+/**
+ * La del equipo y las de la base, en una sola lista y sin repetir (D2).
+ *
+ * Una que está en los dos lados sale una vez: el estado lo pone la base y el
+ * motivo y lo necesario para mandarla de nuevo, el equipo. Con el día ya
+ * cerrado no se manda nada y no impide anotar otra (D4).
+ */
+export function unirPendientes(local, filas) {
+    const deLaBase = (filas ?? []).map((f) => {
+        const mia = local && f.clave_envio === local.clave ? local : null;
+        return {
+            clave: f.clave_envio ?? `mov-${f.movimiento}`, movimiento: f.movimiento,
+            monto: mia?.monto ?? f.monto, etiqueta: mia?.etiqueta ?? f.concepto ?? null, motivo: mia?.motivo ?? null,
+            quien: f.registrado_por ?? null, registrado_at: f.registrado_at ?? null,
+            folio: f.operacion_bolsa?.folio ?? null, estado: f.estado === 'dia_cerrado' ? 'dia_cerrado' : 'sin_confirmar',
+            enElServidor: true, registro: mia,
+        };
+    });
+    if (!local || deLaBase.some((p) => p.registro)) return deLaBase;
+    return [{
+        clave: local.clave, movimiento: null, monto: local.monto, etiqueta: local.etiqueta ?? null, motivo: local.motivo ?? null,
+        quien: null, registrado_at: null, folio: local.bolsa?.operacion?.folio ?? null, estado: 'sin_confirmar',
+        enElServidor: false, registro: local,
+    }, ...deLaBase];
+}
+
+/** Lo que se lee de una pendiente. `nombre` ya viene corto. */
+export function textoPendiente(p, dinero, nombre = '') {
+    if (!p) return '';
+    const cual = [`Salida${p.monto != null ? ` de ${dinero(p.monto)}` : ''}`, p.etiqueta ? ` (${p.etiqueta})` : '',
+        nombre ? `, de ${nombre}` : ''].join('');
+    if (p.estado === 'dia_cerrado') return `${cual}: ese día ya cerró y no se confirmó. Revísala en la caja.`;
+    const aviso = p.enElServidor
+        ? `Confirmando con la caja… ${cual}. No la anotes otra vez.`
+        : `${cual}: no sabemos si llegó a la caja. Toca «Confirmar con la caja» antes de anotar otra.`;
+    return conMotivo(aviso, p.motivo);
 }
 
 /**

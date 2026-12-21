@@ -1,0 +1,78 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+
+/* Las salidas sin confirmar de una sucursal (D2/D4, 2026-12-21). Lo que no se
+ * puede romper: sólo una respuesta clara olvida la del equipo, una lectura
+ * fallida no es «no hay», y la de un día cerrado no frena. */
+const lectura = vi.fn();
+const destino = vi.fn();
+vi.mock('@nucleo/data/bolsas', () => ({
+    fetchSalidasSinConfirmar: (...a) => lectura(...a),
+    fetchDestinoDeSalida: (...a) => destino(...a),
+}));
+
+const { useSalidasSinConfirmar } = await import('@nucleo/hooks/useSalidasSinConfirmar');
+const { guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar } = await import('@nucleo/utils/salidaSinConfirmar');
+
+const mia = { clave: 'k', monto: 10, etiqueta: 'Remesa', caja: { clave: 'k' }, bolsa: null };
+const fila = (x) => ({ movimiento: 7, clave_envio: 'otra', monto: 5, concepto: 'x', estado: 'sin_confirmar', registrado_por: null, operacion_bolsa: null, ...x });
+
+describe('useSalidasSinConfirmar', () => {
+    beforeEach(() => { olvidarSalidaSinConfirmar(3); lectura.mockReset(); destino.mockReset(); });
+
+    it('confirmada: se olvida la del equipo y avisa una vez', async () => {
+        guardarSalidaSinConfirmar(3, mia);
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'confirmada', movimiento: { id: 7 } });
+        const alResolver = vi.fn();
+        const { result } = renderHook(() => useSalidasSinConfirmar(3, { alResolver }));
+        await waitFor(() => expect(alResolver).toHaveBeenCalledTimes(1));
+        expect(alResolver.mock.calls[0][1].clave).toBe('k');
+        expect(leerSalidaSinConfirmar(3)).toBeNull();
+        await waitFor(() => expect(result.current.bloquea).toBe(false));
+    });
+
+    it('si no se sabe, o el servidor no la recibió, se queda y frena', async () => {
+        for (const estado of ['no_esta', 'no_se_sabe', 'sin_confirmar']) {
+            guardarSalidaSinConfirmar(3, mia);
+            lectura.mockResolvedValue({ ok: true, filas: [] });
+            destino.mockClear(); destino.mockResolvedValue({ estado, movimiento: null });
+            const { result, unmount } = renderHook(() => useSalidasSinConfirmar(3));
+            await waitFor(() => expect(destino).toHaveBeenCalled());
+            expect(leerSalidaSinConfirmar(3)?.clave).toBe('k');
+            expect(result.current.bloquea).toBe(true);
+            unmount();
+        }
+    });
+
+    it('una lectura fallida no olvida nada y se dice', async () => {
+        guardarSalidaSinConfirmar(3, mia);
+        lectura.mockResolvedValue({ ok: false, filas: [] });
+        const { result } = renderHook(() => useSalidasSinConfirmar(3));
+        await waitFor(() => expect(result.current.fallo).toBe(true));
+        expect(destino).not.toHaveBeenCalled();
+        expect(leerSalidaSinConfirmar(3)?.clave).toBe('k');
+    });
+
+    it('la que anotó otro equipo también frena; la de un día cerrado, no', async () => {
+        lectura.mockResolvedValue({ ok: true, filas: [fila()] });
+        const { result } = renderHook(() => useSalidasSinConfirmar(3));
+        await waitFor(() => expect(result.current.bloquea).toBe(true));
+        lectura.mockResolvedValue({ ok: true, filas: [fila({ estado: 'dia_cerrado' })] });
+        await act(async () => { await result.current.releer(); });
+        expect(result.current.bloquea).toBe(false);
+        expect(result.current.pendientes).toHaveLength(1);
+    });
+
+    it('en pausa no resuelve: el envío en curso manda', async () => {
+        guardarSalidaSinConfirmar(3, mia);
+        lectura.mockResolvedValue({ ok: true, filas: [] });
+        destino.mockResolvedValue({ estado: 'confirmada', movimiento: {} });
+        const alResolver = vi.fn();
+        renderHook(() => useSalidasSinConfirmar(3, { alResolver, pausa: true }));
+        await waitFor(() => expect(destino).toHaveBeenCalled());
+        await act(async () => {});
+        expect(alResolver).not.toHaveBeenCalled();
+        expect(leerSalidaSinConfirmar(3)?.clave).toBe('k');
+    });
+});

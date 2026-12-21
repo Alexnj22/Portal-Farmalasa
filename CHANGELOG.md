@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.31 — Caja: las salidas sin confirmar se ven desde cualquier equipo
+
+D2 y D4 de Revisión, la parte de la pantalla. Necesita la función `caja_salidas_sin_confirmar` en la base.
+
+- Sacar dinero muestra las salidas sin confirmar de la sucursal, las anote quien las anote, y no sólo la del equipo que la anotó. Dice «Confirmando con la caja…» y vuelve a leer cada 30 segundos mientras quede una (`useSalidasSinConfirmar`).
+- Cuando el servidor la confirma, el aviso se quita solo y sale el vale. Si la caja la rechazó, se dice que no salió dinero.
+- «Confirmar con la caja» queda como botón secundario, para no esperar.
+- Una salida de un día ya cerrado sólo se revisa en la caja: no se reenvía y no impide anotar otra.
+- Si no se pudo revisar, se dice; no se da por hecho que no hay ninguna.
+- En la lista de Efectivo, esa salida dice «Confirmando con la caja…» en vez de «No llegó a la caja».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
 ## v2.1666.30 — Unión: la lectura de salidas sin confirmar
 
 Une 427f81e64 (Funciones): `fetchSalidasSinConfirmar`. Todavía sin revisar; la función de la base espera el visto bueno para producción.

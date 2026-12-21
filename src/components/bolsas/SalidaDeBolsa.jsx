@@ -16,7 +16,7 @@ import PortalTextarea from '../common/PortalTextarea';
 import {
     boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
     fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar,
-    guardarLecturaDeBoleta, leerBoleta, registrarSalida, subirComprobanteOEncolar,
+    guardarLecturaDeBoleta, leerBoleta, mandarALaCaja, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
 import { TIPOS_OTRO, detalleSuficiente, vaEnOtroLado } from '@nucleo/utils/conceptoDeOtroLado';
 import { avisoDeSentido, faltaEnMotivo, motivosDe, notaSinComprobante } from '@nucleo/utils/sinComprobante';
@@ -29,13 +29,14 @@ import {
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import {
-    TEXTO_SIN_CONFIRMAR, esSinConfirmar, guardarSalidaSinConfirmar, leerSalidaSinConfirmar,
-    nuevaClaveDeEnvio, olvidarSalidaSinConfirmar, textoMixtaSinConfirmar, textoPendiente,
+    TEXTO_SIN_CONFIRMAR, esSinConfirmar, nuevaClaveDeEnvio, textoMixtaSinConfirmar, textoPendiente,
 } from '@nucleo/utils/salidaSinConfirmar';
+import { useSalidasSinConfirmar } from '@nucleo/hooks/useSalidasSinConfirmar';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 
 /* El editor de la foto se baja al elegir el archivo, no al abrir el formulario:
  * arrastra el canónico de recorte, y la mayoría de las salidas del día no piden
@@ -459,14 +460,28 @@ export default function SalidaDeBolsa({
      * elección, que todavía no existe cuando alguien está escribiendo. */
     const salaId = sala ?? bolsas?.[0]?.branch_id ?? null;
 
-    /* La salida que la caja no confirmó (`utils/salidaSinConfirmar`): vive en
-     * el equipo, así que se lee al abrir. Mientras exista no se anota otra: la
-     * siguiente podría ser la misma, y saldría dos veces. */
-    const [pendiente, setPendiente] = useState(null);
-    const [confirmando, setConfirmando] = useState(false);
-    useEffect(() => {
-        if (abierto) setPendiente(leerSalidaSinConfirmar(salaId));
-    }, [abierto, salaId]);
+    /* Las salidas que la caja no confirmó: las de la sucursal, las anote quien
+     * las anote, y la de este equipo (`useSalidasSinConfirmar`). Mientras quede
+     * una no se anota otra: la siguiente podría ser la misma, y saldría dos
+     * veces. Una de un día ya cerrado sólo se revisa, y no frena. */
+    const [confirmando, setConfirmando] = useState(null);
+    const {
+        pendientes, bloquea: hayPorConfirmar, fallo: falloPendientes,
+        guardar: guardarPendiente, olvidar: olvidarPendiente, releer: releerPendientes,
+    } = useSalidasSinConfirmar(salaId, {
+        activo: !!abierto, pausa: guardando || !!confirmando,
+        alResolver: (destino, reg) => {
+            if (destino.estado === 'no_salio') {
+                setClaveDeEnvio(nuevaClaveDeEnvio());
+                setError('La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
+                return;
+            }
+            if (destino.estado !== 'confirmada') return;
+            showToast?.('Salida confirmada', `${reg.bolsa ? reg.bolsa.operacion.folio : 'De la caja'} · ${formatMoney(reg.monto)}`, 'success');
+            // El vale de una mixta sale al confirmarse, no antes.
+            if (reg.bolsa) onHecho?.(reg.bolsa.operacion, reg.bolsa.repartos);
+        },
+    });
     /* El campo VACÍO no es un monto — y hay que decirlo, porque `Number('')` es
      * **0** y no `NaN`.
      *
@@ -844,11 +859,11 @@ export default function SalidaDeBolsa({
 
     const faltaDeIdentidad = 'Falta identificar a quien se lo lleva.';
     const falta = useMemo(() => {
-        if (pendiente) return 'Primero confirma con la caja la salida pendiente.';
+        if (hayPorConfirmar) return 'Hay una salida confirmándose con la caja. Espera a que termine.';
         if (faltaEnElFormulario) return faltaEnElFormulario;
         if (t?.pide_receptor && (!persona || !vale)) return faltaDeIdentidad;
         return null;
-    }, [pendiente, faltaEnElFormulario, t, persona, vale]);
+    }, [hayPorConfirmar, faltaEnElFormulario, t, persona, vale]);
 
     // A qué campo pertenece lo que falta, para que el aviso del pie lleve
     // hasta él (2026-11-14). Se deduce del texto porque las frases nacen
@@ -976,8 +991,8 @@ export default function SalidaDeBolsa({
                  * confirmarla con la MISMA clave y no se invita a repetir. */
                 if (esSinConfirmar(r)) {
                     const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja, bolsa: null, motivo: r?.error || null };
-                    guardarSalidaSinConfirmar(salaId, registro);
-                    setPendiente(registro);
+                    guardarPendiente(registro);
+                    releerPendientes();
                     descartar();
                     setError(TEXTO_SIN_CONFIRMAR);
                     return;
@@ -1063,8 +1078,8 @@ export default function SalidaDeBolsa({
                 if (esSinConfirmar(r)) {
                     const registro = { clave: claveDeEnvio, monto: n, etiqueta: t.etiqueta, caja: datosCaja,
                         bolsa: { operacion: data, repartos: eleccion.repartos }, motivo: r?.error || null };
-                    guardarSalidaSinConfirmar(salaId, registro);
-                    setPendiente(registro);
+                    guardarPendiente(registro);
+                    releerPendientes();
                     descartar();
                     setError(textoMixtaSinConfirmar(data.folio));
                     return;
@@ -1096,22 +1111,29 @@ export default function SalidaDeBolsa({
         }
     }, [falta, guardando, foto, eleccion, bolsas, user, t, n, entidad, boleta, nota,
         persona, vale, lectura, olvidarLaIdentidad, showToast, onHecho, onClose, descartar, ligaTraslados, traslados,
-        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo, claveDeEnvio]);
+        delCajon, mixta, onSalidaDeCaja, salaId, sinComprobante, motivoSinFoto, motivoCodigo, claveDeEnvio,
+        guardarPendiente, releerPendientes]);
 
     /* ── Confirmar con la caja la salida que quedó sin confirmar ────────────
-     * La MISMA clave: el servidor busca el movimiento y lo liga, o lo manda
-     * una vez. Si la caja dice que no de verdad, la de la bolsa se anula como
-     * antes; si sigue sin saberse, se queda guardada. */
-    const confirmarConLaCaja = useCallback(async () => {
-        const reg = pendiente;
-        if (!reg || !onSalidaDeCaja || confirmando) return;
-        setConfirmando(true);
+     * El servidor la confirma solo; esto es para no esperarlo. La de este equipo
+     * se vuelve a mandar con la MISMA clave (el servidor la liga o la manda una
+     * vez); la que anotó otro equipo, por su número. */
+    const confirmarConLaCaja = useCallback(async (p) => {
+        const reg = p.registro;
+        if (confirmando || (reg && !onSalidaDeCaja)) return;
+        setConfirmando(p.clave);
         setError(null);
         try {
+            if (!reg) {
+                const r = await mandarALaCaja({ sala: salaId, movimiento: p.movimiento });
+                if (r?.error) setError(mensajeAmigable(r.error));
+                else showToast?.('Salida confirmada', p.folio ? `Imprime el vale ${p.folio} desde el detalle de la bolsa.` : `De la caja · ${formatMoney(p.monto)}`, 'success');
+                await releerPendientes();
+                return;
+            }
             const r = await onSalidaDeCaja(reg.caja);
             if (r?.ok) {
-                olvidarSalidaSinConfirmar(salaId);
-                setPendiente(null);
+                olvidarPendiente();
                 if (reg.bolsa) {
                     showToast?.('Salida confirmada', `${reg.bolsa.operacion.folio} · ${formatMoney(reg.monto)}`, 'success');
                     onHecho?.(reg.bolsa.operacion, reg.bolsa.repartos);
@@ -1120,24 +1142,21 @@ export default function SalidaDeBolsa({
                 return;
             }
             if (esSinConfirmar(r)) {
-                const conSuMotivo = { ...reg, motivo: r?.error || reg.motivo || null };
-                guardarSalidaSinConfirmar(salaId, conSuMotivo);
-                setPendiente(conSuMotivo);
+                guardarPendiente({ ...reg, motivo: r?.error || reg.motivo || null });
                 setError(reg.bolsa ? textoMixtaSinConfirmar(reg.bolsa.operacion.folio) : TEXTO_SIN_CONFIRMAR);
                 return;
             }
             // La caja la rechazó: no salió. Se olvida y se estrena clave. Si era
             // mixta, la bolsa ya la anuló el servidor (o su texto dice que no pudo).
-            olvidarSalidaSinConfirmar(salaId);
-            setPendiente(null);
+            olvidarPendiente();
             setClaveDeEnvio(nuevaClaveDeEnvio());
             setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
         } catch (e) {
             setError(mensajeAmigable(e, 'No se pudo confirmar. Vuelve a intentar en un momento.'));
         } finally {
-            setConfirmando(false);
+            setConfirmando(null);
         }
-    }, [pendiente, onSalidaDeCaja, confirmando, salaId, showToast, onHecho, onClose]);
+    }, [onSalidaDeCaja, confirmando, salaId, showToast, onHecho, onClose, guardarPendiente, olvidarPendiente, releerPendientes]);
 
     const enIdentidad = paso === 'IDENTIDAD' && !!t?.pide_receptor;
 
@@ -1404,19 +1423,23 @@ export default function SalidaDeBolsa({
                 onClose={guardando ? undefined : onClose} />
 
             <LiquidModal.Body className="space-y-4">
-                {pendiente && (
-                    <Notice variant="warning" icon={AlertTriangle}>
-                        <span className="flex flex-col gap-2">
-                            <span>{textoPendiente(pendiente, formatMoney)}</span>
-                            {onSalidaDeCaja ? (
+                {pendientes.map((p) => (
+                    <Notice key={p.clave} variant={p.estado === 'dia_cerrado' ? 'info' : 'warning'} icon={AlertTriangle}>
+                        <span className="flex flex-col gap-2" aria-live="polite">
+                            <span>{textoPendiente(p, formatMoney, shortEmployeeName(p.quien?.nombre))}</span>
+                            {p.estado === 'dia_cerrado' ? null : onSalidaDeCaja ? (
                                 <span>
-                                    <Button variant="secondary" size="sm" loading={confirmando} onClick={confirmarConLaCaja}>
+                                    <Button variant="secondary" size="sm" loading={confirmando === p.clave}
+                                        disabled={!!confirmando || guardando} onClick={() => confirmarConLaCaja(p)}>
                                         Confirmar con la caja
                                     </Button>
                                 </span>
-                            ) : <span>Confírmala desde Mi caja.</span>}
+                            ) : p.enElServidor ? null : <span>Confírmala desde Mi caja.</span>}
                         </span>
                     </Notice>
+                ))}
+                {falloPendientes && (
+                    <Notice variant="info">No se pudo revisar si hay salidas sin confirmar. Míralo en la lista de hoy antes de anotar otra.</Notice>
                 )}
                 {/* ── Paso 2: quién se lleva el efectivo ──────────────────────
                     Sólo esto en pantalla, y a propósito: el lector es un

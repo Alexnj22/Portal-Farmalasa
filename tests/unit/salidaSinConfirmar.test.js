@@ -12,7 +12,7 @@ vi.mock('@nucleo/supabaseClient', () => ({
 const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
-    nuevaClaveDeEnvio, textoPendiente, conMotivo,
+    nuevaClaveDeEnvio, textoPendiente, conMotivo, unirPendientes,
 } = await import('@nucleo/utils/salidaSinConfirmar');
 
 const errorHttp = (status, cuerpo) => Object.assign(new Error('Edge Function returned a non-2xx status code'), {
@@ -93,10 +93,6 @@ describe('lo guardado en el equipo', () => {
         expect(nuevaClaveDeEnvio('app-').startsWith('app-')).toBe(true);
     });
 
-    it('el aviso dice cuánto y qué', () => {
-        expect(textoPendiente({ monto: 130, etiqueta: 'Remesa' }, (n) => `$${n}`))
-            .toBe('Hay una salida de $130 (Remesa) que la caja no ha confirmado. Confírmala antes de anotar otra.');
-    });
 });
 
 describe('el motivo del servidor acompaña al aviso', () => {
@@ -111,7 +107,32 @@ describe('el motivo del servidor acompaña al aviso', () => {
 
     it('se guarda con la salida y sigue al reabrir', () => {
         guardarSalidaSinConfirmar(5, { clave: 'k', monto: 10, etiqueta: 'Remesa', motivo: 'La caja está cerrada.' });
-        expect(textoPendiente(leerSalidaSinConfirmar(5), (n) => `$${n}`)).toMatch(/^La caja está cerrada\. Hay una salida de \$10/);
+        expect(textoPendiente(unirPendientes(leerSalidaSinConfirmar(5), [])[0], (n) => `$${n}`)).toMatch(/^La caja está cerrada\. Salida de \$10/);
         olvidarSalidaSinConfirmar(5);
+    });
+});
+
+describe('la del equipo y las de la base, juntas (D2/D4)', () => {
+    const dinero = (n) => `$${n}`;
+    const local = { clave: 'k', monto: 10, etiqueta: 'Remesa', motivo: 'La caja no contestó.', caja: { clave: 'k' } };
+    const fila = (x) => ({ movimiento: 7, clave_envio: 'k', monto: 10, concepto: 'Remesa · x', estado: 'sin_confirmar', registrado_por: { id: 1, nombre: 'Ana' }, operacion_bolsa: null, ...x });
+
+    it('la misma no sale dos veces y conserva lo del equipo', () => {
+        const p = unirPendientes(local, [fila()]);
+        expect(p).toHaveLength(1);
+        expect(p[0]).toMatchObject({ enElServidor: true, motivo: 'La caja no contestó.', registro: local, movimiento: 7 });
+    });
+
+    it('la que el servidor no recibió se dice distinto: esa no se confirma sola', () => {
+        const [p] = unirPendientes(local, []);
+        expect(p.enElServidor).toBe(false);
+        expect(textoPendiente(p, dinero)).toMatch(/Toca «Confirmar con la caja»/);
+        expect(textoPendiente(unirPendientes(null, [fila()])[0], dinero, 'Ana')).toBe('Confirmando con la caja… Salida de $10 (Remesa · x), de Ana. No la anotes otra vez.');
+    });
+
+    it('la de un día cerrado sólo se revisa', () => {
+        const [p] = unirPendientes(null, [fila({ estado: 'dia_cerrado' })]);
+        expect(p.estado).toBe('dia_cerrado');
+        expect(textoPendiente(p, dinero)).toMatch(/Revísala en la caja\.$/);
     });
 });

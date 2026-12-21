@@ -7,6 +7,12 @@
 // siguen junto a cada pantalla, que es donde se leen.
 import { formatMoney } from './formatNumber';
 import { entroEnEfectivo } from './cortesDiagnostico';
+import { hoySV } from './fecha';
+
+/** Una salida de hoy que se mandó y la caja no contestó: el servidor la confirma
+ *  solo, cada minuto (2026-12-21). La de un día que ya pasó, no. */
+export const estaConfirmandose = (m) => m?.tipo === 'SALIDA' && !m.anulado_at && !m.erp_movimiento_id
+    && !!m.envio_intentado_at && m.fecha === hoySV();
 
 /** Sale del dato, no de una lista escrita a mano: `efectivo` → `Efectivo`. */
 export const conMayuscula = (t) => {
@@ -105,6 +111,7 @@ export function lineasDelDia({ movimientos, deBolsas, cobros, etiquetaDe = conMa
         // En efectivo, vivo y sin número de la caja: un envío que se cortó. El
         // portal lo cuenta y la caja puede no tenerlo (Salud 3, 23-oct).
         sinCaja: !otraVia && !m.anulado_at && !m.erp_movimiento_id,
+        confirmando: !otraVia && estaConfirmandose(m),
         autorizacion: m.autorizacion || null,
         datos: otraVia ? [
             ['Comprobante', m.numero_boleta || null],

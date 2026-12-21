@@ -975,6 +975,20 @@ export function anularSalida(operacionId, motivo) {
 }
 
 /**
+ * La parte de la bolsa de una mixta que la caja rechazó (`no_salio`).
+ *
+ * El servidor ya la anula él mismo, así que lo normal es que ésta llegue
+ * segunda: «ya está anulada» es lo que se quería, no un error (Revisión P1,
+ * 2026-12-21). Se llama igual porque, si la del servidor falla, contesta
+ * `no_salio` y sólo lo deja en la bitácora: la bolsa quedaría descontada por un
+ * dinero que no salió. Devuelve `{ error: null }` si quedó anulada.
+ */
+export async function anularBolsaRechazada(operacionId) {
+    const { error } = await anularSalida(operacionId, 'La caja no aceptó su parte: la salida no se completó');
+    return { error: error && !/ya está anulada/i.test(error.message ?? '') ? error : null };
+}
+
+/**
  * El saldo y las salidas de cada bolsa.
  *
  * `monto_inicial` es lo que se guardó; el SALDO es lo que debe haber en

@@ -33,7 +33,7 @@ import useBorrador from '@nucleo/hooks/useBorrador';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
-  anotarSalida, anularSalida, boletaYaRegistrada, estadoDeCaja, fetchBolsas, fetchConceptosDeOtroLado, fetchEntidadesDeSalida, fetchSaldos,
+  anotarSalida, anularBolsaRechazada, boletaYaRegistrada, estadoDeCaja, fetchBolsas, fetchConceptosDeOtroLado, fetchEntidadesDeSalida, fetchSaldos,
   fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar, guardarLecturaDeBoleta, leerBoleta, registrarSalida,
 } from '@nucleo/data/bolsas';
 import { choqueDeSentido, lecturaDeBoleta } from '@nucleo/utils/ingresoDeCaja';
@@ -378,12 +378,12 @@ export default function SacarDinero() {
       // `no_salio`: la clave vieja quedó anulada; se estrena otra (Revisión).
       olvidarSalidaSinConfirmar(sala); setPendiente(null); setClave(nuevaClaveDeEnvio('app-'));
       if (reg.bolsa) {
-        const { error: errAnular } = await anularSalida(reg.bolsa.operacion.id, 'La caja no aceptó su parte: la salida no se completó');
+        const { error: errAnular } = await anularBolsaRechazada(reg.bolsa.operacion.id);
         fallo('No se pudo registrar', errAnular
           ? `La caja no aceptó su parte y la salida ${reg.bolsa.operacion.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-          : `${mensajeAmigable(r?.error || 'La caja no aceptó su parte.')} No se sacó nada: vuelve a anotarla.`);
+          : mensajeAmigable(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.'));
       } else {
-        fallo('No se pudo registrar', `${mensajeAmigable(r?.error || 'La caja no aceptó la salida.')} No se sacó nada: vuelve a anotarla.`);
+        fallo('No se pudo registrar', mensajeAmigable(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.'));
       }
     } catch (e) {
       fallo('No se pudo confirmar', mensajeAmigable(e, 'Vuelve a intentar en un momento.'));
@@ -470,11 +470,11 @@ export default function SacarDinero() {
           }
           if (rc?.error || !rc?.ok) {
             setClave(nuevaClaveDeEnvio('app-'));
-            const { error: errAnular } = await anularSalida(data.id, 'La caja no aceptó su parte: la salida no se completó');
+            const { error: errAnular } = await anularBolsaRechazada(data.id);
             if (t.pide_receptor) setIdentidad(null);
             fallo('No se pudo registrar', errAnular
               ? `La caja no aceptó su parte y la salida ${data.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-              : `${mensajeAmigable(rc?.error || 'La caja no aceptó su parte.')} No se sacó nada: vuelve a intentarlo.`);
+              : mensajeAmigable(rc?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.'));
             return;
           }
           avisoCaja = rc.aviso || null;

@@ -14,7 +14,7 @@ import AvisoDeBorrador from '../common/AvisoDeBorrador';
 import PortalInput from '../common/PortalInput';
 import PortalTextarea from '../common/PortalTextarea';
 import {
-    anularSalida, boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
+    anularBolsaRechazada, boletaYaRegistrada, fetchConceptosDeOtroLado, fetchEntidadesDeSalida,
     fetchTiposDeMovimiento, fetchTiposDeSalida, fetchTrasladosPorPagar,
     guardarLecturaDeBoleta, leerBoleta, registrarSalida, subirComprobanteOEncolar,
 } from '@nucleo/data/bolsas';
@@ -1071,12 +1071,11 @@ export default function SalidaDeBolsa({
                 }
                 if (!r?.ok) {
                     setClaveDeEnvio(nuevaClaveDeEnvio());
-                    const { error: errAnular } = await anularSalida(data.id,
-                        'La caja no aceptó su parte: la salida no se completó');
+                    const { error: errAnular } = await anularBolsaRechazada(data.id);
                     if (t.pide_receptor) olvidarLaIdentidad();
                     setError(errAnular
                         ? `La caja no aceptó su parte y la salida ${data.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-                        : `${r?.error || 'La caja no aceptó su parte.'} No se sacó nada: vuelve a intentarlo.`);
+                        : r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
                     return;
                 }
             }
@@ -1131,13 +1130,12 @@ export default function SalidaDeBolsa({
             setPendiente(null);
             setClaveDeEnvio(nuevaClaveDeEnvio());
             if (reg.bolsa) {
-                const { error: errAnular } = await anularSalida(reg.bolsa.operacion.id,
-                    'La caja no aceptó su parte: la salida no se completó');
+                const { error: errAnular } = await anularBolsaRechazada(reg.bolsa.operacion.id);
                 setError(errAnular
                     ? `La caja no aceptó su parte y la salida ${reg.bolsa.operacion.folio} de la bolsa quedó registrada: anúlala desde el detalle de la bolsa.`
-                    : `${r?.error || 'La caja no aceptó su parte.'} No se sacó nada: vuelve a anotarla.`);
+                    : r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
             } else {
-                setError(r?.error || 'La caja no aceptó la salida. No se sacó nada: vuelve a anotarla.');
+                setError(r?.error || 'La caja no aceptó la salida: no salió dinero. Vuelve a anotarla.');
             }
         } catch (e) {
             setError(mensajeAmigable(e, 'No se pudo confirmar. Vuelve a intentar en un momento.'));

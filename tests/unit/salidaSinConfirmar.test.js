@@ -4,12 +4,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * una respuesta que no llegó NO es un «no», y lo guardado sobrevive al diálogo
  * para volver a mandarlo con la MISMA clave. */
 
-const respuesta = { actual: null };
+const respuesta = { actual: null, rpc: null };
 vi.mock('@nucleo/supabaseClient', () => ({
-    supabase: { functions: { invoke: vi.fn(async () => respuesta.actual()) } },
+    supabase: { functions: { invoke: vi.fn(async () => respuesta.actual()) }, rpc: vi.fn(async () => respuesta.rpc) },
 }));
 
-const { anotarSalida, anotarIngreso } = await import('@nucleo/data/bolsas');
+const { anotarSalida, anotarIngreso, anularBolsaRechazada } = await import('@nucleo/data/bolsas');
 const {
     esSinConfirmar, noSalio, guardarSalidaSinConfirmar, leerSalidaSinConfirmar, olvidarSalidaSinConfirmar,
     nuevaClaveDeEnvio, textoPendiente,
@@ -96,5 +96,19 @@ describe('lo guardado en el equipo', () => {
     it('el aviso dice cuánto y qué', () => {
         expect(textoPendiente({ monto: 130, etiqueta: 'Remesa' }, (n) => `$${n}`))
             .toBe('Hay una salida de $130 (Remesa) que la caja no ha confirmado. Confírmala antes de anotar otra.');
+    });
+});
+
+describe('la bolsa de una mixta rechazada', () => {
+    it('si el servidor ya la anuló, está hecho', async () => {
+        respuesta.rpc = { data: null, error: { message: 'Esa salida ya está anulada.' } };
+        expect((await anularBolsaRechazada(7)).error).toBeNull();
+        respuesta.rpc = { data: {}, error: null };
+        expect((await anularBolsaRechazada(7)).error).toBeNull();
+    });
+
+    it('cualquier otro error sí se dice', async () => {
+        respuesta.rpc = { data: null, error: { message: 'La bolsa B-1 ya salió de la sala: esta salida no se puede anular.' } };
+        expect((await anularBolsaRechazada(7)).error).not.toBeNull();
     });
 });

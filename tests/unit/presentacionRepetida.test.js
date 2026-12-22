@@ -68,14 +68,34 @@ describe('el aviso', () => {
 
     it('avisa una vez por producto y no vuelve a leer', async () => {
         const db = base(); leer.mockImplementation(lee);
-        expect(await avisarRepetidas(db, catalogo)).toEqual({ sospechosas: 2, revisadas: 2, avisadas: 1 });
+        expect(await avisarRepetidas(db, catalogo)).toEqual({ sospechosas: 2, revisadas: 2, avisadas: 1, fallidas: 0 });
         expect(db.avisos[0].p_body).toContain('PANADOL');
-        expect(await avisarRepetidas(db, catalogo)).toEqual({ sospechosas: 2, revisadas: 0, avisadas: 0 });
+        expect(await avisarRepetidas(db, catalogo)).toEqual({ sospechosas: 2, revisadas: 0, avisadas: 0, fallidas: 0 });
         expect(leer).toHaveBeenCalledTimes(2);
     });
     it('si el aviso falla, no queda como visto', async () => {
         const db = base(true); leer.mockImplementation(lee);
-        await expect(avisarRepetidas(db, [catalogo[0]])).rejects.toThrow('no');
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await avisarRepetidas(db, [catalogo[0]])).toEqual({ sospechosas: 1, revisadas: 0, avisadas: 0, fallidas: 1 });
         expect(db.logs).toEqual([]);
+        err.mockRestore();
+    });
+    it('una ficha que falla o no contesta no frena a la otra', async () => {
+        vi.useFakeTimers(); const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const db = base(); leer.mockImplementation((c, id) => (id === 3196 ? new Promise(() => {}) : lee(c, id)));
+        const r = avisarRepetidas(db, catalogo); await vi.advanceTimersByTimeAsync(5_000);
+        expect(await r).toEqual({ sospechosas: 2, revisadas: 1, avisadas: 1, fallidas: 1 });
+        expect(leer.mock.calls[0][2]).toEqual({ timeoutMs: 5_000, reintentos: 1 });
+        err.mockRestore(); vi.useRealTimers();
+    });
+    it('si nada contesta, para a los 18 segundos', async () => {
+        vi.useFakeTimers(); const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const muchas = Array.from({ length: 8 }, (_, i) => ({ ...catalogo[0], id: i + 1 }));
+        leer.mockImplementation(() => new Promise(() => {}));
+        const t0 = Date.now(); const r = avisarRepetidas(base(), muchas).then((x) => [x, Date.now() - t0]);
+        await vi.advanceTimersByTimeAsync(60_000);
+        const [x, ms] = await r;
+        expect(x.fallidas).toBe(4); expect(ms).toBe(18_000);
+        err.mockRestore(); vi.useRealTimers();
     });
 });

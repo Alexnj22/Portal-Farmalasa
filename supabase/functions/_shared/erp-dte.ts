@@ -107,14 +107,14 @@ export function getCreds(): { username: string; password: string } {
   return JSON.parse(raw);
 }
 
-export async function login(): Promise<string> {
+export async function login(timeoutMs = 20_000): Promise<string> {
   const { username, password } = getCreds();
   const res = await fetch(LOGIN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ username, password, m: "1" }).toString(),
     redirect: "manual",                       // la cookie viaja en el 302
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const cookie = res.headers.get("set-cookie")?.split(";")[0];
   if (!cookie) throw new Error("No se pudo iniciar la sesión de facturación.");

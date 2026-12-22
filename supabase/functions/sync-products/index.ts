@@ -514,15 +514,6 @@ Deno.serve(async (req) => {
       fueraDeCatalogo = { fuera: 0, con_existencia: 0, avisados: 0, motivo: 'excepcion' };
     }
 
-    // Una presentación repetida hecha directo en la caja. Igual que lo de
-    // arriba: nunca tumba la sincronización.
-    let repetidas: Record<string, unknown> = {};
-    try { repetidas = await avisarRepetidas(supabase, productos); }
-    catch (err) {
-      console.error('[repetidas] no se pudo revisar:', err);
-      repetidas = { motivo: 'excepcion' };
-    }
-
     // 5. Build precio rows — descripcion and factor are per product+presentacion
     const precioRowsMap = new Map<string, any>();
     for (const p of productos) {
@@ -605,6 +596,15 @@ Deno.serve(async (req) => {
       product_changes:  realProductChangelogs.length,
     });
     if (logErr) console.error('[sync-products] products_sync_log:', logErr.message);
+
+    // Una presentación repetida hecha directo en la caja. Va al final a
+    // propósito: con la caja lenta, los precios y la bitácora ya quedaron.
+    let repetidas: Record<string, unknown> = {};
+    try { repetidas = await avisarRepetidas(supabase, productos); }
+    catch (err) {
+      console.error('[repetidas] no se pudo revisar:', err);
+      repetidas = { motivo: 'excepcion' };
+    }
 
     return new Response(
       JSON.stringify({

@@ -116,9 +116,11 @@ export function sobreDeEdicion(f: Ficha, regulado: boolean): URLSearchParams {
 /** Todo lo que NO debe cambiar al tocar la casilla, en texto comparable. */
 const huella = (f: Ficha) => JSON.stringify({ ...f, regulado: undefined });
 
-export async function leerFichaDe(cookie: string, id: number): Promise<Ficha> {
+export async function leerFichaDe(
+  cookie: string, id: number, opts: { timeoutMs?: number; reintentos?: number } = {},
+): Promise<Ficha> {
   return leerFicha(id, await pedir(cookie, `${EDITAR}?id_producto=${id}`, undefined,
-    { extra: { Referer: `${BASE}/admin_producto.php` } }));
+    { ...opts, extra: { Referer: `${BASE}/admin_producto.php` } }));
 }
 
 /**

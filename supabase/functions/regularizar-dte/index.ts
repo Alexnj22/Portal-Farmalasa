@@ -177,6 +177,25 @@ async function registrarIntento(
   if (error) console.error(`dte_mh_intentos (factura ${f.id}):`, error.message);
 }
 
+// El código con que sale cada envío se escribe ANTES de mandarlo
+// (`dte_envios`). Va aparte de `dte_mh_intentos` a propósito: ahí el último
+// renglón sin sello se lee como un rechazo, y éste todavía no tiene respuesta.
+// Ninguna de las dos lanza: es un registro, no una condición para enviar.
+async function anotarEnvio(admin: ClienteAdmin, f: Pendiente, d: { codigoGeneracion: string; tipoDte: string }): Promise<number | null> {
+  const { data, error } = await admin.from("dte_envios").insert({
+    invoice_id: f.id, bolsa: f.bolsa,
+    codigo_generacion: d.codigoGeneracion || null, tipo_dte: d.tipoDte || null,
+  }).select("id").single();
+  if (error) console.error(`dte_envios (factura ${f.id}):`, error.message);
+  return data?.id ?? null;
+}
+async function cerrarEnvio(admin: ClienteAdmin, id: number | null, r: { sello?: string | null; codigo_msg?: string | null }) {
+  if (id === null) return;
+  const { error } = await admin.from("dte_envios")
+    .update({ respondido_at: new Date().toISOString(), sello: r.sello || null, codigo_msg: r.codigo_msg || null }).eq("id", id);
+  if (error) console.error(`dte_envios (envío ${id}):`, error.message);
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -501,6 +520,7 @@ Deno.serve(async (req) => {
         invoice_id: f.id, erp_invoice_id: f.erp_invoice_id,
         correlativo: f.correlativo, branch_id: f.branch_id, bolsa: f.bolsa,
       };
+      let envio: number | null = null;
       try {
         // La lista se armó hace un rato y el re-sync horario pudo haber
         // resuelto ésta en el medio. Volver a mirar cuesta una lectura y evita
@@ -527,7 +547,9 @@ Deno.serve(async (req) => {
           anula: f.bolsa === "anuladas",
           nombreResp: respCfg?.nombre,
           duiResp: respDui ?? undefined,
+          antesDeEnviar: async (d) => { envio = await anotarEnvio(admin, f, d); },
         });
+        await cerrarEnvio(admin, envio, { sello: mh.sello, codigo_msg: mh.codigo });
         await registrarIntento(admin, f, {
           ok: true, sello: mh.sello, codigo_msg: mh.codigo,
           descripcion_msg: mh.descripcion, observaciones: mh.observaciones,
@@ -564,6 +586,9 @@ Deno.serve(async (req) => {
         // de Hacienda (el ERP no armó el documento, la sesión se cayó) no tiene
         // ninguna. La bandeja los separa por eso, así que no se mezclan acá.
         const r = e instanceof RechazoMH ? e : null;
+        // Sin respuesta de Hacienda el envío queda ABIERTO: es el que hay que
+        // preguntarle por su código.
+        if (r) await cerrarEnvio(admin, envio, { codigo_msg: r.codigo });
         await registrarIntento(admin, f, {
           ok: false, error: msg,
           observaciones: r?.observaciones ?? [],

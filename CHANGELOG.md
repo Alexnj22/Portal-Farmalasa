@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.49 — Envíos al MH: el código queda anotado antes de enviar
+
+- Antes de mandar un documento al MH se anota con qué código sale. Si la respuesta se pierde, queda abierto y se sabe por cuál preguntar.
+- Si no se puede anotar, el envío sigue igual. Sólo lo usa la corrida de pendientes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.48 — Envíos al MH: no se repite un rechazo que nadie corrigió
 
 - El reintento de cada 10 minutos espera si el MH rechazó un dato del cliente y ni el cliente ni la factura cambiaron desde entonces. La corrida de la noche y los botones siguen igual.

@@ -2,8 +2,9 @@
 // cobrar. El total, la clave de envío y el pago tardío los decide la base; eso
 // se prueba en scripts/entorno-pruebas/probar_compra_sin_cuenta.sql.
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
 import {
-    alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar,
+    aceptoLasCondiciones, TERMINOS_RESERVA_INVITADO, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar,
 } from '../../supabase/functions/_shared/compraSinCuenta.ts';
 
 const precio = (o) => ({ product_id: 2, factor: 1, precio_vip: 2.1, precio_publico: 2.2, lleva: null, vendible: true, ...o });
@@ -61,9 +62,14 @@ describe('pago', () => {
     const r = (o) => ({ estado: 'por_pagar', codigo: null, productos: [], total: '2.20', vence_at: null, documento: '000000000', pago: { url: 'interno' }, ...o });
     it('se revisa después de que el enlace deja de servir', () => expect(MINUTOS_PARA_REVISAR).toBeGreaterThan(MINUTOS_ENLACE));
     it('una orden pagada nunca se da por vencida', () => {
-        expect(alRevisarElPago({ pagada: true })).toBe('confirmar');
-        expect(alRevisarElPago({ pagada: false })).toBe('vencer');
+        expect(alRevisarElPago({ pagada: true, estado: 'PAID' })).toBe('confirmar');
+        expect(alRevisarElPago({ pagada: false, estado: 'CREATED' })).toBe('vencer');
         expect(alRevisarElPago(null)).toBe('vencer');
+    });
+    it('una respuesta sin estado no es un «no pagó»', () => expect(alRevisarElPago({ pagada: false, estado: '' })).toBe('esperar'));
+    it('pasados los 30 minutos sin respuesta: por confirmar, no vencida ni pagable', () => {
+        expect(reservaParaLaApp(r({ pago: { minutos: 40 } }), 'Salud 1', null)).toMatchObject({ estado: 'por_pagar', pago_por_confirmar: true, pago_vencido: false, pago_url: null });
+        expect(reservaParaLaApp(r({ pago: { minutos: 5 } }), 'Salud 1', 'u').pago_por_confirmar).toBe(false);
     });
     it('vencida sin pagar: se puede hacer otra', () => {
         expect(reservaParaLaApp(r({ estado: 'vencida' }), 'Salud 1', 'u')).toMatchObject({ pago_vencido: true, pago_url: null, codigo: null });
@@ -76,7 +82,24 @@ describe('pago', () => {
     });
     it('no salen datos de la persona ni del cobro', () => {
         const sale = reservaParaLaApp(r(), 'Salud 1', 'https://pago.invalid/1');
-        expect(Object.keys(sale).sort()).toEqual(['codigo', 'estado', 'pago_url', 'pago_vencido', 'productos', 'sala', 'total', 'vence_at']);
+        expect(Object.keys(sale).sort()).toEqual(['codigo', 'estado', 'pago_por_confirmar', 'pago_url', 'pago_vencido', 'productos', 'sala', 'total', 'vence_at']);
         expect(sale.pago_url).toBe('https://pago.invalid/1');
+    });
+});
+
+describe('condiciones', () => {
+    // La app lee `reserva_terminos` y al pagar devuelve esa misma `version`.
+    const loQueMandaLaApp = (terminos) => JSON.parse(JSON.stringify({ acepta_terminos: terminos.version })).acepta_terminos;
+    it('vale la versión que la app leyó', () => {
+        expect(aceptoLasCondiciones(loQueMandaLaApp({ ok: true, ...TERMINOS_RESERVA_INVITADO }))).toBe(true);
+    });
+    it('otra versión, o un sí sin versión, no vale', () => {
+        for (const x of ['2026-01-01', true, 'true', '', null, undefined]) expect(aceptoLasCondiciones(x)).toBe(false);
+    });
+    const pantalla = new URL('../../apps/clientes/app/reserva-sin-cuenta.js', import.meta.url);
+    it.skipIf(!fs.existsSync(pantalla))('la pantalla de la app manda la versión', () => {
+        const codigo = fs.readFileSync(pantalla, 'utf8');
+        expect(codigo).toMatch(/acepta_terminos:\s*version\b/);
+        expect(codigo).toMatch(/pagar\(terminos\.version\)/);
     });
 });

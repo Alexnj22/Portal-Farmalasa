@@ -9,7 +9,7 @@ DO $prueba$
 DECLARE
   v_sala bigint; v_prod int; v_promo int; v_pub numeric; v_p bigint;
   r jsonb; r2 jsonb; v_id bigint; v_pago bigint; v_ident text; v_monto numeric; n int; n2 int;
-  k text := 'inv-prueba-'; ok int := 0; mal text := ''; v_apartadas numeric;
+  k text := 'inv-prueba-'; ok int := 0; mal text := ''; v_apartadas numeric; v_res bigint;
   base jsonb; c record;
 BEGIN
   IF (SELECT count(*) FROM public.employees) > 20 THEN
@@ -91,6 +91,17 @@ BEGIN
       IF v_apartadas = (CASE c.i WHEN 4 THEN 4 ELSE 3 END) THEN ok := ok + 1; ELSE mal := mal || format(' · %s apartó %s', c.nombre, v_apartadas); END IF;
 
       IF c.i = 4 THEN
+        PERFORM set_config('request.jwt.claims', (SELECT json_build_object('sub', u.id, 'role', 'authenticated')::text FROM auth.users u WHERE u.email ILIKE 'pruebas@%' LIMIT 1), true);
+        -- Encargado a Bodega: 2 promociones son 4 unidades, y no está lista hasta que llegan las 4.
+        SELECT x.id INTO v_res FROM public.app_reservas x WHERE x.pedido = r ->> 'pedido';
+        r2 := public.reserva_encargar_a_bodega(v_res)::jsonb;
+        IF (r2 ->> 'cantidad')::int = 4 THEN ok := ok + 1; ELSE mal := mal || ' · a Bodega se encargó ' || (r2 ->> 'cantidad'); END IF;
+        UPDATE public.app_encargos e SET estado = 'confirmado', precio_unitario = 4.54, fecha_estimada = current_date + 1 WHERE e.reserva_id = v_res;
+        IF (SELECT e.estado FROM public.app_encargos e WHERE e.reserva_id = v_res) = 'aceptado' THEN ok := ok + 1; ELSE mal := mal || ' · promoción pagada: Bodega preguntó otro precio'; END IF;
+        PERFORM public.reserva_sumar_llegada(v_res, 2, 'prueba');
+        IF (SELECT x.estado || x.traslado_nota FROM public.app_reservas x WHERE x.id = v_res) = 'pendienteLlegaron 2 de 4.' THEN ok := ok + 1; ELSE mal := mal || ' · con 2 de 4 unidades: ' || (SELECT x.estado || ' ' || coalesce(x.traslado_nota, '') FROM public.app_reservas x WHERE x.id = v_res); END IF;
+        PERFORM public.reserva_sumar_llegada(v_res, 2, 'prueba');
+        IF (SELECT x.estado FROM public.app_reservas x WHERE x.id = v_res) = 'lista' THEN ok := ok + 1; ELSE mal := mal || ' · con las 4 no quedó lista'; END IF;
         -- En la pantalla de la sucursal: con 3 unidades alcanza para UNA de las dos promociones.
         UPDATE public.app_reservas x SET estado = 'cancelada' WHERE x.producto_id = v_promo AND x.branch_id = v_sala AND x.pedido IS DISTINCT FROM r ->> 'pedido' AND x.estado = 'lista';
         UPDATE public.app_reservas x SET estado = 'lista', lista_at = now() WHERE x.pedido = r ->> 'pedido';
@@ -102,8 +113,34 @@ BEGIN
         PERFORM set_config('request.jwt.claims', '', true);
         IF (r2 ->> 'lleva', r2 ->> 'faltan_en_sala', r2 ->> 'hay_en_sala') = ('2', '1', '1') THEN ok := ok + 1;
         ELSE mal := mal || format(' · pantalla: lleva %s, faltan %s, hay %s', r2 ->> 'lleva', r2 ->> 'faltan_en_sala', r2 ->> 'hay_en_sala'); END IF;
+
+        -- Con UNA unidad libre no se vende un 2x1; con dos, sí.
+        UPDATE public.app_reservas x SET estado = 'cancelada' WHERE x.producto_id = v_promo AND x.branch_id = v_sala AND x.estado IN ('en_revision', 'pendiente', 'lista');
+        FOR n IN 1..2 LOOP
+          UPDATE public.inventory SET cantidad = n WHERE erp_product_id = v_promo AND lote = 'ZZQA';
+          r2 := public.invitado_reserva_crear(base || jsonb_build_object('clave_envio', k || 'unidad-0000000' || n, 'documento', '954000996', 'telefono', '79540099',
+                  'apellidos', 'Unidad Total', 'items', jsonb_build_array(jsonb_build_object('id', v_promo, 'factor', 1, 'cantidad', 1)), 'total_esperado', 3))::jsonb;
+          IF coalesce(r2 ->> 'motivo', r2 ->> 'estado') = (CASE n WHEN 1 THEN 'existencia' ELSE 'creada' END) THEN ok := ok + 1; ELSE mal := mal || format(' · 2x1 con %s unidad(es): %s', n, r2 - 'token'); END IF;
+        END LOOP;
       END IF;
     END IF;
   END LOOP;
-  RAISE EXCEPTION 'RESULTADO % — % bien de 19%', CASE WHEN mal = '' AND ok = 19 THEN 'OK' ELSE 'MAL' END, ok, mal;
+
+  -- Datos retirados: el mismo motivo y el mismo texto que el tope de intentos.
+  IF NOT EXISTS (SELECT 1 FROM vault.secrets WHERE name = 'huella_datos_clientes') THEN PERFORM vault.create_secret('zzqa', 'huella_datos_clientes'); END IF;
+  -- La solicitud firmada no hace falta para esto: la llave se quita y vuelve con el RAISE.
+  FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'public.clientes_anonimizados'::regclass AND contype = 'f' AND confrelid = 'public.solicitudes_datos'::regclass LOOP
+    EXECUTE format('ALTER TABLE public.clientes_anonimizados DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+  SELECT min(id) INTO v_res FROM public.customers;
+  INSERT INTO public.clientes_anonimizados (customer_id, fichas, solicitud_id) VALUES (v_res, '{}', gen_random_uuid()) RETURNING id INTO v_id;
+  INSERT INTO public.clientes_anonimizados_huellas (tipo, huella, customer_id, anonimizacion_id) VALUES ('documento', public.datos_huella('documento', '954000970'), v_res, v_id);
+  base := base || jsonb_build_object('apellidos', 'Retirada Total', 'items', jsonb_build_array(jsonb_build_object('id', v_prod, 'factor', 1, 'cantidad', 1)), 'total_esperado', v_pub);
+  r := public.invitado_reserva_crear(base || jsonb_build_object('clave_envio', k || 'retirada-00000001', 'documento', '954000970', 'telefono', '79540077'))::jsonb;
+  FOR n IN 1..4 LOOP
+    r2 := public.invitado_reserva_crear(base || jsonb_build_object('clave_envio', k || 'tope-0000000000' || n, 'documento', '954000988', 'telefono', '79540088'))::jsonb;
+  END LOOP;
+  IF r ->> 'estado' = 'rechazada' AND r = r2 THEN ok := ok + 1; ELSE mal := mal || format(' · retirados %s / tope %s', r - 'token', r2 - 'token'); END IF;
+
+  RAISE EXCEPTION 'RESULTADO % — % bien de 26%', CASE WHEN mal = '' AND ok = 26 THEN 'OK' ELSE 'MAL' END, ok, mal;
 END $prueba$;

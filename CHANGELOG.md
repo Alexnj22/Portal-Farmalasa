@@ -22,6 +22,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
+
+- Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.
+- Las condiciones se aceptan con la versión que la persona leyó, que es lo que manda la app.
+- Una compra ligada a una cuenta antes de pagarse también se revisa, cuenta en el tope y se limpia a los 30 días.
+- La revisión de pagos tiene su propio trabajo cada 15 minutos y no pregunta nada si no hay pendientes.
+- Quien retiró sus datos recibe la misma respuesta que quien llegó al tope de intentos.
+- Un 2x1 que viene de otra sucursal o de Bodega cuenta las dos unidades.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
 
 - La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.

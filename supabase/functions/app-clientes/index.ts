@@ -35,7 +35,7 @@ import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
-import { alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar } from "../_shared/compraSinCuenta.ts";
+import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar, TERMINOS_RESERVA_INVITADO } from "../_shared/compraSinCuenta.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { getErpBranchMap } from "../_shared/security.ts";
@@ -168,25 +168,6 @@ const TERMINOS_RESERVA_V2 = {
     "Si no la retiras a tiempo, el producto vuelve a la venta y lo que pagaste queda como saldo a favor por un año, para usarlo en cualquier sucursal. Te avisamos 7 días antes de que venza y el día en que vence.",
     "Puedes cancelar tu reserva desde la app mientras no la hayas retirado. Si pagaste algo, queda como saldo a favor.",
     "Si no puedes ir tú, comparte el código de tu reserva (desde Mis reservas) con alguien de confianza: quien lo presente en la sucursal puede retirarla, y pagarla si falta. Como el código basta para retirarla, no lo publiques.",
-    "El reglamento completo de reservas y encargos especiales está en todas las sucursales.",
-  ],
-};
-
-// Las del reglamento v2 para quien compra SIN CUENTA (2026-12-21): paga antes,
-// no hay a quién avisarle y no puede cancelar desde la app. Es la misma regla,
-// dicha para su caso; el reglamento no cambia.
-const TERMINOS_RESERVA_INVITADO = {
-  version: "2026-11-15.sin-cuenta",
-  titulo: "Así funciona tu reserva",
-  puntos: [
-    "Pagas en línea y retiras en la sucursal que elegiste. Tu reserva se crea cuando se confirma el pago.",
-    "La sucursal tiene 24 horas para prepararla. Mira en Mis reservas cuándo está lista: desde ese momento tienes 90 días para retirarla.",
-    "Si la sucursal no tiene el producto, lo trae de otra sucursal o de la bodega, y el plazo para prepararla se detiene mientras llega.",
-    "Con el pago, el precio queda fijo.",
-    "Si no la retiras a tiempo, el producto vuelve a la venta y lo que pagaste queda como saldo a favor por un año, para usarlo en cualquier sucursal.",
-    "Para cancelarla, ve a la sucursal con tu DUI. Lo que pagaste queda como saldo a favor.",
-    "Los productos bajo receta necesitan una cuenta: regístrate para reservarlos.",
-    "Si no puedes ir tú, comparte el código de tu reserva con alguien de confianza: quien lo presente en la sucursal puede retirarla. Como el código basta para retirarla, no lo publiques.",
     "El reglamento completo de reservas y encargos especiales está en todas las sucursales.",
   ],
 };
@@ -1755,7 +1736,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         clave_envio: String(body?.clave_envio ?? ""), nombres: String(body?.nombres ?? ""), apellidos: String(body?.apellidos ?? ""),
         documento: limpiarDoc(body?.documento), telefono: telSV(body?.telefono), branch_id: Math.trunc(Number(body?.branch_id)) || 0,
         items: Array.isArray(body?.items) ? body.items : null, total_esperado: Number(body?.total_esperado) || 0,
-        acepta_terminos: body?.acepta_terminos === true, terminos_version: TERMINOS_RESERVA_INVITADO.version,
+        acepta_terminos: aceptoLasCondiciones(body?.acepta_terminos), terminos_version: TERMINOS_RESERVA_INVITADO.version,
         pago_listo: pasarelaLista(null), origen: await origenInvitado(),
       } });
       if (error) throw error;
@@ -1764,6 +1745,22 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const pago = await enlaceInvitado(Number(r.id)).catch((e) => { console.error("app-clientes: enlace sin cuenta:", e?.message ?? e); return null; });
       return json(respuestaAlReservar(r, pago));
     }
+    // Le pregunta al cobro por una reserva sin pagar cuyo enlace ya no sirve.
+    // Vence SÓLO si contestó que no está pagada; si falla o no se entiende,
+    // sigue «por pagar» y el cron vuelve a preguntar.
+    // deno-lint-ignore no-explicit-any
+    const revisarPagoInvitado = async (r: any) => {
+      const orden = r.pago.codigo ? await consultarOrden(String(r.pago.codigo)) : null;
+      const que = alRevisarElPago(orden);
+      if (que === "confirmar") {
+        // Pagada y sin confirmar: el mismo camino de la vuelta del navegador.
+        await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
+          { redirect: "manual", signal: AbortSignal.timeout(20_000) }).then((x) => x.body?.cancel());
+      } else if (que === "vencer") {
+        const { error } = await admin.rpc("invitado_vencer", { p_id: Number(r.id), p_no_pagada: orden != null });
+        if (error) throw error;
+      }
+    };
     if (accion === "invitado_reserva") {
       const tk = String(body?.token ?? "");
       let r = /^[0-9a-f]{64}$/.test(tk) ? await leerInvitado({ p_token: tk }) : null;
@@ -1771,24 +1768,33 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const id = Number(r.id);
       let url: string | null = null;
       if (r.estado === "por_pagar" && r.pago.minutos >= MINUTOS_PARA_REVISAR) {
-        // Vence sólo después de preguntarle al cobro. Si no contesta, sigue
-        // «por pagar»: nunca se da por vencido un pago que no se pudo mirar.
         try {
-          const orden = r.pago.codigo ? await consultarOrden(String(r.pago.codigo)) : null;
-          if (alRevisarElPago(orden) === "confirmar") {
-            // Pagada y sin confirmar: el mismo camino de la vuelta del navegador.
-            await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
-              { redirect: "manual", signal: AbortSignal.timeout(20_000) }).then((x) => x.body?.cancel());
-          } else {
-            const { error } = await admin.rpc("invitado_vencer", { p_id: id });
-            if (error) throw error;
-          }
+          await revisarPagoInvitado(r);
           r = await leerInvitado({ p_id: id }) ?? r;
         } catch (e) { console.error("app-clientes: revisar pago sin cuenta:", (e as Error)?.message ?? e); }
       } else if (r.estado === "por_pagar") {
         url = (await enlaceInvitado(id))?.url ?? null;
       }
       return json({ ok: true, reserva: reservaParaLaApp(r, sucursal(r.sala), url) });
+    }
+    // La llama `invitado_pagos_revisar()` (cron). No lleva secreto porque no
+    // da ni decide nada: quien mande una referencia —que no se adivina— sólo
+    // logra que se le pregunte al cobro, igual que la vuelta del navegador.
+    if (accion === "invitado_revisar") {
+      const refs = (Array.isArray(body?.refs) ? body.refs : [])
+        .filter((x: unknown) => typeof x === "string" && /^P-[A-Z0-9]{6}-[0-9a-f]{10}$/.test(x)).slice(0, 10);
+      if (!refs.length) return json({ ok: true });
+      const { data: pagos, error } = await admin.from("app_reservas_pagos").select("id").in("identificador", refs).limit(10);
+      if (error) throw error;
+      const { data: filas, error: eF } = await admin.from("app_reservas_invitado").select("id").in("pago_id", (pagos ?? []).map((x) => x.id)).limit(10);
+      if (eF) throw eF;
+      await Promise.all((filas ?? []).map(async (x) => {
+        try {
+          const r = await leerInvitado({ p_id: Number(x.id) });
+          if (r?.estado === "por_pagar" && r.pago.minutos >= MINUTOS_PARA_REVISAR) await revisarPagoInvitado(r);
+        } catch (e) { console.error("app-clientes: revisar pago sin cuenta:", (e as Error)?.message ?? e); }
+      }));
+      return json({ ok: true });
     }
 
     // ════════════════════════════════════════════════════════════════════

@@ -31,6 +31,29 @@ export const preciosDelCarrito = (pedidos: { id: number; factor: number }[], pre
     return { product_id: x.id, factor: x.factor, ...publicoDe(q), precio_vip: q?.precio_vip ?? null };
   });
 
+// Las del reglamento v2 para quien compra SIN CUENTA (2026-12-21): paga antes,
+// no hay a quién avisarle y no puede cancelar desde la app. Es la misma regla,
+// dicha para su caso; el reglamento no cambia.
+export const TERMINOS_RESERVA_INVITADO = {
+  version: "2026-11-15.sin-cuenta",
+  titulo: "Así funciona tu reserva",
+  puntos: [
+    "Pagas en línea y retiras en la sucursal que elegiste. Tu reserva se crea cuando se confirma el pago.",
+    "La sucursal tiene 24 horas para prepararla. Mira en Mis reservas cuándo está lista: desde ese momento tienes 90 días para retirarla.",
+    "Si la sucursal no tiene el producto, lo trae de otra sucursal o de la bodega, y el plazo para prepararla se detiene mientras llega.",
+    "Con el pago, el precio queda fijo.",
+    "Si no la retiras a tiempo, el producto vuelve a la venta y lo que pagaste queda como saldo a favor por un año, para usarlo en cualquier sucursal.",
+    "Para cancelarla, ve a la sucursal con tu DUI. Lo que pagaste queda como saldo a favor.",
+    "Los productos bajo receta necesitan una cuenta: regístrate para reservarlos.",
+    "Si no puedes ir tú, comparte el código de tu reserva con alguien de confianza: quien lo presente en la sucursal puede retirarla. Como el código basta para retirarla, no lo publiques.",
+    "El reglamento completo de reservas y encargos especiales está en todas las sucursales.",
+  ],
+};
+
+/** La app manda la VERSIÓN que la persona leyó. Otra versión, o un `true`
+ *  suelto, no sirve: hay que leer y aceptar las vigentes. */
+export const aceptoLasCondiciones = (enviado: unknown) => enviado === TERMINOS_RESERVA_INVITADO.version;
+
 export type Enlace = { url: string; prueba: boolean };
 
 /** Lo que se contesta al reservar. `rechazada` sale SÓLO si la base la rechazó:
@@ -46,9 +69,14 @@ export function respuestaAlReservar(r: any, pago: Enlace | null) {
 export const MINUTOS_ENLACE = 30;
 export const MINUTOS_PARA_REVISAR = 35;
 
-/** Qué hacer con una reserva sin pagar, según lo que dijo n1co de su orden.
- *  `orden` null = nunca hubo enlace, así que nadie pudo pagarla. */
-export const alRevisarElPago = (orden: { pagada: boolean } | null): "confirmar" | "vencer" => orden?.pagada ? "confirmar" : "vencer";
+/** Qué hacer con una reserva sin pagar, según lo que contestó el cobro.
+ *  `orden` null = nunca hubo enlace, así que nadie pudo pagarla. Una orden sin
+ *  estado no es una respuesta: se espera, nunca se vence a ciegas. */
+export function alRevisarElPago(orden: { pagada: boolean; estado: string } | null): "confirmar" | "vencer" | "esperar" {
+  if (!orden) return "vencer";
+  if (orden.pagada) return "confirmar";
+  return orden.estado ? "vencer" : "esperar";
+}
 
 /** La reserva como la ve quien trae su token: sin datos de la persona. */
 // deno-lint-ignore no-explicit-any
@@ -57,4 +85,6 @@ export const reservaParaLaApp = (r: any, sala: string | null | undefined, pagoUr
   pago_url: r.estado === "por_pagar" ? pagoUrl : null,
   // Con código ya nació pagada: si vence es por no retirarla, no por el pago.
   pago_vencido: r.estado === "vencida" && !r.codigo,
+  // El enlace ya no sirve y todavía no se sabe si se pagó.
+  pago_por_confirmar: r.estado === "por_pagar" && Number(r.pago?.minutos ?? 0) >= MINUTOS_ENLACE,
 });

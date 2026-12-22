@@ -34,6 +34,11 @@ export function comoSeMuestra(reserva) {
   if (reserva?.estado === 'por_pagar' && reserva.pago_vencido === true) {
     return { titulo: 'El pago venció', detalle: 'No se cobró nada. Haz tu reserva de nuevo desde el Carrito.', codigo: false, pagable: false, cerrada: false, quitable: true };
   }
+  // El enlace ya no sirve y el cobro no ha contestado: no se sabe si se pagó.
+  // Ni «Pagar» ni «no se cobró»: cualquiera de las dos puede salir cara.
+  if (reserva?.estado === 'por_pagar' && reserva.pago_por_confirmar === true) {
+    return { titulo: 'Confirmando tu pago', detalle: 'Todavía no sabemos si el pago entró. No pagues otra vez. Desliza hacia abajo para actualizar.', codigo: false, pagable: false, cerrada: false, quitable: false };
+  }
   if (!e) return { titulo: 'Reserva', detalle: 'Consulta el estado en la sucursal.', codigo: !!reserva?.codigo, pagable: false, cerrada: false };
   return { pagable: false, cerrada: false, quitable: e.cerrada === true, ...e, codigo: e.codigo === true && !!reserva.codigo };
 }

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.14 — App de clientes: «Confirmando tu pago»
+
+App de clientes: «Confirmando tu pago» cuando el cobro no ha contestado.
+
+- Mis reservas ya no ofrece pagar otra vez ni dice que no se cobró mientras no se sepa. Tampoco deja quitar esa reserva ni hacer otra igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.13 — App de clientes: el buscador de la Tienda en su lugar
 
 App de clientes en la web: el buscador de la Tienda ya no tapa el título de abajo.

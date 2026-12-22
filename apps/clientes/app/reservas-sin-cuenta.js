@@ -79,6 +79,7 @@ function Reserva({ x }) {
       if (reserva.estado !== 'por_pagar') return;
       // «No se cobró» sólo si lo dice el servidor; sin enlace no se sabe por qué.
       if (reserva.pago_vencido === true) { Alert.alert('Ese pago ya venció', 'No se cobró nada. Vuelve a hacer tu reserva desde el Carrito.'); return; }
+      if (reserva.pago_por_confirmar === true) { Alert.alert('Estamos confirmando tu pago', 'No pagues otra vez. Espera un momento y desliza hacia abajo para actualizar.'); return; }
       if (!reserva.pago_url) { Alert.alert('No pudimos abrir el pago', 'Si ya pagaste, espera un minuto y desliza hacia abajo para actualizar.'); return; }
       await sinBloquear(() => abrirPago(reserva.pago_url, 'puntossalud://reservas'));
       await useReservasInvitado.getState().refrescar(x.token);

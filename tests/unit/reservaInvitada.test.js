@@ -113,6 +113,10 @@ describe('quitar una reserva del teléfono', () => {
   it('por pagar no se puede; con el pago vencido o cerrada, sí', () => {
     expect(comoSeMuestra({ estado: 'por_pagar' }).quitable).toBe(false);
     expect(comoSeMuestra({ estado: 'por_pagar', pago_vencido: true })).toMatchObject({ quitable: true, pagable: false, cerrada: false });
+    // Sin saber si se cobró: ni se paga otra vez, ni se quita, ni se hace otra.
+    const duda = { estado: 'por_pagar', pago_por_confirmar: true, pago_url: null };
+    expect(comoSeMuestra(duda)).toMatchObject({ titulo: 'Confirmando tu pago', quitable: false, pagable: false, cerrada: false });
+    expect(sinResolver([{ reserva: duda }])).not.toBeNull();
     expect(comoSeMuestra({ estado: 'retirada' }).quitable).toBe(true);
     expect(comoSeMuestra({ estado: 'pagada', codigo: 'R-1' }).quitable).toBe(false);
   });

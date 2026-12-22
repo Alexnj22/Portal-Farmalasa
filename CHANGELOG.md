@@ -333,6 +333,15 @@ Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+## v2.1666.32 — La prueba del lector no depende de la velocidad
+
+La prueba del alta manual de conteo ya no falla cuando la computadora está ocupada. Sin cambios en el portal.
+
+- El formulario se carga antes de las pruebas: el plazo medía cuánto tardaba en compilarse, no si funcionaba.
+- El ritmo del lector se fija en la prueba (10 ms entre teclas). Con el reloj de verdad, una máquina lenta parecía una persona tecleando y el código se descartaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
 
 La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.

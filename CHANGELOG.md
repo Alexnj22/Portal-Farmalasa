@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.70 — Un aviso peligroso no se confirma con un segundo Enter
+
+- En la web, los avisos que borran o cancelan algo ponen el foco en «Cancelar».
+  Un segundo Enter ya no puede confirmarlos.
+- Tocar dos veces «Agregar» con mala señal ya no suma otro producto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.69 — Comprar sin cuenta al llegar por un enlace
 
 - Quien llega a un producto por un enlace y lo agrega al carrito ya puede

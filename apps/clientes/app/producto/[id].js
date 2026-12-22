@@ -9,7 +9,7 @@
 //
 // 2026-10-15: «¿Dónde lo hay?» cuenta por lo que se va a pedir (presentación ×
 // cantidad), dice si la sucursal está abierta y a cuánto queda.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Image as ImagenFicha } from 'expo-image';
 import Presionable from '../../componentes/Presionable';
@@ -48,6 +48,7 @@ export default function Producto() {
   // Lo que se va a agregar: la presentación (por factor) y cuántas.
   const [sel, setSel] = useState(null);
   const [cant, setCant] = useState(1);
+  const agregando = useRef(false);
   const [fotoGrande, setFotoGrande] = useState(false);
   const [encargando, setEncargando] = useState(false);
   // «Preguntar a la farmacia» (2026-10-13): sólo con sesión (el chat cuelga de la ficha).
@@ -106,8 +107,13 @@ export default function Producto() {
     router.back();
     if (!enLaTienda) setTimeout(() => navegar('/catalogo'), 300);
   };
+  // `agregando`: con mala señal tarda, y un segundo toque sumaba otro (2026-12-22).
   const agregar = async (x, n = 1) => {
-    if (!x || pideRegistro(x)) return;
+    if (!x || pideRegistro(x) || agregando.current) return;
+    agregando.current = true;
+    try { await agregarUno(x, n); } finally { agregando.current = false; }
+  };
+  const agregarUno = async (x, n) => {
     // Si ya está reservado, se pregunta antes (2026-10-09). Para ver la
     // reserva primero se cierra esta hoja.
     const seguir = await seguirSiYaReservado(p.id, {

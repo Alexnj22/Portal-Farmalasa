@@ -219,6 +219,14 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         // para salir de la pantalla.
         }, { replace: true });
     }, [setParams]);
+    /* `pendientes` en la dirección = lleva a la lista de dinero sin confirmar. Va
+     * ahí y no en memoria para que también lleguen el freno del cierre desde el
+     * detalle de un corte y un aviso. Al llegar, se quita. */
+    const marcarPendientes = useCallback((ver) => setParams((p) => {
+        if (ver) p.set('pendientes', '1'); else p.delete('pendientes');
+        return p;
+    }, { replace: true }), [setParams]);
+    const alLlegarAPendientes = useCallback(() => marcarPendientes(false), [marcarPendientes]);
     // `null` = todavía no se sabe. Con `[]` de entrada la pantalla decía «Sin
     // salas con caja» mientras cargaba (usuario, 2026-11-04: «¿por qué no puedo
     // seleccionar la sucursal?… ya me apareció, pero se tardó»).
@@ -247,7 +255,6 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const [resultado, setResultado] = useState(null);
     const [bolsas, setBolsas] = useState(VACIO);
     const [movimientos, setMovimientos] = useState(VACIO);
-    const [llevar, setLlevar] = useState(0); // sube cuando algo se frenó por dinero sin confirmar
     const [deBolsas, setDeBolsas] = useState(VACIO);
     /* Los cobros de crédito de este día en esta sala. Van con los movimientos y
      * no en una sección aparte: quien acaba de cobrar viene a esta lista a ver
@@ -710,7 +717,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
 
     // El corte o el cierre se frenaron por dinero sin confirmar: el diálogo se
     // cierra y la pantalla lleva a la lista donde se resuelve.
-    const llevarAPendientes = useCallback(() => { setDialogo(null); setLlevar((n) => n + 1); }, []);
+    const llevarAPendientes = useCallback(() => { setDialogo(null); marcarPendientes(true); }, [marcarPendientes]);
 
     const correr = useCallback(async (fn, exito) => {
         setOcupado(true);
@@ -1316,7 +1323,8 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
 
                         {/* Va primero: es lo que frena el corte y el cierre, y el
                             aviso trae a esta pantalla. No dibuja nada si no hay. */}
-                        <PendientesDeCaja sala={sala} recarga={movimientos} llevar={llevar} onResuelto={cargar} />
+                        <PendientesDeCaja sala={sala} recarga={movimientos} llevar={params.has('pendientes')}
+                            onLlegado={alLlegarAPendientes} onResuelto={cargar} />
 
                         <PanelDelDia estado={estado} ventas={ventas} veLosMontos={veLosMontos}
                             entregas={entregasDelDia} personas={firmantes} />

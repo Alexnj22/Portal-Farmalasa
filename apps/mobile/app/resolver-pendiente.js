@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useResolverPendiente } from '@nucleo/hooks/useResolverPendiente';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
+import { avisoDeLoQueFalta, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Opciones, PantallaSinDato, Seccion } from '../componentes/formulario/Piezas';
@@ -21,12 +21,13 @@ export default function ResolverPendiente() {
   const f = useResolverPendiente(fila);
   if (!fila) return <PantallaSinDato texto="No se pudo leer el movimiento." />;
 
+  const sinAplicar = avisoDeLoQueFalta(f.resultado);
   const opciones = opcionesDe(fila.clase);
   const guardar = async () => {
     trabajando('Guardando…');
     const r = await f.enviar();
     // Con dinero sin aplicar la pantalla se queda y lo dice entero.
-    if (!r?.ok || r.faltan?.length || r.aviso) { cerrarProgreso(); return; }
+    if (!r?.ok || avisoDeLoQueFalta(r)) { cerrarProgreso(); return; }
     listo('Resuelto', textoDeLoResuelto(r));
     router.back();
   };
@@ -43,10 +44,7 @@ export default function ResolverPendiente() {
         {f.resultado ? (
           <>
             <Aviso texto={textoDeLoResuelto(f.resultado)} />
-            {f.resultado.aviso || f.resultado.faltan?.length ? (
-              <Aviso tono="cuidado" texto={[f.resultado.aviso || 'Este dinero entró y no se aplicó a ningún crédito.',
-                ...(f.resultado.faltan || []).map(textoDeLoQueFalta)].join('\n')} />
-            ) : null}
+            {sinAplicar ? <Aviso tono="cuidado" texto={[sinAplicar.texto, ...sinAplicar.filas].join('\n')} /> : null}
             <BotonGrande texto="Listo" onPress={() => router.back()} />
           </>
         ) : (
@@ -83,19 +81,20 @@ export default function ResolverPendiente() {
               </Seccion>
             ) : null}
 
-            {fila.clase === 'cobro_credito' && f.decision === 'no_entro' && f.dudosos.length ? (
+            {fila.clase === 'cobro_credito' && f.dudosos.length ? (
               <Seccion titulo="Abonos parecidos">
                 {f.dudosos.map((d, i) => <Text key={i} style={{ color: colorSistema.texto, fontSize: 15, paddingVertical: 4 }}>{rotuloDeAbono(d)}</Text>)}
-                <Opciones opciones={[{ id: 'otro', label: 'Son de otro cobro, no de este' }]} valor={f.esOtro ? ['otro'] : []}
-                  onCambiar={() => f.setEsOtro(!f.esOtro)} />
+                {f.marcado ? null : <Opciones opciones={[{ id: 'otro', label: 'Son de otro cobro, no de este' }]} valor={f.esOtro ? ['otro'] : []}
+                  onCambiar={() => f.setEsOtro(!f.esOtro)} />}
               </Seccion>
             ) : null}
 
             {fila.clase === 'abonos_mostrador' ? f.dudosos.map((d) => (
               <Seccion key={d.n} titulo={`¿Cuál es en la caja? ${textoDeLoQueFalta(d)}`}>
                 <Opciones valor={f.elegidos[d.n] === null ? NINGUNO : f.elegidos[d.n]}
-                  opciones={[...(d.candidatos || []).map((c) => ({ id: numeroDeAbono(c), label: rotuloDeAbono(c) })), { id: NINGUNO, label: 'Ninguno es' }]}
+                  opciones={[...candidatosDe(d).elegibles.map((c) => ({ id: numeroDeAbono(c), label: rotuloDeAbono(c) })), ...(f.sinDescartar.includes(d.n) ? [] : [{ id: NINGUNO, label: 'Ninguno es' }])]}
                   onCambiar={(v) => f.elegir(d.n, v === NINGUNO ? null : v)} />
+                {candidatosDe(d).sinNumero.map((c, i) => <Text key={i} style={{ color: colorSistema.texto2, fontSize: 14, paddingVertical: 4 }}>{`${rotuloDeAbono(c)}. No se puede elegir.`}</Text>)}
               </Seccion>
             )) : null}
 

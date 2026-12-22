@@ -110,7 +110,7 @@ export default function HacerCorte() {
           if (bruto?.error) {
             fallo('No se pudo hacer el corte', mensajeAmigable(bruto.error));
             // Lo frena dinero sin confirmar: la lista está en Efectivo.
-            if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala } });
+            if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala, pendientes: '1' } });
             return;
           }
           const base = cortesDelDia.length ? cortesDelDia : (estado?.cortes || []);

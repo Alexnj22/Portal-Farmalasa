@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.40 — Resolver lo que quedó sin confirmar
+
+Efectivo · resolver a mano lo que quedó sin confirmar, con las respuestas finales del servidor.
+
+- Si la caja ya tiene los abonos, el formulario los trae todos y los suma a los que ya se escribieron. Con uno solo, el otro salía como faltante y se podía cobrar dos veces.
+- Los abonos parecidos se confirman también cuando se contesta «sí entró». Uno que lleva la marca del cobro no se puede saltar: lo revisa Soporte.
+- Un abono sin número en la caja se muestra y no se puede elegir.
+- Sin respuesta del servidor se dice así, nunca en inglés, y guardar otra vez no repite nada.
+- No poder leer el permiso ya no se toma como «no»: se vuelve a leer con la lista.
+- El corte y el cierre del día que se frenan por dinero sin confirmar llevan a la lista, también desde el detalle de un corte, en el portal y en la app.
+
+Gemelo: portal y app van juntos en esta entrega.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.39 — Los abonos parecidos se reconocen mejor
 
 Los abonos parecidos que muestra «Resolver» traen fecha, hora y documento, y dicen si la caja no mostró su número.

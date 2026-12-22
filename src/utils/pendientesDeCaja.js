@@ -20,7 +20,9 @@ export const seResuelveAqui = (fila) => fila?.donde === 'resolver';
 
 /** Qué se le dice a esta persona sobre esta fila. */
 export function dondeSeResuelve(fila, puede) {
-    if (seResuelveAqui(fila)) return puede ? null : 'Lo resuelve administración.';
+    if (seResuelveAqui(fila)) {
+        return puede ? null : puede === false ? 'Lo resuelve administración.' : 'No se pudo revisar si puedes resolverlo. Actualiza la pantalla.';
+    }
     return DONDE[fila?.donde] ?? 'Lo resuelve administración.';
 }
 
@@ -39,7 +41,8 @@ export const abonosCompletos = (filas) => (filas || [])
     .filter((a) => a.credito && a.abono);
 
 /** Qué falta para guardar, y a qué campo ir. `null` = se puede. */
-export function queFaltaParaResolver({ clase, decision, motivo, abonos, dudosos, elegidos, esOtro }) {
+export function queFaltaParaResolver({ clase, decision, motivo, abonos, dudosos, elegidos, esOtro, marcado }) {
+    if (marcado) return { texto: 'Esto lo revisa Soporte.', campo: 'dudosos' };
     if (opcionesDe(clase).length && !decision) return { texto: 'Elige qué pasó.', campo: 'decision' };
     if (clase === 'cobro_credito' && decision === 'entro') {
         const llenos = abonosCompletos(abonos);
@@ -47,7 +50,7 @@ export function queFaltaParaResolver({ clase, decision, motivo, abonos, dudosos,
         if (!llenos.length || aMedias) return { texto: 'Escribe el número del crédito y el del abono.', campo: 'abonos' };
         if (new Set(llenos.map((a) => a.abono)).size !== llenos.length) return { texto: 'Hay un abono repetido.', campo: 'abonos' };
     }
-    if (clase === 'cobro_credito' && decision === 'no_entro' && dudosos?.length && !esOtro) {
+    if (clase === 'cobro_credito' && dudosos?.length && !esOtro) {
         return { texto: 'Revisa los parecidos.', campo: 'dudosos' };
     }
     if (clase === 'abonos_mostrador' && dudosos?.length) {
@@ -63,8 +66,11 @@ const ERRORES = {
     MOTIVO_CORTO: 'Explica qué revisaste en la caja.',
     PERMISSION_DENIED: 'Esto lo resuelve administración.',
     NO_PENDIENTE: 'Ya se resolvió.',
+    YA_RESUELTO: 'Ya se resolvió con la otra respuesta.',
+    NO_SE_GUARDO: 'No se guardó nada. Vuelve a intentarlo.',
+    ABONO_MARCADO: 'La caja tiene un abono de este cobro que no se puede anotar. No lo cobres otra vez y avisa a Soporte.',
     TODAVIA_NO: 'Todavía se está intentando. Espera media hora.',
-    NO_SE_SABE: 'No hubo respuesta. Mira la lista antes de repetirlo.',
+    NO_SE_SABE: 'No hubo respuesta. Guarda otra vez: no se repite.',
     ABONO_ENCONTRADO: 'La caja sí tiene este abono. Revisa los números y guarda.',
     ABONO_DUDOSO: 'La caja tiene abonos parecidos. Revisa si son de este cobro.',
     NO_CALZA: 'Esos abonos no suman lo que se cobró. Revisa los números.',
@@ -75,7 +81,7 @@ const ERRORES = {
 export function textoDelRechazo(r) {
     const delServidor = limpio(r?.error);
     if (delServidor && !/^[A-Z_]+$/.test(delServidor) && r.codigo !== 'PERMISSION_DENIED' && delServidor.length <= 240
-        && !/caja_resolver|function|schema|violates|syntax/i.test(delServidor)) return delServidor;
+        && !/function|schema|violates|syntax|fetch/i.test(delServidor)) return delServidor;
     return ERRORES[r?.codigo] ?? 'No se pudo guardar. Vuelve a intentarlo.';
 }
 
@@ -92,10 +98,20 @@ export const textoDeLoResuelto = (r) => QUEDA[r?.queda] ?? 'Quedó resuelto.';
 
 /** El dinero que entró y no se aplicó a ningún crédito: hay que decirlo entero. */
 export const textoDeLoQueFalta = (f) =>
-    `${formatMoney(Number(f?.monto) || 0)}${f?.credito ? ` del crédito ${f.credito}` : ''}${f?.forma ? ` · ${String(f.forma).toLowerCase()}` : ''}`;
+    `${formatMoney(Number(f?.monto) || 0)}${f?.credito ? ` del crédito ${f.credito}` : ''}${f?.forma ?? f?.pago ? ` · ${String(f.forma ?? f.pago).toLowerCase()}` : ''}`;
+
+/** Lo que hay que decir del dinero sin aplicar. El aviso del servidor ya trae la lista. */
+export const avisoDeLoQueFalta = (r) => (r?.aviso ? { texto: r.aviso, filas: [] }
+    : r?.faltan?.length ? { texto: 'Este dinero entró y no se aplicó a ningún crédito.', filas: r.faltan.map(textoDeLoQueFalta) } : null);
 
 /** El número de un abono de la caja. Vacío si la caja no lo mostró. */
 export const numeroDeAbono = (c) => limpio(c && typeof c === 'object' ? c.abono ?? c.erp_id : c);
+
+/** Los de la caja que se pueden elegir, y los que no muestran su número. */
+export const candidatosDe = (d) => ({
+    elegibles: (d?.candidatos || []).filter((c) => numeroDeAbono(c)),
+    sinNumero: (d?.candidatos || []).filter((c) => !numeroDeAbono(c)),
+});
 
 /** Un abono de la caja en un renglón, con lo que ayuda a reconocerlo. */
 export function rotuloDeAbono(c) {

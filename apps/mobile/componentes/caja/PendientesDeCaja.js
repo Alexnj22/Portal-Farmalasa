@@ -2,7 +2,7 @@
 // mismo que frena el corte y el cierre del día. Lo ve quien ve la caja; el botón
 // «Resolver» sólo le sale a administración, y lo decide la base. No dibuja nada
 // si no hay ninguno.
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { usePendientesDeCaja } from '@nucleo/hooks/usePendientesDeCaja';
@@ -17,15 +17,27 @@ import { MARCA } from '../inicio/marca';
 import { Chip } from '../inicio/Widget';
 import Vidrio from '../Vidrio';
 
-export default function PendientesDeCaja({ sala, recarga }) {
-  const { filas, fallo, puede, recargar } = usePendientesDeCaja(sala, recarga);
+export default function PendientesDeCaja({ sala, recarga, llevar = false, onLlegado }) {
+  const { filas, fallo, puede, recargar, lecturas } = usePendientesDeCaja(sala, recarga);
   // Al volver de resolver uno, la lista se relee.
   useFocusEffect(useCallback(() => { recargar(); }, [recargar]));
+
+  // El corte o el cierre se frenaron por esto: con una lectura NUEVA, se avisa a
+  // qué altura quedó la lista (`null` si no hay ninguna) y la pantalla baja.
+  const caja = useRef(null);
+  const desde = useRef(null);
+  useEffect(() => {
+    if (!llevar) { desde.current = null; return; }
+    if (desde.current === null) { desde.current = lecturas; if (lecturas) recargar(); return; }
+    if (lecturas <= desde.current) return;
+    if (caja.current) caja.current.measureInWindow((_x, y) => onLlegado?.(y)); else onLlegado?.(null);
+  }, [llevar, lecturas, recargar, onLlegado]);
 
   if (fallo && !filas.length) return <Aviso tono="cuidado" texto="No se pudo revisar si hay dinero sin confirmar." />;
   if (!filas.length) return null;
 
   return (
+    <View ref={caja} collapsable={false}>
     <Vidrio radio={20}>
       <View style={{ padding: 14, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -68,5 +80,6 @@ export default function PendientesDeCaja({ sala, recarga }) {
         })}
       </View>
     </Vidrio>
+    </View>
   );
 }

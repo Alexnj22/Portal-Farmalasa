@@ -25,46 +25,59 @@ export async function fetchPendientesDeCaja(sala) {
     }
 }
 
-/** ¿Esta persona puede resolver a mano? Lo decide la base. Si no se sabe, no. */
+/**
+ * ¿Esta persona puede resolver a mano? Lo decide la base.
+ * `null` = no se pudo saber, que no es lo mismo que «no».
+ * @returns {Promise<boolean|null>}
+ */
 export async function fetchPuedeResolverCaja() {
     try {
         const { data, error } = await supabase.rpc('caja_puede_resolver');
         if (error) {
             if (error.code !== 'PGRST202') console.error('[fetchPuedeResolverCaja]', error.message);
-            return false;
+            return null;
         }
         return data === true;
     } catch (e) {
         console.error('[fetchPuedeResolverCaja]', e);
-        return false;
+        return null;
     }
 }
 
 // Los códigos que la base lanza viajan dentro del mensaje.
 const CODIGOS = ['PERMISSION_DENIED', 'MOTIVO_CORTO', 'DECISION_INVALIDA', 'NO_PENDIENTE', 'TODAVIA_NO', 'ANOTAR_EN_CREDITOS'];
 
+/* Sólo un «no» escrito por la función es un rechazo. Todo lo demás —la red, el
+ * tiempo agotado de la plataforma, que contesta JSON sin `ok`— deja sin saber si
+ * alcanzó a guardarse. Repetirlo es seguro: el servidor devuelve lo mismo. */
+const NO_SE_SABE = { ok: false, codigo: 'NO_SE_SABE', error: '' };
+
 async function porLaBase({ clase, id, decision, motivo }) {
     const { data, error } = await supabase.rpc('caja_resolver_pendiente', {
         p_clase: clase, p_id: String(id), p_decision: decision, p_motivo: motivo,
     });
-    if (error) return { ok: false, codigo: CODIGOS.find((c) => String(error.message).includes(c)) ?? null, error: error.message };
-    return data?.ok ? data : { ok: false, codigo: null, error: '' };
+    if (!error) return data?.ok === true ? data : NO_SE_SABE;
+    const codigo = CODIGOS.find((c) => String(error.message).includes(c));
+    if (codigo) return { ok: false, codigo, error: '' };
+    console.error('[resolverPendienteDeCaja]', error.message);
+    return NO_SE_SABE;
 }
 
 async function porCreditos(body) {
     const { data, error } = await supabase.functions.invoke('creditos-erp', { body });
-    if (!error) return data?.ok ? data : { ok: false, codigo: null, ...(data ?? {}) };
-    let cuerpo = null;
-    try { cuerpo = await error.context?.json?.(); } catch { /* sin cuerpo legible */ }
-    // Sin el cuerpo de la función no se sabe si alcanzó a anotarlo.
-    return cuerpo && typeof cuerpo === 'object' ? { codigo: null, ...cuerpo, ok: false } : { ok: false, codigo: 'NO_SE_SABE', error: '' };
+    let cuerpo = data;
+    if (error) {
+        try { cuerpo = await error.context?.json?.(); } catch { cuerpo = null; }
+    }
+    if (!error && cuerpo?.ok === true) return cuerpo;
+    return cuerpo?.ok === false ? { codigo: null, ...cuerpo } : NO_SE_SABE;
 }
 
 /**
  * Resolver uno a mano. Los abonos a crédito van por `creditos-erp`, que mira la
  * caja antes de anotar; lo demás, por la base. Nunca lanza.
  * @returns {Promise<{ok: boolean, codigo?: string|null, error?: string, queda?: string, aviso?: string,
- *   credito?: string, abono?: string, dudosos?: object[], faltan?: object[]}>}
+ *   credito?: string, abono?: string, abonos?: object[], dudosos?: object[], faltan?: object[]}>}
  */
 export async function resolverPendienteDeCaja({ clase, id, decision, motivo, abonos = [], revisado = false }) {
     try {
@@ -82,6 +95,6 @@ export async function resolverPendienteDeCaja({ clase, id, decision, motivo, abo
         return await porLaBase({ clase, id, decision, motivo });
     } catch (e) {
         console.error('[resolverPendienteDeCaja]', e);
-        return { ok: false, codigo: 'NO_SE_SABE', error: '' };
+        return NO_SE_SABE;
     }
 }

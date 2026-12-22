@@ -11,7 +11,7 @@ import PortalTextarea from '../common/PortalTextarea';
 import SegmentedControl from '../common/SegmentedControl';
 import { useResolverPendiente } from '@nucleo/hooks/useResolverPendiente';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
+import { avisoDeLoQueFalta, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { irAlCampo } from '../../plataforma/irAlCampo';
 
@@ -25,6 +25,7 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
     const showToast = useToastStore((s) => s.showToast);
     const f = useResolverPendiente(fila);
     const opciones = opcionesDe(fila.clase);
+    const sinAplicar = avisoDeLoQueFalta(f.resultado);
     const esCredito = fila.clase === 'cobro_credito';
     // La pantalla se recarga al CERRAR y no al guardar: recargar quita la lista
     // un momento, y con ella este diálogo y lo que faltó aplicar.
@@ -36,11 +37,12 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
         if (!r) return;
         if (r.ok) {
             // Con dinero sin aplicar el diálogo se queda: un aviso que se va solo no alcanza.
-            if (r.faltan?.length || r.aviso) return;
+            if (avisoDeLoQueFalta(r)) return;
             showToast('Resuelto', textoDeLoResuelto(r), 'success');
             onClose();
             onResuelto();
-        } else if (r.codigo === 'NO_PENDIENTE' || r.codigo === 'NO_SE_SABE') onReleer();
+        } else if (['NO_PENDIENTE', 'YA_RESUELTO'].includes(r.codigo)) onReleer();
+        // Con NO_SE_SABE no se relee: la fila se iría y con ella el modo de volver a preguntar.
     };
 
     return (
@@ -51,12 +53,12 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
                 {f.resultado ? (
                     <div className="space-y-3">
                         <Notice variant="success" icon={CheckCircle2}>{textoDeLoResuelto(f.resultado)}</Notice>
-                        {(f.resultado.aviso || f.resultado.faltan?.length > 0) && (
+                        {sinAplicar && (
                             <Notice variant="warning" icon={AlertTriangle}>
-                                {f.resultado.aviso || 'Este dinero entró y no se aplicó a ningún crédito.'}
-                                {f.resultado.faltan?.length > 0 && (
+                                {sinAplicar.texto}
+                                {sinAplicar.filas.length > 0 && (
                                     <ul className="mt-1.5 space-y-0.5 tabular-nums">
-                                        {f.resultado.faltan.map((x, i) => <li key={i}>{textoDeLoQueFalta(x)}</li>)}
+                                        {sinAplicar.filas.map((x, i) => <li key={i}>{x}</li>)}
                                     </ul>
                                 )}
                             </Notice>
@@ -97,12 +99,12 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
                             </div>
                         )}
 
-                        {esCredito && f.decision === 'no_entro' && f.dudosos.length > 0 && (
+                        {esCredito && f.dudosos.length > 0 && (
                             <div data-campo="dudosos" className="space-y-2">
                                 <ul className="space-y-1 text-body-sm text-content tabular-nums">
                                     {f.dudosos.map((d, i) => <li key={i}>{rotuloDeAbono(d)}</li>)}
                                 </ul>
-                                <Checkbox checked={f.esOtro} onChange={() => f.setEsOtro(!f.esOtro)} label="Son de otro cobro, no de este" />
+                                {!f.marcado && <Checkbox checked={f.esOtro} onChange={() => f.setEsOtro(!f.esOtro)} label="Son de otro cobro, no de este" />}
                             </div>
                         )}
 
@@ -115,9 +117,12 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
                                         value={f.elegidos[d.n] === null ? NINGUNO : f.elegidos[d.n] ?? ''}
                                         onChange={(v) => f.elegir(d.n, v === NINGUNO ? null : v || undefined)}
                                         options={[
-                                            ...(d.candidatos || []).map((c) => ({ value: numeroDeAbono(c), label: rotuloDeAbono(c) })),
-                                            { value: NINGUNO, label: 'Ninguno es' },
+                                            ...candidatosDe(d).elegibles.map((c) => ({ value: numeroDeAbono(c), label: rotuloDeAbono(c) })),
+                                            ...(f.sinDescartar.includes(d.n) ? [] : [{ value: NINGUNO, label: 'Ninguno es' }]),
                                         ]} />
+                                    {candidatosDe(d).sinNumero.map((c, i) => (
+                                        <p key={i} className="text-body-sm text-content-2 tabular-nums">{rotuloDeAbono(c)}. No se puede elegir.</p>
+                                    ))}
                                     </div>
                                 ))}
                             </div>

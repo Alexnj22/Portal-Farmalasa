@@ -5,7 +5,7 @@ const { rpc, invoke } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }));
 vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc, functions: { invoke } } }));
 
 const { fetchPendientesDeCaja, resolverPendienteDeCaja } = await import('@nucleo/data/pendientesDeCaja');
-const { dondeSeResuelve, numeroDeAbono, rotuloDeAbono, queFaltaParaResolver, textoDelRechazo } = await import('@nucleo/utils/pendientesDeCaja');
+const { candidatosDe, dondeSeResuelve, numeroDeAbono, rotuloDeAbono, queFaltaParaResolver, textoDelRechazo } = await import('@nucleo/utils/pendientesDeCaja');
 const { usePendientesDeCaja } = await import('@nucleo/hooks/usePendientesDeCaja');
 const { useResolverPendiente } = await import('@nucleo/hooks/useResolverPendiente');
 
@@ -32,6 +32,17 @@ describe('leer lo pendiente', () => {
 });
 
 describe('quién y dónde', () => {
+    it('no poder leer el permiso no es «no», y la siguiente lectura lo corrige', async () => {
+        let permiso = { data: null, error: { message: 'red' } };
+        rpc.mockImplementation(async (f) => (f === 'caja_puede_resolver' ? permiso : { data: [{ id: '1' }], error: null }));
+        const { result } = renderHook(() => usePendientesDeCaja(27, 0));
+        await waitFor(() => expect(result.current.filas).toHaveLength(1));
+        expect(result.current.puede).toBeNull();
+        expect(dondeSeResuelve({ donde: 'resolver' }, null)).toContain('No se pudo revisar');
+        permiso = { data: true, error: null };
+        act(() => result.current.recargar());
+        await waitFor(() => expect(result.current.puede).toBe(true));
+    });
     it('sin permiso dice que lo resuelve administración', () => {
         expect(dondeSeResuelve({ donde: 'resolver' }, false)).toBe('Lo resuelve administración.');
         expect(dondeSeResuelve({ donde: 'resolver' }, true)).toBeNull();
@@ -58,6 +69,16 @@ describe('resolver', () => {
         invoke.mockResolvedValue({ data: null, error: { name: 'FunctionsFetchError', message: 'x' } });
         const r = await resolverPendienteDeCaja({ clase: 'cobro_credito', id: 'k', decision: 'no_entro', motivo: MOTIVO });
         expect(r).toMatchObject({ ok: false, codigo: 'NO_SE_SABE' });
+    });
+    it('el tiempo agotado de la plataforma contesta sin `ok`: tampoco es un rechazo', async () => {
+        invoke.mockResolvedValue(rechazo({ code: 'WORKER_LIMIT', message: 'x' }));
+        expect(await resolverPendienteDeCaja({ clase: 'cobro_credito', id: 'k', decision: 'entro', motivo: MOTIVO })).toMatchObject({ ok: false, codigo: 'NO_SE_SABE' });
+    });
+    it('sin red contra la base no sale el texto crudo', async () => {
+        rpc.mockResolvedValue({ data: null, error: { message: 'TypeError: Failed to fetch' } });
+        const r = await resolverPendienteDeCaja({ clase: 'solventacion', id: 7, decision: 'cobrada', motivo: MOTIVO });
+        expect(r).toEqual({ ok: false, codigo: 'NO_SE_SABE', error: '' });
+        expect(textoDelRechazo(r)).toBe('No hubo respuesta. Guarda otra vez: no se repite.');
     });
     it('un error crudo de la base no llega a la pantalla', () => {
         expect(textoDelRechazo({ error: 'function caja_resolver_pendiente(text) does not exist' })).toBe('No se pudo guardar. Vuelve a intentarlo.');
@@ -88,12 +109,74 @@ describe('el formulario', () => {
         expect(queFaltaParaResolver({ ...base, abonos: [{ credito: '1', abono: '2' }, { credito: '3', abono: '2' }] })?.texto).toContain('repetido');
     });
     it('se dijo «no entró» y sí está: pasa a «sí entró» con los números, sin guardar solo', async () => {
-        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_ENCONTRADO', credito: 88, abono: 501 }));
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_ENCONTRADO', encontrados: [{ credito: 88, abono: 501 }] }));
         const { result } = renderHook(() => useResolverPendiente(credito));
         llenar(result, 'no_entro');
         await act(() => result.current.enviar());
         expect(result.current).toMatchObject({ decision: 'entro', abonos: [{ credito: '88', abono: '501' }], resultado: null });
         expect(invoke).toHaveBeenCalledTimes(1);
+    });
+    it('si la caja tiene varios, el formulario los trae TODOS', async () => {
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_ENCONTRADO', encontrados: [{ credito: '88', abono: '501' }, { credito: '89', abono: '502' }] }))
+            .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho' }, error: null });
+        const { result } = renderHook(() => useResolverPendiente(credito));
+        llenar(result, 'no_entro');
+        await act(() => result.current.enviar());
+        await act(() => result.current.enviar());
+        expect(invoke.mock.calls[1][1].body).toMatchObject({ decision: 'entro', abonos: [{ credito: '88', abono: '501' }, { credito: '89', abono: '502' }] });
+    });
+    it('lo encontrado se suma a lo que ya se escribió', async () => {
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_ENCONTRADO', encontrados: [{ credito: '89', abono: '502' }] }))
+            .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho' }, error: null });
+        const { result } = renderHook(() => useResolverPendiente(credito));
+        llenar(result, 'entro');
+        act(() => { result.current.cambiarAbono(0, 'credito', '88'); result.current.cambiarAbono(0, 'abono', '501'); });
+        await act(() => result.current.enviar());
+        await act(() => result.current.enviar());
+        expect(invoke.mock.calls[1][1].body.abonos).toEqual([{ credito: '88', abono: '501' }, { credito: '89', abono: '502' }]);
+    });
+    it('en «sí entró» los parecidos se confirman como de otro cobro', async () => {
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ credito: '89', abono: null, monto: 5, forma: 'EFECTIVO', fecha: null, documento: null }] }))
+            .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho' }, error: null });
+        const { result } = renderHook(() => useResolverPendiente(credito));
+        llenar(result, 'entro');
+        act(() => { result.current.cambiarAbono(0, 'credito', '88'); result.current.cambiarAbono(0, 'abono', '501'); });
+        await act(() => result.current.enviar());
+        expect(result.current.falta?.campo).toBe('dudosos');
+        act(() => result.current.setEsOtro(true));
+        await act(() => result.current.enviar());
+        expect(invoke.mock.calls[1][1].body).toMatchObject({ decision: 'entro', revisado: true });
+    });
+    it('uno con la marca del cobro no se confirma ni se salta', async () => {
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_MARCADO', dudosos: [{ credito: '89', abono: null, monto: 5 }] }));
+        const { result } = renderHook(() => useResolverPendiente(credito));
+        llenar(result, 'no_entro');
+        await act(() => result.current.enviar());
+        act(() => result.current.setEsOtro(true));
+        expect(result.current.falta).not.toBeNull();
+    });
+    it('en el mostrador, el que vuelve tras «ninguno es» ya no se puede descartar', async () => {
+        const dudosos = [{ n: 1, monto: 5, candidatos: [{ erp_id: null, monto: 5 }, { erp_id: 7, monto: 5 }] }];
+        invoke.mockResolvedValue(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos }));
+        const { result } = renderHook(() => useResolverPendiente({ clase: 'abonos_mostrador', id: '4' }));
+        act(() => result.current.setMotivo(MOTIVO));
+        await act(() => result.current.enviar());
+        expect(result.current.sinDescartar).toEqual([]);
+        act(() => result.current.elegir(1, null));
+        await act(() => result.current.enviar());
+        expect(result.current.sinDescartar).toEqual([1]);
+        expect(candidatosDe(dudosos[0]).elegibles).toHaveLength(1);
+    });
+    it('se perdió la respuesta: al guardar otra vez se ve el dinero que faltó', async () => {
+        invoke.mockResolvedValueOnce({ data: null, error: { name: 'FunctionsFetchError' } })
+            .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho', faltan: [{ credito: '90', monto: 10 }], aviso: 'x' }, error: null });
+        const { result } = renderHook(() => useResolverPendiente({ clase: 'cobro_credito', id: 'k' }));
+        llenar(result, 'no_entro');
+        await act(() => result.current.enviar());
+        expect(result.current).toMatchObject({ falta: null, resultado: null });
+        await act(() => result.current.enviar());
+        expect(result.current.resultado.faltan).toHaveLength(1);
+        expect(invoke.mock.calls[1][1].body).toEqual(invoke.mock.calls[0][1].body);
     });
     it('con parecidos hay que decir que son de otro cobro para repetirlo', async () => {
         invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ credito: 88, abono: 501, monto: 5 }] }))

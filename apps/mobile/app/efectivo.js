@@ -118,12 +118,20 @@ export default function Efectivo() {
   const salas = (sucursales || []).filter((b) => BRANCH_A_ERP[Number(b.id)] != null && BRANCH_A_ERP[Number(b.id)] !== ERP_BODEGA)
     .sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id));
   // La sucursal con que se llega desde un aviso o desde el corte.
-  const { sala: deLaRuta } = useLocalSearchParams();
+  const { sala: deLaRuta, pendientes: verPendientes } = useLocalSearchParams();
   const pedida = salas.some((b) => String(b.id) === String(deLaRuta)) ? String(deLaRuta) : null;
   const [elegida, setElegida] = useState(null);
   const sala = todas ? (elegida ?? pedida ?? (salas.some((b) => String(b.id) === miSala) ? miSala : String(salas[0]?.id ?? ''))) : miSala;
   const nombre = salas.find((b) => String(b.id) === sala)?.name ?? '';
   const [estado, setEstado] = useState(undefined);
+  // `pendientes` en la ruta = baja hasta la lista de dinero sin confirmar.
+  const llevarAPendientes = useCallback((ver) => router.setParams({ pendientes: ver ? '1' : undefined }), []);
+  const desplazable = useRef(null);
+  const corrido = useRef(0);
+  const alLlegarAPendientes = useCallback((y) => {
+    if (y != null) desplazable.current?.scrollTo({ y: Math.max(0, corrido.current + y - 160), animated: true });
+    llevarAPendientes(false);
+  }, [llevarAPendientes]);
   const [dia, setDia] = useState({ sala: null, movimientos: VACIO, deBolsas: VACIO, cobros: VACIO, ventas: VACIO, cortes: VACIO });
   const [personas, setPersonas] = useState(() => new Map());
   const [correcciones, setCorrecciones] = useState(null);
@@ -281,7 +289,7 @@ export default function Efectivo() {
       { text: 'Cerrar el día', style: 'destructive', onPress: async () => {
         trabajando('Cerrando el día…');
         const r = await cerrarElDia(sala, { reconocer: { motivo: motivo.id, falta: pendiente } });
-        if (r?.error) fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+        if (r?.error) { fallo('No se pudo cerrar el día', mensajeAmigable(r.error)); if (r.error.ingresosSinCaja) llevarAPendientes(true); }
         else if (r?.aviso) fallo('Quedó algo pendiente', r.aviso);
         else listo('El día quedó cerrado', 'Con la diferencia anotada.');
         cargar();
@@ -295,7 +303,7 @@ export default function Efectivo() {
       { text: 'Cerrar el día', style: 'destructive', onPress: async () => {
         trabajando('Cerrando el día…');
         const r = await cerrarElDia(sala);
-        if (r?.error) fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+        if (r?.error) { fallo('No se pudo cerrar el día', mensajeAmigable(r.error)); if (r.error.ingresosSinCaja) llevarAPendientes(true); }
         else if (r?.aviso) fallo('Quedó algo pendiente', r.aviso);
         else listo('El día quedó cerrado', nombre);
         cargar();
@@ -341,7 +349,8 @@ export default function Efectivo() {
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Efectivo', headerLargeTitle: true }} />
       <MenuDeFiltros grupos={grupos} extra={accion === 'operar' && estado && !estado.error ? { icono: 'ellipsis.circle', etiqueta: 'Más acciones', onPress: abrirMas } : null} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, gap: 16, paddingBottom: 48 }}
+      <ScrollView ref={desplazable} scrollEventThrottle={64} onScroll={(e) => { corrido.current = e.nativeEvent.contentOffset.y; }}
+        style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, gap: 16, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); setRecarga((n) => n + 1); await cargar(); setRecargando(false); }} />}>
         {puedeVerCortes ? <View style={{ marginHorizontal: 16 }}><Secciones /></View> : null}
@@ -419,7 +428,7 @@ export default function Efectivo() {
 
           {sala && !cargando && !noSePudo ? (
             <>
-              <PendientesDeCaja sala={sala} recarga={delDia.movimientos} />
+              <PendientesDeCaja sala={sala} recarga={delDia.movimientos} llevar={!!verPendientes} onLlegado={alLlegarAPendientes} />
               <PanelDelDia estado={estado} ventas={delDia.ventas} veLosMontos={veLosMontos} entregas={entregas} personas={personas} />
               <BonosPorPagar sala={sala} cajaAbierta={estado?.abierta === true} recarga={recarga} puedeOperar={puedeOperar} />
             </>

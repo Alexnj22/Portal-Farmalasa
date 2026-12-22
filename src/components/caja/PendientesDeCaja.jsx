@@ -15,21 +15,27 @@ import { dondeSeResuelve, seResuelveAqui } from '@nucleo/utils/pendientesDeCaja'
  *
  * Es lo mismo que frena el corte y el cierre del día. Lo ve quien ve la caja;
  * el botón «Resolver» sólo le sale a administración, y lo decide la base.
- * `llevar` cambia cuando el corte o el cierre se frenaron por esto: la lista se
- * vuelve a leer y la pantalla baja hasta aquí. No dibuja nada si no hay ninguno.
+ * `llevar` = el corte o el cierre se frenaron por esto: la lista se vuelve a leer,
+ * la pantalla baja hasta aquí y se avisa con `onLlegado`. No dibuja nada si no hay ninguno.
  */
-export default function PendientesDeCaja({ sala, recarga, llevar = 0, onResuelto }) {
-    const { filas, fallo, puede, recargar } = usePendientesDeCaja(sala, recarga);
+export default function PendientesDeCaja({ sala, recarga, llevar = false, onLlegado, onResuelto }) {
+    const { filas, fallo, puede, recargar, lecturas } = usePendientesDeCaja(sala, recarga);
     const [resolviendo, setResolviendo] = useState(null);
     const caja = useRef(null);
-    const llevado = useRef(llevar);
+    const desde = useRef(null); // la lectura que había cuando pidieron llevar aquí
 
-    useEffect(() => { if (llevar) recargar(); }, [llevar, recargar]);
+    // Se espera una lectura NUEVA: lo que frenó puede no estar en la que se ve.
     useEffect(() => {
-        if (llevado.current === llevar || !caja.current) return;
-        llevado.current = llevar;
-        caja.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, [llevar, filas]);
+        if (!llevar) { desde.current = null; return; }
+        if (desde.current === null) {
+            desde.current = lecturas;
+            if (lecturas) recargar();
+            return;
+        }
+        if (lecturas <= desde.current) return;
+        caja.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        onLlegado?.();
+    }, [llevar, lecturas, recargar, onLlegado]);
 
     // Aparte de la lista: si la última fila se va al releer, el diálogo sigue.
     const dialogo = resolviendo && (

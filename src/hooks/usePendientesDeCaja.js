@@ -9,31 +9,28 @@ const VACIO = [];
  * lectura que falla no borra lo que se veía: se dice que no se pudo leer.
  */
 export function usePendientesDeCaja(sala, recarga) {
-    const [leido, setLeido] = useState({ sala: null, filas: VACIO, fallo: false });
-    const [puede, setPuede] = useState(false);
+    const [leido, setLeido] = useState({ sala: null, filas: VACIO, fallo: false, lecturas: 0 });
+    const [puede, setPuede] = useState(null); // null = no se sabe
     const [vez, setVez] = useState(0);
-
-    useEffect(() => {
-        let vivo = true;
-        fetchPuedeResolverCaja().then((p) => { if (vivo) setPuede(p); });
-        return () => { vivo = false; };
-    }, []);
 
     const recargar = useCallback(() => setVez((n) => n + 1), []);
     useEffect(() => {
         if (!sala) return undefined;
         let vivo = true;
-        fetchPendientesDeCaja(sala).then((r) => {
+        // El permiso se lee cada vez con la lista: si falló, la siguiente lo corrige.
+        Promise.all([fetchPendientesDeCaja(sala), fetchPuedeResolverCaja()]).then(([r, p]) => {
             if (!vivo) return;
+            if (p !== null) setPuede(p);
             setLeido((antes) => ({
                 sala,
                 filas: r.ok ? r.filas : antes.sala === sala ? antes.filas : VACIO,
                 fallo: !r.ok && r.instalada,
+                lecturas: antes.lecturas + 1,
             }));
         });
         return () => { vivo = false; };
     }, [sala, recarga, vez]);
 
     const deEsta = leido.sala === sala;
-    return { filas: deEsta ? leido.filas : VACIO, fallo: deEsta && leido.fallo, puede, recargar };
+    return { filas: deEsta ? leido.filas : VACIO, fallo: deEsta && leido.fallo, puede, recargar, lecturas: leido.lecturas };
 }

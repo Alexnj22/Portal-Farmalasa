@@ -6243,6 +6243,7 @@ export type Database = {
           detalle: string | null
           encargo_id: number | null
           envio_avisado_at: string | null
+          envio_aviso: string | null
           envio_intentado_at: string | null
           erp_apertura_id: number | null
           erp_movimiento_id: number | null
@@ -6289,6 +6290,7 @@ export type Database = {
           detalle?: string | null
           encargo_id?: number | null
           envio_avisado_at?: string | null
+          envio_aviso?: string | null
           envio_intentado_at?: string | null
           erp_apertura_id?: number | null
           erp_movimiento_id?: number | null
@@ -6333,6 +6335,7 @@ export type Database = {
           detalle?: string | null
           encargo_id?: number | null
           envio_avisado_at?: string | null
+          envio_aviso?: string | null
           envio_intentado_at?: string | null
           erp_apertura_id?: number | null
           erp_movimiento_id?: number | null
@@ -11711,6 +11714,8 @@ export type Database = {
           clave: string
           created_at: string
           estado: string
+          id: number
+          plan: Json | null
           respuesta: Json | null
           terminado_at: string | null
           tomado_at: string
@@ -11722,6 +11727,8 @@ export type Database = {
           clave: string
           created_at?: string
           estado?: string
+          id?: never
+          plan?: Json | null
           respuesta?: Json | null
           terminado_at?: string | null
           tomado_at?: string
@@ -11732,6 +11739,8 @@ export type Database = {
           clave?: string
           created_at?: string
           estado?: string
+          id?: never
+          plan?: Json | null
           respuesta?: Json | null
           terminado_at?: string | null
           tomado_at?: string
@@ -39925,6 +39934,17 @@ export type Database = {
         Args: { p_campos: string[]; p_compactas: string[]; p_palabras: Json }
         Returns: number
       }
+      caja_avisar_de_otro_dia: {
+        Args: {
+          p_branch_id: number
+          p_clave?: string
+          p_concepto: string
+          p_dia: string
+          p_monto: number
+          p_sentido: string
+        }
+        Returns: boolean
+      }
       caja_cierre_automatico_anotar: {
         Args: {
           p_branch_id: number
@@ -39944,6 +39964,15 @@ export type Database = {
       }
       caja_cierre_automatico_salas: {
         Args: { p_momento?: string }
+        Returns: Json
+      }
+      caja_dinero_sin_confirmar: {
+        Args: {
+          p_apertura?: number
+          p_branch_id: number
+          p_fecha?: string
+          p_freno?: boolean
+        }
         Returns: Json
       }
       caja_efectivo_piezas: {
@@ -39967,6 +39996,10 @@ export type Database = {
       caja_familia_de_boleta: {
         Args: { p_forma_pago: string; p_tipo_codigo: string }
         Returns: string
+      }
+      caja_hay_por_confirmar: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       caja_huella_de_terminal: { Args: { p: string }; Returns: string }
       caja_ingreso_pedir_autorizacion: {
@@ -40007,7 +40040,24 @@ export type Database = {
         Returns: Json
       }
       caja_pos_de_la_lectura: { Args: { p_lectura: Json }; Returns: Json }
+      caja_puede_resolver: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      caja_resolver_pendiente: {
+        Args: {
+          p_clase: string
+          p_decision: string
+          p_id: string
+          p_motivo: string
+        }
+        Returns: Json
+      }
       caja_sala_de_terminal: { Args: { p_lectura: Json }; Returns: number }
+      caja_salidas_sin_confirmar: {
+        Args: { p_branch_id: number }
+        Returns: Json
+      }
       caja_tipo_condiciones: {
         Args: { p_branch_id: number; p_tipo: string; p_traslados?: string[] }
         Returns: Json
@@ -41090,6 +41140,23 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      creditos_cerrar_a_mano: {
+        Args: {
+          p_cierre?: Json
+          p_clase: string
+          p_decision: string
+          p_detalle: Json
+          p_filas?: Json
+          p_id: string
+          p_motivo: string
+          p_quien: string
+          p_respuesta?: Json
+          p_resultado: Json
+          p_solicitud?: string
+          p_visto: string
+        }
+        Returns: Json
       }
       creditos_cobro_tomar: {
         Args: {

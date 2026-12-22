@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.45 — Caja: lo que quedó sin confirmar, aplicado en producción
+
+Archivo de las migraciones 20261222041614, 20261222041647, 20261222041711, 20261222041744 y 20261222041759, los tipos de la base al día y dos funciones declaradas en el manifiesto de alcance.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.44 — Caja: unión final con main
 
 Servidor y pantallas de la caja sobre lo último de main, con quitar un abono en Resolver ya corregido.

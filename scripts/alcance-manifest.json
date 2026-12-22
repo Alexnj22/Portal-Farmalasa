@@ -486,6 +486,9 @@
     "leer-fichas-productos": {
       "guarda": "cron"
     },
+    "mirar-panel-credito": {
+      "guarda": "cron"
+    },
     "clasificar-categorias": {
       "guarda": "cron"
     },

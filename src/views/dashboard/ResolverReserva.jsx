@@ -9,6 +9,7 @@ import PortalTextarea from '../../components/common/PortalTextarea';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import BuscadorDeProducto from '../../components/common/BuscadorDeProducto';
 import DeOtraSala from '../../components/caja/DeOtraSala';
+import { llevaDelRenglon, nombreDelRenglon } from '@nucleo/utils/compraSinCuenta';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -124,10 +125,12 @@ function PrecioDeBodega({ reserva: r, ocupado, onDecidir }) {
     );
 }
 
-function PedirAOtraSala({ reserva: r, falta, ocupado, hacer }) {
+function PedirAOtraSala({ reserva: r, falta: porReservar, ocupado, hacer }) {
+    // En un 2x1 hay que traer las dos.
+    const falta = porReservar * llevaDelRenglon(r);
     const api = useRef(null);
     const [origen, setOrigen] = useState(null);
-    const producto = useMemo(() => ({ id: r.producto_id, nombre: r.producto }), [r.producto_id, r.producto]);
+    const producto = useMemo(() => ({ id: r.producto_id, nombre: nombreDelRenglon(r) }), [r]);
     return (
         <div className="space-y-3">
             <DeOtraSala producto={producto} factor={Number(r.factor ?? 1)} cantidad={falta} apiRef={api} onCambio={setOrigen}

@@ -33,10 +33,14 @@ const PROMOCION = /\s*·\s*(\d+)x1: entregar\b.*$/;
 export function promocionDelRenglon(x) {
     const texto = String(x?.producto ?? '');
     const m = PROMOCION.exec(texto);
-    const lleva = Number(m?.[1] ?? 0);
-    if (lleva < 2) return null;
-    return { nombre: texto.slice(0, m.index), etiqueta: `${lleva}x1`, entregar: lleva * Math.max(1, Number(x.cantidad) || 1) };
+    // `lleva` es la columna de la reserva; la nota queda para una respuesta sin ella.
+    const lleva = Number(x?.lleva ?? m?.[1] ?? 1);
+    if (!(lleva > 1)) return null;
+    return { nombre: m ? texto.slice(0, m.index) : texto, lleva, etiqueta: `${lleva}x1`, entregar: lleva * Math.max(1, Number(x.cantidad) || 1) };
 }
+
+/** Cuántas unidades de la presentación se entregan por cada una reservada: 2 en un 2x1, si no 1. */
+export const llevaDelRenglon = (x) => promocionDelRenglon(x)?.lleva ?? 1;
 
 /** El nombre del producto sin la nota de la promoción. */
 export const nombreDelRenglon = (x) => promocionDelRenglon(x)?.nombre ?? x?.producto;

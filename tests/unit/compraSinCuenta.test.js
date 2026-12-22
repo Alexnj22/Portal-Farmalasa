@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compraSinCuenta, conDatosDeLaCompra, nombreDelRenglon, promocionDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { compraSinCuenta, conDatosDeLaCompra, llevaDelRenglon, nombreDelRenglon, promocionDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { textoDeFaltante } from '@nucleo/utils/reservasDeSala';
 import { mensajeDeReservaLista } from '@nucleo/data/reservas';
 
 const DOS_POR_UNO = 'ACETAMINOFEN 500 · CAJA · 2x1: entregar 2 por cada una';
@@ -25,6 +26,16 @@ describe('2x1: cuántas se entregan', () => {
         expect(textoDeEntrega({ producto: DOS_POR_UNO, cantidad: 1 })).toBe('2x1: entrega 2');
         expect(textoDeEntrega({ producto: DOS_POR_UNO, cantidad: 3 })).toBe('2x1: entrega 6');
         expect(nombreDelRenglon({ producto: DOS_POR_UNO })).toBe('ACETAMINOFEN 500 · CAJA');
+    });
+    it('manda la columna, y sin ella la nota del nombre', () => {
+        expect(textoDeEntrega({ producto: 'GASA', lleva: 2, cantidad: 2 })).toBe('2x1: entrega 4');
+        expect(textoDeEntrega({ producto: 'GASA', lleva: 1, cantidad: 2 })).toBe('');
+        expect(llevaDelRenglon({ producto: DOS_POR_UNO })).toBe(2);
+        expect(llevaDelRenglon({ producto: 'GASA' })).toBe(1);
+    });
+    it('lo que falta se dice en promociones, que es como lo cuenta la base', () => {
+        const x = { producto: DOS_POR_UNO, lleva: 2, estado: 'lista', cantidad: 2, hay_en_sala: 1, faltan_en_sala: 1 };
+        expect(textoDeFaltante(x)).toContain('alcanza para 1 de 2 promociones');
     });
     it('un producto que sólo lleva «2x1» en el nombre no es una promoción', () => {
         const x = { producto: 'GASA 2x1 PULGADAS · UNIDAD', cantidad: 4 };

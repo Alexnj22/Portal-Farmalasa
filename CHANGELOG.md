@@ -22,6 +22,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.38 — Reservas: un 2x1 trae las dos unidades
+
+Reservas: en un 2x1, traer de otra sucursal pide las dos unidades.
+
+- «Pedir a otra sucursal» pide las unidades que se entregan, no la cantidad de promociones, en el portal y en la app.
+- Si falta existencia, dice para cuántas promociones alcanza.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.37 — Reservas reconoce la compra sin cuenta
 
 Reservas: lo que alguien compró sin cuenta en la app de clientes se reconoce, en el portal y en la app.

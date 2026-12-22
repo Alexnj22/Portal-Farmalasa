@@ -6510,6 +6510,10 @@
    "area": "facturacion-dte",
    "por": "tablas"
   },
+  "telefono_identifica": {
+   "area": "facturacion-dte",
+   "por": "código"
+  },
   "puntos_clientes_de": {
    "area": "ventas",
    "por": "tablas"

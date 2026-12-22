@@ -22,6 +22,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.33 — App de clientes: un teléfono de muchas fichas ya no abre una cuenta
+
+- Para entrar con documento y teléfono, el número tiene que identificar a la persona. Ya no sirve uno que está en 10 fichas o más, ni el de una sucursal.
+- Las familias que comparten número (2 a 9 fichas) entran igual que antes. El código de acceso también.
+- Al vincular un registro de la app, un número así ya no hereda la cuenta.
+- La regla vive una sola vez en la base (`telefono_identifica`).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
 
 La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.

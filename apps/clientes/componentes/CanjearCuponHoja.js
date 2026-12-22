@@ -14,6 +14,7 @@ import { colorSistema } from './sistema';
 import { Boton, RADIO } from './ui';
 import { useSesion } from '../lib/sesion';
 import { suave, useTema } from '../tema/tema';
+import AireArriba from './AireArriba';
 
 const limpiar = (v) => String(v ?? '').replace(/\s/g, '').toUpperCase();
 
@@ -50,6 +51,7 @@ export default function CanjearCuponHoja({ alCerrar, alCanjear }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colorSistema.fondo }} behavior="padding">
+        <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
           <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colorSistema.texto }}>Usar un cupón</Text>
           <Presionable onPress={alCerrar} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>

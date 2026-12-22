@@ -22,6 +22,7 @@ import { FlechaDesplegable } from './animacion';
 import { colorSistema } from './sistema';
 import { RADIO } from './ui';
 import { dolares } from '../lib/formato';
+import { SALDO_SIN_RETIRAR } from '../lib/reservaInvitada';
 import { useTema } from '../tema/tema';
 
 // Los puntos clave: los que deciden si a alguien le conviene reservar. El
@@ -30,10 +31,18 @@ import { useTema } from '../tema/tema';
 function puntosClave({ reglas, resumen }) {
   const sinPago = Number(reglas?.dias_sin_pago ?? 3);
   const lista = [];
-  lista.push('La sucursal la prepara en 24 horas y te avisamos cuando esté lista.');
+  // Sin cuenta no hay avisos al teléfono: no se prometen.
+  lista.push(resumen?.sinCuenta ? 'La sucursal la prepara en 24 horas. Mira en Mis reservas cuándo está lista.' : 'La sucursal la prepara en 24 horas y te avisamos cuando esté lista.');
   // Con resumen, el plazo ya va en «Hasta cuándo»; sin él, se dice acá.
   if (!resumen) lista.push(`Desde ese aviso tienes ${sinPago} días para retirarla (más si la pagas).`);
   if (resumen?.receta) lista.push('Tu receta se revisa primero: hasta que la aprueben no se cobra nada.');
+  // Sin cuenta el saldo queda igual en su ficha, por DUI o teléfono (reglamento
+  // de reservas, cláusula 8), pero no se cancela desde la app: no se promete.
+  if (resumen?.sinCuenta) {
+    lista.push(SALDO_SIN_RETIRAR);
+    lista.push('Quien presente el código puede retirarla. Guárdalo.');
+    return lista;
+  }
   lista.push('Si no la retiras a tiempo, vuelve a la venta. Lo que hayas pagado queda como saldo a favor.');
   lista.push('Puedes cancelarla desde la app mientras no la hayas retirado.');
   return lista.slice(0, 4);
@@ -42,7 +51,7 @@ function puntosClave({ reglas, resumen }) {
 function plazoDeRetiro({ reglas, resumen }) {
   const pagada = resumen?.pago === 'en_linea';
   const dias = Number((pagada ? reglas?.dias_pagada : reglas?.dias_sin_pago) ?? (pagada ? 7 : 3));
-  return `${dias} días desde que te avisamos que está lista`;
+  return `${dias} días desde que ${resumen?.sinCuenta ? '' : 'te avisamos que '}está lista`;
 }
 
 function textoDePago(resumen) {
@@ -55,9 +64,11 @@ function textoDePago(resumen) {
 /**
  * `terminos`: lo que devolvió `reserva_terminos` ({ titulo, puntos, version, reglas }).
  * `resumen` (opcional): { total, sala, pago, domicilio, receta, porConfirmar }.
- * `alCerrar` (opcional): pinta «Cerrar» arriba. `children`: el botón de aceptar.
+ * `verReglamento` (opcional): abre el reglamento completo, el publicado.
+ * `alCerrar` (opcional): pinta «Cerrar» arriba. `children`: el botón de aceptar;
+ * sin él, la hoja es sólo para leer.
  */
-export default function CondicionesReserva({ terminos, resumen = null, alCerrar = null, children }) {
+export default function CondicionesReserva({ terminos, resumen = null, alCerrar = null, verReglamento = null, children }) {
   const t = useTema();
   const ins = useSafeAreaInsets();
   const [verTodas, setVerTodas] = useState(false);
@@ -72,7 +83,7 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
   ] : [];
   const alternar = () => { Haptics.selectionAsync().catch(() => {}); setVerTodas((v) => !v); };
   return (
-    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ flex: 1, fontSize: 24, fontWeight: '900', color: colorSistema.texto }}>
           {resumen ? 'Revisa tu pedido' : (terminos.titulo ?? 'Así funciona tu reserva')}
@@ -133,10 +144,20 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
         </Animated.View>
       ) : null}
 
+      {verReglamento ? (
+        <Presionable onPress={verReglamento} accessibilityRole="link"
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: t.color.magentaTexto, textDecorationLine: 'underline' }}>Leer el reglamento de reservas</Text>
+        </Presionable>
+      ) : null}
+
       {children}
-      <Text style={{ fontSize: 12, lineHeight: 17, color: colorSistema.texto3, textAlign: 'center' }}>
-        Al continuar aceptas las condiciones de la reserva.
-      </Text>
+      {/* Sin botón se abrió sólo para leerlas: no se acepta nada. */}
+      {children ? (
+        <Text style={{ fontSize: 12, lineHeight: 17, color: colorSistema.texto3, textAlign: 'center' }}>
+          Al continuar aceptas las condiciones de la reserva.
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }

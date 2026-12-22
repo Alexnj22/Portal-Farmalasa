@@ -35,6 +35,7 @@ import { useSesion } from '../lib/sesion';
 import { DISPONIBLE as TOMAS } from '../lib/tomas';
 import { useTema } from '../tema/tema';
 import { CANTIDADES_RAPIDAS, CANTIDAD_MAX, CANTIDAD_MIN, CANTIDAD_PASO, cantidadDe, fraccionTexto } from '../lib/dosis';
+import AireArriba from './AireArriba';
 
 // Lo que suele durar una compra (2026-11-04: atajos + contador, como en la
 // hoja de tomas; antes cinco píldoras y un «Otro» que abría el contador).
@@ -108,6 +109,7 @@ export default function AgregarTratamientoHoja({ alCerrar }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => alCerrar(agregado)}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
+        <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 18 }}>
           {elegido && !agregado ? (
             <Presionable onPress={() => { setElegido(null); setError(null); }} hitSlop={12} accessibilityRole="button"

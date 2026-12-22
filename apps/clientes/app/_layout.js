@@ -1,7 +1,7 @@
 // La raíz: el fondo de la marca, la sesión desde el llavero y la guardia que
 // manda a la bienvenida a quien no tiene sesión.
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Platform, Pressable, useColorScheme } from 'react-native';
+import { Alert, AppState, Image, Platform, Pressable, useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -16,10 +16,13 @@ import { useBarraWeb } from '../componentes/MargenWeb';
 import * as SystemUI from 'expo-system-ui';
 import * as SplashScreen from 'expo-splash-screen';
 import { useConCodigo, useSesion } from '../lib/sesion';
+// Sólo por lo que hace al cargarse: limpia la cuenta y el widget sin sesión.
+import '../lib/cuenta';
+import { useInvitado } from '../lib/invitado';
+import { useReservasInvitado } from '../lib/reservasInvitado';
+import { vivas } from '../lib/reservaInvitada';
 import { conReporte } from '../lib/errores';
 import { llamar } from '../lib/api';
-import { useCuenta } from '../lib/cuenta';
-import { useOfertas } from '../lib/ofertas';
 import { useBloqueo, useCubierta, vigilarCicloDeVida } from '../lib/bloqueo';
 import PantallaBloqueo from '../componentes/PantallaBloqueo';
 import * as Notifications from 'expo-notifications';
@@ -62,6 +65,25 @@ const OSCURO_ANDROID = { ...DarkTheme, colors: { ...DarkTheme.colors, background
 // compartido de Material); las que en iPhone son hojas (una oferta, un
 // producto) suben desde abajo. Las dos las anima el sistema, no JavaScript.
 const MODAL_ANDROID = ANDROID ? { animation: 'slide_from_bottom' } : {};
+// Las pantallas de comprar sin cuenta (2026-12-21), además de las pestañas.
+const SIN_CUENTA = new Set(['reserva-sin-cuenta', 'reservas-sin-cuenta']);
+// Al entrar a la cuenta, las reservas hechas sin cuenta en este teléfono pasan a
+// ella. No se pregunta: el servidor sólo liga las que llevan el DUI de quien
+// entró; las de otra persona se quedan en el teléfono.
+let ligando = false;
+async function ligarReservas() {
+  if (ligando) return;
+  ligando = true;
+  try {
+    await useReservasInvitado.getState().cargar();
+    const abiertas = vivas(useReservasInvitado.getState().lista);
+    if (!abiertas.length) return;
+    const r = await useSesion.getState().pedir('invitado_ligar', { tokens: abiertas.map((x) => x.token) });
+    if (!r?.ok || !r.ligadas?.length) return;
+    await useReservasInvitado.getState().olvidar(r.ligadas);
+    Alert.alert(r.ligadas.length === 1 ? 'Tu reserva ya está en tu cuenta' : 'Tus reservas ya están en tu cuenta', 'Las ves en Mis reservas.');
+  } finally { ligando = false; }
+}
 const PUBLICAS = new Set(['bienvenida', 'entrar', 'registro']);
 // Se ven con o sin sesión: la vitrina, las sucursales y el detalle de una oferta.
 const ABIERTAS = new Set(['vitrina', 'laboratorios', 'sucursales', 'oferta', 'o', 'producto', 'mis-puntos', 'legal']);
@@ -116,7 +138,19 @@ function Guardia() {
   // La sesión de código, o la del modo de prueba que la simula (2026-10-20).
   const conCodigo = useConCodigo();
   const segmentos = useSegments();
-  useEffect(() => { cargar(); }, [cargar]);
+  // Comprar sin cuenta (2026-12-21): quien eligió mirar sin registrarse se
+  // queda en las pestañas; Inicio, Bienestar y Cuenta le muestran «Únete».
+  const invitado = useInvitado((s) => s.activo);
+  const invitadoListo = useInvitado((s) => s.listo);
+  useEffect(() => { cargar(); useInvitado.getState().cargar(); useReservasInvitado.getState().alAbrir().catch(() => {}); }, [cargar]);
+  // Con sesión nunca se es invitado, sin importar cuál de las dos cosas se leyó
+  // primero del teléfono. Si quedara encendido, al cerrar sesión la app seguiría
+  // en las pestañas con lo de la cuenta anterior en vez de limpiarse.
+  useEffect(() => { if (token && invitado) useInvitado.getState().salir(); }, [token, invitado]);
+  // …y se le ofrece pasar a su cuenta lo que reservó sin ella. Con la sesión
+  // ya abierta: vale igual si entró, se registró o pasó por el código. Quien
+  // decide si se puede es el servidor; lo que no pasa se queda en el teléfono.
+  useEffect(() => { if (token && !conCodigo) ligarReservas(); }, [token, conCodigo]);
   // La reserva en la pantalla bloqueada se pone al día aunque no se abra Mis
   // reservas: al volver a la app y al llegar un aviso de reserva (2026-10-15).
   useEffect(() => { if (token) vigilarReservasVivas(); }, [token]);
@@ -134,22 +168,25 @@ function Guardia() {
       .catch(() => {});
   }, [lista, token]);
   useEffect(() => {
-    if (!lista) return;
+    if (!lista || !invitadoListo) return;
     if (token && conCodigo && SOLO_COMPLETA.has(segmentos[0])) { router.replace('/completar'); return; }
     if (ABIERTAS.has(segmentos[0])) return;
     const publica = PUBLICAS.has(segmentos[0]);
-    // Sin sesión se limpia TODO lo que la sesión anterior dejó en memoria: en un
-    // teléfono compartido, el siguiente cliente no debe ver ni un instante las
-    // ofertas exclusivas ni el saldo del anterior.
+    if (!token && invitado && (segmentos[0] === '(tabs)' || SIN_CUENTA.has(segmentos[0]))) return;
+    // La vuelta del pago, si el teléfono cerró la app mientras se pagaba, llega a /reservas.
+    if (!token && invitado && segmentos[0] === 'reservas') { router.replace('/reservas-sin-cuenta'); return; }
+    // Lo que la sesión dejó en memoria (saldo, ofertas exclusivas) se limpia al
+    // cerrarla, en lib/cuenta y lib/ofertas, no acá: hay pantallas que se ven
+    // sin sesión y esta guardia no pasa por ellas.
     // Al cambiar de lado se vacía la pila: lo que quedaba debajo (Entrar, o las
     // pestañas) se podía alcanzar con el gesto de volver.
     const limpiarPila = () => { if (router.canDismiss()) router.dismissAll(); };
-    if (!token && !publica) { useCuenta.getState().limpiar(); useOfertas.getState().limpiar(); limpiarPila(); router.replace('/bienvenida'); }
+    if (!token && !publica) { limpiarPila(); router.replace('/bienvenida'); }
     // Completando la entrada desde una sesión de código: «Entrar» se queda
     // abierta con la sesión viva, hasta que entre o vuelva atrás.
     if (token && completando && segmentos[0] === 'entrar') return;
     if (token && (publica || !segmentos.length)) { limpiarPila(); router.replace('/puntos'); }
-  }, [token, lista, segmentos, conCodigo, completando]);
+  }, [token, lista, segmentos, conCodigo, completando, invitado, invitadoListo]);
   return null;
 }
 
@@ -432,6 +469,8 @@ function Raiz() {
             <Stack.Screen name="notificaciones" options={{ title: 'Notificaciones' }} />
             <Stack.Screen name="notificaciones-borradas" options={{ title: 'Borradas recientemente' }} />
             <Stack.Screen name="reservas" options={{ title: 'Mis reservas' }} />
+            <Stack.Screen name="reserva-sin-cuenta" options={{ title: 'Tu reserva' }} />
+            <Stack.Screen name="reservas-sin-cuenta" options={{ title: 'Mis reservas' }} />
             <Stack.Screen name="vitrina" options={{ title: 'Ofertas' }} />
             <Stack.Screen name="ofertas" options={{ title: 'Ofertas' }} />
             <Stack.Screen name="laboratorios" options={{ title: 'Laboratorios' }} />

@@ -27,7 +27,7 @@ import { copiar } from './ChatPiezas';
 import { llamar } from '../lib/api';
 import { dolares } from '../lib/formato';
 import { leerVistos, nombreProducto } from '../lib/catalogo';
-import { datosDePrecio, mayoreoSoloEnCaja, precioFinal } from '../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, precioFinal, textoSinPrecio } from '../lib/precioTuyo';
 import { useCarrito } from '../lib/carrito';
 import { seguirSiYaReservado } from '../lib/reservaDuplicada';
 import { navegar } from '../lib/navegar';
@@ -118,7 +118,7 @@ export function BuscadorProducto({ visible, titulo = 'Consultar un producto', al
           )}
           renderItem={({ item: p, index: i }) => (
             <Presionable onPress={() => elegir(p)} accessibilityRole="button"
-              accessibilityLabel={`${nombreProducto(p.nombre)}${p.precio != null ? `, ${dolares(precioFinal(p))}` : ''}`}
+              accessibilityLabel={`${nombreProducto(p.nombre)}${p.precio != null ? `, ${textoSinPrecio(p) ?? dolares(precioFinal(p))}` : ''}`}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: 64,
                 backgroundColor: pressed ? (t.oscuro ? '#3A3A3C' : '#E5E5EA') : (t.oscuro ? '#2C2C2E' : '#FFFFFF'),
                 borderTopLeftRadius: i === 0 ? 12 : 0, borderTopRightRadius: i === 0 ? 12 : 0,
@@ -128,7 +128,7 @@ export function BuscadorProducto({ visible, titulo = 'Consultar un producto', al
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ fontSize: 16, color: colorSistema.texto }}>{nombreProducto(p.nombre)}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, alignItems: 'center' }}>
-                  {p.precio != null ? <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.texto2, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(p))}</Text> : null}
+                  {p.precio != null ? <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.texto2, fontVariant: ['tabular-nums'] }}>{textoSinPrecio(p) ?? dolares(precioFinal(p))}</Text> : null}
                   {p.bajo_receta ? <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto }}>Bajo Receta</Text> : null}
                   {p.disponible === false ? <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>Sin existencia</Text> : null}
                 </View>

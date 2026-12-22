@@ -13,6 +13,7 @@ import { Boton, RADIO, Seccion } from './ui';
 import { useSesion } from '../lib/sesion';
 import { nombreProducto } from '../lib/catalogo';
 import { suave, useTema } from '../tema/tema';
+import AireArriba from './AireArriba';
 
 export default function EncargoHoja({ producto, presentacion, salas, alCerrar }) {
   const t = useTema();
@@ -54,6 +55,7 @@ export default function EncargoHoja({ producto, presentacion, salas, alCerrar })
       {/* El teclado de la nota tapaba la nota y el botón (2026-11-04): la hoja
           se ENCOGE con el teclado, como ProrrogaHoja. */}
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: fondo }} behavior="padding">
+        <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
           <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colorSistema.texto }}>{hecho ? '¡Solicitud enviada!' : 'Pedir por encargo'}</Text>
           <Presionable onPress={alCerrar} hitSlop={12} accessibilityRole="button"><Text style={{ fontSize: 17, fontWeight: '600', color: colorSistema.texto }}>Cerrar</Text></Presionable>

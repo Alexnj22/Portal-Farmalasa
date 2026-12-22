@@ -22,6 +22,10 @@
       "destination": "/reglamento-puntos-v1.html"
     },
     {
+      "source": "/reglamento-reservas",
+      "destination": "/reglamento-reservas.html"
+    },
+    {
       "source": "/privacidad",
       "destination": "/privacidad.html"
     },

@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.63 — El alta desde la compra no deja un precio sobre el Regular
+
+Al crear un producto desde Cargar compra, ningún precio queda por encima del Regular. Subir al múltiplo de 5 centavos (v2.1666.60) dejaba $31.10 con un Regular de $31.08: la pantalla no dejaba crear y, si no llegaban precios, el servidor lo creaba mal.
+
+- Tope en los tres redondeos: `preciosDelNuevo` (servidor), `precioConPct` y `preciosDelAlta` (portal y app).
+- `cargar-compra-erp` revisa antes de crear los precios que de verdad va a guardar, también los que calculó sola y los de cada presentación (`problemasDeLaLista`). Hay que desplegarla.
+- Un % negativo se sigue marcando como «Más caro que el Regular».
+- Ningún producto se creó con el fallo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.62 — Cerrar a mano una promoción agotada
 
 Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.

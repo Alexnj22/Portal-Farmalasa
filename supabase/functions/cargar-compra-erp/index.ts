@@ -35,7 +35,7 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
-  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, subirA5, problemasDePrecios, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
+  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, subirA5, problemasDePrecios, problemasDeLaLista, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
 import { coincideConControl, fechaCercana } from "../_shared/numeroDeControl.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
@@ -2751,6 +2751,8 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
     precios: preciosValidos, descuentos: descuentosValidos,
     presentaciones: extras && problemasPres.length === 0 ? extras : null,
   });
+  // Sin precio ya hay un problema arriba; con él, se revisa lo que se va a guardar.
+  if (precio > 0) problemas.push(...problemasDeLaLista(sobre.lista));
   if (creaQuien) {
     if (problemas.length) return { error: problemas.join(" ") };
     return await crearProducto(admin, cookie, sobre, { nombre, barcode, barcodes: todosLosCodigos, sobre, modeloId: modeloId ?? 0, costo, precio, quien: creaQuien, regulado: valores.regulado, perecedero: valores.perecedero });

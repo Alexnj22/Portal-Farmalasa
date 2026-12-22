@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.41 — Caja: servidor y pantallas juntos
+
+Unión del servidor de la caja (sesion/caja-g1, 696f13043) con sus pantallas: preguntar el día del dinero y resolver lo que quedó sin confirmar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.40 — Resolver lo que quedó sin confirmar
 
 Efectivo · resolver a mano lo que quedó sin confirmar, con las respuestas finales del servidor.
@@ -222,6 +228,33 @@ Gemelo: preventa — el kiosco no tiene pantalla en la app
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+
+## v2.1666.31 — Caja: resolver un cobro a mano nunca lo cobra dos veces
+
+Tres hallazgos de Revisión sobre v2.1666.30. Sin desplegar.
+
+- Al decir «sí entró», lo que nadie escribió se busca en la caja antes de darlo por no aplicado. Si está, se dice cuál es, y salen todos.
+- Un abono que la caja muestra sin número queda en duda, nunca como no hecho. Uno con la marca del portal no se puede descartar.
+- Cerrar el cobro, anotar los abonos y dejar el motivo van en una sola operación de la base (`creditos_cerrar_a_mano`): o queda todo o no queda nada.
+- Si se pierde la respuesta, el reintento contesta lo mismo, con lo que faltó cobrar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.30 — Caja: nada se da por hecho sin comprobarlo en la caja
+
+Segunda vuelta del paquete de caja, con lo que encontró Revisión. Sin desplegar: sale con su visto bueno.
+
+- Un abono a crédito que quedó en duda sólo se da por hecho si la caja lo muestra con nuestro documento. Uno igual sin él queda en duda, nunca «no entró». Si la caja no se deja leer, se detiene: no es lo mismo que «no hay abonos».
+- «Resolver» un cobro de crédito mira la caja en las dos decisiones, y lo que falta se dice. Un cobro mixto a medias se resuelve anotando sus abonos.
+- El corte y el cierre preguntan a un solo juez y cuentan desde el primer segundo.
+- Rechazar un paso a efectivo que ya se mandó revisa la caja antes. Con el día cerrado, aprobarlo sólo lo liga.
+- El día de la caja sale de la apertura que la caja tiene abierta. De mañana, el portal podía anotar lo de hoy con fecha de ayer.
+- Si la caja no contesta y no se sabe de qué día es, no se anota nada y se dice.
+- Si la caja no aceptó una salida que también sacó de una bolsa, la respuesta dice siempre si la bolsa se anuló.
+- Lo que ya entró a la caja contesta «ya estaba», aunque sea de otro día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: solicitudes — la app usa el mismo rechazo del núcleo
 
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 

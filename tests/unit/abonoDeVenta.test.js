@@ -17,7 +17,7 @@ function fetchFalso(url, init = {}) {
     const u = String(url);
     const cuerpo = new URLSearchParams(String(init.body ?? ''));
     llamadas.push({ u, process: cuerpo.get('process'), monto: cuerpo.get('monto'), tipo_doc: cuerpo.get('tipo_doc'), id_factura: cuerpo.get('id_factura') });
-    const respuesta = (txt, headers = {}) => Promise.resolve({ text: () => Promise.resolve(txt), headers: new Headers(headers) });
+    const respuesta = (txt, headers = {}) => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(txt), headers: new Headers(headers) });
     if (u.includes('login')) return respuesta('', { 'set-cookie': 'PHPSESSID=abc; path=/' });
     if (cuerpo.get('process') === 'set_sucursal') return respuesta('{"success":true}');
     if (cuerpo.get('process') === 'abonar') {
@@ -193,5 +193,14 @@ describe('abonosDelCobro · un reintento lee los abonos', () => {
 
     it('sin pago mixto, no hay abonos', () => {
         expect(abonosDelCobro({ detalle: {}, respuestas: {} }, ahora)).toEqual({ abonos: null });
+    });
+});
+
+describe('documentoEnviado — la marca del efectivo (2026-12-21)', () => {
+    it('el efectivo sin documento lleva PORTAL V{factura}-{n}', async () => {
+        const { documentoEnviado } = await import('../../supabase/functions/_shared/abonoDeVenta.ts');
+        expect(documentoEnviado({ pago: 'contado', monto: 5 }, '9001', 2)).toBe('PORTAL V9001-2');
+        expect(documentoEnviado({ pago: 'tarjeta', monto: 5, detalle: { boleta: '77' } }, '9001', 1)).toBe('BOL 77');
+        expect(documentoEnviado({ pago: 'tarjeta', monto: 5 }, '9001', 1)).toBe('');
     });
 });

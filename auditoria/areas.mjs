@@ -759,7 +759,8 @@ export const AREAS = [
         // EFECTIVO al cajón, y ese dinero cuenta para el corte del mismo día.
         edge: ['sync-cortes-caja', 'sync-aperturas-caja', 'anotar-vales-caja', 'hacer-corte-caja', 'operar-caja',
                'cierre-automatico-caja', 'ensayo-cobro-caja', 'aplicar-anticipo-facturado',
-               'creditos-erp', 'sync-creditos', 'avisar-creditos-vencidos', 'leer-pago-de-credito'],
+               'creditos-erp', 'sync-creditos', 'avisar-creditos-vencidos', 'leer-pago-de-credito',
+               'confirmar-pendientes-caja'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'avisar-diferencias-vencidas', 'cierre-del-dia-hora-tope', 'cortes-diferencia-de-ayer-0800-sv',
@@ -767,7 +768,8 @@ export const AREAS = [
                 'aperturas-caja-30min', 'aperturas-manana-antes-de-las-7',
                 'aperturas-manana-hasta-la-hora-tope',
                 'cierre-automatico-caja', 'dias-sin-cierre-0700-sv', 'ensayo-cobro-comparar', 'ensayo-cobro-caja',
-                'creditos-cada-10min', 'creditos-barrido-completo', 'creditos-vencidos-0800-sv'],
+                'creditos-cada-10min', 'creditos-barrido-completo', 'creditos-vencidos-0800-sv',
+                'confirmar-pendientes-caja'],
         docs: ['docs/CAJA-CORTES-Y-BOLSAS.md',
                'docs/FALTANTES-DE-CAJA-Y-DE-INVENTARIO-2026-08-27.md'],
     },

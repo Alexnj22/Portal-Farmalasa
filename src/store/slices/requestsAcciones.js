@@ -5,7 +5,7 @@
 
 import { useToastStore } from '../toastStore';
 import { notifyEmployees } from '../../utils/notify';
-import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchShiftsBasic, fetchPublishedRostersForSwap, updateEmployeeRosterById, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
+import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchShiftsBasic, fetchPublishedRostersForSwap, updateEmployeeRosterById, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
 import { MODULO_QUE_DECIDE } from '../../constants/solicitudModulos';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { guardarDiaDeHorario } from '../../data/schedules';
@@ -1557,6 +1557,8 @@ export const createRequestsSlice = (set, get) => ({
     rejectRequest: async (requestId, approverId, approverNote = '', _reqOverride = null) => {
         try {
             const req = await get()._solicitudParaDecidir(requestId, _reqOverride);
+            // Sin leerla no se sabe qué hay que deshacer: no se rechaza a ciegas.
+            if (!req) return false;
 
             /* Un abono en aprobación YA ENTRÓ a la caja cuando la sala lo
              * registró —a propósito: dejar el crédito abierto hasta que alguien
@@ -1614,15 +1616,29 @@ export const createRequestsSlice = (set, get) => ({
              * veces manda dos avisos al empleado. El nivel también entra —si la
              * solicitud ya avanzó, quien la tenía antes ya dijo lo suyo y no le
              * toca rechazarla desde una pantalla vieja. */
-            const { error, count } = await resolverApprovalRequest(requestId, {
-                status: 'REJECTED',
-                approver_id: approverId,
-                approver_note: approverNote,
-                updated_at: new Date().toISOString(),
-            }, req?.current_level ?? null);
+            const meta = parseMeta(req?.metadata);
+            if (req?.type === 'CAJA_MOVIMIENTO_CHANGE' && meta?.que === 'FORMA' && meta?.forma_nueva === 'EFECTIVO') {
+                /* Un paso a EFECTIVO lo rechaza el servidor (2026-12-21): la
+                 * caja puede tener ya el efectivo de un intento que no
+                 * contestó. La base frena cualquier otro camino. */
+                const r = await rechazarCorreccionDeCaja(requestId, meta.branch_id, approverNote);
+                if (r?.ya_resuelta) return avisarYaDecidida(get);
+                if (!r?.ok) {
+                    useToastStore.getState().showToast(r?.en_la_caja ? 'No se puede rechazar' : 'No se rechazó',
+                        mensajeAmigable(r?.error) || 'El servidor no devolvió respuesta.', r?.en_la_caja ? 'warning' : 'error');
+                    return YA_AVISADO;
+                }
+            } else {
+                const { error, count } = await resolverApprovalRequest(requestId, {
+                    status: 'REJECTED',
+                    approver_id: approverId,
+                    approver_note: approverNote,
+                    updated_at: new Date().toISOString(),
+                }, req?.current_level ?? null);
 
-            if (error) throw error;
-            if (count === 0) return avisarSinEscribir(get, requestId, req?.current_level ?? null);
+                if (error) throw error;
+                if (count === 0) return avisarSinEscribir(get, requestId, req?.current_level ?? null);
+            }
 
             set((state) => ({
                 requests: state.requests.map(r =>

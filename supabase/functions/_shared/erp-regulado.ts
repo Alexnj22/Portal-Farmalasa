@@ -281,12 +281,44 @@ export async function fijarVineta(
   return despues;
 }
 
+/** Un cambio de precios de una presentación. `antes` son los precios que tenía
+ *  cuando se pidió: hacen falta sólo si hay más de una visible del mismo tipo. */
+export interface CambioDePrecios { idPp: number; precios: (number | null)[]; antes?: (number | null)[] }
+
+/**
+ * A qué filas de la ficha va un cambio (2026-12-21). Las OCULTAS no cuentan: con
+ * una repetida ya oculta, el cambio fallaba igual (PANADOL SINUSITIS).
+ *
+ * Con una sola visible de ese tipo, va a ésa. Con varias, a las que hoy tienen
+ * el precio que el cambio dice que tenían, en TODAS las listas que cambia: así
+ * BUSCAPINA (dos códigos de barras, el mismo precio) cambia en las dos, y de dos
+ * cajas con precios distintos cambia sólo la que se quiso cambiar. También calza
+ * la que ya quedó con el precio nuevo: es el reintento de una escritura que sí
+ * entró. Si no calza ninguna, lanza y no se escribe nada.
+ */
+export function filasDelCambio(f: Ficha, c: CambioDePrecios): number[] {
+  const visibles = f.presentaciones.map((p, i) => ({ p, i }))
+    .filter(({ p }) => p.exis && !p.oculta && Number(p.id_pp) === c.idPp);
+  if (!visibles.length)
+    throw new Error(`${f.nombre}: la presentación ${c.idPp} no está visible en los datos del producto.`);
+  if (visibles.length === 1) return [visibles[0].i];
+
+  const igual = (texto: string, v: number | null | undefined) =>
+    v != null && Math.abs(parseFloat(texto) - v) < 0.005;
+  const cambia = c.precios.flatMap((v, k) => (v == null ? [] : [k]));
+  const calzan = !cambia.length ? [] : visibles.filter(({ p }) =>
+    cambia.every((k) => igual(p.precios[k], c.antes?.[k]) || igual(p.precios[k], c.precios[k])));
+  if (!calzan.length)
+    throw new Error(`${f.nombre}: hay ${visibles.length} presentaciones visibles del mismo tipo y ninguna tiene el precio que se iba a cambiar. No se cambió nada.`);
+  return calzan.map(({ i }) => i);
+}
+
 /**
  * Pone los precios de UNA O VARIAS presentaciones de un producto en una sola
  * escritura, y lo VERIFICA releyendo (2026-12-07, precios desde el portal).
  *
  * `idPp` es la presentación del catálogo (`product_precios.id_presentacion`),
- * no la fila de la ficha: se busca la fila visible con ese id. `precios` va en
+ * no la fila de la ficha: qué filas son lo decide `filasDelCambio`. `precios` va en
  * el orden de la ficha (precio0…precio6 = Regular, Público, Preferente,
  * Mayoreo, Mayoreo Plus, Premium, Precio 7); un `null` deja ese precio como
  * está. Mismo sobre y misma verificación que `fijarVineta`: todo lo que no se
@@ -299,7 +331,7 @@ export async function fijarVineta(
  */
 export async function fijarPreciosDeProducto(
   cookie: string, id: number,
-  cambios: { idPp: number; precios: (number | null)[] }[],
+  cambios: CambioDePrecios[],
   descuentos: (number | null)[] = [],
 ): Promise<Ficha> {
   const tocaDescuentos = descuentos.some((d) => d != null);
@@ -311,14 +343,10 @@ export async function fijarPreciosDeProducto(
 
   const filas = new Map<number, number>();   // índice de la fila → índice del cambio
   cambios.forEach((c, ci) => {
-    const k = antes.presentaciones.map((p, i) => ({ p, i }))
-      .filter(({ p }) => p.exis && Number(p.id_pp) === c.idPp);
-    if (k.length !== 1)
-      throw new Error(`${antes.nombre}: la presentación ${c.idPp} aparece ${k.length} veces en los datos del producto.`);
     if (c.precios.length !== 7) throw new Error("Van los 7 precios (null = sin cambio).");
     for (const v of c.precios)
       if (v != null && (!(v >= 0) || v > 99999.99)) throw new Error(`Precio fuera de rango: ${v}.`);
-    filas.set(k[0].i, ci);
+    for (const i of filasDelCambio(antes, c)) filas.set(i, ci);
   });
 
   const nueva: Ficha = {

@@ -5,7 +5,8 @@
 //                comentario y confirmar que se tiene autorización; se vuelve a
 //                preguntar por la caja justo antes de enviar.
 //   · pago     — a qué forma de pago (`pagosPosibles`: nunca la misma ni
-//                crédito).
+//                crédito). A efectivo no pide foto: pide el motivo y lo
+//                autoriza un supervisor (`cambioDePagoPideFoto`).
 //   · vendedor — alguien activo de la sala (o que ya vendió ahí), distinto del
 //                actual.
 //   · cliente  — búsqueda de clientes (`buscarClientes`); el id del sistema de
@@ -26,7 +27,7 @@ import Fotos, { subirFotosOEncolar } from '../../componentes/formulario/Fotos';
 import { salaConCajaAbierta } from '@nucleo/data/cortes';
 import { buscarClientes } from '@nucleo/data/customers';
 import { fetchBranchInvoicesRecent } from '@nucleo/data/facturacion';
-import { ambitoDeFacturas, esDeHoy, MOTIVOS_ANULACION, pagosPosibles, ROTULO_PAGO, solicitudDeFacturacion } from '@nucleo/utils/solicitudFacturacion';
+import { ambitoDeFacturas, cambioDePagoListo, cambioDePagoPideFoto, cambioDePagoPideMotivo, esDeHoy, MOTIVOS_ANULACION, pagosPosibles, ROTULO_PAGO, solicitudDeFacturacion } from '@nucleo/utils/solicitudFacturacion';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -105,9 +106,13 @@ export default function Cambio() {
   const ccfDeOtroDia = esCCF && !esDeHoy(String(inv.fecha).slice(0, 10));
   const aCredito = String(inv.tipo_pago || '').toLowerCase() === 'credito';
 
+  const pideFoto = accion === 'pago' && cambioDePagoPideFoto(pago);
+  const pideMotivo = accion === 'pago' && cambioDePagoPideMotivo(pago);
+  const elegirPago = (p) => { setPago(p); if (!cambioDePagoPideFoto(p)) setFotos([]); };
+
   const listoParaEnviar = {
     anular: !!motivo && (!ccfDeOtroDia || (comentario.trim() && autorizado)),
-    pago: !!pago && fotos.length > 0,
+    pago: cambioDePagoListo(pago, { tieneFoto: fotos.length > 0, motivo: comentario }),
     vendedor: !!vendedor,
     cliente: !!cliente,
   }[accion];
@@ -115,7 +120,7 @@ export default function Cambio() {
   const extra = (comprobanteUrl = null) => {
     switch (accion) {
       case 'anular': return { tipo_pago: inv.tipo_pago, reason: motivo, comment: comentario.trim() || null, is_ccf: esCCF, is_credit_payment: aCredito };
-      case 'pago': return { current_pago: inv.tipo_pago, new_pago: pago, comprobante_url: comprobanteUrl };
+      case 'pago': return { current_pago: inv.tipo_pago, new_pago: pago, ...(comprobanteUrl ? { comprobante_url: comprobanteUrl } : {}) };
       case 'vendedor': return {
         current_vendor_code: inv.cod_vendedor, current_vendor_name: vendedorActual?.name ?? null, current_vendor_photo: vendedorActual?.photo_url ?? null,
         new_vendor_id: vendedor.id, new_vendor_code: vendedor.code, new_vendor_name: vendedor.name, new_vendor_photo: vendedor.photo_url ?? null,
@@ -138,8 +143,8 @@ export default function Cambio() {
         fallo('No se puede anular ahora', 'La sucursal ya no tiene caja abierta.'); return;
       }
       const aprobador = supervisorQueResuelve(empleados || []);
-      // El cambio de pago exige la foto del comprobante (2026-12-10).
-      const comprobanteUrl = accion === 'pago' && fotos.length
+      // A efectivo va sin comprobante; a lo demás, con su foto.
+      const comprobanteUrl = pideFoto && fotos.length
         ? (await subirFotosOEncolar(fotos, { bucket: 'payment-proofs', carpeta: `cambios-de-pago/${inv._sala?.id ?? 'sin-sala'}/${user?.id ?? 'anon'}` })).urls[0] ?? null
         : null;
       // Consumidor final de 3 días o menos, o un cambio de pago con comprobante:
@@ -192,7 +197,7 @@ export default function Cambio() {
 
           {accion === 'pago' ? (
             <Seccion titulo="¿A qué forma de pago?">
-              <Opciones opciones={pagosPosibles(inv.tipo_pago).map((p) => ({ id: p, label: ROTULO_PAGO[p] }))} valor={pago} onCambiar={setPago} />
+              <Opciones opciones={pagosPosibles(inv.tipo_pago).map((p) => ({ id: p, label: ROTULO_PAGO[p] }))} valor={pago} onCambiar={elegirPago} />
             </Seccion>
           ) : null}
 
@@ -226,7 +231,8 @@ export default function Cambio() {
             </Seccion>
           ) : null}
 
-          {accion === 'pago' ? (
+          {pideMotivo ? <Aviso texto="Lo autoriza un supervisor." /> : null}
+          {pideFoto ? (
             <Seccion titulo="Foto del comprobante (obligatoria)">
               <Fotos fotos={fotos} onCambiar={setFotos} max={1} documento />
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>El voucher de la tarjeta o el comprobante del pago. Con él, el cambio se aplica de una vez.</Text>
@@ -234,11 +240,11 @@ export default function Cambio() {
           ) : null}
           {accion === 'anular' && sola?.sola ? <Aviso texto="Se anula de una vez, sin autorización. Queda anotada y sale en el resumen de mañana." /> : null}
 
-          <Seccion titulo={accion === 'anular' && ccfDeOtroDia ? 'Comentario (obligatorio)' : 'Comentario (opcional)'}>
-            <Campo value={comentario} onChangeText={setComentario} placeholder="Algo que deba saber quien la revisa" />
+          <Seccion titulo={pideMotivo ? 'Motivo (obligatorio)' : accion === 'anular' && ccfDeOtroDia ? 'Comentario (obligatorio)' : 'Comentario (opcional)'}>
+            <Campo value={comentario} onChangeText={setComentario} placeholder={pideMotivo ? 'Explica el motivo del cambio' : 'Algo que deba saber quien la revisa'} />
           </Seccion>
 
-          <BotonGrande texto={accion === 'anular' && sola?.sola ? 'Anular factura' : accion === 'pago' ? 'Cambiar forma de pago' : 'Enviar solicitud'} color={accion === 'anular' ? MARCA.rojo : MARCA.azul}
+          <BotonGrande texto={accion === 'anular' && sola?.sola ? 'Anular factura' : accion === 'pago' && !pideMotivo ? 'Cambiar forma de pago' : 'Enviar solicitud'} color={accion === 'anular' ? MARCA.rojo : MARCA.azul}
             deshabilitado={enviando || !listoParaEnviar || (accion === 'cliente' && !cliente?.erp_id)} onPress={enviar} />
         </ScrollView>
       </KeyboardAvoidingView>

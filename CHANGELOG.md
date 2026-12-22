@@ -22,6 +22,50 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.37 — Una presentación repetida no se crea, y si aparece se avisa
+
+El portal no deja mostrar una presentación que ya está repetida a la vista, y si alguien crea una igual directo en la caja, avisa a quienes editan precios (una vez por producto). El aviso corre después de guardar los precios, con 18 segundos como máximo. Un cambio de precio va primero a la presentación que tiene el precio de antes. Guardar precios y su regla piden permiso de editar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
+
+Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.35 — Teléfonos compartidos: aplicado en producción
+
+Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
+
+- Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.
+- «Mis puntos»: el mensaje de no encontrado dice también qué hacer si la persona cambió de teléfono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.33 — App de clientes: un teléfono de muchas fichas ya no abre una cuenta
+
+- Para entrar con documento y teléfono, el número tiene que identificar a la persona. Ya no sirve uno que está en 10 fichas o más, ni el de una sucursal.
+- Las familias que comparten número (2 a 9 fichas) entran igual que antes. El código de acceso también.
+- Al vincular un registro de la app, un número así ya no hereda la cuenta.
+- La regla vive una sola vez en la base (`telefono_identifica`).
+## v2.1666.32 — Pasar una venta a efectivo no pide foto
+
+Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide foto.
+
+- A efectivo se escribe el motivo, obligatorio, y lo autoriza un supervisor. El formulario lo dice antes de enviar y el botón es «Enviar solicitud». Si ya había una foto elegida, se descarta.
+- A tarjeta, transferencia, cheque o bitcoin sigue igual: foto obligatoria y se aplica de una vez.
+- La regla vive una sola vez en el núcleo (`cambioDePagoPideFoto`) y la usan el portal y la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
 
 La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.

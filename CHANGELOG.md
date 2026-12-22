@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.66 — Sin sesión, el portal no pide nada
+## v2.1666.67 — Sin sesión, el portal no pide nada
 
 Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.
 
@@ -30,6 +30,15 @@ Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechaz
 - El código del kiosco, el aviso de actividad y la revisión del cargo sólo salen con sesión.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.66 — «Resolver» no pierde lo escrito
+
+- En «Pendientes de caja», si otra persona ya resolvió el último pendiente
+  mientras escribías, el motivo no se borra y sale «Ya se resolvió.»
+  (`sesion/resolver-no-pierde`, 197183237).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — no aplica: la app abre «Resolver» en otra pantalla
 
 ## v2.1666.65 — Dos precios de venta, dos presentaciones
 

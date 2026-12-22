@@ -39420,6 +39420,7 @@ export type Database = {
         Returns: boolean
       }
       auth_rango: { Args: Record<PropertyKey, never>; Returns: number }
+      auth_reservas_en_todas: { Args: { p_accion: string }; Returns: boolean }
       auth_supervisa_faltantes: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -44688,6 +44689,10 @@ export type Database = {
         Args: { p_run_id: string }
         Returns: undefined
       }
+      ingreso_en_curso_de_la_sala: {
+        Args: { p_pedido_id: string; p_sucursal_id: number }
+        Returns: Json
+      }
       inicio_alertas_operativas: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -45021,10 +45026,6 @@ export type Database = {
       }
       inyecciones_por_confirmar: {
         Args: { p_branch_id?: number }
-        Returns: Json
-      }
-      ingreso_en_curso_de_la_sala: {
-        Args: { p_pedido_id: string; p_sucursal_id: number }
         Returns: Json
       }
       items_sin_ingresar: {

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.62 — Cerrar a mano una promoción agotada
+
+Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.
+
+- `finalizar_promocion` (migración 20261222195752): con sesión exige editar en Promociones; repetirla no cambia nada.
+- `reactivar_promocion` reabre una cerrada así si no tenía lote cargado. Con lote, la salta como antes.
+- Todavía no tiene botón en la pantalla. El descuento de la caja se cierra aparte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.61 — Los avisos del entorno de pruebas se quedan ahí
 
 El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.

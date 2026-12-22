@@ -5,6 +5,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
 import { guardar as guardarEnAlmacen, leer as leerDelAlmacen } from './almacen';
+import { conPreciosDeHoy } from './reservaInvitada';
 
 const CLAVE = 'puntos_salud_carrito';
 export const MAX_PRODUCTOS = 10;
@@ -50,6 +51,18 @@ export const useCarrito = create((set, get) => ({
   },
   cantidad: (p, n) => {
     const items = get().items.map((x) => (llave(x) === llave(p) ? { ...x, cantidad: Math.max(1, Math.min(MAX_UNIDADES, n)) } : x));
+    set({ items }); guardar(items);
+  },
+  /** Sin cuenta: los precios de hoy. Devuelve si alguno cambió (lib/reservaInvitada). */
+  ponerPrecios: (precios) => {
+    const { items, cambiaron } = conPreciosDeHoy(get().items, precios);
+    set({ items }); guardar(items);
+    return cambiaron;
+  },
+  /** El aviso de precio ya se vio: se siguió al pago. */
+  cambiosVistos: () => {
+    if (!get().items.some((x) => x.cambio)) return;
+    const items = get().items.map(({ cambio: _visto, ...x }) => x);
     set({ items }); guardar(items);
   },
   // Lo último que se quitó, para «Deshacer» (2026-11-11): el producto tal

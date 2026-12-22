@@ -1044,9 +1044,17 @@
    "area": "comunicacion",
    "por": "código"
   },
+  "aviso_turno_de": {
+   "area": "comunicacion",
+   "por": "llamada"
+  },
   "aviso_ventana": {
    "area": "personal",
    "por": "tablas"
+  },
+  "aviso_ventana_turno": {
+   "area": "comunicacion",
+   "por": "llamada"
   },
   "avisos_entregar_diferidos": {
    "area": "comunicacion",
@@ -3800,6 +3808,10 @@
   },
   "finalizar_conteo_inventario": {
    "area": "inventario",
+   "por": "código"
+  },
+  "finalizar_promocion": {
+   "area": "promociones",
    "por": "código"
   },
   "finalizar_sala_con_cajas": {

@@ -16,6 +16,7 @@
 // diferencia para no bloquear un marcaje solo porque se cayó el internet.
 
 import { supabase } from '../supabaseClient';
+import { haySesion } from './auth';
 
 // Verifica el código de autorización de una excepción de marcaje (los 6 casos
 // `requiresAuth` de timeClock.helpers.js). Acepta el código horario del
@@ -73,7 +74,9 @@ export async function verifyKioskPin({ deviceId, deviceToken, employeeId, pin })
 
 // El jefe lee el código vigente desde el portal (reemplaza getHourlyCode()).
 // Gated server-side por el permiso kiosk_pin/can_view.
+// Lo pide un temporizador: con la sesión vencida no sale a la red.
 export async function fetchKioskAuthCode(branchId = null) {
+    if (!(await haySesion())) return { data: null, error: null };
     return supabase.rpc('get_kiosk_auth_code', { p_branch_id: branchId });
 }
 

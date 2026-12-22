@@ -59,3 +59,6 @@ export const useOfertas = create((set, get) => ({
   },
   limpiar: () => { vuelta += 1; enCurso = null; set({ datos: null, cargadoAt: 0 }); },
 }));
+
+// Al quedar sin sesión, igual que la cuenta (ver lib/cuenta).
+useSesion.subscribe((s, antes) => { if (antes.token && !s.token) useOfertas.getState().limpiar(); });

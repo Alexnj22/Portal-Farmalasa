@@ -7,6 +7,7 @@ import Presionable from './Presionable';
 import Icono from './Icono';
 import { colorSistema } from './sistema';
 import { useCuenta } from '../lib/cuenta';
+import { useSinCuenta } from '../lib/invitado';
 import { useSesion } from '../lib/sesion';
 import { alLlegarAviso } from '../lib/avisos';
 import { navegar } from '../lib/navegar';
@@ -31,12 +32,15 @@ export default function Campana() {
   const generacion = useCuenta((s) => s.generacion);
   const pedir = useSesion((s) => s.pedir);
   const sinLeer = useSinLeer((s) => s.n);
+  const sinCuenta = useSinCuenta();
   // Al volver a una pestaña, a lo sumo una vez por minuto; con un resumen nuevo, siempre.
   useFocusEffect(useCallback(() => {
     if (generacion === campanaGen && Date.now() - campanaAt < 60_000) return;
     campanaGen = generacion; campanaAt = Date.now();
     pedir('bandeja').then((r) => { if (r?.ok) useSinLeer.getState().poner(r.sin_leer ?? 0); });
   }, [pedir, generacion]));
+  // Sin cuenta no hay bandeja que abrir (2026-12-21).
+  if (sinCuenta) return null;
   // Abrir la bandeja los marca leídos: la campana se apaga ya.
   const abrirBandeja = () => { useSinLeer.getState().poner(0); navegar('/notificaciones'); };
   return (

@@ -71,7 +71,7 @@ export function mensajeParaCompartir({ codigo, producto, productos, sala, total,
   ].filter(Boolean).join('\n');
 }
 
-export default function CodigoReserva({ codigo, tam = 150, ayuda = 'Muéstralo en la sucursal: lo escanean y te lo entregan listo.', compartir = null }) {
+export default function CodigoReserva({ codigo, tam = 150, ayuda = 'Muéstralo en la sucursal: lo escanean y te lo entregan listo.', compartir = null, textoCompartir = 'Compartir con quien lo retira' }) {
   const t = useTema();
   const tarjeta = useRef(null);
   const [compartiendo, setCompartiendo] = useState(false);
@@ -116,11 +116,11 @@ export default function CodigoReserva({ codigo, tam = 150, ayuda = 'Muéstralo e
       {ayuda ? <Text style={{ fontSize: 13, textAlign: 'center', color: colorSistema.texto2, maxWidth: 280 }}>{ayuda}</Text> : null}
       {compartir ? (
         <>
-          <Presionable onPress={alCompartir} disabled={compartiendo} accessibilityRole="button" accessibilityLabel={`Compartir el código ${codigo} con quien lo va a retirar`}
+          <Presionable onPress={alCompartir} disabled={compartiendo} accessibilityRole="button" accessibilityLabel={`${textoCompartir}. Código ${codigo}`}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 999,
               backgroundColor: t.oscuro ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)', opacity: compartiendo ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
             <Icono sf="square.and.arrow.up" respaldo="↗" tam={15} color={t.color.magentaTexto} />
-            <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '700', color: t.color.magentaTexto }}>{compartiendo ? 'Preparando…' : 'Compartir con quien lo retira'}</Text>
+            <Text style={{ flexShrink: 1, fontSize: 15, fontWeight: '700', color: t.color.magentaTexto }}>{compartiendo ? 'Preparando…' : textoCompartir}</Text>
           </Presionable>
           <Text style={{ fontSize: 12, lineHeight: 17, textAlign: 'center', color: colorSistema.texto3, maxWidth: 290 }}>{TEXTO_COMPARTIR}</Text>
           {/* La tarjeta que se fotografía: fuera de la pantalla, sólo mientras se comparte. */}

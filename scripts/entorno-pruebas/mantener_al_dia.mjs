@@ -190,6 +190,22 @@ async function igualarPermisosDeTablas(ref) {
     if (grants.length) await sql(ref, grants.join('\n'), { escribe: true });
     console.log(`✓ Permisos de tablas: ${grants.length ? `${grants.length} igualados a producción` : 'ya iguales a producción'}.`);
 
+    // Las SECUENCIAS (2026-12-22): al rehacerse, el branch nacía sin permiso en
+    // 267 de 340 y la app de clientes contestaba 503 al entrar («permission
+    // denied for sequence»). `relkind` va en un CASE: sin él, Postgres puede
+    // preguntar por un índice antes de filtrar y la consulta falla.
+    const qs = `select c.relname as s, r.rolname as rol from pg_class c
+                 cross join (values ('anon'), ('authenticated'), ('service_role')) r(rolname)
+                where c.relnamespace = 'public'::regnamespace
+                  and case when c.relkind = 'S' then has_sequence_privilege(r.rolname, c.oid, 'usage') else false end`;
+    const [sp, sb, hay] = await Promise.all([sql(PROD, qs), sql(ref, qs),
+        sql(ref, "select relname as s from pg_class where relkind = 'S' and relnamespace = 'public'::regnamespace")]);
+    const conPermiso = new Set(sb.map((r) => `${r.rol}|${r.s}`)), sec = new Set(hay.map((r) => r.s));
+    const gs = sp.filter((r) => sec.has(r.s) && !conPermiso.has(`${r.rol}|${r.s}`))
+        .map((r) => `GRANT USAGE, SELECT ON SEQUENCE public."${r.s}" TO ${r.rol};`);
+    if (gs.length) await sql(ref, gs.join('\n'), { escribe: true });
+    console.log(`✓ Permisos de secuencias: ${gs.length} copiados de producción.`);
+
     // Los permisos POR COLUMNA (2026-11-06). `employees` no tiene SELECT de
     // tabla para `authenticated` en producción: se lee por columnas, para que
     // el PIN y los datos sensibles no salgan. El paso de arriba sólo mira

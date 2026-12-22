@@ -9,11 +9,12 @@
 //
 // 2026-10-15: «¿Dónde lo hay?» cuenta por lo que se va a pedir (presentación ×
 // cantidad), dice si la sucursal está abierta y a cuánto queda.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Image as ImagenFicha } from 'expo-image';
 import Presionable from '../../componentes/Presionable';
 import { MAX_UNIDADES, useCarrito } from '../../lib/carrito';
+import { useInvitado } from '../../lib/invitado';
 import EncargoHoja from '../../componentes/EncargoHoja';
 import DondeLoHay from '../../componentes/DondeLoHay';
 import MismoPrincipio from '../../componentes/MismoPrincipio';
@@ -33,18 +34,21 @@ import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
-import { datosDePrecio, mayoreoSoloEnCaja, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
+import AireArriba, { useAireArriba } from '../../componentes/AireArriba';
 
 export default function Producto() {
   const { id } = useLocalSearchParams();
   const navigation = useNavigation();
   const ins = useSafeAreaInsets();
+  const arriba = useAireArriba();
   const t = useTema();
   const [d, setD] = useState(null);
   // Lo que se va a agregar: la presentación (por factor) y cuántas.
   const [sel, setSel] = useState(null);
   const [cant, setCant] = useState(1);
+  const agregando = useRef(false);
   const [fotoGrande, setFotoGrande] = useState(false);
   const [encargando, setEncargando] = useState(false);
   // «Preguntar a la farmacia» (2026-10-13): sólo con sesión (el chat cuelga de la ficha).
@@ -57,7 +61,7 @@ export default function Producto() {
       setD(r ?? { ok: false });
       if (r?.ok) {
         const pm = [...(r.producto.presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1))[0];
-        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip });
+        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip, precio_publico: pm?.precio_publico, presentaciones: r.producto.presentaciones?.length, lleva: pm?.lleva });
       }
     });
   };
@@ -66,7 +70,8 @@ export default function Producto() {
   // El fondo de pantalla del sistema (2026-11-04; antes dos hex a mano).
   const fondo = colorSistema.fondo;
   const superficie = t.oscuro ? '#1E1B24' : '#FFFFFF';
-  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); router.back(); };
+  // Abierto por un enlace no hay nada debajo: se va a la Tienda.
+  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); if (router.canGoBack()) router.back(); else navegar('/catalogo'); };
 
   if (!d) return <View style={{ flex: 1, backgroundColor: fondo }}><Cargando /></View>;
   if (!d.ok) {
@@ -87,7 +92,7 @@ export default function Producto() {
     Linking.openURL(`https://wa.me/${d.whatsapp ?? '50323010013'}?text=${msg}`).catch(() => {});
   };
   // La presentación mayor (la de mayor factor): la que agrega el botón de abajo.
-  const mayor = [...(p.presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1))[0];
+  const mayor = presentacionInicial(p.presentaciones);
   const elegida_factor = sel ?? mayor?.factor ?? 1;
   const elegidaP = (p.presentaciones ?? []).find((x) => (x.factor ?? 1) === elegida_factor) ?? mayor;
   // Volver a la Tienda (2026-11-03). El producto es un modal sobre las
@@ -102,24 +107,30 @@ export default function Producto() {
     router.back();
     if (!enLaTienda) setTimeout(() => navegar('/catalogo'), 300);
   };
+  // `agregando`: con mala señal tarda, y un segundo toque sumaba otro (2026-12-22).
   const agregar = async (x, n = 1) => {
-    if (!x) return;
+    if (!x || pideRegistro(x) || agregando.current) return;
+    agregando.current = true;
+    try { await agregarUno(x, n); } finally { agregando.current = false; }
+  };
+  const agregarUno = async (x, n) => {
     // Si ya está reservado, se pregunta antes (2026-10-09). Para ver la
     // reserva primero se cierra esta hoja.
     const seguir = await seguirSiYaReservado(p.id, {
       alVer: (r) => { router.back(); setTimeout(() => navegar(`/reservas?resaltar=${r.id}`), 300); },
     });
     if (!seguir) return;
-    const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip,
+    const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip, precio_publico: x.precio_publico ?? null, lleva: x.lleva ?? null,
       precio_tuyo: x.precio_tuyo ?? null, precio_tuyo_nombre: x.precio_tuyo_nombre ?? null, factor_mayor: x.factor_mayor ?? null, receta: !!p.bajo_receta }, n);
     if (!ok) { Alert.alert('Carrito lleno', 'El carrito admite hasta 10 productos distintos.'); return; }
+    await useInvitado.getState().entrarSiSePuede();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setCant(1);
     // «Seguir viendo» dejaba al cliente en el producto (2026-11-03): ahora es
     // «Seguir comprando» y vuelve a la Tienda.
     Alert.alert('Agregado al carrito', `${n} × ${nombreProducto(p.nombre)} · ${nombreProducto(x.tipo)}`, [
       { text: 'Seguir comprando', style: 'cancel', onPress: volverALaTienda },
-      { text: 'Ir al carrito', onPress: () => { router.back(); setTimeout(() => navegar('/carrito'), 300); } },
+      { text: 'Ir al carrito', onPress: () => { if (router.canGoBack()) router.back(); setTimeout(() => navegar('/carrito'), 300); } },
     ]);
   };
 
@@ -132,6 +143,7 @@ export default function Producto() {
       </Modal>
       {/* Web: del ancho de la columna, como el resto de la app (en la
           computadora la ficha ocupaba toda la ventana). */}
+      <AireArriba />
       <ScrollView contentContainerStyle={[{ paddingBottom: ins.bottom + 110 }, Platform.OS === 'web' && { width: '100%', maxWidth: 560, alignSelf: 'center' }]}
         // Jalar hacia abajo estando arriba del todo también la cierra: el gesto de la
         // hoja a veces se lo queda el ScrollView (2026-10-07).
@@ -188,7 +200,7 @@ export default function Producto() {
         <Titular texto="Elige la presentación" />
         <View style={{ marginHorizontal: 16, borderRadius: RADIO.medio, backgroundColor: superficie, overflow: 'hidden' }}>
           {(p.presentaciones ?? []).map((x, i) => {
-            const ahorro = precioFinal(x) < x.precio ? x.precio - precioFinal(x) : 0;
+            const ahorro = precioFinal(x) < precioNormal(x) ? precioNormal(x) - precioFinal(x) : 0;
             const suyo = rotuloPrecioTuyo(x);
             const elegida = (x.factor ?? 1) === (elegida_factor ?? -1);
             return (
@@ -204,6 +216,14 @@ export default function Producto() {
                     {ahorro >= 0.01 ? (
                       <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto }}>Ahorras {dolares(ahorro)}{suyo ? '' : ' con tu tarjeta de Puntos Salud'}</Text>
                     ) : null}
+                    {textoPromocion(x) ? (
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{textoPromocion(x)}</Text>
+                    ) : null}
+                    {/* Sin cuenta: el de la derecha es el que se paga hoy; éste, el de cliente registrado. */}
+                    {precioAlRegistrarse(x) != null ? (
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
+                    ) : null}
+                    {pideRegistro(x) && precioAlRegistrarse(x) == null ? <Text style={{ fontSize: 13, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text> : null}
                     {suyo && x.precio_tuyo_sin_puntos ? (
                       <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>A precio de personal no acumula puntos</Text>
                     ) : null}
@@ -217,7 +237,7 @@ export default function Producto() {
                           <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio_tuyo)}</Text>
                         </View>
                       </>
-                    ) : x.precio_vip != null ? (
+                    ) : precioDeSocio(x) != null ? (
                       <>
                         <Text style={{ fontSize: 13, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
                         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
@@ -225,8 +245,8 @@ export default function Producto() {
                           <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio_vip)}</Text>
                         </View>
                       </>
-                    ) : (
-                      <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
+                    ) : pideRegistro(x) ? null : (
+                      <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x))}</Text>
                     )}
                   </View>
                 </Presionable>
@@ -234,16 +254,23 @@ export default function Producto() {
             );
           })}
         </View>
-        <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
-          El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.
-        </Text>
+        {conSesion ? (
+          <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
+            El precio Preferente es para quien tiene cuenta en Puntos Salud: muestra tu tarjeta en caja.
+          </Text>
+        ) : (p.presentaciones ?? []).some((x) => precioAlRegistrarse(x) != null) ? (
+          <Presionable onPress={() => { router.back(); setTimeout(() => navegar('/registro'), 300); }} accessibilityRole="link"
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', marginHorizontal: 32, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: t.color.magentaTexto, textDecorationLine: 'underline' }}>Regístrate y paga el precio de cliente</Text>
+          </Presionable>
+        ) : null}
         {/* Con precio de mayoreo y más de una presentación: por qué las unidades no lo llevan. */}
         {(p.presentaciones ?? []).some((x) => rotuloPrecioTuyo(x)) && (p.presentaciones ?? []).length > 1 ? (
           <Text style={{ fontSize: 13, color: colorSistema.texto2, marginHorizontal: 32, marginTop: 6 }}>
             El precio {rotuloPrecioTuyo((p.presentaciones ?? []).find((x) => rotuloPrecioTuyo(x)))} es por la presentación completa. En unidades sueltas pagas el precio Preferente.
           </Text>
         ) : null}
-        {p.bajo_receta ? (
+        {p.bajo_receta && conSesion ? (
           <Text style={{ fontSize: 13, color: colorSistema.texto2, marginHorizontal: 32, marginTop: 6 }}>
             Bajo receta: al reservarlo te pedimos una foto de tu receta, y la sucursal la revisa antes de confirmar tu pedido.
           </Text>
@@ -252,7 +279,7 @@ export default function Producto() {
         {/* Dónde hay (2026-10-15): por CANTIDAD —la presentación y el «+» de
             abajo—, si está abierta ahora y a cuánto queda (componentes/DondeLoHay). */}
         <Titular texto="¿Dónde lo hay?" />
-        <DondeLoHay existencias={p.existencias} salas={p.salas} factor={elegida_factor} cantidad={cant}
+        <DondeLoHay existencias={p.existencias} salas={p.salas} factor={elegida_factor} cantidad={cant * llevaDe(elegidaP)}
           tipo={elegidaP ? nombreProducto(elegidaP.tipo) : null} superficie={superficie} />
         <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
           Las existencias se actualizan cada pocos minutos; confírmalo antes de ir.
@@ -262,9 +289,20 @@ export default function Producto() {
 
       {/* Abajo, fijos: agregar al carrito (la presentación mayor) y consultar. */}
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 12, ...posAvisoWeb(ins, { conPestanas: false, aire: 0 }), ...(Platform.OS === 'web' ? { bottom: ins.bottom + 12 } : null), flexDirection: 'row', gap: 10 }}>
-        {!p.bajo_receta && !(p.existencias ?? []).length ? (
+        {(p.bajo_receta && !conSesion) || pideRegistro(elegidaP) ? (
+          // Bajo receta y sin cuenta (2026-12-21, decisión del usuario): no se
+          // agrega al carrito; se pide unirse. La receta se revisa con la cuenta.
+          // Igual con lo que no se vende sin cuenta (`pideRegistro`).
+          <Presionable onPress={() => { router.back(); setTimeout(() => navegar('/registro'), 300); }} accessibilityRole="button"
+            accessibilityLabel={`${p.bajo_receta ? 'Para este producto necesitas registrarte' : REGISTRATE}. Quiero unirme`}
+            style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
+              backgroundColor: t.color.magenta, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{p.bajo_receta ? 'Para este producto necesitas registrarte' : REGISTRATE}</Text>
+            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>Quiero unirme</Text>
+          </Presionable>
+        ) : !p.bajo_receta && !(p.existencias ?? []).length ? (
           // No hay en ninguna sucursal: se pide por encargo (2026-10-07).
-          <Presionable onPress={() => setEncargando(true)} accessibilityRole="button" accessibilityLabel="Pedir por encargo"
+          <Presionable onPress={() => (conSesion ? setEncargando(true) : (router.back(), setTimeout(() => navegar('/registro'), 300)))} accessibilityRole="button" accessibilityLabel={conSesion ? 'Pedir por encargo' : 'Pedir por encargo. Para encargar necesitas registrarte'}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
               backgroundColor: t.color.magenta, transform: [{ scale: pressed ? 0.97 : 1 }],
               shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } })}>
@@ -331,7 +369,7 @@ export default function Producto() {
       {encargando ? <EncargoHoja producto={p} presentacion={elegidaP} salas={p.salas} alCerrar={() => setEncargando(false)} /> : null}
       {Platform.OS !== 'web' ? (
       <Presionable onPress={cerrar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar"
-        style={{ position: 'absolute', top: 14, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+        style={{ position: 'absolute', top: 14 + arriba, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.45)' }}>
         <Icono sf="xmark" respaldo="✕" tam={14} color="#FFFFFF" />
       </Presionable>

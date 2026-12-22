@@ -20,7 +20,8 @@ import { MAX_UNIDADES, useCarrito } from '../lib/carrito';
 import { nombreProducto } from '../lib/catalogo';
 import { dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
-import { datosDePrecio, mayoreoSoloEnCaja, precioFinal, rotuloPrecioTuyo } from '../lib/precioTuyo';
+import { useSesion } from '../lib/sesion';
+import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../lib/precioTuyo';
 import { seguirSiYaReservado } from '../lib/reservaDuplicada';
 import { suave, useTema } from '../tema/tema';
 
@@ -71,14 +72,17 @@ function Hoja({ p }) {
       if (!vivo) return;
       const pres = r?.ok ? mayoreoSoloEnCaja(r.producto.presentaciones) ?? [] : [];
       // Sin datos, o sin existencia (encargo, receta): lo resuelve la ficha.
-      if (!pres.length || !(r.producto.existencias ?? []).length) {
+      // Bajo receta y sin cuenta, también: ahí se dice que hay que registrarse.
+      if (!pres.length || !(r.producto.existencias ?? []).length || (r.producto.bajo_receta && !useSesion.getState().token)) {
         cerrarYa();
         navegar(`/producto/${p.id}`);
         return;
       }
+      // Nada de esto se vende sin cuenta: la ficha lo dice y ofrece unirse.
+      if (pres.every(pideRegistro)) { cerrarYa(); navegar(`/producto/${p.id}`); return; }
       const orden = [...pres].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1));
       setProd({ ...r.producto, presentaciones: orden });
-      setFactor(orden[0].factor ?? 1);
+      setFactor(presentacionInicial(orden).factor ?? 1);
     });
     return () => { vivo = false; };
   }, [p.id, cerrarYa]);
@@ -99,7 +103,7 @@ function Hoja({ p }) {
       });
       if (!seguir) return;
       const ok = useCarrito.getState().agregar({ id: prod.id, nombre: prod.nombre, foto: prod.foto, tipo: elegida.tipo, factor: elegida.factor ?? 1,
-        precio: elegida.precio, precio_vip: elegida.precio_vip, precio_tuyo: elegida.precio_tuyo ?? null, precio_tuyo_nombre: elegida.precio_tuyo_nombre ?? null,
+        precio: elegida.precio, precio_vip: elegida.precio_vip, precio_publico: elegida.precio_publico ?? null, lleva: elegida.lleva ?? null, precio_tuyo: elegida.precio_tuyo ?? null, precio_tuyo_nombre: elegida.precio_tuyo_nombre ?? null,
         factor_mayor: elegida.factor_mayor ?? null, receta: !!prod.bajo_receta }, cant);
       if (!ok) { Alert.alert('Carrito lleno', 'El carrito admite hasta 10 productos distintos.'); return; }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -144,22 +148,28 @@ function Hoja({ p }) {
                   const suyo = rotuloPrecioTuyo(x);
                   return (
                     <Animated.View key={x.factor ?? i} entering={FadeIn.delay(120 + i * 40).duration(260)}>
-                      <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); setFactor(x.factor ?? 1); }}
-                        accessibilityRole="radio" accessibilityState={{ selected: activa }}
-                        accessibilityLabel={`${nombreProducto(x.tipo)}, ${dolares(final)}`}
+                      <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); setFactor(x.factor ?? 1); }} disabled={pideRegistro(x)}
+                        accessibilityRole="radio" accessibilityState={{ selected: activa, disabled: pideRegistro(x) }}
+                        accessibilityLabel={`${nombreProducto(x.tipo)}, ${pideRegistro(x) ? REGISTRATE : textoPromocion(x) ?? dolares(final)}`}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
                           backgroundColor: activa ? suave(t.color.magenta, t.oscuro ? 0.22 : 0.09) : superficie,
                           borderWidth: 1.5, borderColor: activa ? t.color.magenta : 'transparent' }}>
                         <Icono sf={activa ? 'checkmark.circle.fill' : 'circle'} respaldo={activa ? '●' : '○'} tam={22} color={activa ? t.color.magenta : colorSistema.texto3} />
                         <View style={{ flex: 1 }}>
                           <Text style={{ fontSize: 16, fontWeight: '700', color: colorSistema.texto }}>{nombreProducto(x.tipo)}</Text>
-                          {suyo || x.precio_vip != null ? (
+                          {suyo || precioDeSocio(x) != null ? (
                             <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto }}>{suyo ?? 'Precio Preferente'}</Text>
+                          ) : pideRegistro(x) ? (
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text>
+                          ) : textoPromocion(x) ? (
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{textoPromocion(x)}</Text>
+                          ) : precioAlRegistrarse(x) != null ? (
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
                           ) : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
-                          {final < x.precio ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text> : null}
-                          <Text style={{ fontSize: 18, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(final)}</Text>
+                          {final < precioNormal(x) ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>{dolares(precioNormal(x))}</Text> : null}
+                          {pideRegistro(x) ? null : <Text style={{ fontSize: 18, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(final)}</Text>}
                         </View>
                       </Presionable>
                     </Animated.View>

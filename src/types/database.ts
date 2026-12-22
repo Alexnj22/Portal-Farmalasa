@@ -3551,24 +3551,30 @@ export type Database = {
         Row: {
           clase: string
           created_at: string
+          en_sucursal: string
           motivo: string
           subtipo: string
           tipo: string
+          vence_en_el_dia: boolean
         }
         ComputedFields: never
         Insert: {
           clase: string
           created_at?: string
+          en_sucursal?: string
           motivo: string
           subtipo?: string
           tipo: string
+          vence_en_el_dia?: boolean
         }
         Update: {
           clase?: string
           created_at?: string
+          en_sucursal?: string
           motivo?: string
           subtipo?: string
           tipo?: string
+          vence_en_el_dia?: boolean
         }
         Relationships: []
       }
@@ -39808,6 +39814,10 @@ export type Database = {
       aviso_parte_valida: { Args: { p: Json }; Returns: boolean }
       aviso_partes_validas: { Args: { p: Json }; Returns: boolean }
       aviso_texto_plano: { Args: { c: Json }; Returns: string }
+      aviso_turno_de: {
+        Args: { p_dia: string; p_employee: string }
+        Returns: Json
+      }
       aviso_valor_olvidar: { Args: { p_clave: string }; Returns: undefined }
       aviso_ventana: {
         Args: {
@@ -39817,6 +39827,10 @@ export type Database = {
           p_tipo?: string
           p_ts?: string
         }
+        Returns: string
+      }
+      aviso_ventana_turno: {
+        Args: { p_employee: string; p_ts?: string }
         Returns: string
       }
       avisos_entregar_diferidos: {
@@ -42909,6 +42923,10 @@ export type Database = {
       fichas_por_leer: { Args: { p_n: number }; Returns: number[] }
       finalizar_conteo_inventario: {
         Args: { p_conteo_id: string; p_pendientes_como_cero?: boolean }
+        Returns: Json
+      }
+      finalizar_promocion: {
+        Args: { p_actor?: string; p_id: number; p_nota?: string }
         Returns: Json
       }
       finalizar_sala_con_cajas: {

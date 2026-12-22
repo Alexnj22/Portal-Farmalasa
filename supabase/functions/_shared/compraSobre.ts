@@ -941,11 +941,13 @@ export function leerModelo(id: number, html: string): Modelo {
  */
 export function preciosDelNuevo(modelo: number[], precio: number): number[] {
   const base = modelo[0];
+  // Ningún nivel pasa del Regular: con $31.08 el de arriba daba $31.10.
+  const regular = r2(precio);
   return modelo.map((p, i) => {
-    if (i === 0) return r2(precio);
+    if (i === 0) return regular;
     if (!(p > 0)) return 0;
     if (p <= 0.05 || !(base > 0)) return p;
-    return subirA5((p / base) * precio);
+    return Math.min(regular, subirA5((p / base) * precio));
   });
 }
 
@@ -987,6 +989,20 @@ export function problemasDePrecios(precios: unknown, descuentos: unknown): strin
     }
   }
   return out;
+}
+
+/**
+ * Lo que está mal en los precios que de verdad se van a guardar, presentación
+ * por presentación (`lista` del sobre). Es la última revisión antes de crear:
+ * vale también para los que calculó el servidor, que nadie tecleó.
+ */
+export function problemasDeLaLista(lista: string): string[] {
+  const out = lista.split(";").filter(Boolean).flatMap((f) => {
+    const c = f.split(",");
+    const precios = c.slice(7).join(",").split("#").filter(Boolean).map(Number);
+    return problemasDePrecios(precios, null).map((x) => (Number(c[2]) > 1 ? `${c[2]} unidades: ${x}` : x));
+  });
+  return [...new Set(out)];
 }
 
 /**

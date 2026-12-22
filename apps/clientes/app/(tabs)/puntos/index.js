@@ -39,6 +39,8 @@ import { sinBloquear } from '../../../lib/bloqueo';
 import { AlLado } from '../../../componentes/MargenWeb';
 import { useDesplazamiento } from '../../../lib/desplazamiento';
 import { useShallow } from 'zustand/react/shallow';
+import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import { useSinCuenta } from '../../../lib/invitado';
 
 const MINIMO_DE_CANJE = 100;
 let confetiMostrado = false;
@@ -52,7 +54,12 @@ const fotoEnEncabezado = (foto) => (Platform.OS === 'ios'
   // Web: con margen, como en el teléfono (sin él, la foto tocaba la orilla).
   : { headerLeft: () => (Platform.OS === 'web' ? <AlLado lado="izq">{foto}</AlLado> : foto) });
 
-export default function Puntos() {
+// Sin cuenta (2026-12-21) la pestaña dice qué se gana al unirse.
+export default function PuntosSegunCuenta() {
+  return useSinCuenta() ? <UneteParaUsar /> : <Puntos />;
+}
+
+function Puntos() {
   const t = useTema();
   // Los `ver*` (modo de prueba y avisos) llegan con un valor que cambia en cada
   // toque (2026-10-20): con un '1' fijo, la segunda vez no volvía a abrirse.

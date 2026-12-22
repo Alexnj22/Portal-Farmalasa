@@ -34,7 +34,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { unaSolaVez } from '@nucleo/utils/unaSolaVez';
-import { apartadoDelPedido, clavePresentacion, listaQueLeToca, origenesDelPedido, planDeApartar, redondear, telefonoDeFicha, tomaDeCadaTraslado } from '@nucleo/utils/apartar';
+import { apartadoDelPedido, clavePresentacion, listaQueLeToca, origenesDelPedido, planDeApartar, redondear, rotuloPresentacion, telefonoDeFicha, tomaDeCadaTraslado } from '@nucleo/utils/apartar';
 import { apartadoPorCobrar, plazoAlApartar, porCobrarDeSala, SI_EL_TRASLADO_NO_SALIO, ventaProbableDeEncargo } from '@nucleo/utils/reservasDeSala';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 
@@ -468,7 +468,7 @@ function Nuevo({ sala, nombreSala, atiende, ocupado, onCobrar, onClose, cobraEnC
                             <div data-campo="presentacion" className="flex flex-col gap-1.5 min-w-0">
                                 <span className="text-caption font-black uppercase tracking-widest text-content-3 ml-1">Presentación</span>
                                 <LiquidSelect clearable={false} placeholder={presentaciones == null ? 'Cargando…' : '¿Cuál?'} value={pres} onChange={setPres}
-                                options={(presentaciones ?? []).map((p) => ({ value: clavePresentacion(p), label: p.tipo }))} />
+                                options={(presentaciones ?? []).map((p) => ({ value: clavePresentacion(p), label: rotuloPresentacion(p, presentaciones) }))} />
                             </div>
                             <PortalInput label="Cantidad" name="cantidad" type="number" value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
                         </div>

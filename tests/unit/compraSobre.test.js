@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, problemasDePrecios, problemasDePresentaciones, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
+import { lineaDelSobre, totalesDelSobre, encabezadoDelDocumento, tipoDocDe, costoNeto, factorEnLaDescripcion, leerModelo, preciosDelNuevo, sobreDeProductoNuevo, problemasDePrecios, problemasDeLaLista, problemasDePresentaciones, repartirRegalos, totalDelDocumento, factorDescuentoDeFactura, bonificadosAlPie, repartirBonificados, regaloDeSuProducto, montosDelDocumento, fraccionDePaquete } from '../../supabase/functions/_shared/compraSobre.ts';
 import { fraccionDePaquete as fraccionNavegador } from '@nucleo/utils/cargaDeCompra';
 
 /* Presentaciones reales de Bodega, leídas el 2026-10-29 con `consultar_stock`
@@ -143,6 +143,28 @@ describe('producto nuevo copiando un modelo', () => {
         // antes salía 27.98 / 27.35 / 26.43.
         expect(preciosDelNuevo([32.05, 28.85, 28.2, 28.2, 27.25, 27.25, 0.01], 31.08))
             .toEqual([31.08, 28, 27.35, 27.35, 26.45, 26.45, 0.01]);
+    });
+
+    it('ningún nivel pasa del Regular aunque no termine en 0 o 5 (31.08)', () => {
+        const p = preciosDelNuevo([32.05, 32.05, 32, 28.2, 0, 27.25, 0.01], 31.08);
+        expect(p).toEqual([31.08, 31.08, 31.05, 27.35, 0, 26.45, 0.01]);
+        // Cualquier Regular y cualquier nivel, del centavo a los $60.
+        for (let c = 6; c <= 6000; c += 1) {
+            const q = preciosDelNuevo([10, 10, 9.99, 9.5, 9, 8.5, 0.01], c / 100);
+            expect(Math.max(...q.slice(1))).toBeLessThanOrEqual(q[0]);
+        }
+    });
+
+    it('la última revisión mira lo que se va a guardar, también lo que nadie tecleó', () => {
+        const base = { ...m, precios: [32.05, 32.05, 32, 28.2, 0, 27.25, 0.01] };
+        const alta = { nombre: 'NUEVO', barcode: '7401090899999', costo: 20, precio: 31.08, presentaciones: [{ idPp: 3, unidades: 10 }] };
+        const s = sobreDeProductoNuevo(base, alta);
+        expect(problemasDeLaLista(s.lista)).toEqual([]);
+        const malo = sobreDeProductoNuevo(base, { ...alta, precios: [31.08, 31.1, 0, 0, 0, 0, 0.01] });
+        expect(problemasDeLaLista(malo.lista)).toEqual([
+            'El precio 2 ($31.10) es mayor que el Regular ($31.08).',
+            '10 unidades: El precio 2 ($311.00) es mayor que el Regular ($310.80).',
+        ]);
     });
 
     it('arma el formulario de alta como el sistema', () => {

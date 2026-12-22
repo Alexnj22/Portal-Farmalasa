@@ -32,6 +32,10 @@ describe('a qué presentación va un cambio de precio', () => {
         expect(() => filasDelCambio(ficha(VIEJA, otra), CAMBIO)).toThrow(/No se cambió nada/);
         expect(() => filasDelCambio(ficha(VIEJA, BUENA), { ...CAMBIO, antes: undefined })).toThrow(/No se cambió nada/);
     });
+    it('con el número de la fila va a esa, aunque haya otra igual', () => {
+        expect(filasDelCambio(ficha(VIEJA, SOBRE, BUENA), { idPp: 194, idPrp: '7269', precios: CAMBIO.precios })).toEqual([2]);
+        expect(() => filasDelCambio(ficha(VIEJA, BUENA), { ...CAMBIO, idPrp: '1' })).toThrow(/no está visible/);
+    });
     it('el reintento de una escritura que sí entró encuentra la misma fila', () => {
         const ya = { ...BUENA, precios: ['10.7200', '9.1500', '8.6000', '8.4000', '7.5000', '5.8719', '0.0100'] };
         expect(filasDelCambio(ficha(VIEJA, ya), CAMBIO)).toEqual([1]);

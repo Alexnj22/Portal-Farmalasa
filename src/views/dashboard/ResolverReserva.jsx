@@ -10,6 +10,7 @@ import SegmentedControl from '../../components/common/SegmentedControl';
 import BuscadorDeProducto from '../../components/common/BuscadorDeProducto';
 import DeOtraSala from '../../components/caja/DeOtraSala';
 import { llevaDelRenglon, nombreDelRenglon } from '@nucleo/utils/compraSinCuenta';
+import { unaPorRegular } from '@nucleo/utils/apartar';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -160,7 +161,7 @@ function LoDecideElCliente({ reserva: r, ocupado, hacer }) {
         if (!alt) return undefined;
         preciosDeProducto(alt.id).then((p) => {
             if (!vivo) return;
-            setPrecios(p);
+            setPrecios(unaPorRegular(p));
             if (p[0]) setPres(`${p[0].factor}|${p[0].precio}`);
         }).catch(() => { if (vivo) setPrecios([]); });
         return () => { vivo = false; };

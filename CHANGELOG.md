@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.65 — Diseño para unir dos clientes repetidos en la caja
+
+Documento con la propuesta para unir a un cliente que está dos veces en la caja: cuál queda, cómo se evita venderle a la otra y cómo se deshace. No hay nada construido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.64 — Un cambio de cliente que falla ya no detiene a los demás
 
 Los cambios de clientes salen hacia la caja de cinco en cinco. Uno que falla ahora pasa al final de la lista y deja salir a los demás. Falta aplicarlo en la base.

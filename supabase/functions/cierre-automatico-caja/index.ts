@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
+import { avisoSinCaja, type PendienteDeCaja } from "../_shared/avisoSinCaja.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El día que nadie cerró se cierra solo — una hora después del cierre.
@@ -71,16 +72,11 @@ const avisoDePreventas = (preventas: { referencia: string; cliente: string; tota
 // El ingreso en efectivo que no llegó a la caja (2026-11-16): `hacer-corte-caja`
 // ya intentó mandarlo y no entró. Sin él, el cierre dejaría plata en el cajón que
 // la caja no cuenta, y después del cierre ya no se puede mandar.
-const avisoDeIngresos = (ingresos: { id: number; monto: number | string; concepto: string | null }[]): Aviso => {
-  const lista = ingresos.slice(0, 3)
-    .map((m) => `$${Number(m.monto).toFixed(2)} ${String(m.concepto ?? "").slice(0, 40)}`).join("; ")
-    + (ingresos.length > 3 ? ` y ${ingresos.length - 3} más` : "");
+const avisoDeIngresos = (ingresos: PendienteDeCaja[]): Aviso => {
+  // El mismo texto del freno del corte: dice qué es y dónde se resuelve.
   return {
-    titulo: "el día no se cerró por un ingreso que no llegó a la caja",
-    cuerpo: (ingresos.length === 1
-      ? "Un ingreso en efectivo no llegó a la caja y no se pudo mandar"
-      : `${ingresos.length} ingresos en efectivo no llegaron a la caja y no se pudieron mandar`)
-      + (lista ? ` (${lista})` : "") + ". Mándalo desde Mi caja con «Mandar a la caja» y cierra el día.",
+    titulo: "el día no se cerró: hay dinero sin confirmar con la caja",
+    cuerpo: avisoSinCaja(ingresos, "dia"),
     motivo: "ingresos_sin_caja", datos: { ingresos },
   };
 };
@@ -237,8 +233,7 @@ Deno.serve(async (req) => {
        * primera vez de la noche. El cron vuelve a intentarlo a los 10 minutos,
        * y en cada intento `hacer-corte-caja` lo vuelve a mandar. */
       if (z?.ingresos_sin_caja === true) {
-        const ingresos = Array.isArray(z.ingresos) ? z.ingresos as
-          { id: number; monto: number | string; concepto: string | null }[] : [];
+        const ingresos = Array.isArray(z.ingresos) ? z.ingresos as PendienteDeCaja[] : [];
         const { data: previo, error: errPrevio } = await supabase.from("caja_cierres_automaticos")
           .select("motivo").eq("branch_id", d.branch_id).eq("fecha", d.fecha).maybeSingle();
         if (errPrevio) console.error(`[cierre-automatico-caja] sala=${d.branch_id} leyendo lo anotado: ${errPrevio.message}`);

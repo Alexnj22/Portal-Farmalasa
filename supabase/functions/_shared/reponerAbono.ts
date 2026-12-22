@@ -10,6 +10,7 @@
  */
 import { abonarEnOrigen, abonosDelCredito } from "./creditos.ts";
 import { abonoRepuesto } from "./abonoRepuesto.ts";
+import { esEfectivo } from "./cobroCredito.ts";
 
 // deno-lint-ignore no-explicit-any
 type Supa = any;
@@ -99,7 +100,22 @@ export async function reponerEnLaCaja(
     const anotado = await loQueElPortalYaAnoto(supabase, p);
     // Un intento anterior lo repuso y lo anotó; sólo faltó marcarlo.
     if (anotado.propio) return { ok: true, erpAbonoId: anotado.propio, yaEstaba: true };
-    const buscado = { monto: Number(p.monto), forma: p.forma, documento: p.documento };
+    /* La marca (2026-12-21): una reposición en efectivo sin documento va a la
+     * caja con num_doc «PORTAL R{id}», guardada en `datos.marca` ANTES del
+     * primer abono. Una fila que ya se intentó sin marca sigue sin ella: el
+     * abono de ese intento, si entró, no la tiene. */
+    let marca = typeof p.datos?.marca === "string" ? String(p.datos.marca) : null;
+    if (!marca && !soloMirar && p.id != null && !(Number(p.intentos ?? 0) > 0)
+        && esEfectivo(p.forma) && !String(p.documento ?? "").trim()) {
+      const datos = { ...(p.datos ?? {}), marca: `PORTAL R${p.id}` };
+      const { error: eMarca } = await supabase.from("creditos_abonos_por_reponer")
+        .update({ datos }).eq("id", p.id).is("repuesto_at", null);
+      if (eMarca) return { ok: false, error: `No se pudo guardar la marca antes de abonar: ${eMarca.message}` };
+      p.datos = datos;
+      marca = datos.marca;
+    }
+    const documento = String(p.documento ?? "").trim() || marca;
+    const buscado = { monto: Number(p.monto), forma: p.forma, documento };
 
     const enLaCaja = await abonosDelCredito(cookie, erpId, p.credito_erp);
     /* La reposición nace ANTES de borrar el viejo (2026-12-17). Si el viejo
@@ -110,6 +126,13 @@ export async function reponerEnLaCaja(
       return { ok: false, error: VIEJO_SIGUE, viejoSigue: true };
     }
     const antes = abonoRepuesto(p.ids_tras_borrar, enLaCaja, buscado, anotado.ajenos);
+    /* Un abono nuevo del mismo monto y forma SIN nuestro documento es dudoso,
+     * nunca «no entró» (Revisión, 2026-12-21): la caja pudo perder la marca, o
+     * lo abonó una persona a mano. No se abona otra vez. */
+    if (documento && !antes
+        && abonoRepuesto(p.ids_tras_borrar, enLaCaja, { ...buscado, documento: null }, anotado.ajenos)) {
+      return { ok: false, error: SIN_DOCUMENTO };
+    }
     if (antes && "dudoso" in antes) return { ok: false, error: DUDOSO };
     /* Pasada la media hora (o con el aviso enviado) el abono que aparezca lo
      * pudo poner una persona... o pudo ser una cuota cobrada directo en la
@@ -118,7 +141,7 @@ export async function reponerEnLaCaja(
      * el corte y deja la reposición sin hacer (revisión del 2026-12-17). Ahí
      * no se casa solo: lo cierra una persona, con nota (`cerrar_reposicion`).
      * Con documento, sí. */
-    if (soloMirar && antes && "abono" in antes && !String(p.documento ?? "").trim()) {
+    if (soloMirar && antes && "abono" in antes && !documento) {
       return { ok: false, error: SIN_DOCUMENTO };
     }
     if (antes?.abono.erp_id) return { ok: true, erpAbonoId: String(antes.abono.erp_id), yaEstaba: true };
@@ -127,7 +150,7 @@ export async function reponerEnLaCaja(
      * cerrar el pendiente. Abonar los dos sería cobrarle de menos al crédito. */
     if (soloMirar) return { ok: false, error: "Esperando que lo abonen a mano en la caja." };
 
-    const r = await abonarEnOrigen(cookie, p.credito_erp, Number(p.monto), p.forma, p.documento ?? "");
+    const r = await abonarEnOrigen(cookie, p.credito_erp, Number(p.monto), p.forma, documento ?? "");
     // La palabra de la caja no prueba nada: se relee.
     const despues = abonoRepuesto(p.ids_tras_borrar, await abonosDelCredito(cookie, erpId, p.credito_erp),
       buscado, anotado.ajenos);

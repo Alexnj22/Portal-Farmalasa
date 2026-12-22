@@ -87,6 +87,9 @@
     "aplicar-conteo-caja": {
       "guarda": "cron"
     },
+    "confirmar-pendientes-caja": {
+      "guarda": "cron"
+    },
     "bulk-create-employee-users": {
       "guarda": "cron"
     },
@@ -559,6 +562,14 @@
     "bitacora_libro_pendientes": {
       "guarda": "sin-sala",
       "motivo": "Devuelve un número, sin datos de pacientes."
+    },
+    "caja_avisar_de_otro_dia": {
+      "guarda": "alcance",
+      "motivo": "Exige caja_vales editar y auth_module_scope('caja_vales') = 'ALL' o que p_branch_id sea la sucursal propia."
+    },
+    "caja_dinero_sin_confirmar": {
+      "guarda": "alcance",
+      "motivo": "Exige cortes_caja ver y auth_module_scope('cortes_caja') = 'ALL' o que p_branch_id sea la sucursal propia."
     },
     "caja_estado": {
       "guarda": "alcance"

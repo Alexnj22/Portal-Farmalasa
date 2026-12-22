@@ -21,13 +21,280 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-
-## v2.1666.37 — Una presentación repetida no se crea, y si aparece se avisa
+## v2.1666.46 — Una presentación repetida no se crea, y si aparece se avisa
 
 El portal no deja mostrar una presentación que ya está repetida a la vista, y si alguien crea una igual directo en la caja, avisa a quienes editan precios (una vez por producto). El aviso corre después de guardar los precios, con 18 segundos como máximo. Un cambio de precio va primero a la presentación que tiene el precio de antes. Guardar precios y su regla piden permiso de editar.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+
+## v2.1666.45 — Caja: lo que quedó sin confirmar, aplicado en producción
+
+Archivo de las migraciones 20261222041614, 20261222041647, 20261222041711, 20261222041744 y 20261222041759, los tipos de la base al día y dos funciones declaradas en el manifiesto de alcance.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.44 — Caja: unión final con main
+
+Servidor y pantallas de la caja sobre lo último de main, con quitar un abono en Resolver ya corregido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.43 — Quitar un abono vuelve a preguntar
+
+Resolver un cobro: quitar un abono vuelve a preguntar por los parecidos.
+
+- Si se había marcado «Son de otro cobro» y después se quitaba un abono, se guardaba con la respuesta anterior y el cobro se podía repetir. Ahora quitar un abono borra esa respuesta, igual que cambiarle el número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.42 — Caja: los movimientos sin confirmar se resuelven solos o desde la lista
+
+Unión con main del servidor y las pantallas de la caja.
+
+- Un movimiento que se envió sin respuesta se busca en la caja y se confirma solo. Si no aparece, administración lo resuelve desde la lista, con su motivo.
+- No se finaliza un corte ni el día con dinero sin confirmar.
+- El enlace para pagar un apartado se entrega sólo si quedó guardado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.41 — Caja: servidor y pantallas juntos
+
+Unión del servidor de la caja (sesion/caja-g1, 696f13043) con sus pantallas: preguntar el día del dinero y resolver lo que quedó sin confirmar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — Resolver lo que quedó sin confirmar
+
+Efectivo · resolver a mano lo que quedó sin confirmar, con las respuestas finales del servidor.
+
+- Si la caja ya tiene los abonos, el formulario los trae todos y los suma a los que ya se escribieron. Con uno solo, el otro salía como faltante y se podía cobrar dos veces.
+- Los abonos parecidos se confirman también cuando se contesta «sí entró». Uno que lleva la marca del cobro no se puede saltar: lo revisa Soporte.
+- Un abono sin número en la caja se muestra y no se puede elegir.
+- Sin respuesta del servidor se dice así, nunca en inglés, y guardar otra vez no repite nada.
+- No poder leer el permiso ya no se toma como «no»: se vuelve a leer con la lista.
+- El corte y el cierre del día que se frenan por dinero sin confirmar llevan a la lista, también desde el detalle de un corte, en el portal y en la app.
+
+Gemelo: portal y app van juntos en esta entrega.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — Los abonos parecidos se reconocen mejor
+
+Los abonos parecidos que muestra «Resolver» traen fecha, hora y documento, y dicen si la caja no mostró su número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — Resolver el dinero sin confirmar de la caja
+
+En Efectivo, Hoy, se ve el dinero que no se sabe si pasó por la caja.
+
+- La lista sale por sucursal y es lo mismo que frena el corte y el cierre del día. Si no hay nada, no se muestra.
+- Administración tiene el botón «Resolver»: dice qué pasó y qué revisó en la caja. A los demás les dice quién lo resuelve o dónde.
+- En un abono a crédito se escriben el número del crédito y el del abono. Si la caja sí tiene un abono que se dio por no entrado, se dice.
+- Si el corte o el cierre se frenan por esto, la pantalla lleva a la lista.
+- Un movimiento de otro día sigue en su día hasta que alguien diga que el dinero se movió hoy.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — Un movimiento de otro día de caja se pregunta
+
+Ajustes de Revisión sobre los movimientos de otro día de caja.
+
+- Si un movimiento se anotó en la caja de otro día, se pregunta «¿El dinero se movió hoy?». Con «Sí» se manda a la caja de hoy. Con «No» no se manda y se avisa al jefe de sucursal.
+- Una salida sin confirmar que resulta ser de otro día ya no se olvida: queda para revisar, y dice si la parte de la bolsa ya se anuló.
+- El borrador de una salida guarda su día: recargar no lo cambia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.36 — Cada movimiento de caja lleva su día
+
+Hallazgo de Revisión: el servidor ya no acepta un movimiento de otro día, pero ninguna pantalla le decía de qué día era.
+
+- Cada salida, ingreso, vale y abono, en el portal y en la app, lleva el día de la caja abierta. Sale de la caja, no del reloj del equipo.
+- Reintentar mañana algo de hoy sigue diciendo que es de hoy, y el servidor no lo mete en la caja de mañana.
+- Si la pantalla se quedó en otro día, avisa y se pone al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.35 — Unión con main
+
+Une `origin/main` (b6bfa18ba). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+Gemelo: pedidos — unión, sin cambios de pantalla propios
+
+## v2.1666.34 — Caja: una salida de otro día no se manda a la caja de hoy
+
+Hallazgo de Revisión: una salida que nunca llegó al servidor se podía mandar días después, y la caja la restaba del efectivo de ese otro día.
+
+- La salida sin confirmar guarda su día. Si ya es otro día no se vuelve a mandar: se pregunta en qué quedó y, si el servidor no la tiene, queda para revisar en la caja. Ya no frena anotar otra.
+- «Ya la revisé» la quita de la lista y deja el rastro en la bitácora. Si el rastro no se pudo anotar, no se quita.
+- Las de otro día van en su propia lista: una nueva sin confirmar no las pisa.
+- Si era mixta, el aviso dice que la parte de la bolsa sigue registrada.
+- Si el equipo no pudo guardar la salida, se dice en la pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.33 — Caja: la salida pendiente no se pierde al salir
+
+Hallazgos de Revisión sobre v2.1666.31.
+
+- La salida pendiente deja de guardarse como borrador: ya no se pierde al salir, al entrar otra persona ni a las 24 horas. Se guarda por sucursal y sólo se va cuando se sabe en qué quedó.
+- Si no se pudo revisar si hay salidas sin confirmar, se vuelve a intentar solo cada 30 segundos.
+- Si la salida se anuló, se dice.
+- Los números de movimiento se comparan como texto, para no recargar Efectivo sin motivo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.32 — Unión con main
+
+Une `origin/main` (4c24cb3a3). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.31 — Caja: las salidas sin confirmar se ven desde cualquier equipo
+
+D2 y D4 de Revisión, la parte de la pantalla. Necesita la función `caja_salidas_sin_confirmar` en la base.
+
+- Sacar dinero muestra las salidas sin confirmar de la sucursal, las anote quien las anote, y no sólo la del equipo que la anotó. Dice «Confirmando con la caja…» y vuelve a leer cada 30 segundos mientras quede una (`useSalidasSinConfirmar`).
+- Cuando el servidor la confirma, el aviso se quita solo y sale el vale. Si la caja la rechazó, se dice que no salió dinero.
+- «Confirmar con la caja» queda como botón secundario, para no esperar.
+- Una salida de un día ya cerrado sólo se revisa en la caja: no se reenvía y no impide anotar otra.
+- Si no se pudo revisar, se dice; no se da por hecho que no hay ninguna.
+- En la lista de Efectivo, esa salida dice «Confirmando con la caja…» en vez de «No llegó a la caja».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.30 — Unión: la lectura de salidas sin confirmar
+
+Une 427f81e64 (Funciones): `fetchSalidasSinConfirmar`. Todavía sin revisar; la función de la base espera el visto bueno para producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.29 — Caja: el motivo del servidor junto al aviso de salida sin confirmar
+
+G1 de Revisión, la parte de la pantalla (el servidor manda `no_salio` en los rechazos de validación por su lado).
+
+- El motivo que da el servidor sale siempre con el aviso de salida sin confirmar, en el portal y en la app. Se guarda con la salida y sigue ahí al cerrar y volver a abrir. Antes una boleta repetida se leía sólo como «la caja no confirmó».
+- Con `no_salio`, la pantalla ya no anula la bolsa: lo hace el servidor en la misma operación, y si no pudo, su texto lo dice. Necesita el servidor de la v2.1666.23 desplegado antes que esta pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.28 — Unión: el servidor de caja de main (la salida sin número)
+
+Une `origin/main` hasta 92f8f6274: una salida sin número frena el corte y se manda desde Mi caja, y el servidor avisa si no pudo anular la bolsa de una salida que no salió. Nota: la v2.1666.23 queda dos veces, la de esta rama y la de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.27 — Caja: la bolsa que el servidor ya anuló no se da por fallada
+
+P1 de Revisión. En una salida mixta rechazada, el servidor ya anula la parte de la bolsa. La pantalla la anulaba también, recibía «Esa salida ya está anulada» y mandaba a la persona a anularla a mano.
+
+- `anularBolsaRechazada` (`src/data/bolsas.js`) toma «ya está anulada» como hecho, en el portal y en la app. Se sigue llamando porque, si la anulación del servidor falla, él contesta `no_salio` igual y la bolsa quedaría descontada.
+- El aviso ya no repite dos veces que no salió dinero.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.26 — Caja: con «no salió» se estrena clave
+
+Nota de Revisión: la clave del envío viaja en el borrador. Con `no_salio`, esa clave queda anulada en el servidor; si el borrador la conservaba, cada reintento daba 409. Ahora se estrena una clave nueva en la salida simple, en la mixta y al confirmar, en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.25 — Caja: sólo «no salió» del servidor anula una salida
+
+Corrige lo que Revisión encontró en la v2.1666.22: la pantalla adivinaba por el código HTTP si la salida había salido.
+
+- **D1.** Una salida sin confirmar se anula y se olvida **sólo** si el servidor contesta `no_salio: true`. Un 500, 503, 409 o 400 sin esa marca sigue pendiente, en el portal y en la app (`esSinConfirmar` = ni `ok` ni `no_salio`). Lo mismo al primer envío y en «Confirmar con la caja».
+- **D3.** `operar()`: si la respuesta trae cuerpo JSON, manda el cuerpo y el código no se mira. Sólo sin cuerpo (red cortada, 502/504 del camino) vale el código. Un `ok: false` dentro de un 200 también lee la marca.
+- D2 (la pendiente desde la base) y D4 van en la siguiente, con la lectura de Funciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el predicado es común; la app usa el mismo
+
+## v2.1666.24 — Unión: el servidor de caja de main
+
+Une `origin/main` hasta 8250d4230 (el servidor de caja: `sin_confirmar` en la salida, el vale vivo y `abonos_aplicandose`) a la rama de los arreglos de pantalla de caja. Nota: la v2.1666.22 quedó dos veces, la de esta rama y la de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.23 — Chat: el número de sin leer se repasa cada 2 minutos
+
+El reloj de respaldo del número de mensajes sin leer (la burbuja del portal y la de la app) pasa de 30 s a 2 minutos. El número sigue llegando en vivo por el canal; el reloj solo cubre un canal caído. Igual que en la 3.0.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: chat_clientes — el hook es común a la burbuja del portal y la de la app
+
+## v2.1666.22 — Caja: una salida que la caja no confirmó no se repite ni se anula
+
+Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la pantalla podía sacar dos veces el mismo dinero.
+
+- **Salida del cajón y salida mixta, en el portal y en la app.** Si `operar-caja` contesta `sin_confirmar` (o se corta la red, o llega un 502/504 sin cuerpo):
+  - La parte de la bolsa **no se anula** y no se dice «No se sacó nada».
+  - La salida se guarda en el equipo con su `clave_envio` (`utils/salidaSinConfirmar.js`). El diálogo ofrece «Confirmar con la caja», que la vuelve a mandar con la misma clave, y no deja anotar otra mientras esté pendiente.
+  - Si la caja la rechaza de verdad, se anula la bolsa como antes.
+  - La parte de la caja de una mixta ahora manda su clave. La clave viaja en el borrador: cerrar y reabrir el diálogo sobre la misma salida la conserva.
+- **Kiosco de preventa:** con la red cortada o un 502/504 ya no dice «No se cobró». Dice que se revise la venta en la caja antes de repetir; el cobro no se manda dos veces.
+- **Abonos de un cobro mixto:**
+  - `abonos` como objeto ya no rompe la pantalla.
+  - Se avisan también los abonos que entraron con `error` o `sin_bitacora`, los de `abonos_sin_aplicar`, y `abonos_aplicandose` / `en_curso`. Con estos dos últimos se dice que se están aplicando, sin ofrecer abonar.
+- Pruebas: `salidaSinConfirmar.test.js` (la marca en `operar`, la clave en el cuerpo y lo guardado) y `abonosDelCobro.test.js`. En pantalla no se pudo abrir: el entorno de pruebas no tiene caja abierta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — la salida va en los dos lados en este commit
+Gemelo: preventa — el kiosco no tiene pantalla en la app
+
+## v2.1666.24 — La lista de salidas sin confirmar sale de la base
+
+- `fetchSalidasSinConfirmar(sala)` en `src/data/bolsas.js`: las salidas que se
+  mandaron a la caja y no se sabe si salieron, con su parte de bolsa. Las
+  lee `caja_salidas_sin_confirmar` en la base. Un día ya cerrado sale como
+  'dia_cerrado': no se reenvía, sólo se revisa. Nunca lanza.
+- Todavía no la usa ninguna pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.31 — Caja: resolver un cobro a mano nunca lo cobra dos veces
+
+Tres hallazgos de Revisión sobre v2.1666.30. Sin desplegar.
+
+- Al decir «sí entró», lo que nadie escribió se busca en la caja antes de darlo por no aplicado. Si está, se dice cuál es, y salen todos.
+- Un abono que la caja muestra sin número queda en duda, nunca como no hecho. Uno con la marca del portal no se puede descartar.
+- Cerrar el cobro, anotar los abonos y dejar el motivo van en una sola operación de la base (`creditos_cerrar_a_mano`): o queda todo o no queda nada.
+- Si se pierde la respuesta, el reintento contesta lo mismo, con lo que faltó cobrar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.30 — Caja: nada se da por hecho sin comprobarlo en la caja
+
+Segunda vuelta del paquete de caja, con lo que encontró Revisión. Sin desplegar: sale con su visto bueno.
+
+- Un abono a crédito que quedó en duda sólo se da por hecho si la caja lo muestra con nuestro documento. Uno igual sin él queda en duda, nunca «no entró». Si la caja no se deja leer, se detiene: no es lo mismo que «no hay abonos».
+- «Resolver» un cobro de crédito mira la caja en las dos decisiones, y lo que falta se dice. Un cobro mixto a medias se resuelve anotando sus abonos.
+- El corte y el cierre preguntan a un solo juez y cuentan desde el primer segundo.
+- Rechazar un paso a efectivo que ya se mandó revisa la caja antes. Con el día cerrado, aprobarlo sólo lo liga.
+- El día de la caja sale de la apertura que la caja tiene abierta. De mañana, el portal podía anotar lo de hoy con fecha de ayer.
+- Si la caja no contesta y no se sabe de qué día es, no se anota nada y se dice.
+- Si la caja no aceptó una salida que también sacó de una bolsa, la respuesta dice siempre si la bolsa se anuló.
+- Lo que ya entró a la caja contesta «ya estaba», aunque sea de otro día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: requests — la app usa el mismo rechazo del núcleo
 
 ## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
 
@@ -157,7 +424,7 @@ precio y quita los otros (al terminar la promocion que los vuelva a poner)».
   cola, y la subida de precio por lote espera a que termine.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-Gemelo: precios — sólo base de datos; no cambia ninguna pantalla
+Gemelo: promociones — sólo base de datos; no cambia ninguna pantalla
 
 ## v2.1666.23 — Una salida que no llegó a la caja también se manda desde Mi caja
 

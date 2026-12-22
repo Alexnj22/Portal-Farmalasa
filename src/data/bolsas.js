@@ -6,6 +6,8 @@ import { encolarFoto } from './fotosEnEspera';
 import { recordarIngresoEnEspera } from './ingresosEnEspera';
 import { repartoDeUnaSalida } from '../utils/repartoDeSalida';
 import { hoySV } from '../utils/fecha';
+import { formatMoney } from '../utils/formatNumber';
+import { preguntarSiFueHoy } from '../utils/preguntaDiaDeCaja';
 import { anotar } from './audit';
 import { fetchCortesResumen, fetchCortesDelDiaDeSala, fetchDiasConDiferencia, fetchDiferencias } from './cortes';
 import { conTramoPorSalaYDia } from '../utils/cortesDiagnostico';
@@ -1176,10 +1178,78 @@ export async function iniciarTurno(sala, { simular = false } = {}) {
     return operar({ accion: 'iniciar_turno', sala, ...(simular ? { simular: true } : {}) });
 }
 
+/* ── EL DÍA DE CAJA DE CADA ENVÍO (2026-12-21, Revisión) ───────────────────
+ *
+ * Todo lo que mueve dinero viaja con `dia_caja`: el día de la caja abierta en
+ * que se anotó. `operar-caja` no lo manda si la caja abierta es la de otro día:
+ * restaría del efectivo de una jornada que no es la suya.
+ *
+ * Sale de la CAJA y nunca del reloj del equipo: el que trae la pantalla
+ * (`diaCaja`) o, si no lo tiene, el de `caja_estado` al enviar. Se queda pegado
+ * a la clave del envío: reintentar mañana lo de hoy sigue diciendo hoy.
+ *
+ * Con `otro_dia` + `no_salio` no quedó nada escrito, pero el dinero pudo moverse
+ * ayer: se PREGUNTA. «Sí, fue hoy» lo manda con el día nuevo; «No» no lo manda y
+ * avisa. Una salida mixta no se puede mandar de nuevo tal cual, porque el
+ * servidor ya anuló su parte de la bolsa: hay que registrarla otra vez.
+ *
+ * `preguntar: false` es para el reenvío de una salida SIN confirmar: ésa no se
+ * pregunta, pasa a revisión (`salidaSinConfirmar`). */
+const diaPorClave = new Map();
+/** El día de caja con el que se mandó esta clave, o `null`. */
+export const diaDeLaClave = (clave) => (clave && diaPorClave.get(clave)) || null;
+
+const diaAbiertoAhora = async (sala) => {
+    const e = await estadoDeCaja(sala).catch(() => null);
+    return e?.abierta ? e.dia ?? null : null;
+};
+
+/** Le avisa al jefe de sucursal que quedó dinero de otro día sin anotar. */
+async function avisarDineroDeOtroDia(body, dia) {
+    try {
+        const { data, error } = await supabase.rpc('caja_avisar_de_otro_dia', {
+            p_branch_id: Number(body.sala), p_dia: dia, p_sentido: body.accion === 'salida' ? 'SALIDA' : 'ENTRADA',
+            p_monto: Number(body.monto), p_concepto: String(body.concepto ?? 'Abono').slice(0, 120), p_clave: body.clave_envio ?? null,
+        });
+        return !error && data === true;
+    } catch { return false; }
+}
+
+async function resolverOtroDia(body, dia, r) {
+    const con = (texto, mas) => ({ error: Object.assign(new Error(texto),
+        { userFacing: true, codigo: 'otro_dia', noSalio: true, conCuerpo: true }, mas) });
+    const fueHoy = await preguntarSiFueHoy({ dia, dinero: formatMoney(Number(body.monto)) });
+    if (fueHoy === null) return r;
+    if (!fueHoy) {
+        const avisado = await avisarDineroDeOtroDia(body, dia);
+        return con(`No se mandó a la caja. ${avisado ? 'Ya se avisó a tu jefe de sucursal.' : 'Avísale a tu jefe de sucursal.'}`, { noFueHoy: true });
+    }
+    // El día lo dice el mismo que lo comparó; `caja_estado` puede ir atrasado.
+    const e = await estadoDeCajaEnElOrigen(body.sala);
+    const hoy = e?.abierta ? e.dia ?? null : e?.error ? await diaAbiertoAhora(body.sala) : null;
+    if (!hoy) return con('La caja no está abierta. Ábrela y vuelve a anotarlo.');
+    if (body.operacion_bolsa) {
+        return r.error.bolsaAnulada ? con('La parte de la bolsa se anuló. Registra la salida otra vez.', { diaCaja: hoy }) : r;
+    }
+    if (body.clave_envio) diaPorClave.set(body.clave_envio, hoy);
+    return operar({ ...body, dia_caja: hoy });
+}
+
+async function moverDinero(body, diaCaja, preguntar = true) {
+    const clave = body.clave_envio;
+    let dia = diaDeLaClave(clave) ?? diaCaja ?? null;
+    if (!dia) dia = await diaAbiertoAhora(body.sala);
+    if (clave && dia) diaPorClave.set(clave, dia);
+    const r = await operar(dia ? { ...body, dia_caja: dia } : body);
+    if (r?.error?.codigo !== 'otro_dia' || !r.error.noSalio) return r;
+    // La clave sigue pegada a su día: sólo un «sí, fue hoy» la pasa al de hoy.
+    return preguntar ? resolverOtroDia(body, dia, r) : r;
+}
+
 export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, vendedor = '', conceptoCompleto = null, lectura = null, clave = null,
     aplicacion = null, formaPago = 'EFECTIVO', comprobanteTotal = null, motivoSinComprobante = '',
-    mapfre = null, apartado = null, montoCotejado = false }) {
+    mapfre = null, apartado = null, montoCotejado = false, diaCaja = null }) {
     // `mapfre` sólo con el tipo MAPFRE: `{ invoice_id, customer_id }`. El
     // servidor pone el monto desde el renglón de puntos de la factura.
     //
@@ -1198,7 +1268,7 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
     //
     // `lectura` es lo que la máquina leyó de la foto, para poder auditarla
     // después: sin ese rastro, un monto mal leído no deja ninguna huella.
-    const r = await operar({
+    const r = await moverDinero({
         accion: 'ingreso', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, vendedor,
         detalle: conceptoCompleto, lectura,
         // «Lo comparé con el papel», para un monto que la foto no comprobó.
@@ -1219,7 +1289,7 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
          * tipo con `sin_comprobante_autoriza` («Otro») sin foto entra igual y
          * queda pendiente de autorización, y el servidor exige el motivo. */
         ...(motivoSinComprobante ? { motivo_sin_comprobante: motivoSinComprobante } : {}),
-    });
+    }, diaCaja);
     // La caja no contestó y el ingreso quedó anotado sin su número: este
     // equipo lo manda solo cuando responda (ver `data/ingresosEnEspera`). El
     // aviso para la sala ya viene en `r.aviso`.
@@ -1250,15 +1320,15 @@ export async function anotarIngreso({ sala, monto, concepto, tipo = null, boleta
  * con eso y no con lo que el navegador creía estar mandando.
  */
 export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono = null,
-    clienteErpId = null, renglones = [], total = null, venceEl, clave = null }) {
-    return operar({
+    clienteErpId = null, renglones = [], total = null, venceEl, clave = null, diaCaja = null }) {
+    return moverDinero({
         accion: 'abono', sala, monto,
         cliente_nombre: clienteNombre, cliente_telefono: clienteTelefono,
         cliente_erp_id: clienteErpId, renglones, total, vence_el: venceEl,
         /* Ver `anotarIngreso`: un abono entra al cajón por el mismo camino, así
          * que hereda la misma protección contra el envío repetido. */
         clave_envio: clave,
-    });
+    }, diaCaja);
 }
 
 /**
@@ -1275,8 +1345,8 @@ export async function anotarAbono({ sala, monto, clienteNombre, clienteTelefono 
 export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta = null,
     fotoUrl = null, recibe = '', recibidoPor = null, vale = null, detalle = null,
     lectura = null, clave = null, operacionBolsa = null, montoCotejado = false, aplicar = null,
-    motivoSinComprobante = '', traslados = null }) {
-    return operar({
+    motivoSinComprobante = '', traslados = null, diaCaja = null, preguntarDia = true }) {
+    return moverDinero({
         accion: 'salida', sala, monto, concepto, tipo, boleta, foto_url: fotoUrl, recibe,
         // El vale que aplica el anticipo de lo apartado al retirarlo
         // (`{ reserva_id }` o `{ encargo_id }`). El monto lo valida el servidor.
@@ -1304,7 +1374,7 @@ export async function anotarSalida({ sala, monto, concepto, tipo = null, boleta 
         // vale, cero, uno o varios. `operar-caja` los liga y cada uno se paga
         // una sola vez.
         ...(Array.isArray(traslados) && traslados.length ? { traslados } : {}),
-    });
+    }, diaCaja, preguntarDia);
 }
 
 /**
@@ -1435,19 +1505,48 @@ async function motivoDelServidor(error) {
         // `sin_confirmar` (pago de bono, H20): la caja no confirmó y no se sabe
         // si el efectivo salió. Viaja como marca para que la pantalla lleve a
         // resolverlo en vez de invitar a repetir.
-        if (cuerpo?.error) return Object.assign(new Error(cuerpo.error), cuerpo.sin_confirmar ? { sinConfirmar: true } : {});
+        // `no_salio` (2026-12-21, Revisión): la ÚNICA marca de que el dinero no
+        // salió y se puede anular la bolsa. Sin ella, un error no dice nada.
+        // `conCuerpo`: contestó la función; el código HTTP ya no se interpreta.
+        if (cuerpo && typeof cuerpo === 'object') {
+            return Object.assign(new Error(cuerpo.error || 'NO_SE_PUDO'), { conCuerpo: true },
+                cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {},
+                cuerpo.codigo ? { codigo: cuerpo.codigo } : {}, cuerpo.bolsa_anulada === true ? { bolsaAnulada: true } : {},
+                // El corte y el cierre se frenan por dinero sin confirmar: la pantalla lleva a la lista.
+                cuerpo.ingresos_sin_caja ? { ingresosSinCaja: true } : {});
+        }
     } catch { /* la respuesta no era JSON: queda el error tal cual */ }
     return error;
 }
 
+/* Las acciones que escriben dinero con `clave_envio`. En ellas, una respuesta
+ * que no llegó no es un «no»: la red cortada, o un 502/504 del camino sin el
+ * cuerpo de la función, dejan sin saber si el movimiento quedó escrito. Se
+ * marcan `sinConfirmar` igual que lo que contesta la función, para que la
+ * pantalla ofrezca reintentar con la MISMA clave y no diga «no salió». Si
+ * hay cuerpo JSON, manda el cuerpo y el código no se mira (D3, Revisión). */
+const CON_CLAVE = new Set(['salida', 'ingreso', 'abono']);
+const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
+    || error?.name === 'FunctionsRelayError'
+    || error?.name === 'TypeError'
+    || [502, 504].includes(error?.context?.status);
+
 async function operar(body) {
+    const marcar = (error, original) => {
+        if (!CON_CLAVE.has(body?.accion) || error?.sinConfirmar || error?.conCuerpo || !sinSaberSiLlego(original)) return error;
+        return Object.assign(error instanceof Error ? error : new Error(String(error?.message ?? error)), { sinConfirmar: true });
+    };
     try {
         const { data, error } = await supabase.functions.invoke('operar-caja', { body });
-        if (error) return { error: await motivoDelServidor(error) };
-        if (!data || data.ok !== true) return { error: new Error(data?.error || 'NO_SE_PUDO') };
+        if (error) return { error: marcar(await motivoDelServidor(error), error) };
+        if (!data || data.ok !== true) {
+            return { error: Object.assign(new Error(data?.error || 'NO_SE_PUDO'), data ? { conCuerpo: true } : {},
+                data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {},
+                data?.codigo ? { codigo: data.codigo } : {}, data?.bolsa_anulada === true ? { bolsaAnulada: true } : {}) };
+        }
         return data;
     } catch (err) {
-        return { error: err };
+        return { error: marcar(err, err) };
     }
 }
 
@@ -1616,7 +1715,7 @@ export async function fetchMovimientosDelPortal(sala, dia = null) {
               // Cómo se pagó y si espera autorización (2026-10-17): lo que no
               // es efectivo no llega a la caja A PROPÓSITO, y la lista tiene
               // que poder distinguirlo de lo que no llegó por un error.
-              + ' forma_pago, comprobante_total, autorizacion, autorizacion_nota,'
+              + ' forma_pago, comprobante_total, autorizacion, autorizacion_nota, fecha, envio_intentado_at,'
               // Campo calculado en la base: la sala de la terminal POS cuando
               // el papel salió de la de OTRA sala (2026-11-03).
               + ' pos_de_otra_sala')
@@ -1994,4 +2093,62 @@ export async function fetchEstadosDeDiferenciaDeCortes({ desde, hasta }) {
         }
     }
     return m;
+}
+
+/**
+ * Las salidas que se mandaron a la caja y no se sabe si salieron (D2,
+ * 2026-12-21), para la lista de Mi caja. Las lee `caja_salidas_sin_confirmar`
+ * en la base, con el RLS de quien mira.
+ *
+ * Cada fila: `{ movimiento, clave_envio, monto, concepto, tipo_codigo,
+ * recibido_texto, registrado_por: {id, nombre}, registrado_at, intentado_at,
+ * operacion_bolsa: {id, folio, monto, repartos: [{bolsa, folio, monto, estado}]} | null,
+ * estado: 'sin_confirmar' | 'dia_cerrado' }`.
+ *
+ * 'dia_cerrado' no se reenvía nunca: sólo se revisa en la caja de ese día.
+ * Nunca lanza: `{ ok: false, filas: [] }` si no se pudo leer, para que la
+ * pantalla diga «no se pudo revisar» en vez de «no hay ninguna».
+ * @param {number} sala
+ * @returns {Promise<{ok: boolean, filas: object[]}>}
+ */
+export async function fetchSalidasSinConfirmar(sala) {
+    try {
+        const { data, error } = await supabase.rpc('caja_salidas_sin_confirmar', { p_branch_id: Number(sala) });
+        if (error) {
+            console.error('[fetchSalidasSinConfirmar]', error.message);
+            return { ok: false, filas: [] };
+        }
+        return { ok: true, filas: Array.isArray(data) ? data : [] };
+    } catch (e) {
+        console.error('[fetchSalidasSinConfirmar]', e);
+        return { ok: false, filas: [] };
+    }
+}
+
+/**
+ * En qué quedó una salida, por la clave con que se mandó.
+ *
+ * `estado`: 'confirmada' (tiene número de la caja), 'no_salio' (anulada sin
+ * haber salido), 'anulada' (salió y después se corrigió), 'sin_confirmar',
+ * 'no_esta' (el servidor nunca la recibió) o 'no_se_sabe' si no se pudo leer.
+ * Nunca lanza.
+ */
+export async function fetchDestinoDeSalida(clave) {
+    try {
+        const { data, error } = await supabase.from('caja_movimientos_portal')
+            .select('id, branch_id, tipo, monto, concepto, detalle, numero_boleta, erp_movimiento_id, anulado_at,'
+                + ' registrado_at, registrado_por, recibido_metodo, recibido_texto')
+            .eq('clave_envio', clave).maybeSingle();
+        if (error) {
+            console.error('[fetchDestinoDeSalida]', error.message);
+            return { estado: 'no_se_sabe', movimiento: null };
+        }
+        if (!data) return { estado: 'no_esta', movimiento: null };
+        const estado = data.anulado_at ? (data.erp_movimiento_id ? 'anulada' : 'no_salio')
+            : data.erp_movimiento_id ? 'confirmada' : 'sin_confirmar';
+        return { estado, movimiento: data };
+    } catch (e) {
+        console.error('[fetchDestinoDeSalida]', e);
+        return { estado: 'no_se_sabe', movimiento: null };
+    }
 }

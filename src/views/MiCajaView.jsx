@@ -30,6 +30,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import useCerrarBolsa from '@nucleo/hooks/useCerrarBolsa';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import useResolverCorte from '../components/cortes/useResolverCorte';
 import {
     abrirCaja, anotarIngreso, anotarSalida, cerrarElDia, estadoDeCaja, iniciarTurno,
@@ -37,7 +38,7 @@ import {
     fetchMovimientosDelPortal, fetchSaldos, fetchSalasConCaja, fetchSalidasDeSalaDelDia,
     anotarAbono, fetchConceptosDeOtroLado, fetchTiposDeMovimiento, fetchUsoDeTipos, fetchTiposDeSalida, fetchValesPendientes, hacerCorte,
     fetchMotivosCierreConDiferencia, revisarVentasDeLaCaja, preventasDeLaCaja,
-    fetchCorreccionesDeCaja, leerBoleta, pedirCorreccion, mandarALaCaja,
+    fetchCorreccionesDeCaja, fetchSalidasSinConfirmar, leerBoleta, pedirCorreccion, mandarALaCaja,
     subirComprobanteOEncolar, boletaYaEnCaja, posDeLaLectura, fetchFacturasMapfre,
 } from '@nucleo/data/bolsas';
 import EntregaDelTurno from '../components/cortes/EntregaDelTurno';
@@ -48,7 +49,7 @@ import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cor
  * acá se miran porque el dinero entra por esta caja. */
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte, repartirPorCorte } from '@nucleo/utils/cortesDiagnostico';
-import { conMayuscula, cuentaDelCajon, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
+import { conMayuscula, algunaSeResolvio, cuentaDelCajon, estaConfirmandose, lineasDelDia, netoDelTramo, ORIGEN_DEL_MONTO, ROTULO_DE_ORIGEN, tituloDeCorreccion } from '@nucleo/utils/cajaDelDia';
 
 /* Sacar dinero de una bolsa se mudó acá desde Bolsas (pedido del usuario,
  * 29-ago): todo lo que mueve efectivo vive en la caja. Es el MISMO componente,
@@ -69,6 +70,7 @@ const DialogoReenviarIngreso = lazy(() => import('../components/caja/DialogoReen
 const DialogoMapfre = lazy(() => import('../components/caja/DialogoMapfre'));
 const DialogoApartar = lazy(() => import('../components/caja/DialogoApartar'));
 import BonosPorPagar from '../components/caja/BonosPorPagar';
+import PendientesDeCaja from '../components/caja/PendientesDeCaja';
 import EsperaDeLaCaja from '../components/caja/EsperaDeLaCaja';
 import FormaDePago from '../components/caja/FormaDePago';
 import VouchersDelDia from '../components/caja/VouchersDelDia';
@@ -112,6 +114,10 @@ import TituloDeSeccion from '../components/common/TituloDeSeccion';
  * pueda cortar en la otra pantalla, ahí ve el esperado.
  */
 const VACIO = [];
+
+/* Lo que el diálogo de la salida necesita saber de un rechazo por otro día. */
+const deOtroDia = (e) => (e?.codigo === 'otro_dia'
+    ? { codigo: 'otro_dia', noFueHoy: !!e.noFueHoy, bolsaAnulada: e.bolsaAnulada === true, diaCaja: e.diaCaja ?? null } : {});
 
 /* Qué escribir en «Detalle», por tipo.
  *
@@ -213,6 +219,14 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         // para salir de la pantalla.
         }, { replace: true });
     }, [setParams]);
+    /* `pendientes` en la dirección = lleva a la lista de dinero sin confirmar. Va
+     * ahí y no en memoria para que también lleguen el freno del cierre desde el
+     * detalle de un corte y un aviso. Al llegar, se quita. */
+    const marcarPendientes = useCallback((ver) => setParams((p) => {
+        if (ver) p.set('pendientes', '1'); else p.delete('pendientes');
+        return p;
+    }, { replace: true }), [setParams]);
+    const alLlegarAPendientes = useCallback(() => marcarPendientes(false), [marcarPendientes]);
     // `null` = todavía no se sabe. Con `[]` de entrada la pantalla decía «Sin
     // salas con caja» mientras cargaba (usuario, 2026-11-04: «¿por qué no puedo
     // seleccionar la sucursal?… ya me apareció, pero se tardó»).
@@ -570,6 +584,15 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
 
     useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial y al cambiar de sala
 
+    /* Mientras haya una salida confirmándose, se mira cada 30 s cómo va (D2). Se
+     * pregunta sólo por ellas y la vista se recarga cuando una cambió: recargarla
+     * entera cada vez le preguntaría a la caja sin necesidad. */
+    const confirmandose = movimientos.filter(estaConfirmandose).map((m) => m.id);
+    useRefrescoEnVivo(async () => {
+        const r = await fetchSalidasSinConfirmar(sala);
+        if (r.ok && algunaSeResolvio(confirmandose, r.filas)) cargar();
+    }, { ms: 30_000, activo: confirmandose.length > 0 && !dialogo });
+
     // Las facturas de Mapfre sin el pago del asegurado. Un fallo no se lee
     // como cero ni como alarma: se calla y queda el diálogo, que lo dice.
     useEffect(() => {
@@ -687,6 +710,15 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const bolsasDeHoy = useMemo(() => bolsasDelDia(bolsas, diaAbierto), [bolsas, diaAbierto]);
     const yaEmbolsado = useMemo(() => embolsadoDelDia(bolsasDeHoy), [bolsasDeHoy]);
 
+    // El día de la caja abierta, para cada envío (`dia_caja`). En una ref: si no,
+    // `anotarSalidaDelCajon` se reharía con cada lectura del estado.
+    const diaDeLaCaja = useRef(null);
+    useEffect(() => { diaDeLaCaja.current = estado?.abierta ? estado.dia ?? null : null; }, [estado]);
+
+    // El corte o el cierre se frenaron por dinero sin confirmar: el diálogo se
+    // cierra y la pantalla lleva a la lista donde se resuelve.
+    const llevarAPendientes = useCallback(() => { setDialogo(null); marcarPendientes(true); }, [marcarPendientes]);
+
     const correr = useCallback(async (fn, exito) => {
         setOcupado(true);
         const r = await fn();
@@ -697,7 +729,15 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
          * default — que es `'success'`. Un rechazo de la caja salía con el
          * ícono de festejo y «error» de subtítulo (visto en Salud 3 el 2-sep
          * al intentar abrir una caja que ya estaba abierta). */
-        if (r.error) { showToast('No se pudo', mensajeAmigable(r.error), 'error'); return null; }
+        if (r.error) {
+            showToast('No se pudo', mensajeAmigable(r.error), 'error');
+            // La pantalla se quedó en un día que ya no es el de la caja.
+            if (r.error.codigo === 'otro_dia') cargar();
+            // Dijo que el dinero no se movió hoy: no hay nada más que anotar aquí.
+            if (r.error.noFueHoy) setDialogo(null);
+            if (r.error.ingresosSinCaja) llevarAPendientes();
+            return null;
+        }
         /* ── El `aviso` del servidor GANA sobre el mensaje de éxito ─────────
          *
          * `operar-caja` contesta `ok: true` con un `aviso` cuando el acto salió
@@ -724,7 +764,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         return r;
     // Memoizada y no una función suelta: `anotarSalidaDelCajon` la lleva en sus
     // dependencias, y una función nueva por render la reharía en cada uno.
-    }, [showToast, cargar]);
+    }, [showToast, cargar, llevarAPendientes]);
 
     /* La foto del voucher o del comprobante de un cobro que no fue en
      * efectivo, subida antes de anotar. Si la sala TENÍA el papel y no se pudo
@@ -796,6 +836,8 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         if (datos.operacionBolsa) {
             const r = await anotarSalida({
                 sala,
+                diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
+                preguntarDia: datos.preguntarDia !== false,
                 monto: datos.monto,
                 concepto: datos.concepto,
                 tipo: datos.tipo,
@@ -804,13 +846,27 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 recibe: datos.recibe,
                 detalle: datos.conceptoCompleto,
                 operacionBolsa: datos.operacionBolsa,
+                // La misma clave en cada reintento: el servidor reconcilia en vez de repetir.
+                clave: datos.clave,
             });
-            if (r?.error || !r?.ok) return { ok: false, error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+            // Sólo `no_salio` dice que no salió; lo demás queda pendiente y el
+            // diálogo NO anula la bolsa (Revisión, 2026-12-21).
+            if (r?.error || !r?.ok) {
+                const no = !!r?.error?.noSalio;
+                if (r?.error?.codigo === 'otro_dia') cargar();
+                return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(r?.error), error: mensajeAmigable(r?.error || 'La caja no aceptó su parte.') };
+            }
             if (r.aviso) showToast('Quedó algo pendiente', r.aviso, 'warning');
             return { ok: true, movimiento: r.movimiento };
         }
-        const r = await correr(() => anotarSalida({
+        /* Se escribe ANTES de `correr`: si la caja no confirmó, `correr` diría
+         * «No se pudo» y el diálogo ofrecería repetir. Se devuelve la marca y el
+         * diálogo guarda la salida para confirmarla con la misma clave. */
+        setOcupado(true);
+        const escrita = await anotarSalida({
             sala,
+            diaCaja: datos.diaCaja ?? diaDeLaCaja.current,
+            preguntarDia: datos.preguntarDia !== false,
             monto: datos.monto,
             concepto: datos.concepto,
             tipo: datos.tipo,
@@ -837,7 +893,14 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             detalle: datos.conceptoCompleto,
             // Sin comprobante: sale y queda pendiente de autorización.
             motivoSinComprobante: datos.motivoSinComprobante || '',
-        }), 'Salida anotada.');
+        });
+        setOcupado(false);
+        if (escrita?.error) {
+            const no = !!escrita.error.noSalio;
+            if (escrita.error.codigo === 'otro_dia') cargar();
+            return { ok: false, noSalio: no, sinConfirmar: !no, ...deOtroDia(escrita.error), error: mensajeAmigable(escrita.error) };
+        }
+        const r = await correr(async () => escrita, 'Salida anotada.');
         // `correr` ya mostró el motivo en un aviso y dejó el diálogo abierto:
         // se devuelve sin texto para no decir lo mismo dos veces.
         if (!r?.ok) return { ok: false };
@@ -853,7 +916,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             });
         }
         return { ok: true };
-    }, [correr, sala, imprimirMovimiento, showToast]);
+    }, [correr, sala, imprimirMovimiento, showToast, cargar]);
 
 
     /* Las acciones de la vista son un DESCRIPTOR, no botones a mano (§15.5): la
@@ -1258,6 +1321,11 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                             vuelve a hacer falta, su lugar es el detalle de la
                             bolsa —que ya muestra el vale— y no una barra arriba. */}
 
+                        {/* Va primero: es lo que frena el corte y el cierre, y el
+                            aviso trae a esta pantalla. No dibuja nada si no hay. */}
+                        <PendientesDeCaja sala={sala} recarga={movimientos} llevar={params.has('pendientes')}
+                            onLlegado={alLlegarAPendientes} onResuelto={cargar} />
+
                         <PanelDelDia estado={estado} ventas={ventas} veLosMontos={veLosMontos}
                             entregas={entregasDelDia} personas={firmantes} />
 
@@ -1326,6 +1394,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                         onGuardar={async (datos) => {
                             setOcupado(true);
                             const r = await anotarAbono({
+                                diaCaja: diaDeLaCaja.current,
                                 sala, monto: datos.monto,
                                 clienteNombre: datos.cliente_nombre,
                                 clienteTelefono: datos.cliente_telefono,
@@ -1373,7 +1442,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                             // para que frene si no coincide.
                             const r = await correr(
                                 () => anotarIngreso({
-                                    sala, monto, clave, tipo: 'MAPFRE',
+                                    diaCaja: diaDeLaCaja.current, sala, monto, clave, tipo: 'MAPFRE',
                                     concepto: tipo?.etiqueta || 'Pago de asegurado Mapfre',
                                     mapfre: { invoice_id: factura.id, customer_id: asegurado.id },
                                     fotoUrl: comprobante.url,
@@ -1431,7 +1500,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                              * la pantalla mostró, para que frene si no coincide. */
                             const r = await correr(
                                 () => anotarIngreso({
-                                    sala, monto, clave, tipo: 'APLICACION', aplicacion,
+                                    diaCaja: diaDeLaCaja.current, sala, monto, clave, tipo: 'APLICACION', aplicacion,
                                     concepto: tipo?.etiqueta || 'Aplicacion de inyeccion',
                                     fotoUrl: comprobante.url,
                                     ...datosDeFormaDePago(pago, comprobante.url),
@@ -1474,7 +1543,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 onClose={() => setDialogo(null)}
                 onAnotar={async (datos, tipoElegido, identificada) => {
                     const r = await correr(
-                        () => anotarIngreso({ sala, ...datos }),
+                        () => anotarIngreso({ diaCaja: diaDeLaCaja.current, sala, ...datos }),
                         'Ingreso anotado.',
                     );
                     // El papel se arma con la fila que devolvió el servidor —con
@@ -1596,7 +1665,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     setOcupado(true);
                     const bruto = await hacerCorte({ sala, efectivo });
                     setOcupado(false);
-                    if (bruto.error) { showToast('No se pudo hacer el corte', mensajeAmigable(bruto.error), 'error'); return; }
+                    if (bruto.error) { showToast('No se pudo hacer el corte', mensajeAmigable(bruto.error), 'error'); if (bruto.error.ingresosSinCaja) llevarAPendientes(); return; }
                     /* La diferencia que importa es la del TRAMO: lo que se
                      * movió desde el último corte confirmado del día (usuario,
                      * 2026-10-05). La base sale de la fila completa cuando se
@@ -1633,6 +1702,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     <SalidaDeBolsa abierto bolsas={bolsas} saldos={null}
                         sala={sala} efectivoEnCaja={estado?.efectivo ?? null}
                         onSalidaDeCaja={anotarSalidaDelCajon}
+                        diaCaja={estado?.abierta ? estado?.dia ?? null : null}
                         onClose={() => setDialogo(null)}
                         onHecho={trasLaSalidaDeBolsa} />
                 </Suspense>
@@ -2145,7 +2215,7 @@ function Movimiento({ l, corte, saly, abierto, onAlternar, quien, puedeOperar, o
                             {/* A la vista y no sólo en el detalle: entre dos
                                 anotados iguales, es lo que dice cuál es el que
                                 está en la caja (Salud 3, 23-oct). */}
-                            {l.sinCaja && <Marca tono="aviso">No llegó a la caja</Marca>}
+                            {l.sinCaja && <Marca tono="aviso">{l.confirmando ? 'Confirmando con la caja…' : 'No llegó a la caja'}</Marca>}
                             {pendiente && <Marca tono="aviso">Corrección pendiente</Marca>}
                             {!pendiente && corregido && <Marca tono="apagada">Corregido</Marca>}
                             {l.sinEfectivo && <Marca tono="apagada">No entra a la caja</Marca>}

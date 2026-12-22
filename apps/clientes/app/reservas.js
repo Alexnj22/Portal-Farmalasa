@@ -47,7 +47,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Boton, Cargando, Pantalla, PantallaLista, RADIO, Seccion as SeccionUi, Tarjeta, Vacio } from '../componentes/ui';
+import { Aviso, Boton, Cargando, Pantalla, PantallaLista, RADIO, Seccion as SeccionUi, Tarjeta, Vacio } from '../componentes/ui';
 import GrupoDeBotones from '../componentes/GrupoDeBotones';
 import Icono from '../componentes/Icono';
 import CodigoReserva from '../componentes/CodigoReserva';
@@ -67,7 +67,8 @@ import { useVisible } from '../lib/visible';
 import { sincronizarReservasVivas, vigilarReservasVivas } from '../modules/reserva-viva';
 import { esDeMuestra, misReservasConDemo, useDemo } from '../lib/demo';
 import { pedirCalificacion } from '../lib/calificar';
-import { nombreParaElCliente } from '../lib/reservaInvitada';
+import { nombreParaElCliente, vivas } from '../lib/reservaInvitada';
+import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useModoPrueba } from '../lib/prueba';
 
 // Cómo se alarga el plazo (2026-10-30): 'directa' = la de 7 días de las
@@ -521,12 +522,13 @@ export default function Reservas() {
   if (!d) return filtro === 'todas' ? <Cargando /> : <Pantalla conPestanas={false}>{chips}<ActivityIndicator style={{ marginTop: 24 }} /></Pantalla>;
   // Sin ficha todavía (2026-10-12): se explica en vez de «No se pudieron cargar».
   if (d.pendiente || (!d.ok && preRegistro)) {
-    return <Pantalla conPestanas={false}><Vacio titulo="Sin reservas">Cuando completes tu registro en cualquier sucursal podrás reservar productos y verlos aquí.</Vacio></Pantalla>;
+    return <Pantalla conPestanas={false}><HayCompraSinCuenta /><Vacio titulo="Sin reservas">Cuando completes tu registro en cualquier sucursal podrás reservar productos y verlos aquí.</Vacio></Pantalla>;
   }
-  if (!d.ok) return <Pantalla conPestanas={false} alRefrescar={refrescar} refrescando={refrescando}>{filtro === 'todas' ? null : chips}<Vacio titulo="No se pudieron cargar" accion="Reintentar" alAccion={refrescar}>{d.mensaje ?? 'Revisa tu conexión e intenta de nuevo.'}</Vacio></Pantalla>;
+  if (!d.ok) return <Pantalla conPestanas={false} alRefrescar={refrescar} refrescando={refrescando}><HayCompraSinCuenta />{filtro === 'todas' ? null : chips}<Vacio titulo="No se pudieron cargar" accion="Reintentar" alAccion={refrescar}>{d.mensaje ?? 'Revisa tu conexión e intenta de nuevo.'}</Vacio></Pantalla>;
   if (filtro === 'todas' && !d.reservas.length && !encargos.length) {
     return (
       <Pantalla conPestanas={false}>
+        <HayCompraSinCuenta />
         <Vacio titulo="Sin reservas">Aparta productos de las ofertas o del catálogo (desde el carrito) y pásalos a retirar sin hacer fila.</Vacio>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
           <Presionable onPress={() => navegar('/ofertas')} accessibilityRole="button" style={{ padding: 12, minHeight: 44, justifyContent: 'center' }}>
@@ -616,6 +618,7 @@ export default function Reservas() {
       <PantallaLista sinVidrio conPestanas={false} alRefrescar={refrescar} refrescando={refrescando}
         datos={filas} renderItem={pintarFila} keyExtractor={(f) => f.k} encabezado={<>
           {chips}
+          <HayCompraSinCuenta />
           {filtro === 'todas' && encargos.length ? (
             <>
               <SeccionUi>Encargos</SeccionUi>
@@ -628,6 +631,17 @@ export default function Reservas() {
         </>} />
     </>
   );
+}
+
+// Una compra hecha sin cuenta que no pasó a ésta —por ejemplo, con el DUI mal
+// escrito— se queda en el teléfono y sólo se ve sin sesión (2026-12-22). Se dice
+// que existe, nunca de quién es ni qué lleva: el teléfono puede ser compartido.
+function HayCompraSinCuenta() {
+  const lista = useReservasInvitado((s) => s.lista);
+  useEffect(() => { useReservasInvitado.getState().cargar().catch(() => {}); }, []);
+  // La que no se pagó a tiempo no tiene código que ver.
+  if (!vivas(lista).some((x) => x.reserva?.pago_vencido !== true)) return null;
+  return <Aviso tipo="exito">En este teléfono hay una compra hecha sin cuenta. Para ver su código, cierra sesión.</Aviso>;
 }
 
 // «Ver más reservas», la última fila de la lista (2026-11-04, como el de

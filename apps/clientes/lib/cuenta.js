@@ -77,3 +77,8 @@ export const useCuenta = create((set, get) => ({
     set({ resumen: null, error: null, cargadoAt: 0, cargando: false });
   },
 }));
+
+// Al quedar sin sesión se limpia ya, esté donde esté (2026-12-22). Antes lo
+// hacía la navegación, y si la sesión vencía en un producto, una oferta o
+// Sucursales —que se ven sin sesión— el resumen seguía en memoria.
+useSesion.subscribe((s, antes) => { if (antes.token && !s.token) useCuenta.getState().limpiar(); });

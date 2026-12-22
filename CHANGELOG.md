@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.18 — App de clientes: aviso de compra sin cuenta y limpieza al cerrar sesión
+
+- En Android, «Buscar en el chat» ya no queda debajo de la hora y la batería.
+- En Mis reservas, con la sesión abierta, se avisa si en el teléfono queda una
+  compra hecha sin cuenta: para ver su código hay que cerrar sesión. No dice de
+  quién es ni qué lleva.
+- Al cerrar o vencer la sesión se limpian en el momento el saldo y las ofertas
+  de esa cuenta, en la pantalla que sea.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.17 — App de clientes: al cerrar sesión no quedan reservas de esa cuenta
 
 Con la sesión abierta, el modo «sin cuenta» queda siempre apagado. Si quedaba

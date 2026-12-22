@@ -22,6 +22,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.32 — Pasar una venta a efectivo no pide foto
+
+Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide foto.
+
+- A efectivo se escribe el motivo, obligatorio, y lo autoriza un supervisor. El formulario lo dice antes de enviar y el botón es «Enviar solicitud». Si ya había una foto elegida, se descarta.
+- A tarjeta, transferencia, cheque o bitcoin sigue igual: foto obligatoria y se aplica de una vez.
+- La regla vive una sola vez en el núcleo (`cambioDePagoPideFoto`) y la usan el portal y la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
 
 La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.

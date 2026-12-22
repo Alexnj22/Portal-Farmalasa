@@ -22,6 +22,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.39 — Reservas: el traslado de un 2x1 se cuenta en unidades
+
+Reservas: en un 2x1, lo que llegó del traslado se cuenta en unidades.
+
+- Dos promociones esperan cuatro unidades: con dos recibidas la pantalla decía que no faltaba nada.
+- «Llegaron», «Faltan», «Pedir a otra sucursal» y lo que decide el cliente usan la misma cuenta, en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.38 — Reservas: un 2x1 trae las dos unidades
 
 Reservas: en un 2x1, traer de otra sucursal pide las dos unidades.

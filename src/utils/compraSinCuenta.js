@@ -42,6 +42,12 @@ export function promocionDelRenglon(x) {
 /** Cuántas unidades de la presentación se entregan por cada una reservada: 2 en un 2x1, si no 1. */
 export const llevaDelRenglon = (x) => promocionDelRenglon(x)?.lleva ?? 1;
 
+/**
+ * Unidades de la presentación que se entregan en total. Es la cuenta en que van
+ * `traslado_llegaron` y `traslado_por_llegar`: un 2x1 de cantidad 2 espera 4.
+ */
+export const unidadesDelRenglon = (x) => Math.max(0, Number(x?.cantidad) || 0) * llevaDelRenglon(x);
+
 /** El nombre del producto sin la nota de la promoción. */
 export const nombreDelRenglon = (x) => promocionDelRenglon(x)?.nombre ?? x?.producto;
 

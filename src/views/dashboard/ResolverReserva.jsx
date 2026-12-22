@@ -125,9 +125,8 @@ function PrecioDeBodega({ reserva: r, ocupado, onDecidir }) {
     );
 }
 
-function PedirAOtraSala({ reserva: r, falta: porReservar, ocupado, hacer }) {
-    // En un 2x1 hay que traer las dos.
-    const falta = porReservar * llevaDelRenglon(r);
+function PedirAOtraSala({ reserva: r, falta, ocupado, hacer }) {
+    // `falta` va en unidades: de un 2x1 hay que traer las dos.
     const api = useRef(null);
     const [origen, setOrigen] = useState(null);
     const producto = useMemo(() => ({ id: r.producto_id, nombre: nombreDelRenglon(r) }), [r]);
@@ -146,7 +145,8 @@ function PedirAOtraSala({ reserva: r, falta: porReservar, ocupado, hacer }) {
 }
 
 function LoDecideElCliente({ reserva: r, ocupado, hacer }) {
-    const yaViene = Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0);
+    // En reservas, no en unidades: de un 2x1 sólo cuenta la que llegó completa.
+    const yaViene = Math.floor((Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0)) / llevaDelRenglon(r));
     const [queda, setQueda] = useState(String(Math.min(yaViene, Number(r.cantidad))));
     const [conAlternativa, setConAlternativa] = useState(false);
     const [alt, setAlt] = useState(null);

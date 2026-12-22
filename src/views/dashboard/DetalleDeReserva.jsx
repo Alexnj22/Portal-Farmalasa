@@ -12,7 +12,7 @@ import { codigoDeReserva, whatsappDe } from '@nucleo/data/reservas';
 import { textoDeProrroga } from '@nucleo/utils/reservasDeSala';
 import { diferenciasDelCobro } from '@nucleo/utils/preventaDirecta';
 import { TRASLADO, cuentasDeReserva, estadoDeReserva, faltanEnSala, formaDePagoLegible, renglonesDe, telefonoLegible, textoDeFaltante, textoDeVentaAparte } from './reservaVista';
-import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { HistorialDeAvisos, InsigniaDeNivel } from './AvisosDeReserva';
 
@@ -126,7 +126,7 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                                             )}
                                             <span className="text-caption text-content-2 break-words">
                                                 {x.traslado_nota || (x.traslado_estado ? '' : 'Hay que apartarla en la sucursal.')}
-                                                {Number(x.traslado_llegaron) > 0 && ` Llegaron ${x.traslado_llegaron} de ${x.cantidad}.`}
+                                                {Number(x.traslado_llegaron) > 0 && ` Llegaron ${x.traslado_llegaron} de ${unidadesDelRenglon(x)}.`}
                                             </span>
                                         </div>
                                     )}

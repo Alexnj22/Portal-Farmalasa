@@ -6,7 +6,7 @@ import { codigoDeEncargo, codigoDeReserva, reservaPorResolver, reservaPorTraer }
 import { fechaTexto } from './fecha';
 import { formatMoney } from './formatNumber';
 import { fechaHora12 } from './hora';
-import { llevaDelRenglon } from './compraSinCuenta';
+import { llevaDelRenglon, unidadesDelRenglon } from './compraSinCuenta';
 import { faltaDelTraslado, puedeEnviarPreventa } from './preventa';
 
 const ABIERTAS = ['en_revision', 'pendiente', 'lista'];
@@ -247,7 +247,7 @@ export function detalleDelRenglonDeReserva(x) {
     if (x.estado === 'pendiente' && x.traslado_estado) {
         const de = x.traslado_sala ? ` de ${x.traslado_sala}` : '';
         const llegaron = Number(x.traslado_llegaron ?? 0);
-        return `${x.traslado_nota || `En camino${de}`}${llegaron > 0 ? ` · llegaron ${llegaron} de ${x.cantidad}` : ''}`;
+        return `${x.traslado_nota || `En camino${de}`}${llegaron > 0 ? ` · llegaron ${llegaron} de ${unidadesDelRenglon(x)}` : ''}`;
     }
     if (x.estado === 'pendiente') return 'Por apartar en la sucursal';
     if (faltanEnSala(x)) return `En la sucursal hay ${Math.max(0, Number(x.hay_en_sala) || 0)} de ${x.cantidad}${llevaDelRenglon(x) > 1 ? ' en promoción' : ''}`;

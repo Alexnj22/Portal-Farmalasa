@@ -108,6 +108,9 @@ describe('qué reserva espera algo de la sala', () => {
     it('lo que falta pedir descuenta lo que llegó y lo que viene, sin bajar de cero', () => {
         expect(r.faltaDeReserva({ cantidad: 5, traslado_llegaron: 1, traslado_por_llegar: 2 })).toBe(2);
         expect(r.faltaDeReserva({ cantidad: 2, traslado_llegaron: 3 })).toBe(0);
+        // Un 2x1 de dos espera cuatro unidades: con dos recibidas faltan dos.
+        expect(r.faltaDeReserva({ cantidad: 2, lleva: 2, traslado_llegaron: 2 })).toBe(2);
+        expect(r.faltaDeReserva({ cantidad: 2, lleva: 2, traslado_llegaron: 2, traslado_por_llegar: 2 })).toBe(0);
         expect(r.faltaDeReserva(null)).toBe(0);
     });
 

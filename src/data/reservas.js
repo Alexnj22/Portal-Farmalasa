@@ -1,7 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { fechaTexto } from '../utils/fecha';
 import { formatMoney } from '../utils/formatNumber';
-import { conDatosDeLaCompra, nombreDelRenglon } from '../utils/compraSinCuenta';
+import { conDatosDeLaCompra, nombreDelRenglon, unidadesDelRenglon } from '../utils/compraSinCuenta';
 import { nivelesVisibles } from '../utils/preciosDeProducto';
 import { subirArchivo } from '../utils/storageFiles';
 
@@ -396,8 +396,8 @@ export async function vincularProductoDeEncargo(id, productId) {
 // `usePedirTraslado` y `reserva_id` en la solicitud), encargar el resto a
 // Bodega, o lo que el cliente decida. La base hace las cuentas del dinero.
 
-/** Lo que falta por pedir: ni llegó ni viene en camino. */
-export const faltaDeReserva = (r) => Math.max(0, Number(r?.cantidad ?? 0) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
+/** Lo que falta por pedir, en unidades (un 2x1 pide 2 por cada una): ni llegó ni viene en camino. */
+export const faltaDeReserva = (r) => Math.max(0, unidadesDelRenglon(r) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
 
 /** La reserva espera una decisión de la sala (o del cliente). */
 export const reservaPorResolver = (r) => ['sucursal', 'app'].includes(r?.origen) && r?.estado === 'pendiente'

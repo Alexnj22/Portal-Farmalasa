@@ -25,7 +25,7 @@ import { codigoDeReserva, fetchReservasDeSucursal, whatsappDe } from '@nucleo/da
 import {
   accionesDeReservaNucleo, agruparPorPedido, cuentasDeReserva, estadoDeReserva, formaDePagoLegible, recetaLegible, renglonesDe, reservasAbiertas, telefonoLegible, textoDeFaltante, textoDeProrroga, textoDeVentaAparte, TRASLADO_DE_RESERVA,
 } from '@nucleo/utils/reservasDeSala';
-import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -151,7 +151,7 @@ export default function DetalleDeReserva() {
           {filas.map((x, i) => {
             const t = x.estado === 'pendiente' ? TRASLADO_DE_RESERVA[x.traslado_estado] : null;
             const nota = x.estado === 'pendiente'
-              ? `${x.traslado_nota || (x.traslado_estado ? '' : 'Hay que apartarla en la sucursal.')}${Number(x.traslado_llegaron) > 0 ? ` Llegaron ${x.traslado_llegaron} de ${x.cantidad}.` : ''}`.trim()
+              ? `${x.traslado_nota || (x.traslado_estado ? '' : 'Hay que apartarla en la sucursal.')}${Number(x.traslado_llegaron) > 0 ? ` Llegaron ${x.traslado_llegaron} de ${unidadesDelRenglon(x)}.` : ''}`.trim()
               : (textoDeVentaAparte(x) || textoDeFaltante(x));
             return (
               <View key={x.id} style={{ gap: 4, paddingTop: i ? 10 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>

@@ -22,7 +22,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
-## v2.1666.36 — App de clientes: servidor de la compra sin cuenta
+## v2.1666.37 — App de clientes: servidor de la compra sin cuenta
 
 - Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
 - El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
@@ -31,6 +31,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 - El catálogo sin sesión incluye el precio sin cuenta.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.35 — Teléfonos compartidos: aplicado en producción
+
+Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
+
+- Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.
+- «Mis puntos»: el mensaje de no encontrado dice también qué hacer si la persona cambió de teléfono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.33 — App de clientes: un teléfono de muchas fichas ya no abre una cuenta
+
+- Para entrar con documento y teléfono, el número tiene que identificar a la persona. Ya no sirve uno que está en 10 fichas o más, ni el de una sucursal.
+- Las familias que comparten número (2 a 9 fichas) entran igual que antes. El código de acceso también.
+- Al vincular un registro de la app, un número así ya no hereda la cuenta.
+- La regla vive una sola vez en la base (`telefono_identifica`).
 
 ## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
 

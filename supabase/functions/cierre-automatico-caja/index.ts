@@ -73,12 +73,9 @@ const avisoDePreventas = (preventas: { referencia: string; cliente: string; tota
 // ya intentó mandarlo y no entró. Sin él, el cierre dejaría plata en el cajón que
 // la caja no cuenta, y después del cierre ya no se puede mandar.
 const avisoDeIngresos = (ingresos: PendienteDeCaja[]): Aviso => {
-  // El mismo texto del freno del corte: dice qué tipo es (ingreso, salida o
-  // bono) y dónde se resuelve, sin llamar «ingreso» a una salida.
-  const tipos = new Set(ingresos.map((m) => String(m.clave_envio ?? "").startsWith("bono-") ? "bono" : m.tipo === "ENTRADA" ? "ingreso" : "salida"));
-  const cual = tipos.size !== 1 ? "movimientos" : tipos.has("ingreso") ? "un ingreso" : tipos.has("salida") ? "una salida" : "un pago de bono";
+  // El mismo texto del freno del corte: dice qué es y dónde se resuelve.
   return {
-    titulo: `el día no se cerró: ${cual === "movimientos" ? "hay movimientos que no llegaron" : `${cual} no llegó`} a la caja`,
+    titulo: "el día no se cerró: hay dinero sin confirmar con la caja",
     cuerpo: avisoSinCaja(ingresos, "dia"),
     motivo: "ingresos_sin_caja", datos: { ingresos },
   };

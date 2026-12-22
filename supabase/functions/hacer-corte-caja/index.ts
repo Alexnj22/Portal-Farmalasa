@@ -5,7 +5,8 @@ import { hora12 } from "../_shared/hora.ts";
 import { leerReferencias, leerReferenciasDePagina } from "../_shared/preventaCaja.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { conReporte } from "../_shared/errores.ts";
-import { avisoSinCaja } from "../_shared/avisoSinCaja.ts";
+import { diaDeCaja, fechaDelPanel } from "../_shared/diaDeCaja.ts";
+import { avisoSinCaja, type PendienteDeCaja } from "../_shared/avisoSinCaja.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El corte de caja, hecho desde el portal — con el conteo A CIEGAS.
@@ -187,18 +188,6 @@ async function revisarVentasDelDia(
   }
 }
 
-/** El día que la caja tiene ABIERTO, no el del reloj (misma lectura que `operar-caja`). */
-// deno-lint-ignore no-explicit-any
-async function diaAbiertoDe(supabase: any, sala: number): Promise<string> {
-  const { data, error } = await supabase
-    .from("cortes_caja_aperturas")
-    .select("abierta_el")
-    .eq("branch_id", sala).is("cerrada_at", null)
-    .order("abierta_el", { ascending: false }).limit(1);
-  if (error) throw new Error(`leyendo el día abierto: ${error.message}`);
-  return data?.[0]?.abierta_el ?? new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
-}
-
 /** La apertura vigente: `id_apertura`, empleado y turno. */
 async function aperturaViva(cookie: string) {
   const pagina = await (await fetch(CORTE_URL, {
@@ -238,7 +227,7 @@ async function aperturaViva(cookie: string) {
     // viva y el turno parado, el corte C sale bien y el Z sale en CERO — ver el
     // freno del cierre, más abajo.
     const turnoCorriendo = /id_apertura=\d+/.test(panel);
-    if (aper && emp && turno) return { aper, emp, turno, turnoCorriendo };
+    if (aper && emp && turno) return { aper, emp, turno, turnoCorriendo, abiertaEl: fechaDelPanel(campo("Fecha Apertura")) };
   }
   return null;
 }
@@ -671,7 +660,7 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
      * faltaba una eliminada, la diferencia desaparece y el cierre sigue normal.
      * Sólo lee y marca; no emite ningún corte. */
     if (body.revisar === true) {
-      const dia = await diaAbiertoDe(supabase, sala);
+      const dia = await diaDeCaja(supabase, sala, await aperturaViva(cookie));
       const rev = await revisarVentasDelDia(supabase, cookie, sala, entrada.erpId, dia);
       const { data: falta, error: errFalta } = await supabase
         .rpc("caja_falta_por_contar", { p_branch_id: sala, p_dia: dia });
@@ -845,38 +834,22 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
      * Sólo la apertura viva y sólo efectivo: tarjeta y transferencia nunca van
      * a la caja, y un ingreso de un día ya cerrado no cabe en el de hoy.
      * `simular` es una sonda: no manda ni frena. */
-    const ingresosSinCaja = async () => {
-      const { data, error } = await supabase.from("caja_movimientos_portal")
-        .select("id, tipo, monto, concepto, clave_envio")
-        .eq("branch_id", sala)
-        // También la SALIDA (Revisión, 2026-12-21): una salida que la caja no
-        // contestó queda viva y sin número, y cortar así deja el esperado de la
-        // caja con plata que ya no está en el cajón.
-        .in("tipo", ["ENTRADA", "SALIDA"])
-        .is("anulado_at", null).is("erp_movimiento_id", null)
-        .eq("erp_apertura_id", Number(viva.aper))
-        .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
-        // Tope deliberado y amplio: el filtro de los bonos de abajo va DESPUÉS,
-        // y con un tope chico podría esconder uno de verdad (sin número en una
-        // apertura hay uno o dos; 200 es imposible).
-        .order("id", { ascending: true }).limit(200);
-      // Un error NO se lee como «no hay ninguno»: sería cortar justo cuando no
-      // se pudo comprobar que la caja tuviera todo.
-      if (error) throw new Error(`revisando los movimientos que no llegaron a la caja: ${error.message}`);
-      const filas = (data ?? []) as { id: number; tipo: string; monto: number | string; concepto: string | null; clave_envio: string | null }[];
-      /* Un pago de bono que el jefe de sucursal ya confirmó a mano («sí salió»,
-       * `resolver_pago_bono_sin_confirmar`) queda pagado y sin número: está
-       * resuelto y no frena (Revisión F2, 2026-12-21). */
-      const bonos = filas.filter((f) => String(f.clave_envio ?? "").startsWith("bono-")).map((f) => f.id);
-      if (!bonos.length) return filas;
-      const { data: pagados, error: errPag } = await supabase.from("promocion_pago")
-        .select("movimiento_id").in("movimiento_id", bonos).eq("estado", "pagado");
-      if (errPag) throw new Error(`revisando los pagos de bonos: ${errPag.message}`);
-      const resueltos = new Set((pagados ?? []).map((x: { movimiento_id: number }) => Number(x.movimiento_id)));
-      return filas.filter((f) => !resueltos.has(f.id));
+    /* Desde el 2026-12-21 lo dice un solo juez, `caja_dinero_sin_confirmar`:
+     * movimientos, pasos a efectivo, cobros de crédito, abonos, cobros en
+     * mostrador y solventaciones. `p_freno` = cuenta desde el segundo cero (la
+     * espera de unos minutos es sólo para la pantalla). Un error NO se lee como
+     * «no hay nada»: sería cortar sin poder comprobarlo. */
+    const diaDelCorte = simular ? "" : await diaDeCaja(supabase, sala, viva);
+    const dineroSinConfirmar = async (): Promise<PendienteDeCaja[]> => {
+      const { data, error } = await supabase.rpc("caja_dinero_sin_confirmar",
+        { p_branch_id: sala, p_apertura: Number(viva.aper), p_fecha: diaDelCorte, p_freno: true });
+      if (error) throw new Error(`revisando el dinero sin confirmar: ${error.message}`);
+      if (!Array.isArray(data)) throw new Error("revisando el dinero sin confirmar: respuesta vacía");
+      return data as unknown as PendienteDeCaja[];
     };
-    let sinCaja = simular ? [] : await ingresosSinCaja();
-    if (sinCaja.length) {
+    let sinCaja = simular ? [] : await dineroSinConfirmar();
+    // Sólo los movimientos se pueden mandar; lo demás se resuelve en su pantalla.
+    if (sinCaja.some((x) => x.clase === "movimiento")) {
       try {
         const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/operar-caja`, {
           method: "POST",
@@ -894,12 +867,12 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
           signal: AbortSignal.timeout(100_000),
         });
         const res = await r.json().catch(() => null);
-        console.log(`[hacer-corte-caja] sala=${sala}: ${sinCaja.length} ingreso(s) sin caja; `
+        console.log(`[hacer-corte-caja] sala=${sala}: ${sinCaja.length} sin confirmar; `
           + `mandar_pendientes → ${r.status} ${JSON.stringify(res).slice(0, 400)}`);
       } catch (e) {
         console.error(`[hacer-corte-caja] sala=${sala}: mandar_pendientes falló:`, e);
       }
-      sinCaja = await ingresosSinCaja();
+      sinCaja = await dineroSinConfirmar();
     }
     if (sinCaja.length) {
       // Corto a propósito, como el de las preventas: la pantalla cambia por el
@@ -954,14 +927,7 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
     }
 
     if (!simular && !automatico) {
-      const { data: apViva, error: errAp } = await supabase
-        .from("cortes_caja_aperturas")
-        .select("abierta_el")
-        .eq("branch_id", sala).is("cerrada_at", null)
-        .order("abierta_el", { ascending: false }).limit(1);
-      if (errAp) throw new Error(`leyendo el día abierto: ${errAp.message}`);
-      const diaAbierto = apViva?.[0]?.abierta_el
-        ?? new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
+      const diaAbierto = await diaDeCaja(supabase, sala, viva);
 
       const { data: sinResolver, error: errSin } = await supabase
         .from("cortes_caja").select("hora")

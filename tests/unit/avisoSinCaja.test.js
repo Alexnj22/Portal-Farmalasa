@@ -33,4 +33,15 @@ describe('avisoSinCaja', () => {
             expect(avisoSinCaja(c, 'dia').length).toBeLessThanOrEqual(TOPE_AVISO);
         }
     });
+    it('un cobro de crédito dice que está sin confirmar y quién lo resuelve', () => {
+        const t = avisoSinCaja([{ id: 'pagar:x', clase: 'cobro_credito', donde: 'resolver', tipo: 'ENTRADA', monto: null, concepto: 'Cobro de crédito' }], 'corte');
+        expect(t).toBe('Un cobro de crédito está sin confirmar en la caja (Cobro de crédito). Administración lo resuelve en Efectivo antes de hacer el corte.');
+    });
+    it('con de todo un poco sigue cabiendo', () => {
+        const todo = ['solicitudes', 'cuentas_por_cobrar', 'cobro', 'ventas', 'automatico', 'resolver']
+            .map((donde, i) => ({ id: i, clase: 'solventacion', donde, tipo: 'SALIDA', monto: 1234.5, concepto: largo }));
+        const t = avisoSinCaja([ingreso(largo), bono, ...todo], 'dia');
+        expect(t.length).toBeLessThanOrEqual(TOPE_AVISO);
+        expect(t).toMatch(/revisa el resto antes de cerrar el día\.$/);
+    });
 });

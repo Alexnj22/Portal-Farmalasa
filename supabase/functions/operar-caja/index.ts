@@ -7,6 +7,8 @@ import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { clasificarRespuesta } from "../_shared/respuestaDeLaCaja.ts";
 import { conReporte } from "../_shared/errores.ts";
+import { diaDeCaja, fechaDelPanel } from "../_shared/diaDeCaja.ts";
+import { cajaSinResponder } from "../_shared/cajaSinResponder.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Los actos de caja que faltaban en el portal: ABRIR, anotar un INGRESO o una
@@ -265,10 +267,11 @@ async function estadoDeLaCaja(cookie: string) {
         registrado: num(campo("Monto Registrado")),
         apertura: num(campo("Monto Apertura")),
         desde: campo("Hora Apertura"),
+        abiertaEl: fechaDelPanel(campo("Fecha Apertura")),
       };
     }
   }
-  return { abierta: false, turnoCorriendo: false, idCaja: cajas[0] ?? null, aper: null, emp: null, turno: null, idEmple, idDetalle: null };
+  return { abierta: false, turnoCorriendo: false, idCaja: cajas[0] ?? null, aper: null, emp: null, turno: null, idEmple, idDetalle: null, abiertaEl: null };
 }
 
 /**
@@ -344,6 +347,12 @@ async function anotarFallaDeLaCaja(
 
 const MOV_URL = `${BASE}admin_movimiento_caja_dt.php`;
 
+/** El día en El Salvador de un momento; sin momento, hoy. */
+const diaDe = (momento: unknown) => {
+  const t = Date.parse(String(momento ?? ""));
+  return new Date((Number.isFinite(t) ? t : Date.now()) - 6 * 3600_000).toISOString().slice(0, 10);
+};
+
 /**
  * ¿La caja ya tiene el movimiento `P{id}` del portal? (2026-10-24)
  *
@@ -354,11 +363,14 @@ const MOV_URL = `${BASE}admin_movimiento_caja_dt.php`;
  * VIVO (la captura llega con atraso) antes de mandarlo otra vez: mandarlo sin
  * mirar sería cobrarlo dos veces.
  *
- * `null` = no se pudo leer, que NO es «no está».
+ * `null` = no se pudo leer, que NO es «no está». Tampoco lo es una fila que
+ * está y cuyo número no se entiende.
+ * `hasta`: la caja anota con la fecha en que RECIBE. Un envío de otro día que
+ * el del movimiento se busca hasta el día del envío.
  */
-async function buscarEnLaCaja(cookie: string, dia: string, idPortal: number): Promise<{ id: number | null } | null> {
+async function buscarEnLaCaja(cookie: string, dia: string, idPortal: number, hasta = dia): Promise<{ id: number | null } | null> {
   try {
-    const r = await fetch(`${MOV_URL}?fechai=${dia}&fechaf=${dia}&draw=1&start=0&length=1000`, {
+    const r = await fetch(`${MOV_URL}?fechai=${dia}&fechaf=${hasta < dia ? dia : hasta}&draw=1&start=0&length=1000`, {
       headers: { Cookie: cookie, "X-Requested-With": "XMLHttpRequest" },
       signal: AbortSignal.timeout(45_000),
     });
@@ -368,7 +380,12 @@ async function buscarEnLaCaja(cookie: string, dia: string, idPortal: number): Pr
     const marca = new RegExp(`^P${idPortal}(\\s|$)`);
     const fila = filas.find((f) =>
       marca.test(String(f?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").trim()));
-    if (fila) return { id: Number(fila[0]) || null };
+    if (fila) {
+      const id = Number(String(fila[0] ?? "").replace(/<[^>]+>/g, " ").trim());
+      if (Number.isInteger(id) && id > 0) return { id };
+      console.error(`[operar-caja] P${idPortal} está en la caja y su número no se entiende: ${String(fila[0]).slice(0, 100)}`);
+      return null;
+    }
     // Una lista llena puede estar cortada: «no lo vi» no prueba «no está».
     return filas.length >= 1000 ? null : { id: null };
   } catch (e) {
@@ -471,7 +488,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     // caja» ni el reenvío automático mandaron nunca nada. Lo destapó un ingreso
     // de $32.89 de Salud 3 que quedó fuera de la caja tras una caída de 4 min.
     if (!["abrir", "iniciar_turno", "ingreso", "salida", "abono", "cerrar", "estado", "corregir",
-          "aplicar_correccion", "rechazar_autorizacion", "enlace_apartado",
+          "aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion", "enlace_apartado",
           "reenviar_a_caja", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "Acción desconocida." }, 400);
     }
@@ -549,7 +566,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      *    (`requests_caja` `can_approve`). Cobrarla con `caja_vales` dejaría que
      *    quien se equivocó se aprobara a sí mismo, que es exactamente lo que la
      *    solicitud existe para impedir. */
-    const [modulo, accionDelPermiso]: [string, "can_view" | "can_edit" | "can_approve"] = ["aplicar_correccion", "rechazar_autorizacion"].includes(accion)
+    const [modulo, accionDelPermiso]: [string, "can_view" | "can_edit" | "can_approve"] = ["aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion"].includes(accion)
       ? ["requests_caja", "can_approve"]
       : ["caja_vales", accion === "estado" ? "can_view" : "can_edit"];   // `abono` incluido: es un ingreso
     // En automático no hay a quién preguntarle: lo autorizó el secreto de arriba
@@ -559,7 +576,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
     const permiso = permisoOAuto as NonNullable<typeof permisoOAuto>;
     if (!sinPreguntar && permiso.roto) return json({ ok: false, error: permiso.roto }, 503);
     if (!sinPreguntar && !permiso.puede) {
-      return json({ ok: false, error: ["aplicar_correccion", "rechazar_autorizacion"].includes(accion)
+      return json({ ok: false, error: ["aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion"].includes(accion)
         ? "No tienes permiso para decidir las correcciones de caja."
         : "No tienes permiso para operar la caja desde el portal." }, 403);
     }
@@ -662,7 +679,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * cambiar una mitad deja un vale que no suma. Se anula ENTERA (y al
        * aprobarse se anulan las dos partes) y se vuelve a registrar. */
       if (mov.bolsa_operacion_id && que === "MONTO") {
-        return json({ ok: false, error: "Ese movimiento es la parte de la caja de una salida que también sacó de una bolsa: no se le cambia el monto, se anula entera y se vuelve a registrar." }, 409);
+        return json({ ok: false, error: "Ese movimiento es la parte de la caja de una salida que también sacó de una bolsa. No se le cambia el monto: se anula entera." }, 409);
       }
 
       /* ── Cambiar CÓMO se pagó (2026-10-17) ──────────────────────────────
@@ -782,7 +799,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       `${req.headers.get("x-client-info") ?? ""} ${req.headers.get("user-agent") ?? ""}`);
     const anotarDeNuevo = desdeLaApp ? "Sal y vuelve a entrar, y anótala de nuevo." : "Cierra esta ventana y anótala de nuevo.";
     const valeDeRetiro = accion === "salida" && String(body.tipo ?? "") === "APLICA_ANTICIPO";
-    if (cajaSimulada && !valeDeRetiro && !(simular && accion === "salida") && !["estado", "ingreso", "corregir", "aplicar_correccion", "rechazar_autorizacion", "mandar_pendientes"].includes(accion)) {
+    if (cajaSimulada && !valeDeRetiro && !(simular && accion === "salida") && !["estado", "ingreso", "corregir", "aplicar_correccion", "rechazar_correccion", "rechazar_autorizacion", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "En el entorno de pruebas la caja es simulada: sólo se puede mirar, anotar ingresos y corregirlos." }, 409);
     }
 
@@ -795,7 +812,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       estado = {
         abierta: true, turnoCorriendo: true, idCaja: "PRUEBAS", idDetalle: null,
         aper: "0", emp: "0", turno: "1", idEmple: "0",
-        registrado: null, apertura: 0, desde: null,
+        registrado: null, apertura: 0, desde: null, abiertaEl: null,
       };
     } else {
       const deLaSala = getErpBranchMap().find((e) => e.branchId === sala);
@@ -819,13 +836,31 @@ Deno.serve(conReporte("operar-caja", async (req) => {
          * Sólo el ingreso común (`puedeEsperarALaCaja`): el anticipo de un
          * apartado, la aplicación de una inyección y el pago de un bono
          * dependen de la respuesta de la caja para lo que hacen después. La
-         * apertura sale del espejo (`cortes_caja_aperturas`): sin una abierta
-         * no hay a qué día anotarlo, y se falla como antes. */
+         * apertura sale del espejo (`cortes_caja_aperturas`), y sólo si es la
+         * de HOY: si no, no se anota nada y se dice (`_shared/cajaSinResponder.ts`). */
         const puede = puedeEsperarALaCaja(accion, body);
+        let sinResponder: ReturnType<typeof cajaSinResponder> | null = null;
+        if (puede) {
+          const claveIngreso = String(body.clave_envio ?? "").trim().slice(0, 100);
+          const { data: ap, error: errAp } = await supabase.from("cortes_caja_aperturas")
+            .select("erp_apertura_id, abierta_el").eq("branch_id", sala).is("cerrada_at", null)
+            .order("abierta_el", { ascending: false }).limit(1);
+          if (errAp) console.error(`[operar-caja] sin caja sala=${sala}: apertura: ${errAp.message}`);
+          const { data: filaYa, error: errFilaYa } = claveIngreso
+            ? await supabase.from("caja_movimientos_portal")
+              .select("id, anulado_at, erp_movimiento_id, forma_pago").eq("clave_envio", claveIngreso).maybeSingle()
+            : { data: null, error: null };
+          if (errFilaYa) console.error(`[operar-caja] sin caja sala=${sala}: clave: ${errFilaYa.message}`);
+          sinResponder = cajaSinResponder({
+            fila: filaYa, errFila: !!errFilaYa, apertura: ap?.[0] ?? null, errApertura: !!errAp,
+            hoy: diaDe(null), avisoEnEspera: AVISO_EN_ESPERA,
+          });
+        }
         // «Rescatada»: nadie quedó frenado — el ingreso entra en espera, o es
         // el reenvío automático de uno que ya está anotado.
         await anotarFallaDeLaCaja(supabase, quienOAuto?.id ?? null, sala, accion, e,
-          puede || ["reenviar_a_caja", "mandar_pendientes"].includes(accion));
+          (sinResponder !== null && (sinResponder.que === "esperar" || sinResponder.cuerpo.ok === true))
+            || ["reenviar_a_caja", "mandar_pendientes"].includes(accion));
         /* La caja no contesta ni para entrar, y la clave YA tiene fila (F4,
          * 2026-12-21): es el reintento de algo que quedó sin confirmar. Un 500
          * genérico haría que la pantalla lo diera por perdido; se dice que
@@ -842,30 +877,20 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           }
           throw e;
         }
-        const { data: ap, error: errAp } = await supabase.from("cortes_caja_aperturas")
-          .select("erp_apertura_id").eq("branch_id", sala).is("cerrada_at", null)
-          .order("abierta_el", { ascending: false }).limit(1);
-        if (errAp || !ap?.[0]?.erp_apertura_id) throw e;
+        if (!sinResponder) throw e;
+        if (sinResponder.que === "contestar") return json(sinResponder.cuerpo, sinResponder.status);
         cajaEnEspera = true;
         estado = {
           abierta: true, turnoCorriendo: true, idCaja: "EN_ESPERA", idDetalle: null,
-          aper: String(ap[0].erp_apertura_id), emp: "", turno: "", idEmple: "",
-          registrado: null, apertura: null, desde: null,
+          aper: sinResponder.aper, emp: "", turno: "", idEmple: "",
+          registrado: null, apertura: null, desde: null, abiertaEl: sinResponder.dia,
         };
       }
     }
 
-    // El día que la caja tiene abierto. Sale de la captura y no del reloj: a las
-    // once de la noche, con la caja sin cerrar, sigue siendo el de ayer.
-    const { data: aperturaViva, error: errApertura } = await supabase
-      .from("cortes_caja_aperturas")
-      .select("abierta_el")
-      .eq("branch_id", sala).is("cerrada_at", null)
-      .order("abierta_el", { ascending: false }).limit(1);
-    // Caer al reloj por un error contaría los cortes de OTRO día.
-    if (errApertura) throw errApertura;
-    const diaAbierto = aperturaViva?.[0]?.abierta_el
-      ?? new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
+    // El día que la caja tiene abierto: el de la apertura VIVA, no el del reloj
+    // ni «la última sin cerrar» del espejo (ver `_shared/diaDeCaja.ts`).
+    const diaAbierto = await diaDeCaja(supabase, sala, estado);
 
     // Los cortes del día que la caja tiene abierto. La pantalla los necesita
     // para no ofrecer el cierre cuando no hay ninguno: el candado de verdad está
@@ -958,16 +983,20 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * núcleo de la base, el mismo de `anular_salida_de_bolsa`, que deja su
      * evento en `bolsas_eventos`; además queda en `audit_logs`. Idempotente:
      * si la pantalla ya la anuló, no hace nada. Nunca lanza. */
-    const anularBolsaQueNoSalio = async (opId: unknown, movId: number | null, motivo = "La caja no aceptó la salida: no salió dinero."): Promise<string | null> => {
-      // Devuelve `true` sólo si la bolsa quedó SIN anular (P3, Revisión
-      // 2026-12-21): quien llama lo dice en la respuesta, y aquí se avisa a
-      // quien recibe los avisos de cortes de esa sucursal.
+    type ParteDeBolsa = { anulada: boolean; texto: string } | null;
+    /** Lo que se contesta de la bolsa: siempre explícito si la salida traía una. */
+    const deLaBolsa = (b: ParteDeBolsa | undefined) =>
+      b ? { bolsa_anulada: b.anulada, ...(b.anulada ? {} : { bolsa_sin_anular: true as const }) } : {};
+    const anularBolsaQueNoSalio = async (opId: unknown, movId: number | null, motivo = "La caja no aceptó la salida: no salió dinero."): Promise<ParteDeBolsa> => {
+      // `null` = la salida no traía bolsa. Si quedó SIN anular, `texto` lo dice
+      // y aquí se avisa a quien recibe los avisos de cortes de esa sucursal.
       const op = Number(opId);
       if (!opId || !Number.isFinite(op)) return null;
       const { data: ya, error: errYa } = await supabase.from("bolsas_operaciones")
         .select("anulada_at").eq("id", op).maybeSingle();
       let errAn: { message: string } | null = errYa ? { message: `leer: ${errYa.message}` } : null;
-      if (!errAn && (!ya || ya.anulada_at)) return null;
+      if (!errAn && ya?.anulada_at) return { anulada: true, texto: "" };
+      if (!errAn && !ya) return null;
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
       if (!errAn) {
         const { error } = await supabase.rpc("bolsa_anular_operacion_nucleo", {
@@ -982,7 +1011,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         details: { movimiento_del_portal: movId, operacion_bolsa: op, anulada: !errAn, error: errAn?.message ?? null },
       });
       if (errLog) console.error(`[operar-caja] bolsa ${op}: bitácora: ${errLog.message}`);
-      if (!errAn) return null;
+      if (!errAn) return { anulada: true, texto: "" };
       const { data: dest, error: errDest } = await supabase.rpc("destinatarios_de_cortes", { p_branch_id: sala });
       if (errDest) console.error(`[operar-caja] bolsa ${op}: destinatarios del aviso: ${errDest.message}`);
       let avisado = false;
@@ -1000,9 +1029,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         else avisado = true;
       }
       // Sólo se dice «ya se avisó» si el aviso salió (Revisión P3).
-      return avisado
+      return { anulada: false, texto: avisado
         ? " La parte de la bolsa no se pudo anular: ya se avisó a tu jefe de sucursal."
-        : " La parte de la bolsa no se pudo anular: avísale a tu jefe de sucursal.";
+        : " La parte de la bolsa no se pudo anular: avísale a tu jefe de sucursal." };
     };
 
     /* Suelta el reclamo de 90 s cuando NO se mandó nada (no se pudo mirar la
@@ -1014,8 +1043,15 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (error) console.error(`[operar-caja] mov=${movId}: soltar el reclamo: ${error.message}`);
     };
 
+    /** Suelta el reclamo devolviendo el intento que ya había: la duda sigue. */
+    const devolverIntento = async (movId: number, valor: string | null) => {
+      const { error } = await supabase.from("caja_movimientos_portal")
+        .update({ envio_intentado_at: valor }).eq("id", movId).is("erp_movimiento_id", null);
+      if (error) console.error(`[operar-caja] mov=${movId}: devolver el intento: ${error.message}`);
+    };
+
     const resolverSinNumero = async (mov: Record<string, unknown>):
-      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true; no_salio?: true; bolsa_sin_anular?: true }> => {
+      Promise<{ ok: true; idMov: number | null; reenviado: boolean } | { ok: false; status: number; error: string; sabido?: true; no_salio?: true; bolsa?: ParteDeBolsa }> => {
       /* Qué se reconcilia (Revisión, 2026-12-21): el ingreso común, el
        * anticipo de un apartado (APARTADO: sin esto el corte y el cierre
        * quedaban frenados sin salida) y la SALIDA, incluida la parte del cajón
@@ -1106,8 +1142,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             return { ok: false, status: 502, error: "La caja no aceptó la salida. Vuelve a intentarlo; si sigue igual, avisa a Soporte." };
           }
           const sinAnular = await anularBolsaQueNoSalio(mov.bolsa_operacion_id, Number(mov.id));
-          return { ok: false, status: 409, sabido: true, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true as const } : {}),
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ?? ""}` };
+          return { ok: false, status: 409, sabido: true, no_salio: true, bolsa: sinAnular,
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular?.texto ?? ""}` };
         }
         try { idMov = Number(JSON.parse(r)?.id_mov) || null; } catch { idMov = null; }
         reenviado = true;
@@ -1183,7 +1219,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       }
       if (cajaSimulada && !simular) return json({ ok: false, error: "En el entorno de pruebas la caja es simulada." }, 409);
       const r = await resolverSinNumero(mov);
-      if (!r.ok) return json({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: mov.id, error: r.error }, r.status);
+      if (!r.ok) return json({ ok: false, ...(r.no_salio ? { no_salio: true, ...deLaBolsa(r.bolsa) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: mov.id, error: r.error }, r.status);
       return json({ ok: true, movimiento_del_portal: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
     }
 
@@ -1220,13 +1256,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         .or("forma_pago.is.null,forma_pago.eq.EFECTIVO")
         .order("id", { ascending: true }).limit(30);
       if (errPend) throw new Error(`leyendo los movimientos pendientes: ${errPend.message}`);
-      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true; bolsa_sin_anular?: true }[] = [];
+      const mandados: { id: number; movimiento_en_caja: number | null; reenviado: boolean; no_salio?: true; bolsa_anulada?: boolean; bolsa_sin_anular?: true }[] = [];
       const fallidos: { id: number; monto: number; concepto: string; error: string }[] = [];
       for (const mov of pend ?? []) {
         const r = await resolverSinNumero(mov);
         if (r.ok) mandados.push({ id: mov.id, movimiento_en_caja: r.idMov, reenviado: r.reenviado });
         // Lo que seguro no salió ya quedó anulado: no frena el corte.
-        else if (r.no_salio) mandados.push({ id: mov.id, movimiento_en_caja: null, reenviado: false, no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true as const } : {}) });
+        else if (r.no_salio) mandados.push({ id: mov.id, movimiento_en_caja: null, reenviado: false, no_salio: true, ...deLaBolsa(r.bolsa) });
         else fallidos.push({ id: mov.id, monto: Number(mov.monto), concepto: String(mov.concepto ?? ""), error: r.error });
       }
       console.log(`[operar-caja] mandar_pendientes sala=${sala}${automatico ? " (cierre automático)" : ""}: `
@@ -1412,6 +1448,90 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       return json({ ok: true, rechazado: true, anulado: true });
     }
 
+    /* ── RECHAZAR UN PASO A EFECTIVO (2026-12-21) ─────────────────────────
+     *
+     * Revisión: aprobar el paso a EFECTIVO manda el ingreso a la caja. Si la
+     * caja no contestó, el movimiento sigue en tarjeta con su intento anotado,
+     * y la caja puede tener el efectivo. Rechazar en ese momento escondía el
+     * descuadre: el corte y «Mandar a la caja» sólo miran efectivo.
+     *
+     * Todo en UNA acción del servidor: apartar el movimiento con el mismo
+     * reclamo de 90 s que usa la aprobación, mirar la caja si hubo un intento,
+     * escribir el rechazo y recién ahí soltar. Mientras se tiene el reclamo
+     * ninguna aprobación puede mandar nada. Un rechazo escrito por otro camino
+     * (una app vieja) lo frena la base: `solicitud_efectivo_sin_confirmar`. */
+    if (accion === "rechazar_correccion") {
+      const solId = String(body.solicitud ?? "");
+      const nota = String(body.nota ?? "").trim().slice(0, 500);
+      if (!solId) return json({ ok: false, error: "Falta la solicitud." }, 400);
+      if (!nota) return json({ ok: false, error: "Para rechazarla escribe por qué." }, 400);
+      const { data: sol, error: errSol } = await supabase.from("approval_requests")
+        .select("id, type, status, metadata").eq("id", solId).maybeSingle();
+      if (errSol) throw new Error(`leyendo la solicitud: ${errSol.message}`);
+      if (!sol || sol.type !== "CAJA_MOVIMIENTO_CHANGE") return json({ ok: false, error: "Esa solicitud no existe." }, 404);
+      if (sol.status !== "PENDING") return json({ ok: false, ya_resuelta: true, error: "Esa solicitud ya se resolvió." }, 409);
+      const meta = (sol.metadata ?? {}) as Record<string, unknown>;
+      if (Number(meta.branch_id) !== sala) return json({ ok: false, error: "Esa corrección es de otra sucursal." }, 400);
+      if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(meta.branch_id)) {
+        return json({ ok: false, error: "Esa corrección es de otra sucursal." }, 403);
+      }
+      const escribirRechazo = async () => {
+        const { data, error } = await supabase.from("approval_requests")
+          .update({ status: "REJECTED", approver_id: quien.id, approver_note: nota, updated_at: new Date().toISOString() })
+          .eq("id", solId).eq("status", "PENDING").select("id");
+        if (error) return { error: error.message, escrito: false };
+        return { error: null, escrito: Boolean(data?.length) };
+      };
+      const contestar = (r: { error: string | null; escrito: boolean }) => r.escrito
+        ? json({ ok: true, rechazado: true })
+        : r.error ? json({ ok: false, error: `No se pudo rechazar: ${r.error}` }, 503)
+        : json({ ok: false, ya_resuelta: true, error: "Esa solicitud ya se resolvió." }, 409);
+
+      const pasaAEfectivo = meta.que === "FORMA" && String(meta.forma_nueva ?? "") === "EFECTIVO";
+      if (!pasaAEfectivo) return contestar(await escribirRechazo());
+      const { data: mov, error: errMov } = await supabase.from("caja_movimientos_portal")
+        .select("id, fecha, erp_movimiento_id, anulado_at, envio_intentado_at")
+        .eq("id", Number(meta.movimiento_portal)).maybeSingle();
+      if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
+      // Sin movimiento, anulado o ya con número: no hay nada que mandar.
+      if (!mov || mov.anulado_at || mov.erp_movimiento_id) return contestar(await escribirRechazo());
+
+      const EN_CURSO = "Esa corrección se está aplicando en este momento. Espera un minuto y vuelve a intentarlo.";
+      const intento = mov.envio_intentado_at as string | null;
+      if (intento && Date.now() - Date.parse(intento) < 90_000) return json({ ok: false, error: EN_CURSO }, 409);
+      // El reclamo exige el intento que se leyó: si cambió, alguien se adelantó.
+      const base = supabase.from("caja_movimientos_portal").update({ envio_intentado_at: new Date().toISOString() })
+        .eq("id", mov.id).is("erp_movimiento_id", null).is("anulado_at", null);
+      const { data: mio, error: errMio } = await (intento ? base.eq("envio_intentado_at", intento) : base.is("envio_intentado_at", null)).select("id");
+      if (errMio) return json({ ok: false, error: "No se pudo apartar la corrección. Vuelve a intentarlo en un momento." }, 503);
+      if (!mio?.length) return json({ ok: false, error: EN_CURSO }, 409);
+      // Vuelve a como estaba: con su intento, si lo había.
+      const devolver = async (valor: string | null) => {
+        const { error } = await supabase.from("caja_movimientos_portal")
+          .update({ envio_intentado_at: valor }).eq("id", mov.id).is("erp_movimiento_id", null);
+        if (error) console.error(`[operar-caja] rechazar corrección mov=${mov.id}: soltar: ${error.message}`);
+      };
+      if (intento) {
+        const pr = await buscarCajaParaPrueba(mov);
+        const visto = pr !== undefined ? pr : cajaSimulada ? { id: null }
+          : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id), diaDe(intento));
+        if (!visto) {
+          await devolver(intento);
+          return json({ ok: false, error: "No se pudo revisar la caja. Vuelve a intentarlo en un momento." }, 503);
+        }
+        if (visto.id) {
+          await devolver(intento);
+          console.error(`[operar-caja] rechazar corrección mov=${mov.id}: la caja ya tiene el efectivo (${visto.id})`);
+          return json({ ok: false, en_la_caja: true,
+            error: "La caja ya tiene ese efectivo: no la rechaces. Apruébala para que quede en efectivo." }, 409);
+        }
+      }
+      const r = await escribirRechazo();
+      // Sin rechazo escrito, el intento anterior (si lo había) sigue contando.
+      await devolver(r.escrito ? null : intento);
+      return contestar(r);
+    }
+
     if (accion === "aplicar_correccion") {
       const solId = String(body.solicitud ?? "");
       if (!solId) return json({ ok: false, error: "Falta la solicitud." }, 400);
@@ -1447,7 +1567,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
 
       const { data: mov, error: errMov } = await supabase
         .from("caja_movimientos_portal")
-        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha")
+        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha, envio_intentado_at")
         .eq("id", Number(meta.movimiento_portal)).maybeSingle();
       if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
       if (!mov) return json({ ok: false, error: "Ese movimiento ya no existe." }, 404);
@@ -1467,8 +1587,16 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * justo lo que no se podía hacer: el duplicado sin número de Salud 3
        * (23-oct) no tenía forma de anularse, y por eso se anuló el bueno. */
       let nuncaLlego = false;
-      if (!soloPortal && !cajaSimulada && !mov.erp_movimiento_id) {
-        const visto = await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id));
+      // Recién mandado (90 s): la caja todavía puede estar guardándolo, y
+      // mirar ahora diría «nunca llegó» de algo que sí entra (Revisión, 2026-12-21).
+      if (!soloPortal && !mov.erp_movimiento_id && mov.envio_intentado_at
+          && Date.now() - Date.parse(String(mov.envio_intentado_at)) < 90_000) {
+        return json({ ok: false, error: "Ese movimiento se está mandando a la caja en este momento. Espera un minuto." }, 409);
+      }
+      if (!soloPortal && (!cajaSimulada || simular) && !mov.erp_movimiento_id) {
+        const pr = await buscarCajaParaPrueba(mov);
+        const visto = pr !== undefined ? pr
+          : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id), diaDe(mov.envio_intentado_at));
         if (!visto) return json({ ok: false, error: "No se pudo revisar la caja. Vuelve a intentarlo en un momento." }, 503);
         if (visto.id) {
           const { error: errLigar } = await supabase.from("caja_movimientos_portal")
@@ -1597,9 +1725,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           erpNuevo = null;
         } else if (formaNueva === "EFECTIVO") {
           // Entra a la caja, si el día sigue abierto.
-          if (!cajaSimulada && String(mov.erp_apertura_id ?? "") !== String(estado.aper ?? "")) {
-            return json({ ok: false, error: "El día de ese ingreso ya se cerró: no se puede meter ese efectivo en la caja de hoy. Anúlalo y anótalo de nuevo en el día que corresponde." }, 409);
-          }
+          /* Con un intento anterior, primero se MIRA: si la caja ya lo tiene se
+           * liga aunque su día haya cerrado (Revisión, 2026-12-21). Sin eso, un
+           * efectivo que ya entró no se podía aprobar ni rechazar. */
+          const diaCerrado = (!cajaSimulada || Boolean(simular?.dia_cerrado))
+            && (Boolean(simular?.dia_cerrado) || String(mov.erp_apertura_id ?? "") !== String(estado.aper ?? ""));
+          const DIA_CERRADO = "El día de ese ingreso ya se cerró: no se puede meter ese efectivo en la caja de hoy. Recházala; la diferencia se resuelve en el corte de ese día.";
+          if (diaCerrado && !mov.envio_intentado_at) return json({ ok: false, error: DIA_CERRADO }, 409);
           if (!cajaSimulada || simular) {
             /* Se RECLAMA antes de tocar la caja (Revisión, 2026-12-21). Dos
              * aprobaciones a la vez, o un reintento después de un corte de
@@ -1619,16 +1751,30 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             if (!reclamo?.length) {
               return json({ ok: false, error: "Esa corrección se está aplicando en este momento. Espera un minuto y recarga." }, 409);
             }
+            /* Con el reclamo en la mano, la solicitud se relee: un rechazo que
+             * se escribió mientras tanto ya no deja mandar nada. */
+            const { data: solAhora, error: errAhora } = await supabase.from("approval_requests").select("status").eq("id", sol.id).maybeSingle();
+            if (errAhora || solAhora?.status !== "PENDING") {
+              await devolverIntento(Number(mov.id), mov.envio_intentado_at as string | null);
+              return errAhora
+                ? json({ ok: false, error: "No se pudo aplicar la corrección. Vuelve a intentarlo en un momento." }, 503)
+                : json({ ok: false, ya_resuelta: true, error: "Esa solicitud ya se resolvió." }, 409);
+            }
             // Y se mira la caja: si un intento anterior sí entró, sólo se liga.
             const vistoEnPrueba = await buscarCajaParaPrueba(mov);
-            const visto = vistoEnPrueba !== undefined ? vistoEnPrueba : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id));
+            const visto = vistoEnPrueba !== undefined ? vistoEnPrueba
+              : await buscarEnLaCaja(cookie, String(mov.fecha), Number(mov.id), diaDe(mov.envio_intentado_at));
             if (!visto) {
-              await soltarReclamo(Number(mov.id));
+              // El intento anterior, si lo había, sigue sin confirmar.
+              await devolverIntento(Number(mov.id), mov.envio_intentado_at as string | null);
               return json({ ok: false, error: "No se pudo revisar la caja antes de meter el efectivo. Vuelve a intentarlo en un momento." }, 503);
             }
             if (visto.id) {
               console.log(`[operar-caja] forma mov=${mov.id}: ya estaba en la caja (${visto.id}), sólo se liga`);
               erpNuevo = visto.id;
+            } else if (diaCerrado) {
+              await soltarReclamo(Number(mov.id));
+              return json({ ok: false, error: DIA_CERRADO }, 409);
             } else {
             const { data: autor, error: errAutor } = await supabase.from("employees").select("code").eq("id", mov.registrado_por).maybeSingle();
             // Sin el código el ingreso entraría a nombre de nadie: se frena
@@ -2249,28 +2395,50 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       errFilaDeLaClave = error ?? null;
     }
     const salidaSinFila = accion === "salida" && !!claveTemprana && !errFilaDeLaClave && !filaDeLaClave;
-    const anularBolsaPropiaSinCaja = async (opRaw: unknown): Promise<string | null> => {
+    const noSeAnulo = (porque: string): ParteDeBolsa =>
+      ({ anulada: false, texto: ` ${porque} Avísale a tu jefe de sucursal.` });
+    const anularBolsaPropiaSinCaja = async (opRaw: unknown): Promise<ParteDeBolsa> => {
       const op = Number(opRaw);
       if (opRaw == null || opRaw === "" || !Number.isFinite(op)) return null;
       const { data: o, error: errO } = await supabase.from("bolsas_operaciones")
         .select("id, branch_id, registrado_por, anulada_at").eq("id", op).maybeSingle();
-      if (errO) { console.error(`[operar-caja] bolsa ${op}: leer antes de anular: ${errO.message}`); return null; }
+      if (errO) { console.error(`[operar-caja] bolsa ${op}: leer antes de anular: ${errO.message}`); return noSeAnulo("No se pudo revisar la parte de la bolsa: puede seguir anotada."); }
       const por = (quienOAuto as { id?: string } | null)?.id ?? null;
-      if (!o || o.anulada_at || Number(o.branch_id) !== sala || o.registrado_por !== por) return null;
+      if (!o) return null;
+      if (Number(o.branch_id) !== sala || o.registrado_por !== por) return noSeAnulo("La parte de la bolsa no se anuló: la registró otra persona.");
+      if (o.anulada_at) return { anulada: true, texto: "" };
       const { data: viva, error: errViva } = await supabase.from("caja_movimientos_portal")
         .select("id").eq("bolsa_operacion_id", op).is("anulado_at", null).limit(1);
-      if (errViva) { console.error(`[operar-caja] bolsa ${op}: su parte de caja: ${errViva.message}`); return null; }
-      if (viva?.length) return null;
+      if (errViva) { console.error(`[operar-caja] bolsa ${op}: su parte de caja: ${errViva.message}`); return noSeAnulo("No se pudo revisar la parte de la bolsa: puede seguir anotada."); }
+      if (viva?.length) return noSeAnulo("La parte de la bolsa no se anuló: tiene otra salida de caja anotada.");
       return await anularBolsaQueNoSalio(op, null, "La salida no se hizo: no salió dinero de la caja.");
     };
+    /* La clave se busca OTRA VEZ justo antes de decir `no_salio` (Revisión,
+     * 2026-12-21): entre la primera búsqueda y el rechazo, el mismo envío
+     * repetido pudo escribir su fila y mandarla. */
+    const sigueSinFila = async (): Promise<boolean> => {
+      if (!claveTemprana || errFilaDeLaClave || filaDeLaClave) return false;
+      const { data, error } = await supabase.from("caja_movimientos_portal")
+        .select("id").eq("clave_envio", claveTemprana).limit(1);
+      if (error) console.error(`[operar-caja] clave ${claveTemprana}: volver a buscar: ${error.message}`);
+      return !error && !data?.length;
+    };
     const rechazarSalida = async (cuerpo: { ok: false; error: string } & Record<string, unknown>, status: number) => {
-      if (!salidaSinFila) return json(cuerpo, status);
+      if (!salidaSinFila || !(await sigueSinFila())) return json(cuerpo, status);
       const sinAnular = await anularBolsaPropiaSinCaja(body.operacion_bolsa);
-      return json({ ...cuerpo, no_salio: true, ...(sinAnular ? { bolsa_sin_anular: true, error: `${cuerpo.error}${sinAnular}` } : {}) }, status);
+      return json({ ...cuerpo, no_salio: true, ...deLaBolsa(sinAnular), error: `${cuerpo.error}${sinAnular?.texto ?? ""}` }, status);
     };
 
+    /* La fila de esta clave ya está completa —con su número de la caja, o no
+     * era efectivo y nunca va a la caja—: es un repetido aunque sea de otro día
+     * o la caja esté cerrada. Lo contesta el bloque de los repetidos («ya
+     * estaba», con su número). Decir «otro día» haría creer que no entró y se
+     * metería dos veces. */
+    const yaCompleta = Boolean(filaDeLaClave) && !filaDeLaClave?.anulado_at
+      && (Boolean(filaDeLaClave?.erp_movimiento_id) || String(filaDeLaClave?.forma_pago ?? "EFECTIVO") !== "EFECTIVO");
+
     // De acá para abajo hace falta una caja abierta.
-    if (!estado.abierta) return await rechazarSalida({ ok: false, error: "Esa sucursal no tiene una caja abierta." }, 409);
+    if (!estado.abierta && !yaCompleta) return await rechazarSalida({ ok: false, error: "Esa sucursal no tiene una caja abierta." }, 409);
 
     /* ── El día de la pantalla (2026-12-21) ──────────────────────────────
      * La pantalla manda `dia_caja`: el día de caja en que se anotó. Si no es
@@ -2280,14 +2448,14 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * Con fila, queda como está para el juez: puede haber salido aquel día.
      * Sin el campo (pantallas viejas), igual que antes. */
     const diaDeLaPantalla = String(body.dia_caja ?? "").trim().slice(0, 10);
-    if ((accion === "ingreso" || accion === "salida" || accion === "abono")
+    if (!yaCompleta && (accion === "ingreso" || accion === "salida" || accion === "abono")
         && /^\d{4}-\d{2}-\d{2}$/.test(diaDeLaPantalla) && diaDeLaPantalla !== String(diaAbierto).slice(0, 10)) {
       const ddmm = (d: string) => d.slice(0, 10).split("-").reverse().join("/");
       const error = `Esto es de la caja del ${ddmm(diaDeLaPantalla)} y la caja abierta es la del ${ddmm(String(diaAbierto))}. `
         + "No se manda a la caja de otro día.";
       if (filaDeLaClave || errFilaDeLaClave) return json({ ok: false, codigo: "otro_dia", error }, 409);
       if (salidaSinFila) return await rechazarSalida({ ok: false, codigo: "otro_dia", error }, 409);
-      return json({ ok: false, codigo: "otro_dia", no_salio: true, error }, 409);
+      return json({ ok: false, codigo: "otro_dia", ...((await sigueSinFila()) ? { no_salio: true } : {}), error }, 409);
     }
 
     // ── INGRESO y SALIDA del cajón ──────────────────────────────────────────
@@ -2468,7 +2636,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
             const r = await resolverSinNumero(ya);
             if (!r.ok) {
               // `sabido`: la caja contestó que no lo tiene; no hay nada sin confirmar.
-              return await rechazarSalida({ ok: false, ...(r.no_salio ? { no_salio: true, ...(r.bolsa_sin_anular ? { bolsa_sin_anular: true } : {}) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
+              return await rechazarSalida({ ok: false, ...(r.no_salio ? { no_salio: true, ...deLaBolsa(r.bolsa) } : r.sabido ? {} : { sin_confirmar: true }), movimiento_del_portal: ya.id, error: r.error }, r.status);
             }
             ya.erp_movimiento_id = r.idMov;
           }
@@ -2950,7 +3118,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           return await rechazarSalida({ ok: false, error: "La parte de la bolsa la registró otra persona." }, 403);
         }
         if (Date.now() - new Date(op.registrado_at).getTime() > 15 * 60_000) {
-          return await rechazarSalida({ ok: false, error: "La parte de la bolsa se registró hace demasiado: anúlala y vuelve a registrar la salida entera." }, 409);
+          return await rechazarSalida({ ok: false, error: "La parte de la bolsa se registró hace demasiado. Registra la salida entera otra vez." }, 409);
         }
         operacionBolsa = op as { id: number; recibido_por: string | null; recibido_metodo: string | null };
       }
@@ -3103,10 +3271,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           // La fila quedó anulada antes de tocar la caja: no salió (G1).
           const sinAnular = !errAn && !esEntrada ? await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id), "La salida no se hizo: no salió dinero de la caja.") : null;
           return json({ ok: false, ...(!errAn && !esEntrada ? { no_salio: true, movimiento_del_portal: fila.id } : {}),
-            ...(sinAnular ? { bolsa_sin_anular: true } : {}),
+            ...deLaBolsa(sinAnular),
             error: (errLig.code === "23505"
               ? "Uno de los traslados ya se pagó en otro vale." : "No se pudieron ligar los traslados. Vuelve a intentarlo.")
-              + (sinAnular ?? "") }, 409);
+              + (sinAnular?.texto ?? "") }, 409);
         }
       }
 
@@ -3451,8 +3619,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           }
           const sinAnular = await anularBolsaQueNoSalio(fila.bolsa_operacion_id, Number(fila.id));
           return json({
-            ok: false, no_salio: true, movimiento_del_portal: fila.id, ...(sinAnular ? { bolsa_sin_anular: true } : {}),
-            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular ?? " Si sigue igual, avisa a Soporte."}`,
+            ok: false, no_salio: true, movimiento_del_portal: fila.id, ...deLaBolsa(sinAnular),
+            error: `La caja no aceptó la salida: no salió dinero. ${anotarDeNuevo}${sinAnular?.texto || " Si sigue igual, avisa a Soporte."}`,
           }, 502);
         }
         return json({

@@ -32,6 +32,9 @@ import { conReporte } from "../_shared/errores.ts";
 const PRESUPUESTO_MS = 100_000;
 const MIN_QUIETO = 3 * 60_000;       // un cobro en curso de verdad no se toca
 const AVISO_A_LOS = 30 * 60_000;
+// Pasado el aviso se pregunta cada 10 min y no cada minuto. Los mismos 32 min
+// de `caja_hay_por_confirmar()`: se mueven juntos.
+const CADA_MINUTO_HASTA = 32 * 60_000;
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -60,10 +63,11 @@ Deno.serve(conReporte("confirmar-pendientes-caja", async (req) => {
   if (kio.error) throw new Error(`leer los cobros: ${kio.error.message}`);
   if (sol.error) throw new Error(`leer las solventaciones: ${sol.error.message}`);
 
+  const toca = (f: Fila) => arranque - Date.parse(f.updated_at) < CADA_MINUTO_HASTA || new Date(arranque).getUTCMinutes() % 10 === 0;
   const pendientes = [
     ...(kio.data ?? []).map((f: Fila) => ({ tipo: "kiosco" as const, f })),
     ...(sol.data ?? []).map((f: Fila) => ({ tipo: "solventacion" as const, f })),
-  ];
+  ].filter((p) => toca(p.f));
   if (!pendientes.length) return json({ ok: true, revisados: 0 });
 
   // Una sesión de la caja por sucursal, y sólo si hace falta.
@@ -96,10 +100,19 @@ Deno.serve(conReporte("confirmar-pendientes-caja", async (req) => {
     let porque = "";
     try {
       // 1) ¿Está en ventas? Es el dato más firme: la caja ya la facturó.
-      const { data: venta, error: eV } = await admin.from("sales_invoices").select("id, correlativo")
+      const { data: venta, error: eV } = await admin.from("sales_invoices").select("id, correlativo, estado")
         .eq("erp_invoice_id", String(f.externo_id)).eq("branch_id", branch).limit(1);
       if (eV) throw new Error(`leer ventas: ${eV.message}`);
+      let valida = false;
       if (venta?.length) {
+        const { data: v, error: eVal } = await admin.rpc("venta_valida", { p_estado: venta[0].estado });
+        if (eVal) throw new Error(`revisar la venta: ${eVal.message}`);
+        valida = v === true;
+      }
+      if (venta?.length && !valida) {
+        // Una venta anulada no prueba un cobro: lo decide administración.
+        porque = `la venta está ${String(venta[0].estado ?? "").toLowerCase() || "sin estado"} en ventas`;
+      } else if (venta?.length) {
         veredicto = "cobrada"; correlativo = venta[0].correlativo ?? null; porque = "la venta está en ventas";
       } else {
         // 2) ¿Sigue viva como preventa en la caja? Entonces no se finalizó.

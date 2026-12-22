@@ -125,12 +125,13 @@ export async function reponerEnLaCaja(
     if (viejoErp && enLaCaja.some((a) => String(a.erp_id) === viejoErp)) {
       return { ok: false, error: VIEJO_SIGUE, viejoSigue: true };
     }
-    let antes = abonoRepuesto(p.ids_tras_borrar, enLaCaja, buscado, anotado.ajenos);
-    /* Con marca y sin encontrarla, mirando: lo pudo abonar una persona a mano
-     * (sin la marca). Se mira como antes, sin documento. */
-    if (marca && !antes && soloMirar && !String(p.documento ?? "").trim()) {
-      antes = abonoRepuesto(p.ids_tras_borrar, enLaCaja, { ...buscado, documento: null }, anotado.ajenos);
-      if (antes && "abono" in antes) return { ok: false, error: SIN_DOCUMENTO };
+    const antes = abonoRepuesto(p.ids_tras_borrar, enLaCaja, buscado, anotado.ajenos);
+    /* Un abono nuevo del mismo monto y forma SIN nuestro documento es dudoso,
+     * nunca «no entró» (Revisión, 2026-12-21): la caja pudo perder la marca, o
+     * lo abonó una persona a mano. No se abona otra vez. */
+    if (documento && !antes
+        && abonoRepuesto(p.ids_tras_borrar, enLaCaja, { ...buscado, documento: null }, anotado.ajenos)) {
+      return { ok: false, error: SIN_DOCUMENTO };
     }
     if (antes && "dudoso" in antes) return { ok: false, error: DUDOSO };
     /* Pasada la media hora (o con el aviso enviado) el abono que aparezca lo

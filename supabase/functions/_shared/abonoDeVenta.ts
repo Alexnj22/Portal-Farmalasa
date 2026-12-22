@@ -31,7 +31,7 @@ export const FORMA_DE_ABONO: Record<string, string> = {
 };
 
 export interface Abono { pago: string; monto: number; detalle?: Record<string, unknown> }
-export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string; sin_bitacora?: boolean }
+export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string; sin_bitacora?: boolean; incierto?: true }
 
 /** El documento que se anota con el abono: lo que identifica el pago (boleta, referencia, cheque). */
 export function documentoDelAbono(a: Abono): string {
@@ -111,7 +111,8 @@ export async function abonarVentaACredito(admin: Db, args: {
     } catch (e) {
       // No contestó: pudo haber abonado. No se sigue ni se reintenta.
       console.error(`[abonoDeVenta] abonar credito=${credito.id}: ${(e as Error).message}`);
-      resultados.push(...pendientes(i, "No se sabe si el abono entró: revísalo en Cuentas por cobrar antes de abonar."));
+      const [este, ...resto] = pendientes(i, "No se sabe si el abono entró: revísalo en Cuentas por cobrar antes de abonar.");
+      resultados.push({ ...este, incierto: true }, ...resto);
       break;
     }
     if (!r.ok) { resultados.push(...pendientes(i, "La caja no aceptó el abono: abónalo desde Cuentas por cobrar.")); break; }

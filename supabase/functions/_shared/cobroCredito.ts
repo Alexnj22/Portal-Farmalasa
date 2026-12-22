@@ -66,54 +66,29 @@ export function revisarContraElSaldoVivo<T extends { credito: string; monto: num
 
 const normalizarDoc = (s: unknown) => String(s ?? "").replace(/\s+/g, "").toUpperCase();
 
-/**
- * ¿Ya entró este abono? Sólo se pregunta al RETOMAR un envío que otra
- * ejecución dejó a medias (`creditos_cobro_tomar` → `retomado`): esa ejecución
- * pudo haber abonado antes de morir, y abonar otra vez es cobrar dos veces.
- *
- * Coincide si el monto es el mismo al centavo, la fecha del abono no es
- * anterior al primer intento, la forma es la misma y —si el cobro tiene número
- * de documento— el documento también. Sin documento (efectivo) se acepta por
- * monto, forma y fecha: en el peor caso se da por hecho un abono igual del
- * mismo día, que es quedarse corto (se ve y se corrige) en vez de cobrar dos
- * veces (no se deshace).
- *
- * `usados` evita que dos renglones reclamen el mismo abono.
- */
-export function abonoQueYaEntro(
-  abonos: AbonoVisto[],
-  buscado: { monto: number; forma: string; documento?: string | null; desde: string },
-  usados: Set<string> = new Set(),
-): AbonoVisto | null {
-  const doc = normalizarDoc(buscado.documento);
-  for (const a of abonos) {
-    if (a.erp_id && usados.has(a.erp_id)) continue;
-    if (Math.abs(Number(a.monto) - Number(buscado.monto)) > CENTAVO) continue;
-    if (!a.fecha || a.fecha < buscado.desde) continue;
-    if (String(a.forma ?? "").toUpperCase() !== String(buscado.forma ?? "").toUpperCase()) continue;
-    if (doc && normalizarDoc(a.documento) !== doc) continue;
-    return a;
-  }
-  return null;
-}
-
 // ── La marca del abono y el retome sin adivinar (2026-12-21) ─────────────────
 //
 // Decisión del usuario: «no cree falsos abonos o que no se abone el crédito».
 // Un abono en efectivo llegaba a la caja sin documento, así que al retomar un
 // envío cortado sólo quedaba emparejar por monto y fecha — y un abono igual
-// hecho en la caja ese día pasaba por el nuestro. Ahora:
-//   · el efectivo lleva `num_doc` = «PORTAL A{id del envío}», generado y
-//     guardado en el envío (`plan.marca`) ANTES de abonar;
-//   · las otras formas guardan los ids de abonos que el crédito ya tenía
-//     (`plan.ids_antes[credito]`) antes de abonar;
-//   · al retomar, si con eso no se puede saber, es «ambiguo» y no se toca la
-//     caja: lo resuelve administración a mano.
+// hecho en la caja ese día pasaba por el nuestro. Ahora, ANTES de abonar:
+//   · el efectivo lleva `num_doc` = «PORTAL A{id del envío}» (`plan.marca`);
+//   · SIEMPRE se guardan los ids de abonos que el crédito ya tenía
+//     (`plan.ids_antes[credito]`), con marca o sin ella;
+//   · se guarda qué se iba a cobrar (`plan.cobros`) y quién cobró.
+// Al retomar, un abono nuevo del mismo monto y forma que no lleva nuestro
+// documento es AMBIGUO —la caja pudo recortar o perder la marca—, nunca «no
+// entró»: no se toca la caja y lo resuelve administración.
+
+export interface CobroDelPlan { credito: string; monto: number; forma: string }
 
 /** Lo que el envío guarda antes de tocar la caja. */
 export interface PlanDelEnvio {
   marca: string | null;
+  documento?: string | null;
   ids_antes: Record<string, string[]>;
+  cobros?: CobroDelPlan[];
+  quien?: string | null;
 }
 
 export const esEfectivo = (forma: unknown) => String(forma ?? "").trim().toUpperCase() === "EFECTIVO";
@@ -123,9 +98,18 @@ export function marcaDeAbono(envioId: number | string): string {
 }
 
 /** El plan de un envío nuevo: la marca sólo si es efectivo sin documento. */
-export function planNuevo(envioId: number | string, forma: unknown, documento: unknown): PlanDelEnvio {
-  const conDoc = String(documento ?? "").trim() !== "";
-  return { marca: esEfectivo(forma) && !conDoc ? marcaDeAbono(envioId) : null, ids_antes: {} };
+export function planNuevo(
+  envioId: number | string, forma: unknown, documento: unknown,
+  cobros: { credito: string; monto: number }[] = [], quien: string | null = null,
+): PlanDelEnvio {
+  const doc = String(documento ?? "").trim();
+  return {
+    marca: esEfectivo(forma) && !doc ? marcaDeAbono(envioId) : null,
+    documento: doc || null,
+    ids_antes: {},
+    cobros: cobros.map((c) => ({ credito: String(c.credito), monto: Number(Number(c.monto).toFixed(2)), forma: String(forma ?? "") })),
+    quien,
+  };
 }
 
 /** El `num_doc` que va a la caja: el documento del pago, o la marca. */
@@ -133,9 +117,6 @@ export function documentoParaLaCaja(documento: unknown, plan: PlanDelEnvio | nul
   const d = String(documento ?? "").trim();
   return d || plan?.marca || "";
 }
-
-/** ¿Hace falta guardar los ids de antes de este crédito? Sólo sin marca. */
-export const necesitaIdsAntes = (plan: PlanDelEnvio | null) => !plan?.marca;
 
 export type AlRetomar =
   | { estado: "entro"; abono: AbonoVisto }
@@ -145,13 +126,12 @@ export type AlRetomar =
 /**
  * Al RETOMAR un envío cortado: ¿el abono de este crédito ya entró?
  *
- * - `plan` null (un envío de antes de la marca): sin documento no hay forma de
- *   distinguir el nuestro de uno de la caja → cualquier candidato es ambiguo.
  * - Con plan y sin la foto de este crédito: la foto se guarda ANTES de abonar,
  *   así que ese crédito nunca se llegó a abonar → no entró.
- * - Con marca o documento: decide el documento (uno = entró, más = ambiguo).
- * - Con la foto: decide lo que apareció después de ella (uno = entró, más =
- *   ambiguo).
+ * - Candidato = abono que no estaba en la foto, del mismo monto y forma. Sin
+ *   plan (un envío de antes de la marca) no hay foto: se acota por fecha.
+ * - Entró sólo si hay UN candidato y lleva nuestro documento. Cualquier otra
+ *   cosa con candidatos es ambigua, y también nuestra marca con otro monto.
  */
 export function abonoAlRetomar(
   abonos: AbonoVisto[],
@@ -161,20 +141,95 @@ export function abonoAlRetomar(
 ): AlRetomar {
   const doc = normalizarDoc(documentoParaLaCaja(buscado.documento, plan));
   const foto = plan?.ids_antes?.[buscado.credito];
-  if (plan && !doc && !foto) return { estado: "no_entro" };
+  if (plan && !foto) return { estado: "no_entro" };
   const antes = foto ? new Set(foto.map(String)) : null;
-  const candidatos = abonos.filter((a) => {
+  const nuevos = abonos.filter((a) => {
     if (a.erp_id && usados.has(a.erp_id)) return false;
-    if (Math.abs(Number(a.monto) - Number(buscado.monto)) > CENTAVO) return false;
-    if (!a.fecha || a.fecha < buscado.desde) return false;
-    if (String(a.forma ?? "").toUpperCase() !== String(buscado.forma ?? "").toUpperCase()) return false;
-    if (doc && normalizarDoc(a.documento) !== doc) return false;
-    if (antes && a.erp_id && antes.has(String(a.erp_id))) return false;
-    return true;
+    if (antes) return !(a.erp_id && antes.has(String(a.erp_id)));
+    return !a.fecha || a.fecha >= buscado.desde;
   });
+  const calza = (a: AbonoVisto) => Math.abs(Number(a.monto) - Number(buscado.monto)) <= CENTAVO
+    && String(a.forma ?? "").trim().toUpperCase() === String(buscado.forma ?? "").trim().toUpperCase();
+  const marca = plan?.marca ? normalizarDoc(plan.marca) : null;
+  const candidatos = nuevos.filter((a) => calza(a) || (marca !== null && normalizarDoc(a.documento) === marca));
   if (!candidatos.length) return { estado: "no_entro" };
-  if (candidatos.length === 1 && (doc || antes)) return { estado: "entro", abono: candidatos[0] };
+  // Entre los que calzan puede haber otro cobro igual hecho en la caja: si uno
+  // y sólo uno lleva nuestro documento, ése es el nuestro.
+  const nuestros = doc ? candidatos.filter((a) => normalizarDoc(a.documento) === doc) : [];
+  if (nuestros.length === 1 && calza(nuestros[0]) && nuestros[0].erp_id) return { estado: "entro", abono: nuestros[0] };
   return { estado: "ambiguo", candidatos };
+}
+
+/**
+ * «Sí entró», dicho por administración: los abonos que señaló tienen que
+ * calzar con lo que el envío iba a cobrar. Devuelve lo que falta de cobrar.
+ */
+export function emparejarConElPlan(
+  plan: PlanDelEnvio, senalados: { credito: string; abono: AbonoVisto }[], desde: string,
+): { ok: true; faltan: CobroDelPlan[] } | { ok: false; error: string } {
+  const libres = [...(plan.cobros ?? [])];
+  const vistos = new Set<string>();
+  for (const { credito, abono } of senalados) {
+    const n = String(abono.erp_id ?? "");
+    if (vistos.has(n)) return { ok: false, error: `El abono n.º ${n} está dos veces.` };
+    vistos.add(n);
+    if ((plan.ids_antes?.[credito] ?? []).map(String).includes(n)) {
+      return { ok: false, error: `El abono n.º ${n} ya estaba en la caja antes de este cobro.` };
+    }
+    if (!abono.fecha || abono.fecha < desde) {
+      return { ok: false, error: `El abono n.º ${n} es de antes de este cobro.` };
+    }
+    const i = libres.findIndex((c) => c.credito === credito
+      && Math.abs(Number(c.monto) - Number(abono.monto)) <= CENTAVO
+      && c.forma.trim().toUpperCase() === String(abono.forma ?? "").trim().toUpperCase());
+    if (i < 0) {
+      return { ok: false, error: `El abono n.º ${n} ($${Number(abono.monto).toFixed(2)}, ${abono.forma}) no es de este cobro: no calza el crédito, el monto o la forma de pago.` };
+    }
+    libres.splice(i, 1);
+  }
+  return { ok: true, faltan: libres };
+}
+
+/**
+ * Los abonos de un cobro mixto que se cortó: cuáles entraron, según el
+ * historial del crédito. Entró = uno solo con su documento. Sin él, uno del
+ * mismo monto y forma que nadie anotó es dudoso y lo dice una persona en
+ * `elegidos` (`abono: null` = ninguno es). Lo que no aparece, no entró.
+ */
+export function emparejarAbonosDeVenta(
+  partes: { n: number; monto: number; forma: string; documento: string }[],
+  historial: AbonoVisto[], anotados: string[], elegidos: { n: number; abono: string | null }[] = [],
+): { error: string } | {
+  entraron: { n: number; monto: number; forma: string; documento: string | null; erp_abono_id: string; ya_anotado: boolean }[];
+  dudosos: { n: number; monto: number; forma: string; candidatos: AbonoVisto[] }[];
+} {
+  const deOtro = new Set(anotados.map(String));
+  const usados = new Set<string>();
+  const entraron = [], dudosos = [];
+  const calza = (a: AbonoVisto, p: { monto: number; forma: string }) => a.erp_id && !usados.has(a.erp_id)
+    && Math.abs(Number(a.monto) - p.monto) <= CENTAVO
+    && String(a.forma ?? "").trim().toUpperCase() === p.forma.trim().toUpperCase();
+  const sinSuDocumento = [];
+  for (const p of partes) {
+    const doc = normalizarDoc(p.documento);
+    const suyos = doc ? historial.filter((a) => calza(a, p) && normalizarDoc(a.documento) === doc) : [];
+    if (suyos.length !== 1) { sinSuDocumento.push(p); continue; }
+    const id = String(suyos[0].erp_id);
+    usados.add(id);
+    entraron.push({ n: p.n, monto: p.monto, forma: p.forma, documento: p.documento || null, erp_abono_id: id, ya_anotado: deOtro.has(id) });
+  }
+  for (const p of sinSuDocumento) {
+    const candidatos = historial.filter((a) => calza(a, p) && !deOtro.has(String(a.erp_id)));
+    if (!candidatos.length) continue;
+    const e = elegidos.find((x) => x.n === p.n);
+    if (!e) { dudosos.push({ n: p.n, monto: p.monto, forma: p.forma, candidatos }); continue; }
+    if (e.abono === null) continue;
+    const a = candidatos.find((c) => String(c.erp_id) === e.abono);
+    if (!a) return { error: `El abono n.º ${e.abono} no calza con el pago de $${p.monto.toFixed(2)}.` };
+    usados.add(String(a.erp_id));
+    entraron.push({ n: p.n, monto: p.monto, forma: p.forma, documento: a.documento || p.documento || null, erp_abono_id: String(a.erp_id), ya_anotado: false });
+  }
+  return { entraron, dudosos };
 }
 
 // ── La firma de la lectura del comprobante (HA5) ─────────────────────────────

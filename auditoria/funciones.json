@@ -1311,11 +1311,27 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_avisar_de_otro_dia": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_dinero_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
   },
   "caja_hay_por_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_puede_resolver": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_resolver_pendiente": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "solicitud_efectivo_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
   },
@@ -1372,14 +1388,6 @@
    "por": "trigger"
   },
   "caja_pos_de_la_lectura": {
-   "area": "cortes-efectivo",
-   "por": "código"
-  },
-  "caja_puede_resolver": {
-   "area": "cortes-efectivo",
-   "por": "código"
-  },
-  "caja_resolver_pendiente": {
    "area": "cortes-efectivo",
    "por": "código"
   },

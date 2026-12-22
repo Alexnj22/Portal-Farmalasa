@@ -22,6 +22,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.36 — App de clientes: servidor de la compra sin cuenta
+
+- Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
+- El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
+- Repetir un envío devuelve la misma reserva y el mismo enlace de pago. Un enlace sin pagar vence; si el pago llega tarde, la reserva se crea igual.
+- Al pagar se usa la ficha del cliente si no hay duda de quién es. Si la hay, la reserva sale con «Falta confirmar el nombre del cliente».
+- El catálogo sin sesión incluye el precio sin cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
 
 Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.

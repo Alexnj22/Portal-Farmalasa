@@ -34,7 +34,7 @@ import { clienteDelEnlace, enlaceDePase, paseDeCliente } from "../_shared/pase.t
 import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_shared/paseGoogle.ts";
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
-import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
+import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { getErpBranchMap } from "../_shared/security.ts";
@@ -167,6 +167,25 @@ const TERMINOS_RESERVA_V2 = {
     "Si no la retiras a tiempo, el producto vuelve a la venta y lo que pagaste queda como saldo a favor por un año, para usarlo en cualquier sucursal. Te avisamos 7 días antes de que venza y el día en que vence.",
     "Puedes cancelar tu reserva desde la app mientras no la hayas retirado. Si pagaste algo, queda como saldo a favor.",
     "Si no puedes ir tú, comparte el código de tu reserva (desde Mis reservas) con alguien de confianza: quien lo presente en la sucursal puede retirarla, y pagarla si falta. Como el código basta para retirarla, no lo publiques.",
+    "El reglamento completo de reservas y encargos especiales está en todas las sucursales.",
+  ],
+};
+
+// Las del reglamento v2 para quien compra SIN CUENTA (2026-12-21): paga antes,
+// no hay a quién avisarle y no puede cancelar desde la app. Es la misma regla,
+// dicha para su caso; el reglamento no cambia.
+const TERMINOS_RESERVA_INVITADO = {
+  version: "2026-11-15.sin-cuenta",
+  titulo: "Así funciona tu reserva",
+  puntos: [
+    "Pagas en línea y retiras en la sucursal que elegiste. Tu reserva se crea cuando se confirma el pago.",
+    "La sucursal tiene 24 horas para prepararla. Mira en Mis reservas cuándo está lista: desde ese momento tienes 90 días para retirarla.",
+    "Si la sucursal no tiene el producto, lo trae de otra sucursal o de la bodega, y el plazo para prepararla se detiene mientras llega.",
+    "Con el pago, el precio queda fijo.",
+    "Si no la retiras a tiempo, el producto vuelve a la venta y lo que pagaste queda como saldo a favor por un año, para usarlo en cualquier sucursal.",
+    "Para cancelarla, ve a la sucursal con tu DUI. Lo que pagaste queda como saldo a favor.",
+    "Los productos bajo receta necesitan una cuenta: regístrate para reservarlos.",
+    "Si no puedes ir tú, comparte el código de tu reserva con alguien de confianza: quien lo presente en la sucursal puede retirarla. Como el código basta para retirarla, no lo publiques.",
     "El reglamento completo de reservas y encargos especiales está en todas las sucursales.",
   ],
 };
@@ -1476,6 +1495,61 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // La MISMA regla cobra `reservar_carrito`.
     // deno-lint-ignore no-explicit-any
     const factorMayor = (lista: any[]) => Math.max(1, ...lista.map((x: any) => Number(x?.factor) || 1));
+    // ── El precio SIN CUENTA (2026-12-21) ─────────────────────────────────
+    // `app_precios_invitado` es la misma función que cobra la compra sin
+    // cuenta: lo que se muestra es lo que se cobra. Sólo se pide cuando no hay
+    // sesión, para no alargarle el catálogo a quien sí la tiene.
+    const sinCuenta = String(body?.token ?? "").length < 30;
+    type PrecioInvitado = { product_id: number; factor: number; precio_vip: number | null; precio_publico: number; lleva: number | null; vendible: boolean };
+    const preciosInvitado = async (ids: number[]): Promise<PrecioInvitado[]> => {
+      const { data, error } = await admin.rpc("app_precios_invitado", { p_ids: ids });
+      if (error) throw error;
+      return Array.isArray(data) ? data : [];
+    };
+    // `lleva` sólo cuando es promoción. Sin precio = no se vende sin cuenta.
+    const publicoDe = (q?: PrecioInvitado) => ({
+      precio_publico: q?.vendible ? Number(q.precio_publico) : null,
+      ...(q?.vendible && q.lleva ? { lleva: Number(q.lleva) } : {}),
+    });
+    // En las listas va el de la presentación mayor, la misma de `precio`.
+    // deno-lint-ignore no-explicit-any
+    const conPrecioPublico = async (productos: any[]) => {
+      if (!sinCuenta || !productos.length) return productos;
+      const mayor = new Map<number, PrecioInvitado>();
+      for (const q of await preciosInvitado(productos.map((x) => Number(x.id)))) {
+        if (q.factor > (mayor.get(q.product_id)?.factor ?? 0)) mayor.set(q.product_id, q);
+      }
+      return productos.map((x) => ({ ...x, ...publicoDe(mayor.get(Number(x.id))) }));
+    };
+    // Lo que el carrito pregunta de sus productos, con cuenta y sin ella.
+    const datosDelCarrito = async () => {
+      const ids: number[] = (Array.isArray(body?.ids) ? body.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 20);
+      if (!ids.length) return { ids, pedidos: [], datos: { existencias: [], salas: [] } };
+      const [{ data, error }, { data: salas, error: eS }, rec, unidades] = await Promise.all([
+        admin.rpc("app_carrito_existencias", { p_ids: ids }),
+        admin.from("branches").select("id, name, address").eq("type", "FARMACIA").order("name"),
+        // `receta_ids` (2026-10-12): los que piden foto de la receta al reservar
+        // (desde el 2026-10-19, con la regla del libro).
+        bajoReceta(admin, ids),
+        unidadesPorSala(admin, ids),
+      ]);
+      if (error) throw error;
+      if (eS) throw eS;
+      // `alcance` (2026-10-15): si la app manda `items` ({ id, factor }), por
+      // cada uno y cada sala, cuántos de esa presentación alcanzan (tope 5,
+      // contado en unidades). Así el carrito distingue «tiene todo» de «tiene
+      // 1 de los 3 que pides».
+      const pedidos: { id: number; factor: number }[] = (Array.isArray(body?.items) ? body.items : []).slice(0, 20)
+        // deno-lint-ignore no-explicit-any
+        .map((x: any) => ({ id: Number(x?.id), factor: Number(x?.factor) || 1 })).filter((x: { id: number }) => ids.includes(x.id));
+      const alcance = pedidos.flatMap((x) => [...(unidades.get(x.id) ?? new Map<number, number>()).entries()]
+        .map(([b, u]) => ({ product_id: x.id, factor: x.factor, branch_id: b, alcance: alcanceDe(u, x.factor) })));
+      return { ids, pedidos, datos: { existencias: data ?? [], alcance, receta_ids: [...rec],
+        habitual: await cantidadHabitual(admin, ids),
+        // deno-lint-ignore no-explicit-any
+        salas: (salas ?? []).map((b: any) => ({ id: b.id, sala: sucursal(b.name), direccion: b.address })) } };
+    };
+
     // «Hay una versión nueva» (2026-10-29): la última compilación subida de la
     // app, para que avise. Pública: también la ve quien mira sin cuenta.
     if (accion === "version_publicada") {
@@ -1496,7 +1570,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       ]);
       if (error) throw error;
       const d: any = data ?? {};
-      return json({ ok: true, ...d, productos: (Array.isArray(d.productos) ? d.productos : []).map(conPrecioTuyo(cond)) });
+      return json({ ok: true, ...d, productos: await conPrecioPublico((Array.isArray(d.productos) ? d.productos : []).map(conPrecioTuyo(cond))) });
     }
     // «Ver todos» de los laboratorios en la Tienda (2026-11-09).
     if (accion === "catalogo_laboratorios") {
@@ -1514,7 +1588,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         condicionDePrecio(),
       ]);
       if (error) throw error;
-      return json({ ok: true, productos: (Array.isArray(data) ? data : []).map(conPrecioTuyo(cond)) });
+      return json({ ok: true, productos: await conPrecioPublico((Array.isArray(data) ? data : []).map(conPrecioTuyo(cond))) });
     }
     // Escáner de la Tienda (2026-11-09): de un código de barras al producto. Un
     // UPC puede llegar con un cero de más o de menos según el teléfono.
@@ -1539,11 +1613,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (accion === "catalogo_producto") {
       const id = Number(body?.id);
       if (!Number.isInteger(id) || id <= 0) return json({ ok: false, mensaje: "Producto no válido." });
-      const [{ data, error }, { data: salas, error: eS }, cond, unidades] = await Promise.all([
+      const [{ data, error }, { data: salas, error: eS }, cond, unidades, publicos] = await Promise.all([
         admin.rpc("app_catalogo_producto", { p_id: id }),
         salasDeLaRed(admin).then((r) => ({ ...r, data: r.data?.filter((b: any) => b.type === "FARMACIA") ?? null })),
         condicionDePrecio(),
         unidadesPorSala(admin, [id]).then((m) => m.get(id) ?? new Map<number, number>()),
+        sinCuenta ? preciosInvitado([id]) : Promise.resolve([]),
       ]);
       if (error) throw error;
       if (eS) throw eS;
@@ -1564,7 +1639,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
             if (vistas.has(k)) return false;
             vistas.add(k);
             return true;
-          }).map((x: any) => conPrecioTuyo((Number(x?.factor) || 1) === caja ? cond : sinLista)(x)),
+          }).map((x: any) => conPrecioTuyo((Number(x?.factor) || 1) === caja ? cond : sinLista)(x))
+            .map((x: any) => sinCuenta ? { ...x, ...publicoDe(publicos.find((q) => q.factor === (Number(x?.factor) || 1))) } : x),
           // `alcance` (2026-10-15): por factor de presentación, cuántas alcanzan en
           // esa sala (tope 5), contado en UNIDADES — una caja de 100 no cabe en
           // 40 sueltas —. `nivel` también sale de las unidades: antes una caja
@@ -1619,6 +1695,108 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         };
       });
       return json({ ok: true, salas });
+    }
+
+    // ── Comprar SIN CUENTA (2026-12-21) ───────────────────────────────────
+    // Todo se decide en la base (`invitado_*`), en una transacción: la clave de
+    // envío se busca antes de validar, un rechazo la anula, y el pedido nace
+    // recién al pagar. Contrato con la app: `rechazada` y `no_existe` sólo
+    // cuando es seguro; cualquier falla sale por el catch, sin decirlo, y la
+    // app la trata como duda.
+    if (accion === "reserva_terminos" && sinCuenta) return json({ ok: true, ...TERMINOS_RESERVA_INVITADO });
+    if (accion === "invitado_existencias") {
+      const { ids, pedidos, datos } = await datosDelCarrito();
+      const precios = ids.length ? await preciosInvitado(ids) : [];
+      return json({ ok: true, ...datos, pago_en_linea: pasarelaLista(null), precios: pedidos.map((x) => {
+        const q = precios.find((y) => y.product_id === x.id && y.factor === x.factor);
+        return { product_id: x.id, factor: x.factor, ...publicoDe(q), precio_vip: q?.precio_vip ?? null };
+      }) });
+    }
+    // deno-lint-ignore no-explicit-any
+    const leerInvitado = async (por: { p_token: string } | { p_id: number }): Promise<any> => {
+      const { data, error } = await admin.rpc("invitado_reserva_leer", por);
+      if (error) throw error;
+      return data;
+    };
+    // UN enlace por reserva: lo crea quien toma el candado en la base, y no se
+    // entrega si no quedó guardado. Sin enlace la reserva sigue; se crea al
+    // reintentar o al leerla.
+    const enlaceInvitado = async (id: number): Promise<{ url: string; prueba: boolean } | null> => {
+      const guardado = (r: any) => (r?.pago?.url && r.pago.minutos < 30 ? { url: String(r.pago.url), prueba: r.pago.prueba === true } : null);
+      const r = await leerInvitado({ p_id: id });
+      if (!r || r.estado !== "por_pagar") return null;
+      if (r.pago.url) return guardado(r);
+      if (!pasarelaLista(null)) return null;
+      const { data: mio, error } = await admin.rpc("invitado_enlace_tomar", { p_id: id });
+      if (error) throw error;
+      if (!mio) {
+        // Otra petición lo está creando: se le da un momento.
+        await new Promise((ok) => setTimeout(ok, 2000));
+        return guardado(await leerInvitado({ p_id: id }));
+      }
+      try {
+        const enlace = await crearEnlace({
+          identificador: r.pago.identificador, monto: Number(r.total), producto: `Pedido ${r.pedido} (${r.productos.length} productos)`,
+          descripcion: `Pedido ${r.pedido} · retiro en ${sucursal(r.sala) ?? "sucursal"}`,
+          urlVuelta: `${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
+          minutos: 30, items: r.pago.items,
+        });
+        return await guardarEnlace(admin, "identificador", r.pago.identificador, enlace) ? { url: enlace.url, prueba: enlace.prueba } : null;
+      } catch (e) {
+        console.error("app-clientes: enlace sin cuenta:", (e as Error)?.message ?? e);
+        return null;
+      }
+    };
+    // La red de donde viene, sólo como huella y sólo para el tope de intentos.
+    const origenInvitado = async () => ip === "desconocida" ? null : (await sha256(`invitado:${ip}`)).slice(0, 32);
+    if (accion === "invitado_envio") {
+      const { data, error } = await admin.rpc("invitado_envio_consultar", { p_clave: String(body?.clave_envio ?? ""), p_origen: await origenInvitado() });
+      if (error) throw error;
+      return json(data?.existe ? { ok: true, existe: true, token: data.token, pedido: data.pedido } : { ok: true, existe: false });
+    }
+    if (accion === "invitado_reservar") {
+      const { data: r, error } = await admin.rpc("invitado_reserva_crear", { p: {
+        clave_envio: String(body?.clave_envio ?? ""), nombres: String(body?.nombres ?? ""), apellidos: String(body?.apellidos ?? ""),
+        documento: limpiarDoc(body?.documento), telefono: telSV(body?.telefono), branch_id: Math.trunc(Number(body?.branch_id)) || 0,
+        items: Array.isArray(body?.items) ? body.items : null, total_esperado: Number(body?.total_esperado) || 0,
+        acepta_terminos: body?.acepta_terminos === true, terminos_version: TERMINOS_RESERVA_INVITADO.version,
+        pago_listo: pasarelaLista(null), origen: await origenInvitado(),
+      } });
+      if (error) throw error;
+      if (r?.estado === "rechazada") return json({ ok: false, rechazada: true, motivo: r.motivo, mensaje: r.mensaje });
+      if (!r?.token) throw new Error("invitado_reserva_crear: respuesta sin token");
+      // La reserva YA existe: que el enlace falle no puede esconder el token.
+      const pago = await enlaceInvitado(Number(r.id)).catch((e) => { console.error("app-clientes: enlace sin cuenta:", e?.message ?? e); return null; });
+      return json({ ok: true, token: r.token, pedido: r.pedido, total: Number(r.total), pago, ...(r.estado === "anterior" ? { anterior: true } : {}) });
+    }
+    if (accion === "invitado_reserva") {
+      const tk = String(body?.token ?? "");
+      let r = /^[0-9a-f]{64}$/.test(tk) ? await leerInvitado({ p_token: tk }) : null;
+      if (!r) return json({ ok: false, no_existe: true });
+      const id = Number(r.id);
+      let url: string | null = null;
+      if (r.estado === "por_pagar" && r.pago.minutos >= 35) {
+        // Vence sólo después de preguntarle al cobro. Si no contesta, sigue
+        // «por pagar»: nunca se da por vencido un pago que no se pudo mirar.
+        try {
+          const orden = r.pago.codigo ? await consultarOrden(String(r.pago.codigo)) : null;
+          if (orden?.pagada) {
+            // Pagada y sin confirmar: el mismo camino de la vuelta del navegador.
+            await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
+              { redirect: "manual", signal: AbortSignal.timeout(20_000) }).then((x) => x.body?.cancel());
+          } else {
+            const { error } = await admin.rpc("invitado_vencer", { p_id: id });
+            if (error) throw error;
+          }
+          r = await leerInvitado({ p_id: id }) ?? r;
+        } catch (e) { console.error("app-clientes: revisar pago sin cuenta:", (e as Error)?.message ?? e); }
+      } else if (r.estado === "por_pagar") {
+        url = (await enlaceInvitado(id))?.url ?? null;
+      }
+      return json({ ok: true, reserva: {
+        estado: r.estado, codigo: r.codigo, sala: sucursal(r.sala), productos: r.productos, total: Number(r.total), vence_at: r.vence_at,
+        pago_url: url, pago_vencido: r.estado === "vencida" && !r.codigo,
+      } });
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -2982,30 +3160,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (accion === "pago_preparar") return json({ ok: pasarelaLista(customerId) });
 
     if (accion === "carrito_existencias") {
-      const ids = (Array.isArray(body?.ids) ? body.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 20);
-      const envio = await ajustesEnvio();
-      if (!ids.length) return json({ ok: true, existencias: [], salas: [], envio });
-      const [{ data, error }, { data: salas, error: eS }, rec, unidades] = await Promise.all([
-        admin.rpc("app_carrito_existencias", { p_ids: ids }),
-        admin.from("branches").select("id, name, address").eq("type", "FARMACIA").order("name"),
-        // `receta_ids` (2026-10-12): los que piden foto de la receta al reservar
-        // (desde el 2026-10-19, con la regla del libro).
-        bajoReceta(admin, ids),
-        unidadesPorSala(admin, ids),
-      ]);
-      if (error) throw error;
-      if (eS) throw eS;
-      // `alcance` (2026-10-15): si la app manda `items` ({ id, factor }), por
-      // cada uno y cada sala, cuántos de esa presentación alcanzan (tope 5,
-      // contado en unidades). Así el carrito distingue «tiene todo» de «tiene
-      // 1 de los 3 que pides».
-      const pedidos = (Array.isArray(body?.items) ? body.items : []).slice(0, 20)
-        .map((x: any) => ({ id: Number(x?.id), factor: Number(x?.factor) || 1 })).filter((x: any) => ids.includes(x.id));
-      const alcance = pedidos.flatMap((x: any) => [...(unidades.get(x.id) ?? new Map<number, number>()).entries()]
-        .map(([b, u]) => ({ product_id: x.id, factor: x.factor, branch_id: b, alcance: alcanceDe(u, x.factor) })));
-      return json({ ok: true, envio, existencias: data ?? [], alcance, receta_ids: [...rec],
-        habitual: await cantidadHabitual(admin, ids),
-        salas: (salas ?? []).map((b: any) => ({ id: b.id, sala: sucursal(b.name), direccion: b.address })) });
+      const [envio, { datos }] = await Promise.all([ajustesEnvio(), datosDelCarrito()]);
+      return json({ ok: true, envio, ...datos });
     }
 
     // (2026-10-12, auditoría) Un enlace que sigue vivo se REUSA: antes cada
@@ -4214,6 +4370,16 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (eH) throw eH;
       if (!hecho?.ok) return json({ ok: false, mensaje: "No pudimos reservar tu pedido. Intenta de nuevo." });
       return json({ ok: true, pedido: pedidoB, reservas: hecho.reservas ?? [] });
+    }
+
+    // Las compras que hizo sin cuenta, a su cuenta. Sólo con el token de cada
+    // una; que coincida el DUI no alcanza.
+    if (accion === "invitado_ligar") {
+      const tokens = (Array.isArray(body?.tokens) ? body.tokens : []).filter((t: unknown) => typeof t === "string" && /^[0-9a-f]{64}$/.test(t)).slice(0, 20);
+      if (!customerId || !tokens.length) return json({ ok: true, ligadas: 0 });
+      const { data, error } = await admin.rpc("invitado_ligar", { p_customer: customerId, p_tokens: tokens });
+      if (error) throw error;
+      return json({ ok: true, ligadas: Number(data ?? 0) });
     }
 
     if (accion === "cancelar_reserva") {

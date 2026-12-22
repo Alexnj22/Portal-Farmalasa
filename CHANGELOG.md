@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.76 — Clientes: la prueba de «Mis datos» al día
+
+La prueba distingue el catálogo de actividades económicas, que es público, de las acciones que cambian datos del cliente.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.75 — Clientes: la actividad económica se puede buscar con el DUI por confirmar
 
 Quien compra con crédito fiscal puede elegir su actividad de la lista aunque la sucursal todavía no haya visto su DUI. Sin poner en producción.

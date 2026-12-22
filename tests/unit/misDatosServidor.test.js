@@ -25,11 +25,14 @@ describe('mis datos', () => {
             expect(v.mensaje.length, k).toBeGreaterThan(10);
         }
     });
-    it('ninguna acción entra con la sesión del código ni sin «DUI visto»', () => {
+    it('con la sesión del código o sin «DUI visto» sólo entra el catálogo de actividades', () => {
         const listas = [...FUENTE.matchAll(/(?:CON_CODIGO|SIN_DUI_VISTO)\w*\s*=\s*new Set\(\[([\s\S]*?)\]\)/g)].map(m => m[1]).join();
         const compartida = fs.readFileSync('supabase/functions/_shared/registroCliente.ts', 'utf8');
         expect(listas + compartida).toContain("'resumen'".replaceAll("'", '"'));
-        for (const a of ACCIONES) expect(listas + compartida, a).not.toContain(`"${a}"`);
+        for (const a of ACCIONES.filter((x) => x !== 'giros_buscar')) expect(listas + compartida, a).not.toContain(`"${a}"`);
+        // El catálogo público sí, pero sólo sin «DUI visto»: con el código del ticket no.
+        expect(compartida).toContain('"giros_buscar"');
+        expect(listas).not.toContain('"giros_buscar"');
     });
     it('el teléfono sólo queda verificado si el código se comprobó', () => {
         const cambio = FUENTE.slice(FUENTE.indexOf('// cambiar_telefono\n'), FUENTE.indexOf('accion === "reservar_carrito"'));

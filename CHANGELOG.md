@@ -21,6 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.66 — Los datos de la caja con su forma declarada
+
+`gate:tipos` vuelve a verde: `bolsas.js`, `pendientesDeCaja.js` y `useResolverPendiente.js`
+declaran la forma de lo que contesta la base. No cambia nada en pantalla.
+
 ## v2.1666.65 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.50 — La Tienda muestra todas las promociones
+
+En la app de clientes y su web, Promociones enseña primero los banners y después las demás ofertas publicadas, sin repetir. Antes un solo banner vigente escondía las otras. En la web hay flechas para pasar con el ratón y el buscador ya no tapa el título.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.49 — La base abre menos procesos por minuto
 
 Dos cambios en la base, ya aplicados, para que gaste menos memoria:
@@ -39,6 +46,25 @@ Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+
+## v2.1666.49 — App de clientes: el buscador ya no tapa «Promociones» en la web
+
+En la web, al llegar las promociones el buscador quedaba encima del título
+«Promociones». Ahora se acomoda debajo. En el teléfono no cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.48 — App de clientes: Promociones muestra todas las ofertas, no sólo el banner
+
+En la Tienda, Promociones mostraba los banners o las ofertas, nunca los dos: con
+un solo banner publicado desaparecían las demás promociones, no se podía
+deslizar y no salían los puntos. Ahora van primero los banners y después las
+ofertas que no tengan ya el suyo (`lib/promosTienda.js`, con prueba). El arte de
+la oferta se ve sin el título encima, que tapaba el producto, y se recorta sin
+partir una línea. Se pasa de una en una; en la web hay dos flechas junto a los
+puntos, porque con ratón no había cómo pasar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
 

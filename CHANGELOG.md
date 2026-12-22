@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.62 — «Resolver» no pierde lo escrito cuando otra persona ya lo resolvió
+
+En Efectivo › Hoy, si al guardar resultaba que el movimiento ya estaba resuelto y era el último de la lista, el diálogo se vaciaba y no decía por qué. Ahora conserva lo escrito y dice «Ya se resolvió.».
+
+Gemelo: cortes_caja — el fallo es del diálogo del portal.
+
 ## v2.1666.61 — Los avisos del entorno de pruebas se quedan ahí
 
 El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.

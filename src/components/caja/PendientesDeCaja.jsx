@@ -37,7 +37,8 @@ export default function PendientesDeCaja({ sala, recarga, llevar = false, onLleg
         onLlegado?.();
     }, [llevar, lecturas, recargar, onLlegado]);
 
-    // Aparte de la lista: si la última fila se va al releer, el diálogo sigue.
+    // Aparte de la lista y siempre en el mismo lugar del árbol: si la última fila
+    // se va al releer, el diálogo sigue con lo escrito y con su respuesta.
     const dialogo = resolviendo && (
         <DialogoResolver
             fila={resolviendo}
@@ -47,17 +48,11 @@ export default function PendientesDeCaja({ sala, recarga, llevar = false, onLleg
         />
     );
 
-    if (fallo && !filas.length) {
-        return (
-            <>
-                <Notice variant="warning" icon={AlertTriangle}>No se pudo revisar si hay dinero sin confirmar.</Notice>
-                {dialogo}
-            </>
-        );
-    }
-    if (!filas.length) return dialogo || null;
+    return <>{filas.length > 0 ? lista() : fallo && (
+        <Notice variant="warning" icon={AlertTriangle}>No se pudo revisar si hay dinero sin confirmar.</Notice>
+    )}{dialogo}</>;
 
-    return (
+    function lista() { return (
         <div ref={caja} data-surface="card" className="rounded-2xl p-4 md:p-5 space-y-3">
             <div>
                 <TituloDeSeccion nivel="tarjeta">
@@ -93,7 +88,6 @@ export default function PendientesDeCaja({ sala, recarga, llevar = false, onLleg
                     );
                 })}
             </ul>
-            {dialogo}
         </div>
-    );
+    ); }
 }

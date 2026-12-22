@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.68 — App de clientes: el atrás de Android no cierra la app
+
+- En Android 13 a 15, el botón y el gesto «atrás» vuelven a la pantalla
+  anterior. Antes cerraban la app. Necesita una versión nueva en Google Play.
+- En una pantalla abierta por un enlace, «atrás» lleva a la Tienda.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.67 — Sin sesión, el portal no pide nada
 
 Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.

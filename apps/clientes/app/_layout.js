@@ -1,7 +1,7 @@
 // La raíz: el fondo de la marca, la sesión desde el llavero y la guardia que
 // manda a la bienvenida a quien no tiene sesión.
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Image, Platform, Pressable, useColorScheme } from 'react-native';
+import { AppState, BackHandler, Image, Platform, Pressable, useColorScheme } from 'react-native';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -150,6 +150,28 @@ function Guardia() {
     if (token && completando && segmentos[0] === 'entrar') return;
     if (token && (publica || !segmentos.length)) { limpiarPila(); router.replace('/puntos'); }
   }, [token, lista, segmentos, conCodigo, completando]);
+  return null;
+}
+
+// «Atrás» de Android en una pantalla abierta por un enlace (2026-12-22): no hay
+// nada debajo y el sistema cerraba la app. Se va a la Tienda, y la guardia
+// decide si se puede ver. En las pestañas y la bienvenida, atrás sí sale.
+// Se registra una sola vez y antes que las pantallas: Android le pregunta
+// primero al último, así que el «atrás» propio de una pantalla gana.
+function AtrasDeEnlace() {
+  const [primera] = useSegments();
+  const donde = useRef(primera);
+  useEffect(() => { donde.current = primera; }, [primera]);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const p = donde.current;
+      if (!p || p === '(tabs)' || p === 'bienvenida' || router.canGoBack()) return false;
+      router.replace('/catalogo');
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   return null;
 }
 
@@ -409,6 +431,7 @@ function Raiz() {
           {/* Android: sin aurora (componentes/Aurora.android.js); el fondo lo da cada pantalla. */}
           {ANDROID ? null : <AuroraRaiz />}
           <Guardia />
+          <AtrasDeEnlace />
           <AbrirAviso />
           <StatusBar style="auto" />
           <Stack screenOptions={pila}>

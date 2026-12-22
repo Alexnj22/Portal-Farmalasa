@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.43 — App de clientes: al ver el DUI, todos los aparatos vuelven a entrar
+
+- Cuando la sucursal ve el DUI se cierran todas las sesiones de esa cuenta, también si queda por revisar. Así, quien se registró con los datos de otra persona no pasa a la cuenta completa con el aparato que ya tenía.
+- La app dice por qué se cerró: «Ya confirmamos tu DUI. Entra otra vez para ver tus puntos y compras.»
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.42 — App de clientes: el DUI del registro sólo vale cuando la sucursal lo ve
 
 - Quien se registra con nombres, apellidos, DUI, teléfono y distrito queda con su cuenta en el momento. El DUI se guarda aparte, como declarado: no va en la ficha ni sirve para buscar puntos, ligar compras, unir fichas o entrar a otra cuenta.

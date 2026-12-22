@@ -662,6 +662,10 @@ const telValido = (d: string) => /^[267]\d{7}$/.test(d);
 const TIPOS_EN_MIS_FACTURAS = ["CCF", "NC", "NCR"];
 const DUI_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu DUI: son 9 números." };
 const DUI_POR_CONFIRMAR = { ok: false, motivo: "dui_por_confirmar", mensaje: "Muestra tu DUI en cualquiera de nuestras sucursales para usar esto." };
+const CIERRES: Record<string, string> = {
+  dui_confirmado: "Ya confirmamos tu DUI. Entra otra vez para ver tus puntos y compras.",
+  dui_por_revisar: "Ya vimos tu DUI. Entra otra vez para seguir usando tu cuenta.",
+};
 const TEL_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu teléfono: son 8 números y empieza con 2, 6 o 7." };
 const plataformaValida = (p: unknown) => (["ios", "android", "web"].includes(String(p)) ? String(p) : null);
 
@@ -1888,10 +1892,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (token.length < 30) return json({ ok: false, motivo: "sin_sesion" }, 401);
     const hash = await sha256(token);
     const { data: ses, error: eSes } = await admin.from("app_cliente_sesiones")
-      .select("id, customer_id, preregistro_id, ultimo_uso_at, revocada_at, acepta_avisos, alcance")
+      .select("id, customer_id, preregistro_id, ultimo_uso_at, revocada_at, revocada_motivo, acepta_avisos, alcance")
       .eq("token_hash", hash).maybeSingle();
     if (eSes) throw eSes;
     const vencida = ses && Date.now() - new Date(ses.ultimo_uso_at).getTime() > DIAS_SESION * 86400_000;
+    // Con «DUI visto» se cierran las sesiones de esa cuenta: la app dice por qué.
+    const cierre = ses?.revocada_at ? CIERRES[ses.revocada_motivo ?? ""] : undefined;
+    if (cierre) return json({ ok: false, motivo: "sin_sesion", cierre: ses!.revocada_motivo, mensaje: cierre }, 401);
     if (!ses || ses.revocada_at || vencida) return json({ ok: false, motivo: "sin_sesion" }, 401);
 
     // El uso se anota a lo sumo una vez por hora: anotar cada consulta sería

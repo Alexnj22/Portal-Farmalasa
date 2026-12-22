@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
+
+Unión de tres arreglos aprobados.
+
+- Reservas dice quién compró sin cuenta, si falta confirmar el nombre y cuántas unidades se entregan en un 2x1. Sin compras de ese tipo no cambia nada.
+- El lote de la caja no se guarda hasta tener la lista de lotes registrados.
+- La prueba del conteo por lector ya no falla a ratos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.46 — Una presentación repetida no se crea, y si aparece se avisa
 
 El portal no deja mostrar una presentación que ya está repetida a la vista, y si alguien crea una igual directo en la caja, avisa a quienes editan precios (una vez por producto). El aviso corre después de guardar los precios, con 18 segundos como máximo. Un cambio de precio va primero a la presentación que tiene el precio de antes. Guardar precios y su regla piden permiso de editar.

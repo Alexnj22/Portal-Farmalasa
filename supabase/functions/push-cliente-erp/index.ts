@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
-import { BASE, login, pedir, opcionesParaEditar, parsearFicha, valorDeSelect as valorDeSelectCompartido, type Ficha } from "../_shared/erp-clientes.ts";
+import { BASE, login, pedir, girosParaEditar, LUGAR, lugarParaEditar, lugarQueNoQuedo, parsearFicha, valorDeSelect as valorDeSelectCompartido, type Ficha } from "../_shared/erp-clientes.ts";
 
 // Empuja al ERP, EN EL MOMENTO, la edición que se acaba de guardar en el portal.
 //
@@ -53,7 +53,6 @@ const A_TEXTO: Record<string, string> = {
   fecha_nacimiento: "fecha1",
 };
 const A_SELECT: Record<string, string> = {
-  departamento: "departamento", municipio: "municipio", distrito: "distrito",
   categoria: "categoria", giro: "sel_giro", retencion_pct: "porcentaje",
 };
 // Gemela del `campo NOT IN ('notes')` de `cola_espejo_portal_erp()`: se mueven
@@ -143,15 +142,13 @@ async function empujarFicha(sb: any, ficha: any): Promise<any> {
       await pedir(cookie, `${BASE}/editar_cliente.php?id_cliente=${ficha.erp_id}`));
     const { campos } = leida;
     if (!Object.keys(campos).length) throw new Error("No llegaron los datos del cliente. Vuelve a intentarlo.");
-    const opciones = await opcionesParaEditar(cookie, leida,
-      Object.fromEntries(ficha.cambios.map((c: any) => [c.campo, c.valor ?? ""])));
-    // Una ubicación a medias no se escribe: si una de las tres no se resuelve,
-    // las otras tampoco viajan. El distrito 7 de un lugar es otro en el vecino.
-    const LUGAR = ["departamento", "municipio", "distrito"];
-    const lugarRoto = ficha.cambios.some((c: any) =>
-      LUGAR.includes(c.campo) && valorDeSelect(opciones, c.campo, c.valor ?? "") === null);
+    const cambios: Record<string, string> = Object.fromEntries(ficha.cambios.map((c: any) => [c.campo, c.valor ?? ""]));
+    const opciones = { ...leida.opciones, sel_giro: await girosParaEditar(cookie, leida, cambios.giro) };
+    // La ubicación va entera o no va: ver `lugarParaEditar`.
+    const ubic = await lugarParaEditar(cookie, leida, cambios);
+    const lugar = ubic && "lugar" in ubic ? ubic.lugar : null;
 
-    const nuevos: Record<string, string> = { ...campos };
+    const nuevos: Record<string, string> = { ...campos, ...lugar };
     const aplicados: any[] = [];
     const sinResolver: any[] = [];
     for (const c of ficha.cambios) {
@@ -159,8 +156,11 @@ async function empujarFicha(sb: any, ficha: any): Promise<any> {
       if (A_TEXTO[c.campo]) {
         nuevos[A_TEXTO[c.campo]] = c.valor ?? "";
         aplicados.push({ ...c, campo_erp: A_TEXTO[c.campo], envia: c.valor ?? "" });
+      } else if ((LUGAR as readonly string[]).includes(c.campo)) {
+        // Sin resolver: la entrada queda PENDIENTE con su motivo, nunca enviada.
+        if (!lugar) { sinResolver.push({ ...c, motivo: (ubic as { motivo: string }).motivo }); continue; }
+        aplicados.push({ ...c, campo_erp: c.campo, envia: lugar[c.campo as keyof typeof lugar] });
       } else if (A_SELECT[c.campo]) {
-        if (lugarRoto && LUGAR.includes(c.campo)) { sinResolver.push({ ...c, motivo: `'${c.valor}': la ubicación no coincide completa con la de la caja` }); continue; }
         const v = valorDeSelect(opciones, A_SELECT[c.campo], c.valor ?? "");
         if (v === null) { sinResolver.push({ ...c, motivo: `'${c.valor}' no coincide con ninguna opción de la caja` }); continue; }
         nuevos[A_SELECT[c.campo]] = v;
@@ -177,12 +177,16 @@ async function empujarFicha(sb: any, ficha: any): Promise<any> {
 
     // Verificar releyendo: que se aplicó lo pedido y que no se perdió nada.
     const despues = parsearFicha(await pedir(cookie, `${BASE}/editar_cliente.php?id_cliente=${ficha.erp_id}`)).campos;
-    const noQuedo = aplicados.filter(a => (despues[a.campo_erp] ?? "") !== (a.envia ?? ""));
+    const noQuedo = [...new Set([
+      ...aplicados.filter(a => !(LUGAR as readonly string[]).includes(a.campo_erp) && (despues[a.campo_erp] ?? "") !== (a.envia ?? "")).map(a => a.campo_erp as string),
+      // Los tres niveles, también los que no estaban entre los cambios.
+      ...(lugar ? lugarQueNoQuedo(despues, lugar) : []),
+    ])];
     const perdidos = Object.keys(campos).filter(k =>
       campos[k] && !despues[k] && nuevos[k] !== "");
     if (noQuedo.length || perdidos.length) {
       return { empujado: false, erp_id: ficha.erp_id, motivo: "la caja no dejó el dato como se envió",
-               no_quedo: noQuedo.map((a: any) => a.campo_erp), perdidos };
+               no_quedo: noQuedo, perdidos };
     }
 
     // Recién ahora se salda, y solo lo que viajó.

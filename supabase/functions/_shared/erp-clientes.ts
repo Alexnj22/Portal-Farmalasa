@@ -486,28 +486,57 @@ export async function girosDe(cookie: string, giro: string): Promise<[string, st
 }
 
 /**
- * Completa las `opciones` de una ficha para poder EDITARLA (2026-12-22).
- *
- * La pantalla de editar trae sólo el giro que la ficha ya tiene, y los
- * municipios y distritos del lugar que ya tiene. Un giro nuevo, o mudarse de
- * departamento, no coincidía con ninguna opción y el cambio no viajaba nunca.
- * `cambios` es campo del portal → etiqueta. Devuelve las opciones con las
- * listas que hacían falta; no pide nada si lo que cambia ya está a la vista.
+ * Las opciones del giro para EDITAR una ficha (2026-12-22). La pantalla de
+ * editar trae sólo el giro que la ficha ya tiene: uno nuevo se busca en la
+ * lista completa. No pide nada si ya está a la vista.
  */
-export async function opcionesParaEditar(
-  cookie: string, ficha: Ficha, cambios: Record<string, string>,
-): Promise<Ficha["opciones"]> {
-  const op = { ...ficha.opciones };
-  if (cambios.giro && valorDeSelect(op.sel_giro, cambios.giro) === null) op.sel_giro = await girosDe(cookie, cambios.giro);
-
-  const dep = "departamento" in cambios ? valorDeSelect(op.departamento, cambios.departamento) : ficha.campos.departamento;
-  if (!dep) return op;
-  const seMudo = dep !== ficha.campos.departamento;
-  if (seMudo) op.municipio = await municipiosDe(cookie, dep);
-  const mun = "municipio" in cambios ? valorDeSelect(op.municipio, cambios.municipio) : seMudo ? "" : ficha.campos.municipio;
-  if (mun && (seMudo || mun !== ficha.campos.municipio)) op.distrito = await distritosDe(cookie, dep, mun);
-  return op;
+export async function girosParaEditar(cookie: string, ficha: Ficha, giro: string | undefined): Promise<[string, string][]> {
+  const aLaVista = ficha.opciones.sel_giro ?? [];
+  return giro && valorDeSelect(aLaVista, giro) === null ? await girosDe(cookie, giro) : aLaVista;
 }
+
+export const LUGAR = ["departamento", "municipio", "distrito"] as const;
+export type Lugar = Record<typeof LUGAR[number], string>;
+
+/**
+ * Los TRES códigos de la ubicación al editar una ficha, o por qué no se puede.
+ *
+ * Los códigos de municipio y distrito sólo significan algo dentro de su padre.
+ * Si cambia el padre, el hijo se vuelve a buscar por su NOMBRE en la lista
+ * nueva aunque no esté entre los cambios: de San Isidro (Cabañas) a San Isidro
+ * (Morazán) el distrito se llama igual, no figura como cambio, y su código
+ * viejo es otro distrito. Si uno de los tres no se resuelve no viaja ninguno.
+ *
+ * `cambios` es campo del portal → etiqueta. `null` = no cambia la ubicación.
+ */
+export async function lugarParaEditar(
+  cookie: string, ficha: Ficha, cambios: Record<string, string>,
+): Promise<{ lugar: Lugar } | { motivo: string } | null> {
+  if (!LUGAR.some((n) => n in cambios)) return null;
+  const vacio = (v: string | undefined) => !v || v === "-1";
+  const lugar = { departamento: "", municipio: "", distrito: "" };
+  let padreCambio = false;
+  for (const nivel of LUGAR) {
+    const viejo = ficha.campos[nivel] ?? "";
+    // El nombre que tiene que quedar: el nuevo, o el que la ficha ya tiene.
+    const nombre = nivel in cambios ? cambios[nivel]
+      : vacio(viejo) ? "" : (ficha.opciones[nivel] ?? []).find(([v]) => v === viejo)?.[1];
+    if (nombre === undefined) return { motivo: `no se pudo leer el ${nivel} que la ficha tiene en la caja` };
+    if (!nombre.trim()) { padreCambio ||= !vacio(viejo); continue; }   // vacío: se queda vacío
+    const lista = !padreCambio || nivel === "departamento" ? ficha.opciones[nivel]
+      : nivel === "municipio" ? (lugar.departamento ? await municipiosDe(cookie, lugar.departamento) : [])
+      : (lugar.municipio ? await distritosDe(cookie, lugar.departamento, lugar.municipio) : []);
+    const v = valorDeSelect(lista, nombre);
+    if (!v) return { motivo: `el ${nivel} «${nombre}» no está en la ubicación nueva de la caja` };
+    lugar[nivel] = v;
+    padreCambio ||= v !== viejo;
+  }
+  return { lugar };
+}
+
+/** Los niveles que la caja no dejó como se enviaron. Compara SIEMPRE los tres. */
+export const lugarQueNoQuedo = (despues: Record<string, string>, lugar: Lugar): string[] =>
+  LUGAR.filter((n) => (despues[n] ?? "").replace(/^-1$/, "") !== lugar[n]);
 
 export async function armarAlta(cookie: string, f: FichaPortal):
   Promise<{ payload: URLSearchParams; sinResolver: string[] }> {

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.73 — Un cierre de sesión muy lento tampoco borra la sesión de quien entra
+
+Completa la v2.1666.72. Si el servidor tardaba más de 3 segundos en cerrar la sesión de quien salió, al terminar borraba la sesión guardada de quien ya había entrado.
+
+- Quien entra espera también ese cierre. Con la red muy lenta pueden ser varios segundos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.72 — Un cierre de sesión lento no saca a quien entra después
 
 En una computadora compartida con los avisos activados y la red lenta, si alguien salía y otra persona entraba enseguida, el cierre de la primera cerraba la sesión de la segunda. No mezclaba datos.

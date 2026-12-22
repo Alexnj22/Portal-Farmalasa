@@ -26,7 +26,7 @@ const compraDe = (d) => `${d.branch_id}|${d.total_esperado}|${huellaDeItems(d.it
  * Manda la reserva. Devuelve:
  *   { estado: 'creada', r, anterior, mismaCompra }  `anterior`: ya estaba hecha.
  *                                      `mismaCompra`: es lo que hay en el carrito
- *   { estado: 'rechazada', mensaje }   no se creó nada
+ *   { estado: 'rechazada', motivo, mensaje }   no se creó nada
  *   { estado: 'sin_confirmar' }        no se sabe: la próxima va con la misma clave
  *   { estado: 'sin_leer' }             no se pudo leer lo guardado: no se mandó
  *   { estado: 'sin_espacio' }          no se pudo guardar: no se mandó
@@ -54,7 +54,7 @@ export async function enviarReserva(datos, idDispositivo) {
   if (r?.ok && r.token) return { estado: 'creada', r, anterior: r.anterior === true, mismaCompra: true };
   if (r?.rechazada !== true) return { estado: 'sin_confirmar' };
   await envioResuelto();
-  return { estado: 'rechazada', mensaje: r.mensaje };
+  return { estado: 'rechazada', motivo: r.motivo, mensaje: r.mensaje };
 }
 
 /** Ya se sabe en qué quedó: la siguiente reserva lleva otra clave. */

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.20 — Comprar sin cuenta: las condiciones se aceptan una vez por teléfono
+
+- Comprar sin cuenta: las condiciones se aceptan una sola vez en cada teléfono.
+  Las siguientes compras van directo al pago, y salen de nuevo si cambian.
+- Junto a «Pagar» queda «Al pagar aceptas las condiciones de la reserva», con el
+  enlace para leerlas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.19 — Puntos Salud: al abrir sin sesión, el widget no guarda el saldo de otra persona
 
 - Si el teléfono cierra la app justo mientras se cierra la sesión, al volver a

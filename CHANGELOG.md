@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.62 — La app de clientes permite comprar sin cuenta
+## v2.1666.67 — La app de clientes permite comprar sin cuenta
 
 Une `sesion/clientes-sin-cuenta` (25960bac2): quien no tiene cuenta puede
 comprar en la app de clientes y en su web. Paga en línea a precio Público, da
@@ -29,6 +29,271 @@ sus nombres, apellidos y DUI, y descarga el código para retirar. Los productos
 bajo receta piden registrarse. Las condiciones se aceptan una vez por teléfono.
 Trae la página `/reglamento-reservas`. Todo depende de
 `app_ajustes.invitado_activo`, que sigue apagado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.21 — Comprar sin cuenta: todo con el teclado en la web
+
+- En la web, la compra sin cuenta se hace completa con el teclado: Enter pasa de
+  campo en campo y sigue al pago, y el foco no se pierde al cerrar la hoja.
+- En la web, Enter abre los enlaces de la app. Antes sólo respondían al clic.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.20 — Comprar sin cuenta: las condiciones se aceptan una vez por teléfono
+
+- Comprar sin cuenta: las condiciones se aceptan una sola vez en cada teléfono.
+  Las siguientes compras van directo al pago, y salen de nuevo si cambian.
+- Junto a «Pagar» queda «Al pagar aceptas las condiciones de la reserva», con el
+  enlace para leerlas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.19 — Puntos Salud: al abrir sin sesión, el widget no guarda el saldo de otra persona
+
+- Si el teléfono cierra la app justo mientras se cierra la sesión, al volver a
+  abrirla el widget ya no muestra el saldo de esa cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.18 — App de clientes: aviso de compra sin cuenta y limpieza al cerrar sesión
+
+- En Android, «Buscar en el chat» ya no queda debajo de la hora y la batería.
+- En Mis reservas, con la sesión abierta, se avisa si en el teléfono queda una
+  compra hecha sin cuenta: para ver su código hay que cerrar sesión. No dice de
+  quién es ni qué lleva.
+- Al cerrar o vencer la sesión se limpian en el momento el saldo y las ofertas
+  de esa cuenta, en la pantalla que sea.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.17 — App de clientes: al cerrar sesión no quedan reservas de esa cuenta
+
+Con la sesión abierta, el modo «sin cuenta» queda siempre apagado. Si quedaba
+encendido, al cerrar sesión la app seguía en las pestañas y el carrito mostraba
+las reservas de la cuenta que se acababa de cerrar. Ahora se limpia y vuelve a
+la bienvenida, como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.16 — App de clientes: en Android las hojas ya no tapan la hora
+
+En Android, las hojas que suben desde abajo ocupan toda la pantalla y su título
+y «Cerrar» quedaban encima de la hora y la batería. Ahora empiezan debajo de la
+barra. Una sola pieza (`componentes/AireArriba.js`) en las condiciones de la
+reserva, el producto, la oferta y las demás hojas. En iPhone y en la web no
+cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.15 — App de clientes: ajustes de la compra sin cuenta
+
+App de clientes: ajustes de la compra sin cuenta.
+
+- En un 2x1 el cliente lee «2x1, llevas 2» y no la nota que es para la sucursal.
+- Al abrir la app se revisa el pago que quedó a medias: si entró, el carrito se vacía antes de agregarle otra cosa.
+- «Revisa tu pedido» ya no se estira a todo el ancho en una computadora.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.14 — App de clientes: «Confirmando tu pago»
+
+App de clientes: «Confirmando tu pago» cuando el cobro no ha contestado.
+
+- Mis reservas ya no ofrece pagar otra vez ni dice que no se cobró mientras no se sepa. Tampoco deja quitar esa reserva ni hacer otra igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.13 — App de clientes: el buscador de la Tienda en su lugar
+
+App de clientes en la web: el buscador de la Tienda ya no tapa el título de abajo.
+
+- Las promociones y la franja de unirse llegan después y el buscador se quedaba en su lugar viejo, encima del título.
+- En el carrito sin cuenta, lo que pide registrarse no cuenta ni en el total ni en el ahorro.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.12 — App de clientes: «Regístrate para comprarlo» en lo que no se vende sin cuenta
+
+App de clientes: lo que no se vende sin cuenta lo dice antes de llegar al pago.
+
+- La ficha, la Tienda y la hoja de agregar dicen «Regístrate para comprarlo» en vez de enseñar un precio, y no dejan agregarlo.
+- Si otra presentación sí se vende, se ofrece ésa primero.
+- Si ya estaba en el carrito, se señala y el pago espera hasta quitarlo o registrarse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.11 — App de clientes: la compra sin cuenta se ofrece sólo si está encendida
+
+App de clientes: la compra sin cuenta sólo se ofrece si el servidor dice que está encendida.
+
+- «Ver productos sin cuenta» sale en la bienvenida sólo cuando está encendida. Sin conexión vale lo último que se supo.
+- Si se apaga con el carrito abierto, el botón de pagar se bloquea y dice por qué.
+- «Mis reservas» de quien ya compró sigue a la vista.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.10 — Identificador del teléfono con el generador seguro
+
+App de clientes: el identificador del teléfono sale del generador seguro del sistema.
+
+- Sólo para los que se crean nuevos; los ya guardados se conservan. Si no se puede leer el guardado, no se escribe encima.
+- Cuando se encienda el código por WhatsApp, un teléfono conocido entra sin código: ese identificador no puede adivinarse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.9 — Comprar sin cuenta: precio Público, promociones y precios al día
+
+Comprar sin cuenta en la app de clientes, cinco ajustes.
+
+- El precio sin cuenta es el Público. Donde el de cliente no es menor, no se dice que registrándose se paga menos.
+- Un producto con 2x1 se compra como promoción: «Lleva 2 por $6.00» en la Tienda, la ficha, el carrito y el pago. Una unidad del carrito es una promoción.
+- El carrito se pone con los precios de hoy y avisa cuál cambió. Si cambia ya en el pago, se avisa el total y no se manda hasta tocar «Pagar» otra vez.
+- Ya no se prometen avisos al teléfono: la reserva se consulta en Mis reservas o con el código en la sucursal.
+- La clave de envío sale del generador seguro del teléfono, no de Math.random.
+- Una reserva con el pago vencido se puede quitar del teléfono; una por pagar, no.
+
+Con un servidor que todavía no manda los campos nuevos, la app se ve como antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.8 — Comprar sin cuenta: salida cuando lo guardado no se lee
+
+Dos ajustes de Revisión.
+
+- Si la reserva ya estaba hecha, lleva a Mis reservas en vez de abrir otro pago.
+- Si lo guardado en el teléfono no se puede leer nunca más, Mis reservas deja borrarlo, avisando que se pierden las reservas de ese teléfono. Antes vuelve a leer, y sólo borra lo que sigue sin leerse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.7 — Unión con main
+
+Une `origin/main` (b6bfa18ba). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+Gemelo: pedidos — unión, sin cambios de pantalla propios
+
+## v2.1667.6 — Comprar sin cuenta: el precio de cliente registrado y arreglos de pago
+
+Hallazgos de Revisión sobre v2.1667.5 y la decisión del usuario sobre el precio.
+
+- Sin cuenta se ve primero el precio que se paga hoy y debajo «$5.35 si te registras como cliente», con un enlace para registrarse. En el carrito y al pagar, sólo el precio normal.
+- Una compra en duda ya no guarda nombre, DUI ni teléfono: sólo la clave y qué se compró.
+- Si no se pudo leer lo guardado en el teléfono, no se manda ni se escribe encima: las reservas pagadas no se pierden.
+- Con una compra en duda y otro carrito, se pregunta en qué quedó la anterior. No se vuelve a mandar.
+- Cuando una reserva pasa a pagada, se vacía el carrito si sigue siendo esa compra.
+- «Ese pago ya venció» sólo sale si el servidor lo dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.5 — Unión con main
+
+Une `origin/main` (8ff7d9d20). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: promociones — unión, sin cambios de pantalla propios
+
+## v2.1667.4 — Comprar sin cuenta: una compra que se cortó no se paga dos veces
+
+Hallazgos de Revisión sobre v2.1667.3.
+
+- Una compra que se cortó ya no puede pagarse dos veces. Lo que se mandó se guarda en el llavero con su clave antes de mandarlo, y la clave sólo cambia cuando se sabe en qué quedó. Salir de la pantalla o cerrar la app no hace otra reserva.
+- Con una reserva por pagar, o que no se pudo leer, no se crea otra: se abre desde Mis reservas.
+- El código para retirar se guarda en el llavero, no con los datos comunes. En el navegador no se guarda.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.3 — Comprar sin cuenta: DUI, saldo a favor y reglamento completo
+
+Lo que pide el reglamento de reservas a quien compra sin cuenta en la app de clientes.
+
+- La hoja de datos pide también el DUI y lo valida, como el registro (cláusula 2).
+- Antes de pagar y junto al código dice: «Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año» (cláusula 8). Una reserva vencida o cancelada dice cómo usarlo.
+- Las condiciones enlazan el reglamento completo, dentro de la app. Página nueva `/reglamento-reservas`, generada del documento vigente con `npm run legal:web`. Tiene que estar publicada antes que la app.
+- Al entrar a la cuenta, las reservas de ese teléfono pasan solas: el servidor liga las que llevan el DUI de quien entró.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.2 — Unión con la versión publicada
+
+Une `origin/main` (996e20c00) a la rama de comprar sin cuenta. Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1667.1 — Clientes: reservar y pagar sin cuenta
+
+Segunda mitad de «comprar sin cuenta» en la app de clientes. **No se publica
+todavía:** el servidor aún no tiene las acciones `invitado_*` de `app-clientes`,
+y sin ellas el Carrito sin cuenta no puede revisar existencias.
+
+- Reservar pide nombres, apellidos y teléfono, muestra las condiciones y abre el
+  pago. El token de la reserva se guarda en el teléfono antes de cobrar.
+- Al pagar sale el código, que se puede guardar o compartir como imagen.
+- «Mis reservas (N)» en la bienvenida y en el Carrito.
+- El registro pide nombres y apellidos por separado, los dos obligatorios.
+- Al entrar o registrarse se ofrece pasar esas reservas a la cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.0 — App de clientes: comprar sin cuenta (Tienda y Carrito)
+
+Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del recorrido acordado). Sin terminar: falta reservar y pagar (paso 4), que depende del servidor.
+
+- **Bienvenida:** «Ver productos sin cuenta» abre la Tienda y el Carrito. Inicio, Bienestar y Cuenta muestran «Únete para usar esto», con «Quiero unirme» y «Ya soy cliente».
+- **Precio:** sin sesión se paga el precio normal (el de viñeta) en la Tienda, la hoja de agregar, la ficha y el Carrito (`precioFinal`, `precioDeSocio`). La ficha dice «Con cuenta $X» como motivo para unirse.
+- **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
+- **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
+- **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
+
+
+## v2.1666.66 — «Resolver» no pierde lo escrito
+
+- En «Pendientes de caja», si otra persona ya resolvió el último pendiente
+  mientras escribías, el motivo no se borra y sale «Ya se resolvió.»
+  (`sesion/resolver-no-pierde`, 197183237).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — no aplica: la app abre «Resolver» en otra pantalla
+
+## v2.1666.65 — Dos precios de venta, dos presentaciones
+
+Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
+
+- Al apartar, dos «Caja» del mismo producto se distinguen por su precio, en el portal y en la app. Con el mismo Regular, también por el Público.
+- Se puede agregar o volver a mostrar una segunda presentación cuando algún precio es distinto. Sólo se niega si es idéntica.
+- Sólo se avisa como repetida si coinciden tipo, unidades, código y los siete precios.
+- La segunda toma otro número del mismo tipo, para que un cambio de precio llegue sólo a la suya.
+- Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
+- Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
+- Al apartar, las presentaciones salen siempre en el mismo orden.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.64 — El alta desde la compra no deja un precio sobre el Regular
+
+Al crear un producto desde Cargar compra, ningún precio queda por encima del Regular. Subir al múltiplo de 5 centavos (v2.1666.60) dejaba $31.10 con un Regular de $31.08: la pantalla no dejaba crear y, si no llegaban precios, el servidor lo creaba mal.
+
+- Tope en los tres redondeos: `preciosDelNuevo` (servidor), `precioConPct` y `preciosDelAlta` (portal y app).
+- `cargar-compra-erp` revisa antes de crear los precios que de verdad va a guardar, también los que calculó sola y los de cada presentación (`problemasDeLaLista`). Hay que desplegarla.
+- Un % negativo se sigue marcando como «Más caro que el Regular».
+- Ningún producto se creó con el fallo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.63 — El entorno de pruebas se rehace con sus permisos completos
+
+Al rehacerse, el entorno de pruebas perdía permisos y la app de clientes no dejaba entrar ahí. Ahora los copia de producción. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.62 — Cerrar a mano una promoción agotada
+
+Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.
+
+- `finalizar_promocion` (migración 20261222195752): con sesión exige editar en Promociones; repetirla no cambia nada.
+- `reactivar_promocion` reabre una cerrada así si no tenía lote cargado. Con lote, la salta como antes.
+- Todavía no tiene botón en la pantalla. El descuento de la caja se cierra aparte.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -60,7 +325,15 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.58 — Los avisos de administración respetan un horario
 
-_(pendiente de redactar)_
+El teléfono de administración suena según el tipo de aviso (ya aplicado en la base, 20261222143745). La campana recibe todo al momento.
+
+- Fallas del portal y caja: de 7:00 a. m. a 11:00 p. m.
+- Mensajes, reservas y encargos de clientes: en el horario de la sucursal; el chat, mientras haya una farmacia abierta.
+- Lo demás: de 8:00 a. m. a 6:00 p. m.
+- Lo que ya se leyó mientras esperaba no suena.
+- Las clases están en `avisos_clase`, y quien recibe todo a cualquier hora, en `avisos_sin_horario`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
 
@@ -263,140 +536,6 @@ Hallazgo de Revisión: el servidor ya no acepta un movimiento de otro día, pero
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.35 — Unión con main
-## v2.1667.21 — Comprar sin cuenta: todo con el teclado en la web
-
-- En la web, la compra sin cuenta se hace completa con el teclado: Enter pasa de
-  campo en campo y sigue al pago, y el foco no se pierde al cerrar la hoja.
-- En la web, Enter abre los enlaces de la app. Antes sólo respondían al clic.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.20 — Comprar sin cuenta: las condiciones se aceptan una vez por teléfono
-
-- Comprar sin cuenta: las condiciones se aceptan una sola vez en cada teléfono.
-  Las siguientes compras van directo al pago, y salen de nuevo si cambian.
-- Junto a «Pagar» queda «Al pagar aceptas las condiciones de la reserva», con el
-  enlace para leerlas.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.19 — Puntos Salud: al abrir sin sesión, el widget no guarda el saldo de otra persona
-
-- Si el teléfono cierra la app justo mientras se cierra la sesión, al volver a
-  abrirla el widget ya no muestra el saldo de esa cuenta.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.18 — App de clientes: aviso de compra sin cuenta y limpieza al cerrar sesión
-
-- En Android, «Buscar en el chat» ya no queda debajo de la hora y la batería.
-- En Mis reservas, con la sesión abierta, se avisa si en el teléfono queda una
-  compra hecha sin cuenta: para ver su código hay que cerrar sesión. No dice de
-  quién es ni qué lleva.
-- Al cerrar o vencer la sesión se limpian en el momento el saldo y las ofertas
-  de esa cuenta, en la pantalla que sea.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.17 — App de clientes: al cerrar sesión no quedan reservas de esa cuenta
-
-Con la sesión abierta, el modo «sin cuenta» queda siempre apagado. Si quedaba
-encendido, al cerrar sesión la app seguía en las pestañas y el carrito mostraba
-las reservas de la cuenta que se acababa de cerrar. Ahora se limpia y vuelve a
-la bienvenida, como siempre.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.16 — App de clientes: en Android las hojas ya no tapan la hora
-
-En Android, las hojas que suben desde abajo ocupan toda la pantalla y su título
-y «Cerrar» quedaban encima de la hora y la batería. Ahora empiezan debajo de la
-barra. Una sola pieza (`componentes/AireArriba.js`) en las condiciones de la
-reserva, el producto, la oferta y las demás hojas. En iPhone y en la web no
-cambia nada.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.15 — App de clientes: ajustes de la compra sin cuenta
-
-App de clientes: ajustes de la compra sin cuenta.
-
-- En un 2x1 el cliente lee «2x1, llevas 2» y no la nota que es para la sucursal.
-- Al abrir la app se revisa el pago que quedó a medias: si entró, el carrito se vacía antes de agregarle otra cosa.
-- «Revisa tu pedido» ya no se estira a todo el ancho en una computadora.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.14 — App de clientes: «Confirmando tu pago»
-
-App de clientes: «Confirmando tu pago» cuando el cobro no ha contestado.
-
-- Mis reservas ya no ofrece pagar otra vez ni dice que no se cobró mientras no se sepa. Tampoco deja quitar esa reserva ni hacer otra igual.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.13 — App de clientes: el buscador de la Tienda en su lugar
-
-App de clientes en la web: el buscador de la Tienda ya no tapa el título de abajo.
-
-- Las promociones y la franja de unirse llegan después y el buscador se quedaba en su lugar viejo, encima del título.
-- En el carrito sin cuenta, lo que pide registrarse no cuenta ni en el total ni en el ahorro.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.12 — App de clientes: «Regístrate para comprarlo» en lo que no se vende sin cuenta
-
-App de clientes: lo que no se vende sin cuenta lo dice antes de llegar al pago.
-
-- La ficha, la Tienda y la hoja de agregar dicen «Regístrate para comprarlo» en vez de enseñar un precio, y no dejan agregarlo.
-- Si otra presentación sí se vende, se ofrece ésa primero.
-- Si ya estaba en el carrito, se señala y el pago espera hasta quitarlo o registrarse.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.11 — App de clientes: la compra sin cuenta se ofrece sólo si está encendida
-
-App de clientes: la compra sin cuenta sólo se ofrece si el servidor dice que está encendida.
-
-- «Ver productos sin cuenta» sale en la bienvenida sólo cuando está encendida. Sin conexión vale lo último que se supo.
-- Si se apaga con el carrito abierto, el botón de pagar se bloquea y dice por qué.
-- «Mis reservas» de quien ya compró sigue a la vista.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.10 — Identificador del teléfono con el generador seguro
-
-App de clientes: el identificador del teléfono sale del generador seguro del sistema.
-
-- Sólo para los que se crean nuevos; los ya guardados se conservan. Si no se puede leer el guardado, no se escribe encima.
-- Cuando se encienda el código por WhatsApp, un teléfono conocido entra sin código: ese identificador no puede adivinarse.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.9 — Comprar sin cuenta: precio Público, promociones y precios al día
-
-Comprar sin cuenta en la app de clientes, cinco ajustes.
-
-- El precio sin cuenta es el Público. Donde el de cliente no es menor, no se dice que registrándose se paga menos.
-- Un producto con 2x1 se compra como promoción: «Lleva 2 por $6.00» en la Tienda, la ficha, el carrito y el pago. Una unidad del carrito es una promoción.
-- El carrito se pone con los precios de hoy y avisa cuál cambió. Si cambia ya en el pago, se avisa el total y no se manda hasta tocar «Pagar» otra vez.
-- Ya no se prometen avisos al teléfono: la reserva se consulta en Mis reservas o con el código en la sucursal.
-- La clave de envío sale del generador seguro del teléfono, no de Math.random.
-- Una reserva con el pago vencido se puede quitar del teléfono; una por pagar, no.
-
-Con un servidor que todavía no manda los campos nuevos, la app se ve como antes.
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.8 — Comprar sin cuenta: salida cuando lo guardado no se lee
-
-Dos ajustes de Revisión.
-
-- Si la reserva ya estaba hecha, lleva a Mis reservas en vez de abrir otro pago.
-- Si lo guardado en el teléfono no se puede leer nunca más, Mis reservas deja borrarlo, avisando que se pierden las reservas de ese teléfono. Antes vuelve a leer, y sólo borra lo que sigue sin leerse.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.7 — Unión con main
 
 Une `origin/main` (b6bfa18ba). Sin cambios propios.
 
@@ -432,52 +571,6 @@ Gemelo: cortes_caja — el cambio va en los dos lados en este commit
 ## v2.1666.32 — Unión con main
 
 Une `origin/main` (4c24cb3a3). Sin cambios propios.
-Gemelo: pedidos — unión, sin cambios de pantalla propios
-
-## v2.1667.6 — Comprar sin cuenta: el precio de cliente registrado y arreglos de pago
-
-Hallazgos de Revisión sobre v2.1667.5 y la decisión del usuario sobre el precio.
-
-- Sin cuenta se ve primero el precio que se paga hoy y debajo «$5.35 si te registras como cliente», con un enlace para registrarse. En el carrito y al pagar, sólo el precio normal.
-- Una compra en duda ya no guarda nombre, DUI ni teléfono: sólo la clave y qué se compró.
-- Si no se pudo leer lo guardado en el teléfono, no se manda ni se escribe encima: las reservas pagadas no se pierden.
-- Con una compra en duda y otro carrito, se pregunta en qué quedó la anterior. No se vuelve a mandar.
-- Cuando una reserva pasa a pagada, se vacía el carrito si sigue siendo esa compra.
-- «Ese pago ya venció» sólo sale si el servidor lo dice.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.5 — Unión con main
-
-Une `origin/main` (8ff7d9d20). Sin cambios propios.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-Gemelo: promociones — unión, sin cambios de pantalla propios
-
-## v2.1667.4 — Comprar sin cuenta: una compra que se cortó no se paga dos veces
-
-Hallazgos de Revisión sobre v2.1667.3.
-
-- Una compra que se cortó ya no puede pagarse dos veces. Lo que se mandó se guarda en el llavero con su clave antes de mandarlo, y la clave sólo cambia cuando se sabe en qué quedó. Salir de la pantalla o cerrar la app no hace otra reserva.
-- Con una reserva por pagar, o que no se pudo leer, no se crea otra: se abre desde Mis reservas.
-- El código para retirar se guarda en el llavero, no con los datos comunes. En el navegador no se guarda.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.3 — Comprar sin cuenta: DUI, saldo a favor y reglamento completo
-
-Lo que pide el reglamento de reservas a quien compra sin cuenta en la app de clientes.
-
-- La hoja de datos pide también el DUI y lo valida, como el registro (cláusula 2).
-- Antes de pagar y junto al código dice: «Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año» (cláusula 8). Una reserva vencida o cancelada dice cómo usarlo.
-- Las condiciones enlazan el reglamento completo, dentro de la app. Página nueva `/reglamento-reservas`, generada del documento vigente con `npm run legal:web`. Tiene que estar publicada antes que la app.
-- Al entrar a la cuenta, las reservas de ese teléfono pasan solas: el servidor liga las que llevan el DUI de quien entró.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.2 — Unión con la versión publicada
-
-Une `origin/main` (996e20c00) a la rama de comprar sin cuenta. Sin cambios propios.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Gemelo: cortes_caja — unión, sin cambios de pantalla propios
@@ -781,31 +874,6 @@ PANADOL SINUSITIS tenía dos cajas de 24 a la vista y sus precios nuevos no entr
 - Con varias visibles del mismo tipo, el cambio va a las que hoy tienen el precio de antes. Si ninguna calza, no se escribe nada y queda el error.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-## v2.1667.1 — Clientes: reservar y pagar sin cuenta
-
-Segunda mitad de «comprar sin cuenta» en la app de clientes. **No se publica
-todavía:** el servidor aún no tiene las acciones `invitado_*` de `app-clientes`,
-y sin ellas el Carrito sin cuenta no puede revisar existencias.
-
-- Reservar pide nombres, apellidos y teléfono, muestra las condiciones y abre el
-  pago. El token de la reserva se guarda en el teléfono antes de cobrar.
-- Al pagar sale el código, que se puede guardar o compartir como imagen.
-- «Mis reservas (N)» en la bienvenida y en el Carrito.
-- El registro pide nombres y apellidos por separado, los dos obligatorios.
-- Al entrar o registrarse se ofrece pasar esas reservas a la cuenta.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1667.0 — App de clientes: comprar sin cuenta (Tienda y Carrito)
-
-Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del recorrido acordado). Sin terminar: falta reservar y pagar (paso 4), que depende del servidor.
-
-- **Bienvenida:** «Ver productos sin cuenta» abre la Tienda y el Carrito. Inicio, Bienestar y Cuenta muestran «Únete para usar esto», con «Quiero unirme» y «Ya soy cliente».
-- **Precio:** sin sesión se paga el precio normal (el de viñeta) en la Tienda, la hoja de agregar, la ficha y el Carrito (`precioFinal`, `precioDeSocio`). La ficha dice «Con cuenta $X» como motivo para unirse.
-- **Franja:** «Regístrate y paga menos: precio de socio, puntos y ofertas exclusivas», con «Unirme». En la Tienda se puede cerrar y vuelve a los 3 días; en el Carrito sale siempre (`lib/invitado.js`).
-- **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
-- **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
-
 
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 

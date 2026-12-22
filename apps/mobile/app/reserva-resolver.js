@@ -23,6 +23,7 @@ import Indicador from '../componentes/Indicador';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { llevaDelRenglon, nombreDelRenglon } from '@nucleo/utils/compraSinCuenta';
+import { unaPorRegular } from '@nucleo/utils/apartar';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { usePedirTraslado } from '@nucleo/hooks/usePedirTraslado';
 import {
@@ -195,7 +196,7 @@ function LoDecideElCliente({ r, ocupado, hacer }) {
     if (!alt) return undefined;
     preciosDeProducto(alt.id).then((p) => {
       if (!vivo) return;
-      setPrecios(p);
+      setPrecios(unaPorRegular(p));
       if (p[0]) setPres(`${p[0].factor}|${p[0].precio}`);
     }).catch(() => { if (vivo) setPrecios([]); });
     return () => { vivo = false; };

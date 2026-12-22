@@ -17,8 +17,10 @@
 //   - firma en audit_logs. La copia la pone al día sync-products (10 min).
 // Correrla dos veces no hace nada la segunda: lo ya oculto no está visible.
 //
-// Una sola, elegida por su número (2026-12-21), cuando los precios difieren y
-// alguien ya decidió cuál sobra:
+// Con algún precio distinto NO es repetida: es otra presentación y se queda
+// (regla del usuario, 2026-12-22). Vale también para la de abajo.
+//
+// Una sola, elegida por su número (2026-12-21):
 //   { product_id, id_prp, precios: [7], motivo, aplicar?: boolean }
 // `precios` son los que tiene hoy la que se va a ocultar: si la ficha en vivo no
 // dice lo mismo, no se toca. Tiene que quedar otra igual a la vista.
@@ -52,7 +54,7 @@ const clave = (p: Pres) => [
   tipoDe(p.id_pp),
   num(p.unidad),
   num(p.costo).toFixed(4),
-  p.precios.map((x) => num(x).toFixed(2)).join("|"),
+  p.precios.map((x) => num(x).toFixed(4)).join("|"),
   p.des.toUpperCase().replace(/\s+/g, ""),
 ].join("~");
 
@@ -101,7 +103,7 @@ async function ocultarUna(admin: any, cookie: string, c: any, aplicar: boolean) 
   if (esta.precios.some((x, k) => Math.abs(num(x) - precios[k]) >= 0.005 || Number.isNaN(num(x))))
     return json(409, { error: "los precios de hoy no son los que se pidieron: no se tocó nada", hoy: esta.precios });
   const quedan = gemelasVisibles(f, idPrp).map((p) => p.id_prp);
-  if (!quedan.length) return json(409, { error: "no queda otra igual a la vista: no se tocó nada" });
+  if (!quedan.length) return json(409, { error: "no hay otra igual a la vista, con los mismos precios: no se tocó nada" });
   if (!aplicar) return json(200, { aplicar, ocultaria: idPrp, quedan });
   await ocultarPresentacion(cookie, id, idPrp, true);
   const { error } = await admin.from("audit_logs").insert({

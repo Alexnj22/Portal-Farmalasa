@@ -42911,6 +42911,10 @@ export type Database = {
         Args: { p_conteo_id: string; p_pendientes_como_cero?: boolean }
         Returns: Json
       }
+      finalizar_promocion: {
+        Args: { p_actor?: string; p_id: number; p_nota?: string }
+        Returns: Json
+      }
       finalizar_sala_con_cajas: {
         Args: {
           p_ajustes?: Json

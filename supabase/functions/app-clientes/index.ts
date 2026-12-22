@@ -4487,14 +4487,15 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       return json({ ok: true, pedido: pedidoB, reservas: hecho.reservas ?? [] });
     }
 
-    // Las compras que hizo sin cuenta, a su cuenta. Sólo con el token de cada
-    // una; que coincida el DUI no alcanza.
+    // Las compras que hizo sin cuenta, a su cuenta. Con el token de cada
+    // una Y el mismo DUI: las de otra persona se quedan en el teléfono. Se
+    // devuelven los tokens unidos, para que la app sepa cuáles quitar.
     if (accion === "invitado_ligar") {
       const tokens = (Array.isArray(body?.tokens) ? body.tokens : []).filter((t: unknown) => typeof t === "string" && /^[0-9a-f]{64}$/.test(t)).slice(0, 20);
-      if (!customerId || !tokens.length) return json({ ok: true, ligadas: 0 });
+      if (!customerId || !tokens.length) return json({ ok: true, ligadas: [] });
       const { data, error } = await admin.rpc("invitado_ligar", { p_customer: customerId, p_tokens: tokens });
       if (error) throw error;
-      return json({ ok: true, ligadas: Number(data ?? 0) });
+      return json({ ok: true, ligadas: data ?? [] });
     }
 
     if (accion === "cancelar_reserva") {

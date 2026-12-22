@@ -1,3 +1,4 @@
+import { avisarRepetidas } from "../_shared/avisarRepetidas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
@@ -513,6 +514,15 @@ Deno.serve(async (req) => {
       fueraDeCatalogo = { fuera: 0, con_existencia: 0, avisados: 0, motivo: 'excepcion' };
     }
 
+    // Una presentación repetida hecha directo en la caja. Igual que lo de
+    // arriba: nunca tumba la sincronización.
+    let repetidas: Record<string, unknown> = {};
+    try { repetidas = await avisarRepetidas(supabase, productos); }
+    catch (err) {
+      console.error('[repetidas] no se pudo revisar:', err);
+      repetidas = { motivo: 'excepcion' };
+    }
+
     // 5. Build precio rows — descripcion and factor are per product+presentacion
     const precioRowsMap = new Map<string, any>();
     for (const p of productos) {
@@ -610,6 +620,7 @@ Deno.serve(async (req) => {
         // log: es la única forma de mirar el estado de este control sin buscar
         // en los registros de una corrida vieja.
         fuera_de_catalogo: fueraDeCatalogo,
+        repetidas,
         errors:           upsertErrors,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

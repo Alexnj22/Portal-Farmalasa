@@ -13,6 +13,7 @@
 
 import { BASE, pedir } from "./erp-dte.ts";
 import { EDITAR, type Ficha, leerFichaDe, sobreDeEdicion } from "./erp-regulado.ts";
+import { gemelasVisibles } from "./presentacionRepetida.ts";
 
 const AGREGAR = `${BASE}/agregar_producto.php`;
 const REFERER = { extra: { Referer: `${BASE}/admin_producto.php` } };
@@ -139,7 +140,10 @@ export async function agregarPresentacion(
   p: { idPp: number; descripcion: string; unidades: number; costo: number; barcode?: string },
 ): Promise<Ficha> {
   const antes = await leerFichaDe(cookie, id);
-  if (antes.presentaciones.some((x) => x.exis && Number(x.id_pp) === p.idPp))
+  const yaEsta = antes.presentaciones.filter((x) => x.exis && Number(x.id_pp) === p.idPp);
+  if (yaEsta.length && yaEsta.every((x) => x.oculta))
+    throw new Error(`${antes.nombre} ya tiene una presentación de ese tipo, pero está oculta. Muéstrala o elige otro tipo.`);
+  if (yaEsta.length)
     throw new Error(`${antes.nombre} ya tiene una presentación de ese tipo. Elige otro tipo o cambia la que ya está.`);
   const des = textoSeguro("Descripción", p.descripcion, 40);
   const bar = codigoSeguro(p.barcode ?? "");
@@ -164,7 +168,8 @@ export async function agregarPresentacion(
   return despues;
 }
 
-/** Oculta (o vuelve a mostrar) una presentación. `idPrp` es la fila de la ficha. */
+/** Oculta (o vuelve a mostrar) una presentación. `idPrp` es la fila de la ficha.
+ *  No deja mostrar una que ya está repetida a la vista. */
 export async function ocultarPresentacion(cookie: string, id: number, idPrp: string, ocultar: boolean): Promise<Ficha> {
   const antes = await leerFichaDe(cookie, id);
   const k = antes.presentaciones.findIndex((x) => x.exis && x.id_prp === idPrp);
@@ -172,6 +177,8 @@ export async function ocultarPresentacion(cookie: string, id: number, idPrp: str
   if (antes.presentaciones[k].oculta === ocultar) return antes;
   if (ocultar && antes.presentaciones.filter((x) => x.exis && !x.oculta).length <= 1)
     throw new Error("No se puede ocultar la única presentación visible: el producto quedaría sin presentación.");
+  if (!ocultar && gemelasVisibles(antes, idPrp).length)
+    throw new Error(`${antes.nombre} ya tiene otra presentación igual a la vista. Oculta esa primero.`);
   await pedir(cookie, EDITAR, new URLSearchParams({ process: ocultar ? "deactive" : "active", id_pres: idPrp }),
     { ...REFERER, reintentos: 1 }).catch(() => "");
   const despues = await leerFichaDe(cookie, id);

@@ -23,7 +23,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
 import { useMasAlFinal } from '../componentes/ListaPaginada';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { descartarClientePorRevisar, fetchClientesPorRevisar, fetchCustomersPage, fetchCustomersStats, fetchNivelesDeClientes } from '@nucleo/data/customers';
@@ -179,6 +179,8 @@ function Fila({ c, verMontos, puntos }) {
 }
 
 export default function Clientes() {
+  // Quien llega desde una reserva sin confirmar cae en «Revisar».
+  const { pestana: pestanaPedida } = useLocalSearchParams();
   const { hasPermission } = useAuth();
   const verMontos = hasPermission('clientes_ver_montos');
   const [texto, setTexto] = useState('');
@@ -192,7 +194,7 @@ export default function Clientes() {
   const [sinMostrador, setSinMostrador] = useState('no');
   const [soloPorCompletar, setSoloPorCompletar] = useState(false);
   const [orden, setOrden] = useState('nombre');
-  const [pestana, setPestana] = useState('lista');
+  const [pestana, setPestana] = useState(pestanaPedida === 'revisar' ? 'revisar' : 'lista');
   const veClientes = hasPermission('clientes', 'can_view');
   const [pagina, setPagina] = useState(1);
   const [datos, setDatos] = useState({ rows: [], total: 0, aproximado: false });

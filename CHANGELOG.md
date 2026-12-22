@@ -22,6 +22,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.37 — Reservas reconoce la compra sin cuenta
+
+Reservas: lo que alguien compró sin cuenta en la app de clientes se reconoce, en el portal y en la app.
+
+- La tarjeta y el detalle dicen «Compró sin cuenta», con el nombre y el teléfono que la persona escribió al comprar. A ésos se llama y se escribe.
+- Si falta confirmar quién es, lo dice y lleva a Clientes → Por revisar.
+- En un 2x1 se ve cuántas unidades se entregan: «2x1: entrega 2», ya multiplicado por la cantidad. El mensaje al cliente no lleva esa nota.
+- Sin el dato del servidor, todo sigue igual.
+
+Gemelo: clientes — en src/views/ClientesView.jsx
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
 
 Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.

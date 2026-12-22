@@ -1,8 +1,10 @@
 import React from 'react';
-import { MessageCircle, Phone } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { MessageCircle, Phone, UserCheck } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import { BotonDeAccion } from './TarjetaDeReserva';
 import Button from '../../components/common/Button';
+import Notice from '../../components/common/Notice';
 import LiquidModal from '../../components/common/LiquidModal';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -10,6 +12,8 @@ import { codigoDeReserva, whatsappDe } from '@nucleo/data/reservas';
 import { textoDeProrroga } from '@nucleo/utils/reservasDeSala';
 import { diferenciasDelCobro } from '@nucleo/utils/preventaDirecta';
 import { TRASLADO, cuentasDeReserva, estadoDeReserva, faltanEnSala, formaDePagoLegible, renglonesDe, telefonoLegible, textoDeFaltante, textoDeVentaAparte } from './reservaVista';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { HistorialDeAvisos, InsigniaDeNivel } from './AvisosDeReserva';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -21,7 +25,10 @@ import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 // que el diálogo que abre no quede debajo de éste.
 // ═══════════════════════════════════════════════════════════════════════════
 export default function DetalleDeReserva({ r, acciones = [], onClose }) {
+    const navigate = useNavigate();
+    const { hasPermission } = useAuth();
     if (!r) return null;
+    const sinCuenta = compraSinCuenta(r);
     const filas = renglonesDe(r);
     const estado = estadoDeReserva(r);
     const { total, pagado, falta, pagadoTodo } = cuentasDeReserva(r);
@@ -47,7 +54,7 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
         <LiquidModal open onClose={onClose} maxWidth="max-w-2xl" ariaLabel={`Reserva ${codigo}`}>
             <LiquidModal.Header
                 titulo={<span className="tabular-nums">{codigo}</span>}
-                subtitulo={`${r.origen === 'app' ? 'Reservada desde la app' : 'Hecha en la sucursal'}${r.sala ? ` · ${r.sala}` : ''}`}
+                subtitulo={`${sinCuenta ? 'Compró sin cuenta en la app' : r.origen === 'app' ? 'Reservada desde la app' : 'Hecha en la sucursal'}${r.sala ? ` · ${r.sala}` : ''}`}
                 acciones={<>
                     <Badge variant={estado.variant} uppercase={false}>{estado.label}</Badge>
                     <InsigniaDeNivel nivel={r.nivel} />
@@ -66,9 +73,18 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                     )}
                     <Bloque titulo="Cliente">
                         <p className="text-body font-bold text-content break-words">{r.cliente ?? 'Sin cliente'}</p>
+                        {sinCuenta?.faltaConfirmar && (
+                            <Notice variant="warning">
+                                <span className="block">{FALTA_CONFIRMAR}.</span>
+                                {hasPermission('clientes', 'can_view') ? (
+                                    <Button variant="secondary" size="sm" icon={UserCheck} className="mt-2"
+                                        onClick={() => { onClose(); navigate('/clientes?tab=revisar'); }}>Ir a Clientes por revisar</Button>
+                                ) : <span className="block">Se confirma en Clientes → Por revisar.</span>}
+                            </Notice>
+                        )}
                         <Datos filas={[
                             ['Teléfono', tel || 'Sin teléfono'],
-                            ['App', r.tiene_app ? 'La tiene. Los avisos le llegan solos' : 'No la tiene. Se le avisa por WhatsApp'],
+                            ['App', sinCuenta ? 'Compró sin cuenta. Se le avisa por WhatsApp' : r.tiene_app ? 'La tiene. Los avisos le llegan solos' : 'No la tiene. Se le avisa por WhatsApp'],
                             r.entrega === 'domicilio' && ['Entrega', `A domicilio · ${r.direccion_entrega ?? ''}`],
                             fiscal && ['Factura', `Crédito fiscal · ${fiscal.nombre} · NIT ${fiscal.nit} · NRC ${fiscal.nrc}`],
                         ]} />
@@ -91,7 +107,7 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                             {filas.map((x) => (
                                 <li key={x.id} data-surface="card" className="p-3 space-y-1.5">
                                     <div className="flex items-start justify-between gap-3">
-                                        <p className="text-body-sm font-semibold text-content break-words min-w-0">{x.producto}</p>
+                                        <p className="text-body-sm font-semibold text-content break-words min-w-0">{nombreDelRenglon(x)}</p>
                                         <p className="text-body-sm font-bold text-content tabular-nums shrink-0">
                                             {formatMoney(Number(x.precio ?? 0) * Number(x.cantidad ?? 1))}
                                         </p>
@@ -102,6 +118,7 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                                         {x.lista_precio ? ` · ${x.lista_precio === 'mayoreo_plus' ? 'Mayoreo Plus' : 'Mayoreo'}` : ''}
                                         {r.pedido ? ` · ${codigoDeReserva(x.id)}` : ''}
                                     </p>
+                                    {textoDeEntrega(x) && <Badge variant="warning" uppercase={false}>{textoDeEntrega(x)}</Badge>}
                                     {x.estado === 'pendiente' && (
                                         <div className="flex flex-wrap items-center gap-1.5">
                                             {TRASLADO[x.traslado_estado] && (

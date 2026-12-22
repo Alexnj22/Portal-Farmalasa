@@ -143,8 +143,10 @@ function Guardia() {
   const invitado = useInvitado((s) => s.activo);
   const invitadoListo = useInvitado((s) => s.listo);
   useEffect(() => { cargar(); useInvitado.getState().cargar(); useReservasInvitado.getState().alAbrir().catch(() => {}); }, [cargar]);
-  // Al entrar o registrarse deja de ser invitado.
-  useEffect(() => { if (token && useInvitado.getState().activo) useInvitado.getState().salir(); }, [token]);
+  // Con sesión nunca se es invitado, sin importar cuál de las dos cosas se leyó
+  // primero del teléfono. Si quedara encendido, al cerrar sesión la app seguiría
+  // en las pestañas con lo de la cuenta anterior en vez de limpiarse.
+  useEffect(() => { if (token && invitado) useInvitado.getState().salir(); }, [token, invitado]);
   // …y se le ofrece pasar a su cuenta lo que reservó sin ella. Con la sesión
   // ya abierta: vale igual si entró, se registró o pasó por el código. Quien
   // decide si se puede es el servidor; lo que no pasa se queda en el teléfono.

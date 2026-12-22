@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.17 — App de clientes: al cerrar sesión no quedan reservas de esa cuenta
+
+Con la sesión abierta, el modo «sin cuenta» queda siempre apagado. Si quedaba
+encendido, al cerrar sesión la app seguía en las pestañas y el carrito mostraba
+las reservas de la cuenta que se acababa de cerrar. Ahora se limpia y vuelve a
+la bienvenida, como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.16 — App de clientes: en Android las hojas ya no tapan la hora
 
 En Android, las hojas que suben desde abajo ocupan toda la pantalla y su título

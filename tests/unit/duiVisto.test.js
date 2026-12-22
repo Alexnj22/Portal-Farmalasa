@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     avisoDeReserva, clienteTrasElDui, cuentaDeReserva, duiLegible, errorDeTelefonoNuevo, lugarDeReserva, marcaDeCuenta, porQueNoSeConfirma, resultadoDeDuiVisto, telefonoLegible,
 } from '@nucleo/utils/duiVisto';
@@ -74,6 +74,18 @@ describe('la venta abierta cambia de cliente cuando el teléfono no era suyo', (
         expect(tomarDuiVisto('478')?.customer_id).toBe(700);   // lo recoge la ficha
         expect(tomarCambioDeCliente(478)).toBe(700);           // y al volver, la preventa
         expect(tomarCambioDeCliente(478)).toBeNull();
+    });
+
+    it('app: a los pocos minutos vence, y otra venta no cambia sola', () => {
+        vi.useFakeTimers();
+        try {
+            dejarDuiVisto({ de: 478, customer_id: 700 });
+            vi.advanceTimersByTime(4 * 60 * 1000);
+            expect(tomarCambioDeCliente(478)).toBe(700);
+            dejarDuiVisto({ de: 478, customer_id: 700 });
+            vi.advanceTimersByTime(6 * 60 * 1000);
+            expect(tomarCambioDeCliente(478)).toBeNull();
+        } finally { vi.useRealTimers(); }
     });
 
     it('app: si el teléfono era suyo, la venta no cambia', () => {

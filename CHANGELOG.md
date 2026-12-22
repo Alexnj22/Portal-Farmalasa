@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.54 — App: el cambio de cliente tras «DUI visto» vence a los 5 minutos
+
+- App del personal: tras «DUI visto», el cambio de cliente en la preventa vale
+  sólo 5 minutos. Una venta posterior con la cuenta anterior ya no cambia sola.
+
+Gemelo: clientes — sólo la app guarda ese aviso; el portal lo recibe directo del diálogo
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.53 — Preventa: tras «DUI visto», la venta sigue con el cliente correcto
 
 - Si el DUI se confirma desde los datos del cliente y el teléfono no era suyo, la

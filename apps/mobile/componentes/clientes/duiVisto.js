@@ -8,13 +8,16 @@
 import { clienteTrasElDui } from '@nucleo/utils/duiVisto';
 
 let pendiente = null;
+// Vence: es para la venta que está abierta ahora. Sin eso, elegir más tarde la
+// cuenta anterior en otra venta la cambiaba sola.
+const VENCE = 5 * 60 * 1000;
 const cambios = new Map();
 
 /** `{ de, customer_id }`: el cliente que se mandó a confirmar y el que respondió la base. */
 export const dejarDuiVisto = (r) => {
   pendiente = r ?? null;
   const otro = clienteTrasElDui(r, r?.de);
-  if (otro) cambios.set(Number(r.de), otro);
+  if (otro) cambios.set(Number(r.de), { otro, cuando: Date.now() });
 };
 
 /** Sólo lo recoge quien lo pidió: `de` es el cliente que se mandó a confirmar. */
@@ -23,9 +26,9 @@ export const tomarDuiVisto = (de) => {
   const m = pendiente; pendiente = null; return m;
 };
 
-/** El cliente al que pasó `de`, una sola vez; `null` si no cambió. */
+/** El cliente al que pasó `de`, una sola vez; `null` si no cambió o ya venció. */
 export const tomarCambioDeCliente = (de) => {
-  const otro = cambios.get(Number(de)) ?? null;
+  const c = cambios.get(Number(de));
   cambios.delete(Number(de));
-  return otro;
+  return c && Date.now() - c.cuando < VENCE ? c.otro : null;
 };

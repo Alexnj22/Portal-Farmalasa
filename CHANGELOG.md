@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
+
+- La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.
+- La batería de pruebas del dinero suma lo apartado y lo que ve la sucursal: 19 comprobaciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.38 — App de clientes: la app sabe si la compra sin cuenta está encendida
 
 - El catálogo sin sesión, la ficha del producto y las existencias del carrito dicen si se puede comprar sin cuenta (`sin_cuenta`), para que la app muestre u oculte el botón.

@@ -9,7 +9,7 @@ DO $prueba$
 DECLARE
   v_sala bigint; v_prod int; v_promo int; v_pub numeric; v_p bigint;
   r jsonb; r2 jsonb; v_id bigint; v_pago bigint; v_ident text; v_monto numeric; n int; n2 int;
-  k text := 'inv-prueba-'; ok int := 0; mal text := '';
+  k text := 'inv-prueba-'; ok int := 0; mal text := ''; v_apartadas numeric;
   base jsonb; c record;
 BEGIN
   IF (SELECT count(*) FROM public.employees) > 20 THEN
@@ -83,7 +83,27 @@ BEGIN
       SELECT count(*), sum(round(x.precio_unitario * x.cantidad, 2)) INTO n, v_monto FROM public.app_reservas x WHERE x.pedido = r ->> 'pedido' AND x.pago_estado = 'pagado';
       IF r2 ->> 'estado' = 'pagada' AND r2 ->> 'codigo' IS NOT NULL AND n = 1 AND v_monto = c.total THEN ok := ok + 1;
       ELSE mal := mal || format(' · pago tardío %s: %s, %s reservas por %s', c.nombre, r2 ->> 'estado', n, v_monto); END IF;
+
+      -- Lo pagado queda apartado en UNIDADES: el 2x1 separa las dos.
+      SELECT coalesce(max((e ->> 'apartadas')::numeric), 0) INTO v_apartadas FROM json_array_elements(public.app_existencias_netas(ARRAY[c.prod])) e WHERE (e ->> 'branch_id')::bigint = v_sala;
+      SELECT v_apartadas - coalesce(sum(x.cantidad * x.factor * x.lleva), 0) INTO v_apartadas FROM public.app_reservas x
+       WHERE x.producto_id = c.prod AND x.branch_id = v_sala AND x.pedido IS DISTINCT FROM r ->> 'pedido' AND x.estado IN ('en_revision', 'pendiente', 'lista');
+      IF v_apartadas = (CASE c.i WHEN 4 THEN 4 ELSE 3 END) THEN ok := ok + 1; ELSE mal := mal || format(' · %s apartó %s', c.nombre, v_apartadas); END IF;
+
+      IF c.i = 4 THEN
+        -- En la pantalla de la sucursal: con 3 unidades alcanza para UNA de las dos promociones.
+        UPDATE public.app_reservas x SET estado = 'cancelada' WHERE x.producto_id = v_promo AND x.branch_id = v_sala AND x.pedido IS DISTINCT FROM r ->> 'pedido' AND x.estado = 'lista';
+        UPDATE public.app_reservas x SET estado = 'lista', lista_at = now() WHERE x.pedido = r ->> 'pedido';
+        DELETE FROM public.inventory i USING public.erp_sucursal_map m WHERE m.erp_sucursal_id = i.erp_sucursal_id AND m.branch_id = v_sala AND i.erp_product_id = v_promo;
+        INSERT INTO public.inventory (erp_sucursal_id, erp_product_id, cantidad, presentacion, detalle, lote)
+          SELECT m.erp_sucursal_id, v_promo, 3, 'ZZQA', 'x1', 'ZZQA' FROM public.erp_sucursal_map m WHERE m.branch_id = v_sala AND NOT m.es_bodega;
+        PERFORM set_config('request.jwt.claims', (SELECT json_build_object('sub', u.id, 'role', 'authenticated')::text FROM auth.users u WHERE u.email ILIKE 'pruebas@%' LIMIT 1), true);
+        SELECT e::jsonb INTO r2 FROM json_array_elements(public.reservas_de_sucursal(v_sala)) e WHERE e ->> 'pedido' = r ->> 'pedido';
+        PERFORM set_config('request.jwt.claims', '', true);
+        IF (r2 ->> 'lleva', r2 ->> 'faltan_en_sala', r2 ->> 'hay_en_sala') = ('2', '1', '1') THEN ok := ok + 1;
+        ELSE mal := mal || format(' · pantalla: lleva %s, faltan %s, hay %s', r2 ->> 'lleva', r2 ->> 'faltan_en_sala', r2 ->> 'hay_en_sala'); END IF;
+      END IF;
     END IF;
   END LOOP;
-  RAISE EXCEPTION 'RESULTADO % — % bien de 16%', CASE WHEN mal = '' AND ok = 16 THEN 'OK' ELSE 'MAL' END, ok, mal;
+  RAISE EXCEPTION 'RESULTADO % — % bien de 19%', CASE WHEN mal = '' AND ok = 19 THEN 'OK' ELSE 'MAL' END, ok, mal;
 END $prueba$;

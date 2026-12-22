@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.66 — Unir clientes repetidos: lo que dice la lista de la caja
+
+El diseño para unir clientes repetidos queda al día: la caja no permite desactivar a un cliente, sólo eliminarlo. No hay nada construido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.65 — Diseño para unir dos clientes repetidos en la caja
 
 Documento con la propuesta para unir a un cliente que está dos veces en la caja: cuál queda, cómo se evita venderle a la otra y cómo se deshace. No hay nada construido.

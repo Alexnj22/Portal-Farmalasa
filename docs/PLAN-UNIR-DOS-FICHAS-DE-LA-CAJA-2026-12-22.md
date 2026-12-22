@@ -86,12 +86,16 @@ El paso 2 va antes: si la caja falla, el dinero y los puntos ya están bien.
 
 ## Lo que hay que averiguar antes de construir
 
-1. **Si la caja permite desactivar o borrar un cliente.** No se sabe. Leer su
-   pantalla de lista, sin enviar nada. Si se puede desactivar, reemplaza al
-   cambio de nombre.
-2. **Si reimprimir una factura vieja usa el nombre actual.** Si es así, cambiarle
-   el nombre cambia lo que sale impreso de sus facturas anteriores, y conviene
-   desactivar o sólo quitarle el DUI. Lo ya enviado a Hacienda no cambia.
+1. **La caja no desactiva: elimina.** Leído el 2026-12-22 en su lista de
+   clientes: el menú tiene Editar, Eliminar, Ver Detalle y Ver Compras.
+   «Eliminar» no se probó ni se abrió: no se sabe qué hace con las facturas de
+   ese cliente ni si tiene vuelta atrás. Mientras no se sepa, no se usa y queda
+   el cambio de nombre.
+2. **Si reimprimir una factura vieja usa el nombre actual.** No se puede saber
+   leyendo la lista: hay que preguntarle al proveedor de la caja o ver una
+   reimpresión. Si es así, cambiarle el nombre cambia lo que sale impreso de sus
+   facturas anteriores, y conviene sólo quitarle el DUI. Lo ya enviado a Hacienda
+   no cambia.
 3. **Si la caja acepta guardar sin DUI** y si rechaza un DUI repetido.
 4. **Que el espejo de la noche no traiga «NO USAR…» al portal** ni vuelva a
    llenar el DUI: tiene que saltarse las deshabilitadas.
@@ -105,7 +109,7 @@ El paso 2 va antes: si la caja falla, el dinero y los puntos ya están bien.
 1. Que las búsquedas por número que faltan lleven a la ficha vigente. Sirve sola
    y no une nada. `preventa-caja` se toca sólo cuando Integración lo autorice.
 2. La función del portal con su deshacer, probada en el entorno de pruebas.
-3. Leer la caja para resolver los puntos 1 a 3.
+3. Preguntarle al proveedor de la caja los puntos 1 a 3.
 4. Un caso real, con el usuario mirando.
 5. Las 114 de nombre parecido, de a pocas. Nunca de forma automática.
 

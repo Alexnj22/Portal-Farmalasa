@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.48 — App de clientes: Promociones muestra todas las ofertas, no sólo el banner
+
+En la Tienda, Promociones mostraba los banners o las ofertas, nunca los dos: con
+un solo banner publicado desaparecían las demás promociones, no se podía
+deslizar y no salían los puntos. Ahora van primero los banners y después las
+ofertas que no tengan ya el suyo (`lib/promosTienda.js`, con prueba). El arte de
+la oferta se ve sin el título encima, que tapaba el producto, y se recorta sin
+partir una línea. Se pasa de una en una; en la web hay dos flechas junto a los
+puntos, porque con ratón no había cómo pasar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
 
 Unión de tres arreglos aprobados.

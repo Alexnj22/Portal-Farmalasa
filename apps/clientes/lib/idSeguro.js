@@ -4,3 +4,6 @@
 import { uuid } from 'expo-modules-core';
 
 export const idSeguro = () => uuid.v4();
+
+/** Sin guiones: 32 letras y números, la forma que el servidor acepta para un teléfono. */
+export const idSeguroCorto = () => idSeguro().replace(/-/g, '').toLowerCase();

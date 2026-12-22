@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.10 — Identificador del teléfono con el generador seguro
+
+App de clientes: el identificador del teléfono sale del generador seguro del sistema.
+
+- Sólo para los que se crean nuevos; los ya guardados se conservan. Si no se puede leer el guardado, no se escribe encima.
+- Cuando se encienda el código por WhatsApp, un teléfono conocido entra sin código: ese identificador no puede adivinarse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.9 — Comprar sin cuenta: precio Público, promociones y precios al día
 
 Comprar sin cuenta en la app de clientes, cinco ajustes.

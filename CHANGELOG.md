@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.60 — Alta desde la compra: precios en múltiplos de 5 centavos
+
+Un producto nuevo creado desde Cargar compra sale con sus precios en múltiplos de 5 centavos, como la pantalla de precios y la caja.
+
+- Los niveles que siguen la proporción del producto parecido, los que se escriben por % y el precio sugerido suben al múltiplo de $0.05 de arriba (al centavo primero, como `precioConDescuento`).
+- Motivo: el 2026-12-19 Fisetina y Espermidina se crearon con $27.98, $27.35 y $26.43 copiando a Duxetina y redondeando sólo al centavo (usuario, 2026-12-22: «estamos con múltiplos de 5»). Sus precios ya se corrigieron en el catálogo.
+- `cargar-compra-erp` lleva el cambio en el precio sugerido y en `_shared/compraSobre.ts`: hay que desplegarla para que entre.
+
+Gemelo: compras — la lógica del alta no tiene pantalla en la app; sólo cambia el redondeo
+Novedades: no — gate:novedades --valorar da 0 de 4: no toca pantallas
+
 ## v2.1666.59 — Compra sin cuenta: la base queda lista y apagada
 
 La base de la compra sin cuenta está aplicada en producción y apagada: los clientes no ven nada nuevo hasta que se encienda.

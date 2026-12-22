@@ -1,7 +1,7 @@
 {
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
- "actualizado": "2026-12-11",
- "medidas": 51,
+ "actualizado": "2026-12-22",
+ "medidas": 58,
  "sin_medir": 35,
  "funciones": {
   "_bolsa_por_codigo": {
@@ -10,11 +10,29 @@
    "divergencia": null,
    "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
+  "aguinaldo_salidas": {
+   "ms": "7.0",
+   "casos": "20 días y casi 7 años",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 6.0-7.4 ms; con literales 0.3-6.7 ms más 2.5-3.2 ms de planificar. Mismo resultado con rango corto y largo: entra por los pocos retiros que hay. La diferencia es arranque, no plan"
+  },
+  "asistencia_marcas_para_mirar": {
+   "ms": "10.6",
+   "casos": "un día con marcas y dos sin marcas",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 8.4-10.6 ms; con literales 0.4-2.4 ms más 3.7 ms de planificar. Siempre es UN día por el índice de la hora: el plan no depende de cuál"
+  },
   "auth_module_scope": {
    "ms": null,
    "casos": null,
    "divergencia": null,
    "nota": "SIN MEDIR — costo despreciable en producción (bajo 20 s acumulados en la ventana medida). Deuda declarada, no un número inventado."
+  },
+  "aviso_texto_plano": {
+   "ms": "0.01",
+   "casos": "un aviso con párrafo y lista",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: 0.007 ms. No lee tablas: sólo desarma el jsonb que recibe, que se estima en 100 filas con o sin conocer el valor"
   },
   "bitacora_pendientes_por_vencer": {
    "ms": null,
@@ -87,6 +105,18 @@
    "casos": "crédito 691 · 10 créditos del mismo cliente en Salud 1",
    "divergencia": "imposible",
    "nota": "medida el 2026-09-03: 3.0 ms por la función contra 1.0 ms con literales, y el plan es el MISMO —Index Scan por la PK para el CTE `base`, BitmapAnd de `creditos_clientes_con_saldo_idx` + `creditos_clientes_branch_idx` para el resto—. El plan NO puede depender del argumento: `p_credito_id` sólo entra como Index Cond de una clave primaria que devuelve exactamente 1 fila, y `branch_id`/`customer_id` salen de ESA fila en tiempo de ejecución, nunca como constantes. Conocer el valor no le aporta nada al planificador, así que genérico y personalizado son el mismo por construcción y forzar el personalizado sólo agregaría el costo de replanificar"
+  },
+  "descripciones_por_escribir": {
+   "ms": "308",
+   "casos": "p_n 200 y 1",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 288-309 ms, con literales 286-301 ms. p_n sólo entra en el LIMIT de afuera, después de agrupar: el costo es `principio_clave` por producto y no cambia con el argumento. Se llama a mano, no por cron"
+  },
+  "dosis_claves": {
+   "ms": "182",
+   "casos": "sólo confirmadas y también propuestas",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 161-182 ms, con literales 158-167 ms, 1,703 filas con las dos opciones. Lee todos los principios siempre: el argumento sólo cambia un filtro"
   },
   "encuesta_cliente_con_texto": {
    "ms": "0.19",
@@ -358,6 +388,12 @@
    "divergencia": null,
    "nota": "medida el 2026-11-06: 0.8 ms. No lee tablas: es un CASE sobre sus dos timestamps y `now()`. No hay plan que dependa de los argumentos."
   },
+  "kiosco_vigente": {
+   "ms": "1.5",
+   "casos": "un equipo vigente",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 1.5 ms, con literales 1.3-1.5 ms. Compara tres fechas y lee un interruptor: no hay plan que elegir"
+  },
   "mayorista_rango": {
    "ms": "0.17",
    "casos": "cliente 29 (7 meses en el resumen) · 20 llamadas en 3.4 ms, 721 bloques",
@@ -376,11 +412,23 @@
    "divergencia": null,
    "nota": "No toca tablas: arma «#1, #2» desde el jsonb que recibe (jsonb_array_elements_text se estima en 100 filas siempre), así que genérico y personalizado son el mismo plan por construcción. La llaman los avisos de pedido (avisar_camino_del_pedido, 20260928153240), una vez por aviso."
   },
+  "pistas_de_la_diferencia": {
+   "ms": "40",
+   "casos": "cinco cortes, de tres fechas o más",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22 (la de `p_corte`; la otra firma sólo busca el id y la llama): función 28-43 ms con todo en memoria; con literales 4.5-6 ms MÁS 15-16 ms de planificar cada vez. Siempre entra por un corte (PK) y su sucursal y día. Forzar el plan personalizado no gana nada que se note: se abre un corte a la vez"
+  },
   "preventa_lista_efectiva": {
    "ms": null,
    "casos": null,
    "divergencia": null,
    "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
+  "promocion_descuentos_a_poner": {
+   "ms": "4.3",
+   "casos": "un producto con promoción y uno sin",
+   "divergencia": null,
+   "nota": "medida el 2026-12-22: función 2.7-4.3 ms; con literales 0.3-1.8 ms más 1.1 ms de planificar. Un producto a la vez"
   },
   "puntos_aviso_sin_saldo_texto": {
    "ms": null,

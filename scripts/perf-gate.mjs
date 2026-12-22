@@ -60,7 +60,7 @@
  *   npm run gate:perf -- --update-baseline  baja los presupuestos a lo medido
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { abrirCanal } from './lib/canal-supabase.mjs';
+import { abrirCanal, MARCA_DE_GATE } from './lib/canal-supabase.mjs';
 import { join } from 'node:path';
 
 const BASELINE_FILE = 'scripts/perf-gate-baseline.json';
@@ -399,6 +399,7 @@ WHERE calls >= 3
   -- llamada y su caller real leía 467. La herramienta que mide ensuciaba lo que
   -- media y después culpaba a otro.
   AND query !~* '^\\s*(DO|EXPLAIN|VACUUM|ANALYZE|CREATE|REINDEX|CLUSTER)\\M'
+  AND query !~ '${MARCA_DE_GATE}'
 GROUP BY 1
 HAVING coalesce(
          (regexp_match(query, '"public"\\."([a-z0-9_]+)"\\s*\\('))[1],

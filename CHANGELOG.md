@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.47 — Velocidad: los controles ya no se cuentan a sí mismos y las 8 funciones quedaron medidas
+
+- Ocho funciones sin declarar en `planes-genericos.json`, medidas en producción: ninguna cambia de plan.
+- `get_top_productos_mes` declarada: suma el mes completo y no puede leer menos.
+- Lo que preguntan los controles lleva una marca y ya no cuenta como consumo del portal. `gate:cortes` hacía parecer que la caja leía 775 MB por llamada; lee de 1 a 4 MB.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.46 — Una presentación repetida no se crea, y si aparece se avisa
 
 El portal no deja mostrar una presentación que ya está repetida a la vista, y si alguien crea una igual directo en la caja, avisa a quienes editan precios (una vez por producto). El aviso corre después de guardar los precios, con 18 segundos como máximo. Un cambio de precio va primero a la presentación que tiene el precio de antes. Guardar precios y su regla piden permiso de editar.

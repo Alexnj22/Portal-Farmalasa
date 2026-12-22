@@ -107,7 +107,12 @@ export default function HacerCorte() {
           trabajando('Haciendo el corte…');
           const bruto = await hacerCorte({ sala, efectivo: total }).catch((e) => ({ error: e }));
           setOcupado(false);
-          if (bruto?.error) { fallo('No se pudo hacer el corte', mensajeAmigable(bruto.error)); return; }
+          if (bruto?.error) {
+            fallo('No se pudo hacer el corte', mensajeAmigable(bruto.error));
+            // Lo frena dinero sin confirmar: la lista está en Efectivo.
+            if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala } });
+            return;
+          }
           const base = cortesDelDia.length ? cortesDelDia : (estado?.cortes || []);
           setResultado(conTramoDelCorte(conLaCuentaBuena(bruto), acumuladoAntesDe(base)));
           listo('Corte hecho', 'Falta confirmarlo o descartarlo.');

@@ -1167,7 +1167,7 @@ export default function SalidaDeBolsa({
             }
             // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.
             if (esDeOtraCaja(r)) {
-                if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && !r.bolsaSinAnular })) estrenarClave();
+                if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && r.bolsaAnulada === true })) estrenarClave();
                 setError(TEXTO_DE_OTRA_CAJA);
                 return;
             }

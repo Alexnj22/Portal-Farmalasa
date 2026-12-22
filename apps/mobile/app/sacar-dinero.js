@@ -422,7 +422,7 @@ export default function SacarDinero() {
       }
       // De la caja de otro día: el dinero pudo salir aquel día. No se olvida.
       if (esDeOtraCaja(r)) {
-        if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && !r.error.bolsaSinAnular })) setClave(nuevaClaveDeEnvio('app-'));
+        if (apartarPendiente({ ...reg, bolsaAnulada: !!reg.bolsa && r.error.bolsaAnulada === true })) setClave(nuevaClaveDeEnvio('app-'));
         fallo('No se mandó', TEXTO_DE_OTRA_CAJA);
         return;
       }

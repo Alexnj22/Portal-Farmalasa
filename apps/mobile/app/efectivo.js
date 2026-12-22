@@ -33,7 +33,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { router, Stack, useFocusEffect, useIsFocused } from 'expo-router';
+import { router, Stack, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -66,6 +66,7 @@ import { cerrarProgreso, fallo, listo, trabajando } from '../componentes/Progres
 import MetaDelDia from '../componentes/caja/MetaDelDia';
 import PanelDelDia from '../componentes/caja/PanelDelDia';
 import BonosPorPagar from '../componentes/caja/BonosPorPagar';
+import PendientesDeCaja from '../componentes/caja/PendientesDeCaja';
 import MovimientosDelDia from '../componentes/caja/MovimientosDelDia';
 
 // Las otras tres pestañas de Efectivo del portal, para quien puede MIRAR la
@@ -116,8 +117,11 @@ export default function Efectivo() {
   const miSala = String(salaDelUsuario(user) ?? '');
   const salas = (sucursales || []).filter((b) => BRANCH_A_ERP[Number(b.id)] != null && BRANCH_A_ERP[Number(b.id)] !== ERP_BODEGA)
     .sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id));
+  // La sucursal con que se llega desde un aviso o desde el corte.
+  const { sala: deLaRuta } = useLocalSearchParams();
+  const pedida = salas.some((b) => String(b.id) === String(deLaRuta)) ? String(deLaRuta) : null;
   const [elegida, setElegida] = useState(null);
-  const sala = todas ? (elegida ?? (salas.some((b) => String(b.id) === miSala) ? miSala : String(salas[0]?.id ?? ''))) : miSala;
+  const sala = todas ? (elegida ?? pedida ?? (salas.some((b) => String(b.id) === miSala) ? miSala : String(salas[0]?.id ?? ''))) : miSala;
   const nombre = salas.find((b) => String(b.id) === sala)?.name ?? '';
   const [estado, setEstado] = useState(undefined);
   const [dia, setDia] = useState({ sala: null, movimientos: VACIO, deBolsas: VACIO, cobros: VACIO, ventas: VACIO, cortes: VACIO });
@@ -415,6 +419,7 @@ export default function Efectivo() {
 
           {sala && !cargando && !noSePudo ? (
             <>
+              <PendientesDeCaja sala={sala} recarga={delDia.movimientos} />
               <PanelDelDia estado={estado} ventas={delDia.ventas} veLosMontos={veLosMontos} entregas={entregas} personas={personas} />
               <BonosPorPagar sala={sala} cajaAbierta={estado?.abierta === true} recarga={recarga} puedeOperar={puedeOperar} />
             </>

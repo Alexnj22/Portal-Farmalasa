@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.38 — Resolver el dinero sin confirmar de la caja
+
+En Efectivo, Hoy, se ve el dinero que no se sabe si pasó por la caja.
+
+- La lista sale por sucursal y es lo mismo que frena el corte y el cierre del día. Si no hay nada, no se muestra.
+- Administración tiene el botón «Resolver»: dice qué pasó y qué revisó en la caja. A los demás les dice quién lo resuelve o dónde.
+- En un abono a crédito se escriben el número del crédito y el del abono. Si la caja sí tiene un abono que se dio por no entrado, se dice.
+- Si el corte o el cierre se frenan por esto, la pantalla lleva a la lista.
+- Un movimiento de otro día sigue en su día hasta que alguien diga que el dinero se movió hoy.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.37 — Un movimiento de otro día de caja se pregunta
 
 Ajustes de Revisión sobre los movimientos de otro día de caja.

@@ -38,11 +38,13 @@ describe('dia_caja', () => {
         expect(dias()).toEqual(['2026-12-21', '2026-12-21']);
         expect(diaDeLaClave('c1')).toBe('2026-12-21');
     });
-    it('con otro_dia y no_salio se suelta el día; si puede haber salido, no', async () => {
+    it('con otro_dia y nadie que pregunte, la clave sigue en su día: el siguiente toque no entra en la de hoy', async () => {
         invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'otro_dia', no_salio: true, error: 'Es de otro día.' }));
         const r = await anotarSalida({ ...datos('d1'), diaCaja: '2026-12-20' });
         expect(r.error).toMatchObject({ codigo: 'otro_dia', noSalio: true });
-        expect(diaDeLaClave('d1')).toBe(null);
+        expect(diaDeLaClave('d1')).toBe('2026-12-20');
+        await anotarSalida({ ...datos('d1'), diaCaja: '2026-12-21' });
+        expect(dias()).toEqual(['2026-12-20', '2026-12-20']);
         invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'otro_dia', error: 'Es de otro día.' }));
         await anotarSalida({ ...datos('d2'), diaCaja: '2026-12-20' });
         expect(diaDeLaClave('d2')).toBe('2026-12-20');
@@ -92,9 +94,16 @@ describe('la caja contesta que es de otro día', () => {
     });
     it('una mixta no se manda de nuevo sola: su parte de la bolsa ya se anuló', async () => {
         pregunta.mockResolvedValue(true);
+        const conBolsa = (mas) => invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'otro_dia', no_salio: true, error: 'Es de otro día.', ...mas }));
+        invoke.mockReset().mockResolvedValue({ data: { ok: true, abierta: true, dia: '2026-12-21' }, error: null });
+        conBolsa({ bolsa_anulada: true });
         const r = await anotarSalida(ayer('p4', { operacionBolsa: 9 }));
         expect(envios()).toHaveLength(1);
         expect(r.error).toMatchObject({ noSalio: true, diaCaja: '2026-12-21' });
+        expect(r.error.message).toContain('se anuló');
+        // Sin que el servidor lo diga, no se afirma que la bolsa se anuló.
+        conBolsa();
+        expect((await anotarSalida(ayer('p4b', { operacionBolsa: 9 }))).error.message).not.toContain('se anuló');
     });
     it('el reenvío de una sin confirmar no pregunta', async () => {
         const r = await anotarSalida(ayer('p5', { preguntarDia: false }));

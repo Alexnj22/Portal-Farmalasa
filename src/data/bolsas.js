@@ -1221,8 +1221,6 @@ async function resolverOtroDia(body, dia, r) {
     const fueHoy = await preguntarSiFueHoy({ dia, dinero: formatMoney(Number(body.monto)) });
     if (fueHoy === null) return r;
     if (!fueHoy) {
-        // Sigue siendo de aquel día: otro intento con esta clave vuelve a preguntar.
-        if (body.clave_envio) diaPorClave.set(body.clave_envio, dia);
         const avisado = await avisarDineroDeOtroDia(body, dia);
         return con(`No se mandó a la caja. ${avisado ? 'Ya se avisó a tu jefe de sucursal.' : 'Avísale a tu jefe de sucursal.'}`, { noFueHoy: true });
     }
@@ -1231,7 +1229,7 @@ async function resolverOtroDia(body, dia, r) {
     const hoy = e?.abierta ? e.dia ?? null : e?.error ? await diaAbiertoAhora(body.sala) : null;
     if (!hoy) return con('La caja no está abierta. Ábrela y vuelve a anotarlo.');
     if (body.operacion_bolsa) {
-        return r.error.bolsaSinAnular ? r : con('La parte de la bolsa se anuló. Registra la salida otra vez.', { diaCaja: hoy });
+        return r.error.bolsaAnulada ? con('La parte de la bolsa se anuló. Registra la salida otra vez.', { diaCaja: hoy }) : r;
     }
     if (body.clave_envio) diaPorClave.set(body.clave_envio, hoy);
     return operar({ ...body, dia_caja: hoy });
@@ -1244,7 +1242,7 @@ async function moverDinero(body, diaCaja, preguntar = true) {
     if (clave && dia) diaPorClave.set(clave, dia);
     const r = await operar(dia ? { ...body, dia_caja: dia } : body);
     if (r?.error?.codigo !== 'otro_dia' || !r.error.noSalio) return r;
-    diaPorClave.delete(clave);
+    // La clave sigue pegada a su día: sólo un «sí, fue hoy» la pasa al de hoy.
     return preguntar ? resolverOtroDia(body, dia, r) : r;
 }
 
@@ -1513,7 +1511,9 @@ async function motivoDelServidor(error) {
         if (cuerpo && typeof cuerpo === 'object') {
             return Object.assign(new Error(cuerpo.error || 'NO_SE_PUDO'), { conCuerpo: true },
                 cuerpo.sin_confirmar ? { sinConfirmar: true } : {}, cuerpo.no_salio ? { noSalio: true } : {},
-                cuerpo.codigo ? { codigo: cuerpo.codigo } : {}, cuerpo.bolsa_sin_anular ? { bolsaSinAnular: true } : {});
+                cuerpo.codigo ? { codigo: cuerpo.codigo } : {}, cuerpo.bolsa_anulada === true ? { bolsaAnulada: true } : {},
+                // El corte y el cierre se frenan por dinero sin confirmar: la pantalla lleva a la lista.
+                cuerpo.ingresos_sin_caja ? { ingresosSinCaja: true } : {});
         }
     } catch { /* la respuesta no era JSON: queda el error tal cual */ }
     return error;
@@ -1542,7 +1542,7 @@ async function operar(body) {
         if (!data || data.ok !== true) {
             return { error: Object.assign(new Error(data?.error || 'NO_SE_PUDO'), data ? { conCuerpo: true } : {},
                 data?.sin_confirmar ? { sinConfirmar: true } : {}, data?.no_salio ? { noSalio: true } : {},
-                data?.codigo ? { codigo: data.codigo } : {}, data?.bolsa_sin_anular ? { bolsaSinAnular: true } : {}) };
+                data?.codigo ? { codigo: data.codigo } : {}, data?.bolsa_anulada === true ? { bolsaAnulada: true } : {}) };
         }
         return data;
     } catch (err) {

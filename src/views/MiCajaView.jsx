@@ -70,6 +70,7 @@ const DialogoReenviarIngreso = lazy(() => import('../components/caja/DialogoReen
 const DialogoMapfre = lazy(() => import('../components/caja/DialogoMapfre'));
 const DialogoApartar = lazy(() => import('../components/caja/DialogoApartar'));
 import BonosPorPagar from '../components/caja/BonosPorPagar';
+import PendientesDeCaja from '../components/caja/PendientesDeCaja';
 import EsperaDeLaCaja from '../components/caja/EsperaDeLaCaja';
 import FormaDePago from '../components/caja/FormaDePago';
 import VouchersDelDia from '../components/caja/VouchersDelDia';
@@ -116,7 +117,7 @@ const VACIO = [];
 
 /* Lo que el diálogo de la salida necesita saber de un rechazo por otro día. */
 const deOtroDia = (e) => (e?.codigo === 'otro_dia'
-    ? { codigo: 'otro_dia', noFueHoy: !!e.noFueHoy, bolsaSinAnular: !!e.bolsaSinAnular, diaCaja: e.diaCaja ?? null } : {});
+    ? { codigo: 'otro_dia', noFueHoy: !!e.noFueHoy, bolsaAnulada: e.bolsaAnulada === true, diaCaja: e.diaCaja ?? null } : {});
 
 /* Qué escribir en «Detalle», por tipo.
  *
@@ -246,6 +247,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const [resultado, setResultado] = useState(null);
     const [bolsas, setBolsas] = useState(VACIO);
     const [movimientos, setMovimientos] = useState(VACIO);
+    const [llevar, setLlevar] = useState(0); // sube cuando algo se frenó por dinero sin confirmar
     const [deBolsas, setDeBolsas] = useState(VACIO);
     /* Los cobros de crédito de este día en esta sala. Van con los movimientos y
      * no en una sección aparte: quien acaba de cobrar viene a esta lista a ver
@@ -706,6 +708,10 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     const diaDeLaCaja = useRef(null);
     useEffect(() => { diaDeLaCaja.current = estado?.abierta ? estado.dia ?? null : null; }, [estado]);
 
+    // El corte o el cierre se frenaron por dinero sin confirmar: el diálogo se
+    // cierra y la pantalla lleva a la lista donde se resuelve.
+    const llevarAPendientes = useCallback(() => { setDialogo(null); setLlevar((n) => n + 1); }, []);
+
     const correr = useCallback(async (fn, exito) => {
         setOcupado(true);
         const r = await fn();
@@ -722,6 +728,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
             if (r.error.codigo === 'otro_dia') cargar();
             // Dijo que el dinero no se movió hoy: no hay nada más que anotar aquí.
             if (r.error.noFueHoy) setDialogo(null);
+            if (r.error.ingresosSinCaja) llevarAPendientes();
             return null;
         }
         /* ── El `aviso` del servidor GANA sobre el mensaje de éxito ─────────
@@ -750,7 +757,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         return r;
     // Memoizada y no una función suelta: `anotarSalidaDelCajon` la lleva en sus
     // dependencias, y una función nueva por render la reharía en cada uno.
-    }, [showToast, cargar]);
+    }, [showToast, cargar, llevarAPendientes]);
 
     /* La foto del voucher o del comprobante de un cobro que no fue en
      * efectivo, subida antes de anotar. Si la sala TENÍA el papel y no se pudo
@@ -1307,6 +1314,10 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                             vuelve a hacer falta, su lugar es el detalle de la
                             bolsa —que ya muestra el vale— y no una barra arriba. */}
 
+                        {/* Va primero: es lo que frena el corte y el cierre, y el
+                            aviso trae a esta pantalla. No dibuja nada si no hay. */}
+                        <PendientesDeCaja sala={sala} recarga={movimientos} llevar={llevar} onResuelto={cargar} />
+
                         <PanelDelDia estado={estado} ventas={ventas} veLosMontos={veLosMontos}
                             entregas={entregasDelDia} personas={firmantes} />
 
@@ -1646,7 +1657,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     setOcupado(true);
                     const bruto = await hacerCorte({ sala, efectivo });
                     setOcupado(false);
-                    if (bruto.error) { showToast('No se pudo hacer el corte', mensajeAmigable(bruto.error), 'error'); return; }
+                    if (bruto.error) { showToast('No se pudo hacer el corte', mensajeAmigable(bruto.error), 'error'); if (bruto.error.ingresosSinCaja) llevarAPendientes(); return; }
                     /* La diferencia que importa es la del TRAMO: lo que se
                      * movió desde el último corte confirmado del día (usuario,
                      * 2026-10-05). La base sale de la fila completa cuando se

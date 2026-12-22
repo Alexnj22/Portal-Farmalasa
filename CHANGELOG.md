@@ -24,7 +24,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1666.30 — Precios: un cambio encuentra su presentación aunque haya otra igual
 
-_(pendiente de redactar)_
+PANADOL SINUSITIS tenía dos cajas de 24 a la vista y sus precios nuevos no entraban a la caja desde el 7 de diciembre.
+
+- Las presentaciones ocultas ya no cuentan al cambiar un precio.
+- Con varias visibles del mismo tipo, el cambio va a las que hoy tienen el precio de antes. Si ninguna calza, no se escribe nada y queda el error.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 

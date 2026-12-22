@@ -21,7 +21,7 @@ import { nombreProducto } from '../lib/catalogo';
 import { dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
 import { useSesion } from '../lib/sesion';
-import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion } from '../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../lib/precioTuyo';
 import { seguirSiYaReservado } from '../lib/reservaDuplicada';
 import { suave, useTema } from '../tema/tema';
 
@@ -78,9 +78,11 @@ function Hoja({ p }) {
         navegar(`/producto/${p.id}`);
         return;
       }
+      // Nada de esto se vende sin cuenta: la ficha lo dice y ofrece unirse.
+      if (pres.every(pideRegistro)) { cerrarYa(); navegar(`/producto/${p.id}`); return; }
       const orden = [...pres].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1));
       setProd({ ...r.producto, presentaciones: orden });
-      setFactor(orden[0].factor ?? 1);
+      setFactor(presentacionInicial(orden).factor ?? 1);
     });
     return () => { vivo = false; };
   }, [p.id, cerrarYa]);
@@ -146,9 +148,9 @@ function Hoja({ p }) {
                   const suyo = rotuloPrecioTuyo(x);
                   return (
                     <Animated.View key={x.factor ?? i} entering={FadeIn.delay(120 + i * 40).duration(260)}>
-                      <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); setFactor(x.factor ?? 1); }}
-                        accessibilityRole="radio" accessibilityState={{ selected: activa }}
-                        accessibilityLabel={`${nombreProducto(x.tipo)}, ${textoPromocion(x) ?? dolares(final)}`}
+                      <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); setFactor(x.factor ?? 1); }} disabled={pideRegistro(x)}
+                        accessibilityRole="radio" accessibilityState={{ selected: activa, disabled: pideRegistro(x) }}
+                        accessibilityLabel={`${nombreProducto(x.tipo)}, ${pideRegistro(x) ? REGISTRATE : textoPromocion(x) ?? dolares(final)}`}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 16,
                           backgroundColor: activa ? suave(t.color.magenta, t.oscuro ? 0.22 : 0.09) : superficie,
                           borderWidth: 1.5, borderColor: activa ? t.color.magenta : 'transparent' }}>
@@ -157,6 +159,8 @@ function Hoja({ p }) {
                           <Text style={{ fontSize: 16, fontWeight: '700', color: colorSistema.texto }}>{nombreProducto(x.tipo)}</Text>
                           {suyo || precioDeSocio(x) != null ? (
                             <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto }}>{suyo ?? 'Precio Preferente'}</Text>
+                          ) : pideRegistro(x) ? (
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text>
                           ) : textoPromocion(x) ? (
                             <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{textoPromocion(x)}</Text>
                           ) : precioAlRegistrarse(x) != null ? (
@@ -165,7 +169,7 @@ function Hoja({ p }) {
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           {final < precioNormal(x) ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>{dolares(precioNormal(x))}</Text> : null}
-                          <Text style={{ fontSize: 18, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(final)}</Text>
+                          {pideRegistro(x) ? null : <Text style={{ fontSize: 18, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(final)}</Text>}
                         </View>
                       </Presionable>
                     </Animated.View>

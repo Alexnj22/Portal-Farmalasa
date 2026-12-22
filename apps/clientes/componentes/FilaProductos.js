@@ -12,7 +12,7 @@ import { navegar } from '../lib/navegar';
 import { dolares } from '../lib/formato';
 import { nombreProducto } from '../lib/catalogo';
 import { useTema } from '../tema/tema';
-import { precioAlRegistrarse, precioFinal, precioNormal, textoPromocion } from '../lib/precioTuyo';
+import { precioAlRegistrarse, precioFinal, precioNormal, textoPromocion, textoSinPrecio } from '../lib/precioTuyo';
 
 export default function FilaProductos({ titulo, sf, productos, accion, sinAgregar = false }) {
   const t = useTema();
@@ -36,13 +36,14 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
           const final = precioFinal(p);
           const normal = precioNormal(p);
           const promocion = textoPromocion(p);
+          const sinPrecio = textoSinPrecio(p);
           const ahorro = normal && final < normal ? Math.round(((normal - final) / normal) * 100) : 0;
           return (
             <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar(`/producto/${p.id}`); }}
               // Con el precio y el descuento que se ven (2026-11-04): antes sólo el nombre.
               accessibilityRole="button" accessibilityLabel={[
                 nombreProducto(p.nombre),
-                p.precio != null ? promocion ?? `${dolares(final)}${final < normal ? `, antes ${dolares(normal)}` : ''}` : null,
+                p.precio != null ? sinPrecio ?? promocion ?? `${dolares(final)}${final < normal ? `, antes ${dolares(normal)}` : ''}` : null,
                 ahorro >= 1 ? `${ahorro}% de descuento` : null,
                 precioAlRegistrarse(p) != null ? `${dolares(precioAlRegistrarse(p))} si te registras como cliente` : null,
               ].filter(Boolean).join('. ')}
@@ -58,7 +59,7 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
                 {sinAgregar ? null : <BotonAgregar p={p} />}
               </View>
               <Text style={{ fontSize: 13, fontWeight: '700', lineHeight: 17, color: colorSistema.texto, minHeight: 34 }}>{nombreProducto(p.nombre)}</Text>
-              {p.precio != null ? (
+              {sinPrecio ? <Text style={{ fontSize: 13, fontWeight: '700', color: colorSistema.texto2 }}>{sinPrecio}</Text> : p.precio != null ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 }}>
                   <Text style={{ fontSize: 16, fontWeight: '900', color: colorSistema.texto }}>{dolares(final)}</Text>
                   {final < normal ? <Text style={{ fontSize: 11, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(normal)}</Text> : null}

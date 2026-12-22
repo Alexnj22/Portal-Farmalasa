@@ -33,7 +33,7 @@ import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
-import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
 
 export default function Producto() {
@@ -57,7 +57,7 @@ export default function Producto() {
       setD(r ?? { ok: false });
       if (r?.ok) {
         const pm = [...(r.producto.presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1))[0];
-        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip, precio_publico: pm?.precio_publico, lleva: pm?.lleva });
+        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip, precio_publico: pm?.precio_publico, presentaciones: r.producto.presentaciones?.length, lleva: pm?.lleva });
       }
     });
   };
@@ -87,7 +87,7 @@ export default function Producto() {
     Linking.openURL(`https://wa.me/${d.whatsapp ?? '50323010013'}?text=${msg}`).catch(() => {});
   };
   // La presentación mayor (la de mayor factor): la que agrega el botón de abajo.
-  const mayor = [...(p.presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1))[0];
+  const mayor = presentacionInicial(p.presentaciones);
   const elegida_factor = sel ?? mayor?.factor ?? 1;
   const elegidaP = (p.presentaciones ?? []).find((x) => (x.factor ?? 1) === elegida_factor) ?? mayor;
   // Volver a la Tienda (2026-11-03). El producto es un modal sobre las
@@ -103,7 +103,7 @@ export default function Producto() {
     if (!enLaTienda) setTimeout(() => navegar('/catalogo'), 300);
   };
   const agregar = async (x, n = 1) => {
-    if (!x) return;
+    if (!x || pideRegistro(x)) return;
     // Si ya está reservado, se pregunta antes (2026-10-09). Para ver la
     // reserva primero se cierra esta hoja.
     const seguir = await seguirSiYaReservado(p.id, {
@@ -211,6 +211,7 @@ export default function Producto() {
                     {precioAlRegistrarse(x) != null ? (
                       <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
                     ) : null}
+                    {pideRegistro(x) ? <Text style={{ fontSize: 13, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text> : null}
                     {suyo && x.precio_tuyo_sin_puntos ? (
                       <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>A precio de personal no acumula puntos</Text>
                     ) : null}
@@ -232,7 +233,7 @@ export default function Producto() {
                           <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio_vip)}</Text>
                         </View>
                       </>
-                    ) : (
+                    ) : pideRegistro(x) ? null : (
                       <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x))}</Text>
                     )}
                   </View>
@@ -276,14 +277,15 @@ export default function Producto() {
 
       {/* Abajo, fijos: agregar al carrito (la presentación mayor) y consultar. */}
       <View style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 12, ...posAvisoWeb(ins, { conPestanas: false, aire: 0 }), ...(Platform.OS === 'web' ? { bottom: ins.bottom + 12 } : null), flexDirection: 'row', gap: 10 }}>
-        {p.bajo_receta && !conSesion ? (
+        {(p.bajo_receta && !conSesion) || pideRegistro(elegidaP) ? (
           // Bajo receta y sin cuenta (2026-12-21, decisión del usuario): no se
           // agrega al carrito; se pide unirse. La receta se revisa con la cuenta.
+          // Igual con lo que no se vende sin cuenta (`pideRegistro`).
           <Presionable onPress={() => { router.back(); setTimeout(() => navegar('/registro'), 300); }} accessibilityRole="button"
-            accessibilityLabel="Para este producto necesitas registrarte. Quiero unirme"
+            accessibilityLabel={`${p.bajo_receta ? 'Para este producto necesitas registrarte' : REGISTRATE}. Quiero unirme`}
             style={({ pressed }) => ({ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
               backgroundColor: t.color.magenta, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Para este producto necesitas registrarte</Text>
+            <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{p.bajo_receta ? 'Para este producto necesitas registrarte' : REGISTRATE}</Text>
             <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>Quiero unirme</Text>
           </Presionable>
         ) : !p.bajo_receta && !(p.existencias ?? []).length ? (

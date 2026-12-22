@@ -24,7 +24,7 @@ import { duiValido } from '../lib/fiscal';
 import { useSinCuenta } from '../lib/invitado';
 import { nombreProducto } from '../lib/catalogo';
 import { navegar } from '../lib/navegar';
-import { precioFinal, textoPromocion } from '../lib/precioTuyo';
+import { pideRegistro, precioFinal, textoPromocion } from '../lib/precioTuyo';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
 import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
 import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
@@ -43,7 +43,10 @@ const totalDe = (items) => items.reduce((n, x) => n + precioFinal(x) * x.cantida
 async function revisarPrecios() {
   const antes = useCarrito.getState().items;
   const r = await llamar('invitado_existencias', { ids: [...new Set(antes.map((x) => x.id))], items: antes.map((x) => ({ id: x.id, factor: Number(x.factor) || 1 })) });
-  if (!r?.ok || !useCarrito.getState().ponerPrecios(r.precios)) return null;
+  if (!r?.ok) return null;
+  const cambiaron = useCarrito.getState().ponerPrecios(r.precios);
+  if (useCarrito.getState().items.some(pideRegistro)) return 'Un producto de tu carrito no se vende sin cuenta. Quítalo del carrito o regístrate para comprarlo.';
+  if (!cambiaron) return null;
   const [de, a] = [dolares(totalDe(antes)), dolares(totalDe(useCarrito.getState().items))];
   return de === a ? 'Cambió el precio de un producto. Revísalo y toca «Pagar» otra vez.' : `El precio cambió de ${de} a ${a}. Si estás de acuerdo, toca «Pagar» otra vez.`;
 }

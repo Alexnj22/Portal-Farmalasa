@@ -11,7 +11,7 @@
 // el servidor cobra el precio real de la ficha.
 import { useSesion } from './sesion';
 import { useModoPrueba } from './prueba';
-import { llevaSinCuenta, precioSinCuenta } from './reservaInvitada';
+import { llevaSinCuenta, noSeVendeSinCuenta, precioSinCuenta } from './reservaInvitada';
 import { dolares } from './formato';
 
 const PRECIO_DE_RANGO = { jade: 'mayoreo', zafiro: 'mayoreo', rubi: 'mayoreo_plus', diamante: 'mayoreo_plus' };
@@ -56,6 +56,19 @@ const sinSesion = () => !useSesion.getState().token;
 
 /** El Preferente de esta presentación si quien mira tiene cuenta; si no, null. */
 export const precioDeSocio = (x) => (sinSesion() ? null : x?.precio_vip ?? null);
+
+/** Sin cuenta, este producto no se puede comprar: hay que registrarse. */
+export const pideRegistro = (x) => sinSesion() && noSeVendeSinCuenta(x);
+export const REGISTRATE = 'Regístrate para comprarlo';
+
+/** En una lista, donde iría el precio. El que trae es el de la presentación mayor: otra sí puede venderse. */
+export const textoSinPrecio = (p) => (!pideRegistro(p) ? null : Number(p.presentaciones) > 1 ? 'Mira sus presentaciones' : REGISTRATE);
+
+/** La que se ofrece primero: la mayor que esta persona puede comprar; si ninguna, la mayor. */
+export function presentacionInicial(presentaciones) {
+  const orden = [...(presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1));
+  return orden.find((x) => !pideRegistro(x)) ?? orden[0];
+}
 
 /** Cuántos trae cada unidad del carrito: 2 en un 2x1 sin cuenta; con sesión, siempre 1. */
 export const llevaDe = (x) => (sinSesion() ? llevaSinCuenta(x) : 1);

@@ -95,6 +95,15 @@ describe('los precios de hoy en el carrito', () => {
     expect(fin.items[0].cambio.lleva).toBe(2);
     expect(llevaSinCuenta(fin.items[0])).toBe(1);
   });
+  it('precio null: ya no se vende sin cuenta, y al volver no compara con el viejo', () => {
+    const r = conPreciosDeHoy([caja], [{ product_id: 9, factor: 1, precio_publico: null }]);
+    expect(r.cambiaron).toBe(true);
+    expect(r.items[0].precio_publico).toBeNull();
+    expect(conPreciosDeHoy(r.items, [{ product_id: 9, factor: 1, precio_publico: null }]).cambiaron).toBe(false);
+    const vuelve = conPreciosDeHoy(r.items, [{ product_id: 9, factor: 1, precio_publico: 10.5 }]);
+    expect(vuelve.items[0]).toMatchObject({ precio_publico: 10.5 });
+    expect(vuelve.items[0].cambio).toBeUndefined();
+  });
   it('sin precios del servidor, el carrito queda igual', () => {
     for (const p of [undefined, null, [], [{ product_id: 9, factor: 1 }]]) expect(conPreciosDeHoy([caja], p)).toEqual({ items: [caja], cambiaron: false });
   });

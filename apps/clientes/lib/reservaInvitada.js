@@ -68,6 +68,8 @@ export const vivas = (lista) => (lista ?? []).filter((x) => !comoSeMuestra(x.res
 // que no los manda deja el precio de siempre.
 const montoValido = (v) => (v != null && Number(v) > 0 ? Number(v) : null);
 export const precioSinCuenta = (x) => montoValido(x?.precio_publico) ?? Number(x?.precio ?? 0);
+/** `precio_publico` null: el servidor dice que sin cuenta no se vende. Sin el campo, no dice nada. */
+export const noSeVendeSinCuenta = (x) => x?.precio_publico === null;
 export const llevaSinCuenta = (x) => (montoValido(x?.precio_publico) != null && Number(x?.lleva) > 1 ? Number(x.lleva) : 1);
 
 const llaveDePrecio = (x) => `${x.product_id ?? x.id}|${Number(x.factor) || 1}`;
@@ -75,15 +77,23 @@ const llaveDePrecio = (x) => `${x.product_id ?? x.id}|${Number(x.factor) || 1}`;
 /**
  * El carrito con los precios de hoy (los manda `invitado_existencias`). Al que
  * cambió se le deja `cambio` ({ precio, lleva } de antes) para avisar. El que
- * no viene, o viene sin precio, se queda como estaba.
+ * no viene se queda como estaba; el que viene con precio null dejó de venderse
+ * sin cuenta, y el carrito lo dice.
  */
 export function conPreciosDeHoy(items, precios) {
   const hoy = new Map((Array.isArray(precios) ? precios : []).map((p) => [llaveDePrecio(p), p]));
   let cambiaron = false;
   const nuevos = (items ?? []).map((x) => {
     const p = hoy.get(llaveDePrecio(x));
+    if (noSeVendeSinCuenta(p)) {
+      if (!noSeVendeSinCuenta(x)) cambiaron = true;
+      const { cambio: _viejo, ...y } = x;
+      return { ...y, precio_publico: null, lleva: null };
+    }
     if (!p || montoValido(p.precio_publico) == null) return x;
     const y = { ...x, precio_publico: Number(p.precio_publico), lleva: Number(p.lleva) > 1 ? Number(p.lleva) : null, ...(p.precio_vip !== undefined ? { precio_vip: p.precio_vip } : null) };
+    // Volvió a venderse: no hay un precio de antes con qué comparar.
+    if (noSeVendeSinCuenta(x)) return y;
     const antes = { precio: precioSinCuenta(x), lleva: llevaSinCuenta(x) };
     if (Math.abs(antes.precio - precioSinCuenta(y)) < 0.005 && antes.lleva === llevaSinCuenta(y)) return y;
     cambiaron = true;

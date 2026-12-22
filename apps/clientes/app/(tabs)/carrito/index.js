@@ -42,7 +42,7 @@ import { navegar } from '../../../lib/navegar';
 import { resumenDeReservas, reservasDelProducto } from '../../../lib/reservaDuplicada';
 import RecetaFoto from '../../../componentes/RecetaFoto';
 import { subirReceta } from '../../../lib/fotos';
-import { llevaDe, precioAlRegistrarse, precioFinal, precioNormal, rotuloPrecioTuyo, textoDeCambio, textoPromocion } from '../../../lib/precioTuyo';
+import { llevaDe, precioAlRegistrarse, precioFinal, precioNormal, pideRegistro, REGISTRATE, rotuloPrecioTuyo, textoDeCambio, textoPromocion } from '../../../lib/precioTuyo';
 import { sinBloquear } from '../../../lib/bloqueo';
 import { estadoDeAlcance } from '../../../componentes/DondeLoHay';
 import SoloConDocumento from '../../../componentes/SoloConDocumento';
@@ -175,8 +175,10 @@ function Carrito() {
 
   useFocusEffect(useCallback(() => { cargarSalas(); }, [cargarSalas]));
 
+  // Sin cuenta: lo que está en el carrito y no se vende sin registrarse. Frena el pago.
+  const conRegistro = items.filter(pideRegistro);
   const normal = items.reduce((s, x) => s + precioNormal(x) * x.cantidad, 0);
-  const subtotal = items.reduce((s, x) => s + precioFinal(x) * x.cantidad, 0);
+  const subtotal = items.reduce((s, x) => s + (pideRegistro(x) ? 0 : precioFinal(x) * x.cantidad), 0);
   const aDomicilio = !sinCuenta && entrega === 'domicilio' && !!envioCfg?.activo;
   const envio = aDomicilio ? (envioCfg.gratis_desde != null && subtotal >= envioCfg.gratis_desde ? 0 : envioCfg.costo) : 0;
   const total = subtotal + envio;
@@ -447,7 +449,8 @@ function Carrito() {
               <Contador valor={x.cantidad} alCambiar={(n) => cantidad(x, n)} />
               <View style={{ alignItems: 'flex-end' }}>
                 {precioFinal(x) < precioNormal(x) ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(precioNormal(x) * x.cantidad)}</Text> : null}
-                <Text style={{ fontSize: 17, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x) * x.cantidad)}</Text>
+                {pideRegistro(x) ? <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.avisoTexto }}>{REGISTRATE}</Text>
+                  : <Text style={{ fontSize: 17, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x) * x.cantidad)}</Text>}
                 {rotuloPrecioTuyo(x) ? <Text style={{ fontSize: 11, fontWeight: '800', color: t.color.magentaTexto }}>{rotuloPrecioTuyo(x)}</Text> : null}
               </View>
             </View>
@@ -538,6 +541,11 @@ function Carrito() {
       {sinCuenta && salas != null && !pagoInvitado ? (
         <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>Por ahora no se puede comprar sin cuenta. Regístrate para reservar y pagar al retirar.</Texto>
       ) : null}
+      {sinCuenta && conRegistro.length ? (
+        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>
+          {conRegistro.length === 1 ? 'Un producto de tu carrito no se vende sin cuenta. Regístrate para comprarlo, o quítalo.' : `${conRegistro.length} productos de tu carrito no se venden sin cuenta. Regístrate para comprarlos, o quítalos.`}
+        </Texto>
+      ) : null}
       {sinCuenta && conReceta ? (
         <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>Tu carrito lleva un producto bajo receta. Regístrate para reservarlo, o quítalo.</Texto>
       ) : null}
@@ -600,7 +608,7 @@ function Carrito() {
           {errorSalas ? 'Para enviar el pedido necesitamos revisar en qué sucursales hay. Toca «Reintentar» arriba.' : 'Revisando en qué sucursales hay…'}
         </Texto>
       ) : null}
-      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri) || (sinCuenta && (faltan > 0 || conReceta || !pagoInvitado))}>
+      <Boton alTocar={() => reservar()} cargando={enviando} deshabilitado={!sala || salas == null || !!problemaFiscal || faltaDireccion || (conReceta && !fotoReceta?.uri) || (sinCuenta && (faltan > 0 || conReceta || !!conRegistro.length || !pagoInvitado))}>
         {sinCuenta ? `Reservar y pagar ${dolares(total)}` : conReceta ? 'Enviar para revisión' : faltan ? 'Enviar para confirmar' : pagoReal === 'en_linea' ? `Pagar ${dolares(total)}` : aDomicilio ? 'Pedir · pagar al recibir' : 'Reservar · pagar al retirar'}
       </Boton>
       {/* «Seguir comprando si quiero agregar más» (2026-11-03): a la Tienda, con

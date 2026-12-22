@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.12 — App de clientes: «Regístrate para comprarlo» en lo que no se vende sin cuenta
+
+App de clientes: lo que no se vende sin cuenta lo dice antes de llegar al pago.
+
+- La ficha, la Tienda y la hoja de agregar dicen «Regístrate para comprarlo» en vez de enseñar un precio, y no dejan agregarlo.
+- Si otra presentación sí se vende, se ofrece ésa primero.
+- Si ya estaba en el carrito, se señala y el pago espera hasta quitarlo o registrarse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.11 — App de clientes: la compra sin cuenta se ofrece sólo si está encendida
 
 App de clientes: la compra sin cuenta sólo se ofrece si el servidor dice que está encendida.

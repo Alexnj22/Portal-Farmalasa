@@ -45,7 +45,7 @@ import { esListaDelDocumento } from '../../../lib/documentoWeb';
 const WEB = Platform.OS === 'web';
 // Precio de mayoreo (2026-10-12): el catálogo se pide con la sesión, y a quien
 // le corresponde el servidor le agrega `precio_tuyo` (lib/precioTuyo.js).
-import { datosDePrecio, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion } from '../../../lib/precioTuyo';
+import { datosDePrecio, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion, textoSinPrecio } from '../../../lib/precioTuyo';
 
 // Cuántos trae cada «Ver más productos».
 const POR_TANDA = 30;
@@ -384,6 +384,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
   const normal = precioNormal(p);
   const ahorro = final < normal ? normal - final : 0;
   const promocion = textoPromocion(p);
+  const sinPrecio = textoSinPrecio(p);
   const suyo = rotuloPrecioTuyo(p);
   return (
     <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar(`/producto/${p.id}`); }}
@@ -394,7 +395,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         nombreProducto(p.nombre),
         p.bajo_receta ? 'Bajo Receta' : null,
         p.disponible ? null : 'Sin existencia',
-        promocion ?? `Precio ${dolares(normal)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : precioAlRegistrarse(p) != null ? `, ${dolares(precioAlRegistrarse(p))} si te registras como cliente` : ''}`,
+        sinPrecio ?? promocion ?? `Precio ${dolares(normal)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : precioAlRegistrarse(p) != null ? `, ${dolares(precioAlRegistrarse(p))} si te registras como cliente` : ''}`,
         ahorro >= 0.01 ? `${Math.round((ahorro / normal) * 100)}% de descuento` : null,
       ].filter(Boolean).join('. ')}
       style={({ pressed }) => ({ flex: 1, borderRadius: 22, padding: 10, gap: 8,
@@ -453,9 +454,9 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
           </>
         ) : (
           <>
-            <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>
+            {sinPrecio ? <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.texto2 }}>{sinPrecio}</Text> : <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>
               {dolares(normal)}
-            </Text>
+            </Text>}
             {promocion ? <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{promocion}</Text> : null}
             {precioAlRegistrarse(p) != null ? (
               <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(p))} si te registras</Text>

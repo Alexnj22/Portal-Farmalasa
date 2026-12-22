@@ -19,7 +19,7 @@ const TOPE = 5;
 const TOTAL_MS = 18_000;
 const POR_LECTURA_MS = 5_000;
 
-async function conPlazo<T>(que: PromiseLike<T>, ms: number, cual: string): Promise<T> {
+async function conPlazo<P>(que: P, ms: number, cual: string): Promise<Awaited<P>> {
   let reloj: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([

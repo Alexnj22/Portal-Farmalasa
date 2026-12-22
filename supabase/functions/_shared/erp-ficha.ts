@@ -13,7 +13,7 @@
 
 import { BASE, pedir } from "./erp-dte.ts";
 import { EDITAR, type Ficha, leerFichaDe, sobreDeEdicion } from "./erp-regulado.ts";
-import { gemelasVisibles } from "./presentacionRepetida.ts";
+import { gemelasVisibles, mismosPrecios } from "./presentacionRepetida.ts";
 
 const AGREGAR = `${BASE}/agregar_producto.php`;
 const REFERER = { extra: { Referer: `${BASE}/admin_producto.php` } };
@@ -129,22 +129,41 @@ export async function editarFicha(
 }
 
 /**
+ * Con qué número entra una presentación. La caja repite varios tipos con el mismo
+ * nombre («UNIDAD» es 1, 102, 108 y 230): si el pedido ya está en uso, la segunda
+ * toma otro del mismo nombre. Así el catálogo y los cambios de precio distinguen
+ * las dos. Sin otro libre, va el pedido.
+ */
+export function numeroLibre(idPp: number, usados: number[], tipos: { erp_id: number; nombre_erp: string }[]): number {
+  if (!usados.includes(idPp)) return idPp;
+  const nombre = tipos.find((t) => t.erp_id === idPp)?.nombre_erp;
+  return tipos.filter((t) => nombre && t.nombre_erp === nombre && !usados.includes(t.erp_id))
+    .map((t) => t.erp_id).sort((a, b) => a - b)[0] ?? idPp;
+}
+
+/**
  * Agrega una presentación a un producto existente (`process=add_pre`), con
- * su costo y código. Los precios se ponen después con `fijarPreciosDeProducto`.
- * Se niega si el producto ya tiene una presentación visible del mismo tipo: el
- * ERP las distingue sólo por ese número, y dos iguales dejan el producto sin
- * poder cambiarle precios (pasó con PANADOL SINUSITIS, 2026-12-07).
+ * su costo y código. Los precios se ponen después con `fijarPreciosDeProducto`,
+ * en la fila `idPrp` que devuelve. Un producto puede tener dos presentaciones
+ * iguales con precios distintos (regla del usuario, 2026-12-22): sólo se niega
+ * si `precios` son los mismos que los de una que ya está.
  */
 export async function agregarPresentacion(
   cookie: string, id: number,
   p: { idPp: number; descripcion: string; unidades: number; costo: number; barcode?: string },
-): Promise<Ficha> {
+  preciosDe: (f: Ficha) => number[],
+  tipos: { erp_id: number; nombre_erp: string }[] = [],
+): Promise<{ ficha: Ficha; idPp: number; idPrp: string; precios: number[] }> {
   const antes = await leerFichaDe(cookie, id);
-  const yaEsta = antes.presentaciones.filter((x) => x.exis && Number(x.id_pp) === p.idPp);
-  if (yaEsta.length && yaEsta.every((x) => x.oculta))
-    throw new Error(`${antes.nombre} ya tiene una presentación de ese tipo, pero está oculta. Muéstrala o elige otro tipo.`);
-  if (yaEsta.length)
-    throw new Error(`${antes.nombre} ya tiene una presentación de ese tipo. Elige otro tipo o cambia la que ya está.`);
+  const precios = preciosDe(antes);
+  const nombreDe = (n: number) => tipos.find((t) => t.erp_id === n)?.nombre_erp ?? `#${n}`;
+  const igual = antes.presentaciones.filter((x) => x.exis && nombreDe(Number(x.id_pp)) === nombreDe(p.idPp)
+    && Number(x.unidad) === p.unidades && mismosPrecios(x.precios.slice(0, 6), precios.slice(0, 6)));
+  if (igual.length && igual.every((x) => x.oculta))
+    throw new Error(`${antes.nombre} ya tiene esa presentación con los mismos precios, pero está oculta. Muéstrala.`);
+  if (igual.length)
+    throw new Error(`${antes.nombre} ya tiene esa presentación con los mismos precios.`);
+  const idPp = numeroLibre(p.idPp, antes.presentaciones.filter((x) => x.exis).map((x) => Number(x.id_pp)), tipos);
   const des = textoSeguro("Descripción", p.descripcion, 40);
   const bar = codigoSeguro(p.barcode ?? "");
   if (!(p.unidades > 0) || !Number.isInteger(p.unidades)) throw new Error("Las unidades van en números enteros mayores que cero.");
@@ -153,23 +172,24 @@ export async function agregarPresentacion(
   let resp = "";
   try {
     resp = await pedir(cookie, EDITAR, new URLSearchParams({
-      process: "add_pre", id_producto: String(id), presentacion: String(p.idPp),
+      process: "add_pre", id_producto: String(id), presentacion: String(idPp),
       descripcion: des, unidad: String(p.unidades), costo: p.costo.toFixed(4), barcode: bar,
     }), { ...REFERER, reintentos: 1 });
   } catch { /* relectura */ }
   const despues = await leerFichaDe(cookie, id);
-  const nueva = despues.presentaciones.filter((x) => x.exis && Number(x.id_pp) === p.idPp);
+  const habia = new Set(antes.presentaciones.map((x) => x.id_prp));
+  const nueva = despues.presentaciones.filter((x) => x.exis && Number(x.id_pp) === idPp && !habia.has(x.id_prp));
   if (nueva.length !== 1)
     throw new Error(`El sistema no agregó la presentación a ${antes.nombre}: ${resp.slice(0, 160) || "sin respuesta"}`);
   // Lo de antes, intacto.
   const sinLaNueva = { ...despues, presentaciones: despues.presentaciones.filter((x) => x !== nueva[0]) };
   if (comparable(sinLaNueva) !== comparable(antes))
     throw new Error(`Al agregar la presentación, los datos de ${antes.nombre} cambiaron en algo más.`);
-  return despues;
+  return { ficha: despues, idPp, idPrp: nueva[0].id_prp, precios };
 }
 
 /** Oculta (o vuelve a mostrar) una presentación. `idPrp` es la fila de la ficha.
- *  No deja mostrar una que ya está repetida a la vista. */
+ *  No deja mostrar una que tiene otra idéntica a la vista, precios incluidos. */
 export async function ocultarPresentacion(cookie: string, id: number, idPrp: string, ocultar: boolean): Promise<Ficha> {
   const antes = await leerFichaDe(cookie, id);
   const k = antes.presentaciones.findIndex((x) => x.exis && x.id_prp === idPrp);
@@ -203,11 +223,13 @@ export interface ProductoNuevo {
 /** El sobre de alta (`process=insert`), igual al que arma `senddata()`. */
 export function sobreDeAlta(n: ProductoNuevo): URLSearchParams {
   if (!n.presentaciones.length) throw new Error("Agrega al menos una presentación.");
-  const tipos = new Set<number>();
+  const vistas = new Set<string>();
   const lista = n.presentaciones.map((p) => {
-    if (tipos.has(p.idPp)) throw new Error("Hay dos presentaciones del mismo tipo.");
-    tipos.add(p.idPp);
     if (p.precios.length !== 7) throw new Error("Van los 7 precios.");
+    // Dos del mismo tipo con precios distintos son legítimas; dos idénticas, no.
+    const k = [p.idPp, p.unidades, ...p.precios.map((x) => (x ?? 0).toFixed(4))].join("|");
+    if (vistas.has(k)) throw new Error("Hay dos presentaciones iguales con los mismos precios.");
+    vistas.add(k);
     if (!(p.unidades > 0) || !Number.isInteger(p.unidades)) throw new Error("Las unidades van en enteros mayores que cero.");
     return [p.idPp, textoSeguro("Descripción", p.descripcion, 40), p.unidades, 0, 0, p.costo.toFixed(4),
       codigoSeguro(p.barcode), p.precios.map((x) => `${(x ?? 0).toFixed(4)}#`).join("")].join(",") + ";";

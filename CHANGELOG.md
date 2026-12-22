@@ -21,9 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.59 — Dos precios de venta, dos presentaciones
+
+Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
+
+- Al apartar, dos «Caja» del mismo producto se distinguen por su precio, en el portal y en la app. Con el mismo Regular, también por el Público.
+- Se puede agregar o volver a mostrar una segunda presentación cuando algún precio es distinto. Sólo se niega si es idéntica.
+- Sólo se avisa como repetida si coinciden tipo, unidades, código y los siete precios.
+- La segunda toma otro número del mismo tipo, para que un cambio de precio llegue sólo a la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.58 — Los avisos de administración respetan un horario
 
-_(pendiente de redactar)_
+El teléfono de administración suena según el tipo de aviso (ya aplicado en la base, 20261222143745). La campana recibe todo al momento.
+
+- Fallas del portal y caja: de 7:00 a. m. a 11:00 p. m.
+- Mensajes, reservas y encargos de clientes: en el horario de la sucursal; el chat, mientras haya una farmacia abierta.
+- Lo demás: de 8:00 a. m. a 6:00 p. m.
+- Lo que ya se leyó mientras esperaba no suena.
+- Las clases están en `avisos_clase`, y quien recibe todo a cualquier hora, en `avisos_sin_horario`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
 

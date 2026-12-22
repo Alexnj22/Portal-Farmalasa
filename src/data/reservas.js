@@ -176,16 +176,23 @@ export async function preciosDeProducto(productId) {
         .eq('product_id', Number(productId)).eq('activo', true).gt('vineta', 0)
         .order('factor', { ascending: true }));
     // El catálogo puede traer la MISMA presentación dos veces (mismo tipo,
-    // factor y precio, con otro id de presentación): se ofrece una sola.
+    // factor y precios, con otro id de presentación): se ofrece una sola. Con
+    // algún precio distinto es otra presentación, y se ofrecen las dos.
     const vistas = new Set();
+    const veces = new Map();
     return (filas ?? []).map((f) => ({
         precio: Number(f.vineta), factor: Number(f.factor) || 1, tipo: f.presentaciones?.tipo ?? 'Unidad',
         listas: LISTAS_DE_APARTADO.map((l) => ({ ...l, precio: Number(f[l.key]) || 0 })).filter((l) => l.precio > 0),
     })).filter((p) => {
-        const k = `${p.tipo}|${p.factor}|${p.precio}`;
+        const k = JSON.stringify([p.tipo, p.factor, p.precio, p.listas]);
         if (vistas.has(k)) return false;
         vistas.add(k);
         return true;
+    }).map((p) => {
+        const k = `${p.tipo}|${p.factor}|${p.precio}`;
+        const n = (veces.get(k) ?? 0) + 1;
+        veces.set(k, n);
+        return n > 1 ? { ...p, variante: n } : p;
     });
 }
 

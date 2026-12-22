@@ -30,7 +30,7 @@ import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmploy
 import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { type Ficha, fijarPreciosDeProducto, leerFichaDe } from "../_shared/erp-regulado.ts";
 import {
-  agregarPresentacion, codigoSeguro, crearProductoCompleto, editarFicha, ErrorCreadoSinVerificar,
+  agregarPresentacion, codigoSeguro, crearProductoCompleto, editarFicha, ErrorCreadoSinVerificar, numeroLibre,
   ocultarPresentacion, opcionesDeFicha, type ProductoNuevo, textoSeguro,
 } from "../_shared/erp-ficha.ts";
 import { guardarCopiaDeFicha } from "../_shared/ficha-copia.ts";
@@ -162,6 +162,13 @@ async function codigosDe(admin: Admin, productId: number) {
   return data ?? [];
 }
 
+/** Los números de tipo de la caja con su nombre (unos 240). */
+async function tiposDelSistema(admin: Admin): Promise<{ erp_id: number; nombre_erp: string }[]> {
+  const { data, error } = await admin.from("presentacion_tipo_erp").select("erp_id, nombre_erp").limit(900);
+  if (error) throw new Error(`leer los tipos: ${error.message}`);
+  return data ?? [];
+}
+
 /** Los 7 precios de una presentación nueva: Regular y la regla de la ficha. */
 function preciosNuevos(regular: number, regla: Regla): number[] {
   const base = Object.fromEntries(LISTAS.map((l) => [l, regular])) as Precios;
@@ -272,13 +279,12 @@ Deno.serve(async (req) => {
         const otro = dup.iguales.find((x) => x.por.startsWith("código"));
         if (otro) throw new ErrorUsuario(`Ese código ya es de ${otro.nombre}.`, 409);
       }
-      const ficha = await agregarPresentacion(c, productId, {
+      const { ficha, idPp, idPrp, precios } = await agregarPresentacion(c, productId, {
         idPp: Number(p.id_presentacion), descripcion: String(p.descripcion ?? "").toUpperCase(),
         unidades: Number(p.unidades), costo: Number(p.costo) || 0, barcode: p.barcode ?? "",
-      });
-      const precios = preciosNuevos(regular, reglaDeFicha(ficha));
-      const f2 = await fijarPreciosDeProducto(c, productId, [{ idPp: Number(p.id_presentacion), precios }]);
-      const fin = f2 ?? await leerFichaDe(c, productId);
+      }, (f) => preciosNuevos(regular, reglaDeFicha(f)), await tiposDelSistema(admin));
+      const f2 = await fijarPreciosDeProducto(c, productId, [{ idPp, idPrp, precios }]);
+      const fin = f2 ?? ficha;
       await guardarExtra(admin, fin);
       return json(req, 200, { ficha: deFicha(fin) });
     }
@@ -329,14 +335,24 @@ Deno.serve(async (req) => {
         regla[l] = v == null || v === "" ? null : Number(v);
         if (regla[l] != null && !(regla[l]! >= 0 && regla[l]! < 100)) prob.push("Un % de descuento no es válido.");
       }
+      const tipos = await tiposDelSistema(admin);
+      const usados: number[] = [];
+      const nombreDe = (n: number) => tipos.find((t) => t.erp_id === n)?.nombre_erp ?? `#${n}`;
+      const vistas = new Set<string>();
       const presentaciones = pres.map((p: any) => {
         const regular = Number(p.regular), costo = Number(p.costo);
         if (!(regular > 0)) prob.push(`Falta el Regular de ${p.descripcion}.`);
         if (costo > 0 && regular <= costo) prob.push(`El Regular de ${p.descripcion} no cubre el costo.`);
+        const precios = preciosNuevos(regular, regla);
+        const igual = [nombreDe(Number(p.id_presentacion)), Number(p.unidades), ...precios].join("|");
+        if (vistas.has(igual)) prob.push("Hay dos presentaciones iguales con los mismos precios.");
+        vistas.add(igual);
+        const idPp = numeroLibre(Number(p.id_presentacion), usados, tipos);
+        usados.push(idPp);
         return {
-          idPp: Number(p.id_presentacion), descripcion: String(p.descripcion ?? "").toUpperCase(),
+          idPp, descripcion: String(p.descripcion ?? "").toUpperCase(),
           unidades: Number(p.unidades), costo: costo || 0, barcode: codigoSeguro(p.barcode ?? ""),
-          precios: preciosNuevos(regular, regla),
+          precios,
         };
       });
       if (prob.length) throw new ErrorUsuario([...new Set(prob)].join(" "));

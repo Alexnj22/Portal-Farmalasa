@@ -6,16 +6,25 @@ const leer = vi.fn();
 vi.mock('../../supabase/functions/_shared/erp-dte.ts', () => ({ login: async () => 'c', BASE: 'x', pedir: async () => '' }));
 vi.mock('../../supabase/functions/_shared/erp-regulado.ts', async (orig) => ({ ...(await orig()), leerFichaDe: (...a) => leer(...a) }));
 const { avisarRepetidas } = await import('../../supabase/functions/_shared/avisarRepetidas.ts');
-const { agregarPresentacion, ocultarPresentacion } = await import('../../supabase/functions/_shared/erp-ficha.ts');
+const { agregarPresentacion, numeroLibre, ocultarPresentacion, sobreDeAlta } = await import('../../supabase/functions/_shared/erp-ficha.ts');
 
-const p = (id_prp, id_pp, unidad, bar, oculta = false) => ({ exis: true, id_prp: String(id_prp), id_pp: String(id_pp), unidad: String(unidad), bar, oculta, des: '', costo: '1', precios: [] });
-const PANADOL = { id: 1337, nombre: 'PANADOL', presentaciones: [p(1595, 194, 24, '745'), p(1597, 1, 1, '745'), p(7269, 194, 24, '745.00')] };
+const A = [10.38, 8.85, 8.3, 8.1, 7.3, 5.8719, 0.01];
+const B = [10.72, 9.15, 8.6, 8.4, 7.5, 5.8719, 0.01];
+const p = (id_prp, id_pp, unidad, bar, oculta = false, precios = A) => ({ exis: true, id_prp: String(id_prp), id_pp: String(id_pp), unidad: String(unidad), bar, oculta, des: '', costo: '1', precios: precios.map((x) => x.toFixed(4)) });
+const DATOS = { barcode: '', marca: '', composicion: '', proveedor: { value: '1' }, categoria: { value: '1' }, laboratorio: { value: '1' }, descuentos: [] };
+const PANADOL = { ...DATOS, id: 1337, nombre: 'PANADOL', presentaciones: [p(1595, 194, 24, '745'), p(1597, 1, 1, '745'), p(7269, 194, 24, '745.00')] };
+// Los precios de verdad: dos cajas de 24, cada una con el suyo.
+const DOS_PRECIOS = { ...PANADOL, presentaciones: [PANADOL.presentaciones[0], PANADOL.presentaciones[1], p(7269, 194, 24, '745', false, B)] };
 const BUSCAPINA = { id: 3196, nombre: 'BUSCAPINA', presentaciones: [p(3953, 9, 20, '366'), p(5593, 9, 20, '750')] };
 
 afterEach(() => leer.mockReset());
 
 describe('cuándo una presentación está repetida', () => {
-    it('Panadol sí, aunque el precio difiera; Buscapina no', () => {
+    it('con todos los precios iguales sí; con otro precio o con otro código, no', () => {
+        expect(repetidasVisibles(DOS_PRECIOS)).toEqual([]);
+        expect(gemelasVisibles(DOS_PRECIOS, '1595')).toEqual([]);
+        const unCentavo = p(2, 194, 24, '745', false, A.map((x, k) => (k === 4 ? x + 0.01 : x)));
+        expect(repetidasVisibles({ presentaciones: [PANADOL.presentaciones[0], unCentavo] })).toEqual([]);
         expect(repetidasVisibles(PANADOL).map((x) => x.id_prp)).toEqual(['1595']);
         expect(gemelasVisibles(PANADOL, '1595').map((x) => x.id_prp)).toEqual(['7269']);
         expect(repetidasVisibles(BUSCAPINA)).toEqual([]);
@@ -24,24 +33,53 @@ describe('cuándo una presentación está repetida', () => {
         expect(repetidasVisibles({ presentaciones: [p(1, 9, 20, 'a', true), p(2, 9, 20, 'a'), p(3, 36, 20, 'a')] })).toEqual([]);
     });
     it('el catálogo da la sospecha', () => {
-        const pres = (id, factor, activo = true) => ({ id_presentacion: id, factor, activo });
+        const pres = (id, factor, activo = true, vineta = 5) => ({ id_presentacion: id, factor, activo, lista_precios: [{ precios: [{ vineta }] }] });
         const s = sospechosasDelCatalogo([
             { id: 1, nombre: 'A', presentaciones: [pres(9, 20), pres(9, 20), pres(1, 1)] },
             { id: 2, nombre: 'B', presentaciones: [pres(9, 20), pres(9, 20, false)] },
             { id: 3, nombre: 'C', presentaciones: [pres(9, 20), pres(9, 10)] },
+            { id: 4, nombre: 'D', presentaciones: [pres(9, 20), pres(9, 20, true, 6)] },
         ]);
         expect(s.map(marcaDe)).toEqual(['1:9:20:2']);
     });
 });
 
 describe('el freno', () => {
-    it('no deja mostrar una que ya está repetida, ni agregar sobre una oculta', async () => {
+    const TIPOS = [{ erp_id: 194, nombre_erp: 'CAJA' }, { erp_id: 9, nombre_erp: 'CAJA' }, { erp_id: 6, nombre_erp: 'CAJA X 20' }, { erp_id: 1, nombre_erp: 'UNIDAD' }];
+    const pedido = { idPp: 194, descripcion: '1X24', unidades: 24, costo: 1 };
+
+    it('no deja mostrar una idéntica, y sí una con otro precio', async () => {
         leer.mockResolvedValue({ ...PANADOL, presentaciones: [p(1595, 194, 24, '745', true), PANADOL.presentaciones[2]] });
         await expect(ocultarPresentacion('c', 1337, '1595', false)).rejects.toThrow(/otra presentación igual a la vista/);
+        leer.mockReset();
+        leer.mockResolvedValueOnce({ ...PANADOL, presentaciones: [p(1595, 194, 24, '745', true), DOS_PRECIOS.presentaciones[2]] })
+            .mockResolvedValue({ ...PANADOL, presentaciones: [p(1595, 194, 24, '745'), DOS_PRECIOS.presentaciones[2]] });
+        expect((await ocultarPresentacion('c', 1337, '1595', false)).presentaciones[0].oculta).toBe(false);
+    });
+    it('no agrega una con los mismos precios', async () => {
         leer.mockResolvedValue({ ...PANADOL, presentaciones: [p(1595, 194, 24, '745', true)] });
-        await expect(agregarPresentacion('c', 1337, { idPp: 194, descripcion: '1X24', unidades: 24, costo: 1 })).rejects.toThrow(/está oculta/);
+        await expect(agregarPresentacion('c', 1337, pedido, () => A, TIPOS)).rejects.toThrow(/está oculta/);
         leer.mockResolvedValue(PANADOL);
-        await expect(agregarPresentacion('c', 1337, { idPp: 194, descripcion: '1X24', unidades: 24, costo: 1 })).rejects.toThrow(/ya tiene una presentación de ese tipo\. /);
+        await expect(agregarPresentacion('c', 1337, pedido, () => A, TIPOS)).rejects.toThrow(/con los mismos precios\./);
+    });
+    it('agrega la segunda con otro precio, con otro número del mismo nombre', async () => {
+        const uno = { ...PANADOL, presentaciones: PANADOL.presentaciones.slice(0, 2) };
+        const ceros = [0, 0, 0, 0, 0, 0, 0];
+        leer.mockResolvedValueOnce(uno).mockResolvedValue({ ...uno, presentaciones: [...uno.presentaciones, p(8000, 9, 24, '', false, ceros)] });
+        expect(await agregarPresentacion('c', 1337, pedido, () => B, TIPOS)).toMatchObject({ idPp: 9, idPrp: '8000', precios: B });
+    });
+    it('sin otro número libre usa el mismo, y dice qué fila es la nueva', async () => {
+        const uno = { ...PANADOL, presentaciones: PANADOL.presentaciones.slice(0, 2) };
+        leer.mockResolvedValueOnce(uno).mockResolvedValue({ ...uno, presentaciones: [...uno.presentaciones, p(8000, 194, 24, '', false, [0, 0, 0, 0, 0, 0, 0])] });
+        expect(await agregarPresentacion('c', 1337, pedido, () => B, TIPOS.slice(0, 1))).toMatchObject({ idPp: 194, idPrp: '8000' });
+        expect(numeroLibre(1, [194], TIPOS)).toBe(1);
+        expect(numeroLibre(6, [6], TIPOS)).toBe(6);
+    });
+    it('el alta acepta dos del mismo tipo con precios distintos, no dos idénticas', () => {
+        const pres = (precios) => ({ ...pedido, barcode: '', precios });
+        const alta = (...presentaciones) => sobreDeAlta({ nombre: 'PRUEBA', barcode: '', marca: '', composicion: '', proveedor: '1', categoria: '1', laboratorio: '1', descuentos: [], presentaciones });
+        expect(alta(pres(A), pres(B)).get('cuantos')).toBe('2');
+        expect(() => alta(pres(A), pres(A))).toThrow(/con los mismos precios/);
     });
 });
 
@@ -72,6 +110,15 @@ describe('el aviso', () => {
         expect(db.avisos[0].p_body).toContain('PANADOL');
         expect(await avisarRepetidas(db, catalogo)).toEqual({ sospechosas: 2, revisadas: 0, avisadas: 0, fallidas: 0 });
         expect(leer).toHaveBeenCalledTimes(2);
+    });
+    it('dos presentaciones con precios distintos no avisan ni gastan una lectura', async () => {
+        const db = base();
+        const pres = (vineta) => ({ id_presentacion: 194, factor: 24, lista_precios: [{ precios: [{ vineta }] }] });
+        expect(await avisarRepetidas(db, [{ id: 1337, nombre: 'PANADOL', presentaciones: [pres(10.38), pres(10.72)] }])).toMatchObject({ sospechosas: 0, avisadas: 0 });
+        expect(leer).not.toHaveBeenCalled();
+        leer.mockResolvedValue(DOS_PRECIOS);
+        expect(await avisarRepetidas(db, [catalogo[0]])).toMatchObject({ revisadas: 1, avisadas: 0 });
+        expect(db.avisos).toEqual([]);
     });
     it('si el aviso falla, no queda como visto', async () => {
         const db = base(true); leer.mockImplementation(lee);

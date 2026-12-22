@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { clavePresentacion, rotuloPresentacion, unaPorRegular } from '@nucleo/utils/apartar';
 
 // Reservas, encargos y saldo a favor (app de clientes, lado de la sala). Lo
 // que se prueba es lo que sale hacia el cliente —los mensajes de WhatsApp y el
@@ -145,9 +146,21 @@ describe('lo que va a la base', () => {
             { vineta: '14', factor: 10, presentaciones: { tipo: 'Caja' } },
             { vineta: '2', factor: null, presentaciones: null },
         ], error: null };
-        expect((await r.preciosDeProducto('5')).map(({ listas, ...p }) => p)).toEqual([
+        expect((await r.preciosDeProducto('5')).map(({ precio, factor, tipo }) => ({ precio, factor, tipo }))).toEqual([
             { precio: 1.5, factor: 1, tipo: 'Unidad' }, { precio: 14, factor: 10, tipo: 'Caja' }, { precio: 2, factor: 1, tipo: 'Unidad' },
         ]);
+    });
+
+    it('dos cajas con el mismo Regular y otro Público se ofrecen las dos, y se distinguen', async () => {
+        const fila = (vineta, publico) => ({ vineta, descuento_1: publico, factor: 1, presentaciones: { tipo: 'Caja' } });
+        respuesta = { data: [fila(2.65, 2.65), fila(2.65, 2.4), fila(2.65, 2.4), fila(3, 2.4)], error: null };
+        const ps = await r.preciosDeProducto('5');
+        expect(ps).toHaveLength(3);
+        expect(new Set(ps.map(clavePresentacion)).size).toBe(3);
+        expect(clavePresentacion(ps[0])).toBe('Caja|1|2.65');
+        expect(ps.map((p) => rotuloPresentacion(p, ps))).toEqual(['Caja · $2.65 · Público $2.65', 'Caja · $2.65 · Público $2.40', 'Caja · $3.00']);
+        expect(rotuloPresentacion(ps[0], [ps[0]])).toBe('Caja');
+        expect(unaPorRegular(ps)).toHaveLength(2);
     });
 
     it('cada presentación trae las listas de la venta hasta Mayoreo Plus, sin Premium ni Precio 7', async () => {

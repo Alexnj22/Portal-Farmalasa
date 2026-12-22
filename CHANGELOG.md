@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.42 — Compra sin cuenta: a tu cuenta sólo pasan las tuyas
+
+- Al entrar a la cuenta en un teléfono compartido, sólo pasan a ella las compras hechas con el mismo DUI. Las de otra persona se quedan en el teléfono.
+- El servidor dice cuáles compras pasaron, no sólo cuántas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
 
 - Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.

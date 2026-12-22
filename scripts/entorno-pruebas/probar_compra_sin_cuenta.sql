@@ -161,5 +161,20 @@ BEGIN
   SELECT array_agg(g.identificador) INTO v_refs FROM public.app_reservas_pagos g JOIN public.app_reservas_invitado i ON i.pago_id = g.id WHERE i.id = v_res;
   IF json_array_length(public.invitado_preguntar_tomar(v_refs)) = 1 AND json_array_length(public.invitado_preguntar_tomar(v_refs)) = 0 THEN ok := ok + 1; ELSE mal := mal || ' · se preguntó dos veces en el mismo minuto'; END IF;
 
-  RAISE EXCEPTION 'RESULTADO % — % bien de 29%', CASE WHEN mal = '' AND ok = 29 THEN 'OK' ELSE 'MAL' END, ok, mal;
+  -- Entrar a una cuenta en un teléfono compartido: sólo pasa la compra con SU DUI.
+  INSERT INTO public.customers (name, dui, categoria, notes) VALUES ('ZZQA OTRA PERSONA DEL TELEFONO', '95400099-6', 'Consumidor', 'zzqa') RETURNING id INTO v_id;
+  -- La función y la mirada van en dos sentencias: juntas se vería la fila de antes.
+  r2 := to_jsonb(public.invitado_ligar(v_id, ARRAY[r ->> 'token']));
+  IF r2 = '[]'
+     AND (SELECT i.customer_id IS DISTINCT FROM v_id FROM public.app_reservas_invitado i WHERE i.id = v_res)
+  THEN ok := ok + 1; ELSE mal := mal || ' · la compra pasó a la cuenta de otra persona'; END IF;
+  INSERT INTO public.customers (name, dui, categoria, notes) VALUES ('ZZQA QUIEN COMPRO EN EL TELEFONO', '95400092-0', 'Consumidor', 'zzqa') RETURNING id INTO v_id;
+  FOR n IN 1..2 LOOP -- repetir contesta lo mismo
+    r2 := to_jsonb(public.invitado_ligar(v_id, ARRAY[r ->> 'token', repeat('f', 64)]));
+    IF r2 = jsonb_build_array(r ->> 'token')
+       AND (SELECT i.customer_id = v_id FROM public.app_reservas_invitado i WHERE i.id = v_res)
+    THEN ok := ok + 1; ELSE mal := mal || format(' · su compra no pasó a su cuenta (%s)', n); END IF;
+  END LOOP;
+
+  RAISE EXCEPTION 'RESULTADO % — % bien de 32%', CASE WHEN mal = '' AND ok = 32 THEN 'OK' ELSE 'MAL' END, ok, mal;
 END $prueba$;

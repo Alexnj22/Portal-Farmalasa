@@ -10,6 +10,18 @@
 export const yaLaTieneElMH = (mensaje: unknown): boolean =>
   /\bya est[aá] validada por (el )?MH\b/i.test(String(mensaje ?? ""));
 
+/**
+ * El aviso de `regularizar-dte` cuando el MH ya tenía el documento y su sello no
+ * llegó (`detalle[].aviso`), o null. Quien lo reciba NO puede decir que el MH lo
+ * rechazó.
+ */
+export function avisoDeQueYaLaTiene(respuesta: unknown): string | null {
+  const detalle = (respuesta as { detalle?: { aviso?: unknown }[] } | null)?.detalle;
+  if (!Array.isArray(detalle)) return null;
+  const aviso = detalle.find((d) => d?.aviso)?.aviso;
+  return aviso ? String(aviso) : null;
+}
+
 export interface UltimaRespuesta {
   observaciones: string[] | null;
   descripcion_msg?: string | null;
@@ -26,6 +38,11 @@ export interface UltimaRespuesta {
  * `updated_at` sirve de señal porque las dos tablas sólo lo mueven cuando un
  * dato cambia de verdad (`aplicar_espejo_erp` compara antes de escribir). Ante
  * la duda NO espera: un envío de más es lo que ya pasaba.
+ *
+ * Límite conocido: si en el sistema de ventas se corrige un dato del cliente
+ * que el portal no copia, aquí no se mueve ningún `updated_at` y la espera no se
+ * despierta. Ese documento sale en la corrida de la noche, que no pasa por esta
+ * regla.
  */
 export function esperaDatosDelCliente(
   ultima: UltimaRespuesta | null | undefined,

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.50 — El MH ya la tiene: se dice así al anular
+
+- Al anular una venta que el MH ya tiene y cuyo sello no ha llegado, el portal lo dice así. Antes decía que el MH no la aceptó.
+- Anotar el código de un envío espera 3 segundos como mucho: una base colgada no frena el envío.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.49 — Envíos al MH: el código queda anotado antes de enviar
 
 - Antes de mandar un documento al MH se anota con qué código sale. Si la respuesta se pierde, queda abierto y se sabe por cuál preguntar.

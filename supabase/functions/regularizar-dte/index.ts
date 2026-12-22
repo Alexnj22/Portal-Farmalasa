@@ -180,19 +180,24 @@ async function registrarIntento(
 // El código con que sale cada envío se escribe ANTES de mandarlo
 // (`dte_envios`). Va aparte de `dte_mh_intentos` a propósito: ahí el último
 // renglón sin sello se lee como un rechazo, y éste todavía no tiene respuesta.
-// Ninguna de las dos lanza: es un registro, no una condición para enviar.
+// Ninguna de las dos lanza: es un registro, no una condición para enviar. Y
+// ninguna espera más de `PLAZO_DE_ANOTAR_MS`: una base colgada tampoco frena el
+// envío. Si se corta, el renglón puede quedar sin cerrar: se lee como «se mandó
+// y no se sabe qué contestó», nunca como un rechazo.
+const PLAZO_DE_ANOTAR_MS = 3_000;
 async function anotarEnvio(admin: ClienteAdmin, f: Pendiente, d: { codigoGeneracion: string; tipoDte: string }): Promise<number | null> {
   const { data, error } = await admin.from("dte_envios").insert({
     invoice_id: f.id, bolsa: f.bolsa,
     codigo_generacion: d.codigoGeneracion || null, tipo_dte: d.tipoDte || null,
-  }).select("id").single();
+  }).select("id").abortSignal(AbortSignal.timeout(PLAZO_DE_ANOTAR_MS)).single();
   if (error) console.error(`dte_envios (factura ${f.id}):`, error.message);
   return data?.id ?? null;
 }
 async function cerrarEnvio(admin: ClienteAdmin, id: number | null, r: { sello?: string | null; codigo_msg?: string | null }) {
   if (id === null) return;
   const { error } = await admin.from("dte_envios")
-    .update({ respondido_at: new Date().toISOString(), sello: r.sello || null, codigo_msg: r.codigo_msg || null }).eq("id", id);
+    .update({ respondido_at: new Date().toISOString(), sello: r.sello || null, codigo_msg: r.codigo_msg || null }).eq("id", id)
+    .abortSignal(AbortSignal.timeout(PLAZO_DE_ANOTAR_MS));
   if (error) console.error(`dte_envios (envío ${id}):`, error.message);
 }
 

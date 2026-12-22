@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.68 — Comprar sin cuenta al llegar por un enlace
+
+- Quien llega a un producto por un enlace y lo agrega al carrito ya puede
+  comprar sin cuenta. Antes, «Ir al carrito» lo devolvía a la bienvenida.
+- Al cerrar un producto abierto por un enlace se va a la Tienda.
+- En la web, los avisos se contestan con el teclado: el foco pasa al botón
+  principal. Antes Enter disparaba también el botón de atrás.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.67 — La app de clientes permite comprar sin cuenta
 
 Une `sesion/clientes-sin-cuenta` (25960bac2): quien no tiene cuenta puede

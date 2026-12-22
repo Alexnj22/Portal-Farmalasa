@@ -14,6 +14,7 @@ import { Alert, Linking, Modal, Platform, ScrollView, Text, View } from 'react-n
 import { Image as ImagenFicha } from 'expo-image';
 import Presionable from '../../componentes/Presionable';
 import { MAX_UNIDADES, useCarrito } from '../../lib/carrito';
+import { useInvitado } from '../../lib/invitado';
 import EncargoHoja from '../../componentes/EncargoHoja';
 import DondeLoHay from '../../componentes/DondeLoHay';
 import MismoPrincipio from '../../componentes/MismoPrincipio';
@@ -68,7 +69,8 @@ export default function Producto() {
   // El fondo de pantalla del sistema (2026-11-04; antes dos hex a mano).
   const fondo = colorSistema.fondo;
   const superficie = t.oscuro ? '#1E1B24' : '#FFFFFF';
-  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); router.back(); };
+  // Abierto por un enlace no hay nada debajo: se va a la Tienda.
+  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); if (router.canGoBack()) router.back(); else navegar('/catalogo'); };
 
   if (!d) return <View style={{ flex: 1, backgroundColor: fondo }}><Cargando /></View>;
   if (!d.ok) {
@@ -115,13 +117,14 @@ export default function Producto() {
     const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip, precio_publico: x.precio_publico ?? null, lleva: x.lleva ?? null,
       precio_tuyo: x.precio_tuyo ?? null, precio_tuyo_nombre: x.precio_tuyo_nombre ?? null, factor_mayor: x.factor_mayor ?? null, receta: !!p.bajo_receta }, n);
     if (!ok) { Alert.alert('Carrito lleno', 'El carrito admite hasta 10 productos distintos.'); return; }
+    await useInvitado.getState().entrarSiSePuede();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setCant(1);
     // «Seguir viendo» dejaba al cliente en el producto (2026-11-03): ahora es
     // «Seguir comprando» y vuelve a la Tienda.
     Alert.alert('Agregado al carrito', `${n} × ${nombreProducto(p.nombre)} · ${nombreProducto(x.tipo)}`, [
       { text: 'Seguir comprando', style: 'cancel', onPress: volverALaTienda },
-      { text: 'Ir al carrito', onPress: () => { router.back(); setTimeout(() => navegar('/carrito'), 300); } },
+      { text: 'Ir al carrito', onPress: () => { if (router.canGoBack()) router.back(); setTimeout(() => navegar('/carrito'), 300); } },
     ]);
   };
 

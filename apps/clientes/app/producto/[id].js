@@ -211,7 +211,7 @@ export default function Producto() {
                     {precioAlRegistrarse(x) != null ? (
                       <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(x))} si te registras como cliente</Text>
                     ) : null}
-                    {pideRegistro(x) ? <Text style={{ fontSize: 13, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text> : null}
+                    {pideRegistro(x) && precioAlRegistrarse(x) == null ? <Text style={{ fontSize: 13, fontWeight: '600', color: colorSistema.texto2 }}>{REGISTRATE}</Text> : null}
                     {suyo && x.precio_tuyo_sin_puntos ? (
                       <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>A precio de personal no acumula puntos</Text>
                     ) : null}

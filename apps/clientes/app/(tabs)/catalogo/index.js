@@ -105,6 +105,14 @@ export default function Catalogo() {
   const tope = Platform.OS === 'ios' || Platform.OS === 'web' ? altoBarra : 0;
   const desplazado = useSharedValue(null);
   const posBuscador = useSharedValue(null);
+  // Web: `onLayout` avisa cuando algo cambia de TAMAÑO, no de lugar. Las
+  // promociones y la franja de unirse llegan después y bajan el hueco sin que
+  // cambie su alto: el buscador quedaba encima del título. Se mide el hueco
+  // cada vez que crece el encabezado.
+  const huecoBuscador = useRef(null);
+  const medirHueco = useCallback(() => {
+    if (WEB && huecoBuscador.current) posBuscador.value = huecoBuscador.current.offsetTop + 16;
+  }, [posBuscador]);
   const yaLejos = useSharedValue(false);
   const alDesplazar = useAnimatedScrollHandler((e) => {
     const y = e.contentOffset.y;
@@ -257,14 +265,14 @@ export default function Catalogo() {
     listaRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
   const encabezado = useMemo(() => (
-    <View style={{ gap: 12, marginBottom: 6 }}>
+    <View style={{ gap: 12, marginBottom: 6 }} onLayout={WEB ? medirHueco : undefined}>
       {/* Promociones arriba, el buscador siempre abierto debajo (2026-11-09: en
           Android la barra del sistema no salía abierta como en iOS). */}
       {/* Sin cuenta: una línea con lo que se gana al unirse (componentes/SinCuenta). */}
       {!q ? <FranjaUnete estilo={{ marginHorizontal: 16, marginBottom: 12 }} /> : null}
       {!q ? <BannerPromos titulo="Promociones" /> : null}
       {/* El lugar que ocupa el buscador, que va fuera de la lista. */}
-      <View style={{ height: ALTO_BUSCADOR }} onLayout={(e) => { posBuscador.value = e.nativeEvent.layout.y + 16; }} />
+      <View ref={huecoBuscador} style={{ height: ALTO_BUSCADOR }} onLayout={(e) => { posBuscador.value = e.nativeEvent.layout.y + 16; }} />
       {/* Filtrando (2026-11-09, «no sé cómo volver a la tienda»): una sola salida,
           la misma para búsqueda, necesidad y laboratorio, pegada al buscador. */}
       {q ? (

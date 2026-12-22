@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.13 — App de clientes: el buscador de la Tienda en su lugar
+
+App de clientes en la web: el buscador de la Tienda ya no tapa el título de abajo.
+
+- Las promociones y la franja de unirse llegan después y el buscador se quedaba en su lugar viejo, encima del título.
+- En el carrito sin cuenta, lo que pide registrarse no cuenta ni en el total ni en el ahorro.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.12 — App de clientes: «Regístrate para comprarlo» en lo que no se vende sin cuenta
 
 App de clientes: lo que no se vende sin cuenta lo dice antes de llegar al pago.

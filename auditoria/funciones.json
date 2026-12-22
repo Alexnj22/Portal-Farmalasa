@@ -772,6 +772,10 @@
    "area": "permisos",
    "por": "nombre"
   },
+  "auth_reservas_en_todas": {
+   "area": "permisos",
+   "por": "nombre"
+  },
   "auth_supervisa_faltantes": {
    "area": "traslados",
    "por": "manual",

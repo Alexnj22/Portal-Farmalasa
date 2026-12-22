@@ -22,6 +22,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
+
+La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.
+
+- Talento Humano y Jefe de Compras y Logística ven y manejan las reservas de todas las sucursales.
+- Auxiliar de Bodega las ve, sin manejarlas.
+- Los encargos sólo se ven. Los cargos de sucursal siguen en la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.30 — Precios: un cambio encuentra su presentación aunque haya otra igual
+
+PANADOL SINUSITIS tenía dos cajas de 24 a la vista y sus precios nuevos no entraban a la caja desde el 7 de diciembre.
+
+- Las presentaciones ocultas ya no cuentan al cambiar un precio.
+- Con varias visibles del mismo tipo, el cambio va a las que hoy tienen el precio de antes. Si ninguna calza, no se escribe nada y queda el error.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 
 La Popular tocó «Reintentar» tres veces mientras entraban sus 178 productos: sólo la pestaña que confirmaba la recepción sabía que el ingreso estaba corriendo.

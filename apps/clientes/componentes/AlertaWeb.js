@@ -12,7 +12,7 @@
 // mensaje y botones —dos en fila, tres o más en columna—, «cancel» en negrita
 // y «destructive» en rojo. Misma firma que la de React Native, así que ninguna
 // pantalla cambia.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { colorSistema } from './sistema';
@@ -49,16 +49,20 @@ export default function AlertaWeb() {
     else if (actual?.opciones?.cancelable) { sacar(); actual.opciones.onDismiss?.(); }
   };
 
-  // Escape = cancelar; Enter = el botón principal (el último que no cancela).
+  // Escape = cancelar. Enter = el botón con el foco, que al abrir es el
+  // principal (el último que no cancela). Antes el foco se quedaba en el botón
+  // de atrás y Enter disparaba los dos (2026-12-22): «Agregar» sumaba otro.
+  // Al cerrar, el foco vuelve a donde estaba.
+  const principal = useRef(null);
+  useEffect(() => {
+    if (!actual || typeof document === 'undefined') return undefined;
+    const antes = document.activeElement;
+    principal.current?.focus?.();
+    return () => { if (antes?.isConnected) antes.focus?.(); };
+  }, [actual]);
   useEffect(() => {
     if (!actual || typeof window === 'undefined') return undefined;
-    const tecla = (e) => {
-      if (e.key === 'Escape') cancelar();
-      if (e.key === 'Enter') {
-        const p = [...actual.botones].reverse().find((b) => b.style !== 'cancel') ?? actual.botones[0];
-        tocar(p);
-      }
-    };
+    const tecla = (e) => { if (e.key === 'Escape') cancelar(); };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
   });
@@ -70,6 +74,7 @@ export default function AlertaWeb() {
   const ordenados = enFila
     ? [...botones].sort((a, b) => (a.style === 'cancel' ? -1 : 0) - (b.style === 'cancel' ? -1 : 0))
     : [...botones.filter((b) => b.style !== 'cancel'), ...botones.filter((b) => b.style === 'cancel')];
+  const elPrincipal = [...botones].reverse().find((x) => x.style !== 'cancel') ?? botones[0];
   const linea = t.oscuro ? 'rgba(255,255,255,0.14)' : 'rgba(60,60,67,0.22)';
   const azul = t.color.magentaTexto ?? t.color.magenta;
 
@@ -95,6 +100,7 @@ export default function AlertaWeb() {
           {ordenados.map((b, i) => (
             <Pressable
               key={`${b.text}-${i}`}
+              ref={b === elPrincipal ? principal : undefined}
               accessibilityRole="button"
               onPress={() => tocar(b)}
               style={({ pressed, hovered }) => ({

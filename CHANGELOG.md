@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.22 — Comprar sin cuenta: llegar por un enlace y avisos con el teclado
+
+- Quien llega a un producto por un enlace y lo agrega al carrito ya puede
+  comprar sin cuenta. Antes, «Ir al carrito» lo devolvía a la bienvenida.
+- Al cerrar un producto abierto por un enlace se va a la Tienda.
+- En la web, los avisos se contestan con el teclado: el foco pasa al botón
+  principal. Antes Enter disparaba también el botón de atrás.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.21 — Comprar sin cuenta: todo con el teclado en la web
 
 - En la web, la compra sin cuenta se hace completa con el teclado: Enter pasa de

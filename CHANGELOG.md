@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.63 — El entorno de pruebas se rehace con sus permisos completos
+
+Al rehacerse, el entorno de pruebas perdía permisos y la app de clientes no dejaba entrar ahí. Ahora los copia de producción. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.62 — Cerrar a mano una promoción agotada
 
 Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.

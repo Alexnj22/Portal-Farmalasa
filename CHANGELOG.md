@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.35 — Registro de la app: un teléfono de muchas fichas no completa la ficha
+
+- Al vincular un registro de la app, su correo y su fecha de nacimiento no pasan a la ficha si el teléfono está en muchas.
+- «Mis puntos» pide un número de El Salvador válido, igual que la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
 
 - Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.

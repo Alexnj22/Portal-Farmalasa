@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.54 — Velocidad: los controles ya no se cuentan a sí mismos y las 8 funciones quedaron medidas
+
+- El libro de inventario propio lee menos en cada corrida (ya aplicado): sólo las ventas recientes, y las compras únicamente cuando entró una nueva.
+- Ocho funciones sin declarar en `planes-genericos.json`, medidas en producción: ninguna cambia de plan.
+- `get_top_productos_mes` declarada: suma el mes completo y no puede leer menos.
+- Lo que preguntan los controles lleva una marca y ya no cuenta como consumo del portal. `gate:cortes` hacía parecer que la caja leía 775 MB por llamada; lee de 1 a 4 MB.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.53 — Registro de la app: un teléfono de muchas fichas no completa la ficha
 
 - Al vincular un registro de la app, su correo y su fecha de nacimiento no pasan a la ficha si el teléfono está en muchas.

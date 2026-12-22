@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
+
+Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.35 — Teléfonos compartidos: aplicado en producción
 
 Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
@@ -42,6 +49,13 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 - Las familias que comparten número (2 a 9 fichas) entran igual que antes. El código de acceso también.
 - Al vincular un registro de la app, un número así ya no hereda la cuenta.
 - La regla vive una sola vez en la base (`telefono_identifica`).
+## v2.1666.32 — Pasar una venta a efectivo no pide foto
+
+Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide foto.
+
+- A efectivo se escribe el motivo, obligatorio, y lo autoriza un supervisor. El formulario lo dice antes de enviar y el botón es «Enviar solicitud». Si ya había una foto elegida, se descarta.
+- A tarjeta, transferencia, cheque o bitcoin sigue igual: foto obligatoria y se aplica de una vez.
+- La regla vive una sola vez en el núcleo (`cambioDePagoPideFoto`) y la usan el portal y la app.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

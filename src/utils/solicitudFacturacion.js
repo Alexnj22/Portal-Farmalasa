@@ -108,6 +108,22 @@ export function ambitoDeFacturas(fecha = null) {
     return { from: `${y}-${m}-01`, to: `${y}-${m}-${last}` };
 }
 
+/* ── Cuándo un cambio de forma de pago pide foto (2026-12-21) ────────────────
+   «porque pide comprobante? no tiene sentido si pasa a efectivo.» El efectivo
+   no deja comprobante: en su lugar se escribe el motivo y lo autoriza un
+   supervisor. A las demás formas, con la foto, se aplica de una vez. Quien
+   decide si se aplica sola es la base (`solicitud_se_aplica_sola`): sin
+   `comprobante_url` contesta que no. */
+const aEfectivo = (nuevoPago) => String(nuevoPago ?? '').trim().toLowerCase() === 'efectivo';
+export const cambioDePagoPideFoto = (nuevoPago) => !!nuevoPago && !aEfectivo(nuevoPago);
+export const cambioDePagoPideMotivo = (nuevoPago) => aEfectivo(nuevoPago);
+
+/** ¿Ya se puede enviar? La foto o el motivo, según a qué forma pasa. */
+export function cambioDePagoListo(nuevoPago, { tieneFoto = false, motivo = '' } = {}) {
+    if (!nuevoPago) return false;
+    return cambioDePagoPideFoto(nuevoPago) ? !!tieneFoto : !!String(motivo ?? '').trim();
+}
+
 /**
  * La solicitud lista para `insertApprovalRequestSilent`: el sobre que las
  * CUATRO familias de facturación comparten —la factura, la sala, quién pide y

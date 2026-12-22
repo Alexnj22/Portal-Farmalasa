@@ -10,8 +10,8 @@ import { getSignedFileUrl, clearSignedUrlCache } from "../utils/storageFiles";
 import { anotar } from '@plataforma/cajaNegra';
 import { fetchRolePermissionsForRoles, fetchRolePriceLevelAndSU, fetchPermisosHeredados } from "../data/permissions";
 import { fetchModuleLocks } from "../data/moduleLocks";
-import { leerMiPerfil, motivoDeLoginFallido, cambiarMiContrasenaInicial, leerCargoYSalaPropios, elegirSalaActiva } from "../data/auth";
-import { cambioDeCargoOSala, debeCambiarClave, esCarneDePapel, mismoPerfil, mismosPermisos } from "../utils/sesionDelNavegador";
+import { haySesion, leerMiPerfil, motivoDeLoginFallido, cambiarMiContrasenaInicial, leerCargoYSalaPropios, elegirSalaActiva } from "../data/auth";
+import { cambioDeCargoOSala, debeCambiarClave, esCarneDePapel, estadoDeLaSesionGuardada, mismoPerfil, mismosPermisos } from "../utils/sesionDelNavegador";
 import { borrarTodosLosBorradores, fijarDuenoDeBorradores } from "../utils/draftUtils";
 import { soltarPushDelEquipoSiEsCompartido, soltarPushAlCerrarLaPagina } from "@plataforma/pushEquipo";
 import { programarEn } from "../utils/temporizadorLargo";
@@ -211,6 +211,10 @@ export const AuthProvider = ({ children }) => {
   const lastWriteRef     = useRef(0);
   const aliveRef         = useRef(true);
   const userRef          = useRef(null);
+  // Sube cada vez que alguien entra o sale. Lo que quedó pidiéndose para la
+  // sesión de antes compara el suyo y se descarta: el perfil que llegaba tarde
+  // volvía a poner adentro a quien ya había cerrado (2026-12-22).
+  const turnoRef         = useRef(0);
   const skipAuthListener = useRef(false);
   // access_token de la última sesión que ya pasó por procesarSesion (ver el
   // filtro en el listener: una recarga entrega dos eventos con la misma sesión).
@@ -444,6 +448,7 @@ export const AuthProvider = ({ children }) => {
     if (ahora - ultimoChequeoPerfilRef.current < PERFIL_TOPE_MS) return;
     ultimoChequeoPerfilRef.current = ahora;
     try {
+      if (!(await haySesion())) return;
       const fila = await leerCargoYSalaPropios(perfil.id);
       if (!cambioDeCargoOSala(userRef.current, fila)) return;
       const { data, error } = await supabase.auth.getSession();
@@ -620,7 +625,10 @@ export const AuthProvider = ({ children }) => {
     try { clase = almacen.leer(LS_DEVICE) || 'navegador'; } catch { /* sin localStorage */ }
     // Sin `await` y sin reintento: si un latido se pierde, el próximo lo cubre.
     // Lo que NO puede hacer es romper la interacción que lo disparó.
-    supabase.rpc('touch_session', { p_device_class: clase }).then(() => {}, () => {});
+    // Sólo con sesión: si venció, `haySesion` lo descubre y la cierra.
+    haySesion()
+      .then((si) => (si ? supabase.rpc('touch_session', { p_device_class: clase }) : null))
+      .then(() => {}, () => {});
   }, []);
 
   // El aviso previo al cierre por inactividad. `avisoHastaRef` existe porque
@@ -779,6 +787,7 @@ export const AuthProvider = ({ children }) => {
   // el almacén de personal: la próxima persona arrancaba con el privilegio y
   // los datos de la anterior.
   const limpiarSesionLocal = () => {
+    turnoRef.current += 1;
     stopIdleWatcher();
     terminarVigilanciaDelCambio();
     setCambioDeClave((prev) => (prev?.estado === 'pendiente' ? null : prev));
@@ -971,61 +980,85 @@ export const AuthProvider = ({ children }) => {
   // ✅ Boot: cache local instantáneo
   // -------------------------
   useEffect(() => {
-    const cached = almacen.leer(LS_USER);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        if (isExpiredByIdle(parsed, true)) {   // hay usuario en caché: sin sello = cerrada
+    const entrarDesdeElCache = () => {
+      const cached = almacen.leer(LS_USER);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (isExpiredByIdle(parsed, true)) {   // hay usuario en caché: sin sello = cerrada
+            clearAuthCache();
+            clearErpCache();
+          } else {
+            // Load cached perms instantly — avoids the network round-trip that
+            // previously blocked the UI with permsLoading=true on every page load.
+            // refreshPermissions() will update them silently in the background.
+            const cachedPerms = almacen.leer(LS_PERMS);
+            if (cachedPerms) {
+              try {
+                setRolePerms(JSON.parse(cachedPerms));
+                const cachedPrice = almacen.leer(LS_PRICE);
+                setMaxPriceLevel(cachedPrice ? JSON.parse(cachedPrice) : null);
+                // permsLoading stays false — cached perms are ready immediately
+              } catch {
+                setPermsLoading(true); // corrupt cache — fall back to network
+              }
+            } else {
+              setPermsLoading(true); // first login — must fetch from network
+            }
+            // El `isSU` del caché de permisos manda sobre el del usuario: los dos
+            // se escriben en la misma respuesta, pero el del usuario puede venir
+            // de un login viejo que todavía no lo tenía. Sin esto, la primera
+            // pintada decide con `isSU` en falso y se corrige sola al llegar la
+            // red — que es el parpadeo de botones que se veía en Metas.
+            try {
+              const su = almacen.leer(LS_SU);
+              if (su != null) parsed.isSU = JSON.parse(su);
+            } catch { /* caché corrupto — manda el del usuario */ }
+            fijarDuenoDeBorradores(parsed?.id);
+            setUser(parsed);
+            startIdleWatcher(parsed);
+            // Re-firmar la foto (la firmada cacheada puede haber expirado)
+            if (parsed.photoRaw) {
+              getSignedFileUrl(parsed.photoRaw, 604800).then((signed) => {
+                if (signed && signed !== parsed.photo) {
+                  setUser(prev => {
+                    if (!prev) return prev;
+                    const updated = { ...prev, photo: signed };
+                    try { almacen.guardar(LS_USER, JSON.stringify(updated)); } catch { /* ignore */ }
+                    return updated;
+                  });
+                }
+              }).catch(() => {});
+            }
+          }
+        } catch {
           clearAuthCache();
           clearErpCache();
-        } else {
-          // Load cached perms instantly — avoids the network round-trip that
-          // previously blocked the UI with permsLoading=true on every page load.
-          // refreshPermissions() will update them silently in the background.
-          const cachedPerms = almacen.leer(LS_PERMS);
-          if (cachedPerms) {
-            try {
-              setRolePerms(JSON.parse(cachedPerms));
-              const cachedPrice = almacen.leer(LS_PRICE);
-              setMaxPriceLevel(cachedPrice ? JSON.parse(cachedPrice) : null);
-              // permsLoading stays false — cached perms are ready immediately
-            } catch {
-              setPermsLoading(true); // corrupt cache — fall back to network
-            }
-          } else {
-            setPermsLoading(true); // first login — must fetch from network
-          }
-          // El `isSU` del caché de permisos manda sobre el del usuario: los dos
-          // se escriben en la misma respuesta, pero el del usuario puede venir
-          // de un login viejo que todavía no lo tenía. Sin esto, la primera
-          // pintada decide con `isSU` en falso y se corrige sola al llegar la
-          // red — que es el parpadeo de botones que se veía en Metas.
-          try {
-            const su = almacen.leer(LS_SU);
-            if (su != null) parsed.isSU = JSON.parse(su);
-          } catch { /* caché corrupto — manda el del usuario */ }
-          fijarDuenoDeBorradores(parsed?.id);
-          setUser(parsed);
-          startIdleWatcher(parsed);
-          // Re-firmar la foto (la firmada cacheada puede haber expirado)
-          if (parsed.photoRaw) {
-            getSignedFileUrl(parsed.photoRaw, 604800).then((signed) => {
-              if (signed && signed !== parsed.photo) {
-                setUser(prev => {
-                  if (!prev) return prev;
-                  const updated = { ...prev, photo: signed };
-                  try { almacen.guardar(LS_USER, JSON.stringify(updated)); } catch { /* ignore */ }
-                  return updated;
-                });
-              }
-            }).catch(() => {});
-          }
         }
-      } catch {
-        clearAuthCache();
-        clearErpCache();
       }
+    };
+
+    // Con el token vigente se entra en el acto, sin red. Vencido, primero se
+    // espera la renovación: si el servidor la niega no se pinta a nadie y no
+    // sale ni una petición sin sesión. Un corte de red no es una negativa: ahí
+    // manda el caché, como siempre.
+    const estado = almacen.leer(LS_USER) ? estadoDeLaSesionGuardada(almacen.leer(AUTH_STORAGE_KEY)) : 'vigente';
+    if (estado === 'vencida') {
+      const turno = turnoRef.current;
+      withTimeout(supabase.auth.getSession(), 3000, 'getSession timeout')
+        .catch((error) => ({ error, sinRespuesta: true }))
+        .then((r) => {
+          // Mientras tanto entró o salió alguien: ya no hay nada que decidir.
+          if (turno === turnoRef.current && !userRef.current) {
+            if (r?.data?.session || r?.sinRespuesta || isNetworkError(r?.error)) entrarDesdeElCache();
+            else limpiarSesionLocal();
+          }
+          setLoading(false);
+        });
+      return;
     }
+    if (estado === 'ninguna') { clearAuthCache(); clearErpCache(); }
+    else entrarDesdeElCache();
     setLoading(false);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1159,7 +1192,8 @@ export const AuthProvider = ({ children }) => {
     //
     // El trabajo async se dispara con setTimeout(0) y SIN await: así el callback
     // retorna de inmediato y auth-js termina de inicializar.
-    const procesarSesion = (session) => {
+    const procesarSesion = (session, turno = turnoRef.current) => {
+      const yaNoEsEsta = () => turno !== turnoRef.current;
       (async () => {
         try {
           if (!session?.user) return;
@@ -1170,6 +1204,7 @@ export const AuthProvider = ({ children }) => {
             5000,
             'ensure_user_by_code timeout',
           );
+          if (yaNoEsEsta()) return;
 
           // El carné de PAPEL vale hasta medianoche. El servidor es el único que
           // puede decirlo —el reloj del navegador no cuenta— y lo dice con este
@@ -1182,6 +1217,7 @@ export const AuthProvider = ({ children }) => {
           if (!aliveRef.current) return;
 
           const u = await withSignedPhoto(ensured.user);
+          if (yaNoEsEsta()) return;
           if (isExpiredByIdle(u)) { doLogout(); return; }
 
           // Mismo perfil → misma referencia, y el vigilante que ya corre se
@@ -1261,7 +1297,8 @@ export const AuthProvider = ({ children }) => {
           || (event === 'TOKEN_REFRESHED' && esCarneDePapel(session.user.email));
         if (!pidePerfil) return;
 
-        setTimeout(() => procesarSesion(session), 0);
+        const turno = turnoRef.current;
+        setTimeout(() => procesarSesion(session, turno), 0);
       } catch (e) {
         // Mismo criterio: un error acá no puede tumbar el listener de sesión —
         // si lanza, Supabase deja de avisar de los cambios y el portal queda
@@ -1408,6 +1445,7 @@ export const AuthProvider = ({ children }) => {
 
   // Lo que hace falta para que alguien quede adentro, igual en todos los caminos.
   function ponerAdentro(u) {
+    turnoRef.current += 1;
     skipAuthListener.current = false;
     clearErpCache();
     almacen.guardar(LS_USER, JSON.stringify(u));

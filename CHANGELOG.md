@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.66 — Sin sesión, el portal no pide nada
+
+Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.
+
+- Al recargar con la sesión vencida se espera la renovación antes de mostrar a la persona. Si se niega, va directo a la entrada. Con la sesión vigente se entra igual de rápido, y sin internet no se echa a nadie.
+- Cerrar la sesión mientras llegaba el perfil volvía a mostrar a esa persona, sin datos. Ya no.
+- El código del kiosco, el aviso de actividad y la revisión del cargo sólo salen con sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.65 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.

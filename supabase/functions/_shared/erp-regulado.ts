@@ -292,9 +292,10 @@ export interface CambioDePrecios { idPp: number; precios: (number | null)[]; ant
  * Con una sola visible de ese tipo, va a ésa. Con varias, a las que hoy tienen
  * el precio que el cambio dice que tenían, en TODAS las listas que cambia: así
  * BUSCAPINA (dos códigos de barras, el mismo precio) cambia en las dos, y de dos
- * cajas con precios distintos cambia sólo la que se quiso cambiar. También calza
- * la que ya quedó con el precio nuevo: es el reintento de una escritura que sí
- * entró. Si no calza ninguna, lanza y no se escribe nada.
+ * cajas con precios distintos cambia sólo la que se quiso cambiar. Sólo si
+ * ninguna tiene el de antes vale la que ya quedó con el precio nuevo: es el
+ * reintento de una escritura que sí entró. Si no calza ninguna, lanza y no se
+ * escribe nada.
  */
 export function filasDelCambio(f: Ficha, c: CambioDePrecios): number[] {
   const visibles = f.presentaciones.map((p, i) => ({ p, i }))
@@ -306,7 +307,9 @@ export function filasDelCambio(f: Ficha, c: CambioDePrecios): number[] {
   const igual = (texto: string, v: number | null | undefined) =>
     v != null && Math.abs(parseFloat(texto) - v) < 0.005;
   const cambia = c.precios.flatMap((v, k) => (v == null ? [] : [k]));
-  const calzan = !cambia.length ? [] : visibles.filter(({ p }) =>
+  const conElDeAntes = !cambia.length ? [] : visibles.filter(({ p }) =>
+    cambia.every((k) => igual(p.precios[k], c.antes?.[k])));
+  const calzan = conElDeAntes.length || !cambia.length ? conElDeAntes : visibles.filter(({ p }) =>
     cambia.every((k) => igual(p.precios[k], c.antes?.[k]) || igual(p.precios[k], c.precios[k])));
   if (!calzan.length)
     throw new Error(`${f.nombre}: hay ${visibles.length} presentaciones visibles del mismo tipo y ninguna tiene el precio que se iba a cambiar. No se cambió nada.`);

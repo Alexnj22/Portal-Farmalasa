@@ -441,7 +441,9 @@ Deno.serve(async (req) => {
     const empleado = porSecreto ? null : await requireActiveEmployeeUser(req, admin);
     if (porSecreto) return json(req, 200, await comparar(admin, cuerpo.product_ids));
     if (!empleado) return json(req, 401, { error: "Sesión inválida o empleado inactivo" });
-    const permiso = await permisoDeModulo(admin, empleado.id, "productos_editar_precios", "can_view");
+    // Ver y probar es de quien ve; guardar precios o una regla, de quien edita.
+    const escribe = cuerpo?.accion === "guardar" || cuerpo?.accion === "regla";
+    const permiso = await permisoDeModulo(admin, empleado.id, "productos_editar_precios", escribe ? "can_edit" : "can_view");
     if (permiso.roto) return json(req, 503, { error: permiso.roto });
     if (!permiso.puede) return json(req, 403, { error: "No tienes permiso para cambiar precios." });
 

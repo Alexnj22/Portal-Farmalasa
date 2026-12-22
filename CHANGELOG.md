@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.74 — El cierre de sesión se corta a los 8 segundos
+
+Completa la v2.1666.73. Si el servidor no contestaba, quien entraba esperaba lo que durara esa petición, sin tope.
+
+- El cierre se corta a los 8 segundos y quien entra sigue. Su sesión no se toca.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.73 — Un cierre de sesión muy lento tampoco borra la sesión de quien entra
 
 Completa la v2.1666.72. Si el servidor tardaba más de 3 segundos en cerrar la sesión de quien salió, al terminar borraba la sesión guardada de quien ya había entrado.

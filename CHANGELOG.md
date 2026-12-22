@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.55 — El enlace de pago avisa si no se guardó
+
+Guardar el enlace de pago de un apartado ahora da error cuando el pago no existe o ya no está esperando; antes parecía guardado. Ya aplicado en la base.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.54 — Velocidad: los controles ya no se cuentan a sí mismos y las 8 funciones quedaron medidas
 
 - El libro de inventario propio lee menos en cada corrida (ya aplicado): sólo las ventas recientes, y las compras únicamente cuando entró una nueva.

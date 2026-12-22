@@ -592,7 +592,7 @@ function Carrito() {
         {sinCuenta ? null : <Fila etiqueta="Precio normal" valor={dolares(normal)} tachado />}
         {normal - subtotal >= 0.01 ? <Fila etiqueta="Ahorro con tu tarjeta de Puntos Salud" valor={`−${dolares(normal - subtotal)}`} color={t.color.verdeTexto} /> : null}
         {aDomicilio ? <Fila etiqueta="Envío a domicilio" valor={envio ? dolares(envio) : 'Gratis'} /> : null}
-        <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginVertical: 4 }} />
+        {!sinCuenta || aDomicilio || normal - subtotal >= 0.01 ? <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginVertical: 4 }} /> : null}
         <Fila etiqueta="Total" valor={dolares(total)} grande />
         <Texto nivel={3} estilo={{ fontSize: 12 }}>{sinCuenta ? 'El precio se confirma al reservar. La sucursal recibe tu pedido cuando pagas.' : 'El precio se confirma al reservar. La sucursal recibe tu pedido al instante y te avisamos cuando esté listo.'}</Texto>
       </Tarjeta>

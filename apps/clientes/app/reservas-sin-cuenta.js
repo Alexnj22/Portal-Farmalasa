@@ -11,7 +11,7 @@ import { sinBloquear } from '../lib/bloqueo';
 import { diaDelPlazo, dolares } from '../lib/formato';
 import { navegar } from '../lib/navegar';
 import { abrirPago } from '../lib/pagoEnLinea';
-import { comoSeMuestra, SALDO_SIN_RETIRAR } from '../lib/reservaInvitada';
+import { comoSeMuestra, nombreParaElCliente, SALDO_SIN_RETIRAR } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 
 export default function ReservasSinCuenta() {
@@ -69,6 +69,7 @@ function Reserva({ x }) {
     );
   }
   const e = comoSeMuestra(r);
+  const productos = (r.productos ?? []).map((p) => ({ ...p, nombre: nombreParaElCliente(p.nombre, p.cantidad) }));
   const pagar = async () => {
     if (abriendo) return;
     setAbriendo(true);
@@ -95,13 +96,13 @@ function Reserva({ x }) {
       <Texto nivel={2} estilo={{ textAlign: 'center' }}>{e.detalle}</Texto>
       {e.codigo ? (
         <CodigoReserva codigo={r.codigo} textoCompartir="Guardar o compartir" compartir={{
-          sala: r.sala, pedido: true, productos: r.productos ?? [], total: r.total, pagado: true, vence: r.vence_at,
+          sala: r.sala, pedido: true, productos, total: r.total, pagado: true, vence: r.vence_at,
         }} />
       ) : null}
       <Texto nivel={2} estilo={{ textAlign: 'center' }}>
         {[r.sala, r.total != null ? dolares(r.total) : null, e.codigo && r.vence_at ? `retira hasta ${diaDelPlazo(r.vence_at, Date.now(), { absoluto: true })}` : null].filter(Boolean).join(' · ')}
       </Texto>
-      {(r.productos ?? []).map((p, i) => <Texto key={i} nivel={3} estilo={{ fontSize: 14 }}>{p.cantidad} × {p.nombre}</Texto>)}
+      {productos.map((p, i) => <Texto key={i} nivel={3} estilo={{ fontSize: 14 }}>{p.cantidad} × {p.nombre}</Texto>)}
       {e.codigo ? <Texto nivel={3} estilo={{ fontSize: 13, textAlign: 'center' }}>{SALDO_SIN_RETIRAR}</Texto> : null}
       {e.pagable ? <Boton alTocar={pagar} cargando={abriendo}>Pagar</Boton> : null}
       {e.quitable ? <Boton tipo="secundario" alTocar={quitar}>Quitar de este teléfono</Boton> : null}

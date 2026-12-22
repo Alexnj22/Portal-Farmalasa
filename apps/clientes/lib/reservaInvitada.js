@@ -10,6 +10,13 @@ export const nombreSirve = (v) => {
   return (s.match(/\p{L}/gu) ?? []).length >= 2 && !/\d/.test(s);
 };
 
+/**
+ * El nombre de un 2x1 trae una nota para la sucursal: «… · 2x1: entregar 2 por
+ * cada una». El cliente lee lo suyo: «… · 2x1, llevas 2».
+ */
+export const nombreParaElCliente = (nombre, cantidad = 1) => String(nombre ?? '')
+  .replace(/\s*·\s*(\d+)x1: entregar\b.*$/, (_, n) => ` · ${n}x1, llevas ${Number(n) * Math.max(1, Number(cantidad) || 1)}`);
+
 /** Lo pagado de una reserva que no se retira (reglamento de reservas, cláusula 8). */
 export const SALDO_SIN_RETIRAR = 'Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año.';
 const USAR_SALDO = 'queda como saldo a favor por 1 año. Úsalo en cualquier sucursal con tu DUI o tu teléfono.';

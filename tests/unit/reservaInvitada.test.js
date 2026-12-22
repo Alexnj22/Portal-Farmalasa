@@ -1,6 +1,6 @@
 // Comprar sin cuenta (2026-12-21): las reglas de la app que no tocan el teléfono.
 import { describe, expect, it } from 'vitest';
-import { carritoYaPagado, comoSeMuestra, conPreciosDeHoy, huellaDeItems, llevaSinCuenta, nombreLimpio, nombreSirve, precioSinCuenta, sinResolver, vivas } from '../../apps/clientes/lib/reservaInvitada';
+import { carritoYaPagado, comoSeMuestra, conPreciosDeHoy, huellaDeItems, llevaSinCuenta, nombreLimpio, nombreParaElCliente, nombreSirve, precioSinCuenta, sinResolver, vivas } from '../../apps/clientes/lib/reservaInvitada';
 
 describe('nombres y apellidos', () => {
   it('quita los espacios de sobra', () => expect(nombreLimpio('  María   José ')).toBe('María José'));
@@ -119,5 +119,13 @@ describe('quitar una reserva del teléfono', () => {
     expect(sinResolver([{ reserva: duda }])).not.toBeNull();
     expect(comoSeMuestra({ estado: 'retirada' }).quitable).toBe(true);
     expect(comoSeMuestra({ estado: 'pagada', codigo: 'R-1' }).quitable).toBe(false);
+  });
+});
+
+describe('el nombre de un 2x1', () => {
+  it('el cliente lee cuántas lleva, no la nota para la sucursal', () => {
+    expect(nombreParaElCliente('MICROPORE · UNIDAD · 2x1: entregar 2 por cada una')).toBe('MICROPORE · UNIDAD · 2x1, llevas 2');
+    expect(nombreParaElCliente('MICROPORE · 2x1: entregar 2 por cada una', 3)).toBe('MICROPORE · 2x1, llevas 6');
+    expect(nombreParaElCliente('ACETAMINOFEN · CAJA')).toBe('ACETAMINOFEN · CAJA');
   });
 });

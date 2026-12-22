@@ -67,6 +67,7 @@ import { useVisible } from '../lib/visible';
 import { sincronizarReservasVivas, vigilarReservasVivas } from '../modules/reserva-viva';
 import { esDeMuestra, misReservasConDemo, useDemo } from '../lib/demo';
 import { pedirCalificacion } from '../lib/calificar';
+import { nombreParaElCliente } from '../lib/reservaInvitada';
 import { useModoPrueba } from '../lib/prueba';
 
 // Cómo se alarga el plazo (2026-10-30): 'directa' = la de 7 días de las
@@ -192,6 +193,10 @@ const horasQueQuedan = (iso, ahora = Date.now()) => {
 };
 const totalDeFila = (r) => Number(r.total ?? Number(r.precio_unitario ?? 0) * Number(r.cantidad ?? 1));
 
+// Una reserva hecha sin cuenta puede pasar a la cuenta con su nota de 2x1.
+const comoLasLee = (r) => (Array.isArray(r?.reservas)
+  ? { ...r, reservas: r.reservas.map((x) => ({ ...x, producto_nombre: nombreParaElCliente(x.producto_nombre, x.cantidad) })) } : r);
+
 export default function Reservas() {
   const t = useTema();
   const pedir = useSesion((s) => s.pedir);
@@ -218,7 +223,7 @@ export default function Reservas() {
     const ne = (secuencia.current.encargos ?? 0) + 1;
     secuencia.current = { ...secuencia.current, [filtro]: n, encargos: ne };
     return Promise.all([
-      pedir('mis_reservas', datosDe(filtro)).then((r) => {
+      pedir('mis_reservas', datosDe(filtro)).then(comoLasLee).then((r) => {
         if (secuencia.current[filtro] !== n) return;
         setPorFiltro((ant) => ({ ...ant, [filtro]: r?.ok || !ant[filtro]?.ok ? r : ant[filtro] }));
         // Lo guardado sin conexión no: podría quitar una que sigue abierta.
@@ -238,7 +243,7 @@ export default function Reservas() {
     if (pidiendo.current || !actual?.ok || !actual.siguiente) return;
     pidiendo.current = true; setMasCargando(true);
     try {
-      const r = await pedir('mis_reservas', { ...datosDe(filtro), antes: actual.siguiente });
+      const r = comoLasLee(await pedir('mis_reservas', { ...datosDe(filtro), antes: actual.siguiente }));
       if (r?.ok) {
         setPorFiltro((ant) => {
           const previo = ant[filtro];

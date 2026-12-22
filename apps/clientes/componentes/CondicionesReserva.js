@@ -82,7 +82,7 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
   ] : [];
   const alternar = () => { Haptics.selectionAsync().catch(() => {}); setVerTodas((v) => !v); };
   return (
-    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ flex: 1, fontSize: 24, fontWeight: '900', color: colorSistema.texto }}>
           {resumen ? 'Revisa tu pedido' : (terminos.titulo ?? 'Así funciona tu reserva')}

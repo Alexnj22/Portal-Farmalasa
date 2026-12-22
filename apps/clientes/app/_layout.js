@@ -142,7 +142,7 @@ function Guardia() {
   // queda en las pestañas; Inicio, Bienestar y Cuenta le muestran «Únete».
   const invitado = useInvitado((s) => s.activo);
   const invitadoListo = useInvitado((s) => s.listo);
-  useEffect(() => { cargar(); useInvitado.getState().cargar(); }, [cargar]);
+  useEffect(() => { cargar(); useInvitado.getState().cargar(); useReservasInvitado.getState().alAbrir().catch(() => {}); }, [cargar]);
   // Al entrar o registrarse deja de ser invitado.
   useEffect(() => { if (token && useInvitado.getState().activo) useInvitado.getState().salir(); }, [token]);
   // …y se le ofrece pasar a su cuenta lo que reservó sin ella. Con la sesión

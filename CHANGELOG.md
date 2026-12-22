@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.15 — App de clientes: ajustes de la compra sin cuenta
+
+App de clientes: ajustes de la compra sin cuenta.
+
+- En un 2x1 el cliente lee «2x1, llevas 2» y no la nota que es para la sucursal.
+- Al abrir la app se revisa el pago que quedó a medias: si entró, el carrito se vacía antes de agregarle otra cosa.
+- «Revisa tu pedido» ya no se estira a todo el ancho en una computadora.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.14 — App de clientes: «Confirmando tu pago»
 
 App de clientes: «Confirmando tu pago» cuando el cobro no ha contestado.

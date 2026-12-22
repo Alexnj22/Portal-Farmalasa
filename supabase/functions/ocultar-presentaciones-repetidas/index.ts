@@ -17,6 +17,12 @@
 //   - firma en audit_logs. La copia la pone al día sync-products (10 min).
 // Correrla dos veces no hace nada la segunda: lo ya oculto no está visible.
 //
+// Una sola, elegida por su número (2026-12-21), cuando los precios difieren y
+// alguien ya decidió cuál sobra:
+//   { product_id, id_prp, precios: [7], motivo, aplicar?: boolean }
+// `precios` son los que tiene hoy la que se va a ocultar: si la ficha en vivo no
+// dice lo mismo, no se toca. Tiene que quedar otra igual a la vista.
+//
 // Va con --no-verify-jwt: no la llama el navegador.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -24,6 +30,7 @@ import { requireInvokeSecret } from "../_shared/security.ts";
 import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { type Ficha, leerFichaDe } from "../_shared/erp-regulado.ts";
 import { ocultarPresentacion } from "../_shared/erp-ficha.ts";
+import { gemelasVisibles } from "../_shared/presentacionRepetida.ts";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -80,6 +87,32 @@ function planDe(f: Ficha): { ocultar: Plan[]; saltados: string[] } {
   return { ocultar, saltados };
 }
 
+// deno-lint-ignore no-explicit-any
+async function ocultarUna(admin: any, cookie: string, c: any, aplicar: boolean) {
+  const id = Number(c.product_id), idPrp = String(c.id_prp), motivo = String(c.motivo ?? "").trim();
+  const precios: number[] = Array.isArray(c.precios) ? c.precios.map(Number) : [];
+  if (!Number.isInteger(id) || id <= 0 || !/^[1-9]\d*$/.test(idPrp)) return json(400, { error: "van product_id e id_prp" });
+  if (precios.length !== 7 || precios.some(Number.isNaN)) return json(400, { error: "van los 7 precios de hoy" });
+  if (motivo.length < 10) return json(400, { error: "va el motivo" });
+  const f = await leerFichaDe(cookie, id);
+  const esta = f.presentaciones.find((p) => p.exis && p.id_prp === idPrp);
+  if (!esta) return json(404, { error: "esa presentación no está en el producto" });
+  if (esta.oculta) return json(200, { aplicar, ya_estaba: true });
+  if (esta.precios.some((x, k) => Math.abs(num(x) - precios[k]) >= 0.005 || Number.isNaN(num(x))))
+    return json(409, { error: "los precios de hoy no son los que se pidieron: no se tocó nada", hoy: esta.precios });
+  const quedan = gemelasVisibles(f, idPrp).map((p) => p.id_prp);
+  if (!quedan.length) return json(409, { error: "no queda otra igual a la vista: no se tocó nada" });
+  if (!aplicar) return json(200, { aplicar, ocultaria: idPrp, quedan });
+  await ocultarPresentacion(cookie, id, idPrp, true);
+  const { error } = await admin.from("audit_logs").insert({
+    action: "PRESENTACION_REPETIDA_OCULTA", target_id: String(id), user_id: null,
+    user_name: "Limpieza de presentaciones repetidas", source: "ADMIN_PANEL", severity: "INFO",
+    details: { producto: f.nombre, ocultas: [{ id_prp: idPrp, queda: quedan[0], des: esta.des, precios: esta.precios }], motivo },
+  });
+  // Ya está oculta: que el registro falle se dice, no se calla.
+  return json(200, { aplicar, oculta: idPrp, quedan, sin_registro: error ? error.message : undefined });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "método no permitido" });
   if (!requireInvokeSecret(req)) return json(401, { error: "no autorizado" });
@@ -89,12 +122,18 @@ Deno.serve(async (req) => {
   try { cuerpo = await req.json(); } catch { return json(400, { error: "cuerpo inválido" }); }
   const ids: number[] = (Array.isArray(cuerpo?.product_ids) ? cuerpo.product_ids : [])
     .map(Number).filter((n: number) => Number.isInteger(n) && n > 0);
-  if (!ids.length || ids.length > 40) return json(400, { error: "product_ids: entre 1 y 40" });
+  const una = cuerpo?.id_prp != null;
+  if (!una && (!ids.length || ids.length > 40)) return json(400, { error: "product_ids: entre 1 y 40" });
   const aplicar = cuerpo?.aplicar === true;
 
   const { data: conectado, error: errCon } = await admin.rpc("erp_conectado", { p_circuito: "catalogo" });
   if (errCon) return json(500, { error: `leer el interruptor: ${errCon.message}` });
   if (conectado === false) return json(409, { error: "el catálogo está desconectado del sistema" });
+
+  if (una) {
+    try { return await ocultarUna(admin, await entrarAlSistema(), cuerpo, aplicar); }
+    catch (e) { return json(502, { error: (e as Error).message }); }
+  }
 
   // Desde 2026-12-08 el tipo es el del catálogo del portal (`presentacion_tipos`):
   // «LATA X 850 G» y «LATA» son la misma Lata. De cada grupo se queda, a igual

@@ -6,6 +6,7 @@ import { codigoDeEncargo, codigoDeReserva, reservaPorResolver, reservaPorTraer }
 import { fechaTexto } from './fecha';
 import { formatMoney } from './formatNumber';
 import { fechaHora12 } from './hora';
+import { llevaDelRenglon, unidadesDelRenglon } from './compraSinCuenta';
 import { faltaDelTraslado, puedeEnviarPreventa } from './preventa';
 
 const ABIERTAS = ['en_revision', 'pendiente', 'lista'];
@@ -173,7 +174,9 @@ export const faltanEnSala = (x) => (x?.estado === 'lista' ? Math.max(0, Number(x
 export function textoDeFaltante(x) {
     if (!faltanEnSala(x) || vendidaAparte(x)) return '';
     const hay = Math.max(0, Number(x.hay_en_sala) || 0);
-    return `La existencia de la sucursal es ${hay} de ${x.cantidad}. Antes de que llegue el cliente: si están en el estante, pide una carga de inventario; si no, pídelas a otra sucursal desde Inventario.`;
+    // En un 2x1 la base cuenta promociones completas, no unidades.
+    const cuanto = llevaDelRenglon(x) > 1 ? `alcanza para ${hay} de ${x.cantidad} ${Number(x.cantidad) === 1 ? 'promoción' : 'promociones'}` : `es ${hay} de ${x.cantidad}`;
+    return `La existencia de la sucursal ${cuanto}. Antes de que llegue el cliente: si están en el estante, pide una carga de inventario; si no, pídelas a otra sucursal desde Inventario.`;
 }
 
 /**
@@ -244,10 +247,10 @@ export function detalleDelRenglonDeReserva(x) {
     if (x.estado === 'pendiente' && x.traslado_estado) {
         const de = x.traslado_sala ? ` de ${x.traslado_sala}` : '';
         const llegaron = Number(x.traslado_llegaron ?? 0);
-        return `${x.traslado_nota || `En camino${de}`}${llegaron > 0 ? ` · llegaron ${llegaron} de ${x.cantidad}` : ''}`;
+        return `${x.traslado_nota || `En camino${de}`}${llegaron > 0 ? ` · llegaron ${llegaron} de ${unidadesDelRenglon(x)}` : ''}`;
     }
     if (x.estado === 'pendiente') return 'Por apartar en la sucursal';
-    if (faltanEnSala(x)) return `En la sucursal hay ${Math.max(0, Number(x.hay_en_sala) || 0)} de ${x.cantidad}`;
+    if (faltanEnSala(x)) return `En la sucursal hay ${Math.max(0, Number(x.hay_en_sala) || 0)} de ${x.cantidad}${llevaDelRenglon(x) > 1 ? ' en promoción' : ''}`;
     if (x.estado === 'lista' && x.lista_precio) return x.lista_precio === 'mayoreo_plus' ? 'Lista · precio Mayoreo Plus' : 'Lista · precio Mayoreo';
     if (x.estado === 'lista') return 'Lista';
     if (x.lista_precio) return x.lista_precio === 'mayoreo_plus' ? 'Precio Mayoreo Plus' : 'Precio Mayoreo';

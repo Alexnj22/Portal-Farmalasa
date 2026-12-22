@@ -94,6 +94,8 @@ export function unidadesRecibidas(s, b) {
 /**
  * Lo recibido, en uno o varios vencimientos. El primero (`vence`) se queda con el
  * resto de las unidades, así siempre cuadra con lo que llegó.
+ * @param {number} unidades
+ * @param {{ vence?: string, otros?: any[] }} [b]
  */
 export function vencesDeLoRecibido(unidades, { vence, otros = [] } = {}) {
     const mal = (falta) => ({ falta, filas: [], resto: null });
@@ -253,7 +255,11 @@ export const nombreDelRenglon = (t) => {
 };
 const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     .replace(/[^A-Z0-9]+/g, ' ').trim();
-/** El nombre no puede ser el del laboratorio ni el del proveedor. */
+/**
+ * El nombre no puede ser el del laboratorio ni el del proveedor.
+ * @param {string} nombre
+ * @param {{ laboratorio?: string, proveedor?: string }} [op]
+ */
 export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
     const n = normalNombre(nombre);
     if (!n) return 'Escribe el nombre del producto.';
@@ -717,6 +723,8 @@ export function lotesDelRegistroParaCsv(f) {
  * `venta`: la viñeta que se está cargando, de la presentación de `factor` unidades.
  * `vence`: 'AAAA-MM' del lote que se carga, si ya se escribió.
  * Devuelve { lineas: string[], cierre: string } o null si no hay otro precio.
+ * @param {any[]} lotes
+ * @param {{ venta?: number|string, factor?: number|string, vence?: string, vinetas?: any }} [op]
  */
 export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
     const nueva = Number(venta), f = Number(factor) || 1;

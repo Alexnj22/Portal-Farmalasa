@@ -470,6 +470,74 @@ export interface FichaPortal {
   giro?: string | null; retencion_pct?: number | null; fecha_nacimiento?: string | null;
 }
 
+// Las tres listas que NO vienen completas en el formulario de la caja: los
+// municipios y distritos dependen del padre, y el giro se busca escribiendo.
+export const municipiosDe = async (cookie: string, departamento: string) =>
+  opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
+    new URLSearchParams({ process: "getMunicipio", id_departamento: departamento })));
+export const distritosDe = async (cookie: string, departamento: string, municipio: string) =>
+  opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
+    new URLSearchParams({ process: "getDistrito", id_departamento: departamento, id_municipio: municipio })));
+export async function girosDe(cookie: string, giro: string): Promise<[string, string][]> {
+  const cruda = await pedir(cookie, `${BASE}/getGiro.php`, new URLSearchParams({ searchTerm: giro }));
+  try {
+    return (JSON.parse(cruda) as { id: string; text: string }[]).map((g) => [String(g.id), String(g.text)]);
+  } catch { return []; }   // sin lista: queda sin resolver
+}
+
+/**
+ * Las opciones del giro para EDITAR una ficha (2026-12-22). La pantalla de
+ * editar trae sólo el giro que la ficha ya tiene: uno nuevo se busca en la
+ * lista completa. No pide nada si ya está a la vista.
+ */
+export async function girosParaEditar(cookie: string, ficha: Ficha, giro: string | undefined): Promise<[string, string][]> {
+  const aLaVista = ficha.opciones.sel_giro ?? [];
+  return giro && valorDeSelect(aLaVista, giro) === null ? await girosDe(cookie, giro) : aLaVista;
+}
+
+export const LUGAR = ["departamento", "municipio", "distrito"] as const;
+export type Lugar = Record<typeof LUGAR[number], string>;
+
+/**
+ * Los TRES códigos de la ubicación al editar una ficha, o por qué no se puede.
+ *
+ * Los códigos de municipio y distrito sólo significan algo dentro de su padre.
+ * Si cambia el padre, el hijo se vuelve a buscar por su NOMBRE en la lista
+ * nueva aunque no esté entre los cambios: de San Isidro (Cabañas) a San Isidro
+ * (Morazán) el distrito se llama igual, no figura como cambio, y su código
+ * viejo es otro distrito. Si uno de los tres no se resuelve no viaja ninguno.
+ *
+ * `cambios` es campo del portal → etiqueta. `null` = no cambia la ubicación.
+ */
+export async function lugarParaEditar(
+  cookie: string, ficha: Ficha, cambios: Record<string, string>,
+): Promise<{ lugar: Lugar } | { motivo: string } | null> {
+  if (!LUGAR.some((n) => n in cambios)) return null;
+  const vacio = (v: string | undefined) => !v || v === "-1";
+  const lugar = { departamento: "", municipio: "", distrito: "" };
+  let padreCambio = false;
+  for (const nivel of LUGAR) {
+    const viejo = ficha.campos[nivel] ?? "";
+    // El nombre que tiene que quedar: el nuevo, o el que la ficha ya tiene.
+    const nombre = nivel in cambios ? cambios[nivel]
+      : vacio(viejo) ? "" : (ficha.opciones[nivel] ?? []).find(([v]) => v === viejo)?.[1];
+    if (nombre === undefined) return { motivo: `no se pudo leer el ${nivel} que la ficha tiene en la caja` };
+    if (!nombre.trim()) { padreCambio ||= !vacio(viejo); continue; }   // vacío: se queda vacío
+    const lista = !padreCambio || nivel === "departamento" ? ficha.opciones[nivel]
+      : nivel === "municipio" ? (lugar.departamento ? await municipiosDe(cookie, lugar.departamento) : [])
+      : (lugar.municipio ? await distritosDe(cookie, lugar.departamento, lugar.municipio) : []);
+    const v = valorDeSelect(lista, nombre);
+    if (!v) return { motivo: `el ${nivel} «${nombre}» no está en la ubicación nueva de la caja` };
+    lugar[nivel] = v;
+    padreCambio ||= v !== viejo;
+  }
+  return { lugar };
+}
+
+/** Los niveles que la caja no dejó como se enviaron. Compara SIEMPRE los tres. */
+export const lugarQueNoQuedo = (despues: Record<string, string>, lugar: Lugar): string[] =>
+  LUGAR.filter((n) => (despues[n] ?? "").replace(/^-1$/, "") !== lugar[n]);
+
 export async function armarAlta(cookie: string, f: FichaPortal):
   Promise<{ payload: URLSearchParams; sinResolver: string[] }> {
   const form = parsearFicha(await pedir(cookie, `${BASE}/modal_new_cliente.php`));
@@ -484,23 +552,13 @@ export async function armarAlta(cookie: string, f: FichaPortal):
   const departamento = sel("departamento", form.opciones.departamento, f.departamento);
   let municipio = "", distrito = "";
   if (departamento && f.municipio) {
-    const munis = opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
-      new URLSearchParams({ process: "getMunicipio", id_departamento: departamento })));
-    municipio = sel("municipio", munis, f.municipio);
+    municipio = sel("municipio", await municipiosDe(cookie, departamento), f.municipio);
     if (municipio && f.distrito) {
-      const dists = opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
-        new URLSearchParams({ process: "getDistrito", id_departamento: departamento, id_municipio: municipio })));
-      distrito = sel("distrito", dists, f.distrito);
+      distrito = sel("distrito", await distritosDe(cookie, departamento, municipio), f.distrito);
     }
   }
 
-  let giro = "";
-  if (f.giro) {
-    const cruda = await pedir(cookie, `${BASE}/getGiro.php`, new URLSearchParams({ searchTerm: f.giro }));
-    let lista: { id: string; text: string }[] = [];
-    try { lista = JSON.parse(cruda); } catch { /* sin lista: queda sin resolver */ }
-    giro = sel("giro", lista.map(g => [String(g.id), String(g.text)] as [string, string]), f.giro);
-  }
+  const giro = f.giro ? sel("giro", await girosDe(cookie, f.giro), f.giro) : "";
 
   const pct = f.retencion_pct ? String(f.retencion_pct) : "";
   const porcentaje = pct ? (sel("retención", form.opciones.porcentaje, pct) || "0") : "0";

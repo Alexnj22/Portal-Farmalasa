@@ -9,6 +9,11 @@ import { supabase } from '../supabaseClient';
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
+ * Una promoción de hoy, como la devuelve `preventa_promociones`.
+ * @typedef {{ product_id: number, texto_corto: string, tipo: string, fin: string|null, imagen_path: string|null }} PromocionDeHoy
+ */
+
+/**
  * La tira: las promociones de hoy de la sucursal, también las que no hay ahí
  * (`existencia: 0`, para pedirlas). Primero lo que hay, por lo que más se
  * vendió ahí en 30 días; después lo que no. Cada una: `{ product_id, nombre,
@@ -20,7 +25,8 @@ import { supabase } from '../supabaseClient';
  */
 export async function promocionesDeHoy(branchId) {
     if (!branchId) return { promociones: [], error: null };
-    const { data, error } = await supabase.rpc('preventa_promociones', { p_branch: Number(branchId), p_productos: null });
+    const { data, error } = /** @type {{ data: PromocionDeHoy[] | null, error: any }} */ (
+        await supabase.rpc('preventa_promociones', { p_branch: Number(branchId), p_productos: null }));
     if (error) return { promociones: [], error: error.message };
     const filas = Array.isArray(data) ? data : [];
     // La foto de la oferta publicada (bucket privado): quien vende sólo puede
@@ -46,7 +52,8 @@ export async function promocionesDeHoy(branchId) {
 export async function promocionesDeProductos(branchId, ids) {
     const lista = [...new Set((ids || []).map(Number).filter(n => n > 0))].slice(0, 200);
     if (!branchId || !lista.length) return { porProducto: new Map(), error: null };
-    const { data, error } = await supabase.rpc('preventa_promociones', { p_branch: Number(branchId), p_productos: lista });
+    const { data, error } = /** @type {{ data: PromocionDeHoy[] | null, error: any }} */ (
+        await supabase.rpc('preventa_promociones', { p_branch: Number(branchId), p_productos: lista }));
     if (error) return { porProducto: new Map(), error: error.message };
     const porProducto = new Map();
     for (const p of (Array.isArray(data) ? data : [])) {
@@ -75,7 +82,8 @@ export async function promocionesDeProductos(branchId, ids) {
 export async function paraOfrecer(branchId) {
     const vacio = { corto_vence: [], a_desplazar: [], mas_vendido: [] };
     if (!branchId) return { ...vacio, error: null };
-    const { data, error } = await supabase.rpc('preventa_para_ofrecer', { p_branch: Number(branchId) });
+    const { data, error } = /** @type {{ data: { corto_vence?: object[], a_desplazar?: object[], mas_vendido?: object[] } | null, error: any }} */ (
+        await supabase.rpc('preventa_para_ofrecer', { p_branch: Number(branchId) }));
     if (error) return { ...vacio, error: error.message };
     return {
         corto_vence: Array.isArray(data?.corto_vence) ? data.corto_vence : [],

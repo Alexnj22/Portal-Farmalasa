@@ -395,6 +395,7 @@ const claveDeLote = (lote, vence) => `${esLoteGenerico(lote) ? '' : String(lote)
  * Devuelve `{ error, campo }` con el texto para la persona y dónde se arregla
  * (`sinLote`, `lote-<i>`, `vence-<i>`, `cantidad-<i>`; 2026-11-14), o
  * `{ original, aHermanos: [{ id, cantidad }], nuevos: [{ lote, vence, cantidad }] }`.
+ * @param {{ item: any, lotes?: any[], sinLote?: number|string|null, hermanos?: any[], regla?: { pideLote: boolean, pideVence: boolean } }} p
  */
 export function planDeLotesReales({ item, lotes = [], sinLote = 0, hermanos = [], regla = { pideLote: true, pideVence: true } }) {
     const entero = (v) => {

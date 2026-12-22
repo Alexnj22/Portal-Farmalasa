@@ -10,6 +10,7 @@ import Notice from '../../components/common/Notice';
 import WidgetEncargos from './WidgetEncargos';
 import Encabezado from './EncabezadoDeLista';
 import TarjetaDeReserva from './TarjetaDeReserva';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
 import TarjetaCompacta from './TarjetaCompacta';
 import { TRASLADO } from './reservaVista';
 import { RegistrarLlamada } from './AvisosDeReserva';
@@ -809,8 +810,8 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                             icon={enRevision ? FileCheck : r.entrega === 'domicilio' ? Truck : r.estado === 'lista' ? PackageCheck : ShoppingBag}
                             titulo={r.renglones && r.renglones.length > 1
                                 ? `Pedido ${r.pedido} · ${r.renglones.length} productos · ${formatMoney(r.renglones.reduce((t, x) => t + Number(x.precio ?? 0) * Number(x.cantidad ?? 1), 0) + Number(r.costo_envio ?? 0))}`
-                                : `${r.cantidad} × ${r.producto}`}
-                            detalle={`${r.renglones && r.renglones.length > 1 ? `${r.renglones.map((x) => `${x.cantidad} × ${x.producto}${x.estado === 'pendiente' && hayLista ? ' (en camino)' : ''}${x.lista_precio && r.renglones.some((y) => !y.lista_precio) ? ' (a mayoreo)' : ''}`).join(' · ')} · ` : ''}${
+                                : `${r.cantidad} × ${nombreDelRenglon(r)}${textoDeEntrega(r) ? ` · ${textoDeEntrega(r)}` : ''}`}
+                            detalle={`${compraSinCuenta(r) ? `Compró sin cuenta${compraSinCuenta(r).faltaConfirmar ? ` · ${FALTA_CONFIRMAR.toLowerCase()}` : ''} · ` : ''}${r.renglones && r.renglones.length > 1 ? `${r.renglones.map((x) => `${x.cantidad} × ${nombreDelRenglon(x)}${textoDeEntrega(x) ? ` (${textoDeEntrega(x)})` : ''}${x.estado === 'pendiente' && hayLista ? ' (en camino)' : ''}${x.lista_precio && r.renglones.some((y) => !y.lista_precio) ? ' (a mayoreo)' : ''}`).join(' · ')} · ` : ''}${
                                 todas && r.sala ? `${r.sala} · ` : ''}${r.pedido && !(r.renglones?.length > 1) ? `${r.pedido} · ` : ''}${r.pedido ? '' : `${codigoDeReserva(r.id)} · `}${String(r.cliente ?? '').split(/\s+/).slice(0, 1).join(' ')}${
                                 r.entrega === 'domicilio' ? ` · A DOMICILIO: ${r.direccion_entrega ?? ''}${Number(r.costo_envio) > 0 ? ` (envío ${formatMoney(Number(r.costo_envio))})` : ''}` : ''}${
                                 r.estado === 'lista' ? ` · ${plazoDeRetiro(r)}` : ''}${

@@ -22,6 +22,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-na
 import Indicador from '../componentes/Indicador';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { llevaDelRenglon, nombreDelRenglon } from '@nucleo/utils/compraSinCuenta';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { usePedirTraslado } from '@nucleo/hooks/usePedirTraslado';
 import {
@@ -138,8 +139,9 @@ function PrecioDeBodega({ r, ocupado, hacer }) {
 }
 
 function PedirAOtraSala({ r, falta, ocupado, hacer }) {
+  // `falta` va en unidades: de un 2x1 hay que traer las dos.
   const factor = Number(r.factor ?? 1);
-  const productoInicial = useMemo(() => ({ erp_product_id: r.producto_id, descripcion: r.producto }), [r.producto_id, r.producto]);
+  const productoInicial = useMemo(() => ({ erp_product_id: r.producto_id, descripcion: nombreDelRenglon(r) }), [r]);
   const h = usePedirTraslado({ productoInicial });
   const { setCantidad, setPresIdx, setOrigenId, presentaciones } = h;
   const necesita = falta * factor;
@@ -177,7 +179,8 @@ function PedirAOtraSala({ r, falta, ocupado, hacer }) {
 }
 
 function LoDecideElCliente({ r, ocupado, hacer }) {
-  const yaViene = Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0);
+  // En reservas, no en unidades: de un 2x1 sólo cuenta la que llegó completa.
+  const yaViene = Math.floor((Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0)) / llevaDelRenglon(r));
   const [queda, setQueda] = useState(String(Math.min(yaViene, Number(r.cantidad))));
   const [conAlternativa, setConAlternativa] = useState(false);
   const [buscando, setBuscando] = useState(false);

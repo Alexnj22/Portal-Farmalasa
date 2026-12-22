@@ -119,6 +119,7 @@ export function esTextoTecnico(texto) {
 // El orden importa: lo específico primero. Los `CHECK` del par MIN/MAX y los
 // errores de bloqueo de módulo van arriba porque son los que una persona
 // provoca escribiendo, y son los únicos donde el detalle ayuda a corregir.
+/** @type {[RegExp, string, string[]?][]} */
 const REGLAS = [
     // — Lo que se buscó ya no está —
     // `.single()` sobre una fila que se borró (o que el RLS no deja ver) da
@@ -375,7 +376,7 @@ const REGLAS = [
  * El error crudo SIEMPRE se manda a la consola: lo que el usuario no debe ver,
  * quien depura sí lo necesita.
  *
- * @param {unknown} err        Error, objeto de supabase-js, o string.
+ * @param {any} err            Error, objeto de supabase-js, o string.
  * @param {string} [fallback]  Mensaje si no hay traducción conocida.
  */
 export function mensajeAmigable(err, fallback = MENSAJE_GENERICO) {

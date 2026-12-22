@@ -22,6 +22,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.30 — Precios: un cambio encuentra su presentación aunque haya otra igual
+
+_(pendiente de redactar)_
+
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 
 La Popular tocó «Reintentar» tres veces mientras entraban sus 178 productos: sólo la pestaña que confirmaba la recepción sabía que el ingreso estaba corriendo.

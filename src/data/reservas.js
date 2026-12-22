@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { fechaTexto } from '../utils/fecha';
 import { formatMoney } from '../utils/formatNumber';
+import { conDatosDeLaCompra, nombreDelRenglon, unidadesDelRenglon } from '../utils/compraSinCuenta';
 import { nivelesVisibles } from '../utils/preciosDeProducto';
 import { subirArchivo } from '../utils/storageFiles';
 
@@ -26,7 +27,8 @@ const sinError = ({ data, error }) => {
 
 export async function fetchReservasDeSucursal(branchId, abiertas = true) {
     // `branchId` null = todas las salas (sólo quien edita Ofertas para clientes).
-    return sinError(await supabase.rpc('reservas_de_sucursal', { p_branch_id: branchId == null ? null : Number(branchId), p_abiertas: abiertas })) ?? [];
+    const filas = sinError(await supabase.rpc('reservas_de_sucursal', { p_branch_id: branchId == null ? null : Number(branchId), p_abiertas: abiertas })) ?? [];
+    return filas.map(conDatosDeLaCompra);
 }
 
 /**
@@ -92,7 +94,7 @@ export function mensajeDeReservaLista(r, sala) {
     const nombre = String(r.cliente ?? '').trim().split(/\s+/)[0] ?? '';
     const primero = nombre ? nombre[0] + nombre.slice(1).toLowerCase() : '';
     return `Hola${primero ? ` ${primero}` : ''}, le saludamos de Farmacia Salud ${sala ?? ''}. `
-        + `Su reserva ${codigoDeReserva(r.id)} (${r.cantidad} × ${r.producto}) ya está lista. `
+        + `Su reserva ${codigoDeReserva(r.id)} (${r.cantidad} × ${nombreDelRenglon(r)}) ya está lista. `
         // El plazo es un día entero, no una hora (2026-10-20): se dice el día.
         + (r.vence_at ? `Puede pasar a retirarla hasta el ${fechaTexto(r.vence_at, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Puede pasar a retirarla')
         // Sólo una reserva de oferta tiene «precio de oferta» (2026-10-22): la
@@ -394,8 +396,8 @@ export async function vincularProductoDeEncargo(id, productId) {
 // `usePedirTraslado` y `reserva_id` en la solicitud), encargar el resto a
 // Bodega, o lo que el cliente decida. La base hace las cuentas del dinero.
 
-/** Lo que falta por pedir: ni llegó ni viene en camino. */
-export const faltaDeReserva = (r) => Math.max(0, Number(r?.cantidad ?? 0) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
+/** Lo que falta por pedir, en unidades (un 2x1 pide 2 por cada una): ni llegó ni viene en camino. */
+export const faltaDeReserva = (r) => Math.max(0, unidadesDelRenglon(r) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
 
 /** La reserva espera una decisión de la sala (o del cliente). */
 export const reservaPorResolver = (r) => ['sucursal', 'app'].includes(r?.origen) && r?.estado === 'pendiente'

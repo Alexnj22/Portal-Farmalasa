@@ -142,7 +142,9 @@ Deno.serve(async (req) => {
     const noEncontrado = {
       ok: false,
       motivo: "no_encontrado",
-      mensaje: "No encontramos ese registro. Revisa los datos.",
+      // La salida para quien cambió de número, igual para TODOS los casos: que
+      // salga o no jamás depende de si el documento existe.
+      mensaje: "No encontramos ese registro. Revisa los datos. Si cambiaste de teléfono, pide en una sucursal que lo actualicen.",
     };
 
     // Con código el teléfono no se pide; con cualquier otro documento, sí.

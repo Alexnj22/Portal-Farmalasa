@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
+
+- Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.
+- «Mis puntos»: el mensaje de no encontrado dice también qué hacer si la persona cambió de teléfono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.33 — App de clientes: un teléfono de muchas fichas ya no abre una cuenta
 
 - Para entrar con documento y teléfono, el número tiene que identificar a la persona. Ya no sirve uno que está en 10 fichas o más, ni el de una sucursal.

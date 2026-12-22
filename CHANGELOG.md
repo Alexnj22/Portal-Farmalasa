@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.35 — Teléfonos compartidos: aplicado en producción
+
+Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
 
 - Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.

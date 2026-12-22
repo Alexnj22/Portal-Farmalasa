@@ -48597,6 +48597,7 @@ export type Database = {
       }
       sync_purchase_receipts_batch: { Args: { p_rows: Json }; Returns: number }
       sync_suppliers_batch: { Args: { p_rows: Json }; Returns: number }
+      telefono_identifica: { Args: { p_telefono: string }; Returns: boolean }
       texto_de_push: {
         Args: { p_body: string; p_meta: Json; p_type: string }
         Returns: string

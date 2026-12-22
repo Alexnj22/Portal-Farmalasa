@@ -13,7 +13,7 @@ import { textoDeProrroga } from '@nucleo/utils/reservasDeSala';
 import { diferenciasDelCobro } from '@nucleo/utils/preventaDirecta';
 import { TRASLADO, cuentasDeReserva, estadoDeReserva, faltanEnSala, formaDePagoLegible, renglonesDe, telefonoLegible, textoDeFaltante, textoDeVentaAparte } from './reservaVista';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
-import { cuentaDeReserva } from '@nucleo/utils/duiVisto';
+import { avisoDeReserva, cuentaDeReserva } from '@nucleo/utils/duiVisto';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { HistorialDeAvisos, InsigniaDeNivel } from './AvisosDeReserva';
 
@@ -84,7 +84,7 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                             </Notice>
                         )}
                         {cuentaDeReserva(r) && (
-                            <Notice variant="warning">DUI por confirmar. Al entregar, pide su DUI y confírmalo con «DUI visto».</Notice>
+                            <Notice variant="warning">{avisoDeReserva(acciones.some((a) => a.k === 'dui'))}</Notice>
                         )}
                         <Datos filas={[
                             ['Teléfono', tel || 'Sin teléfono'],

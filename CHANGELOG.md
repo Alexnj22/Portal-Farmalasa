@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.53 — Preventa: tras «DUI visto», la venta sigue con el cliente correcto
+
+- Si el DUI se confirma desde los datos del cliente y el teléfono no era suyo, la
+  preventa abierta pasa al cliente correcto. Antes seguía con la cuenta anterior.
+- En el detalle de una reserva, quien no puede confirmar el DUI lee «Se confirma
+  al entregar» y no el nombre de un botón que no tiene.
+- Igual en el portal y en la app del personal.
+
+Gemelo: clientes — el portal hace lo mismo en FormClienteDetail y PreventaView, en este commit
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.52 — Clientes: «DUI visto» para quien se registra en la app
 
 - Quien se registra en la app de clientes lleva la marca «DUI por confirmar» en

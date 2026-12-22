@@ -16,7 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { codigoDeError, fetchCustomerDetail, mensajeDeError, motivoSinAplicar, pushClienteAlErp, updateCustomerFiscal } from '@nucleo/data/customers';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
-import { duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
+import { clienteTrasElDui, duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { DEPARTAMENTOS, conciliarGeo, distritosDe, municipiosDe, normalizarGeo } from '@nucleo/data/elSalvadorGeo';
 import { CAMPOS_FICHA, CATEGORIAS_CLIENTE, ETIQUETA_CAMPO, cambiosDeFicha, camposDeCategoria, camposRequeridos, cargarGiros, esContribuyente, giroDelCatalogo, validarCliente } from '@nucleo/utils/clienteValidacion';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -154,7 +154,8 @@ export default function FichaCliente() {
     const hecho = tomarDuiVisto(id);
     if (!hecho) return;
     descartarBorrador();
-    if (hecho.customer_id && Number(hecho.customer_id) !== Number(id)) router.replace({ pathname: '/cliente/[id]', params: { id: String(hecho.customer_id) } });
+    const otro = clienteTrasElDui(hecho, id);
+    if (otro) router.replace({ pathname: '/cliente/[id]', params: { id: String(otro) } });
     else { setVuelta((n) => n + 1); cargar(); }
   }, [id, cargar, descartarBorrador]));
   const [ofrecido, setOfrecido] = useState(false);

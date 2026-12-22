@@ -28,6 +28,21 @@ export function porQueNoSeConfirma(cuenta) {
 /** La cuenta por confirmar de una reserva (`cuenta_por_confirmar`), o `null`. */
 export const cuentaDeReserva = (r) => (r?.cuenta_por_confirmar?.customer_id ? r.cuenta_por_confirmar : null);
 
+/** El aviso del detalle de una reserva. Sin permiso no se nombra un botón que no se ve. */
+export const avisoDeReserva = (puedeVerDui) => (puedeVerDui
+    ? 'DUI por confirmar. Al entregar, pide su DUI y confírmalo con «DUI visto».'
+    : 'DUI por confirmar. Se confirma al entregar.');
+
+/**
+ * El cliente al que pasó la persona cuando el teléfono no era suyo, o `null` si
+ * sigue siendo el mismo. La cuenta anterior ya no es suya: una venta abierta
+ * tiene que cambiar a éste.
+ */
+export function clienteTrasElDui(r, actual) {
+    const otro = Number(r?.customer_id) || null;
+    return otro && otro !== Number(actual) ? otro : null;
+}
+
 /** Con qué se confirma desde una reserva: «entrega» exige el pedido. */
 export const lugarDeReserva = (r) => (r?.pedido ? { en: 'entrega', pedido: r.pedido } : { en: 'ficha', pedido: null });
 

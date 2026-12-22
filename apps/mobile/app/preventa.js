@@ -40,7 +40,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { fetchCustomerDetail } from '@nucleo/data/customers';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
 import { duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
-import { tomarDuiVisto } from '../componentes/clientes/duiVisto';
+import { tomarCambioDeCliente, tomarDuiVisto } from '../componentes/clientes/duiVisto';
 import { tomarSaldoUsado } from '../componentes/reservas/saldoUsado';
 import { ligarSaldoAPreventa, soltarSaldoAFavor } from '@nucleo/data/reservas';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -293,11 +293,13 @@ export default function Preventa() {
   // Ya vista pero sin resolver: el botón no haría nada, se dice por qué.
   const duiSinSalida = cuentaDui && !duiPorConfirmar(cuentaDui) ? porQueNoSeConfirma(cuentaDui) : '';
   // «DUI visto» al canjear (2026-12-22): si el teléfono no era suyo, quien está
-  // enfrente es otro cliente y la venta sigue con él. Los puntos se releen con `vuelta`.
+  // enfrente es otro cliente y la venta sigue con él, se haya confirmado aquí o
+  // desde sus datos. Los puntos se releen con `vuelta`.
   useFocusEffect(useCallback(() => {
-    const hecho = tomarDuiVisto(clienteId);
-    if (!hecho?.customer_id || Number(hecho.customer_id) === Number(clienteId)) return;
-    fetchCustomerDetail(hecho.customer_id)
+    tomarDuiVisto(clienteId);
+    const otro = tomarCambioDeCliente(clienteId);
+    if (!otro) return;
+    fetchCustomerDetail(otro)
       .then(({ cliente: c }) => setVenta((v) => ({ ...v, cliente: { id: c.id, name: c.name, phone: c.phone ?? null }, puntos: '' })))
       .catch((e) => {
         console.error('preventa: cliente tras el DUI', e);

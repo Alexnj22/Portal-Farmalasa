@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-    cuentaDeReserva, duiLegible, errorDeTelefonoNuevo, lugarDeReserva, marcaDeCuenta, porQueNoSeConfirma, resultadoDeDuiVisto, telefonoLegible,
+    avisoDeReserva, clienteTrasElDui, cuentaDeReserva, duiLegible, errorDeTelefonoNuevo, lugarDeReserva, marcaDeCuenta, porQueNoSeConfirma, resultadoDeDuiVisto, telefonoLegible,
 } from '@nucleo/utils/duiVisto';
 import { accionesDeReservaNucleo, agruparPorPedido } from '@nucleo/utils/reservasDeSala';
+import { dejarDuiVisto, tomarCambioDeCliente, tomarDuiVisto } from '../../apps/mobile/componentes/clientes/duiVisto';
 import { motivoPorRevisar } from '@nucleo/utils/clientesPorRevisar';
 
 const CUENTA = { customer_id: 478, dui_declarado: '959000014', telefono: '79590001' };
@@ -59,5 +60,29 @@ describe('«DUI visto»', () => {
         for (const estado of ['por_revisar', 'ajena']) expect(resultadoDeDuiVisto({ ok: true, ya: true, estado }).texto).toMatch(/no canjea/);
         expect(porQueNoSeConfirma({ estado: 'por_confirmar' })).toBe('');
         expect(motivoPorRevisar('dui_declarado').label).toBe('DUI de otro cliente');
+    });
+});
+
+describe('la venta abierta cambia de cliente cuando el teléfono no era suyo', () => {
+    it('sólo cambia si la base respondió otro cliente', () => {
+        expect(clienteTrasElDui({ customer_id: 700 }, 478)).toBe(700);
+        for (const r of [{ customer_id: 478 }, { customer_id: null }, { ok: true, ya: true }, null]) expect(clienteTrasElDui(r, '478')).toBeNull();
+    });
+
+    it('app: confirmado desde los datos del cliente, la preventa igual se entera', () => {
+        dejarDuiVisto({ de: '478', customer_id: 700 });
+        expect(tomarDuiVisto('478')?.customer_id).toBe(700);   // lo recoge la ficha
+        expect(tomarCambioDeCliente(478)).toBe(700);           // y al volver, la preventa
+        expect(tomarCambioDeCliente(478)).toBeNull();
+    });
+
+    it('app: si el teléfono era suyo, la venta no cambia', () => {
+        dejarDuiVisto({ de: 478, customer_id: 478 });
+        expect(tomarCambioDeCliente(478)).toBeNull();
+    });
+
+    it('sin permiso no se nombra el botón', () => {
+        expect(avisoDeReserva(true)).toContain('«DUI visto»');
+        expect(avisoDeReserva(false)).not.toContain('«DUI visto»');
     });
 });

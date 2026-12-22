@@ -32,7 +32,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
-import { duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
+import { clienteTrasElDui, duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
 import { buscarClientes, fetchCustomerDetail } from '@nucleo/data/customers';
 import { buscarProductosMinMax } from '@nucleo/data/minmaxRequests';
 import {
@@ -371,14 +371,6 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '', asegurado: null, gestion: '' });
         if (!tactil) setFoco({ id: c ? ID_BUSCAR_PRODUCTO : ID_BUSCAR_CLIENTE });
     };
-    const editarCliente = () => {
-        if (!venta.cliente) return;
-        openModal?.('editCliente', {
-            id: venta.cliente.id, nombre: venta.cliente.name, canEdit: puedeEditarClientes,
-            completar: queCompletar(venta.documento, info ?? cotizacion?.cliente),
-            onSaved: () => setVuelta((n) => n + 1),
-        });
-    };
     // «DUI visto» al canjear (2026-12-22): sin ver su DUI no usa los puntos.
     const [viendoDui, setViendoDui] = useState(false);
     const cuentaDui = useCuentaPorConfirmar(info?.puntos?.dui_por_confirmar ? clienteId : null, vuelta);
@@ -387,9 +379,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const alVerDui = async (r) => {
         setViendoDui(false);
         // El teléfono no era suyo: la persona que está enfrente es otro cliente.
-        if (r?.customer_id && Number(r.customer_id) !== Number(venta.cliente?.id)) {
+        const nuevo = clienteTrasElDui(r, venta.cliente?.id);
+        if (nuevo) {
             try {
-                const { cliente: otro } = await fetchCustomerDetail(r.customer_id);
+                const { cliente: otro } = await fetchCustomerDetail(nuevo);
                 elegirCliente(otro);
             } catch (e) {
                 console.error('PreventaView: cliente tras el DUI', e);
@@ -399,10 +392,20 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         }
         setVuelta((n) => n + 1);
     };
+    const editarCliente = () => {
+        if (!venta.cliente) return;
+        openModal?.('editCliente', {
+            id: venta.cliente.id, nombre: venta.cliente.name, canEdit: puedeEditarClientes,
+            completar: queCompletar(venta.documento, info ?? cotizacion?.cliente),
+            onSaved: () => setVuelta((n) => n + 1),
+            onDuiVisto: alVerDui,
+        });
+    };
     const crearCliente = (buscado = '') => {
         openModal?.('editCliente', {
             nombre: 'Nuevo cliente', canEdit: true, inicial: datosDeLoBuscado(buscado),
             onSaved: (r) => { if (r?.id) elegirCliente({ id: r.id, name: r.name }); setVuelta((n) => n + 1); },
+            onDuiVisto: alVerDui,
         });
     };
 

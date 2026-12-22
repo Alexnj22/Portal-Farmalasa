@@ -28,7 +28,7 @@ import {
     VARIANTES_DEL_GRUPO as VARIANTES, QUE_ES_CATEGORIA as QUE_ES, faltaAlNacer, rotuloFaltaAlNacer,
 } from '@nucleo/utils/clienteValidacion';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
-import { duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
+import { clienteTrasElDui, duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { useAuth } from '@nucleo/context/AuthContext';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import AvisoDeBorrador from '../common/AvisoDeBorrador';
@@ -514,7 +514,10 @@ const FormClienteDetail = ({ formData }) => {
                             // Los datos cambiaron en la base: lo escrito a medias ya no va.
                             descartarBorrador();
                             formData?.onSaved?.();
-                            if (r?.customer_id && Number(r.customer_id) !== Number(id)) setIdDelDui(r.customer_id);
+                            // Quien abrió la ventana (la preventa) cambia de cliente también.
+                            formData?.onDuiVisto?.(r);
+                            const otro = clienteTrasElDui(r, id);
+                            if (otro) setIdDelDui(otro);
                             else { setVuelta((n) => n + 1); cargar(); }
                         }} />
                 </Suspense>

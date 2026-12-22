@@ -22,6 +22,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.31 — Caja: resolver un cobro a mano nunca lo cobra dos veces
+
+Tres hallazgos de Revisión sobre v2.1666.30. Sin desplegar.
+
+- Al decir «sí entró», lo que nadie escribió se busca en la caja antes de darlo por no aplicado. Si está, se dice cuál es, y salen todos.
+- Un abono que la caja muestra sin número queda en duda, nunca como no hecho. Uno con la marca del portal no se puede descartar.
+- Cerrar el cobro, anotar los abonos y dejar el motivo van en una sola operación de la base (`creditos_cerrar_a_mano`): o queda todo o no queda nada.
+- Si se pierde la respuesta, el reintento contesta lo mismo, con lo que faltó cobrar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.30 — Caja: nada se da por hecho sin comprobarlo en la caja
 
 Segunda vuelta del paquete de caja, con lo que encontró Revisión. Sin desplegar: sale con su visto bueno.

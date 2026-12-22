@@ -11,7 +11,7 @@ import {
   reposicionPendiente, type PorReponer,
 } from "../_shared/reponerAbono.ts";
 import {
-  abonoAlRetomar, decidirAprobacion, documentoParaLaCaja, emparejarAbonosDeVenta, emparejarConElPlan, notaDeAprobacion, planNuevo,
+  abonoAlRetomar, buscarEnLaCaja, decidirAprobacion, documentoParaLaCaja, emparejarAbonosDeVenta, emparejarConElPlan, normalizarDoc, notaDeAprobacion, planNuevo,
   revisarContraElSaldoVivo, verificarLectura, type AlRetomar, type CreditoVivo, type PlanDelEnvio,
 } from "../_shared/cobroCredito.ts";
 import { type Abono, documentoEnviado, FORMA_DE_ABONO } from "../_shared/abonoDeVenta.ts";
@@ -1539,13 +1539,15 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
     //
     // Un envío de cobro de crédito en duda («ambiguo» al retomar, o cortado sin
     // poder retomarse) frena el corte. Pasada media hora lo resuelve uno de los
-    // 4 cargos de administración, con motivo. «No entró» va directo por
-    // `caja_resolver_pendiente`; «entró» pasa por acá porque hay que ANOTAR el
-    // abono en el portal —es lo que suma el efectivo al esperado del corte— y
-    // el abono se comprueba contra el historial de la caja: el número lo dice
-    // quien resuelve, el monto, la forma y el documento los dice la caja.
+    // 4 cargos de administración, con motivo. Las dos decisiones miran la caja:
+    // el número lo dice quien resuelve; el monto, la forma y el documento los
+    // dice la caja. Nada se da por «no entró» sin haberlo buscado.
     //
-    // body: { clave, motivo, abonos: [{ credito, abono }] }
+    // body: { clave, decision, motivo, abonos: [{ credito, abono }], revisado? }
+    //
+    // El cierre, los abonos y la auditoría van en UNA transacción
+    // (`creditos_cerrar_a_mano`). Un reintento de algo ya resuelto contesta el
+    // mismo resultado, con `ya_resuelto: true`.
     if (accion === "resolver_envio" || accion === "resolver_abonos_mostrador") {
       const motivo = String(body.motivo ?? "").trim().slice(0, 500);
       if (motivo.length < 10) return responder({ ok: false, codigo: "MOTIVO_CORTO", error: "Explica qué revisaste en la caja." }, 400);
@@ -1557,12 +1559,34 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       if (puede !== true) return responder({ ok: false, codigo: "PERMISSION_DENIED", error: "Esto lo resuelve administración." }, 403);
       const hace = (min: number) => Date.now() - min * 60_000;
       const TODAVIA = { ok: false, codigo: "TODAVIA_NO", error: "Todavía se está intentando. Espera media hora." };
-      const auditar = async (target: string, sala: number, details: Record<string, unknown>) => {
-        const { error } = await supabase.from("audit_logs").insert({
-          user_id: quien.id, action: "CAJA_PENDIENTE_RESUELTO_A_MANO", target_id: target, branch_id: sala,
-          source: "ADMIN_PANEL", severity: "WARNING", details: { ...details, motivo },
-        });
-        if (error) console.error(`[creditos-erp] auditoría de ${accion}: ${error.message}`);
+      const NO_PENDIENTE = { ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro ya no está pendiente." };
+      /* La respuesta se pudo perder con el cobro ya resuelto: el resultado —con
+       * lo que faltó— está en la auditoría y se contesta igual. */
+      // `vigente` = la única decisión que explica cómo está ahora: un envío soltado
+      // y vuelto a mandar con la misma clave ya no es lo que se resolvió antes.
+      const yaResuelto = async (clase: string, target: string, decision: string, vigente: string) => {
+        const { data, error } = await supabase.from("audit_logs").select("details")
+          .eq("target_id", target).eq("action", "CAJA_PENDIENTE_RESUELTO_A_MANO")
+          .order("created_at", { ascending: false }).limit(1);
+        if (error) throw new Error(`leyendo cómo se resolvió ${target}: ${error.message}`);
+        const d = data?.[0]?.details as Record<string, any> | undefined;
+        if (!d?.resultado || d.clase !== clase || d.decision !== vigente) return responder(NO_PENDIENTE, 409);
+        if (d.decision !== decision) {
+          return responder({ ok: false, codigo: "YA_RESUELTO", decision: d.decision, resultado: d.resultado,
+            error: `Ese cobro ya se resolvió como «${d.decision === "entro" ? "sí entró" : "no entró"}».` }, 409);
+        }
+        return responder({ ...d.resultado, ya_resuelto: true });
+      };
+      /** Cierra, anota y audita juntos. Si algo falla, no queda nada hecho. */
+      const cerrarAMano = async (p: Record<string, unknown>) => {
+        const { data, error } = await supabase.rpc("creditos_cerrar_a_mano", { p_quien: quien.id, p_motivo: motivo, ...p });
+        if (error) {
+          console.error(`[creditos-erp] ${accion} ${p.p_id}: ${error.message}`);
+          return responder({ ok: false, codigo: "NO_SE_GUARDO", error: "No se pudo guardar. No cambió nada: vuelve a intentarlo." }, 500);
+        }
+        const r = data as { ok: boolean; resultado?: Record<string, unknown> };
+        if (!r?.ok) return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro cambió mientras tanto. Vuelve a abrirlo." }, 409);
+        return responder(r.resultado);
       };
 
       /* ── Los abonos de un cobro mixto que quedaron a medias ─────────────
@@ -1580,9 +1604,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
           .select("id, branch_id, externo_id, estado, respuestas, detalle, empleado_id, created_at, updated_at").eq("id", id).maybeSingle();
         if (eK) throw new Error(`leyendo el cobro ${id}: ${eK.message}`);
         const resp = (k?.respuestas ?? {}) as Record<string, any>;
-        if (!k || k.estado !== "finalizada" || !("abonos_en_curso" in resp)) {
-          return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro ya no está pendiente." }, 409);
-        }
+        if (!k || k.estado !== "finalizada" || !("abonos_en_curso" in resp)) return await yaResuelto("abonos_mostrador", id, "anotar", "anotar");
         if (Date.parse(k.created_at) > hace(30) || Date.parse(k.updated_at) > hace(3)) return responder(TODAVIA, 409);
         const sala = Number(k.branch_id);
         const entrada = mapa.find((e) => e.branchId === sala);
@@ -1606,7 +1628,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         if ("error" in r) return responder({ ok: false, error: r.error }, 409);
         if (r.dudosos.length) {
           return responder({ ok: false, codigo: "ABONO_DUDOSO", dudosos: r.dudosos,
-            error: "Hay un abono del mismo monto sin la marca del portal. Di cuál es, o que no es ninguno." }, 409);
+            error: "Hay un abono que puede ser de este cobro. Di cuál es, o que no es ninguno." }, 409);
         }
         const filas = r.entraron.filter((e) => !e.ya_anotado).map((e) => ({
           branch_id: sala, credito_erp: credito, factura_erp: String(k.externo_id), cliente: String(ficha?.cliente ?? ""),
@@ -1617,24 +1639,14 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         const lista = partes.map((a, i) => r.entraron.some((e) => e.n === i + 1)
           ? { ok: true, monto: Number(a.monto), pago: a.pago }
           : { ok: false, monto: Number(a.monto), pago: a.pago, error: "Este abono no se hizo: abónalo desde Cuentas por cobrar." });
-        // Se reclama antes de anotar: si cambió en el medio, no se toca nada.
-        const { data: mio, error: eMio } = await supabase.from("cobro_kiosco_cobros")
-          .update({ respuestas: { ...quedan, credito: resp.credito ?? { id: credito }, abonos: lista }, updated_at: new Date().toISOString() })
-          .eq("id", id).eq("updated_at", k.updated_at).select("id");
-        if (eMio) throw new Error(`cerrando el cobro ${id}: ${eMio.message}`);
-        if (!mio?.length) return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro cambió mientras tanto. Vuelve a abrirlo." }, 409);
-        if (filas.length) {
-          const { error: eIns } = await supabase.from("creditos_abonos_portal").insert(filas);
-          if (eIns) {
-            const { error: eVol } = await supabase.from("cobro_kiosco_cobros").update({ respuestas: resp }).eq("id", id);
-            if (eVol) console.error(`[creditos-erp] reabriendo el cobro ${id}: ${eVol.message}`);
-            return responder({ ok: false, error: `No se pudo anotar el cobro: ${eIns.message}` }, 500);
-          }
-        }
         const faltan = lista.filter((x) => !x.ok).map((x) => ({ credito, monto: x.monto, pago: x.pago }));
-        await auditar(id, sala, { clase: "abonos_mostrador", credito, anotados: filas.map((f) => ({ abono: f.erp_abono_id, monto: f.monto })), faltan });
-        return responder({ ok: true, clase: "abonos_mostrador", id, queda: "hecho", anotados: filas.length, faltan,
-          ...(faltan.length ? { aviso: `Falta abonar ${faltan.map((x) => `$${x.monto.toFixed(2)}`).join(" y ")}: hazlo en Cuentas por cobrar.` } : {}) });
+        return await cerrarAMano({
+          p_clase: "abonos_mostrador", p_id: id, p_visto: k.updated_at, p_decision: "anotar", p_filas: filas,
+          p_respuesta: { ...quedan, credito: resp.credito ?? { id: credito }, abonos: lista },
+          p_detalle: { credito, anotados: filas.map((f) => ({ abono: f.erp_abono_id, monto: f.monto })), faltan },
+          p_resultado: { ok: true, clase: "abonos_mostrador", id, queda: "hecho", anotados: filas.length, faltan,
+            ...(faltan.length ? { aviso: `Falta abonar ${faltan.map((x) => `$${x.monto.toFixed(2)}`).join(" y ")}: hazlo en Cuentas por cobrar.` } : {}) },
+        });
       }
 
       const clave = String(body.clave ?? "").trim();
@@ -1652,7 +1664,9 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       const { data: env, error: eEnv } = await supabase.from("creditos_cobro_envios")
         .select("clave, branch_id, estado, tomado_por, tomado_at, created_at, plan").eq("clave", clave).maybeSingle();
       if (eEnv) throw new Error(`leyendo el envío ${clave}: ${eEnv.message}`);
-      if (!env || env.estado !== "en_curso") return responder({ ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro ya no está pendiente." }, 409);
+      if (!env || env.estado !== "en_curso") {
+        return await yaResuelto("cobro_credito", clave, decision, env ? "entro" : "no_entro");
+      }
       // Media hora desde que NACIÓ, y sin una ejecución viva encima.
       if (Date.parse(env.created_at) > hace(30) || Date.parse(env.tomado_at) > hace(10)) return responder(TODAVIA, 409);
       const sala = Number(env.branch_id);
@@ -1660,35 +1674,40 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       if (!entrada) return responder({ ok: false, error: "Esa sucursal no está configurada." }, 400);
       const plan = (env.plan ?? null) as PlanDelEnvio | null;
       const desde = diaSV(Date.parse(env.created_at));
-      const CAMBIO = { ok: false, codigo: "NO_PENDIENTE", error: "Ese cobro cambió mientras tanto. Vuelve a abrirlo." };
-
-      /* ── «No entró»: se mira la caja ANTES de soltarlo ──────────────────
-       * Soltarlo deja mandarlo otra vez: con el abono adentro sería cobrar dos
-       * veces. Si la caja tiene el nuestro, se niega. Uno del mismo monto sin
-       * la marca lo decide quien resuelve, y queda en la auditoría. Sin poder
-       * leer la caja, `abonosDelCredito` lanza y no se suelta nada. */
-      if (decision === "no_entro") {
-        const dudosos: Record<string, unknown>[] = [];
-        const usados = new Set<string>();
-        for (const c of plan?.cobros ?? []) {
-          const v = abonoAlRetomar(await abonosDelCredito(cookie, entrada.erpId, c.credito),
-            { ...c, documento: plan?.documento ?? "", desde }, plan, usados);
-          if (v.estado === "entro") {
-            return responder({ ok: false, codigo: "ABONO_ENCONTRADO", credito: c.credito, abono: v.abono.erp_id,
-              error: `Sí entró: la caja tiene el abono n.º ${v.abono.erp_id} de $${c.monto.toFixed(2)} en el crédito ${c.credito}.` }, 409);
-          }
-          if (v.estado === "ambiguo") dudosos.push(...v.candidatos.map((a) => ({ credito: c.credito, abono: a.erp_id, monto: a.monto, fecha: a.fecha, documento: a.documento })));
+      /* Cada crédito se lee UNA vez. Sin poder leer la caja, `abonosDelCredito`
+       * lanza y no se resuelve nada. */
+      const historial: Record<string, AbonoDelOrigen[]> = {};
+      const leer = async (credito: string) =>
+        historial[credito] ??= await abonosDelCredito(cookie, entrada.erpId, credito);
+      /* Lo que la caja tiene y nadie nombró frena las DOS decisiones: soltarlo o
+       * mandarlo a cobrar otra vez sería cobrar dos veces. Uno del mismo monto
+       * sin la marca lo decide quien resuelve (`revisado`), y queda auditado. */
+      const loQueEsta = (h: ReturnType<typeof buscarEnLaCaja>) => {
+        if (h.encontrados.length) {
+          return responder({ ok: false, codigo: "ABONO_ENCONTRADO", encontrados: h.encontrados,
+            error: `Sí entró en la caja: ${h.encontrados.map((a) => `abono n.º ${a.abono} de $${a.monto.toFixed(2)} en el crédito ${a.credito}`).join("; ")}.` }, 409);
         }
-        if (dudosos.length && body.revisado !== true) {
-          return responder({ ok: false, codigo: "ABONO_DUDOSO", dudosos,
+        if (h.marcados.length) {
+          return responder({ ok: false, codigo: "ABONO_MARCADO", dudosos: h.marcados,
+            error: "La caja tiene un abono con la marca de este cobro, pero no calza o no muestra su número. No lo cobres otra vez y avísale a Soporte." }, 409);
+        }
+        if (h.dudosos.length && body.revisado !== true) {
+          return responder({ ok: false, codigo: "ABONO_DUDOSO", dudosos: h.dudosos,
             error: "La caja tiene un abono del mismo monto sin la marca del portal. Revísalo y confirma que es otro cobro." }, 409);
         }
-        const { data: suelto, error: eSuelto } = await supabase.from("creditos_cobro_envios").delete()
-          .eq("clave", clave).eq("estado", "en_curso").eq("tomado_at", env.tomado_at).select("clave");
-        if (eSuelto) throw new Error(`soltando el envío ${clave}: ${eSuelto.message}`);
-        if (!suelto?.length) return responder(CAMBIO, 409);
-        await auditar(clave, sala, { clase: "cobro_credito", decision, plan, dudosos });
-        return responder({ ok: true, clase: "cobro_credito", id: clave, decision, queda: "soltado" });
+        return null;
+      };
+
+      if (decision === "no_entro") {
+        for (const c of plan?.cobros ?? []) await leer(c.credito);
+        const h = buscarEnLaCaja(plan, plan?.cobros ?? [], historial, desde);
+        const freno = loQueEsta(h);
+        if (freno) return freno;
+        return await cerrarAMano({
+          p_clase: "cobro_credito", p_id: clave, p_visto: env.tomado_at, p_decision: decision,
+          p_detalle: { plan, dudosos: h.dudosos },
+          p_resultado: { ok: true, clase: "cobro_credito", id: clave, decision, queda: "soltado" },
+        });
       }
 
       // ── «Sí entró»: cada abono, contra la caja, el plan y lo ya anotado ──
@@ -1696,18 +1715,32 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         return responder({ ok: false, codigo: "SIN_PLAN", error: "Ese cobro no guardó qué iba a abonar. Avísale a Soporte." }, 409);
       }
       const senalados: { credito: string; abono: AbonoDelOrigen }[] = [];
+      const yaAnotados = new Set<string>();
+      const nuestro = normalizarDoc(plan.documento || plan.marca);
       for (const ped of pedidos) {
-        const enCaja = (await abonosDelCredito(cookie, entrada.erpId, ped.credito)).find((a) => String(a.erp_id) === ped.abono);
+        const enCaja = (await leer(ped.credito)).find((a) => String(a.erp_id) === ped.abono);
         if (!enCaja) return responder({ ok: false, error: `El abono n.º ${ped.abono} no está en el crédito ${ped.credito}.` }, 409);
         const { data: ya, error: eYa } = await supabase.from("creditos_abonos_portal").select("id")
           .eq("branch_id", sala).eq("erp_abono_id", ped.abono).is("anulado_at", null).limit(1);
         if (eYa) throw new Error(`leyendo los abonos anotados: ${eYa.message}`);
-        if (ya?.length) return responder({ ok: false, error: `El abono n.º ${ped.abono} ya está anotado como otro cobro.` }, 409);
+        // Con nuestro documento es ESTE cobro, anotado antes de que se cortara: no
+        // se anota dos veces, pero tampoco traba el cierre.
+        if (ya?.length) {
+          if (!nuestro || normalizarDoc(enCaja.documento) !== nuestro) {
+            return responder({ ok: false, error: `El abono n.º ${ped.abono} ya está anotado como otro cobro.` }, 409);
+          }
+          yaAnotados.add(ped.abono);
+        }
         senalados.push({ credito: ped.credito, abono: enCaja });
       }
       const calza = emparejarConElPlan(plan, senalados, desde);
       if (!calza.ok) return responder({ ok: false, codigo: "NO_CALZA", error: calza.error }, 409);
-      const faltan = calza.faltan;
+      // Lo que nadie nombró se BUSCA antes de decir que falta.
+      for (const c of calza.faltan) await leer(c.credito);
+      const resto = buscarEnLaCaja(plan, calza.faltan, historial, desde, pedidos.map((p) => p.abono));
+      const freno = loQueEsta(resto);
+      if (freno) return freno;
+      const faltan = resto.faltan;
       const aviso = faltan.length
         ? `No quedó anotado: ${faltan.map((f) => `$${f.monto.toFixed(2)} del crédito ${f.credito}`).join(", ")}. Ese dinero no se aplicó: cóbralo en Cuentas por cobrar.`
         : undefined;
@@ -1747,48 +1780,26 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       const respuesta = { ok: true, a_mano: true, aplicado, faltan, ...(aviso ? { aviso } : {}),
         aplicaciones: filas.map((f) => ({ credito: f.credito_erp, monto: f.monto, saldo_despues: f.saldo_despues })) };
       const renglones = (Array.isArray(meta.creditos) ? meta.creditos : []) as Record<string, unknown>[];
-      const cierre = sol ? {
-        status: "APPROVED", approver_id: quien.id,
-        metadata: { ...meta, resuelto_por: quien.id, resuelto_a_mano: motivo,
-          creditos: renglones.map((r) => {
-            const c = String(r.credito ?? "");
-            const decidido = filas.some((f) => f.credito_erp === c) ? "APROBADO"
-              : plan.cobros!.some((x) => x.credito === c) ? null : "RECHAZADO";
-            return { ...r, decision: decidido };
-          }) },
+      const metaFinal = sol ? {
+        ...meta, resuelto_por: quien.id, resuelto_a_mano: motivo,
+        creditos: renglones.map((r) => {
+          const c = String(r.credito ?? "");
+          const decidido = filas.some((f) => f.credito_erp === c) ? "APROBADO"
+            : plan.cobros!.some((x) => x.credito === c) ? null : "RECHAZADO";
+          return { ...r, decision: decidido };
+        }),
       } : null;
+      const cierre = metaFinal ? { status: "APPROVED", approver_id: quien.id, metadata: metaFinal } : null;
 
-      // Se RECLAMA antes de anotar: si en el medio se resolvió, no se toca nada.
-      const { data: reclamado, error: eRec } = await supabase.from("creditos_cobro_envios")
-        .update({ estado: "hecho", terminado_at: new Date().toISOString(),
-                  respuesta: sol ? { respuesta, cierre, a_mano: motivo, por: quien.id } : { ...respuesta, motivo, por: quien.id } })
-        .eq("clave", clave).eq("estado", "en_curso").eq("tomado_at", env.tomado_at).select("clave");
-      if (eRec) throw new Error(`cerrando el envío ${clave}: ${eRec.message}`);
-      if (!reclamado?.length) return responder(CAMBIO, 409);
-
-      const { error: eIns } = await supabase.from("creditos_abonos_portal").insert(filas);
-      if (eIns) {
-        // Sin anotar no queda resuelto: el envío vuelve a estar pendiente.
-        const { error: eVol } = await supabase.from("creditos_cobro_envios")
-          .update({ estado: "en_curso", terminado_at: null, respuesta: null }).eq("clave", clave);
-        if (eVol) console.error(`[creditos-erp] reabriendo el envío ${clave}: ${eVol.message}`);
-        return responder({ ok: false, error: `No se pudo anotar el cobro: ${eIns.message}` }, 500);
-      }
-      let avisoCierre: string | null = null;
-      if (cierre && solId) {
-        const { error: eCerrar } = await supabase.from("approval_requests").update(cierre).eq("id", solId).eq("status", "PENDING");
-        if (eCerrar) {
-          console.error(`[creditos-erp] cerrando la solicitud ${solId}: ${eCerrar.message}`);
-          avisoCierre = "El cobro quedó anotado, pero la solicitud no se cerró. Ábrela y confírmala: no se cobra otra vez.";
-        }
-        const { error: eLib } = await supabase.from("creditos_cobros_por_aprobar")
-          .update({ resuelto_at: new Date().toISOString() }).eq("solicitud_id", solId).is("resuelto_at", null);
-        if (eLib) console.error("[creditos-erp] liberando la reserva:", eLib.message);
-      }
-      await auditar(clave, sala, { clase: "cobro_credito", decision, faltan,
-        abonos: filas.map((f) => ({ credito: f.credito_erp, abono: f.erp_abono_id, monto: f.monto, forma: f.forma })) });
-      return responder({ ok: true, clase: "cobro_credito", id: clave, decision, queda: "hecho", anotados: filas.length, faltan,
-        ...(avisoCierre || aviso ? { aviso: [avisoCierre, aviso].filter(Boolean).join(" ") } : {}) });
+      return await cerrarAMano({
+        p_clase: "cobro_credito", p_id: clave, p_visto: env.tomado_at, p_decision: decision,
+        p_filas: filas.filter((f) => !yaAnotados.has(String(f.erp_abono_id))),
+        p_respuesta: sol ? { respuesta, cierre, a_mano: motivo, por: quien.id } : { ...respuesta, motivo, por: quien.id },
+        p_solicitud: solId && metaFinal ? solId : null, p_cierre: metaFinal,
+        p_detalle: { faltan, dudosos: resto.dudosos,
+          abonos: filas.map((f) => ({ credito: f.credito_erp, abono: f.erp_abono_id, monto: f.monto, forma: f.forma })) },
+        p_resultado: { ok: true, clase: "cobro_credito", id: clave, decision, queda: "hecho", anotados: filas.length, faltan, ...(aviso ? { aviso } : {}) },
+      });
     }
 
     // ── PAGAR — un documento que cubre uno o VARIOS créditos ─────────────

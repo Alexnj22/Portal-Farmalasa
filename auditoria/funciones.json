@@ -2260,6 +2260,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "creditos_cerrar_a_mano": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "creditos_cobro_tomar": {
    "area": "cortes-efectivo",
    "por": "código"

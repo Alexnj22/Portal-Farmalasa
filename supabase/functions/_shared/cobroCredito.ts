@@ -64,7 +64,7 @@ export function revisarContraElSaldoVivo<T extends { credito: string; monto: num
   return { aplicables, frenados };
 }
 
-const normalizarDoc = (s: unknown) => String(s ?? "").replace(/\s+/g, "").toUpperCase();
+export const normalizarDoc = (s: unknown) => String(s ?? "").replace(/\s+/g, "").toUpperCase();
 
 // ── La marca del abono y el retome sin adivinar (2026-12-21) ─────────────────
 //
@@ -190,11 +190,54 @@ export function emparejarConElPlan(
   return { ok: true, faltan: libres };
 }
 
+/** Un abono que la caja tiene y quien resuelve no nombró. */
+export interface AbonoHallado {
+  credito: string; abono: string | null; monto: number; forma: string; fecha: string | null; documento: string;
+}
+
+/**
+ * Antes de decir «esto no entró» —para soltar el envío o para mandar a cobrar lo
+ * que falta— se busca CADA renglón en la caja (Revisión, 2026-12-21). Darlo por
+ * no aplicado sólo porque nadie lo escribió hace que se cobre dos veces.
+ *
+ * `encontrados`: son de este cobro. `dudosos`: del mismo monto sin nuestra
+ * marca; una persona puede decir que son otro cobro. `marcados`: llevan la marca
+ * del portal y no calzan o vienen sin número; nadie puede decir que son otros.
+ */
+export function buscarEnLaCaja(
+  plan: PlanDelEnvio | null, cobros: CobroDelPlan[], historial: Record<string, AbonoVisto[]>, desde: string,
+  yaSenalados: string[] = [],
+): { encontrados: AbonoHallado[]; dudosos: AbonoHallado[]; marcados: AbonoHallado[]; faltan: CobroDelPlan[] } {
+  const usados = new Set(yaSenalados.map(String));
+  const marca = plan?.marca ? normalizarDoc(plan.marca) : null;
+  const encontrados: AbonoHallado[] = [], dudosos: AbonoHallado[] = [], marcados: AbonoHallado[] = [], faltan: CobroDelPlan[] = [];
+  const hallado = (credito: string, a: AbonoVisto): AbonoHallado => ({
+    credito, abono: a.erp_id ? String(a.erp_id) : null, monto: Number(a.monto), forma: String(a.forma ?? ""),
+    fecha: a.fecha ?? null, documento: String(a.documento ?? ""),
+  });
+  for (const c of cobros) {
+    const v = abonoAlRetomar(historial[c.credito] ?? [], { ...c, documento: plan?.documento ?? "", desde }, plan, usados);
+    if (v.estado === "entro") {
+      usados.add(String(v.abono.erp_id));
+      encontrados.push(hallado(c.credito, v.abono));
+      continue;
+    }
+    if (v.estado === "ambiguo") {
+      for (const a of v.candidatos) {
+        (marca && normalizarDoc(a.documento) === marca ? marcados : dudosos).push(hallado(c.credito, a));
+      }
+    }
+    faltan.push(c);
+  }
+  return { encontrados, dudosos, marcados, faltan };
+}
+
 /**
  * Los abonos de un cobro mixto que se cortó: cuáles entraron, según el
  * historial del crédito. Entró = uno solo con su documento. Sin él, uno del
  * mismo monto y forma que nadie anotó es dudoso y lo dice una persona en
- * `elegidos` (`abono: null` = ninguno es). Lo que no aparece, no entró.
+ * `elegidos` (`abono: null` = ninguno es). Lo que no aparece, no entró. Uno sin
+ * número también es dudoso; y si lleva nuestro documento, «ninguno es» no vale.
  */
 export function emparejarAbonosDeVenta(
   partes: { n: number; monto: number; forma: string; documento: string }[],
@@ -206,28 +249,30 @@ export function emparejarAbonosDeVenta(
   const deOtro = new Set(anotados.map(String));
   const usados = new Set<string>();
   const entraron = [], dudosos = [];
-  const calza = (a: AbonoVisto, p: { monto: number; forma: string }) => a.erp_id && !usados.has(a.erp_id)
+  const calza = (a: AbonoVisto, p: { monto: number; forma: string }) => !(a.erp_id && usados.has(String(a.erp_id)))
     && Math.abs(Number(a.monto) - p.monto) <= CENTAVO
     && String(a.forma ?? "").trim().toUpperCase() === p.forma.trim().toUpperCase();
   const sinSuDocumento = [];
   for (const p of partes) {
     const doc = normalizarDoc(p.documento);
-    const suyos = doc ? historial.filter((a) => calza(a, p) && normalizarDoc(a.documento) === doc) : [];
-    if (suyos.length !== 1) { sinSuDocumento.push(p); continue; }
+    const suyos = doc ? historial.filter((a) => normalizarDoc(a.documento) === doc) : [];
+    if (suyos.length !== 1 || !suyos[0].erp_id || !calza(suyos[0], p)) { sinSuDocumento.push(p); continue; }
     const id = String(suyos[0].erp_id);
     usados.add(id);
     entraron.push({ n: p.n, monto: p.monto, forma: p.forma, documento: p.documento || null, erp_abono_id: id, ya_anotado: deOtro.has(id) });
   }
   for (const p of sinSuDocumento) {
-    const candidatos = historial.filter((a) => calza(a, p) && !deOtro.has(String(a.erp_id)));
+    const doc = normalizarDoc(p.documento);
+    const esSuyo = (a: AbonoVisto) => doc !== "" && normalizarDoc(a.documento) === doc;
+    const candidatos = historial.filter((a) => esSuyo(a) || (calza(a, p) && !(a.erp_id && deOtro.has(String(a.erp_id)))));
     if (!candidatos.length) continue;
     const e = elegidos.find((x) => x.n === p.n);
-    if (!e) { dudosos.push({ n: p.n, monto: p.monto, forma: p.forma, candidatos }); continue; }
+    if (!e || (e.abono === null && candidatos.some(esSuyo))) { dudosos.push({ n: p.n, monto: p.monto, forma: p.forma, candidatos }); continue; }
     if (e.abono === null) continue;
-    const a = candidatos.find((c) => String(c.erp_id) === e.abono);
-    if (!a) return { error: `El abono n.º ${e.abono} no calza con el pago de $${p.monto.toFixed(2)}.` };
+    const a = candidatos.find((c) => c.erp_id && String(c.erp_id) === e.abono);
+    if (!a || !calza(a, p)) return { error: `El abono n.º ${e.abono} no calza con el pago de $${p.monto.toFixed(2)}.` };
     usados.add(String(a.erp_id));
-    entraron.push({ n: p.n, monto: p.monto, forma: p.forma, documento: a.documento || p.documento || null, erp_abono_id: String(a.erp_id), ya_anotado: false });
+    entraron.push({ n: p.n, monto: p.monto, forma: p.forma, documento: a.documento || p.documento || null, erp_abono_id: String(a.erp_id), ya_anotado: deOtro.has(String(a.erp_id)) });
   }
   return { entraron, dudosos };
 }

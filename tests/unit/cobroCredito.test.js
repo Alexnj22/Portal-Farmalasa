@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    abonoAlRetomar, decidirAprobacion, documentoParaLaCaja, emparejarAbonosDeVenta, emparejarConElPlan, planNuevo, firmarLectura, notaDeAprobacion, revisarContraElSaldoVivo,
+    abonoAlRetomar, buscarEnLaCaja, decidirAprobacion, documentoParaLaCaja, emparejarAbonosDeVenta, emparejarConElPlan, planNuevo, firmarLectura, notaDeAprobacion, revisarContraElSaldoVivo,
     verificarLectura, VIGENCIA_LECTURA_MS,
 } from '../../supabase/functions/_shared/cobroCredito.ts';
 
@@ -238,5 +238,39 @@ describe('emparejarAbonosDeVenta — el cobro mixto que se cortó', () => {
     });
     it('el que ya anotó otro cobro no es candidato', () => {
         expect(emparejarAbonosDeVenta(partes, [ab('8', '')], ['8'])).toEqual({ entraron: [], dudosos: [] });
+    });
+    it('uno sin número es dudoso, no «no se hizo»', () => {
+        expect(emparejarAbonosDeVenta(partes, [ab(null, '')], []).dudosos.map((d) => d.n)).toEqual([1, 2]);
+        expect(emparejarAbonosDeVenta(partes, [ab(null, '')], [], [{ n: 1, abono: null }, { n: 2, abono: null }])).toEqual({ entraron: [], dudosos: [] });
+    });
+    it('uno con nuestro documento y sin número no se puede descartar', () => {
+        const r = emparejarAbonosDeVenta(partes, [ab(null, 'PORTAL V900-1')], [], [{ n: 1, abono: null }, { n: 2, abono: null }]);
+        expect(r.dudosos.map((d) => d.n)).toEqual([1]);
+    });
+});
+
+describe('buscarEnLaCaja — nada «falta» sin haberlo buscado', () => {
+    const cobros = [{ credito: 'A', monto: 10, forma: 'Efectivo' }, { credito: 'B', monto: 7.5, forma: 'Efectivo' }];
+    const plan = { ...planNuevo(5, 'Efectivo', '', cobros), ids_antes: { A: [], B: [] } };
+    const ab = (erp_id, monto, documento = 'PORTAL A5') => ({ erp_id, monto, forma: 'EFECTIVO', fecha: '2026-12-21', hora: null, documento });
+    const d = '2026-12-21';
+    it('dos créditos entraron y sólo se escribe uno: el otro aparece, no falta', () => {
+        const historial = { A: [ab('2', 10)], B: [ab('3', 7.5)] };
+        const { faltan } = emparejarConElPlan(plan, [{ credito: 'A', abono: historial.A[0] }], d);
+        const r = buscarEnLaCaja(plan, faltan, historial, d, ['2']);
+        expect(r.encontrados).toMatchObject([{ credito: 'B', abono: '3', monto: 7.5 }]);
+        expect(r.faltan).toEqual([]);
+    });
+    it('trae TODOS los encontrados', () => {
+        const r = buscarEnLaCaja(plan, cobros, { A: [ab('2', 10)], B: [ab('3', 7.5)] }, d);
+        expect(r.encontrados.map((x) => x.abono)).toEqual(['2', '3']);
+    });
+    it('sin la marca es dudoso; con la marca y sin número no se puede descartar', () => {
+        const r = buscarEnLaCaja(plan, cobros, { A: [ab('2', 10, '')], B: [ab(null, 7.5)] }, d);
+        expect(r.dudosos.map((x) => x.abono)).toEqual(['2']);
+        expect(r.marcados.map((x) => x.credito)).toEqual(['B']);
+    });
+    it('lo que de verdad no está, falta', () => {
+        expect(buscarEnLaCaja(plan, cobros, { A: [], B: [] }, d).faltan).toEqual(cobros);
     });
 });

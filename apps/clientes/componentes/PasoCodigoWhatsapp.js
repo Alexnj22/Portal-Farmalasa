@@ -7,6 +7,9 @@
 // propósito — una instalación nueva arranca con el código del build, no con la
 // actualización por aire, y sin este paso no podría entrar.
 //
+// «Mis datos» (2026-12-22) lo usa para confirmar el número nuevo: con `comprobar`
+// el código va en la misma acción del cambio y no por `verificar_entrada`.
+//
 // Quien llama hace lo mismo que con una entrada normal al recibir el token:
 // `alVerificado(r)` recibe la misma respuesta que `entrar`.
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +23,8 @@ import { plataforma } from '../lib/sesion';
 import { idDispositivo } from '../lib/dispositivo';
 import { useTema } from '../tema/tema';
 
-export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extra = null, alVerificado, alReenviar, alVolver }) {
+export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extra = null, alVerificado, alReenviar, alVolver, comprobar,
+  titulo = 'Confirma que eres tú', motivo = 'Es la primera vez que entras desde este teléfono. ', boton = 'Entrar', volver = 'No es mi número: volver' }) {
   const t = useTema();
   const ins = useSafeAreaInsets();
   const [codigo, setCodigo] = useState('');
@@ -41,11 +45,11 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
     if (valor.length !== 6 || enviando) return;
     setError(null);
     setEnviando(true);
-    const r = await llamar('verificar_entrada', {
+    const r = comprobar ? await comprobar(valor) : await llamar('verificar_entrada', {
       reto, codigo: valor, id_dispositivo: await idDispositivo(),
       plataforma, dispositivo: Device.modelName ?? null, ...(extra ?? {}),
     });
-    if (r?.ok && r.token) { await alVerificado(r); return; }
+    if (r?.ok && (comprobar || r.token)) { await alVerificado(r); return; }
     setEnviando(false);
     setCodigo('');
     setError(r?.mensaje ?? 'No se pudo comprobar el código.');
@@ -63,17 +67,17 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
   const pie = (
     <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', gap: 12, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12) }}>
       {error ? <Aviso>{error}</Aviso> : null}
-      <BotonSistema etiqueta={enviando ? 'Comprobando…' : 'Entrar'} alTocar={() => verificar()}
+      <BotonSistema etiqueta={enviando ? 'Comprobando…' : boton} alTocar={() => verificar()}
         deshabilitado={codigo.length !== 6 || enviando} color={t.color.magenta} />
       <BotonSistema etiqueta={espera > 0 ? `Mandar otro código (${espera})` : 'Mandar otro código'} alTocar={reenviar}
         variante="outlined" deshabilitado={espera > 0 || enviando} color={t.color.magenta} />
-      <BotonSistema etiqueta="No es mi número: volver" alTocar={alVolver} variante="text" deshabilitado={enviando} color={t.color.magenta} />
+      <BotonSistema etiqueta={volver} alTocar={alVolver} variante="text" deshabilitado={enviando} color={t.color.magenta} />
     </View>
   );
 
   return (
     <Formulario pie={pie}>
-      <Grupo titulo="Confirma que eres tú" pie={`Es la primera vez que entras desde este teléfono. Te mandamos un código de 6 números por WhatsApp al ${telefono ?? 'teléfono que registraste'}. Vence en 10 minutos.`}>
+      <Grupo titulo={titulo} pie={`${motivo}Te mandamos un código de 6 números por WhatsApp al ${telefono ?? 'teléfono que registraste'}. Vence en 10 minutos.`}>
         <FilaCampo
           ref={campo}
           autoFocus

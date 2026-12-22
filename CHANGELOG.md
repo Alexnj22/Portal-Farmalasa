@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.16 — App de clientes: «Mis datos»
+
+- Cuenta → «Mis datos»: el cliente cambia su teléfono, su fecha de nacimiento y
+  los datos de su crédito fiscal. El nombre y el DUI se cambian en una sucursal.
+- El teléfono nuevo se escribe dos veces y se confirma antes de guardar. Si el
+  servidor pide el código de WhatsApp, sale ahí mismo.
+- La actividad económica se elige de la lista de Hacienda, también en el carrito.
+- Al cerrarse la sesión, la app dice por qué: ya vimos tu DUI o cambiaste tu
+  número.
+- En la web, las listas para elegir se usan con el teclado y ya no dejan los
+  lados en blanco en modo oscuro.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.15 — Une main en el registro y Mis datos
 
 - El registro completo queda sobre la compra sin cuenta ya unida.

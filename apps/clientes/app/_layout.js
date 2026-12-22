@@ -93,7 +93,7 @@ const ABIERTAS = new Set(['vitrina', 'laboratorios', 'sucursales', 'oferta', 'o'
 // lista blanca del servidor (app-clientes), y una pantalla que falte aquí
 // igual recibe «Para ver esto, entra con tu DUI y teléfono».
 const SOLO_COMPLETA = new Set(['chat', 'compras', 'creditos', 'encuesta', 'facturas', 'invitar', 'inyecciones',
-  'notificaciones', 'notificaciones-borradas', 'reservas', 'tratamientos']);
+  'mis-datos', 'notificaciones', 'notificaciones-borradas', 'reservas', 'tratamientos']);
 const WEB = Platform.OS === 'web';
 let entradaAutomaticaHecha = false;
 
@@ -491,6 +491,9 @@ function Raiz() {
             <Stack.Screen name="encuesta" options={{ title: 'Encuesta' }} />
             <Stack.Screen name="tratamientos" options={{ title: 'Mis tratamientos' }} />
             <Stack.Screen name="familia" options={{ title: 'Mi familia' }} />
+            <Stack.Screen name="mis-datos/index" options={{ title: 'Mis datos' }} />
+            <Stack.Screen name="mis-datos/telefono" options={{ title: 'Cambiar tu número' }} />
+            <Stack.Screen name="mis-datos/fiscal" options={{ title: 'Crédito fiscal' }} />
             <Stack.Screen name="borrar-cuenta" options={{ title: 'Borrar mi cuenta' }} />
             <Stack.Screen name="escaner" options={{ title: 'Escanear producto' }} />
             <Stack.Screen name="creditos" options={{ title: 'Mis créditos' }} />

@@ -15,11 +15,12 @@
 // `carrito_existencias`); una sucursal con 1 de las 3 cajas pedidas ya no
 // cuenta como que «tiene todo». La regla es la de componentes/DondeLoHay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, PlatformColor, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Platform, PlatformColor, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { posAvisoWeb } from '../../../componentes/MargenWeb';
 import Presionable from '../../../componentes/Presionable';
-import { errorFiscal, nitEscrito, nrcEscrito } from '../../../lib/fiscal';
+import { errorFiscal } from '../../../lib/fiscal';
+import FormularioFiscal, { Campo } from '../../../componentes/FormularioFiscal';
 import { useFocusEffect } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import * as Haptics from 'expo-haptics';
@@ -575,11 +576,7 @@ function Carrito() {
               <Texto nivel={2} estilo={{ fontSize: 13 }}>
                 {fiscales.completos ? 'Escribe los datos del contribuyente.' : 'Faltan datos del crédito fiscal. Escríbelos como aparecen en tu tarjeta de IVA:'}
               </Texto>
-              <Campo etiqueta="Nombre o razón social" valor={f.nombre} alCambiar={(v) => setF((x) => ({ ...x, nombre: v }))} />
-              <Campo etiqueta="NIT" valor={f.nit} teclado="number-pad" alCambiar={(v) => setF((x) => ({ ...x, nit: nitEscrito(v) }))} />
-              <Campo etiqueta="NRC" valor={f.nrc} teclado="number-pad" alCambiar={(v) => setF((x) => ({ ...x, nrc: nrcEscrito(v) }))} />
-              <Campo etiqueta="Actividad económica (giro)" valor={f.giro} alCambiar={(v) => setF((x) => ({ ...x, giro: v }))} />
-              <Campo etiqueta="Dirección" valor={f.direccion} alCambiar={(v) => setF((x) => ({ ...x, direccion: v }))} multilinea />
+              <FormularioFiscal f={f} alCambiar={(k, v) => setF((x) => ({ ...x, [k]: v }))} />
               {problemaFiscal ? <Text style={{ fontSize: 13, color: t.color.avisoTexto }}>{problemaFiscal}</Text>
                 : <Text style={{ fontSize: 13, color: t.color.exitoTexto }}>✓ Datos completos</Text>}
             </>
@@ -762,19 +759,6 @@ function Opcion({ sf, titulo, detalle, elegida, alTocar, deshabilitada = false }
       <Text style={{ fontSize: 15, fontWeight: '800', color: colorSistema.texto }}>{titulo}</Text>
       <Text style={{ fontSize: 12, color: colorSistema.texto2 }}>{detalle}</Text>
     </Presionable>
-  );
-}
-
-function Campo({ etiqueta, valor, alCambiar, teclado, multilinea }) {
-  const t = useTema();
-  return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ fontSize: 12, fontWeight: '600', color: colorSistema.texto3 }}>{etiqueta}</Text>
-      <TextInput value={valor} onChangeText={alCambiar} keyboardType={teclado ?? 'default'} multiline={!!multilinea}
-        autoCorrect={false} autoCapitalize={teclado ? 'none' : 'characters'}
-        style={{ fontSize: 16, color: colorSistema.texto, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: multilinea ? 64 : 44,
-          backgroundColor: t.oscuro ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }} />
-    </View>
   );
 }
 

@@ -103,7 +103,7 @@ export const useSesion = create((set, get) => ({
     olvidarSincronizacion(); // la sesión nueva retoma los avisos del teléfono
     // Entrar de verdad termina la vista «entró con el código» del modo de prueba.
     useModoPrueba.getState().ponerDemo({ vistaCodigo: false });
-    set({ token, alcance: a, completando: false, lista: true, motivoCierre: null });
+    set({ token, alcance: a, completando: false, lista: true, motivoCierre: null, mensajeCierre: null });
   },
 
   /** Ir a completar la entrada con DUI y teléfono, sin cerrar la sesión de código. */
@@ -139,7 +139,7 @@ export const useSesion = create((set, get) => ({
     const token = get().token;
     if (!token) return { ok: false, sinSesion: true, mensaje: 'Vuelve a entrar.' };
     const r = await llamar(accion, { ...datos, token });
-    if (r?.sinSesion && get().token === token) { set({ motivoCierre: 'vencida' }); await get().cerrar(); }
+    if (r?.sinSesion && get().token === token) { set({ motivoCierre: 'vencida', mensajeCierre: r.cierre ?? null }); await get().cerrar(); }
     // ¿Es la misma persona dueña de lo que quedó en el teléfono? (2026-11-04)
     if (accion === 'resumen' && r?.ok && !r.sinConexion && get().token === token) await revisarDueno(r).catch(() => {});
     // El servidor dice el alcance en el resumen y al negar algo al código.

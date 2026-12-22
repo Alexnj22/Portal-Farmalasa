@@ -51,6 +51,7 @@ export default function Entrar() {
   const telRef = useRef(null);
   // La sesión terminó sola (venció o se cerró en el servidor): se dice por qué.
   const motivo = useSesion((s) => s.motivoCierre);
+  const mensajeCierre = useSesion((s) => s.mensajeCierre);
   const [enviando, setEnviando] = useState(false);
   // Entrar con Face ID: si ya entró antes en este teléfono.
   const [rapida, setRapida] = useState(null);
@@ -155,7 +156,7 @@ export default function Entrar() {
           opciones={[{ valor: 'dui', rotulo: 'DUI y teléfono' }, { valor: 'codigo', rotulo: 'Código del ticket' }]}
         />
       )}
-      {motivo === 'vencida' ? <Aviso tipo="aviso">Tu sesión terminó. Vuelve a entrar para ver tus puntos.</Aviso> : null}
+      {motivo === 'vencida' ? <Aviso tipo="aviso">{mensajeCierre ?? 'Tu sesión terminó. Vuelve a entrar para ver tus puntos.'}</Aviso> : null}
       {modo === 'dui' ? (
         <Grupo pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Los dos datos que diste al registrarte. Escribe sólo números. El guion se pone solo.'}>
           {/* Nombres explícitos para el lector de pantalla (2026-11-04): ver FilaCampo. */}

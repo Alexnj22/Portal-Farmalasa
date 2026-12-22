@@ -16,7 +16,7 @@ export function errorFiscal(x) {
   if (!(nit.length === 14 || (nit.length === 9 && duiValido(nit)))) return 'El NIT tiene 14 dígitos (o tu DUI de 9, si es tu NIT).';
   const nrc = soloDigitos(x?.nrc);
   if (nrc.length < 2 || nrc.length > 8) return 'El NRC tiene de 2 a 8 dígitos, como 123456-7.';
-  if (String(x?.giro ?? '').trim().length < 3) return 'Escribe tu actividad económica (giro).';
+  if (String(x?.giro ?? '').trim().length < 3) return 'Elige la actividad económica.';
   if (String(x?.direccion ?? '').trim().length < 10) return 'Escribe la dirección completa.';
   return null;
 }

@@ -19,9 +19,9 @@ function conBarras(texto, anterior) {
   return s;
 }
 
-export default function FechaNacimiento({ valor, alCambiar }) {
+export default function FechaNacimiento({ valor, alCambiar, alEnviar }) {
   return (
     <FilaCampo placeholder="Nacimiento (DD/MM/AAAA)" accessibilityLabel="Fecha de nacimiento, día, mes y año"
-      value={valor} onChangeText={(x) => alCambiar(conBarras(x, valor))} keyboardType="number-pad" maxLength={10} />
+      value={valor} onChangeText={(x) => alCambiar(conBarras(x, valor))} keyboardType="number-pad" maxLength={10} onSubmitEditing={alEnviar} />
   );
 }

@@ -486,6 +486,14 @@ function Cuenta() {
         </Grupo>
       ) : null}
 
+      {/* Mis datos (2026-12-22): con la cuenta completa y el DUI ya visto. */}
+      {completa && !resumen?.dui_por_confirmar ? (
+        <Grupo>
+          <FilaAccion sf="person.text.rectangle.fill" tinte={t.color.magenta} texto="Mis datos"
+            detalle="Teléfono, fecha de nacimiento y crédito fiscal" alTocar={() => navegar('/mis-datos')} />
+        </Grupo>
+      ) : null}
+
       {/* Seguridad: sólo si el teléfono tiene una biometría registrada, y con
           su nombre real (Face ID, Touch ID, huella…; «biometría» si hay varias). */}
       {biometria ? (

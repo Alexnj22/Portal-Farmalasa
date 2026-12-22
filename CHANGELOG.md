@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.68 — Un cierre de sesión lento no saca a quien entra después
+
+En una computadora compartida con los avisos activados y la red lenta, si alguien salía y otra persona entraba enseguida, el cierre de la primera cerraba la sesión de la segunda. No mezclaba datos.
+
+- Quien entra espera a que termine el cierre anterior: casi siempre no se nota, y como mucho son 5.5 segundos.
+- La revisión de «¿esta sesión sigue valiendo?» ya no saca a alguien por la respuesta sobre la persona anterior.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.67 — Sin sesión, el portal no pide nada
 
 Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.

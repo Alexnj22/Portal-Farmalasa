@@ -6,7 +6,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
-    sesion: null, error: null, oyente: null, pedidos: [], perfil: null, getSession: null,
+    sesion: null, error: null, oyente: null, pedidos: [], perfil: null, getSession: null, auth: null, soltar: null,
+}));
+
+vi.mock('@plataforma/pushEquipo', async (original) => ({
+    ...(await original()),
+    soltarPushDelEquipoSiEsCompartido: () => h.soltar,
 }));
 
 vi.mock('@nucleo/supabaseClient', () => {
@@ -23,8 +28,9 @@ vi.mock('@nucleo/supabaseClient', () => {
         supabase: {
             auth: {
                 getSession: () => h.getSession(),
-                getUser: async () => ({ data: {}, error: null }),
-                signOut: async () => { h.sesion = null; return {}; },
+                signOut: async () => { h.revocada = h.sesion?.de; h.sesion = null; localStorage.removeItem('sb-x-auth-token'); return {}; },
+                signInWithPassword: async () => { h.sesion = { access_token: 'x', de: 'B', user: { id: 'u2', email: 'b@staff.local' } }; return { data: { session: h.sesion }, error: null }; },
+                getUser: () => h.getUser(),
                 onAuthStateChange: (fn) => { h.oyente = fn; return { data: { subscription: { unsubscribe() {} } } }; },
             },
             from: consulta, rpc: consulta, channel: () => canal, removeChannel() {},
@@ -41,7 +47,7 @@ const YO = { id: 'e1', name: 'ANA', roleId: 3, role: 'Jefe' };
 const guardar = (venceEnS) => {
     localStorage.setItem('sb-x-auth-token', JSON.stringify({ access_token: 'a.b.c', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + venceEnS }));
 };
-const Quien = () => { const a = useAuth(); return <p>{a.loading ? 'cargando' : (a.user?.name ?? 'nadie')}</p>; };
+const Quien = () => { const a = useAuth(); h.auth = a; return <p>{a.loading ? 'cargando' : (a.user?.name ?? 'nadie')}</p>; };
 const montar = async () => { await act(async () => { render(<AuthProvider><Quien /></AuthProvider>); }); };
 const sinSesion = () => h.pedidos.filter((p) => !p.conSesion).map((p) => p.que);
 let LS_USER, LS_LAST;
@@ -51,7 +57,8 @@ beforeEach(async () => {
     const fuente = (await import('node:fs')).readFileSync('src/context/AuthContext.jsx', 'utf8');
     LS_USER = /LS_USER\s*=\s*['"]([^'"]+)/.exec(fuente)[1];
     LS_LAST = /LS_LAST\s*=\s*['"]([^'"]+)/.exec(fuente)[1];
-    Object.assign(h, { sesion: null, error: null, oyente: null, pedidos: [], perfil: Promise.resolve({ data: { ok: false } }) });
+    Object.assign(h, { sesion: null, error: null, oyente: null, pedidos: [], revocada: null, soltar: null, perfil: Promise.resolve({ data: { ok: false } }) });
+    h.getUser = async () => ({ data: {}, error: null });
     h.getSession = async () => ({ data: { session: h.sesion }, error: h.error });
     localStorage.setItem(LS_USER, JSON.stringify(YO));
     localStorage.setItem(LS_LAST, String(Date.now()));
@@ -118,5 +125,39 @@ describe('sin sesión no se pide nada', () => {
         h.sesion = { access_token: 'x' };
         await fetchKioskAuthCode();
         expect(h.pedidos).toEqual([{ que: 'get_kiosk_auth_code', conSesion: true }]);
+    });
+});
+
+describe('un cierre atrasado no saca a quien entra después', () => {
+    const B = { id: 'e2', name: 'BETO', roleId: 3, role: 'Jefe' };
+    const conAnaAdentro = async () => {
+        guardar(3600);
+        h.sesion = { access_token: 'a.b.c', de: 'A', user: { id: 'u1', email: 'x@staff.local' } };
+        await montar();
+    };
+
+    it('soltar los avisos tarda y otra persona entra: se revoca la sesión de la primera', async () => {
+        await conAnaAdentro();
+        let soltado; h.soltar = new Promise((r) => { soltado = r; });
+        await act(async () => { await h.auth.logout(); });
+        h.perfil = Promise.resolve({ data: { ok: true, user: B } });
+        let entrada;
+        await act(async () => { entrada = h.auth.loginWithEmail('b@x', 'clave'); await new Promise((r) => setTimeout(r, 20)); });
+        await act(async () => { soltado(); await entrada; await new Promise((r) => setTimeout(r, 20)); });
+        expect(h.revocada).toBe('A');
+        expect(h.sesion?.de).toBe('B');
+        expect(screen.getByText('BETO')).toBeTruthy();
+    });
+
+    it('la validación del arranque contesta 401 cuando ya entró otra persona: no la saca', async () => {
+        let contesta; vi.stubGlobal('fetch', vi.fn(() => new Promise((r) => { contesta = r; })));
+        await conAnaAdentro();
+        expect(contesta).toBeTruthy();
+        await act(async () => { await h.auth.logout(); });
+        h.perfil = Promise.resolve({ data: { ok: true, user: B } });
+        await act(async () => { await h.auth.loginWithEmail('b@x', 'clave'); });
+        await act(async () => { contesta({ ok: false, status: 401 }); await new Promise((r) => setTimeout(r, 20)); });
+        expect(screen.getByText('BETO')).toBeTruthy();
+        expect(h.sesion?.de).toBe('B');
     });
 });

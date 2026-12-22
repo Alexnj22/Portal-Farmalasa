@@ -215,6 +215,11 @@ export const AuthProvider = ({ children }) => {
   // sesión de antes compara el suyo y se descarta: el perfil que llegaba tarde
   // volvía a poner adentro a quien ya había cerrado (2026-12-22).
   const turnoRef         = useRef(0);
+  // El cierre que todavía está terminando por detrás (suelta los avisos del
+  // equipo y revoca: hasta 5.5 s con la red lenta). Quien entra lo espera: si
+  // no, el `signOut` de quien se fue encontraba guardada la sesión NUEVA, la
+  // revocaba y sacaba a la persona recién entrada (2026-12-22).
+  const cierreRef        = useRef(null);
   const skipAuthListener = useRef(false);
   // access_token de la última sesión que ya pasó por procesarSesion (ver el
   // filtro en el listener: una recarga entrega dos eventos con la misma sesión).
@@ -474,11 +479,13 @@ export const AuthProvider = ({ children }) => {
     const ahora = Date.now();
     if (ahora - ultimaValidacionRef.current < REVALIDATE_MS) return;
     ultimaValidacionRef.current = ahora;
+    const turno = turnoRef.current;
     try {
       const { error } = await withTimeout(supabase.auth.getUser(), 5000, 'getUser timeout');
       // Sólo un rechazo del servidor cierra sesión. Un fallo de red no puede
       // echar a nadie — quedarse sin señal no es haber perdido la sesión.
-      if (error && !isNetworkError(error)) doLogout();
+      // Y sólo si sigue adentro la misma persona por la que se preguntó.
+      if (turno === turnoRef.current && error && !isNetworkError(error)) doLogout();
     } catch { /* red inestable: se confía en el caché */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- doLogout usa sólo setters y refs estables
 
@@ -848,7 +855,7 @@ export const AuthProvider = ({ children }) => {
     // `scope: 'local'` revoca SOLO esta sesión. El default de auth-js es
     // 'global': con él, cerrar por inactividad en la computadora se llevaba
     // también la sesión larga del teléfono.
-    withTimeout(Promise.resolve(soltado), 2500, 'soltar push timeout')
+    cierreRef.current = withTimeout(Promise.resolve(soltado), 2500, 'soltar push timeout')
       .catch(() => {})
       .then(() => withTimeout(supabase.auth.signOut({ scope: 'local' }), 3000, 'signOut timeout'))
       .catch(() => {})
@@ -1121,6 +1128,7 @@ export const AuthProvider = ({ children }) => {
       // La pregunta correcta es «¿hay alguien dentro?», y en el arranque eso
       // vive en el caché, no en el ref.
       if (!hayAlguienDentro()) return;
+      const turno = turnoRef.current;
       try {
         const { data: { session } } = await supabase.auth.getSession();
         const token = session?.access_token;
@@ -1138,7 +1146,8 @@ export const AuthProvider = ({ children }) => {
           5000,
           'getUser timeout',
         );
-        if (!aliveRef.current) return;
+        // Mientras contestaba salió o entró alguien: la respuesta es de otra sesión.
+        if (!aliveRef.current || turno !== turnoRef.current) return;
 
         // SÓLO se cierra ante un rechazo real del servidor. Un fallo de red no
         // puede echar a nadie: sin esta distinción, quedarse sin señal en una
@@ -1330,6 +1339,7 @@ export const AuthProvider = ({ children }) => {
     const cleanId = String(identifier ?? '').trim().toUpperCase();
     if (!cleanId) return { ok: false };
     skipAuthListener.current = true;
+    await cierreRef.current;
     let sesionAbierta = false;
     // Un carné es SIEMPRE «esta persona». Si el navegador tenía otra sesión
     // abierta (kiosco de caja, 2026-11-17: la del administrador que lo dejó
@@ -1405,6 +1415,7 @@ export const AuthProvider = ({ children }) => {
   // -------------------------
   const loginWithEmail = async (email, password) => {
     skipAuthListener.current = true;
+    await cierreRef.current;
     let sesionAbierta = false;
     const fallar = async () => { if (sesionAbierta) await soltarSesionDeAuth(); return false; };
     try {
@@ -1477,6 +1488,7 @@ export const AuthProvider = ({ children }) => {
     // Un login nuevo empieza sin el trámite anterior a medias.
     terminarVigilanciaDelCambio();
     setCambioDeClave(null);
+    await cierreRef.current;
     let sesionAbierta = false;
     const fallar = async (r) => {
       if (sesionAbierta) await soltarSesionDeAuth();

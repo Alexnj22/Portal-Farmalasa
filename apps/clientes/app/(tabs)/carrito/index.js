@@ -48,7 +48,7 @@ import { estadoDeAlcance } from '../../../componentes/DondeLoHay';
 import SoloConDocumento from '../../../componentes/SoloConDocumento';
 import CondicionesReserva from '../../../componentes/CondicionesReserva';
 import { FranjaUnete, ReservasDeInvitado } from '../../../componentes/SinCuenta';
-import { useSinCuenta } from '../../../lib/invitado';
+import { useInvitado, useSinCuenta } from '../../../lib/invitado';
 import { llamar } from '../../../lib/api';
 
 const CLAVE_TERMINOS = 'puntos_salud_terminos_reserva';
@@ -139,9 +139,9 @@ function Carrito() {
     // Si falla, «Reintentar» en vez de la rueda girando para siempre (2026-10-12).
     if (!r?.ok) { setDeSalas(null); setErrorSalas(true); return; }
     // Sin cuenta: los precios de hoy, para no llegar al pago con uno viejo.
-    if (sinCuenta) useCarrito.getState().ponerPrecios(r.precios);
+    if (sinCuenta) { useCarrito.getState().ponerPrecios(r.precios); useInvitado.getState().anotarDisponible(r.sin_cuenta === true); }
     setEnvioCfg(r.envio ?? null);
-    setPagoInvitado(r.pago_en_linea === true);
+    setPagoInvitado(r.sin_cuenta === true && r.pago_en_linea === true);
     setRecetaIds(new Set((r.receta_ids ?? []).map(Number)));
     // En UNIDADES, por producto (2026-10-19). Un servidor viejo no lo manda.
     setHabitual(r.habitual ?? null);
@@ -536,7 +536,7 @@ function Carrito() {
       ) : null}
 
       {sinCuenta && salas != null && !pagoInvitado ? (
-        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>El pago en línea no está disponible ahora. Regístrate para reservar y pagar al retirar.</Texto>
+        <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>Por ahora no se puede comprar sin cuenta. Regístrate para reservar y pagar al retirar.</Texto>
       ) : null}
       {sinCuenta && conReceta ? (
         <Texto nivel={2} estilo={{ fontSize: 13, marginHorizontal: 4 }}>Tu carrito lleva un producto bajo receta. Regístrate para reservarlo, o quítalo.</Texto>

@@ -7,6 +7,7 @@
 // `DIAS_FRANJA` días, y en el Carrito sale siempre (es donde pesa el precio).
 import { create } from 'zustand';
 import { guardar, leer } from './almacen';
+import { llamar } from './api';
 import { useSesion } from './sesion';
 
 const CLAVE = 'invitado';
@@ -17,9 +18,23 @@ export const useInvitado = create((set, get) => ({
   listo: false,
   activo: false,
   franjaCerradaAt: null,
+  // ¿Está encendida la compra sin cuenta? Lo dice el servidor (`sin_cuenta`) y
+  // sólo un `true` la muestra: el que todavía no la conoce no manda el campo.
+  // Se guarda lo último que dijo para que el botón no aparezca de golpe.
+  disponible: false,
   cargar: async () => {
     const g = await leer(CLAVE);
-    set({ listo: true, activo: !!g?.activo, franjaCerradaAt: g?.franjaCerradaAt ?? null });
+    set({ listo: true, activo: !!g?.activo, franjaCerradaAt: g?.franjaCerradaAt ?? null, disponible: g?.disponible === true });
+  },
+  // Sin respuesta se queda lo último que se supo.
+  verDisponible: async () => {
+    const r = await llamar('catalogo', { q: '', desde: 0, limite: 1 });
+    if (r?.ok) get().anotarDisponible(r.sin_cuenta === true);
+  },
+  anotarDisponible: (si) => {
+    if (si === get().disponible) return;
+    set({ disponible: si });
+    guardarEstado(get());
   },
   entrar: () => { set({ activo: true }); guardarEstado(get()); },
   salir: () => { set({ activo: false }); guardarEstado(get()); },
@@ -27,7 +42,7 @@ export const useInvitado = create((set, get) => ({
 }));
 
 function guardarEstado(s) {
-  guardar(CLAVE, { activo: s.activo, franjaCerradaAt: s.franjaCerradaAt });
+  guardar(CLAVE, { activo: s.activo, franjaCerradaAt: s.franjaCerradaAt, disponible: s.disponible });
 }
 
 /** ¿Está mirando sin cuenta? Sin sesión y habiendo elegido entrar así. */

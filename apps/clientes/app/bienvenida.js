@@ -1,6 +1,7 @@
 // La primera pantalla de quien no tiene sesión. Dice qué trae la app en cuatro
 // renglones (el cuarto, 2026-10-13: Tienda, Reservas, Facturas y Chat ya existían y no se nombraban) y las dos reglas del programa —las mismas del afiche de la
 // vitrina: verde lo que se gana, magenta lo que se usa—.
+import { useEffect } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import Presionable from '../componentes/Presionable';
 import * as Haptics from 'expo-haptics';
@@ -26,6 +27,10 @@ export default function Bienvenida() {
   const t = useTema();
   const motivo = useSesion((s) => s.motivoCierre);
   const ins = useSafeAreaInsets();
+  const sinCuentaEncendida = useInvitado((s) => s.disponible);
+  const invitadoListo = useInvitado((s) => s.listo);
+  // Después de leer el teléfono: si no, lo guardado pisaría la respuesta.
+  useEffect(() => { if (invitadoListo) useInvitado.getState().verDisponible(); }, [invitadoListo]);
   return (
     // Los botones de entrar, FIJOS abajo (2026-11-11, usuario: «en android los
     // botones de ya tengo cuenta no salen fijos, salen hasta abajo en scroll»):
@@ -85,8 +90,8 @@ export default function Bienvenida() {
         {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>Tu sesión terminó. Vuelve a entrar para ver tus puntos.</Texto> : null}
         <Boton alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
         <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
-        {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. */}
-        <Boton tipo="secundario" alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }}>Ver productos sin cuenta</Boton>
+        {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. Sólo si está encendida. */}
+        {sinCuentaEncendida ? <Boton tipo="secundario" alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }}>Ver productos sin cuenta</Boton> : null}
         <ReservasDeInvitado siempre />
       </View>
     </View>

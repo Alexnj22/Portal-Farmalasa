@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.11 — App de clientes: la compra sin cuenta se ofrece sólo si está encendida
+
+App de clientes: la compra sin cuenta sólo se ofrece si el servidor dice que está encendida.
+
+- «Ver productos sin cuenta» sale en la bienvenida sólo cuando está encendida. Sin conexión vale lo último que se supo.
+- Si se apaga con el carrito abierto, el botón de pagar se bloquea y dice por qué.
+- «Mis reservas» de quien ya compró sigue a la vista.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.10 — Identificador del teléfono con el generador seguro
 
 App de clientes: el identificador del teléfono sale del generador seguro del sistema.

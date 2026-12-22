@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.53 — Registro de la app: un teléfono de muchas fichas no completa la ficha
+
+- Al vincular un registro de la app, su correo y su fecha de nacimiento no pasan a la ficha si el teléfono está en muchas.
+- «Mis puntos» pide un número de El Salvador válido, igual que la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.52 — Permisos más estrictos en apartados, encargos y créditos fiscales
 
 Tres cambios en la base, ya aplicados, que hacen más estrictos los permisos de reservas, encargos, inyectables, conteo y créditos fiscales. El personal sigue usando lo mismo que antes.

@@ -16,6 +16,8 @@ import { useBarraWeb } from '../componentes/MargenWeb';
 import * as SystemUI from 'expo-system-ui';
 import * as SplashScreen from 'expo-splash-screen';
 import { useConCodigo, useSesion } from '../lib/sesion';
+// Sólo por lo que hace al cargarse: limpia la cuenta y el widget sin sesión.
+import '../lib/cuenta';
 import { useInvitado } from '../lib/invitado';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { vivas } from '../lib/reservaInvitada';

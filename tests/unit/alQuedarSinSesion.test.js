@@ -4,7 +4,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const oyentes = [];
-let estado = { token: null };
+let estado = { token: null, lista: false };
 const poner = (s) => { const antes = estado; estado = { ...estado, ...s }; oyentes.forEach((f) => f(estado, antes)); };
 const borrarDelWidget = vi.fn();
 vi.mock('../../apps/clientes/lib/sesion', () => ({ useSesion: { getState: () => estado, subscribe: (f) => { oyentes.push(f); } } }));
@@ -19,7 +19,7 @@ const { useCuenta } = await import('../../apps/clientes/lib/cuenta');
 const { useOfertas } = await import('../../apps/clientes/lib/ofertas');
 
 beforeEach(() => {
-  estado = { token: 'a' };
+  estado = { token: 'a', lista: true };
   useCuenta.setState({ resumen: { nombre: 'ZZQA' } });
   useOfertas.setState({ datos: { ok: true } });
   borrarDelWidget.mockClear();
@@ -35,4 +35,15 @@ it('otro cambio de la sesión no borra nada', () => {
   poner({ alcance: 'codigo' });
   expect(useCuenta.getState().resumen).toEqual({ nombre: 'ZZQA' });
   expect(useOfertas.getState().datos).toEqual({ ok: true });
+});
+it('al abrir la app sin sesión se borra el widget: pudo morir en medio del cierre', () => {
+  estado = { token: null, lista: false };
+  poner({ lista: true });
+  expect(borrarDelWidget).toHaveBeenCalledTimes(1);
+  expect(useCuenta.getState().resumen).toBeNull();
+});
+it('al abrir la app con sesión no se borra nada', () => {
+  estado = { token: null, lista: false };
+  poner({ token: 'a', lista: true });
+  expect(borrarDelWidget).not.toHaveBeenCalled();
 });

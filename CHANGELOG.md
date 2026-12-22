@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.19 — Puntos Salud: al abrir sin sesión, el widget no guarda el saldo de otra persona
+
+- Si el teléfono cierra la app justo mientras se cierra la sesión, al volver a
+  abrirla el widget ya no muestra el saldo de esa cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.18 — App de clientes: aviso de compra sin cuenta y limpieza al cerrar sesión
 
 - En Android, «Buscar en el chat» ya no queda debajo de la hora y la batería.

@@ -703,6 +703,21 @@ const nombreDeAccion = (v: unknown) => {
   return /^[a-z0-9_]{1,40}$/.test(a) ? a : a ? "no_valida" : "sin_accion";
 };
 
+// El enlace se entrega SÓLO si quedó guardado (2026-12-21): n1co-pagos busca la
+// orden por `enlace_codigo`. Sin él, un pago hecho no se reconoce y n1co no
+// vuelve a avisar.
+// deno-lint-ignore no-explicit-any
+async function guardarEnlace(admin: any, columna: "identificador" | "id", valor: string | number, enlace: any): Promise<boolean> {
+  for (let intento = 0; intento < 2; intento++) {
+    const { data, error } = await admin.from("app_reservas_pagos")
+      .update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: enlace.url, enlace_prueba: enlace.prueba })
+      .eq(columna, valor).select("id");
+    if (!error && data?.length === 1) return true;
+    console.error("app-clientes: no se guardó el enlace de pago:", error?.message ?? "sin fila");
+  }
+  return false;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const t0 = performance.now();
@@ -3040,10 +3055,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30, items,
         });
         const url = enlace.url;
-        // Anotar el enlace no hace esperar al cliente: el pago se reconoce por el identificador.
-        const anotar = admin.from("app_reservas_pagos").update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: url, enlace_prueba: enlace.prueba }).eq("identificador", identificador)
-          .then(({ error: eU }: any) => { if (eU) console.error("app-clientes: no se guardó el enlace del pedido:", eU.message); });
-        try { (globalThis as any).EdgeRuntime?.waitUntil(anotar); } catch { /* sin waitUntil se termina igual */ }
+        if (!(await guardarEnlace(admin, "identificador", identificador, enlace))) return null;
         return { url, total, prueba: enlace.prueba };
       } catch (e) {
         console.error("app-clientes: n1co no creó el enlace del pedido:", (e as Error)?.message ?? e);
@@ -3165,8 +3177,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           descripcion: `Anticipo del encargo ${codigo}`, urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30,
         });
         const url = enlace.url;
-        const { error: eU } = await admin.from("app_reservas_pagos").update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: url, enlace_prueba: enlace.prueba }).eq("identificador", identificador);
-        if (eU) console.error("app-clientes: no se guardó el enlace del encargo:", eU.message);
+        if (!(await guardarEnlace(admin, "identificador", identificador, enlace))) return json({ ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato." });
         return json({ ok: true, url, total: Number(e.anticipo), prueba: enlace.prueba });
       } catch (err) {
         console.error("app-clientes: n1co no creó el enlace del encargo:", (err as Error)?.message ?? err);
@@ -3242,8 +3253,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           descripcion: `Pago total del crédito ${numero}`, urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30,
         });
         const url = enlace.url;
-        const { error: eU } = await admin.from("app_reservas_pagos").update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: url, enlace_prueba: enlace.prueba }).eq("identificador", identificador);
-        if (eU) console.error("app-clientes: no se guardó el enlace del crédito:", eU.message);
+        if (!(await guardarEnlace(admin, "identificador", identificador, enlace))) return json({ ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato." });
         return json({ ok: true, url, total, prueba: enlace.prueba });
       } catch (err) {
         console.error("app-clientes: n1co no creó el enlace del crédito:", (err as Error)?.message ?? err);
@@ -3331,8 +3341,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           descripcion: `Pago total de ${partes.length} créditos`, urlVuelta: `${base}?ref=${encodeURIComponent(identificador)}`, minutos: 30,
         });
         const url = enlace.url;
-        const { error: eU } = await admin.from("app_reservas_pagos").update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: url, enlace_prueba: enlace.prueba }).eq("id", lote.id);
-        if (eU) console.error("app-clientes: no se guardó el enlace del lote:", eU.message);
+        if (!(await guardarEnlace(admin, "id", lote.id, enlace))) return json({ ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato." });
         return json({ ok: true, url, total, prueba: enlace.prueba });
       } catch (err) {
         console.error("app-clientes: n1co no creó el enlace del lote:", (err as Error)?.message ?? err);
@@ -4356,9 +4365,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         console.error("app-clientes: n1co no creó el enlace:", (e as Error)?.message ?? e);
         return json({ ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato o paga al retirar." });
       }
-      const { error: eU } = await admin.from("app_reservas_pagos")
-        .update({ enlace_id: enlace.idEnlace, enlace_codigo: enlace.codigo, enlace_url: enlace.url, enlace_prueba: enlace.prueba }).eq("identificador", identificador);
-      if (eU) console.error("app-clientes: no se guardó el enlace:", eU.message);
+      if (!(await guardarEnlace(admin, "identificador", identificador, enlace))) return json({ ok: false, mensaje: "El pago en línea no está disponible ahora. Intenta en un rato o paga al retirar." });
       return json({ ok: true, url: enlace.url, total, prueba: enlace.prueba });
     }
 

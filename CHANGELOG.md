@@ -22,6 +22,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
+
+Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.
+
+- Pedidos, reservas, encargos y créditos guardan el enlace, reintentan una vez y, si falla, no lo entregan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
 
 La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.

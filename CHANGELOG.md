@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.60 — La segunda presentación necesita su propio número
+## v2.1666.61 — La segunda presentación necesita su propio número
 
 - Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
 - Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
@@ -29,7 +29,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1666.59 — Dos precios de venta, dos presentaciones
+## v2.1666.60 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
 
@@ -37,6 +37,13 @@ Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
 - Se puede agregar o volver a mostrar una segunda presentación cuando algún precio es distinto. Sólo se niega si es idéntica.
 - Sólo se avisa como repetida si coinciden tipo, unidades, código y los siete precios.
 - La segunda toma otro número del mismo tipo, para que un cambio de precio llegue sólo a la suya.
+
+## v2.1666.59 — Compra sin cuenta: la base queda lista y apagada
+
+La base de la compra sin cuenta está aplicada en producción y apagada: los clientes no ven nada nuevo hasta que se encienda.
+
+- Archivo de la migración 20261222145400 y tipos de la base al día.
+- La sucursal cuenta bien las unidades de un 2x1 reservado.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -477,6 +484,55 @@ Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un su
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 
+## v2.1666.42 — Compra sin cuenta: a tu cuenta sólo pasan las tuyas
+
+- Al entrar a la cuenta en un teléfono compartido, sólo pasan a ella las compras hechas con el mismo DUI. Las de otra persona se quedan en el teléfono.
+- El servidor dice cuáles compras pasaron, no sólo cuántas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
+
+- Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.
+- Revisar el pago de una reserva no vuelve a preguntarle al cobro si ya se le preguntó hace menos de un minuto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
+
+- Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.
+- Las condiciones se aceptan con la versión que la persona leyó, que es lo que manda la app.
+- Una compra ligada a una cuenta antes de pagarse también se revisa, cuenta en el tope y se limpia a los 30 días.
+- La revisión de pagos tiene su propio trabajo cada 15 minutos y no pregunta nada si no hay pendientes.
+- Quien retiró sus datos recibe la misma respuesta que quien llegó al tope de intentos.
+- Un 2x1 que viene de otra sucursal o de Bodega cuenta las dos unidades.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
+
+- La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.
+- La batería de pruebas del dinero suma lo apartado y lo que ve la sucursal: 19 comprobaciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — App de clientes: la app sabe si la compra sin cuenta está encendida
+
+- El catálogo sin sesión, la ficha del producto y las existencias del carrito dicen si se puede comprar sin cuenta (`sin_cuenta`), para que la app muestre u oculte el botón.
+- Pruebas de lo que es dinero: total con y sin 2x1, misma clave = misma reserva, y pago tardío.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — App de clientes: servidor de la compra sin cuenta
+
+- Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
+- El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
+- Repetir un envío devuelve la misma reserva y el mismo enlace de pago. Un enlace sin pagar vence; si el pago llega tarde, la reserva se crea igual.
+- Al pagar se usa la ficha del cliente si no hay duda de quién es. Si la hay, la reserva sale con «Falta confirmar el nombre del cliente».
+- El catálogo sin sesión incluye el precio sin cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.35 — Teléfonos compartidos: aplicado en producción
 
 Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
@@ -513,6 +569,14 @@ La prueba del alta manual de conteo ya no falla cuando la computadora está ocup
 
 - El formulario se carga antes de las pruebas: el plazo medía cuánto tardaba en compilarse, no si funcionaba.
 - El ritmo del lector se fija en la prueba (10 ms entre teclas). Con el reloj de verdad, una máquina lenta parecía una persona tecleando y el código se descartaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
+
+Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.
+
+- Pedidos, reservas, encargos y créditos guardan el enlace, reintentan una vez y, si falla, no lo entregan.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

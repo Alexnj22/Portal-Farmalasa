@@ -244,6 +244,13 @@ const CRONS = [
           + 'oferta ya terminó. Un UPDATE sobre la propia tabla (decenas de filas a lo sumo).',
   },
   {
+    job: 'invitado-pagos-revisar-15min', slug: null, cadencia: '11-59/15 * * * *',
+    corridasDia: 96, sistema: 0,
+    motivo: 'Compras sin cuenta de la app que siguen sin pagar a los 35 min: le pregunta al cobro en línea '
+          + '(n1co, no al sistema de caja) si se pagaron. Sin nada pendiente sale tras un índice parcial, sin '
+          + 'ninguna petición; con pendientes, UNA llamada a app-clientes de hasta 10 pedidos.',
+  },
+  {
     job: 'reservas-vigilar-15min', slug: null, cadencia: '7-59/15 13-23,0-3 * * *',
     corridasDia: 60, sistema: 0,
     motivo: 'Dos vigías de reservas (2026-10-21): apaga el saldo a favor vencido (lo deja en su libro) '

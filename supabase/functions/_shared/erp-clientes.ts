@@ -470,6 +470,45 @@ export interface FichaPortal {
   giro?: string | null; retencion_pct?: number | null; fecha_nacimiento?: string | null;
 }
 
+// Las tres listas que NO vienen completas en el formulario de la caja: los
+// municipios y distritos dependen del padre, y el giro se busca escribiendo.
+export const municipiosDe = async (cookie: string, departamento: string) =>
+  opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
+    new URLSearchParams({ process: "getMunicipio", id_departamento: departamento })));
+export const distritosDe = async (cookie: string, departamento: string, municipio: string) =>
+  opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
+    new URLSearchParams({ process: "getDistrito", id_departamento: departamento, id_municipio: municipio })));
+export async function girosDe(cookie: string, giro: string): Promise<[string, string][]> {
+  const cruda = await pedir(cookie, `${BASE}/getGiro.php`, new URLSearchParams({ searchTerm: giro }));
+  try {
+    return (JSON.parse(cruda) as { id: string; text: string }[]).map((g) => [String(g.id), String(g.text)]);
+  } catch { return []; }   // sin lista: queda sin resolver
+}
+
+/**
+ * Completa las `opciones` de una ficha para poder EDITARLA (2026-12-22).
+ *
+ * La pantalla de editar trae sólo el giro que la ficha ya tiene, y los
+ * municipios y distritos del lugar que ya tiene. Un giro nuevo, o mudarse de
+ * departamento, no coincidía con ninguna opción y el cambio no viajaba nunca.
+ * `cambios` es campo del portal → etiqueta. Devuelve las opciones con las
+ * listas que hacían falta; no pide nada si lo que cambia ya está a la vista.
+ */
+export async function opcionesParaEditar(
+  cookie: string, ficha: Ficha, cambios: Record<string, string>,
+): Promise<Ficha["opciones"]> {
+  const op = { ...ficha.opciones };
+  if (cambios.giro && valorDeSelect(op.sel_giro, cambios.giro) === null) op.sel_giro = await girosDe(cookie, cambios.giro);
+
+  const dep = "departamento" in cambios ? valorDeSelect(op.departamento, cambios.departamento) : ficha.campos.departamento;
+  if (!dep) return op;
+  const seMudo = dep !== ficha.campos.departamento;
+  if (seMudo) op.municipio = await municipiosDe(cookie, dep);
+  const mun = "municipio" in cambios ? valorDeSelect(op.municipio, cambios.municipio) : seMudo ? "" : ficha.campos.municipio;
+  if (mun && (seMudo || mun !== ficha.campos.municipio)) op.distrito = await distritosDe(cookie, dep, mun);
+  return op;
+}
+
 export async function armarAlta(cookie: string, f: FichaPortal):
   Promise<{ payload: URLSearchParams; sinResolver: string[] }> {
   const form = parsearFicha(await pedir(cookie, `${BASE}/modal_new_cliente.php`));
@@ -484,23 +523,13 @@ export async function armarAlta(cookie: string, f: FichaPortal):
   const departamento = sel("departamento", form.opciones.departamento, f.departamento);
   let municipio = "", distrito = "";
   if (departamento && f.municipio) {
-    const munis = opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
-      new URLSearchParams({ process: "getMunicipio", id_departamento: departamento })));
-    municipio = sel("municipio", munis, f.municipio);
+    municipio = sel("municipio", await municipiosDe(cookie, departamento), f.municipio);
     if (municipio && f.distrito) {
-      const dists = opcionesDeHtml(await pedir(cookie, `${BASE}/_helpers.php`,
-        new URLSearchParams({ process: "getDistrito", id_departamento: departamento, id_municipio: municipio })));
-      distrito = sel("distrito", dists, f.distrito);
+      distrito = sel("distrito", await distritosDe(cookie, departamento, municipio), f.distrito);
     }
   }
 
-  let giro = "";
-  if (f.giro) {
-    const cruda = await pedir(cookie, `${BASE}/getGiro.php`, new URLSearchParams({ searchTerm: f.giro }));
-    let lista: { id: string; text: string }[] = [];
-    try { lista = JSON.parse(cruda); } catch { /* sin lista: queda sin resolver */ }
-    giro = sel("giro", lista.map(g => [String(g.id), String(g.text)] as [string, string]), f.giro);
-  }
+  const giro = f.giro ? sel("giro", await girosDe(cookie, f.giro), f.giro) : "";
 
   const pct = f.retencion_pct ? String(f.retencion_pct) : "";
   const porcentaje = pct ? (sel("retención", form.opciones.porcentaje, pct) || "0") : "0";

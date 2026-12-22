@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
-import { BASE, login, pedir, parsearFicha, valorDeSelect as valorDeSelectCompartido, type Ficha } from "../_shared/erp-clientes.ts";
+import { BASE, login, pedir, opcionesParaEditar, parsearFicha, valorDeSelect as valorDeSelectCompartido, type Ficha } from "../_shared/erp-clientes.ts";
 
 // Empuja al ERP, EN EL MOMENTO, la edición que se acaba de guardar en el portal.
 //
@@ -48,6 +48,9 @@ const A_TEXTO: Record<string, string> = {
   name: "nombre", nit: "nit", dui: "dui", nrc: "nrc", phone: "telefono1",
   telefono2: "telefono2", email: "correo", direccion: "direccion",
   pasaporte: "pasaporte",
+  // AAAA-MM-DD en los dos lados. Sólo viaja la que el historial deja pendiente:
+  // la que se guarda desde el portal nace saldada (`cliente_nacimiento_guardar`).
+  fecha_nacimiento: "fecha1",
 };
 const A_SELECT: Record<string, string> = {
   departamento: "departamento", municipio: "municipio", distrito: "distrito",
@@ -136,9 +139,17 @@ Deno.serve(async (req) => {
 async function empujarFicha(sb: any, ficha: any): Promise<any> {
   try {
     const cookie = await login();
-    const { campos, opciones } = parsearFicha(
+    const leida = parsearFicha(
       await pedir(cookie, `${BASE}/editar_cliente.php?id_cliente=${ficha.erp_id}`));
+    const { campos } = leida;
     if (!Object.keys(campos).length) throw new Error("No llegaron los datos del cliente. Vuelve a intentarlo.");
+    const opciones = await opcionesParaEditar(cookie, leida,
+      Object.fromEntries(ficha.cambios.map((c: any) => [c.campo, c.valor ?? ""])));
+    // Una ubicación a medias no se escribe: si una de las tres no se resuelve,
+    // las otras tampoco viajan. El distrito 7 de un lugar es otro en el vecino.
+    const LUGAR = ["departamento", "municipio", "distrito"];
+    const lugarRoto = ficha.cambios.some((c: any) =>
+      LUGAR.includes(c.campo) && valorDeSelect(opciones, c.campo, c.valor ?? "") === null);
 
     const nuevos: Record<string, string> = { ...campos };
     const aplicados: any[] = [];
@@ -149,6 +160,7 @@ async function empujarFicha(sb: any, ficha: any): Promise<any> {
         nuevos[A_TEXTO[c.campo]] = c.valor ?? "";
         aplicados.push({ ...c, campo_erp: A_TEXTO[c.campo], envia: c.valor ?? "" });
       } else if (A_SELECT[c.campo]) {
+        if (lugarRoto && LUGAR.includes(c.campo)) { sinResolver.push({ ...c, motivo: `'${c.valor}': la ubicación no coincide completa con la de la caja` }); continue; }
         const v = valorDeSelect(opciones, A_SELECT[c.campo], c.valor ?? "");
         if (v === null) { sinResolver.push({ ...c, motivo: `'${c.valor}' no coincide con ninguna opción de la caja` }); continue; }
         nuevos[A_SELECT[c.campo]] = v;

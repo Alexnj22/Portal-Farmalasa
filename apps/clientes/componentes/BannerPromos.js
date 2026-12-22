@@ -1,19 +1,21 @@
 // El banner de promociones (2026-10-07): arriba del catálogo, en tarjetas
 // grandes que se pasan con el dedo. Los banners se suben en el portal
-// (Ofertas para clientes → Banners, 1200 × 500 px); mientras no haya ninguno
-// vigente, se muestran las ofertas publicadas, así nunca queda vacío.
+// (Ofertas para clientes → Banners, 1200 × 500 px). Van primero, y después
+// las ofertas publicadas que no tengan ya un banner (lib/promosTienda.js).
 //
 // No avanza solo: un carrusel que se mueve mientras uno lee distrae y gasta
 // batería. Los puntos de abajo dicen cuántas hay.
-import { memo, useCallback, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Presionable from './Presionable';
+import Icono from './Icono';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { Image as ImagenCache } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useOfertas } from '../lib/ofertas';
+import { tarjetasDePromos } from '../lib/promosTienda';
 import { llamar } from '../lib/api';
 import { colorSistema } from './sistema';
 import { acentoDe, useTema } from '../tema/tema';
@@ -37,6 +39,7 @@ export default memo(function BannerPromos({ titulo = null }) {
   // El desplazamiento, en el hilo de la interfaz: los puntos lo siguen con el
   // dedo, sin saltar al soltar (usuario, 2026-10-07).
   const x = useSharedValue(0);
+  const lista = useRef(null);
   const alDesplazar = useAnimatedScrollHandler((e) => { x.value = e.contentOffset.x; });
   const [banners, setBanners] = useState(null);
   const token = useSesion((x) => x.token);
@@ -51,18 +54,18 @@ export default memo(function BannerPromos({ titulo = null }) {
     pedido.then((r) => { if (r?.ok) { ultimos = r.banners; pedidosAt = Date.now(); pedidosPara = token; setBanners(r.banners); } });
   }, [cargar, token, pedir]));
 
-  // Los del portal; si no hay, las ofertas (con su etiqueta y título encima).
-  const publicadas = banners?.length
-    ? banners.map((b) => ({ id: b.id, titulo: b.titulo, imagen: b.imagen, imagen_clave: b.imagen_clave,
-        etiqueta: null, mostrarTitulo: b.titulo_visible, destino: b.oferta_id ? `/oferta/${b.oferta_id}` : b.enlace }))
-    : (datos?.ofertas ?? []).filter((o) => o.disponible !== false).slice(0, 8)
-        .map((o) => ({ ...o, mostrarTitulo: true, destino: `/oferta/${o.id}` }));
   // Sólo lo publicado (2026-11-11, usuario: «quita los placeholders»): sin
   // banners ni ofertas publicadas, el carrusel no aparece. Antes (2026-11-05)
   // se rellenaba con los productos de más descuento.
-  const ofertas = publicadas;
+  const ofertas = tarjetasDePromos(banners, datos?.ofertas);
   if (!ofertas.length) return null;
   const ancho = Math.min(width, 720) - 32;
+  const paso = ancho + 10;
+  // En la web con ratón no hay dedo que deslice: dos flechas junto a los puntos.
+  const mover = (d) => {
+    const i = Math.min(ofertas.length - 1, Math.max(0, Math.round(x.value / paso) + d));
+    lista.current?.scrollToOffset({ offset: i * paso, animated: true });
+  };
 
   return (
     <View style={{ gap: 8 }}>
@@ -79,12 +82,15 @@ export default memo(function BannerPromos({ titulo = null }) {
         </View>
       ) : null}
       <Animated.FlatList
+        ref={lista}
         data={ofertas}
-        keyExtractor={(o) => String(o.id)}
+        keyExtractor={(o) => o.clave}
         horizontal
         pagingEnabled
         decelerationRate="fast"
-        snapToInterval={ancho + 10}
+        snapToInterval={paso}
+        // Un impulso fuerte pasa de una en una, sin saltarse tarjetas.
+        disableIntervalMomentum
         showsHorizontalScrollIndicator={false}
         ItemSeparatorComponent={Separador}
         onScroll={alDesplazar}
@@ -100,7 +106,10 @@ export default memo(function BannerPromos({ titulo = null }) {
               style={({ pressed }) => ({ width: ancho, minHeight: Math.round(ancho / 2.4), borderRadius: 24, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               {o.imagen ? (
                 <ImagenCache source={{ uri: o.imagen, cacheKey: o.imagen_clave ?? undefined }} cachePolicy="memory-disk"
-                  contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
+                  // El arte de una oferta es 16:9 y aquí la tarjeta es 2.4:1: se recorta
+                  // un poco más de arriba, donde no hay texto, y así abajo no queda
+                  // una línea partida.
+                  contentFit="cover" contentPosition={o.esArteDeOferta ? { left: '50%', top: '58%' } : 'center'} transition={150} style={StyleSheet.absoluteFill} />
               ) : (
                 <LinearGradient colors={[a.fuerte, '#2B0B3A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
               )}
@@ -126,13 +135,24 @@ export default memo(function BannerPromos({ titulo = null }) {
         }}
       />
       {ofertas.length > 1 ? (
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}>
-          {ofertas.map((o, i) => <Punto key={o.id} i={i} x={x} paso={ancho + 10} />)}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+          {Platform.OS === 'web' ? <Flecha sf="chevron.left" respaldo="‹" etiqueta="Promoción anterior" alTocar={() => mover(-1)} /> : null}
+          {ofertas.map((o, i) => <Punto key={o.clave} i={i} x={x} paso={paso} />)}
+          {Platform.OS === 'web' ? <Flecha sf="chevron.right" respaldo="›" etiqueta="Promoción siguiente" alTocar={() => mover(1)} /> : null}
         </View>
       ) : null}
     </View>
   );
 });
+
+function Flecha({ sf, respaldo, etiqueta, alTocar }) {
+  return (
+    <Presionable onPress={alTocar} accessibilityRole="button" accessibilityLabel={etiqueta}
+      style={({ pressed }) => ({ width: 44, height: 44, marginVertical: -8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}>
+      <Icono sf={sf} respaldo={respaldo} tam={16} color={colorSistema.texto2} />
+    </Presionable>
+  );
+}
 
 // Un punto del indicador: se ensancha y se aclara según cuánto se ve su banner.
 function Punto({ i, x, paso }) {

@@ -78,11 +78,12 @@ export async function subirBoletaAguinaldo(employeeId, anio, archivo, concepto =
  * @returns {Promise<{ data: { ok: boolean, ya_tenia: boolean, actual?: object } | null, error: any }>}
  */
 export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPago, desde, hasta, archivoUrl, reemplazar = false, leido = null, nombreArchivo = null, concepto = 'aguinaldo' }) {
-    const { data, error } = await supabase.rpc('guardar_boleta_aguinaldo', {
+    const { data, error } = /** @type {{ data: { ok: boolean, ya_tenia: boolean, actual?: object, error?: string } | null, error: any }} */ (
+        await supabase.rpc('guardar_boleta_aguinaldo', {
         p_anio: anio, p_employee: employeeId, p_monto: monto, p_fecha_pago: fechaPago || null,
         p_desde: desde || null, p_hasta: hasta || null, p_archivo_url: archivoUrl, p_reemplazar: reemplazar,
         p_datos_leidos: leido, p_nombre_archivo: nombreArchivo, p_concepto: concepto,
-    });
+    }));
     if (error) return { data: null, error };
     if (data && !data.ok && !data.ya_tenia) return { data: null, error: new Error(MENSAJE[data.error] || data.error || 'No se pudo guardar.') };
     return { data: data ?? null, error: null };
@@ -97,7 +98,8 @@ export async function guardarBoletaAguinaldo({ anio, employeeId, monto, fechaPag
  * @returns {Promise<{ data: { boletas: object[], activos: string[], puedeCargar: boolean, alcance: 'red'|'sucursal', branchId: any } | null, error: any, sinAcceso?: boolean }>}
  */
 export async function leerBoletasAguinaldo(anio, concepto = 'aguinaldo') {
-    const { data, error } = await supabase.rpc('boletas_aguinaldo', { p_anio: anio, p_concepto: concepto });
+    const { data, error } = /** @type {{ data: { filas?: object[], activos?: any[], puede_cargar?: boolean, alcance?: 'red'|'sucursal', branch_id?: number|null } | null, error: any }} */ (
+        await supabase.rpc('boletas_aguinaldo', { p_anio: anio, p_concepto: concepto }));
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
@@ -114,10 +116,11 @@ export async function leerBoletasAguinaldo(anio, concepto = 'aguinaldo') {
  * salario mensual y diario, y el monto. Mismo alcance que la lista de boletas
  * (un jefe, su sucursal). `salieron` son quienes ya cobraron el proporcional
  * en su liquidación. Un objeto JSON: no lo corta el techo de 1000.
- * @returns {Promise<{ data: { filas: object[], salieron: object[], fuentes: object, extras: object, corte: string, ley: any } | null, error: any, sinAcceso?: boolean }>}
+ * @returns {Promise<{ data: { filas: object[], salieron: object[], salieronSinAguinaldo: object[], fuentes: object, extras: object, corte: string, ley: any, ve_salario: boolean } | null, error: any, sinAcceso?: boolean }>}
  */
 export async function leerAguinaldoEsperado(anio) {
-    const { data, error } = await supabase.rpc('aguinaldo_esperado', { p_anio: anio });
+    const { data, error } = /** @type {{ data: { filas?: object[], salieron?: object[], salieron_sin_aguinaldo?: object[], fuentes?: object, extras?: any, corte?: string, ley?: any, ve_salario?: boolean } | null, error: any }} */ (
+        await supabase.rpc('aguinaldo_esperado', { p_anio: anio }));
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
@@ -138,7 +141,8 @@ export async function leerAguinaldoEsperado(anio) {
  * @returns {Promise<{ data: { filas: object[], salieron: object[], salieronSinQuincena25: object[], fuentes: object, corte: string, desde: string, ley: any, ve_salario: boolean } | null, error: any, sinAcceso?: boolean }>}
  */
 export async function leerQuincena25Esperada(anio) {
-    const { data, error } = await supabase.rpc('quincena25_esperado', { p_anio: anio });
+    const { data, error } = /** @type {{ data: { filas?: object[], salieron?: object[], salieron_sin_quincena25?: object[], fuentes?: object, corte?: string, desde?: string, ley?: any, ve_salario?: boolean } | null, error: any }} */ (
+        await supabase.rpc('quincena25_esperado', { p_anio: anio }));
     if (error) return { data: null, error, sinAcceso: error.code === '42501' };
     return {
         data: {
@@ -159,7 +163,8 @@ export async function leerQuincena25Esperada(anio) {
  * @returns {Promise<{ ver: boolean, cargar: boolean, error: any }>}
  */
 export async function leerPermisoAguinaldo() {
-    const { data, error } = await supabase.rpc('aguinaldo_puede_ver_red');
+    const { data, error } = /** @type {{ data: { ver?: boolean, cargar?: boolean } | null, error: any }} */ (
+        await supabase.rpc('aguinaldo_puede_ver_red'));
     if (error) return { ver: false, cargar: false, error };
     return { ver: data?.ver === true, cargar: data?.cargar === true, error: null };
 }

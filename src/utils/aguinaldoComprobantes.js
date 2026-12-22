@@ -56,6 +56,7 @@ const celda = (text, extra = {}) => ({ text: String(text ?? ''), fontSize: 9, ..
  * @param {Map<string, { paginas: { dataUrl: string, ancho: number, alto: number }[], error?: string }>} p.paginas
  *   por employee_id: las imágenes ya listas de su boleta (una por página)
  * @param {Date} [p.ahora]
+ * @param {string} [p.titulo]
  */
 export function documentoDeComprobantes({ anio, secciones, paginas, ahora = new Date(), titulo = 'Aguinaldo' }) {
     const content = [];
@@ -115,7 +116,7 @@ const html = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
  * La misma hoja en HTML, para la app (que la pasa a PDF con el sistema). Las
  * fotos van por su URL FIRMADA; una boleta en PDF no se puede pintar dentro de
  * un HTML, así que su hoja dice que se abre desde la lista.
- * @param {{ anio: number, secciones: object[], firmadas: Map<string, string|null>, ahora?: Date }} p
+ * @param {{ anio: number, secciones: object[], firmadas: Map<string, string|null>, ahora?: Date, titulo?: string }} p
  */
 export function htmlDeComprobantes({ anio, secciones, firmadas, ahora = new Date(), titulo = 'Aguinaldo' }) {
     const hoja = 'page-break-before:always;break-before:page';

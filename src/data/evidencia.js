@@ -31,6 +31,9 @@ export const MAX_FOTOS = 3;
  *
  * `carpeta` separa por circuito para que se pueda mirar qué subió cada uno; el
  * bucket es el mismo porque las policies y los tipos permitidos son los mismos.
+ *
+ * @param {Iterable<File>|null} fotos
+ * @param {{ carpeta?: string, salaId?: string|number|null, userId?: string|null }} [op]
  */
 export async function subirEvidencia(fotos, { carpeta = 'inventario', salaId, userId } = {}) {
     const urls = [];

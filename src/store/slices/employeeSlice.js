@@ -1564,6 +1564,10 @@ export const createEmployeeSlice = (set, get) => ({
 
                     return {
                         ...emp,
+                        // Lo que se acaba de guardar. `updated` sólo trae las
+                        // columnas de `DEVUELVE`: sin esto, un teléfono o una
+                        // fecha editados seguían viéndose con el valor viejo.
+                        ...filaPlana,
                         ...updated,
                         // Lo que escribió la RPC NO viene en `updated`: `DEVUELVE`
                         // enumera columnas y las diez protegidas no están ahí —
@@ -1581,8 +1585,9 @@ export const createEmployeeSlice = (set, get) => ({
                         // (desasignación), no un dato faltante — sin fallback al valor previo.
                         branchId: updated.branch_id,
                         photo: signedPhoto ?? emp.photo,
-                        birthDate: updated.birth_date ?? emp.birthDate,
-                        hireDate: updated.hire_date ?? emp.hireDate,
+                        // Las mismas dos fechas con el otro nombre que usa la pantalla.
+                        birthDate: dbPayload.birth_date !== undefined ? dbPayload.birth_date : emp.birthDate,
+                        hireDate: dbPayload.hire_date !== undefined ? dbPayload.hire_date : emp.hireDate,
                         role: updated.role_id ? (mainRoleName || emp.role) : SIN_ASIGNAR,
                         secondary_role: updated.secondary_role_id ? (secRoleName !== null ? secRoleName : emp.secondary_role) : null
                     };

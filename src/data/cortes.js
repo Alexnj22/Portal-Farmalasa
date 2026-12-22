@@ -608,7 +608,8 @@ export async function fetchMapfreDeCorte(corteId) {
  * no se pudo preguntar.
  */
 export async function fetchDocumentosParaExplicar(corteId) {
-    const { data, error } = await supabase.rpc('documentos_para_explicar_corte', { p_corte_id: corteId });
+    const { data, error } = /** @type {{ data: { pendiente?: number, desde?: string, hasta?: string, documentos?: object[] } | null, error: any }} */ (
+        await supabase.rpc('documentos_para_explicar_corte', { p_corte_id: corteId }));
     if (error) throw new Error(error.message);
     return {
         pendiente: Number(data?.pendiente ?? 0),

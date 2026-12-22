@@ -133,7 +133,9 @@ export function motivosQueExigenExplicacion(actual, pedidoMin, pedidoMax) {
         return ['El producto todavía no tiene Mín y Máx en esta sucursal.'];
     }
     const motivos = [];
-    for (const [rotulo, hoy, pedido] of [['Mín', actual.min, pedidoMin], ['Máx', actual.max, pedidoMax]]) {
+    /** @type {[string, number, number][]} */
+    const lados = [['Mín', actual.min, pedidoMin], ['Máx', actual.max, pedidoMax]];
+    for (const [rotulo, hoy, pedido] of lados) {
         if (!pedido) continue;                        // dejar un lado en 0 no es un salto
         if (hoy === 0) motivos.push(`El ${rotulo} de hoy es 0 y se propone ${pedido}.`);
         else if (pedido >= hoy * SALTO_QUE_EXIGE_MOTIVO) {
@@ -170,7 +172,11 @@ export function solicitudDeMinMax({ producto, erpSucursalId, actual, ventas, min
     };
 }
 
-/** Lo que dice la base cuando rechaza una solicitud de Min/Max, en palabras. */
+/**
+ * Lo que dice la base cuando rechaza una solicitud de Min/Max, en palabras.
+ * @param {string|{ message?: string }} [error]
+ * @param {string} [sala]
+ */
 export function mensajeDeMinMax(error = '', sala = 'la sucursal') {
     // Recibe el error o su texto: dos pantallas le pasan el objeto entero.
     const msg = typeof error === 'string' ? error : String(error?.message ?? '');

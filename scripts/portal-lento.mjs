@@ -16,7 +16,7 @@
  *
  * Es de SÓLO LECTURA. No arregla nada y no escribe: sólo dice dónde mirar.
  */
-import { abrirCanal } from './lib/canal-supabase.mjs';
+import { abrirCanal, MARCA_DE_GATE } from './lib/canal-supabase.mjs';
 
 const N = (v) => Number(v ?? 0);
 const fmt = (n) => N(n).toLocaleString('es-SV');
@@ -85,6 +85,7 @@ WHERE calls >= 3
   -- llamada y su caller real leía 467. La herramienta que mide ensuciaba lo que
   -- media y después culpaba a otro.
   AND query !~* '^\\s*(DO|EXPLAIN|VACUUM|ANALYZE|CREATE|REINDEX|CLUSTER)\\M'
+  AND query !~ '${MARCA_DE_GATE}'
 ORDER BY (shared_blks_hit + shared_blks_read) / calls DESC
 LIMIT 12`;
 

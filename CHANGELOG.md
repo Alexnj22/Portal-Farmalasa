@@ -21,6 +21,47 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.55 — El enlace de pago avisa si no se guardó
+
+Guardar el enlace de pago de un apartado ahora da error cuando el pago no existe o ya no está esperando; antes parecía guardado. Ya aplicado en la base.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.54 — Velocidad: los controles ya no se cuentan a sí mismos y las 8 funciones quedaron medidas
+
+- El libro de inventario propio lee menos en cada corrida (ya aplicado): sólo las ventas recientes, y las compras únicamente cuando entró una nueva.
+- Ocho funciones sin declarar en `planes-genericos.json`, medidas en producción: ninguna cambia de plan.
+- `get_top_productos_mes` declarada: suma el mes completo y no puede leer menos.
+- Lo que preguntan los controles lleva una marca y ya no cuenta como consumo del portal. `gate:cortes` hacía parecer que la caja leía 775 MB por llamada; lee de 1 a 4 MB.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.53 — Registro de la app: un teléfono de muchas fichas no completa la ficha
+
+- Al vincular un registro de la app, su correo y su fecha de nacimiento no pasan a la ficha si el teléfono está en muchas.
+- «Mis puntos» pide un número de El Salvador válido, igual que la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.52 — Permisos más estrictos en apartados, encargos y créditos fiscales
+
+Tres cambios en la base, ya aplicados, que hacen más estrictos los permisos de reservas, encargos, inyectables, conteo y créditos fiscales. El personal sigue usando lo mismo que antes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.51 — La foto de la receta se guarda y los datos editados se ven al momento
+
+Completar una receta con foto desde el portal fallaba y no se guardaba nada: ahora se guarda con su foto. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.50 — La Tienda muestra todas las promociones
+
+En la app de clientes y su web, Promociones enseña primero los banners y después las demás ofertas publicadas, sin repetir. Antes un solo banner vigente escondía las otras. En la web hay flechas para pasar con el ratón y el buscador ya no tapa el título.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.49 — La base abre menos procesos por minuto
 
 Dos cambios en la base, ya aplicados, para que gaste menos memoria:
@@ -39,6 +80,25 @@ Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+
+## v2.1666.49 — App de clientes: el buscador ya no tapa «Promociones» en la web
+
+En la web, al llegar las promociones el buscador quedaba encima del título
+«Promociones». Ahora se acomoda debajo. En el teléfono no cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.48 — App de clientes: Promociones muestra todas las ofertas, no sólo el banner
+
+En la Tienda, Promociones mostraba los banners o las ofertas, nunca los dos: con
+un solo banner publicado desaparecían las demás promociones, no se podía
+deslizar y no salían los puntos. Ahora van primero los banners y después las
+ofertas que no tengan ya el suyo (`lib/promosTienda.js`, con prueba). El arte de
+la oferta se ve sin el título encima, que tapaba el producto, y se recorta sin
+partir una línea. Se pasa de una en una; en la web hay dos flechas junto a los
+puntos, porque con ratón no había cómo pasar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
 

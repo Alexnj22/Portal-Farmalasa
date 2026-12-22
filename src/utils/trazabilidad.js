@@ -67,7 +67,11 @@ export function renglonesDeFactura(itemsText) {
     return out;
 }
 
-/** El renglón de la factura que corresponde a este lote (o a este código). */
+/**
+ * El renglón de la factura que corresponde a este lote (o a este código).
+ * @param {string} itemsText
+ * @param {{ lote?: string, codigo?: string }} [op]
+ */
 export function buscarRenglon(itemsText, { lote, codigo } = {}) {
     const rs = renglonesDeFactura(itemsText);
     const porCodigo = codigo ? rs.find((r) => r.codigo === codigo) : null;
@@ -271,6 +275,7 @@ export function armarInforme(inf, { areaId = null, minutoActual = 24 * 60 } = {}
     const renglonCarga = inf.carga?.renglon || null;
     const textoRenglon = erroneo?.descripcion || renglonCarga?.descripcion || null;
     const deLaCarga = leerRenglonDeFactura(textoRenglon);
+    /** @type {(ReturnType<typeof leerRenglonDeFactura> & { codigo?: string }) | null} */
     const deLaFactura = deLaCarga
         || buscarRenglon(inf.documento?.items_text, { lote: inf.item?.lote, codigo: erroneo?.codigo_proveedor || renglonCarga?.codigo_proveedor });
     const codigoProveedor = erroneo?.codigo_proveedor || renglonCarga?.codigo_proveedor || deLaFactura?.codigo || null;

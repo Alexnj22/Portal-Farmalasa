@@ -140,7 +140,7 @@ function mensajeDeSubida(error) {
  *
  * @param {string} bucket
  * @param {string} path
- * @param {Blob|ArrayBuffer} archivo  ArrayBuffer: el archivo de la app, que no tiene `File`
+ * @param {Blob|ArrayBuffer|string} archivo  ArrayBuffer: el archivo de la app, que no tiene `File`; texto: un JSON
  * @param {{ upsert?: boolean, contentType?: string }} [opciones]
  */
 export async function subirArchivo(bucket, path, archivo, { upsert = false, contentType } = {}) {

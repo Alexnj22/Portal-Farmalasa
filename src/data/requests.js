@@ -442,9 +442,10 @@ export async function seAplicaSola(tipo, metadata) {
 }
 
 export async function pedirOAplicarSolicitudDeFacturacion(payload) {
-    const { data: juicio, error: errJuicio } = await supabase.rpc('solicitud_se_aplica_sola', {
+    const { data: juicio, error: errJuicio } = /** @type {{ data: { sola?: boolean, motivo?: string, quedan?: number } | null, error: any }} */ (
+        await supabase.rpc('solicitud_se_aplica_sola', {
         p_tipo: payload.type, p_metadata: payload.metadata ?? {},
-    });
+    }));
     if (errJuicio) console.error('No se pudo preguntar si se aplica sola:', errJuicio.message);
     if (juicio?.sola) {
         const propia = {

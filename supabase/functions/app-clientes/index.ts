@@ -34,6 +34,7 @@ import { clienteDelEnlace, enlaceDePase, paseDeCliente } from "../_shared/pase.t
 import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_shared/paseGoogle.ts";
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
+import { DATOS_NO, enmascararDoc, enmascararTel } from "../_shared/misDatos.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar, TERMINOS_RESERVA_INVITADO } from "../_shared/compraSinCuenta.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
@@ -292,6 +293,8 @@ async function borrarLoPersonal(admin: any, customerId: number) {
   if (eFa) throw eFa;
   const { error: eAv } = await admin.from("app_cliente_avisame").delete().eq("customer_id", customerId);
   if (eAv) throw eAv;
+  const { error: eCo } = await admin.from("app_cliente_contribuyente").delete().eq("customer_id", customerId);
+  if (eCo) throw eCo;
   const { data: hecho, error: eB } = await admin.rpc("app_borrar_datos_de_cuenta", { p_customer: customerId });
   if (eB) throw eB;
   // deno-lint-ignore no-explicit-any
@@ -665,6 +668,7 @@ const DUI_POR_CONFIRMAR = { ok: false, motivo: "dui_por_confirmar", mensaje: "Mu
 const CIERRES: Record<string, string> = {
   dui_confirmado: "Ya confirmamos tu DUI. Entra otra vez para ver tus puntos y compras.",
   dui_por_revisar: "Ya vimos tu DUI. Entra otra vez para seguir usando tu cuenta.",
+  telefono_cambiado: "Cambiaste tu número. Entra con el nuevo. Si no fuiste tú, avísanos.",
 };
 const TEL_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu teléfono: son 8 números y empieza con 2, 6 o 7." };
 const plataformaValida = (p: unknown) => (["ios", "android", "web"].includes(String(p)) ? String(p) : null);
@@ -953,13 +957,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   /** Manda el código. `customerId` null = un registro que todavía no crea nada:
    *  lo escrito espera en `alVerificar.registro` (2026-12-21). */
   // deno-lint-ignore no-explicit-any
-  async function mandarCodigo(customerId: number | null, tel: string, alVerificar: any): Promise<Response> {
+  async function mandarCodigo(customerId: number | null, tel: string, alVerificar: any, sinWhatsapp?: string): Promise<Response> {
     const idDisp = idDispositivo(body?.id_dispositivo);
     // Una app sin el paso del código no manda el id: no puede entrar desde un
     // teléfono nuevo. Mejor eso que dejarla pasar sin verificar.
     if (!idDisp) return json({ ok: false, motivo: "actualizar", mensaje: "Actualiza la app para entrar desde este teléfono." });
     if (!recibeWhatsapp(tel)) {
-      return json({ ok: false, motivo: "sin_whatsapp", mensaje: "Para entrar desde un teléfono nuevo te mandamos un código por WhatsApp, y ese número no lo recibe. Pide en cualquiera de nuestras sucursales que actualicen tu teléfono." });
+      return json({ ok: false, motivo: "sin_whatsapp", mensaje: sinWhatsapp ?? "Para entrar desde un teléfono nuevo te mandamos un código por WhatsApp, y ese número no lo recibe. Pide en cualquiera de nuestras sucursales que actualicen tu teléfono." });
     }
     const hace15 = new Date(Date.now() - 15 * 60_000).toISOString();
     const cuenta = admin.from("app_cliente_codigos_entrada")
@@ -1181,7 +1185,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const { data: filas, error } = await admin.rpc("app_cliente_codigo_intento", { p_id: reto, p_dispositivo: idDisp });
       if (error) throw error;
       const fila = Array.isArray(filas) ? filas[0] : null;
-      if (!fila) return json(VENCIDO);
+      // El código para cambiar de número no abre sesiones (ver `cambiar_telefono`).
+      if (!fila || fila.al_verificar?.cambio_telefono) return json(VENCIDO);
       if (await sha256(`${reto}:${codigo}`) !== fila.codigo_hash) {
         return json(fila.intentos >= 5 ? VENCIDO
           : { ok: false, motivo: "codigo", mensaje: "Ese código no es. Revisa el mensaje de WhatsApp." });
@@ -4321,10 +4326,126 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // Los datos fiscales de la ficha, para pedir un crédito fiscal: si están
     // completos la app sólo los muestra; si falta algo, los pide.
     if (accion === "mis_datos_fiscales") {
-      const { data: c, error } = await admin.from("customers").select("name, nit, nrc, giro, direccion").eq("id", customerId).maybeSingle();
-      if (error) throw error;
-      const v = validarFiscales({ nombre: c?.name, nit: c?.nit, nrc: c?.nrc, giro: c?.giro, direccion: c?.direccion });
-      return json({ ok: true, completos: v.ok, datos: { nombre: c?.name ?? "", nit: c?.nit ?? "", nrc: c?.nrc ?? "", giro: c?.giro ?? "", direccion: c?.direccion ?? "" } });
+      // Si guardó los de su empresa en «Mis datos», valen ésos.
+      const [{ data: c, error }, { data: k, error: eK }] = await Promise.all([
+        admin.from("customers").select("name, nit, nrc, giro, direccion").eq("id", customerId).maybeSingle(),
+        admin.from("app_cliente_contribuyente").select("nombre, nit, nrc, giro, direccion").eq("customer_id", customerId).maybeSingle(),
+      ]);
+      if (error || eK) throw error ?? eK;
+      const datos = k ?? { nombre: c?.name ?? "", nit: c?.nit ?? "", nrc: c?.nrc ?? "", giro: c?.giro ?? "", direccion: c?.direccion ?? "" };
+      return json({ ok: true, completos: validarFiscales(datos).ok, datos });
+    }
+
+    // ── «Mis datos» (2026-12-22) ───────────────────────────────────────────
+    // Lo que el cliente cambia de su propia ficha. Ninguna está en CON_CODIGO ni
+    // en SIN_DUI_VISTO: piden la sesión completa y el DUI visto, y la base lo
+    // vuelve a comprobar (`app_datos_puerta`). La base también pone los topes,
+    // escribe el historial y deja el cambio en la cola de la caja.
+    if (["mis_datos", "giros_buscar", "guardar_nacimiento", "guardar_contribuyente", "cambiar_telefono"].includes(accion)) {
+      if (!customerId) return json(DATOS_NO.sin_ficha);
+      // deno-lint-ignore no-explicit-any
+      const no = (x: any) => json({ ...(DATOS_NO[x?.motivo] ?? { ok: false, motivo: "datos", mensaje: "No se pudo guardar. Intenta de nuevo." }),
+        ...(x?.desde ? { desde: x.desde } : {}) }, x?.motivo === "muchos_intentos" ? 429 : x?.motivo === "sin_sesion" ? 401 : x?.motivo === "dui_por_confirmar" ? 403 : 200);
+      const leer = async () => {
+        const [ficha, empresa, dTel, dNac] = await Promise.all([
+          admin.from("customers").select("name, dui, nit, nrc, giro, direccion, departamento, municipio, distrito, phone, fecha_nacimiento").eq("id", customerId).single(),
+          admin.from("app_cliente_contribuyente").select("nombre, nit, nrc, giro, direccion, departamento, municipio, distrito").eq("customer_id", customerId).maybeSingle(),
+          admin.rpc("app_datos_desde", { p_customer: customerId, p_dato: "telefono" }),
+          admin.rpc("app_datos_desde", { p_customer: customerId, p_dato: "nacimiento" }),
+        ]);
+        const e = ficha.error ?? empresa.error ?? dTel.error ?? dNac.error;
+        if (e) throw e;
+        const c = ficha.data!;
+        // Con NRC en la ficha, el contribuyente es la misma persona.
+        const contribuyente = empresa.data ?? (String(c.nrc ?? "").trim() ? {
+          nombre: c.name, nit: c.nit, nrc: c.nrc, giro: c.giro, direccion: c.direccion,
+          departamento: c.departamento, municipio: c.municipio, distrito: c.distrito } : null);
+        const conDocumento = !!limpiarDoc(c.dui || c.nit);
+        return { ok: true, nombre: c.name, documento: enmascararDoc(c.dui || c.nit), telefono: enmascararTel(c.phone),
+          fecha_nacimiento: c.fecha_nacimiento, contribuyente,
+          puede: { telefono: conDocumento && !dTel.data, telefono_desde: dTel.data ?? null,
+            fecha_nacimiento: !c.fecha_nacimiento || !dNac.data, fecha_desde: c.fecha_nacimiento ? dNac.data ?? null : null } };
+      };
+
+      if (accion === "mis_datos") return json(await leer());
+
+      if (accion === "giros_buscar") {
+        const { data, error } = await admin.rpc("app_datos_giros", { p_texto: String(body?.texto ?? "").slice(0, 80) });
+        if (error) throw error;
+        return json({ ok: true, giros: data ?? [] });
+      }
+
+      if (accion === "guardar_nacimiento") {
+        const fecha = fechaDeNacimiento(body?.fecha_nacimiento);
+        if (!fecha) return json({ ok: false, motivo: "datos", mensaje: "Revisa tu fecha de nacimiento." });
+        const { data, error } = await admin.rpc("app_datos_nacimiento", { p_customer: customerId, p_sesion: ses.id, p_fecha: fecha });
+        if (error) throw error;
+        if (!data?.ok) return no(data?.motivo === "limite" ? { ...data, motivo: "limite_nacimiento" } : data);
+        return json({ ok: true, fecha_nacimiento: fecha });
+      }
+
+      if (accion === "guardar_contribuyente") {
+        const v = validarFiscales(body?.datos_fiscales);
+        if (!v.ok) return json({ ok: false, motivo: "datos", mensaje: v.mensaje });
+        const ubicacion = traeUbicacion(body) ? ubicacionDeCodigos(body?.departamento, body?.municipio, body?.distrito) : null;
+        if (traeUbicacion(body) && !ubicacion) return json(DATOS_NO.distrito);
+        const { data, error } = await admin.rpc("app_datos_contribuyente", { p_customer: customerId, p_sesion: ses.id, p: { ...v.datos, ...ubicacion } });
+        if (error) throw error;
+        if (!data?.ok) return no(data);
+        return json({ ok: true, contribuyente: (await leer()).contribuyente });
+      }
+
+      // cambiar_telefono
+      const tel = telSV(body?.telefono);
+      if (!telValido(tel)) return json(TEL_MALO);
+      if (telSV(body?.telefono_repetido) !== tel) return json(DATOS_NO.no_coinciden);
+      const idDisp = idDispositivo(body?.id_dispositivo);
+      const cambiar = async (soloRevisar: boolean) => {
+        const { data, error } = await admin.rpc("app_datos_telefono", { p_customer: customerId, p_sesion: ses.id, p_telefono: tel, p_dispositivo: idDisp, p_solo_revisar: soloRevisar });
+        if (error) throw error;
+        return data;
+      };
+      // Con el código en «exigir», primero se prueba que el número nuevo es suyo.
+      // Las cuentas de muestra (el revisor de las tiendas) no reciben WhatsApp.
+      if (whatsappListo() && await exigeCodigoWhatsapp(customerId) && !(await tieneMuestras(customerId))) {
+        const reto = String(body?.reto ?? "");
+        if (!reto) {
+          const rev = await cambiar(true);
+          if (!rev?.ok) return no(rev);
+          return await mandarCodigo(customerId, tel, { cambio_telefono: tel, sesion: ses.id },
+            "Ese número no recibe WhatsApp y ahí te llegan los códigos. Escribe un número de celular.");
+        }
+        const codigo = String(body?.codigo ?? "").replace(/\D/g, "");
+        if (!/^[0-9a-f-]{36}$/.test(reto) || codigo.length !== 6 || !idDisp) return json(DATOS_NO.codigo_incompleto);
+        const { data: filas, error } = await admin.rpc("app_cliente_codigo_intento", { p_id: reto, p_dispositivo: idDisp });
+        if (error) throw error;
+        const fila = Array.isArray(filas) ? filas[0] : null;
+        // El reto tiene que ser de ESTE cambio: la misma ficha, sesión y número.
+        if (!fila || Number(fila.customer_id) !== customerId || fila.al_verificar?.cambio_telefono !== tel
+          || fila.al_verificar?.sesion !== ses.id) return json(DATOS_NO.codigo_vencido);
+        if (await sha256(`${reto}:${codigo}`) !== fila.codigo_hash) return json(fila.intentos >= 5 ? DATOS_NO.codigo_vencido : DATOS_NO.codigo);
+        const { data: usado, error: eU } = await admin.from("app_cliente_codigos_entrada")
+          .update({ usado_at: new Date().toISOString() }).eq("id", reto).is("usado_at", null).select("id");
+        if (eU) throw eU;
+        if (!usado?.length) return json(DATOS_NO.codigo_vencido);
+      }
+      const hecho = await cambiar(false);
+      if (!hecho?.ok) return no(hecho);
+      if (idDisp) await anotarDispositivo(customerId, idDisp, body?.reto ? "whatsapp" : "conocido");
+      // El aviso sale a los teléfonos que se acaban de cerrar. Si falla, el
+      // cambio ya está hecho y al abrir la app lo dice igual (`CIERRES`).
+      const aviso = { tipo: "cuenta", titulo: "Cambiaste tu número", cuerpo: "Si no fuiste tú, avísanos.", url: "/" };
+      // deno-lint-ignore no-explicit-any
+      const destinos = (hecho.avisar ?? []) as any[];
+      if (destinos.length) {
+        try {
+          await enviarPushClientes(destinos.map((t) => mensajePush(aviso, t.push_token, t.plataforma, t.avisos_formato) as MensajeExpo));
+        } catch (e) { console.error("cambiar_telefono: no salió el aviso:", (e as Error).message); }
+      }
+      const { error: eAv } = await admin.from("app_cliente_avisos").insert({ customer_id: customerId, tipo: "cuenta", ref: `telefono:${Date.now()}`,
+        titulo: aviso.titulo, cuerpo: aviso.cuerpo, url: aviso.url, enviado: true });
+      if (eAv) console.error("cambiar_telefono: no se anotó el aviso:", eAv.message);
+      return json({ ok: true, telefono: enmascararTel(tel), sesiones_cerradas: hecho.cerradas ?? 0 });
     }
 
     if (accion === "reservar_carrito") {

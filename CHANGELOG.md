@@ -22,6 +22,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.45 — La app de clientes: Mis datos (en construcción)
+
+El cliente podrá cambiar en la app su teléfono, su fecha de nacimiento y sus datos para crédito fiscal. Falta probarlo en el entorno de pruebas; no está publicado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.44 — Compra sin cuenta: a tu cuenta sólo pasan las tuyas
 
 - Al entrar a la cuenta en un teléfono compartido, sólo pasan a ella las compras hechas con el mismo DUI. Las de otra persona se quedan en el teléfono.

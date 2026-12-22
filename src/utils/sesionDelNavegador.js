@@ -30,6 +30,24 @@ export const esCarneDePapel = (email) => {
     return e.startsWith('carne-') && e.endsWith('@staff.local');
 };
 
+/**
+ * Cómo está la sesión guardada en este equipo, leída del disco y sin red.
+ *
+ * `vencida` = supabase-js la va a renovar antes de contestar nada (usa 90 s de
+ * margen), así que todavía no se sabe si la persona sigue adentro: el servidor
+ * puede negar la renovación por inactividad. Pintarla desde el caché en ese
+ * rato hacía que la carga inicial saliera sin sesión (2026-12-22: nueve
+ * peticiones rechazadas en cada recarga así).
+ */
+export const estadoDeLaSesionGuardada = (texto, ahora = Date.now()) => {
+    let s = null;
+    try { s = JSON.parse(texto || 'null'); } catch { /* ilegible: no hay sesión */ }
+    if (!s?.access_token) return 'ninguna';
+    const vence = Number(s.expires_at);
+    if (!s.expires_at || !Number.isFinite(vence)) return 'vigente';
+    return vence * 1000 > ahora + 90_000 ? 'vigente' : 'vencida';
+};
+
 const igual = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /**

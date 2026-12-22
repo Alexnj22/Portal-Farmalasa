@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.68 — Comprar sin cuenta al llegar por un enlace
+## v2.1666.69 — Comprar sin cuenta al llegar por un enlace
 
 - Quien llega a un producto por un enlace y lo agrega al carrito ya puede
   comprar sin cuenta. Antes, «Ir al carrito» lo devolvía a la bienvenida.
@@ -31,7 +31,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1666.67 — La app de clientes permite comprar sin cuenta
+## v2.1666.68 — La app de clientes permite comprar sin cuenta
 
 Une `sesion/clientes-sin-cuenta` (25960bac2): quien no tiene cuenta puede
 comprar en la app de clientes y en su web. Paga en línea a precio Público, da
@@ -256,6 +256,16 @@ Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del r
 - **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
 - **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
 
+
+## v2.1666.67 — Sin sesión, el portal no pide nada
+
+Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.
+
+- Al recargar con la sesión vencida se espera la renovación antes de mostrar a la persona. Si se niega, va directo a la entrada. Con la sesión vigente se entra igual de rápido, y sin internet no se echa a nadie.
+- Cerrar la sesión mientras llegaba el perfil volvía a mostrar a esa persona, sin datos. Ya no.
+- El código del kiosco, el aviso de actividad y la revisión del cargo sólo salen con sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.66 — «Resolver» no pierde lo escrito
 

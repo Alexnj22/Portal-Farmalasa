@@ -1,0 +1,89 @@
+-- La compra sin cuenta, en lo que es DINERO: total con y sin 2x1, misma clave =
+-- misma reserva, y pago tardío (2026-12-21). SÓLO en el entorno de pruebas.
+-- Todo pasa dentro de un DO que termina en RAISE EXCEPTION: nada queda escrito.
+-- El «error» ES el resultado: «RESULTADO OK …» o «RESULTADO MAL …».
+--
+-- Se corre con `execute_sql` contra el branch (ref en .env.staging). Lo que la
+-- app muestra con esas respuestas se prueba en tests/unit/compraSinCuenta.test.js.
+DO $prueba$
+DECLARE
+  v_sala bigint; v_prod int; v_promo int; v_pub numeric; v_p bigint;
+  r jsonb; r2 jsonb; v_id bigint; v_pago bigint; v_ident text; v_monto numeric; n int; n2 int;
+  k text := 'inv-prueba-'; ok int := 0; mal text := '';
+  base jsonb; c record;
+BEGIN
+  IF (SELECT count(*) FROM public.employees) > 20 THEN
+    RAISE EXCEPTION 'Esto parece producción: la batería de pruebas no se corre acá.';
+  END IF;
+  UPDATE public.app_ajustes SET invitado_activo = true;
+
+  -- Dos productos de unidad, sin receta, con existencia en la misma sucursal.
+  CREATE TEMP TABLE cand ON COMMIT DROP AS
+    SELECT x.product_id, (e ->> 'branch_id')::bigint AS branch_id, x.precio_publico
+      FROM (SELECT array_agg(DISTINCT product_id) ids FROM (SELECT product_id FROM public.product_precios WHERE activo ORDER BY product_id LIMIT 300) z) l,
+           LATERAL json_to_recordset(public.app_precios_invitado(l.ids)) x(product_id int, factor int, precio_publico numeric, lleva int, vendible boolean),
+           LATERAL json_array_elements(public.app_existencias_netas(ARRAY[x.product_id])) e
+     WHERE x.factor = 1 AND x.vendible AND x.lleva IS NULL AND (e ->> 'disponibles')::numeric >= 8
+       AND cardinality(public.app_productos_bajo_receta(ARRAY[x.product_id])) = 0
+       AND EXISTS (SELECT 1 FROM public.branches b WHERE b.id = (e ->> 'branch_id')::bigint AND b.type = 'FARMACIA');
+  SELECT a.branch_id, a.product_id, b.product_id, a.precio_publico INTO v_sala, v_prod, v_promo, v_pub
+    FROM cand a JOIN cand b USING (branch_id) WHERE a.product_id < b.product_id ORDER BY 1, 2, 3 LIMIT 1;
+  IF v_sala IS NULL THEN RAISE EXCEPTION 'RESULTADO MAL: no hay productos con existencia para probar'; END IF;
+
+  INSERT INTO public.promociones (nombre, estado, tipo) VALUES ('ZZQA 2x1', 'activa', 'producto') RETURNING id INTO v_p;
+  INSERT INTO public.promocion_reglas (producto_texto, promocion_id, tipo, product_id, factor, precio, lleva, inicio, fin, activa)
+    VALUES ('ZZQA', v_p, 'precio_2x1', v_promo, 1, 3.00, 2, current_date - 2, current_date + 5, true);
+  INSERT INTO public.ofertas_clientes (titulo, inicio, fin, publicada, exclusiva, promocion_id, productos)
+    VALUES ('ZZQA 2x1', current_date - 2, current_date + 5, true, false, v_p, '[]');
+
+  -- Un DUI por renglón (el dígito verificador se calcula) para no topar con el
+  -- máximo de reservas sin pagar.
+  FOR c IN
+    SELECT * FROM (VALUES
+      (1, 'normal: 3 × Público',            v_prod,  3, round(v_pub * 3, 2),        'creada'),
+      (2, 'normal: total de menos',         v_prod,  3, round(v_pub * 3, 2) - 0.01, 'precio'),
+      (3, 'normal: total de más',           v_prod,  3, round(v_pub * 3, 2) + 0.01, 'precio'),
+      (4, '2x1: 2 promociones = 6.00',      v_promo, 2, 6.00,                       'creada'),
+      (5, '2x1: cobrada como 4 unidades',   v_promo, 2, 12.00,                      'precio'),
+      (6, '2x1: sin existencia para las dos', v_promo, 999, 2997.00,                'existencia')
+    ) t(i, nombre, prod, cant, total, espera)
+  LOOP
+    base := jsonb_build_object('clave_envio', k || c.i || '-0000000000', 'nombres', 'Zzqa Prueba', 'apellidos', 'Dinero ' || chr(64 + c.i) || ' Total',
+      'documento', (SELECT d || ((10 - sum(substr(d, g, 1)::int * (10 - g)) % 10) % 10)::text FROM (SELECT '9540000' || c.i AS d) q, generate_series(1, 8) g GROUP BY d),
+      'telefono', '7954000' || c.i, 'branch_id', v_sala, 'items', jsonb_build_array(jsonb_build_object('id', c.prod, 'factor', 1, 'cantidad', c.cant)),
+      'total_esperado', c.total, 'acepta_terminos', true, 'terminos_version', 'prueba', 'pago_listo', true);
+    r := public.invitado_reserva_crear(base)::jsonb;
+    IF coalesce(CASE r ->> 'estado' WHEN 'rechazada' THEN r ->> 'motivo' ELSE r ->> 'estado' END, '') = c.espera
+       AND (c.espera <> 'creada' OR (r ->> 'total')::numeric = c.total)
+    THEN ok := ok + 1; ELSE mal := mal || format(' · %s → %s', c.nombre, r - 'token'); END IF;
+
+    IF c.i IN (1, 4) THEN
+      -- La misma clave, tal cual y con otro DUI y otro total: la MISMA reserva y UN cobro.
+      SELECT count(*) INTO n FROM public.app_reservas_pagos;
+      r2 := public.invitado_reserva_crear(base)::jsonb;
+      IF r2 ->> 'estado' = 'anterior' AND r2 ->> 'token' = r ->> 'token' AND r2 ->> 'pedido' = r ->> 'pedido' THEN ok := ok + 1; ELSE mal := mal || ' · misma clave ' || (r2 - 'token')::text; END IF;
+      r2 := public.invitado_reserva_crear(base || jsonb_build_object('documento', '000000000', 'total_esperado', 999))::jsonb;
+      SELECT count(*) INTO n2 FROM public.app_reservas_pagos;
+      IF r2 ->> 'estado' = 'anterior' AND r2 ->> 'token' = r ->> 'token' AND n2 = n THEN ok := ok + 1; ELSE mal := mal || ' · misma clave, otro DUI ' || (r2 - 'token')::text; END IF;
+
+      -- Pago TARDÍO: se vence sin pagar, y el pago entra después.
+      SELECT i.id, g.id, g.identificador, g.monto INTO v_id, v_pago, v_ident, v_monto
+        FROM public.app_reservas_invitado i JOIN public.app_reservas_pagos g ON g.id = i.pago_id WHERE i.pedido = r ->> 'pedido';
+      IF v_monto = c.total THEN ok := ok + 1; ELSE mal := mal || format(' · el cobro es %s y no %s', v_monto, c.total); END IF;
+      UPDATE public.app_reservas_invitado SET created_at = now() - interval '50 minutes', enlace_tomado_at = now() - interval '50 minutes' WHERE id = v_id;
+      PERFORM public.invitado_vencer(v_id);
+      r2 := public.invitado_reserva_leer(NULL, v_id)::jsonb;
+      IF r2 ->> 'estado' = 'vencida' AND r2 ->> 'codigo' IS NULL THEN ok := ok + 1; ELSE mal := mal || ' · no venció: ' || (r2 ->> 'estado'); END IF;
+      PERFORM public.app_pedido_de_borrador(v_pago);
+      PERFORM public.app_reserva_pago_confirmar(v_ident, 'ZZQA-' || v_ident, v_monto, true, 'QA', 'Tarjeta', '{}'::jsonb);
+      -- El aviso repetido no crea otra.
+      PERFORM public.app_pedido_de_borrador(v_pago);
+      PERFORM public.app_reserva_pago_confirmar(v_ident, 'ZZQA-' || v_ident, v_monto, true, 'QA', 'Tarjeta', '{}'::jsonb);
+      r2 := public.invitado_reserva_leer(NULL, v_id)::jsonb;
+      SELECT count(*), sum(round(x.precio_unitario * x.cantidad, 2)) INTO n, v_monto FROM public.app_reservas x WHERE x.pedido = r ->> 'pedido' AND x.pago_estado = 'pagado';
+      IF r2 ->> 'estado' = 'pagada' AND r2 ->> 'codigo' IS NOT NULL AND n = 1 AND v_monto = c.total THEN ok := ok + 1;
+      ELSE mal := mal || format(' · pago tardío %s: %s, %s reservas por %s', c.nombre, r2 ->> 'estado', n, v_monto); END IF;
+    END IF;
+  END LOOP;
+  RAISE EXCEPTION 'RESULTADO % — % bien de 16%', CASE WHEN mal = '' AND ok = 16 THEN 'OK' ELSE 'MAL' END, ok, mal;
+END $prueba$;

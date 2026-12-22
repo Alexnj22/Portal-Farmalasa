@@ -35,6 +35,7 @@ import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
+import { alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar } from "../_shared/compraSinCuenta.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { getErpBranchMap } from "../_shared/security.ts";
@@ -1500,26 +1501,21 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // cuenta: lo que se muestra es lo que se cobra. Sólo se pide cuando no hay
     // sesión, para no alargarle el catálogo a quien sí la tiene.
     const sinCuenta = String(body?.token ?? "").length < 30;
-    type PrecioInvitado = { product_id: number; factor: number; precio_vip: number | null; precio_publico: number; lleva: number | null; vendible: boolean };
     const preciosInvitado = async (ids: number[]): Promise<PrecioInvitado[]> => {
       const { data, error } = await admin.rpc("app_precios_invitado", { p_ids: ids });
       if (error) throw error;
       return Array.isArray(data) ? data : [];
     };
-    // `lleva` sólo cuando es promoción. Sin precio = no se vende sin cuenta.
-    const publicoDe = (q?: PrecioInvitado) => ({
-      precio_publico: q?.vendible ? Number(q.precio_publico) : null,
-      ...(q?.vendible && q.lleva ? { lleva: Number(q.lleva) } : {}),
-    });
-    // En las listas va el de la presentación mayor, la misma de `precio`.
     // deno-lint-ignore no-explicit-any
-    const conPrecioPublico = async (productos: any[]) => {
-      if (!sinCuenta || !productos.length) return productos;
-      const mayor = new Map<number, PrecioInvitado>();
-      for (const q of await preciosInvitado(productos.map((x) => Number(x.id)))) {
-        if (q.factor > (mayor.get(q.product_id)?.factor ?? 0)) mayor.set(q.product_id, q);
-      }
-      return productos.map((x) => ({ ...x, ...publicoDe(mayor.get(Number(x.id))) }));
+    const conPrecioPublico = async (productos: any[]) => !sinCuenta || !productos.length ? productos
+      : conPublico(productos, await preciosInvitado(productos.map((x) => Number(x.id))));
+    // ¿Se puede comprar sin cuenta ahora? Con esto la app muestra u oculta el
+    // botón. Que falle la lectura no tumba el catálogo: sale apagado.
+    const compraSinCuentaActiva = async () => {
+      if (!pasarelaLista(null)) return false;
+      const { data, error } = await admin.from("app_ajustes").select("invitado_activo").limit(1).maybeSingle();
+      if (error) console.error("app-clientes: ajuste de la compra sin cuenta:", error.message);
+      return data?.invitado_activo === true;
     };
     // Lo que el carrito pregunta de sus productos, con cuenta y sin ella.
     const datosDelCarrito = async () => {
@@ -1564,13 +1560,14 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const q = String(body?.q ?? "").slice(0, 60);
       const desde = Math.max(0, Math.min(1000, Number(body?.desde) || 0));
       const limite = Math.max(1, Math.min(50, Number(body?.limite) || 30));
-      const [{ data, error }, cond] = await Promise.all([
+      const [{ data, error }, cond, activa] = await Promise.all([
         admin.rpc("app_catalogo", { p_q: q, p_desde: desde, p_limite: limite }),
         condicionDePrecio(),
+        sinCuenta ? compraSinCuentaActiva() : null,
       ]);
       if (error) throw error;
       const d: any = data ?? {};
-      return json({ ok: true, ...d, productos: await conPrecioPublico((Array.isArray(d.productos) ? d.productos : []).map(conPrecioTuyo(cond))) });
+      return json({ ok: true, ...d, ...(sinCuenta ? { sin_cuenta: activa } : {}), productos: await conPrecioPublico((Array.isArray(d.productos) ? d.productos : []).map(conPrecioTuyo(cond))) });
     }
     // «Ver todos» de los laboratorios en la Tienda (2026-11-09).
     if (accion === "catalogo_laboratorios") {
@@ -1613,12 +1610,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (accion === "catalogo_producto") {
       const id = Number(body?.id);
       if (!Number.isInteger(id) || id <= 0) return json({ ok: false, mensaje: "Producto no válido." });
-      const [{ data, error }, { data: salas, error: eS }, cond, unidades, publicos] = await Promise.all([
+      const [{ data, error }, { data: salas, error: eS }, cond, unidades, publicos, activa] = await Promise.all([
         admin.rpc("app_catalogo_producto", { p_id: id }),
         salasDeLaRed(admin).then((r) => ({ ...r, data: r.data?.filter((b: any) => b.type === "FARMACIA") ?? null })),
         condicionDePrecio(),
         unidadesPorSala(admin, [id]).then((m) => m.get(id) ?? new Map<number, number>()),
         sinCuenta ? preciosInvitado([id]) : Promise.resolve([]),
+        sinCuenta ? compraSinCuentaActiva() : null,
       ]);
       if (error) throw error;
       if (eS) throw eS;
@@ -1632,6 +1630,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const sinLista = { clave: null, sinPuntos: false };
       return json({
         ok: true,
+        ...(sinCuenta ? { sin_cuenta: activa } : {}),
         producto: {
           ...d,
           presentaciones: (d.presentaciones ?? []).filter((x: any) => {
@@ -1705,12 +1704,9 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // app la trata como duda.
     if (accion === "reserva_terminos" && sinCuenta) return json({ ok: true, ...TERMINOS_RESERVA_INVITADO });
     if (accion === "invitado_existencias") {
-      const { ids, pedidos, datos } = await datosDelCarrito();
-      const precios = ids.length ? await preciosInvitado(ids) : [];
-      return json({ ok: true, ...datos, pago_en_linea: pasarelaLista(null), precios: pedidos.map((x) => {
-        const q = precios.find((y) => y.product_id === x.id && y.factor === x.factor);
-        return { product_id: x.id, factor: x.factor, ...publicoDe(q), precio_vip: q?.precio_vip ?? null };
-      }) });
+      const [{ ids, pedidos, datos }, activa] = await Promise.all([datosDelCarrito(), compraSinCuentaActiva()]);
+      return json({ ok: true, sin_cuenta: activa, ...datos, pago_en_linea: pasarelaLista(null),
+        precios: preciosDelCarrito(pedidos, ids.length ? await preciosInvitado(ids) : []) });
     }
     // deno-lint-ignore no-explicit-any
     const leerInvitado = async (por: { p_token: string } | { p_id: number }): Promise<any> => {
@@ -1722,7 +1718,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // entrega si no quedó guardado. Sin enlace la reserva sigue; se crea al
     // reintentar o al leerla.
     const enlaceInvitado = async (id: number): Promise<{ url: string; prueba: boolean } | null> => {
-      const guardado = (r: any) => (r?.pago?.url && r.pago.minutos < 30 ? { url: String(r.pago.url), prueba: r.pago.prueba === true } : null);
+      const guardado = (r: any) => (r?.pago?.url && r.pago.minutos < MINUTOS_ENLACE ? { url: String(r.pago.url), prueba: r.pago.prueba === true } : null);
       const r = await leerInvitado({ p_id: id });
       if (!r || r.estado !== "por_pagar") return null;
       if (r.pago.url) return guardado(r);
@@ -1739,7 +1735,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           identificador: r.pago.identificador, monto: Number(r.total), producto: `Pedido ${r.pedido} (${r.productos.length} productos)`,
           descripcion: `Pedido ${r.pedido} · retiro en ${sucursal(r.sala) ?? "sucursal"}`,
           urlVuelta: `${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
-          minutos: 30, items: r.pago.items,
+          minutos: MINUTOS_ENLACE, items: r.pago.items,
         });
         return await guardarEnlace(admin, "identificador", r.pago.identificador, enlace) ? { url: enlace.url, prueba: enlace.prueba } : null;
       } catch (e) {
@@ -1763,11 +1759,10 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         pago_listo: pasarelaLista(null), origen: await origenInvitado(),
       } });
       if (error) throw error;
-      if (r?.estado === "rechazada") return json({ ok: false, rechazada: true, motivo: r.motivo, mensaje: r.mensaje });
-      if (!r?.token) throw new Error("invitado_reserva_crear: respuesta sin token");
+      if (r?.estado === "rechazada") return json(respuestaAlReservar(r, null));
       // La reserva YA existe: que el enlace falle no puede esconder el token.
       const pago = await enlaceInvitado(Number(r.id)).catch((e) => { console.error("app-clientes: enlace sin cuenta:", e?.message ?? e); return null; });
-      return json({ ok: true, token: r.token, pedido: r.pedido, total: Number(r.total), pago, ...(r.estado === "anterior" ? { anterior: true } : {}) });
+      return json(respuestaAlReservar(r, pago));
     }
     if (accion === "invitado_reserva") {
       const tk = String(body?.token ?? "");
@@ -1775,12 +1770,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (!r) return json({ ok: false, no_existe: true });
       const id = Number(r.id);
       let url: string | null = null;
-      if (r.estado === "por_pagar" && r.pago.minutos >= 35) {
+      if (r.estado === "por_pagar" && r.pago.minutos >= MINUTOS_PARA_REVISAR) {
         // Vence sólo después de preguntarle al cobro. Si no contesta, sigue
         // «por pagar»: nunca se da por vencido un pago que no se pudo mirar.
         try {
           const orden = r.pago.codigo ? await consultarOrden(String(r.pago.codigo)) : null;
-          if (orden?.pagada) {
+          if (alRevisarElPago(orden) === "confirmar") {
             // Pagada y sin confirmar: el mismo camino de la vuelta del navegador.
             await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos?ref=${encodeURIComponent(r.pago.identificador)}`,
               { redirect: "manual", signal: AbortSignal.timeout(20_000) }).then((x) => x.body?.cancel());
@@ -1793,10 +1788,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       } else if (r.estado === "por_pagar") {
         url = (await enlaceInvitado(id))?.url ?? null;
       }
-      return json({ ok: true, reserva: {
-        estado: r.estado, codigo: r.codigo, sala: sucursal(r.sala), productos: r.productos, total: Number(r.total), vence_at: r.vence_at,
-        pago_url: url, pago_vencido: r.estado === "vencida" && !r.codigo,
-      } });
+      return json({ ok: true, reserva: reservaParaLaApp(r, sucursal(r.sala), url) });
     }
 
     // ════════════════════════════════════════════════════════════════════

@@ -45,6 +45,7 @@ import { htmlVisorPdf, htmlVisorPdfArchivo, ORIGEN_PDFJS } from '../lib/visorPdf
 import { suave, useTema } from '../tema/tema';
 import { sinBloquear } from '../lib/bloqueo';
 import { copiaParaEmpezar } from '../lib/sinConexion';
+import AireArriba from '../componentes/AireArriba';
 
 // expo-sharing ya viene en la app (lo usa componentes/CodigoReserva.js); se
 // pide con `require` por si un binario viejo no lo trae: entonces se cae a la
@@ -570,6 +571,7 @@ function VisorPdf({ visor, alCerrar, alCompartir, alRenovar }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
+        <AireArriba />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14, gap: 12 }}>
           <Presionable onPress={alCerrar} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ fontSize: 17, fontWeight: '600', color: colorSistema.texto }}>Cerrar</Text>

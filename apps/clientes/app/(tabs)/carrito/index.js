@@ -50,6 +50,7 @@ import CondicionesReserva from '../../../componentes/CondicionesReserva';
 import { FranjaUnete, ReservasDeInvitado } from '../../../componentes/SinCuenta';
 import { useInvitado, useSinCuenta } from '../../../lib/invitado';
 import { llamar } from '../../../lib/api';
+import AireArriba from '../../../componentes/AireArriba';
 
 const CLAVE_TERMINOS = 'puntos_salud_terminos_reserva';
 
@@ -731,6 +732,7 @@ function Terminos({ terminos, resumen, alAceptar, alCerrar }) {
   if (!terminos) return null;
   return (
     <View style={{ flex: 1, backgroundColor: colorSistema.fondo /* el token, no un hex (2026-11-04) */ }}>
+      <AireArriba />
       <CondicionesReserva terminos={terminos} resumen={resumen} alCerrar={alCerrar}>
         <Boton alTocar={alAceptar}>{resumen?.pago === 'en_linea' && !resumen?.receta && !resumen?.porConfirmar ? `Aceptar y pagar ${dolares(resumen.total)}` : 'Aceptar y reservar'}</Boton>
       </CondicionesReserva>

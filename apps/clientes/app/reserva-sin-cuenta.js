@@ -30,6 +30,7 @@ import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
 import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
+import AireArriba from '../componentes/AireArriba';
 
 const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
 const SIN_LEER = 'No hicimos otra reserva ni se cobró nada. Cierra la app y ábrela de nuevo. Si sigue igual, entra a Mis reservas.';
@@ -181,6 +182,7 @@ export default function ReservaSinCuenta() {
       </Formulario>
       <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
+          <AireArriba />
           <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}
             verReglamento={() => { setTerminos(null); navegar('/legal?doc=reservas'); }}>
             <Boton alTocar={() => pagar(terminos.version)}>{`Aceptar y pagar ${dolares(total)}`}</Boton>

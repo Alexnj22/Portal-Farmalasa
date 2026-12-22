@@ -35,11 +35,13 @@ import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
 import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
+import AireArriba, { useAireArriba } from '../../componentes/AireArriba';
 
 export default function Producto() {
   const { id } = useLocalSearchParams();
   const navigation = useNavigation();
   const ins = useSafeAreaInsets();
+  const arriba = useAireArriba();
   const t = useTema();
   const [d, setD] = useState(null);
   // Lo que se va a agregar: la presentación (por factor) y cuántas.
@@ -132,6 +134,7 @@ export default function Producto() {
       </Modal>
       {/* Web: del ancho de la columna, como el resto de la app (en la
           computadora la ficha ocupaba toda la ventana). */}
+      <AireArriba />
       <ScrollView contentContainerStyle={[{ paddingBottom: ins.bottom + 110 }, Platform.OS === 'web' && { width: '100%', maxWidth: 560, alignSelf: 'center' }]}
         // Jalar hacia abajo estando arriba del todo también la cierra: el gesto de la
         // hoja a veces se lo queda el ScrollView (2026-10-07).
@@ -357,7 +360,7 @@ export default function Producto() {
       {encargando ? <EncargoHoja producto={p} presentacion={elegidaP} salas={p.salas} alCerrar={() => setEncargando(false)} /> : null}
       {Platform.OS !== 'web' ? (
       <Presionable onPress={cerrar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar"
-        style={{ position: 'absolute', top: 14, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+        style={{ position: 'absolute', top: 14 + arriba, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.45)' }}>
         <Icono sf="xmark" respaldo="✕" tam={14} color="#FFFFFF" />
       </Presionable>

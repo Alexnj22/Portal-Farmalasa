@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.16 — App de clientes: en Android las hojas ya no tapan la hora
+
+En Android, las hojas que suben desde abajo ocupan toda la pantalla y su título
+y «Cerrar» quedaban encima de la hora y la batería. Ahora empiezan debajo de la
+barra. Una sola pieza (`componentes/AireArriba.js`) en las condiciones de la
+reserva, el producto, la oferta y las demás hojas. En iPhone y en la web no
+cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.15 — App de clientes: ajustes de la compra sin cuenta
 
 App de clientes: ajustes de la compra sin cuenta.

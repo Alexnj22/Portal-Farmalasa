@@ -7353,6 +7353,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "cliente_por_confirmar": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
   "compra_sin_cuenta_de": {
    "area": "app-clientes",
    "por": "código"
@@ -7376,6 +7380,10 @@
   "invitado_pagos_revisar": {
    "area": "app-clientes",
    "por": "cron"
+  },
+  "invitado_preguntar_tomar": {
+   "area": "app-clientes",
+   "por": "código"
   },
   "invitado_reserva_crear": {
    "area": "app-clientes",

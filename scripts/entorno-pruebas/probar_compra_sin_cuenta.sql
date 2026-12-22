@@ -9,7 +9,7 @@ DO $prueba$
 DECLARE
   v_sala bigint; v_prod int; v_promo int; v_pub numeric; v_p bigint;
   r jsonb; r2 jsonb; v_id bigint; v_pago bigint; v_ident text; v_monto numeric; n int; n2 int;
-  k text := 'inv-prueba-'; ok int := 0; mal text := ''; v_apartadas numeric; v_res bigint;
+  k text := 'inv-prueba-'; ok int := 0; mal text := ''; v_apartadas numeric; v_res bigint; v_refs text[];
   base jsonb; c record;
 BEGIN
   IF (SELECT count(*) FROM public.employees) > 20 THEN
@@ -142,5 +142,24 @@ BEGIN
   END LOOP;
   IF r ->> 'estado' = 'rechazada' AND r = r2 THEN ok := ok + 1; ELSE mal := mal || format(' · retirados %s / tope %s', r - 'token', r2 - 'token'); END IF;
 
-  RAISE EXCEPTION 'RESULTADO % — % bien de 26%', CASE WHEN mal = '' AND ok = 26 THEN 'OK' ELSE 'MAL' END, ok, mal;
+  -- Una ficha por confirmar no recibe la compra, aunque el nombre y el teléfono sean los suyos.
+  CREATE OR REPLACE FUNCTION public.cliente_por_confirmar(p_customer_id bigint) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'extensions' AS 'SELECT EXISTS (SELECT 1 FROM public.customers WHERE id = p_customer_id AND notes = ''zzqa por confirmar'')';
+  FOR n IN 1..2 LOOP
+    INSERT INTO public.customers (name, phone, categoria, notes) VALUES ('ZZQA LIGAR ' || chr(64 + n) || ' TOTAL', '7954-006' || n, 'Consumidor', CASE n WHEN 1 THEN 'zzqa por confirmar' ELSE 'zzqa' END) RETURNING id INTO v_id;
+    r := public.invitado_reserva_crear(base || jsonb_build_object('clave_envio', k || 'ligar-000000000' || n, 'documento', (ARRAY['954000912', '954000920'])[n], 'telefono', '7954006' || n,
+           'nombres', 'Zzqa Ligar', 'apellidos', chr(64 + n) || ' Total'))::jsonb;
+    IF r ->> 'estado' = 'aviso' OR r ->> 'motivo' = 'nombre' THEN
+      r := public.invitado_reserva_crear(base || jsonb_build_object('clave_envio', k || 'ligar-100000000' || n, 'documento', (ARRAY['954000912', '954000920'])[n], 'telefono', '7954006' || n,
+           'nombres', 'Zzqa Ligar', 'apellidos', chr(64 + n) || ' Total'))::jsonb;
+    END IF;
+    SELECT i.id INTO v_res FROM public.app_reservas_invitado i WHERE i.pedido = r ->> 'pedido';
+    IF (public.invitado_ficha(v_res) = v_id) = (n = 2) THEN ok := ok + 1; ELSE mal := mal || format(' · ligar caso %s: %s', n, r - 'token'); END IF;
+  END LOOP;
+
+  -- Repetir la revisión en el mismo minuto no vuelve a preguntar.
+  SELECT array_agg(g.identificador) INTO v_refs FROM public.app_reservas_pagos g JOIN public.app_reservas_invitado i ON i.pago_id = g.id WHERE i.id = v_res;
+  IF json_array_length(public.invitado_preguntar_tomar(v_refs)) = 1 AND json_array_length(public.invitado_preguntar_tomar(v_refs)) = 0 THEN ok := ok + 1; ELSE mal := mal || ' · se preguntó dos veces en el mismo minuto'; END IF;
+
+  RAISE EXCEPTION 'RESULTADO % — % bien de 29%', CASE WHEN mal = '' AND ok = 29 THEN 'OK' ELSE 'MAL' END, ok, mal;
 END $prueba$;

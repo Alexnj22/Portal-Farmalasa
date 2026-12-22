@@ -22,6 +22,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
+
+- Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.
+- Revisar el pago de una reserva no vuelve a preguntarle al cobro si ya se le preguntó hace menos de un minuto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
 
 - Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.

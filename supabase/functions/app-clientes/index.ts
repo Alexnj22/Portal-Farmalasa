@@ -1784,13 +1784,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const refs = (Array.isArray(body?.refs) ? body.refs : [])
         .filter((x: unknown) => typeof x === "string" && /^P-[A-Z0-9]{6}-[0-9a-f]{10}$/.test(x)).slice(0, 10);
       if (!refs.length) return json({ ok: true });
-      const { data: pagos, error } = await admin.from("app_reservas_pagos").select("id").in("identificador", refs).limit(10);
+      // Las que ya se preguntaron hace menos de un minuto no vuelven a salir.
+      const { data: ids, error } = await admin.rpc("invitado_preguntar_tomar", { p_refs: refs });
       if (error) throw error;
-      const { data: filas, error: eF } = await admin.from("app_reservas_invitado").select("id").in("pago_id", (pagos ?? []).map((x) => x.id)).limit(10);
-      if (eF) throw eF;
-      await Promise.all((filas ?? []).map(async (x) => {
+      await Promise.all(((ids ?? []) as number[]).map(async (x) => {
         try {
-          const r = await leerInvitado({ p_id: Number(x.id) });
+          const r = await leerInvitado({ p_id: Number(x) });
           if (r?.estado === "por_pagar" && r.pago.minutos >= MINUTOS_PARA_REVISAR) await revisarPagoInvitado(r);
         } catch (e) { console.error("app-clientes: revisar pago sin cuenta:", (e as Error)?.message ?? e); }
       }));

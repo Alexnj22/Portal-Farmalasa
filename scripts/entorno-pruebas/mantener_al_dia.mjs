@@ -236,6 +236,24 @@ async function apagarCronsQueLlamanAProduccion(ref) {
     await sql(ref, `select cron.alter_job(jobid, active := false) from cron.job
                      where active and command ilike '%net.http_post%'
                        and command ilike '%${PROD}%'`, { escribe: true });
+    await avisosAlPropioEntorno(ref);
+}
+
+/* Los avisos al teléfono del branch se quedan en el branch (2026-12-22).
+ *
+ * El apagado de arriba mira el texto del cron, y éstos no llevan la dirección
+ * ahí: ~25 funciones y 4 disparadores terminan en `push_function_url()`, que
+ * tiene escrita la de producción. Cada solicitud creada en pruebas y cada aviso
+ * automático llamaba a producción, que lo rechazaba con 401.
+ *
+ * ⚠️ Esta función queda DISTINTA de producción A PROPÓSITO: no contarla como
+ * diferencia al comparar las dos bases. En el branch no hay teléfonos
+ * registrados ni claves de envío, así que no le suena a nadie; no cargarlas. */
+async function avisosAlPropioEntorno(ref) {
+    if (!/^[a-z]{20}$/.test(ref) || ref === PROD) throw new Error('avisos: el ref no es el del entorno de pruebas');
+    await sql(ref, `create or replace function public.push_function_url() returns text
+        language sql immutable set search_path to 'public', 'extensions'
+        as $f$ select 'https://${ref}.supabase.co/functions/v1/send-push-notification'::text $f$`, { escribe: true });
 }
 
 async function herramientas(ref) {

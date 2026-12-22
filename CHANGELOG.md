@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.56 — Los avisos del entorno de pruebas se quedan ahí
+
+El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.55 — El enlace de pago avisa si no se guardó
 
 Guardar el enlace de pago de un apartado ahora da error cuando el pago no existe o ya no está esperando; antes parecía guardado. Ya aplicado en la base.

@@ -509,6 +509,10 @@
     }
   },
   "rpc": {
+    "aviso_ventana": {
+      "guarda": "sin-sala",
+      "motivo": "Dice a qué hora suena un aviso: con la sucursal sólo lee su horario de apertura y cierre."
+    },
     "notificar_vence_corto": {
       "guarda": "alcance"
     },

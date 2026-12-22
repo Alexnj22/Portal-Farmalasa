@@ -1028,6 +1028,10 @@
    "por": "manual",
    "manual": true
   },
+  "aviso_es_de_administracion": {
+   "area": "comunicacion",
+   "por": "código"
+  },
   "aviso_ventana": {
    "area": "personal",
    "por": "tablas"

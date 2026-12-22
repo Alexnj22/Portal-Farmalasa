@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.58 — Los avisos de administración respetan un horario
+
+_(pendiente de redactar)_
+
 ## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
 
 Hay distritos con el mismo nombre en dos departamentos, como San Isidro. Al cambiar el departamento de un cliente, el distrito se vuelve a buscar en el lugar nuevo. Si uno de los tres no se encuentra, no se manda la ubicación y queda pendiente con su motivo. Al terminar se comprueban los tres.

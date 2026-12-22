@@ -3420,6 +3420,31 @@ export type Database = {
           },
         ]
       }
+      avisos_clase: {
+        Row: {
+          clase: string
+          created_at: string
+          motivo: string
+          subtipo: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          clase: string
+          created_at?: string
+          motivo: string
+          subtipo?: string
+          tipo: string
+        }
+        Update: {
+          clase?: string
+          created_at?: string
+          motivo?: string
+          subtipo?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       avisos_de_servicio: {
         Row: {
           abierto_at: string
@@ -3532,6 +3557,40 @@ export type Database = {
             foreignKeyName: "avisos_emitidos_recipient_id_fkey"
             columns: ["recipient_id"]
             isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      avisos_sin_horario: {
+        Row: {
+          created_at: string
+          employee_id: string
+          motivo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          motivo: string
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          motivo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avisos_sin_horario_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avisos_sin_horario_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
             referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
@@ -39614,12 +39673,22 @@ export type Database = {
         Args: { p_err: string; p_pedido: string; p_que: string }
         Returns: undefined
       }
+      aviso_es_de_administracion: {
+        Args: { p_employee: string }
+        Returns: boolean
+      }
       aviso_parte_valida: { Args: { p: Json }; Returns: boolean }
       aviso_partes_validas: { Args: { p: Json }; Returns: boolean }
       aviso_texto_plano: { Args: { c: Json }; Returns: string }
       aviso_valor_olvidar: { Args: { p_clave: string }; Returns: undefined }
       aviso_ventana: {
-        Args: { p_employee: string; p_ts?: string }
+        Args: {
+          p_employee: string
+          p_subtipo?: string
+          p_sucursal?: number
+          p_tipo?: string
+          p_ts?: string
+        }
         Returns: string
       }
       avisos_entregar_diferidos: {

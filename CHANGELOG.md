@@ -23,7 +23,9 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1666.73 — Los tipos de caja al día con la base
 
-_(pendiente de redactar)_
+Anotaciones de tipos en `bolsas.js` y `pendientesDeCaja.js`: `gate:tipos` vuelve a verde. No cambia nada en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.72 — Un cierre de sesión lento no saca a quien entra después
 

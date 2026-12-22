@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.71 — A cada empleado el teléfono le suena en su turno
+
+Lo pidió el usuario: cada quien recibe avisos sólo en su horario, de la hora de entrada a la de salida.
+
+- Al personal de sucursal el teléfono le suena durante su turno. Lo que llega fuera de turno espera, y al entrar suena una sola vez con la cuenta. La campana muestra todo al momento.
+- Suenan como antes los comunicados y lo dirigido a la persona (la respuesta a su solicitud, por ejemplo). Administración no cambia.
+- Si un aviso iba a varios y nadie está de turno con la sucursal abierta, les suena igual, menos a quien está de vacaciones, incapacitado, con permiso o suspendido.
+- Sin horario cargado, vale el de la sucursal.
+
+Migración `20261222213302_avisos_en_el_turno_de_cada_quien`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.70 — Un aviso peligroso no se confirma con un segundo Enter
 
 - En la web, los avisos que borran o cancelan algo ponen el foco en «Cancelar».

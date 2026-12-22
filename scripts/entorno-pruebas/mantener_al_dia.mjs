@@ -190,6 +190,22 @@ async function igualarPermisosDeTablas(ref) {
     if (grants.length) await sql(ref, grants.join('\n'), { escribe: true });
     console.log(`✓ Permisos de tablas: ${grants.length ? `${grants.length} igualados a producción` : 'ya iguales a producción'}.`);
 
+    // Las SECUENCIAS (2026-12-22): al rehacerse, el branch nacía sin permiso en
+    // 267 de 340 y la app de clientes contestaba 503 al entrar («permission
+    // denied for sequence»). `relkind` va en un CASE: sin él, Postgres puede
+    // preguntar por un índice antes de filtrar y la consulta falla.
+    const qs = `select c.relname as s, r.rolname as rol from pg_class c
+                 cross join (values ('anon'), ('authenticated'), ('service_role')) r(rolname)
+                where c.relnamespace = 'public'::regnamespace
+                  and case when c.relkind = 'S' then has_sequence_privilege(r.rolname, c.oid, 'usage') else false end`;
+    const [sp, sb, hay] = await Promise.all([sql(PROD, qs), sql(ref, qs),
+        sql(ref, "select relname as s from pg_class where relkind = 'S' and relnamespace = 'public'::regnamespace")]);
+    const conPermiso = new Set(sb.map((r) => `${r.rol}|${r.s}`)), sec = new Set(hay.map((r) => r.s));
+    const gs = sp.filter((r) => sec.has(r.s) && !conPermiso.has(`${r.rol}|${r.s}`))
+        .map((r) => `GRANT USAGE, SELECT ON SEQUENCE public."${r.s}" TO ${r.rol};`);
+    if (gs.length) await sql(ref, gs.join('\n'), { escribe: true });
+    console.log(`✓ Permisos de secuencias: ${gs.length} copiados de producción.`);
+
     // Los permisos POR COLUMNA (2026-11-06). `employees` no tiene SELECT de
     // tabla para `authenticated` en producción: se lee por columnas, para que
     // el PIN y los datos sensibles no salgan. El paso de arriba sólo mira
@@ -236,6 +252,24 @@ async function apagarCronsQueLlamanAProduccion(ref) {
     await sql(ref, `select cron.alter_job(jobid, active := false) from cron.job
                      where active and command ilike '%net.http_post%'
                        and command ilike '%${PROD}%'`, { escribe: true });
+    await avisosAlPropioEntorno(ref);
+}
+
+/* Los avisos al teléfono del branch se quedan en el branch (2026-12-22).
+ *
+ * El apagado de arriba mira el texto del cron, y éstos no llevan la dirección
+ * ahí: ~25 funciones y 4 disparadores terminan en `push_function_url()`, que
+ * tiene escrita la de producción. Cada solicitud creada en pruebas y cada aviso
+ * automático llamaba a producción, que lo rechazaba con 401.
+ *
+ * ⚠️ Esta función queda DISTINTA de producción A PROPÓSITO: no contarla como
+ * diferencia al comparar las dos bases. En el branch no hay teléfonos
+ * registrados ni claves de envío, así que no le suena a nadie; no cargarlas. */
+async function avisosAlPropioEntorno(ref) {
+    if (!/^[a-z]{20}$/.test(ref) || ref === PROD) throw new Error('avisos: el ref no es el del entorno de pruebas');
+    await sql(ref, `create or replace function public.push_function_url() returns text
+        language sql immutable set search_path to 'public', 'extensions'
+        as $f$ select 'https://${ref}.supabase.co/functions/v1/send-push-notification'::text $f$`, { escribe: true });
 }
 
 async function herramientas(ref) {

@@ -27,10 +27,11 @@ export const TIPOS_DE_ERROR = Object.freeze([
  * dice que ya había un reporte abierto tuyo de lo mismo (no se vuelve a avisar).
  */
 export async function reportarErrorProducto({ productoId, tipo, detalle, branchId = null }) {
-    const { data, error } = await supabase.rpc('reportar_error_producto', {
+    const { data, error } = /** @type {{ data: { id?: string|number, repetido?: boolean, avisados?: number } | null, error: any }} */ (
+        await supabase.rpc('reportar_error_producto', {
         p_product: Number(productoId), p_tipo: tipo, p_detalle: detalle,
         p_branch: Number(branchId) > 0 ? Number(branchId) : null,
-    });
+    }));
     if (error) return { id: null, repetido: false, avisados: 0, error: error.message };
     return { id: data?.id ?? null, repetido: !!data?.repetido, avisados: Number(data?.avisados ?? 0), error: null };
 }

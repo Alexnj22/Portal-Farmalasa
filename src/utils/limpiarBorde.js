@@ -60,6 +60,7 @@ export function suavizarBorde({ data, width: w, height: h }) {
                 || data[(p - w) * 4 + 3] === 0 || data[(p + w) * 4 + 3] === 0) franja[p] = 1;
         }
     }
+    /** @type {[number, number, number[]|null][]} */
     const cambios = [];
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {

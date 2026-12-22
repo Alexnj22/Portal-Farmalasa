@@ -36,7 +36,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName, employeeInitials } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { fechaTexto } from '@nucleo/utils/fecha';
-import { MOTIVOS_ANULACION, FORMAS_DE_PAGO, ROTULO_PAGO, esDeHoy, estadoDeLaCaja, MOTIVO_SIN_ANULAR, ventanaDelFiltro, esAnulada, ambitoDeFacturas, solicitudDeFacturacion } from '@nucleo/utils/solicitudFacturacion';
+import { MOTIVOS_ANULACION, FORMAS_DE_PAGO, ROTULO_PAGO, esDeHoy, estadoDeLaCaja, MOTIVO_SIN_ANULAR, ventanaDelFiltro, esAnulada, ambitoDeFacturas, solicitudDeFacturacion, cambioDePagoListo, cambioDePagoPideFoto, cambioDePagoPideMotivo } from '@nucleo/utils/solicitudFacturacion';
 import { supervisorQueResuelve } from '@nucleo/utils/aprobadorOperativo';
 import PuntosDelCambio from '../solicitudes/PuntosDelCambio';
 import Notice from '../../components/common/Notice';
@@ -487,19 +487,28 @@ function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeB
   const available  = PAYMENT_METHODS.filter(m => m !== currentPay && m !== 'credito');
   const vendor     = employees.find(e => String(e.code) === String(inv.cod_vendedor));
 
+  // A efectivo no hay comprobante que fotografiar: va el motivo y lo autoriza
+  // un supervisor. La regla vive en el núcleo, la misma de la app.
+  const pideFoto   = cambioDePagoPideFoto(newPayment);
+  const pideMotivo = cambioDePagoPideMotivo(newPayment);
+  const listo      = cambioDePagoListo(newPayment, { tieneFoto: !!comprobante, motivo: comment });
+  const elegirPago = (pago) => {
+    setNewPayment(pago);
+    if (!cambioDePagoPideFoto(pago)) setComprobante(null);
+  };
+
   const handleSubmit = async () => {
-    if (!newPayment || !comprobante) return;
+    if (!listo) return;
     setSubmitting(true); setSubmitError('');
     try {
       const target = findTargetEmployee(employees);
-      // El comprobante es obligatorio (2026-12-10): con él, el cambio se
-      // aplica de una vez sin autorización.
-      const comprobanteUrl = await subirComprobante(comprobante, { salaId: activeBranchId, userId: user?.id });
+      // Con comprobante, el cambio se aplica de una vez sin autorización.
+      const comprobanteUrl = pideFoto ? await subirComprobante(comprobante, { salaId: activeBranchId, userId: user?.id }) : null;
       const r = await pedirOAplicarSolicitudDeFacturacion(solicitudDeFacturacion('PAYMENT_CHANGE_REQUEST', {
         inv, usuarioId: user?.id, sala: { id: activeBranchId, name: activeBranch?.name },
         aprobador: target, nota: comment,
         extra: {
-          current_pago: inv.tipo_pago, new_pago: newPayment, comprobante_url: comprobanteUrl,
+          current_pago: inv.tipo_pago, new_pago: newPayment, ...(comprobanteUrl ? { comprobante_url: comprobanteUrl } : {}),
         },
       }));
       if (r.aplicada) { onSuccess('pay_change_sola'); return; }
@@ -536,29 +545,33 @@ function PaymentChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeB
           <SegmentedControl
               layout="block" columns={3}
               options={available.map(m => ({ value: m, label: PAYMENT_LABELS[m] || m }))}
-              value={newPayment} onChange={setNewPayment} label="Cambiar a" />
+              value={newPayment} onChange={elegirPago} label="Cambiar a" />
           <p className="text-caption text-content-3 px-1">
             Una venta ya emitida no se pasa a crédito. Para eso hay que anularla y volver a facturarla.
           </p>
         </div>
 
-        <FileField label="Foto del comprobante del pago (obligatoria)" accept="image/*,application/pdf"
-            file={comprobante} onChange={setComprobante} tipoDeDocumento="comprobante"
-            hint="El voucher de la tarjeta o el comprobante del pago. Con él, el cambio se aplica de una vez." />
+        {pideFoto && (
+          <FileField label="Foto del comprobante del pago (obligatoria)" accept="image/*,application/pdf"
+              file={comprobante} onChange={setComprobante} tipoDeDocumento="comprobante"
+              hint="El voucher de la tarjeta o el comprobante del pago. Con él, el cambio se aplica de una vez." />
+        )}
+        {pideMotivo && <Notice variant="info">Lo autoriza un supervisor.</Notice>}
 
         <div className="flex flex-col gap-1">
-          <label className={rotuloCampo('text-content-3')}>Motivo</label>
+          <label className={rotuloCampo('text-content-3')}>Motivo{pideMotivo ? ' *' : ''}</label>
           <PortalTextarea
               value={comment}
               onChange={e => setComment(e.target.value)}
               rows={2}
+              aria-label={pideMotivo ? 'Motivo, obligatorio' : 'Motivo'}
               placeholder="Explica el motivo del cambio..."
           />
         </div>
         {submitError && <Notice variant="danger">{submitError}</Notice>}
       </div>
 
-      <StickySubmit label="Cambiar forma de pago" onClick={handleSubmit} disabled={!newPayment || !comprobante} loading={submitting} />
+      <StickySubmit label={pideMotivo ? 'Enviar solicitud' : 'Cambiar forma de pago'} onClick={handleSubmit} disabled={!listo} loading={submitting} />
     </div>
   );
 }

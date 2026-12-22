@@ -10,6 +10,13 @@ export const nombreSirve = (v) => {
   return (s.match(/\p{L}/gu) ?? []).length >= 2 && !/\d/.test(s);
 };
 
+/**
+ * El nombre de un 2x1 trae una nota para la sucursal: «… · 2x1: entregar 2 por
+ * cada una». El cliente lee lo suyo: «… · 2x1, llevas 2».
+ */
+export const nombreParaElCliente = (nombre, cantidad = 1) => String(nombre ?? '')
+  .replace(/\s*·\s*(\d+)x1: entregar\b.*$/, (_, n) => ` · ${n}x1, llevas ${Number(n) * Math.max(1, Number(cantidad) || 1)}`);
+
 /** Lo pagado de una reserva que no se retira (reglamento de reservas, cláusula 8). */
 export const SALDO_SIN_RETIRAR = 'Si no la retiras a tiempo, lo pagado queda como saldo a favor por 1 año.';
 const USAR_SALDO = 'queda como saldo a favor por 1 año. Úsalo en cualquier sucursal con tu DUI o tu teléfono.';
@@ -33,6 +40,11 @@ export function comoSeMuestra(reserva) {
   // (no es `cerrada`) por si un pago tardío entró.
   if (reserva?.estado === 'por_pagar' && reserva.pago_vencido === true) {
     return { titulo: 'El pago venció', detalle: 'No se cobró nada. Haz tu reserva de nuevo desde el Carrito.', codigo: false, pagable: false, cerrada: false, quitable: true };
+  }
+  // El enlace ya no sirve y el cobro no ha contestado: no se sabe si se pagó.
+  // Ni «Pagar» ni «no se cobró»: cualquiera de las dos puede salir cara.
+  if (reserva?.estado === 'por_pagar' && reserva.pago_por_confirmar === true) {
+    return { titulo: 'Confirmando tu pago', detalle: 'Todavía no sabemos si el pago entró. No pagues otra vez. Desliza hacia abajo para actualizar.', codigo: false, pagable: false, cerrada: false, quitable: false };
   }
   if (!e) return { titulo: 'Reserva', detalle: 'Consulta el estado en la sucursal.', codigo: !!reserva?.codigo, pagable: false, cerrada: false };
   return { pagable: false, cerrada: false, quitable: e.cerrada === true, ...e, codigo: e.codigo === true && !!reserva.codigo };

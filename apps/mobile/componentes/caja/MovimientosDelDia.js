@@ -173,7 +173,7 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
             {pendiente ? <Pildora texto="Corrección pendiente" color={MARCA.ambar} /> : null}
             {!pendiente && corregido ? <Pildora texto="Corregido" color={colorSistema.texto2} /> : null}
             {l.sinEfectivo ? <Pildora texto="No entra a la caja" color={colorSistema.texto2} /> : null}
-            {l.sinCaja && !mandado ? <Pildora texto="No llegó a la caja" color={MARCA.ambar} /> : null}
+            {l.sinCaja && !mandado ? <Pildora texto={l.confirmando ? 'Confirmando con la caja…' : 'No llegó a la caja'} color={MARCA.ambar} /> : null}
             {mandado ? <Pildora texto="Mandado a la caja" color={MARCA.verde} /> : null}
             {ROTULO_DE_ORIGEN[l.montoOrigen] ? <Pildora texto={ROTULO_DE_ORIGEN[l.montoOrigen]} color={MARCA.ambar} /> : null}
           </View>

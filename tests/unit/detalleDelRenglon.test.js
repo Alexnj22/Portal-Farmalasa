@@ -52,8 +52,18 @@ describe('precios del alta contra el Regular', () => {
     it('precio y % se derivan uno del otro', () => {
         expect(pctContraRegular(9, 10)).toBe(10);
         expect(precioConPct(10, 15)).toBe(8.5);
+        // Al múltiplo de 5 centavos de arriba, como el sistema: 31.08 − 10 % = 27.972 → 28.00.
+        expect(precioConPct(31.08, 10)).toBe(28);
+        expect(precioConPct(31.1, 15)).toBe(26.45);
         expect(nivelDelAlta({ valor: '8.5', por: 'precio' }, 10)).toEqual({ precio: 8.5, pct: 15 });
         expect(nivelDelAlta({ valor: '20', por: 'pct' }, 12.5)).toEqual({ precio: 10, pct: 20 });
+    });
+    it('el redondeo no pasa del Regular (31.08)', () => {
+        expect(precioConPct(31.08, 0)).toBe(31.08);
+        expect(problemaDelNivel({ valor: '0', por: 'pct' }, 31.08)).toBeNull();
+        const { precios } = preciosDelAlta({ regular: 31.08, propuesta: [32.05, 32.05, 32, 28.2, 0, 27.25, 0.01], niveles: { 2: { valor: '0', por: 'pct' } } });
+        expect(precios).toEqual([31.08, 31.08, 31.08, 27.35, 0, 26.45, 0.01]);
+        expect(preciosDePresentacion({ idPp: 3, unidades: 10, regular: '300.02' }, precios).every((p) => p <= 300.02)).toBe(true);
     });
     it('un nivel más caro que el Regular no pasa; vacío es «no se usa»', () => {
         expect(problemaDelNivel({ valor: '11', por: 'precio' }, 10)).toMatch(/caro/);

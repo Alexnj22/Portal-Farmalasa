@@ -50,6 +50,7 @@ import CondicionesReserva from '../../../componentes/CondicionesReserva';
 import { FranjaUnete, ReservasDeInvitado } from '../../../componentes/SinCuenta';
 import { useInvitado, useSinCuenta } from '../../../lib/invitado';
 import { llamar } from '../../../lib/api';
+import AireArriba from '../../../componentes/AireArriba';
 
 const CLAVE_TERMINOS = 'puntos_salud_terminos_reserva';
 
@@ -592,7 +593,7 @@ function Carrito() {
         {sinCuenta ? null : <Fila etiqueta="Precio normal" valor={dolares(normal)} tachado />}
         {normal - subtotal >= 0.01 ? <Fila etiqueta="Ahorro con tu tarjeta de Puntos Salud" valor={`−${dolares(normal - subtotal)}`} color={t.color.verdeTexto} /> : null}
         {aDomicilio ? <Fila etiqueta="Envío a domicilio" valor={envio ? dolares(envio) : 'Gratis'} /> : null}
-        <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginVertical: 4 }} />
+        {!sinCuenta || aDomicilio || normal - subtotal >= 0.01 ? <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginVertical: 4 }} /> : null}
         <Fila etiqueta="Total" valor={dolares(total)} grande />
         <Texto nivel={3} estilo={{ fontSize: 12 }}>{sinCuenta ? 'El precio se confirma al reservar. La sucursal recibe tu pedido cuando pagas.' : 'El precio se confirma al reservar. La sucursal recibe tu pedido al instante y te avisamos cuando esté listo.'}</Texto>
       </Tarjeta>
@@ -731,6 +732,7 @@ function Terminos({ terminos, resumen, alAceptar, alCerrar }) {
   if (!terminos) return null;
   return (
     <View style={{ flex: 1, backgroundColor: colorSistema.fondo /* el token, no un hex (2026-11-04) */ }}>
+      <AireArriba />
       <CondicionesReserva terminos={terminos} resumen={resumen} alCerrar={alCerrar}>
         <Boton alTocar={alAceptar}>{resumen?.pago === 'en_linea' && !resumen?.receta && !resumen?.porConfirmar ? `Aceptar y pagar ${dolares(resumen.total)}` : 'Aceptar y reservar'}</Boton>
       </CondicionesReserva>

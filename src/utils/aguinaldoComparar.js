@@ -130,6 +130,7 @@ export function filaDeInspeccion(esperada, boleta = null) {
         { monto: calculado, dias: c.dias, salario_mensual: c.salario_mensual, salario_diario: c.salario_diario },
         { monto: fila.boleta.monto, dias: leido?.dias, salario_mensual: leido?.salario_mensual, salario_diario: leido?.salario_diario },
     );
+    /** @type {{ key: string, texto: string, esperado: any, boleta: any, dinero: boolean, sinCifras?: boolean }[]} */
     const diferencias = [...r.diferencias];
     if (!('salario_mensual' in c) && boleta.salario_coincide === false) {
         diferencias.push({ key: 'salario', texto: 'Salario', esperado: null, boleta: null, dinero: true, sinCifras: true });

@@ -1,8 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// Montar espera hasta 5 s y la búsqueda hasta 3 s más: dentro del tope por
-// defecto de 5 s por prueba, con la corrida completa cargada, no entraba.
-vi.setConfig({ testTimeout: 20000 });
 import React, { Suspense } from 'react';
 import { render, cleanup, waitFor, fireEvent } from '@testing-library/react';
 
@@ -41,6 +38,11 @@ vi.mock('@nucleo/store/toastStore', () => ({
     useToastStore: () => ({ showToast: vi.fn() }),
 }));
 
+// El módulo se carga ACÁ, fuera de las pruebas. La primera vez hay que compilarlo
+// con todo lo que importa, y con la corrida completa eso pasaba de los 5 s del
+// `waitFor`: fallaba la velocidad de la máquina, no el formulario. Un módulo que
+// no carga sigue tumbando el archivo, y `lazy` sigue difiriendo.
+await import('../../src/views/inventario/AddManualItemForm');
 const AltaManual = React.lazy(() => import('../../src/views/inventario/AddManualItemForm'));
 
 describe('AddManualItemForm — extraído a su propio archivo', () => {
@@ -56,25 +58,23 @@ describe('AddManualItemForm — extraído a su propio archivo', () => {
                 <AltaManual branchId={30} onAdd={vi.fn()} onCancel={vi.fn()} simple={simple} />
             </Suspense>,
         );
-        // El fallback NO se comprueba acá: `lazy` cachea el módulo, así que la
-        // segunda vez React lo dibuja de una y no hay nada que esperar. Lo mira
-        // la primera prueba, que es la única donde el estado «sin cargar» existe.
-        await waitFor(() => {
-            expect(container.textContent).not.toBe('cargando');
-        }, { timeout: 5000 });
-        return container;
+        // `lazy` recuerda el módulo: sólo el primer montaje pasa por el fallback.
+        const alMontar = container.textContent;
+        await waitFor(() => expect(container.textContent).not.toBe('cargando'));
+        return { container, alMontar };
     };
 
     it('el módulo diferido carga y monta sin lanzar', async () => {
-        // Va PRIMERA a propósito: es la única corrida en la que el módulo aún
-        // no está en caché, o sea la única que puede comprobar que se difiere.
-        const container = await montar(true);
+        // Va PRIMERA a propósito: es la única en la que `lazy` todavía no lo
+        // recuerda, o sea la única que puede comprobar que se difiere.
+        const { container, alMontar } = await montar(true);
+        expect(alMontar).toBe('cargando');
         // Algo dibujó, y con controles: un montaje que lanza deja el árbol vacío.
         expect(container.querySelectorAll('button, input').length).toBeGreaterThan(0);
     });
 
     it('en modo con lotes también monta — es otra rama del formulario', async () => {
-        const container = await montar(false);
+        const { container } = await montar(false);
         expect(container.querySelectorAll('button, input').length).toBeGreaterThan(0);
     });
 });
@@ -97,10 +97,23 @@ describe('AddManualItemForm — extraído a su propio archivo', () => {
 describe('AddManualItemForm — el código entra por el lector', () => {
     beforeEach(() => { cleanup(); vi.clearAllMocks(); });
 
-    /** Lo que hace un lector: teclas seguidas y un Enter al final. */
+    /**
+     * Lo que hace un lector: teclas cada 10 ms y un Enter al final.
+     *
+     * El detector decide por el hueco entre teclas (más de 80 ms es una
+     * persona) y lo mide con `Date.now()`. Con el reloj de verdad, una máquina
+     * ocupada metía huecos «humanos» en medio de la ráfaga y el código se
+     * descartaba. Lo que se prueba es la ráfaga, así que su ritmo se fija.
+     */
     const pasarElLector = (codigo) => {
-        for (const c of codigo) fireEvent.keyDown(document, { key: c });
-        fireEvent.keyDown(document, { key: 'Enter' });
+        let ahora = Date.now();
+        const reloj = vi.spyOn(Date, 'now').mockImplementation(() => ahora);
+        try {
+            for (const key of [...codigo, 'Enter']) {
+                ahora += 10;
+                fireEvent.keyDown(document, { key });
+            }
+        } finally { reloj.mockRestore(); }
     };
 
     const montar = async () => {
@@ -109,7 +122,7 @@ describe('AddManualItemForm — el código entra por el lector', () => {
                 <AltaManual branchId={30} onAdd={vi.fn()} onCancel={vi.fn()} simple />
             </Suspense>,
         );
-        await waitFor(() => expect(container.textContent).not.toBe('cargando'), { timeout: 5000 });
+        await waitFor(() => expect(container.textContent).not.toBe('cargando'));
         return container;
     };
 

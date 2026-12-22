@@ -69,6 +69,18 @@ export const useReservasInvitado = create((set, get) => ({
     if (guardado) { set({ lista }); guardarCopia(lista); }
     return guardado;
   },
+  /**
+   * Al abrir la app: si una compra quedó sin saberse (se cerró mientras pagaba),
+   * se relee ya. Si entró, su carrito se vacía antes de que le agreguen otra cosa
+   * y se pague dos veces lo mismo.
+   */
+  alAbrir: async () => {
+    await get().cargar();
+    if (!get().lista.some((x) => x.compra)) return;
+    // El carrito ya leído: sin él no se sabría si sigue siendo esa compra.
+    await useCarrito.getState().cargar();
+    await get().refrescar();
+  },
   /** Relee una (o todas las vivas). Devuelve la reserva pedida, o null. */
   refrescar: async (token = null) => {
     await get().cargar();

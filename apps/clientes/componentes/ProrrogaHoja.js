@@ -15,6 +15,7 @@ import { Boton, RADIO, Seccion } from './ui';
 import { useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
 import { fecha } from '../lib/formato';
+import AireArriba from './AireArriba';
 
 const OPCIONES = [7, 15, 30];
 
@@ -73,6 +74,7 @@ export default function ProrrogaHoja({ tipo, ids, titulo, vence, alCerrar, alPed
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: fondo }} behavior="padding">
+        <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
           <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colorSistema.texto }}>Pedir más tiempo</Text>
           <Presionable onPress={alCerrar} hitSlop={12} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>

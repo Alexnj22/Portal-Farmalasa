@@ -46,6 +46,15 @@ export async function fetchPreventasDeSala(branchId, dias = 1) {
     return Array.isArray(data) ? data : [];
 }
 
+/* Una respuesta que no llegó no es un «no» (2026-12-21): con la red cortada o
+ * un 502/504, la caja pudo haber guardado la venta. Se marca `sinSaber` para
+ * que la pantalla no diga «No se cobró». El cobro es seguro de repetir: la
+ * función lo lleva por preventa y no lo manda dos veces. */
+const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
+    || error?.name === 'FunctionsRelayError'
+    || error?.name === 'TypeError'
+    || [502, 504].includes(error?.context?.status);
+
 // El motivo real viaja en el CUERPO de la respuesta de la función.
 async function invocar(body) {
     try {
@@ -54,11 +63,15 @@ async function invocar(body) {
             let detalle = '';
             let cuerpo = null;
             try { cuerpo = await error.context?.json(); detalle = cuerpo?.error ?? ''; } catch { /* sin cuerpo legible */ }
-            return { ok: false, error: detalle || error.message || 'No se pudo.', ...(cuerpo?.no_en_caja ? { no_en_caja: true } : {}) };
+            return {
+                ok: false, error: detalle || error.message || 'No se pudo.',
+                ...(cuerpo?.no_en_caja ? { no_en_caja: true } : {}),
+                ...(sinSaberSiLlego(error) ? { sinSaber: true } : {}),
+            };
         }
         return data ?? { ok: false, error: 'No se pudo.' };
     } catch (err) {
-        return { ok: false, error: err?.message ?? 'No se pudo.' };
+        return { ok: false, error: err?.message ?? 'No se pudo.', ...(sinSaberSiLlego(err) ? { sinSaber: true } : {}) };
     }
 }
 
@@ -182,9 +195,10 @@ export async function alternativasDelProducto(branchId, productoId) {
 export async function ventaCruzada(branchId, productoIds) {
     const ids = [...new Set((productoIds || []).map(Number).filter((n) => n > 0))];
     if (!ids.length) return { juntos: [], categoria: [], promociones: [], error: null };
-    const { data, error } = await supabase.rpc('preventa_venta_cruzada', {
+    const { data, error } = /** @type {{ data: { juntos?: object[], categoria?: object[], promociones?: object[] } | null, error: any }} */ (
+        await supabase.rpc('preventa_venta_cruzada', {
         p_branch: Number(branchId), p_productos: ids,
-    });
+    }));
     if (error) return { juntos: [], categoria: [], promociones: [], error: error.message };
     return {
         juntos: data?.juntos ?? [], categoria: data?.categoria ?? [], promociones: data?.promociones ?? [], error: null,

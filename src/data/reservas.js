@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { fechaTexto } from '../utils/fecha';
 import { formatMoney } from '../utils/formatNumber';
+import { conDatosDeLaCompra, nombreDelRenglon, unidadesDelRenglon } from '../utils/compraSinCuenta';
 import { nivelesVisibles } from '../utils/preciosDeProducto';
 import { subirArchivo } from '../utils/storageFiles';
 
@@ -26,7 +27,8 @@ const sinError = ({ data, error }) => {
 
 export async function fetchReservasDeSucursal(branchId, abiertas = true) {
     // `branchId` null = todas las salas (sólo quien edita Ofertas para clientes).
-    return sinError(await supabase.rpc('reservas_de_sucursal', { p_branch_id: branchId == null ? null : Number(branchId), p_abiertas: abiertas })) ?? [];
+    const filas = sinError(await supabase.rpc('reservas_de_sucursal', { p_branch_id: branchId == null ? null : Number(branchId), p_abiertas: abiertas })) ?? [];
+    return filas.map(conDatosDeLaCompra);
 }
 
 /**
@@ -92,7 +94,7 @@ export function mensajeDeReservaLista(r, sala) {
     const nombre = String(r.cliente ?? '').trim().split(/\s+/)[0] ?? '';
     const primero = nombre ? nombre[0] + nombre.slice(1).toLowerCase() : '';
     return `Hola${primero ? ` ${primero}` : ''}, le saludamos de Farmacia Salud ${sala ?? ''}. `
-        + `Su reserva ${codigoDeReserva(r.id)} (${r.cantidad} × ${r.producto}) ya está lista. `
+        + `Su reserva ${codigoDeReserva(r.id)} (${r.cantidad} × ${nombreDelRenglon(r)}) ya está lista. `
         // El plazo es un día entero, no una hora (2026-10-20): se dice el día.
         + (r.vence_at ? `Puede pasar a retirarla hasta el ${fechaTexto(r.vence_at, { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Puede pasar a retirarla')
         // Sólo una reserva de oferta tiene «precio de oferta» (2026-10-22): la
@@ -172,18 +174,26 @@ export async function preciosDeProducto(productId) {
     const filas = sinError(await supabase.from('product_precios')
         .select('vineta, descuento_1, vip, clinica, mayoreo, factor, presentaciones(tipo)')
         .eq('product_id', Number(productId)).eq('activo', true).gt('vineta', 0)
-        .order('factor', { ascending: true }));
+        // El segundo orden es fijo: `variante` y un borrador guardado dependen de él.
+        .order('factor', { ascending: true }).order('id', { ascending: true }));
     // El catálogo puede traer la MISMA presentación dos veces (mismo tipo,
-    // factor y precio, con otro id de presentación): se ofrece una sola.
+    // factor y precios, con otro id de presentación): se ofrece una sola. Con
+    // algún precio distinto es otra presentación, y se ofrecen las dos.
     const vistas = new Set();
+    const veces = new Map();
     return (filas ?? []).map((f) => ({
         precio: Number(f.vineta), factor: Number(f.factor) || 1, tipo: f.presentaciones?.tipo ?? 'Unidad',
         listas: LISTAS_DE_APARTADO.map((l) => ({ ...l, precio: Number(f[l.key]) || 0 })).filter((l) => l.precio > 0),
     })).filter((p) => {
-        const k = `${p.tipo}|${p.factor}|${p.precio}`;
+        const k = JSON.stringify([p.tipo, p.factor, p.precio, p.listas]);
         if (vistas.has(k)) return false;
         vistas.add(k);
         return true;
+    }).map((p) => {
+        const k = `${p.tipo}|${p.factor}|${p.precio}`;
+        const n = (veces.get(k) ?? 0) + 1;
+        veces.set(k, n);
+        return n > 1 ? { ...p, variante: n } : p;
     });
 }
 
@@ -394,8 +404,8 @@ export async function vincularProductoDeEncargo(id, productId) {
 // `usePedirTraslado` y `reserva_id` en la solicitud), encargar el resto a
 // Bodega, o lo que el cliente decida. La base hace las cuentas del dinero.
 
-/** Lo que falta por pedir: ni llegó ni viene en camino. */
-export const faltaDeReserva = (r) => Math.max(0, Number(r?.cantidad ?? 0) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
+/** Lo que falta por pedir, en unidades (un 2x1 pide 2 por cada una): ni llegó ni viene en camino. */
+export const faltaDeReserva = (r) => Math.max(0, unidadesDelRenglon(r) - Number(r?.traslado_llegaron ?? 0) - Number(r?.traslado_por_llegar ?? 0));
 
 /** La reserva espera una decisión de la sala (o del cliente). */
 export const reservaPorResolver = (r) => ['sucursal', 'app'].includes(r?.origen) && r?.estado === 'pendiente'

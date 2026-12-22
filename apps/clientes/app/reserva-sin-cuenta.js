@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BotonSistema, colorSistema, FilaCampo, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso, Boton } from '../componentes/ui';
+import Presionable from '../componentes/Presionable';
 import BarraTeclado from '../componentes/BarraTeclado';
 import CondicionesReserva from '../componentes/CondicionesReserva';
 import { llamar } from '../lib/api';
@@ -26,10 +27,12 @@ import { nombreProducto } from '../lib/catalogo';
 import { navegar } from '../lib/navegar';
 import { pideRegistro, precioFinal, textoPromocion } from '../lib/precioTuyo';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
+import { recordarAceptadas, yaAcepto } from '../lib/condicionesInvitado';
 import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
 import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
+import AireArriba from '../componentes/AireArriba';
 
 const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
 const SIN_LEER = 'No hicimos otra reserva ni se cobró nada. Cierra la app y ábrela de nuevo. Si sigue igual, entra a Mis reservas.';
@@ -59,6 +62,7 @@ export default function ReservaSinCuenta() {
   // El precio Público, o el de la promoción; el servidor lo vuelve a calcular.
   const total = totalDe(items);
   const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '' });
+  // `soloLeer`: abiertas desde la línea junto a «Pagar», sin botón de aceptar.
   const [terminos, setTerminos] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
@@ -81,9 +85,27 @@ export default function ReservaSinCuenta() {
   // Con la marca, Mis reservas ofrece la salida.
   const sinLeer = () => { useReservasInvitado.setState({ noSeLeyo: true }); irAMisReservas('No pudimos leer tus reservas', SIN_LEER); };
 
-  const verCondiciones = async () => {
+  /** Pide las condiciones vigentes; sin ellas dice por qué y devuelve null. */
+  const pedirCondiciones = async () => {
+    const r = await llamar('reserva_terminos');
+    if (r?.ok && r.version) return r;
+    setError(r?.mensaje ?? SIN_SENAL);
+    return null;
+  };
+
+  const leerCondiciones = async () => {
+    if (tocando.current) return;
+    tocando.current = true;
+    setError(null);
+    try { const r = await pedirCondiciones(); if (r) setTerminos({ ...r, soloLeer: true }); } finally { tocando.current = false; }
+  };
+
+  // La primera compra en este teléfono enseña las condiciones; las siguientes
+  // van directo al pago con la versión que ya se aceptó.
+  const alTocarPagar = async () => {
     if (!listo || tocando.current) return;
     tocando.current = true;
+    let aceptada = null;
     setError(null); setEnviando(true);
     try {
       const { fallo } = await useReservasInvitado.getState().refrescar();
@@ -94,10 +116,19 @@ export default function ReservaSinCuenta() {
       }
       const cambio = await revisarPrecios();
       if (cambio) { setError(cambio); return; }
-      const r = await llamar('reserva_terminos');
-      if (r?.ok && r.version) setTerminos(r);
-      else setError(r?.mensaje ?? SIN_SENAL);
+      const r = await pedirCondiciones();
+      if (!r) return;
+      if (await yaAcepto(r.version)) aceptada = r.version;
+      else setTerminos(r);
     } finally { setEnviando(false); tocando.current = false; }
+    if (aceptada) await pagar(aceptada);
+  };
+
+  const aceptarYPagar = async () => {
+    const { version } = terminos;
+    if (tocando.current) return;
+    await recordarAceptadas(version);
+    await pagar(version);
   };
 
   const pagar = async (version) => {
@@ -113,6 +144,12 @@ export default function ReservaSinCuenta() {
       if (envio.estado === 'sin_confirmar') { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
       if (envio.estado === 'sin_leer') { sinLeer(); return; }
       if (envio.estado === 'sin_espacio') { setError(SIN_ESPACIO); return; }
+      if (envio.motivo === 'terminos') {
+        // Cambiaron mientras compraba: se enseñan las nuevas.
+        const nuevas = await pedirCondiciones();
+        if (nuevas) setTerminos(nuevas);
+        return;
+      }
       if (envio.estado !== 'creada') { setError((await revisarPrecios()) ?? envio.mensaje ?? SIN_SENAL); return; }
       const { r } = envio;
 
@@ -164,26 +201,36 @@ export default function ReservaSinCuenta() {
             returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => telRef.current?.focus()}
             onChangeText={(v) => cambiar('documento')(documentoEscrito(v))} />
           <FilaCampo ref={telRef} placeholder="Teléfono" accessibilityLabel="Teléfono" value={f.telefono} keyboardType="phone-pad"
-            textContentType="telephoneNumber" autoComplete="tel" onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
+            textContentType="telephoneNumber" autoComplete="tel" blurOnSubmit={Platform.OS !== 'web'} onSubmitEditing={Platform.OS === 'web' ? alTocarPagar : undefined}
+            onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
         </Grupo>
         {IOS ? <BarraTeclado id={BARRA_DUI} etiqueta="Siguiente" color={t.color.magentaTexto} alTocar={() => telRef.current?.focus()} /> : null}
-        <Text onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
-          style={{ fontSize: 14, lineHeight: 20, marginHorizontal: 32, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>
-          Aviso de privacidad
-        </Text>
+        <Presionable onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginHorizontal: 32 }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>Aviso de privacidad</Text>
+        </Presionable>
         <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar. Consulta tu reserva en Mis reservas o presenta el código en la sucursal.">
           <FilaTexto>{items.length === 1 ? '1 producto' : `${items.length} productos`}{nombreSala ? ` · Retiras en ${nombreSala}` : ''}</FilaTexto>
           {items.filter(textoPromocion).map((x) => <FilaTexto key={`${x.id}|${x.factor}`}>{nombreProducto(x.nombre)} · {textoPromocion(x)}{x.cantidad > 1 ? ` × ${x.cantidad}` : ''}</FilaTexto>)}
           <FilaTexto style={{ fontWeight: '800' }}>Total {dolares(total)}</FilaTexto>
         </Grupo>
         {error ? <View accessibilityLiveRegion="polite"><Aviso>{error}</Aviso></View> : null}
-        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={verCondiciones} deshabilitado={!listo || enviando} color={t.color.magenta} />
+        {/* En la web no se apaga al enviar (`tocando` frena el doble toque): apagado pierde el foco del teclado. */}
+        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={alTocarPagar} deshabilitado={!listo || (enviando && Platform.OS !== 'web')} color={t.color.magenta} />
+        {/* `Presionable` y no un texto con toque: en la web, Enter sólo abre lo primero. */}
+        <Presionable onPress={leerCondiciones} accessibilityRole="link" accessibilityLabel="Al pagar aceptas las condiciones de la reserva. Leerlas"
+          style={{ minHeight: 44, justifyContent: 'center', marginHorizontal: 32 }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, textAlign: 'center', color: colorSistema.texto2 }}>
+            Al pagar aceptas las <Text style={{ color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>condiciones de la reserva</Text>.
+          </Text>
+        </Presionable>
       </Formulario>
       <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
+          <AireArriba />
           <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}
             verReglamento={() => { setTerminos(null); navegar('/legal?doc=reservas'); }}>
-            <Boton alTocar={() => pagar(terminos.version)}>{`Aceptar y pagar ${dolares(total)}`}</Boton>
+            {terminos?.soloLeer ? null : <Boton alTocar={aceptarYPagar}>{`Aceptar y pagar ${dolares(total)}`}</Boton>}
           </CondicionesReserva>
         </View>
       </Modal>

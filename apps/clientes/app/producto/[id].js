@@ -9,11 +9,12 @@
 //
 // 2026-10-15: «¿Dónde lo hay?» cuenta por lo que se va a pedir (presentación ×
 // cantidad), dice si la sucursal está abierta y a cuánto queda.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Image as ImagenFicha } from 'expo-image';
 import Presionable from '../../componentes/Presionable';
 import { MAX_UNIDADES, useCarrito } from '../../lib/carrito';
+import { useInvitado } from '../../lib/invitado';
 import EncargoHoja from '../../componentes/EncargoHoja';
 import DondeLoHay from '../../componentes/DondeLoHay';
 import MismoPrincipio from '../../componentes/MismoPrincipio';
@@ -35,16 +36,19 @@ import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
 import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
+import AireArriba, { useAireArriba } from '../../componentes/AireArriba';
 
 export default function Producto() {
   const { id } = useLocalSearchParams();
   const navigation = useNavigation();
   const ins = useSafeAreaInsets();
+  const arriba = useAireArriba();
   const t = useTema();
   const [d, setD] = useState(null);
   // Lo que se va a agregar: la presentación (por factor) y cuántas.
   const [sel, setSel] = useState(null);
   const [cant, setCant] = useState(1);
+  const agregando = useRef(false);
   const [fotoGrande, setFotoGrande] = useState(false);
   const [encargando, setEncargando] = useState(false);
   // «Preguntar a la farmacia» (2026-10-13): sólo con sesión (el chat cuelga de la ficha).
@@ -66,7 +70,8 @@ export default function Producto() {
   // El fondo de pantalla del sistema (2026-11-04; antes dos hex a mano).
   const fondo = colorSistema.fondo;
   const superficie = t.oscuro ? '#1E1B24' : '#FFFFFF';
-  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); router.back(); };
+  // Abierto por un enlace no hay nada debajo: se va a la Tienda.
+  const cerrar = () => { Haptics.selectionAsync().catch(() => {}); if (router.canGoBack()) router.back(); else navegar('/catalogo'); };
 
   if (!d) return <View style={{ flex: 1, backgroundColor: fondo }}><Cargando /></View>;
   if (!d.ok) {
@@ -102,8 +107,13 @@ export default function Producto() {
     router.back();
     if (!enLaTienda) setTimeout(() => navegar('/catalogo'), 300);
   };
+  // `agregando`: con mala señal tarda, y un segundo toque sumaba otro (2026-12-22).
   const agregar = async (x, n = 1) => {
-    if (!x || pideRegistro(x)) return;
+    if (!x || pideRegistro(x) || agregando.current) return;
+    agregando.current = true;
+    try { await agregarUno(x, n); } finally { agregando.current = false; }
+  };
+  const agregarUno = async (x, n) => {
     // Si ya está reservado, se pregunta antes (2026-10-09). Para ver la
     // reserva primero se cierra esta hoja.
     const seguir = await seguirSiYaReservado(p.id, {
@@ -113,13 +123,14 @@ export default function Producto() {
     const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip, precio_publico: x.precio_publico ?? null, lleva: x.lleva ?? null,
       precio_tuyo: x.precio_tuyo ?? null, precio_tuyo_nombre: x.precio_tuyo_nombre ?? null, factor_mayor: x.factor_mayor ?? null, receta: !!p.bajo_receta }, n);
     if (!ok) { Alert.alert('Carrito lleno', 'El carrito admite hasta 10 productos distintos.'); return; }
+    await useInvitado.getState().entrarSiSePuede();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setCant(1);
     // «Seguir viendo» dejaba al cliente en el producto (2026-11-03): ahora es
     // «Seguir comprando» y vuelve a la Tienda.
     Alert.alert('Agregado al carrito', `${n} × ${nombreProducto(p.nombre)} · ${nombreProducto(x.tipo)}`, [
       { text: 'Seguir comprando', style: 'cancel', onPress: volverALaTienda },
-      { text: 'Ir al carrito', onPress: () => { router.back(); setTimeout(() => navegar('/carrito'), 300); } },
+      { text: 'Ir al carrito', onPress: () => { if (router.canGoBack()) router.back(); setTimeout(() => navegar('/carrito'), 300); } },
     ]);
   };
 
@@ -132,6 +143,7 @@ export default function Producto() {
       </Modal>
       {/* Web: del ancho de la columna, como el resto de la app (en la
           computadora la ficha ocupaba toda la ventana). */}
+      <AireArriba />
       <ScrollView contentContainerStyle={[{ paddingBottom: ins.bottom + 110 }, Platform.OS === 'web' && { width: '100%', maxWidth: 560, alignSelf: 'center' }]}
         // Jalar hacia abajo estando arriba del todo también la cierra: el gesto de la
         // hoja a veces se lo queda el ScrollView (2026-10-07).
@@ -357,7 +369,7 @@ export default function Producto() {
       {encargando ? <EncargoHoja producto={p} presentacion={elegidaP} salas={p.salas} alCerrar={() => setEncargando(false)} /> : null}
       {Platform.OS !== 'web' ? (
       <Presionable onPress={cerrar} hitSlop={12} accessibilityRole="button" accessibilityLabel="Cerrar"
-        style={{ position: 'absolute', top: 14, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
+        style={{ position: 'absolute', top: 14 + arriba, right: 14, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
           backgroundColor: 'rgba(0,0,0,0.45)' }}>
         <Icono sf="xmark" respaldo="✕" tam={14} color="#FFFFFF" />
       </Presionable>

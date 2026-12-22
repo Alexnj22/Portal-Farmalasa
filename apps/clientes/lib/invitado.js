@@ -37,6 +37,14 @@ export const useInvitado = create((set, get) => ({
     guardarEstado(get());
   },
   entrar: () => { set({ activo: true }); guardarEstado(get()); },
+  // Quien llega al producto por un enlace no pasó por la bienvenida: si agrega
+  // al carrito, eligió comprar así. Sin esto, «Ir al carrito» lo devolvía a la
+  // bienvenida (2026-12-22). Apagada la compra sin cuenta, no hace nada.
+  entrarSiSePuede: async () => {
+    if (useSesion.getState().token || get().activo) return;
+    if (!get().disponible) await get().verDisponible().catch(() => {});
+    if (get().disponible) get().entrar();
+  },
   salir: () => { set({ activo: false }); guardarEstado(get()); },
   cerrarFranja: () => { set({ franjaCerradaAt: Date.now() }); guardarEstado(get()); },
 }));

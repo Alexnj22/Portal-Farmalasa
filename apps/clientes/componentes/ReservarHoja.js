@@ -41,6 +41,7 @@ import CondicionesReserva from './CondicionesReserva';
 import { subirReceta } from '../lib/fotos';
 import { datosDePrueba } from '../lib/exclusiva';
 import { colorDeTono, estadoDeAlcance, fondoDeTono } from './DondeLoHay';
+import AireArriba from './AireArriba';
 
 const CLAVE_TERMINOS = 'puntos_salud_terminos_reserva';
 // Los colores salen del tema (cambian con el modo oscuro).
@@ -164,6 +165,7 @@ export default function ReservarHoja({ oferta, producto, alCerrar }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
+        <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
           <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colorSistema.texto }}>
             {paso === 'terminos' ? 'Antes de reservar' : paso === 'hecha' ? (hecha?.receta ? 'Receta enviada' : '¡Reservado!') : 'Reservar'}

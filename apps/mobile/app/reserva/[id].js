@@ -18,13 +18,14 @@ import { useCallback, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import Refrescar from '../../componentes/Refrescar';
 import Indicador from '../../componentes/Indicador';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { codigoDeReserva, fetchReservasDeSucursal, whatsappDe } from '@nucleo/data/reservas';
 import {
   accionesDeReservaNucleo, agruparPorPedido, cuentasDeReserva, estadoDeReserva, formaDePagoLegible, recetaLegible, renglonesDe, reservasAbiertas, telefonoLegible, textoDeFaltante, textoDeProrroga, textoDeVentaAparte, TRASLADO_DE_RESERVA,
 } from '@nucleo/utils/reservasDeSala';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -83,6 +84,7 @@ export default function DetalleDeReserva() {
     );
   }
 
+  const sinCuenta = compraSinCuenta(r);
   const filas = renglonesDe(r);
   const estado = estadoDeReserva(r);
   const { total, pagado, falta, pagadoTodo } = cuentasDeReserva(r);
@@ -108,7 +110,7 @@ export default function DetalleDeReserva() {
         <View style={{ gap: 6, marginHorizontal: 4 }}>
           <Pildora texto={estado.label} color={colorDeTono(estado.variant)} />
           <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
-            {`${r.origen === 'app' ? 'Reservada desde la app' : 'Hecha en la sucursal'}${r.sala ? ` · ${r.sala}` : ''}`}
+            {`${sinCuenta ? 'Compró sin cuenta en la app' : r.origen === 'app' ? 'Reservada desde la app' : 'Hecha en la sucursal'}${r.sala ? ` · ${r.sala}` : ''}`}
           </Text>
         </View>
 
@@ -123,9 +125,17 @@ export default function DetalleDeReserva() {
 
         <Seccion titulo="Cliente">
           <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>{r.cliente ?? 'Sin cliente'}</Text>
+          {sinCuenta?.faltaConfirmar ? (
+            <View style={{ gap: 6, alignItems: 'flex-start' }}>
+              <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>{`${FALTA_CONFIRMAR}.`}</Text>
+              {hasPermission('clientes', 'can_view')
+                ? <Accion texto="Ir a Clientes por revisar" onPress={() => router.push({ pathname: '/clientes', params: { pestana: 'revisar' } })} />
+                : <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Se confirma en Clientes → Por revisar.</Text>}
+            </View>
+          ) : null}
           <Datos filas={[
             ['Teléfono', tel || 'Sin teléfono'],
-            ['App', r.tiene_app ? 'La tiene. Los avisos le llegan solos' : 'No la tiene. Se le avisa por WhatsApp'],
+            ['App', sinCuenta ? 'Compró sin cuenta. Se le avisa por WhatsApp' : r.tiene_app ? 'La tiene. Los avisos le llegan solos' : 'No la tiene. Se le avisa por WhatsApp'],
             r.entrega === 'domicilio' && ['Entrega', `A domicilio · ${r.direccion_entrega ?? ''}`],
             fiscal && ['Factura', `Crédito fiscal · ${fiscal.nombre} · NIT ${fiscal.nit} · NRC ${fiscal.nrc}`],
           ]} />
@@ -141,12 +151,12 @@ export default function DetalleDeReserva() {
           {filas.map((x, i) => {
             const t = x.estado === 'pendiente' ? TRASLADO_DE_RESERVA[x.traslado_estado] : null;
             const nota = x.estado === 'pendiente'
-              ? `${x.traslado_nota || (x.traslado_estado ? '' : 'Hay que apartarla en la sucursal.')}${Number(x.traslado_llegaron) > 0 ? ` Llegaron ${x.traslado_llegaron} de ${x.cantidad}.` : ''}`.trim()
+              ? `${x.traslado_nota || (x.traslado_estado ? '' : 'Hay que apartarla en la sucursal.')}${Number(x.traslado_llegaron) > 0 ? ` Llegaron ${x.traslado_llegaron} de ${unidadesDelRenglon(x)}.` : ''}`.trim()
               : (textoDeVentaAparte(x) || textoDeFaltante(x));
             return (
               <View key={x.id} style={{ gap: 4, paddingTop: i ? 10 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                  <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{x.producto}</Text>
+                  <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{nombreDelRenglon(x)}</Text>
                   <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
                     {formatMoney(Number(x.precio ?? 0) * Number(x.cantidad ?? 1))}
                   </Text>
@@ -154,6 +164,7 @@ export default function DetalleDeReserva() {
                 <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>
                   {`${x.cantidad} × ${formatMoney(Number(x.precio ?? 0))}${Number(x.precio_normal) > Number(x.precio) ? ` · precio normal ${formatMoney(Number(x.precio_normal))}` : ''}${x.lista_precio ? ` · ${x.lista_precio === 'mayoreo_plus' ? 'Mayoreo Plus' : 'Mayoreo'}` : ''}${r.pedido ? ` · ${codigoDeReserva(x.id)}` : ''}`}
                 </Text>
+                {textoDeEntrega(x) ? <Pildora texto={textoDeEntrega(x)} color={MARCA.ambar} /> : null}
                 {t || nota ? (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                     {t ? <Pildora texto={t.texto} color={colorDeTono(t.tono)} /> : null}

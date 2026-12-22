@@ -9,6 +9,8 @@ import PortalTextarea from '../../components/common/PortalTextarea';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import BuscadorDeProducto from '../../components/common/BuscadorDeProducto';
 import DeOtraSala from '../../components/caja/DeOtraSala';
+import { llevaDelRenglon, nombreDelRenglon } from '@nucleo/utils/compraSinCuenta';
+import { unaPorRegular } from '@nucleo/utils/apartar';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -125,9 +127,10 @@ function PrecioDeBodega({ reserva: r, ocupado, onDecidir }) {
 }
 
 function PedirAOtraSala({ reserva: r, falta, ocupado, hacer }) {
+    // `falta` va en unidades: de un 2x1 hay que traer las dos.
     const api = useRef(null);
     const [origen, setOrigen] = useState(null);
-    const producto = useMemo(() => ({ id: r.producto_id, nombre: r.producto }), [r.producto_id, r.producto]);
+    const producto = useMemo(() => ({ id: r.producto_id, nombre: nombreDelRenglon(r) }), [r]);
     return (
         <div className="space-y-3">
             <DeOtraSala producto={producto} factor={Number(r.factor ?? 1)} cantidad={falta} apiRef={api} onCambio={setOrigen}
@@ -143,7 +146,8 @@ function PedirAOtraSala({ reserva: r, falta, ocupado, hacer }) {
 }
 
 function LoDecideElCliente({ reserva: r, ocupado, hacer }) {
-    const yaViene = Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0);
+    // En reservas, no en unidades: de un 2x1 sólo cuenta la que llegó completa.
+    const yaViene = Math.floor((Number(r.traslado_llegaron ?? 0) + Number(r.traslado_por_llegar ?? 0)) / llevaDelRenglon(r));
     const [queda, setQueda] = useState(String(Math.min(yaViene, Number(r.cantidad))));
     const [conAlternativa, setConAlternativa] = useState(false);
     const [alt, setAlt] = useState(null);
@@ -157,7 +161,7 @@ function LoDecideElCliente({ reserva: r, ocupado, hacer }) {
         if (!alt) return undefined;
         preciosDeProducto(alt.id).then((p) => {
             if (!vivo) return;
-            setPrecios(p);
+            setPrecios(unaPorRegular(p));
             if (p[0]) setPres(`${p[0].factor}|${p[0].precio}`);
         }).catch(() => { if (vivo) setPrecios([]); });
         return () => { vivo = false; };

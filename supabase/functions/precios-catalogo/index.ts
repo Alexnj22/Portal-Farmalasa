@@ -268,7 +268,7 @@ async function avisarPrecioDetenido(admin: Admin, productId: number, motivo: str
 
 async function empujarProducto(admin: Admin, cookie: string, productId: number, soloDescuentos = false) {
   const { data: pend, error } = await admin.from("precio_cambios")
-    .select("id, id_presentacion, lista, despues, erp_intentos")
+    .select("id, id_presentacion, lista, antes, despues, erp_intentos")
     .eq("product_id", productId).eq("erp_aplica", true).is("erp_enviado_at", null).order("id");
   if (error) throw new Error(`leer la cola: ${error.message}`);
   if (!pend?.length && !soloDescuentos) return { product_id: productId, enviado: false, motivo: "nada pendiente" };
@@ -288,11 +288,18 @@ async function empujarProducto(admin: Admin, cookie: string, productId: number, 
     : [null, ...LISTAS_CON_REGLA.map((l) => efectiva[l] ?? null), null];
 
   const ultimo = new Map<number, Partial<Record<Lista, number>>>();
-  for (const r of pend as any[]) ultimo.set(r.id_presentacion, { ...(ultimo.get(r.id_presentacion) ?? {}), [r.lista]: Number(r.despues) });
+  // Lo que la caja tiene hoy es el `antes` del PRIMER cambio sin enviar de cada
+  // lista (van por id): con dos presentaciones visibles del mismo tipo, dice cuál es.
+  const previo = new Map<number, Partial<Record<Lista, number | null>>>();
+  for (const r of pend as any[]) {
+    ultimo.set(r.id_presentacion, { ...(ultimo.get(r.id_presentacion) ?? {}), [r.lista]: Number(r.despues) });
+    previo.set(r.id_presentacion, { [r.lista]: r.antes == null ? null : Number(r.antes), ...(previo.get(r.id_presentacion) ?? {}) });
+  }
   const ids = (pend as any[]).map((r) => r.id);
   try {
     await fijarPreciosDeProducto(cookie, productId, [...ultimo].map(([idPp, v]) => ({
       idPp, precios: LISTAS.map((l) => (v[l] == null ? null : v[l]!)),
+      antes: LISTAS.map((l) => previo.get(idPp)?.[l] ?? null),
     })), descuentos);
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).slice(0, 500);
@@ -434,7 +441,9 @@ Deno.serve(async (req) => {
     const empleado = porSecreto ? null : await requireActiveEmployeeUser(req, admin);
     if (porSecreto) return json(req, 200, await comparar(admin, cuerpo.product_ids));
     if (!empleado) return json(req, 401, { error: "Sesión inválida o empleado inactivo" });
-    const permiso = await permisoDeModulo(admin, empleado.id, "productos_editar_precios", "can_view");
+    // Ver y probar es de quien ve; guardar precios o una regla, de quien edita.
+    const escribe = cuerpo?.accion === "guardar" || cuerpo?.accion === "regla";
+    const permiso = await permisoDeModulo(admin, empleado.id, "productos_editar_precios", escribe ? "can_edit" : "can_view");
     if (permiso.roto) return json(req, 503, { error: permiso.roto });
     if (!permiso.puede) return json(req, 403, { error: "No tienes permiso para cambiar precios." });
 

@@ -1,3 +1,4 @@
+import { avisarRepetidas } from "../_shared/avisarRepetidas.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
@@ -596,6 +597,15 @@ Deno.serve(async (req) => {
     });
     if (logErr) console.error('[sync-products] products_sync_log:', logErr.message);
 
+    // Una presentación repetida hecha directo en la caja. Va al final a
+    // propósito: con la caja lenta, los precios y la bitácora ya quedaron.
+    let repetidas: Record<string, unknown> = {};
+    try { repetidas = await avisarRepetidas(supabase, productos); }
+    catch (err) {
+      console.error('[repetidas] no se pudo revisar:', err);
+      repetidas = { motivo: 'excepcion' };
+    }
+
     return new Response(
       JSON.stringify({
         success:          syncSuccess,
@@ -610,6 +620,7 @@ Deno.serve(async (req) => {
         // log: es la única forma de mirar el estado de este control sin buscar
         // en los registros de una corrida vieja.
         fuera_de_catalogo: fueraDeCatalogo,
+        repetidas,
         errors:           upsertErrors,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

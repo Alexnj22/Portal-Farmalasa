@@ -1,6 +1,6 @@
 // Comprar sin cuenta (2026-12-21): las reglas de la app que no tocan el teléfono.
 import { describe, expect, it } from 'vitest';
-import { carritoYaPagado, comoSeMuestra, conPreciosDeHoy, huellaDeItems, llevaSinCuenta, nombreLimpio, nombreSirve, precioSinCuenta, sinResolver, vivas } from '../../apps/clientes/lib/reservaInvitada';
+import { carritoYaPagado, comoSeMuestra, conPreciosDeHoy, huellaDeItems, llevaSinCuenta, nombreLimpio, nombreParaElCliente, nombreSirve, precioSinCuenta, sinResolver, vivas } from '../../apps/clientes/lib/reservaInvitada';
 
 describe('nombres y apellidos', () => {
   it('quita los espacios de sobra', () => expect(nombreLimpio('  María   José ')).toBe('María José'));
@@ -113,7 +113,19 @@ describe('quitar una reserva del teléfono', () => {
   it('por pagar no se puede; con el pago vencido o cerrada, sí', () => {
     expect(comoSeMuestra({ estado: 'por_pagar' }).quitable).toBe(false);
     expect(comoSeMuestra({ estado: 'por_pagar', pago_vencido: true })).toMatchObject({ quitable: true, pagable: false, cerrada: false });
+    // Sin saber si se cobró: ni se paga otra vez, ni se quita, ni se hace otra.
+    const duda = { estado: 'por_pagar', pago_por_confirmar: true, pago_url: null };
+    expect(comoSeMuestra(duda)).toMatchObject({ titulo: 'Confirmando tu pago', quitable: false, pagable: false, cerrada: false });
+    expect(sinResolver([{ reserva: duda }])).not.toBeNull();
     expect(comoSeMuestra({ estado: 'retirada' }).quitable).toBe(true);
     expect(comoSeMuestra({ estado: 'pagada', codigo: 'R-1' }).quitable).toBe(false);
+  });
+});
+
+describe('el nombre de un 2x1', () => {
+  it('el cliente lee cuántas lleva, no la nota para la sucursal', () => {
+    expect(nombreParaElCliente('MICROPORE · UNIDAD · 2x1: entregar 2 por cada una')).toBe('MICROPORE · UNIDAD · 2x1, llevas 2');
+    expect(nombreParaElCliente('MICROPORE · 2x1: entregar 2 por cada una', 3)).toBe('MICROPORE · 2x1, llevas 6');
+    expect(nombreParaElCliente('ACETAMINOFEN · CAJA')).toBe('ACETAMINOFEN · CAJA');
   });
 });

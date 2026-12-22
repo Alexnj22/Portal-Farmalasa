@@ -40,13 +40,24 @@ const mesAnio = (v) => { const [a, m] = String(v).split('-'); return `${m}/${a}`
 export default function LoteDeLaCaja({
     erpProductId, producto, valor, onChange, soloVence = false, excluir = null, permitirOtraFecha = false,
 }) {
-    const [todos, setTodos] = useState([]);
+    // Mientras no se lee la lista no se sabe qué lotes hay. No es lo mismo que
+    // «no hay ninguno»: con la lista vacía mientras carga, una fecha que choca se
+    // daba por buena por un instante y se podía guardar (2026-12-21).
+    const [leido, setLeido] = useState(null);
+    const [intento, setIntento] = useState(0);
+    const cual = `${erpProductId}|${intento}`;
     useEffect(() => {
         if (soloVence) return undefined;
         let vivo = true;
-        fetchLotesConocidosDeProducto(erpProductId).then((l) => { if (vivo) setTodos(l); });
+        fetchLotesConocidosDeProducto(erpProductId, { lanzar: true })
+            .then((lista) => { if (vivo) setLeido({ cual, lista: lista ?? [] }); })
+            .catch(() => { if (vivo) setLeido({ cual, lista: null }); });
         return () => { vivo = false; };
-    }, [erpProductId, soloVence]);
+    }, [erpProductId, soloVence, cual]);
+    const lista = leido?.cual === cual ? leido.lista : undefined;
+    const fallo = !soloVence && lista === null;
+    const esperando = !soloVence && !lista;
+    const todos = useMemo(() => lista ?? [], [lista]);
     const exLote = String(excluir?.lote ?? '').trim().toUpperCase();
     const exFecha = String(excluir?.fecha ?? '').slice(0, 10);
     const conocidos = useMemo(() => (exLote
@@ -61,7 +72,7 @@ export default function LoteDeLaCaja({
     const choque = otraFechaVale ? null : choqueCrudo;
     const motivo = soloVence ? motivoDeVenceDeCaja(valor)
         : otraFechaVale ? motivoDeVenceDeCaja(valor) : motivoDeLoteDeCaja(valor, conocidos);
-    const envio = motivo ? null
+    const envio = motivo || esperando ? null
         : soloVence ? venceDeCajaParaEnviar(valor)
         : otraFechaVale ? { lote: String(valor.lote).trim().toUpperCase(), vence: venceDeCajaParaEnviar(valor).vence }
         : loteDeCajaParaEnviar(valor, conocidos);
@@ -137,8 +148,15 @@ export default function LoteDeLaCaja({
                         )}
                     </span>
                 </Notice>
+            ) : fallo ? (
+                <Notice variant="warning" compact>
+                    <span className="block">No pudimos leer los lotes registrados.</span>
+                    <Button size="sm" variant="secondary" className="mt-2" onClick={() => setIntento((n) => n + 1)}>Reintentar</Button>
+                </Notice>
             ) : motivo ? (
                 <p className={`text-caption ${tocado ? 'text-warning-text' : 'text-content-3'}`}>{motivo}</p>
+            ) : esperando ? (
+                <p className="text-caption text-content-3">Revisando los lotes registrados…</p>
             ) : otraFechaVale && (
                 <p className="text-caption text-content-3">
                     El lote <b>{choqueCrudo.lote}</b> sigue registrado con {mesAnio(choqueCrudo.vence)}: corrígelo también.

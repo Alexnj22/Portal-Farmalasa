@@ -94,6 +94,8 @@ export function unidadesRecibidas(s, b) {
 /**
  * Lo recibido, en uno o varios vencimientos. El primero (`vence`) se queda con el
  * resto de las unidades, así siempre cuadra con lo que llegó.
+ * @param {number} unidades
+ * @param {{ vence?: string, otros?: any[] }} [b]
  */
 export function vencesDeLoRecibido(unidades, { vence, otros = [] } = {}) {
     const mal = (falta) => ({ falta, filas: [], resto: null });
@@ -253,7 +255,11 @@ export const nombreDelRenglon = (t) => {
 };
 const normalNombre = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     .replace(/[^A-Z0-9]+/g, ' ').trim();
-/** El nombre no puede ser el del laboratorio ni el del proveedor. */
+/**
+ * El nombre no puede ser el del laboratorio ni el del proveedor.
+ * @param {string} nombre
+ * @param {{ laboratorio?: string, proveedor?: string }} [op]
+ */
 export function problemaDelNombre(nombre, { laboratorio, proveedor } = {}) {
     const n = normalNombre(nombre);
     if (!n) return 'Escribe el nombre del producto.';
@@ -291,8 +297,15 @@ export function detalleDelRenglon(t) {
 // se deriva: `{ valor, por: 'precio' | 'pct' }`.
 export const pctContraRegular = (precio, regular) => (Number(regular) > 0 && Number(precio) > 0
     ? Math.round((1 - Number(precio) / Number(regular)) * 1000) / 10 : null);
-export const precioConPct = (regular, pct) => (Number(regular) > 0 && pct !== '' && pct != null && Number.isFinite(Number(pct))
-    ? Math.round(Number(regular) * (1 - Number(pct) / 100) * 100) / 100 : null);
+// Al múltiplo de 5 centavos de arriba, como el sistema y la pantalla de precios
+// (usuario, 2026-12-22: «estamos con múltiplos de 5»; antes daba $27.98).
+// Sin pasar del Regular: con $31.08 y 0 % daba $31.10 y no dejaba crear. Un %
+// negativo sí queda por encima, para que `problemaDelNivel` lo diga.
+export const precioConPct = (regular, pct) => {
+    if (!(Number(regular) > 0) || pct === '' || pct == null || !Number.isFinite(Number(pct))) return null;
+    const precio = subirA5(Number(regular) * (1 - Number(pct) / 100));
+    return Number(pct) >= 0 ? Math.min(Number(regular), precio) : precio;
+};
 /** El precio y el % de un nivel, con lo que se tecleó y el Regular de ahora. */
 export function nivelDelAlta(nivel, regular) {
     if (!nivel) return { precio: null, pct: null };
@@ -323,7 +336,7 @@ export function preciosDelAlta({ regular, niveles, propuesta, descuentosModelo }
         // creaba barato, o mayor que el Regular). El $0.01 se queda.
         if (!niveles?.[k]) {
             const v = Number(p) || 0;
-            return v > 0.05 && Number(propuesta[0]) > 0 ? Math.round(v / Number(propuesta[0]) * Number(regular) * 100) / 100 : v;
+            return v > 0.05 && Number(propuesta[0]) > 0 ? Math.min(Number(regular), subirA5(v / Number(propuesta[0]) * Number(regular))) : v;
         }
         const v = nivelDelAlta(niveles[k], regular).precio;
         return v > 0 ? v : 0;
@@ -717,6 +730,8 @@ export function lotesDelRegistroParaCsv(f) {
  * `venta`: la viñeta que se está cargando, de la presentación de `factor` unidades.
  * `vence`: 'AAAA-MM' del lote que se carga, si ya se escribió.
  * Devuelve { lineas: string[], cierre: string } o null si no hay otro precio.
+ * @param {any[]} lotes
+ * @param {{ venta?: number|string, factor?: number|string, vence?: string, vinetas?: any }} [op]
  */
 export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
     const nueva = Number(venta), f = Number(factor) || 1;

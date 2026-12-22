@@ -32,7 +32,7 @@ import {
   preciosDeProducto, srsParaEncargo,
 } from '@nucleo/data/reservas';
 import { enlaceDePagoDeApartado } from '@nucleo/data/bolsas';
-import { apartadoDelPedido, clavePresentacion, listaQueLeToca, origenesDelPedido, planDeApartar, redondear } from '@nucleo/utils/apartar';
+import { apartadoDelPedido, clavePresentacion, listaQueLeToca, origenesDelPedido, planDeApartar, redondear, rotuloPresentacion } from '@nucleo/utils/apartar';
 import { plazoAlApartar, SI_EL_TRASLADO_NO_SALIO } from '@nucleo/utils/reservasDeSala';
 import { useReglasDeReserva } from '@nucleo/hooks/useReglasDeReserva';
 import { FORMA_DE_PAGO_INICIAL, FORMAS_DE_PAGO } from '@nucleo/utils/formaDePago';
@@ -416,7 +416,7 @@ function Nuevo({ sala, nombreSala, user }) {
             </View>
             {presentaciones == null ? <Indicador /> : !presentaciones.length ? <Aviso tono="cuidado" texto="Ese producto no tiene precio." /> : (
               presentaciones.length > 1 ? (
-                <Opciones opciones={presentaciones.map((p) => ({ id: clavePresentacion(p), label: p.tipo }))} valor={pres} onCambiar={(v) => { setPres(v); setLista(null); }} />
+                <Opciones opciones={presentaciones.map((p) => ({ id: clavePresentacion(p), label: rotuloPresentacion(p, presentaciones) }))} valor={pres} onCambiar={(v) => { setPres(v); setLista(null); }} />
               ) : <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{presentaciones[0].tipo}</Text>
             )}
             {/* El precio, de la lista que le toca al cliente (se puede cambiar), como en el portal. */}

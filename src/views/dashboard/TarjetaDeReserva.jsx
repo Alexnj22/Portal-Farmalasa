@@ -7,6 +7,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { codigoDeReserva } from '@nucleo/data/reservas';
 import { textoDePreventa } from '@nucleo/utils/preventa';
 import { cuentasDeReserva, estadoDeReserva, renglonesDe, telefonoLegible } from './reservaVista';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
 import { InsigniaDeNivel } from './AvisosDeReserva';
 import {
     PRODUCTOS_EN_TARJETA, detalleDelRenglonDeReserva, plazoDeReserva, productosOcultos,
@@ -46,6 +47,7 @@ export default function TarjetaDeReserva({ r, todas = false, acciones = [], onAb
     const { total, pagado, falta, pagadoTodo } = cuentasDeReserva(r);
     const codigo = r.pedido ?? codigoDeReserva(r.id);
     const tel = telefonoLegible(r.telefono);
+    const sinCuenta = compraSinCuenta(r);
     const visibles = filas.slice(0, PRODUCTOS_EN_TARJETA);
     const ocultos = filas.length - visibles.length;
     const [principal, segunda] = acciones;
@@ -78,7 +80,7 @@ export default function TarjetaDeReserva({ r, todas = false, acciones = [], onAb
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-caption text-content-3">
                         {tel && <span className="inline-flex items-center gap-1 tabular-nums"><Phone size={12} aria-hidden /> {tel}</span>}
                         <span className="inline-flex items-center gap-1">
-                            <Smartphone size={12} aria-hidden /> {r.tiene_app ? 'Con la app' : 'Sin la app'}
+                            <Smartphone size={12} aria-hidden /> {sinCuenta ? 'Compró sin cuenta' : r.tiene_app ? 'Con la app' : 'Sin la app'}
                         </span>
                         {r.entrega === 'domicilio' && (
                             <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden /> A domicilio</span>
@@ -87,6 +89,9 @@ export default function TarjetaDeReserva({ r, todas = false, acciones = [], onAb
                             <span className="inline-flex items-center gap-1"><FileText size={12} aria-hidden /> Crédito fiscal</span>
                         )}
                     </span>
+                    {sinCuenta?.faltaConfirmar && (
+                        <span className="block mt-1 text-caption font-semibold text-warning-text">{FALTA_CONFIRMAR}</span>
+                    )}
                 </span>
 
                 {/* Qué lleva: a lo sumo PRODUCTOS_EN_TARJETA renglones, una línea cada uno */}
@@ -95,8 +100,9 @@ export default function TarjetaDeReserva({ r, todas = false, acciones = [], onAb
                         <span key={x.id} className="flex items-start justify-between gap-3 min-w-0">
                             <span className="min-w-0 flex-1">
                                 <span className="block text-body-sm font-semibold text-content truncate" title={x.producto}>
-                                    <span className="tabular-nums">{x.cantidad} ×</span> {x.producto}
+                                    <span className="tabular-nums">{x.cantidad} ×</span> {nombreDelRenglon(x)}
                                 </span>
+                                {textoDeEntrega(x) && <Badge variant="warning" uppercase={false}>{textoDeEntrega(x)}</Badge>}
                                 <span className="flex items-center gap-1 text-caption text-content-3 mt-0.5 min-w-0">
                                     {x.estado === 'pendiente' && x.traslado_estado && <Truck size={12} className="shrink-0" aria-hidden />}
                                     <span className="truncate">{detalleDelRenglonDeReserva(x) || `${formatMoney(Number(x.precio ?? 0))} c/u`}</span>

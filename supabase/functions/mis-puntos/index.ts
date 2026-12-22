@@ -126,7 +126,10 @@ Deno.serve(async (req) => {
     // inscribió — DUI, NIT, pasaporte o el código de acceso.
     const crudo = String(body?.documento ?? body?.dui ?? "");
     const doc = crudo.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    const tel = String(body?.telefono ?? "").replace(/\D/g, "");
+    // La misma validación de la app (`telSV`/`telValido` de `app-clientes`):
+    // ocho dígitos que empiezan con 2, 6 o 7, con o sin el 503 delante.
+    const digitos = String(body?.telefono ?? "").replace(/\D/g, "");
+    const tel = digitos.length === 11 && digitos.startsWith("503") ? digitos.slice(3) : digitos;
     const esCodigo = ES_CODIGO.test(doc);
 
     // Un mismo texto para todo lo que no encontró: el par no existe, el DUI está
@@ -142,12 +145,14 @@ Deno.serve(async (req) => {
     const noEncontrado = {
       ok: false,
       motivo: "no_encontrado",
-      mensaje: "No encontramos ese registro. Revisa los datos.",
+      // La salida para quien cambió de número, igual para TODOS los casos: que
+      // salga o no jamás depende de si el documento existe.
+      mensaje: "No encontramos ese registro. Revisa los datos. Si cambiaste de teléfono, pide en una sucursal que lo actualicen.",
     };
 
     // Con código el teléfono no se pide; con cualquier otro documento, sí.
     if (doc.length < 7) return json(noEncontrado);
-    if (!esCodigo && tel.length < 8) return json(noEncontrado);
+    if (!esCodigo && !/^[267]\d{7}$/.test(tel)) return json(noEncontrado);
 
     const h = await huella(doc);
     const { data: fallos, error: eReg } = await admin.rpc("puntos_consulta_registrar", {

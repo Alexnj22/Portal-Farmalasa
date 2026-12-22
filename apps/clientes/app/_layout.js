@@ -16,13 +16,13 @@ import { useBarraWeb } from '../componentes/MargenWeb';
 import * as SystemUI from 'expo-system-ui';
 import * as SplashScreen from 'expo-splash-screen';
 import { useConCodigo, useSesion } from '../lib/sesion';
+// Sólo por lo que hace al cargarse: limpia la cuenta y el widget sin sesión.
+import '../lib/cuenta';
 import { useInvitado } from '../lib/invitado';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { vivas } from '../lib/reservaInvitada';
 import { conReporte } from '../lib/errores';
 import { llamar } from '../lib/api';
-import { useCuenta } from '../lib/cuenta';
-import { useOfertas } from '../lib/ofertas';
 import { useBloqueo, useCubierta, vigilarCicloDeVida } from '../lib/bloqueo';
 import PantallaBloqueo from '../componentes/PantallaBloqueo';
 import * as Notifications from 'expo-notifications';
@@ -142,9 +142,11 @@ function Guardia() {
   // queda en las pestañas; Inicio, Bienestar y Cuenta le muestran «Únete».
   const invitado = useInvitado((s) => s.activo);
   const invitadoListo = useInvitado((s) => s.listo);
-  useEffect(() => { cargar(); useInvitado.getState().cargar(); }, [cargar]);
-  // Al entrar o registrarse deja de ser invitado.
-  useEffect(() => { if (token && useInvitado.getState().activo) useInvitado.getState().salir(); }, [token]);
+  useEffect(() => { cargar(); useInvitado.getState().cargar(); useReservasInvitado.getState().alAbrir().catch(() => {}); }, [cargar]);
+  // Con sesión nunca se es invitado, sin importar cuál de las dos cosas se leyó
+  // primero del teléfono. Si quedara encendido, al cerrar sesión la app seguiría
+  // en las pestañas con lo de la cuenta anterior en vez de limpiarse.
+  useEffect(() => { if (token && invitado) useInvitado.getState().salir(); }, [token, invitado]);
   // …y se le ofrece pasar a su cuenta lo que reservó sin ella. Con la sesión
   // ya abierta: vale igual si entró, se registró o pasó por el código. Quien
   // decide si se puede es el servidor; lo que no pasa se queda en el teléfono.
@@ -173,13 +175,13 @@ function Guardia() {
     if (!token && invitado && (segmentos[0] === '(tabs)' || SIN_CUENTA.has(segmentos[0]))) return;
     // La vuelta del pago, si el teléfono cerró la app mientras se pagaba, llega a /reservas.
     if (!token && invitado && segmentos[0] === 'reservas') { router.replace('/reservas-sin-cuenta'); return; }
-    // Sin sesión se limpia TODO lo que la sesión anterior dejó en memoria: en un
-    // teléfono compartido, el siguiente cliente no debe ver ni un instante las
-    // ofertas exclusivas ni el saldo del anterior.
+    // Lo que la sesión dejó en memoria (saldo, ofertas exclusivas) se limpia al
+    // cerrarla, en lib/cuenta y lib/ofertas, no acá: hay pantallas que se ven
+    // sin sesión y esta guardia no pasa por ellas.
     // Al cambiar de lado se vacía la pila: lo que quedaba debajo (Entrar, o las
     // pestañas) se podía alcanzar con el gesto de volver.
     const limpiarPila = () => { if (router.canDismiss()) router.dismissAll(); };
-    if (!token && !publica) { useCuenta.getState().limpiar(); useOfertas.getState().limpiar(); limpiarPila(); router.replace('/bienvenida'); }
+    if (!token && !publica) { limpiarPila(); router.replace('/bienvenida'); }
     // Completando la entrada desde una sesión de código: «Entrar» se queda
     // abierta con la sesión viva, hasta que entre o vuelva atrás.
     if (token && completando && segmentos[0] === 'entrar') return;

@@ -65,7 +65,8 @@ function textoDePago(resumen) {
  * `terminos`: lo que devolvió `reserva_terminos` ({ titulo, puntos, version, reglas }).
  * `resumen` (opcional): { total, sala, pago, domicilio, receta, porConfirmar }.
  * `verReglamento` (opcional): abre el reglamento completo, el publicado.
- * `alCerrar` (opcional): pinta «Cerrar» arriba. `children`: el botón de aceptar.
+ * `alCerrar` (opcional): pinta «Cerrar» arriba. `children`: el botón de aceptar;
+ * sin él, la hoja es sólo para leer.
  */
 export default function CondicionesReserva({ terminos, resumen = null, alCerrar = null, verReglamento = null, children }) {
   const t = useTema();
@@ -82,7 +83,7 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
   ] : [];
   const alternar = () => { Haptics.selectionAsync().catch(() => {}); setVerTodas((v) => !v); };
   return (
-    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: ins.bottom + 24, gap: 16, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Text style={{ flex: 1, fontSize: 24, fontWeight: '900', color: colorSistema.texto }}>
           {resumen ? 'Revisa tu pedido' : (terminos.titulo ?? 'Así funciona tu reserva')}
@@ -151,9 +152,12 @@ export default function CondicionesReserva({ terminos, resumen = null, alCerrar 
       ) : null}
 
       {children}
-      <Text style={{ fontSize: 12, lineHeight: 17, color: colorSistema.texto3, textAlign: 'center' }}>
-        Al continuar aceptas las condiciones de la reserva.
-      </Text>
+      {/* Sin botón se abrió sólo para leerlas: no se acepta nada. */}
+      {children ? (
+        <Text style={{ fontSize: 12, lineHeight: 17, color: colorSistema.texto3, textAlign: 'center' }}>
+          Al continuar aceptas las condiciones de la reserva.
+        </Text>
+      ) : null}
     </ScrollView>
   );
 }

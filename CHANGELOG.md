@@ -21,12 +21,117 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.15 — Une main en el registro y Mis datos
+
+- El registro completo queda sobre la compra sin cuenta ya unida.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.14 — App de clientes: el registro pide el distrito
 
 App de clientes: el registro pide el distrito.
 
 - Se elige de una lista con los 262 distritos: se escribe el nombre y se toca. De él salen el municipio y el departamento.
 - Es obligatorio, como los nombres, los apellidos, el DUI y el teléfono. El correo y la fecha de nacimiento siguen siendo opcionales.
+
+## v2.1666.70 — Un aviso peligroso no se confirma con un segundo Enter
+
+- En la web, los avisos que borran o cancelan algo ponen el foco en «Cancelar».
+  Un segundo Enter ya no puede confirmarlos.
+- Tocar dos veces «Agregar» con mala señal ya no suma otro producto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.69 — Comprar sin cuenta al llegar por un enlace
+
+- Quien llega a un producto por un enlace y lo agrega al carrito ya puede
+  comprar sin cuenta. Antes, «Ir al carrito» lo devolvía a la bienvenida.
+- Al cerrar un producto abierto por un enlace se va a la Tienda.
+- En la web, los avisos se contestan con el teclado: el foco pasa al botón
+  principal. Antes Enter disparaba también el botón de atrás.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.68 — La app de clientes permite comprar sin cuenta
+
+Une `sesion/clientes-sin-cuenta` (25960bac2): quien no tiene cuenta puede
+comprar en la app de clientes y en su web. Paga en línea a precio Público, da
+sus nombres, apellidos y DUI, y descarga el código para retirar. Los productos
+bajo receta piden registrarse. Las condiciones se aceptan una vez por teléfono.
+Trae la página `/reglamento-reservas`. Todo depende de
+`app_ajustes.invitado_activo`, que sigue apagado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.21 — Comprar sin cuenta: todo con el teclado en la web
+
+- En la web, la compra sin cuenta se hace completa con el teclado: Enter pasa de
+  campo en campo y sigue al pago, y el foco no se pierde al cerrar la hoja.
+- En la web, Enter abre los enlaces de la app. Antes sólo respondían al clic.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.20 — Comprar sin cuenta: las condiciones se aceptan una vez por teléfono
+
+- Comprar sin cuenta: las condiciones se aceptan una sola vez en cada teléfono.
+  Las siguientes compras van directo al pago, y salen de nuevo si cambian.
+- Junto a «Pagar» queda «Al pagar aceptas las condiciones de la reserva», con el
+  enlace para leerlas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.19 — Puntos Salud: al abrir sin sesión, el widget no guarda el saldo de otra persona
+
+- Si el teléfono cierra la app justo mientras se cierra la sesión, al volver a
+  abrirla el widget ya no muestra el saldo de esa cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.18 — App de clientes: aviso de compra sin cuenta y limpieza al cerrar sesión
+
+- En Android, «Buscar en el chat» ya no queda debajo de la hora y la batería.
+- En Mis reservas, con la sesión abierta, se avisa si en el teléfono queda una
+  compra hecha sin cuenta: para ver su código hay que cerrar sesión. No dice de
+  quién es ni qué lleva.
+- Al cerrar o vencer la sesión se limpian en el momento el saldo y las ofertas
+  de esa cuenta, en la pantalla que sea.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.17 — App de clientes: al cerrar sesión no quedan reservas de esa cuenta
+
+Con la sesión abierta, el modo «sin cuenta» queda siempre apagado. Si quedaba
+encendido, al cerrar sesión la app seguía en las pestañas y el carrito mostraba
+las reservas de la cuenta que se acababa de cerrar. Ahora se limpia y vuelve a
+la bienvenida, como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.16 — App de clientes: en Android las hojas ya no tapan la hora
+
+En Android, las hojas que suben desde abajo ocupan toda la pantalla y su título
+y «Cerrar» quedaban encima de la hora y la batería. Ahora empiezan debajo de la
+barra. Una sola pieza (`componentes/AireArriba.js`) en las condiciones de la
+reserva, el producto, la oferta y las demás hojas. En iPhone y en la web no
+cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.15 — App de clientes: ajustes de la compra sin cuenta
+
+App de clientes: ajustes de la compra sin cuenta.
+
+- En un 2x1 el cliente lee «2x1, llevas 2» y no la nota que es para la sucursal.
+- Al abrir la app se revisa el pago que quedó a medias: si entró, el carrito se vacía antes de agregarle otra cosa.
+- «Revisa tu pedido» ya no se estira a todo el ancho en una computadora.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1667.14 — App de clientes: «Confirmando tu pago»
+
+App de clientes: «Confirmando tu pago» cuando el cobro no ha contestado.
+
+- Mis reservas ya no ofrece pagar otra vez ni dice que no se cobró mientras no se sepa. Tampoco deja quitar esa reserva ni hacer otra igual.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -96,6 +201,7 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Une `origin/main` (b6bfa18ba). Sin cambios propios.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
 Gemelo: pedidos — unión, sin cambios de pantalla propios
 
 ## v2.1667.6 — Comprar sin cuenta: el precio de cliente registrado y arreglos de pago
@@ -171,6 +277,644 @@ Primera parte de «comprar sin cuenta» en la app de clientes (pasos 1–3 del r
 - **Bajo receta sin cuenta** (decisión del usuario): no se agrega al carrito; la ficha dice «Para este producto necesitas registrarte» con «Quiero unirme». El encargo también pide registrarse.
 - **Carrito sin cuenta:** solo retiro en sucursal, pago en línea y factura normal. «Reservar y pagar» exige una sucursal con todo; los datos y el pago van en el paso 4.
 
+
+## v2.1666.67 — Sin sesión, el portal no pide nada
+
+Con la sesión cerrada o vencida, el portal ya no pide datos. La base los rechazaba («permission denied»), así que nadie vio nada de más; eran errores de relleno.
+
+- Al recargar con la sesión vencida se espera la renovación antes de mostrar a la persona. Si se niega, va directo a la entrada. Con la sesión vigente se entra igual de rápido, y sin internet no se echa a nadie.
+- Cerrar la sesión mientras llegaba el perfil volvía a mostrar a esa persona, sin datos. Ya no.
+- El código del kiosco, el aviso de actividad y la revisión del cargo sólo salen con sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.66 — «Resolver» no pierde lo escrito
+
+- En «Pendientes de caja», si otra persona ya resolvió el último pendiente
+  mientras escribías, el motivo no se borra y sale «Ya se resolvió.»
+  (`sesion/resolver-no-pierde`, 197183237).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — no aplica: la app abre «Resolver» en otra pantalla
+
+## v2.1666.65 — Dos precios de venta, dos presentaciones
+
+Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
+
+- Al apartar, dos «Caja» del mismo producto se distinguen por su precio, en el portal y en la app. Con el mismo Regular, también por el Público.
+- Se puede agregar o volver a mostrar una segunda presentación cuando algún precio es distinto. Sólo se niega si es idéntica.
+- Sólo se avisa como repetida si coinciden tipo, unidades, código y los siete precios.
+- La segunda toma otro número del mismo tipo, para que un cambio de precio llegue sólo a la suya.
+- Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
+- Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
+- Al apartar, las presentaciones salen siempre en el mismo orden.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.64 — El alta desde la compra no deja un precio sobre el Regular
+
+Al crear un producto desde Cargar compra, ningún precio queda por encima del Regular. Subir al múltiplo de 5 centavos (v2.1666.60) dejaba $31.10 con un Regular de $31.08: la pantalla no dejaba crear y, si no llegaban precios, el servidor lo creaba mal.
+
+- Tope en los tres redondeos: `preciosDelNuevo` (servidor), `precioConPct` y `preciosDelAlta` (portal y app).
+- `cargar-compra-erp` revisa antes de crear los precios que de verdad va a guardar, también los que calculó sola y los de cada presentación (`problemasDeLaLista`). Hay que desplegarla.
+- Un % negativo se sigue marcando como «Más caro que el Regular».
+- Ningún producto se creó con el fallo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.63 — El entorno de pruebas se rehace con sus permisos completos
+
+Al rehacerse, el entorno de pruebas perdía permisos y la app de clientes no dejaba entrar ahí. Ahora los copia de producción. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.62 — Cerrar a mano una promoción agotada
+
+Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.
+
+- `finalizar_promocion` (migración 20261222195752): con sesión exige editar en Promociones; repetirla no cambia nada.
+- `reactivar_promocion` reabre una cerrada así si no tenía lote cargado. Con lote, la salta como antes.
+- Todavía no tiene botón en la pantalla. El descuento de la caja se cierra aparte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.61 — Los avisos del entorno de pruebas se quedan ahí
+
+El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.60 — Alta desde la compra: precios en múltiplos de 5 centavos
+
+Un producto nuevo creado desde Cargar compra sale con sus precios en múltiplos de 5 centavos, como la pantalla de precios y la caja.
+
+- Los niveles que siguen la proporción del producto parecido, los que se escriben por % y el precio sugerido suben al múltiplo de $0.05 de arriba (al centavo primero, como `precioConDescuento`).
+- Motivo: el 2026-12-19 Fisetina y Espermidina se crearon con $27.98, $27.35 y $26.43 copiando a Duxetina y redondeando sólo al centavo (usuario, 2026-12-22: «estamos con múltiplos de 5»). Sus precios ya se corrigieron en el catálogo.
+- `cargar-compra-erp` lleva el cambio en el precio sugerido y en `_shared/compraSobre.ts`: hay que desplegarla para que entre.
+
+Gemelo: compras — la lógica del alta no tiene pantalla en la app; sólo cambia el redondeo
+Novedades: no — gate:novedades --valorar da 0 de 4: no toca pantallas
+
+## v2.1666.59 — Compra sin cuenta: la base queda lista y apagada
+
+La base de la compra sin cuenta está aplicada en producción y apagada: los clientes no ven nada nuevo hasta que se encienda.
+
+- Archivo de la migración 20261222145400 y tipos de la base al día.
+- La sucursal cuenta bien las unidades de un 2x1 reservado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.58 — Los avisos de administración respetan un horario
+
+El teléfono de administración suena según el tipo de aviso (ya aplicado en la base, 20261222143745). La campana recibe todo al momento.
+
+- Fallas del portal y caja: de 7:00 a. m. a 11:00 p. m.
+- Mensajes, reservas y encargos de clientes: en el horario de la sucursal; el chat, mientras haya una farmacia abierta.
+- Lo demás: de 8:00 a. m. a 6:00 p. m.
+- Lo que ya se leyó mientras esperaba no suena.
+- Las clases están en `avisos_clase`, y quien recibe todo a cualquier hora, en `avisos_sin_horario`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
+
+Hay distritos con el mismo nombre en dos departamentos, como San Isidro. Al cambiar el departamento de un cliente, el distrito se vuelve a buscar en el lugar nuevo. Si uno de los tres no se encuentra, no se manda la ubicación y queda pendiente con su motivo. Al terminar se comprueban los tres.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.56 — El giro y la mudanza de departamento de un cliente ya llegan a la caja
+
+Al editar un cliente, un giro nuevo no llegaba a la caja, y cambiar de departamento tampoco. Ahora se busca en la lista completa. Si la ubicación no coincide entera, no se escribe a medias. La fecha de nacimiento que guarde la app también podrá viajar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.55 — El enlace de pago avisa si no se guardó
+
+Guardar el enlace de pago de un apartado ahora da error cuando el pago no existe o ya no está esperando; antes parecía guardado. Ya aplicado en la base.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.54 — Velocidad: los controles ya no se cuentan a sí mismos y las 8 funciones quedaron medidas
+
+- El libro de inventario propio lee menos en cada corrida (ya aplicado): sólo las ventas recientes, y las compras únicamente cuando entró una nueva.
+- Ocho funciones sin declarar en `planes-genericos.json`, medidas en producción: ninguna cambia de plan.
+- `get_top_productos_mes` declarada: suma el mes completo y no puede leer menos.
+- Lo que preguntan los controles lleva una marca y ya no cuenta como consumo del portal. `gate:cortes` hacía parecer que la caja leía 775 MB por llamada; lee de 1 a 4 MB.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.53 — Registro de la app: un teléfono de muchas fichas no completa la ficha
+
+- Al vincular un registro de la app, su correo y su fecha de nacimiento no pasan a la ficha si el teléfono está en muchas.
+- «Mis puntos» pide un número de El Salvador válido, igual que la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.52 — Permisos más estrictos en apartados, encargos y créditos fiscales
+
+Tres cambios en la base, ya aplicados, que hacen más estrictos los permisos de reservas, encargos, inyectables, conteo y créditos fiscales. El personal sigue usando lo mismo que antes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.51 — La foto de la receta se guarda y los datos editados se ven al momento
+
+Completar una receta con foto desde el portal fallaba y no se guardaba nada: ahora se guarda con su foto. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.50 — La Tienda muestra todas las promociones
+
+En la app de clientes y su web, Promociones enseña primero los banners y después las demás ofertas publicadas, sin repetir. Antes un solo banner vigente escondía las otras. En la web hay flechas para pasar con el ratón y el buscador ya no tapa el título.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.49 — La base abre menos procesos por minuto
+
+Dos cambios en la base, ya aplicados, para que gaste menos memoria:
+
+- `20261222051206`: cinco trabajos cortos que abrían un proceso cada uno por minuto
+  corren ahora en uno solo, `tick-minuto-sql`. Cuatro trabajos de cada hora dejan el
+  minuto 7, que era el más cargado. `errores-avisar-pendientes` sigue apagado.
+- `20261222051605`: ocho tablas que ninguna pantalla escuchaba salen del tiempo real.
+  `bolsas` se queda.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.48 — Avisos de fallas: aplicado en producción
+
+Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en una sucursal, o cortes en varias a la vez, y sale un solo aviso en español. Todas las fallas se siguen anotando. Migración 20261222050410.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.49 — App de clientes: el buscador ya no tapa «Promociones» en la web
+
+En la web, al llegar las promociones el buscador quedaba encima del título
+«Promociones». Ahora se acomoda debajo. En el teléfono no cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.48 — App de clientes: Promociones muestra todas las ofertas, no sólo el banner
+
+En la Tienda, Promociones mostraba los banners o las ofertas, nunca los dos: con
+un solo banner publicado desaparecían las demás promociones, no se podía
+deslizar y no salían los puntos. Ahora van primero los banners y después las
+ofertas que no tengan ya el suyo (`lib/promosTienda.js`, con prueba). El arte de
+la oferta se ve sin el título encima, que tapaba el producto, y se recorta sin
+partir una línea. Se pasa de una en una; en la web hay dos flechas junto a los
+puntos, porque con ratón no había cómo pasar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
+
+Unión de tres arreglos aprobados.
+
+- Reservas dice quién compró sin cuenta, si falta confirmar el nombre y cuántas unidades se entregan en un 2x1. Sin compras de ese tipo no cambia nada.
+- El lote de la caja no se guarda hasta tener la lista de lotes registrados.
+- La prueba del conteo por lector ya no falla a ratos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.46 — Una presentación repetida no se crea, y si aparece se avisa
+
+El portal no deja mostrar una presentación que ya está repetida a la vista, y si alguien crea una igual directo en la caja, avisa a quienes editan precios (una vez por producto). El aviso corre después de guardar los precios, con 18 segundos como máximo. Un cambio de precio va primero a la presentación que tiene el precio de antes. Guardar precios y su regla piden permiso de editar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.45 — Caja: lo que quedó sin confirmar, aplicado en producción
+
+Archivo de las migraciones 20261222041614, 20261222041647, 20261222041711, 20261222041744 y 20261222041759, los tipos de la base al día y dos funciones declaradas en el manifiesto de alcance.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.44 — Caja: unión final con main
+
+Servidor y pantallas de la caja sobre lo último de main, con quitar un abono en Resolver ya corregido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.43 — Quitar un abono vuelve a preguntar
+
+Resolver un cobro: quitar un abono vuelve a preguntar por los parecidos.
+
+- Si se había marcado «Son de otro cobro» y después se quitaba un abono, se guardaba con la respuesta anterior y el cobro se podía repetir. Ahora quitar un abono borra esa respuesta, igual que cambiarle el número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.42 — Caja: los movimientos sin confirmar se resuelven solos o desde la lista
+
+Unión con main del servidor y las pantallas de la caja.
+
+- Un movimiento que se envió sin respuesta se busca en la caja y se confirma solo. Si no aparece, administración lo resuelve desde la lista, con su motivo.
+- No se finaliza un corte ni el día con dinero sin confirmar.
+- El enlace para pagar un apartado se entrega sólo si quedó guardado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.41 — Caja: servidor y pantallas juntos
+
+Unión del servidor de la caja (sesion/caja-g1, 696f13043) con sus pantallas: preguntar el día del dinero y resolver lo que quedó sin confirmar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — Resolver lo que quedó sin confirmar
+
+Efectivo · resolver a mano lo que quedó sin confirmar, con las respuestas finales del servidor.
+
+- Si la caja ya tiene los abonos, el formulario los trae todos y los suma a los que ya se escribieron. Con uno solo, el otro salía como faltante y se podía cobrar dos veces.
+- Los abonos parecidos se confirman también cuando se contesta «sí entró». Uno que lleva la marca del cobro no se puede saltar: lo revisa Soporte.
+- Un abono sin número en la caja se muestra y no se puede elegir.
+- Sin respuesta del servidor se dice así, nunca en inglés, y guardar otra vez no repite nada.
+- No poder leer el permiso ya no se toma como «no»: se vuelve a leer con la lista.
+- El corte y el cierre del día que se frenan por dinero sin confirmar llevan a la lista, también desde el detalle de un corte, en el portal y en la app.
+
+Gemelo: portal y app van juntos en esta entrega.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — Los abonos parecidos se reconocen mejor
+
+Los abonos parecidos que muestra «Resolver» traen fecha, hora y documento, y dicen si la caja no mostró su número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — Resolver el dinero sin confirmar de la caja
+
+En Efectivo, Hoy, se ve el dinero que no se sabe si pasó por la caja.
+
+- La lista sale por sucursal y es lo mismo que frena el corte y el cierre del día. Si no hay nada, no se muestra.
+- Administración tiene el botón «Resolver»: dice qué pasó y qué revisó en la caja. A los demás les dice quién lo resuelve o dónde.
+- En un abono a crédito se escriben el número del crédito y el del abono. Si la caja sí tiene un abono que se dio por no entrado, se dice.
+- Si el corte o el cierre se frenan por esto, la pantalla lleva a la lista.
+- Un movimiento de otro día sigue en su día hasta que alguien diga que el dinero se movió hoy.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — Un movimiento de otro día de caja se pregunta
+
+Ajustes de Revisión sobre los movimientos de otro día de caja.
+
+- Si un movimiento se anotó en la caja de otro día, se pregunta «¿El dinero se movió hoy?». Con «Sí» se manda a la caja de hoy. Con «No» no se manda y se avisa al jefe de sucursal.
+- Una salida sin confirmar que resulta ser de otro día ya no se olvida: queda para revisar, y dice si la parte de la bolsa ya se anuló.
+- El borrador de una salida guarda su día: recargar no lo cambia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.36 — Cada movimiento de caja lleva su día
+
+Hallazgo de Revisión: el servidor ya no acepta un movimiento de otro día, pero ninguna pantalla le decía de qué día era.
+
+- Cada salida, ingreso, vale y abono, en el portal y en la app, lleva el día de la caja abierta. Sale de la caja, no del reloj del equipo.
+- Reintentar mañana algo de hoy sigue diciendo que es de hoy, y el servidor no lo mete en la caja de mañana.
+- Si la pantalla se quedó en otro día, avisa y se pone al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.35 — Unión con main
+
+Une `origin/main` (b6bfa18ba). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+Gemelo: pedidos — unión, sin cambios de pantalla propios
+
+## v2.1666.34 — Caja: una salida de otro día no se manda a la caja de hoy
+
+Hallazgo de Revisión: una salida que nunca llegó al servidor se podía mandar días después, y la caja la restaba del efectivo de ese otro día.
+
+- La salida sin confirmar guarda su día. Si ya es otro día no se vuelve a mandar: se pregunta en qué quedó y, si el servidor no la tiene, queda para revisar en la caja. Ya no frena anotar otra.
+- «Ya la revisé» la quita de la lista y deja el rastro en la bitácora. Si el rastro no se pudo anotar, no se quita.
+- Las de otro día van en su propia lista: una nueva sin confirmar no las pisa.
+- Si era mixta, el aviso dice que la parte de la bolsa sigue registrada.
+- Si el equipo no pudo guardar la salida, se dice en la pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.33 — Caja: la salida pendiente no se pierde al salir
+
+Hallazgos de Revisión sobre v2.1666.31.
+
+- La salida pendiente deja de guardarse como borrador: ya no se pierde al salir, al entrar otra persona ni a las 24 horas. Se guarda por sucursal y sólo se va cuando se sabe en qué quedó.
+- Si no se pudo revisar si hay salidas sin confirmar, se vuelve a intentar solo cada 30 segundos.
+- Si la salida se anuló, se dice.
+- Los números de movimiento se comparan como texto, para no recargar Efectivo sin motivo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.32 — Unión con main
+
+Une `origin/main` (4c24cb3a3). Sin cambios propios.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.31 — Caja: las salidas sin confirmar se ven desde cualquier equipo
+
+D2 y D4 de Revisión, la parte de la pantalla. Necesita la función `caja_salidas_sin_confirmar` en la base.
+
+- Sacar dinero muestra las salidas sin confirmar de la sucursal, las anote quien las anote, y no sólo la del equipo que la anotó. Dice «Confirmando con la caja…» y vuelve a leer cada 30 segundos mientras quede una (`useSalidasSinConfirmar`).
+- Cuando el servidor la confirma, el aviso se quita solo y sale el vale. Si la caja la rechazó, se dice que no salió dinero.
+- «Confirmar con la caja» queda como botón secundario, para no esperar.
+- Una salida de un día ya cerrado sólo se revisa en la caja: no se reenvía y no impide anotar otra.
+- Si no se pudo revisar, se dice; no se da por hecho que no hay ninguna.
+- En la lista de Efectivo, esa salida dice «Confirmando con la caja…» en vez de «No llegó a la caja».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.30 — Unión: la lectura de salidas sin confirmar
+
+Une 427f81e64 (Funciones): `fetchSalidasSinConfirmar`. Todavía sin revisar; la función de la base espera el visto bueno para producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.29 — Caja: el motivo del servidor junto al aviso de salida sin confirmar
+
+G1 de Revisión, la parte de la pantalla (el servidor manda `no_salio` en los rechazos de validación por su lado).
+
+- El motivo que da el servidor sale siempre con el aviso de salida sin confirmar, en el portal y en la app. Se guarda con la salida y sigue ahí al cerrar y volver a abrir. Antes una boleta repetida se leía sólo como «la caja no confirmó».
+- Con `no_salio`, la pantalla ya no anula la bolsa: lo hace el servidor en la misma operación, y si no pudo, su texto lo dice. Necesita el servidor de la v2.1666.23 desplegado antes que esta pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.28 — Unión: el servidor de caja de main (la salida sin número)
+
+Une `origin/main` hasta 92f8f6274: una salida sin número frena el corte y se manda desde Mi caja, y el servidor avisa si no pudo anular la bolsa de una salida que no salió. Nota: la v2.1666.23 queda dos veces, la de esta rama y la de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.27 — Caja: la bolsa que el servidor ya anuló no se da por fallada
+
+P1 de Revisión. En una salida mixta rechazada, el servidor ya anula la parte de la bolsa. La pantalla la anulaba también, recibía «Esa salida ya está anulada» y mandaba a la persona a anularla a mano.
+
+- `anularBolsaRechazada` (`src/data/bolsas.js`) toma «ya está anulada» como hecho, en el portal y en la app. Se sigue llamando porque, si la anulación del servidor falla, él contesta `no_salio` igual y la bolsa quedaría descontada.
+- El aviso ya no repite dos veces que no salió dinero.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.26 — Caja: con «no salió» se estrena clave
+
+Nota de Revisión: la clave del envío viaja en el borrador. Con `no_salio`, esa clave queda anulada en el servidor; si el borrador la conservaba, cada reintento daba 409. Ahora se estrena una clave nueva en la salida simple, en la mixta y al confirmar, en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el cambio va en los dos lados en este commit
+
+## v2.1666.25 — Caja: sólo «no salió» del servidor anula una salida
+
+Corrige lo que Revisión encontró en la v2.1666.22: la pantalla adivinaba por el código HTTP si la salida había salido.
+
+- **D1.** Una salida sin confirmar se anula y se olvida **sólo** si el servidor contesta `no_salio: true`. Un 500, 503, 409 o 400 sin esa marca sigue pendiente, en el portal y en la app (`esSinConfirmar` = ni `ok` ni `no_salio`). Lo mismo al primer envío y en «Confirmar con la caja».
+- **D3.** `operar()`: si la respuesta trae cuerpo JSON, manda el cuerpo y el código no se mira. Sólo sin cuerpo (red cortada, 502/504 del camino) vale el código. Un `ok: false` dentro de un 200 también lee la marca.
+- D2 (la pendiente desde la base) y D4 van en la siguiente, con la lectura de Funciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — el predicado es común; la app usa el mismo
+
+## v2.1666.24 — Unión: el servidor de caja de main
+
+Une `origin/main` hasta 8250d4230 (el servidor de caja: `sin_confirmar` en la salida, el vale vivo y `abonos_aplicandose`) a la rama de los arreglos de pantalla de caja. Nota: la v2.1666.22 quedó dos veces, la de esta rama y la de main.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — unión, sin cambios de pantalla propios
+
+## v2.1666.23 — Chat: el número de sin leer se repasa cada 2 minutos
+
+El reloj de respaldo del número de mensajes sin leer (la burbuja del portal y la de la app) pasa de 30 s a 2 minutos. El número sigue llegando en vivo por el canal; el reloj solo cubre un canal caído. Igual que en la 3.0.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: chat_clientes — el hook es común a la burbuja del portal y la de la app
+
+## v2.1666.22 — Caja: una salida que la caja no confirmó no se repite ni se anula
+
+Una respuesta de la caja que no llegó ya no se trata como un «no». Antes la pantalla podía sacar dos veces el mismo dinero.
+
+- **Salida del cajón y salida mixta, en el portal y en la app.** Si `operar-caja` contesta `sin_confirmar` (o se corta la red, o llega un 502/504 sin cuerpo):
+  - La parte de la bolsa **no se anula** y no se dice «No se sacó nada».
+  - La salida se guarda en el equipo con su `clave_envio` (`utils/salidaSinConfirmar.js`). El diálogo ofrece «Confirmar con la caja», que la vuelve a mandar con la misma clave, y no deja anotar otra mientras esté pendiente.
+  - Si la caja la rechaza de verdad, se anula la bolsa como antes.
+  - La parte de la caja de una mixta ahora manda su clave. La clave viaja en el borrador: cerrar y reabrir el diálogo sobre la misma salida la conserva.
+- **Kiosco de preventa:** con la red cortada o un 502/504 ya no dice «No se cobró». Dice que se revise la venta en la caja antes de repetir; el cobro no se manda dos veces.
+- **Abonos de un cobro mixto:**
+  - `abonos` como objeto ya no rompe la pantalla.
+  - Se avisan también los abonos que entraron con `error` o `sin_bitacora`, los de `abonos_sin_aplicar`, y `abonos_aplicandose` / `en_curso`. Con estos dos últimos se dice que se están aplicando, sin ofrecer abonar.
+- Pruebas: `salidaSinConfirmar.test.js` (la marca en `operar`, la clave en el cuerpo y lo guardado) y `abonosDelCobro.test.js`. En pantalla no se pudo abrir: el entorno de pruebas no tiene caja abierta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — la salida va en los dos lados en este commit
+Gemelo: preventa — el kiosco no tiene pantalla en la app
+
+## v2.1666.24 — La lista de salidas sin confirmar sale de la base
+
+- `fetchSalidasSinConfirmar(sala)` en `src/data/bolsas.js`: las salidas que se
+  mandaron a la caja y no se sabe si salieron, con su parte de bolsa. Las
+  lee `caja_salidas_sin_confirmar` en la base. Un día ya cerrado sale como
+  'dia_cerrado': no se reenvía, sólo se revisa. Nunca lanza.
+- Todavía no la usa ninguna pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.31 — Caja: resolver un cobro a mano nunca lo cobra dos veces
+
+Tres hallazgos de Revisión sobre v2.1666.30. Sin desplegar.
+
+- Al decir «sí entró», lo que nadie escribió se busca en la caja antes de darlo por no aplicado. Si está, se dice cuál es, y salen todos.
+- Un abono que la caja muestra sin número queda en duda, nunca como no hecho. Uno con la marca del portal no se puede descartar.
+- Cerrar el cobro, anotar los abonos y dejar el motivo van en una sola operación de la base (`creditos_cerrar_a_mano`): o queda todo o no queda nada.
+- Si se pierde la respuesta, el reintento contesta lo mismo, con lo que faltó cobrar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.30 — Caja: nada se da por hecho sin comprobarlo en la caja
+
+Segunda vuelta del paquete de caja, con lo que encontró Revisión. Sin desplegar: sale con su visto bueno.
+
+- Un abono a crédito que quedó en duda sólo se da por hecho si la caja lo muestra con nuestro documento. Uno igual sin él queda en duda, nunca «no entró». Si la caja no se deja leer, se detiene: no es lo mismo que «no hay abonos».
+- «Resolver» un cobro de crédito mira la caja en las dos decisiones, y lo que falta se dice. Un cobro mixto a medias se resuelve anotando sus abonos.
+- El corte y el cierre preguntan a un solo juez y cuentan desde el primer segundo.
+- Rechazar un paso a efectivo que ya se mandó revisa la caja antes. Con el día cerrado, aprobarlo sólo lo liga.
+- El día de la caja sale de la apertura que la caja tiene abierta. De mañana, el portal podía anotar lo de hoy con fecha de ayer.
+- Si la caja no contesta y no se sabe de qué día es, no se anota nada y se dice.
+- Si la caja no aceptó una salida que también sacó de una bolsa, la respuesta dice siempre si la bolsa se anuló.
+- Lo que ya entró a la caja contesta «ya estaba», aunque sea de otro día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: requests — la app usa el mismo rechazo del núcleo
+
+## v2.1666.39 — Reservas: el traslado de un 2x1 se cuenta en unidades
+
+Reservas: en un 2x1, lo que llegó del traslado se cuenta en unidades.
+
+- Dos promociones esperan cuatro unidades: con dos recibidas la pantalla decía que no faltaba nada.
+- «Llegaron», «Faltan», «Pedir a otra sucursal» y lo que decide el cliente usan la misma cuenta, en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — Reservas: un 2x1 trae las dos unidades
+
+Reservas: en un 2x1, traer de otra sucursal pide las dos unidades.
+
+- «Pedir a otra sucursal» pide las unidades que se entregan, no la cantidad de promociones, en el portal y en la app.
+- Si falta existencia, dice para cuántas promociones alcanza.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — Reservas reconoce la compra sin cuenta
+
+Reservas: lo que alguien compró sin cuenta en la app de clientes se reconoce, en el portal y en la app.
+
+- La tarjeta y el detalle dicen «Compró sin cuenta», con el nombre y el teléfono que la persona escribió al comprar. A ésos se llama y se escribe.
+- Si falta confirmar quién es, lo dice y lleva a Clientes → Por revisar.
+- En un 2x1 se ve cuántas unidades se entregan: «2x1: entrega 2», ya multiplicado por la cantidad. El mensaje al cliente no lleva esa nota.
+- Sin el dato del servidor, todo sigue igual.
+
+Gemelo: clientes — en src/views/ClientesView.jsx
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — Lote de la caja: espera la lista de lotes registrados
+
+Lote de la caja: no se guarda hasta tener la lista de lotes registrados.
+
+- Mientras la lista carga dice «Revisando los lotes registrados…». Antes, una fecha que choca con la registrada se daba por buena por un instante.
+- Si la lista no se pudo leer, lo dice y ofrece «Reintentar». En el portal y en la app.
+
+Gemelo: traslados — la app lleva el mismo cambio en su pieza compartida, componentes/LoteDeLaCaja.js
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
+
+Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.42 — Compra sin cuenta: a tu cuenta sólo pasan las tuyas
+
+- Al entrar a la cuenta en un teléfono compartido, sólo pasan a ella las compras hechas con el mismo DUI. Las de otra persona se quedan en el teléfono.
+- El servidor dice cuáles compras pasaron, no sólo cuántas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
+
+- Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.
+- Revisar el pago de una reserva no vuelve a preguntarle al cobro si ya se le preguntó hace menos de un minuto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
+
+- Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.
+- Las condiciones se aceptan con la versión que la persona leyó, que es lo que manda la app.
+- Una compra ligada a una cuenta antes de pagarse también se revisa, cuenta en el tope y se limpia a los 30 días.
+- La revisión de pagos tiene su propio trabajo cada 15 minutos y no pregunta nada si no hay pendientes.
+- Quien retiró sus datos recibe la misma respuesta que quien llegó al tope de intentos.
+- Un 2x1 que viene de otra sucursal o de Bodega cuenta las dos unidades.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
+
+- La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.
+- La batería de pruebas del dinero suma lo apartado y lo que ve la sucursal: 19 comprobaciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — App de clientes: la app sabe si la compra sin cuenta está encendida
+
+- El catálogo sin sesión, la ficha del producto y las existencias del carrito dicen si se puede comprar sin cuenta (`sin_cuenta`), para que la app muestre u oculte el botón.
+- Pruebas de lo que es dinero: total con y sin 2x1, misma clave = misma reserva, y pago tardío.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — App de clientes: servidor de la compra sin cuenta
+
+- Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
+- El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
+- Repetir un envío devuelve la misma reserva y el mismo enlace de pago. Un enlace sin pagar vence; si el pago llega tarde, la reserva se crea igual.
+- Al pagar se usa la ficha del cliente si no hay duda de quién es. Si la hay, la reserva sale con «Falta confirmar el nombre del cliente».
+- El catálogo sin sesión incluye el precio sin cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.35 — Teléfonos compartidos: aplicado en producción
+
+Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.34 — Saldo a favor: un teléfono de muchas fichas no confirma al cliente
+
+- Para usar un saldo a favor, el teléfono ya no confirma al cliente si está en 10 fichas o más o es de una sucursal. El DUI y la tarjeta siguen igual.
+- «Mis puntos»: el mensaje de no encontrado dice también qué hacer si la persona cambió de teléfono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.33 — App de clientes: un teléfono de muchas fichas ya no abre una cuenta
+
+- Para entrar con documento y teléfono, el número tiene que identificar a la persona. Ya no sirve uno que está en 10 fichas o más, ni el de una sucursal.
+- Las familias que comparten número (2 a 9 fichas) entran igual que antes. El código de acceso también.
+- Al vincular un registro de la app, un número así ya no hereda la cuenta.
+- La regla vive una sola vez en la base (`telefono_identifica`).
+## v2.1666.32 — Pasar una venta a efectivo no pide foto
+
+Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide foto.
+
+- A efectivo se escribe el motivo, obligatorio, y lo autoriza un supervisor. El formulario lo dice antes de enviar y el botón es «Enviar solicitud». Si ya había una foto elegida, se descarta.
+- A tarjeta, transferencia, cheque o bitcoin sigue igual: foto obligatoria y se aplica de una vez.
+- La regla vive una sola vez en el núcleo (`cambioDePagoPideFoto`) y la usan el portal y la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.32 — La prueba del lector no depende de la velocidad
+
+La prueba del alta manual de conteo ya no falla cuando la computadora está ocupada. Sin cambios en el portal.
+
+- El formulario se carga antes de las pruebas: el plazo medía cuánto tardaba en compilarse, no si funcionaba.
+- El ritmo del lector se fija en la prueba (10 ms entre teclas). Con el reloj de verdad, una máquina lenta parecía una persona tecleando y el código se descartaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
+
+Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.
+
+- Pedidos, reservas, encargos y créditos guardan el enlace, reintentan una vez y, si falla, no lo entregan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.31 — Reservas: quien las ve en todas las sucursales ya no recibe un error
+
+La tarjeta de Reservas del inicio fallaba para quien tiene el permiso de reservas en todas las sucursales.
+
+- Talento Humano y Jefe de Compras y Logística ven y manejan las reservas de todas las sucursales.
+- Auxiliar de Bodega las ve, sin manejarlas.
+- Los encargos sólo se ven. Los cargos de sucursal siguen en la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.30 — Precios: un cambio encuentra su presentación aunque haya otra igual
+
+PANADOL SINUSITIS tenía dos cajas de 24 a la vista y sus precios nuevos no entraban a la caja desde el 7 de diciembre.
+
+- Las presentaciones ocultas ya no cuentan al cambiar un precio.
+- Con varias visibles del mismo tipo, el cambio va a las que hoy tienen el precio de antes. Si ninguna calza, no se escribe nada y queda el error.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.29 — Pedidos: la tarjeta dice «Se está ingresando…» desde cualquier equipo
 

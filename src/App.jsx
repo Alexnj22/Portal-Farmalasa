@@ -36,6 +36,7 @@ const LectorDeFiniquito = lazy(() => import("./components/personal/LectorDeFiniq
 const CapturaDeFotoView = lazy(() => import("./views/CapturaDeFotoView"));
 const MisPuntosView = lazy(() => import("./views/MisPuntosView"));
 import LiquidToast from './components/common/LiquidToast';
+import PreguntaDiaDeCaja from './components/common/PreguntaDiaDeCaja';
 import { EmptyState, LoadingState } from './components/common/StateViews';
 import { hoySV } from '@nucleo/utils/fecha';
 import { contratoVencido, contratoNuevoInicial, recontratacionInicial } from '@nucleo/utils/reingresoYRecontratacion';
@@ -1402,6 +1403,7 @@ const AppWithToast = () => {
             <div className="w-full h-full">
                 <MainApp />
                 <LiquidToast theme={isKioskMode ? 'dark' : 'light'} />
+                <PreguntaDiaDeCaja />
                 {/* Fuera de <Routes> a propósito: el aviso tiene que estar puesto
                     también en /login y /kiosk, o sea ANTES de que alguien escriba
                     una credencial creyendo que está en producción. */}

@@ -16,7 +16,8 @@ import { supabase } from '../supabaseClient';
  * la recibieron (0 = nadie con ese cargo activo).
  */
 export async function solicitarReceta({ branchId, customerId = null, productos, nota = null }) {
-    const { data, error } = await supabase.rpc('solicitar_receta', {
+    const { data, error } = /** @type {{ data: { id?: string|number, avisados?: number } | null, error: any }} */ (
+        await supabase.rpc('solicitar_receta', {
         p_branch: Number(branchId),
         p_customer: Number(customerId) > 0 ? Number(customerId) : null,
         p_productos: (productos ?? []).map((p) => ({
@@ -24,7 +25,7 @@ export async function solicitarReceta({ branchId, customerId = null, productos, 
             cantidad: Math.max(1, Math.trunc(Number(p.cantidad) || 1)),
         })),
         p_nota: nota,
-    });
+    }));
     if (error) return { id: null, avisados: 0, error: error.message };
     return { id: data?.id ?? null, avisados: Number(data?.avisados ?? 0), error: null };
 }

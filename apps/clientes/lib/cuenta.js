@@ -77,3 +77,11 @@ export const useCuenta = create((set, get) => ({
     set({ resumen: null, error: null, cargadoAt: 0, cargando: false });
   },
 }));
+
+// Al quedar sin sesión se limpia ya, esté donde esté (2026-12-22). Antes lo
+// hacía la navegación, y si la sesión vencía en un producto, una oferta o
+// Sucursales —que se ven sin sesión— el resumen seguía en memoria.
+// También al arrancar sin sesión: si el teléfono mató la app en medio del
+// cierre no hay cambio que detectar, y el widget seguía con el saldo de esa
+// persona. Por eso `app/_layout.js` carga este archivo al abrir.
+useSesion.subscribe((s, antes) => { if (s.lista && !s.token && (antes.token || !antes.lista)) useCuenta.getState().limpiar(); });

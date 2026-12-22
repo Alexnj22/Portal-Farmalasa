@@ -34,10 +34,12 @@ import { navegar } from '../../lib/navegar';
 import Icono from '../../componentes/Icono';
 import { dolares, fecha } from '../../lib/formato';
 import { acentoDe, suave, useTema } from '../../tema/tema';
+import { useAireArriba } from '../../componentes/AireArriba';
 
 export default function Oferta() {
   const { id, reservar } = useLocalSearchParams();
   const ins = useSafeAreaInsets();
+  const arriba = useAireArriba();
   const t = useTema();
   const datos = useOfertas((s) => s.datos);
   const token = useSesion((s) => s.token);
@@ -258,14 +260,14 @@ export default function Oferta() {
       {/* Compartir: junto a cerrar, sin tapar la etiqueta del descuento. */}
       <Presionable onPress={() => compartirOferta(o)} accessibilityRole="button" accessibilityLabel="Compartir oferta" hitSlop={10}
         style={({ pressed }) => ({
-          position: 'absolute', top: 14, right: 58, width: 34, height: 34, borderRadius: 17,
+          position: 'absolute', top: 14 + arriba, right: 58, width: 34, height: 34, borderRadius: 17,
           backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.92 : 1 }],
         })}>
         <Icono sf="square.and.arrow.up" respaldo="↗" tam={14} color="#FFFFFF" />
       </Presionable>
       <Presionable onPress={cerrar} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10}
         style={({ pressed }) => ({
-          position: 'absolute', top: 14, right: 14, width: 34, height: 34, borderRadius: 17,
+          position: 'absolute', top: 14 + arriba, right: 14, width: 34, height: 34, borderRadius: 17,
           backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
           transform: [{ scale: pressed ? 0.92 : 1 }],
         })}>

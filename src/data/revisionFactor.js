@@ -132,7 +132,7 @@ export function pedirCorreccionDeExistencia({ id, fila, usuarioId, aprobador, ve
         },
     });
     payload.id = id;
-    payload.metadata.correccion_de_factor = {
+    Object.assign(payload.metadata, { correccion_de_factor: {
         cambio_id: fila.cambio_id,
         sentido: fila.sentido,
         de: fila.de, a: fila.a,
@@ -143,7 +143,7 @@ export function pedirCorreccionDeExistencia({ id, fila, usuarioId, aprobador, ve
         // − de menos). Distinto de 0, el aviso de «Carga aplicada» le llega a
         // TODA la sala y no sólo a la jefatura: hay algo que pedir (2026-10-30).
         resto: restoDelConteo(fila, conteo),
-    };
+    } });
     return insertMovimientoInventario(payload, { lineas: 1, correccion_de_factor: true, sentido: fila.sentido });
 }
 

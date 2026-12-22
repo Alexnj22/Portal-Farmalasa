@@ -21,6 +21,7 @@ import { codigoDeReserva } from '@nucleo/data/reservas';
 import {
   PRODUCTOS_EN_TARJETA, cuentasDeReserva, detalleDelRenglonDeReserva, estadoDeReserva, plazoDeReserva, productosOcultos, renglonesDe, telefonoLegible,
 } from '@nucleo/utils/reservasDeSala';
+import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { colorSistema } from '../Formulario';
 import { Pildora } from '../avisos/Piezas';
@@ -57,7 +58,8 @@ export default function TarjetaDeReserva({ r, verTodas, marcas = null, acciones 
   const plazo = plazoDeReserva(r);
   const visibles = filas.slice(0, PRODUCTOS_EN_TARJETA);
   const ocultos = productosOcultos(filas.length - visibles.length);
-  const de = [tel, r.tiene_app ? 'Con la app' : 'Sin la app', r.entrega === 'domicilio' ? 'A domicilio' : null,
+  const sinCuenta = compraSinCuenta(r);
+  const de = [tel, sinCuenta ? 'Compró sin cuenta' : r.tiene_app ? 'Con la app' : 'Sin la app', r.entrega === 'domicilio' ? 'A domicilio' : null,
     r.documento === 'credito_fiscal' ? 'Crédito fiscal' : null].filter(Boolean).join(' · ');
   const [principal, segunda] = acciones;
   const hayMas = acciones.length > 2;
@@ -83,6 +85,7 @@ export default function TarjetaDeReserva({ r, verTodas, marcas = null, acciones 
             <View style={{ gap: 2 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{r.cliente ?? 'Sin cliente'}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{de}</Text>
+              {sinCuenta?.faltaConfirmar ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>{FALTA_CONFIRMAR}</Text> : null}
             </View>
 
             {/* Qué lleva: dos como máximo, una línea cada uno; el resto, en el detalle. */}
@@ -91,7 +94,8 @@ export default function TarjetaDeReserva({ r, verTodas, marcas = null, acciones 
               {visibles.map((x) => (
                 <View key={x.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colorSistema.texto, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{`${x.cantidad} × ${x.producto}`}</Text>
+                    <Text style={{ color: colorSistema.texto, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{`${x.cantidad} × ${nombreDelRenglon(x)}`}</Text>
+                    {textoDeEntrega(x) ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '700' }}>{textoDeEntrega(x)}</Text> : null}
                     <Text style={{ color: colorSistema.texto2, fontSize: 12 }} numberOfLines={1}>
                       {detalleDelRenglonDeReserva(x) || `${formatMoney(Number(x.precio ?? 0))} c/u`}
                     </Text>

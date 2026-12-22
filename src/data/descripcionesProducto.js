@@ -17,7 +17,8 @@ import { supabase } from '../supabaseClient';
 export async function descripcionesDeProductos(ids) {
     const lista = [...new Set((ids || []).map(Number).filter(n => n > 0))].slice(0, 200);
     if (!lista.length) return { porProducto: new Map(), error: null };
-    const { data, error } = await supabase.rpc('descripciones_de_productos', { p_productos: lista });
+    const { data, error } = /** @type {{ data: { product_id: number, principio: string, texto: string, estado: string }[] | null, error: any }} */ (
+        await supabase.rpc('descripciones_de_productos', { p_productos: lista }));
     if (error) return { porProducto: new Map(), error: error.message };
     return {
         porProducto: new Map((Array.isArray(data) ? data : []).map(d => [d.product_id, { principio: d.principio, texto: d.texto, estado: d.estado }])),
@@ -41,9 +42,10 @@ export async function listarDescripciones({ estado = 'borrador' } = {}) {
  * aprobar UNA. Devuelve `{ decididas, error }`.
  */
 export async function decidirDescripciones(ids, estado, { texto = null } = {}) {
-    const { data, error } = await supabase.rpc('descripcion_decidir', {
+    const { data, error } = /** @type {{ data: { decididas?: number } | null, error: any }} */ (
+        await supabase.rpc('descripcion_decidir', {
         p_ids: (ids || []).map(Number), p_estado: estado, p_texto: texto?.trim() || null,
-    });
+    }));
     if (error) return { decididas: 0, error: error.message };
     return { decididas: Number(data?.decididas ?? 0), error: null };
 }

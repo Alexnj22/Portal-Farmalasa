@@ -27,6 +27,16 @@ const sinRuidoDelCli = (txt) => String(txt ?? '')
   .filter(l => l && !RUIDO_DEL_CLI.some(r => r.test(l)))
   .join('\n');
 
+/* Lo que pregunta un gate lleva esta marca adentro del SQL, y las mediciones de
+ * consumo (`perf-gate`, `portal-lento`) la descuentan. Un gate que repasa
+ * meses llama a la misma función miles de veces en UNA consulta: el 2026-12-22
+ * `caja_falta_por_contar` figuraba en 775 MB «por llamada» y era `gate:cortes`;
+ * la caja lee de 1 a 4 MB. Va después de la primera palabra porque Postgres
+ * guarda los comentarios de adentro, no siempre los de adelante. */
+export const MARCA_DE_GATE = 'medicion-de-gate';
+export const conMarca = (sql) => String(sql).replace(
+  /^((?:\s+|--[^\n]*\n)*)(SELECT|WITH)\b/i, (_, antes, palabra) => `${antes}${palabra} /* ${MARCA_DE_GATE} */`);
+
 export function abrirCanal(quien = 'gate') {
   const dir = join(tmpdir(), `${quien}-${process.pid}`);
   mkdirSync(join(dir, 'supabase'), { recursive: true });
@@ -55,7 +65,7 @@ export function abrirCanal(quien = 'gate') {
     let salida;
     try {
       salida = execFileSync('supabase',
-        ['db', 'query', '--workdir', dir, '--linked', '--agent', 'no', '-o', 'json', sql],
+        ['db', 'query', '--workdir', dir, '--linked', '--agent', 'no', '-o', 'json', conMarca(sql)],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 });
     } catch (e) {
       e.detalleCli = sinRuidoDelCli(e.stderr);

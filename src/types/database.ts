@@ -41207,6 +41207,7 @@ export type Database = {
         Returns: boolean
       }
       cron_tick_minuto: { Args: Record<PropertyKey, never>; Returns: Json }
+      cron_tick_minuto_sql: { Args: Record<PropertyKey, never>; Returns: Json }
       cuenta_de_carne_temporal: { Args: { p_email: string }; Returns: string }
       cumplimiento_anular: {
         Args: { p_id: number; p_motivo: string }

@@ -1441,7 +1441,9 @@ export const AREAS = [
                 'seguridad-vigilancia-diaria',
                 // 2026-11-10: el despachador de los crons que sólo encolan HTTP.
                 'tick-minuto',
-                // 2026-12-21: repaso de avisos de fallas (fila apagada; la corre tick-minuto-sql).
+                // 2026-12-22: el de los trabajos de SQL corto.
+                'tick-minuto-sql',
+                // 2026-12-21: repaso de avisos de fallas. Apagado y nadie lo corre.
                 'errores-avisar-pendientes'],
         docs: ['docs/SISTEMA-LA-BITACORA-LOS-RESPALDOS-Y-LA-SALUD-2026-08-24.md',
                'docs/SEGURIDAD-Y-ACCESO.md',

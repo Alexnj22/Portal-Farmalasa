@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.49 — La base abre menos procesos por minuto
+
+Dos cambios en la base, ya aplicados, para que gaste menos memoria:
+
+- `20261222051206`: cinco trabajos cortos que abrían un proceso cada uno por minuto
+  corren ahora en uno solo, `tick-minuto-sql`. Cuatro trabajos de cada hora dejan el
+  minuto 7, que era el más cargado. `errores-avisar-pendientes` sigue apagado.
+- `20261222051605`: ocho tablas que ninguna pantalla escuchaba salen del tiempo real.
+  `bolsas` se queda.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.48 — Avisos de fallas: aplicado en producción
 
 Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en una sucursal, o cortes en varias a la vez, y sale un solo aviso en español. Todas las fallas se siguen anotando. Migración 20261222050410.

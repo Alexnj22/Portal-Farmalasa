@@ -13,6 +13,7 @@ import { textoDeProrroga } from '@nucleo/utils/reservasDeSala';
 import { diferenciasDelCobro } from '@nucleo/utils/preventaDirecta';
 import { TRASLADO, cuentasDeReserva, estadoDeReserva, faltanEnSala, formaDePagoLegible, renglonesDe, telefonoLegible, textoDeFaltante, textoDeVentaAparte } from './reservaVista';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
+import { cuentaDeReserva } from '@nucleo/utils/duiVisto';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { HistorialDeAvisos, InsigniaDeNivel } from './AvisosDeReserva';
 
@@ -81,6 +82,9 @@ export default function DetalleDeReserva({ r, acciones = [], onClose }) {
                                         onClick={() => { onClose(); navigate('/clientes?tab=revisar'); }}>Ir a Clientes por revisar</Button>
                                 ) : <span className="block">Se confirma en Clientes → Por revisar.</span>}
                             </Notice>
+                        )}
+                        {cuentaDeReserva(r) && (
+                            <Notice variant="warning">DUI por confirmar. Al entregar, pide su DUI y confírmalo con «DUI visto».</Notice>
                         )}
                         <Datos filas={[
                             ['Teléfono', tel || 'Sin teléfono'],

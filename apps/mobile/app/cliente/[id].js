@@ -11,10 +11,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { codigoDeError, fetchCustomerDetail, mensajeDeError, motivoSinAplicar, pushClienteAlErp, updateCustomerFiscal } from '@nucleo/data/customers';
+import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import { duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { DEPARTAMENTOS, conciliarGeo, distritosDe, municipiosDe, normalizarGeo } from '@nucleo/data/elSalvadorGeo';
 import { CAMPOS_FICHA, CATEGORIAS_CLIENTE, ETIQUETA_CAMPO, cambiosDeFicha, camposDeCategoria, camposRequeridos, cargarGiros, esContribuyente, giroDelCatalogo, validarCliente } from '@nucleo/utils/clienteValidacion';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -31,6 +33,7 @@ import Vidrio from '../../componentes/Vidrio';
 import { MARCA, FONDO_CONTROL } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import { MAYUSCULAS } from '../../tema/mayusculas';
+import { tomarDuiVisto } from '../../componentes/clientes/duiVisto';
 import ElegirGiro from '../../componentes/clientes/ElegirGiro';
 import HojaDeEleccion from '../../componentes/HojaDeEleccion';
 
@@ -114,6 +117,10 @@ export default function FichaCliente() {
   const [panel, setPanel] = useState('ficha');
   const [intento, setIntento] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  // La cuenta de la app con el DUI sin ver (2026-12-22): marca y «DUI visto».
+  const [vuelta, setVuelta] = useState(0);
+  const cuenta = useCuentaPorConfirmar(id, vuelta);
+  const puedeVerDui = puedeEditar || hasPermission('clientes_crear');
 
   const cargar = useCallback(async () => {
     try {
@@ -140,6 +147,16 @@ export default function FichaCliente() {
   const hayCambios = useCallback(() => hay, [hay]);
   const { recuperado: borrador, cuando: borradorCuando, descartar: descartarBorrador } =
     useBorrador(clave, form, { activo: !!editable && !!form, vale: hayCambios });
+  const verDui = () => router.push({ pathname: '/dui-visto', params: { id: String(id), nombre: String(cliente?.name ?? ''), en: 'ficha' } });
+  // Al volver de «DUI visto»: los datos cambiaron en la base, lo escrito a
+  // medias ya no va; y si el teléfono no era suyo, la persona es otro cliente.
+  useFocusEffect(useCallback(() => {
+    const hecho = tomarDuiVisto(id);
+    if (!hecho) return;
+    descartarBorrador();
+    if (hecho.customer_id && Number(hecho.customer_id) !== Number(id)) router.replace({ pathname: '/cliente/[id]', params: { id: String(hecho.customer_id) } });
+    else { setVuelta((n) => n + 1); cargar(); }
+  }, [id, cargar, descartarBorrador]));
   const [ofrecido, setOfrecido] = useState(false);
   useEffect(() => { setOfrecido(false); }, [clave]);
   const ofrecerBorrador = editable && !ofrecido && !!borrador && panel === 'ficha'
@@ -184,7 +201,10 @@ export default function FichaCliente() {
           { text: 'Cancelar', style: 'cancel' },
           { text: 'Confirmar', onPress: () => guardar(true) },
         ]);
-      } else fallo('No se pudo guardar', mensajeDeError(e));
+      } else {
+        fallo('No se pudo guardar', mensajeDeError(e));
+        if (codigoDeError(e) === 'DUI_POR_CONFIRMAR' && puedeVerDui) verDui();
+      }
     } finally {
       setGuardando(false);
     }
@@ -234,6 +254,12 @@ export default function FichaCliente() {
               </View>
             </Seccion>
           ) : null}
+          {duiPorConfirmar(cuenta) ? (
+            <Seccion titulo="DUI por confirmar">
+              <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Se registró en la app. Pide su DUI para que vea y canjee sus puntos.</Text>
+              {puedeVerDui ? <BotonGrande texto="DUI visto" color={MARCA.verde} onPress={verDui} /> : null}
+            </Seccion>
+          ) : marcaDeCuenta(cuenta) ? <Aviso tono="cuidado" texto="DUI por revisar. El DUI que mostró ya es de otro cliente. Está en Clientes, Revisar." /> : null}
           {cliente.mostrador ? <Aviso tono="nota" texto="Es el cliente genérico del mostrador. No lleva datos fiscales." /> : null}
           {cliente.nombre_corrupto ? <Aviso tono="cuidado" texto="El nombre llegó dañado. Corrígelo con el que aparece en el documento." /> : null}
 

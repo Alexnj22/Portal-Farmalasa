@@ -23,6 +23,8 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fetchCustomersPage, fetchCustomersStats, fetchNivelesDeClientes } from '@nucleo/data/customers';
+import { fetchCuentasPorConfirmar } from '@nucleo/data/duiVisto';
+import { marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { RANGOS } from '@nucleo/data/mayoristas';
 import { NIVELES } from '@nucleo/utils/chatClientes';
 import { documentoAnonimizado } from '@nucleo/data/solicitudesDatos';
@@ -97,7 +99,8 @@ function InsigniasDePuntos({ info, verMonto }) {
     );
 }
 
-function ClienteCell({ row, puntos, verMonto }) {
+function ClienteCell({ row, puntos, verMonto, cuenta }) {
+    const marca = marcaDeCuenta(cuenta);
     return (
         <div className="flex items-center gap-2 min-w-0">
             <IconoEnCaja tamano="sm" className="border border-divider">
@@ -135,6 +138,7 @@ function ClienteCell({ row, puntos, verMonto }) {
                         </Badge>
                     )}
                 </div>
+                {marca && <Badge size="sm" variant={marca.variant} uppercase={false}>{marca.label}</Badge>}
                 <InsigniasDePuntos info={puntos} verMonto={verMonto} />
             </div>
         </div>
@@ -227,6 +231,7 @@ export default function ClientesView({ openModal }) {
     // `{ [id]: { programa, rango, nivel, … } }` de la página a la vista. Llega
     // después de la lista: si falla, la lista se ve igual, sin las insignias.
     const [niveles, setNiveles] = useState({});
+    const [cuentas, setCuentas] = useState({});
     const [total, setTotal] = useState(0);
     const [sonParecidos, setSonParecidos] = useState(false);
     const [stats, setStats] = useState(null);
@@ -268,6 +273,10 @@ export default function ClientesView({ openModal }) {
             fetchNivelesDeClientes(r.map((x) => x.id))
                 .then((m) => { if (mio === pedidoRef.current) setNiveles(m); })
                 .catch((e) => console.error('ClientesView.jsx: niveles', e));
+            setCuentas({});
+            fetchCuentasPorConfirmar(r.map((x) => x.id))
+                .then((m) => { if (mio === pedidoRef.current) setCuentas(m); })
+                .catch((e) => console.error('ClientesView.jsx: DUI por confirmar', e));
             setSonParecidos(aproximado);
             setDocAnonimizado(false);
             if (n === 0 && String(searchAplicado ?? '').replace(/[^0-9]/g, '').length >= 8) {
@@ -591,7 +600,7 @@ export default function ClientesView({ openModal }) {
                         const f = FICHA[row.ficha] || FICHA.vacia;
                         return (
                             <DataRow key={row.id} index={i} onClick={() => abrirFicha(row)}>
-                                <DataCell><ClienteCell row={row} puntos={niveles[row.id]} verMonto={canVerMontos} /></DataCell>
+                                <DataCell><ClienteCell row={row} puntos={niveles[row.id]} verMonto={canVerMontos} cuenta={cuentas[row.id]} /></DataCell>
                                 <DataCell hideBelow="md"><DocumentoCell row={row} /></DataCell>
                                 <DataCell>
                                     <div className="flex flex-col items-start gap-1">

@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.52 — Clientes: «DUI visto» para quien se registra en la app
+
+- Quien se registra en la app de clientes lleva la marca «DUI por confirmar» en
+  Clientes, en sus datos, en Reservas y en Preventa.
+- «DUI visto»: se compara el DUI, se pregunta si el teléfono es suyo y, si no lo
+  es, se escribe el correcto. Al confirmarlo ya puede ver y canjear sus puntos.
+- En una reserva lista va antes de «Retirar». En Preventa aparece donde se usan
+  los puntos; si el teléfono no era suyo, la venta sigue con el cliente correcto.
+- Si ese DUI ya es de otro cliente, queda en Clientes → Por revisar con el motivo
+  «DUI de otro cliente».
+- Igual en la app del personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.51 — La foto de la receta se guarda y los datos editados se ven al momento
 
 Completar una receta con foto desde el portal fallaba y no se guardaba nada: ahora se guarda con su foto. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.

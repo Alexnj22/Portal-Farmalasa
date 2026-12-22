@@ -37,6 +37,10 @@ import {
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import { fetchCustomerDetail } from '@nucleo/data/customers';
+import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import { duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
+import { tomarDuiVisto } from '../componentes/clientes/duiVisto';
 import { tomarSaldoUsado } from '../componentes/reservas/saldoUsado';
 import { ligarSaldoAPreventa, soltarSaldoAFavor } from '@nucleo/data/reservas';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -285,6 +289,22 @@ export default function Preventa() {
     const apartado = tomarSaldoUsado();
     if (apartado?.uso_id) setVenta((v) => ({ ...v, saldo: apartado }));
   }, [setVenta]));
+  const cuentaDui = useCuentaPorConfirmar(info?.puntos?.dui_por_confirmar ? clienteId : null, vuelta);
+  // Ya vista pero sin resolver: el botón no haría nada, se dice por qué.
+  const duiSinSalida = cuentaDui && !duiPorConfirmar(cuentaDui) ? porQueNoSeConfirma(cuentaDui) : '';
+  // «DUI visto» al canjear (2026-12-22): si el teléfono no era suyo, quien está
+  // enfrente es otro cliente y la venta sigue con él. Los puntos se releen con `vuelta`.
+  useFocusEffect(useCallback(() => {
+    const hecho = tomarDuiVisto(clienteId);
+    if (!hecho?.customer_id || Number(hecho.customer_id) === Number(clienteId)) return;
+    fetchCustomerDetail(hecho.customer_id)
+      .then(({ cliente: c }) => setVenta((v) => ({ ...v, cliente: { id: c.id, name: c.name, phone: c.phone ?? null }, puntos: '' })))
+      .catch((e) => {
+        console.error('preventa: cliente tras el DUI', e);
+        setVenta((v) => ({ ...v, cliente: null, puntos: '' }));
+        fallo('Elige otra vez al cliente', 'Búscalo con su DUI.');
+      });
+  }, [clienteId, setVenta]));
   const quitarSaldo = async () => {
     const sa = venta.saldo;
     cambiar({ saldo: null });
@@ -552,6 +572,15 @@ export default function Preventa() {
                       </View>
                     ) : null}
 
+                    {info?.puntos?.dui_por_confirmar ? (
+                      <View style={{ gap: 8, alignItems: 'flex-start' }}>
+                        <Aviso tono="cuidado" texto={duiSinSalida || 'DUI por confirmar. Pide su DUI para que use sus puntos.'} />
+                        {!duiSinSalida && (puedeEditarClientes || puedeCrearClientes) ? (
+                          <BotonChico texto="DUI visto" color={MARCA.verde}
+                            onPress={() => router.push({ pathname: '/dui-visto', params: { id: String(clienteId), nombre: String(venta.cliente?.name ?? ''), en: 'canje' } })} />
+                        ) : null}
+                      </View>
+                    ) : null}
                     {info?.puntos?.puede_canjear ? (
                       <View style={{ borderRadius: 14, padding: 12, gap: 8, backgroundColor: `${MARCA.verde}1A` }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -45,7 +45,7 @@ import { esListaDelDocumento } from '../../../lib/documentoWeb';
 const WEB = Platform.OS === 'web';
 // Precio de mayoreo (2026-10-12): el catálogo se pide con la sesión, y a quien
 // le corresponde el servidor le agrega `precio_tuyo` (lib/precioTuyo.js).
-import { datosDePrecio, precioAlRegistrarse, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../../lib/precioTuyo';
+import { datosDePrecio, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion } from '../../../lib/precioTuyo';
 
 // Cuántos trae cada «Ver más productos».
 const POR_TANDA = 30;
@@ -61,8 +61,10 @@ const PRIMERA_SIN_BUSCAR = 50;
 
 // Los de mayor ahorro VIP (en %), de los que hay en existencia.
 function mayorAhorro(productos) {
-  return productos.filter((p) => p.precio_vip != null && p.disponible)
-    .sort((a, b) => (b.precio - b.precio_vip) / b.precio - (a.precio - a.precio_vip) / a.precio).slice(0, 10);
+  // Sin cuenta sólo entran los que registrándose cuestan menos.
+  const ahorro = (p) => (precioNormal(p) - p.precio_vip) / precioNormal(p);
+  return productos.filter((p) => p.disponible && (precioDeSocio(p) != null || precioAlRegistrarse(p) != null))
+    .sort((a, b) => ahorro(b) - ahorro(a)).slice(0, 10);
 }
 
 export default function Catalogo() {
@@ -379,7 +381,9 @@ export default function Catalogo() {
 const TarjetaProducto = memo(function TarjetaProducto({ p }) {
   const t = useTema();
   const final = precioFinal(p);
-  const ahorro = final < p.precio ? p.precio - final : 0;
+  const normal = precioNormal(p);
+  const ahorro = final < normal ? normal - final : 0;
+  const promocion = textoPromocion(p);
   const suyo = rotuloPrecioTuyo(p);
   return (
     <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar(`/producto/${p.id}`); }}
@@ -390,8 +394,8 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         nombreProducto(p.nombre),
         p.bajo_receta ? 'Bajo Receta' : null,
         p.disponible ? null : 'Sin existencia',
-        `Precio ${dolares(p.precio)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : precioAlRegistrarse(p) != null ? `, ${dolares(precioAlRegistrarse(p))} si te registras como cliente` : ''}`,
-        ahorro >= 0.01 ? `${Math.round((ahorro / p.precio) * 100)}% de descuento` : null,
+        promocion ?? `Precio ${dolares(normal)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : precioAlRegistrarse(p) != null ? `, ${dolares(precioAlRegistrarse(p))} si te registras como cliente` : ''}`,
+        ahorro >= 0.01 ? `${Math.round((ahorro / normal) * 100)}% de descuento` : null,
       ].filter(Boolean).join('. ')}
       style={({ pressed }) => ({ flex: 1, borderRadius: 22, padding: 10, gap: 8,
         backgroundColor: t.oscuro ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.82)',
@@ -406,7 +410,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         ) : null}
         {ahorro >= 0.01 ? (
           <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: t.color.verde, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text maxFontSizeMultiplier={1.2} style={{ color: '#1A2600', fontSize: 11, fontWeight: '900' }}>−{Math.round((ahorro / p.precio) * 100)}%</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ color: '#1A2600', fontSize: 11, fontWeight: '900' }}>−{Math.round((ahorro / normal) * 100)}%</Text>
           </View>
         ) : null}
       </View>
@@ -450,8 +454,9 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         ) : (
           <>
             <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>
-              {dolares(p.precio)}
+              {dolares(normal)}
             </Text>
+            {promocion ? <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{promocion}</Text> : null}
             {precioAlRegistrarse(p) != null ? (
               <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(p))} si te registras</Text>
             ) : null}

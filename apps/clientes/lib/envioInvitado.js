@@ -11,13 +11,15 @@
 // se creó. Con la misma compra se manda otra vez con la MISMA clave. Con otra
 // compra no se manda la vieja: se pregunta por su clave, sin crear nada.
 import { llamar } from './api';
+import { idSeguro } from './idSeguro';
 import { guardarSecreto, leerSecreto } from './llavero';
 import { huellaDeItems } from './reservaInvitada';
 
 export const CLAVE_ENVIO = 'puntos_salud_envio_invitado';
 const CLAVE = CLAVE_ENVIO;
-const azar = () => Math.random().toString(36).slice(2, 12);
-const nuevaClave = () => `inv-${Date.now().toString(36)}-${azar()}${azar()}`;
+// Con la clave se recupera el token de la reserva, y con él el código: tiene que
+// ser imposible de adivinar.
+const nuevaClave = () => { try { return `inv-${idSeguro()}`; } catch { return null; } };
 const compraDe = (d) => `${d.branch_id}|${d.total_esperado}|${huellaDeItems(d.items)}`;
 
 /**
@@ -42,7 +44,9 @@ export async function enviarReserva(datos, idDispositivo) {
     envio = null;
   }
   if (!envio) {
-    envio = { clave: nuevaClave(), compra: compraDe(datos) };
+    const clave = nuevaClave();
+    if (!clave) return { estado: 'rechazada', mensaje: 'No pudimos preparar tu reserva. Actualiza la app e intenta de nuevo.' };
+    envio = { clave, compra: compraDe(datos) };
     if (!(await guardarSecreto(CLAVE, envio))) return { estado: 'sin_espacio' };
   }
   const r = await llamar('invitado_reservar', { ...datos, clave_envio: envio.clave, id_dispositivo: idDispositivo });

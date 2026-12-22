@@ -18,7 +18,7 @@ import { useReservasInvitado } from '../lib/reservasInvitado';
 import { vivas } from '../lib/reservaInvitada';
 import { franjaVisible, useInvitado, useSinCuenta } from '../lib/invitado';
 
-export function FranjaUnete({ enCarrito = false, estilo }) {
+export function FranjaUnete({ enCarrito = false, pagaMenos = true, estilo }) {
   const t = useTema();
   const sinCuenta = useSinCuenta();
   const cerradaAt = useInvitado((s) => s.franjaCerradaAt);
@@ -29,7 +29,7 @@ export function FranjaUnete({ enCarrito = false, estilo }) {
       backgroundColor: suave(t.color.magenta, t.oscuro ? 0.24 : 0.1), borderWidth: 1, borderColor: suave(t.color.magenta, 0.3),
     }, estilo]}>
       <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: colorSistema.texto }}>
-        Regístrate y paga menos: precio de cliente, puntos y ofertas exclusivas.
+        {pagaMenos ? 'Regístrate y paga menos: precio de cliente, puntos y ofertas exclusivas.' : 'Regístrate: acumula puntos y recibe ofertas exclusivas.'}
       </Text>
       <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar('/registro'); }}
         accessibilityRole="button" accessibilityLabel="Unirme"

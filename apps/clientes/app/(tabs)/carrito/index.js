@@ -42,7 +42,7 @@ import { navegar } from '../../../lib/navegar';
 import { resumenDeReservas, reservasDelProducto } from '../../../lib/reservaDuplicada';
 import RecetaFoto from '../../../componentes/RecetaFoto';
 import { subirReceta } from '../../../lib/fotos';
-import { precioFinal, rotuloPrecioTuyo } from '../../../lib/precioTuyo';
+import { llevaDe, precioAlRegistrarse, precioFinal, precioNormal, rotuloPrecioTuyo, textoDeCambio, textoPromocion } from '../../../lib/precioTuyo';
 import { sinBloquear } from '../../../lib/bloqueo';
 import { estadoDeAlcance } from '../../../componentes/DondeLoHay';
 import SoloConDocumento from '../../../componentes/SoloConDocumento';
@@ -138,6 +138,8 @@ function Carrito() {
     const r = await pedir('carrito_existencias', { ids: [...new Set(pares.map((x) => x.id))], items: pares });
     // Si falla, «Reintentar» en vez de la rueda girando para siempre (2026-10-12).
     if (!r?.ok) { setDeSalas(null); setErrorSalas(true); return; }
+    // Sin cuenta: los precios de hoy, para no llegar al pago con uno viejo.
+    if (sinCuenta) useCarrito.getState().ponerPrecios(r.precios);
     setEnvioCfg(r.envio ?? null);
     setPagoInvitado(r.pago_en_linea === true);
     setRecetaIds(new Set((r.receta_ids ?? []).map(Number)));
@@ -149,7 +151,7 @@ function Carrito() {
     const alcance = Array.isArray(r.alcance)
       ? new Map(r.alcance.map((a) => [`${a.product_id}|${Number(a.factor) || 1}|${a.branch_id}`, Number(a.alcance)])) : null;
     setDeSalas({ salas: r.salas, hay, alcance });
-  }, [llaves, pedir]);
+  }, [llaves, pedir, sinCuenta]);
   const salas = useMemo(() => {
     if (!deSalas) return null;
     return deSalas.salas.map((s) => {
@@ -157,7 +159,7 @@ function Carrito() {
       for (const x of items) {
         const hayAlgo = (deSalas.hay.get(`${x.id}|${s.id}`) ?? 0) > 0;
         const alcance = deSalas.alcance ? (deSalas.alcance.get(`${x.id}|${Number(x.factor) || 1}|${s.id}`) ?? 0) : null;
-        const e = estadoDeAlcance({ alcance, hayAlgo, cantidad: x.cantidad, factor: Number(x.factor) || 1 });
+        const e = estadoDeAlcance({ alcance, hayAlgo, cantidad: x.cantidad * llevaDe(x), factor: Number(x.factor) || 1 });
         if (e.clave === 'agotado') sin.push(x);
         else if (e.clave !== 'suficiente') cortos.push({ x, e });
       }
@@ -173,7 +175,7 @@ function Carrito() {
 
   useFocusEffect(useCallback(() => { cargarSalas(); }, [cargarSalas]));
 
-  const normal = items.reduce((s, x) => s + x.precio * x.cantidad, 0);
+  const normal = items.reduce((s, x) => s + precioNormal(x) * x.cantidad, 0);
   const subtotal = items.reduce((s, x) => s + precioFinal(x) * x.cantidad, 0);
   const aDomicilio = !sinCuenta && entrega === 'domicilio' && !!envioCfg?.activo;
   const envio = aDomicilio ? (envioCfg.gratis_desde != null && subtotal >= envioCfg.gratis_desde ? 0 : envioCfg.costo) : 0;
@@ -189,7 +191,7 @@ function Carrito() {
    * (decisión del usuario, 2026-10-19). `habitual` está en unidades: se
    * compara con cantidad × factor de la presentación. */
   const [habitual, setHabitual] = useState(null);
-  const inusuales = items.filter((x) => habitual && x.cantidad * (Number(x.factor) || 1) > Number(habitual[x.id] ?? 5));
+  const inusuales = items.filter((x) => habitual && x.cantidad * llevaDe(x) * (Number(x.factor) || 1) > Number(habitual[x.id] ?? 5));
   const reservar = async (confirmada = false) => {
     if (tocando.current) return;
     tocando.current = true;
@@ -204,6 +206,7 @@ function Carrito() {
       }
       // Sin cuenta: nombres, apellidos y teléfono en su pantalla, y el pago.
       if (sinCuenta) {
+        useCarrito.getState().cambiosVistos();
         navegar(`/reserva-sin-cuenta?sala=${sala}&nombre=${encodeURIComponent(salas.find((s) => s.id === sala)?.sala ?? '')}`);
         return;
       }
@@ -397,7 +400,7 @@ function Carrito() {
     <Pantalla conBurbuja={false} refLista={refLista} bajoBarra={barra} encima={<AvisoQuitado />}>
       <TusReservas resumen={resumen} />
       <ReservasDeInvitado />
-      <FranjaUnete enCarrito />
+      <FranjaUnete enCarrito pagaMenos={items.some((x) => precioAlRegistrarse(x) != null)} />
       {items.map((x) => {
         const yaReservado = reservasDelProducto(resumen, x.id)[0];
         return (
@@ -419,6 +422,8 @@ function Carrito() {
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 15, fontWeight: '700', color: colorSistema.texto }}>{nombreProducto(x.nombre)}</Text>
             <Text style={{ fontSize: 12, color: colorSistema.texto3 }}>{nombreProducto(x.tipo || 'Unidad')}</Text>
+            {textoPromocion(x) ? <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{textoPromocion(x)}</Text> : null}
+            {sinCuenta && x.cambio ? <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, fontWeight: '700', color: t.color.avisoTexto, fontVariant: ['tabular-nums'] }}>{textoDeCambio(x)}</Text> : null}
             {/* Cuál de los productos pide la receta (2026-11-11): el aviso de
                 abajo dice que el pedido la necesita, pero no cuál. Misma
                 pastilla que la ficha del producto. */}
@@ -441,7 +446,7 @@ function Carrito() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
               <Contador valor={x.cantidad} alCambiar={(n) => cantidad(x, n)} />
               <View style={{ alignItems: 'flex-end' }}>
-                {precioFinal(x) < x.precio ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(x.precio * x.cantidad)}</Text> : null}
+                {precioFinal(x) < precioNormal(x) ? <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(precioNormal(x) * x.cantidad)}</Text> : null}
                 <Text style={{ fontSize: 17, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x) * x.cantidad)}</Text>
                 {rotuloPrecioTuyo(x) ? <Text style={{ fontSize: 11, fontWeight: '800', color: t.color.magentaTexto }}>{rotuloPrecioTuyo(x)}</Text> : null}
               </View>

@@ -11,6 +11,8 @@
 // el servidor cobra el precio real de la ficha.
 import { useSesion } from './sesion';
 import { useModoPrueba } from './prueba';
+import { llevaSinCuenta, precioSinCuenta } from './reservaInvitada';
+import { dolares } from './formato';
 
 const PRECIO_DE_RANGO = { jade: 'mayoreo', zafiro: 'mayoreo', rubi: 'mayoreo_plus', diamante: 'mayoreo_plus' };
 
@@ -48,19 +50,35 @@ export const mayoreoSoloEnCaja = (presentaciones) => {
 };
 
 // Sin sesión no hay precio de socio (2026-12-21, comprar sin cuenta): se paga
-// el normal, el de viñeta. El Preferente se muestra sólo como lo que se gana
+// el Público (o el de la promoción), no el Regular. El Preferente se muestra sólo como lo que se gana
 // al unirse (`precioDeSocio`).
 const sinSesion = () => !useSesion.getState().token;
 
 /** El Preferente de esta presentación si quien mira tiene cuenta; si no, null. */
 export const precioDeSocio = (x) => (sinSesion() ? null : x?.precio_vip ?? null);
 
-/** Sin cuenta: lo que costaría siendo cliente registrado, si es menos. Nunca es lo que se paga hoy. */
-export const precioAlRegistrarse = (x) => (sinSesion() && x?.precio_vip != null && x.precio_vip < x.precio ? x.precio_vip : null);
+/** Cuántos trae cada unidad del carrito: 2 en un 2x1 sin cuenta; con sesión, siempre 1. */
+export const llevaDe = (x) => (sinSesion() ? llevaSinCuenta(x) : 1);
 
-/** El precio que paga esta persona: el suyo de mayoreo (sólo la caja), el Preferente o el de viñeta. */
-export const precioFinal = (x) => (sinSesion() ? (x?.precio ?? 0)
+/** «Lleva 2 por $6.00», o null si no es promoción. */
+export const textoPromocion = (x) => (llevaDe(x) > 1 ? `Lleva ${llevaDe(x)} por ${dolares(precioSinCuenta(x))}` : null);
+
+/** El precio contra el que se cuenta un ahorro: el Regular con sesión, el Público sin cuenta. */
+export const precioNormal = (x) => (sinSesion() ? precioSinCuenta(x) : x?.precio ?? 0);
+
+/** Sin cuenta: lo que costaría siendo cliente registrado, si es menos. Nunca es lo que se paga hoy. En una promoción no se compara. */
+export const precioAlRegistrarse = (x) => (sinSesion() && llevaDe(x) === 1 && x?.precio_vip != null && Number(x.precio_vip) > 0 && x.precio_vip < precioSinCuenta(x) ? x.precio_vip : null);
+
+/** El precio que paga esta persona: el suyo de mayoreo (sólo la caja), el Preferente o, sin cuenta, el Público. */
+export const precioFinal = (x) => (sinSesion() ? precioSinCuenta(x)
   : ((mayoreoVale(x) ? x.precio_tuyo : null) ?? x?.precio_vip ?? x?.precio ?? 0));
 
 /** «Mayoreo» / «Mayoreo Plus»: sólo el nombre del precio (2026-10-12, pedido del usuario: sin «Tu precio»). */
 export const rotuloPrecioTuyo = (x) => (mayoreoVale(x) ? (x.precio_tuyo_nombre ?? 'Mayoreo') : null);
+
+/** Lo que se le dice a quien compra sin cuenta cuando un precio de su carrito cambió. */
+export function textoDeCambio(x) {
+  if (!x?.cambio) return null;
+  if (llevaDe(x) !== x.cambio.lleva) return llevaDe(x) > 1 ? 'Ahora se vende en promoción.' : `La promoción terminó. Ahora cuesta ${dolares(precioFinal(x))}.`;
+  return `El precio cambió de ${dolares(x.cambio.precio)} a ${dolares(precioFinal(x))}.`;
+}

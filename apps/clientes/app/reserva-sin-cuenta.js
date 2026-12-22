@@ -22,7 +22,9 @@ import { idDispositivo } from '../lib/dispositivo';
 import { documentoEscrito, dolares, telefonoEscrito, telefonoValido } from '../lib/formato';
 import { duiValido } from '../lib/fiscal';
 import { useSinCuenta } from '../lib/invitado';
+import { nombreProducto } from '../lib/catalogo';
 import { navegar } from '../lib/navegar';
+import { precioFinal, textoPromocion } from '../lib/precioTuyo';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
 import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
 import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
@@ -35,13 +37,24 @@ const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
 const IOS = Platform.OS === 'ios';
 const BARRA_DUI = 'reserva-dui';
 
+const totalDe = (items) => items.reduce((n, x) => n + precioFinal(x) * x.cantidad, 0);
+
+/** Pide los precios de hoy. Si alguno cambió, devuelve el aviso: se paga sólo después de verlo. */
+async function revisarPrecios() {
+  const antes = useCarrito.getState().items;
+  const r = await llamar('invitado_existencias', { ids: [...new Set(antes.map((x) => x.id))], items: antes.map((x) => ({ id: x.id, factor: Number(x.factor) || 1 })) });
+  if (!r?.ok || !useCarrito.getState().ponerPrecios(r.precios)) return null;
+  const [de, a] = [dolares(totalDe(antes)), dolares(totalDe(useCarrito.getState().items))];
+  return de === a ? 'Cambió el precio de un producto. Revísalo y toca «Pagar» otra vez.' : `El precio cambió de ${de} a ${a}. Si estás de acuerdo, toca «Pagar» otra vez.`;
+}
+
 export default function ReservaSinCuenta() {
   const t = useTema();
   const { sala, nombre: nombreSala } = useLocalSearchParams();
   const sinCuenta = useSinCuenta();
   const items = useCarrito((s) => s.items);
-  // Sin cuenta se paga el precio normal; el servidor lo vuelve a calcular.
-  const total = items.reduce((n, x) => n + Number(x.precio ?? 0) * x.cantidad, 0);
+  // El precio Público, o el de la promoción; el servidor lo vuelve a calcular.
+  const total = totalDe(items);
   const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '' });
   const [terminos, setTerminos] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -76,6 +89,8 @@ export default function ReservaSinCuenta() {
         irAMisReservas('Ya tienes una reserva sin terminar', fallo ? 'No pudimos revisar si ya está pagada. Mírala en Mis reservas antes de hacer otra.' : 'Si ya la pagaste, espera un minuto. Si no, págala en Mis reservas.');
         return;
       }
+      const cambio = await revisarPrecios();
+      if (cambio) { setError(cambio); return; }
       const r = await llamar('reserva_terminos');
       if (r?.ok && r.version) setTerminos(r);
       else setError(r?.mensaje ?? SIN_SENAL);
@@ -95,7 +110,7 @@ export default function ReservaSinCuenta() {
       if (envio.estado === 'sin_confirmar') { setError('No pudimos confirmarlo. Toca «Pagar» otra vez: no se repite la reserva.'); return; }
       if (envio.estado === 'sin_leer') { sinLeer(); return; }
       if (envio.estado === 'sin_espacio') { setError(SIN_ESPACIO); return; }
-      if (envio.estado !== 'creada') { setError(envio.mensaje ?? SIN_SENAL); return; }
+      if (envio.estado !== 'creada') { setError((await revisarPrecios()) ?? envio.mensaje ?? SIN_SENAL); return; }
       const { r } = envio;
 
       // Sin el token guardado, quien paga no tendría cómo ver su código: no se cobra.
@@ -134,7 +149,7 @@ export default function ReservaSinCuenta() {
   return (
     <>
       <Formulario>
-        <Grupo titulo="Quién reserva" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Con estos datos te registramos como cliente y te avisamos de tu reserva.'}>
+        <Grupo titulo="Quién reserva" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Con estos datos te registramos como cliente.'}>
           <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words" autoCorrect={false}
             textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
             onSubmitEditing={() => apellidosRef.current?.focus()} />
@@ -153,8 +168,9 @@ export default function ReservaSinCuenta() {
           style={{ fontSize: 14, lineHeight: 20, marginHorizontal: 32, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>
           Aviso de privacidad
         </Text>
-        <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar.">
+        <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar. Consulta tu reserva en Mis reservas o presenta el código en la sucursal.">
           <FilaTexto>{items.length === 1 ? '1 producto' : `${items.length} productos`}{nombreSala ? ` · Retiras en ${nombreSala}` : ''}</FilaTexto>
+          {items.filter(textoPromocion).map((x) => <FilaTexto key={`${x.id}|${x.factor}`}>{nombreProducto(x.nombre)} · {textoPromocion(x)}{x.cantidad > 1 ? ` × ${x.cantidad}` : ''}</FilaTexto>)}
           <FilaTexto style={{ fontWeight: '800' }}>Total {dolares(total)}</FilaTexto>
         </Grupo>
         {error ? <View accessibilityLiveRegion="polite"><Aviso>{error}</Aviso></View> : null}

@@ -31,7 +31,8 @@ import { useTema } from '../tema/tema';
 function puntosClave({ reglas, resumen }) {
   const sinPago = Number(reglas?.dias_sin_pago ?? 3);
   const lista = [];
-  lista.push('La sucursal la prepara en 24 horas y te avisamos cuando esté lista.');
+  // Sin cuenta no hay avisos al teléfono: no se prometen.
+  lista.push(resumen?.sinCuenta ? 'La sucursal la prepara en 24 horas. Mira en Mis reservas cuándo está lista.' : 'La sucursal la prepara en 24 horas y te avisamos cuando esté lista.');
   // Con resumen, el plazo ya va en «Hasta cuándo»; sin él, se dice acá.
   if (!resumen) lista.push(`Desde ese aviso tienes ${sinPago} días para retirarla (más si la pagas).`);
   if (resumen?.receta) lista.push('Tu receta se revisa primero: hasta que la aprueben no se cobra nada.');
@@ -50,7 +51,7 @@ function puntosClave({ reglas, resumen }) {
 function plazoDeRetiro({ reglas, resumen }) {
   const pagada = resumen?.pago === 'en_linea';
   const dias = Number((pagada ? reglas?.dias_pagada : reglas?.dias_sin_pago) ?? (pagada ? 7 : 3));
-  return `${dias} días desde que te avisamos que está lista`;
+  return `${dias} días desde que ${resumen?.sinCuenta ? '' : 'te avisamos que '}está lista`;
 }
 
 function textoDePago(resumen) {

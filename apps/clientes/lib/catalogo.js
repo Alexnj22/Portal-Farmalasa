@@ -69,7 +69,7 @@ export async function leerVistos() {
 export async function recordarVisto(p) {
   if (!p?.id) return;
   const lista = (await leerVistos()).filter((x) => x.id !== p.id);
-  lista.unshift({ id: p.id, nombre: p.nombre, foto: p.foto ?? null, precio: p.precio ?? null, precio_vip: p.precio_vip ?? null });
+  lista.unshift({ id: p.id, nombre: p.nombre, foto: p.foto ?? null, precio: p.precio ?? null, precio_vip: p.precio_vip ?? null, precio_publico: p.precio_publico ?? null, lleva: p.lleva ?? null });
   enMemoria = lista.slice(0, 12);
   avisar();
   await guardar(CLAVE_VISTOS, enMemoria);

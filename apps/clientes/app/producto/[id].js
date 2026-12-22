@@ -33,7 +33,7 @@ import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
-import { datosDePrecio, mayoreoSoloEnCaja, precioAlRegistrarse, precioDeSocio, precioFinal, rotuloPrecioTuyo } from '../../lib/precioTuyo';
+import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
 
 export default function Producto() {
@@ -57,7 +57,7 @@ export default function Producto() {
       setD(r ?? { ok: false });
       if (r?.ok) {
         const pm = [...(r.producto.presentaciones ?? [])].sort((a, b) => (b.factor ?? 1) - (a.factor ?? 1))[0];
-        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip });
+        recordarVisto({ id: r.producto.id, nombre: r.producto.nombre, foto: r.producto.foto, precio: pm?.precio, precio_vip: pm?.precio_vip, precio_publico: pm?.precio_publico, lleva: pm?.lleva });
       }
     });
   };
@@ -110,7 +110,7 @@ export default function Producto() {
       alVer: (r) => { router.back(); setTimeout(() => navegar(`/reservas?resaltar=${r.id}`), 300); },
     });
     if (!seguir) return;
-    const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip,
+    const ok = useCarrito.getState().agregar({ id: p.id, nombre: p.nombre, foto: p.foto, tipo: x.tipo, factor: x.factor ?? 1, precio: x.precio, precio_vip: x.precio_vip, precio_publico: x.precio_publico ?? null, lleva: x.lleva ?? null,
       precio_tuyo: x.precio_tuyo ?? null, precio_tuyo_nombre: x.precio_tuyo_nombre ?? null, factor_mayor: x.factor_mayor ?? null, receta: !!p.bajo_receta }, n);
     if (!ok) { Alert.alert('Carrito lleno', 'El carrito admite hasta 10 productos distintos.'); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -188,7 +188,7 @@ export default function Producto() {
         <Titular texto="Elige la presentación" />
         <View style={{ marginHorizontal: 16, borderRadius: RADIO.medio, backgroundColor: superficie, overflow: 'hidden' }}>
           {(p.presentaciones ?? []).map((x, i) => {
-            const ahorro = precioFinal(x) < x.precio ? x.precio - precioFinal(x) : 0;
+            const ahorro = precioFinal(x) < precioNormal(x) ? precioNormal(x) - precioFinal(x) : 0;
             const suyo = rotuloPrecioTuyo(x);
             const elegida = (x.factor ?? 1) === (elegida_factor ?? -1);
             return (
@@ -203,6 +203,9 @@ export default function Producto() {
                     <Text style={{ fontSize: 16, fontWeight: '600', color: colorSistema.texto }}>{nombreProducto(x.tipo)}</Text>
                     {ahorro >= 0.01 ? (
                       <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto }}>Ahorras {dolares(ahorro)}{suyo ? '' : ' con tu tarjeta de Puntos Salud'}</Text>
+                    ) : null}
+                    {textoPromocion(x) ? (
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{textoPromocion(x)}</Text>
                     ) : null}
                     {/* Sin cuenta: el de la derecha es el que se paga hoy; éste, el de cliente registrado. */}
                     {precioAlRegistrarse(x) != null ? (
@@ -230,9 +233,7 @@ export default function Producto() {
                         </View>
                       </>
                     ) : (
-                      <>
-                        <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(x.precio)}</Text>
-                      </>
+                      <Text style={{ fontSize: 20, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioFinal(x))}</Text>
                     )}
                   </View>
                 </Presionable>
@@ -265,7 +266,7 @@ export default function Producto() {
         {/* Dónde hay (2026-10-15): por CANTIDAD —la presentación y el «+» de
             abajo—, si está abierta ahora y a cuánto queda (componentes/DondeLoHay). */}
         <Titular texto="¿Dónde lo hay?" />
-        <DondeLoHay existencias={p.existencias} salas={p.salas} factor={elegida_factor} cantidad={cant}
+        <DondeLoHay existencias={p.existencias} salas={p.salas} factor={elegida_factor} cantidad={cant * llevaDe(elegidaP)}
           tipo={elegidaP ? nombreProducto(elegidaP.tipo) : null} superficie={superficie} />
         <Text style={{ fontSize: 13, color: colorSistema.texto3, marginHorizontal: 32, marginTop: 8 }}>
           Las existencias se actualizan cada pocos minutos; confírmalo antes de ir.

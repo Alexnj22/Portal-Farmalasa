@@ -103,7 +103,7 @@ function Reserva({ x }) {
       {(r.productos ?? []).map((p, i) => <Texto key={i} nivel={3} estilo={{ fontSize: 14 }}>{p.cantidad} × {p.nombre}</Texto>)}
       {e.codigo ? <Texto nivel={3} estilo={{ fontSize: 13, textAlign: 'center' }}>{SALDO_SIN_RETIRAR}</Texto> : null}
       {e.pagable ? <Boton alTocar={pagar} cargando={abriendo}>Pagar</Boton> : null}
-      {e.cerrada ? <Boton tipo="secundario" alTocar={quitar}>Quitar de este teléfono</Boton> : null}
+      {e.quitable ? <Boton tipo="secundario" alTocar={quitar}>Quitar de este teléfono</Boton> : null}
     </Tarjeta>
   );
 }

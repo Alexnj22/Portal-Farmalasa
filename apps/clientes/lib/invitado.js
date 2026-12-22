@@ -1,5 +1,5 @@
 // Comprar sin cuenta (2026-12-21, pedido del usuario): quien no se registra
-// puede mirar la Tienda y llenar el carrito, al precio normal (el de viñeta).
+// puede mirar la Tienda y llenar el carrito, al precio Público (o el de la promoción).
 // No hay sesión: lo único que se guarda es que eligió entrar así y cuándo
 // cerró la franja de «Regístrate y paga menos».
 //

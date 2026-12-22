@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.9 — Comprar sin cuenta: precio Público, promociones y precios al día
+
+Comprar sin cuenta en la app de clientes, cinco ajustes.
+
+- El precio sin cuenta es el Público. Donde el de cliente no es menor, no se dice que registrándose se paga menos.
+- Un producto con 2x1 se compra como promoción: «Lleva 2 por $6.00» en la Tienda, la ficha, el carrito y el pago. Una unidad del carrito es una promoción.
+- El carrito se pone con los precios de hoy y avisa cuál cambió. Si cambia ya en el pago, se avisa el total y no se manda hasta tocar «Pagar» otra vez.
+- Ya no se prometen avisos al teléfono: la reserva se consulta en Mis reservas o con el código en la sucursal.
+- La clave de envío sale del generador seguro del teléfono, no de Math.random.
+- Una reserva con el pago vencido se puede quitar del teléfono; una por pagar, no.
+
+Con un servidor que todavía no manda los campos nuevos, la app se ve como antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.8 — Comprar sin cuenta: salida cuando lo guardado no se lee
 
 Dos ajustes de Revisión.

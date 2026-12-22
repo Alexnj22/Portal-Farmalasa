@@ -21,13 +21,24 @@ vi.mock('../../apps/clientes/lib/almacen', () => ({
 vi.mock('../../apps/clientes/lib/carrito', () => ({ useCarrito: { getState: () => ({ items: carrito, vaciar }) } }));
 vi.mock('../../apps/clientes/lib/api', () => ({ llamar: (...a) => llamar(...a) }));
 
+const uuidV4 = vi.fn();
+vi.mock('../../apps/clientes/lib/idSeguro', () => ({ idSeguro: () => uuidV4() }));
+
 const DATOS = { nombres: 'Ana', apellidos: 'Paz', documento: '1', telefono: '70000000', branch_id: 1, total_esperado: 5, acepta_terminos: 'v1', items: [{ id: 9, factor: 1, cantidad: 2 }] };
 const abrirApp = async () => { vi.resetModules(); return import('../../apps/clientes/lib/envioInvitado'); };
 const claves = () => llamar.mock.calls.filter(([a]) => a === 'invitado_reservar').map(([, d]) => d.clave_envio);
 
-beforeEach(() => { llavero.clear(); almacen.clear(); llamar.mockReset(); hayEspacio = true; seLee = true; carrito = []; vaciar.mockReset(); });
+beforeEach(() => { llavero.clear(); almacen.clear(); llamar.mockReset(); hayEspacio = true; seLee = true; carrito = []; vaciar.mockReset(); let n = 0; uuidV4.mockReset().mockImplementation(() => `uuid-${++n}`); });
 
 describe('enviarReserva', () => {
+  it('la clave sale del generador seguro del sistema; sin él, no se manda', async () => {
+    llamar.mockResolvedValue({ ok: false, sinConfirmar: true });
+    await (await abrirApp()).enviarReserva(DATOS, 'x');
+    expect(claves()).toEqual(['inv-uuid-1']);
+    llavero.clear(); llamar.mockClear(); uuidV4.mockImplementation(() => { throw new Error('no está'); });
+    expect((await (await abrirApp()).enviarReserva(DATOS, 'x')).estado).toBe('rechazada');
+    expect(llamar).not.toHaveBeenCalled();
+  });
   it('sin saber en qué quedó, al reabrir la app va lo mismo con la misma clave', async () => {
     for (const duda of [{ ok: false, sinConfirmar: true }, { ok: false, mensaje: 'No se pudo completar. Intenta en un rato.' }, null, { ok: true }]) {
       llavero.clear(); llamar.mockReset().mockResolvedValue(duda);

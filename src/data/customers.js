@@ -92,6 +92,18 @@ export async function fetchCustomerDetail(id) {
     return data || {};
 }
 
+/**
+ * A nombre de quién pide crédito fiscal desde la app de clientes. Sólo hay fila
+ * si el contribuyente es OTRA persona o empresa; sin fila, vale su propia ficha.
+ */
+export async function fetchCreditoFiscalDeLaApp(id) {
+    const { data, error } = await supabase.from('app_cliente_contribuyente')
+        .select('nombre, nit, nrc, giro, direccion, departamento, municipio, distrito, updated_at')
+        .eq('customer_id', id).maybeSingle();
+    if (error) throw error;
+    return data ? { ...data, lugar: [data.distrito, data.municipio, data.departamento].filter(Boolean).join(', ') } : null;
+}
+
 // El servidor devuelve códigos, no prosa, para que el mensaje se escriba una
 // sola vez y del lado que sabe redactarlo (§34.8: qué pasó y qué hacer).
 const ERRORES = {

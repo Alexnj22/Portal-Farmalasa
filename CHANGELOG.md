@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.74 — Clientes: datos para crédito fiscal
+
+- Clientes, en el portal y en la app del personal: «Datos para crédito fiscal»
+  muestra a nombre de quién pide crédito fiscal el cliente desde su app, cuando
+  es otra persona o empresa. Sólo se consulta.
+
+Gemelo: clientes — el mismo cambio va en este commit, en los datos del cliente del portal (FormClienteDetail)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.73 — Los tipos de caja al día con la base
 
 Anotaciones de tipos en `bolsas.js` y `pendientesDeCaja.js`: `gate:tipos` vuelve a verde. No cambia nada en pantalla.

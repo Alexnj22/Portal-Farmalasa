@@ -14,12 +14,12 @@ import { Presionable as Pressable } from '../../componentes/Tocable';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
-import { codigoDeError, fetchCustomerDetail, mensajeDeError, motivoSinAplicar, pushClienteAlErp, updateCustomerFiscal } from '@nucleo/data/customers';
+import { codigoDeError, fetchCreditoFiscalDeLaApp, fetchCustomerDetail, mensajeDeError, motivoSinAplicar, pushClienteAlErp, updateCustomerFiscal } from '@nucleo/data/customers';
 import { DEPARTAMENTOS, conciliarGeo, distritosDe, municipiosDe, normalizarGeo } from '@nucleo/data/elSalvadorGeo';
 import { CAMPOS_FICHA, CATEGORIAS_CLIENTE, ETIQUETA_CAMPO, cambiosDeFicha, camposDeCategoria, camposRequeridos, cargarGiros, esContribuyente, giroDelCatalogo, validarCliente } from '@nucleo/utils/clienteValidacion';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { diaSV, fechaTexto } from '@nucleo/utils/fecha';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
@@ -96,6 +96,31 @@ function LineaGiro({ valor, giros, editable, error, requerido, onAbrir }) {
       {fuera ? <Text style={{ color: MARCA.ambar, fontSize: 12 }}>No está en el listado del MH</Text> : null}
       {error ? <Text style={{ color: MARCA.rojo, fontSize: 12 }}>{error}</Text> : null}
     </View>
+  );
+}
+
+/** Los datos con que este cliente pide crédito fiscal desde la app, si son de otro (como el portal). */
+function CreditoFiscalDeLaApp({ id }) {
+  const [datos, setDatos] = useState(null);
+  const [fallo, setFallo] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    fetchCreditoFiscalDeLaApp(id).then((x) => { if (vivo) setDatos(x); })
+      .catch((e) => { console.error('cliente: crédito fiscal', e); if (vivo) setFallo(true); });
+    return () => { vivo = false; };
+  }, [id]);
+  if (fallo) return <Seccion titulo="Datos para crédito fiscal"><Aviso texto="No se pudieron leer. Vuelve a abrir al cliente." /></Seccion>;
+  if (!datos) return null;
+  return (
+    <Seccion titulo="Datos para crédito fiscal" pie="Este cliente pide crédito fiscal a nombre de otro. Lo cambia desde su app.">
+      <Dato primero rotulo="A nombre de" valor={datos.nombre} fuerte />
+      <Dato rotulo="NIT" valor={datos.nit || '—'} />
+      <Dato rotulo="NRC" valor={datos.nrc || '—'} />
+      <Dato rotulo="Giro" valor={datos.giro || '—'} />
+      <Dato rotulo="Dirección" valor={datos.direccion || '—'} />
+      <Dato rotulo="Ubicación" valor={datos.lugar || '—'} />
+      <Dato rotulo="Actualizado" valor={`${corta(diaSV(datos.updated_at))}, ${hora12(datos.updated_at) || ''}`} />
+    </Seccion>
   );
 }
 
@@ -270,6 +295,7 @@ export default function FichaCliente() {
                   onCambiar={(x) => setGeo({ distrito: x })} />
                 {campo('direccion', { multilinea: true })}
               </Seccion>
+              {!cliente.mostrador ? <CreditoFiscalDeLaApp key={id} id={id} /> : null}
               <Seccion titulo="Notas">
                 {campo('notes', { multilinea: true })}
                 {cliente.fecha_nacimiento ? <Dato primero rotulo="Nacimiento" valor={corta(cliente.fecha_nacimiento)} /> : null}

@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
+
+Hay distritos con el mismo nombre en dos departamentos, como San Isidro. Al cambiar el departamento de un cliente, el distrito se vuelve a buscar en el lugar nuevo. Si uno de los tres no se encuentra, no se manda la ubicación y queda pendiente con su motivo. Al terminar se comprueban los tres.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.56 — El giro y la mudanza de departamento de un cliente ya llegan a la caja
+
+Al editar un cliente, un giro nuevo no llegaba a la caja, y cambiar de departamento tampoco. Ahora se busca en la lista completa. Si la ubicación no coincide entera, no se escribe a medias. La fecha de nacimiento que guarde la app también podrá viajar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.55 — El enlace de pago avisa si no se guardó
 
 Guardar el enlace de pago de un apartado ahora da error cuando el pago no existe o ya no está esperando; antes parecía guardado. Ya aplicado en la base.

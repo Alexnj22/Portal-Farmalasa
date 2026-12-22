@@ -4,6 +4,7 @@ import {
 } from "../_shared/security.ts";
 import { hora12 } from "../_shared/hora.ts";
 import { crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
+import { enlaceGuardado } from "../_shared/enlaceDeApartado.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { clasificarRespuesta } from "../_shared/respuestaDeLaCaja.ts";
 import { conReporte } from "../_shared/errores.ts";
@@ -620,27 +621,16 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (errPrep || !prep) return json({ ok: false, error: errPrep?.message || "No se pudo preparar el cobro." }, 409);
       const p = prep as { identificador: string; codigo: string; monto: number; detalle?: string; cliente?: string };
       const base = `${Deno.env.get("SUPABASE_URL")}/functions/v1/n1co-pagos`;
-      try {
-        // 24 h para pagar desde el enlace: se manda por WhatsApp y el cliente
-        // lo abre cuando puede. El plazo del apartado sin pagar es aparte.
-        const enlace = await crearEnlace({
-          identificador: p.identificador, monto: Number(p.monto),
-          producto: `${p.codigo}: ${p.detalle ?? "Apartado"}`.slice(0, 120),
-          descripcion: `Anticipo de ${p.codigo} en Farmacia Salud`,
-          urlVuelta: `${base}?ref=${encodeURIComponent(p.identificador)}`, minutos: 24 * 60,
-        });
-        const url = enlace.url;
-        const { error: errG } = await supabase.rpc("apartado_enlace_guardar", {
-          p_identificador: p.identificador, p_enlace_id: enlace.idEnlace, p_codigo: enlace.codigo, enlace_codigo: enlace.codigo, p_url: url, p_prueba: enlace.prueba,
-        });
-        if (errG) console.error("operar-caja: no se guardó el enlace:", errG.message);
-        return json({ ok: true, ...prep, url, prueba: enlace.prueba });
-      } catch (e) {
-        console.error("operar-caja: n1co no creó el enlace del apartado:", (e as Error)?.message ?? e);
-        const { error: errA } = await supabase.rpc("apartado_enlace_anular", { p_identificador: p.identificador });
-        if (errA) console.error("operar-caja: no se anuló el cobro sin enlace:", errA.message);
-        return json({ ok: false, error: "El pago en línea no está disponible ahora. Cóbralo en caja o intenta en un rato." }, 503);
-      }
+      // 24 h para pagar desde el enlace: se manda por WhatsApp y el cliente
+      // lo abre cuando puede. El plazo del apartado sin pagar es aparte.
+      const enlace = await enlaceGuardado(supabase, p.identificador, () => crearEnlace({
+        identificador: p.identificador, monto: Number(p.monto),
+        producto: `${p.codigo}: ${p.detalle ?? "Apartado"}`.slice(0, 120),
+        descripcion: `Anticipo de ${p.codigo} en Farmacia Salud`,
+        urlVuelta: `${base}?ref=${encodeURIComponent(p.identificador)}`, minutos: 24 * 60,
+      }));
+      if (!enlace) return json({ ok: false, error: "El pago en línea no está disponible ahora. Cóbralo en caja o intenta en un rato." }, 503);
+      return json({ ok: true, ...prep, url: enlace.url, prueba: enlace.prueba });
     }
 
     // ── PEDIR UNA CORRECCIÓN ────────────────────────────────────────────────

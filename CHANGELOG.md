@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.66 — «Resolver» no pierde lo escrito
+
+- En «Pendientes de caja», si otra persona ya resolvió el último pendiente
+  mientras escribías, el motivo no se borra y sale «Ya se resolvió.»
+  (`sesion/resolver-no-pierde`, 197183237).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cortes_caja — no aplica: la app abre «Resolver» en otra pantalla
+
 ## v2.1666.65 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.

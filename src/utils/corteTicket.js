@@ -98,6 +98,7 @@ export function construirComprobanteDeCorte({ resultado, sala, hechoPor, hechoAt
     /* La cuenta, en un bloque de pares y no en una tabla: la tabla gasta un
      * renglon en su encabezado («LA CUENTA / MONTO») para decir lo que el
      * titulo del bloque ya dice. */
+    /** @type {{ titulo: string, filas?: string[][], texto?: string }[]} */
     const bloques = [{
         titulo: 'La cuenta de la caja',
         filas: (t.lineas || []).map((l) => [l.rotulo, formatMoney(l.monto, { signo: false })]),

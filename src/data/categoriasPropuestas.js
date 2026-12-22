@@ -29,10 +29,11 @@ export async function listarPropuestasDeCategoria({ estado = 'pendiente', catego
  * hasta que llegue `confirmarCanje: true`. Devuelve `{ decididas, error }`.
  */
 export async function decidirPropuestasDeCategoria(ids, estado, { categoriaId = null, confirmarCanje = false } = {}) {
-    const { data, error } = await supabase.rpc('categoria_propuesta_decidir', {
+    const { data, error } = /** @type {{ data: { decididas?: number } | null, error: any }} */ (
+        await supabase.rpc('categoria_propuesta_decidir', {
         p_ids: (ids || []).map(Number), p_estado: estado,
         p_categoria: Number(categoriaId) > 0 ? Number(categoriaId) : null, p_confirmar_canje: !!confirmarCanje,
-    });
+    }));
     if (error) return { decididas: 0, error: error.message };
     return { decididas: Number(data?.decididas ?? 0), error: null };
 }

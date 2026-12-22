@@ -34,6 +34,9 @@ const enteras = (consulta) => fetchAllRows(consulta, { completo: true })
  *
  * Nunca lanza: devuelve `{ ok, resueltas, fallidas, detalle }` o
  * `{ ok:false, error }` para que la vista decida qué mostrar.
+ *
+ * @param {{ alcance?: 'una'|'sucursal'|'todas', invoiceId?: any, branchId?: any, bolsa?: string|null }} [op]
+ * @param {object} [contexto]
  */
 export async function regularizarDte({ alcance, invoiceId = null, branchId = null, bolsa = null } = {}, contexto = {}) {
     try {
@@ -158,6 +161,8 @@ const VUELTAS_SOLVENTAR = 12;
  * Lleva la solventación hasta el final: llama tramo a tramo hasta que la
  * factura nueva está en el portal. `alAvanzar(estado)` para mostrar por dónde
  * va. Devuelve `{ ok, nueva_invoice_id }` o `{ ok:false, error }`.
+ * @param {string|number} invoiceId
+ * @param {(estado: any) => void} [alAvanzar]
  */
 export async function solventarHastaElFinal(invoiceId, alAvanzar = () => {}) {
     for (let i = 0; i < VUELTAS_SOLVENTAR; i++) {
@@ -550,10 +555,11 @@ export function countBranchInvoices(branchId, ambito) {
 export async function searchBranchInvoices(branchId, ambito, texto, codigos = [], limit = WIDGET_INVOICE_PAGE) {
     const desde = ambito.fecha ?? ambito.from;
     const hasta = ambito.fecha ?? ambito.to;
-    const { data: r, error } = await supabase.rpc('buscar_facturas_sala_ids', {
+    const { data: r, error } = /** @type {{ data: { ids?: number[], aproximado?: boolean } | null, error: any }} */ (
+        await supabase.rpc('buscar_facturas_sala_ids', {
         p_branch_id: Number(branchId), p_desde: desde, p_hasta: hasta,
         p_q: texto, p_codigos: codigos.length ? codigos : null, p_limite: limit,
-    });
+    }));
     if (error) return { data: null, error, aproximado: false };
     const ids = r?.ids ?? [];
     if (!ids.length) return { data: [], error: null, aproximado: false };

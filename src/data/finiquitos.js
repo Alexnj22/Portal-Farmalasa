@@ -48,7 +48,8 @@ export async function leerFiniquito({ documentoId = null, archivo = null, montoA
  * @returns {Promise<{ data: { id: string, aguinaldo: number|null, quincena25: number|null, total: number, monto_acordado: number|null, cuadra_con_acordado: boolean|null, reemplazo: boolean } | null, error: any }>}
  */
 export async function confirmarFiniquito(documentoId, rubros, leido) {
-    const { data, error } = await supabase.rpc('confirmar_finiquito', { p_documento: documentoId, p_rubros: rubros, p_leido: leido });
+    const { data, error } = /** @type {{ data: { id: string, aguinaldo: number|null, quincena25: number|null, total: number, monto_acordado: number|null, cuadra_con_acordado: boolean|null, reemplazo: boolean } | null, error: any }} */ (
+        await supabase.rpc('confirmar_finiquito', { p_documento: documentoId, p_rubros: rubros, p_leido: leido }));
     if (error) return { data: null, error: new Error(mensaje(error.message, error.message || 'No se pudo confirmar.')) };
     return { data: data ?? null, error: null };
 }
@@ -58,7 +59,8 @@ export async function confirmarFiniquito(documentoId, rubros, leido) {
  * @returns {Promise<{ data: Array<{ employee_id: string, nombre_corto: string, fecha_baja: string, motivo_baja: string, monto_acordado: number|null, documentos: Array<{ id: string, nombre: string, url: string }> }>, error: any }>}
  */
 export async function leerFiniquitosPorConfirmar() {
-    const { data, error } = await supabase.rpc('finiquitos_por_confirmar');
+    const { data, error } = /** @type {{ data: Array<{ employee_id: string, nombre_corto: string, fecha_baja: string, motivo_baja: string, monto_acordado: number|null, documentos: Array<{ id: string, nombre: string, url: string }> }> | null, error: any }} */ (
+        await supabase.rpc('finiquitos_por_confirmar'));
     if (error) return { data: [], error };
     return { data: Array.isArray(data) ? data : [], error: null };
 }

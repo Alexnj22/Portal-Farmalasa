@@ -831,9 +831,9 @@ export async function subirFotoDeReceta(file, branchId) {
 
     // En la base va la URL formato-public como IDENTIFICADOR — nunca una
     // firmada, que expira. `openStoredFile` la firma al mostrarla.
-    const base = supabase.storageUrl?.replace(/\/storage\/v1$/, '')
-        || SUPABASE_URL;
-    return { url: `${base}/storage/v1/object/public/${BUCKET_RECETAS}/${path}`, error: null };
+    // `supabase.storageUrl` es un objeto URL (no un texto) y no tiene `replace`:
+    // la foto subía, esta línea lanzaba y la receta quedaba sin su foto.
+    return { url: `${SUPABASE_URL}/storage/v1/object/public/${BUCKET_RECETAS}/${path}`, error: null };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

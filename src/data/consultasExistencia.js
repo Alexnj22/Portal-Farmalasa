@@ -274,7 +274,7 @@ export async function pedirAjusteDeConsulta({ consulta, sala, ajuste, usuarioId,
         // `nuevoUuid`: en la app (Hermes) `crypto.randomUUID` no existe.
         const id = nuevoUuid();
         payload.id = id;
-        payload.metadata.consulta_existencia = { consulta_id: consulta.id, sala_id: sala.id, sentido };
+        Object.assign(payload.metadata, { consulta_existencia: { consulta_id: consulta.id, sala_id: sala.id, sentido } });
         const { error } = await insertMovimientoInventario(payload, { lineas: lineas.length, consulta_existencia: true, sentido });
         if (error) return { ids, error };
         ids.push(id);

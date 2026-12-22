@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.51 — La foto de la receta se guarda y los datos editados se ven al momento
+
+Completar una receta con foto desde el portal fallaba y no se guardaba nada: ahora se guarda con su foto. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.50 — La Tienda muestra todas las promociones
 
 En la app de clientes y su web, Promociones enseña primero los banners y después las demás ofertas publicadas, sin repetir. Antes un solo banner vigente escondía las otras. En la web hay flechas para pasar con el ratón y el buscador ya no tapa el título.

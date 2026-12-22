@@ -136,7 +136,7 @@ export async function subirFotoDeAviso(employeeId, archivo) {
  * al guardar el aviso, la base agrega las dos rutas a `imagenes` y la regla
  * del bucket las abre a quien ve el aviso.
  * @param {string|number} employeeId
- * @param {Blob|{ body, contentType }} archivo
+ * @param {Blob & { body?: any }} archivo  un archivo del navegador, o `{ body }` en la app
  * @param {{ ext: string, mime: string, vista?: object|null }} tipo
  * @returns {Promise<{ ruta: string, vista: string|null }>}
  */

@@ -793,7 +793,8 @@ export async function fetchProveedoresParaRegalias() {
 
 /** Los productos de un proveedor con su regalía, y el historial de cambios. */
 export async function fetchRegaliasDeProveedor(nit) {
-    const { data, error } = await supabase.rpc('compra_regalias_de_proveedor', { p_nit: nit });
+    const { data, error } = /** @type {{ data: { productos?: object[], historial?: object[] } | null, error: any }} */ (
+        await supabase.rpc('compra_regalias_de_proveedor', { p_nit: nit }));
     if (error) return { productos: [], historial: [], error: error.message };
     return { productos: data?.productos ?? [], historial: data?.historial ?? [], error: null };
 }
@@ -805,7 +806,8 @@ export async function fetchRegaliasDeProveedor(nit) {
 export async function fetchLotesEnExistencia(productIds) {
     const ids = [...new Set((productIds ?? []).map(Number).filter(n => n > 0))];
     if (!ids.length) return { porProducto: {}, error: null };
-    const { data, error } = await supabase.rpc('lotes_en_existencia_json', { p_product_ids: ids });
+    const { data, error } = /** @type {{ data: { product_id: number }[] | null, error: any }} */ (
+        await supabase.rpc('lotes_en_existencia_json', { p_product_ids: ids }));
     if (error) return { porProducto: {}, error: error.message };
     const porProducto = {};
     for (const l of data ?? []) (porProducto[l.product_id] ??= []).push(l);

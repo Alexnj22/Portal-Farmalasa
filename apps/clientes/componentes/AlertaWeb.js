@@ -16,6 +16,7 @@ import { useEffect, useRef } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { create } from 'zustand';
 import { colorSistema } from './sistema';
+import { botonConFoco } from '../lib/focoDeAviso';
 import { useTema } from '../tema/tema';
 
 const useCola = create((set) => ({
@@ -49,15 +50,15 @@ export default function AlertaWeb() {
     else if (actual?.opciones?.cancelable) { sacar(); actual.opciones.onDismiss?.(); }
   };
 
-  // Escape = cancelar. Enter = el botón con el foco, que al abrir es el
-  // principal (el último que no cancela). Antes el foco se quedaba en el botón
+  // Escape = cancelar. Enter = el botón con el foco, que al abrir es
+  // el de `botonConFoco`. Antes el foco se quedaba en el botón
   // de atrás y Enter disparaba los dos (2026-12-22): «Agregar» sumaba otro.
   // Al cerrar, el foco vuelve a donde estaba.
   const principal = useRef(null);
   useEffect(() => {
     if (!actual || typeof document === 'undefined') return undefined;
     const antes = document.activeElement;
-    principal.current?.focus?.();
+    if (principal.current) principal.current.focus?.(); else antes?.blur?.();
     return () => { if (antes?.isConnected) antes.focus?.(); };
   }, [actual]);
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function AlertaWeb() {
   const ordenados = enFila
     ? [...botones].sort((a, b) => (a.style === 'cancel' ? -1 : 0) - (b.style === 'cancel' ? -1 : 0))
     : [...botones.filter((b) => b.style !== 'cancel'), ...botones.filter((b) => b.style === 'cancel')];
-  const elPrincipal = [...botones].reverse().find((x) => x.style !== 'cancel') ?? botones[0];
+  const elPrincipal = botonConFoco(botones);
   const linea = t.oscuro ? 'rgba(255,255,255,0.14)' : 'rgba(60,60,67,0.22)';
   const azul = t.color.magentaTexto ?? t.color.magenta;
 

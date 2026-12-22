@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.23 — Avisos de la web: el foco en Cancelar si es peligroso
+
+- En la web, los avisos que borran o cancelan algo ponen el foco en «Cancelar».
+  Un segundo Enter ya no puede confirmarlos.
+- Tocar dos veces «Agregar» con mala señal ya no suma otro producto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.22 — Comprar sin cuenta: llegar por un enlace y avisos con el teclado
 
 - Quien llega a un producto por un enlace y lo agrega al carrito ya puede

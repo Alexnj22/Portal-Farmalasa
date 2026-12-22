@@ -40,7 +40,9 @@ vi.mock('@nucleo/data/bolsas', () => ({
     leerBoleta: vi.fn(),
     guardarLecturaDeBoleta: vi.fn(async () => {}),
     boletaYaRegistrada: vi.fn(async () => []),
-    anularSalida: vi.fn(),
+    mandarALaCaja: vi.fn(),
+    fetchSalidasSinConfirmar: vi.fn(async () => ({ ok: true, filas: [] })),
+    fetchDestinoDeSalida: vi.fn(),
     identificarPorCarne: vi.fn(),
     identificarPorUsuario: vi.fn(),
 }));

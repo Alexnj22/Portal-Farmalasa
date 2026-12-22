@@ -31,7 +31,7 @@ export const FORMA_DE_ABONO: Record<string, string> = {
 };
 
 export interface Abono { pago: string; monto: number; detalle?: Record<string, unknown> }
-export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string; sin_bitacora?: boolean }
+export interface ResultadoAbono { ok: boolean; monto: number; pago: string; saldo_despues?: number; error?: string; sin_bitacora?: boolean; incierto?: true }
 
 /** El documento que se anota con el abono: lo que identifica el pago (boleta, referencia, cheque). */
 export function documentoDelAbono(a: Abono): string {
@@ -43,6 +43,15 @@ export function documentoDelAbono(a: Abono): string {
   if (a.pago === "transferencia") return [d("banco"), d("referencia") && `REF ${d("referencia")}`].filter(Boolean).join(" ");
   if (a.pago === "cheque") return [d("banco"), d("numero") && `NUM ${d("numero")}`].filter(Boolean).join(" ");
   return "";
+}
+
+/**
+ * El `num_doc` que va a la caja (2026-12-21): el del pago o, en efectivo sin
+ * documento, la marca «PORTAL V{factura}-{n}». Con ella el abono se encuentra
+ * en el historial del crédito sin adivinar por monto y fecha.
+ */
+export function documentoEnviado(a: Abono, facturaErp: string, n: number): string {
+  return documentoDelAbono(a) || (a.pago === "contado" ? `PORTAL V${facturaErp}-${n}` : "");
 }
 
 /** Fecha de hoy en El Salvador (UTC−6, sin horario de verano). */
@@ -93,14 +102,17 @@ export async function abonarVentaACredito(admin: Db, args: {
       resultados.push(...pendientes(i, `El crédito debe ${saldo.toFixed(2)}: no se abona más que eso.`));
       break;
     }
-    await args.anotar({ abonando: i, credito: credito.id });
+    // La marca se anota ANTES de abonar, con el resto del progreso.
+    const docEnviado = documentoEnviado(a, args.facturaErp, i + 1);
+    await args.anotar({ abonando: i, credito: credito.id, documento: docEnviado || null });
     let r: Awaited<ReturnType<typeof abonarEnOrigen>>;
     try {
-      r = await abonarEnOrigen(cookie, credito.id, monto, forma, documentoDelAbono(a));
+      r = await abonarEnOrigen(cookie, credito.id, monto, forma, docEnviado);
     } catch (e) {
       // No contestó: pudo haber abonado. No se sigue ni se reintenta.
       console.error(`[abonoDeVenta] abonar credito=${credito.id}: ${(e as Error).message}`);
-      resultados.push(...pendientes(i, "No se sabe si el abono entró: revísalo en Cuentas por cobrar antes de abonar."));
+      const [este, ...resto] = pendientes(i, "No se sabe si el abono entró: revísalo en Cuentas por cobrar antes de abonar.");
+      resultados.push({ ...este, incierto: true }, ...resto);
       break;
     }
     if (!r.ok) { resultados.push(...pendientes(i, "La caja no aceptó el abono: abónalo desde Cuentas por cobrar.")); break; }
@@ -122,7 +134,7 @@ export async function abonarVentaACredito(admin: Db, args: {
      * la fila entera —para escribirla a mano— y se avisa a Soporte. */
     const filaAbono = {
       branch_id: args.sala, credito_erp: credito.id, factura_erp: vivo.factura_erp, cliente: vivo.cliente,
-      monto, forma, documento: documentoDelAbono(a) || null, saldo_antes: saldo, saldo_despues: saldoDespues,
+      monto, forma, documento: docEnviado || null, saldo_antes: saldo, saldo_despues: saldoDespues,
       abonado_por: args.quien, erp_abono_id: r.datos.id_abono_credito ? String(r.datos.id_abono_credito) : null,
     };
     let eLog: { message: string } | null = null;

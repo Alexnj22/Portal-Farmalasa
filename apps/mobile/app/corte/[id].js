@@ -157,7 +157,11 @@ export default function Corte() {
         text: 'Cerrar el día', style: 'destructive', onPress: async () => {
           trabajando('Cerrando el día…');
           const r = await cerrarElDia(corte.branch_id);
-          if (r?.error) fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+          if (r?.error) {
+            fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+            // Lo frena dinero sin confirmar: la lista está en Efectivo.
+            if (r.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala: String(corte.branch_id), pendientes: '1' } });
+          }
           else if (r?.aviso) fallo('Quedó algo pendiente', r.aviso);
           else listo('El día quedó cerrado', sala);
         },

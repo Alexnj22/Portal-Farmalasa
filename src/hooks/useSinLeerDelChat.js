@@ -71,7 +71,10 @@ export function useSinLeerDelChat({ activo = true } = {}) {
         });
         return true;
     }, []);
-    useRefrescoEnVivo(leer, { ms: 30_000, tabla: activo ? 'app_chat_conversaciones' : null, esperaMs: 600, ignorar: aplicar });
+    /* El reloj es la red, no el camino: cada cambio llega por el canal y se
+     * aplica sin leer (`aplicar`). A 30 s era la consulta del portal con más
+     * llamadas en producción (16,151 en 5 días, 2026-11-24). */
+    useRefrescoEnVivo(leer, { ms: 120_000, tabla: activo ? 'app_chat_conversaciones' : null, esperaMs: 600, ignorar: aplicar });
     useAlLlegarAviso('CHAT_CLIENTE', leer);
 
     // Late un momento cuando el número sube (no al bajar ni al cargar).

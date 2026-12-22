@@ -516,6 +516,33 @@ export async function aplicarCorreccionDeCaja(requestId, sala, approverNote = ''
     }
 }
 
+/**
+ * Rechazar el paso a EFECTIVO de un movimiento de caja (2026-12-21).
+ *
+ * Lo hace el servidor en una sola acción: aparta el movimiento, mira la caja si
+ * hubo un intento, escribe el rechazo y suelta. Si la caja ya tiene el efectivo
+ * no se rechaza: hay que aprobarla.
+ *
+ * Devuelve `{ ok, rechazado }` o `{ ok:false, error, en_la_caja?, ya_resuelta? }`.
+ * Nunca lanza.
+ */
+export async function rechazarCorreccionDeCaja(requestId, sala, nota = '') {
+    try {
+        const { data, error } = await supabase.functions.invoke('operar-caja', {
+            body: { accion: 'rechazar_correccion', sala, solicitud: requestId, nota },
+        });
+        if (!error) return data ?? { ok: false, error: 'El servidor no devolvió respuesta.' };
+        let cuerpo = null;
+        try { cuerpo = await error.context?.json(); } catch { /* sin cuerpo legible */ }
+        return {
+            ok: false, error: cuerpo?.error || error.message,
+            en_la_caja: !!cuerpo?.en_la_caja, ya_resuelta: !!cuerpo?.ya_resuelta,
+        };
+    } catch (e) {
+        return { ok: false, error: e?.message || String(e) };
+    }
+}
+
 export async function aplicarMovimientoInventarioEnErp(requestId, approverNote = '', aceptadas = null) {
     try {
         const { data, error } = await supabase.functions.invoke('aplicar-movimiento-inventario', {

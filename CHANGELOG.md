@@ -22,6 +22,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.46 — Mis datos: el cliente cambia su teléfono, su fecha de nacimiento y sus datos para crédito fiscal
+
+Desde la app, el cliente cambia su teléfono, su fecha de nacimiento y sus datos para crédito fiscal. Los cambios quedan en su historial, con el valor anterior, y llegan a la caja. Al cambiar el teléfono se cierran sus otras sesiones y se le avisa. Los datos de su empresa se guardan aparte de su ficha. El regalo de cumpleaños pide 300 días desde el anterior. Probado en el entorno de pruebas; falta la pantalla y publicarlo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.45 — La app de clientes: Mis datos (en construcción)
 
 El cliente podrá cambiar en la app su teléfono, su fecha de nacimiento y sus datos para crédito fiscal. Falta probarlo en el entorno de pruebas; no está publicado.

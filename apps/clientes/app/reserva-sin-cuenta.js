@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BotonSistema, colorSistema, FilaCampo, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso, Boton } from '../componentes/ui';
+import Presionable from '../componentes/Presionable';
 import BarraTeclado from '../componentes/BarraTeclado';
 import CondicionesReserva from '../componentes/CondicionesReserva';
 import { llamar } from '../lib/api';
@@ -200,24 +201,29 @@ export default function ReservaSinCuenta() {
             returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => telRef.current?.focus()}
             onChangeText={(v) => cambiar('documento')(documentoEscrito(v))} />
           <FilaCampo ref={telRef} placeholder="Teléfono" accessibilityLabel="Teléfono" value={f.telefono} keyboardType="phone-pad"
-            textContentType="telephoneNumber" autoComplete="tel" onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
+            textContentType="telephoneNumber" autoComplete="tel" blurOnSubmit={Platform.OS !== 'web'} onSubmitEditing={Platform.OS === 'web' ? alTocarPagar : undefined}
+            onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
         </Grupo>
         {IOS ? <BarraTeclado id={BARRA_DUI} etiqueta="Siguiente" color={t.color.magentaTexto} alTocar={() => telRef.current?.focus()} /> : null}
-        <Text onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
-          style={{ fontSize: 14, lineHeight: 20, marginHorizontal: 32, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>
-          Aviso de privacidad
-        </Text>
+        <Presionable onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginHorizontal: 32 }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>Aviso de privacidad</Text>
+        </Presionable>
         <Grupo titulo="Tu reserva" pie="Pagas en línea con tarjeta. Al pagar te damos el código para retirar. Consulta tu reserva en Mis reservas o presenta el código en la sucursal.">
           <FilaTexto>{items.length === 1 ? '1 producto' : `${items.length} productos`}{nombreSala ? ` · Retiras en ${nombreSala}` : ''}</FilaTexto>
           {items.filter(textoPromocion).map((x) => <FilaTexto key={`${x.id}|${x.factor}`}>{nombreProducto(x.nombre)} · {textoPromocion(x)}{x.cantidad > 1 ? ` × ${x.cantidad}` : ''}</FilaTexto>)}
           <FilaTexto style={{ fontWeight: '800' }}>Total {dolares(total)}</FilaTexto>
         </Grupo>
         {error ? <View accessibilityLiveRegion="polite"><Aviso>{error}</Aviso></View> : null}
-        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={alTocarPagar} deshabilitado={!listo || enviando} color={t.color.magenta} />
-        <Text onPress={leerCondiciones} accessibilityRole="link" suppressHighlighting
-          style={{ fontSize: 14, lineHeight: 20, marginHorizontal: 32, paddingVertical: 12, textAlign: 'center', color: colorSistema.texto2 }}>
-          Al pagar aceptas las <Text style={{ color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>condiciones de la reserva</Text>.
-        </Text>
+        {/* En la web no se apaga al enviar (`tocando` frena el doble toque): apagado pierde el foco del teclado. */}
+        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={alTocarPagar} deshabilitado={!listo || (enviando && Platform.OS !== 'web')} color={t.color.magenta} />
+        {/* `Presionable` y no un texto con toque: en la web, Enter sólo abre lo primero. */}
+        <Presionable onPress={leerCondiciones} accessibilityRole="link" accessibilityLabel="Al pagar aceptas las condiciones de la reserva. Leerlas"
+          style={{ minHeight: 44, justifyContent: 'center', marginHorizontal: 32 }}>
+          <Text style={{ fontSize: 14, lineHeight: 20, textAlign: 'center', color: colorSistema.texto2 }}>
+            Al pagar aceptas las <Text style={{ color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>condiciones de la reserva</Text>.
+          </Text>
+        </Presionable>
       </Formulario>
       <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>

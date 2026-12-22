@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.21 — Comprar sin cuenta: todo con el teclado en la web
+
+- En la web, la compra sin cuenta se hace completa con el teclado: Enter pasa de
+  campo en campo y sigue al pago, y el foco no se pierde al cerrar la hoja.
+- En la web, Enter abre los enlaces de la app. Antes sólo respondían al clic.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.20 — Comprar sin cuenta: las condiciones se aceptan una vez por teléfono
 
 - Comprar sin cuenta: las condiciones se aceptan una sola vez en cada teléfono.

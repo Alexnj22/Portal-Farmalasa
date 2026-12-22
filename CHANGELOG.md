@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.49 — App de clientes: el buscador ya no tapa «Promociones» en la web
+
+En la web, al llegar las promociones el buscador quedaba encima del título
+«Promociones». Ahora se acomoda debajo. En el teléfono no cambia nada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.48 — App de clientes: Promociones muestra todas las ofertas, no sólo el banner
 
 En la Tienda, Promociones mostraba los banners o las ofertas, nunca los dos: con

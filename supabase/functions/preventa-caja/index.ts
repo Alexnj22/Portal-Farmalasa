@@ -736,7 +736,12 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       // corrida muerta tumbaba el kiosco sin decir que faltaban abonos.
       anotar: (p) => anotar({ respuestas: { ...progreso, abonos_en_curso: p } }),
     });
-    respuestasFin = { ...respuestasFin, credito: r.credito, abonos: r.abonos };
+    /* Un abono que no se sabe si entró NO cierra la cuenta (2026-12-21): se
+     * deja `abonos_en_curso`, que es lo que mira el juez del corte, hasta que
+     * administración lo resuelva (`resolver_abonos_mostrador`). */
+    const dudoso = r.abonos.findIndex((x) => x.incierto);
+    respuestasFin = { ...respuestasFin, credito: r.credito, abonos: r.abonos,
+      ...(dudoso >= 0 ? { abonos_en_curso: { abonando: dudoso, credito: r.credito?.id ?? null, incierto: true } } : {}) };
     await anotar({ respuestas: respuestasFin });
   }
 

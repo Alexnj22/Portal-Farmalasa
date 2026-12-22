@@ -646,6 +646,13 @@ const CRONS = [
           + 'cola, ~6 por producto (sesión, lectura, carga, relectura, descargo) y sólo esos días.',
   },
   {
+    job: 'confirmar-pendientes-caja', via: 'tick-minuto', slug: 'confirmar-pendientes-caja', cadencia: '* * * * *',
+    corridasDia: 1440, sistema: 0,
+    motivo: 'El cron sólo llama si caja_hay_por_confirmar() (WHERE en el propio SQL): sin un cobro '
+          + 'del kiosco o una solventación en duda, cero peticiones. Con pendientes, una sesión por '
+          + 'sucursal y una lectura de la lista de preventas por cobro, y sólo hasta que se decide.',
+  },
+  {
     job: 'continuar-traslados-pedido', via: 'tick-minuto', slug: 'trasladar-pedido-erp', cadencia: '* * * * *',
     corridasDia: 1440, sistema: 0,
     motivo: 'Cada minuto, pero sin corrida en curso contesta NADA_QUE_CONTINUAR mirando SOLO la '

@@ -53,6 +53,7 @@ import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidaci
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { avisosDeAbonos } from '@nucleo/utils/abonosDelCobro';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { esDemo, marcarCobradaEnMuestra } from '../components/timeclock/demoDelKiosco';
 
@@ -589,6 +590,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             const r = await cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
                 mixto ? { mixto: mixto.partes } : detallePago);
             setCobrandoAhora(false);
+            // Sin respuesta (red cortada, 502/504) no se sabe si la caja la guardó:
+            // decir «No se cobró» invitaría a cobrarla otra vez por otro lado.
+            if (r?.sinSaber) {
+                showToast('No se sabe si se cobró', 'Revisa la venta en la caja antes de repetir. Si vuelves a tocar Cobrar, no se cobra dos veces.', 'warning');
+                return;
+            }
             if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); return; }
             const hecho = new Date().toISOString();
             if (copagoEnCobro) anotarElCopago({ preventaId: cobrando.id, aseguradoId: venta.asegurado.id, pago: pagoCopago });
@@ -613,7 +620,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 documento: venta.documento, pago: r.pago ?? venta.pago,
                 recibido: r.pago === 'contado' ? r.efectivo : efectivoMixto ? Number(efectivoMixto.recibido ?? efectivoMixto.monto) : null,
                 vuelto: r.pago === 'contado' || efectivoMixto ? r.vuelto : null, numero: r.numero, mh: r.mh,
-                yaCobrada: Boolean(r.ya_cobrada), abonos: r.abonos ?? null,
+                yaCobrada: Boolean(r.ya_cobrada), abonos: r.abonos ?? null, abonosSinAplicar: Boolean(r.abonos_sin_aplicar), abonosAplicandose: Boolean(r.abonos_aplicandose),
             });
             return;
         }
@@ -2136,9 +2143,11 @@ function CobroHecho({ cobro, onSiguiente }) {
             </dl>
             {!cobro.real && <Notice variant="info" compact>En la muestra no se emitió ni se imprimió nada.</Notice>}
             {cobro.real && cobro.yaCobrada && <Notice variant="info" compact>Esta venta ya estaba cobrada. No se cobró otra vez.</Notice>}
-            {cobro.abonos?.some((a) => !a.ok) && (
+            {avisosDeAbonos(cobro, formatMoney).length > 0 && (
                 <Notice variant="warning" compact>
-                    Quedó a crédito {formatMoney(cobro.abonos.filter((a) => !a.ok).reduce((s, a) => s + Number(a.monto), 0))} sin abonar: {cobro.abonos.find((a) => !a.ok).error}
+                    <span className="flex flex-col gap-1">
+                        {avisosDeAbonos(cobro, formatMoney).map((t) => <span key={t}>{t}</span>)}
+                    </span>
                 </Notice>
             )}
             {cobro.real && (cobro.mh?.sello

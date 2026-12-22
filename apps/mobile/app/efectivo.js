@@ -33,17 +33,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import {
   abrirCaja, cerrarElDia, estadoDeCaja, fetchMotivosCierreConDiferencia, revisarVentasDeLaCaja, estadoDeCajaEnElOrigen, fetchCorreccionesDeCaja, fetchMovimientosDelPortal, iniciarTurno,
-  fetchSalidasDeSalaDelDia, fetchTiposDeSalida,
+  fetchSalidasDeSalaDelDia, fetchSalidasSinConfirmar, fetchTiposDeSalida,
 } from '@nucleo/data/bolsas';
 import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cortes';
 import { fetchCobrosDelPortal } from '@nucleo/data/creditos';
-import { conMayuscula } from '@nucleo/utils/cajaDelDia';
+import { algunaSeResolvio, conMayuscula, estaConfirmandose } from '@nucleo/utils/cajaDelDia';
+import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { accionDeLaCaja } from '@nucleo/utils/corteDeCaja';
 import { BRANCH_A_ERP, ERP_BODEGA, ordenDeSala } from '@nucleo/constants/erp';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -65,6 +66,7 @@ import { cerrarProgreso, fallo, listo, trabajando } from '../componentes/Progres
 import MetaDelDia from '../componentes/caja/MetaDelDia';
 import PanelDelDia from '../componentes/caja/PanelDelDia';
 import BonosPorPagar from '../componentes/caja/BonosPorPagar';
+import PendientesDeCaja from '../componentes/caja/PendientesDeCaja';
 import MovimientosDelDia from '../componentes/caja/MovimientosDelDia';
 
 // Las otras tres pestañas de Efectivo del portal, para quien puede MIRAR la
@@ -115,10 +117,21 @@ export default function Efectivo() {
   const miSala = String(salaDelUsuario(user) ?? '');
   const salas = (sucursales || []).filter((b) => BRANCH_A_ERP[Number(b.id)] != null && BRANCH_A_ERP[Number(b.id)] !== ERP_BODEGA)
     .sort((a, b) => ordenDeSala(a.id) - ordenDeSala(b.id));
+  // La sucursal con que se llega desde un aviso o desde el corte.
+  const { sala: deLaRuta, pendientes: verPendientes } = useLocalSearchParams();
+  const pedida = salas.some((b) => String(b.id) === String(deLaRuta)) ? String(deLaRuta) : null;
   const [elegida, setElegida] = useState(null);
-  const sala = todas ? (elegida ?? (salas.some((b) => String(b.id) === miSala) ? miSala : String(salas[0]?.id ?? ''))) : miSala;
+  const sala = todas ? (elegida ?? pedida ?? (salas.some((b) => String(b.id) === miSala) ? miSala : String(salas[0]?.id ?? ''))) : miSala;
   const nombre = salas.find((b) => String(b.id) === sala)?.name ?? '';
   const [estado, setEstado] = useState(undefined);
+  // `pendientes` en la ruta = baja hasta la lista de dinero sin confirmar.
+  const llevarAPendientes = useCallback((ver) => router.setParams({ pendientes: ver ? '1' : undefined }), []);
+  const desplazable = useRef(null);
+  const corrido = useRef(0);
+  const alLlegarAPendientes = useCallback((y) => {
+    if (y != null) desplazable.current?.scrollTo({ y: Math.max(0, corrido.current + y - 160), animated: true });
+    llevarAPendientes(false);
+  }, [llevarAPendientes]);
   const [dia, setDia] = useState({ sala: null, movimientos: VACIO, deBolsas: VACIO, cobros: VACIO, ventas: VACIO, cortes: VACIO });
   const [personas, setPersonas] = useState(() => new Map());
   const [correcciones, setCorrecciones] = useState(null);
@@ -127,6 +140,7 @@ export default function Efectivo() {
   const [recarga, setRecarga] = useState(0);
   const [abriendo, setAbriendo] = useState(null);
   const carga = useRef(0);
+  const enfocada = useIsFocused();
 
   useEffect(() => { fetchTiposDeSalida().then((t) => setTipos(t || VACIO)).catch(() => {}); }, []);
 
@@ -178,6 +192,14 @@ export default function Efectivo() {
     setEstado(delOrigen);
   }, [sala, puedeVerBolsas, puedeVerCortes]);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
+
+  // Mientras haya una salida confirmándose, cada 30 s se mira cómo va; la
+  // pantalla se recarga sólo si alguna cambió (igual que Mi caja en el portal).
+  const confirmandose = (dia.sala === sala ? dia.movimientos : VACIO).filter(estaConfirmandose).map((m) => m.id);
+  useRefrescoEnVivo(async () => {
+    const r = await fetchSalidasSinConfirmar(sala);
+    if (r.ok && algunaSeResolvio(confirmandose, r.filas)) cargar();
+  }, { ms: 30_000, activo: confirmandose.length > 0 && enfocada });
 
   const noSePudo = estado?.error ?? null;
   const cortes = estado?.cortes || [];
@@ -267,7 +289,7 @@ export default function Efectivo() {
       { text: 'Cerrar el día', style: 'destructive', onPress: async () => {
         trabajando('Cerrando el día…');
         const r = await cerrarElDia(sala, { reconocer: { motivo: motivo.id, falta: pendiente } });
-        if (r?.error) fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+        if (r?.error) { fallo('No se pudo cerrar el día', mensajeAmigable(r.error)); if (r.error.ingresosSinCaja) llevarAPendientes(true); }
         else if (r?.aviso) fallo('Quedó algo pendiente', r.aviso);
         else listo('El día quedó cerrado', 'Con la diferencia anotada.');
         cargar();
@@ -281,7 +303,7 @@ export default function Efectivo() {
       { text: 'Cerrar el día', style: 'destructive', onPress: async () => {
         trabajando('Cerrando el día…');
         const r = await cerrarElDia(sala);
-        if (r?.error) fallo('No se pudo cerrar el día', mensajeAmigable(r.error));
+        if (r?.error) { fallo('No se pudo cerrar el día', mensajeAmigable(r.error)); if (r.error.ingresosSinCaja) llevarAPendientes(true); }
         else if (r?.aviso) fallo('Quedó algo pendiente', r.aviso);
         else listo('El día quedó cerrado', nombre);
         cargar();
@@ -327,7 +349,8 @@ export default function Efectivo() {
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Efectivo', headerLargeTitle: true }} />
       <MenuDeFiltros grupos={grupos} extra={accion === 'operar' && estado && !estado.error ? { icono: 'ellipsis.circle', etiqueta: 'Más acciones', onPress: abrirMas } : null} />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, gap: 16, paddingBottom: 48 }}
+      <ScrollView ref={desplazable} scrollEventThrottle={64} onScroll={(e) => { corrido.current = e.nativeEvent.contentOffset.y; }}
+        style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, gap: 16, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); setRecarga((n) => n + 1); await cargar(); setRecargando(false); }} />}>
         {puedeVerCortes ? <View style={{ marginHorizontal: 16 }}><Secciones /></View> : null}
@@ -405,6 +428,7 @@ export default function Efectivo() {
 
           {sala && !cargando && !noSePudo ? (
             <>
+              <PendientesDeCaja sala={sala} recarga={delDia.movimientos} llevar={!!verPendientes} onLlegado={alLlegarAPendientes} />
               <PanelDelDia estado={estado} ventas={delDia.ventas} veLosMontos={veLosMontos} entregas={entregas} personas={personas} />
               <BonosPorPagar sala={sala} cajaAbierta={estado?.abierta === true} recarga={recarga} puedeOperar={puedeOperar} />
             </>

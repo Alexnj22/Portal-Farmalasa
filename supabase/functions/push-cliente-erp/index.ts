@@ -118,13 +118,14 @@ Deno.serve(async (req) => {
     if (!customer_id) {
       // Modo drenaje: se procesa cada una y se informa el conjunto.
       const resultados = [];
-      for (const f of objetivo) resultados.push(await empujarFicha(sb, f));
+      for (const f of objetivo) { await anotarIntento(admin, f); resultados.push(await empujarFicha(sb, f)); }
       return json({ drenaje: true, procesadas: resultados.length,
                     quedan: Math.max(0, pendientes.length - resultados.length),
                     resultados });
     }
     const ficha = objetivo[0];
 
+    await anotarIntento(admin, ficha);
     return json(await empujarFicha(sb, ficha));
   } catch (e) {
     // La entrada queda PENDIENTE: se reintenta en el próximo guardado o en la
@@ -133,6 +134,14 @@ Deno.serve(async (req) => {
     return json({ empujado: false, error: String((e as any)?.message ?? e) }, 200);
   }
 });
+
+// Cada pasada toma cinco: la que falla tiene que pasar al final o tapa a las
+// demás. Se anota ANTES de intentar, para que también cuente la que agota el
+// tiempo de la función. Si no se pudo anotar, el cambio se manda igual.
+async function anotarIntento(admin: any, ficha: any): Promise<void> {
+  const { error } = await admin.rpc("anotar_intento_al_erp", { p_ids: ficha.cambios.flatMap((c: any) => c.changelog_ids ?? []) });
+  if (error) console.error("push-cliente-erp: no se anotó el intento:", error.message);
+}
 
 // ── El empuje de UNA ficha ──────────────────────────────────────────────────
 async function empujarFicha(sb: any, ficha: any): Promise<any> {

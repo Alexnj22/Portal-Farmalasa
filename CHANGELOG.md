@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.64 — Un cambio de cliente que falla ya no detiene a los demás
+
+Los cambios de clientes salen hacia la caja de cinco en cinco. Uno que falla ahora pasa al final de la lista y deja salir a los demás. Falta aplicarlo en la base.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.63 — El entorno de pruebas se rehace con sus permisos completos
 
 Al rehacerse, el entorno de pruebas perdía permisos y la app de clientes no dejaba entrar ahí. Ahora los copia de producción. No cambia nada para el personal.

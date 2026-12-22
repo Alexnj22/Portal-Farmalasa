@@ -52,6 +52,9 @@ describe('precios del alta contra el Regular', () => {
     it('precio y % se derivan uno del otro', () => {
         expect(pctContraRegular(9, 10)).toBe(10);
         expect(precioConPct(10, 15)).toBe(8.5);
+        // Al múltiplo de 5 centavos de arriba, como el sistema: 31.08 − 10 % = 27.972 → 28.00.
+        expect(precioConPct(31.08, 10)).toBe(28);
+        expect(precioConPct(31.1, 15)).toBe(26.45);
         expect(nivelDelAlta({ valor: '8.5', por: 'precio' }, 10)).toEqual({ precio: 8.5, pct: 15 });
         expect(nivelDelAlta({ valor: '20', por: 'pct' }, 12.5)).toEqual({ precio: 10, pct: 20 });
     });

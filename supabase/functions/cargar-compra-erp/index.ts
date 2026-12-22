@@ -35,7 +35,7 @@ import {
 } from "../_shared/erp-traslado.ts";
 import { vencesDeBonificacion,
   type Decision, type LineaSobre, type Problema, type ProductoDelSistema, type RenglonDoc,
-  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, problemasDePrecios, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
+  lineaDelSobre, partirEnLotes, pistasDeDiferencia, tipoDocDe, totalDelDocumento, totalesDelSobre, encabezadoDelDocumento, leerModelo, sobreDeProductoNuevo, subirA5, problemasDePrecios, problemasDePresentaciones, repartirRegalos, regaloDeSuProducto, repartirBonificados, bonificadosAlPie, montosDelDocumento, factorDescuentoDeFactura, repartirNotaDeDescuento, resumenMenosNota, codigoDeRegalia,
 } from "../_shared/compraSobre.ts";
 import { coincideConControl, fechaCercana } from "../_shared/numeroDeControl.ts";
 import { aplicarParticiones } from "../_shared/particionRenglon.ts";
@@ -2651,7 +2651,7 @@ async function productoNuevo(admin: any, body: any, creaQuien: string | null = n
   // El precio que guarda el margen del parecido (sólo si hay costo y precio leídos).
   const margenModelo = m?.precios?.[0] > 0 && m?.costo > 0 ? 1 - m.costo / m.precios[0] : null;
   const precioSugerido = costo > 0 && margenModelo != null && margenModelo > 0 && margenModelo < 0.9
-    ? Math.round((costo / (1 - margenModelo)) * 100) / 100 : null;
+    ? subirA5(costo / (1 - margenModelo)) : null;
 
   const dato = (k: keyof typeof sugerido) => (body?.[k] !== undefined && body?.[k] !== null ? body[k] : sugerido[k]);
   const valores = {

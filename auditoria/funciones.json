@@ -1028,6 +1028,10 @@
    "por": "manual",
    "manual": true
   },
+  "aviso_es_de_administracion": {
+   "area": "comunicacion",
+   "por": "código"
+  },
   "aviso_ventana": {
    "area": "personal",
    "por": "tablas"
@@ -7420,6 +7424,54 @@
   "reservas_v2_rige": {
    "area": "app-clientes",
    "por": "llamada"
+  },
+  "app_precios_invitado": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "cliente_por_confirmar": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
+  "compra_sin_cuenta_de": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_enlace_tomar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_envio_consultar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_ficha": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_ligar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_pagos_revisar": {
+   "area": "app-clientes",
+   "por": "cron"
+  },
+  "invitado_preguntar_tomar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_reserva_crear": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_reserva_leer": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_vencer": {
+   "area": "app-clientes",
+   "por": "código"
   },
   "reservas_vencer": {
    "area": "app-clientes",

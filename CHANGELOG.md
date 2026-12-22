@@ -21,9 +21,45 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.56 — Los avisos del entorno de pruebas se quedan ahí
+## v2.1666.61 — Los avisos del entorno de pruebas se quedan ahí
 
 El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.60 — Alta desde la compra: precios en múltiplos de 5 centavos
+
+Un producto nuevo creado desde Cargar compra sale con sus precios en múltiplos de 5 centavos, como la pantalla de precios y la caja.
+
+- Los niveles que siguen la proporción del producto parecido, los que se escriben por % y el precio sugerido suben al múltiplo de $0.05 de arriba (al centavo primero, como `precioConDescuento`).
+- Motivo: el 2026-12-19 Fisetina y Espermidina se crearon con $27.98, $27.35 y $26.43 copiando a Duxetina y redondeando sólo al centavo (usuario, 2026-12-22: «estamos con múltiplos de 5»). Sus precios ya se corrigieron en el catálogo.
+- `cargar-compra-erp` lleva el cambio en el precio sugerido y en `_shared/compraSobre.ts`: hay que desplegarla para que entre.
+
+Gemelo: compras — la lógica del alta no tiene pantalla en la app; sólo cambia el redondeo
+Novedades: no — gate:novedades --valorar da 0 de 4: no toca pantallas
+
+## v2.1666.59 — Compra sin cuenta: la base queda lista y apagada
+
+La base de la compra sin cuenta está aplicada en producción y apagada: los clientes no ven nada nuevo hasta que se encienda.
+
+- Archivo de la migración 20261222145400 y tipos de la base al día.
+- La sucursal cuenta bien las unidades de un 2x1 reservado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.58 — Los avisos de administración respetan un horario
+
+_(pendiente de redactar)_
+
+## v2.1666.57 — Al mudar a un cliente, el distrito que se llama igual llega bien a la caja
+
+Hay distritos con el mismo nombre en dos departamentos, como San Isidro. Al cambiar el departamento de un cliente, el distrito se vuelve a buscar en el lugar nuevo. Si uno de los tres no se encuentra, no se manda la ubicación y queda pendiente con su motivo. Al terminar se comprueban los tres.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.56 — El giro y la mudanza de departamento de un cliente ya llegan a la caja
+
+Al editar un cliente, un giro nuevo no llegaba a la caja, y cambiar de departamento tampoco. Ahora se busca en la lista completa. Si la ubicación no coincide entera, no se escribe a medias. La fecha de nacimiento que guarde la app también podrá viajar.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -440,6 +476,55 @@ Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un su
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 
+## v2.1666.42 — Compra sin cuenta: a tu cuenta sólo pasan las tuyas
+
+- Al entrar a la cuenta en un teléfono compartido, sólo pasan a ella las compras hechas con el mismo DUI. Las de otra persona se quedan en el teléfono.
+- El servidor dice cuáles compras pasaron, no sólo cuántas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
+
+- Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.
+- Revisar el pago de una reserva no vuelve a preguntarle al cobro si ya se le preguntó hace menos de un minuto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
+
+- Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.
+- Las condiciones se aceptan con la versión que la persona leyó, que es lo que manda la app.
+- Una compra ligada a una cuenta antes de pagarse también se revisa, cuenta en el tope y se limpia a los 30 días.
+- La revisión de pagos tiene su propio trabajo cada 15 minutos y no pregunta nada si no hay pendientes.
+- Quien retiró sus datos recibe la misma respuesta que quien llegó al tope de intentos.
+- Un 2x1 que viene de otra sucursal o de Bodega cuenta las dos unidades.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
+
+- La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.
+- La batería de pruebas del dinero suma lo apartado y lo que ve la sucursal: 19 comprobaciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — App de clientes: la app sabe si la compra sin cuenta está encendida
+
+- El catálogo sin sesión, la ficha del producto y las existencias del carrito dicen si se puede comprar sin cuenta (`sin_cuenta`), para que la app muestre u oculte el botón.
+- Pruebas de lo que es dinero: total con y sin 2x1, misma clave = misma reserva, y pago tardío.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — App de clientes: servidor de la compra sin cuenta
+
+- Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
+- El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
+- Repetir un envío devuelve la misma reserva y el mismo enlace de pago. Un enlace sin pagar vence; si el pago llega tarde, la reserva se crea igual.
+- Al pagar se usa la ficha del cliente si no hay duda de quién es. Si la hay, la reserva sale con «Falta confirmar el nombre del cliente».
+- El catálogo sin sesión incluye el precio sin cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.35 — Teléfonos compartidos: aplicado en producción
 
 Archivo de las migraciones 20261222031451 y 20261222031507, y los tipos de la base al día.
@@ -476,6 +561,14 @@ La prueba del alta manual de conteo ya no falla cuando la computadora está ocup
 
 - El formulario se carga antes de las pruebas: el plazo medía cuánto tardaba en compilarse, no si funcionaba.
 - El ritmo del lector se fija en la prueba (10 ms entre teclas). Con el reloj de verdad, una máquina lenta parecía una persona tecleando y el código se descartaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
+
+Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.
+
+- Pedidos, reservas, encargos y créditos guardan el enlace, reintentan una vez y, si falla, no lo entregan.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

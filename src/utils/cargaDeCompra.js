@@ -297,8 +297,10 @@ export function detalleDelRenglon(t) {
 // se deriva: `{ valor, por: 'precio' | 'pct' }`.
 export const pctContraRegular = (precio, regular) => (Number(regular) > 0 && Number(precio) > 0
     ? Math.round((1 - Number(precio) / Number(regular)) * 1000) / 10 : null);
+// Al múltiplo de 5 centavos de arriba, como el sistema y la pantalla de precios
+// (usuario, 2026-12-22: «estamos con múltiplos de 5»; antes daba $27.98).
 export const precioConPct = (regular, pct) => (Number(regular) > 0 && pct !== '' && pct != null && Number.isFinite(Number(pct))
-    ? Math.round(Number(regular) * (1 - Number(pct) / 100) * 100) / 100 : null);
+    ? subirA5(Number(regular) * (1 - Number(pct) / 100)) : null);
 /** El precio y el % de un nivel, con lo que se tecleó y el Regular de ahora. */
 export function nivelDelAlta(nivel, regular) {
     if (!nivel) return { precio: null, pct: null };
@@ -329,7 +331,7 @@ export function preciosDelAlta({ regular, niveles, propuesta, descuentosModelo }
         // creaba barato, o mayor que el Regular). El $0.01 se queda.
         if (!niveles?.[k]) {
             const v = Number(p) || 0;
-            return v > 0.05 && Number(propuesta[0]) > 0 ? Math.round(v / Number(propuesta[0]) * Number(regular) * 100) / 100 : v;
+            return v > 0.05 && Number(propuesta[0]) > 0 ? subirA5(v / Number(propuesta[0]) * Number(regular)) : v;
         }
         const v = nivelDelAlta(niveles[k], regular).precio;
         return v > 0 ? v : 0;

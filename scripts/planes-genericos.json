@@ -2,7 +2,7 @@
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
  "actualizado": "2026-12-22",
  "medidas": 58,
- "sin_medir": 35,
+ "sin_medir": 38,
  "funciones": {
   "_bolsa_por_codigo": {
    "ms": null,
@@ -381,6 +381,24 @@
    "casos": "producción, ventana limpia de 17.5 h",
    "divergencia": "imposible",
    "nota": "jsonb_array_elements se estima en 100 filas SIEMPRE (literal de 3, de 5,000, o como parámetro): conocer el valor no le aporta nada al planificador, así que genérico y personalizado son el mismo por construcción"
+  },
+  "invitado_enlace_tomar": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació el 2026-12-22 con la compra sin cuenta apagada y su tabla vacía. Medir cuando haya compras."
+  },
+  "invitado_preguntar_tomar": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació el 2026-12-22 con la compra sin cuenta apagada y su tabla vacía. Medir cuando haya compras."
+  },
+  "invitado_vencer": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — nació el 2026-12-22 con la compra sin cuenta apagada y su tabla vacía. Medir cuando haya compras."
   },
   "inyeccion_enfermeria_estado": {
    "ms": "0.80",

@@ -592,6 +592,7 @@ export type Database = {
           envio_gratis_desde: number | null
           envio_nota: string
           id: boolean
+          invitado_activo: boolean
           updated_at: string
           updated_by: string | null
         }
@@ -603,6 +604,7 @@ export type Database = {
           envio_gratis_desde?: number | null
           envio_nota?: string
           id?: boolean
+          invitado_activo?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -613,6 +615,7 @@ export type Database = {
           envio_gratis_desde?: number | null
           envio_nota?: string
           id?: boolean
+          invitado_activo?: boolean
           updated_at?: string
           updated_by?: string | null
         }
@@ -2487,6 +2490,7 @@ export type Database = {
           id: number
           lista_at: string | null
           lista_precio: string | null
+          lleva: number
           oferta_fin: string | null
           oferta_id: string | null
           oferta_titulo: string | null
@@ -2580,6 +2584,7 @@ export type Database = {
           id?: never
           lista_at?: string | null
           lista_precio?: string | null
+          lleva?: number
           oferta_fin?: string | null
           oferta_id?: string | null
           oferta_titulo?: string | null
@@ -2664,6 +2669,7 @@ export type Database = {
           id?: never
           lista_at?: string | null
           lista_precio?: string | null
+          lleva?: number
           oferta_fin?: string | null
           oferta_id?: string | null
           oferta_titulo?: string | null
@@ -2840,6 +2846,126 @@ export type Database = {
           },
         ]
       }
+      app_reservas_invitado: {
+        Row: {
+          anulada_at: string | null
+          apellidos: string | null
+          avisado_at: string | null
+          aviso_huella: string | null
+          branch_id: number | null
+          clave_huella: string
+          created_at: string
+          customer_id: number | null
+          datos_borrados_at: string | null
+          documento: string | null
+          enlace_tomado_at: string | null
+          ficha_nota: string | null
+          ficha_por: string | null
+          id: number
+          nombres: string | null
+          origen_huella: string | null
+          pagada_at: string | null
+          pago_id: number | null
+          pedido: string | null
+          preguntado_at: string | null
+          revisado_at: string | null
+          sal: string | null
+          telefono: string | null
+          terminos_version: string | null
+          token_huella: string | null
+          total: number | null
+          vencida_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anulada_at?: string | null
+          apellidos?: string | null
+          avisado_at?: string | null
+          aviso_huella?: string | null
+          branch_id?: number | null
+          clave_huella: string
+          created_at?: string
+          customer_id?: number | null
+          datos_borrados_at?: string | null
+          documento?: string | null
+          enlace_tomado_at?: string | null
+          ficha_nota?: string | null
+          ficha_por?: string | null
+          id?: never
+          nombres?: string | null
+          origen_huella?: string | null
+          pagada_at?: string | null
+          pago_id?: number | null
+          pedido?: string | null
+          preguntado_at?: string | null
+          revisado_at?: string | null
+          sal?: string | null
+          telefono?: string | null
+          terminos_version?: string | null
+          token_huella?: string | null
+          total?: number | null
+          vencida_at?: string | null
+        }
+        Update: {
+          anulada_at?: string | null
+          apellidos?: string | null
+          avisado_at?: string | null
+          aviso_huella?: string | null
+          branch_id?: number | null
+          clave_huella?: string
+          created_at?: string
+          customer_id?: number | null
+          datos_borrados_at?: string | null
+          documento?: string | null
+          enlace_tomado_at?: string | null
+          ficha_nota?: string | null
+          ficha_por?: string | null
+          id?: never
+          nombres?: string | null
+          origen_huella?: string | null
+          pagada_at?: string | null
+          pago_id?: number | null
+          pedido?: string | null
+          preguntado_at?: string | null
+          revisado_at?: string | null
+          sal?: string | null
+          telefono?: string | null
+          terminos_version?: string | null
+          token_huella?: string | null
+          total?: number | null
+          vencida_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_reservas_invitado_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_reservas_invitado_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_reservas_invitado_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "app_reservas_invitado_pago_id_fkey"
+            columns: ["pago_id"]
+            isOneToOne: true
+            referencedRelation: "app_reservas_pagos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_reservas_pagos: {
         Row: {
           abono_at: string | null
@@ -2914,6 +3040,7 @@ export type Database = {
             id: number
             lista_at: string | null
             lista_precio: string | null
+            lleva: number
             oferta_fin: string | null
             oferta_id: string | null
             oferta_titulo: string | null
@@ -3420,6 +3547,31 @@ export type Database = {
           },
         ]
       }
+      avisos_clase: {
+        Row: {
+          clase: string
+          created_at: string
+          motivo: string
+          subtipo: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          clase: string
+          created_at?: string
+          motivo: string
+          subtipo?: string
+          tipo: string
+        }
+        Update: {
+          clase?: string
+          created_at?: string
+          motivo?: string
+          subtipo?: string
+          tipo?: string
+        }
+        Relationships: []
+      }
       avisos_de_servicio: {
         Row: {
           abierto_at: string
@@ -3532,6 +3684,40 @@ export type Database = {
             foreignKeyName: "avisos_emitidos_recipient_id_fkey"
             columns: ["recipient_id"]
             isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      avisos_sin_horario: {
+        Row: {
+          created_at: string
+          employee_id: string
+          motivo: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          motivo: string
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          motivo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "avisos_sin_horario_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "avisos_sin_horario_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
             referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
@@ -39236,6 +39422,7 @@ export type Database = {
         }[]
       }
       app_pedido_de_borrador: { Args: { p_pago_id: number }; Returns: Json }
+      app_precios_invitado: { Args: { p_ids: number[] }; Returns: Json }
       app_precios_para_cobro: { Args: { p_ids: number[] }; Returns: Json }
       app_preregistro_completar_ficha: {
         Args: { p_pre: string }
@@ -39614,12 +39801,22 @@ export type Database = {
         Args: { p_err: string; p_pedido: string; p_que: string }
         Returns: undefined
       }
+      aviso_es_de_administracion: {
+        Args: { p_employee: string }
+        Returns: boolean
+      }
       aviso_parte_valida: { Args: { p: Json }; Returns: boolean }
       aviso_partes_validas: { Args: { p: Json }; Returns: boolean }
       aviso_texto_plano: { Args: { c: Json }; Returns: string }
       aviso_valor_olvidar: { Args: { p_clave: string }; Returns: undefined }
       aviso_ventana: {
-        Args: { p_employee: string; p_ts?: string }
+        Args: {
+          p_employee: string
+          p_subtipo?: string
+          p_sucursal?: number
+          p_tipo?: string
+          p_ts?: string
+        }
         Returns: string
       }
       avisos_entregar_diferidos: {
@@ -40368,6 +40565,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      cliente_por_confirmar: {
+        Args: { p_customer_id: number }
+        Returns: boolean
+      }
       cliente_por_tarjeta: { Args: { p_entrada: string }; Returns: Json }
       cliente_tiene_convenio: { Args: { p_customer: number }; Returns: boolean }
       cliente_tipo_persona_guardar: {
@@ -40589,6 +40790,7 @@ export type Database = {
         Args: { p_id: number; p_respuestas: Json }
         Returns: undefined
       }
+      compra_sin_cuenta_de: { Args: { p_pedido: string }; Returns: Json }
       compra_soltar_trabados: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -44937,6 +45139,30 @@ export type Database = {
         }
         Returns: number
       }
+      invitado_enlace_tomar: { Args: { p_id: number }; Returns: boolean }
+      invitado_envio_consultar: {
+        Args: { p_clave: string; p_origen?: string }
+        Returns: Json
+      }
+      invitado_ficha: { Args: { p_id: number }; Returns: number }
+      invitado_ligar: {
+        Args: { p_customer: number; p_tokens: string[] }
+        Returns: string[]
+      }
+      invitado_pagos_revisar: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      invitado_preguntar_tomar: { Args: { p_refs: string[] }; Returns: Json }
+      invitado_reserva_crear: { Args: { p: Json }; Returns: Json }
+      invitado_reserva_leer: {
+        Args: { p_id?: number; p_token?: string }
+        Returns: Json
+      }
+      invitado_vencer: {
+        Args: { p_id: number; p_no_pagada?: boolean }
+        Returns: boolean
+      }
       inyeccion_al_alcance: {
         Args: { p_aplicada_branch_id: number; p_branch_id: number }
         Returns: boolean
@@ -46015,6 +46241,7 @@ export type Database = {
           id: number
           lista_at: string | null
           lista_precio: string | null
+          lleva: number
           oferta_fin: string | null
           oferta_id: string | null
           oferta_titulo: string | null

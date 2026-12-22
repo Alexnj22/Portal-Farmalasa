@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.52 — Permisos más estrictos en apartados, encargos y créditos fiscales
+
+Tres cambios en la base, ya aplicados, que hacen más estrictos los permisos de reservas, encargos, inyectables, conteo y créditos fiscales. El personal sigue usando lo mismo que antes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.51 — La foto de la receta se guarda y los datos editados se ven al momento
 
 Completar una receta con foto desde el portal fallaba y no se guardaba nada: ahora se guarda con su foto. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.

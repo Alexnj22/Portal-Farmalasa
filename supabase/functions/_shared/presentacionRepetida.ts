@@ -12,7 +12,8 @@ type Pres = Ficha["presentaciones"][number];
 
 const unidades = (p: Pres) => Number(String(p.unidad ?? "").replace(/[^0-9.]/g, "")) || 0;
 /** «7410031493116.00» es el mismo código mal escrito; «0» es no tener. */
-const codigo = (p: Pres) => { const b = String(p.bar ?? "").trim().replace(/\.0+$/, ""); return b === "0" ? "" : b; };
+export const codigoLimpio = (bar: unknown) => { const b = String(bar ?? "").trim().replace(/\.0+$/, ""); return b === "0" ? "" : b; };
+const codigo = (p: Pres) => codigoLimpio(p.bar);
 
 /** Los 7, con sus cuatro decimales. Un precio que no se pudo leer nunca es igual. */
 export const mismosPrecios = (a: (string | number)[], b: (string | number)[]) =>

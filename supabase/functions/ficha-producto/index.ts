@@ -30,7 +30,7 @@ import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmploy
 import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { type Ficha, fijarPreciosDeProducto, leerFichaDe } from "../_shared/erp-regulado.ts";
 import {
-  agregarPresentacion, codigoSeguro, crearProductoCompleto, editarFicha, ErrorCreadoSinVerificar, numeroLibre,
+  agregarPresentacion, codigoSeguro, crearProductoCompleto, editarFicha, ErrorCreadoSinVerificar, numerarAlta,
   ocultarPresentacion, opcionesDeFicha, type ProductoNuevo, textoSeguro,
 } from "../_shared/erp-ficha.ts";
 import { guardarCopiaDeFicha } from "../_shared/ficha-copia.ts";
@@ -336,25 +336,19 @@ Deno.serve(async (req) => {
         if (regla[l] != null && !(regla[l]! >= 0 && regla[l]! < 100)) prob.push("Un % de descuento no es válido.");
       }
       const tipos = await tiposDelSistema(admin);
-      const usados: number[] = [];
-      const nombreDe = (n: number) => tipos.find((t) => t.erp_id === n)?.nombre_erp ?? `#${n}`;
-      const vistas = new Set<string>();
-      const presentaciones = pres.map((p: any) => {
+      const numeradas = numerarAlta(pres.map((p: any) => {
         const regular = Number(p.regular), costo = Number(p.costo);
         if (!(regular > 0)) prob.push(`Falta el Regular de ${p.descripcion}.`);
         if (costo > 0 && regular <= costo) prob.push(`El Regular de ${p.descripcion} no cubre el costo.`);
         const precios = preciosNuevos(regular, regla);
-        const igual = [nombreDe(Number(p.id_presentacion)), Number(p.unidades), ...precios].join("|");
-        if (vistas.has(igual)) prob.push("Hay dos presentaciones iguales con los mismos precios.");
-        vistas.add(igual);
-        const idPp = numeroLibre(Number(p.id_presentacion), usados, tipos);
-        usados.push(idPp);
         return {
-          idPp, descripcion: String(p.descripcion ?? "").toUpperCase(),
+          idPp: Number(p.id_presentacion), descripcion: String(p.descripcion ?? "").toUpperCase(),
           unidades: Number(p.unidades), costo: costo || 0, barcode: codigoSeguro(p.barcode ?? ""),
           precios,
         };
-      });
+      }) as ProductoNuevo["presentaciones"], tipos);
+      const presentaciones = numeradas.presentaciones;
+      prob.push(...numeradas.problemas);
       if (prob.length) throw new ErrorUsuario([...new Set(prob)].join(" "));
       const dup = await duplicados(admin, null, d.nombre, [d.barcode, ...presentaciones.map((p: any) => p.barcode)]);
       if (dup.iguales.length && cuerpo?.datos?.crear_igual !== true)

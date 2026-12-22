@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.60 — La segunda presentación necesita su propio número
+
+- Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
+- Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
+- Al apartar, las presentaciones salen siempre en el mismo orden.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.59 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.

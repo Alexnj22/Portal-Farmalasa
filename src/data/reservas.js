@@ -174,7 +174,8 @@ export async function preciosDeProducto(productId) {
     const filas = sinError(await supabase.from('product_precios')
         .select('vineta, descuento_1, vip, clinica, mayoreo, factor, presentaciones(tipo)')
         .eq('product_id', Number(productId)).eq('activo', true).gt('vineta', 0)
-        .order('factor', { ascending: true }));
+        // El segundo orden es fijo: `variante` y un borrador guardado dependen de él.
+        .order('factor', { ascending: true }).order('id', { ascending: true }));
     // El catálogo puede traer la MISMA presentación dos veces (mismo tipo,
     // factor y precios, con otro id de presentación): se ofrece una sola. Con
     // algún precio distinto es otra presentación, y se ofrecen las dos.

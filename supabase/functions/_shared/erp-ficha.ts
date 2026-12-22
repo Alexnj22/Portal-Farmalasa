@@ -13,7 +13,7 @@
 
 import { BASE, pedir } from "./erp-dte.ts";
 import { EDITAR, type Ficha, leerFichaDe, sobreDeEdicion } from "./erp-regulado.ts";
-import { gemelasVisibles, mismosPrecios } from "./presentacionRepetida.ts";
+import { codigoLimpio, gemelasVisibles, mismosPrecios } from "./presentacionRepetida.ts";
 
 const AGREGAR = `${BASE}/agregar_producto.php`;
 const REFERER = { extra: { Referer: `${BASE}/admin_producto.php` } };
@@ -128,17 +128,43 @@ export async function editarFicha(
   return { antes, despues };
 }
 
+interface Tipo { erp_id: number; nombre_erp: string }
+
 /**
  * Con qué número entra una presentación. La caja repite varios tipos con el mismo
  * nombre («UNIDAD» es 1, 102, 108 y 230): si el pedido ya está en uso, la segunda
  * toma otro del mismo nombre. Así el catálogo y los cambios de precio distinguen
- * las dos. Sin otro libre, va el pedido.
+ * las dos. `null` = no queda otro: el portal guarda una sola por número, así que
+ * con el repetido una taparía a la otra. No se escribe.
  */
-export function numeroLibre(idPp: number, usados: number[], tipos: { erp_id: number; nombre_erp: string }[]): number {
+export function numeroLibre(idPp: number, usados: number[], tipos: Tipo[]): number | null {
   if (!usados.includes(idPp)) return idPp;
   const nombre = tipos.find((t) => t.erp_id === idPp)?.nombre_erp;
   return tipos.filter((t) => nombre && t.nombre_erp === nombre && !usados.includes(t.erp_id))
-    .map((t) => t.erp_id).sort((a, b) => a - b)[0] ?? idPp;
+    .map((t) => t.erp_id).sort((a, b) => a - b)[0] ?? null;
+}
+const sinNumero = (nombre: string) => `Este producto no puede llevar otra presentación «${nombre}». Elige otro tipo o avisa a Soporte.`;
+
+/**
+ * Los números de las presentaciones de un producto nuevo, y lo que impide
+ * crearlo: dos idénticas (tipo, unidades, código y precios) o un tipo sin otro
+ * número libre.
+ */
+export function numerarAlta<T extends { idPp: number; unidades: number; barcode: string; precios: number[] }>(
+  pres: T[], tipos: Tipo[],
+): { presentaciones: T[]; problemas: string[] } {
+  const usados: number[] = [], problemas: string[] = [];
+  const nombreDe = (n: number) => tipos.find((t) => t.erp_id === n)?.nombre_erp ?? `#${n}`;
+  const presentaciones = pres.map((p, i) => {
+    if (pres.slice(0, i).some((x) => nombreDe(x.idPp) === nombreDe(p.idPp) && x.unidades === p.unidades
+      && codigoLimpio(x.barcode) === codigoLimpio(p.barcode) && mismosPrecios(x.precios, p.precios)))
+      problemas.push("Hay dos presentaciones iguales con los mismos precios.");
+    const idPp = numeroLibre(p.idPp, usados, tipos);
+    if (idPp == null) { problemas.push(sinNumero(nombreDe(p.idPp))); return p; }
+    usados.push(idPp);
+    return { ...p, idPp };
+  });
+  return { presentaciones, problemas: [...new Set(problemas)] };
 }
 
 /**
@@ -146,26 +172,27 @@ export function numeroLibre(idPp: number, usados: number[], tipos: { erp_id: num
  * su costo y código. Los precios se ponen después con `fijarPreciosDeProducto`,
  * en la fila `idPrp` que devuelve. Un producto puede tener dos presentaciones
  * iguales con precios distintos (regla del usuario, 2026-12-22): sólo se niega
- * si `precios` son los mismos que los de una que ya está.
+ * si `precios` y el código son los mismos que los de una que ya está.
  */
 export async function agregarPresentacion(
   cookie: string, id: number,
   p: { idPp: number; descripcion: string; unidades: number; costo: number; barcode?: string },
   preciosDe: (f: Ficha) => number[],
-  tipos: { erp_id: number; nombre_erp: string }[] = [],
+  tipos: Tipo[] = [],
 ): Promise<{ ficha: Ficha; idPp: number; idPrp: string; precios: number[] }> {
   const antes = await leerFichaDe(cookie, id);
   const precios = preciosDe(antes);
+  const bar = codigoSeguro(p.barcode ?? "");
   const nombreDe = (n: number) => tipos.find((t) => t.erp_id === n)?.nombre_erp ?? `#${n}`;
   const igual = antes.presentaciones.filter((x) => x.exis && nombreDe(Number(x.id_pp)) === nombreDe(p.idPp)
-    && Number(x.unidad) === p.unidades && mismosPrecios(x.precios.slice(0, 6), precios.slice(0, 6)));
+    && Number(x.unidad) === p.unidades && codigoLimpio(x.bar) === codigoLimpio(bar) && mismosPrecios(x.precios.slice(0, 6), precios.slice(0, 6)));
   if (igual.length && igual.every((x) => x.oculta))
     throw new Error(`${antes.nombre} ya tiene esa presentación con los mismos precios, pero está oculta. Muéstrala.`);
   if (igual.length)
     throw new Error(`${antes.nombre} ya tiene esa presentación con los mismos precios.`);
   const idPp = numeroLibre(p.idPp, antes.presentaciones.filter((x) => x.exis).map((x) => Number(x.id_pp)), tipos);
+  if (idPp == null) throw new Error(sinNumero(nombreDe(p.idPp)));
   const des = textoSeguro("Descripción", p.descripcion, 40);
-  const bar = codigoSeguro(p.barcode ?? "");
   if (!(p.unidades > 0) || !Number.isInteger(p.unidades)) throw new Error("Las unidades van en números enteros mayores que cero.");
   if (!(p.costo >= 0)) throw new Error("El costo no puede ser negativo.");
 
@@ -223,13 +250,12 @@ export interface ProductoNuevo {
 /** El sobre de alta (`process=insert`), igual al que arma `senddata()`. */
 export function sobreDeAlta(n: ProductoNuevo): URLSearchParams {
   if (!n.presentaciones.length) throw new Error("Agrega al menos una presentación.");
-  const vistas = new Set<string>();
+  const vistas = new Set<number>();
   const lista = n.presentaciones.map((p) => {
     if (p.precios.length !== 7) throw new Error("Van los 7 precios.");
-    // Dos del mismo tipo con precios distintos son legítimas; dos idénticas, no.
-    const k = [p.idPp, p.unidades, ...p.precios.map((x) => (x ?? 0).toFixed(4))].join("|");
-    if (vistas.has(k)) throw new Error("Hay dos presentaciones iguales con los mismos precios.");
-    vistas.add(k);
+    // Dos del mismo tipo llevan números distintos: los pone `numerarAlta`.
+    if (vistas.has(p.idPp)) throw new Error("Hay dos presentaciones con el mismo número de tipo.");
+    vistas.add(p.idPp);
     if (!(p.unidades > 0) || !Number.isInteger(p.unidades)) throw new Error("Las unidades van en enteros mayores que cero.");
     return [p.idPp, textoSeguro("Descripción", p.descripcion, 40), p.unidades, 0, 0, p.costo.toFixed(4),
       codigoSeguro(p.barcode), p.precios.map((x) => `${(x ?? 0).toFixed(4)}#`).join("")].join(",") + ";";

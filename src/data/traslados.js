@@ -359,11 +359,11 @@ export async function fetchLotesDeSalaEnUnidades(erpProductId, erpSucursalId, { 
  * vencidos (2026-11-05): lo que se le ofrece a quien copia el lote de la caja,
  * para elegirlo de un toque con su vencimiento. Acotada por el dato: un solo
  * producto tiene como mucho 63 filas con lote (medido ese día).
- * Nunca lanza: sin la lista se escribe a mano, y el servidor frena igual un
- * número registrado con otra fecha.
+ * No lanza salvo con `lanzar`, que usa quien no deja guardar sin la lista. El
+ * servidor frena igual un número registrado con otra fecha.
  * @returns {Promise<{ lote: string, vence: string, fecha: string, veces: number }[]>}
  */
-export async function fetchLotesConocidosDeProducto(erpProductId) {
+export async function fetchLotesConocidosDeProducto(erpProductId, { lanzar = false } = {}) {
     const id = Number(erpProductId);
     if (!id) return [];
     const { data, error } = await supabase.from('inventory')
@@ -372,7 +372,12 @@ export async function fetchLotesConocidosDeProducto(erpProductId) {
         .neq('lote', 'GENERICO')
         .not('fecha_vencimiento', 'is', null)
         .limit(500);
-    if (error) { console.error('fetchLotesConocidosDeProducto:', error.message); return []; }
+    if (error) {
+        console.error('fetchLotesConocidosDeProducto:', error.message);
+        // `lanzar`: quien decide con la lista no puede tomar «no se leyó» por «no hay».
+        if (lanzar) throw error;
+        return [];
+    }
     return lotesConocidosDeInventario(data);
 }
 

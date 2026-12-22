@@ -22,6 +22,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.37 — Lote de la caja: espera la lista de lotes registrados
+
+Lote de la caja: no se guarda hasta tener la lista de lotes registrados.
+
+- Mientras la lista carga dice «Revisando los lotes registrados…». Antes, una fecha que choca con la registrada se daba por buena por un instante.
+- Si la lista no se pudo leer, lo dice y ofrece «Reintentar». En el portal y en la app.
+
+Gemelo: traslados — la app lleva el mismo cambio en su pieza compartida, componentes/LoteDeLaCaja.js
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
 
 Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.14 — App de clientes: el registro pide el distrito
+
+App de clientes: el registro pide el distrito.
+
+- Se elige de una lista con los 262 distritos: se escribe el nombre y se toca. De él salen el municipio y el departamento.
+- Es obligatorio, como los nombres, los apellidos, el DUI y el teléfono. El correo y la fecha de nacimiento siguen siendo opcionales.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.13 — App de clientes: el buscador de la Tienda en su lugar
 
 App de clientes en la web: el buscador de la Tienda ya no tapa el título de abajo.

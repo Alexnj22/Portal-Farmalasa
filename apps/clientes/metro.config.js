@@ -1,5 +1,5 @@
 // Metro para la app de CLIENTES. Del portal sólo toma los colores
-// (`@nucleo/constants/tokens.json`): esta app no comparte sesión, permisos ni
+// (`@nucleo/constants/tokens.json`) y el catálogo de distritos (`SUELTOS`): esta app no comparte sesión, permisos ni
 // consultas con el personal — habla con una sola puerta, `app-clientes`.
 //
 // La configuración base sale de Sentry (`getSentryExpoConfig`, que por dentro
@@ -17,12 +17,17 @@ const app = __dirname;
 const raiz = path.resolve(app, '../..');
 const config = getSentryExpoConfig(app, { includeWebReplay: false });
 const constantes = path.join(raiz, 'src', 'constants') + path.sep;
-config.watchFolders = [constantes];
+// Archivos sueltos del portal: sólo datos, sin sesión ni consultas.
+const SUELTOS = new Set(['@nucleo/data/geoCodigosMH']);
+config.watchFolders = [constantes, path.join(raiz, 'src', 'data') + path.sep];
 
 const resolverOriginal = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (contexto, nombre, plataforma) => {
   if (nombre.startsWith('@nucleo/constants/')) {
     return contexto.resolveRequest(contexto, path.join(raiz, 'src', 'constants', nombre.slice('@nucleo/constants/'.length)), plataforma);
+  }
+  if (SUELTOS.has(nombre)) {
+    return contexto.resolveRequest(contexto, path.join(raiz, 'src', nombre.slice('@nucleo/'.length)), plataforma);
   }
   return (resolverOriginal || contexto.resolveRequest)(contexto, nombre, plataforma);
 };

@@ -200,6 +200,21 @@ describe('el formulario', () => {
         act(() => result.current.setDecision('entro'));
         expect(result.current).toMatchObject({ esOtro: false, dudosos: [] });
     });
+    it('quitar un abono olvida «son de otro cobro»: con otra cuenta se vuelve a preguntar', async () => {
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ abono: 1 }] }))
+            .mockResolvedValueOnce({ data: { ok: true, queda: 'aplicado' }, error: null });
+        const { result } = renderHook(() => useResolverPendiente(credito));
+        act(() => { result.current.setDecision('entro'); result.current.setMotivo(MOTIVO); result.current.agregarAbono(); });
+        act(() => { result.current.cambiarAbono(0, 'credito', '501'); result.current.cambiarAbono(0, 'abono', '9001'); });
+        act(() => { result.current.cambiarAbono(1, 'credito', '502'); result.current.cambiarAbono(1, 'abono', '9002'); });
+        await act(() => result.current.enviar());
+        act(() => result.current.setEsOtro(true));
+        act(() => result.current.quitarAbono(1));
+        expect(result.current).toMatchObject({ esOtro: false, dudosos: [] });
+        await act(() => result.current.enviar());
+        expect(invoke.mock.calls[1][1].body.abonos).toHaveLength(1);
+        expect(invoke.mock.calls[1][1].body.revisado).not.toBe(true);
+    });
     it('los abonos del mostrador: cada uno se elige, y «ninguno es» viaja como null', async () => {
         invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ n: 0, monto: 5, candidatos: [{ erp_id: '9', monto: 5 }] }, { n: 1, monto: 5, candidatos: [{ erp_id: '9', monto: 5 }] }] }))
             .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho' }, error: null });

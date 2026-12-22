@@ -39,7 +39,10 @@ export function useResolverPendiente(fila) {
         setDudosos(VACIO); setEsOtro(false);
     }, []);
     const agregarAbono = useCallback(() => setAbonos((a) => [...a, FILA]), []);
-    const quitarAbono = useCallback((i) => setAbonos((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a)), []);
+    const quitarAbono = useCallback((i) => {
+        setAbonos((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
+        setDudosos(VACIO); setEsOtro(false);
+    }, []);
     const elegir = useCallback((n, abono) => setElegidos((e) => ({ ...e, [n]: abono })), []);
 
     const enviar = useCallback(async () => {

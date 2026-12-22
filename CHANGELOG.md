@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.43 — Quitar un abono vuelve a preguntar
+
+Resolver un cobro: quitar un abono vuelve a preguntar por los parecidos.
+
+- Si se había marcado «Son de otro cobro» y después se quitaba un abono, se guardaba con la respuesta anterior y el cobro se podía repetir. Ahora quitar un abono borra esa respuesta, igual que cambiarle el número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.42 — Caja: los movimientos sin confirmar se resuelven solos o desde la lista
 
 Unión con main del servidor y las pantallas de la caja.

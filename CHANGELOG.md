@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.73 — Al cargar una compra, los otros precios siguen al Regular
+
+En construcción. No está publicado y falta su migración.
+
+- Si la compra cambia el Regular, se calculan Público, Preferente y los dos de mayoreo con el porcentaje guardado, y se ven antes de cargar. Lo que quedaría bajo el costo va en rojo y no se cambia.
+- Productos tiene la lista «Precios por revisar».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.72 — Un cierre de sesión lento no saca a quien entra después
 
 En una computadora compartida con los avisos activados y la red lenta, si alguien salía y otra persona entraba enseguida, el cierre de la primera cerraba la sesión de la segunda. No mezclaba datos.

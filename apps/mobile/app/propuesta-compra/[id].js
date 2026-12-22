@@ -38,6 +38,7 @@ import { MARCA } from '../../componentes/inicio/marca';
 import { avisar, fallo, listo, trabajando, cerrarProgreso } from '../../componentes/Progreso';
 import { Accion, VencesDeLoRecibido, PausaDeCompras, Rotulo, avisarSacada, colorDe, estadoDeCarga, fmtFecha } from '../../componentes/compras/carga';
 import RenglonDeCarga from '../../componentes/compras/RenglonDeCarga';
+import PreciosDeLaCarga from '../../componentes/compras/PreciosDeLaCarga';
 import PedirFechas from '../../componentes/compras/PedirFechas';
 import NuevoProducto from '../../componentes/compras/NuevoProducto';
 import PartirRenglon from '../../componentes/compras/PartirRenglon';
@@ -489,6 +490,7 @@ export default function PropuestaDeCompra() {
                   ))}
                 </Seccion>
               )) : null}
+              <PreciosDeLaCarga precios={revision?.precios} />
               {revision?.totales ? <Totales t={revision.totales} /> : null}
               {revision?.nota_descuento ? (
                 <NotaDeDescuento nota={revision.nota_descuento} sinNota={sinNota} puedeEditar={puedeEditar && !yaMandada}

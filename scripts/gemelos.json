@@ -852,13 +852,15 @@
         "src/views/productos/EditorDePrecios.jsx",
         "src/views/productos/TabPresentaciones.jsx",
         "src/views/productos/TabRentabilidad.jsx",
-        "src/views/productos/TabRevisionFactor.jsx"
+        "src/views/productos/TabRevisionFactor.jsx",
+        "src/views/productos/TabPreciosPorRevisar.jsx"
       ],
       "app": [
         "apps/mobile/app/presentaciones.js",
         "apps/mobile/app/producto/**",
         "apps/mobile/app/producto/enriquecer-srs.js",
         "apps/mobile/app/producto/revision-factor.js",
+        "apps/mobile/app/producto/precios-por-revisar.js",
         "apps/mobile/app/productos.js",
         "apps/mobile/app/rentabilidad.js",
         "apps/mobile/componentes/producto/**"

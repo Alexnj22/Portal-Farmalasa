@@ -18,6 +18,8 @@
 // leer del documento guardado: así el formulario no puede llevar un número que
 // el documento no dice.
 
+import { LISTAS, type Precios, reglaEfectiva } from "../_shared/precios.ts";
+import { LISTAS_DE_VENTA, preciosTrasCompra, type PreciosTrasCompra } from "../_shared/preciosDeCompra.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { BASE, login, pedir } from "../_shared/erp-dte.ts";
@@ -155,6 +157,83 @@ function loQueSeMueve(rev: any) {
   };
 }
 
+/** Los precios que la revisión mostró: se guarda exactamente eso. */
+const loQueCambiaDePrecio = (rev: any) => (rev?.precios ?? [])
+  .flatMap((p: any) => (p.cambios ?? []).map((c: any) => [p.product_id, c.id_presentacion, c.lista, c.antes, c.despues]));
+
+/**
+ * Los otros precios de cada producto al que esta compra le cambia el Regular
+ * (usuario, 2026-12-22). La cuenta es `preciosTrasCompra`; aquí se juntan los
+ * datos. Sin ningún Regular que cambie no se lee nada.
+ */
+async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTrasCompra[]> {
+  const conCambio = new Map<number, { prp: Map<number, number>; costo: number | null }>();
+  for (const x of detalle) {
+    const l = x?.linea;
+    if (!l || l.bandera !== "PRODUCTO" || Number(l.id_producto) === PRODUCTO_ERRONEO) continue;
+    const venta = Number(l.venta), antes = Number(x.venta_anterior);
+    if (!(venta > 0) || !(antes > 0) || Math.abs(venta - antes) < 0.005) continue;
+    const id = Number(l.id_producto), c = conCambio.get(id) ?? { prp: new Map(), costo: null };
+    c.prp.set(Number(l.id_presentacion), venta);
+    // Regalado entra en $0: no dice cuánto cuesta.
+    if (Number(l.compra) > 0) c.costo = Math.max(c.costo ?? 0, Number(l.compra) / (Number(l.unidad) || 1));
+    conCambio.set(id, c);
+  }
+  if (!conCambio.size) return [];
+  const ids = [...conCambio.keys()];
+  // Una factura trae decenas de productos con pocas presentaciones: lejos de 1000.
+  const [cat, pres, prps, reglas] = await Promise.all([
+    admin.from("products").select("id, nombre, laboratorio_id").in("id", ids),
+    admin.from("product_precios").select("product_id, id_presentacion, descripcion, factor, costo, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7")
+      .in("product_id", ids).eq("activo", true).order("factor").order("id_presentacion").limit(900),
+    admin.from("producto_presentaciones").select("id_prp, tipo_erp").in("product_id", ids).limit(900),
+    admin.from("precio_reglas").select("product_id, descuento_1, vip, clinica, mayoreo, a_mano").in("product_id", ids).limit(900),
+  ]);
+  for (const r of [cat, pres, prps, reglas]) if (r.error) throw r.error;
+  const labs = [...new Set((cat.data ?? []).map((p: any) => p.laboratorio_id).filter((x: any) => x != null))];
+  const { data: deLab, error: eL } = labs.length
+    ? await admin.from("precio_reglas").select("laboratorio_id, descuento_1, vip, clinica, mayoreo").in("laboratorio_id", labs).limit(900)
+    : { data: [], error: null };
+  if (eL) throw eL;
+  const tipo = new Map((prps.data ?? []).map((x: any) => [Number(x.id_prp), Number(x.tipo_erp)]));
+  const regla = (r: any) => (r ? Object.fromEntries(LISTAS_DE_VENTA.map((l) => [l, r[l] == null ? null : Number(r[l])])) : null);
+  return await Promise.all(ids.map(async (id) => {
+    const c = conCambio.get(id)!, p = (cat.data ?? []).find((x: any) => x.id === id);
+    const { data: fijo, error: eF } = await admin.rpc("promocion_precio_fijo_vigente", { p_product_id: id });
+    if (eF) throw eF;
+    const suya = (reglas.data ?? []).find((r: any) => r.product_id === id);
+    const regulares = new Map<number, number>();
+    for (const [prp, v] of c.prp) if (tipo.has(prp)) regulares.set(Number(tipo.get(prp)), v);
+    return preciosTrasCompra({
+      product_id: id, nombre: String(p?.nombre ?? `Producto ${id}`).trim(), fijo: fijo != null, aMano: suya?.a_mano === true,
+      regla: reglaEfectiva(regla(suya), regla((deLab ?? []).find((r: any) => r.laboratorio_id === p?.laboratorio_id))),
+      regulares, costoUnidad: c.costo,
+      presentaciones: (pres.data ?? []).filter((x: any) => x.product_id === id).map((x: any) => ({
+        id_presentacion: x.id_presentacion, descripcion: String(x.descripcion ?? "Presentación"), factor: Number(x.factor) || 1, costo: Number(x.costo) || 0,
+        precios: Object.fromEntries(LISTAS.map((l) => [l, Number(x[l]) || 0])) as Precios,
+      })),
+    });
+  }));
+}
+
+/**
+ * La compra ya entró con su Regular: los otros precios van a la cola de
+ * siempre, que los escribe en la caja en unos minutos, con historial. Un
+ * producto que falle no detiene a los demás; si no entra, queda en la lista de
+ * precios por revisar.
+ */
+async function encolarPreciosDeLaCarga(admin: any, revision: any, quien: string) {
+  const lote = crypto.randomUUID();
+  for (const p of (revision?.precios ?? []) as PreciosTrasCompra[]) {
+    if (!p.cambios.length) continue;
+    const { error } = await admin.from("precio_cambios").insert(p.cambios.map((c) => ({
+      product_id: p.product_id, id_presentacion: c.id_presentacion, lista: c.lista, antes: c.antes, despues: c.despues,
+      origen: "compra", lote, empleado_id: quien, erp_aplica: true,
+    })));
+    if (error) console.error("[cargar-compra-erp] precios del producto", p.product_id, error.message);
+  }
+}
+
 async function enviarCompra(admin: any, x: {
   cookie: string; documentId: number | null; manualId: number | null; cargaId: number; sobre: Record<string, unknown>;
   revision: any; lineas: LineaSobre[]; erpProveedor: number;
@@ -183,6 +262,9 @@ async function enviarCompra(admin: any, x: {
   // también mueven inventario: tienen que ser los mismos que se revisaron.
   if (canonico(loQueSeMueve(rev.revision)) !== canonico(loQueSeMueve(x.revision))) {
     return { enviada: false, error: "Cambió lo que va a las sucursales o lo marcado como error. Revisa la carga de nuevo." };
+  }
+  if (canonico(loQueCambiaDePrecio(rev.revision)) !== canonico(loQueCambiaDePrecio(x.revision))) {
+    return { enviada: false, error: "Cambiaron los precios de un producto desde la revisión. Revisa la carga de nuevo." };
   }
   // Freno de la ubicación: una revisión guardada antes del arreglo trae
   // `destino` "3" (Salud 1). Se compara contra la ubicación VIVA de Bodega.
@@ -366,6 +448,8 @@ async function enviarCompra(admin: any, x: {
     ? guardarCompraEnPortal(admin, x.sobre, x.lineas, verif.compra)
       .catch((e) => { console.error("[cargar-compra-erp] guardar en el portal:", e?.message ?? e); return traerDelSistema(); })
     : traerDelSistema());
+  EdgeRuntime.waitUntil(encolarPreciosDeLaCarga(admin, x.revision, x.quien)
+    .catch((e) => console.error("[cargar-compra-erp] precios de la compra:", e?.message ?? e)));
   // El costo subió y el precio de venta ya no deja margen: avisar a quien ve
   // costos. Sin esperar, y sin que un fallo del aviso toque la carga.
   EdgeRuntime.waitUntil(avisarMargenBajo(admin, x.revision, x.emisor.nombre, verif.compra)
@@ -3843,7 +3927,8 @@ Deno.serve(async (req: Request) => {
       },
     };
 
-    const revision = { regalos, bonificados, totales, nota_descuento: notaDescuento,
+    const precios = uso === "venta" ? await preciosDeLaCarga(admin, detalle) : [];
+    const revision = { regalos, bonificados, totales, nota_descuento: notaDescuento, precios,
       problemas, listo: problemas.length === 0,
       total_documento: totalDoc, total_armado: Number(tot.total),
       diferencia: totalDoc == null ? null : Math.round((Number(tot.total) - totalDoc) * 100) / 100,

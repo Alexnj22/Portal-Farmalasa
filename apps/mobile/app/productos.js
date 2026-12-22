@@ -177,6 +177,7 @@ export default function Productos() {
   const abrirMas = () => {
     Haptics.selectionAsync().catch(() => {});
     const ops = [['Presentaciones', '/presentaciones'], ...(verRevision ? [['Revisión de factor', '/producto/revision-factor']] : []),
+      ...(hasPermission('productos_editar_precios') ? [['Precios por revisar', '/producto/precios-por-revisar']] : []),
       ...(verRentabilidad ? [['Rentabilidad', '/rentabilidad']] : []), ['Enriquecer SRS', '/producto/enriquecer-srs']];
     ActionSheetIOS.showActionSheetWithOptions({ options: [...ops.map((o) => o[0]), 'Cancelar'], cancelButtonIndex: ops.length },
       (i) => { if (i < ops.length) router.push(ops[i][1]); });

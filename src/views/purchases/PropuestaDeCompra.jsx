@@ -35,6 +35,7 @@ import {
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { ORIGEN, OTRA, ESTADO_CARGA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
+import PreciosDeLaCarga from './PreciosDeLaCarga';
 import { Llegaron, BuscadorProducto, LotesDelRenglon, VencesDeLoRecibido } from './CargarCompraPiezas';
 import PartirRenglon from './PartirRenglon';
 import PackPorConfirmar from './PackPorConfirmar';
@@ -1005,6 +1006,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                         </Notice>
                     ))}
 
+                    <PreciosDeLaCarga precios={revision?.precios} />
                     {revision?.totales && <TotalesLadoALado t={revision.totales} conNota={!!revision.nota_descuento?.aplicada} />}
                     {/* Mientras se vuelve a revisar se queda la nota anterior: el panel no se
                         desmonta y no se pierden las regalías a medio escribir. */}

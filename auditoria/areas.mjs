@@ -1054,6 +1054,8 @@ export const AREAS = [
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.
+            'src/views/productos/TabPreciosPorRevisar.jsx',
+            'supabase/functions/_shared/preciosDeCompra.ts', 'tests/unit/preciosDeCompra.test.js',
             'src/views/productos/TabRevisionFactor.jsx', 'src/data/revisionFactor.js',
             'src/views/LaboratoriosView.jsx',
             // Fotos de productos (2026-10-30): la cola para completar foto y principio activo.

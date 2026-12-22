@@ -7,6 +7,7 @@ import { login, formatearDui, enviarDteAlMH, RechazoMH } from "../_shared/erp-dt
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { esDeMesCerrado, MENSAJE_MES_CERRADO } from "../_shared/mesCerrado.ts";
 import { corteDeLaNoche, esperaHoraHabil, filtroAntesDelCorte } from "../_shared/horaHabil.ts";
+import { esperaDatosDelCliente, yaLaTieneElMH } from "../_shared/reintentoDte.ts";
 
 // Termina lo que quedó a medias entre el ERP y Hacienda.
 //
@@ -330,6 +331,35 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ── El reintento de cada 10 minutos no repite un rechazo que ya conoce ───
+    // Si Hacienda se quejó de un dato del cliente y ese dato sigue igual, espera
+    // a que cambie. SÓLO este reintento: la corrida de la noche y los botones
+    // mandan como siempre, y la segunda vuelta acaba de corregir el dato.
+    let enEspera = 0;
+    if (soloCcf && esCron && alcance !== "una" && !segundaVuelta) {
+      for (const f of [...pendientes]) {
+        // Una por factura y con `limit(1)`: con `.in()` una sola factura muy
+        // reintentada llena las 1000 filas y tapa a las demás. Sin `codigo_msg`
+        // no hubo respuesta de Hacienda, y eso no dice nada del dato.
+        const [ult, fac] = await Promise.all([
+          admin.from("dte_mh_intentos").select("observaciones, descripcion_msg, created_at")
+            .eq("invoice_id", f.id).eq("bolsa", "sin_sello").not("codigo_msg", "is", null)
+            .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          admin.from("sales_invoices").select("updated_at, customers(updated_at)").eq("id", f.id).maybeSingle(),
+        ]);
+        if (ult.error || fac.error) {
+          // Sin poder leerlo se manda, como antes.
+          console.error(`espera de datos (factura ${f.id}):`, ult.error?.message ?? fac.error?.message);
+          continue;
+        }
+        const cli = fac.data?.customers as unknown as { updated_at: string } | null;
+        if (esperaDatosDelCliente(ult.data, cli?.updated_at, fac.data?.updated_at)) {
+          pendientes.splice(pendientes.indexOf(f), 1);
+          enEspera++;
+        }
+      }
+    }
+
     // Cuántas hay DE VERDAD, más allá de las que entran en esta corrida. Sin
     // esto, un tope de 60 sobre un atraso de 300 reporta "60 revisadas" y se
     // lee como "ya está todo": el mismo defecto que el `.limit(500)` del
@@ -402,6 +432,8 @@ Deno.serve(async (req) => {
           // se intentan. Se anotan para que no desaparezcan del radar.
           anuladas_sin_tramite: anuladasSinTramite,
           excluidas: excluidas.size,
+          // CCF que esperan que alguien corrija los datos del cliente.
+          en_espera_de_datos: enEspera,
           // Salas en pausa: sus facturas no se miraron ni se cuentan en
           // `total_pendiente`. Se anota para que la pausa no se olvide puesta.
           sucursales_en_pausa: [...pausadas.keys()],
@@ -437,7 +469,7 @@ Deno.serve(async (req) => {
       if (!soloCcf) await registrarCorrida(sinNadaQueHacer, "INFO");
       return json({ ok: true, total_pendiente: totalPendiente,
                     anuladas_sin_tramite: anuladasSinTramite,
-                    excluidas: excluidas.size, ...sinNadaQueHacer });
+                    excluidas: excluidas.size, en_espera_de_datos: enEspera, ...sinNadaQueHacer });
     }
 
     // Responsable de las invalidaciones: el mismo siempre, definido por la
@@ -450,6 +482,8 @@ Deno.serve(async (req) => {
     const detalle: unknown[] = [];
     const aResincronizar = new Set<string>();   // `branch_id|fecha`
     let resueltas = 0, fallidas = 0, conObservaciones = 0;
+    // Las que Hacienda ya tenía: se completan con el sello después de releer.
+    const yaLasTenia: { invoice_id: number; ok: boolean; omitida: string; sello?: string; aviso?: string }[] = [];
 
     const arranque = Date.now();
     // El presupuesto también mira la edad del WORKER: el reloj de 400 s corre
@@ -513,8 +547,19 @@ Deno.serve(async (req) => {
         procesadas++;
         await new Promise(r => setTimeout(r, PAUSA_ENTRE_ENVIOS_MS));
       } catch (e) {
-        fallidas++;
         const msg = e instanceof Error ? e.message : String(e);
+        // Hacienda ya la tiene y sólo falta su sello: se relee esa fecha y no se
+        // anota como rechazo.
+        if (f.bolsa === "sin_sello" && yaLaTieneElMH(msg)) {
+          const fila = { ...base, ok: true, omitida: "el MH ya la tenía" };
+          detalle.push(fila);
+          yaLasTenia.push(fila);
+          aResincronizar.add(`${f.branch_id}|${f.fecha}`);
+          resueltas++;
+          procesadas++;
+          continue;
+        }
+        fallidas++;
         // Un rechazo DE Hacienda trae sus observaciones enteras; un fallo ANTES
         // de Hacienda (el ERP no armó el documento, la sesión se cayó) no tiene
         // ninguna. La bandeja los separa por eso, así que no se mezclan acá.
@@ -559,6 +604,19 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.error(`resync ${clave}:`, e instanceof Error ? e.message : String(e));
       }
+    }
+
+    // ¿Llegó el sello de las que Hacienda ya tenía? Se mira la fila, no se
+    // supone: si todavía no está, no cuenta como resuelta y se dice.
+    let sinSelloAun = 0;
+    for (const d of yaLasTenia) {
+      const { data, error } = await admin.from("sales_invoices")
+        .select("recibido_mh").eq("id", d.invoice_id).maybeSingle();
+      if (error) console.error(`sello de la factura ${d.invoice_id}:`, error.message);
+      if (tieneSello(data?.recibido_mh)) { d.sello = data!.recibido_mh as string; continue; }
+      d.aviso = "El MH ya la tiene, pero su sello todavía no llegó al portal.";
+      sinSelloAun++;
+      resueltas--;
     }
 
     // ── La segunda vuelta: corregir y REENVIAR la misma noche ─────────────
@@ -735,6 +793,7 @@ Deno.serve(async (req) => {
       revisadas: procesadas, resueltas, fallidas,
       con_observaciones: conObservaciones,
       restantes: Math.max(0, totalPendiente - resueltas),
+      ya_las_tenia: yaLasTenia.length, sin_sello_aun: sinSelloAun,
       cortada_por_tiempo: cortadaPorTiempo,
       segunda_vuelta: segundaVueltaHecha,
       // Cuántas fichas se tocaron para lograrlo. Es lo que separa «entró» de
@@ -744,7 +803,7 @@ Deno.serve(async (req) => {
       // igual que una noche en la que no hacía falta — y son cosas distintas.
       segunda_vuelta_motivo: segundaVueltaMotivo,
       detalle,
-    }, (fallidas > 0 || conObservaciones > 0 || cortadaPorTiempo) ? "WARNING" : "INFO");
+    }, (fallidas > 0 || conObservaciones > 0 || sinSelloAun > 0 || cortadaPorTiempo) ? "WARNING" : "INFO");
 
     return json({
       ok: true,
@@ -756,6 +815,8 @@ Deno.serve(async (req) => {
       restantes: Math.max(0, totalPendiente - resueltas),
       anuladas_sin_tramite: anuladasSinTramite,
       excluidas: excluidas.size,
+      en_espera_de_datos: enEspera,
+      ya_las_tenia: yaLasTenia.length, sin_sello_aun: sinSelloAun,
       cortada_por_tiempo: cortadaPorTiempo,
       segunda_vuelta: segundaVueltaHecha,
       // Cuántas fichas se tocaron para lograrlo. Es lo que separa «entró» de

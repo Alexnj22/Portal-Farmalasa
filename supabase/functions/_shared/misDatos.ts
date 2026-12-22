@@ -3,6 +3,9 @@
 
 const no = (motivo: string, mensaje: string) => ({ ok: false as const, motivo, mensaje });
 
+/** Códigos por WhatsApp que una cuenta puede pedir en un día para cambiar su número. */
+export const CODIGOS_DE_CAMBIO_AL_DIA = 5;
+
 /** Por el motivo que devuelve la base. Lo que la app recibe es `motivo` y `mensaje`. */
 export const DATOS_NO: Record<string, { ok: false; motivo: string; mensaje: string }> = {
   sin_ficha: no("sin_ficha", "Tu registro todavía está pendiente. Podrás cambiar tus datos cuando esté listo."),
@@ -21,6 +24,8 @@ export const DATOS_NO: Record<string, { ok: false; motivo: string; mensaje: stri
   mismo_numero: no("mismo_numero", "Ya entras con ese número."),
   numero_no_sirve: no("numero_no_sirve", "Ese número no sirve para entrar a tu cuenta. Usa otro."),
   sin_documento: no("limite", "Para cambiar tu número, ve a una sucursal con tu documento."),
+  sin_codigo: no("no_enviado", "No pudimos mandarte el código por WhatsApp. Intenta en un rato."),
+  muchos_codigos: no("muchos_intentos", "Ya te mandamos varios códigos hoy. Intenta mañana."),
   codigo: no("codigo", "Ese código no es. Revisa el mensaje de WhatsApp."),
   codigo_incompleto: no("codigo", "Escribe los 6 números del mensaje."),
   codigo_vencido: no("codigo_vencido", "Ese código ya no sirve. Pide otro."),

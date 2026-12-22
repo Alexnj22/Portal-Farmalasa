@@ -34,7 +34,7 @@ import { clienteDelEnlace, enlaceDePase, paseDeCliente } from "../_shared/pase.t
 import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_shared/paseGoogle.ts";
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
-import { DATOS_NO, enmascararDoc, enmascararTel } from "../_shared/misDatos.ts";
+import { CODIGOS_DE_CAMBIO_AL_DIA, DATOS_NO, enmascararDoc, enmascararTel } from "../_shared/misDatos.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar, TERMINOS_RESERVA_INVITADO } from "../_shared/compraSinCuenta.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
@@ -891,11 +891,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   // Una cuenta nacida del registro y sin «DUI visto» tiene su propio
   // interruptor, `clientes_codigo_registro` (2026-12-21): vale al registrarse y
   // también al volver a entrar, para que no se salte entrando.
-  // Con `customerId` null se pregunta por un registro nuevo.
-  async function exigeCodigoWhatsapp(customerId: number | null): Promise<boolean> {
+  // Con `customerId` null se pregunta por un registro nuevo. `estricto`: si no se
+  // puede leer, lanza en vez de seguir sin código (cambiar el número).
+  async function exigeCodigoWhatsapp(customerId: number | null, estricto = false): Promise<boolean> {
     const { data, error } = await admin.from("security_config").select("key, estado")
       .in("key", ["clientes_codigo_whatsapp", "clientes_codigo_registro"]);
-    if (error) { console.error("codigo-whatsapp: no se leyó el interruptor:", error.message); return false; }
+    if (error) { console.error("codigo-whatsapp: no se leyó el interruptor:", error.message); if (estricto) throw error; return false; }
     const exige = (k: string) => (data ?? []).some((x) => x.key === k && x.estado === "exigir");
     return exige("clientes_codigo_whatsapp") || (exige("clientes_codigo_registro") && (customerId == null || await duiPorConfirmar(customerId)));
   }
@@ -4407,11 +4408,20 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       };
       // Con el código en «exigir», primero se prueba que el número nuevo es suyo.
       // Las cuentas de muestra (el revisor de las tiendas) no reciben WhatsApp.
-      if (whatsappListo() && await exigeCodigoWhatsapp(customerId) && !(await tieneMuestras(customerId))) {
+      // Al revés que al entrar: si no se puede mandar el código, no se cambia.
+      let probado = false;
+      if (await exigeCodigoWhatsapp(customerId, true) && !(await tieneMuestras(customerId))) {
+        if (!whatsappListo()) return json(DATOS_NO.sin_codigo);
         const reto = String(body?.reto ?? "");
         if (!reto) {
           const rev = await cambiar(true);
           if (!rev?.ok) return no(rev);
+          // Los códigos van a un número que puede ser de otro: pocos al día.
+          const { count, error: eD } = await admin.from("app_cliente_codigos_entrada").select("id", { count: "exact", head: true })
+            .eq("customer_id", customerId).not("al_verificar->>cambio_telefono", "is", null)
+            .gte("created_at", new Date(Date.now() - 86400_000).toISOString());
+          if (eD) throw eD;
+          if ((count ?? 0) >= CODIGOS_DE_CAMBIO_AL_DIA) return json(DATOS_NO.muchos_codigos, 429);
           return await mandarCodigo(customerId, tel, { cambio_telefono: tel, sesion: ses.id },
             "Ese número no recibe WhatsApp y ahí te llegan los códigos. Escribe un número de celular.");
         }
@@ -4428,10 +4438,11 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           .update({ usado_at: new Date().toISOString() }).eq("id", reto).is("usado_at", null).select("id");
         if (eU) throw eU;
         if (!usado?.length) return json(DATOS_NO.codigo_vencido);
+        probado = true;
       }
       const hecho = await cambiar(false);
       if (!hecho?.ok) return no(hecho);
-      if (idDisp) await anotarDispositivo(customerId, idDisp, body?.reto ? "whatsapp" : "conocido");
+      if (idDisp) await anotarDispositivo(customerId, idDisp, probado ? "whatsapp" : "conocido");
       // El aviso sale a los teléfonos que se acaban de cerrar. Si falla, el
       // cambio ya está hecho y al abrir la app lo dice igual (`CIERRES`).
       const aviso = { tipo: "cuenta", titulo: "Cambiaste tu número", cuerpo: "Si no fuiste tú, avísanos.", url: "/" };

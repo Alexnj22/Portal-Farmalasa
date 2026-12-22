@@ -22,6 +22,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.47 — Mis datos: arreglos de la revisión
+
+Ajustes de la revisión a «Mis datos»: qué queda en el historial, qué se guarda al anonimizar una ficha y cuándo un teléfono cuenta como comprobado. Pedir crédito fiscal a nombre de una empresa se permite aunque esa empresa ya sea cliente.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.46 — Mis datos: el cliente cambia su teléfono, su fecha de nacimiento y sus datos para crédito fiscal
 
 Desde la app, el cliente cambia su teléfono, su fecha de nacimiento y sus datos para crédito fiscal. Los cambios quedan en su historial, con el valor anterior, y llegan a la caja. Al cambiar el teléfono se cierran sus otras sesiones y se le avisa. Los datos de su empresa se guardan aparte de su ficha. El regalo de cumpleaños pide 300 días desde el anterior. Probado en el entorno de pruebas; falta la pantalla y publicarlo.

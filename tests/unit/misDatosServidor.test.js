@@ -8,7 +8,7 @@ const FUENTE = fs.readFileSync('supabase/functions/app-clientes/index.ts', 'utf8
 const ACCIONES = ['mis_datos', 'giros_buscar', 'guardar_nacimiento', 'guardar_contribuyente', 'cambiar_telefono'];
 // Los del contrato con la app: uno nuevo no lo sabría mostrar.
 const MOTIVOS = ['datos', 'distrito', 'no_coinciden', 'mismo_numero', 'numero_no_sirve', 'limite', 'muchos_intentos',
-    'en_otra_cuenta', 'codigo', 'codigo_vencido', 'sin_ficha', 'sin_sesion', 'dui_por_confirmar'];
+    'en_otra_cuenta', 'codigo', 'codigo_vencido', 'sin_ficha', 'sin_sesion', 'dui_por_confirmar', 'no_enviado'];
 
 describe('mis datos', () => {
     it('el documento y el teléfono salen tapados', () => {
@@ -30,6 +30,12 @@ describe('mis datos', () => {
         const compartida = fs.readFileSync('supabase/functions/_shared/registroCliente.ts', 'utf8');
         expect(listas + compartida).toContain("'resumen'".replaceAll("'", '"'));
         for (const a of ACCIONES) expect(listas + compartida, a).not.toContain(`"${a}"`);
+    });
+    it('el teléfono sólo queda verificado si el código se comprobó', () => {
+        const cambio = FUENTE.slice(FUENTE.indexOf('// cambiar_telefono\n'), FUENTE.indexOf('accion === "reservar_carrito"'));
+        expect(cambio).toContain('probado ? "whatsapp" : "conocido"');
+        expect(cambio).not.toContain('body?.reto ? "whatsapp"');
+        expect(cambio).toContain('exigeCodigoWhatsapp(customerId, true)');
     });
     it('un código para cambiar de número no abre sesión', () => {
         const entrada = FUENTE.slice(FUENTE.indexOf('accion === "verificar_entrada"'), FUENTE.indexOf('accion === "verificar_entrada"') + 3500);

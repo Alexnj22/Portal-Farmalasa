@@ -434,7 +434,7 @@ export const AREAS = [
             // Lo visto, en la base (2026-11-17): sigue a la persona en cualquier dispositivo.
             'src/hooks/useNovedadesVistas.js', 'src/components/layout/AvisoNovedades.jsx',
         ],
-        tablas: ['app_pruebas_android', 'app_android_intentos', 'novedades_vistas', 'announcements', 'notifications', 'avisos_emitidos', 'avisos_diferidos', 'push_subscriptions', 'push_dispositivos',
+        tablas: ['app_pruebas_android', 'app_android_intentos', 'novedades_vistas', 'announcements', 'notifications', 'avisos_emitidos', 'avisos_diferidos', 'avisos_clase', 'avisos_sin_horario', 'push_subscriptions', 'push_dispositivos',
                  'resumen_manana_renglones', 'avisos_ultimo_valor',
                  'surveys', 'survey_bloques', 'survey_preguntas', 'survey_responses'],
         edge: ['send-push-notification'],

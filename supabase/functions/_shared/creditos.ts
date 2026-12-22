@@ -151,6 +151,32 @@ export interface AbonoDelOrigen {
 }
 
 /**
+ * El cuerpo de la tabla de abonos en la página de un crédito. `""` = no hay
+ * ninguno. Lanza si no se puede afirmar.
+ *
+ * El cuerpo se llama `appas` en el HTML del origen. Se acota a ese bloque a
+ * propósito: el panel trae además el formulario de abonar, y una expresión
+ * suelta sobre la página entera levantaría sus filas.
+ *
+ * Sin la tabla, el silencio NO es «sin abonos»: sólo lo es si la página se
+ * reconoce como la de ESTE crédito —su número y su formulario de abonar— y no
+ * nombra la tabla en ninguna parte. La entrada del sistema, un error o una
+ * página cortada a la mitad de la tabla lanzan.
+ */
+export function cuerpoDeAbonos(html: string, credito: string): string {
+  const tabla = /<tbody[^>]*id=['"]appas['"][^>]*>([\s\S]*?)<\/tbody>/i.exec(html);
+  if (tabla) return tabla[1];
+  const campo = (nombre: string) =>
+    new RegExp(`<(?:input|select)\\b[^>]*\\b(?:id|name)=['"]${nombre}['"]`, "i").test(html);
+  const esSuPanel = !/type=['"]?password/i.test(html)
+    && campo("monto") && campo("tipo_doc") && campo("num_doc")
+    && new RegExp(`<input\\b[^>]*\\bvalue=['"]${credito}['"]`, "i").test(html)
+    && !/<tbody[^>]*id=['"]appas['"]/i.test(html);
+  if (!esSuPanel) throw new Error(`la caja no mostró la tabla de abonos del crédito ${credito}`);
+  return "";
+}
+
+/**
  * Los abonos que el ORIGEN tiene registrados para un crédito.
  *
  * ── Esto corrige una afirmación equivocada ────────────────────────────────
@@ -181,12 +207,7 @@ export async function abonosDelCredito(
    * una lista vacía de mentira, retomar un cobro abonaba por segunda vez. */
   if (resp.status !== 200) throw new Error(`la caja no dio los abonos del crédito ${credito} (HTTP ${resp.status})`);
 
-  /* El cuerpo de la tabla se llama `appas` en el HTML del origen. Se acota a
-   * ese bloque a propósito: el panel trae además el formulario de abonar, y una
-   * expresión suelta sobre la página entera levantaría sus filas. */
-  const tabla = /<tbody[^>]*id=['"]appas['"][^>]*>([\s\S]*?)<\/tbody>/i.exec(html);
-  if (!tabla) throw new Error(`la caja no mostró la tabla de abonos del crédito ${credito}`);
-  const cuerpo = tabla[1];
+  const cuerpo = cuerpoDeAbonos(html, credito);
   const filas = [...cuerpo.matchAll(/<tr>([\s\S]*?)<\/tr>/gi)].map((m) => m[1]);
 
   return filas.map((fila) => {

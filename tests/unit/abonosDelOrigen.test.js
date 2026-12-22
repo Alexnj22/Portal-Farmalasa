@@ -25,6 +25,26 @@ describe('abonosDelCredito', () => {
     });
 });
 
+describe('la página del crédito sin tabla', () => {
+    const formulario = '<input type="hidden" id="id_factura" value="9"><input id="monto"><select id="tipo_doc"></select><input id="num_doc">';
+    it('con su formulario y su número, no tiene abonos', async () => {
+        contesta(200, `<div>${formulario}</div>`);
+        expect(await abonosDelCredito('c', 1, '9')).toEqual([]);
+    });
+    it('de otro crédito, a medias, cortada o pidiendo la clave, lanza', async () => {
+        for (const pagina of [
+            formulario.replace('value="9"', 'value="99"'),
+            '<input type="hidden" id="id_factura" value="9"><input id="monto">',
+            `${formulario}<table><tbody id="appas"><tr><td>21-12-2026</td>`,
+            `${formulario}<input type="password" id="password">`,
+            '',
+        ]) {
+            contesta(200, pagina);
+            await expect(abonosDelCredito('c', 1, '9'), pagina).rejects.toThrow(/tabla de abonos/);
+        }
+    });
+});
+
 describe('abonarEnOrigen', () => {
     const con = (status, texto) => vi.stubGlobal('fetch', vi.fn(async () => new Response(texto, { status })));
     it('sí y no son respuestas; lo ilegible lanza', async () => {

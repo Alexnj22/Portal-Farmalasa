@@ -442,9 +442,10 @@ export async function seAplicaSola(tipo, metadata) {
 }
 
 export async function pedirOAplicarSolicitudDeFacturacion(payload) {
-    const { data: juicio, error: errJuicio } = await supabase.rpc('solicitud_se_aplica_sola', {
+    const { data: juicio, error: errJuicio } = /** @type {{ data: { sola?: boolean, motivo?: string, quedan?: number } | null, error: any }} */ (
+        await supabase.rpc('solicitud_se_aplica_sola', {
         p_tipo: payload.type, p_metadata: payload.metadata ?? {},
-    });
+    }));
     if (errJuicio) console.error('No se pudo preguntar si se aplica sola:', errJuicio.message);
     if (juicio?.sola) {
         const propia = {
@@ -511,6 +512,33 @@ export async function aplicarCorreccionDeCaja(requestId, sala, approverNote = ''
         let detalle = '';
         try { detalle = (await error.context?.json())?.error ?? ''; } catch { /* sin cuerpo legible */ }
         return { ok: false, error: detalle || error.message };
+    } catch (e) {
+        return { ok: false, error: e?.message || String(e) };
+    }
+}
+
+/**
+ * Rechazar el paso a EFECTIVO de un movimiento de caja (2026-12-21).
+ *
+ * Lo hace el servidor en una sola acción: aparta el movimiento, mira la caja si
+ * hubo un intento, escribe el rechazo y suelta. Si la caja ya tiene el efectivo
+ * no se rechaza: hay que aprobarla.
+ *
+ * Devuelve `{ ok, rechazado }` o `{ ok:false, error, en_la_caja?, ya_resuelta? }`.
+ * Nunca lanza.
+ */
+export async function rechazarCorreccionDeCaja(requestId, sala, nota = '') {
+    try {
+        const { data, error } = await supabase.functions.invoke('operar-caja', {
+            body: { accion: 'rechazar_correccion', sala, solicitud: requestId, nota },
+        });
+        if (!error) return data ?? { ok: false, error: 'El servidor no devolvió respuesta.' };
+        let cuerpo = null;
+        try { cuerpo = await error.context?.json(); } catch { /* sin cuerpo legible */ }
+        return {
+            ok: false, error: cuerpo?.error || error.message,
+            en_la_caja: !!cuerpo?.en_la_caja, ya_resuelta: !!cuerpo?.ya_resuelta,
+        };
     } catch (e) {
         return { ok: false, error: e?.message || String(e) };
     }

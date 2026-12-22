@@ -28,6 +28,7 @@ export function escucharTabla(tabla, filtro, alCambiar, alReunir) {
     if (!entrada) {
         serie += 1;
         const nueva = { oyentes: new Set(), unido: false, canal: null };
+        /** @type {{ event: '*', schema: string, table: string, filter?: string }} */
         const config = { event: '*', schema: 'public', table: tabla };
         if (filtro) config.filter = filtro;
         nueva.canal = supabase

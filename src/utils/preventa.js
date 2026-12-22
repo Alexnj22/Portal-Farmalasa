@@ -196,7 +196,9 @@ export function faltaDelTraslado(r) {
     const x = filas.find(vieneEnCamino);
     if (!x) return null;
     const llegaron = Math.max(0, Number(x.traslado_llegaron) || 0);
-    return `Falta recibir el traslado: llegaron ${llegaron} de ${Number(x.cantidad) || 0}.`;
+    // En unidades, como `traslado_llegaron`: un 2x1 espera 2 por cada una.
+    const espera = (Number(x.cantidad) || 0) * (Number(x.lleva) || 1);
+    return `Falta recibir el traslado: llegaron ${llegaron} de ${espera}.`;
 }
 
 /**

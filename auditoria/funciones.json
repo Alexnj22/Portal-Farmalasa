@@ -1040,6 +1040,10 @@
    "por": "manual",
    "manual": true
   },
+  "aviso_es_de_administracion": {
+   "area": "comunicacion",
+   "por": "código"
+  },
   "aviso_ventana": {
    "area": "personal",
    "por": "tablas"
@@ -1327,6 +1331,30 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_avisar_de_otro_dia": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_dinero_sin_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_hay_por_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_puede_resolver": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_resolver_pendiente": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "solicitud_efectivo_sin_confirmar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_familia_de_boleta": {
    "area": "plataforma",
    "por": "llamada"
@@ -1380,6 +1408,10 @@
    "por": "trigger"
   },
   "caja_pos_de_la_lectura": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_salidas_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
   },
@@ -2248,6 +2280,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "creditos_cerrar_a_mano": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "creditos_cobro_tomar": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -2274,6 +2310,11 @@
    "manual": true
   },
   "cron_tick_minuto": {
+   "area": "sistema",
+   "por": "cron",
+   "manual": true
+  },
+  "cron_tick_minuto_sql": {
    "area": "sistema",
    "por": "cron",
    "manual": true
@@ -3466,12 +3507,42 @@
    "por": "manual",
    "manual": true
   },
+  "error_en_claro": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_accion": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_pantalla": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_red": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_generico": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "error_huella": {
    "area": "sistema",
    "por": "manual",
    "manual": true
   },
   "errores_avisar": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_avisar_con": {
    "area": "sistema",
    "por": "manual",
    "manual": true
@@ -3483,6 +3554,11 @@
   },
   "errores_producto_lista": {
    "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_red_ahora": {
+   "area": "sistema",
    "por": "manual",
    "manual": true
   },

@@ -134,8 +134,15 @@ describe('producto nuevo copiando un modelo', () => {
     });
 
     it('los precios guardan la proporción del modelo; ceros y simbólicos quedan', () => {
-        expect(preciosDelNuevo([2.5, 2.3, 2.15, 2, 2, 1.8899, 0.01], 5)).toEqual([5, 4.6, 4.3, 4, 4, 3.78, 0.01]);
+        expect(preciosDelNuevo([2.5, 2.3, 2.15, 2, 2, 1.8899, 0.01], 5)).toEqual([5, 4.6, 4.3, 4, 4, 3.8, 0.01]);
         expect(preciosDelNuevo(m.precios, 1.25)).toEqual([1.25, 1.25, 1.25, 0, 0, 0, 0.01]);
+    });
+
+    it('los niveles salen en múltiplos de 5 centavos (Fisetina, 2026-12-19)', () => {
+        // Duxetina 32.05 / 28.85 / 28.20 / 28.20 / 27.25 / 27.25, con Regular 31.08:
+        // antes salía 27.98 / 27.35 / 26.43.
+        expect(preciosDelNuevo([32.05, 28.85, 28.2, 28.2, 27.25, 27.25, 0.01], 31.08))
+            .toEqual([31.08, 28, 27.35, 27.35, 26.45, 26.45, 0.01]);
     });
 
     it('arma el formulario de alta como el sistema', () => {

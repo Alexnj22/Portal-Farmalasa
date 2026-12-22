@@ -156,7 +156,7 @@ export const MINIMO_TARJETA = 5;
 
 /**
  * Qué le falta a la forma de pago para cobrar, o null.
- * @param {{ pago: string, detalle?: { terminal?: string, boleta?: string, banco?: string, referencia?: string, numero?: string },
+ * @param {{ pago: string, detalle?: { terminal?: string, boleta?: string, banco?: string, referencia?: string, numero?: string, ultimos4?: string, autorizacion?: string },
  *   total: number|string, efectivo?: number|string, clienteGenerico?: boolean }} cobro
  */
 export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGenerico }) {

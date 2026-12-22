@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchCorteParaElPapel, fetchCortesDelDiaDeSala, resolverCorte, salaConCajaAbierta, salaYaCerro } from '@nucleo/data/cortes';
 import CerrarElDiaAhora from './CerrarElDiaAhora';
 import EntregaDeCaja from './EntregaDeCaja';
@@ -56,6 +57,7 @@ import { hoySV } from '@nucleo/utils/fecha';
  * diálogo no aparece y la confirmación se queda esperando para siempre.
  */
 export default function useResolverCorte({ nombreSala = {}, origen = 'modulo' } = {}) {
+    const navigate = useNavigate();
     const { user, hasPermission, getScope } = useAuth();
     const showToast = useToastStore((s) => s.showToast);
     const [ocupadoId, setOcupadoId] = useState(null);
@@ -434,6 +436,14 @@ export default function useResolverCorte({ nombreSala = {}, origen = 'modulo' } 
                         setErrorDelCierre(null);
                         const r = await cerrarElDia(cerrando.branch_id);
                         setCerrandoOcupado(false);
+                        if (r?.error?.ingresosSinCaja) {
+                            // Lo frena dinero sin confirmar: se resuelve en la
+                            // lista de Efectivo, y ahí se lleva.
+                            showToast?.('No se pudo cerrar el día', mensajeAmigable(r.error), 'error', 9000);
+                            terminarCierre();
+                            navigate(`/caja?tab=hoy&sala=${cerrando.branch_id}&pendientes=1`);
+                            return;
+                        }
                         if (r?.error) {
                             // El motivo se queda EN el diálogo: un aviso que se
                             // va solo, sobre un acto que no se deshace, deja a

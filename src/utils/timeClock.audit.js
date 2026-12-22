@@ -194,7 +194,7 @@ export const buildEarlyExitMetadata = ({
 export const getApplicableAnnouncement = ({ announcements, employee, ahora = new Date() }) => {
   if (!announcements || !employee) return null;
 
-  const orden = (a, b) => ((b.priority === 'URGENT') - (a.priority === 'URGENT'))
+  const orden = (a, b) => (Number(b.priority === 'URGENT') - Number(a.priority === 'URGENT'))
     || (new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime());
 
   return [...announcements].sort(orden).find(ann => {
@@ -287,6 +287,7 @@ export const getBirthdayAnnouncement = ({ employee, rawType, nowDate }) => {
   return null;
 };
 
+/** @param {{ employee?: any, type?: any, customConfig?: any, kioskData?: any, extraMins?: number|null }} [p] */
 export const buildAuthPromptState = ({
   employee,
   type,
@@ -303,6 +304,7 @@ export const buildAuthPromptState = ({
 
 // 🚨 MAPEO DINÁMICO DE ICONOS
 
+/** @param {{ employee?: any, theme?: object, now?: Date, announcement?: any, warning?: string, shiftName?: string }} [p] */
 export const buildFeedbackState = ({
   employee,
   theme,

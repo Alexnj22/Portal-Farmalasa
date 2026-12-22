@@ -36,6 +36,10 @@ describe('a qué presentación va un cambio de precio', () => {
         const ya = { ...BUENA, precios: ['10.7200', '9.1500', '8.6000', '8.4000', '7.5000', '5.8719', '0.0100'] };
         expect(filasDelCambio(ficha(VIEJA, ya), CAMBIO)).toEqual([1]);
     });
+    it('si una tiene el precio de antes, la que ya tenía el nuevo no entra', () => {
+        const ya = { ...VIEJA, precios: ['10.7200', '9.1500', '8.6000', '8.4000', '7.5000', '5.8719', '0.0100'] };
+        expect(filasDelCambio(ficha(ya, BUENA), CAMBIO)).toEqual([1]);
+    });
 });
 
 describe('fijarPreciosDeProducto con dos visibles', () => {

@@ -172,15 +172,21 @@ export async function abonosDelCredito(
   cookie: string, erpId: number, credito: string,
 ): Promise<AbonoDelOrigen[]> {
   await abrirSala(cookie, erpId);
-  const html = await (await fetch(`${PANEL_URL}?id_credito=${encodeURIComponent(credito)}`, {
+  const resp = await fetch(`${PANEL_URL}?id_credito=${encodeURIComponent(credito)}`, {
     headers: { Cookie: cookie, "X-Requested-With": "XMLHttpRequest" },
     signal: AbortSignal.timeout(30_000),
-  })).text();
+  });
+  const html = await resp.text();
+  /* «No pude leerlo» NUNCA es «no tiene abonos» (Revisión, 2026-12-21): con
+   * una lista vacía de mentira, retomar un cobro abonaba por segunda vez. */
+  if (resp.status !== 200) throw new Error(`la caja no dio los abonos del crédito ${credito} (HTTP ${resp.status})`);
 
   /* El cuerpo de la tabla se llama `appas` en el HTML del origen. Se acota a
    * ese bloque a propósito: el panel trae además el formulario de abonar, y una
    * expresión suelta sobre la página entera levantaría sus filas. */
-  const cuerpo = /<tbody[^>]*id=['"]appas['"][^>]*>([\s\S]*?)<\/tbody>/i.exec(html)?.[1] ?? "";
+  const tabla = /<tbody[^>]*id=['"]appas['"][^>]*>([\s\S]*?)<\/tbody>/i.exec(html);
+  if (!tabla) throw new Error(`la caja no mostró la tabla de abonos del crédito ${credito}`);
+  const cuerpo = tabla[1];
   const filas = [...cuerpo.matchAll(/<tr>([\s\S]*?)<\/tr>/gi)].map((m) => m[1]);
 
   return filas.map((fila) => {
@@ -224,7 +230,7 @@ export async function abonosDelCredito(
 export async function abonarEnOrigen(
   cookie: string, credito: string, monto: number, forma: string, documento: string,
 ): Promise<{ ok: boolean; datos: Record<string, unknown>; crudo: string }> {
-  const crudo = await (await fetch(ABONO_URL, {
+  const resp = await fetch(ABONO_URL, {
     method: "POST",
     headers: {
       Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded",
@@ -238,10 +244,17 @@ export async function abonarEnOrigen(
       num_doc: documento,
     }).toString(),
     signal: AbortSignal.timeout(45_000),
-  })).text();
+  });
+  const crudo = await resp.text();
 
   let datos: Record<string, unknown> = {};
-  try { datos = JSON.parse(crudo); } catch { /* sin JSON legible: es un fallo */ }
+  try { datos = JSON.parse(crudo) ?? {}; } catch { /* se decide abajo */ }
+  /* Una página de error o un texto que no se entiende NO es «la caja dijo que
+   * no»: pudo abonar y fallar al contestar. Se lanza, igual que un corte de la
+   * red, y quien llama mira el historial antes de volver a mandar. */
+  if (resp.status !== 200 || !String(datos.typeinfo ?? "").trim()) {
+    throw new Error(`la caja no contestó claro al abonar el crédito ${credito} (HTTP ${resp.status}): ${crudo.slice(0, 200)}`);
+  }
   const ok = String(datos.typeinfo ?? "").toLowerCase() === "success";
   if (!ok) console.error(`[creditos] abonar credito=${credito}: ${crudo.slice(0, 600)}`);
   return { ok, datos, crudo };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    avanceDeMetaDelDia, conMayuscula, cuentaDelCajon, lineasDelDia, netoDelTramo, tituloDeCorreccion,
+    algunaSeResolvio, avanceDeMetaDelDia, conMayuscula, cuentaDelCajon, lineasDelDia, netoDelTramo, tituloDeCorreccion,
 } from '@nucleo/utils/cajaDelDia';
 import { filtrarCortes } from '@nucleo/utils/cortesDiagnostico';
 import { laMasVieja } from '@nucleo/utils/bolsasTexto';
@@ -122,5 +122,14 @@ describe('lineasDelDia · lo que no llegó a la caja (Salud 3, 23-oct)', () => {
     });
     it('lo anulado ya no cuenta', () => {
         expect(porId[2].sinCaja).toBe(false);
+    });
+});
+
+describe('algunaSeResolvio', () => {
+    const filas = [{ movimiento: '23', estado: 'sin_confirmar' }, { movimiento: 24, estado: 'dia_cerrado' }];
+    it('el mismo número como texto o como número es el mismo', () => expect(algunaSeResolvio([23], filas)).toBe(false));
+    it('la que ya no está, o pasó a día cerrado, cuenta como resuelta', () => {
+        expect(algunaSeResolvio([23, 99], filas)).toBe(true);
+        expect(algunaSeResolvio([24], filas)).toBe(true);
     });
 });

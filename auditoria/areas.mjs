@@ -434,7 +434,7 @@ export const AREAS = [
             // Lo visto, en la base (2026-11-17): sigue a la persona en cualquier dispositivo.
             'src/hooks/useNovedadesVistas.js', 'src/components/layout/AvisoNovedades.jsx',
         ],
-        tablas: ['app_pruebas_android', 'app_android_intentos', 'novedades_vistas', 'announcements', 'notifications', 'avisos_emitidos', 'avisos_diferidos', 'push_subscriptions', 'push_dispositivos',
+        tablas: ['app_pruebas_android', 'app_android_intentos', 'novedades_vistas', 'announcements', 'notifications', 'avisos_emitidos', 'avisos_diferidos', 'avisos_clase', 'avisos_sin_horario', 'push_subscriptions', 'push_dispositivos',
                  'resumen_manana_renglones', 'avisos_ultimo_valor',
                  'surveys', 'survey_bloques', 'survey_preguntas', 'survey_responses'],
         edge: ['send-push-notification'],
@@ -719,7 +719,8 @@ export const AREAS = [
             'src/views/CortesView.jsx', 'src/views/BolsasView.jsx', 'src/views/bolsas/',
             'src/views/MiCajaView.jsx',
             'src/components/cortes/', 'src/components/bolsas/', 'src/components/caja/',
-            'src/data/cortes.js', 'src/data/bolsas.js',
+            'src/data/cortes.js', 'src/data/bolsas.js', 'src/data/pendientesDeCaja.js', 'src/utils/pendientesDeCaja.js',
+            'src/hooks/usePendientesDeCaja.js', 'src/hooks/useResolverPendiente.js',
             'src/hooks/useCerrarBolsa.js', 'src/hooks/useResolverCorte.js', 'src/hooks/useCortesDeAvisos.js',
             'src/hooks/useDiasConDiferencia.js', 'src/utils/diferenciasDeCaja.js',
             'src/utils/bolsaComprobante.js', 'src/utils/bolsasReparto.js', 'src/utils/corteComprobante.js',
@@ -758,7 +759,8 @@ export const AREAS = [
         // EFECTIVO al cajón, y ese dinero cuenta para el corte del mismo día.
         edge: ['sync-cortes-caja', 'sync-aperturas-caja', 'anotar-vales-caja', 'hacer-corte-caja', 'operar-caja',
                'cierre-automatico-caja', 'ensayo-cobro-caja', 'aplicar-anticipo-facturado',
-               'creditos-erp', 'sync-creditos', 'avisar-creditos-vencidos', 'leer-pago-de-credito'],
+               'creditos-erp', 'sync-creditos', 'avisar-creditos-vencidos', 'leer-pago-de-credito',
+               'confirmar-pendientes-caja'],
         crons: [
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'avisar-diferencias-vencidas', 'cierre-del-dia-hora-tope', 'cortes-diferencia-de-ayer-0800-sv',
@@ -766,7 +768,8 @@ export const AREAS = [
                 'aperturas-caja-30min', 'aperturas-manana-antes-de-las-7',
                 'aperturas-manana-hasta-la-hora-tope',
                 'cierre-automatico-caja', 'dias-sin-cierre-0700-sv', 'ensayo-cobro-comparar', 'ensayo-cobro-caja',
-                'creditos-cada-10min', 'creditos-barrido-completo', 'creditos-vencidos-0800-sv'],
+                'creditos-cada-10min', 'creditos-barrido-completo', 'creditos-vencidos-0800-sv',
+                'confirmar-pendientes-caja'],
         docs: ['docs/CAJA-CORTES-Y-BOLSAS.md',
                'docs/FALTANTES-DE-CAJA-Y-DE-INVENTARIO-2026-08-27.md'],
     },
@@ -1438,7 +1441,9 @@ export const AREAS = [
                 'seguridad-vigilancia-diaria',
                 // 2026-11-10: el despachador de los crons que sólo encolan HTTP.
                 'tick-minuto',
-                // 2026-12-21: repaso de avisos de fallas (fila apagada; la corre tick-minuto-sql).
+                // 2026-12-22: el de los trabajos de SQL corto.
+                'tick-minuto-sql',
+                // 2026-12-21: repaso de avisos de fallas. Apagado y nadie lo corre.
                 'errores-avisar-pendientes'],
         docs: ['docs/SISTEMA-LA-BITACORA-LOS-RESPALDOS-Y-LA-SALUD-2026-08-24.md',
                'docs/SEGURIDAD-Y-ACCESO.md',

@@ -3,7 +3,7 @@
 // inactividad y el candado de módulos se deciden con el mismo código.
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Platform, useColorScheme, View } from 'react-native';
+import { Alert, AppState, Platform, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useEffect, useMemo } from 'react';
 import { AuthProvider, useAuth } from '@nucleo/context/AuthContext';
@@ -11,11 +11,17 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { useNotificationsChannel } from '@nucleo/hooks/useNotificationsChannel';
 import { notificarActividad } from '@plataforma/cicloDeVida';
 import Constants from 'expo-constants';
+import { instalarPreguntaDeDia } from '@nucleo/utils/preguntaDiaDeCaja';
 import { instalarReporteDeErrores } from '@nucleo/data/reporteDeErrores';
 
 // Cada error que se traduce para la persona le llega también a Soporte, con la
 // pantalla en la que estaba (la escribe el layout en cada cambio de ruta).
 let rutaActual = null;
+// Un movimiento de dinero de otro día de caja: se pregunta antes de mandarlo.
+instalarPreguntaDeDia(({ titulo, texto }) => new Promise((listo) => Alert.alert(titulo, texto, [
+  { text: 'No', style: 'cancel', onPress: () => listo(false) },
+  { text: 'Sí, fue hoy', onPress: () => listo(true) },
+], { cancelable: false })));
 instalarReporteDeErrores(() => rutaActual, `app ${Constants.expoConfig?.version ?? ''}`.trim());
 import { useTema } from '../tema/tema';
 import BotonCampana from '../componentes/BotonCampana';

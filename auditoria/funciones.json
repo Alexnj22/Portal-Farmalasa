@@ -524,6 +524,18 @@
    "area": "app-clientes",
    "por": "tablas"
   },
+  "app_registro_crear": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_sesion_de_cuenta_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "cliente_dui_visto": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
   "app_preregistro_resolver": {
    "area": "app-clientes",
    "por": "código"

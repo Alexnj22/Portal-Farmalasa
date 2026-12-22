@@ -22,6 +22,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
+## v2.1666.37 — App de clientes: quien se registra completo queda con su cuenta en el momento
+
+- Quien se registra con nombres, apellidos, DUI, teléfono y distrito queda con su ficha en el momento. Correo y nacimiento son opcionales. La versión anterior de la app sigue igual.
+- Mientras nadie de la sucursal vea el DUI, la cuenta es limitada: reservar, pagar y ver sus pedidos. La confirma sólo «DUI visto», en la entrega o en la ficha, con auditoría.
+- Si el DUI o el nombre ya son de otra ficha, el registro queda por revisar y la app contesta lo mismo.
+- El código por WhatsApp al registrarse queda listo y apagado (`clientes_codigo_registro`).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.36 — Cambiar el pago a efectivo ya no pide foto
 
 Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.

@@ -43,6 +43,7 @@ import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -862,11 +863,23 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   // COMPLETA (DUI + teléfono): el código del ticket no prueba nada del teléfono.
   const idDispositivo = (v: unknown) => (typeof v === "string" && /^[a-z0-9]{16,64}$/.test(v) ? v : null);
 
-  async function exigeCodigoWhatsapp(): Promise<boolean> {
-    const { data, error } = await admin.from("security_config").select("estado")
-      .eq("key", "clientes_codigo_whatsapp").maybeSingle();
+  // Una cuenta nacida del registro y sin «DUI visto» tiene su propio
+  // interruptor, `clientes_codigo_registro` (2026-12-21): vale al registrarse y
+  // también al volver a entrar, para que no se salte entrando.
+  async function exigeCodigoWhatsapp(customerId: number): Promise<boolean> {
+    const { data, error } = await admin.from("security_config").select("key, estado")
+      .in("key", ["clientes_codigo_whatsapp", "clientes_codigo_registro"]);
     if (error) { console.error("codigo-whatsapp: no se leyó el interruptor:", error.message); return false; }
-    return data?.estado === "exigir";
+    const exige = (k: string) => (data ?? []).some((x) => x.key === k && x.estado === "exigir");
+    return exige("clientes_codigo_whatsapp") || (exige("clientes_codigo_registro") && await duiPorConfirmar(customerId));
+  }
+
+  /** ¿La ficha nació del registro y nadie de la sucursal ha visto el DUI? */
+  async function duiPorConfirmar(customerId: number): Promise<boolean> {
+    const { data, error } = await admin.from("app_cuentas_por_confirmar").select("customer_id")
+      .eq("customer_id", customerId).is("confirmado_at", null).maybeSingle();
+    if (error) throw error;
+    return !!data;
   }
 
   async function dispositivoConocido(customerId: number, idDisp: string): Promise<boolean> {
@@ -898,7 +911,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   async function pedirCodigoSiHaceFalta(customerId: number, tel: string, alVerificar: Record<string, unknown> | null = null): Promise<Response | null> {
     const idDisp = idDispositivo(body?.id_dispositivo);
     if (idDisp && await dispositivoConocido(customerId, idDisp)) return null;
-    if (!whatsappListo() || !(await exigeCodigoWhatsapp())) return null;
+    if (!whatsappListo() || !(await exigeCodigoWhatsapp(customerId))) return null;
     // La cuenta del revisor de las tiendas (y la de prueba) entra sin código
     // (2026-11-11, pedido del usuario): Apple y Google revisan desde teléfonos
     // que nunca vimos y no reciben nuestro WhatsApp; con el código exigido la
@@ -1088,13 +1101,18 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const token = await abrirSesion({ customer_id: customerId, alcance: "completo" });
       await anotarDispositivo(customerId, idDisp, "whatsapp");
       await revocarReemplazada(customerId);
-      return json({ ok: true, token, alcance: "completo", ...(fila.al_verificar ? { ya_era_cliente: true } : {}) });
+      return json({ ok: true, token, alcance: "completo", ...(fila.al_verificar && fila.al_verificar.nuevo !== true ? { ya_era_cliente: true } : {}) });
     }
 
     if (accion === "registrar") {
       const doc = limpiarDoc(body?.documento);
       const tel = telSV(body?.telefono);
-      const nombre = String(body?.nombre ?? "").replace(/\s+/g, " ").trim();
+      // Registro completo (2026-12-21): con distrito, la ficha nace aquí mismo.
+      // Una app anterior no lo manda y sigue quedando pendiente.
+      const completo = traeUbicacion(body);
+      const nombre = completo ? nombreDeRegistro(body?.nombres, body?.apellidos) ?? ""
+        : String(body?.nombre ?? "").replace(/\s+/g, " ").trim();
+      const ubicacion = completo ? ubicacionDeCodigos(body?.departamento, body?.municipio, body?.distrito) : null;
       const email = String(body?.email ?? "").trim().toLowerCase() || null;
       const nacimiento = fechaDeNacimiento(body?.fecha_nacimiento);
       if (nacimiento === false) {
@@ -1106,10 +1124,11 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         return json({ ok: false, motivo: "consentimiento", mensaje: "Para unirte hay que aceptar el programa." });
       }
       if (nombre.length < 3 || nombre.length > 120) {
-        return json({ ok: false, motivo: "datos", mensaje: "Escribe tu nombre completo." });
+        return json({ ok: false, motivo: "datos", mensaje: completo ? "Escribe tus nombres y tus apellidos." : "Escribe tu nombre completo." });
       }
       if (!duiValido(doc)) return json(DUI_MALO);
       if (!telValido(tel)) return json(TEL_MALO);
+      if (completo && !ubicacion) return json({ ok: false, motivo: "distrito", mensaje: "Elige tu departamento, municipio y distrito." });
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({ ok: false, motivo: "datos", mensaje: "Revisa tu correo." });
       }
@@ -1135,6 +1154,44 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
 
       if (await documentoAnonimizado(admin, doc)) return json(DATOS_RETIRADOS);
 
+      // Llegó invitado: se anota quién lo invitó. El premio lo decide la base
+      // (`puntos_premiar_referidos`) cuando haga su primera compra de $10.
+      // Un código que no existe no frena el alta: se ignora.
+      const anotarInvitacion = async (preregistroId: string) => {
+        const ref = String(body?.referido ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (ref.length !== 6) return;
+        const { data: quien, error: eR } = await admin.from("app_cliente_referido_codigo")
+          .select("customer_id").eq("codigo", ref).maybeSingle();
+        if (eR) console.error("no se pudo leer el código de invitación:", eR.message);
+        if (!quien) return;
+        const { error: eRef } = await admin.from("app_cliente_referidos")
+          .insert({ referidor_id: quien.customer_id, preregistro_id: preregistroId, codigo: ref });
+        if (eRef) console.error("no se pudo anotar la invitación:", eRef.message);
+      };
+
+      if (ubicacion) {
+        const { data, error } = await admin.rpc("app_registro_crear", { p: {
+          nombre, documento: doc, telefono: tel, email, fecha_nacimiento: nacimiento, ...ubicacion,
+          acepta_promociones: aceptaPromos, version_aviso: VERSION_AVISO,
+        } });
+        if (error) throw error;
+        // deno-lint-ignore no-explicit-any
+        const r = data as any;
+        if (r.estado === "otro_telefono") return json(NO_SE_PUDO_REGISTRAR);
+        if (r.nuevo) await anotarInvitacion(r.preregistro_id);
+        if (r.estado !== "creada") {
+          // Algo choca con una ficha que ya existe. Se contesta igual que un
+          // registro nuevo, sin decir qué: lo revisa la sucursal.
+          return json({ ok: true, token: await abrirSesion({ preregistro_id: r.preregistro_id }), registrado: true });
+        }
+        const pide = await pedirCodigoSiHaceFalta(Number(r.customer_id), tel, { promociones: aceptaPromos, nuevo: true });
+        if (pide) return pide;
+        await guardarPermisos(Number(r.customer_id), true, aceptaPromos);
+        const token = await abrirSesion({ customer_id: Number(r.customer_id) });
+        await anotarDispositivo(Number(r.customer_id), idDispositivo(body?.id_dispositivo), "conocido");
+        return json({ ok: true, token, registrado: true });
+      }
+
       // ¿Ya hay un pre-registro pendiente con ese documento?
       const { data: previo, error: ePrev } = await admin.from("app_cliente_preregistros")
         .select("id, telefono").eq("documento", doc).eq("estado", "pendiente").maybeSingle();
@@ -1153,20 +1210,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         acepta_programa: true, acepta_promociones: aceptaPromos, version_aviso: VERSION_AVISO,
       }).select("id").single();
       if (eIns) throw eIns;
-      // Llegó invitado: se anota quién lo invitó. El premio lo decide la base
-      // (`puntos_premiar_referidos`) cuando haga su primera compra de $10.
-      // Un código que no existe no frena el alta: se ignora.
-      const ref = String(body?.referido ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (ref.length === 6) {
-        const { data: quien, error: eR } = await admin.from("app_cliente_referido_codigo")
-          .select("customer_id").eq("codigo", ref).maybeSingle();
-        if (eR) console.error("no se pudo leer el código de invitación:", eR.message);
-        if (quien) {
-          const { error: eRef } = await admin.from("app_cliente_referidos")
-            .insert({ referidor_id: quien.customer_id, preregistro_id: nuevo.id, codigo: ref });
-          if (eRef) console.error("no se pudo anotar la invitación:", eRef.message);
-        }
-      }
+      await anotarInvitacion(nuevo.id);
       // A propósito NO se anota como acierto: cada alta nueva cuenta contra el
       // tope de la IP (8 en 15 min). Sin esto, desde un solo teléfono se podían
       // crear pre-registros sin límite con documentos ajenos.
@@ -1675,6 +1719,14 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           mensaje: "Para ver esto, entra con tu DUI y teléfono." }, 403);
       }
       if (accion === "resumen") recorte = resumenConCodigo;
+    } else if (customerId && await duiPorConfirmar(customerId)) {
+      // Registrada en la app y sin «DUI visto» (2026-12-21): compra y ve sus
+      // pedidos; lo demás espera a que la sucursal vea el DUI.
+      if (!SIN_DUI_VISTO.has(accion)) {
+        return json({ ok: false, motivo: "dui_por_confirmar",
+          mensaje: "Muestra tu DUI en cualquiera de nuestras sucursales para usar esto." }, 403);
+      }
+      if (accion === "resumen") recorte = resumenSinDuiVisto;
     } else if (accion === "resumen") {
       // La app también aprende que la sesión es completa (para quitar el aviso).
       // deno-lint-ignore no-explicit-any

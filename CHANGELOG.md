@@ -21,15 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.61 — La segunda presentación necesita su propio número
-
-- Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
-- Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
-- Al apartar, las presentaciones salen siempre en el mismo orden.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.60 — Dos precios de venta, dos presentaciones
+## v2.1666.65 — Dos precios de venta, dos presentaciones
 
 Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
 
@@ -37,6 +29,55 @@ Un producto con dos precios de venta tiene dos presentaciones, y es lo normal.
 - Se puede agregar o volver a mostrar una segunda presentación cuando algún precio es distinto. Sólo se niega si es idéntica.
 - Sólo se avisa como repetida si coinciden tipo, unidades, código y los siete precios.
 - La segunda toma otro número del mismo tipo, para que un cambio de precio llegue sólo a la suya.
+- Si al tipo elegido no le queda otro número, el portal no agrega ni crea la presentación, y lo dice antes de guardar.
+- Dos presentaciones con los mismos precios y otro código de barras sí se pueden agregar.
+- Al apartar, las presentaciones salen siempre en el mismo orden.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.64 — El alta desde la compra no deja un precio sobre el Regular
+
+Al crear un producto desde Cargar compra, ningún precio queda por encima del Regular. Subir al múltiplo de 5 centavos (v2.1666.60) dejaba $31.10 con un Regular de $31.08: la pantalla no dejaba crear y, si no llegaban precios, el servidor lo creaba mal.
+
+- Tope en los tres redondeos: `preciosDelNuevo` (servidor), `precioConPct` y `preciosDelAlta` (portal y app).
+- `cargar-compra-erp` revisa antes de crear los precios que de verdad va a guardar, también los que calculó sola y los de cada presentación (`problemasDeLaLista`). Hay que desplegarla.
+- Un % negativo se sigue marcando como «Más caro que el Regular».
+- Ningún producto se creó con el fallo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.63 — El entorno de pruebas se rehace con sus permisos completos
+
+Al rehacerse, el entorno de pruebas perdía permisos y la app de clientes no dejaba entrar ahí. Ahora los copia de producción. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.62 — Cerrar a mano una promoción agotada
+
+Una promoción por producto que se agotó antes de su fecha se puede cerrar a mano: deja de ofrecerse en la preventa, queda en su historial quién la cerró y no avisa a nadie. Con ella se cerró el 2x1 de Iren Forte.
+
+- `finalizar_promocion` (migración 20261222195752): con sesión exige editar en Promociones; repetirla no cambia nada.
+- `reactivar_promocion` reabre una cerrada así si no tenía lote cargado. Con lote, la salta como antes.
+- Todavía no tiene botón en la pantalla. El descuento de la caja se cierra aparte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.61 — Los avisos del entorno de pruebas se quedan ahí
+
+El entorno de pruebas mandaba sus avisos a producción, que los rechazaba. Ahora se quedan en pruebas, también cuando el entorno se rehace. No cambia nada para el personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.60 — Alta desde la compra: precios en múltiplos de 5 centavos
+
+Un producto nuevo creado desde Cargar compra sale con sus precios en múltiplos de 5 centavos, como la pantalla de precios y la caja.
+
+- Los niveles que siguen la proporción del producto parecido, los que se escriben por % y el precio sugerido suben al múltiplo de $0.05 de arriba (al centavo primero, como `precioConDescuento`).
+- Motivo: el 2026-12-19 Fisetina y Espermidina se crearon con $27.98, $27.35 y $26.43 copiando a Duxetina y redondeando sólo al centavo (usuario, 2026-12-22: «estamos con múltiplos de 5»). Sus precios ya se corrigieron en el catálogo.
+- `cargar-compra-erp` lleva el cambio en el precio sugerido y en `_shared/compraSobre.ts`: hay que desplegarla para que entre.
+
+Gemelo: compras — la lógica del alta no tiene pantalla en la app; sólo cambia el redondeo
+Novedades: no — gate:novedades --valorar da 0 de 4: no toca pantallas
 
 ## v2.1666.59 — Compra sin cuenta: la base queda lista y apagada
 

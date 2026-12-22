@@ -3790,6 +3790,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "finalizar_promocion": {
+   "area": "promociones",
+   "por": "código"
+  },
   "finalizar_sala_con_cajas": {
    "area": "pedidos",
    "por": "código"

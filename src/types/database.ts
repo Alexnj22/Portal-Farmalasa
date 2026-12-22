@@ -42474,6 +42474,11 @@ export type Database = {
         }[]
       }
       erp_conectado: { Args: { p_circuito: string }; Returns: boolean }
+      error_en_claro: { Args: { p_mensaje: string }; Returns: string }
+      error_es_de_accion: { Args: { p_mensaje: string }; Returns: boolean }
+      error_es_de_pantalla: { Args: { p_mensaje: string }; Returns: boolean }
+      error_es_de_red: { Args: { p_mensaje: string }; Returns: boolean }
+      error_es_generico: { Args: { p_mensaje: string }; Returns: boolean }
       error_huella: {
         Args: {
           p_accion: string
@@ -42484,6 +42489,10 @@ export type Database = {
         Returns: string
       }
       errores_avisar: { Args: { p_huella: string }; Returns: boolean }
+      errores_avisar_con: {
+        Args: { p_huella: string; p_red: Json }
+        Returns: boolean
+      }
       errores_avisar_pendientes: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -42492,6 +42501,7 @@ export type Database = {
         Args: { p_dias?: number; p_estado?: string; p_product?: number }
         Returns: Json
       }
+      errores_red_ahora: { Args: Record<PropertyKey, never>; Returns: Json }
       es_busqueda_de_codigo: { Args: { p_search: string }; Returns: boolean }
       es_cliente_mostrador: {
         Args: { p_erp_id: string; p_name: string }

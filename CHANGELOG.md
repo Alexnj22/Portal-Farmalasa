@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.48 — Avisos de fallas: aplicado en producción
+
+Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en una sucursal, o cortes en varias a la vez, y sale un solo aviso en español. Todas las fallas se siguen anotando. Migración 20261222050410.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.47 — Reservas sin cuenta visibles y el lote espera su lista
 
 Unión de tres arreglos aprobados.

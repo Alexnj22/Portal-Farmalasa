@@ -3486,12 +3486,42 @@
    "por": "manual",
    "manual": true
   },
+  "error_en_claro": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_accion": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_pantalla": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_de_red": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "error_es_generico": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "error_huella": {
    "area": "sistema",
    "por": "manual",
    "manual": true
   },
   "errores_avisar": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_avisar_con": {
    "area": "sistema",
    "por": "manual",
    "manual": true
@@ -3503,6 +3533,11 @@
   },
   "errores_producto_lista": {
    "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "errores_red_ahora": {
+   "area": "sistema",
    "por": "manual",
    "manual": true
   },

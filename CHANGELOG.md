@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.75 — Clientes: la actividad económica se puede buscar con el DUI por confirmar
+
+Quien compra con crédito fiscal puede elegir su actividad de la lista aunque la sucursal todavía no haya visto su DUI. Sin poner en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.74 — Clientes: el servidor del registro completo, «DUI visto» y «Mis datos»
 
 Preparado, sin poner en producción. La app de clientes podrá crear la cuenta en el momento. La cuenta queda limitada hasta que la sucursal vea el DUI. Con el DUI visto, el cliente podrá cambiar su teléfono, su fecha de nacimiento y sus datos de crédito fiscal. La app anterior sigue funcionando igual.

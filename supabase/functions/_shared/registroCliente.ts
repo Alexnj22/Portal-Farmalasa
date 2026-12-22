@@ -35,6 +35,7 @@ export const SIN_DUI_VISTO = new Set([
   "receta_subir_url", "receta_confirmar", "quitar_receta",
   "bandeja", "bandeja_leida", "bandeja_no_leida", "bandeja_ocultar", "bandeja_recuperar",
   "invitado_ligar",
+  "giros_buscar", // catálogo público: el carrito lo pide para el crédito fiscal
 ]);
 const RESUMEN = [
   "ok", "pendiente", "nombre", "cumpleanos", "empleado", "prueba", "programa", "consentimiento", "acepta_avisos",

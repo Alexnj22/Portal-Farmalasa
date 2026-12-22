@@ -4338,8 +4338,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     }
 
     // ── «Mis datos» (2026-12-22) ───────────────────────────────────────────
-    // Lo que el cliente cambia de su propia ficha. Ninguna está en CON_CODIGO ni
-    // en SIN_DUI_VISTO: piden la sesión completa y el DUI visto, y la base lo
+    // Lo que el cliente cambia de su propia ficha. Salvo `giros_buscar` (un
+    // catálogo), ninguna está en CON_CODIGO ni en SIN_DUI_VISTO: piden la sesión completa y el DUI visto, y la base lo
     // vuelve a comprobar (`app_datos_puerta`). La base también pone los topes,
     // escribe el historial y deja el cambio en la cola de la caja.
     if (["mis_datos", "giros_buscar", "guardar_nacimiento", "guardar_contribuyente", "cambiar_telefono"].includes(accion)) {

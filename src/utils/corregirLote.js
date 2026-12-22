@@ -18,6 +18,7 @@ export function venceComoEmpaque(d) {
     return m && m[1] !== '0000' ? `${m[2]}/${m[1]}` : null;
 }
 
+/** @param {{ regulado?: boolean, perecedero?: boolean }} [p] */
 export function modoDeCorreccion({ regulado, perecedero } = {}) {
     if (regulado) return 'lote';
     if (perecedero) return 'vence';

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.49 — La foto de la receta se guarda y las fechas editadas se ven al momento
+
+La foto de la receta se subía y la pantalla fallaba después, así que la receta quedaba sin su foto: ahora se guarda. Al editar a una persona, lo que cambias (teléfono, dirección, fechas) se ve al momento, sin recargar. Por dentro: 38 archivos declaran la forma de lo que devuelve la base y los avisos de tipos bajan de 494 a 338.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.48 — Avisos de fallas: aplicado en producción
 
 Un tropiezo de internet ya no manda aviso: hacen falta 5 cortes en 10 minutos en una sucursal, o cortes en varias a la vez, y sale un solo aviso en español. Todas las fallas se siguen anotando. Migración 20261222050410.

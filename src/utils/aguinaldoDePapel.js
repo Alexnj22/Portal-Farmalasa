@@ -12,7 +12,7 @@ const dinero = (v) => (v == null ? '' : formatMoney(Number(v)));
 const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
 
 /**
- * @param {{ anio: number, filas: object[], conBoleta: number, total: number, corte?: string }} p
+ * @param {{ anio: number, filas: object[], conBoleta: number, total: number, corte?: string, conSalario?: boolean, titulo?: string, conPeriodo?: boolean }} p
  *   `filas` en la forma de `filaDeInspeccion` (utils/aguinaldoComparar).
  * @returns {string} documento HTML completo
  */

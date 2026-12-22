@@ -5,7 +5,7 @@ const { rpc, invoke } = vi.hoisted(() => ({ rpc: vi.fn(), invoke: vi.fn() }));
 vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc, functions: { invoke } } }));
 
 const { fetchPendientesDeCaja, resolverPendienteDeCaja } = await import('@nucleo/data/pendientesDeCaja');
-const { dondeSeResuelve, queFaltaParaResolver, textoDelRechazo } = await import('@nucleo/utils/pendientesDeCaja');
+const { dondeSeResuelve, numeroDeAbono, rotuloDeAbono, queFaltaParaResolver, textoDelRechazo } = await import('@nucleo/utils/pendientesDeCaja');
 const { usePendientesDeCaja } = await import('@nucleo/hooks/usePendientesDeCaja');
 const { useResolverPendiente } = await import('@nucleo/hooks/useResolverPendiente');
 
@@ -65,6 +65,18 @@ describe('resolver', () => {
     });
 });
 
+describe('un abono de la caja', () => {
+    it('el parecido de un crédito y el candidato del mostrador vienen con nombres distintos', () => {
+        expect(rotuloDeAbono({ credito: '88', abono: '501', monto: 5, fecha: '2026-12-20', documento: null })).toBe('Abono 501 · crédito 88 · $5.00 · 20/12');
+        const candidato = { erp_id: 501, fecha: '2026-12-20', hora: '13:06:00', forma: 'EFECTIVO', documento: 'R-9', monto: 5 };
+        expect(numeroDeAbono(candidato)).toBe('501');
+        expect(rotuloDeAbono(candidato)).toContain('efectivo · 20/12 · 1:06');
+    });
+    it('sin número ni fecha lo dice, no lo deja en blanco', () => {
+        expect(rotuloDeAbono({ credito: '88', abono: null, monto: 5, fecha: null })).toBe('Abono sin número · crédito 88 · $5.00');
+    });
+});
+
 describe('el formulario', () => {
     const credito = { clase: 'cobro_credito', id: 'k' };
     const llenar = (r, d) => { act(() => r.current.setDecision(d)); act(() => r.current.setMotivo(MOTIVO)); };
@@ -106,7 +118,7 @@ describe('el formulario', () => {
         expect(result.current).toMatchObject({ esOtro: false, dudosos: [] });
     });
     it('los abonos del mostrador: cada uno se elige, y «ninguno es» viaja como null', async () => {
-        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ n: 0, monto: 5, candidatos: ['9'] }, { n: 1, monto: 5, candidatos: ['9'] }] }))
+        invoke.mockResolvedValueOnce(rechazo({ ok: false, codigo: 'ABONO_DUDOSO', dudosos: [{ n: 0, monto: 5, candidatos: [{ erp_id: '9', monto: 5 }] }, { n: 1, monto: 5, candidatos: [{ erp_id: '9', monto: 5 }] }] }))
             .mockResolvedValueOnce({ data: { ok: true, queda: 'hecho' }, error: null });
         const { result } = renderHook(() => useResolverPendiente({ clase: 'abonos_mostrador', id: 4 }));
         act(() => result.current.setMotivo(MOTIVO));

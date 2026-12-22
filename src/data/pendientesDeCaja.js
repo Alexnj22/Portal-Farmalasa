@@ -63,7 +63,8 @@ async function porCreditos(body) {
 /**
  * Resolver uno a mano. Los abonos a crédito van por `creditos-erp`, que mira la
  * caja antes de anotar; lo demás, por la base. Nunca lanza.
- * @returns {Promise<{ok: boolean, codigo?: string|null, error?: string, queda?: string}>}
+ * @returns {Promise<{ok: boolean, codigo?: string|null, error?: string, queda?: string, aviso?: string,
+ *   credito?: string, abono?: string, dudosos?: object[], faltan?: object[]}>}
  */
 export async function resolverPendienteDeCaja({ clase, id, decision, motivo, abonos = [], revisado = false }) {
     try {

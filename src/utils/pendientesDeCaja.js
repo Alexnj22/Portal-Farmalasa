@@ -1,4 +1,5 @@
 import { formatMoney } from './formatNumber';
+import { hora12 } from './hora';
 
 /* Los textos y las reglas de «Resolver» (2026-12-21), en un solo sitio para el
  * portal y la app. Qué hay pendiente y quién puede resolverlo lo dice la base. */
@@ -93,11 +94,20 @@ export const textoDeLoResuelto = (r) => QUEDA[r?.queda] ?? 'Quedó resuelto.';
 export const textoDeLoQueFalta = (f) =>
     `${formatMoney(Number(f?.monto) || 0)}${f?.credito ? ` del crédito ${f.credito}` : ''}${f?.forma ? ` · ${String(f.forma).toLowerCase()}` : ''}`;
 
-/** Un abono de la caja, venga como número o como objeto. */
-export const numeroDeAbono = (c) => limpio(c && typeof c === 'object' ? c.abono ?? c.erp_id ?? c.id : c);
+/** El número de un abono de la caja. Vacío si la caja no lo mostró. */
+export const numeroDeAbono = (c) => limpio(c && typeof c === 'object' ? c.abono ?? c.erp_id : c);
+
+/** Un abono de la caja en un renglón, con lo que ayuda a reconocerlo. */
 export function rotuloDeAbono(c) {
-    const extra = c && typeof c === 'object'
-        ? [c.credito ? `crédito ${c.credito}` : null, c.monto != null ? formatMoney(Number(c.monto)) : null, c.forma ? String(c.forma).toLowerCase() : null, c.fecha ?? null]
-        : [];
-    return [`Abono ${numeroDeAbono(c)}`, ...extra.filter(Boolean)].join(' · ');
+    const numero = numeroDeAbono(c);
+    const [, mes, dia] = limpio(c?.fecha).split('-');
+    return [
+        numero ? `Abono ${numero}` : 'Abono sin número',
+        c?.credito ? `crédito ${c.credito}` : null,
+        c?.monto != null ? formatMoney(Number(c.monto)) : null,
+        c?.forma ? limpio(c.forma).toLowerCase() : null,
+        dia ? `${dia}/${mes}` : null,
+        c?.hora ? hora12(c.hora) || null : null,
+        c?.documento ? `documento ${c.documento}` : null,
+    ].filter(Boolean).join(' · ');
 }

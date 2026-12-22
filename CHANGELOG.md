@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.39 — Los abonos parecidos se reconocen mejor
+
+Los abonos parecidos que muestra «Resolver» traen fecha, hora y documento, y dicen si la caja no mostró su número.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.38 — Resolver el dinero sin confirmar de la caja
 
 En Efectivo, Hoy, se ve el dinero que no se sabe si pasó por la caja.

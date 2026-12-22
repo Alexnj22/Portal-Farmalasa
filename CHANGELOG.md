@@ -22,12 +22,57 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 ---
 
 
-## v2.1666.37 — App de clientes: quien se registra completo queda con su cuenta en el momento
+## v2.1666.42 — App de clientes: el DUI del registro sólo vale cuando la sucursal lo ve
 
-- Quien se registra con nombres, apellidos, DUI, teléfono y distrito queda con su ficha en el momento. Correo y nacimiento son opcionales. La versión anterior de la app sigue igual.
-- Mientras nadie de la sucursal vea el DUI, la cuenta es limitada: reservar, pagar y ver sus pedidos. La confirma sólo «DUI visto», en la entrega o en la ficha, con auditoría.
-- Si el DUI o el nombre ya son de otra ficha, el registro queda por revisar y la app contesta lo mismo.
-- El código por WhatsApp al registrarse queda listo y apagado (`clientes_codigo_registro`).
+- Quien se registra con nombres, apellidos, DUI, teléfono y distrito queda con su cuenta en el momento. El DUI se guarda aparte, como declarado: no va en la ficha ni sirve para buscar puntos, ligar compras, unir fichas o entrar a otra cuenta.
+- La sucursal encuentra la ficha por DUI, nombre o teléfono. «DUI visto» confirma el DUI y pregunta si el teléfono es el de la persona. Si lo es, la cuenta queda completa. Si no, se cierran sus sesiones y la persona empieza la suya; los pedidos quedan con quien los hizo.
+- Si el DUI ya es de otra ficha, no se une solo: va a Por revisar.
+- Mientras tanto la cuenta ve sólo lo que hizo ella misma en la app: ni puntos, ni saldo a favor, ni lo que apartó la sucursal. Los avisos siguen la misma regla.
+- Una ficha por confirmar no se une con otra, ni como origen ni como destino.
+- El código por WhatsApp al registrarse queda listo y apagado. Encendido, se pide antes de crear nada y a todos se les contesta igual.
+- Quien queda por revisar puede comprar sin cuenta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.41 — App de clientes: la compra sin cuenta no se liga a una ficha por confirmar
+
+- Una compra sin cuenta nunca se liga a una ficha que espera confirmación. Hoy no hay ninguna: queda listo para el registro completo.
+- Revisar el pago de una reserva no vuelve a preguntarle al cobro si ya se le preguntó hace menos de un minuto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.40 — App de clientes: una compra sin cuenta sólo vence si el cobro dice que no se pagó
+
+- Una reserva sin cuenta con enlace de pago sólo vence cuando el cobro contesta que no está pagada. Si no contesta, sigue abierta («por confirmar»), se vuelve a preguntar y a las 2 horas se avisa a administración.
+- Las condiciones se aceptan con la versión que la persona leyó, que es lo que manda la app.
+- Una compra ligada a una cuenta antes de pagarse también se revisa, cuenta en el tope y se limpia a los 30 días.
+- La revisión de pagos tiene su propio trabajo cada 15 minutos y no pregunta nada si no hay pendientes.
+- Quien retiró sus datos recibe la misma respuesta que quien llegó al tope de intentos.
+- Un 2x1 que viene de otra sucursal o de Bodega cuenta las dos unidades.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.39 — App de clientes: un 2x1 comprado sin cuenta aparta las dos unidades
+
+- La reserva guarda cuántas unidades lleva cada promoción (`lleva`): la existencia aparta las dos y la pantalla de la sucursal cuenta bien lo que falta. La caja sigue cobrando 1. Va en la migración de la compra sin cuenta, todavía sin aplicar.
+- La batería de pruebas del dinero suma lo apartado y lo que ve la sucursal: 19 comprobaciones.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.38 — App de clientes: la app sabe si la compra sin cuenta está encendida
+
+- El catálogo sin sesión, la ficha del producto y las existencias del carrito dicen si se puede comprar sin cuenta (`sin_cuenta`), para que la app muestre u oculte el botón.
+- Pruebas de lo que es dinero: total con y sin 2x1, misma clave = misma reserva, y pago tardío.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.37 — App de clientes: servidor de la compra sin cuenta
+
+- Una persona sin cuenta puede reservar y pagar en línea, y retirar en la sucursal. Nace apagado: lo enciende `app_ajustes.invitado_activo`.
+- El servidor pone el precio, revisa la existencia y no acepta productos bajo receta. El precio sin cuenta es el Público, y las promociones 2x1 que no son exclusivas también valen.
+- Repetir un envío devuelve la misma reserva y el mismo enlace de pago. Un enlace sin pagar vence; si el pago llega tarde, la reserva se crea igual.
+- Al pagar se usa la ficha del cliente si no hay duda de quién es. Si la hay, la reserva sale con «Falta confirmar el nombre del cliente».
+- El catálogo sin sesión incluye el precio sin cuenta.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -36,7 +81,6 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 Unión con main del arreglo urgente: a efectivo va el motivo y lo autoriza un supervisor; a las demás formas de pago, la foto como siempre.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
 
 ## v2.1666.35 — Teléfonos compartidos: aplicado en producción
 
@@ -65,6 +109,12 @@ Modificar facturación → Cambiar forma de pago: al pasar a efectivo ya no pide
 - A efectivo se escribe el motivo, obligatorio, y lo autoriza un supervisor. El formulario lo dice antes de enviar y el botón es «Enviar solicitud». Si ya había una foto elegida, se descarta.
 - A tarjeta, transferencia, cheque o bitcoin sigue igual: foto obligatoria y se aplica de una vez.
 - La regla vive una sola vez en el núcleo (`cambioDePagoPideFoto`) y la usan el portal y la app.
+
+## v2.1666.32 — App de clientes: el enlace de pago se entrega sólo si quedó guardado
+
+Si el enlace de n1co no se guardaba, la app lo entregaba igual. Un pago hecho con él no se podía reconocer.
+
+- Pedidos, reservas, encargos y créditos guardan el enlace, reintentan una vez y, si falla, no lo entregan.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

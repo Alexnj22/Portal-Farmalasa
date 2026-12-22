@@ -38,7 +38,7 @@ export const SIN_DUI_VISTO = new Set([
 ]);
 const RESUMEN = [
   "ok", "pendiente", "nombre", "cumpleanos", "empleado", "prueba", "programa", "consentimiento", "acepta_avisos",
-  "reservas_abiertas", "reservas_listas", "reservas_productos", "saldo_a_favor",
+  "reservas_abiertas", "reservas_listas", "reservas_productos",
 ];
 /** El resumen sin puntos ni código. Lo demás va vacío, como lo espera la app. */
 // deno-lint-ignore no-explicit-any
@@ -47,6 +47,6 @@ export const resumenSinDuiVisto = (b: any) => (!b || b.ok !== true ? b : {
   codigo: null, wallet_serial: null, google_wallet: false, nivel: null, cupon: null, cupones_regalo: [],
   saldo: 0, equivale: 0, acumulados: 0, canjeados: 0, vencimientos: [], movimientos: [], movimientos_total: 0,
   chat_sin_leer: 0, chat: { sin_leer: 0, abierta: false },
-  mayorista: null, tratamientos: [], encuesta: null, inyecciones_pendientes: 0, creditos: null,
+  mayorista: null, tratamientos: [], encuesta: null, inyecciones_pendientes: 0, creditos: null, saldo_a_favor: null,
   alcance: "completo", dui_por_confirmar: true,
 });

@@ -14,7 +14,7 @@ import { LoadingState } from '../common/StateViews';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import {
-    fetchCustomerDetail, updateCustomerFiscal, pushClienteAlErp, motivoSinAplicar,
+    fetchCustomerDetail, fetchCreditoFiscalDeLaApp, updateCustomerFiscal, pushClienteAlErp, motivoSinAplicar,
     codigoDeError, mensajeDeError, crearCliente, altaClienteEnCaja,
 } from '@nucleo/data/customers';
 import {
@@ -34,7 +34,7 @@ import useBorrador from '@nucleo/hooks/useBorrador';
 import AvisoDeBorrador from '../common/AvisoDeBorrador';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaNumerica } from '@nucleo/utils/fecha';
+import { diaSV, fechaNumerica } from '@nucleo/utils/fecha';
 
 const DialogoDuiVisto = lazy(() => import('../clientes/DialogoDuiVisto'));
 
@@ -82,6 +82,42 @@ function Dato({ label, value, valueCls = 'text-content-2' }) {
         <div className="min-w-0">
             <p className="text-micro font-black uppercase tracking-widest text-content-3">{label}</p>
             <p className={`text-body-sm font-bold tabular-nums ${valueCls}`}>{value}</p>
+        </div>
+    );
+}
+
+/** Los datos con que este cliente pide crédito fiscal desde la app, si son de otro. */
+function CreditoFiscalDeLaApp({ id }) {
+    const [datos, setDatos] = useState(null);
+    const [fallo, setFallo] = useState(false);
+    useEffect(() => {
+        let vivo = true;
+        fetchCreditoFiscalDeLaApp(id).then(d => { if (vivo) setDatos(d); })
+            .catch(e => { console.error('FormClienteDetail.jsx: crédito fiscal', e); if (vivo) setFallo(true); });
+        return () => { vivo = false; };
+    }, [id]);
+    if (!datos && !fallo) return null;
+    return (
+        <div className="space-y-3">
+            <SectionHeader icon={Building2}>Datos para crédito fiscal</SectionHeader>
+            {fallo ? (
+                <p className="text-body-sm text-content-3">No se pudieron leer. Cierra y vuelve a abrir al cliente.</p>
+            ) : (
+                <>
+                    <p className="text-caption text-content-3">
+                        Este cliente pide crédito fiscal a nombre de otro. Lo cambia desde su app.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Dato label="A nombre de" value={datos.nombre} valueCls="text-content" />
+                        <Dato label="Giro" value={datos.giro || '—'} />
+                        <Dato label="NIT" value={datos.nit || '—'} />
+                        <Dato label="NRC" value={datos.nrc || '—'} />
+                        <Dato label="Dirección" value={datos.direccion || '—'} />
+                        <Dato label="Ubicación" value={datos.lugar || '—'} />
+                        <Dato label="Actualizado" value={`${fmtDate(diaSV(datos.updated_at))} ${hora12(new Date(datos.updated_at))}`} />
+                    </div>
+                </>
+            )}
         </div>
     );
 }
@@ -762,6 +798,8 @@ const FormClienteDetail = ({ formData }) => {
                             </div>
                         </div>
                     </div>
+
+                    {!esNuevo && !cliente.mostrador && <CreditoFiscalDeLaApp key={id} id={id} />}
 
                     {/* Fiscal y notas */}
                     <div className="space-y-3">

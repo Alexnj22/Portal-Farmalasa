@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.78 — Los datos para crédito fiscal del cliente se ven y se corrigen
+
+Nombre, NIT, NRC, actividad y dirección en los datos del cliente, en el portal
+y en la app del personal.
+
+Gemelo: preventa — la pantalla de la app la comparten Clientes y Preventa; en el portal va en los datos del cliente
+Gemelo: clientes — en el portal va en FormClienteDetail, que abre desde los datos del cliente
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.77 — El empleado confirma el DUI de quien se registró en la app
 
 Quien se registra en la app acumula puntos desde el primer día; para verlos y

@@ -10,6 +10,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { vencidosPorApartar } from '@nucleo/data/conteoPorZonas';
 import { useRevisionDeConteo } from '@nucleo/hooks/useRevisionDeConteo';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { avisoDeVencidos, dineroDe, textoDeDinero } from '@nucleo/utils/ajusteEnCaja';
 import { PROBLEMA_DE_AJUSTE, rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
@@ -74,15 +75,18 @@ function Vencidos({ conteoId }) {
 }
 
 /** Lo que va a mover un conteo que ajusta el inventario: se aprueba leyéndolo. */
-function textoDelAjuste(plan) {
+function textoDelAjuste(plan, vencidos) {
   const productos = plan?.productos ?? [];
   // Todos, también los que frenan (un lote que entró después: la base no deja aprobar).
   const avisos = plan?.problemas ?? [];
   const lineas = productos.slice(0, 12).map((p) => `${p.producto ?? p.erp_product_id}${p.a_medio_contar ? ' (no se ajusta, faltan lotes por contar)' : ''}\n${(p.lineas ?? []).map((l) => `  ${rotuloDeAjuste(l)}`).join('\n')}`);
+  const porAutorizar = productos.filter((p) => !p.a_medio_contar);
   const cuerpo = productos.length
-    ? `Se ajustan ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
-    : 'No hay diferencias. Al aprobarlo, el inventario no cambia.';
-  return avisos.length ? `${cuerpo}\n\nRevisa antes:\n${avisos.map((a) => `• ${a.producto ?? a.erp_product_id}: ${PROBLEMA_DE_AJUSTE[a.tipo] ?? a.tipo}`).join('\n')}` : cuerpo;
+    ? `Paso 1 de 2. Aprobar no cambia la caja. Después autorizas ${porAutorizar.length} ${porAutorizar.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
+    : 'No hay diferencias. No habrá nada que autorizar en la caja.';
+  const extra = [textoDeDinero(dineroDe(porAutorizar)), vencidos?.error ? `No se pudo ver lo vencido. ${vencidos.error}` : avisoDeVencidos(vencidos?.datos)].filter(Boolean);
+  const todo = [cuerpo, ...extra].join('\n\n');
+  return avisos.length ? `${todo}\n\nRevisa antes:\n${avisos.map((a) => `• ${a.producto ?? a.erp_product_id}: ${PROBLEMA_DE_AJUSTE[a.tipo] ?? a.tipo}`).join('\n')}` : todo;
 }
 
 export default function RevisionDeConteo() {
@@ -139,7 +143,7 @@ export default function RevisionDeConteo() {
     let mensaje = 'Queda cerrado y firmado.';
     if (conteo?.aplica_en_caja) {
       setOcupado(true);
-      try { mensaje = textoDelAjuste(await fetchConteoCajaPlan(conteoId)); } catch (e) { fallo('No se pudo leer el ajuste', mensajeAmigable(e)); return; } finally { setOcupado(false); }
+      try { mensaje = textoDelAjuste(...await Promise.all([fetchConteoCajaPlan(conteoId), vencidosPorApartar(conteoId)])); } catch (e) { fallo('No se pudo leer el ajuste', mensajeAmigable(e)); return; } finally { setOcupado(false); }
     }
     Alert.prompt('Aprobar conteo', `${mensaje}\n\nNota (opcional):`, [
       { text: 'Cancelar', style: 'cancel' },

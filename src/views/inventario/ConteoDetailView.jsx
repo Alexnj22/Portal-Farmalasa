@@ -2877,7 +2877,7 @@ export default function ConteoDetailView() {
                         {conteo.aplica_en_caja && conteo.status === 'FINALIZADO' && (
                             <div className="mt-4">
                                 <Notice variant="warning">
-                                    Al aprobarlo, la existencia queda como se contó, lote por lote. Antes de firmar verás qué entra y qué sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
+                                    Aprobar no cambia la caja. Primero apruebas el conteo y después autorizas lo que entra y sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
                                 </Notice>
                             </div>
                         )}

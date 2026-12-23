@@ -74,9 +74,11 @@ const ERRORES = {
     NADA_POR_APLICAR: 'No queda nada por aplicar en la caja.',
     TOTAL_CAMBIO: 'Los totales cambiaron. Revísalos y confirma de nuevo.',
     DEMASIADOS_CON_LA_SUCURSAL_ABIERTA: 'Son demasiados productos para aplicarlos con la sucursal abierta. Se aplican al cerrar.',
-    HAY_UN_CONTEO_MAS_NUEVO: 'Hay un conteo más nuevo de alguno de estos productos. Descarta este ajuste.',
+    HAY_UN_CONTEO_MAS_NUEVO: 'Otro conteo más nuevo ya midió alguno de estos productos. Ciérralo sin aplicar y sigue con el resto.',
+    REVISA_ANTES_DE_REINTENTAR: 'Puede haberse aplicado una parte. Revisa los movimientos del producto y confírmalo antes de reintentar.',
+    YA_SE_REVIRTIO: 'Este producto ya se revirtió. No se puede reintentar.',
     SE_ESTA_APLICANDO: 'Todavía se está aplicando en la caja. Intenta cuando termine.',
-    MOTIVO_MUY_CORTO: 'Escribe el motivo.',
+    MOTIVO_MUY_CORTO: 'Escribe el motivo, con 5 letras o más.',
     NADA_POR_REVERTIR: 'No hay nada que se pueda revertir.',
     POR_RECONTAR: 'Hay productos que se movieron mientras se contaban. Recuéntalos antes de aprobar.',
     FALTA_MOTIVO: 'Hay diferencias sin motivo. Elige el motivo de cada una antes de aprobar.',
@@ -657,8 +659,12 @@ export const createConteoInventarioSlice = (set, get) => ({
         if (error) throw traducirError(error);
         return data;
     },
-    descartarConteoCaja: async (conteoId, motivo) => {
-        const { data, error } = await supabase.rpc('conteo_caja_descartar', { p_conteo_id: conteoId, p_motivo: motivo });
+    // Sin `productos`: sólo lo que falta. Con lista: también los que fallaron o
+    // quedaron por revisar.
+    descartarConteoCaja: async (conteoId, motivo, productos = null) => {
+        const { data, error } = await supabase.rpc('conteo_caja_descartar', {
+            p_conteo_id: conteoId, p_motivo: motivo, ...(productos ? { p_productos: productos } : null),
+        });
         if (error) throw traducirError(error);
         return data;
     },
@@ -687,13 +693,17 @@ export const createConteoInventarioSlice = (set, get) => ({
         return data;
     },
 
-    reintentarConteoCaja: async (movimientoId) => {
-        const { error } = await supabase.rpc('conteo_caja_reintentar', { p_movimiento_id: movimientoId });
+    // `revisado`: la persona confirmó que miró los movimientos del producto.
+    reintentarConteoCaja: async (movimientoId, revisado = false) => {
+        const { data, error } = await supabase.rpc('conteo_caja_reintentar', {
+            p_movimiento_id: movimientoId, ...(revisado ? { p_revisado: true } : null),
+        });
         if (error) throw traducirError(error);
         await get().appendAuditLog('CONTEO_CAJA_REINTENTO', movimientoId, {
             timeline_title: 'Se reintentó ajustar el inventario de un producto del conteo',
             dimension: 'OPERATIVE',
         });
+        return data;
     },
 
     marcarAjusteErp: async (conteoId, nota) => {

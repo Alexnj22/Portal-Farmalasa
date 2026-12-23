@@ -862,7 +862,7 @@ export default function Conteo() {
           ) : null}
           {conteo?.aplica_en_caja && conteo.status === 'FINALIZADO' ? (
             <View style={{ marginHorizontal: 16 }}>
-              <Aviso tono="cuidado" texto="Al aprobarlo, el inventario queda como se contó, lote por lote. Antes de firmar verás qué entra y qué sale. Lo que no se contó no cambia." />
+              <Aviso tono="cuidado" texto="Aprobar no cambia la caja. Primero apruebas el conteo y después autorizas lo que entra y sale. Lo que no se contó no cambia." />
             </View>
           ) : null}
           {conteo?.aplica_en_caja && conteo.status === 'CERRADO' ? (

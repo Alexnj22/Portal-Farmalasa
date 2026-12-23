@@ -21,6 +21,38 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.88 — Revisar, aprobar y ajustar un conteo, todo junto
+
+Unión de la revisión del conteo con el ajuste en la caja. En la app, el dinero y lo vencido se ven al aprobar desde la revisión. Preparado, sin poner en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Al aprobar un conteo se ve el dinero y lo vencido
+
+Al aprobar un conteo se ve cuánto vale lo que entra y lo que sale, por producto y en total; un lote sin costo dice «Sin valor» y no se suma. Un lote vencido se marca «Vencido», y si sobra se avisa que no entra a la venta y hay que apartarlo. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Revertir sólo se ofrece cuando se sabe cuánto se movió
+
+- En el ajuste en la caja de un conteo, «Revertir» ya no sale en un producto del que no se sabe con exactitud cuánto se movió. La pantalla dice por qué.
+- Las casillas de esos diálogos se ven también en el tema oscuro.
+
+Gemelo: conteo_inventario — el cambio de la app sale de la misma regla (`src/utils/ajusteEnCaja.js`); la casilla es sólo del portal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El ajuste en la caja del conteo se autoriza, se sigue y se revierte
+
+Un conteo aprobado ya se puede llevar a la caja desde el portal y desde la app.
+
+- Aprobar y corregir la caja son dos pasos, y la pantalla lo dice. Aprobar no cambia la caja.
+- Se autoriza con el total de productos y de unidades a la vista. Si cambian, se vuelve a preguntar con los nuevos.
+- Se ve el avance, y cada producto se puede reintentar, cerrar sin aplicar o revertir. También todo el conteo.
+- Cerrar y revertir piden motivo. Un producto que quizá se aplicó en parte pide confirmar que ya se revisó.
+- Lo que un conteo más nuevo ya midió se cierra de un toque para poder autorizar el resto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.87 — La revisión de un conteo empieza por lo que falta
 
 La revisión de un conteo empieza por lo que falta para poder aprobarlo. Un conteo cerrado ya no dice «En vivo». Un producto vencido dice si sólo se aparta o cuántas unidades hay que retirar. Y siempre se escribe «blíster».

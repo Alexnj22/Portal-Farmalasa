@@ -170,6 +170,17 @@ El orden importa:
    así que una semana con feriado nacional se copiaba como una semana normal y
    nadie se enteraba.
 
+**Un día de fiesta no se copia** (2026-12-23). El que esta semana fue asueto
+nacional, fiesta patronal de su sucursal o día especial sale del mismo día de la
+última semana en que fue normal, hasta 4 atrás; si no hay, se copia igual. Lo
+decide `horario_para_copiar(lunes, a quiénes)` en la base, persona por persona. Si
+así alguien queda sin día libre, TODA su sucursal copia la última semana normal
+que se lo devuelve: cambiársela sólo a esa persona dejó horas sin nadie al medirlo.
+Quien no tuvo horario propio ahí esa semana conserva los días cambiados. Al final,
+`tramos_sin_personal(lunes)` busca ratos sin nadie contra el horario habitual, y el
+aviso a Talento Humano dice todo eso. Un día corto que nadie cargó como especial se copia tal cual. Si el día
+de fiesta es de la semana NUEVA, la copia no lo toca.
+
 **Sólo se le copia el horario a quien sigue trabajando.** Salía de
 `employee_rosters` a secas, sin cruzar `employees`: a quien se fue se le seguía
 armando la semana para siempre, y a las fichas que no son personas también.

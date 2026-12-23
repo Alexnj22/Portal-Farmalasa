@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.14 — La copia del sábado no repite los días de fiesta
+
+Al copiar los horarios a la semana siguiente, un día que fue asueto, fiesta patronal
+o día especial ya no se repite: se usa el mismo día de la última semana normal, hasta
+cuatro semanas atrás. Si así alguien queda sin día libre, toda la sucursal copia su
+última semana normal. El aviso a Talento Humano dice qué sucursal copió qué semana, a
+quién hay que revisar y qué ratos quedan sin nadie.
+
+Necesita antes la migración `horario_para_copiar`, y después desplegar
+`auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
 ## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
 
 Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos

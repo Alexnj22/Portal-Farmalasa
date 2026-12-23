@@ -36244,6 +36244,7 @@ export type Database = {
           estado: string
           key: string
           nota: string | null
+          sucursales_que_exigen: number[] | null
           updated_at: string
           updated_by: string | null
         }
@@ -36253,6 +36254,7 @@ export type Database = {
           estado?: string
           key: string
           nota?: string | null
+          sucursales_que_exigen?: number[] | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -36261,6 +36263,7 @@ export type Database = {
           estado?: string
           key?: string
           nota?: string | null
+          sucursales_que_exigen?: number[] | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -40186,6 +40189,14 @@ export type Database = {
       asistencia_dias_por_reconsolidar: {
         Args: Record<PropertyKey, never>
         Returns: string[]
+      }
+      asistencia_entrada_pendiente: {
+        Args: { p_employee: string }
+        Returns: Json
+      }
+      asistencia_entrada_se_exige: {
+        Args: { p_employee: string }
+        Returns: boolean
       }
       asistencia_exigir_entrada: {
         Args: { p_employee: string; p_que: string }
@@ -46884,6 +46895,10 @@ export type Database = {
             Returns: number
           }
       metas_tramo_de_pct: { Args: { p_pct: number }; Returns: string }
+      mi_recordatorio_de_entrada: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       minmax_eff_max: {
         Args: {
           p_base_max: number

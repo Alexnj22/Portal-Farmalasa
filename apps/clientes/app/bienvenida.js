@@ -2,7 +2,7 @@
 // renglones (el cuarto, 2026-10-13: Tienda, Reservas, Facturas y Chat ya existían y no se nombraban) y las dos reglas del programa —las mismas del afiche de la
 // vitrina: verde lo que se gana, magenta lo que se usa—.
 import { useEffect } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { Image, Platform, ScrollView, Text, View } from 'react-native';
 import Presionable from '../componentes/Presionable';
 import * as Haptics from 'expo-haptics';
 import { useSesion } from '../lib/sesion';
@@ -15,6 +15,7 @@ import { navegar } from '../lib/navegar';
 import { router } from 'expo-router';
 import { useInvitado } from '../lib/invitado';
 import { ReservasDeInvitado } from '../componentes/SinCuenta';
+import PortadaTienda from '../componentes/PortadaTienda';
 
 const QUE_TRAE = [
   { sf: 'star.fill', simbolo: '★', titulo: 'Tus puntos', detalle: 'Tu saldo en dólares y lo que vence.', tono: 'verde' },
@@ -29,9 +30,21 @@ export default function Bienvenida() {
   const mensajeCierre = useSesion((s) => s.mensajeCierre);
   const ins = useSafeAreaInsets();
   const sinCuentaEncendida = useInvitado((s) => s.disponible);
+  const portada = useInvitado((s) => s.portada);
   const invitadoListo = useInvitado((s) => s.listo);
   // Después de leer el teléfono: si no, lo guardado pisaría la respuesta.
   useEffect(() => { if (invitadoListo) useInvitado.getState().verDisponible(); }, [invitadoListo]);
+  // En el navegador la página entera se desplaza y un pie fijo quedaba al fondo,
+  // sin verse (2026-12-22): ahí los botones van justo debajo de la tienda.
+  const web = Platform.OS === 'web';
+  const botones = (
+    <View style={{ gap: 12 }}>
+      {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>{mensajeCierre ?? 'Tu sesión terminó. Vuelve a entrar para ver tus puntos.'}</Texto> : null}
+      <Boton alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
+      <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
+      <ReservasDeInvitado siempre />
+    </View>
+  );
   return (
     // Los botones de entrar, FIJOS abajo (2026-11-11, usuario: «en android los
     // botones de ya tengo cuenta no salen fijos, salen hasta abajo en scroll»):
@@ -39,17 +52,22 @@ export default function Bienvenida() {
     <View style={{ flex: 1 }}>
     <ScrollView style={{ flex: 1 }}
       contentContainerStyle={{
-        flexGrow: 1, padding: 24, paddingTop: ins.top + 40, paddingBottom: 16,
+        flexGrow: 1, padding: 24, paddingTop: ins.top + (sinCuentaEncendida ? 20 : 40), paddingBottom: 16,
         gap: 28, width: '100%', maxWidth: 520, alignSelf: 'center',
       }}
     >
       <View style={{ gap: 22 }}>
         <View style={{ alignItems: 'center', gap: 14 }}>
-          <Image source={require('../assets/logo-puntos-salud.png')} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Puntos Salud" style={{ width: 250, height: 122 }} />
-          <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 16, lineHeight: 23, maxWidth: 300 }}>
+          <Image source={require('../assets/logo-puntos-salud.png')} resizeMode="contain" accessibilityRole="header" accessibilityLabel="Puntos Salud" style={sinCuentaEncendida ? { width: 190, height: 93 } : { width: 250, height: 122 }} />
+          {sinCuentaEncendida ? null : <Texto nivel={2} estilo={{ textAlign: 'center', fontSize: 16, lineHeight: 23, maxWidth: 300 }}>
             Cada compra suma. Tus puntos, la tienda, tus reservas, tus facturas y el chat con la farmacia, en tu teléfono.
-          </Texto>
+          </Texto>}
         </View>
+
+        {/* Comprar sin cuenta (2026-12-21): lo primero que se ve (2026-12-22). Sólo si está encendida. */}
+        {sinCuentaEncendida ? <PortadaTienda productos={portada} alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }} /> : null}
+
+        {web ? botones : null}
 
         <Tarjeta estilo={{ gap: 14, paddingVertical: 18 }}>
           {QUE_TRAE.map((f) => {
@@ -86,15 +104,9 @@ export default function Bienvenida() {
       </View>
     </ScrollView>
 
-      <View style={{ gap: 12, paddingHorizontal: 24, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12) + 8,
-        width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-        {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>{mensajeCierre ?? 'Tu sesión terminó. Vuelve a entrar para ver tus puntos.'}</Texto> : null}
-        <Boton alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
-        <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
-        {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. Sólo si está encendida. */}
-        {sinCuentaEncendida ? <Boton tipo="secundario" alTocar={() => { useInvitado.getState().entrar(); router.replace('/catalogo'); }}>Ver productos sin cuenta</Boton> : null}
-        <ReservasDeInvitado siempre />
-      </View>
+      {web ? null : (
+        <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12) + 8, width: '100%', maxWidth: 520, alignSelf: 'center' }}>{botones}</View>
+      )}
     </View>
   );
 }

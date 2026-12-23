@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — La app de clientes: la tienda primero, errores claros y entrar con Face ID
+
+- **La tienda es lo primero en la bienvenida**: una tarjeta grande con fotos de productos, «Entra a la tienda, sin registrarte». Las fotos llegan con la consulta que ya se hacía. En el navegador, «Ya soy cliente» y «Quiero unirme» quedan debajo; antes se iban al fondo de la página.
+- **Unirme**: el programa y las promociones nacen encendidos, y el reglamento y el aviso de privacidad van en la misma lista, aceptados y con su enlace. Se archivan los cuatro, cada uno con su versión, antes de abrir la sesión.
+- **Los errores se dicen junto a su campo**, en rojo, al dejarlo. El botón está siempre encendido: al tocarlo va al primer dato que falta. Igual en Reservar sin cuenta y en Entrar.
+- **Nombre completo en «Nombres»**: avisa en Apellidos y, con tres o cuatro palabras, propone cómo separarlo. La persona decide.
+- **Un DUI de un solo número repetido** (00000000-0) ya no se acepta.
+- **Un DUI que no se puede registrar** muestra, junto al campo, «Llamar al 2301-0013» y «Ya soy cliente».
+- **Entrar con Face ID** va arriba y grande, con el nombre, y se queda con «Intentar de nuevo» si se cancela o no reconoce. También lo tiene quien recién se unió.
+- **Corregido**: la entrada guardada se borraba con cualquier fallo, también sin señal, y el botón no volvía. Ahora sólo si el servidor ya no reconoce esos datos.
+- **Corregido**: sin cuenta, el iPhone dejaba una burbuja vacía donde va la campana. Ahí va «Entrar».
+- **En Android**, el botón sube siempre al dato que falta, también si ese campo ya tenía el cursor.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
 
 Con su migración aplicada. No cambia ninguna función ni pantalla.

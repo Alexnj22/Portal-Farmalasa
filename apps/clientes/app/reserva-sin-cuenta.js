@@ -11,17 +11,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { BotonSistema, colorSistema, FilaCampo, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
+import { BotonSistema, colorSistema, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso, Boton } from '../componentes/ui';
 import Presionable from '../componentes/Presionable';
-import BarraTeclado from '../componentes/BarraTeclado';
+import DatosDePersona, { useDatosDePersona } from '../componentes/DatosDePersona';
 import CondicionesReserva from '../componentes/CondicionesReserva';
 import { llamar } from '../lib/api';
 import { sinBloquear } from '../lib/bloqueo';
 import { useCarrito } from '../lib/carrito';
 import { idDispositivo } from '../lib/dispositivo';
-import { documentoEscrito, dolares, telefonoEscrito, telefonoValido } from '../lib/formato';
-import { duiValido } from '../lib/fiscal';
+import { dolares } from '../lib/formato';
 import { useSinCuenta } from '../lib/invitado';
 import { nombreProducto } from '../lib/catalogo';
 import { navegar } from '../lib/navegar';
@@ -29,7 +28,7 @@ import { pideRegistro, precioFinal, textoPromocion } from '../lib/precioTuyo';
 import { abrirPago, estadoDeVuelta } from '../lib/pagoEnLinea';
 import { recordarAceptadas, yaAcepto } from '../lib/condicionesInvitado';
 import { enviarReserva, envioResuelto } from '../lib/envioInvitado';
-import { huellaDeItems, nombreLimpio, nombreSirve, sinResolver } from '../lib/reservaInvitada';
+import { huellaDeItems, nombreLimpio, sinResolver } from '../lib/reservaInvitada';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { useTema } from '../tema/tema';
 import AireArriba from '../componentes/AireArriba';
@@ -37,8 +36,6 @@ import AireArriba from '../componentes/AireArriba';
 const SIN_ESPACIO = 'Tu teléfono no pudo guardar la reserva. No se cobró nada. Libera espacio e intenta de nuevo.';
 const SIN_LEER = 'No hicimos otra reserva ni se cobró nada. Cierra la app y ábrela de nuevo. Si sigue igual, entra a Mis reservas.';
 const SIN_SENAL = 'Revisa tu conexión e intenta de nuevo.';
-const IOS = Platform.OS === 'ios';
-const BARRA_DUI = 'reserva-dui';
 
 const totalDe = (items) => items.reduce((n, x) => n + precioFinal(x) * x.cantidad, 0);
 
@@ -61,23 +58,16 @@ export default function ReservaSinCuenta() {
   const items = useCarrito((s) => s.items);
   // El precio Público, o el de la promoción; el servidor lo vuelve a calcular.
   const total = totalDe(items);
-  const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '' });
+  const datos = useDatosDePersona();
+  const { f } = datos;
   // `soloLeer`: abiertas desde la línea junto a «Pagar», sin botón de aceptar.
   const [terminos, setTerminos] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState(null);
   const tocando = useRef(false);
-  const apellidosRef = useRef(null);
-  const duiRef = useRef(null);
-  const telRef = useRef(null);
-  const cambiar = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
 
   // Quien entró a su cuenta con esta pantalla abierta reserva desde el Carrito.
   useEffect(() => { if (!sinCuenta && router.canGoBack()) router.back(); }, [sinCuenta]);
-
-  const telMalo = f.telefono.replace(/\D/g, '').length === 8 && !telefonoValido(f.telefono);
-  const duiMalo = f.documento.replace(/\D/g, '').length === 9 && !duiValido(f.documento);
-  const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && duiValido(f.documento) && telefonoValido(f.telefono) && !!sala && items.length > 0;
 
   const irAMisReservas = (titulo, texto) => Alert.alert(titulo, texto,
     [{ text: 'Cerrar', style: 'cancel' }, { text: 'Mis reservas', onPress: () => navegar('/reservas-sin-cuenta') }]);
@@ -103,7 +93,11 @@ export default function ReservaSinCuenta() {
   // La primera compra en este teléfono enseña las condiciones; las siguientes
   // van directo al pago con la versión que ya se aceptó.
   const alTocarPagar = async () => {
-    if (!listo || tocando.current) return;
+    if (tocando.current) return;
+    setError(null);
+    // El botón está siempre encendido: lo que falta se dice en su sitio y se va ahí.
+    if (!datos.revisar()) return;
+    if (!sala || !items.length) { setError('Vuelve al carrito y elige en qué sucursal retiras.'); return; }
     tocando.current = true;
     let aceptada = null;
     setError(null); setEnviando(true);
@@ -189,22 +183,8 @@ export default function ReservaSinCuenta() {
   return (
     <>
       <Formulario>
-        <Grupo titulo="Quién reserva" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Con estos datos te registramos como cliente.'}>
-          <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words" autoCorrect={false}
-            textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
-            onSubmitEditing={() => apellidosRef.current?.focus()} />
-          <FilaCampo ref={apellidosRef} placeholder="Apellidos" value={f.apellidos} onChangeText={cambiar('apellidos')} autoCapitalize="words" autoCorrect={false}
-            textContentType="familyName" autoComplete="family-name" returnKeyType="next" blurOnSubmit={false}
-            onSubmitEditing={() => duiRef.current?.focus()} />
-          <FilaCampo ref={duiRef} placeholder="DUI" accessibilityLabel="DUI" value={f.documento} autoCorrect={false}
-            keyboardType="number-pad" autoComplete="off" textContentType="none" inputAccessoryViewID={IOS ? BARRA_DUI : undefined}
-            returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => telRef.current?.focus()}
-            onChangeText={(v) => cambiar('documento')(documentoEscrito(v))} />
-          <FilaCampo ref={telRef} placeholder="Teléfono" accessibilityLabel="Teléfono" value={f.telefono} keyboardType="phone-pad"
-            textContentType="telephoneNumber" autoComplete="tel" blurOnSubmit={Platform.OS !== 'web'} onSubmitEditing={Platform.OS === 'web' ? alTocarPagar : undefined}
-            onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
-        </Grupo>
-        {IOS ? <BarraTeclado id={BARRA_DUI} etiqueta="Siguiente" color={t.color.magentaTexto} alTocar={() => telRef.current?.focus()} /> : null}
+        <DatosDePersona datos={datos} titulo="Quién reserva" pie="Con estos datos te registramos como cliente." barra="reserva" teclaFinal="done"
+          alTerminar={() => { if (Platform.OS === 'web') alTocarPagar(); else datos.refs.telefono.current?.blur(); }} />
         <Presionable onPress={() => navegar('/legal?doc=privacidad')} accessibilityRole="link"
           style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginHorizontal: 32 }}>
           <Text style={{ fontSize: 14, lineHeight: 20, color: colorSistema.texto, fontWeight: '700', textDecorationLine: 'underline' }}>Aviso de privacidad</Text>
@@ -216,7 +196,7 @@ export default function ReservaSinCuenta() {
         </Grupo>
         {error ? <View accessibilityLiveRegion="polite"><Aviso>{error}</Aviso></View> : null}
         {/* En la web no se apaga al enviar (`tocando` frena el doble toque): apagado pierde el foco del teclado. */}
-        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={alTocarPagar} deshabilitado={!listo || (enviando && Platform.OS !== 'web')} color={t.color.magenta} />
+        <BotonSistema etiqueta={enviando ? 'Un momento…' : `Pagar ${dolares(total)}`} alTocar={alTocarPagar} deshabilitado={enviando && Platform.OS !== 'web'} color={t.color.magenta} />
         {/* `Presionable` y no un texto con toque: en la web, Enter sólo abre lo primero. */}
         <Presionable onPress={leerCondiciones} accessibilityRole="link" accessibilityLabel="Al pagar aceptas las condiciones de la reserva. Leerlas"
           style={{ minHeight: 44, justifyContent: 'center', marginHorizontal: 32 }}>

@@ -35,7 +35,7 @@ import AvisoSinConexion from '../componentes/AvisoSinConexion';
 import HojasAndroid, { instalarHojasAndroid } from '../componentes/HojasAndroid';
 import NovedadesHoja from '../componentes/NovedadesHoja';
 import { guiaVista, marcarGuiaVista, revisarAlAbrir, usePresentacion } from '../lib/novedades';
-import { cuentaConocida, revisarAceptacion, revisarAlVolver, useAceptacion } from '../lib/aceptacion';
+import { cuentaConocida, revisarAceptacion, revisarAlVolver, seAcabaDeUnir, useAceptacion } from '../lib/aceptacion';
 import { revisarActualizacion } from '../lib/actualizacion';
 import { vigilarActualizacionesPorAire } from '../lib/actualizacionAire';
 
@@ -249,7 +249,7 @@ function AbrirAviso() {
 // contesta, vale lo de antes (la guía, que trae la aceptación).
 async function abrirBienvenida() {
   if (await guiaVista()) { revisarAceptacion(); return; }
-  if (await cuentaConocida()) { await marcarGuiaVista(); revisarAceptacion(); return; }
+  if (!seAcabaDeUnir() && await cuentaConocida()) { await marcarGuiaVista(); revisarAceptacion(); return; }
   usePresentacion.getState().pedirGuia();
 }
 

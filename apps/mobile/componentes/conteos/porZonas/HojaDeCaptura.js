@@ -41,7 +41,7 @@ function Lote({ texto, detalle, activo, color, onPress }) {
  * con lo que espera señal. `corregir`: la captura que se reemplaza.
  * `onGuardado({ enEspera, linea })`.
  */
-export default function HojaDeCaptura({ conteoId, zona, producto, simple = false, capturas = [], corregir = null, aMano = false, puedeDirigir = false, userId, onCerrar, onGuardado }) {
+export default function HojaDeCaptura({ conteoId, zona, estante = null, producto, simple = false, capturas = [], corregir = null, aMano = false, puedeDirigir = false, userId, onCerrar, onGuardado }) {
   const presentaciones = producto.presentaciones ?? [];
   const [f, setF] = useState(() => capturaInicial(producto, corregir, corregir?.vence ? venceEnCaja(corregir.vence) : ''));
   const [error, setError] = useState('');
@@ -78,7 +78,7 @@ export default function HojaDeCaptura({ conteoId, zona, producto, simple = false
   const guardar = () => {
     const falta = faltaEnCaptura({ ...f, elegido: elegido ? 'conocido' : f.elegido === 'otro' ? 'otro' : null, venceIso }, { producto, simple });
     if (falta) { setError(falta.texto); campos.current[falta.campo]?.focus(); return; }
-    const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir });
+    const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir, estante });
     const antes = yaContado(capturas, linea).filter((c) => c !== corregir);
     if (!antes.length) { enviar(linea); return; }
     // Contado dos veces o de verdad hay más: sólo lo sabe quien está en el estante.
@@ -97,7 +97,7 @@ export default function HojaDeCaptura({ conteoId, zona, producto, simple = false
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal={!guardando} onRequestClose={onCerrar}>
       <ConAurora>
-        <EncabezadoDeHoja titulo={producto.nombre} subtitulo={[zona.nombre, producto.laboratorio].filter(Boolean).join(' · ')} ocupado={guardando} onCerrar={onCerrar} />
+        <EncabezadoDeHoja titulo={producto.nombre} subtitulo={[zona.nombre, corregir ? null : estante?.nombre, producto.laboratorio].filter(Boolean).join(' · ')} ocupado={guardando} onCerrar={onCerrar} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
             {producto.foto ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto} lado={96} /></View> : null}

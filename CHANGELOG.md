@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.12 — Estantes de la sucursal con etiqueta para escanear al contar
+
+Conteo de inventario tiene la pestaña «Estantes», en el portal y en la app. Cada sucursal agrega los suyos por zona, los cambia o deja de usarlos, e imprime su etiqueta en la caja.
+
+Al contar por zonas se escanea la etiqueta del estante, o se elige de la lista, y lo contado queda en ese estante. Si la etiqueta es de otra zona del conteo, avisa y no la usa. El mismo producto en dos estantes ya no se toma como repetido.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.11 — Escanear otra caja no se guarda como cantidad
 
 Al aprobar y al autorizar un conteo, el dinero que entra y que sale va en grande junto a las unidades. El aviso de vencidos queda arriba, y en la revisión cada lote vencido se marca «Vencido», en el portal y en la app. El recuadro «Regulados sin lote» ya no tiene borde negro.

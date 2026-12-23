@@ -20,7 +20,7 @@ import useRafagaDelLector from '@plataforma/useRafagaDelLector';
 import { hoySV } from '@nucleo/utils/fecha';
 import { formatQty } from '@nucleo/utils/formatNumber';
 
-export default function CapturaDeConteo({ conteoId, zona, producto, simple, capturas, corregir = null, dirige, userId, onCerrar, onGuardado }) {
+export default function CapturaDeConteo({ conteoId, zona, estante = null, producto, simple, capturas, corregir = null, dirige, userId, onCerrar, onGuardado }) {
     const presentaciones = producto.presentaciones ?? [];
     const [f, setF] = useState(() => capturaInicial(producto, corregir, corregir?.vence ? venceEnCaja(corregir.vence) : ''));
     const [marcado, setMarcado] = useState(0);        // el lote bajo las flechas
@@ -77,7 +77,7 @@ export default function CapturaDeConteo({ conteoId, zona, producto, simple, capt
         if (guardando) return;
         const falta = faltaEnCaptura({ ...f, elegido: elegido ? 'conocido' : otro ? 'otro' : null, venceIso }, { producto, simple });
         if (falta) { setError(falta.texto); enfocar(falta.campo === 'lote' && !otro ? 'elegir' : falta.campo); return; }
-        const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir });
+        const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir, estante });
         const antes = yaContado(capturas, linea).filter((c) => c !== corregir);
         if (!antes.length) { enviar(linea); return; }
         const ajena = antes.find((c) => c.contado_por?.id && c.contado_por.id !== userId);
@@ -100,7 +100,7 @@ export default function CapturaDeConteo({ conteoId, zona, producto, simple, capt
                 </div>
                 <div className="flex-1 min-w-0">
                     <TituloDeSeccion nivel="tarjeta">{producto.nombre}</TituloDeSeccion>
-                    <p className="text-label text-content-3">{[producto.laboratorio, presentaciones.length === 1 ? `Se cuenta por ${presentaciones[0].nombre.toLowerCase()}` : null, corregir ? 'Corrigiendo lo contado' : null].filter(Boolean).join(' · ')}</p>
+                    <p className="text-label text-content-3">{[estante && !corregir ? estante.nombre : null, producto.laboratorio, presentaciones.length === 1 ? `Se cuenta por ${presentaciones[0].nombre.toLowerCase()}` : null, corregir ? 'Corrigiendo lo contado' : null].filter(Boolean).join(' · ')}</p>
                 </div>
                 <Button variant="ghost" icon={X} iconOnly aria-label="Cancelar" disabled={guardando} onClick={onCerrar} />
             </div>

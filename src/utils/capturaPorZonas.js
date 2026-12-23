@@ -50,7 +50,7 @@ export function rotuloDeOpcion(l, producto) {
 /** «Lote AB1», o null si no lleva. */
 export const loteDeCaptura = (c) => (lotePlano(c.lote) ? `Lote ${lotePlano(c.lote)}` : null);
 
-/** Lo mismo ya contado en esta zona: producto, presentación, lote y precio. */
+/** Lo mismo ya contado en esta zona: producto, presentación, lote, estante y precio. */
 export function yaContado(capturas, linea) {
     return (capturas ?? []).filter((c) => Number(c.producto_id) === Number(linea.producto_id)
         && String(c.zona_id ?? '') === String(linea.zona_id ?? '')
@@ -58,6 +58,8 @@ export function yaContado(capturas, linea) {
         && lotePlano(c.lote) === lotePlano(linea.lote)
         && String(c.vence ?? '').slice(0, 7) === String(linea.vence ?? '').slice(0, 7)
         && !!c.vencidos === !!linea.vencidos
+        // En dos estantes distintos son dos montones; sin estante, puede ser el mismo.
+        && (!c.ubicacion_id || !linea.ubicacion_id || Number(c.ubicacion_id) === Number(linea.ubicacion_id))
         && (Number(c.precio) || 0) === (Number(linea.precio) || 0));
 }
 
@@ -121,7 +123,7 @@ export const conBarra = (t) => {
 export const claveDeLote = (l) => `${l.lote ?? ''}|${l.vence ?? ''}|${!!l.vencidos}`;
 
 /** Lo que se manda a guardar, con lo que está escrito en la hoja. */
-export function armarCaptura(f, { producto, zona, elegido = null, simple = false, venceIso = null, vencido = false, corregir = null }) {
+export function armarCaptura(f, { producto, zona, elegido = null, simple = false, venceIso = null, vencido = false, corregir = null, estante = null }) {
     const precio = Number(String(f.precio ?? '').replace(',', '.')) || null;
     const factor = Number((producto.presentaciones ?? []).find((p) => p.nombre === f.presentacion)?.factor) || 1;
     return {
@@ -129,7 +131,9 @@ export function armarCaptura(f, { producto, zona, elegido = null, simple = false
         presentacion: f.presentacion, lote: simple ? null : (elegido ? elegido.lote : lotePlano(f.lote)) || null,
         vence: simple ? null : (elegido ? elegido.vence : venceIso) ?? null, vencidos: !!elegido?.vencidos || !!vencido,
         cantidad: Number(f.cantidad), precio, precio_unidades: precio ? factor : null,
-        zona_id: zona.id, zona: zona.nombre, contado_el: new Date().toISOString(), reemplaza: corregir ? [corregir] : [],
+        zona_id: zona.id, zona: zona.nombre,
+        // Corregir la cantidad no mueve el producto de estante.
+        ubicacion_id: (corregir ? corregir.ubicacion_id : estante?.id) ?? null, contado_el: new Date().toISOString(), reemplaza: corregir ? [corregir] : [],
     };
 }
 /** Los datos con que abre la hoja: vacíos, o los de la captura que se corrige. */

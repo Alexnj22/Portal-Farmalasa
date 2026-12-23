@@ -49,6 +49,13 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
   marca en `timesheets.is_rest_day_worked` cuando la persona tenía horario
   publicado, ese día no trabajaba y marcó.
 - **Asueto trabajado — CT Art. 192**: salario ordinario más 100 % (× 2).
+- **Fiesta patronal — CT Art. 190**: es asueto sólo en las sucursales de
+  `holidays.branch_ids` (se cambian en Horarios → Feriados). Quién la tiene un
+  día lo contesta `asuetos_de_sucursales(fecha)`: todas si es nacional, las suyas
+  si es patronal, y error si no se pudo leer. `asueto_nacional(fecha)` sigue
+  contestando sólo los nacionales. Cuenta la sucursal donde la persona trabajó
+  ese día: la de cobertura, si cubre (decisión del usuario, 2026-12-23). En las
+  pantallas la misma regla vive en `src/utils/asuetos.js`.
 - **Nocturno — CT Art. 168**: un mínimo de 25 % desde las 19:00.
 - **Extra o nocturno en descanso o asueto — CT Arts. 175 y 192, inciso 2**: el
   recargo se calcula sobre el salario extraordinario de ese día (× 1,5 o × 2).

@@ -29,6 +29,7 @@ import { fetchEmployeeEventsByTypes } from '@nucleo/data/employeeSelfService';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { rango12 } from '@nucleo/utils/hora';
+import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 
@@ -104,7 +105,7 @@ export default function ModalNuevaPersonal({
     // las mismas filas que la lista de atrás está mostrando.
     empleados = [],
     solicitudes = [],
-    holidays = [],
+    holidays: todosLosAsuetos = [],
     onEnviado,
 }) {
     const createRequest        = useStaffStore(s => s.createRequest);
@@ -163,6 +164,10 @@ export default function ModalNuevaPersonal({
     const sujeto = useMemo(
         () => (empleados || []).find(e => String(e.id) === String(empleadoId)) ?? null,
         [empleados, empleadoId]);
+    // Una fiesta patronal sólo cuenta para la gente de su sucursal.
+    const holidays = useMemo(
+        () => asuetosDeSucursal(todosLosAsuetos, sujeto?.branch_id ?? sujeto?.branchId),
+        [todosLosAsuetos, sujeto]);
 
     const opcionesEmpleado = useMemo(() =>
         (empleados || [])

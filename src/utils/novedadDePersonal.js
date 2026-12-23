@@ -9,6 +9,7 @@ import { buscarCargo } from './roles';
 import { primerProblemaDeBaja, respaldoDeBajaObligatorio } from './bajaLegal';
 import { contratoConPlazo } from './contrato';
 import { hoySV, fechaTexto } from './fecha';
+import { asuetosDeSucursal } from './asuetos';
 
 /**
  * ¿Se le puede registrar una prórroga? Sigue trabajando y su contrato tiene
@@ -73,6 +74,14 @@ export function plazaOcupada({ type, formData = {}, empleado, empleados = [], ro
         ? { role: cargo, limit: config.max_limit, scope: config.scope, occupants: ocupantes }
         : null;
 }
+
+/**
+ * Los asuetos que cuentan para esta persona: los de la sucursal donde va a
+ * estar. En un apoyo temporal es la de destino; en lo demás, la suya.
+ * @param {{ formData?: any, empleado?: any, asuetos?: any[] }} args
+ */
+export const asuetosDeLaNovedad = ({ formData = {}, empleado, asuetos = [] }) => asuetosDeSucursal(asuetos,
+    (formData.type === 'SUPPORT' && formData.targetBranchId) || (empleado?.branch_id ?? empleado?.branchId));
 
 /** El asueto que cae ese día, si cae alguno (los recurrentes se comparan por mes y día). */
 export function asuetoDelDia(fecha, asuetos = []) {
@@ -148,7 +157,7 @@ export function validarNovedad({ formData = {}, empleado, empleados = [], roles 
     if (plaza) return { ok: false, motivo: `Plaza Ocupada: Límite de ${plaza.role} alcanzado.` };
     if (r.esPermiso && !(formData.permissionDates || []).length) return { ok: false, motivo: null };
     if (!r.esPermiso && !formData.date) return { ok: false, motivo: null };
-    const asueto = r.esVacacion ? asuetoDelDia(formData.date, asuetos) : null;
+    const asueto = r.esVacacion ? asuetoDelDia(formData.date, asuetosDeLaNovedad({ formData, empleado, asuetos })) : null;
     if (asueto) return { ok: false, motivo: `No se puede iniciar vacaciones en asueto (${asueto.name}).` };
     if (r.esRango && !formData.endDate) return { ok: false, motivo: null };
     if (r.esTraslado && !formData.targetBranchId) return { ok: false, motivo: null };

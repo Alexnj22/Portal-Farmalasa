@@ -13,7 +13,7 @@ import LiquidDatePicker from '../common/LiquidDatePicker';
 import RangeDatePicker from '../common/RangeDatePicker';
 import { EVENT_TYPES, DISABILITY_TYPES, opcionesDeCatalogo, tipoDeIncapacidad } from '@nucleo/data/constants';
 import { formatDate } from '@nucleo/utils/helpers';
-import { plazaOcupada, asuetoDelDia, finPorLey, diasDelPeriodo, validarNovedad, opcionesDeNovedad, antiguedad, respaldoObligatorio } from '@nucleo/utils/novedadDePersonal';
+import { plazaOcupada, asuetoDelDia, asuetosDeLaNovedad, finPorLey, diasDelPeriodo, validarNovedad, opcionesDeNovedad, antiguedad, respaldoObligatorio } from '@nucleo/utils/novedadDePersonal';
 import { pinDeKiosco } from '@nucleo/utils/pinDeKiosco';
 import { documentoDeBaja } from '@nucleo/utils/bajaLegal';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -31,7 +31,11 @@ import { periodoDeLactancia, avisoDelParto } from '@nucleo/utils/lactancia';
 
 const FormNovedad = ({ formData, setFormData, branches, activeEmployee, onValidationChange }) => {
 
-    const { holidays = [], employees = [], roles = [] } = useStaffStore();
+    const { holidays: todosLosAsuetos = [], employees = [], roles = [] } = useStaffStore();
+    // Una fiesta patronal sólo cuenta para la gente de su sucursal.
+    const holidays = useMemo(
+        () => asuetosDeLaNovedad({ formData: { type: formData?.type, targetBranchId: formData?.targetBranchId }, empleado: activeEmployee, asuetos: todosLosAsuetos }),
+        [formData?.type, formData?.targetBranchId, activeEmployee, todosLosAsuetos]);
     const [permPickerKey, setPermPickerKey] = useState(0);
     const [codeConflict, setCodeConflict] = useState(null);
     const now = useNowTick();

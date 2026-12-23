@@ -20603,6 +20603,7 @@ export type Database = {
       }
       holidays: {
         Row: {
+          branch_ids: number[] | null
           created_at: string | null
           holiday_date: string
           id: string
@@ -20613,6 +20614,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          branch_ids?: number[] | null
           created_at?: string | null
           holiday_date: string
           id?: string
@@ -20622,6 +20624,7 @@ export type Database = {
           type: string
         }
         Update: {
+          branch_ids?: number[] | null
           created_at?: string | null
           holiday_date?: string
           id?: string
@@ -39928,6 +39931,14 @@ export type Database = {
       }
       asistencia_marcas_para_mirar: { Args: { p_dia: string }; Returns: Json }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
+      asuetos_de_sucursales: {
+        Args: { p_fecha: string }
+        Returns: {
+          branch_id: number
+          nombre: string
+          tipo: string
+        }[]
+      }
       audiencia_de_aviso: {
         Args: { p_target_type: string; p_target_value: Json }
         Returns: string[]

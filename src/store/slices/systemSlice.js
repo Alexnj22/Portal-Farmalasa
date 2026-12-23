@@ -25,7 +25,7 @@ import {
     insertEmployeeBranches, insertEmployeeDocument, insertRole, updateRoleRow, deleteRoleRow,
     insertAnnouncement, updateAnnouncementFull, updateAnnouncementFields, deleteAnnouncementRow,
     marcarAvisoLeido,
-    insertShift, deleteShiftRow, updateShiftRow, setShiftActive, insertHoliday, deleteHolidayRow,
+    insertShift, deleteShiftRow, updateShiftRow, setShiftActive, insertHoliday, updateHolidayRow, deleteHolidayRow,
     fetchBranchesBasic,
 } from '../../data/system';
 import { hora12 } from '../../utils/hora';
@@ -33,10 +33,18 @@ import * as almacen from '@plataforma/almacen';
 import { emitir } from '@plataforma/eventos';
 import { irA } from '@plataforma/navegacion';
 import { hoySV, lunesDe } from '../../utils/fecha';
+import { filaDeAsueto, esAsuetoLocal, sucursalesDelAsueto } from '../../utils/asuetos';
 import { documentoReemplazado, parcheDeArchivoNuevo } from '../../utils/documentosDelExpediente';
 
 // Un error que la pantalla muestra tal cual.
 const usuario = (mensaje) => Object.assign(new Error(mensaje), { userFacing: true });
+
+// Un feriado en una línea, para la bitácora.
+const resumenDeFeriado = (h, sucursales) => [
+    h.holiday_date,
+    esAsuetoLocal(h) ? `Municipal (${h.municipality || 'sin municipio'}): ${sucursalesDelAsueto(h, sucursales) || 'ninguna sucursal'}` : 'Nacional',
+    h.is_recurring ? 'cada año' : null,
+].filter(Boolean).join(' · ');
 
 // ¿El valor actual sigue siendo el que escribió la novedad? Por texto, y por
 // número cuando los dos lo son: `numeric` vuelve de la base como 500 y la
@@ -1608,15 +1616,15 @@ export const createSystemSlice = (set, get) => ({
         }
     },
 
-    addHoliday: async ({ holiday_date, name, type = 'NATIONAL', municipality = null, is_recurring = false }) => {
-        const { data, error } = await insertHoliday({ holiday_date, name, type, municipality: municipality || null, is_recurring });
+    addHoliday: async (datos) => {
+        const { data, error } = await insertHoliday(filaDeAsueto(datos));
         if (error) throw error;
         // Un asueto cambia lo que se PAGA ese día (CT Art. 190 y siguientes),
         // así que agregarlo o quitarlo tiene que quedar en la bitácora.
         await get().appendAuditLog('AGREGAR_FERIADO', String(data.id), {
-            timeline_title: `Feriado agregado: ${name}`,
+            timeline_title: `Feriado agregado: ${data.name}`,
             dimension: 'HR',
-            new_value: `${holiday_date} · ${type === 'NATIONAL' ? 'Nacional' : `Municipal${municipality ? ` (${municipality})` : ''}`}${is_recurring ? ' · recurrente' : ''}`,
+            new_value: resumenDeFeriado(data, get().branches),
         });
         set(state => {
             const next = [...state.holidays, data].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date));
@@ -1626,14 +1634,36 @@ export const createSystemSlice = (set, get) => ({
         return data;
     },
 
+    // Cambiar la fecha o las sucursales de un feriado: cambia lo que se paga.
+    updateHoliday: async (id, datos) => {
+        const previo = get().holidays.find(h => String(h.id) === String(id));
+        const { data, error } = await updateHolidayRow(id, { branch_ids: null, ...filaDeAsueto(datos) });
+        if (error) throw error;
+        await get().appendAuditLog('EDITAR_FERIADO', String(id), {
+            timeline_title: `Feriado cambiado: ${data.name}`,
+            dimension: 'HR',
+            old_value: previo ? resumenDeFeriado(previo, get().branches) : null,
+            new_value: resumenDeFeriado(data, get().branches),
+        });
+        set(state => {
+            const next = state.holidays.map(h => String(h.id) === String(id) ? data : h)
+                .sort((a, b) => a.holiday_date.localeCompare(b.holiday_date));
+            almacen.guardar(CACHE_KEYS.HOLIDAYS, JSON.stringify(next));
+            return { holidays: next };
+        });
+        return data;
+    },
+
     deleteHoliday: async (id) => {
         const previo = get().holidays.find(h => String(h.id) === String(id));
-        const { error } = await deleteHolidayRow(id);
+        const { data: quitados, error } = await deleteHolidayRow(id);
         if (error) throw error;
+        // Sin permiso la base no borra y tampoco avisa: no decir que se quitó.
+        if (!quitados?.length) throw usuario('No se quitó el feriado. Avisa a Soporte.');
         await get().appendAuditLog('ELIMINAR_FERIADO', String(id), {
             timeline_title: `Feriado eliminado: ${previo?.name || id}`,
             dimension: 'HR',
-            old_value: previo ? `${previo.holiday_date} · ${previo.name}` : null,
+            old_value: previo ? `${previo.name} · ${resumenDeFeriado(previo, get().branches)}` : null,
         });
         set(state => {
             const next = state.holidays.filter(h => String(h.id) !== String(id));

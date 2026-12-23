@@ -8473,6 +8473,14 @@
    "area": "inventario",
    "por": "manual",
    "manual": true
+  },  "conteo_a_medias": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },  "conteo_partes_de_precio": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
   },
   "conteo_poner_motivo": {
    "area": "inventario",

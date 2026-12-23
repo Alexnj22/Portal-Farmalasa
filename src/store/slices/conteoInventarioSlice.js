@@ -69,6 +69,7 @@ const ERRORES = {
     CONTADO_POR_ZONAS: 'Este producto se contó por zonas. Corrígelo en la zona o con un recuento.',
     ZONAS_SIN_TERMINAR: 'Hay zonas sin terminar. Termínalas antes de cerrar el conteo.',
     FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
+    RECUENTO_A_MEDIAS: 'Recontaste un lote y faltan otros del mismo producto. Recuéntalos o cierra el producto.',
     POR_RECONTAR: 'Hay productos que se movieron mientras se contaban. Recuéntalos antes de aprobar.',
     FALTA_MOTIVO: 'Hay diferencias sin motivo. Elige el motivo de cada una antes de aprobar.',
     APROBADOR_CONTO: 'Contaste en este conteo: lo aprueba otra persona.',

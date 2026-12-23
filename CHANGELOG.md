@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.79 — Conteo: un producto recontado a medias no se aprueba
+
+Preparado, sin poner en producción. Si se recuenta un lote y faltan otros del
+mismo producto, el conteo no se aprueba hasta recontarlos o cerrar el producto.
+Antes, los otros quedaban en 0 al aprobar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.78 — Conteo: revisar, recontar con precio, motivos, estantes y reporte
 
 Las llamadas del conteo por zonas para revisar y aprobar: recuento con precio,

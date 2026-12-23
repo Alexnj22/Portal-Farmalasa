@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.8 — Los ajustes dicen cuántas horas extra hay que decidir
+
+Nómina muestra las horas extra por decidir, no un monto que todavía no es el
+final. El cálculo de horas lee de la base la fecha en que empieza la asistencia
+(`asistencia_desde()`, la misma del freno y los avisos): va después del SQL de
+las alertas.
+Gemelo: payroll — el texto sale del núcleo y lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.7 — Lo que cambia en una quincena pagada va a la siguiente
 
 Un día que cambia después de pagado no toca la planilla pagada: la diferencia va

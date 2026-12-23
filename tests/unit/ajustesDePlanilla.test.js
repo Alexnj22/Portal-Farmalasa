@@ -54,6 +54,8 @@ describe('qué se le puede hacer a cada ajuste', () => {
     });
     it('dice por qué espera', () => {
         expect(lecturaDeAjuste(ajuste({ falta: 'EN_CONTRA', monto_sujeto: '-16' }))).toMatchObject({ monto: -16, espera: true });
+        expect(lecturaDeAjuste(ajuste({ falta: 'HORAS_EXTRA', monto_no_sujeto: '-11.25', despues: { extra: 4, extra_noc: 1 } })))
+            .toMatchObject({ monto: 0, estado: 'Decide si 4 h extra (1 h de noche) se pagan o van al banco.' });
         expect(lecturaDeAjuste(ajuste({ monto_sujeto: '16' }))).toMatchObject({ espera: false, estado: 'Entra al generar la planilla.' });
     });
 });

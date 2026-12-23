@@ -18,8 +18,6 @@ interface DayException {
   note?: string;
 }
 
-const ARRANQUE_DE_ASISTENCIA = '2027-01-01';
-
 // Yesterday in El Salvador (UTC-6)
 function yesterdayCST(): string {
   const now = new Date();
@@ -81,8 +79,11 @@ Deno.serve(async (req) => {
 
     // La asistencia arranca de cero el 1-ene-2027 (decisión del usuario,
     // 2026-12-14: no se importa nada). El cron puede quedar encendido desde
-    // antes: un día anterior al arranque no se consolida.
-    if (workDate < ARRANQUE_DE_ASISTENCIA) {
+    // antes: un día anterior al arranque no se consolida. La fecha la da la base,
+    // la misma que usan el freno y los avisos.
+    const { data: arranque, error: arranqueErr } = await supabase.rpc('asistencia_desde');
+    if (arranqueErr || !arranque) throw new Error(`asistencia_desde: ${arranqueErr?.message ?? 'sin fecha'}`);
+    if (workDate < String(arranque)) {
       return responder({ ok: true, work_date: workDate, antes_del_arranque: true });
     }
 

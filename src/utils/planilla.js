@@ -140,13 +140,16 @@ export function accionesDeAjuste(a, { activo = true, propio = false } = {}) {
 /** Lo que se lee de un ajuste en la pantalla: `{ fecha, monto, banco, estado, espera }`. */
 export function lecturaDeAjuste(a, { activo = true, propio = false } = {}) {
     const banco = r2(Number(a.banco_diurnas) + Number(a.banco_nocturnas));
+    const extra = Number(a.despues?.extra) || 0, noche = Number(a.despues?.extra_noc) || 0;
     return {
         fecha: fechaTexto(String(a.work_date).slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' }),
-        monto: r2(Number(a.monto_sujeto) + Number(a.monto_no_sujeto)),
+        // Sin elegir pago o banco todavía no hay un monto que mostrar.
+        monto: a.falta === 'HORAS_EXTRA' ? 0 : r2(Number(a.monto_sujeto) + Number(a.monto_no_sujeto)),
         banco,
         espera: !!a.falta || !activo,
         estado: propio && a.falta ? 'Es tuyo. Lo decide otra persona.'
             : !activo ? 'Ya no trabaja aquí. Va en su liquidación.'
+            : a.falta === 'HORAS_EXTRA' && extra ? `Decide si ${extra} h extra${noche ? ` (${noche} h de noche)` : ''} se pagan o van al banco.`
             : a.falta ? (LO_QUE_FALTA[a.falta] || 'Falta decidirlo.')
             : 'Entra al generar la planilla.',
     };

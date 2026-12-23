@@ -598,7 +598,7 @@ export async function fetchTiposDeMovimiento() {
  * @returns {Promise<{ data: Array<{ id: string, creado: string, aprobado: string, origen_id: number, origen: string, destino_id: number, destino: string, unidades: number|null }>|null, error: string|null }>}
  */
 export async function fetchTrasladosPorPagar() {
-    const { data, error } = await supabase.rpc('caja_traslados_por_pagar');
+    const { data, error } = /** @type {any} */ (await supabase.rpc('caja_traslados_por_pagar'));
     if (error) {
         console.error('caja: fetchTrasladosPorPagar failed:', error.message);
         return { data: null, error: 'No se pudieron leer los traslados.' };
@@ -939,7 +939,7 @@ export function registrarSalida({
  * Devuelve `{ vale, persona }` o `{ motivo }` / `{ error }`.
  */
 export async function identificarPorCarne(secreto) {
-    const { data, error } = await supabase.rpc('probar_identidad_por_carne', { p_secreto: secreto });
+    const { data, error } = /** @type {any} */ (await supabase.rpc('probar_identidad_por_carne', { p_secreto: secreto }));
     if (error) return { error };
     if (!data?.ok) return { motivo: data?.motivo || 'No se pudo confirmar el carne.' };
     // La foto viene cruda (formato público, que es lo que guarda la base) y el
@@ -960,9 +960,9 @@ export async function identificarPorCarne(secreto) {
  * `{ motivo }` / `{ error }`. La contraseña viaja sólo en esta llamada.
  */
 export async function identificarPorUsuario(usuario, secreto) {
-    const { data, error } = await supabase.rpc('probar_identidad_por_usuario', {
+    const { data, error } = /** @type {any} */ (await supabase.rpc('probar_identidad_por_usuario', {
         p_usuario: usuario, p_secreto: secreto,
-    });
+    }));
     if (error) return { error };
     if (!data?.ok) return { motivo: data?.motivo || 'No se pudo confirmar la identidad.' };
     await signPhotosDeep(data.employee);
@@ -1121,7 +1121,7 @@ export async function anotarValesEnCaja({ simular = false, sala = null } = {}) {
  * 30 del barrido que alimentaba al panel.
  */
 export async function estadoDeCaja(sala) {
-    const { data, error } = await supabase.rpc('caja_estado', { p_branch_id: Number(sala) });
+    const { data, error } = /** @type {any} */ (await supabase.rpc('caja_estado', { p_branch_id: Number(sala) }));
     if (error) return { error };
     if (!data || data.ok !== true) return { error: new Error(data?.error || 'NO_SE_PUDO') };
     return data;
@@ -2135,10 +2135,10 @@ export async function fetchSalidasSinConfirmar(sala) {
  */
 export async function fetchDestinoDeSalida(clave) {
     try {
-        const { data, error } = await supabase.from('caja_movimientos_portal')
+        const { data, error } = /** @type {any} */ (await supabase.from('caja_movimientos_portal')
             .select('id, branch_id, tipo, monto, concepto, detalle, numero_boleta, erp_movimiento_id, anulado_at,'
                 + ' registrado_at, registrado_por, recibido_metodo, recibido_texto')
-            .eq('clave_envio', clave).maybeSingle();
+            .eq('clave_envio', clave).maybeSingle());
         if (error) {
             console.error('[fetchDestinoDeSalida]', error.message);
             return { estado: 'no_se_sabe', movimiento: null };

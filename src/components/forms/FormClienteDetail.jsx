@@ -102,15 +102,15 @@ function CreditoFiscalDeLaApp({ id }) {
                     <p className="text-caption text-content-3">
                         Este cliente pide crédito fiscal a nombre de otro. Lo cambia desde su app.
                     </p>
-                    <Dato label="A nombre de" value={datos.nombre} valueCls="text-content" />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Dato label="A nombre de" value={datos.nombre} valueCls="text-content" />
+                        <Dato label="Giro" value={datos.giro || '—'} />
                         <Dato label="NIT" value={datos.nit || '—'} />
                         <Dato label="NRC" value={datos.nrc || '—'} />
+                        <Dato label="Dirección" value={datos.direccion || '—'} />
+                        <Dato label="Ubicación" value={datos.lugar || '—'} />
+                        <Dato label="Actualizado" value={`${fmtDate(diaSV(datos.updated_at))} ${hora12(new Date(datos.updated_at))}`} />
                     </div>
-                    <Dato label="Giro" value={datos.giro || '—'} />
-                    <Dato label="Dirección" value={datos.direccion || '—'} />
-                    <Dato label="Ubicación" value={datos.lugar || '—'} />
-                    <Dato label="Actualizado" value={`${fmtDate(diaSV(datos.updated_at))} ${hora12(new Date(datos.updated_at))}`} />
                 </>
             )}
         </div>

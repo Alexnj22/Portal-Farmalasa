@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.75 — Clientes: crédito fiscal en dos columnas
+
+- Los datos para crédito fiscal del cliente se leen en dos columnas.
+
+Gemelo: clientes — sólo visual: en el teléfono ya van uno por fila
+Gemelo: preventa — sólo visual: en el teléfono ya van uno por fila
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.74 — Clientes: datos para crédito fiscal
 
 - Clientes, en el portal y en la app del personal: «Datos para crédito fiscal»

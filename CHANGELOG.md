@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.5 — El plan de vacaciones ve todos los feriados del año
+
+Los feriados de cada año están guardados con fecha de 2026, así que el plan de 2027 sólo veía Semana Santa. Ahora ve todos los del año pedido, sin repetirlos.
+
+La fiesta patronal sale aparte y dice de qué sucursales es: sólo cuenta para su gente. Si los feriados no se pueden leer, o no hay ninguno, el plan se detiene antes de tocar el borrador anterior.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.4 — La nómina por servicios suma lo que paga
 
 - «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en

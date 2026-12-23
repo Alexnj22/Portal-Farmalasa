@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.8 — La base de enero queda archivada
+
+Los once cambios de la base aplicados hoy, con su archivo: quién marca asistencia, régimen de
+pago, frenos y ajustes de la planilla, horas extra autorizadas, respaldo, prestaciones por
+servicios, departamentos, fiestas patronales por sucursal, horario de apertura según los turnos
+y un solo aviso por reserva pagada. Tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.7 — El plan de vacaciones ve todos los feriados del año
 
 Los feriados de cada año están guardados con fecha de 2026, así que el plan de 2027 sólo veía Semana Santa. Ahora ve todos los del año pedido, sin repetirlos.

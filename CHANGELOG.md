@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.8 — El propietario queda fuera de la planilla y sus prestaciones
+
+- En la ficha de cada persona, quien edita salarios puede marcar «Es el
+  propietario»: sin aguinaldo, Quincena 25, vacaciones ni liquidación, y las
+  pantallas dicen el motivo. Lo decide la base (`employees.es_propietario`).
+- Aparte, «Sale en la planilla», apagado para el propietario. Apagado, no entra
+  en la quincena ni la frena. Se enciende desde la misma ficha.
+- Lo escribe sólo `marcar_propietario` y queda en la bitácora. La base también
+  rechaza un plan de vacaciones para quien no lleva, por servicios incluido.
+
+Va después de `7_propietario.sql`; `generate-vacation-plan` también.
+
+Gemelo: payroll — la quincena se genera en `payrollSlice`, que usan los dos lados
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: aguinaldo — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.7 — La base de la copia de horarios queda archivada
 
 El cambio de la base, con la versión del servidor, y los tipos al día.

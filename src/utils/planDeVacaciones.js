@@ -6,7 +6,7 @@
  */
 import { smartFilter } from './searchUtils';
 import { diasEntre } from './fecha';
-import { regimenDePago, REGIMEN_SERVICIOS } from './contrato';
+import { motivoSinPrestacion } from './contrato';
 
 /**
  * Los días de vacación de un período. Un extremo con HORA no es un día de
@@ -18,8 +18,8 @@ export function diasDeVacacion(inicio, fin, horaInicio, horaFin) {
     return Math.max(0, diasEntre(inicio, fin) + 1 - (horaInicio ? 1 : 0) - (horaFin ? 1 : 0));
 }
 
-/** ¿Entra en el plan de vacaciones? Un contrato por servicios no (usuario, 2026-12-23). */
-export const llevaVacaciones = (empleado) => regimenDePago(empleado?.contract_type) !== REGIMEN_SERVICIOS;
+/** Por qué no entra en el plan de vacaciones, o `null` si entra (usuario, 2026-12-23). */
+export const motivoSinVacaciones = (empleado) => motivoSinPrestacion(empleado, 'vacaciones');
 
 /** Rótulo de cada estado de un plan. */
 export const ESTADO_PLAN = {

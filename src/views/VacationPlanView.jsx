@@ -28,13 +28,12 @@ import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
 import { hora12 } from '@nucleo/utils/hora';
 import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
-import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, llevaVacaciones, planesVisibles } from '@nucleo/utils/planDeVacaciones';
+import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, motivoSinVacaciones, planesVisibles } from '@nucleo/utils/planDeVacaciones';
 import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { SIN_PRESTACION } from '@nucleo/utils/contrato';
 // El motivo del rechazo se baja al rechazar, no al entrar (2026-10-24).
 const PromptModal = dialogoDiferido(() => import('../components/common/PromptModal'));
 
@@ -454,8 +453,9 @@ const VacationPlanView = () => {
                     disabled: true,
                 };
             }
-            if (!llevaVacaciones(e)) {
-                return { value: String(e.id), label: e.name, sublabel: SIN_PRESTACION, persona: e, disabled: true };
+            const noLleva = motivoSinVacaciones(e);
+            if (noLleva) {
+                return { value: String(e.id), label: e.name, sublabel: noLleva, persona: e, disabled: true };
             }
             if (!e.hire_date) {
                 return {

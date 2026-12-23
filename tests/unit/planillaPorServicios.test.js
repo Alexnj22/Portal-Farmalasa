@@ -7,7 +7,7 @@ import { filaDeInspeccion } from '@nucleo/utils/aguinaldoComparar';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { liquidacionEstimada } from '@nucleo/utils/bajaLegal';
-import { llevaVacaciones } from '@nucleo/utils/planDeVacaciones';
+import { motivoSinVacaciones } from '@nucleo/utils/planDeVacaciones';
 import { advertenciasDePlanilla, camposEditablesDe, extrasDeLaFila, partidasDeBoleta } from '@nucleo/utils/planilla';
 import { buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
@@ -121,12 +121,12 @@ describe('prestaciones de un contrato por servicios', () => {
 
     it('liquidación: nada que sumar; un empleado sigue igual', () => {
         const p = { motivo: 'RENUNCIA', salarioMensual: 600, ingreso: '2020-01-01', baja: '2027-03-31', salarioMinimoMensual: 408.8 };
-        expect(liquidacionEstimada({ ...p, contrato: 'SERVICIOS' })).toMatchObject({ porServicios: true, rubros: [], total: 0 });
+        expect(liquidacionEstimada({ ...p, contrato: 'SERVICIOS' })).toMatchObject({ noLleva: SIN_PRESTACION, rubros: [], total: 0 });
         expect(liquidacionEstimada({ ...p, contrato: 'INDEFINIDO' })).toEqual(liquidacionEstimada(p));
         expect(liquidacionEstimada(p).total).toBeGreaterThan(0);
     });
 
     it('plan de vacaciones: sólo queda fuera quien es por servicios', () => {
-        expect(['SERVICIOS', 'INDEFINIDO', 'TEMPORAL', null].map((c) => llevaVacaciones({ contract_type: c }))).toEqual([false, true, true, true]);
+        expect(['SERVICIOS', 'INDEFINIDO', 'TEMPORAL', null].map((c) => motivoSinVacaciones({ contract_type: c }))).toEqual([SIN_PRESTACION, null, null, null]);
     });
 });

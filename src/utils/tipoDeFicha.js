@@ -61,6 +61,15 @@ export function esPersonalEnPlanilla(emp) {
     return tipo == null || tipo === TIPO_EMPLEADO;
 }
 
+/**
+ * ¿Entra en la quincena? El propietario puede quedar fuera desde su ficha
+ * (`sale_en_planilla`). Sólo es para generar la planilla: en Personal, Horarios
+ * y los conteos sigue siendo uno más.
+ */
+export function entraEnLaQuincena(emp) {
+    return esPersonalEnPlanilla(emp) && emp.sale_en_planilla !== false;
+}
+
 /** Lo contrario: cuentas externas y del sistema. */
 export function esFichaQueNoEsEmpleado(emp) {
     return !esPersonalEnPlanilla(emp);

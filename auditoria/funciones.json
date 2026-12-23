@@ -1363,6 +1363,18 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "get_precios_por_revisar": {
+    "area": "productos",
+    "por": "código"
+  },
+  "precios_por_revisar_al_dia": {
+    "area": "productos",
+    "por": "cron"
+  },
+  "precios_que_revisar": {
+    "area": "productos",
+    "por": "llamada"
+  },
   "solicitud_efectivo_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"

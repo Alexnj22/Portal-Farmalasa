@@ -1054,6 +1054,8 @@ export const AREAS = [
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.
+            'src/views/productos/TabPreciosPorRevisar.jsx',
+            'supabase/functions/_shared/preciosDeCompra.ts', 'tests/unit/preciosDeCompra.test.js',
             'src/views/productos/TabRevisionFactor.jsx', 'src/data/revisionFactor.js',
             'src/views/LaboratoriosView.jsx',
             // Fotos de productos (2026-10-30): la cola para completar foto y principio activo.
@@ -1077,7 +1079,7 @@ export const AREAS = [
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
                  'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision', 'producto_foto_medida',
-                 'precio_reglas', 'precio_cambios', 'sistema_unico',
+                 'precio_reglas', 'precio_cambios', 'precio_por_revisar', 'sistema_unico',
                  // Precios por laboratorio (2026-12-19).
                  'precios_config', 'precio_reglas_historial', 'precio_ajustes',
                  'producto_codigos', 'producto_ficha',
@@ -1090,7 +1092,7 @@ export const AREAS = [
                  'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
                  'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
-        crons: [
+        crons: ['precios-por-revisar-0820-sv', 
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',

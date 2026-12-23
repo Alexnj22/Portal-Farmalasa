@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.83 — Un DUI no puede tener dos cuentas en la app de clientes
+## v2.1666.84 — Un DUI no puede tener dos cuentas en la app de clientes
 
 Si el DUI ya está registrado con otro teléfono, la app no abre otra cuenta: le
 pide a la persona comunicarse con la farmacia al 2301-0013. Con el mismo
@@ -29,11 +29,17 @@ teléfono entra a la suya.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1666.82 — La app de clientes no acepta un DUI de un solo número repetido
+## v2.1666.83 — La app de clientes no acepta un DUI de un solo número repetido
 
 Al registrarse, entrar, comprar sin cuenta o guardar los datos de crédito
 fiscal, un DUI como 000000000 se rechaza. Si falta el nombre o el apellido, el
 mensaje dice cuál. Los clientes que ya tienen un DUI así no cambian.
+
+## v2.1666.82 — Los precios al cargar una compra
+
+Con un precio nuevo, la compra usa la presentación que ya lo tiene, la
+actualiza o crea otra si queda producto con el precio anterior, y enseña los
+cuatro precios antes de guardar. «Precios por revisar» junta lo que hay que ver.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

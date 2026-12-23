@@ -27515,6 +27515,52 @@ export type Database = {
           },
         ]
       }
+      precio_por_revisar: {
+        Row: {
+          avisado_at: string | null
+          created_at: string
+          id: number
+          id_presentacion: number
+          motivo: string
+          product_id: number
+          resuelto_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avisado_at?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion: number
+          motivo: string
+          product_id: number
+          resuelto_at?: string | null
+        }
+        Update: {
+          avisado_at?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion?: number
+          motivo?: string
+          product_id?: number
+          resuelto_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_por_revisar_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_por_revisar_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       precio_reglas: {
         Row: {
           actualizado_por: string | null
@@ -39664,6 +39710,7 @@ export type Database = {
         }
         Returns: Json
       }
+      app_dui_ocupado: { Args: { p_documento: string }; Returns: boolean }
       app_existencias_netas: { Args: { p_ids: number[] }; Returns: Json }
       app_frase_del_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       app_frase_dia: { Args: Record<PropertyKey, never>; Returns: string }
@@ -44508,6 +44555,10 @@ export type Database = {
         Returns: Json
       }
       get_precios_para_descuento: { Args: { p_ids: number[] }; Returns: Json }
+      get_precios_por_revisar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_presentaciones_de_producto: {
         Args: { p_erp_product_id: number }
         Returns: Json
@@ -46706,6 +46757,18 @@ export type Database = {
           p_regular: number
         }
         Returns: number
+      }
+      precios_por_revisar_al_dia: {
+        Args: { p_avisar?: boolean }
+        Returns: Json
+      }
+      precios_que_revisar: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id_presentacion: number
+          motivo: string
+          product_id: number
+        }[]
       }
       precios_vigentes_json: {
         Args: { p_erp_sucursal: number; p_product_ids?: number[] }

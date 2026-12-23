@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.82 — Los precios al cargar una compra
+
+Con un precio nuevo, la compra usa la presentación que ya lo tiene, la
+actualiza o crea otra si queda producto con el precio anterior, y enseña los
+cuatro precios antes de guardar. «Precios por revisar» junta lo que hay que ver.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.81 — La app de clientes: registro completo, Mis datos y la cuenta con el DUI por confirmar
 
 El cliente se registra con sus datos completos, cambia los suyos y, mientras no

@@ -192,6 +192,12 @@ const CRONS = [
           + 'solicitudes PENDING con propuesta pendiente (casi siempre cero). Sólo la base propia.',
   },
   {
+    job: 'precios-por-revisar-0820-sv', slug: null, cadencia: '20 14 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'Precios por revisar (2026-12-22): una pasada al día por los precios del catálogo, ~0.1 s, y sólo '
+          + 'escribe lo que cambió. Avisa a las 8:20 a. m. si hay algo nuevo. Sólo la base propia.',
+  },
+  {
     job: 'purge-compra-carga-simulada', slug: null, cadencia: '5 10 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'Cargar compra (2026-10-30): borra las revisiones «simulada» de más de 30 días que nunca se '

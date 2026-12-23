@@ -524,6 +524,10 @@ export function problemaDeLotes(r, aj) {
     return null;
 }
 
+/** Con qué se eligió la presentación: si cambia algo de esto, se vuelve a preguntar. */
+export const paraQueSeElige = (aj, productId) => [productId, Number(aj?.factor) || 1, Number(aj?.venta) || 0].join('|');
+const eleccionVigente = (aj, productId) => (aj?.presentacion?.para === paraQueSeElige(aj, productId) ? aj.presentacion : null);
+
 /**
  * La decisión de UN renglón tal como viaja a la revisión y al envío. Lo que se
  * revisa y lo que se manda es esta misma forma: la función se niega si cambió.
@@ -538,6 +542,9 @@ export const decisionDeRenglon = (aj, productId, r = null) => ({
     // El campo de mes emite el texto mientras no está completo: eso no viaja.
     vence: /^\d{4}-\d{2}$/.test(aj?.vence ?? '') ? aj.vence : null,
     venta: Number(aj?.venta) > 0 ? Number(aj.venta) : null,
+    // Una elección vale para el producto, el tamaño y el Regular con que se hizo.
+    presentacion: eleccionVigente(aj, productId)?.id ?? null,
+    quedan: eleccionVigente(aj, productId)?.quedan ?? null,
     llegaron: aj?.llegaron !== '' && aj?.llegaron != null ? Number(aj.llegaron) : null,
     erroneo: aj?.erroneo === true,
     vencidos: aj?.vencidos ? {
@@ -553,6 +560,36 @@ export const decisionDeRenglon = (aj, productId, r = null) => ({
         })),
     } : {}),
 });
+
+/** Lo que se guarda al elegir una presentación (`id`) o al contestar si queda de un precio. */
+export function conEleccion(aj, productId, { id = null, precio = null, queda = null }) {
+    const para = paraQueSeElige(aj, productId);
+    if (id != null) return { para, id };
+    return { para, quedan: { ...(eleccionVigente(aj, productId)?.quedan ?? {}), [Number(precio).toFixed(2)]: queda } };
+}
+
+/**
+ * En qué presentación entra el renglón, cuando hay varias del mismo tamaño o la
+ * compra trae otro Regular (2026-12-22). Lo decide el servidor y lo trae la
+ * revisión; aquí sólo se arma para mostrarlo. Null = no hay nada que elegir.
+ */
+export function entraEn(sim) {
+    const e = sim?.eleccion;
+    if (!e) return null;
+    const pregunta = e.como === 'pregunta';
+    const nueva = Number(sim.linea?.venta);
+    const crea = sim.linea?.id_presentacion === 'NUEVA';
+    const opciones = (e.opciones ?? []).map(o => ({
+        value: String(o.id),
+        label: `${o.nombre} · ${o.precio > 0 ? `$${Number(o.precio).toFixed(2)}` : 'sin precio'}${o.queda !== 'queda' ? '' : o.unidades > 0 ? ` · quedan ${o.unidades}` : ' · todavía queda'}`,
+    }));
+    // Una oculta que se va a mostrar no viene entre las visibles.
+    if (e.como === 'muestra') opciones.push({ value: String(sim.linea.id_presentacion), label: `Mostrar la oculta · $${nueva.toFixed(2)}` });
+    if (crea || (nueva > 0 && !(e.opciones ?? []).some(o => Math.abs(Number(o.precio) - nueva) < 0.005))) {
+        opciones.push({ value: 'NUEVA', label: `Crear otra · $${nueva.toFixed(2)}` });
+    }
+    return { pregunta: pregunta ? e.pregunta : null, motivo: e.motivo, opciones, valor: pregunta ? '' : String(sim.linea?.id_presentacion ?? '') };
+}
 
 /** Los vencimientos que viajan en una decisión (uno por lote). */
 export const vencesDeDecision = (x) => (Array.isArray(x?.lotes) ? x.lotes.map(l => l.vence) : [x?.vence]).filter(Boolean);
@@ -731,9 +768,9 @@ export function lotesDelRegistroParaCsv(f) {
  * `vence`: 'AAAA-MM' del lote que se carga, si ya se escribió.
  * Devuelve { lineas: string[], cierre: string } o null si no hay otro precio.
  * @param {any[]} lotes
- * @param {{ venta?: number|string, factor?: number|string, vence?: string, vinetas?: any }} [op]
+ * @param {{ venta?: number|string, factor?: number|string, vence?: string }} [op]
  */
-export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
+export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
     const nueva = Number(venta), f = Number(factor) || 1;
     if (!(nueva > 0) || !Array.isArray(lotes) || !lotes.length) return null;
     const mes = (v) => (v ? `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}` : null);
@@ -761,16 +798,7 @@ export function avisoDeVinetas(lotes, { venta, factor, vence, vinetas } = {}) {
             ? `Primero se vende este lote de $${nueva.toFixed(2)}: vence antes.`
             : `Primero se vende el de $${primero.precio.toFixed(2)}: vence antes.`;
     }
-    // El precio sigue al lote (2026-12-08): una viñeta más cara no sube el
-    // precio mientras quede existencia más barata (`cargar-compra-erp`).
-    // Con dos presentaciones del mismo tamaño (una por precio, como se hace
-    // hoy), cada etiqueta tiene su precio en caja: no se retiene nada.
-    const gemelas = (vinetas ?? []).filter(x => Number(x.factor) === f).length > 1;
-    const barato = gemelas ? null : lista.filter(g => g.precio < nueva - 0.005).sort((a, b) => a.precio - b.precio)[0];
-    const precio = barato
-        ? `El precio se queda en $${barato.precio.toFixed(2)} y sube solo a $${nueva.toFixed(2)} cuando se acabe.`
-        : null;
-    return { lineas, cierre, precio };
+    return { lineas, cierre };
 }
 
 /* ── Notas de crédito automáticas (2026-12-10) ─────────────────────────────── */

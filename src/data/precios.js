@@ -58,3 +58,36 @@ export async function historialDePrecios(productId) {
     if (error) throw new Error(error.message);
     return data ?? [];
 }
+
+/** Los precios de una presentación, en el orden en que se leen. */
+export const PRECIOS_DE_VENTA = [['vineta', 'Regular'], ['descuento_1', 'Público'], ['vip', 'Preferente'], ['clinica', 'Mayoreo'], ['mayoreo', 'Mayoreo Plus']];
+
+/** Por qué un precio está en la lista por revisar. */
+export const MOTIVO_PRECIO = {
+    bajo_costo: 'Un precio bajo el costo',
+    en_cero: 'Un precio en $0',
+    publico_sobre_regular: 'El Público pasa del Regular',
+    no_sigue_porcentaje: 'No sigue su porcentaje',
+    regular_solo: 'Sólo cambió el Regular',
+    distinto_a_su_igual: 'Distinto a su presentación igual',
+};
+
+/** Los precios que alguien tiene que mirar, una fila por presentación. */
+export async function leerPreciosPorRevisar() {
+    const { data, error } = await supabase.rpc('get_precios_por_revisar');
+    if (error) {
+        console.error('[precios] get_precios_por_revisar:', error.message);
+        return { data: null, error: error.code === '42501' ? 'No tienes permiso para ver los precios.' : 'No se pudo completar. Intenta de nuevo.' };
+    }
+    return { data: data ?? [], error: null };
+}
+
+/** Un producto con todas sus presentaciones por revisar, en el orden que llega. */
+export function agruparPreciosPorRevisar(filas) {
+    const m = new Map();
+    for (const f of filas) {
+        if (!m.has(f.product_id)) m.set(f.product_id, { product_id: f.product_id, nombre: f.nombre, presentaciones: [] });
+        m.get(f.product_id).presentaciones.push(f);
+    }
+    return [...m.values()];
+}

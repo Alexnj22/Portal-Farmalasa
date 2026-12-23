@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
 import {
   ABRE_TRAMO, CST_OFFSET_MS, mondayOfWeek,
-  consolidarDia, turnoEnInstantes, type MarcaConDetalle,
+  consolidarDia, sinSalidasReemplazadas, turnoEnInstantes, type MarcaConDetalle,
 } from "../_shared/tiempoTrabajado.ts";
 
 // La matemática pura (descansos, reparto nocturno, tramos, tardanza) vive en
@@ -73,15 +73,15 @@ Deno.serve(async (req) => {
     // 1. Holiday check
     // Si esto falla en silencio, el día deja de ser asueto y las horas se
     // consolidan como jornada normal — un error de planilla, no de sistema.
-    const { data: holidayRows, error: holidayErr } = await supabase
-      .from('holidays')
-      .select('id')
-      .eq('holiday_date', workDate)
-      .limit(1);
+    // Lo decide la base (`asueto_nacional`): los feriados fijos se guardan una
+    // vez con «cada año», y buscarlos por fecha exacta dejaba el 1 de enero de
+    // 2027 como día normal (2026-12-23). Los de un municipio NO entran: no
+    // valen para todas las sucursales.
+    const { data: asueto, error: holidayErr } = await supabase.rpc('asueto_nacional', { p_fecha: workDate });
     // El `error` se desestructuraba y nunca se miraba (auditoría 2026-10-21):
     // si la lectura fallaba el 15-sep, el día se consolidaba sin recargo.
     if (holidayErr) throw holidayErr;
-    const isHoliday = (holidayRows?.length ?? 0) > 0;
+    const isHoliday = !!asueto;
 
     // 2. Load PUBLISHED rosters for this exact week + shifts in parallel
     const weekStart = mondayOfWeek(workDate);
@@ -103,12 +103,14 @@ Deno.serve(async (req) => {
     // contra el mismo horario.
     const { data: coberturas, error: cobErr } = await supabase
       .from('schedule_coverage')
-      .select('employee_id, schedule_data')
+      .select('employee_id, schedule_data, coverage_branch_id')
       .eq('week_start_date', weekStart)
       .eq('day_of_week', Number(dayKey));
     if (cobErr) throw new Error(`schedule_coverage: ${cobErr.message}`);
     const coberturaDe = new Map<string, Record<string, unknown>>();
+    const sucursalDeCobertura = new Map<string, string>();
     for (const c of coberturas || []) {
+      if (c.coverage_branch_id != null) sucursalDeCobertura.set(String(c.employee_id), String(c.coverage_branch_id));
       if (c.schedule_data && typeof c.schedule_data === 'object') coberturaDe.set(String(c.employee_id), c.schedule_data as Record<string, unknown>);
     }
 
@@ -120,66 +122,40 @@ Deno.serve(async (req) => {
     // 3. Load per-employee exceptions for workDate.
     const rosterEmpIds = [...new Set([...(rosters || []).map(r => String(r.employee_id)), ...coberturaDe.keys()])];
     const exceptionMap = new Map<string, DayException>();
+    const sucursalDe = new Map<string, string>();
 
     if (rosterEmpIds.length > 0) {
       const { data: empRows, error: empRowsErr } = await supabase
         .from('employees')
-        .select('id, exceptions')
+        .select('id, exceptions, branch_id')
         .in('id', rosterEmpIds);
       // Sin excepciones cargadas, todas se aplican como si no existieran.
       if (empRowsErr) throw new Error(`employees(exceptions): ${empRowsErr.message}`);
 
       for (const emp of empRows || []) {
+        if (emp.branch_id != null) sucursalDe.set(String(emp.id), String(emp.branch_id));
         const list: DayException[] = Array.isArray(emp.exceptions) ? emp.exceptions : [];
         const ex = list.find(e => e.date === workDate);
         if (ex) exceptionMap.set(String(emp.id), ex);
       }
     }
 
-    // 4a. Load approved absence requests to classify justified absences
-    // El error acá convierte una ausencia JUSTIFICADA en injustificada.
-    //
-    // Acotado a las solicitudes creadas en el último año: sin filtro esto crece
-    // sin techo y PostgREST corta en 1000 filas SIN avisar, así que el día que
-    // se cruce ese número las ausencias más viejas desaparecen del Map y las de
-    // gente que sí está de vacaciones se consolidan como injustificadas.
-    const haceUnAnio = new Date(workDate + 'T12:00:00Z');
-    haceUnAnio.setUTCFullYear(haceUnAnio.getUTCFullYear() - 1);
-    // El `.in('type', …)` va sobre una columna que se repite, así que acotar la
-    // entrada no acota la salida (detector `in-columna-repetida`). Lo que la
-    // acota son los OTROS dos filtros: aprobadas y del último año. Medido el
-    // 2026-08-17 sobre prod: 0 filas. `approval_requests` tiene 36 en total.
-    // El día que el expediente crezca de verdad, esto pagina.
-    const { data: absenceRequests, error: absenceErr } = await supabase
-      .from('approval_requests')
-      .select('employee_id, type, metadata')
-      .in('type', ['VACATION', 'DISABILITY', 'PERMIT'])
-      .eq('status', 'APPROVED')
-      .gte('created_at', haceUnAnio.toISOString());
-    if (absenceErr) throw new Error(`approval_requests aprobadas: ${absenceErr.message}`);
-
+    // 4a. Quién tiene justificado no venir: la solicitud aprobada, la novedad de
+    // su historial o el plan de vacaciones confirmado (2026-12-23). Antes sólo
+    // contaba la solicitud, y una vacación registrada directo por Talento Humano
+    // se descontaba como ausencia. La regla vive en la base, la misma que usa el
+    // marcador (`novedad_cubre_el_dia`). Si falla, se lanza: seguir convertiría
+    // una ausencia justificada en descontable.
+    const { data: justificadas, error: absenceErr } = await supabase.rpc('ausencias_justificadas_en', { p_fecha: workDate });
+    if (absenceErr) throw new Error(`ausencias_justificadas_en: ${absenceErr.message}`);
     const absenceTypeMap = new Map<string, string>();
-    for (const req of absenceRequests || []) {
-      const meta   = (typeof req.metadata === 'object' && req.metadata) ? req.metadata as Record<string, unknown> : {};
-      const empId  = String(req.employee_id);
-      const type   = req.type as string;
-      if (type === 'PERMIT') {
-        const dates = Array.isArray(meta.permissionDates) ? meta.permissionDates as string[] : [];
-        if (dates.includes(workDate)) absenceTypeMap.set(empId, 'PERMIT');
-      } else {
-        const startDate = ((meta.startDate || meta.date) as string | undefined);
-        const endDate   = ((meta.endDate   || startDate) as string | undefined);
-        if (startDate && endDate && startDate <= workDate && endDate >= workDate) {
-          absenceTypeMap.set(empId, type);
-        }
-      }
+    for (const a of (justificadas as { employee_id: string; tipo: string }[] | null) || []) {
+      absenceTypeMap.set(String(a.employee_id), a.tipo);
     }
 
     // 4a-bis. Suspendidos del RIT Art. 83.
     //
-    // No es una ausencia SOLICITADA sino IMPUESTA, así que no vive en
-    // `approval_requests` como vacación, incapacidad y permiso: vive en
-    // `employee_events`. Y gana sobre las otras tres — una vacación aprobada no
+    // No es una ausencia SOLICITADA sino IMPUESTA, y gana sobre las otras tres — una vacación aprobada no
     // convierte en pagado un día que una sanción dejó sin goce de salario.
     //
     // Sale de `suspendidos_en()` y NO de una consulta armada acá: la regla «sin
@@ -217,6 +193,31 @@ Deno.serve(async (req) => {
     }
     const finDelDia = new Date(dayEnd).getTime();
 
+    // 4c. Desde cuándo hubo equipo para marcar en cada sucursal (2026-12-23).
+    // Sin un equipo activo al empezar el turno, no marcar no prueba una falta:
+    // el día queda por revisar y no se descuenta. Se mira la ventana del equipo
+    // contra la hora del turno, no su estado de hoy: volver a consolidar un día
+    // viejo da lo mismo, y el día en que se vincula no castiga al turno anterior.
+    const { data: equipos, error: equiposErr } = await supabase
+      .from('kiosk_devices')
+      .select('branch_id, created_at, revoked_at, token_vence_at, last_active_at, vigencia_desde')
+      .lte('created_at', ventanaFin)
+      .order('created_at', { ascending: false })
+      .limit(900);
+    if (equiposErr) throw new Error(`kiosk_devices: ${equiposErr.message}`);
+    // Y vigente a esa hora: el marcador rechaza un equipo con la llave vencida o
+    // con 30 días sin uso (`kiosco_vigente`), aunque nadie lo haya revocado.
+    const equipoVigente = (e: { token_vence_at: string | null; last_active_at: string | null; vigencia_desde: string | null }, momento: Date): boolean => {
+      if (e.token_vence_at && new Date(e.token_vence_at).getTime() <= momento.getTime()) return false;
+      const usos = [e.last_active_at, e.vigencia_desde].filter(Boolean).map(x => new Date(x as string).getTime());
+      return !usos.length || Math.max(...usos) > momento.getTime() - 30 * 86400000;
+    };
+    const habiaEquipo = (sucursal: string | undefined, momento: Date): boolean =>
+      (equipos || []).some(e => String(e.branch_id) === sucursal
+        && new Date(e.created_at).getTime() <= momento.getTime()
+        && (!e.revoked_at || new Date(e.revoked_at).getTime() > momento.getTime())
+        && equipoVigente(e, momento));
+
     // Index punches by employee_id
     const punchMap = new Map<string, MarcaConDetalle[]>();
     for (const p of punches) {
@@ -244,6 +245,27 @@ Deno.serve(async (req) => {
     for (const [empId, lista] of punchMap) {
       if (lista.some(p => new Date(p.timestamp).getTime() <= finDelDia)) aConsolidar.add(empId);
     }
+
+    // Las marcas borradas de este día (`asistencia_marcas_borradas`, la escribe
+    // un disparador). A quien le borraron todas ya no lo trae ni la marca ni, en
+    // su día libre, el horario: sin esto conservaba las horas de una marca que
+    // no existe. Y la salida automática que Talento Humano rechazó no se vuelve
+    // a generar: el día queda incompleto hasta que alguien ponga la verdadera.
+    const { data: borradas, error: borradasErr } = await supabase
+      .from('asistencia_marcas_borradas')
+      .select('employee_id, marca_at, salida_automatica')
+      .gte('marca_at', dayStart)
+      .lte('marca_at', ventanaFin)
+      .order('id', { ascending: false })
+      .limit(900);
+    if (borradasErr) throw new Error(`asistencia_marcas_borradas: ${borradasErr.message}`);
+    const conMarcaBorrada = new Set<string>();
+    const salidaRechazada = new Set<string>();
+    for (const b of borradas || []) {
+      if (new Date(b.marca_at).getTime() <= finDelDia) conMarcaBorrada.add(String(b.employee_id));
+      if (b.salida_automatica) salidaRechazada.add(String(b.employee_id));
+    }
+    for (const empId of conMarcaBorrada) aConsolidar.add(empId);
     const idsAConsolidar = [...aConsolidar];
 
     // Pre-cargar timesheets existentes del día en un Map (evita un SELECT por empleado)
@@ -295,7 +317,10 @@ Deno.serve(async (req) => {
         || String(rawShiftId).toUpperCase() === 'LIBRE';
       // Sin turno y sin marcar: no hay nada que consolidar. Pero si marcó, sí
       // hay — y ahí se consolida lo que efectivamente trabajó.
-      if (isOffInRoster && !exception && !marcoHoy) {
+      // Tampoco si le borraron las marcas, salvo que ya tenga horas de ese día:
+      // ésas hay que ponerlas en cero.
+      if (isOffInRoster && !exception && !marcoHoy
+          && !(conMarcaBorrada.has(empId) && timesheetIdMap.has(empId))) {
         skipped++;
         continue;
       }
@@ -350,7 +375,7 @@ Deno.serve(async (req) => {
       const ultimaApertura = Math.max(0, ...empPunches
         .filter(p => ABRE_TRAMO.has(p.type) && new Date(p.timestamp).getTime() <= finDelDia)
         .map(p => new Date(p.timestamp).getTime()));
-      if (dia.abierta && turno && !suspendidos.has(empId)
+      if (dia.abierta && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
           && turno.fin.getTime() > ultimaApertura && turno.fin.getTime() <= Date.now()) {
         const autoEndTime = turno.fin;
         const punchType   = isOffInRoster ? 'OUT_EXTRA' : 'OUT';
@@ -379,7 +404,12 @@ Deno.serve(async (req) => {
       // Y sólo si ese día tenía turno y no era asueto: el asueto no trabajado
       // se paga (CT Art. 190), y un día sin turno no es una falta (auditoría
       // 2026-12-14).
-      const isAbsent    = dia.sinMarcas && !!turno && !isHoliday;
+      const noMarco     = dia.sinMarcas && !!turno && !isHoliday;
+      // Sin equipo al empezar su turno en su sucursal (la de la cobertura, si cubre) y sin nada que
+      // lo justifique: por revisar, no ausente. Frena el cierre de la quincena.
+      const sinDondeMarcar = noMarco && !absenceTypeMap.has(empId)
+        && !habiaEquipo(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId), turno!.inicio);
+      const isAbsent    = noMarco && !sinDondeMarcar;
       // Día de descanso trabajado (CT Art. 175, RIT Art. 30): tenía horario
       // publicado esa semana, ese día no trabajaba, y marcó. Sin horario
       // publicado no se sabe cuál era su descanso: no se marca.
@@ -424,8 +454,8 @@ Deno.serve(async (req) => {
         // falta la entrada sigue siendo un día por revisar.
         // La salida generada en una corrida anterior también cuenta: volver a
         // consolidar el día no puede borrar que se generó sola.
-        status:                    dia.incompleta ? 'INCOMPLETE'
-                                     : ((autoPunched || empPunches.some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
+        status:                    (dia.incompleta || sinDondeMarcar) ? 'INCOMPLETE'
+                                     : ((autoPunched || sinSalidasReemplazadas(empPunches).some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
                                         ? 'AUTO_PUNCHED' : 'PENDING'),
         updated_at:                new Date().toISOString(),
         // Si las horas de más cambiaron, la decisión de Talento Humano (pago o

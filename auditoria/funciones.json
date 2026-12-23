@@ -536,6 +536,16 @@
    "area": "app-clientes",
    "por": "trigger"
   },
+  "asistencia_anotar_marca_borrada": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "ausencias_justificadas_en": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
   "cliente_dui_visto": {
    "area": "app-clientes",
    "por": "tablas"
@@ -1364,16 +1374,26 @@
    "por": "código"
   },
   "get_precios_por_revisar": {
-    "area": "productos",
-    "por": "código"
+   "area": "productos",
+   "por": "código"
+  },
+  "novedad_cubre_el_dia": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "novedad_impide_marcar": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
   },
   "precios_por_revisar_al_dia": {
-    "area": "productos",
-    "por": "cron"
+   "area": "productos",
+   "por": "cron"
   },
   "precios_que_revisar": {
-    "area": "productos",
-    "por": "llamada"
+   "area": "productos",
+   "por": "llamada"
   },
   "solicitud_efectivo_sin_confirmar": {
    "area": "cortes-efectivo",

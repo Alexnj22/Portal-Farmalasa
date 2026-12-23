@@ -248,6 +248,36 @@ export type DiaConsolidado = {
   minutosTardanza: number;
 };
 
+/** La salida que generó el sistema y nadie corrigió a mano. */
+const esSalidaAutomatica = (m: MarcaConDetalle) => {
+  const d = (m.details ?? {}) as Record<string, unknown>;
+  return CIERRA_TRAMO.has(m.type) && !!d.autoInserted && !(d.manualAudit || d.editedBy || d.auditedByName);
+};
+
+/**
+ * Las marcas del día sin la salida automática que alguien ya reemplazó
+ * (2026-12-23). Si en el MISMO tramo hay una salida puesta por una persona, la
+ * del sistema sobra: con las dos, la segunda cerraba sin haber abierto, el día
+ * quedaba «incompleta» y se perdían las horas extra. Una salida a la pausa no
+ * la reemplaza, y la de otro tramo (la jornada partida) tampoco.
+ */
+export function sinSalidasReemplazadas<T extends MarcaConDetalle>(marcas: T[]): T[] {
+  const fuera = new Set<T>();
+  let cierres: T[] = [];
+  const cerrarTramo = () => {
+    if (cierres.some(m => !esSalidaAutomatica(m) && !LUNCH_OUT.has(m.type))) {
+      for (const m of cierres) if (esSalidaAutomatica(m)) fuera.add(m);
+    }
+    cierres = [];
+  };
+  for (const m of marcas) {
+    if (ABRE_TRAMO.has(m.type)) cerrarTramo();
+    else if (CIERRA_TRAMO.has(m.type)) cierres.push(m);
+  }
+  cerrarTramo();
+  return fuera.size ? marcas.filter(m => !fuera.has(m)) : marcas;
+}
+
 /**
  * Consolida un día. `marcas` en orden cronológico, de la ventana del día
  * (00:00 → 08:00 del día siguiente). `inicioDelDia` / `finDelDia` acotan dónde
@@ -255,10 +285,11 @@ export type DiaConsolidado = {
  * las primeras 8 h es la cola del turno nocturno de ayer y no cuenta.
  */
 export function consolidarDia(
-  marcas: MarcaConDetalle[],
+  todas: MarcaConDetalle[],
   opts: { inicioDelDia: Date; finDelDia: Date; turno: TurnoResuelto | null; salidaAutomatica?: Date | null },
 ): DiaConsolidado {
   const { turno } = opts;
+  const marcas = sinSalidasReemplazadas(todas);
   const ini0 = opts.inicioDelDia.getTime();
   const fin0 = opts.finDelDia.getTime();
   const colaDeAyer = ini0 + 8 * 3600000;

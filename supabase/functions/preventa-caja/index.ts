@@ -647,8 +647,14 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       const desde = new Date(Date.now() - 3 * 86400_000).toISOString();
       const { data: rep, error: eRep } = await admin.from("cobro_kiosco_cobros").select("externo_id, total")
         .eq("pago", "tarjeta").eq("detalle->>terminal", t.terminal).eq("detalle->>boleta", t.boleta).gte("created_at", desde);
-      if (eRep) return responder({ ok: false, error: "No se pudo revisar la boleta." }, 503);
-      if ((rep ?? []).some((r: { total: number }) => Math.abs(Number(r.total) - t.monto) < 0.005)) {
+      // La misma boleta pudo entrar como parte de un pago mixto: ahí el cobro queda «a crédito».
+      const { data: repMixto, error: eMix } = await admin.from("cobro_kiosco_cobros").select("detalle")
+        .contains("detalle", { mixto: [{ pago: "tarjeta", detalle: { terminal: t.terminal, boleta: t.boleta } }] }).gte("created_at", desde);
+      if (eRep || eMix) return responder({ ok: false, error: "No se pudo revisar la boleta." }, 503);
+      const enMixto = (repMixto ?? []).flatMap((r: { detalle: { mixto?: Abono[] } }) => r.detalle?.mixto ?? [])
+        .some((x: Abono) => x.pago === "tarjeta" && x.detalle?.terminal === t.terminal && x.detalle?.boleta === t.boleta
+          && Math.abs(Number(x.monto) - t.monto) < 0.005);
+      if (enMixto || (rep ?? []).some((r: { total: number }) => Math.abs(Number(r.total) - t.monto) < 0.005)) {
         return responder({ ok: false, error: `La boleta ${t.boleta} de ese POS ya se usó en otra venta por el mismo monto.` }, 409);
       }
     }

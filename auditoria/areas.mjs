@@ -467,7 +467,7 @@ export const AREAS = [
             'src/components/forms/FormNursingRegents.jsx',
             'src/components/forms/FormPharmacovigilance.jsx',
             // Días puntuales y feriados de cada sala (2026-10-12). La regla
-            // —especial > feriado con horario de domingo > semanal— vive en
+            // —especial > turnos publicados > feriado con horario de domingo > semanal— vive en
             // `horario_de_sala()`; la usa `farmacia_estado()` para el chat.
             'src/components/forms/HorariosEspeciales.jsx',
             // Ubicar la sala desde su enlace de Maps o un pin (2026-10-29).

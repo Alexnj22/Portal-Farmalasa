@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.0 — El horario de apertura sale de los turnos publicados
+
+La hora en que abre y cierra cada sucursal sale de la primera entrada y la última
+salida de los turnos publicados. Un día especial cargado a mano sigue mandando, y sin
+turnos publicados se usa el horario habitual. La sucursal muestra hoy y los seis días
+que siguen, en el portal y en la app.
+
+Necesita antes la migración `horario_de_turnos`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
 
 Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app

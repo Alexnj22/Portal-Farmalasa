@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.14 — La ficha dice el departamento y los dos jefes
+
+Hay cargos con dos jefes, y sólo se veía el primero. «Responde a…» sale de una
+sola función (`respondeA`) en las tarjetas del Listado y en la ficha, en el portal
+y en la app. La ficha del portal no lo mostraba.
+
+La ficha dice además el departamento de la empresa. Va por cargo (`departamentos` y
+`roles.departamento_id`), no por persona; `employees.department` es el del
+domicilio y no se toca. Va después de `5_departamentos.sql`: sin esa tabla los
+cargos no cargan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
 
 Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos

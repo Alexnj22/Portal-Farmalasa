@@ -149,7 +149,9 @@ export const createSystemSlice = (set, get) => ({
                         ] = await Promise.all([
                             supabase.from('holidays').select('*').order('holiday_date', { ascending: true }),
                             supabase.from('branches').select('*').order('id', { ascending: true }),
-                            supabase.from('roles').select('*').order('name', { ascending: true }),
+                            // Con el nombre de su departamento. Son dos llaves entre las
+                            // mismas tablas: sin decir cuál, la consulta falla.
+                            supabase.from('roles').select('*, departamento:departamentos!roles_departamento_id_fkey(nombre)').order('name', { ascending: true }),
                             supabase.from('shifts').select('*'),
                             supabase.from('announcements').select('*').order('created_at', { ascending: false }),
                         ]);
@@ -1241,7 +1243,8 @@ export const createSystemSlice = (set, get) => ({
         });
         emitir('force-history-refresh');
         set((state) => {
-            const next = state.roles.map(r => String(r.id) === String(roleId) ? data : r);
+            // Encima de lo que había: la fila guardada no trae el departamento.
+            const next = state.roles.map(r => String(r.id) === String(roleId) ? { ...r, ...data } : r);
             almacen.guardar(CACHE_KEYS.ROLES, JSON.stringify(next));
             return { roles: next };
         });

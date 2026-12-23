@@ -38,7 +38,7 @@ import { EVENT_TYPES } from '@nucleo/data/constants';
 import { estadoDePersona } from '@nucleo/utils/estadoDePersona';
 import { alertasDePersona, datosPendientesDePersona } from '@nucleo/utils/alertasDePersona';
 import { cumpleEn, historialDePerfil, semanaDelPerfil, tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
-import { cadenaDeSuperiores } from '@nucleo/utils/roles';
+import { departamentoDeCargo, respondeA as aQuienResponde } from '@nucleo/utils/roles';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { lactanciaVigente } from '@nucleo/utils/lactancia';
@@ -143,8 +143,8 @@ export default function Empleado() {
   const estado = estadoDePersona(emp);
   const alertas = alertasDePersona(emp);
   const cargos = [emp.role, emp.secondary_role || emp.secondaryRole].filter(Boolean);
-  const [padre] = cadenaDeSuperiores(roles || [], emp.role_id);
-  const respondeA = (roles || []).find((r) => String(r.id) === String(padre))?.name || null;
+  const respondeA = aQuienResponde(roles, emp.role_id);
+  const departamento = departamentoDeCargo(roles, emp.role_id);
   const tel = soloDigitos(emp.phone);
   const cumple = cumpleEn(emp.birth_date || emp.birthDate, hoy);
   const areas = (emp.assigned_branch_ids || []).map((b) => (sucursales || []).find((s) => String(s.id) === String(b))?.name).filter(Boolean);
@@ -214,7 +214,8 @@ export default function Empleado() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
               {cargos.map((c) => <PildoraDeCargo key={c} cargo={c} />)}
             </View>
-            {respondeA ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Responde a ${respondeA}`}</Text> : null}
+            {departamento ? <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{departamento}</Text> : null}
+            {respondeA ? <Text style={{ color: colorSistema.texto2, fontSize: 13, textAlign: 'center' }}>{`Responde a ${respondeA}`}</Text> : null}
             {tel.length >= 8 ? (
               <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 4 }}>
                 <Accion icono="MessageCircle" rotulo="WhatsApp" color={MARCA.verde} onPress={() => contactar('wa')} />

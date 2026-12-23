@@ -19,6 +19,7 @@ import { REQUEST_TYPES, REQUEST_STATUS } from '@nucleo/store/slices/requestsSlic
 import { EVENT_TYPES, WEEK_DAYS, SIN_ASIGNAR } from '../components/common/catalogos/constantes';
 import { formatDate, formatTime12h, getEffectiveStatus } from '@nucleo/utils/helpers';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { departamentoDeCargo, respondeA as aQuienResponde } from '@nucleo/utils/roles';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -66,6 +67,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
     const employees = useStaffStore(s => s.employees);
     const branches = useStaffStore(s => s.branches);
     const shifts = useStaffStore(s => s.shifts);
+    const cargosDeLaEmpresa = useStaffStore(s => s.roles);
     const employeesStatus = useStaffStore(s => s.employeesStatus);
     const { user, hasPermission } = useAuth();
     const canEdit = hasPermission('staff_detail', 'can_edit');
@@ -159,6 +161,8 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
 
     const targetId = activeEmployee?.id || user?.id;
     const emp = employees.find(e => String(e.id) === String(targetId)) || (activeEmployee || user);
+    const superiores = aQuienResponde(cargosDeLaEmpresa, emp?.role_id);
+    const departamento = departamentoDeCargo(cargosDeLaEmpresa, emp?.role_id);
 
     const branch = branches.find(b => String(b.id) === String(emp?.branchId || emp?.branch_id));
 
@@ -615,6 +619,8 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                     
                                     <div className="flex flex-col items-center gap-2 mb-8">
                                         <Badge variant="info"> {emp.role || 'Sin Cargo Asignado'}</Badge>
+                                        {departamento && <span className="text-caption font-bold text-content-2 text-center">{departamento}</span>}
+                                        {superiores && <span className="text-caption text-content-2 text-center">Responde a {superiores}</span>}
                                         <span className="text-caption font-black text-content-2 uppercase tracking-widest">
                                             CÓD: {emp.code || 'S/N'}
                                         </span>

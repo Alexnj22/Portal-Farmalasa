@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.2 — Cada sucursal tiene su fiesta patronal
+
+La fiesta patronal de cada sucursal cuenta como asueto sólo para la gente de esa sucursal (CT Art. 190): 2 de febrero en Salud 5, 19 de marzo en La Popular, 24 de junio en Salud 1, 2, 3, Bodega y Administración, y 30 de diciembre en Salud 4. Las fechas siguen en el mismo calendario de feriados; cada fiesta dice ahora en qué sucursales vale.
+
+- Horarios → Feriados, en el portal y en la app: se eligen las sucursales de cada fiesta y se puede cambiar un feriado. Agregar uno municipal fallaba siempre. Los de cada año salen también el año siguiente.
+- El calendario del Inicio dice de qué sucursal es la fiesta.
+- Vacaciones, permisos y solicitudes ya no marcan ni bloquean la fiesta de otra sucursal. En un apoyo temporal manda la sucursal de destino.
+- Quitar un feriado decía que sí aunque no se quitara. Ahora avisa.
+
+Antes de publicar: la migración `fiestas_patronales_por_sucursal`. El cálculo de horas la lee por `asuetos_de_sucursales(fecha)`.
+
+Gemelo: staff_list — mismo cambio del portal en src/components/forms/FormNovedad.jsx, en este commit
+Gemelo: vacation_plan — la app no marca los asuetos al elegir las fechas
+Gemelo: requests — la app no marca los asuetos al elegir las fechas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.1 — El horario de apertura sale de los turnos publicados
 
 La hora en que abre y cierra cada sucursal sale de la primera entrada y la última

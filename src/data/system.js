@@ -217,8 +217,13 @@ export function insertHoliday(payload) {
     return supabase.from('holidays').insert([payload]).select().single();
 }
 
+export function updateHolidayRow(id, patch) {
+    return supabase.from('holidays').update(patch).eq('id', id).select().single();
+}
+
+// `select` a propósito: sin permiso, el borrado no da error y no borra nada.
 export function deleteHolidayRow(id) {
-    return supabase.from('holidays').delete().eq('id', id);
+    return supabase.from('holidays').delete().eq('id', id).select('id');
 }
 
 // ── Rosters semanales ────────────────────────────────────────────────────────

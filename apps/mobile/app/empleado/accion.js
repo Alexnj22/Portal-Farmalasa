@@ -22,7 +22,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { DISABILITY_TYPES, EVENT_TYPES, opcionesDeCatalogo } from '@nucleo/data/constants';
 import { codigoDeCarneLibre } from '@nucleo/data/employees';
 import {
-  TIPOS_PROGRAMABLES, antiguedad, asuetoDelDia, avisoDeDiasDeLey, diaDeRegreso, diasDelPeriodo, finPorDias, finPorLey,
+  TIPOS_PROGRAMABLES, antiguedad, asuetoDelDia, asuetosDeLaNovedad, avisoDeDiasDeLey, diaDeRegreso, diasDelPeriodo, finPorDias, finPorLey,
   opcionesDeNovedad, plazaOcupada, rasgosDeNovedad, respaldoObligatorio, validarNovedad,
 } from '@nucleo/utils/novedadDePersonal';
 import { pinDeKiosco } from '@nucleo/utils/pinDeKiosco';
@@ -115,7 +115,7 @@ export default function AccionDePersonal() {
   if (!emp) return <PantallaSinDato texto="No se encontró a esta persona." />;
 
   const plaza = plazaOcupada({ type: f.type, formData: f, empleado: emp, empleados: empleados || [], roles: roles || [] });
-  const asueto = asuetoDelDia(f.date, asuetos || []);
+  const asueto = asuetoDelDia(f.date, asuetosDeLaNovedad({ formData: f, empleado: emp, asuetos: asuetos || [] }));
   // Al corregir, la marca de edición para que una baja ya aplicada no se frene como «ya salió».
   const { ok, motivo } = validarNovedad({ formData: eventoAEditar ? { ...f, _editingEventId: eventoAEditar.id } : f, empleado: emp, empleados: empleados || [], roles: roles || [], asuetos: asuetos || [] });
   const faltaRespaldo = respaldoObligatorio(f.type, f) && !archivo && !eventoAEditar;

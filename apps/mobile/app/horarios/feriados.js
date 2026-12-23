@@ -2,10 +2,10 @@
 // (el anterior, éste y el siguiente), agrupados por mes; agregar (nacional o
 // municipal con sus sucursales, recurrente), cambiar (tocándolo) y quitar con
 // las MISMAS acciones del store (`addHoliday`, `updateHoliday`, `deleteHoliday`). Un asueto cambia lo que se PAGA ese día
-// (CT Art. 190 y siguientes): por eso las dos acciones lo anotan, y quitar uno
-// pide confirmación.
-import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+// (CT Art. 190 y siguientes): por eso las tres lo anotan, y quitar uno es sólo
+// de Talento Humano, con motivo y sus consecuencias a la vista (`QuitarFeriado`).
+import { useEffect, useMemo, useState } from 'react';
+import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import Interruptor from '../../componentes/Interruptor';
 import { Stack } from 'expo-router';
@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
-import { asuetosDelAnio, asuetoCompleto, esAsuetoLocal, sucursalesDelAsueto } from '@nucleo/utils/asuetos';
+import { asuetosDelAnio, asuetoCompleto, cambiaElPago, esAsuetoLocal, sucursalesDelAsueto } from '@nucleo/utils/asuetos';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import Segmentos from '../../componentes/Segmentos';
@@ -21,6 +21,8 @@ import FijoArriba from '../../componentes/FijoArriba';
 import { MenuDeFiltros } from '../../componentes/Filtros';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
+import QuitarFeriado from '../../componentes/formulario/QuitarFeriado';
+import { puedeQuitarFeriados } from '@nucleo/data/system';
 import { BotonGrande, Opciones, Seccion, Vacio } from '../../componentes/formulario/Piezas';
 import { Pildora } from '../../componentes/avisos/Piezas';
 import Fecha from '../../componentes/formulario/Fecha';
@@ -40,12 +42,20 @@ export default function Feriados() {
   const addHoliday = useStaffStore((s) => s.addHoliday);
   const sucursales = useStaffStore((s) => s.branches);
   const updateHoliday = useStaffStore((s) => s.updateHoliday);
-  const deleteHoliday = useStaffStore((s) => s.deleteHoliday);
   const anioActual = Number(hoySV().slice(0, 4));
   const [anio, setAnio] = useState(String(anioActual));
   const [busca, setBusca] = useState('');
   const [form, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
+  // Quitar uno es sólo de Talento Humano: sin respuesta, no se ofrece.
+  const [puedeQuitar, setPuedeQuitar] = useState(false);
+  const [porQuitar, setPorQuitar] = useState(null);
+  const [porCambiar, setPorCambiar] = useState(null);
+  useEffect(() => {
+    let vigente = true;
+    puedeQuitarFeriados().then((si) => vigente && setPuedeQuitar(si)).catch(() => {});
+    return () => { vigente = false; };
+  }, []);
 
   const porMes = useMemo(() => {
     const delAnio = asuetosDelAnio(feriados, anio).filter((h) => !busca.trim() || tokenMatch(busca, `${h.name} ${sucursalesDelAsueto(h, sucursales)}`));
@@ -53,15 +63,9 @@ export default function Feriados() {
   }, [feriados, sucursales, anio, busca]);
 
   const quitar = (h) => {
-    if (!puedeEditar) return;
+    if (!puedeQuitar) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    Alert.alert('Quitar el feriado', `«${h.name}» (${fechaTexto(h.fecha, { day: 'numeric', month: 'long', year: 'numeric' })}) deja de contar como asueto. Ese día se paga como cualquier otro.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Quitar', style: 'destructive', onPress: async () => {
-        try { await deleteHoliday(h.id); listo('Feriado quitado', h.name); }
-        catch (e) { fallo('No se pudo quitar', mensajeAmigable(e, 'Intenta de nuevo.')); }
-      } },
-    ]);
+    setPorQuitar(h);
   };
 
   const cambiar = (h) => puedeEditar && setForm({ id: h.id, name: h.name, fecha: h.holiday_date.slice(0, 10), tipo: esAsuetoLocal(h) ? 'LOCAL' : 'NATIONAL',
@@ -71,6 +75,13 @@ export default function Feriados() {
     if (!form) return;
     const datos = { holiday_date: form.fecha, name: form.name, type: form.tipo, municipality: form.muni, branch_ids: form.sucursales, is_recurring: form.recurrente };
     if (!asuetoCompleto(datos)) return;
+    // Cambiar algo más que el nombre pasa por el mismo aviso que quitarlo.
+    const antes = form.id && (feriados || []).find((h) => h.id === form.id);
+    if (antes && cambiaElPago(antes, datos)) {
+      if (puedeQuitar) setPorCambiar({ feriado: antes, cambio: datos });
+      else fallo('No se cambió', 'Sólo Talento Humano puede cambiar algo más que el nombre.');
+      return;
+    }
     setGuardando(true);
     try {
       if (form.id) await updateHoliday(form.id, datos); else await addHoliday(datos);
@@ -97,7 +108,7 @@ export default function Feriados() {
           <View key={mes} style={{ gap: 8 }}>
             <Encabezado>{mes}</Encabezado>
             {items.map((h) => (
-              <Pressable key={h.id} onPress={() => cambiar(h)} onLongPress={() => quitar(h)} delayLongPress={350} style={{ marginHorizontal: 16 }}>
+              <Pressable key={h.id} onPress={() => cambiar(h)} onLongPress={puedeQuitar ? () => quitar(h) : undefined} delayLongPress={350} style={{ marginHorizontal: 16 }}>
                 <Vidrio radio={16}>
                   <View style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View style={{ width: 46, alignItems: 'center' }}>
@@ -119,12 +130,16 @@ export default function Feriados() {
           </View>
         ))}
         {!porMes.length ? <Vacio>{`Sin feriados en ${anio}`}</Vacio> : null}
-        {puedeEditar && porMes.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>Toca un feriado para cambiarlo. Mantenlo presionado para quitarlo.</Text> : null}
+        {(puedeEditar || puedeQuitar) && porMes.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>{[puedeEditar && 'Toca un feriado para cambiarlo.', puedeQuitar && 'Mantenlo presionado para quitarlo.'].filter(Boolean).join(' ')}</Text> : null}
       </ScrollView>
+
+      {porQuitar ? <QuitarFeriado key={porQuitar.id} feriado={porQuitar} onCerrar={() => setPorQuitar(null)} /> : null}
 
       <Modal visible={!!form} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={() => setForm(null)}>
         {form ? (
           <ConAurora>
+            {/* Adentro de esta hoja: iOS no abre dos hojas hermanas a la vez. */}
+            {porCambiar ? <QuitarFeriado feriado={porCambiar.feriado} cambio={porCambiar.cambio} onCerrar={() => setPorCambiar(null)} onListo={() => setForm(null)} /> : null}
             <EncabezadoDeHoja titulo={form.id ? 'Cambiar feriado' : 'Nuevo feriado'} onCerrar={() => setForm(null)} />
             <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
               <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">

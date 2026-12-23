@@ -65,6 +65,12 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
   ese día: la de cobertura, si cubre (decisión del usuario, 2026-12-23). En las
   pantallas la misma regla vive en `src/utils/asuetos.js`.
 - **Nocturno — CT Art. 168**: un mínimo de 25 % desde las 19:00.
+- **Quitar un feriado, o cambiarle algo más que el nombre, es de Talento Humano**
+  (usuario, 2026-12-23): con motivo, por `quitar_feriado` / `cambiar_feriado`, y
+  nunca si ya hay horas calculadas o una quincena aprobada con ese día. Uno que
+  se repite y ya se usó no se puede quitar; la mejora pendiente es poder dejar de
+  usarlo desde un año. El 10 de mayo y el 17 de junio no están en el Art. 190:
+  los dan el D. L. 339 de 2016 (público y privado) y el D. L. 208 de 2012.
 - **Extra o nocturno en descanso o asueto — CT Arts. 175 y 192, inciso 2**: el
   recargo se calcula sobre el salario extraordinario de ese día (× 1,5 o × 2).
 - Interpretación escrita (para revisar con el contador): el sueldo es mensual y

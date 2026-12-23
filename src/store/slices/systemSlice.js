@@ -25,7 +25,7 @@ import {
     insertEmployeeBranches, insertEmployeeDocument, insertRole, updateRoleRow, deleteRoleRow,
     insertAnnouncement, updateAnnouncementFull, updateAnnouncementFields, deleteAnnouncementRow,
     marcarAvisoLeido,
-    insertShift, deleteShiftRow, updateShiftRow, setShiftActive, insertHoliday, updateHolidayRow, deleteHolidayRow,
+    insertShift, deleteShiftRow, updateShiftRow, setShiftActive, insertHoliday, updateHolidayRow, quitarFeriado, cambiarFeriado,
     fetchBranchesBasic,
 } from '../../data/system';
 import { hora12 } from '../../utils/hora';
@@ -1637,12 +1637,14 @@ export const createSystemSlice = (set, get) => ({
         return data;
     },
 
-    // Cambiar la fecha o las sucursales de un feriado: cambia lo que se paga.
-    updateHoliday: async (id, datos) => {
+    // Con `motivo` cambia lo que se paga: la base comprueba el cargo y lo anota.
+    // Sin él, sólo se corrige el nombre.
+    updateHoliday: async (id, datos, motivo = null) => {
         const previo = get().holidays.find(h => String(h.id) === String(id));
-        const { data, error } = await updateHolidayRow(id, { branch_ids: null, ...filaDeAsueto(datos) });
+        const fila = { branch_ids: null, ...filaDeAsueto(datos) };
+        const { data, error } = motivo ? await cambiarFeriado(id, fila, motivo) : await updateHolidayRow(id, fila);
         if (error) throw error;
-        await get().appendAuditLog('EDITAR_FERIADO', String(id), {
+        if (!motivo) await get().appendAuditLog('EDITAR_FERIADO', String(id), {
             timeline_title: `Feriado cambiado: ${data.name}`,
             dimension: 'HR',
             old_value: previo ? resumenDeFeriado(previo, get().branches) : null,
@@ -1657,17 +1659,10 @@ export const createSystemSlice = (set, get) => ({
         return data;
     },
 
-    deleteHoliday: async (id) => {
-        const previo = get().holidays.find(h => String(h.id) === String(id));
-        const { data: quitados, error } = await deleteHolidayRow(id);
+    deleteHoliday: async (id, motivo) => {
+        // La base comprueba el cargo y el motivo, lo quita y lo anota.
+        const { error } = await quitarFeriado(id, motivo);
         if (error) throw error;
-        // Sin permiso la base no borra y tampoco avisa: no decir que se quitó.
-        if (!quitados?.length) throw usuario('No se quitó el feriado. Avisa a Soporte.');
-        await get().appendAuditLog('ELIMINAR_FERIADO', String(id), {
-            timeline_title: `Feriado eliminado: ${previo?.name || id}`,
-            dimension: 'HR',
-            old_value: previo ? `${previo.name} · ${resumenDeFeriado(previo, get().branches)}` : null,
-        });
         set(state => {
             const next = state.holidays.filter(h => String(h.id) !== String(id));
             almacen.guardar(CACHE_KEYS.HOLIDAYS, JSON.stringify(next));

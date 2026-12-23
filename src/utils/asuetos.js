@@ -42,6 +42,15 @@ export function filaDeAsueto({ holiday_date, name, type = 'NATIONAL', municipali
     return { ...fila, municipality: String(municipality || '').trim() || null, branch_ids: (branch_ids || []).map(Number) };
 }
 
+/**
+ * ¿Cambia algo más que el nombre? Eso puede cambiar lo que se paga: es de
+ * Talento Humano y lleva motivo.
+ */
+export function cambiaElPago(antes, datos) {
+    const clave = (h) => JSON.stringify([String(h.holiday_date).slice(0, 10), h.type, h.municipality || null, !!h.is_recurring, [...(h.branch_ids || [])].map(Number).sort((a, b) => a - b)]);
+    return clave(antes) !== clave(filaDeAsueto(datos));
+}
+
 /** ¿Está completo para guardarse? */
 export const asuetoCompleto = ({ holiday_date, name, type, municipality, branch_ids }) =>
     !!holiday_date && !!String(name || '').trim()

@@ -162,6 +162,8 @@ export function pagoAlGuardar({ pago, guardado, conConvenio, hayCliente }) {
 /**
  * Los puntos que apartó ESTA preventa vuelven a estar disponibles para ella:
  * sin esto, quien usó todos sus puntos sale con 0 al momento de cobrarle.
+ * @param {any} info
+ * @param {{ cliente?: any, puntos?: any }} [de]
  */
 export function conSusPuntos(info, { cliente, puntos } = {}) {
     const propios = Math.trunc(Number(puntos) || 0);
@@ -203,6 +205,7 @@ const no = (motivo, mas = {}) => ({ paso: 'no_se_cobro', motivo, ...mas });
  *
  * Si se corta la red al guardar, no se cobra: el siguiente intento relee y, si
  * el cambio sí había entrado, sigue desde ahí sin guardarlo dos veces.
+ * @param {any} p
  */
 export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVisto, revisada, noSeGuarda = null, cajaDistinta = false, leer, guardar, revisar, cobrar, alPaso = () => {} }) {
     const quedaIgual = (p) => mismoContenido(contenidoGuardado(p), visto) && !(filas && preciosCambiados(p, filas).length);

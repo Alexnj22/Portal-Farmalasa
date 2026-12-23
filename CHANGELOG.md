@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.18 — Anotación de tipos en el cobro
+
+Limpieza interna, sin cambio para quien usa el portal: sólo anotaciones de tipos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.17 — Corregir conserva al médico y el vuelto sigue en pantalla
 
 Al corregir una preventa se conserva el médico que recetó; el beneficiario, si sigue el mismo

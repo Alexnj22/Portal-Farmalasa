@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.12 — Marca tu entrada primero, al abrir la venta
+
+Al abrir la venta, en el portal y en la app, quien no ha marcado su entrada lo ve ahí mismo.
+Si la regla todavía no frena, es un aviso y se vende igual. Si frena, no se puede enviar
+hasta marcar; «Ya marqué» lo revisa otra vez. Una preventa ya preparada sí se puede cobrar,
+como en la base. Si no se puede leer, se vende sin mensaje. Nace apagado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.11 — La base de los POS de tarjeta queda archivada
 
 Los cuatro cambios de la base, con la versión del servidor, y los tipos al día.

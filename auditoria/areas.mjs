@@ -952,6 +952,8 @@ export const AREAS = [
             'src/data/convenioBeneficiarios.js',
             'src/utils/preventaDirecta.js',
             'src/utils/cobrarLoQueSeVe.js',
+            'src/hooks/useRecordatorioDeEntrada.js',
+            'tests/unit/recordatorioDeEntrada.test.js',
             'src/utils/ticketDeCobroKiosco.js',
             'src/plataforma/impresoraDeLaCaja.js',
             'tests/unit/preventaDirecta.test.js',

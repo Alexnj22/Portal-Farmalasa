@@ -37,7 +37,9 @@ jobs:
       # Los WARNINGS no bloquean —ESLint sale con 0 si sólo hay avisos—; los
       # errores sí.
       - run: npm run lint
+      # Aunque el lint falle: tapó las pruebas en cada push del 2026-12.
       - run: npm run test
+        if: always()
 
       # ── Los gates de diseño, BLOQUEANTES ───────────────────────────────────
       # Hasta el 2026-08-08 sólo vivían en el pre-commit local, y

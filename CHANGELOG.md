@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.14 — La suite completa corre en GitHub
+
+`npm run suite:github` corre las pruebas, los tipos y la compilación en los servidores de
+GitHub, en cinco tareas a la vez, y dice qué falló. Libera la computadora donde trabajan
+varias sesiones. El lint ya no mira la página compilada del inventario inicial, y en la
+revisión de cada subida las pruebas corren aunque el lint falle.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.13 — La base del recordatorio de entrada queda archivada
 
 El cambio de la base, con la versión del servidor, y los tipos al día.

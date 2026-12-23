@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.7 — El conteo valora la caja con el costo de la caja
+
+En 83 de 18,327 existencias la presentación tiene un espacio al final («CAJA ») y
+el conteo tomaba el costo de la unidad en vez del de la caja, así que el faltante
+salía mucho más barato. Ahora se busca por cuántas unidades trae. Vale para los
+conteos nuevos; el de Bodega del 23 de noviembre, ya cerrado, no se toca
+(decisión del usuario). Migración `20261223162700`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.6 — Sacar dinero: el aviso de «parece que entra» sale también sin comprobante
 
 En «Sacar dinero» de la app del personal, el aviso de que la nota parece dinero

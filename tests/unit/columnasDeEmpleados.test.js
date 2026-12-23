@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const ABIERTAS = new Set(['id', 'branch_id', 'shift_id', 'photo_url', 'status', 'hire_date', 'weekly_schedule', 'exceptions',
     'created_at', 'role_id', 'secondary_role_id', 'username', 'first_names', 'last_names', 'name', 'hours_owed', 'blocked_until',
     'blocked_reason', 'blocked_at', 'blocked_by', 'suplente_id', 'carne_pendiente', 'tipo_ficha', 'nombre_preferido',
-    'apellido_preferido', 'nombre_elegido_el', 'nombre_corto']);
+    'apellido_preferido', 'nombre_elegido_el', 'nombre_corto', 'marca_periodos']);
 
 const RAIZ = process.cwd();
 const archivos = execSync("git ls-files --cached --others --exclude-standard -- src apps/mobile apps/clientes", { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64e6 })

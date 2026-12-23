@@ -102,8 +102,8 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
     'hire_date', 'hours_owed', 'id', 'is_studying', 'isss_estado', 'isss_number',
     'kiosk_pin', 'last_names', 'lugar_nacimiento', 'lugar_pago', 'maestria_is_studying',
     'maestria_study_duration_years', 'maestria_study_start_date', 'maestria_title',
-    'marital_status', 'medico_license_number', 'medio_pago', 'mtps_remitido_fecha',
-    'municipality', 'name', 'nationality', 'nombre_corto', 'nombre_elegido_el', 'nombre_preferido', 'nursing_license_number', 'periodo_pago',
+    'marca_periodos', 'marital_status', 'medico_license_number', 'medio_pago', 'mtps_remitido_fecha',
+    'municipality', 'name', 'nationality', 'no_marca_motivo', 'nombre_corto', 'nombre_elegido_el', 'nombre_preferido', 'nursing_license_number', 'periodo_pago',
     'pharmacist_license_number', 'phone', 'photo_url', 'profession', 'role_id',
     'secondary_role_id', 'shift_id', 'srs_accreditation_expiry', 'status',
     'study_duration_years', 'study_start_date', 'suplente_id',
@@ -133,6 +133,8 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
 export const SOLO_POR_FUNCION = new Set([
     'nombre_preferido', 'apellido_preferido', 'nombre_corto', 'nombre_elegido_el', 'name',
     'carne_dependiente_leido_el',
+    // Quién marca asistencia: `poner_marca_asistencia`, que firma y anota.
+    'marca_periodos', 'no_marca_motivo',
 ]);
 
 export const partirPorLlave = (payload) => {

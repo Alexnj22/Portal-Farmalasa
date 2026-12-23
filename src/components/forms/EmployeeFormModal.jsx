@@ -102,6 +102,7 @@ import { analizarDocumento, leerDui } from '@nucleo/data/ia';
 import { leerVencimientoDelCarne } from '@nucleo/data/carneDeDependiente';
 import { carpetaDelDocumento, hayQueLeerDocumento, pedidoDeLectura, resultadoDeLectura, resumenDelReparto } from '@nucleo/utils/lecturaDeDocumento';
 import SeccionDeLaPractica from '../practicantes/SeccionDeLaPractica';
+import MarcaAsistencia from '../personal/MarcaAsistencia';
 import { TIPO_FICHA_PRACTICANTE } from '@nucleo/utils/practicanteFormulario';
 import { LoadingState } from '../common/StateViews';
 
@@ -4455,6 +4456,8 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
                                     </div>
                                 )}
                             </div>
+
+                            {isEditMode && <MarcaAsistencia empleadoId={formData.id} />}
 
                             {probationInfo && (
                                 <div className="mt-4 pt-4 border-t border-divider">

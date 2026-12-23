@@ -308,6 +308,7 @@ export const AREAS = [
             'src/views/AttendanceMonitorView.jsx', 'src/views/AttendanceAuditView.jsx',
             'src/data/attendanceAudit.js',
             'src/data/recalculoDeHoras.js',
+            'src/utils/marcaAsistencia.js',
             'src/utils/reglasDePago.js', 'src/components/asistencia/PorDecidirPanel.jsx',
         ],
         tablas: ['attendance', 'asistencia_marcas_borradas', 'timesheets', 'overtime_bank', 'descanso_semanal_decisiones'],

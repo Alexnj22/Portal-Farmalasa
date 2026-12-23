@@ -6,7 +6,7 @@ import { isDependentAgeOnly, isDependentAgeInvalid, getDependentAge, MIN_DEPENDE
 import {
     codigoDeCarneLibre, duiDisponible,
     upsertEducationCatalogEntries, insertEmployee, updateEmployee as updateEmployeeRow, updateEmployeeReturning,
-    guardarDatosProtegidos,
+    guardarDatosProtegidos, ponerMarcaAsistencia,
     insertEmployeeEventRaw, insertEmployeeEventConId, fetchAttendanceSince, cuentaDeAcceso,
     insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails, updateAttendancePunch,
 } from '../../data/employees';
@@ -1992,6 +1992,16 @@ export const createEmployeeSlice = (set, get) => ({
         // Las horas de ese día, al momento. No lanza: la marca ya quedó.
         const horas = await recalcularPorMarcas(employeeId, timestamp);
         return { ...newPunch, horas };
+    },
+
+    /** Cambia si la persona marca asistencia (`poner_marca_asistencia`). Lanza si no se pudo. */
+    ponerMarcaAsistencia: async (empleadoId, { marca, motivo, desde }) => {
+        const { data, error } = await ponerMarcaAsistencia(empleadoId, { marca, motivo, desde });
+        if (error) throw error;
+        const r = /** @type {{ periodos?: any[] | null, motivo?: string | null } | null} */ (data);
+        const campos = { marca_periodos: r?.periodos ?? null, marca_motivo: r?.motivo ?? null };
+        set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
+        return campos;
     },
 
     // action: 'CONFIRM' | 'REJECT' | 'ADJUST'

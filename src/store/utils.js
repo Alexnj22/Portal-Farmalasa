@@ -95,17 +95,17 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
     'dui_lugar_expedicion', 'economic_dependents', 'education_grade_completed',
     'education_level', 'education_specialty', 'email', 'emergency_contact_extra_phones',
     'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship',
-    'emergency_contacts', 'employee_documents', 'exceptions', 'extra_addresses',
+    'emergency_contacts', 'employee_documents', 'es_propietario', 'exceptions', 'extra_addresses',
     'extra_emails', 'extra_phones', 'first_names', 'forma_estipulacion_salario', 'gender',
     'has_car', 'has_car_license', 'has_disability', 'has_maestria', 'has_motorcycle',
     'has_motorcycle_license', 'has_srs_accreditation', 'herramientas_entregadas',
     'hire_date', 'hours_owed', 'id', 'is_studying', 'isss_estado', 'isss_number',
     'kiosk_pin', 'last_names', 'lugar_nacimiento', 'lugar_pago', 'maestria_is_studying',
     'maestria_study_duration_years', 'maestria_study_start_date', 'maestria_title',
-    'marital_status', 'medico_license_number', 'medio_pago', 'mtps_remitido_fecha',
-    'municipality', 'name', 'nationality', 'nombre_corto', 'nombre_elegido_el', 'nombre_preferido', 'nursing_license_number', 'periodo_pago',
+    'marca_periodos', 'marital_status', 'medico_license_number', 'medio_pago', 'mtps_remitido_fecha',
+    'municipality', 'name', 'nationality', 'no_marca_motivo', 'nombre_corto', 'nombre_elegido_el', 'nombre_preferido', 'nursing_license_number', 'periodo_pago',
     'pharmacist_license_number', 'phone', 'photo_url', 'profession', 'role_id',
-    'secondary_role_id', 'shift_id', 'srs_accreditation_expiry', 'status',
+    'sale_en_planilla', 'secondary_role_id', 'shift_id', 'srs_accreditation_expiry', 'status',
     'study_duration_years', 'study_start_date', 'suplente_id',
     'tiene_acreditacion_dependiente', 'tipo_ficha', 'username', 'weekly_contracted_hours',
     'weekly_schedule',
@@ -133,6 +133,10 @@ export const COLUMNAS_DE_EMPLOYEES = new Set([
 export const SOLO_POR_FUNCION = new Set([
     'nombre_preferido', 'apellido_preferido', 'nombre_corto', 'nombre_elegido_el', 'name',
     'carne_dependiente_leido_el',
+    // Quién marca asistencia: `poner_marca_asistencia`, que firma y anota.
+    'marca_periodos', 'no_marca_motivo',
+    // El propietario: `marcar_propietario`, igual.
+    'es_propietario', 'sale_en_planilla',
 ]);
 
 export const partirPorLlave = (payload) => {

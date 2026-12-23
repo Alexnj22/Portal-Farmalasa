@@ -21,16 +21,45 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1669.3 — La fila de nómina suma lo que se paga
+## v2.1669.4 — El propietario no lleva prestaciones ni sale en la planilla
 
+- En la ficha de cada persona, quien edita salarios puede marcar «Es el
+  propietario»: sin aguinaldo, Quincena 25, vacaciones ni liquidación, y las
+  pantallas dicen el motivo. Lo decide la base (`employees.es_propietario`).
+- Aparte, «Sale en la planilla», apagado para el propietario. Apagado, no entra
+  en la quincena ni la frena. Se enciende desde la misma ficha.
+- Lo escribe sólo `marcar_propietario` y queda en la bitácora. La base también
+  rechaza un plan de vacaciones para quien no lleva, por servicios incluido.
 - «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en
   la pantalla, la planilla impresa y la app. La bonificación de un contrato por
   servicios no se veía y la fila no sumaba el líquido.
 - La quincena no se genera si no llega el tipo de contrato de nadie: quien no
   puede ver ese dato pagaría los servicios como empleados.
 - En Aguinaldo, «no lleva esta prestación» ya no sale como advertencia.
-Gemelo: payroll — va en los dos lados en este mismo cambio
+
+Va después de `7_propietario.sql`.
+
+Gemelo: payroll — la quincena se genera en `payrollSlice`, que usan los dos lados
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
 Gemelo: aguinaldo — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.3 — Se elige quién marca asistencia
+
+Por su contrato hay quien cumple su horario sin marcarlo. La ficha tiene el
+interruptor «Marca asistencia» (portal y app), con motivo y fecha, y queda en la
+bitácora. Lo escribe sólo `poner_marca_asistencia`: exige editar el Listado y
+nadie lo cambia para sí.
+
+Quien no marca sale en el monitor como «No marca» y no se le pide la entrada para
+vender. Se guardan todos los cambios con su fecha: al recalcular un día viejo vale
+lo que regía ese día. `consolidate-timesheets` lo lee en su propio cambio.
+
+Va después de `7_datos_personales.sql` y `4_quien_marca_asistencia.sql`.
+
+Gemelo: monitor — la app pinta el rótulo desde `estadoDeAsistencia`, que ya dice «No marca»
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1669.2 — Cada sucursal tiene su fiesta patronal

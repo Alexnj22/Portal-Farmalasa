@@ -18750,6 +18750,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: NonNullable<Json>
           employee_documents: Json | null
+          es_propietario: boolean
           exceptions: Json | null
           extra_addresses: NonNullable<Json>
           extra_emails: string[]
@@ -18779,6 +18780,7 @@ export type Database = {
           maestria_study_duration_years: number | null
           maestria_study_start_date: string | null
           maestria_title: string | null
+          marca_periodos: Json | null
           marital_status: string | null
           medico_license_number: string | null
           medio_pago: string | null
@@ -18786,6 +18788,7 @@ export type Database = {
           municipality: string | null
           name: string | null
           nationality: string | null
+          no_marca_motivo: string | null
           nombre_corto: string | null
           nombre_elegido_el: string | null
           nombre_preferido: string | null
@@ -18796,6 +18799,7 @@ export type Database = {
           photo_url: string | null
           profession: string | null
           role_id: number | null
+          sale_en_planilla: boolean
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -18867,6 +18871,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -18896,6 +18901,7 @@ export type Database = {
           maestria_study_duration_years?: number | null
           maestria_study_start_date?: string | null
           maestria_title?: string | null
+          marca_periodos?: Json | null
           marital_status?: string | null
           medico_license_number?: string | null
           medio_pago?: string | null
@@ -18903,6 +18909,7 @@ export type Database = {
           municipality?: string | null
           name?: never
           nationality?: string | null
+          no_marca_motivo?: string | null
           nombre_corto?: string | null
           nombre_elegido_el?: string | null
           nombre_preferido?: string | null
@@ -18913,6 +18920,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -18983,6 +18991,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -19012,6 +19021,7 @@ export type Database = {
           maestria_study_duration_years?: number | null
           maestria_study_start_date?: string | null
           maestria_title?: string | null
+          marca_periodos?: Json | null
           marital_status?: string | null
           medico_license_number?: string | null
           medio_pago?: string | null
@@ -19019,6 +19029,7 @@ export type Database = {
           municipality?: string | null
           name?: never
           nationality?: string | null
+          no_marca_motivo?: string | null
           nombre_corto?: string | null
           nombre_elegido_el?: string | null
           nombre_preferido?: string | null
@@ -19029,6 +19040,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -38463,6 +38475,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: Json | null
           employee_documents: Json | null
+          es_propietario: boolean | null
           exceptions: Json | null
           extra_addresses: Json | null
           extra_emails: string[] | null
@@ -38490,6 +38503,8 @@ export type Database = {
           maestria_study_duration_years: number | null
           maestria_study_start_date: string | null
           maestria_title: string | null
+          marca_motivo: string | null
+          marca_periodos: Json | null
           marital_status: string | null
           medico_license_number: string | null
           medio_pago: string | null
@@ -38508,6 +38523,7 @@ export type Database = {
           profession: string | null
           rango: number | null
           role_id: number | null
+          sale_en_planilla: boolean | null
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -46215,6 +46231,10 @@ export type Database = {
       mapfre_facturas_de_corte: { Args: { p_corte_id: number }; Returns: Json }
       mapfre_ya_cobrada: { Args: { p_invoice_id: number }; Returns: boolean }
       marcacion_con_alerta: { Args: { p_detalles: Json }; Returns: boolean }
+      marca_asistencia_el: {
+        Args: { p_empleado: string; p_fecha: string }
+        Returns: boolean
+      }
       marcar_abonos_impresos: { Args: { p_ids: number[] }; Returns: number }
       marcar_ajuste_erp: {
         Args: { p_conteo_id: string; p_nota?: string }
@@ -46316,6 +46336,14 @@ export type Database = {
       marcar_pedido_enviado: {
         Args: { p_enviado_por?: string; p_pedido_id: string }
         Returns: undefined
+      }
+      marcar_propietario: {
+        Args: {
+          p_empleado: string
+          p_en_planilla?: boolean
+          p_propietario: boolean
+        }
+        Returns: Json
       }
       marcar_solventado_internamente: {
         Args: { p_actor?: string; p_invoice_id: number }
@@ -46909,6 +46937,15 @@ export type Database = {
         Returns: string
       }
       podar_renglones_de_compra: { Args: { p_rows: Json }; Returns: number }
+      poner_marca_asistencia: {
+        Args: {
+          p_desde?: string
+          p_empleado: string
+          p_marca: boolean
+          p_motivo?: string
+        }
+        Returns: Json
+      }
       pos_de_otra_sala: {
         Args: {
           m: Omit<
@@ -47930,6 +47967,10 @@ export type Database = {
           employee_name: string
           via: string
         }[]
+      }
+      quienes_no_marcan: {
+        Args: { p_fecha: string }
+        Returns: string[]
       }
       quincena25_calculo: {
         Args: { p_corte: string; p_ingreso: string; p_mensual: number }

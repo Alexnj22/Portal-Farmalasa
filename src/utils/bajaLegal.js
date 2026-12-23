@@ -21,7 +21,7 @@
 //
 // Lógica pura: la usan la web (FormNovedad) y las pruebas.
 
-import { regimenDePago, REGIMEN_SERVICIOS } from './contrato';
+import { motivoSinPrestacion } from './contrato';
 
 const DIA = 86400000;
 
@@ -348,12 +348,12 @@ export const rubroSePuedeMarcarPagado = (r) => !!r && r.aplica !== false && r.mo
  * `yaPagados`: claves de los rubros que la empresa ya pagó antes de la baja
  * (p. ej. el aguinaldo de diciembre o unas vacaciones adelantadas). Se siguen
  * mostrando con su monto, pero no entran al total (2026-11-21).
- * Un contrato por servicios no lleva liquidación laboral: `porServicios` y
- * nada que sumar (usuario, 2026-12-23).
- * @param {{ contrato?: string|null, motivo: string, salarioMensual: number, ingreso: string, baja: string, salarioMinimoMensual: number, preavisoDias?: number|null, yaPagados?: string[] }} p
- * @returns {{ rubros: Array<{ clave: string, texto: string, monto: number, aplica: true|false|'revisar', base: string, yaPagado?: true }>, total: number, yaPagado: number, aniosDeServicio: number, porServicios?: true } | null}
+ * Un contrato por servicios y el propietario no llevan liquidación: `noLleva`
+ * dice por qué y no hay nada que sumar (usuario, 2026-12-23).
+ * @param {{ contrato?: string|null, propietario?: boolean, motivo: string, salarioMensual: number, ingreso: string, baja: string, salarioMinimoMensual: number, preavisoDias?: number|null, yaPagados?: string[] }} p
+ * @returns {{ rubros: Array<{ clave: string, texto: string, monto: number, aplica: true|false|'revisar', base: string, yaPagado?: true }>, total: number, yaPagado: number, aniosDeServicio: number, noLleva?: string } | null}
  */
-export function liquidacionEstimada({ contrato = null, motivo, salarioMensual, ingreso, baja, salarioMinimoMensual, preavisoDias = null, yaPagados = [] }) {
+export function liquidacionEstimada({ contrato = null, propietario = false, motivo, salarioMensual, ingreso, baja, salarioMinimoMensual, preavisoDias = null, yaPagados = [] }) {
     const sm = Number(salarioMensual);
     const min = Number(salarioMinimoMensual);
     if (!(sm > 0) || !fecha(ingreso) || !fecha(baja) || !(min > 0) || dias(ingreso, baja) < 0) return null;
@@ -364,8 +364,9 @@ export function liquidacionEstimada({ contrato = null, motivo, salarioMensual, i
     const anios = diasServicio / 365;
     const aniosCompletos = Math.floor(anios);
 
-    if (regimenDePago(contrato) === REGIMEN_SERVICIOS) {
-        return { rubros: [], total: 0, yaPagado: 0, aniosDeServicio: Math.round(anios * 100) / 100, porServicios: true };
+    const noLleva = motivoSinPrestacion({ contract_type: contrato, es_propietario: propietario }, 'liquidación');
+    if (noLleva) {
+        return { rubros: [], total: 0, yaPagado: 0, aniosDeServicio: Math.round(anios * 100) / 100, noLleva };
     }
 
     const despidoInjusto = motivo === 'DESPIDO_CON_RESPONSABILIDAD';

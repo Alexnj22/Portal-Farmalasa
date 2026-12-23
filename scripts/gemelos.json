@@ -1041,7 +1041,9 @@
       "web": [
         "src/components/UnifiedModal.jsx",
         "src/components/personal/CarneDelDia.jsx",
+        "src/components/personal/EsPropietario.jsx",
         "src/components/personal/LectorDeFiniquito.jsx",
+        "src/components/personal/MarcaAsistencia.jsx",
         "src/components/personal/SancionModal.jsx",
         "src/components/practicantes/SeccionDeLaPractica.jsx",
         "src/views/EmployeeDetailView.jsx",

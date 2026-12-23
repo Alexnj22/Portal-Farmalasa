@@ -4,24 +4,25 @@
  * `evaluateEmployeeStatus` de `AttendanceMonitorView`; se mudó el 2026-10-05
  * para que el monitor de la app diga exactamente lo mismo.
  *
- * Las 4 columnas del tablero cubren, entre todas, los 9 estados posibles —
+ * Las 4 columnas del tablero cubren, entre todas, los 10 estados posibles —
  * ningún empleado queda sin columna.
  */
 import { getTodayScheduleConfig } from './helpers';
 import { toLocalISODate } from './timeClock.helpers';
 import { hora12 } from './hora';
+import { marcaAsistenciaEl } from './marcaAsistencia';
 import { MINUTOS_DE_PAUSA, regresoEsperadoDeLaPausa } from './turnoDelDia';
 
 export const COLUMNAS_DE_ASISTENCIA = [
     { id: 'working',  label: 'Trabajando',         estados: ['WORKING', 'EXTRA_WORKING'] },
     { id: 'pause',    label: 'En pausa',           estados: ['LUNCH', 'LACTATION', 'BUSINESS_OUT'] },
     { id: 'pending',  label: 'Sin marcar',         estados: ['PENDING'] },
-    { id: 'finished', label: 'Finalizado / libre', estados: ['FINISHED', 'EARLY_EXIT', 'OFF_DAY'] },
+    { id: 'finished', label: 'Finalizado / libre', estados: ['FINISHED', 'EARLY_EXIT', 'OFF_DAY', 'NO_MARCA'] },
 ];
 
 export const ROTULO_ESTADO_ASISTENCIA = {
     WORKING: 'Trabajando', EXTRA_WORKING: 'Horas extra', LUNCH: 'Almuerzo', LACTATION: 'Lactancia',
-    BUSINESS_OUT: 'Salida de trabajo', EARLY_EXIT: 'Salió temprano', FINISHED: 'Terminó', OFF_DAY: 'Libre hoy', PENDING: 'Sin marcar',
+    BUSINESS_OUT: 'Salida de trabajo', EARLY_EXIT: 'Salió temprano', FINISHED: 'Terminó', OFF_DAY: 'Libre hoy', NO_MARCA: 'No marca', PENDING: 'Sin marcar',
 };
 
 const buildDateFromTime = (timeStr, baseDate) => {
@@ -39,7 +40,7 @@ export function estadoDeAsistencia(emp, shifts, currentTime, todayStr = toLocalI
 
     const config = getTodayScheduleConfig(emp, shifts);
 
-    let status = config?.isOffDay ? "OFF_DAY" : "PENDING";
+    let status = config?.isOffDay ? "OFF_DAY" : marcaAsistenciaEl(emp, todayStr) ? "PENDING" : "NO_MARCA";
     let isLate = false;
     let lateText = "";
     let lastActionTime = null;
@@ -145,7 +146,7 @@ export function estadoDeAsistencia(emp, shifts, currentTime, todayStr = toLocalI
     };
 }
 
-const ORDEN = { PENDING: 1, WORKING: 2, LUNCH: 3, LACTATION: 3, EXTRA_WORKING: 4, EARLY_EXIT: 5, BUSINESS_OUT: 5, FINISHED: 6, OFF_DAY: 7 };
+const ORDEN = { PENDING: 1, WORKING: 2, LUNCH: 3, LACTATION: 3, EXTRA_WORKING: 4, EARLY_EXIT: 5, BUSINESS_OUT: 5, FINISHED: 6, OFF_DAY: 7, NO_MARCA: 7 };
 
 /**
  * El orden del tablero: primero quien llegó tarde (y sigue en turno), después

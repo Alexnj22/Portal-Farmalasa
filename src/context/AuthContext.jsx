@@ -744,6 +744,18 @@ export const AuthProvider = ({ children }) => {
     cambioRef.current = null;
   };
 
+  // Antes de entrar, que termine de verdad el cierre anterior. `cierreRef` deja
+  // de esperar a `signOut` a los 3 s, pero la petición sigue viva y al contestar
+  // borra la sesión guardada, sea de quien sea. `getSession()` hace fila detrás
+  // de ella dentro de auth-js.
+  const esperarCierre = async () => {
+    if (!cierreRef.current) return;
+    await cierreRef.current;
+    // Sólo importa la fila: si no se puede leer, se entra igual.
+    const { error } = await supabase.auth.getSession().catch((e) => ({ error: e }));
+    if (error) console.warn('[auth] esperando el cierre anterior:', error.message);
+  };
+
   // Suelta la sesión de Auth de ESTE navegador sin pasar por el oyente: no hay
   // nada del portal que limpiar (nadie llegó a entrar) y el `SIGNED_OUT` que
   // emite `signOut` no tiene que disparar el cierre completo. Se espera —con
@@ -1339,7 +1351,7 @@ export const AuthProvider = ({ children }) => {
     const cleanId = String(identifier ?? '').trim().toUpperCase();
     if (!cleanId) return { ok: false };
     skipAuthListener.current = true;
-    await cierreRef.current;
+    await esperarCierre();
     let sesionAbierta = false;
     // Un carné es SIEMPRE «esta persona». Si el navegador tenía otra sesión
     // abierta (kiosco de caja, 2026-11-17: la del administrador que lo dejó
@@ -1415,7 +1427,7 @@ export const AuthProvider = ({ children }) => {
   // -------------------------
   const loginWithEmail = async (email, password) => {
     skipAuthListener.current = true;
-    await cierreRef.current;
+    await esperarCierre();
     let sesionAbierta = false;
     const fallar = async () => { if (sesionAbierta) await soltarSesionDeAuth(); return false; };
     try {
@@ -1488,7 +1500,7 @@ export const AuthProvider = ({ children }) => {
     // Un login nuevo empieza sin el trámite anterior a medias.
     terminarVigilanciaDelCambio();
     setCambioDeClave(null);
-    await cierreRef.current;
+    await esperarCierre();
     let sesionAbierta = false;
     const fallar = async (r) => {
       if (sesionAbierta) await soltarSesionDeAuth();

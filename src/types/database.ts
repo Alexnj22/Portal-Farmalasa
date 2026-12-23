@@ -1399,7 +1399,7 @@ export type Database = {
           al_verificar: Json | null
           codigo_hash: string
           created_at: string
-          customer_id: number
+          customer_id: number | null
           dispositivo_id: string
           id: string
           intentos: number
@@ -1411,7 +1411,7 @@ export type Database = {
           al_verificar?: Json | null
           codigo_hash: string
           created_at?: string
-          customer_id: number
+          customer_id?: number | null
           dispositivo_id: string
           id?: string
           intentos?: number
@@ -1422,7 +1422,7 @@ export type Database = {
           al_verificar?: Json | null
           codigo_hash?: string
           created_at?: string
-          customer_id?: number
+          customer_id?: number | null
           dispositivo_id?: string
           id?: string
           intentos?: number
@@ -1441,6 +1441,64 @@ export type Database = {
             foreignKeyName: "app_cliente_codigos_entrada_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
+      app_cliente_contribuyente: {
+        Row: {
+          created_at: string
+          customer_id: number
+          departamento: string | null
+          direccion: string
+          distrito: string | null
+          giro: string
+          municipio: string | null
+          nit: string
+          nombre: string
+          nrc: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: number
+          departamento?: string | null
+          direccion: string
+          distrito?: string | null
+          giro: string
+          municipio?: string | null
+          nit: string
+          nombre: string
+          nrc: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: number
+          departamento?: string | null
+          direccion?: string
+          distrito?: string | null
+          giro?: string
+          municipio?: string | null
+          nit?: string
+          nombre?: string
+          nrc?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cliente_contribuyente_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cliente_contribuyente_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
             referencedRelation: "dte_rechazos_vigentes"
             referencedColumns: ["customer_id"]
           },
@@ -1537,6 +1595,49 @@ export type Database = {
           },
           {
             foreignKeyName: "app_cliente_correos_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
+      app_cliente_datos_intentos: {
+        Row: {
+          created_at: string
+          customer_id: number
+          dato: string
+          id: number
+          resultado: string
+          sesion_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: number
+          dato: string
+          id?: never
+          resultado: string
+          sesion_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: number
+          dato?: string
+          id?: never
+          resultado?: string
+          sesion_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cliente_datos_intentos_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cliente_datos_intentos_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "dte_rechazos_vigentes"
@@ -1938,6 +2039,7 @@ export type Database = {
           preregistro_id: string | null
           push_token: string | null
           revocada_at: string | null
+          revocada_motivo: string | null
           token_hash: string
           ultimo_uso_at: string
         }
@@ -1955,6 +2057,7 @@ export type Database = {
           preregistro_id?: string | null
           push_token?: string | null
           revocada_at?: string | null
+          revocada_motivo?: string | null
           token_hash: string
           ultimo_uso_at?: string
         }
@@ -1971,6 +2074,7 @@ export type Database = {
           preregistro_id?: string | null
           push_token?: string | null
           revocada_at?: string | null
+          revocada_motivo?: string | null
           token_hash?: string
           ultimo_uso_at?: string
         }
@@ -1995,6 +2099,72 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "app_cliente_preregistros"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_cuentas_por_confirmar: {
+        Row: {
+          confirmado_at: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          created_at: string
+          customer_id: number
+          dui_declarado: string | null
+          estado: string
+          pedido: string | null
+          telefono: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          confirmado_at?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          created_at?: string
+          customer_id: number
+          dui_declarado?: string | null
+          estado?: string
+          pedido?: string | null
+          telefono?: string | null
+        }
+        Update: {
+          confirmado_at?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          created_at?: string
+          customer_id?: number
+          dui_declarado?: string | null
+          estado?: string
+          pedido?: string | null
+          telefono?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
           },
         ]
       }
@@ -17427,6 +17597,65 @@ export type Database = {
           },
           {
             foreignKeyName: "dte_entregas_cliente_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "ventas_sin_producto"
+            referencedColumns: ["invoice_id"]
+          },
+        ]
+      }
+      dte_envios: {
+        Row: {
+          bolsa: string
+          codigo_generacion: string | null
+          codigo_msg: string | null
+          created_at: string
+          id: number
+          invoice_id: number
+          respondido_at: string | null
+          sello: string | null
+          tipo_dte: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bolsa: string
+          codigo_generacion?: string | null
+          codigo_msg?: string | null
+          created_at?: string
+          id?: never
+          invoice_id: number
+          respondido_at?: string | null
+          sello?: string | null
+          tipo_dte?: string | null
+        }
+        Update: {
+          bolsa?: string
+          codigo_generacion?: string | null
+          codigo_msg?: string | null
+          created_at?: string
+          id?: never
+          invoice_id?: number
+          respondido_at?: string | null
+          sello?: string | null
+          tipo_dte?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoice_nulls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
             columns: ["invoice_id"]
             isOneToOne: false
             referencedRelation: "ventas_sin_producto"
@@ -39399,6 +39628,42 @@ export type Database = {
         }
         Returns: Json
       }
+      app_cuenta_declarada: {
+        Args: { p_dui: string; p_telefono: string }
+        Returns: number
+      }
+      app_datos_contribuyente: {
+        Args: { p: Json; p_customer: number; p_sesion: string }
+        Returns: Json
+      }
+      app_datos_desde: {
+        Args: { p_customer: number; p_dato: string }
+        Returns: string
+      }
+      app_datos_giros: { Args: { p_texto: string }; Returns: Json }
+      app_datos_nacimiento: {
+        Args: { p_customer: number; p_fecha: string; p_sesion: string }
+        Returns: Json
+      }
+      app_datos_puerta: {
+        Args: {
+          p_customer: number
+          p_dato: string
+          p_sesion: string
+          p_tope: number
+        }
+        Returns: Json
+      }
+      app_datos_telefono: {
+        Args: {
+          p_customer: number
+          p_dispositivo?: string
+          p_sesion: string
+          p_solo_revisar?: boolean
+          p_telefono: string
+        }
+        Returns: Json
+      }
       app_existencias_netas: { Args: { p_ids: number[] }; Returns: Json }
       app_frase_del_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       app_frase_dia: { Args: Record<PropertyKey, never>; Returns: string }
@@ -39442,6 +39707,7 @@ export type Database = {
         Args: { p_ids: number[] }
         Returns: number[]
       }
+      app_registro_crear: { Args: { p: Json }; Returns: Json }
       app_reserva_pago_confirmar: {
         Args: {
           p_codigo: string
@@ -40562,6 +40828,16 @@ export type Database = {
         Args: { p_dui?: string; p_nombre: string; p_telefono?: string }
         Returns: Json
       }
+      cliente_dui_visto: {
+        Args: {
+          p_customer_id: number
+          p_en: string
+          p_pedido?: string
+          p_telefono_es_suyo: boolean
+          p_telefono_nuevo?: string
+        }
+        Returns: Json
+      }
       cliente_es_empleado: { Args: { p_customer: number }; Returns: boolean }
       cliente_es_generico: { Args: { p_customer: number }; Returns: boolean }
       cliente_expediente: { Args: { p_customer_id: number }; Returns: Json }
@@ -40609,6 +40885,7 @@ export type Database = {
       clientes_anotar_nacimiento: { Args: { p_filas: Json }; Returns: number }
       clientes_importar_de_caja: { Args: { p_filas: Json }; Returns: Json }
       clientes_niveles: { Args: { p_ids: number[] }; Returns: Json }
+      clientes_por_dui_declarado: { Args: { p_q: string }; Returns: number[] }
       clientes_seguimiento: {
         Args: { p_branch?: number; p_lista: string }
         Returns: Json

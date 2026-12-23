@@ -155,6 +155,8 @@ export function resumenDeRegularizarUna(res, correlativo) {
         return { titulo: 'Enviada al MH', texto: partes.filter(Boolean).join(' · '), tono: 'success' };
     }
     const fallo = (res.detalle || []).find((d) => !d.ok);
+    const yaLaTiene = !fallo && (res.detalle || []).find((d) => d.aviso);
+    if (yaLaTiene) return { titulo: 'El MH ya la tiene', texto: 'Su sello todavía no llega al portal. Revisa en unos minutos.', tono: 'warning' };
     return { titulo: 'El MH no la aceptó', texto: fallo?.error || 'No quedó registrado el motivo.', tono: 'warning' };
 }
 

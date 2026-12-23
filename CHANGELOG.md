@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.78 — Clientes: el registro completo, «DUI visto» y «Mis datos» ya están en la base
+
+La base y el servidor de la app de clientes quedaron en producción el 22-dic a las 8:16 p. m. Las pantallas del portal, la app del personal y la app de clientes se publican después.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.77 — Clientes: con el DUI por confirmar se puede pagar en la sucursal y pedir más plazo
 
 Quien se registró en la app y no ha mostrado su DUI puede pasar su pedido a pago en la sucursal y pedir más plazo, sólo en reservas que hizo en la app. Sin poner en producción.
@@ -42,6 +48,21 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 ## v2.1666.74 — Clientes: el servidor del registro completo, «DUI visto» y «Mis datos»
 
 Preparado, sin poner en producción. La app de clientes podrá crear la cuenta en el momento. La cuenta queda limitada hasta que la sucursal vea el DUI. Con el DUI visto, el cliente podrá cambiar su teléfono, su fecha de nacimiento y sus datos de crédito fiscal. La app anterior sigue funcionando igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
+
+Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
+anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
+corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.75 — Un cierre de sesión colgado no deja esperando a quien entra
+
+Si el servidor no contesta al cerrar la sesión, quien entra después espera como
+mucho 8 segundos desde ese cierre, y su sesión queda guardada.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

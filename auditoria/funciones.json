@@ -7453,6 +7453,34 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "app_cliente_contribuyente_seguir": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "app_datos_contribuyente": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_desde": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_giros": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_nacimiento": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_puerta": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_telefono": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "app_cuenta_declarada": {
    "area": "app-clientes",
    "por": "código"

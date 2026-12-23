@@ -93,6 +93,75 @@ export function rotuloDescansoTrabajado(compensatorios) {
     return n ? `${base} · ${n} ${n === 1 ? 'día compensatorio' : 'días compensatorios'}` : base;
 }
 
+/**
+ * Los ajustes de quincenas anteriores que este pago suma, por persona:
+ * `{ sujeto, noSujeto, diurnas, nocturnas, detalle }`. Sólo los que ya no
+ * esperan nada; los demás frenan la planilla en la base.
+ */
+export function ajustesPorPersona(ajustes) {
+    const mapa = new Map();
+    for (const a of ajustes || []) {
+        if (a.falta) continue;
+        const k = String(a.employee_id);
+        const t = mapa.get(k) || { sujeto: 0, noSujeto: 0, diurnas: 0, nocturnas: 0, detalle: [] };
+        t.sujeto = r2(t.sujeto + Number(a.monto_sujeto));
+        t.noSujeto = r2(t.noSujeto + Number(a.monto_no_sujeto));
+        t.diurnas = r2(t.diurnas + Number(a.banco_diurnas));
+        t.nocturnas = r2(t.nocturnas + Number(a.banco_nocturnas));
+        t.detalle.push({ id: a.id, fecha: String(a.work_date).slice(0, 10), tipo: a.tipo, motivo: a.motivo,
+                         sujeto: Number(a.monto_sujeto), no_sujeto: Number(a.monto_no_sujeto),
+                         banco_diurnas: Number(a.banco_diurnas), banco_nocturnas: Number(a.banco_nocturnas) });
+        mapa.set(k, t);
+    }
+    return mapa;
+}
+
+const LO_QUE_FALTA = {
+    INCOMPLETA: 'Falta completar la marcación de ese día en Auditoría de tiempos.',
+    HORAS_EXTRA: 'Decide si las horas extra se pagan o van al banco.',
+    PAGO_EDITADO: 'El pago de esa quincena se editó a mano. Revisa que esta diferencia no vaya ya incluida.',
+    EN_CONTRA: 'Ya se le pagó de más. No se descuenta sin tu decisión.',
+    AUSENCIA_CON_EVENTO: 'Ese día tiene un permiso o una incapacidad. Revisa antes de aplicarlo.',
+    DESCANSO: 'Perdió el descanso por una tardanza que se corrigió.',
+};
+
+/** Qué se le puede hacer a un ajuste: `[{ que, label, nota }]` (`nota` = pide motivo). La base decide igual. */
+export function accionesDeAjuste(a, { activo = true, propio = false } = {}) {
+    if (propio) return [];
+    const no = { que: 'NO_APLICAR', label: 'No aplicar', nota: true };
+    if (!activo) return [{ que: 'LIQUIDADO', label: 'Liquidado aparte', nota: true }, no];
+    if (!a.falta) return [];
+    if (a.falta === 'INCOMPLETA') return [no];
+    if (a.falta === 'HORAS_EXTRA') return [{ que: 'PAGO', label: 'Pagar' }, { que: 'BANCO', label: 'Al banco' }];
+    if (a.falta === 'DESCANSO') return [{ que: 'APLICAR', label: 'Devolver el descanso', nota: true }, { ...no, label: 'Dejarlo perdido' }];
+    return [{ que: 'APLICAR', label: a.falta === 'EN_CONTRA' ? 'Descontar' : 'Aplicar', nota: true }, no];
+}
+
+/** Lo que se lee de un ajuste en la pantalla: `{ fecha, monto, banco, estado, espera }`. */
+export function lecturaDeAjuste(a, { activo = true, propio = false } = {}) {
+    const banco = r2(Number(a.banco_diurnas) + Number(a.banco_nocturnas));
+    return {
+        fecha: fechaTexto(String(a.work_date).slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' }),
+        monto: r2(Number(a.monto_sujeto) + Number(a.monto_no_sujeto)),
+        banco,
+        espera: !!a.falta || !activo,
+        estado: propio && a.falta ? 'Es tuyo. Lo decide otra persona.'
+            : !activo ? 'Ya no trabaja aquí. Va en su liquidación.'
+            : a.falta ? (LO_QUE_FALTA[a.falta] || 'Falta decidirlo.')
+            : 'Entra al generar la planilla.',
+    };
+}
+
+/** Un renglón de la boleta por cada ajuste: «Ajuste del 5 de noviembre · Corrección de marcación». */
+export function ajustesDeBoleta(entry, cual) {
+    return (Array.isArray(entry?.ajustes_detalle) ? entry.ajustes_detalle : [])
+        .filter((a) => Number(a[cual]))
+        .map((a) => ({
+            rotulo: `${a.tipo === 'DESCANSO' ? 'Descanso semanal del' : 'Ajuste del'} ${fechaTexto(a.fecha, { day: 'numeric', month: 'long' })} · ${a.motivo}`,
+            monto: r2(a[cual]),
+        }));
+}
+
 export function partidasDeBoleta(entry, baseSalary) {
     const e = entry || {};
     const diario = r2((Number(baseSalary) || 0) / 30);
@@ -105,6 +174,7 @@ export function partidasDeBoleta(entry, baseSalary) {
         porHora,
         sujetos: [
             { rotulo: `Salario ordinario · ${r2(e.days_worked)} días × ${diario.toFixed(2)}`, monto: r2(e.ordinary_salary) },
+            ...ajustesDeBoleta(e, 'sujeto'),
         ],
         subtotalA: r2(e.subtotal_a),
         noSujetos: sinCero([
@@ -120,11 +190,12 @@ export function partidasDeBoleta(entry, baseSalary) {
             { rotulo: e.bonificaciones_detalle ? `Bonificaciones · ${e.bonificaciones_detalle}` : 'Bonificaciones', monto: r2(e.bonifications) },
             { rotulo: 'Bono vacacional (30%)',  monto: r2(e.vacation_bonus) },
             { rotulo: 'Viáticos',               monto: r2(e.viaticos) },
+            ...ajustesDeBoleta(e, 'no_sujeto'),
         ]),
         subtotalB: r2(e.subtotal_b),
         retenciones: sinCero([
-            { rotulo: `ISSS · ${r2(e.ordinary_salary).toFixed(2)} × 3%`,    monto: r2(e.isss_deduction) },
-            { rotulo: `AFP · ${r2(e.ordinary_salary).toFixed(2)} × 7.25%`,  monto: r2(e.afp_deduction) },
+            { rotulo: `ISSS · ${r2(e.subtotal_a ?? e.ordinary_salary).toFixed(2)} × 3%`,    monto: r2(e.isss_deduction) },
+            { rotulo: `AFP · ${r2(e.subtotal_a ?? e.ordinary_salary).toFixed(2)} × 7.25%`,  monto: r2(e.afp_deduction) },
             { rotulo: 'Renta',                                              monto: r2(e.renta_deduction) },
         ]),
         otrosDescuentos: sinCero([

@@ -25,6 +25,10 @@ import * as Haptics from 'expo-haptics';
 import { agruparMarcasPorDia, approveTimesheetsBulk, closeQuincenaTimesheets, fetchAsistenciaPorResolver, fetchPendientesDeQuincena, marcarMarcajesRevisados, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
 import { fmtTimeCSTStr, getCurrentQuincenaStart, getQuincenaEnd, motivoDeAlerta, nextQuincena, prevQuincena } from '@nucleo/utils/quincena';
 import { resumenDeQuincena, RESUMEN_VACIO, ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
+import { autorizarHorasExtra, decidirHorasExtra } from '@nucleo/data/payroll';
+import { DECISION_EXTRA } from '@nucleo/utils/reglasDePago';
+import { quienAutorizo, textoDeHorasDeMas } from '@nucleo/utils/textoDeHorasExtra';
+import { useStaffStore } from '@nucleo/store/staffStore';
 import { ordenDeCargo } from '@nucleo/utils/planilla';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -38,6 +42,7 @@ import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
 import { fallo, listo } from '../Progreso';
 import { compartirCsv } from '../fiscal/csv';
+import DiasPorDecidir from './DiasPorDecidir';
 import Hora from './Hora';
 import { Encabezado, PasoDePeriodo, PildoraDeCargo } from './Piezas';
 
@@ -169,6 +174,36 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
     setOcupado(null);
     setVueltas((v) => v + 1);
   };
+  // Las horas de más: pago o banco, y las que nadie autorizó. Las mismas listas
+  // y textos del portal; una por una o varias a la vez.
+  const appendAuditLog = useStaffStore((s) => s.appendAuditLog);
+  const deLosQueSeVen = useMemo(() => (ts || []).filter((t) => ids.has(String(t.employee_id)) && t.status !== 'APPROVED'), [ts, ids]);
+  const extras = deLosQueSeVen.filter((t) => Number(t.overtime_hours) > 0 && !t.extra_decision);
+  const sinAutorizar = deLosQueSeVen.filter((t) => Number(t.extra_sin_autorizar_horas) > 0);
+  const decidirExtra = async (lista, accion) => {
+    const { error } = await decidirHorasExtra(lista.map((d) => d.id), accion.id);
+    if (error) { fallo('No se guardó', mensajeAmigable(error)); return false; }
+    for (const d of lista) {
+      await appendAuditLog('DECIDIR_HORAS_EXTRA', d.id, { employee_id: d.employee_id, fecha: d.work_date, horas: d.overtime_hours, decision: accion.id, regla: 'CT Art. 169/170', via: 'app' });
+    }
+    listo('Listo', accion.id === DECISION_EXTRA.PAGO ? 'Esas horas se pagan en la planilla.' : 'Esas horas van al banco de horas.');
+    cargar();
+    return true;
+  };
+  // El motivo es obligatorio y la base anota quién autorizó.
+  const autorizar = (lista) => new Promise((resolve) => {
+    Alert.prompt('Autorizar horas extra', 'El motivo queda guardado con tu nombre.', [
+      { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Autorizar', onPress: async (motivo) => {
+        if (!motivo?.trim()) { fallo('Falta el motivo', 'Escribe el motivo.'); resolve(false); return; }
+        const { error } = await autorizarHorasExtra(lista.map((d) => d.id), motivo.trim());
+        if (error) { fallo('No se guardó', mensajeAmigable(error)); resolve(false); return; }
+        listo('Listo', 'Horas autorizadas. Ahora decide si se pagan o van al banco.');
+        cargar();
+        resolve(true);
+      } },
+    ]);
+  });
   const cerrar = async () => {
     if (!sinAprobar.length) return;
     const { data: pend, error: pendErr } = await fetchPendientesDeQuincena(inicio, fin, idsVisibles);
@@ -300,6 +335,13 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
               ))}
             </View>
           ) : null}
+
+          <DiasPorDecidir titulo="Horas de más" dias={extras} detalle={(d) => [textoDeHorasDeMas(d, d.overtime_hours, d.nocturnal_overtime_hours), quienAutorizo(d)].filter(Boolean).join(' · ')}
+            texto="Decide si se pagan con su recargo o van al banco de horas." puedeEditar={puedeEditar} usuarioId={usuario?.id} empleados={empleados}
+            acciones={[{ id: DECISION_EXTRA.PAGO, label: 'Pagar' }, { id: DECISION_EXTRA.BANCO, label: 'Al banco' }]} onDecidir={decidirExtra} />
+          <DiasPorDecidir titulo="Horas sin autorizar" dias={sinAutorizar} detalle={(d) => textoDeHorasDeMas(d, d.extra_sin_autorizar_horas, d.extra_sin_autorizar_nocturna_horas)}
+            texto="No se pagan ni frenan el cierre. Si hicieron falta, autorízalas." puedeEditar={puedeEditar} usuarioId={usuario?.id} empleados={empleados}
+            acciones={[{ id: 'AUTORIZAR', label: 'Autorizar' }]} onDecidir={autorizar} />
 
           {turnosExtra.length ? (
             <View style={{ gap: 8 }}>

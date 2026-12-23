@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.5 — Lo que cambia en una quincena pagada va a la siguiente
+
+Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
+en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
+
+- Al generar, la planilla suma los ajustes que ya no esperan nada. Lo que es
+  sueldo lleva ISSS, AFP y renta; horas extra y recargos, no. La boleta los pinta
+  en renglones propios.
+- Nómina lista los que esperan una decisión: lo pagado de más, las horas extra
+  sin elegir pago o banco, un pago editado a mano. Descontar pide motivo.
+- El botón de aprobar sale sólo con el permiso de aprobar, como lo exige la base.
+- Aprobar o marcar pagada sin permiso ya no dice «Listo».
+- La hoja guarda el sueldo diario con que se calculó.
+- El respaldo semanal lleva las dos tablas nuevas.
+
+**Horas extra.** Sólo se pagan las autorizadas (RIT Art. 22). Las demás se ven en
+«Por decidir» sin sumar ni frenar el cierre, y Talento Humano puede autorizarlas
+después con motivo. Las listas de horas de más se deciden de una vez para varios
+días, también con teclado y en la app. Nadie decide lo suyo.
+
+Exige las migraciones de `planilla/` (1, 2, 3 y 5). No publicar antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.4 — La quincena de la app abre con las marcaciones por revisar
 
 Revisión encontró que la pantalla Quincena de la app se caía al abrir: la cuenta

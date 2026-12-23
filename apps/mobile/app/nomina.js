@@ -46,6 +46,7 @@ import { colorSistema } from '../componentes/Formulario';
 import { BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
+import AjustesDePlanilla from '../componentes/nomina/AjustesDePlanilla';
 import Avatar from '../componentes/Avatar';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
@@ -148,9 +149,12 @@ export default function Nomina() {
 
   const cambiarEstado = (status) => {
     const aprobar = status === 'APPROVED';
-    const aviso = aprobar && sinAprobar > 0
-      ? `Hay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período. ¿Aprobarla igual?`
-      : `¿Seguro que quieres ${aprobar ? 'aprobar' : 'marcar como pagada'} «${periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date)}»?`;
+    // Con horas sin aprobar la base no la deja aprobar: se dice antes de tocar.
+    if (aprobar && sinAprobar > 0) {
+      fallo('Falta aprobar horas', `Hay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período.`);
+      return;
+    }
+    const aviso = `¿Seguro que quieres ${aprobar ? 'aprobar' : 'marcar como pagada'} «${periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date)}»?`;
     Alert.alert(aprobar ? 'Aprobar planilla' : 'Marcar como pagada', aviso, [
       { text: 'Cancelar', style: 'cancel' },
       { text: aprobar ? 'Aprobar' : 'Marcar pagada', onPress: async () => {
@@ -330,6 +334,8 @@ export default function Nomina() {
           </Pressable>
         ) : null}
 
+        {periodo && estadoKey === 'DRAFT' ? <AjustesDePlanilla empleados={empleados} puedeEditar={puedeEditar} usuarioId={user?.id} version={entradas} /> : null}
+
         {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
         {puedeVerAguinaldo ? <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/nomina/aguinaldo'); }} style={{ marginHorizontal: 16 }}
           accessibilityRole="button" accessibilityLabel="Aguinaldo">
@@ -363,7 +369,7 @@ export default function Nomina() {
           </View>
         ) : null}
 
-        {periodo && puedeDecidir && conRenglones && (estadoKey === 'DRAFT' || estadoKey === 'APPROVED') ? (
+        {periodo && conRenglones && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
           <View style={{ marginHorizontal: 16 }}>
             {estadoKey === 'DRAFT'
               ? <BotonGrande texto="Aprobar planilla" color={MARCA.verde} onPress={() => cambiarEstado('APPROVED')} deshabilitado={ocupado} />

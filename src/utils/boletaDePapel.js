@@ -4,7 +4,7 @@
 // horas extra como si fueran dólares).
 import { formatMoney } from './formatNumber';
 import { fechaTexto } from './fecha';
-import { montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
+import { ajustesDeBoleta, montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
 
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
 
@@ -53,6 +53,10 @@ function detalleDeHoras(entry) {
     return partes.length ? `<div style="font-size:10px;margin:4px 0"><b>DETALLE DE HORAS EXTRAS Y ASUETOS LABORADOS:</b> ${partes.join(', ')}.</div>` : '';
 }
 
+// Lo que cambió de una quincena ya pagada, con su fecha y su motivo.
+const filasDeAjuste = (entry, cual) => ajustesDeBoleta(entry, cual)
+    .map(({ rotulo, monto }) => `      <tr><td>${esc(rotulo.toUpperCase())}:</td><td class="right">${formatMoney(Math.abs(monto))} ${monto < 0 ? '-' : '+'}</td></tr>\n`).join('');
+
 export function buildBoletaHTML(entry, period, branches) {
     const emp    = entry.employee || {};
     const branch = branches.find(b => String(b.id) === String(emp.branchId || emp.branch_id));
@@ -84,7 +88,7 @@ export function buildBoletaHTML(entry, period, branches) {
     <table>
       <tr><td>DÍAS TRABAJADOS:</td><td class="right">${round2(entry.days_worked)}</td></tr>
       <tr><td>SALARIO ORDINARIO: ${round2(entry.days_worked)} X ${formatMoney(daily)} =</td><td class="right">${formatMoney(round2(entry.ordinary_salary))} +</td></tr>
-      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
+${filasDeAjuste(entry, 'sujeto')}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
     </table><br/>
     <div class="sec">OTROS INGRESOS NO SUJETOS A RETENCIONES</div>
     <table>
@@ -97,14 +101,14 @@ export function buildBoletaHTML(entry, period, branches) {
       <tr><td>BONIFICACIONES:</td><td class="right">${formatMoney(round2(entry.bonifications))} +</td></tr>
       <tr><td>BONO VACACIONAL (30%):</td><td class="right">${formatMoney(round2(entry.vacation_bonus))} +</td></tr>
       <tr><td>VIÁTICOS:</td><td class="right">${formatMoney(round2(entry.viaticos||0))} +</td></tr>
-      <tr class="tot"><td>SUBTOTAL:</td><td class="right">B ${formatMoney(round2(entry.subtotal_b))}</td></tr>
+${filasDeAjuste(entry, 'no_sujeto')}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">B ${formatMoney(round2(entry.subtotal_b))}</td></tr>
     </table>
   </div>
   <div>
     <div class="sec">RETENCIONES</div>
     <table>
-      <tr><td>ISSS: ${formatMoney(round2(entry.ordinary_salary))} X 3% =</td><td class="right">${formatMoney(round2(entry.isss_deduction))} -</td></tr>
-      <tr><td>AFP: ${formatMoney(round2(entry.ordinary_salary))} X 7.25% =</td><td class="right">${formatMoney(round2(entry.afp_deduction))} -</td></tr>
+      <tr><td>ISSS: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 3% =</td><td class="right">${formatMoney(round2(entry.isss_deduction))} -</td></tr>
+      <tr><td>AFP: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 7.25% =</td><td class="right">${formatMoney(round2(entry.afp_deduction))} -</td></tr>
       <tr><td>RENTA:</td><td class="right">${formatMoney(round2(entry.renta_deduction))} -</td></tr>
     </table><br/>
     <div class="sec">OTROS DESCUENTOS</div>

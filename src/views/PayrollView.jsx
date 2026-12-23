@@ -30,6 +30,7 @@ import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
 import { abrirVentanaDeImpresion, escribirEImprimir } from '../plataforma/ventanaDeImpresion';
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto } from '@nucleo/utils/fecha';
+import AjustesDePlanilla from '../components/nomina/AjustesDePlanilla';
 import { ESTADO_PLANILLA, csvDelBanco, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
 import { PRINT_CSS, buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
@@ -475,7 +476,7 @@ const PayrollView = ({ openModal }) => {
                                                     <Button variant="secondary" icon={Download} onClick={downloadCSV}>CSV Banco</Button>
                                                 </>
                                             )}
-                                            {isDraft && payrollEntries.length > 0 && (
+                                            {isDraft && canApprove && payrollEntries.length > 0 && (
                                                 <Button tone="success" icon={CheckCircle2} onClick={() => setConfirming({ action:'APPROVED', label:'aprobar' })}>Aprobar</Button>
                                             )}
                                             {isApproved && (
@@ -513,6 +514,8 @@ const PayrollView = ({ openModal }) => {
                                         </div>
                                     )}
                                 </div>
+
+                                {isDraft && <AjustesDePlanilla canEdit={canEdit} userId={user?.id} version={payrollEntries} />}
 
                                 {/* Entries */}
                                 {/* El esqueleto sale del MISMO `DataTable` que la tabla

@@ -256,6 +256,7 @@ async function directa(
   // ── Crear o corregir ────────────────────────────────────────────────────
   const corrige = body.preventa_id != null ? Number(body.preventa_id) : null;
   let vendedorPrevio: string | null = null;
+  let recetaPrevia: { medico_id: number | null; beneficiario_id: number | null } | null = null;
   // Corrección hecha AL COBRAR (2026-12-23): la venta sigue siendo de quien la
   // hizo —quien cobra no se la lleva— y conserva el médico y el beneficiario
   // que la pantalla de cobro no muestra.
@@ -264,6 +265,7 @@ async function directa(
     const { data: previa, error: ePrev } = await admin.from("preventas")
       .select("vendedor_codigo, enviada_por, customer_id, medico_id, beneficiario_id").eq("id", corrige).maybeSingle();
     if (ePrev) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
+    recetaPrevia = previa ? { medico_id: previa.medico_id ?? null, beneficiario_id: previa.beneficiario_id ?? null } : null;
     vendedorPrevio = previa?.vendedor_codigo ?? null;
     if (body.al_cobrar === true && previa) {
       const mismoConvenio = Number(body.asegurado_id) > 0 && Number(previa.customer_id) === Number(body.customer_id);
@@ -295,6 +297,12 @@ async function directa(
   const fallar = async (m: string, status: number, venta: unknown = null) => {
     const { error } = await admin.rpc("preventa_registrar", { p_id: preventaId, p_ok: false, p_venta: venta, p_error: m });
     if (error) console.error("[preventa-caja] registrar fallida:", error.message);
+    // La corrección no llegó: `preventa_registrar` devuelve el cliente y quién la
+    // hizo, y aquí vuelven el médico y el beneficiario que tenía.
+    else if (recetaPrevia) {
+      const { error: eRec } = await admin.from("preventas").update(recetaPrevia).eq("id", preventaId).eq("estado", "viva");
+      if (eRec) console.error("[preventa-caja] devolver médico y beneficiario:", eRec.message);
+    }
     return responder({ ok: false, error: m }, status);
   };
 
@@ -411,6 +419,11 @@ async function directa(
     } catch (e) {
       await deshacer();
       throw e;
+    }
+    // Al cobrar, lo que no se pudo comprobar no se guardó: si no, se cobraría a ciegas.
+    if (body.al_cobrar === true && resultado.confirmada === false) {
+      await deshacer();
+      return await fallar("La caja no mostró el cambio al revisarlo. Intenta de nuevo.", 409, venta);
     }
   } catch (e) {
     console.error("[preventa-caja] directa:", (e as Error).message);
@@ -555,7 +568,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   const { data: pv, error: ePv } = await admin.from("preventas")
-    .select("id, branch_id, estado, sistema, externo_id, externo_ref, total, customer_id, venta, updated_at").eq("id", id).maybeSingle();
+    .select("id, branch_id, estado, sistema, externo_id, externo_ref, total, customer_id, venta, destino, updated_at").eq("id", id).maybeSingle();
   if (ePv) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
   if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
   if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
@@ -614,7 +627,8 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   if (!fila) {
     let plan;
     try {
-      plan = await prepararCobroEnLaCaja(http, externo, { total: pv.total == null ? null : Number(pv.total), efectivo, pago, detalle });
+      plan = await prepararCobroEnLaCaja(http, externo, { total: pv.total == null ? null : Number(pv.total), efectivo, pago, detalle,
+        venta: pv.venta, enviados: Array.isArray(pv.destino?.renglones) ? pv.destino.renglones : null });
     } catch (e) {
       // Si ya no está en la lista de la caja, se dice con la marca: la
       // pantalla ofrece volver a enviarla (2026-12-17).
@@ -638,7 +652,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       }
     }
     if (ensayo) return responder({ ok: true, ensayo: true, ...plan, motivo: plan.motivo ?? faltaMixto, mixto: esMixto ? mixto : undefined });
-    if (plan.motivo) return responder({ ok: false, error: plan.motivo }, 409);
+    if (plan.motivo) return responder({ ok: false, error: plan.motivo, ...(plan.caja_distinta ? { caja_distinta: plan.caja_distinta } : {}) }, 409);
     if (faltaMixto) return responder({ ok: false, error: faltaMixto }, 409);
     // El total que se vio es el que se cobra (y del que sale el vuelto).
     if (body.total_visto != null && Math.round(Number(body.total_visto) * 100) !== Math.round(plan.totales.total * 100)) {

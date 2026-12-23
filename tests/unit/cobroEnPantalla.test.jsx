@@ -110,4 +110,23 @@ describe('cobrar en la pantalla', () => {
         await waitFor(() => expect(caja.ventas).toHaveLength(1), { timeout: 8000 });
         expect(caja.enviar).not.toHaveBeenCalled();
     }, 30000);
+
+    it('la caja tiene otra versión: el primer toque no cobra, el segundo la guarda y cobra', async () => {
+        const cobrarBien = caja.cobrar;
+        caja.cobrar = vi.fn(async (...a) => (caja.enviar.mock.calls.length ? cobrarBien(...a) : { ok: false, error: 'x', caja_distinta: 'otro cliente' }));
+        render(pantalla(ticket()));
+        await waitFor(() => expect(document.getElementById('cantidad-1-1')).toBeTruthy(), { timeout: 8000 });
+        await listo('Escribe lo recibido');
+        recibido('20');
+        await listo('Cobrar $5.00');
+        await waitFor(() => expect(document.querySelector('[data-accion-enviar]').disabled).toBe(false), { timeout: 8000 });
+        F2();
+        await waitFor(() => expect(document.body.textContent).toContain('En la caja esta venta tiene otro cliente. Al cobrar se guarda como la ves aquí.'), { timeout: 8000 });
+        expect(avisos[0][1]).toContain('Toca Cobrar otra vez');
+        expect(caja.ventas).toHaveLength(0);
+        await waitFor(() => expect(document.querySelector('[data-accion-enviar]').disabled).toBe(false), { timeout: 8000 });
+        F2();
+        await waitFor(() => expect(caja.ventas).toHaveLength(1), { timeout: 8000 });
+        expect(caja.enviar).toHaveBeenCalledTimes(1);
+    }, 30000);
 });

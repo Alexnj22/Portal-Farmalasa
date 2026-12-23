@@ -50,7 +50,7 @@ import {
     copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
 } from '@nucleo/utils/preventaDirecta';
 import {
-    cambiosAlCobrar, cobrarLoQueSeVe, conSusPuntos, contenidoGuardado, contenidoVisto, esConvenioSinCopago, mismoContenido, mixtoDelConvenio,
+    cambiosAlCobrar, cobrarLoQueSeVe, conSusPuntos, contenidoGuardado, contenidoVisto, esConvenioSinCopago, mismoContenido, mixtoDelConvenio, motivoCajaDistinta,
     notaLibre, pagoAlGuardar, porQueNoSeGuarda,
 } from '@nucleo/utils/cobrarLoQueSeVe';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
@@ -561,13 +561,15 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // algo, el total es el de la pantalla: el de la caja es el de antes.
     const cambios = useMemo(() => (cobrando && guardada && !esDemo() ? cambiosAlCobrar(guardada, venta, cotizacion?.lineas) : []),
         [cobrando, guardada, venta, cotizacion]);
-    const noSeGuarda = cambios.length ? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar }) : null;
+    // La caja tiene otra versión de esta venta (guardó un cambio y no contestó).
+    const cajaDistinta = cobrando && !esDemo() ? revision?.caja_distinta ?? null : null;
+    const noSeGuarda = cambios.length || cajaDistinta ? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar, total: aPagar }) : null;
     const sePuedeDeshacer = cambios.length > 0 && !mismoContenido(contenidoGuardado(guardada), contenidoVisto(venta));
     const abrirGuardada = (p) => {
         setGuardada(p);
         setVenta((v) => ({ ...ventaDeCobro({ ...p, referencia: cobrando.referencia ?? p.externo_ref }), pago: v.pago }));
     };
-    const desglose = cobrando && revision?.ok && !cambios.length ? revision.totales : null;
+    const desglose = cobrando && revision?.ok && !cambios.length && !cajaDistinta ? revision.totales : null;
     const aCobrar = desglose ? desglose.total : cobrando && !esDemo() && desgloseVenta ? desgloseVenta.total : aPagar;
     const faltaEfectivo = enEfectivo && recibidoNum < aCobrar;
     // El cobro de verdad (etapa 2, 2026-11-18) se enciende por sucursal con una
@@ -666,7 +668,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             const visto = contenidoVisto(venta);
             const salida = await cobrarLoQueSeVe({
                 original: guardada, visto, filas: precioFijo ? null : cotizacion?.lineas ?? null, totalVisto: aCobrar,
-                revisada: Boolean(desglose), noSeGuarda: noSeGuarda ?? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar }),
+                revisada: Boolean(desglose), cajaDistinta: Boolean(cajaDistinta),
+                noSeGuarda: noSeGuarda ?? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar, total: aPagar }),
                 leer: async () => (await fetchPreventasDeSala(sala, 2)).find((f) => Number(f.id) === Number(cobrando.id)) ?? null,
                 // El mismo camino de «Corregir»; la venta sigue siendo de quien la hizo.
                 guardar: () => enviarPreventaDirecta({
@@ -677,6 +680,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                         : conCubre ? notaDeBeneficiario({ convenio: nombreConvenio, asegurado: venta.asegurado }) : '',
                     aseguradoId: conBeneficiario ? venta.asegurado?.id : null, copagoPct: pctGuardado,
                     lineas: lineasParaEnviar(venta.lineas), preventaId: cobrando.id, totalEsperado: aPagar, alCobrar: true,
+                    motivoPrecio: guardada?.venta?.motivo_precio ?? null,
                 }),
                 revisar: () => ensayarCobro(cobrando.id, 1e6),
                 cobrar: () => cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
@@ -690,6 +694,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             else if (salida.guardada) setGuardada(salida.guardada);
             if (salida.revision ?? salida.r?.totales) setRevision(salida.revision ?? { ok: true, totales: salida.r.totales });
             else if (salida.recargar) revisarCobro();
+            if (salida.r?.caja_distinta) {
+                setRevision((v) => ({ ...v, caja_distinta: salida.r.caja_distinta }));
+                showToast('No se cobró', motivoCajaDistinta(salida.r.caja_distinta), 'warning');
+                setFoco({ cobro: true });
+                return;
+            }
             if (salida.paso === 'no_se_cobro') {
                 showToast('No se cobró', salida.motivo, 'warning');
                 setVuelta((n) => n + 1);
@@ -1191,6 +1201,13 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
 
                                 {cobrando ? (
                                     <>
+                                        {cajaDistinta && !cambios.length && (
+                                            <div {...(noSeGuarda ? { 'data-problema': true } : {})}>
+                                                <Notice variant="warning" compact>
+                                                    {noSeGuarda ?? `En la caja esta venta tiene ${cajaDistinta}. Al cobrar se guarda como la ves aquí.`}
+                                                </Notice>
+                                            </div>
+                                        )}
                                         {cambios.length > 0 && (
                                             <div {...(noSeGuarda ? { 'data-problema': true } : {})}>
                                                 <Notice variant={noSeGuarda ? 'warning' : 'info'} compact

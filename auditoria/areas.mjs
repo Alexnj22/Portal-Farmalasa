@@ -954,6 +954,7 @@ export const AREAS = [
             'src/plataforma/impresoraDeLaCaja.js',
             'tests/unit/preventaDirecta.test.js',
             'tests/unit/cobrarLoQueSeVe.test.js',
+            'tests/unit/cajaIgualAlPortal.test.js',
             'tests/unit/cobroEnPantalla.test.jsx',
             'supabase/functions/preventa-caja/',
             'supabase/functions/_shared/preventaCaja.ts', 'supabase/functions/_shared/lotesBloqueados.ts',

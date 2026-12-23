@@ -127,15 +127,21 @@ export function notaLibre(p) {
 
 /** Usa un saldo a favor apartado: es del cliente, no se le puede cambiar. */
 export const llevaSaldoAFavor = (p) => /^SALDO \S/.test(notaLibre(p));
+/** Cuánto es ese saldo apartado (0 si no usa). */
+export const saldoApartado = (p) => Number(notaLibre(p).match(/^SALDO \S+ \$([\d.]+)/)?.[1]) || 0;
 /** Convenio con 0 % de copago: a nombre del asegurado y al precio del convenio. */
 export const esConvenioSinCopago = (p) => /PRESENTE ESTA FACTURA A /.test(String(p?.venta?.nota ?? ''));
 
 /** Por qué quien cobra no puede guardar ese cambio, o null. */
-export function porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar }) {
+export function porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar, total = null }) {
     if (!puedeVender) return 'No tienes permiso para cambiar la venta. Pide que la corrija quien la hizo.';
     if (esConvenioSinCopago(guardada)) return 'Esta venta es de un convenio y no se puede cambiar aquí. Anúlala y haz otra.';
     if (llevaSaldoAFavor(guardada) && (Number(guardada?.customer_id) || null) !== (Number(venta?.cliente?.id) || null)) {
         return 'Esta venta usa un saldo a favor del cliente. Para cambiar el cliente, anúlala y haz otra.';
+    }
+    const apartado = saldoApartado(guardada);
+    if (total != null && apartado > 0 && centavos(total) < centavos(apartado)) {
+        return `Esta venta usa un saldo a favor de ${$(apartado)} y el total queda en menos. Agrega productos, o anúlala y haz otra.`;
     }
     if (!puedeAutorizar && (venta?.lineas ?? []).some((l) => l.lista)) {
         return 'Esta venta tiene un precio autorizado. Pide a un supervisor o administrador que guarde el cambio.';
@@ -173,6 +179,9 @@ export function mixtoDelConvenio(partes, monto) {
     return [{ pago: 'credito', monto: '' }, { ...persona, ...(mismo ? {} : { detalle: {} }), monto: Number(monto).toFixed(2) }];
 }
 
+/** La caja tiene otra versión de la venta: se guarda como se ve al volver a cobrar. */
+export const motivoCajaDistinta = (que) => `En la caja esta venta tiene ${que}. No se cobró. Toca Cobrar otra vez para guardarla como la ves.`;
+
 const no = (motivo, mas = {}) => ({ paso: 'no_se_cobro', motivo, ...mas });
 
 /**
@@ -188,10 +197,14 @@ const no = (motivo, mas = {}) => ({ paso: 'no_se_cobro', motivo, ...mas });
  * o `no_se_cobro` (con `motivo`). `guardada` es la preventa como quedó;
  * `recargar`, que otra computadora la cambió.
  *
+ * `cajaDistinta`: la revisión dijo que la caja tiene otra versión (un cambio que
+ * guardó sin contestar). Entonces se guarda lo que se ve aunque el portal ya lo
+ * tenga así.
+ *
  * Si se corta la red al guardar, no se cobra: el siguiente intento relee y, si
  * el cambio sí había entrado, sigue desde ahí sin guardarlo dos veces.
  */
-export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVisto, revisada, noSeGuarda = null, leer, guardar, revisar, cobrar, alPaso = () => {} }) {
+export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVisto, revisada, noSeGuarda = null, cajaDistinta = false, leer, guardar, revisar, cobrar, alPaso = () => {} }) {
     const quedaIgual = (p) => mismoContenido(contenidoGuardado(p), visto) && !(filas && preciosCambiados(p, filas).length);
     const leerBien = async () => { try { return { p: await leer() }; } catch { return { error: true }; } };
 
@@ -208,7 +221,7 @@ export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVist
     if (p.estado !== 'viva') return no('Esta preventa ya no está lista para cobrar. Revísala en la lista de preventas.');
 
     let corregida = false;
-    if (!quedaIgual(p)) {
+    if (cajaDistinta || !quedaIgual(p)) {
         const deAntes = contenidoGuardado(p);
         if (!mismoContenido(deAntes, visto) && !mismoContenido(deAntes, contenidoGuardado(original))) {
             return no('Otra persona cambió esta preventa. No se cobró. Revisa cómo quedó y toca Cobrar.', { recargar: true, guardada: p });
@@ -236,6 +249,7 @@ export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVist
         // Corregida, sin el total de la caja no se cobra. Sin cambios sigue: un
         // cobro a medias ya no se deja revisar y el servidor lo retoma.
         if (!rev?.ok && corregida) return no(`El cambio se guardó, pero la caja no dio el total. No se cobró. ${rev?.error ?? ''}`.trim(), { guardada: p });
+        if (rev?.ok && rev.caja_distinta) return no(motivoCajaDistinta(rev.caja_distinta), { guardada: p, revision: rev });
         if (rev?.ok && centavos(rev.totales?.total) !== centavos(totalVisto)) {
             return { paso: 'total_cambio', total: Number(rev.totales?.total), revision: rev, guardada: p };
         }

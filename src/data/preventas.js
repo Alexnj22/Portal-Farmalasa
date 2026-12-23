@@ -67,6 +67,8 @@ async function invocar(body) {
                 ok: false, error: detalle || error.message || 'No se pudo.',
                 ...(cuerpo?.no_en_caja ? { no_en_caja: true } : {}),
                 // El total de la caja no es el que se vio: viene con el suyo.
+                // La caja tiene otra versión de la venta: dice qué cambia.
+                ...(cuerpo?.caja_distinta ? { caja_distinta: String(cuerpo.caja_distinta) } : {}),
                 ...(cuerpo?.total_cambio ? { total_cambio: true, totales: cuerpo.totales } : {}),
                 ...(sinSaberSiLlego(error) ? { sinSaber: true } : {}),
             };

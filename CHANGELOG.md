@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.16 — Se cobra lo que tiene la caja, no lo que cree el portal
+
+Si la caja guardaba un cambio y no contestaba, el portal volvía a la venta de antes y, con
+el mismo total, se podía cobrar otro cliente, lote o producto. Ahora, antes de cobrar, se
+compara lo que tiene la caja (cliente, comprobante, productos, cantidades y lote) con la
+venta guardada. Si no es igual, no se cobra, se dice qué cambia, y al tocar Cobrar otra vez
+se guarda como se ve.
+
+- Una corrección hecha al cobrar que la caja no confirma cuenta como no guardada.
+- La confirmación mira cliente, comprobante, cantidades y lote, no sólo los productos.
+- Si una corrección falla, la venta conserva su médico y su beneficiario.
+- Se conserva el motivo del precio autorizado.
+- El total no puede quedar por debajo del saldo a favor que ya se apartó.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.15 — Reimprimir una venta desde Ventas
 
 Si el ticket no salía al cobrar, el aviso mandaba a «Facturación», donde no había nada

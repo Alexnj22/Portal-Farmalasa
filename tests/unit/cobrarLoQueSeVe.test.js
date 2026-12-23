@@ -197,6 +197,13 @@ describe('piezas', () => {
         expect(porQueNoSeGuarda({ ...si, guardada: saldo, venta: v })).toBe(null);
         expect(esConvenioSinCopago(guardar(UNO, { nota: 'Presente esta factura a Mapfre para su descuento.' }))).toBe(true);
     });
+    it('el total no baja del saldo a favor apartado', () => {
+        const saldo = guardar(UNO, { nota: 'Saldo R-000203 $5.00: facturar total' });
+        const si = { guardada: saldo, venta: enPantalla(saldo), puedeVender: true, puedeAutorizar: false };
+        expect(porQueNoSeGuarda({ ...si, total: 5 })).toBe(null);
+        expect(porQueNoSeGuarda({ ...si, total: 4.99 })).toContain('$5.00');
+        expect(porQueNoSeGuarda({ ...si, guardada: guardar(UNO), total: 1 })).toBe(null);
+    });
     it('la forma de pago con que se guarda', () => {
         expect(pagoAlGuardar({ pago: 'mixto', guardado: 'credito', hayCliente: true })).toBe('credito');
         expect(pagoAlGuardar({ pago: 'mixto', guardado: 'credito', hayCliente: false })).toBe('contado');
@@ -219,5 +226,28 @@ describe('piezas', () => {
         expect(mixtoDelConvenio([{ pago: 'credito', monto: '' }, { pago: 'tarjeta', monto: '3.00', detalle: { boleta: '1' } }], 5))
             .toEqual([{ pago: 'credito', monto: '' }, { pago: 'tarjeta', monto: '5.00', detalle: {} }]);
         expect(mixtoDelConvenio([], 5)[1]).toEqual({ pago: 'contado', monto: '5.00', detalle: {} });
+    });
+});
+
+describe('la caja tiene otra versión de la venta', () => {
+    it('la revisión lo dice: no cobra; al volver a tocar la guarda como se ve y cobra', async () => {
+        const p = guardar(UNO), c = caja(p), venta = enPantalla(p);
+        let distinta = 'otro cliente';
+        const revisar = async () => ({ ok: true, totales: { total: 5 }, caja_distinta: distinta });
+        const a = await tocarCobrar(c, p, venta, { revisar });
+        expect(a.paso).toBe('no_se_cobro');
+        expect(a.motivo).toContain('otro cliente');
+        expect(c.ventas).toHaveLength(0);
+        distinta = null;
+        const b = await tocarCobrar(c, p, venta, { revisar, cajaDistinta: Boolean(a.revision.caja_distinta), revisada: false });
+        expect(b.paso).toBe('cobro');
+        expect(c.corregidas).toBe(1);
+        expect(c.ventas).toHaveLength(1);
+    });
+    it('si quien cobra no puede guardar, no cobra y lo dice', async () => {
+        const p = guardar(UNO), c = caja(p);
+        const r = await tocarCobrar(c, p, enPantalla(p), { cajaDistinta: true, noSeGuarda: 'No tienes permiso.' });
+        expect(r).toMatchObject({ paso: 'no_se_cobro', motivo: 'No tienes permiso.' });
+        expect(c.ventas).toHaveLength(0);
     });
 });

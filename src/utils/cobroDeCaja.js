@@ -143,6 +143,42 @@ export function motivoParaNoCobrar({ renglones, tipo_documento, totales }) {
     return null;
 }
 
+/** Unidades por producto (o producto y lote), sin el renglón del descuento (-999). */
+function unidadesPor(filas, clave) {
+    const m = new Map();
+    for (const r of filas ?? []) {
+        if (Number(r.id ?? r.producto_id) === -999) continue;
+        const k = clave(r);
+        m.set(k, Math.round(((m.get(k) ?? 0) + num(r.cantidad) * (num(r.unidades ?? r.factor) || 1)) * 1000) / 1000);
+    }
+    return m;
+}
+const mismasUnidades = (a, b) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+
+/**
+ * ¿Lo que tiene la CAJA es la venta que guardó el portal? (2026-12-23.) Un
+ * cambio que la caja guardó sin contestar deja al portal con la venta vieja, y
+ * con el mismo total se cobraba otra cosa: otro cliente, lote o producto.
+ *
+ * `cabecera` y `renglones`: lo leído de `cargar_data`. `venta`: `preventas.venta`.
+ * `enviados`: los renglones que se mandaron (`destino.renglones`), que dicen el
+ * lote; sin ellos no se compara. Las cantidades van en unidades: una caja puede
+ * salir suelta de varios lotes. Devuelve qué tiene distinto, o null.
+ * @param {{ cabecera: any, renglones: any[], venta: any, enviados?: any[] | null }} p
+ * @returns {string | null}
+ */
+export function diferenciaConLaCaja({ cabecera, renglones, venta, enviados = null }) {
+    const cliente = String(cabecera?.id_cliente ?? '').trim();
+    const generico = cliente === '' || cliente === '-1';
+    if (cliente !== String(venta?.cliente?.id ?? '').trim() && !(generico && venta?.cliente?.generico)) return 'otro cliente';
+    if ((String(cabecera?.tipo_documento) === 'CCF') !== (venta?.documento === 'credito_fiscal')) return 'otro comprobante';
+    const deProducto = (r) => String(Number(r.id ?? r.producto_id));
+    if (!mismasUnidades(unidadesPor(renglones, deProducto), unidadesPor(venta?.renglones, deProducto))) return 'otros productos o cantidades';
+    const deLote = (r) => `${deProducto(r)}|${Number(r.id_lote) || 0}`;
+    if (enviados?.length && !mismasUnidades(unidadesPor(renglones, deLote), unidadesPor(enviados, deLote))) return 'otro lote';
+    return null;
+}
+
 // ── Las formas de pago (2026-11-18) ─────────────────────────────────────────
 // Las seis de la caja (`#con_pago` en `venta.php`), con el código que espera
 // `credito`. En la caja todo lo que no es efectivo lleva un texto libre en

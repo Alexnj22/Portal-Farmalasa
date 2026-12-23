@@ -86,12 +86,12 @@ export default function ComprasTorogoz() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         {/* «N ventas sin señal» en todo el marco de Torogoz, como `TorogozLayout` del portal. */}
         <BandaSinSenal style={{ marginHorizontal: 16 }} />
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !compras?.length}>
           <Kpi icono="ShoppingCart" rotulo="Comprado este mes" valor={formatMoney(resumen.comprado)} color={PETROLEO}
             apoyo={`${formatQty(resumen.documentos)} facturas recibidas`} />
           <Kpi icono="Landmark" rotulo="Crédito fiscal" valor={formatMoney(resumen.credito)} color={MARCA.verde} apoyo="IVA de los Créditos Fiscales del mes" />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !compras?.length}>
           <Kpi icono="FileText" rotulo="Borradores" valor={formatQty(resumen.borradores)} color={MARCA.ambar} pide={resumen.borradores > 0}
             apoyo="capturados y sin recibir" onPress={() => { setCuantos(POR_PAGINA); setVista('borrador'); }} />
           <Kpi icono="Truck" rotulo="Proveedores" valor={formatQty(activos)} color={MARCA.violetaClaro} apoyo="activos"

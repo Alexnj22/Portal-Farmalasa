@@ -75,7 +75,7 @@ export function Incidentes() {
           </Vidrio>
         </Tocable>
       ))}
-      {filas && !filas.length ? <Vacio>Sin incidentes registrados</Vacio> : null}
+      {filas && !filas.length ? error ? null : <Vacio>Sin incidentes registrados</Vacio> : null}
     </View>
   );
 }
@@ -138,7 +138,7 @@ export function Anonimizados() {
           </View>
         );
       })}
-      {filas && !filas.length ? <Vacio>Nadie ha pedido anonimizar sus datos</Vacio> : null}
+      {filas && !filas.length ? error ? null : <Vacio>Nadie ha pedido anonimizar sus datos</Vacio> : null}
     </View>
   );
 }

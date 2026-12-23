@@ -74,7 +74,7 @@ export default function TabClientes({ emisor, puedeVender, buscar }) {
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de clientes">
+                <CarrilCards fallo={error && !clientes.length} className="flex-1" ariaLabel="Resumen de clientes">
                     <StatCard icon={Store} label="Clientes" value={stats.activos} loading={cargando} sub="Activos" />
                     <StatCard icon={ShieldCheck} label="Con NRC" value={stats.contribuyentes} loading={cargando} sub="Reciben Crédito Fiscal" />
                     <StatCard icon={ShieldAlert} label="Sin licencia" value={stats.sinLicencia} loading={cargando}
@@ -94,7 +94,7 @@ export default function TabClientes({ emisor, puedeVender, buscar }) {
 
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

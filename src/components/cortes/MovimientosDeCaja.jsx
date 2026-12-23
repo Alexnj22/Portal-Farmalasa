@@ -139,6 +139,7 @@ const CAMBIOS = {
 
 export default function MovimientosDeCaja({
     movimientos = [],
+    fallo = false,
     historial = [],
     cortes = [],
     cobros = [],
@@ -372,7 +373,7 @@ export default function MovimientosDeCaja({
                     />
                 ) : (
                     <EmptyState
-                        compact icon={Wallet} title="Sin movimientos"
+                        compact icon={Wallet} title="Sin movimientos" fallo={fallo}
                         subtitle="No se anotó ninguna entrada ni salida de efectivo en estas fechas, ni se cobró ningún crédito."
                     />
                 )}

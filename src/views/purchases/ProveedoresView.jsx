@@ -257,13 +257,16 @@ export default function ProveedoresView({ openModal }) {
         });
     }, []);
 
+    const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchProveedoresMaestro();
-            setRows(data);
+            setRows(data); setNoCargo(false);
         } catch (e) {
             console.error('ProveedoresView.jsx: ', e);
+            setNoCargo(true);
             useToastStore.getState().showToast('No se pudieron cargar los proveedores', 'Revisa la conexión e intenta de nuevo.', 'error');
         } finally {
             setLoading(false);
@@ -565,7 +568,7 @@ export default function ProveedoresView({ openModal }) {
                     </FilterBar>
                 </div>
 
-                <DataTable columns={COLS} sortKey={sortCol} sortDir={sortDir} onSort={handleSort} loading={loading} movil={{ usarAccionDeFila: true }} empty={{ icon: Truck, message: 'Sin proveedores' }}>
+                <DataTable error={noCargo} columns={COLS} sortKey={sortCol} sortDir={sortDir} onSort={handleSort} loading={loading} movil={{ usarAccionDeFila: true }} empty={{ icon: Truck, message: 'Sin proveedores' }}>
                     {pageRows.map((row, i) => (
                         <DataRow key={row.id} index={i} onClick={() => openDetail(row)}>
                             {/* stopPropagation: la fila entera abre el detalle,

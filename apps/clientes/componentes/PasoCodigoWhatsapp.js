@@ -23,7 +23,7 @@ import { plataforma } from '../lib/sesion';
 import { idDispositivo } from '../lib/dispositivo';
 import { useTema } from '../tema/tema';
 
-export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extra = null, alVerificado, alReenviar, alVolver, comprobar,
+export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extra = null, alVerificado, alReenviar, alVolver, comprobar, alSoporte = null,
   titulo = 'Confirma que eres tú', motivo = 'Es la primera vez que entras desde este teléfono. ', boton = 'Entrar', volver = 'No es mi número: volver' }) {
   const t = useTema();
   const ins = useSafeAreaInsets();
@@ -50,6 +50,8 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
       plataforma, dispositivo: Device.modelName ?? null, ...(extra ?? {}),
     });
     if (r?.ok && (comprobar || r.token)) { await alVerificado(r); return; }
+    // Unirme: el DUI que ya tiene cuenta se sabe recién aquí; se dice junto a él.
+    if (alSoporte && r?.motivo === 'soporte') { alSoporte(r); return; }
     setEnviando(false);
     setCodigo('');
     setError(r?.mensaje ?? 'No se pudo comprobar el código.');

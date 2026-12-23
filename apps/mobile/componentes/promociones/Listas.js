@@ -106,11 +106,11 @@ export function Descuentos({ busqueda, salaDe, sala = '', estado = '', onAlcance
   );
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos?.length}>
         <Kpi icono="Percent" rotulo="Descontando" valor={String(porEstado.activos.length)} color={MARCA.verde} />
         <Kpi icono="CalendarClock" rotulo="Programados" valor={String(porEstado.programados.length)} color={MARCA.azulClaro} />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos?.length}>
         <Kpi icono="CheckCircle2" rotulo="Terminados" valor={String(porEstado.terminados.length)} color={colorSistema.texto2} />
         <Kpi icono="Package" rotulo="Productos" valor={fmtUnidades(new Set(filas.flatMap((d) => (d.productos || []).map((p) => p.id))).size)} color={MARCA.azulClaro}
           apoyo="distintos con descuento" />

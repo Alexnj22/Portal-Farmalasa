@@ -109,7 +109,7 @@ export default function TabBitacora({ filterBranch, setFilterBranch, branchOptio
             const d = await pedir({ limite: pageSize, offset: (page - 1) * pageSize });
             if (gen === genRef.current) { setRes(d); setError(null); }
         } catch (e) {
-            if (gen === genRef.current) { setRes({ filas: [], total: 0, aplicadas: 0, monto: 0, total_filtrado: 0 }); setError(mensajeAmigable(e, 'No se pudo cargar la bitácora')); }
+            if (gen === genRef.current) { setRes({ filas: [], total: 0, aplicadas: 0, monto: 0, total_filtrado: 0, fallo: true }); setError(mensajeAmigable(e, 'No se pudo cargar la bitácora')); }
         }
     }, [pedir, page, pageSize]);
     useEffect(() => { cargar(); }, [cargar]);
@@ -181,7 +181,7 @@ export default function TabBitacora({ filterBranch, setFilterBranch, branchOptio
     return (
         <div className="p-4 md:p-6 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de la bitácora">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de la bitácora" fallo={res?.fallo}>
                     <StatCard icon={Syringe} label="Aplicaciones pagadas"
                         value={cargando ? '—' : res.total.toLocaleString('es-SV')}
                         sub={cargando ? undefined : `${formatMoney(res.monto)} cobrados`} loading={cargando}
@@ -270,7 +270,7 @@ export default function TabBitacora({ filterBranch, setFilterBranch, branchOptio
                 </Notice>
             )}
 
-            <DataTable
+            <DataTable error={res?.fallo}
                 columns={[
                     { key: 'cobro',    label: 'Cobró' },
                     { key: 'cliente',  label: 'Cliente' },

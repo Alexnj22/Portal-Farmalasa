@@ -167,7 +167,7 @@ export async function fetchInvariante({ desde, hasta }) {
     const { data, error } = await supabase.rpc('get_bolsas_invariante', {
         p_desde: desde, p_hasta: hasta,
     });
-    if (error) { console.error('bolsas: fetchInvariante failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchInvariante failed:', error.message); return null; }
     return data || [];
 }
 
@@ -469,11 +469,12 @@ export async function fetchPersonasDeAdministracion() {
  * vacía—, así que acá se distingue «no puedo verlos» de «no hay ninguno».
  */
 /** @param {{ desde?: string|null, hasta?: string|null }} [opciones] */
+/* `null` = no se pudo leer. Con `[]` la pantalla decía «Sin depósitos». */
 export async function fetchDepositos({ desde, hasta } = {}) {
     const { data, error } = await supabase.rpc('get_depositos', {
         p_desde: desde || null, p_hasta: hasta || null,
     });
-    if (error) { console.error('bolsas: fetchDepositos failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchDepositos failed:', error.message); return null; }
     return data || [];
 }
 
@@ -500,7 +501,7 @@ export async function fetchConteos({ desde, hasta } = {}) {
     const { data, error } = await supabase.rpc('get_conteos', {
         p_desde: desde || null, p_hasta: hasta || null,
     });
-    if (error) { console.error('bolsas: fetchConteos failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchConteos failed:', error.message); return null; }
     // Las caras vienen en formato-público y el bucket `empleados` es PRIVADO:
     // sin firmarlas el avatar sale roto. `signPhotosDeep` recorre la estructura
     // entera —las firmas de la tanda, las de cada sala y las de cada bolsa— y
@@ -1873,7 +1874,7 @@ export async function fetchSalidasDeBolsaDelRango({ desde, hasta, branchId = nul
             .order('registrado_at', { ascending: false });
         if (branchId) q = q.eq('branch_id', branchId);
         return q;
-    }).then((filas) => (filas || []).map((o) => ({
+    }).then((filas) => filas && filas.map((o) => ({
         ...o,
         monto: Math.abs(Number(o.monto) || 0),
         // El reparto vive en `cortesDiagnostico` y no acá: es una decisión sobre
@@ -1944,7 +1945,7 @@ export async function fetchCorreccionesDeCaja(ids) {
 export async function fetchSalasConCaja() {
     const { data, error } = await supabase
         .from('cortes_caja_aperturas').select('branch_id');
-    if (error) { console.error('caja: salas con caja:', error.message); return []; }
+    if (error) { console.error('caja: salas con caja:', error.message); return null; }
     return [...new Set((data || []).map((r) => r.branch_id))];
 }
 

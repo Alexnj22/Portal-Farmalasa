@@ -123,13 +123,13 @@ function SinVenta({ sala, busqueda, filtro, puedeArmar, onExportar, onConMinmax,
   if (filas == null) return <Cargando />;
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="Package" rotulo="Sin venta" valor={n(t.productos)} color={MARCA.ambar} apoyo="productos · 6 meses" />
         {veCostos
           ? <Kpi icono="DollarSign" rotulo="Costo detenido" valor={formatMoney(t.costo)} color={MARCA.violeta} apoyo={`${n(t.unidades)} unidades`} />
           : <Kpi icono="Boxes" rotulo="Unidades" valor={n(t.unidades)} color={MARCA.azul} apoyo="en existencia" />}
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="Truck" rotulo="A otra sucursal" valor={n(t.aSala)} color={MARCA.azulClaro} pide={haciaDonde === 'sala'}
           apoyo={haciaDonde === 'sala' ? 'filtrando · toca para quitar' : 'ahí sí se venden'} onPress={() => alternarHacia('sala')} />
         <Kpi icono="Archive" rotulo="A Bodega" valor={n(t.aBodega)} color={MARCA.violeta} pide={haciaDonde === 'bodega'}
@@ -344,11 +344,11 @@ function SinMinMax({ sala, busqueda, filtro, orden, puedePedir, puedeAplicar, on
   if (filas == null) return <Cargando />;
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="ClipboardList" rotulo="Sin Mín/Máx" valor={n(filas.length)} color={MARCA.ambar} apoyo="se venden y no se reponen solos" />
         <Kpi icono="DollarSign" rotulo="Venta 6 meses" valor={formatMoney(venta6m)} color={MARCA.azul} apoyo="de estos productos" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="Plus" rotulo="Agregar Mín/Máx" valor={n(conteos.agregar)} color={MARCA.verde} pide={filtro === 'agregar'}
           apoyo="la rotación lo justifica" onPress={() => onFiltro('agregar')} />
         <Kpi icono="AlertTriangle" rotulo="Evaluar" valor={n(conteos.evaluar)} color={MARCA.ambar} pide={filtro === 'evaluar'}

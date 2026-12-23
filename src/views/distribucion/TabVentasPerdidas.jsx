@@ -84,7 +84,7 @@ export default function TabVentasPerdidas({ emisor, puedeVender, puedeConfigurar
             <FilterBar activeCount={0} acciones={acciones} />
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ acciones: true }}
                 loading={cargando}

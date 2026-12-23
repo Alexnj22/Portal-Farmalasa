@@ -86,13 +86,13 @@ function Tablero({ ym, setYm, sala, todas, user, salaNombre }) {
       {esActual && rows?.[0] ? <Text style={{ color: colorSistema.texto2, fontSize: 13, textAlign: 'center' }}>{`Día ${rows[0].dias_transcurridos} de ${rows[0].dias_mes}`}</Text> : null}
       {rows ? (
         <>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !rows?.length}>
             <Kpi icono="Target" rotulo="Meta del mes" valor={r.meta > 0 ? formatMoney(r.meta) : '—'} color={MARCA.azul}
               apoyo={r.conMeta > 0 ? `${r.conMeta} sucursal${r.conMeta === 1 ? '' : 'es'} con meta` : 'sin metas este mes'} />
             <Kpi icono="TrendingUp" rotulo="Vendido" valor={formatMoney(r.vendidoConMeta)} color={MARCA.verde}
               apoyo={r.meta > 0 ? `${formatPct(r.vendidoConMeta / r.meta * 100)} de la meta` : cerrado ? 'en el mes' : 'sucursales con meta'} />
           </FilaDeKpis>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !rows?.length}>
             {esActual ? (
               <Kpi icono="Gauge" rotulo="Proyección" valor={r.meta > 0 ? formatMoney(r.proy) : '—'} color={MARCA.azulClaro}
                 apoyo={r.meta > 0 ? `${formatPct(r.proy / r.meta * 100)} de la meta` : 'al cierre del mes'} />

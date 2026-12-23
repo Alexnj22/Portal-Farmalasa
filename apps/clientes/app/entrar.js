@@ -7,15 +7,17 @@ import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Device from 'expo-device';
 import Segmentos from '../componentes/Segmentos';
-import { BotonSistema, colorSistema, FilaCampo, Formulario, Grupo } from '../componentes/sistema';
+import { BotonSistema, colorSistema, FilaCampoRevisada, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso, Texto } from '../componentes/ui';
 import { llamar } from '../lib/api';
 import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
-import { documentoEscrito, nombrePropio, telefonoEscrito, telefonoValido } from '../lib/formato';
-import { duiValido } from '../lib/fiscal';
-import { conBiometria, useBloqueo } from '../lib/bloqueo';
-import { datosConBiometria, entradaDisponible, guardarEntrada, olvidarEntrada } from '../lib/entradaGuardada';
+import { documentoEscrito, nombrePropio, telefonoEscrito } from '../lib/formato';
+import { errorDeDui, errorDeTelefono, seVeMal } from '../lib/revisionDatos';
+import { irACampo, useVistos } from '../componentes/DatosDePersona';
+import BotonBiometria from '../componentes/BotonBiometria';
+import { conBiometria, nombreBiometria, rotuloBiometria, useBloqueo } from '../lib/bloqueo';
+import { datosConBiometria, entradaDisponible, guardarEntrada, noLosReconoce, olvidarEntrada } from '../lib/entradaGuardada';
 import { useCuenta } from '../lib/cuenta';
 import { idDispositivo } from '../lib/dispositivo';
 import PasoCodigoWhatsapp from '../componentes/PasoCodigoWhatsapp';
@@ -49,6 +51,9 @@ export default function Entrar() {
   const [codigo, setCodigo] = useState(delQr ? String(delQr) : '');
   const [error, setError] = useState(null);
   const telRef = useRef(null);
+  const duiRef = useRef(null);
+  const codigoRef = useRef(null);
+  const { vistos, alSalir, ver } = useVistos();
   // La sesión terminó sola (venció o se cerró en el servidor): se dice por qué.
   const motivo = useSesion((s) => s.motivoCierre);
   const mensajeCierre = useSesion((s) => s.mensajeCierre);
@@ -57,18 +62,25 @@ export default function Entrar() {
   const [rapida, setRapida] = useState(null);
   // Y se ofrece sola al abrir la pantalla, una vez: es lo que se espera del gesto.
   const ofrecida = useRef(false);
-  useEffect(() => { if (!completando) entradaDisponible().then(setRapida); }, [completando]);
+  // Se canceló, no lo reconoció o no hubo señal: el botón sigue y dice «Intentar de nuevo».
+  const [repetir, setRepetir] = useState(false);
+  // Nunca entró en este teléfono, y el teléfono sí tiene Face ID: se le cuenta.
+  const [paraLaProxima, setParaLaProxima] = useState(null);
+  useEffect(() => {
+    if (completando) return;
+    entradaDisponible().then(async (r) => { setRapida(r); if (!r) setParaLaProxima(await nombreBiometria()); });
+  }, [completando]);
   useEffect(() => {
     if (rapida && !ofrecida.current && !delQr && !completando) { ofrecida.current = true; entrarRapido(); }
   }, [rapida]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const listo = modo === 'codigo'
     ? codigo.length === 7
-    : duiValido(documento) && telefonoValido(telefono);
-  // Los 9 números escritos pero el verificador no cuadra: se dice aquí, antes
-  // de mandarlo, en vez de un «no te encontramos» que no explica nada.
-  const duiMalo = documento.replace(/\D/g, '').length === 9 && !duiValido(documento);
-  const telMalo = telefono.replace(/\D/g, '').length === 8 && !telefonoValido(telefono);
+    : !errorDeDui(documento) && !errorDeTelefono(telefono);
+  // Se dice aquí, junto a su campo, en vez de un «no te encontramos» que no explica nada.
+  const duiMalo = vistos.documento || seVeMal('documento', documento) ? errorDeDui(documento) : null;
+  const telMalo = vistos.telefono || seVeMal('telefono', telefono) ? errorDeTelefono(telefono) : null;
+  const codigoMalo = vistos.codigo && codigo.length !== 7 ? 'El código tiene 7 letras y números.' : null;
 
   // Teléfono nuevo (2026-11-11): el servidor pidió el código por WhatsApp.
   // Mientras el interruptor esté apagado, `paso` nunca se llena.
@@ -97,8 +109,7 @@ export default function Entrar() {
     await abrir(r.token, r.alcance);
   }
 
-  // true = entró; 'codigo' = falta el código de WhatsApp (los datos SÍ eran
-  // buenos: la entrada guardada no se olvida); false = no entró.
+  // Devuelve la respuesta del servidor, por si hay que mirar por qué no entró.
   async function entrarCon(datos) {
     setError(null);
     setEnviando(true);
@@ -106,47 +117,57 @@ export default function Entrar() {
     setEnviando(false);
     if (r?.ok && r.token) {
       await alEntrar(r, datos);
-      return true;
+      return r;
     }
     if (r?.ok && r.pide_codigo) {
       setPaso({ r, datos, reemplaza: completando ? useSesion.getState().token : null });
-      return 'codigo';
+      return r;
     }
     setError(r?.mensaje ?? 'No se pudo entrar.');
-    return false;
+    return r;
   }
 
   async function entrar() {
-    if (!listo || enviando) return;
+    if (enviando) return;
+    if (!listo) {
+      ver(modo === 'codigo' ? ['codigo'] : ['documento', 'telefono']);
+      irACampo(modo === 'codigo' ? codigoRef : errorDeDui(documento) ? duiRef : telRef);
+      return;
+    }
     await entrarCon({ documento: modo === 'codigo' ? codigo : documento, telefono: modo === 'codigo' ? '' : telefono });
   }
 
   async function entrarRapido() {
     if (enviando || !rapida) return;
     const guardados = await datosConBiometria(rapida.biometria);
-    if (!guardados) return;
+    if (!guardados) { setRepetir(true); return; }
     // El nombre es sólo para el botón: al servidor van los dos datos de siempre.
     const { nombre: _nombre, ...datos } = guardados;
-    // Si el servidor ya no reconoce esos datos, se olvidan: la próxima vez se escriben.
-    if (!(await entrarCon(datos))) { await olvidarEntrada(); setRapida(null); }
+    const r = await entrarCon(datos);
+    // Sólo si el servidor ya no reconoce esos datos se olvidan (2026-12-22): antes
+    // se olvidaban con cualquier fallo, también sin señal, y el botón se perdía.
+    if (noLosReconoce(r)) { await olvidarEntrada(); setRapida(null); } else if (!(r?.ok && r.token)) setRepetir(true);
   }
 
   // Los botones y el error, siempre a la vista: nunca hay que desplazarse para entrar.
   // 2026-11-11 (usuario: «si quiero iniciar con otro, el botón de entrar no se
-  // ve»): «Entrar» va PRIMERO —es el de los datos que se escriben— y la entrada
-  // guardada después, en segundo plano y diciendo de quién es.
+  // ve»): «Entrar», el de los datos que se escriben, va siempre aquí. La entrada
+  // guardada va arriba de todo desde el 2026-12-22 (usuario: «que aparezca un
+  // botón para iniciar con Face ID, por si no me reconoció»).
   const pie = (
     <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', gap: 12, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12) }}>
       {error ? <Aviso>{error}</Aviso> : null}
-      <BotonSistema etiqueta={enviando ? 'Entrando…' : 'Entrar'} alTocar={entrar} deshabilitado={!listo || enviando} color={t.color.magenta} />
-      {rapida && !completando ? (
-        <BotonSistema etiqueta={enviando ? 'Entrando…' : rotuloGuardada(rapida)} alTocar={entrarRapido}
-          variante="outlined" deshabilitado={enviando} color={t.color.magenta} />
-      ) : null}
+      <BotonSistema etiqueta={enviando ? 'Entrando…' : 'Entrar'} alTocar={entrar} deshabilitado={enviando} color={t.color.magenta} />
     </View>
   );
   return (
     <Formulario pie={pie}>
+      {rapida && !completando ? (
+        <View style={{ gap: 12 }}>
+          <BotonBiometria biometria={rapida.biometria} rotulo={rotuloGuardada(rapida)} repetir={repetir} ocupado={enviando} alTocar={entrarRapido} />
+          <Text style={{ textAlign: 'center', fontSize: 14, color: colorSistema.texto2 }}>o entra con otros datos</Text>
+        </View>
+      ) : null}
       {completando ? (
         <Aviso tipo="aviso">Entraste con el código de tu ticket. Para ver tus compras, facturas, reservas y el chat, entra con tu DUI y teléfono.</Aviso>
       ) : (
@@ -158,9 +179,12 @@ export default function Entrar() {
       )}
       {motivo === 'vencida' ? <Aviso tipo="aviso">{mensajeCierre ?? 'Tu sesión terminó. Vuelve a entrar para ver tus puntos.'}</Aviso> : null}
       {modo === 'dui' ? (
-        <Grupo pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'Los dos datos que diste al registrarte. Escribe sólo números. El guion se pone solo.'}>
+        <Grupo pie="Los dos datos que diste al registrarte. Escribe sólo números. El guion se pone solo.">
           {/* Nombres explícitos para el lector de pantalla (2026-11-04): ver FilaCampo. */}
-          <FilaCampo
+          <FilaCampoRevisada
+            ref={duiRef}
+            error={duiMalo}
+            onBlur={alSalir('documento')}
             placeholder="DUI"
             accessibilityLabel="DUI"
             keyboardType="number-pad"
@@ -174,8 +198,10 @@ export default function Entrar() {
             onSubmitEditing={() => telRef.current?.focus()}
             blurOnSubmit={false}
           />
-          <FilaCampo
+          <FilaCampoRevisada
             ref={telRef}
+            error={telMalo}
+            onBlur={alSalir('telefono')}
             placeholder="Teléfono"
             accessibilityLabel="Teléfono"
             keyboardType="phone-pad"
@@ -190,7 +216,10 @@ export default function Entrar() {
         </Grupo>
       ) : (
         <Grupo pie="Las 7 letras que vienen impresas en tu ticket de puntos. Con el código ves tus puntos, tu tarjeta y las ofertas; para tus compras, facturas, reservas y el chat, entra con tu DUI y teléfono.">
-          <FilaCampo
+          <FilaCampoRevisada
+            ref={codigoRef}
+            error={codigoMalo}
+            onBlur={alSalir('codigo')}
             placeholder="Código"
             accessibilityLabel="Código del ticket de puntos, 7 letras"
             autoCapitalize="characters"
@@ -209,6 +238,11 @@ export default function Entrar() {
           <BarraTeclado id={BARRA_TEL} etiqueta={listo ? 'Entrar' : 'Listo'} color={t.color.magentaTexto}
             alTocar={() => { telRef.current?.blur(); if (listo) entrar(); }} />
         </>
+      ) : null}
+      {paraLaProxima && !rapida && !completando ? (
+        <Text style={{ textAlign: 'center', marginHorizontal: 32, fontSize: 15, lineHeight: 21, color: colorSistema.texto }}>
+          Entra una vez con tu DUI y la próxima usas {rotuloBiometria(paraLaProxima)}.
+        </Text>
       ) : null}
       <Texto nivel={2} estilo={{ textAlign: 'center', marginHorizontal: 32, color: colorSistema.texto2, fontSize: 13 }}>
         ¿No te reconoce? Pregunta en cualquiera de nuestras sucursales y revisamos tus datos.

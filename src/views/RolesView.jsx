@@ -532,21 +532,16 @@ const RolesView = ({ openModal }) => {
                                             <label className={rotuloCampo('text-content-3')}>
                                                 Límite de Plazas
                                             </label>
-                                            <div className="relative group">
-                                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-content-3 group-focus-within:text-brand-text transition-colors z-base">
-                                                    <Hash size={16} />
-                                                </div>
-                                                <PortalInput
-                                                    aria-label="Nivel jerárquico"
-                                                    type="number"
-                                                    value={maxLimit}
-                                                    onChange={(e) => setMaxLimit(e.target.value)}
-                                                    min="1"
-                                                    max="99"
-                                                    tono="brand"
-                                                    inputClassName="text-body-xl font-bold text-brand-text"
-                                                />
-                                            </div>
+                                            <PortalInput icon={Hash}
+                                                aria-label="Límite de plazas"
+                                                type="number"
+                                                value={maxLimit}
+                                                onChange={(e) => setMaxLimit(e.target.value)}
+                                                min="1"
+                                                max="99"
+                                                tono="brand"
+                                                inputClassName="text-body-xl font-bold text-brand-text"
+                                            />
                                         </div>
                                     </div>
 

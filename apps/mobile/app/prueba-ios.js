@@ -54,7 +54,7 @@ export default function PruebaIos() {
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Prueba iOS', headerLargeTitle: true }} />
       <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48, gap: 16 }}>
-        <Seccion titulo="Entorno">
+        <Seccion alBorde titulo="Entorno">
           <Dato rotulo="Versión que corre" valor={`v${APP_VERSION}`} primero />
           <Dato rotulo="Compilación" valor={String(Constants.expoConfig?.ios?.buildNumber ?? Constants.nativeBuildVersion ?? '—')} />
           <Dato rotulo="Equipo" valor={Device.modelName || '—'} />
@@ -62,13 +62,13 @@ export default function PruebaIos() {
           <Dato rotulo="Modo" valor={Constants.appOwnership === 'expo' ? 'Expo Go (pruebas)' : 'App instalada'} />
         </Seccion>
 
-        <Seccion titulo="Pantalla — ahora" pie="Gira el teléfono: los números cambian solos. Si el contenido queda bajo la isla o la barra de inicio, aquí se ve cuánto mide cada borde.">
+        <Seccion alBorde titulo="Pantalla — ahora" pie="Gira el teléfono: los números cambian solos. Si el contenido queda bajo la isla o la barra de inicio, aquí se ve cuánto mide cada borde.">
           <Dato rotulo="Tamaño" valor={`${Math.round(width)} × ${Math.round(height)} pt · ${width > height ? 'acostado' : 'parado'}`} primero />
           <Dato rotulo="Densidad · letra" valor={`${scale}× · ${fontScale.toFixed(2)}×`} />
           <Dato rotulo="Área segura" valor={`arriba ${Math.round(inset.top)} · abajo ${Math.round(inset.bottom)} · izq ${Math.round(inset.left)} · der ${Math.round(inset.right)}`} />
         </Seccion>
 
-        <Seccion titulo="Permisos" pie="Lo que el teléfono le dio a la app. Para cambiar uno, en Ajustes.">
+        <Seccion alBorde titulo="Permisos" pie="Lo que el teléfono le dio a la app. Para cambiar uno, en Ajustes.">
           <Dato rotulo="Avisos" valor={PERMISO[permisos?.notif] ?? '—'} primero />
           <Dato rotulo="Ubicación" valor={PERMISO[permisos?.ubic] ?? '—'} />
           <Dato rotulo="Ubicación «Siempre»" valor={PERMISO[permisos?.siempre] ?? '—'} />
@@ -78,7 +78,7 @@ export default function PruebaIos() {
           <BotonGrande texto="Abrir Ajustes" borde onPress={() => Linking.openSettings().catch(() => {})} />
         </Seccion>
 
-        <Seccion titulo={`Caja negra · ${registro.length} sucesos`} pie="Los últimos sucesos de la app en este rato (se borran al cerrarla del todo). Si algo falló, compártela entera: es lo que hace falta para diagnosticarlo.">
+        <Seccion alBorde titulo={`Caja negra · ${registro.length} sucesos`} pie="Los últimos sucesos de la app en este rato (se borran al cerrarla del todo). Si algo falló, compártela entera: es lo que hace falta para diagnosticarlo.">
           {!registro.length ? <Vacio enSeccion>Sin sucesos registrados.</Vacio> : null}
           {[...registro].reverse().slice(0, 60).map((e, i) => (
             <View key={i} style={{ borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador, paddingTop: i ? 6 : 0 }}>

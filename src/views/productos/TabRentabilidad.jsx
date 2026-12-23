@@ -76,7 +76,7 @@ export default function TabRentabilidad({ searchTerm = '' }) {
                 <SegmentedControl size="sm" label="Ver" value={filtro} onChange={setFiltro} options={FILTROS} />
                 <SegmentedControl size="sm" label="Comparar con hace" value={dias} onChange={setDias} options={PERIODOS} />
             </div>
-            <DataTable columns={COLS} dense loading={filas === null}
+            <DataTable error={error} columns={COLS} dense loading={filas === null}
                 empty={{ icon: CheckCircle2, message: 'Sin productos con margen bajo o en caída' }}
                 movil={{ identidad: 'producto', ancla: 'margen' }}>
                 {vista.map((x, i) => {

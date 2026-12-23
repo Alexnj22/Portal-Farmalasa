@@ -123,12 +123,12 @@ export default function CatalogoTorogoz() {
         {/* «N ventas sin señal» en todo el marco de Torogoz, como `TorogozLayout` del portal. */}
         <BandaSinSenal style={{ marginHorizontal: 16 }} />
         <FiltrosActivos grupos={grupos} />
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !items?.length}>
           <Kpi icono="Package" rotulo="En catálogo" valor={String(stats.total)} color={PETROLEO} apoyo="se ofrecen en los pedidos" />
           <Kpi icono="ShieldCheck" rotulo="Venta libre" valor={String(stats.libre)} color={MARCA.verde} pide={canal === 'libre'}
             apoyo="tiendas y supermercados" onPress={() => alternar('libre')} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !items?.length}>
           <Kpi icono="Ban" rotulo="Sólo farmacias" valor={String(stats.farmacia)} color={MARCA.azulClaro} pide={canal === 'farmacia'}
             apoyo="receta o sin marcar" onPress={() => alternar('farmacia')} />
           <Kpi icono="Percent" rotulo="Con descuento" valor={String(stats.descuento)} color={MARCA.ambar} pide={canal === 'descuento'}

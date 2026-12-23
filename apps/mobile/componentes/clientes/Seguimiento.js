@@ -72,7 +72,7 @@ export default function Seguimiento({ lista }) {
         <Subfiltro activa={String(datos.sala)} onCambiar={(v) => setSala(Number(v))}
           opciones={datos.salas.map((s) => ({ id: String(s.id), label: s.name }))} />
       ) : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos}>
         <Kpi icono={esRecompra ? 'RefreshCw' : 'UserMinus'} rotulo={esRecompra ? 'Recompran' : 'Dejaron de venir'}
           valor={filas.length.toLocaleString('es-SV')} color={MARCA.azul}
           apoyo={(datos?.salas ?? []).find((s) => s.id === datos?.sala)?.name ?? ''} />
@@ -81,7 +81,7 @@ export default function Seguimiento({ lista }) {
           : <Kpi icono="Building2" rotulo="En otra sucursal" valor={enOtra.toLocaleString('es-SV')} color={MARCA.azulClaro} apoyo="siguen siendo clientes" />}
       </FilaDeKpis>
       {datos?.montos ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="DollarSign" rotulo={esRecompra ? 'Compran al mes' : 'Compraban al mes'} valor={formatMoney(ventaMes)} color={MARCA.verde} />
         </FilaDeKpis>
       ) : null}

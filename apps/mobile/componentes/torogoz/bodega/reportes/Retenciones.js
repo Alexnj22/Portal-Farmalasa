@@ -49,14 +49,14 @@ export default function Retenciones() {
       <PasoDeMes mes={mes} onCambiar={setMes} />
       <View style={{ marginHorizontal: 16 }}><BotonPaquete mes={mes} /></View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Landmark" rotulo="Débito fiscal" color={PETROLEO} valor={formatMoney(r.debito)} apoyo="Contribuyentes + consumidor" />
         <Kpi icono="Receipt" rotulo="Crédito fiscal" color={MARCA.verde} valor={formatMoney(r.credito)} apoyo="De las compras del mes" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Percent" rotulo="Impuesto (referencial)" color={MARCA.ambar} valor={formatMoney(r.impuesto)} apoyo="Débito − crédito. Lo liquida el contador" />
       </FilaDeKpis>
-      {cargando ? <Cargando /> : listados.map((l) => (
+      {cargando ? <Cargando /> : error && !ventas?.length && !compras?.length ? null : listados.map((l) => (
         <View key={l.clave} style={{ marginHorizontal: 16 }}>
           <Seccion>
             <View style={{ flexDirection: 'row', gap: 8 }}>

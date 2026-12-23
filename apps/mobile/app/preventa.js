@@ -509,7 +509,7 @@ export default function Preventa() {
             ) : (
               <>
                 <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
-                  Llega a caja de <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{nombreSala}</Text> con tu nombre como vendedor.
+                  {nombreSala ? <>Llega a caja de <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{nombreSala}</Text> con tu nombre como vendedor.</> : 'Elige la sucursal donde se va a cobrar.'}
                 </Text>
                 {venta.corrigiendo ? (
                   <View style={{ borderRadius: 16, padding: 12, gap: 8, backgroundColor: `${MARCA.azulInfo}1F` }}>

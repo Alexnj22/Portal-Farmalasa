@@ -242,7 +242,7 @@ export default function CierrePeriodoView() {
             <div className="p-5 md:p-6 space-y-5">
 
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen del cierre">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen del cierre" fallo={error && !filas.length}>
                         <StatCard icon={Lock} label="Períodos cerrados" value={totales.cerrados}
                             sub={`${totales.abiertos} sin cerrar`} loading={loading} />
                         {totales.perdido > 0 && (
@@ -269,7 +269,7 @@ export default function CierrePeriodoView() {
 
                 {loading ? <LoadingState label="Cargando los períodos…" />
                 : cadena.length === 0 ? (
-                    <EmptyState icon={CalendarCheck} title="Sin períodos"
+                    <EmptyState fallo={Boolean(error)} icon={CalendarCheck} title="Sin períodos"
                         subtitle="Falta configurar desde qué mes lleva el portal la contabilidad." />
                 ) : (<>
                     <div>

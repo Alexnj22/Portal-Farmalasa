@@ -272,7 +272,7 @@ export default function Marketing() {
         {vista === 'calendario' ? (
           <>
             <PasoDeMes mes={mes} onCambiar={setMes} />
-            {datos == null ? <Cargando /> : !datos.fila ? (
+            {datos == null ? <Cargando /> : !datos.fila ? error ? null : (
               <Vacio>Este mes todavía no se planifica</Vacio>
             ) : (
               <>
@@ -359,7 +359,7 @@ export default function Marketing() {
                     })}
                   </View>
                 ))}
-                {!dias.length ? <Vacio>Sin piezas este mes</Vacio> : null}
+                {!dias.length ? error ? null : <Vacio>Sin piezas este mes</Vacio> : null}
               </>
             )}
           </>
@@ -430,7 +430,7 @@ export default function Marketing() {
                 </View>
               );
             })}
-            {!solicitudes.length ? <Vacio>Sin solicitudes</Vacio> : null}
+            {!solicitudes.length ? error ? null : <Vacio>Sin solicitudes</Vacio> : null}
           </View>
         )}
       </ScrollView>

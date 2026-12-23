@@ -146,7 +146,7 @@ export default function LibroReceta() {
               </Vidrio>
             </Pressable>
           );
-        }) : (
+        }) : error ? null : (
           <Vacio titulo={vista === 'pendiente' ? 'No hay folios pendientes este mes.' : 'Sin folios este mes.'} />
         )}
       </ScrollView>

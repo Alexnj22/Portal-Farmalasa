@@ -10,8 +10,10 @@ import Presionable from './Presionable';
 import { colorSistema } from './sistema';
 import { buscarDistritos } from '../lib/distritos';
 
-export default function SelectorDistrito({ valor, alCambiar, texto = 'Distrito donde vives', titulo = '¿En qué distrito vives?', estilo }) {
+export default function SelectorDistrito({ valor, alCambiar, texto = 'Distrito donde vives', titulo = '¿En qué distrito vives?', estilo, abrirRef = null }) {
   const [abierto, setAbierto] = useState(false);
+  // Quien revisa el formulario puede abrir la lista: es «llevarlo» al dato que falta.
+  if (abrirRef) abrirRef.current = () => setAbierto(true);
   return (
     <>
       <Presionable onPress={() => { bajarTeclado(); Haptics.selectionAsync().catch(() => {}); setAbierto(true); }} accessibilityRole="button"

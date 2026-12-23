@@ -134,7 +134,7 @@ export default function ResumenFiscalView() {
         >
             <div className="p-5 md:p-6 space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Movimiento del período">
+                    <CarrilCards className="flex-1" ariaLabel="Movimiento del período" fallo={error && !datos}>
                         <StatCard
                             icon={aFavor ? TrendingDown : TrendingUp}
                             label="Movimiento de IVA"

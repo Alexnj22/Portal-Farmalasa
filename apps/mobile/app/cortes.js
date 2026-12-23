@@ -150,9 +150,10 @@ export default function Cortes() {
     // una lista vacía por error se lee como «todo en orden».
     let fallo = null;
     const r = await fetchCortes({ desde, hasta }).catch((e) => { fallo = e; return null; });
-    if (fallo) { setError(mensajeAmigable(fallo)); setFilas((f) => f ?? []); return; }
+    // La lectura no lanza: si se cae, devuelve null.
+    if (fallo || r === null) { setError(fallo ? mensajeAmigable(fallo) : 'Revisa la conexión e intenta de nuevo.'); setFilas((f) => f ?? []); return; }
     setError('');
-    setFilas(conTramoPorSalaYDia(r || []));
+    setFilas(conTramoPorSalaYDia(r));
     setCuantos(POR_PAGINA);
     // Las fichas de apertura van aparte: si fallan, los cortes se ven igual.
     Promise.all([
@@ -224,13 +225,13 @@ export default function Cortes() {
         ) : null}
         {filas ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="Clock" rotulo="Sin confirmar" valor={String(resumen.pendientes)} color={MARCA.azulClaro} pide={resumen.pendientes > 0}
                 apoyo={estado === 'PENDIENTE' ? 'filtrando' : 'toca para ver'} onPress={() => setEstado((e) => (e === 'PENDIENTE' ? 'TODOS' : 'PENDIENTE'))} />
               <Kpi icono="ShieldCheck" rotulo="Cuadraron" valor={String(resumen.cuadrados)} color={MARCA.verde}
                 apoyo={resumen.vivos ? `${Math.round((resumen.cuadrados / resumen.vivos) * 100)}% de ${resumen.vivos}` : 'sin cortes'} onPress={() => alternarDiferencia('ok')} />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="TrendingUp" rotulo="Exceso" valor={String(resumen.exceso)} color={MARCA.ambar} pide={resumen.exceso > 0}
                 apoyo={diferencia === 'sobra' ? 'filtrando' : 'con sobrante'} onPress={() => alternarDiferencia('sobra')} />
               <Kpi icono="TrendingDown" rotulo="Faltante" valor={String(resumen.faltante)} color={MARCA.rojo} pide={resumen.faltante > 0}

@@ -282,7 +282,7 @@ export default function CargarCompraView() {
             : tab === 'confirmar' ? <TabPorConfirmar puedeEditar={puedeEditar} busca={buscaConfirmar} /> : (<>
 
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen de lo que falta cargar">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen de lo que falta cargar" fallo={error && !filas?.length}>
                         <StatCard icon={PackagePlus} label="Sin cargar" value={filas?.length ?? 0}
                             sub={`${totales.renglones} productos`} loading={filas === null} tono="brand" />
                         <StatCard icon={AlertTriangle} label="Monto" value={formatMoney(totales.monto)}
@@ -354,7 +354,7 @@ export default function CargarCompraView() {
                 })()}
 
                 <DataTable columns={COLS} dense loading={filas === null}
-                    empty={{ icon: CheckCircle2, message: 'Sin facturas esperando carga en este período' }}
+                    empty={error && !filas?.length ? { icon: AlertTriangle, message: 'No se pudo cargar la lista' } : { icon: CheckCircle2, message: 'Sin facturas esperando carga en este período' }}
                     movil={{ identidad: 'proveedor', ancla: 'total', usarAccionDeFila: true }}>
                     {enPantalla.map((f, i) => (
                         <DataRow key={f.document_id} index={i} onClick={() => setSel(f)}

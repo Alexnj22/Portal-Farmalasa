@@ -52,11 +52,11 @@ export default function LibroCompras({ buscar }) {
       <PasoDeMes mes={mes} onCambiar={setMes} />
       <View style={{ marginHorizontal: 16 }}><BotonPaquete mes={mes} /></View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="BookOpen" rotulo="Compras gravadas" color={PETROLEO} valor={formatMoney(t.gravada)} apoyo={`${formatQty(t.documentos)} Créditos Fiscales`} />
         <Kpi icono="Landmark" rotulo="Crédito fiscal" color={MARCA.verde} valor={formatMoney(t.iva)} apoyo="IVA acreditable del mes" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Percent" rotulo="Percepción" color={MARCA.ambar} valor={formatMoney(t.percepcion)} apoyo="Nos percibieron" />
         <Kpi icono="Receipt" rotulo="Total" color={MARCA.violetaClaro} valor={formatMoney(t.total)} apoyo="De lo que entra al libro" />
       </FilaDeKpis>
@@ -65,7 +65,7 @@ export default function LibroCompras({ buscar }) {
           <Aviso texto={`${fuera} compra${fuera === 1 ? '' : 's'} con Factura o Sujeto excluido se listan abajo pero no entran al libro.`} />
         </View>
       ) : null}
-      {cargando ? <Cargando /> : visibles.length === 0 ? (
+      {cargando ? <Cargando /> : visibles.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Ninguna compra coincide con la búsqueda." /> : <Vacio titulo="Sin compras" texto="No se recibió ninguna compra en este mes." />
       ) : visibles.map((f) => (
         <Ficha key={f.id}>

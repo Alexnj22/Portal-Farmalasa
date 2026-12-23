@@ -1,5 +1,6 @@
 import React, { memo, Children, isValidElement, cloneElement, useRef, useState, useLayoutEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { FalloDeTarjetas } from './falloDeTarjetas';
 
 /**
  * CarrilCards — la fila de tarjetas de métrica de una vista. UNA sola fila.
@@ -145,7 +146,8 @@ function aplanar(children, prefijo = '') {
     return salida;
 }
 
-const CarrilCards = memo(({ children, className = '', ariaLabel = 'Métricas de la vista' }) => {
+/** `fallo`: la lectura falló y no hay datos de antes que mostrar → cada tarjeta dice «—». */
+const CarrilCards = memo(({ children, className = '', ariaLabel = 'Métricas de la vista', fallo = false }) => {
     const pistaRef = useRef(null);
     const [desliza, setDesliza] = useState(false);
     const [alInicio, setAlInicio] = useState(true);
@@ -304,10 +306,12 @@ const CarrilCards = memo(({ children, className = '', ariaLabel = 'Métricas de 
                     elemento del DOM —el divisor de Catálogo, por ejemplo— lo
                     recibiría como atributo y React avisaría de una prop
                     desconocida; y de paso no tiene detalle que esconder. */}
-                {tarjetas.map((t, i) =>
-                    typeof t.type === 'string'
-                        ? cloneElement(t, { key: t.key ?? i })
-                        : cloneElement(t, { key: t.key ?? i, compacta }))}
+                <FalloDeTarjetas.Provider value={Boolean(fallo)}>
+                    {tarjetas.map((t, i) =>
+                        typeof t.type === 'string'
+                            ? cloneElement(t, { key: t.key ?? i })
+                            : cloneElement(t, { key: t.key ?? i, compacta }))}
+                </FalloDeTarjetas.Provider>
             </div>
 
             {/* Las flechas van por encima del borde, fuera del flujo. `-left-3`

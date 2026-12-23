@@ -109,7 +109,7 @@ export default function CajaMovimientos() {
       puedeVerBolsas ? fetchSalidasDeBolsaDelRango({ desde, hasta, branchId: sala }) : Promise.resolve([]),
       Promise.resolve(fetchAnotadosDelPortal({ desde, hasta, branchId: sala })).catch(() => []),
     ]).catch(() => [null, [], [], [], []]);
-    setDatos(movimientos ? { movimientos, historial: historial || [], cobros: cobros || [], salidas: salidas || [], anotados: anotados || [] } : { error: true });
+    setDatos(movimientos ? { movimientos, historial: historial || [], cobros: cobros || [], salidas: salidas || [], anotados: anotados || [], faltan: [cobros, salidas, anotados].includes(null) } : { error: true });
     setCuantos(POR_PAGINA);
     const quienes = await fetchPersonas([...(cobros || []).map((c) => c.abonado_por), ...(salidas || []).map((o) => o.registrado_por), ...(anotados || []).map((a) => a.registrado_por)]).catch(() => []);
     setPersonas(new Map((quienes || []).map((q) => [q.id, q])));
@@ -185,6 +185,7 @@ export default function CajaMovimientos() {
           </FilaDeKpis>
         ) : null}
         {datos?.error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto="No se pudieron leer los movimientos." /></View> : null}
+        {datos?.faltan ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto="No se pudo leer todo. Puede faltar algún cobro o salida." /></View> : null}
         {!datos ? <Cargando /> : visibles.slice(0, cuantos).map((it) => {
           const salaTxt = sala ? null : nombreDeSala.get(it.branchId);
           if (it.kind === 'cobro') {
@@ -241,7 +242,7 @@ export default function CajaMovimientos() {
           );
         })}
         {datos && visibles.length > cuantos ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Ver más" borde onPress={() => setCuantos((n) => n + POR_PAGINA)} /></View> : null}
-        {datos && !datos.error && !visibles.length ? (
+        {datos && !datos.error && !datos.faltan && !visibles.length ? (
           <Vacio>
             {texto ? 'Nada con esa búsqueda' : 'Sin movimientos en este período'}
           </Vacio>

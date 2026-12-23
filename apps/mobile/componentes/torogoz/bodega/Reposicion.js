@@ -52,12 +52,12 @@ export default function Reposicion({ puedeConfigurar, buscar }) {
       <MenuDeFiltros grupos={grupos} extra={r.bajo ? { icono: 'square.and.arrow.up', etiqueta: 'Pedido sugerido (CSV)', onPress: exportar } : null} />
       <FiltrosActivos grupos={grupos} />
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos?.productos?.length}>
         <Kpi icono="TrendingDown" rotulo="Bajo el mínimo" color={MARCA.rojo} valor={cargando ? '…' : formatQty(r.bajo)} pide={r.bajo > 0}
           apoyo={`de ${formatQty(r.todos)} productos`} onPress={() => setSoloBajo((v) => (v === 'bajo' ? 'todos' : 'bajo'))} />
         <Kpi icono="ShoppingCart" rotulo="Compra sugerida" color={PETROLEO} valor={cargando ? '…' : formatMoney(r.costoSugerido)} apoyo="Al último costo, sin IVA" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos?.productos?.length}>
         <Kpi icono="CalendarClock" rotulo="Con lotes vencidos" color={MARCA.ambar} valor={cargando ? '…' : formatQty(r.vencidos)} apoyo="No cuentan como disponibles" />
         <Kpi icono="ReceiptText" rotulo="Pedido sugerido" color={MARCA.azulClaro} valor="CSV" apoyo={r.bajo ? 'Por proveedor · compartir' : 'Nada que pedir'}
           onPress={r.bajo ? exportar : undefined} />
@@ -68,7 +68,7 @@ export default function Reposicion({ puedeConfigurar, buscar }) {
         </Text>
       ) : null}
 
-      {cargando ? <Cargando /> : filas.length === 0 ? (
+      {cargando ? <Cargando /> : filas.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Ningún producto coincide." />
           : <Vacio titulo={soloBajo === 'bajo' ? 'Nada bajo el mínimo' : 'Sin productos'} texto={soloBajo === 'bajo' ? 'Todo está sobre su mínimo.' : undefined} />
       ) : (

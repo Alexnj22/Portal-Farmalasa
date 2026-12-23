@@ -333,7 +333,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
         handleSort,
         sorted,
         totalPages, pageRows,
-        erpOptions,
+        erpOptions, noCargo,
         COLS,
         glass,
         openBodegaEdit,
@@ -771,6 +771,7 @@ export default function TabMinMax({ searchTerm = '', config, onConfigChange, onR
                     sortDir={sortDir}
                     onSort={handleSort}
                     loading={loading}
+                    error={noCargo}
                     empty={{
                         icon: Package,
                         message: searchHiddenByFilter

@@ -108,7 +108,7 @@ export default function TabReposicion({ puedeConfigurar, buscar }) {
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de reposición">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de reposición" fallo={error && !datos}>
                     <StatCard icon={TrendingDown} label="Bajo el mínimo" value={formatQty(resumen.bajo)} loading={cargando}
                         iconBg="bg-danger/10" iconCls="text-danger" valueCls={resumen.bajo ? 'text-danger-text' : undefined} sub={`de ${formatQty(resumen.todos)} productos`}
                         active={soloBajo} tono="danger" onClick={() => setSoloBajo(v => !v)} />
@@ -128,7 +128,7 @@ export default function TabReposicion({ puedeConfigurar, buscar }) {
                     Automático: mínimo = {datos.config.min_dias} días de venta, máximo = {datos.config.max_dias} días (de los últimos 60). Lo reservado por ventas en curso no cuenta como disponible.
                 </p>
             )}
-            <DataTable columns={COLS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+            <DataTable error={error} columns={COLS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                 empty={buscar ? { icon: Search, message: 'Sin resultados', subtext: 'Ningún producto coincide.' }
                     : { icon: PackageSearch, message: soloBajo ? 'Nada bajo el mínimo' : 'Sin productos', subtext: soloBajo ? 'Todo está sobre su mínimo.' : undefined }}>
                 {pagina.map((p, i) => (

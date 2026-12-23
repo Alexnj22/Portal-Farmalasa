@@ -22,14 +22,19 @@ export const useInvitado = create((set, get) => ({
   // sólo un `true` la muestra: el que todavía no la conoce no manda el campo.
   // Se guarda lo último que dijo para que el botón no aparezca de golpe.
   disponible: false,
+  // Fotos de la Tienda para la bienvenida: vienen en la misma respuesta.
+  portada: [],
   cargar: async () => {
     const g = await leer(CLAVE);
-    set({ listo: true, activo: !!g?.activo, franjaCerradaAt: g?.franjaCerradaAt ?? null, disponible: g?.disponible === true });
+    set({ listo: true, activo: !!g?.activo, franjaCerradaAt: g?.franjaCerradaAt ?? null, disponible: g?.disponible === true, portada: Array.isArray(g?.portada) ? g.portada : [] });
   },
   // Sin respuesta se queda lo último que se supo.
   verDisponible: async () => {
-    const r = await llamar('catalogo', { q: '', desde: 0, limite: 1 });
-    if (r?.ok) get().anotarDisponible(r.sin_cuenta === true);
+    const r = await llamar('catalogo', { q: '', desde: 0, limite: 24 });
+    if (!r?.ok) return;
+    get().anotarDisponible(r.sin_cuenta === true);
+    const portada = fotosDePortada(r.productos);
+    if (portada.length && JSON.stringify(portada) !== JSON.stringify(get().portada)) { set({ portada }); guardarEstado(get()); }
   },
   anotarDisponible: (si) => {
     if (si === get().disponible) return;
@@ -50,7 +55,14 @@ export const useInvitado = create((set, get) => ({
 }));
 
 function guardarEstado(s) {
-  guardar(CLAVE, { activo: s.activo, franjaCerradaAt: s.franjaCerradaAt, disponible: s.disponible });
+  guardar(CLAVE, { activo: s.activo, franjaCerradaAt: s.franjaCerradaAt, disponible: s.disponible, portada: s.portada });
+}
+
+/** Los destacados que se pueden comprar sin cuenta y tienen foto; con menos de cuatro, ninguno. */
+export function fotosDePortada(productos) {
+  const l = (Array.isArray(productos) ? productos : []).filter((p) => p?.foto && !p.bajo_receta)
+    .slice(0, 12).map((p) => ({ id: p.id, nombre: p.nombre, foto: p.foto }));
+  return l.length < 4 ? [] : l;
 }
 
 /** ¿Está mirando sin cuenta? Sin sesión y habiendo elegido entrar así. */

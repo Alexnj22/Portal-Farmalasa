@@ -324,6 +324,7 @@ function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthR
     const [itemsCache, setItemsCache] = useState({});
     const [pricesCache, setPricesCache] = useState({});
     const [loadingStats, setLoadingStats] = useState(true);
+    const [falloStats, setFalloStats] = useState(false);
     const [loadingItems, setLoadingItems] = useState(false);
     const [loadingRows, setLoadingRows]   = useState(true);
     /* Una consulta que FALLA no es un período vacío. Sin esto, un 400 o un
@@ -449,6 +450,7 @@ function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthR
                 soloReceta: Boolean(filterAntibiotico),
             });
             if (error) console.error('fetchStats: get_ventas_receta_stats failed:', error.message);
+            setFalloStats(Boolean(error));
             const r = data?.[0] || {};
             setTotalCount(parseInt(r.total_count_todas || 0));
             setTotalCountValido(parseInt(r.total_count || 0));
@@ -469,6 +471,8 @@ function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthR
             fetchPuntosCanjeados({ p_fini: prevFini, p_ffin: prevFfin, p_branch_id: branchFilter, p_hora_corte: horaCorte }),
         ]);
 
+        if (cur.error) console.error('fetchStats: resumen de ventas:', cur.error.message);
+        setFalloStats(Boolean(cur.error));
         const s    = cur.data?.[0] || {};
         const prevS = prev.data?.[0] || {};
         // `total_count_todas` incluye las anuladas y es lo que tiene la lista;
@@ -875,7 +879,7 @@ function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthR
                     pasa entonces a la columna de la píldora para que siga pegada a
                     la derecha en vez de caer al borde izquierdo. */}
                 {verCards && (
-                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas" fallo={falloStats}>
                 {loadingStats ? (
                     [120, 160, 140, 150].map(w => (
                         <div key={w} data-surface="card" className="flex items-center gap-2 px-3 py-2">
@@ -1183,13 +1187,16 @@ function TabVendedores({ branches, filterBranch, setFilterBranch, employees, sea
         return m;
     }, [employees]);
 
+    const [noCargo, setNoCargo] = useState(false);
     const fetchVendedores = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         const { data, error } = await fetchResumenDeVendedores({
             p_fini: fini, p_ffin: ffin,
             p_branch_id: filterBranch ? Number(filterBranch) : null,
         });
         if (error) console.error('fetchVendedores: get_vendedores_resumen failed:', error.message);
+        setNoCargo(Boolean(error));
         setRows((data || []).map(r => ({
             branch_id: r.branch_id,
             cod_vendedor: r.cod_vendedor,
@@ -1322,7 +1329,7 @@ function TabVendedores({ branches, filterBranch, setFilterBranch, employees, sea
                 {/* Ver comentario en TabVentas: sin el permiso del resumen, el
                     `lg:flex-1` viaja a la columna de la píldora. */}
                 {verCards && (
-                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas" fallo={noCargo}>
                 {(() => {
                     const { prevFini, prevFfin } = computePrevRange(fini, ffin);
                     const periodLabel = `${fmtShort(prevFini)}→${fmtShort(prevFfin)}`;
@@ -1348,6 +1355,7 @@ function TabVendedores({ branches, filterBranch, setFilterBranch, employees, sea
             )}
 
             <DataTable
+                error={noCargo}
                 columns={[
                     { key: 'rank',     label: '#' },
                     { key: 'vendedor', label: 'Vendedor' },
@@ -2469,7 +2477,7 @@ function TabProductos({ filterBranch, setFilterBranch, searchTerm, monthRange, s
                     modo — sin la tarjeta, esconder uno sería irreversible desde
                     esta vista. */}
                 {(verCards || hiddenCount > 0 || showHidden) && (
-                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de ventas" fallo={error && !rows.length}>
                 {(() => {
                     const { prevFini, prevFfin } = computePrevRange(fini, ffin);
                     const curDaysP  = countDays(fini, ffin);

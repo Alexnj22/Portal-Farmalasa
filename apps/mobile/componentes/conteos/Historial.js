@@ -43,7 +43,7 @@ export default function Historial({ item, simple = false, onCerrar }) {
         <EncabezadoDeHoja titulo={item?.product_nombre} subtitulo={`Historial · ${simple ? (item?.presentacion || 'sin presentación') : (item?.lote ? `lote ${item.lote}` : 'sin lote')}`} onCerrar={onCerrar} />
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
           {error ? <Aviso tono="freno" texto={error} /> : null}
-          {filas == null ? <Cargando /> : !filas.length ? (
+          {filas == null ? <Cargando /> : !filas.length ? error ? null : (
             <Vacio enSeccion>Sin registros todavía.</Vacio>
           ) : filas.map((h, i) => {
             const ev = EVENTO_DE_CONTEO[h.evento] ?? EVENTO_DE_CONTEO.EDICION;

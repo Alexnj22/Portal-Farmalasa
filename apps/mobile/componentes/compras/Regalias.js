@@ -101,7 +101,7 @@ export function PestanaRegalias({ busca, puedeEditar }) {
       <View style={{ gap: 12 }}>
         <View style={{ marginHorizontal: 16 }}><Aviso texto="La regalía de cada producto se anota una vez. Cuando el proveedor manda las regalías en una nota de crédito, la carga baja el costo de cada producto con este nivel." /></View>
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-        {proveedores == null ? <Cargando /> : !provs.length ? <Vacio titulo="Sin proveedores" /> : provs.slice(0, hasta).map((p) => (
+        {proveedores == null ? <Cargando /> : !provs.length ? error ? null : <Vacio titulo="Sin proveedores" /> : provs.slice(0, hasta).map((p) => (
           <View key={p.nit} style={{ marginHorizontal: 16 }}>
             <BotonGrande borde texto={p.regalias > 0 ? `${p.nombre} · ${p.regalias} con regalía` : p.nombre} onPress={() => { setProv(p); setHasta(POR_PAGINA); setHistorial(false); }} />
           </View>
@@ -121,7 +121,7 @@ export function PestanaRegalias({ busca, puedeEditar }) {
         <BotonGrande borde texto={historial ? 'Ver productos' : 'Ver historial'} onPress={() => { setHistorial((h) => !h); setHasta(POR_PAGINA); }} />
       </View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      {datos == null ? <Cargando /> : historial ? (
+      {datos == null ? <Cargando /> : error && !cambios.length && !productos.length ? null : historial ? (
         !cambios.length ? <Vacio titulo="Sin cambios de regalías para este proveedor" /> : cambios.slice(0, hasta).map((h) => (
           <Tarjeta key={h.id}>
             <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{h.descripcion ?? h.codigo_proveedor}</Text>

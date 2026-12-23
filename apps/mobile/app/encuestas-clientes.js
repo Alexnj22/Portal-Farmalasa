@@ -90,11 +90,11 @@ export default function EncuestasClientes() {
         <FiltrosActivos grupos={grupos} />
         {encuestas ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !encuestas?.length}>
               <Kpi icono="FileText" rotulo="Borradores" valor={String(n(['borrador']))} color={colorSistema.texto2} apoyo="En diseño" />
               <Kpi icono="Hourglass" rotulo="Por aprobar" valor={String(porAprobar)} color={MARCA.ambar} pide={porAprobar > 0} apoyo="Esperan a gerencia" />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !encuestas?.length}>
               <Kpi icono="CheckCircle2" rotulo="Aprobadas" valor={String(n(['aprobada']))} color={MARCA.verde} apoyo="Listas para publicar" />
               <Kpi icono="RadioTower" rotulo="En campo" valor={String(n(['publicada']))} color={MARCA.azulClaro} apoyo="Recibiendo respuestas" />
             </FilaDeKpis>
@@ -122,7 +122,7 @@ export default function EncuestasClientes() {
             </Pressable>
           );
         })}
-        {encuestas && !filas.length ? <Vacio>{fEstado !== 'todos' || texto.trim() ? 'Sin encuestas con ese filtro' : plantillas ? 'Sin plantillas' : grupo === 'campo' ? 'Ninguna encuesta en campo' : grupo === 'cerradas' ? 'Ninguna cerrada todavía' : 'Ninguna en diseño'}</Vacio> : null}
+        {encuestas && !filas.length ? error ? null : <Vacio>{fEstado !== 'todos' || texto.trim() ? 'Sin encuestas con ese filtro' : plantillas ? 'Sin plantillas' : grupo === 'campo' ? 'Ninguna encuesta en campo' : grupo === 'cerradas' ? 'Ninguna cerrada todavía' : 'Ninguna en diseño'}</Vacio> : null}
       </ScrollView>
     </>
   );

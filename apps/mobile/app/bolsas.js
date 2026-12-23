@@ -240,6 +240,7 @@ export default function Bolsas() {
   const [buscar, setBuscar] = useState('');
   const [tanda, setTanda] = useState('todas');
   const [invariante, setInvariante] = useState([]);
+  const [invarNoCargo, setInvarNoCargo] = useState(false);
   // «Todas» (como el portal): las bolsas del período por fecha del CORTE, en
   // cualquier estado, con la diferencia del corte y si se resolvió.
   const [todas, setTodas] = useState(null);
@@ -267,6 +268,7 @@ export default function Bolsas() {
     ]);
     if (esta !== lecturaRef.current) return;
     if (vivas == null || contadas == null) { setFalloCarga(true); return; }
+    setInvarNoCargo(invar === null);
     setInvariante(invar || []);
     setPorDepositar(paraBanco || []);
     const todas = [...(vivas || []), ...(conDif || []), ...(contadas || [])];
@@ -495,7 +497,7 @@ export default function Bolsas() {
           </FilaDeKpis>
         ) : null}
         {bolsas && verCards && etapa !== 'todas' ? (
-          <FilaDeKpis>
+          <FilaDeKpis fallo={invarNoCargo}>
             <Kpi icono="ShieldCheck" rotulo="El corte y su bolsa" color={diasQueNoCuadran.length ? MARCA.rojo : MARCA.verde} pide={diasQueNoCuadran.length > 0}
               valor={String(diasQueNoCuadran.length)}
               apoyo={invariante.length ? (diasQueNoCuadran.length ? `${diasQueNoCuadran.length === 1 ? 'día' : 'días'} sin guardar · ${invariante.length} revisados` : `${invariante.length} ${invariante.length === 1 ? 'día revisado' : 'días revisados'}`) : 'sin días que revisar'} />
@@ -533,7 +535,7 @@ export default function Bolsas() {
             etapa === 'todas' ? `Por fecha del corte ${periodo === 'rango' ? `del ${dia(rango.desde)} al ${dia(rango.hasta)}` : `de los últimos ${periodo} días`}`
               : etapa === 'sala' ? 'En la sucursal, esperando que la entreguen' : etapa === 'camino' ? 'Entregadas, esperando recepción'
               : etapa === 'contar' ? `Por contar · ${marcadas.length} de ${porContarVistas.length} anotadas` : etapa === 'contadas' ? (tanda === 'sin-resolver' ? 'Contadas sin resolver (de cualquier fecha)' : `Contadas ${periodo === 'rango' ? `del ${dia(rango.desde)} al ${dia(rango.hasta)}` : `en los últimos ${periodo} días`}`) : 'Contadas que no cuadraron',
-            `${lista.length} bolsa${lista.length === 1 ? '' : 's'}`,
+            (etapa === 'todas' ? falloTodas : falloCarga) && !lista.length ? null : `${lista.length} bolsa${lista.length === 1 ? '' : 's'}`,
             verMontos && lista.length ? formatMoney(suma(lista)) : null,
           ].filter(Boolean).join(' · ')}
         </Text>

@@ -57,6 +57,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
     const [costSummary,  setCostSummary]  = useState(null);
     const [draftCost,    setDraftCost]    = useState(null);
     const [loading,      setLoading]      = useState(false);
+    const [noCargo, setNoCargo] = useState(false);
     const [calculating,  setCalculating]  = useState(false);
     const [calcMode,     setCalcMode]     = useState('single'); // 'single' | 'all'
     const [calcProgress, setCalcProgress] = useState(null); // { current, total, name }
@@ -165,6 +166,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
 
     const loadData = useCallback(async (erpId) => {
         const rid = ++loadRef.current;
+        setNoCargo(false);
         setLoading(true); setInlineDraftEdit(null); setExpandedId(null);
         try {
             // Una sola llamada JSON (Patrón C): el patrón anterior de count +
@@ -211,6 +213,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             setDraftCost(draftRes.data   || null);
             if (cfgRes.data) setAnalysisConfig(cfgRes.data);
         } catch (e) {
+            if (rid === loadRef.current) setNoCargo(true);
             if (rid === loadRef.current) useToastStore.getState().showToast(ERP_NAMES[erpId] ?? 'MinMax', mensajeAmigable(e), 'error');
         } finally {
             if (rid === loadRef.current) setLoading(false);
@@ -1159,7 +1162,7 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
         data, setData,
         costSummary,
         draftCost,
-        loading,
+        loading, noCargo,
         calculating,
         calcMode,
         calcProgress,

@@ -73,12 +73,12 @@ export default function Utilidad({ buscar }) {
         {`${PERIODOS.find((p) => p.key === periodo)?.label} · ${AGRUPAR_UTILIDAD.find((a) => a.value === agrupar)?.label.toLowerCase()}`}
       </Text>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Receipt" rotulo="Venta sin IVA" color={PETROLEO} valor={cargando && !datos ? '…' : formatMoney(venta)}
           apoyo={`${formatQty(Number(r.documentos ?? 0))} facturas${Number(r.devuelto) > 0 ? ` · ${formatMoney(Number(r.devuelto))} devuelto` : ''}`} />
         <Kpi icono="DollarSign" rotulo="Costo de lo vendido" color={MARCA.violetaClaro} valor={cargando && !datos ? '…' : formatMoney(costo)} apoyo="Al costo del día de la venta" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="TrendingUp" rotulo="Utilidad bruta" color={MARCA.verde} valor={cargando && !datos ? '…' : formatMoney(venta - costo)} pide={venta - costo < 0} apoyo="Venta menos costo" />
         <Kpi icono="Percent" rotulo="Margen" color={MARCA.ambar} valor={pctTotal === null ? '—' : `${pctTotal.toFixed(1)}%`} apoyo="Sobre la venta sin IVA" />
       </FilaDeKpis>
@@ -106,7 +106,7 @@ export default function Utilidad({ buscar }) {
         </View>
       ) : null}
 
-      {cargando && !datos ? <Cargando /> : filas.length === 0 ? (
+      {cargando && !datos ? <Cargando /> : filas.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Nada coincide con la búsqueda." /> : <Vacio titulo="Sin ventas" texto="No hay ventas en el período." />
       ) : (
         <>

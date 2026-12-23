@@ -366,7 +366,7 @@ export default function TabInventario({ searchTerm = '' }) {
 
             {/* ── Stats + filter pill ── */}
             <div className="flex items-start gap-3 flex-wrap">
-                <CarrilCards ariaLabel="Resumen de inventario">
+                <CarrilCards ariaLabel="Resumen de inventario" fallo={loadError}>
 
                     <StatCard
                         icon={Package} iconBg="bg-chart-1/10" iconCls="text-brand-text"

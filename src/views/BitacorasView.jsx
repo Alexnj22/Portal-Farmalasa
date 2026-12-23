@@ -353,7 +353,7 @@ export default function BitacorasView() {
                         una fila de métricas que no describe lo que se mira es
                         peor que no tenerla. */}
                     {tab === 'hoy' ? (
-                        <CarrilCards className="flex-1" ariaLabel="Resumen del día">
+                        <CarrilCards className="flex-1" ariaLabel="Resumen del día" fallo={errorDia && !dia}>
                             {METRICAS.map((m) => (
                                 <StatCard key={m.clave} icon={m.icon} iconBg={m.iconBg} iconCls={m.iconCls}
                                     label={m.label} value={resumen[m.clave]} valueCls={m.valueCls}
@@ -361,7 +361,7 @@ export default function BitacorasView() {
                             ))}
                         </CarrilCards>
                     ) : enLotes && salaValida ? (
-                        <CarrilCards className="flex-1" ariaLabel="Resumen del registro por lote">
+                        <CarrilCards className="flex-1" ariaLabel="Resumen del registro por lote" fallo={errorLotes}>
                             {METRICAS_LOTES.map((m) => (
                                 <StatCard key={m.clave} icon={m.icon} iconBg={m.iconBg} iconCls={m.iconCls}
                                     label={m.label} value={cargandoLotes ? '—' : cuentaLotes[m.clave].toLocaleString('es-SV')}

@@ -627,12 +627,15 @@ function TabDocumentos({
     // '' = todos · 'SIN' = documentos sin tipo (confirmados sin JSON).
     const [filterTipo, setFilterTipo] = useState('');
 
+    const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchPurchaseDteDocuments(dateStart, dateEnd);
-            setRows(data);
+            setRows(data); setNoCargo(false);
         } catch (e) {
+            setNoCargo(true);
             console.error('FacturasCompraView.jsx: ', e);
             useToastStore.getState().showToast('No se pudieron cargar las facturas', 'Revisa la conexión e intenta de nuevo.', 'error');
         } finally {
@@ -857,7 +860,7 @@ function TabDocumentos({
                 tarjetas, y se alcanzan deslizando el carril. */}
             <div className="flex items-center gap-3">
                 {showCards && (
-                <CarrilCards className="flex-1" ariaLabel="Resumen de facturas">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de facturas" fallo={noCargo && !rows.length}>
                     <StatCard
                         icon={FileText} label="Total Compras" value={fmt$(cardStats.totalCompras)}
                         sub={`${rows.length.toLocaleString('es-SV')} factura${rows.length !== 1 ? 's' : ''}`}
@@ -1041,7 +1044,7 @@ function TabDocumentos({
                 con su hoja genérica, que sólo repite las columnas: se reportó
                 como «me da información, pero muy reducida, no puedo ver los
                 productos, no puedo ver el PDF». */}
-            <DataTable dense columns={DOC_COLS} sortKey={sortCol} sortDir={sortDir} onSort={handleSort} loading={loading} movil={{ usarAccionDeFila: true, acciones: 'mantener' }} empty={{ icon: FileText, message: 'Sin facturas de compra en el período' }}>
+            <DataTable error={noCargo} dense columns={DOC_COLS} sortKey={sortCol} sortDir={sortDir} onSort={handleSort} loading={loading} movil={{ usarAccionDeFila: true, acciones: 'mantener' }} empty={{ icon: FileText, message: 'Sin facturas de compra en el período' }}>
                 {pageRows.map((row, i) => (
                     <DataRow key={row.id} index={i} onClick={canOpen ? () => viewDetail(row) : undefined}>
                         <DataCell>
@@ -1186,12 +1189,15 @@ function TabRevision({ searchTerm, refreshKey, bumpRefresh, dateStart, dateEnd, 
             });
     }, [documentsLoaded, dateStart, dateEnd]);
 
+    const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchPurchaseDteReviewQueue('pendiente');
-            setRows(data);
+            setRows(data); setNoCargo(false);
         } catch (e) {
+            setNoCargo(true);
             console.error('FacturasCompraView.jsx: ', e);
             useToastStore.getState().showToast('No se pudo cargar la cola de revisión', 'Revisa la conexión e intenta de nuevo.', 'error');
         } finally {
@@ -1260,7 +1266,7 @@ function TabRevision({ searchTerm, refreshKey, bumpRefresh, dateStart, dateEnd, 
             {rowError && <Notice variant="danger">{rowError}</Notice>}
 
             {/* El toque abre el archivo. Mismo motivo que la tabla de arriba. */}
-            <DataTable columns={REVIEW_COLS} loading={loading} movil={{ usarAccionDeFila: true }} empty={{ icon: CheckCircle2, message: 'Sin pendientes de revisión' }}>
+            <DataTable error={noCargo} columns={REVIEW_COLS} loading={loading} movil={{ usarAccionDeFila: true }} empty={{ icon: CheckCircle2, message: 'Sin pendientes de revisión' }}>
                 {filtered.map((row, i) => (
                     <DataRow key={row.id} index={i} onClick={canOpen ? () => openFile(row) : undefined}>
                         <DataCell>

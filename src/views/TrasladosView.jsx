@@ -614,7 +614,7 @@ export default function TrasladosView() {
                                     title={`Sin coincidencias para "${busqueda}"`}
                                 />
                             ) : (
-                                <EmptyState
+                                <EmptyState fallo={Boolean(error)}
                                     icon={PackageX}
                                     title="Sin faltantes"
                                     subtitle="Aquí aparece el producto que alguien no encontró al abrir la caja, y qué se hizo con él."
@@ -654,7 +654,7 @@ export default function TrasladosView() {
                     {cargando && <SkeletonText lines={4} />}
 
                     {!cargando && Object.values(porMomento).every(v => v.length === 0) && (
-                        <EmptyState
+                        <EmptyState fallo={Boolean(error)}
                             icon={Send}
                             title={busqueda.trim() ? `Sin coincidencias para "${busqueda}"` : 'Sin traslados en curso'}
                             subtitle={busqueda.trim() ? undefined
@@ -771,7 +771,7 @@ export default function TrasladosView() {
                     </Suspense>
 
                     {!cargando && lista.length === 0 && deCompras === 0 && (
-                        <EmptyState
+                        <EmptyState fallo={Boolean(error)}
                             icon={PackageCheck}
                             title={busqueda.trim() ? `Sin coincidencias para "${busqueda}"` : 'Nada en camino'}
                             subtitle={busqueda.trim() ? undefined

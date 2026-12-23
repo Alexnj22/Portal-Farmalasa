@@ -2241,8 +2241,8 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
         return (
             <div className="space-y-2">
                 <LiquidSelect label="POS" clearable={opciones.length > 1 && !unico} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
-                    options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: true } : { terminal: v || '', escrito: false })} />
-                {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: 'Los 8 dígitos que dice el voucher',
+                    options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: terminales.escribePromerica } : { terminal: v || '', escrito: false })} />
+                {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: '6____001', helperText: `En el voucher salen dos. No es el ${detalle.escrito}.`,
                     onChange: (e) => onCambiar({ terminal: e.target.value.replace(/\D/g, '').slice(0, 8) }) })}
                 {campo('boleta', 'Número de boleta', { inputMode: 'numeric', placeholder: '000123',
                     onChange: (e) => onCambiar({ boleta: e.target.value.replace(/\D/g, '').slice(0, 12) }) })}

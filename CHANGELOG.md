@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.11 — El número de servicios no pasa como POS de tarjeta
+
+El voucher de tarjeta del Promerica trae dos números. El de servicios ya no se acepta al escribirlo y
+la pantalla dice cuál no es.
+
+Gemelo: preventa — la app del personal no cobra ventas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.10 — El POS no se elige solo cuando hay dos
 
 Si la sucursal tiene un POS registrado y además el Promerica por escribir, no sale ninguno elegido.

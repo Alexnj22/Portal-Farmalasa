@@ -23,16 +23,16 @@ describe('el POS al cobrar con tarjeta', () => {
     it('el Promerica sale una vez, de último y con el número del voucher', () => {
         const r = repartirPos(filas, 28);
         expect(r.propias.map((x) => x.terminal)).toEqual(['50013530', '60491001']);
-        expect(r.escribePromerica).toBe(false);
+        expect(r.escribePromerica).toBeNull();
     });
     it('si no se sabe su número de tarjeta, se escribe', () => {
         const r = repartirPos(filas, 27);
         expect(r.propias.map((x) => x.terminal)).toEqual(['00306603']);
-        expect(r.escribePromerica).toBe(true);
+        expect(r.escribePromerica).toBe('60347001');
     });
     it('el servidor acepta el escrito sólo donde falta, con 8 dígitos y que no sea de otra sucursal', () => {
         expect(posAceptado(filas, 27, '60499001')).toBe(true);
-        expect(posAceptado(filas, 27, '60347001')).toBe(true); // el voucher puede traer el mismo
+        expect(posAceptado(filas, 27, '60347001')).toBe(false); // el suyo de servicios
         expect(posAceptado(filas, 27, '60348001')).toBe(false); // el de servicios de otra
         expect(posAceptado(filas, 27, '6049900')).toBe(false);
         expect(posAceptado(filas, 27, '60499007')).toBe(false); // no tiene la forma del Promerica
@@ -47,8 +47,9 @@ describe('el POS al cobrar con tarjeta', () => {
         expect(posUnico(null)).toBeNull();
     });
     it('escrito a medias no deja cobrar', () => {
-        const d = { escrito: true, boleta: '12', ultimos4: '1234', autorizacion: 'A1B2C3' };
+        const d = { escrito: '60347001', boleta: '12', ultimos4: '1234', autorizacion: 'A1B2C3' };
         expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '6049' } })).toMatch('Revisa el número');
+        expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '60347001' } })).toMatch('es el de servicios');
         expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '60499001' } })).toBeNull();
     });
 });

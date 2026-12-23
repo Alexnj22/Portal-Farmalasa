@@ -19,19 +19,23 @@ export function motivoDePos(terminal, entidad) {
 }
 
 /* El Promerica de los servicios también cobra tarjeta (usuario, 2026-12-23),
- * pero en ese voucher sale OTRO número: son dos filas del mismo aparato. En la
- * venta sólo cuenta la de tarjeta. Mientras no se sepa ese número, quien cobra
+ * pero en ese voucher salen DOS números, el de servicios y el de tarjeta (medido:
+ * 60348001 y 60491001 en Salud 4). Son dos filas del mismo aparato; en la venta
+ * sólo cuenta la de tarjeta. Mientras no se sepa ese número, quien cobra
  * lo escribe del voucher. */
 // Los nueve que conocemos: 60352001, 69876001, 60491001… Atrapa casi todo dedazo.
 const FORMA_PROMERICA = /^6\d{4}001$/;
 /** Lo que impide usar el número escrito del voucher, o null. */
-export const motivoDePosEscrito = (n) => (FORMA_PROMERICA.test(String(n ?? '')) ? null : 'Revisa el número del POS: empieza con 6 y termina en 001.');
+export function motivoDePosEscrito(n, deServicio) {
+    if (!FORMA_PROMERICA.test(String(n ?? ''))) return 'Revisa el número del POS: empieza con 6 y termina en 001.';
+    return n === deServicio ? `El ${deServicio} es el de servicios. Escribe el otro que sale en el voucher.` : null;
+}
 
 const mismaSucursal = (a, b) => Number(a) === Number(b);
 const esDe = (branchId, uso) => (f) => mismaSucursal(f.branch_id, branchId) && f.uso === uso;
 const promericaPorEscribir = (filas, branchId) =>
-    filas.some((f) => esDe(branchId, 'corresponsal')(f) && f.entidad === 'PROMERICA')
-    && !filas.some((f) => esDe(branchId, 'tarjeta')(f) && f.entidad === 'PROMERICA');
+    (filas.some((f) => esDe(branchId, 'tarjeta')(f) && f.entidad === 'PROMERICA') ? null
+        : filas.find((f) => esDe(branchId, 'corresponsal')(f) && f.entidad === 'PROMERICA')?.terminal ?? null);
 
 /** Los POS que se ofrecen al cobrar: los de la sucursal (Promerica de último), los de otra y si el Promerica se escribe. */
 export function repartirPos(filas = [], branchId) {
@@ -40,6 +44,7 @@ export function repartirPos(filas = [], branchId) {
     return {
         propias: deTarjeta.filter((f) => mismaSucursal(f.branch_id, branchId)),
         otras: deTarjeta.filter((f) => !mismaSucursal(f.branch_id, branchId)),
+        // El número de servicios si hay que escribir el de tarjeta; si no, null.
         escribePromerica: promericaPorEscribir(filas, branchId),
     };
 }
@@ -55,6 +60,5 @@ export const posUnico = (t) => (t?.propias?.length === 1 && !t.escribePromerica 
 export function posAceptado(filas = [], branchId, terminal) {
     const fila = filas.find((f) => f.terminal === terminal);
     if (fila?.uso === 'tarjeta') return true;
-    if (motivoDePosEscrito(terminal) || !promericaPorEscribir(filas, branchId)) return false;
-    return !fila || mismaSucursal(fila.branch_id, branchId);
+    return !fila && !motivoDePosEscrito(terminal) && Boolean(promericaPorEscribir(filas, branchId));
 }

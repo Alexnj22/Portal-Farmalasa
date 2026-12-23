@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buscarEstante, estanteParaGuardar, estantesDeLaZona, estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, numeroDeEstante } from '@nucleo/utils/estantes';
+import { buscarEstante, estanteParaGuardar, estantesDeLaZona, estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, numeroDeEstante, porImprimir } from '@nucleo/utils/estantes';
 import { limpiarValorDeBarras } from '@nucleo/utils/ticketPuro';
 import { seccionesParaElPrograma } from '@nucleo/utils/ticketPrint';
 import { armarCaptura, yaContado } from '@nucleo/utils/capturaPorZonas';
@@ -33,7 +33,11 @@ describe('estantes', () => {
   it('las etiquetas paran en la primera que falla', async () => {
     let n = 0;
     const r = await imprimirEtiquetas(estantes, 'Salud 1', async () => ((n += 1) === 2 ? { ok: false, detalle: 'Sin caja' } : { ok: true }));
-    expect(r).toEqual({ enviadas: 1, error: 'Sin caja' });
+    expect(r).toEqual({ enviadas: 1, ids: [4], faltan: 2, error: 'Sin caja' });
+    expect(porImprimir(estantes, r.ids).map((e) => e.id)).toEqual([5, 6]);
+    expect(porImprimir(estantes, [4, 5, 6])).toHaveLength(3);
+    const muchos = Array.from({ length: 35 }, (_, i) => ({ id: i, codigo: `EST-${i}`, zona: 'V', nombre: `E${i}` }));
+    expect(await imprimirEtiquetas(muchos, '', async () => ({ ok: true }))).toMatchObject({ enviadas: 30, faltan: 5, error: null });
     const s = seccionesParaElPrograma(etiquetaDeEstante(estantes[0], 'Salud 1'));
     expect(s.cuerpo).toContain('E1');
     expect(s.cuerpo).toContain('EST4');

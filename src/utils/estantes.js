@@ -22,7 +22,7 @@ export function estantesDeLaZona(estantes, zona, zonas) {
 /** El estante leído: `{ estante }`, o `{ error }` con lo que hay que decirle a la persona. */
 export function buscarEstante(numero, estantes, zona, zonas) {
     const e = (estantes ?? []).find((x) => Number(x.id) === Number(numero));
-    if (!e) return { error: 'Ese estante no es de esta sucursal o ya no se usa.' };
+    if (!e) return { error: 'Ese estante no es de esta sucursal o ya no se usa. Si lo acaban de agregar, sal del conteo y vuelve a entrar.' };
     if (!estantesDeLaZona([e], zona, zonas).length) return { error: `Ese estante es de ${e.zona}. Estás contando ${zona.nombre}.` };
     return { estante: e };
 }
@@ -72,13 +72,19 @@ export const etiquetaDeEstante = (e, sucursal = '') => ({
 /** La caja recibe 50 papeles a la vez, y pueden estar esperando otros. */
 export const ETIQUETAS_POR_TANDA = 30;
 
-/** Manda las etiquetas una por una y se detiene en la primera que falla: `{ enviadas, error }`. */
+/** Lo que falta imprimir de una zona; si ya salió todo, se vuelve a ofrecer completa. */
+export function porImprimir(estantes, impresos) {
+    const faltan = estantes.filter((e) => !impresos.includes(e.id));
+    return faltan.length ? faltan : estantes;
+}
+
+/** Manda las etiquetas una por una y se detiene en la primera que falla: `{ enviadas, ids, faltan, error }`. */
 export async function imprimirEtiquetas(estantes, sucursal, mandar) {
-    let enviadas = 0;
+    const ids = [];
     for (const e of estantes.slice(0, ETIQUETAS_POR_TANDA)) {
         const r = await mandar(etiquetaDeEstante(e, sucursal), `Estante ${plano(e.zona)} ${plano(e.nombre)}`);
-        if (!r?.ok) return { enviadas, error: r?.detalle || 'No se pudo mandar a la caja.' };
-        enviadas += 1;
+        if (!r?.ok) return { enviadas: ids.length, ids, faltan: estantes.length - ids.length, error: r?.detalle || 'No se pudo mandar a la caja.' };
+        ids.push(e.id);
     }
-    return { enviadas, error: null, faltan: Math.max(0, estantes.length - ETIQUETAS_POR_TANDA) };
+    return { enviadas: ids.length, ids, faltan: estantes.length - ids.length, error: null };
 }

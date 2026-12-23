@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.13 — Las etiquetas de los estantes salen por partes sin repetirse
+
+Si una zona tiene más de 30 estantes, sus etiquetas salen por partes: el botón pasa a decir cuántas faltan y sigue con ésas. Si una falla a la mitad, no se repiten las que ya salieron. Y si se escanea un estante recién agregado con el conteo abierto, el aviso dice que hay que salir y volver a entrar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.12 — Estantes de la sucursal con etiqueta para escanear al contar
 
 Conteo de inventario tiene la pestaña «Estantes», en el portal y en la app. Cada sucursal agrega los suyos por zona, los cambia o deja de usarlos, e imprime su etiqueta en la caja.

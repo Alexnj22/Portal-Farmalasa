@@ -10,7 +10,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchBranchIdsConInventario } from '@nucleo/data/conteoInventario';
 import { useEstantes } from '@nucleo/hooks/useEstantes';
 import { ZONAS_COMUNES } from '@nucleo/utils/capturaPorZonas';
-import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente } from '@nucleo/utils/estantes';
+import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente, porImprimir } from '@nucleo/utils/estantes';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
@@ -86,6 +86,7 @@ export default function Estantes() {
   const [conInventario, setConInventario] = useState(null);
   const [eligiendo, setEligiendo] = useState(false);
   const [hoja, setHoja] = useState(null);           // { estante } o { nuevo }
+  const [impresos, setImpresos] = useState([]);     // lo que ya salió mientras la pantalla está abierta
   const [recargando, setRecargando] = useState(false);
   useEffect(() => {
     if (soloLaSuya) return;
@@ -101,8 +102,9 @@ export default function Estantes() {
   const imprimir = async (lista) => {
     trabajando('Enviando…');
     const r = await imprimirEtiquetas(lista, nombre, (ticket, titulo) => imprimirEnLaSala(ticket, sucursal, titulo));
+    if (lista.length > 1) setImpresos((x) => [...x.filter((i) => !lista.some((e) => e.id === i)), ...r.ids]);
     if (r.error) fallo(r.enviadas ? `Se enviaron ${r.enviadas} de ${lista.length}` : 'No se pudo imprimir', r.error);
-    else listo(r.enviadas === 1 ? 'Etiqueta enviada' : `${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Imprímelas una por una.` : `Sale en la caja de ${nombre}.`);
+    else listo(r.enviadas === 1 ? 'Etiqueta enviada' : `${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Cuando salgan éstas, vuelve a tocar el botón.` : `Sale en la caja de ${nombre}.`);
   };
 
   let cuerpo;
@@ -114,6 +116,7 @@ export default function Estantes() {
       {puede ? <BotonGrande texto="Agregar estante" onPress={() => setHoja({ nuevo: true })} /> : null}
       {zonas.map((z) => {
         const enUso = z.estantes.filter((e) => e.activa);
+        const siguen = porImprimir(enUso, impresos);
         return (
           <Seccion key={z.zona} titulo={z.zona}>
             {z.estantes.map((e, i) => (
@@ -126,7 +129,7 @@ export default function Estantes() {
                 <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text>
               </Pressable>
             ))}
-            {enUso.length > 1 ? <View style={{ paddingVertical: 10 }}><BotonGrande borde texto={`Imprimir ${enUso.length} etiquetas`} onPress={() => imprimir(enUso)} /></View> : null}
+            {enUso.length > 1 ? <View style={{ paddingVertical: 10 }}><BotonGrande borde texto={siguen.length === enUso.length ? `Imprimir ${enUso.length} etiquetas` : `Imprimir ${siguen.length === 1 ? 'la que falta' : `las ${siguen.length} que faltan`}`} onPress={() => imprimir(siguen)} /></View> : null}
           </Seccion>
         );
       })}

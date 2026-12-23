@@ -17,7 +17,7 @@ import { useToastStore } from '@nucleo/store/toastStore';
 import { useEstantes } from '@nucleo/hooks/useEstantes';
 import { fetchBranchIdsConInventario } from '@nucleo/data/conteoInventario';
 import { ZONAS_COMUNES } from '@nucleo/utils/capturaPorZonas';
-import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente } from '@nucleo/utils/estantes';
+import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente, porImprimir } from '@nucleo/utils/estantes';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { formatQty } from '@nucleo/utils/formatNumber';
 
@@ -114,6 +114,7 @@ export default function TabEstantes() {
     const nombre = opciones.find((o) => o.value === sucursal)?.label ?? '';
     const { estantes, error, guardando, cargar, guardar } = useEstantes(sucursal ? Number(sucursal) : null);
     const [imprimiendo, setImprimiendo] = useState(false);
+    const [impresos, setImpresos] = useState([]);   // lo que ya salió mientras la pantalla está abierta
     const ocupado = guardando || imprimiendo;
     const zonas = useMemo(() => estantesPorZona(estantes), [estantes]);
 
@@ -132,8 +133,9 @@ export default function TabEstantes() {
             }
             // Varias van sólo a la caja: por el navegador saldría una ventana por etiqueta.
             const r = await imprimirEtiquetas(lista, nombre, (ticket, tituloDeCola) => imprimirDocumento(ticket, { sala: Number(sucursal), soloCola: true, tituloDeCola }));
+            setImpresos((x) => [...x.filter((i) => !lista.some((e) => e.id === i)), ...r.ids]);
             if (r.error) showToast(r.enviadas ? `Se enviaron ${r.enviadas} de ${lista.length}` : 'No se pudo imprimir', `${r.error.replace(/ Elige otra .*$/, '')} Puedes imprimirlas una por una en esta computadora.`, 'error');
-            else showToast(`${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Imprímelas una por una.` : `Salen en la caja de ${nombre}.`, r.faltan ? 'warning' : 'success');
+            else showToast(`${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Cuando salgan éstas, vuelve a tocar el botón.` : `Salen en la caja de ${nombre}.`, r.faltan ? 'warning' : 'success');
         } catch (e) {
             console.error('[estantes] imprimir', e);
             showToast('No se pudo imprimir', 'Intenta de nuevo.', 'error');
@@ -153,11 +155,12 @@ export default function TabEstantes() {
                             <div className="grid gap-4 lg:grid-cols-2 items-start">
                                 {zonas.map((z) => {
                                     const enUso = z.estantes.filter((e) => e.activa);
+                                    const siguen = porImprimir(enUso, impresos);
                                     return (
                                         <section key={z.zona} data-surface="card" aria-label={z.zona} className="p-4 md:p-5">
                                             <div className="flex items-center justify-between gap-2 mb-1">
                                                 <TituloDeSeccion nivel="tarjeta">{z.zona}</TituloDeSeccion>
-                                                {enUso.length > 1 && <Button variant="secondary" size="sm" icon={Printer} disabled={ocupado} onClick={() => imprimir(enUso)}>{`Imprimir ${enUso.length} etiquetas`}</Button>}
+                                                {enUso.length > 1 && <Button variant="secondary" size="sm" icon={Printer} disabled={ocupado} onClick={() => imprimir(siguen)}>{siguen.length === enUso.length ? `Imprimir ${enUso.length} etiquetas` : `Imprimir ${siguen.length === 1 ? 'la que falta' : `las ${siguen.length} que faltan`}`}</Button>}
                                             </div>
                                             <ul>{z.estantes.map((e) => <Estante key={e.id} e={e} estantes={estantes} puede={puede} ocupado={ocupado} onGuardar={cambiar} onImprimir={imprimir} />)}</ul>
                                         </section>

@@ -1433,6 +1433,10 @@
    "area": "asistencia",
    "por": "código"
   },
+  "marcar_propietario": {
+   "area": "personal",
+   "por": "código"
+  },
   "motivo_de_no_marcar": {
    "area": "personal",
    "por": "tablas"
@@ -1467,6 +1471,10 @@
    "area": "nomina",
    "por": "trigger"
   },
+  "planilla_sin_quien_no_sale": {
+   "area": "nomina",
+   "por": "trigger"
+  },
   "poner_marca_asistencia": {
    "area": "personal",
    "por": "código"
@@ -1489,6 +1497,10 @@
   },
   "registrar_ajuste_de_dia": {
    "area": "nomina",
+   "por": "código"
+  },
+  "sin_prestacion_por_propietario": {
+   "area": "personal",
    "por": "código"
   },
   "sin_prestacion_por_servicios": {
@@ -8538,6 +8550,10 @@
   "va_al_libro": {
    "area": "bitacoras",
    "por": "llamada"
+  },
+  "vacaciones_solo_a_quien_le_tocan": {
+   "area": "horarios",
+   "por": "trigger"
   },
   "validar_cargo_de_apoyo": {
    "area": "personal",

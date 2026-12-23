@@ -18783,6 +18783,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: NonNullable<Json>
           employee_documents: Json | null
+          es_propietario: boolean
           exceptions: Json | null
           extra_addresses: NonNullable<Json>
           extra_emails: string[]
@@ -18831,6 +18832,7 @@ export type Database = {
           photo_url: string | null
           profession: string | null
           role_id: number | null
+          sale_en_planilla: boolean
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -18902,6 +18904,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -18950,6 +18953,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -19020,6 +19024,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -19068,6 +19073,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -38684,6 +38690,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: Json | null
           employee_documents: Json | null
+          es_propietario: boolean | null
           exceptions: Json | null
           extra_addresses: Json | null
           extra_emails: string[] | null
@@ -38731,6 +38738,7 @@ export type Database = {
           profession: string | null
           rango: number | null
           role_id: number | null
+          sale_en_planilla: boolean | null
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -46613,6 +46621,14 @@ export type Database = {
         Args: { p_enviado_por?: string; p_pedido_id: string }
         Returns: undefined
       }
+      marcar_propietario: {
+        Args: {
+          p_empleado: string
+          p_en_planilla?: boolean
+          p_propietario: boolean
+        }
+        Returns: Json
+      }
       marcar_solventado_internamente: {
         Args: { p_actor?: string; p_invoice_id: number }
         Returns: Json
@@ -49607,6 +49623,7 @@ export type Database = {
         Args: { p_branch_id: number }
         Returns: string
       }
+      sin_prestacion_por_propietario: { Args: { p_que: string }; Returns: Json }
       sin_prestacion_por_servicios: {
         Args: Record<PropertyKey, never>
         Returns: Json

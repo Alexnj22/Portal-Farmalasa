@@ -33,7 +33,7 @@ import { filaDeInspeccion, compararConBoleta, pagoDeLey, salidaDelPago, PAGOS_DE
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import { motivoCorto } from '@nucleo/utils/motivoCorto';
-import { SIN_PRESTACION } from '@nucleo/utils/contrato';
+import { motivoSinPrestacion, SIN_PRESTACION } from '@nucleo/utils/contrato';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado, leerQuincena25Esperada,
 } from '@nucleo/data/aguinaldo';
@@ -484,7 +484,7 @@ export default function AguinaldoView() {
                                         </DataCell>
                                         <DataCell>{fecha(f.fecha_baja)}</DataCell>
                                         <DataCell>{motivoCorto(f.motivo_baja)}</DataCell>
-                                        <DataCell><span className="text-content-2">{f.por_servicios ? SIN_PRESTACION : f.nota ?? '—'}</span></DataCell>
+                                        <DataCell><span className="text-content-2">{(f.por_servicios ? SIN_PRESTACION : motivoSinPrestacion(empPorId.get(String(f.employee_id)), concepto === 'quincena25' ? 'Quincena 25' : 'aguinaldo')) ?? f.nota ?? '—'}</span></DataCell>
                                     </DataRow>
                                 ))}
                             </DataTable>

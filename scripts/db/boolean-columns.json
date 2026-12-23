@@ -199,6 +199,7 @@
     "employees": [
       "carne_pendiente",
       "disability_has_certification",
+      "es_propietario",
       "has_car",
       "has_car_license",
       "has_disability",
@@ -208,11 +209,13 @@
       "has_srs_accreditation",
       "is_studying",
       "maestria_is_studying",
+      "sale_en_planilla",
       "tiene_acreditacion_dependiente"
     ],
     "employees_safe": [
       "carne_pendiente",
       "disability_has_certification",
+      "es_propietario",
       "has_car",
       "has_car_license",
       "has_disability",
@@ -222,6 +225,7 @@
       "has_srs_accreditation",
       "is_studying",
       "maestria_is_studying",
+      "sale_en_planilla",
       "tiene_acreditacion_dependiente"
     ],
     "encuesta_cliente_dimensiones": [

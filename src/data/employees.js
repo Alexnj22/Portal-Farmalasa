@@ -420,3 +420,11 @@ export async function fetchUltimasBajas() {
 export function ponerMarcaAsistencia(empleadoId, { marca, motivo = null, desde = null }) {
     return supabase.rpc('poner_marca_asistencia', { p_empleado: empleadoId, p_marca: marca, p_motivo: motivo, p_desde: desde });
 }
+
+/**
+ * Marca o desmarca al propietario, y si sale en la planilla. La base pide el
+ * permiso de editar salarios, firma y anota. Devuelve `{ data, error }`.
+ */
+export function marcarPropietario(empleadoId, { propietario, enPlanilla = false }) {
+    return supabase.rpc('marcar_propietario', { p_empleado: empleadoId, p_propietario: propietario, p_en_planilla: enPlanilla });
+}

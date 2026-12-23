@@ -6,7 +6,7 @@ import { isDependentAgeOnly, isDependentAgeInvalid, getDependentAge, MIN_DEPENDE
 import {
     codigoDeCarneLibre, duiDisponible,
     upsertEducationCatalogEntries, insertEmployee, updateEmployee as updateEmployeeRow, updateEmployeeReturning,
-    guardarDatosProtegidos, ponerMarcaAsistencia,
+    guardarDatosProtegidos, ponerMarcaAsistencia, marcarPropietario,
     insertEmployeeEventRaw, insertEmployeeEventConId, fetchAttendanceSince, cuentaDeAcceso,
     insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails, updateAttendancePunch,
 } from '../../data/employees';
@@ -2000,6 +2000,16 @@ export const createEmployeeSlice = (set, get) => ({
         if (error) throw error;
         const r = /** @type {{ periodos?: any[] | null, motivo?: string | null } | null} */ (data);
         const campos = { marca_periodos: r?.periodos ?? null, marca_motivo: r?.motivo ?? null };
+        set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
+        return campos;
+    },
+
+    /** Marca al propietario (`marcar_propietario`). Lanza si no se pudo. */
+    marcarPropietario: async (empleadoId, { propietario, enPlanilla }) => {
+        const { data, error } = await marcarPropietario(empleadoId, { propietario, enPlanilla });
+        if (error) throw error;
+        const r = /** @type {{ es_propietario: boolean, sale_en_planilla: boolean }} */ (/** @type {unknown} */ (data));
+        const campos = { es_propietario: r.es_propietario, sale_en_planilla: r.sale_en_planilla };
         set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
         return campos;
     },

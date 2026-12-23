@@ -316,3 +316,15 @@ export const tipoDeContratoDesconocido = (tipo) => !TIPOS_DE_CONTRATO.some((t) =
 
 /** El temporal y el de servicios tienen plazo: llevan fecha de fin. */
 export const contratoConPlazo = (tipo) => tipo === 'TEMPORAL' || tipo === 'SERVICIOS';
+
+/**
+ * Por qué a esta persona no le toca una prestación, o `null` si le toca. El
+ * propietario no lleva ninguna de las cuatro (usuario, 2026-12-23). Gemelo:
+ * `sin_prestacion_por_servicios` y `sin_prestacion_por_propietario` en la base.
+ * @param {{ contract_type?: string|null, es_propietario?: boolean|null } | null | undefined} persona
+ * @param {'aguinaldo'|'Quincena 25'|'vacaciones'|'liquidación'} que
+ */
+export function motivoSinPrestacion(persona, que) {
+    if (regimenDePago(persona?.contract_type) === REGIMEN_SERVICIOS) return SIN_PRESTACION;
+    return persona?.es_propietario === true ? `Propietario: no lleva ${que}` : null;
+}

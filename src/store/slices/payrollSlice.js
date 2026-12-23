@@ -7,7 +7,7 @@ import {
     fetchNovedadesParaPlanilla, fetchSolicitudesDeIncapacidad, fetchRenglonesPendientesDeTH,
     updatePendientesDeTH, fetchAjustesPendientes,
 } from '../../data/payroll';
-import { esPersonalEnPlanilla } from '../../utils/tipoDeFicha';
+import { entraEnLaQuincena } from '../../utils/tipoDeFicha';
 import { REGIMEN_SERVICIOS, RENTA_POR_SERVICIOS, regimenDePago, tipoDeContratoDesconocido } from '../../utils/contrato';
 import { diasEntre } from '../../utils/fecha';
 import { pagoDeLosDias, semanasConDescansoEnDuda, lunesDe, DECISION_DESCANSO } from '../../utils/reglasDePago';
@@ -330,7 +330,7 @@ export const createPayrollSlice = (set, get) => ({
                 }
             }
 
-            // `esPersonalEnPlanilla` primero, y no es cosmético: acá se GENERA la
+            // `entraEnLaQuincena` primero, y no es cosmético: acá se GENERA la
             // planilla. Sin ese filtro, «QA Testing» y el «Contador Externo»
             // recibían su renglón de nómina —en $0, porque no tienen salario
             // base, y de paso entraban al aviso de «sin salario base»—. Una
@@ -351,7 +351,7 @@ export const createPayrollSlice = (set, get) => ({
             const suspensiones = suspensionesPorPersona(novedades);
             const contratoDe = new Map();
             const employees = (get().employees || []).filter(e => {
-                if (!esPersonalEnPlanilla(e)) return false;
+                if (!entraEnLaQuincena(e)) return false;
                 const baja = bajas.get(String(e.id)) || null;
                 if ((e.status || '').toUpperCase() === 'INACTIVO' && !baja) return false;
                 if (branchId && String(e.branchId || e.branch_id) !== String(branchId)) return false;

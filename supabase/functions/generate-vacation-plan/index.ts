@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     // 1. Fetch active employees with hire_date
     const { data: employees, error: empErr } = await supabase
       .from("employees")
-      .select("id, first_names, last_names, name, hire_date, branch_id, contract_type")
+      .select("id, first_names, last_names, name, hire_date, branch_id, contract_type, es_propietario")
       .in("status", ["ACTIVO", "ACTIVE"])
       .not("hire_date", "is", null);
 
@@ -59,9 +59,9 @@ Deno.serve(async (req) => {
 
     // 3. Filter eligible employees (hired at least 1 year before Jan 1 of target year)
     const cutoff = new Date(`${year - 1}-01-01`);
-    // Un contrato por servicios no lleva vacaciones (`regimenDePago` del portal).
-    const eligible = (employees || []).filter((e: { hire_date: string; contract_type: string | null }) => {
-      return e.contract_type !== "SERVICIOS" && new Date(e.hire_date + "T12:00:00") <= cutoff;
+    // Ni el contrato por servicios ni el propietario llevan vacaciones (`motivoSinPrestacion` del portal).
+    const eligible = (employees || []).filter((e: { hire_date: string; contract_type: string | null; es_propietario: boolean }) => {
+      return e.contract_type !== "SERVICIOS" && !e.es_propietario && new Date(e.hire_date + "T12:00:00") <= cutoff;
     });
 
     if (eligible.length === 0) {

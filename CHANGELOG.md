@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.11 — En Android, la hoja de encargo ocupa toda la pantalla
+
+En la app de clientes para Android, la hoja de «Pedir por encargo» podía quedar más corta que la pantalla y tapar el final del texto. Ahora toda hoja toma el alto real de la ventana. Falta verlo en el teléfono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.10 — Sin «p. m..» y sin pantallas en inglés
 
 El chat de clientes ya no pone dos puntos seguidos después de la hora («10:00 p. m.. Te respondemos»). Se corrigió igual en los demás textos que terminan en una hora: traslados, horarios, kioscos, rutas, depósitos, pedidos, carné del día y liquidación.

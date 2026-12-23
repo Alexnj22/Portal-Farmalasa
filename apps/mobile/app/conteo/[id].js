@@ -29,7 +29,7 @@ import { FiltrosActivos, MenuDeFiltros } from '../../componentes/Filtros';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { ALCANCE_CONTEO, cantidadValida, conteoEditable, ESTADO_CONTEO, FILTROS_CONTEO, faltaAjusteDelConteo, guardadoDelRenglon, noUbicado, unidadDeConteo, esLoteGenerico, rotuloDeAjuste, PROBLEMA_DE_AJUSTE, avanceSinLote, estadoDelProducto, totalesDelProducto, faltaDelRenglon, reglaDeLoteYVence, rotuloDeLoQuePide, partirFilasVacias, rotuloFilasVacias } from '@nucleo/utils/conteoDeInventario';
+import { ALCANCE_CONTEO, cantidadValida, conteoEditable, ESTADO_CONTEO, FILTROS_CONTEO, faltaAjusteDelConteo, guardadoDelRenglon, noUbicado, unidadDeConteo, esLoteGenerico, PROBLEMA_DE_AJUSTE, avanceSinLote, estadoDelProducto, totalesDelProducto, faltaDelRenglon, reglaDeLoteYVence, rotuloDeLoQuePide, partirFilasVacias, rotuloFilasVacias } from '@nucleo/utils/conteoDeInventario';
 import { avisoDeConteoParcial } from '@nucleo/utils/conteoPapel';
 import Interruptor from '../../componentes/Interruptor';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -47,8 +47,9 @@ import { MARCA } from '../../componentes/inicio/marca';
 import { cerrarProgreso, fallo, listo, trabajando } from '../../componentes/Progreso';
 import { compartirPdf } from '../../componentes/pdf';
 import { compartirCsv } from '../../componentes/fiscal/csv';
-import { csvDeAjustesConteo } from '@nucleo/utils/conteoPapel';
-import { ajusteDeConteoHtml, hojaDeConteoHtml, resultadosDeConteoHtml } from '@nucleo/utils/conteoPapelHtml';
+import { csvDeAjustesConteo, csvDeReporteDeConteo } from '@nucleo/utils/conteoPapel';
+import { reporteDelConteo } from '@nucleo/data/conteoPorZonas';
+import { ajusteDeConteoHtml, hojaDeConteoHtml, reporteDeConteoHtml, resultadosDeConteoHtml } from '@nucleo/utils/conteoPapelHtml';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import Resumen from '../../componentes/conteos/Resumen';
 import Historial from '../../componentes/conteos/Historial';
@@ -252,7 +253,6 @@ export default function Conteo() {
   const finalizarConteoInventario = useStaffStore((s) => s.finalizarConteoInventario);
   const fetchConteoResumen = useStaffStore((s) => s.fetchConteoResumen);
   const fetchConteoPendientesAlFinalizar = useStaffStore((s) => s.fetchConteoPendientesAlFinalizar);
-  const aprobarConteoInventario = useStaffStore((s) => s.aprobarConteoInventario);
   const marcarAjusteErp = useStaffStore((s) => s.marcarAjusteErp);
   const fetchConteoLaboratorios = useStaffStore((s) => s.fetchConteoLaboratorios);
   const sincronizarConteoEnVivo = useStaffStore((s) => s.sincronizarConteoEnVivo);
@@ -488,12 +488,22 @@ export default function Conteo() {
   // ajuste en PDF o CSV — el contenido del núcleo (`conteoPapel`), el del portal.
   const puedePapel = hasPermission('conteo_inventario_descargar');
   const papel = () => {
-    const op = [['Hoja para contar', 'hoja'], ['Hoja compacta (la mitad de páginas)', 'compacta'], ['Resultados', 'resultados'], ['Ajuste (PDF)', 'ajuste'], ['Ajuste (CSV)', 'csv']];
+    const op = [['Hoja para contar', 'hoja'], ['Hoja compacta (la mitad de páginas)', 'compacta'], ['Resultados', 'resultados'], ['Ajuste (PDF)', 'ajuste'], ['Ajuste (CSV)', 'csv'],
+      ...(['FINALIZADO', 'CERRADO'].includes(conteo?.status) ? [['Reporte completo (PDF)', 'completo'], ['Reporte completo (CSV)', 'completo-csv']] : [])];
     ActionSheetIOS.showActionSheetWithOptions({ title: 'Papel del conteo', options: [...op.map((o) => o[0]), 'Cancelar'], cancelButtonIndex: op.length }, async (i) => {
       const tipo = op[i]?.[1];
       if (!tipo) return;
       trabajando('Preparando el archivo…');
       try {
+        if (tipo.startsWith('completo')) {
+          const r = await reporteDelConteo(id);
+          if (r.error) throw new Error(r.error);
+          const { headers, rows, nombre } = csvDeReporteDeConteo(r.datos);
+          cerrarProgreso();
+          if (tipo === 'completo-csv') await compartirCsv({ headers, rows, nombre: `${nombre}_Reporte`, modulo: 'conteo_inventario', detalle: { conteo_id: id, tipo } });
+          else if (await compartirPdf({ html: reporteDeConteoHtml(r.datos), nombre: `${op[i][0]} ${sala ?? ''}` })) registrarEgreso('conteo_inventario', { formato: 'pdf', filas: rows.length, detalle: { conteo_id: id, tipo, via: 'app' } });
+          return;
+        }
         const todos = await fetchTodosLosItemsConteo(id);
         const c = { ...conteo, branches: { name: sala } };
         if (tipo === 'csv') {
@@ -688,37 +698,6 @@ export default function Conteo() {
     } catch (e) { fallo('No se cerró el producto', mensajeAmigable(e)); }
   };
 
-  // El que ajusta el inventario se aprueba leyendo lo que va a mover (2026-11-06).
-  const aprobar = async () => {
-    let mensaje = 'Queda cerrado y firmado. No puedes aprobar un conteo que finalizaste tú.';
-    if (conteo?.aplica_en_caja) {
-      try {
-        const plan = await fetchConteoCajaPlan(id);
-        const productos = plan?.productos ?? [];
-        // Todos, también los que frenan (un lote que entró después: la base no deja aprobar).
-        const avisos = plan?.problemas ?? [];
-        const lineas = productos.slice(0, 12).map((p) => `${p.producto ?? p.erp_product_id}${p.a_medio_contar ? ' (no se ajusta, faltan lotes por contar)' : ''}\n${(p.lineas ?? []).map((l) => `  ${rotuloDeAjuste(l)}`).join('\n')}`);
-        mensaje = productos.length
-          ? `Se ajustan ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
-          : 'No hay diferencias. Al aprobarlo, el inventario no cambia.';
-        if (avisos.length) mensaje += `\n\nRevisa antes:\n${avisos.map((a) => `• ${a.producto ?? a.erp_product_id}: ${PROBLEMA_DE_AJUSTE[a.tipo] ?? a.tipo}`).join('\n')}`;
-      } catch (e) { fallo('No se pudo leer el ajuste', mensajeAmigable(e)); return; }
-    }
-    Alert.prompt(conteo?.aplica_en_caja ? 'Aprobar y ajustar' : 'Aprobar conteo', mensaje, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Aprobar', onPress: async (nota) => {
-          trabajando('Aprobando el conteo…');
-          try {
-            await aprobarConteoInventario(id, (nota || '').trim() || null);
-            listo('Conteo aprobado', 'Queda cerrado y firmado.');
-            cargarConteo();
-          } catch (e) { fallo('No se pudo aprobar', mensajeAmigable(e)); }
-        },
-      },
-    ], 'plain-text', '', 'default');
-  };
-
   const registrarAjuste = () => {
     Alert.prompt('Registrar ajuste aplicado', 'Esto no cambia la existencia. Solo anota que el ajuste ya se aplicó, para que el conteo no quede pendiente. Escribe la referencia si la tienes.', [
       { text: 'Cancelar', style: 'cancel' },
@@ -848,11 +827,9 @@ export default function Conteo() {
               <Aviso tono="nota" texto={puedeAprobar
                 ? (recontarPropio ? 'Ya está finalizado. Puedes recontar un producto antes de aprobar.' : 'Ya está finalizado. Puedes recontar un producto antes de aprobar. Quien lo contó no puede recontarlo.')
                 : 'Ya está finalizado. Puedes recontar los productos con diferencia. Lo aprueba otra persona.'} />
-              {/* Quien finalizó no puede aprobar: la base lo rechaza. */}
-              {!puedeAprobar ? null
-                : String(conteo.finalizado_por ?? '') === String(user?.id ?? '-')
-                ? <Aviso tono="nota" texto="Lo finalizaste tú. Lo aprueba otra persona." />
-                : <BotonGrande texto="Aprobar el conteo" color={MARCA.verde} onPress={aprobar} />}
+              {/* Aprobar vive en la revisión: antes hay que recontar lo que se
+                  movió y poner el motivo de cada diferencia. */}
+              <BotonGrande texto={puedeAprobar ? 'Revisar y aprobar' : 'Revisar'} onPress={() => router.push({ pathname: '/conteo/revision', params: { id: String(id) } })} />
               {/* El recuento del supervisor: queda en «Con diferencia» —es lo que
                   se recuenta— pero como filtro, no candado: verificar unas que
                   cuadraron es lo que detecta al que copió el número. */}

@@ -30,7 +30,7 @@ export function loQueFalta(datos) {
     const zonas = datos?.zonas_sin_terminar ?? [];
     const lista = [];
     if (zonas.length) lista.push({ clave: 'ZONAS', texto: `${s(zonas.length, 'zona', 'zonas')} sin terminar: ${zonas.join(', ')}` });
-    if (de('FALTAN_LECTURAS')) lista.push({ clave: 'FALTAN_LECTURAS', texto: datos?.lectura?.detenido ? 'No se están recibiendo las últimas ventas. Avisa a Soporte.' : 'Revisando las últimas ventas. Se actualiza solo.' });
+    if (de('FALTAN_LECTURAS')) lista.push({ clave: 'FALTAN_LECTURAS', texto: datos?.lectura?.detenido ? 'No se están recibiendo las últimas ventas. Avisa a Soporte.' : Number(datos?.lectura?.esperan_traslado) >= de('FALTAN_LECTURAS') ? 'Falta leer un traslado. Se actualiza solo.' : 'Revisando las últimas ventas. Se actualiza solo.' });
     if (de('POR_RECONTAR')) lista.push({ clave: 'POR_RECONTAR', texto: `${s(de('POR_RECONTAR'), 'producto se movió', 'productos se movieron')} mientras se contaba. Hay que recontar.` });
     if (de('RECUENTO_A_MEDIAS')) lista.push({ clave: 'RECUENTO_A_MEDIAS', texto: `${s(de('RECUENTO_A_MEDIAS'), 'lote', 'lotes')} por recontar de productos que ya empezaste.` });
     if (de('FALTA_MOTIVO')) lista.push({ clave: 'FALTA_MOTIVO', texto: `${s(de('FALTA_MOTIVO'), 'diferencia', 'diferencias')} sin motivo.` });

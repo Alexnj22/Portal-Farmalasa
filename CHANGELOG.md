@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — Revisar y aprobar un conteo desde la app
+
+La app también revisa y aprueba un conteo: recuenta, pone el motivo a una o varias diferencias y pasa solo a la siguiente. El reporte completo sale en PDF y en CSV.
+
+Al contar, un lote nuevo de un producto con lote o perecedero pide el vencimiento antes de guardarse. Sin internet quedaba en espera y después se rechazaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — Revisar y aprobar un conteo, con su reporte completo
 
 Un conteo finalizado se revisa en su propia pantalla, con el teclado: primero se recuenta lo que se movió, después se pone el motivo de cada diferencia y al final se aprueba. Dice en todo momento qué falta. Se eligen varias diferencias para el mismo motivo, y un producto recontado a medias se puede cerrar dejando el resto en 0.

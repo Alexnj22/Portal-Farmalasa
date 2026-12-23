@@ -31,7 +31,12 @@ export function useRevisionDeConteo(conteoId) {
         return () => clearInterval(t);
     }, [esperando, cargar]);
 
-    const luego = useCallback(async (r) => { if (!r.error) await cargar(); return r; }, [cargar]);
+    /** Tras guardar se vuelve a leer: `quedan` es lo que sigue por atender (null si no se pudo leer). */
+    const luego = useCallback(async (r) => {
+        if (r.error) return r;
+        const n = await cargar();
+        return { ...r, quedan: n.error ? null : porAtenderEnOrden(n.datos?.por_atender) };
+    }, [cargar]);
     const recontar = useCallback(async (fila, partes, nota) => luego(await recontarProducto(fila.item_id, partes, nota || null)), [luego]);
     const motivar = useCallback(async (filas, motivo, nota) => luego(await ponerMotivo(conteoId, filas.map((f) => f.item_id), motivo, nota || null)), [conteoId, luego]);
     /** Los lotes sin recontar del producto quedan en 0. */

@@ -22,6 +22,7 @@ import { Presionable as Pressable } from '../../componentes/Tocable';
 import Avatar from '../../componentes/Avatar';
 import Escaner from '../../componentes/Escaner';
 import FijoArriba from '../../componentes/FijoArriba';
+import { useOcultarBurbuja } from '../../componentes/chat/acompanante';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import Refrescar from '../../componentes/inventarioInicial/piel/Refrescar';
 import { colorSistema } from '../../componentes/inventarioInicial/piel/Formulario';
@@ -67,6 +68,7 @@ export default function ConteoPorZonas() {
   const { id: conteoId } = useLocalSearchParams();
   const { user } = useAuth();
   const { bottom } = useSafeAreaInsets();
+  useOcultarBurbuja();   // la barra de abajo quedaría tapada
   const {
     datos, setDatos, error, zona, tomando, bajado, lista, cola, esperan, enEsta, cargandoCapturas, abierto, dirige, avance,
     cargar, bajar, recargar, enviar: enviarCola, abrirZona: tomar, salir,

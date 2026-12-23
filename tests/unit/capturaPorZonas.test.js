@@ -35,6 +35,11 @@ describe('contar por zonas', () => {
     expect(faltaEnCaptura(f, { simple: true })).toBe(null);
     expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: '' }, { producto: { regulado: true } }).campo).toBe('lote');
     expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: '' }, { producto: {} })).toBe(null);
+    // Sin fecha, la base rechaza lo que lleva lote y lo perecedero: se pide antes de encolarlo.
+    expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: 'A' }, { producto: { regulado: true } }).campo).toBe('vence');
+    expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: '' }, { producto: { perecedero: true } }).campo).toBe('vence');
+    expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: 'A', vence: '08/27', venceIso: '2027-08-01' }, { producto: { regulado: true } })).toBe(null);
+    expect(lotesParaCapturar({ perecedero: true, lotes: [{ presentacion: 'CAJA', lote: 'GENERICO', vence: null, item_id: 'x' }] }, 'UNIDAD')).toEqual([]);
     expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: 'A', cantidad: '0' }, {}).campo).toBe('cantidad');
   });
   it('limpia las zonas repetidas y las numera', () => {

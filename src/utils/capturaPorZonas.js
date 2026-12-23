@@ -10,6 +10,9 @@ import { esLoteGenerico } from './unidadesInventario';
 const lotePlano = (l) => (esLoteGenerico(l) ? '' : String(l ?? '').trim().toUpperCase());
 const mismoTexto = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
 
+/** Lo que lleva lote y lo perecedero no se agrega sin fecha: la base lo rechaza siempre. */
+export const pideFecha = (producto) => !!(producto?.regulado || producto?.perecedero);
+
 /** Los lotes de un producto para elegir: los de esa presentación primero, sin repetir lote y fecha. */
 export function lotesParaCapturar(producto, presentacion) {
     const vistos = new Set();
@@ -24,8 +27,8 @@ export function lotesParaCapturar(producto, presentacion) {
         })
         // El renglón del conteo sólo vale para SU presentación.
         .map((l) => (mismoTexto(l.presentacion, presentacion) ? l : { ...l, item_id: null }))
-        // Uno que exige lote no abre un renglón nuevo sin lote: ahí se escribe.
-        .filter((l) => l.item_id || !producto?.regulado || lotePlano(l.lote));
+        // Un renglón nuevo lleva lo que el producto exige; si a éste le falta, se escribe.
+        .filter((l) => l.item_id || ((!producto?.regulado || lotePlano(l.lote)) && (!pideFecha(producto) || l.vence)));
 }
 
 /**
@@ -75,6 +78,7 @@ export function faltaEnCaptura(f, { producto, simple = false } = {}) {
         if (!f.elegido) return { campo: 'lote', texto: preguntaDeLote(producto).falta };
         if (f.elegido === 'otro' && producto?.regulado && !lotePlano(f.lote)) return { campo: 'lote', texto: 'Escribe el lote que trae la caja.' };
         if (f.elegido === 'otro' && f.vence && !f.venceIso) return { campo: 'vence', texto: 'Revisa el vencimiento: escríbelo como mes y año, 08/27.' };
+        if (f.elegido === 'otro' && !f.venceIso && pideFecha(producto)) return { campo: 'vence', texto: 'Escribe el vencimiento que trae la caja.' };
     }
     if (!/^\d+$/.test(String(f.cantidad ?? '')) || Number(f.cantidad) <= 0) return { campo: 'cantidad', texto: 'Escribe cuántos hay.' };
     return null;
@@ -115,8 +119,13 @@ export function armarCaptura(f, { producto, zona, elegido = null, simple = false
     };
 }
 /** Los datos con que abre la hoja: vacíos, o los de la captura que se corrige. */
+const loteDeLaCaptura = (producto, c) => {
+    const l = lotesParaCapturar(producto, c.presentacion).find((x) => lotePlano(x.lote) === lotePlano(c.lote)
+        && String(x.vence ?? '').slice(0, 7) === String(c.vence ?? '').slice(0, 7) && !!x.vencidos === !!c.vencidos);
+    return l ? claveDeLote(l) : 'otro';
+};
 export const capturaInicial = (producto, corregir, venceTexto = '') => ({
     presentacion: corregir?.presentacion ?? producto?.presentaciones?.[0]?.nombre ?? '',
-    elegido: corregir ? 'otro' : null, lote: corregir?.lote ?? '', vence: venceTexto,
+    elegido: corregir ? loteDeLaCaptura(producto, corregir) : null, lote: corregir?.lote ?? '', vence: venceTexto,
     cantidad: corregir ? String(corregir.cantidad) : '', precio: Number(corregir?.precio) > 0 ? String(corregir.precio) : '',
 });

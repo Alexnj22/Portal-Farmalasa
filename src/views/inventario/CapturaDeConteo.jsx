@@ -132,7 +132,7 @@ export default function CapturaDeConteo({ conteoId, zona, producto, simple, capt
                 <PortalInput name="conteo-cantidad" data-campo="cantidad" label="Cuántos hay" inputMode="numeric" maxLength={6} value={f.cantidad} autoComplete="off" onChange={(e) => poner('cantidad', e.target.value.replace(/\D/g, ''))} onKeyDown={enter('cantidad')} />
             </div>
             {aviso && <Notice variant={aviso.vencido ? 'danger' : 'warning'}>{`${aviso.texto}${aviso.vencido ? ' Se guarda aparte, en vencidos.' : ''}`}</Notice>}
-            {sinFecha && <Notice variant="warning">Sin fecha de vencimiento. Puedes guardarlo: queda por completar.</Notice>}
+            {sinFecha && <Notice variant="warning">Está sin fecha de vencimiento. Queda por completar.</Notice>}
             {error && <Notice variant="danger">{error}</Notice>}
             {repetida ? (
                 <div role="alertdialog" aria-label="Ya estaba contado" className="space-y-3">

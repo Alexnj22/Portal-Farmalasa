@@ -139,7 +139,7 @@ export default function HojaDeCaptura({ conteoId, zona, producto, simple = false
               </View>
             ) : null}
             {aviso ? <Aviso tono={aviso.vencido ? 'freno' : 'cuidado'} texto={`${aviso.texto}${aviso.vencido ? ' Se guarda aparte, en vencidos.' : ''}`} /> : null}
-            {sinFecha ? <Aviso tono="cuidado" texto="Sin fecha de vencimiento. Puedes guardarlo: queda por completar." /> : null}
+            {sinFecha ? <Aviso tono="cuidado" texto="Está sin fecha de vencimiento. Queda por completar." /> : null}
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Rotulo>{`Cuántos hay, por ${porPres}`}</Rotulo>

@@ -25,6 +25,7 @@ describe('revisar un conteo', () => {
     it('dice lo que falta, y si la lectura se detuvo manda a Soporte', () => {
         const d = { zonas_sin_terminar: ['Vitrina'], lectura: { detenido: true }, pendiente: [{ clave: 'FALTAN_LECTURAS', cuantos: 3 }, { clave: 'FALTA_MOTIVO', cuantos: 1 }] };
         expect(loQueFalta(d).map((x) => x.texto)).toEqual(['1 zona sin terminar: Vitrina', expect.stringContaining('Soporte'), '1 diferencia sin motivo.']);
+        expect(loQueFalta({ lectura: { esperan_traslado: 3 }, pendiente: [{ clave: 'FALTAN_LECTURAS', cuantos: 3 }] })[0].texto).toMatch(/traslado/);
         expect(loQueFalta({ pendiente: [] })).toEqual([]);
     });
     it('el reporte separa las diferencias y la planilla lleva una celda por encabezado', () => {

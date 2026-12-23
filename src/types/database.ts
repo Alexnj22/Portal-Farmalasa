@@ -49614,6 +49614,7 @@ export type Database = {
         Args: { p_branch_id: number }
         Returns: string
       }
+      sin_prestacion_por_propietario: { Args: { p_que: string }; Returns: Json }
       sin_prestacion_por_servicios: {
         Args: Record<PropertyKey, never>
         Returns: Json

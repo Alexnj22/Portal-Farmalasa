@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.9 — La base del propietario queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.8 — El propietario queda fuera de la planilla y sus prestaciones
 
 - En la ficha de cada persona, quien edita salarios puede marcar «Es el

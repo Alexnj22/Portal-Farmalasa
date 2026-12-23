@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1667.2 — Sucursales dice el horario especial de hoy
+## v2.1668.2 — Sucursales dice el horario especial de hoy
 
 «Abierta», «Cerrada» y las horas de hoy salían del horario semanal, en el portal
 y en la app del personal. Ahora cada farmacia pregunta su horario de hoy a la
@@ -30,14 +30,24 @@ contesta se queda con su semanal. Bodega y Administración, igual.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1667.1 — La app de clientes dice el horario especial de cada sucursal
+## v2.1668.1 — El horario especial de cada sucursal vale en todo el portal
 
-El 24 las farmacias cierran a las 7, pero la lista de sucursales y la respuesta
-automática de horario del chat leían el horario semanal. Ahora preguntan a la
-base (`horario_de_farmacias`), que pone primero el horario especial. Se despliega
-después de la migración `paso1_horario_especial`: sin ella, las dos fallan.
+El horario especial de una farmacia (24, 25 y 31 de diciembre, 1 de enero) lo
+usan ahora los avisos, las alertas del Inicio, los traslados sin aprobar, el
+cierre automático de caja, la lista de sucursales de la app de clientes y la
+respuesta de horario del chat. Antes sólo lo leía el aviso de «abierto o
+cerrado». El cierre automático nunca actúa antes que en un día normal.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.0 — Las facturas que no se envían al MH ya no cuentan como pendientes
+
+El envío de las 10:30 p. m. contaba como pendiente una factura que se decidió no
+enviar, y salía «1» todas las noches. Ahora el conteo descuenta las excluidas. No
+cambia qué se envía. Migración 20261223142220 aplicada y `regularizar-dte` desplegada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 
 ## v2.1667.0 — Una lista que no cargó ya no dice que está vacía
 

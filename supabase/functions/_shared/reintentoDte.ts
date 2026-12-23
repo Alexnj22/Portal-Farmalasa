@@ -58,3 +58,13 @@ export function esperaDatosDelCliente(
   if (Number.isNaN(intento) || cambios.some(Number.isNaN)) return false;
   return cambios.every((c) => c <= intento);
 }
+
+/**
+ * El filtro de las que se decidió no mandar, para CONTAR lo pendiente igual que
+ * se elige. Sin él, una factura ya resuelta contaba como pendiente todas las
+ * noches. `null` = no hay ninguna y no se filtra: `in ()` vacío es un error.
+ */
+export function filtroDeExcluidas(ids: Iterable<number>): string | null {
+  const lista = [...ids].map(Number).filter(Number.isFinite);
+  return lista.length ? `(${lista.join(",")})` : null;
+}

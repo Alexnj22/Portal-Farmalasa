@@ -43057,6 +43057,7 @@ export type Database = {
         Returns: boolean
       }
       es_dui_valido: { Args: { p_dui: string }; Returns: boolean }
+      es_feriado_nacional: { Args: { p_fecha: string }; Returns: boolean }
       es_inyectable: { Args: { p_descripcion: string }; Returns: boolean }
       es_jefe_de_sala: {
         Args: { p_branch_id: number; p_employee_id: string }
@@ -45264,12 +45265,30 @@ export type Database = {
         Args: { p_hora: string; p_turno: Json }
         Returns: boolean
       }
+      horario_de_farmacias: {
+        Args: { p_desde: string; p_dias?: number }
+        Returns: Json
+      }
       horario_de_sala: {
         Args: { p_branch: number; p_fecha: string }
         Returns: {
           abre: string
           cierra: string
           origen: string
+        }[]
+      }
+      horario_semanal_de_sala: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: {
+          abre: string
+          cierra: string
+        }[]
+      }
+      horario_vigente_de_sala: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: {
+          abre: string
+          cierra: string
         }[]
       }
       horarios_de_la_semana: {

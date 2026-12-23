@@ -32,6 +32,7 @@ import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import useRecordatorioDeEntrada from '@nucleo/hooks/useRecordatorioDeEntrada';
 import { clienteTrasElDui, duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
 import { buscarClientes, fetchCustomerDetail } from '@nucleo/data/customers';
 import { buscarProductosMinMax } from '@nucleo/data/minmaxRequests';
@@ -237,6 +238,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const [cotizando, setCotizando] = useState(false);
     const [errorCotizar, setErrorCotizar] = useState('');
     const [vuelta, setVuelta] = useState(0);
+    const { recordatorio, releer: releerEntrada } = useRecordatorioDeEntrada(esDemo() ? null : user?.id, vuelta);
+    // Frena vender, no cobrar lo que otra persona ya preparó: lo mismo que la base.
+    const frenaEntrada = Boolean(recordatorio?.frena) && !cobrando;
     const pedido = useMemo(() => JSON.stringify(lineasParaCotizar(venta.lineas)), [venta.lineas]);
     const clienteId = venta.cliente?.id ?? null;
     useEffect(() => {
@@ -507,7 +511,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // dejarla en la cola se abre su cobro aquí mismo (`onCobrarYa`).
     const enviar = async (opciones) => {
         const yCobrar = opciones?.yCobrar === true;
-        if (bloqueada || enviando || !puedeVender) return;
+        if (bloqueada || enviando || !puedeVender || frenaEntrada) return;
         setEnviando(true);
         const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
         const r = await enviarPreventaDirecta({
@@ -955,6 +959,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                         </div>
                     </div>
                 )}
+                {recordatorio && vendiendo && (
+                    <div {...(frenaEntrada ? { 'data-problema': true } : {})}>
+                        <Notice variant={frenaEntrada ? 'danger' : 'warning'}
+                            action={<Button size="sm" variant="secondary" onClick={releerEntrada}>Ya marqué</Button>}>{recordatorio.mensaje}</Notice>
+                    </div>
+                )}
                 {sala && (pestana === 'nueva' || enKiosco) && (
                     cobrada ? (
                         <CobroHecho cobro={cobrada} onSiguiente={onTerminarCobro} />
@@ -1285,7 +1295,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
 
                                 {ventaRapida && (
                                     <Button className="w-full" size="lg" icon={Wallet} loading={enviando}
-                                        disabled={!puedeVender || bloqueada} onClick={() => enviar({ yCobrar: true })} data-accion-enviar>
+                                        disabled={!puedeVender || bloqueada || frenaEntrada} onClick={() => enviar({ yCobrar: true })} data-accion-enviar>
                                         {problemas.length > 0
                                             ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
                                             : `Cobrar ${formatMoney(aPagar)}`}
@@ -1294,13 +1304,13 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                 )}
                                 {ventaRapida ? (
                                     <Button className="w-full" size="sm" variant="secondary" icon={Send} loading={enviando}
-                                        disabled={!puedeVender || bloqueada} onClick={() => enviar()} data-accion-cola>
+                                        disabled={!puedeVender || bloqueada || frenaEntrada} onClick={() => enviar()} data-accion-cola>
                                         Mandarla a la cola
                                         {!tactil && <kbd aria-hidden="true" className="ml-1 text-micro font-bold opacity-60">F8</kbd>}
                                     </Button>
                                 ) : (
                                 <Button className="w-full" size="lg" icon={venta.corrigiendo ? Pencil : Send} loading={enviando}
-                                    disabled={!puedeVender || bloqueada} onClick={() => enviar()} data-accion-enviar>
+                                    disabled={!puedeVender || bloqueada || frenaEntrada} onClick={() => enviar()} data-accion-enviar>
                                     {problemas.length > 0
                                         ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
                                         : venta.corrigiendo ? 'Guardar corrección' : 'Enviar a caja'}

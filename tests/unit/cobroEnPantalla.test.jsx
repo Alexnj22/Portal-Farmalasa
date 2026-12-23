@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
 // La pantalla de verdad con una caja de mentira: se toca lo que toca quien cobra.
-const caja = vi.hoisted(() => ({ p: null, ventas: [], enviar: null, cobrar: null, tarda: 0, permiso: () => true }));
+const caja = vi.hoisted(() => ({ p: null, ventas: [], entrada: null, enviar: null, cobrar: null, tarda: 0, permiso: () => true }));
 const espera = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 const PRECIO = { 1: 2.5, 2: 4 };
 const armar = (lineas) => ({
@@ -25,6 +25,7 @@ vi.mock('@nucleo/data/preventas', async (orig) => ({
     lotesDePreventa: async () => new Map(),
     terminalesDeSala: async () => ({ propias: [], otras: [] }),
     cobroEncendido: async () => true,
+    fetchRecordatorioDeEntrada: async () => caja.entrada,
     ensayarCobro: async () => ({ ok: true, totales: { total: total(caja.p.venta), gravado: total(caja.p.venta), iva: 0, exento: 0, descuento: 0, retencion: 0 } }),
     enviarPreventaDirecta: (...a) => caja.enviar(...a),
     cobrarPreventa: (...a) => caja.cobrar(...a),
@@ -45,9 +46,10 @@ const cantidad = (v) => fireEvent.change(document.getElementById('cantidad-1-1')
 const recibido = (v) => fireEvent.change(document.querySelector('input[name="recibido"]'), { target: { value: v } });
 
 beforeEach(() => {
+    localStorage.clear();
     avisos.length = 0;
     useToastStore.setState({ showToast: (...a) => avisos.push(a) });
-    Object.assign(caja, { permiso: () => true, ventas: [], tarda: 0, p: { id: 117, estado: 'viva', externo_ref: '12', customer_id: null, cobrada_at: null, venta: armar([{ producto_id: 1, cantidad: 2 }]) } });
+    Object.assign(caja, { permiso: () => true, ventas: [], entrada: null, tarda: 0, p: { id: 117, estado: 'viva', externo_ref: '12', customer_id: null, cobrada_at: null, venta: armar([{ producto_id: 1, cantidad: 2 }]) } });
     caja.enviar = vi.fn(async (x) => { await espera(caja.tarda); caja.p.venta = armar(x.lineas); return { ok: true }; });
     caja.cobrar = vi.fn(async (_id, efectivo) => { await espera(caja.tarda); caja.ventas.push(structuredClone(caja.p.venta)); const t = total(caja.p.venta); return { ok: true, total: t, efectivo, vuelto: efectivo - t, pago: 'contado' }; });
 });
@@ -128,5 +130,49 @@ describe('cobrar en la pantalla', () => {
         F2();
         await waitFor(() => expect(caja.ventas).toHaveLength(1), { timeout: 8000 });
         expect(caja.enviar).toHaveBeenCalledTimes(1);
+    }, 30000);
+
+    it('sin entrada marcada, la venta ya preparada se avisa y se cobra', async () => {
+        caja.entrada = { mensaje: 'Marca tu entrada primero.', frena: true };
+        render(pantalla(ticket()));
+        await waitFor(() => expect(screen.getByText('Marca tu entrada primero.')).toBeTruthy(), { timeout: 8000 });
+        await listo('Escribe lo recibido');
+        recibido('20');
+        await listo('Cobrar $5.00');
+        await waitFor(() => expect(document.querySelector('[data-accion-enviar]').disabled).toBe(false), { timeout: 8000 });
+        F2();
+        await waitFor(() => expect(caja.ventas).toHaveLength(1), { timeout: 8000 });
+    }, 30000);
+});
+
+describe('el recordatorio de la entrada al vender', () => {
+    const enviar = () => document.querySelector('[data-accion-enviar]');
+    const conProducto = async () => {
+        const vista = (fuera) => <MemoryRouter><PreventaView enKiosco agregarDesdeFuera={fuera} /></MemoryRouter>;
+        const { rerender } = render(vista(null));
+        await act(() => espera(300));
+        rerender(vista({ n: 1, producto: { id: 1, nombre: 'Producto 1' } }));
+        await waitFor(() => expect(document.body.textContent).toContain('$2.50'), { timeout: 8000 });
+        await act(() => espera(400));
+    };
+
+    it('frena: no deja enviar hasta que marca', async () => {
+        caja.entrada = { mensaje: 'Marca tu entrada primero.', frena: true };
+        await conProducto();
+        expect(enviar().disabled).toBe(true);
+        F2();
+        expect(caja.enviar).not.toHaveBeenCalled();
+        expect(document.activeElement.textContent).toContain('Ya marqué');
+        caja.entrada = null;
+        fireEvent.click(document.activeElement);
+        await waitFor(() => expect(screen.queryByText('Marca tu entrada primero.')).toBeNull());
+        await waitFor(() => expect(enviar().disabled).toBe(false), { timeout: 8000 });
+    }, 30000);
+
+    it('no frena: lo dice y deja vender', async () => {
+        caja.entrada = { mensaje: 'Marca tu entrada primero.', frena: false };
+        await conProducto();
+        expect(screen.getByText('Marca tu entrada primero.')).toBeTruthy();
+        await waitFor(() => expect(enviar().disabled).toBe(false), { timeout: 8000 });
     }, 30000);
 });

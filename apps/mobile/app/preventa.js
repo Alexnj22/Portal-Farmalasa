@@ -39,6 +39,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { fetchCustomerDetail } from '@nucleo/data/customers';
 import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import useRecordatorioDeEntrada from '@nucleo/hooks/useRecordatorioDeEntrada';
 import { duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
 import { tomarCambioDeCliente, tomarDuiVisto } from '../componentes/clientes/duiVisto';
 import { tomarSaldoUsado } from '../componentes/reservas/saldoUsado';
@@ -216,6 +217,7 @@ export default function Preventa() {
   const [cotizando, setCotizando] = useState(false);
   const [errorCotizar, setErrorCotizar] = useState('');
   const [vuelta, setVuelta] = useState(0);
+  const { recordatorio, releer: releerEntrada } = useRecordatorioDeEntrada(user?.id, vuelta);
   useFocusEffect(useCallback(() => { setVuelta((n) => n + 1); }, []));
   const pedido = useMemo(() => JSON.stringify(lineasParaCotizar(venta.lineas)), [venta.lineas]);
   const clienteId = venta.cliente?.id ?? null;
@@ -412,7 +414,7 @@ export default function Preventa() {
   const [resultado, setResultado] = useState(null);
   const bloqueada = problemas.length > 0 || revisando;
   const enviar = async () => {
-    if (bloqueada || enviando || !puedeVender) return;
+    if (bloqueada || enviando || !puedeVender || recordatorio?.frena) return;
     setEnviando(true);
     const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
     const r = await enviarPreventaDirecta({
@@ -508,6 +510,12 @@ export default function Preventa() {
               <Hecho resultado={resultado} onOtra={() => setResultado(null)} onVer={() => { setResultado(null); setPestana('hoy'); }} />
             ) : (
               <>
+                {recordatorio ? (
+                  <View style={{ borderRadius: 16, padding: 12, gap: 8, alignItems: 'flex-start', backgroundColor: `${recordatorio.frena ? MARCA.rojo : MARCA.ambar}1F` }}>
+                    <Aviso tono={recordatorio.frena ? 'freno' : 'cuidado'} texto={recordatorio.mensaje} />
+                    <BotonChico texto="Ya marqué" onPress={releerEntrada} />
+                  </View>
+                ) : null}
                 <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
                   {nombreSala ? <>Llega a caja de <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{nombreSala}</Text> con tu nombre como vendedor.</> : 'Elige la sucursal donde se va a cobrar.'}
                 </Text>
@@ -632,7 +640,7 @@ export default function Preventa() {
 
                 <Pendientes problemas={problemas} revisando={revisando} onResolver={resolver} />
 
-                <BotonGrande deshabilitado={!puedeVender || bloqueada || enviando} onPress={enviar}
+                <BotonGrande deshabilitado={!puedeVender || bloqueada || enviando || Boolean(recordatorio?.frena)} onPress={enviar}
                   texto={enviando ? 'Enviando…' : problemas.length > 0
                     ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
                     : venta.corrigiendo ? 'Guardar corrección' : 'Enviar a caja'} />

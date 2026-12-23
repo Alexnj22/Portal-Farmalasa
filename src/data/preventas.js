@@ -144,6 +144,21 @@ export const cobrarPreventa = (preventaId, efectivo, pago = 'contado', detalle =
 /** El ticket de una venta, el mismo que da la caja. `{ ok, ticket, pago, venta }` o `{ ok: false, error }`. */
 export const reimprimirVenta = (invoiceId) => invocar({ accion: 'reimprimir', invoice_id: Number(invoiceId) });
 
+/**
+ * ¿Le falta marcar su entrada a quien va a vender? `{ mensaje, frena }` o `null`.
+ * Si no se puede leer es `null`: un recordatorio no frena una venta.
+ */
+export async function fetchRecordatorioDeEntrada() {
+    try {
+        const { data, error } = await /** @type {any} */ (supabase).rpc('mi_recordatorio_de_entrada');
+        if (error) { console.error('recordatorio de entrada:', error); return null; }
+        return data?.mensaje ? { mensaje: String(data.mensaje), frena: data.frena === true } : null;
+    } catch (e) {
+        console.error('recordatorio de entrada:', e);
+        return null;
+    }
+}
+
 /** ¿La sucursal tiene encendido el cobro desde el kiosco? Si no se puede leer, no. */
 export async function cobroEncendido(branchId) {
     if (!branchId) return false;

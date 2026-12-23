@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.15 — La fiesta patronal sale con su sucursal
+
+El aviso de la copia de horarios dice en qué sucursales es una fiesta patronal. Antes
+salía como si fuera asueto en todas.
+
+Va con el despliegue de `auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
 ## v2.1668.14 — La copia del sábado no repite los días de fiesta
 
 Al copiar los horarios a la semana siguiente, un día que fue asueto, fiesta patronal

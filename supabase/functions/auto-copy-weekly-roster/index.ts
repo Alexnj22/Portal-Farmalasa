@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
+import { lineaDeFeriado } from "./lineaDeFeriado.ts";
 
 // Event types that block a silent roster copy
 const BLOCKING_EVENT_TYPES = ['VACATION', 'DISABILITY', 'PERMIT'];
@@ -199,7 +200,9 @@ Deno.serve(async (req) => {
 
     const { data: feriados, error: fErr } = await supabase
       .from('holidays')
-      .select('holiday_date, name, type, municipality, is_recurring');
+      // Con '*': `branch_ids` llega con la migración de fiestas patronales, y
+      // pedirla por su nombre antes frenaría la copia entera.
+      .select('*');
     if (fErr) throw new Error(`feriados de la semana entrante: ${fErr.message}`);
 
     // Un feriado recurrente guarda el día y el mes; el año de la fila es el que
@@ -360,12 +363,15 @@ Deno.serve(async (req) => {
         ? ' (Talento Humano no disponible hoy)'
         : '';
 
-      const lineasFeriado = feriadosDeLaSemana.map(h => {
-        const donde = h.type === 'MUNICIPAL'
-          ? ` (municipal${h.municipality ? ` · ${h.municipality}` : ''})`
-          : '';
-        return `• ${h.cae}: ${h.name}${donde}`;
-      });
+      // Una fiesta patronal dice de qué sucursales es. Si no se pueden leer los
+      // nombres, sale con su municipio: la copia ya está hecha y hay que avisar.
+      const sucursales = new Map<number, string>();
+      if (feriadosDeLaSemana.some(h => h.type === 'LOCAL')) {
+        const { data: salas, error: salasErr } = await supabase.from('branches').select('id, name');
+        if (salasErr) console.error(`nombres de sucursales: ${salasErr.message}`);
+        for (const s of salas || []) sucursales.set(Number(s.id), s.name);
+      }
+      const lineasFeriado = feriadosDeLaSemana.map(h => lineaDeFeriado(h, sucursales));
 
       const partes: string[] = [
         `Se copiaron los horarios de esta semana hacia la semana del ${nextWeekStr}.`,

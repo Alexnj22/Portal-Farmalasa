@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.15 — Reimprimir una venta desde Ventas
+
+Si el ticket no salía al cobrar, el aviso mandaba a «Facturación», donde no había nada
+que tocar. Ahora la venta se abre en Ventas y tiene el botón Reimprimir: da el mismo
+ticket de la caja. Lo ve quien opera la caja, y sólo con las ventas de su sucursal.
+`preventa-caja` ya sabía hacerlo.
+
+Gemelo: ventas — el ticket sale por la impresora de la computadora de la caja
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.14 — Se cobra lo que se ve en la pantalla
 
 Al abrir una preventa para cobrarla se podían cambiar productos, cantidades, precio,

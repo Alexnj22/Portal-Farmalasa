@@ -727,7 +727,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 cobro_por: user ? shortEmployeeName(user) : null, hechoAt: hecho,
             })).then((p) => { if (!p?.ok) throw new Error('sin papel'); });
             (r.ticket ? imprimirTicketDeLaCaja(r.ticket, { efectivo: r.efectivo, cambio: r.vuelto }).catch(porLaTicketera) : porLaTicketera())
-                .catch(() => showToast('No se imprimió', 'La venta sí quedó cobrada. Abre la gaveta y reimprime desde Facturación.', 'warning'));
+                .catch(() => showToast('No se imprimió', 'La venta sí quedó cobrada. En unos minutos búscala en Ventas, ábrela y toca Reimprimir.', 'warning'));
             const efectivoMixto = (r.detalle?.mixto ?? []).find((x) => x.pago === 'contado');
             setCobrada({
                 real: true, referencia: r.referencia ?? cobrando.referencia, total: r.total, cliente: r.cliente ?? venta.cliente?.name ?? null,

@@ -13,9 +13,11 @@
 //
 // Lo que no se pudo guardar NO se cobra.
 //
-// Sin imports a propósito: `preventa-caja` (Deno) usa la misma comparación
-// como última red.
+// `preventa-caja` (Deno) usa la misma comparación como última red: sólo importa
+// archivos sin dependencias y con su extensión.
 // ═══════════════════════════════════════════════════════════════════════════
+
+import { formatMoney } from './formatNumber.js';
 
 const centavos = (v) => Math.round((Number(v) || 0) * 100);
 const claveDe = (l) => `${Number(l.producto_id)}|${Number(l.factor) || 1}`;
@@ -80,7 +82,7 @@ export function preciosCambiados(p, filas) {
     });
 }
 
-const $ = (v) => `$${(centavos(v) / 100).toFixed(2)}`;
+const $ = (v) => formatMoney(centavos(v) / 100);
 
 /** Lo que cambió en la pantalla, una frase corta por cambio. Vacía = se cobra tal cual. */
 export function cambiosAlCobrar(p, venta, filas) {

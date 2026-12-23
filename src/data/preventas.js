@@ -138,6 +138,9 @@ export const cobrarPreventa = (preventaId, efectivo, pago = 'contado', detalle =
         ...(visto ? { visto } : {}), ...(totalVisto != null ? { total_visto: totalVisto } : {}),
     });
 
+/** El ticket de una venta, el mismo que da la caja. `{ ok, ticket, pago, venta }` o `{ ok: false, error }`. */
+export const reimprimirVenta = (invoiceId) => invocar({ accion: 'reimprimir', invoice_id: Number(invoiceId) });
+
 /** ¿La sucursal tiene encendido el cobro desde el kiosco? Si no se puede leer, no. */
 export async function cobroEncendido(branchId) {
     if (!branchId) return false;

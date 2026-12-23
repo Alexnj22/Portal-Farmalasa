@@ -1744,9 +1744,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // Las salas: dirección, teléfonos y horario, y si está abierta AHORA (hora
     // de El Salvador). Pública: se ve también sin cuenta.
     if (accion === "salas") {
-      const { data, error } = await admin.from("branches")
-        .select("id, name, address, phone, cell, weekly_hours, settings").eq("type", "FARMACIA").order("name");
-      if (error) throw error;
+      // El horario lo decide la base (especial > feriado > semanal): los próximos
+      // 7 días, uno por día de la semana.
+      const [{ data, error }, { data: horarios, error: eH }] = await Promise.all([
+        admin.from("branches").select("id, name, address, phone, cell, settings").eq("type", "FARMACIA").order("name"),
+        admin.rpc("horario_de_farmacias", { p_desde: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10), p_dias: 7 }),
+      ]);
+      if (error || eH) throw error ?? eH;
       // La foto REAL de cada sucursal, cuando se suba: `branches.settings.foto_app`
       // (ruta en el bucket ofertas-clientes). Mientras no esté, la app pone una
       // de stock.
@@ -1758,11 +1762,11 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const minutos = (h: string) => { const m = String(h ?? "").match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
       // deno-lint-ignore no-explicit-any
       const salas = (data ?? []).map((b: any) => {
-        const horas = b.weekly_hours ?? {};
-        // deno-lint-ignore no-explicit-any
-        const horario = [0, 1, 2, 3, 4, 5, 6].map((d) => { const h: any = horas[d] ?? horas[String(d)] ?? {}; return {
-          dia: d, abre: h.isOpen ? String(h.start ?? "").slice(0, 5) : null, cierra: h.isOpen ? String(h.end ?? "").slice(0, 5) : null,
-        }; });
+        const horario = [0, 1, 2, 3, 4, 5, 6].map((d) => {
+          // deno-lint-ignore no-explicit-any
+          const h = (horarios ?? []).find((x: any) => Number(x.branch_id) === Number(b.id) && x.dia === d);
+          return { dia: d, abre: h?.abre ?? null, cierra: h?.cierra ?? null };
+        });
         const hoy = horario[dia];
         const a = minutos(hoy.abre ?? ""), c = minutos(hoy.cierra ?? "");
         return {
@@ -2834,16 +2838,20 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         }
         filas[filas.length - 1].texto += `\n\n${cierre}`;
       } else {
-        const { data: bs, error: eB } = await admin.from("branches").select("id, name, address, phone, cell, weekly_hours")
-          .eq("type", "FARMACIA").order("name");
-        if (eB) throw eB;
-        const dia = new Date(Date.now() - 6 * 3600_000).getUTCDay();
+        const [{ data: bs, error: eB }, { data: horarios, error: eH }] = await Promise.all([
+          admin.from("branches").select("id, name, address, phone, cell").eq("type", "FARMACIA").order("name"),
+          intento.tipo === "horario"
+            ? admin.rpc("horario_de_farmacias", { p_desde: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10), p_dias: 1 })
+            : { data: [], error: null },
+        ]);
+        if (eB || eH) throw eB ?? eH;
         // deno-lint-ignore no-explicit-any
         const lineas = (bs ?? []).map((b: any) => {
           const nombre = sucursal(b.name);
           if (intento.tipo === "horario") {
-            const h = (b.weekly_hours ?? {})[dia] ?? (b.weekly_hours ?? {})[String(dia)] ?? {};
-            return h.isOpen && hora12(h.start) && hora12(h.end) ? `• ${nombre}: ${hora12(h.start)} a ${hora12(h.end)}` : `• ${nombre}: cerrada hoy`;
+            // deno-lint-ignore no-explicit-any
+            const h = (horarios ?? []).find((x: any) => Number(x.branch_id) === Number(b.id));
+            return h?.abre && h?.cierra ? `• ${nombre}: ${hora12(h.abre)} a ${hora12(h.cierra)}` : `• ${nombre}: cerrada hoy`;
           }
           if (intento.tipo === "telefono") {
             const tel = [b.phone, b.cell ? `cel. ${b.cell}` : null].filter(Boolean).join(" · ");

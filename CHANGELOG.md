@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.2 — Quitar un feriado, sólo Talento Humano
+
+Sólo Talento Humano puede quitar un feriado, o cambiarle algo más que el nombre.
+Antes se ve qué dice la ley (Código de Trabajo, arts. 190, 192 y 627, y los
+decretos 339 de 2016 y 208 de 2012), a cuántas personas con turno afecta, y se
+escribe el motivo. Lo quita la base (`quitar_feriado`, `cambiar_feriado`), que lo
+comprueba todo otra vez y guarda en la bitácora la fila completa.
+
+Si el feriado ya se usó —hay horas calculadas o una quincena aprobada con ese
+día—, no se quita ni se cambia. Por la tabla directa sólo se corrige el nombre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.8 — La base de enero queda archivada
 
 Los once cambios de la base aplicados hoy, con su archivo: quién marca asistencia, régimen de

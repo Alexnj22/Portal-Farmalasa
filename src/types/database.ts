@@ -40185,6 +40185,10 @@ export type Database = {
         Args: { p_empleados: string[] }
         Returns: boolean
       }
+      asueto_base_legal: {
+        Args: { p_fecha: string; p_tipo: string }
+        Returns: string
+      }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
       asuetos_de_sucursales: {
         Args: { p_fecha: string }
@@ -40954,6 +40958,19 @@ export type Database = {
       cargo_de_apoyo_vigente: {
         Args: { p_dia?: string; p_employee_id: string }
         Returns: number
+      }
+      cambiar_feriado: {
+        Args: {
+          p_fecha: string
+          p_id: string
+          p_motivo: string
+          p_municipio: string
+          p_nombre: string
+          p_se_repite: boolean
+          p_sucursales: number[]
+          p_tipo: string
+        }
+        Returns: Json
       }
       cargos_de_administracion: {
         Args: Record<PropertyKey, never>
@@ -43625,6 +43642,14 @@ export type Database = {
       }
       familias_lista: { Args: Record<PropertyKey, never>; Returns: Json }
       farmacia_estado: { Args: Record<PropertyKey, never>; Returns: Json }
+      feriado_por_quitar: { Args: { p_id: string }; Returns: Json }
+      feriado_usado: {
+        Args: { p_fecha: string; p_se_repite: boolean; p_sucursales: number[] }
+        Returns: {
+          como: string
+          dia: string
+        }[]
+      }
       ficha_compras: { Args: { p_product: number }; Returns: Json }
       ficha_costos_de_presentaciones: {
         Args: { p_product: number }
@@ -47750,6 +47775,7 @@ export type Database = {
         Args: { p_employee_id: string }
         Returns: boolean
       }
+      puede_quitar_feriados: { Args: never; Returns: boolean }
       puntos_acumular: {
         Args: {
           p_desde: string
@@ -48223,6 +48249,10 @@ export type Database = {
       quitar_extra_de_pedido: {
         Args: { p_item_id: number }
         Returns: undefined
+      }
+      quitar_feriado: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
       }
       quitar_renglon: { Args: { p_renglon_id: number }; Returns: Json }
       quitar_renglones_sin_salir: {

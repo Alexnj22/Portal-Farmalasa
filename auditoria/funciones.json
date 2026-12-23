@@ -733,6 +733,10 @@
    "area": "asistencia",
    "por": "código"
   },
+  "asueto_base_legal": {
+   "area": "horarios",
+   "por": "llamada"
+  },
   "asueto_nacional": {
    "area": "horarios",
    "por": "tablas"
@@ -1598,6 +1602,10 @@
   },
   "cargo_de_apoyo_vigente": {
    "area": "acceso",
+   "por": "código"
+  },
+  "cambiar_feriado": {
+   "area": "horarios",
    "por": "código"
   },
   "cargos_de_administracion": {
@@ -3901,6 +3909,14 @@
   "farmacia_estado": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "feriado_por_quitar": {
+   "area": "horarios",
+   "por": "código"
+  },
+  "feriado_usado": {
+   "area": "horarios",
+   "por": "llamada"
   },
   "ficha_compras": {
    "area": "productos",
@@ -6686,6 +6702,10 @@
    "area": "minmax",
    "por": "código"
   },
+  "holidays_freno_de_cambio": {
+   "area": "horarios",
+   "por": "trigger"
+  },
   "puede_aprobar_modulo": {
    "area": "plataforma",
    "por": "transversal"
@@ -6700,6 +6720,10 @@
   },
   "puede_enviar_producto": {
    "area": "traslados",
+   "por": "código"
+  },
+  "puede_quitar_feriados": {
+   "area": "horarios",
    "por": "código"
   },
   "puntos_acumular": {
@@ -7153,6 +7177,10 @@
   },
   "quitar_extra_de_pedido": {
    "area": "pedidos",
+   "por": "código"
+  },
+  "quitar_feriado": {
+   "area": "horarios",
    "por": "código"
   },
   "quitar_renglon": {

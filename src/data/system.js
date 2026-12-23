@@ -221,9 +221,31 @@ export function updateHolidayRow(id, patch) {
     return supabase.from('holidays').update(patch).eq('id', id).select().single();
 }
 
-// `select` a propósito: sin permiso, el borrado no da error y no borra nada.
-export function deleteHolidayRow(id) {
-    return supabase.from('holidays').delete().eq('id', id).select('id');
+/** ¿Quien está en sesión puede quitar feriados? Sólo Talento Humano; lo decide la base. */
+export async function puedeQuitarFeriados() {
+    const { data, error } = await supabase.rpc('puede_quitar_feriados');
+    if (error) throw error;
+    return data === true;
+}
+
+/** Lo que hay que saber antes de quitarlo: base legal, personas y si ya se usó. */
+export async function feriadoPorQuitar(id) {
+    const { data, error } = await supabase.rpc('feriado_por_quitar', { p_id: id });
+    if (error) throw error;
+    return data;
+}
+
+/** Cambia la fecha, el tipo, las sucursales o si se repite, con el mismo freno que quitarlo. */
+export function cambiarFeriado(id, fila, motivo) {
+    return supabase.rpc('cambiar_feriado', {
+        p_id: id, p_motivo: motivo, p_fecha: fila.holiday_date, p_nombre: fila.name, p_tipo: fila.type,
+        p_municipio: fila.municipality, p_sucursales: fila.branch_ids ?? null, p_se_repite: fila.is_recurring,
+    });
+}
+
+/** Lo quita y lo anota en la bitácora, en una sola operación. */
+export function quitarFeriado(id, motivo) {
+    return supabase.rpc('quitar_feriado', { p_id: id, p_motivo: motivo });
 }
 
 // ── Rosters semanales ────────────────────────────────────────────────────────

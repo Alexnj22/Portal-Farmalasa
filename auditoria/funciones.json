@@ -430,6 +430,11 @@
    "area": "productos",
    "por": "tablas"
   },
+  "app_cliente_codigo_crear": {
+   "area": "app-clientes",
+   "por": "manual",
+   "manual": true
+  },
   "app_cliente_codigo_intento": {
    "area": "app-clientes",
    "por": "manual",

@@ -1119,7 +1119,8 @@
     "ventas": {
       "web": [
         "src/components/facturacion/DocumentoParaCliente.jsx",
-        "src/views/VentasView.jsx"
+        "src/views/VentasView.jsx",
+        "src/views/ventas/BotonReimprimir.jsx"
       ],
       "app": [
         "apps/mobile/app/producto-vendido/[id].js",

@@ -1642,8 +1642,10 @@ export const createSystemSlice = (set, get) => ({
     updateHoliday: async (id, datos, motivo = null) => {
         const previo = get().holidays.find(h => String(h.id) === String(id));
         const fila = { branch_ids: null, ...filaDeAsueto(datos) };
-        const { data, error } = motivo ? await cambiarFeriado(id, fila, motivo) : await updateHolidayRow(id, fila);
+        const { data: guardado, error } = motivo ? await cambiarFeriado(id, fila, motivo) : await updateHolidayRow(id, fila);
         if (error) throw error;
+        // `cambiar_feriado` devuelve la misma fila de la tabla, pero como json.
+        const data = /** @type {any} */ (guardado);
         if (!motivo) await get().appendAuditLog('EDITAR_FERIADO', String(id), {
             timeline_title: `Feriado cambiado: ${data.name}`,
             dimension: 'HR',

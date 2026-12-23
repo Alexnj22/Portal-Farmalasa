@@ -145,6 +145,10 @@
    "area": "promociones",
    "por": "código"
   },
+  "ajuste_falta": {
+   "area": "nomina",
+   "por": "tablas"
+  },
   "alcance_de_ventas": {
    "area": "ventas",
    "por": "tablas"
@@ -541,10 +545,18 @@
    "por": "manual",
    "manual": true
   },
+  "asuetos_de_sucursales": {
+   "area": "asistencia",
+   "por": "código"
+  },
   "ausencias_justificadas_en": {
    "area": "asistencia",
    "por": "manual",
    "manual": true
+  },
+  "autorizar_horas_extra": {
+   "area": "nomina",
+   "por": "código"
   },
   "cliente_dui_visto": {
    "area": "app-clientes",
@@ -1389,9 +1401,37 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "decidir_ajustes_de_planilla": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "dia_para_pago": {
+   "area": "nomina",
+   "por": "llamada"
+  },
   "get_precios_por_revisar": {
    "area": "productos",
    "por": "código"
+  },
+  "holidays_sucursales_existen": {
+   "area": "horarios",
+   "por": "trigger"
+  },
+  "horario_por_turnos": {
+   "area": "horarios",
+   "por": "tablas"
+  },
+  "marca_asistencia_el": {
+   "area": "personal",
+   "por": "tablas"
+  },
+  "marca_en_periodos": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "motivo_de_no_marcar": {
+   "area": "personal",
+   "por": "tablas"
   },
   "novedad_cubre_el_dia": {
    "area": "asistencia",
@@ -1403,12 +1443,52 @@
    "por": "manual",
    "manual": true
   },
+  "pago_de_dia": {
+   "area": "nomina",
+   "por": "llamada"
+  },
+  "pago_editado_frena_ajustes": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "planilla_falta_para_aprobar": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "planilla_freno_de_estado": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "planilla_guardar_lo_pagado": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "poner_marca_asistencia": {
+   "area": "personal",
+   "por": "código"
+  },
   "precios_por_revisar_al_dia": {
    "area": "productos",
    "por": "cron"
   },
   "precios_que_revisar": {
    "area": "productos",
+   "por": "llamada"
+  },
+  "quienes_no_marcan": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "regimen_de_pago": {
+   "area": "nomina",
+   "por": "llamada"
+  },
+  "registrar_ajuste_de_dia": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "sin_prestacion_por_servicios": {
+   "area": "nomina",
    "por": "llamada"
   },
   "solicitud_efectivo_sin_confirmar": {
@@ -8234,6 +8314,10 @@
   "texto_de_push": {
    "area": "solicitudes",
    "por": "llamada"
+  },
+  "timesheets_a_ajuste": {
+   "area": "asistencia",
+   "por": "trigger"
   },
   "timesheets_decision_solo_por_funcion": {
    "area": "asistencia",

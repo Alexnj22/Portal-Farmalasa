@@ -1,5 +1,6 @@
 import { repartirPos } from '../utils/posDeTarjeta';
 import { supabase } from '../supabaseClient';
+import { aBase64Reducido } from '@plataforma/fotoParaLeer';
 import { firmarRutas } from './chatClientes';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -151,6 +152,22 @@ export async function cobroEncendido(branchId) {
         .select('encendido').eq('branch_id', Number(branchId)).maybeSingle();
     if (error) return false;
     return data?.encendido === true;
+}
+
+/**
+ * Lee la foto del voucher de una venta con tarjeta (`leer-pago-de-credito`, forma
+ * «venta»). No guarda nada. `{ veredicto, leido, pos, firmado, firma }` o `{ error }`; nunca lanza.
+ */
+export async function leerVoucherDeVenta(archivo, branchId) {
+    try {
+        const { data, error } = await supabase.functions.invoke('leer-pago-de-credito', {
+            body: { imagenBase64: await aBase64Reducido(archivo), mimeType: 'image/jpeg', forma: 'venta', branch_id: Number(branchId) },
+        });
+        if (error || !data || data.error) return { error: error ?? new Error(data?.error ?? 'NO_SE_PUDO_LEER') };
+        return data;
+    } catch (error) {
+        return { error };
+    }
 }
 
 /** Los POS de TARJETA (`caja_terminales_pos`): ver `repartirPos`. */

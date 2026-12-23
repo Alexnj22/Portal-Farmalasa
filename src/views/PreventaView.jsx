@@ -41,10 +41,12 @@ import {
 } from '@nucleo/data/preventas';
 import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
 import { posUnico, rotuloDePos } from '@nucleo/utils/posDeTarjeta';
+import { detalleParaCobrar, faltaElVoucher } from '@nucleo/utils/voucherDeTarjeta';
+import VoucherDeTarjeta from '../components/caja/VoucherDeTarjeta';
 import { imprimirTicketDeLaCaja } from '../plataforma/impresoraDeLaCaja';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeCobroKiosco } from '@nucleo/utils/ticketDeCobroKiosco';
-import { estadoDeCaja } from '@nucleo/data/bolsas';
+import { estadoDeCaja, subirComprobanteOEncolar } from '@nucleo/data/bolsas';
 import {
     MAX_PRODUCTOS, NOMBRE_DE_PROGRAMA, PAGOS, agregarConCantidad, agregarLinea, datosQueFaltan, desgloseDeVenta, descuentoDePuntos, estadoDePreventa,
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
@@ -595,7 +597,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // caja sólo tiene un texto libre; aquí se pide cada uno.
     const [detallePago, setDetallePago] = useState({});
     const [partesMixto, setPartesMixto] = useState(MIXTO_INICIAL);
-    useEffect(() => { setPartesMixto(MIXTO_INICIAL); }, [cobrando?.id]);
+    // La foto de un voucher es de UNA venta: no pasa a la siguiente.
+    useEffect(() => { setPartesMixto(MIXTO_INICIAL); setDetallePago({}); }, [cobrando?.id]);
     // Convenio con tope al cobrar (Diócesis, 2026-12-11): el mixto se arma
     // solo — el crédito queda en lo que cubre el convenio y la persona paga el
     // resto con su forma (se puede cambiar la forma, no el monto). Una vez por
@@ -632,6 +635,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const estadoCopago = estadoDeFormaDePago(pagoCopago, copago);
     const faltaDelCopago = copagoEnCobro && !estadoCopago.valido ? `Copago: ${estadoCopago.falta}` : null;
     const faltaDelPagoVenta = !cobrando || esDemo() ? null
+        : (esMixto ? partesMixto.some((x) => x.pago === 'tarjeta' && faltaElVoucher(x.detalle)) && venta.cliente
+            : venta.pago === 'tarjeta' && terminales?.propias.length && faltaElVoucher(detallePago)) ? 'Toma la foto del voucher'
         : esMixto ? problemaDelMixto({ partes: partesMixto, total: aCobrar, clienteGenerico: !venta.cliente })
         : venta.pago === 'tarjeta' && terminales && !terminales.propias.length && !terminales.escribePromerica ? 'Falta el POS de tarjeta'
         : problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente });
@@ -662,6 +667,20 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             .catch((e) => showToast('No se anotó el copago', `${mensajeAmigable(e)} Anótalo en Mi caja → Pago de Mapfre.`, 'error'));
         setPagoCopago(FORMA_DE_PAGO_INICIAL);
     };
+    // La foto se guarda al cobrar, para no guardar los intentos. Una que no sube
+    // no detiene la venta. La dirección se recuerda: un reintento no la repite.
+    const fotosGuardadas = useRef(new WeakMap());
+    const conSuFoto = async (d = {}) => {
+        if (!(d.foto instanceof Blob)) return detalleParaCobrar(d);
+        let url = fotosGuardadas.current.get(d.foto) ?? null;
+        if (!url) {
+            try {
+                ({ url } = await subirComprobanteOEncolar(d.foto, { salaId: sala, userId: user?.id }));
+                fotosGuardadas.current.set(d.foto, url);
+            } catch { showToast('No se guardó la foto', 'La venta se cobra igual. Guarda el voucher.', 'warning'); }
+        }
+        return detalleParaCobrar(d, url);
+    };
     const cobrarEnKiosco = async () => {
         if (bloqueada || faltaEfectivo || !cobroConectado || cobroEnCurso.current || faltaDelPago) return;
         if (!esDemo()) {
@@ -688,8 +707,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                     motivoPrecio: guardada?.venta?.motivo_precio ?? null,
                 }),
                 revisar: () => ensayarCobro(cobrando.id, 1e6),
-                cobrar: () => cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
-                    mixto ? { mixto: mixto.partes } : detallePago, { visto, totalVisto: aCobrar }),
+                cobrar: async () => cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
+                    mixto ? { mixto: await Promise.all(mixto.partes.map(async (x) => (x.pago === 'tarjeta' ? { ...x, detalle: await conSuFoto(x.detalle) } : x))) }
+                        : venta.pago === 'tarjeta' ? await conSuFoto(detallePago) : detallePago, { visto, totalVisto: aCobrar }),
                 alPaso: setPasoDelCobro,
             });
             cobroEnCurso.current = false;
@@ -726,6 +746,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 return;
             }
             if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); setFoco({ cobro: true }); return; }
+            if (r.aviso_pos) showToast('Revisa el POS', r.aviso_pos, 'warning');
             const hecho = new Date().toISOString();
             if (copagoEnCobro) anotarElCopago({ preventaId: cobrando.id, aseguradoId: venta.asegurado.id, pago: pagoCopago });
             useStaff.getState().appendAuditLog('KIOSCO_COBRO', String(cobrando.id), {
@@ -1030,7 +1051,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     disabled={conCopago || (conCubre && !cobrando)} invalid={problemas.some((p) => p.clave === 'credito')}
                                     onChange={(v) => cambiar({ pago: v || 'contado' })} />
                                 {cobrando && esMixto && (
-                                    <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} onCambiar={setPartesMixto} />
+                                    <PagoMixto partes={partesMixto} total={aCobrar} terminales={terminales} sala={sala} onCambiar={setPartesMixto} />
                                 )}
                                 {copagoEnCobro && (
                                     <div className="rounded-xl bg-brand/10 p-2.5 space-y-2" data-campo="copago">
@@ -1042,7 +1063,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     </div>
                                 )}
                                 {cobrando && venta.pago !== 'contado' && !esMixto && (
-                                    <DatosDelPago pago={venta.pago} detalle={detallePago} terminales={terminales}
+                                    <DatosDelPago pago={venta.pago} detalle={detallePago} terminales={terminales} sala={sala} monto={aCobrar}
                                         onCambiar={(c) => setDetallePago((d) => ({ ...d, ...c }))} />
                                 )}
 
@@ -2169,7 +2190,7 @@ function ventaDeCobro(p) {
 const PROMERICA_ESCRITO = 'promerica-escrito';
 
 /** Pago mixto: cada forma con su monto; el efectivo es lo que entrega el cliente. */
-function PagoMixto({ partes, total, terminales, onCambiar }) {
+function PagoMixto({ partes, total, terminales, sala, onCambiar }) {
     const { pagado, credito, vuelto } = repartirMixto(partes, total);
     const poner = (i, c) => onCambiar(partes.map((p, j) => (j === i ? { ...p, ...c } : p)));
     const usadas = new Set(partes.map((p) => p.pago));
@@ -2196,8 +2217,10 @@ function PagoMixto({ partes, total, terminales, onCambiar }) {
                             onChange={(e) => poner(i, { monto: e.target.value.replace(/[^\d.]/g, '').slice(0, 8) })} />
                     )}
                     {p.pago !== 'contado' && p.pago !== 'credito' && (
-                        <DatosDelPago pago={p.pago} detalle={p.detalle ?? {}} terminales={terminales}
-                            onCambiar={(c) => poner(i, { detalle: { ...(p.detalle ?? {}), ...c } })} />
+                        <DatosDelPago pago={p.pago} detalle={p.detalle ?? {}} terminales={terminales} sala={sala} monto={p.monto}
+                            // El monto del voucher llena el suyo sólo si está vacío.
+                            onCambiar={(c, montoLeido) => poner(i, { detalle: { ...(p.detalle ?? {}), ...c },
+                                ...(montoLeido && !Number(p.monto) ? { monto: montoLeido.toFixed(2) } : {}) })} />
                     )}
                 </div>
             ))}
@@ -2216,7 +2239,7 @@ function PagoMixto({ partes, total, terminales, onCambiar }) {
     );
 }
 
-function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
+function DatosDelPago({ pago, detalle, terminales, sala, monto, onCambiar }) {
     // Con un solo POS en la sucursal ya sale elegido.
     const unico = pago === 'tarjeta' ? posUnico(terminales) : null;
     useEffect(() => { if (unico && !detalle.terminal && !detalle.escrito) onCambiar({ terminal: unico }); }, [unico, detalle.terminal, detalle.escrito]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2240,12 +2263,17 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
             );
         }
         return (
-            <div className="space-y-2">
+            <VoucherDeTarjeta detalle={detalle} sala={sala} monto={monto} servicios={terminales?.escribePromerica ?? null} onCambiar={onCambiar}>
                 <LiquidSelect label="POS" clearable={opciones.length > 1 && !unico} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
                     options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: terminales.escribePromerica } : { terminal: v || '', escrito: false })} />
                 {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: '6____001',
                     onChange: (e) => onCambiar({ terminal: e.target.value.replace(/\D/g, '').slice(0, 8) }) })}
-                {detalle.escrito && <p className="text-micro text-content-2">En el voucher salen dos. Escribe el que empieza con 6 y termina en 001, no el {detalle.escrito}.</p>}
+                {detalle.escrito && (
+                    <p className="text-micro text-content-2">
+                        {detalle.terminal && detalle.lectura?.pos?.terminal === detalle.terminal ? 'Leído del voucher. Compáralo con el papel.'
+                            : `En el voucher salen dos. Escribe el que empieza con 6 y termina en 001, no el ${detalle.escrito}.`}
+                    </p>
+                )}
                 {campo('boleta', 'Número de boleta', { inputMode: 'numeric', placeholder: '000123',
                     onChange: (e) => onCambiar({ boleta: e.target.value.replace(/\D/g, '').slice(0, 12) }) })}
                 {/* Del voucher, para cuadrar con la liquidación del banco. Nunca el número entero de la tarjeta. */}
@@ -2255,7 +2283,7 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
                     {campo('autorizacion', 'Autorización', { placeholder: '0A12B3', autoComplete: 'off',
                         onChange: (e) => onCambiar({ autorizacion: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() }) })}
                 </div>
-            </div>
+            </VoucherDeTarjeta>
         );
     }
     if (pago === 'transferencia') return <div className="space-y-2">{campo('banco', 'Banco')}{campo('referencia', 'Referencia')}</div>;

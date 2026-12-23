@@ -1,0 +1,64 @@
+# La suite completa en los servidores de GitHub, para no correrla en la Mac
+# donde trabajan varias sesiones a la vez (2026-12-23).
+#
+# Cómo se usa: `npm run suite:github` (o `-- respaldo`): sube el commit, espera,
+# dice qué falló y borra la rama. El lint sigue en `ci.yml`, con su deuda.
+# La 3.0 sólo se sube a `respaldo` (privado), nunca a `origin` (público).
+# Sin secretos y sin red a la base: las pruebas no llaman a producción.
+name: Suite completa
+
+on:
+  push:
+    branches: ['suite/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: suite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VITE_SUPABASE_URL: http://127.0.0.1:9
+  VITE_SUPABASE_ANON_KEY: sin-llave
+
+jobs:
+  pruebas:
+    name: Pruebas ${{ matrix.parte }} de 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/clientes/package-lock.json
+      - run: npm ci
+      # Con las librerías de la app de clientes: sin ellas 32 pruebas se saltan
+      # en silencio y la suite de aquí mediría menos que la local.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: apps/clientes
+      - run: npx vitest run --shard=${{ matrix.parte }}/4
+
+  tipos-y-compilar:
+    name: Tipos y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/tipos-gate.mjs
+      - run: npm run build
+        if: always()

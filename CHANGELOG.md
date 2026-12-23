@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.15 — La foto del voucher llena el cobro con tarjeta
+## v2.1670.17 — La foto del voucher llena el cobro con tarjeta
 
 Al cobrar con tarjeta, también en un pago mixto, lo primero es la foto del voucher. De ahí salen el
 POS, la boleta, los últimos 4 dígitos y la autorización. Quien cobra los revisa y los puede corregir.
@@ -41,7 +41,7 @@ La base va primero (`caja_promerica_del_voucher`, `registrar_promerica_del_vouch
 Gemelo: preventa — la app no cobra.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.14 — Cobrar se lee completo en pantallas pequeñas
+## v2.1670.16 — La tabla de venta cabe en pantallas pequeñas y el teclado no tapa el campo
 
 En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.
 Ahora cada producto se acomoda en dos filas cuando no cabe en una. También se leen completos el
@@ -53,6 +53,22 @@ escribiendo. Ahora la pantalla sube con él.
 Gemelo: preventa — la app del personal ya acomoda el producto en filas.
 Gemelo: maintenance — en el portal no hay teclado en pantalla.
 Gemelo: schedules — en el portal no hay teclado en pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.15 — La suite de GitHub mide lo mismo que la local
+
+Instala las librerías de la app de clientes, para que no se salte sus 32 pruebas, y dice
+cuántas pasaron y cuántas se saltaron.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.14 — La suite completa corre en GitHub
+
+`npm run suite:github` corre las pruebas, los tipos y la compilación en los servidores de
+GitHub, en cinco tareas a la vez, y dice qué falló. Libera la computadora donde trabajan
+varias sesiones. El lint ya no mira la página compilada del inventario inicial, y en la
+revisión de cada subida las pruebas corren aunque el lint falle.
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.13 — La base del recordatorio de entrada queda archivada

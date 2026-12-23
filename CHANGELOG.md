@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.80 — Ajuste de los datos para crédito fiscal del cliente
+
+Ajuste de la revisión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.79 — El servidor del registro de clientes y de sus datos
 
 El cliente se registra completo en la app y cambia su teléfono, su fecha de

@@ -97,7 +97,9 @@ export async function fetchCustomerDetail(id) {
  * si el contribuyente es OTRA persona o empresa; sin fila, vale su propia ficha.
  */
 export async function fetchCreditoFiscalDeLaApp(id) {
-    const { data, error } = await supabase.from('app_cliente_contribuyente')
+    // Los tipos de la base la traen cuando la tabla llegue a producción (`tipos:base`).
+    const base = /** @type {any} */ (supabase);
+    const { data, error } = await base.from('app_cliente_contribuyente')
         .select('nombre, nit, nrc, giro, direccion, departamento, municipio, distrito, updated_at')
         .eq('customer_id', id).maybeSingle();
     if (error) throw error;

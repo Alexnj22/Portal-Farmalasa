@@ -28,7 +28,7 @@ import TimePicker12 from '../components/common/TimePicker12';
 import { smartFilter } from '@nucleo/utils/searchUtils';
 import {
     fetchPendingShiftExceptions, fetchQuincenaTimesheets, approveTimesheetsBulk,
-    closeQuincenaTimesheets, marcarMarcajesRevisados, resolverTurnoExtra,
+    closeQuincenaTimesheets, marcarMarcajesRevisados, resolverTurnoExtra, TEXTO_DE_HORAS,
     fetchPendientesDeQuincena, textoDePendientes, fetchHorariosDeSemanas,
     buildCSTDate,
 } from '@nucleo/data/attendanceAudit';
@@ -785,6 +785,8 @@ const AttendanceAuditView = () => {
     return () => { cancelled = true; };
   }, [selectedQuincena, isDemoMode]);
 
+  // `versionHoras` sube al corregir una marca: las horas del día ya cambiaron.
+  const [versionHoras, setVersionHoras] = useState(0);
   // ── Load quincena timesheets ─────────────────────────────────────────────
   useEffect(() => {
     if (isDemoMode) return;
@@ -793,7 +795,7 @@ const AttendanceAuditView = () => {
     fetchQuincenaTimesheets(selectedQuincena, qEnd)
       .then(({ data }) => { if (!cancelled) setQuincenaTS(data || []); });
     return () => { cancelled = true; };
-  }, [selectedQuincena, isDemoMode]);
+  }, [selectedQuincena, isDemoMode, versionHoras]);
 
   useEffect(() => {
     if (isDemoMode) { setPendientesQ(null); return; }
@@ -991,14 +993,15 @@ const AttendanceAuditView = () => {
     if (!ts) { showToast('Error','Hora inválida.','error'); return; }
     try {
       // `manualAudit` hace que la capa de datos anote ATTENDANCE_PUNCH_MANUAL_ADDED.
-      await insertAttendancePunchAt(emp.id, ts.toISOString(), type, {
+      const marca = await insertAttendancePunchAt(emp.id, ts.toISOString(), type, {
         manualAudit:    true,
         auditedByName:  user?.name || user?.email,
         auditedById:    user?.id,
         reason,
         editedAt:       new Date().toISOString(),
       });
-      showToast('Guardado','Marcación registrada.','success');
+      setVersionHoras(v => v + 1);
+      showToast('Marcación registrada', TEXTO_DE_HORAS[marca.horas], marca.horas === 'madrugada' ? 'info' : 'success');
       setCorrectionTarget(null);
       refrescarPendientes();
     } catch(err) {
@@ -1174,7 +1177,7 @@ const AttendanceAuditView = () => {
 
         {/* Horas de más y descanso semanal: lo decide Talento Humano (reglas de pago). */}
         <PorDecidirPanel desde={selectedQuincena} hasta={quincenaEnd} empleados={visiblePorDecidir}
-          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} version={versionPendientes}
+          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} version={versionPendientes + versionHoras}
           onCorregir={corregirDia} onRevisadas={anotarRevisadas} revisadoPor={user?.name} userId={user?.id} />
 
         {/* SHIFT_EXCEPTION review panel */}

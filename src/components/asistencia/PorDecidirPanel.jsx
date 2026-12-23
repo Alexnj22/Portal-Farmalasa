@@ -1,6 +1,7 @@
 /* Lo que Talento Humano tiene que decidir de la quincena (reglas de pago del
  * 2026-11-23, `utils/reglasDePago.js`):
  *
+ *  · los días sin marcas en que no había equipo para marcar: trabajó o faltó;
  *  · las horas de más de cada día: a pago o al banco (CT Art. 169/170). Sin
  *    decidir, la planilla no las paga ni las banca;
  *  · las semanas en que se propone perder el pago del descanso: más de 10 min
@@ -36,6 +37,7 @@ import {
     DECISION_EXTRA, DECISION_DESCANSO,
 } from '@nucleo/utils/reglasDePago';
 import { agruparMarcasPorDia, fetchAsistenciaPorResolver, marcarMarcajesRevisados } from '@nucleo/data/attendanceAudit';
+import { DECISIONES_DEL_DIA, decidirDiasSinMarca, faltaDecidirElDia } from '@nucleo/data/recalculoDeHoras';
 import { quienAutorizo, textoDeHorasDeMas } from '@nucleo/utils/textoDeHorasExtra';
 import { fmtTimeCSTStr, motivoDeAlerta } from '@nucleo/utils/quincena';
 import { ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
@@ -81,7 +83,11 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
         .filter(d => String(d.work_date).slice(0, 10) >= desde && Number(d.overtime_hours) > 0 && !d.extra_decision)
         .filter(d => porId.has(String(d.employee_id))), [dias, desde, porId]);
     const incompletas = useMemo(() => dias
-        .filter(d => String(d.work_date).slice(0, 10) >= desde && d.status === 'INCOMPLETE')
+        .filter(d => String(d.work_date).slice(0, 10) >= desde && d.status === 'INCOMPLETE' && !faltaDecidirElDia(d))
+        .filter(d => porId.has(String(d.employee_id))), [dias, desde, porId]);
+    // No marcó y en su sucursal no había equipo: no se sabe si faltó.
+    const sinEquipo = useMemo(() => dias
+        .filter(d => String(d.work_date).slice(0, 10) >= desde && faltaDecidirElDia(d))
         .filter(d => porId.has(String(d.employee_id))), [dias, desde, porId]);
     // Se ven, pero no cuentan como pendiente: sin autorización no se pagan (RIT Art. 22).
     const sinAutorizar = useMemo(() => dias
@@ -121,6 +127,14 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
         return true;
     };
 
+    const decidirDia = async (lista, decision) => {
+        const { error: e, texto } = await decidirDiasSinMarca(lista, decision);
+        if (e) { showToast('No se guardó', mensajeAmigable(e), 'error'); return false; }
+        showToast('Listo', texto, 'success');
+        cargar();
+        return true;
+    };
+
     // El motivo es obligatorio y la base anota quién autorizó.
     const autorizar = async (motivo) => {
         const { lista, resolve } = porAutorizar;
@@ -147,7 +161,7 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
         cargar();
     };
 
-    const total = extras.length + semanas.length + incompletas.length + porRevisar.reduce((n, g) => n + g.marcas.length, 0) + correcciones.length;
+    const total = extras.length + semanas.length + incompletas.length + sinEquipo.length + porRevisar.reduce((n, g) => n + g.marcas.length, 0) + correcciones.length;
     if (enDemo || (!error && total === 0 && sinAutorizar.length === 0)) return null;
 
     const Persona = ({ id }) => {
@@ -168,6 +182,11 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
                 {total > 0 && <Badge variant="warning" tone="solid" size="sm" uppercase={false}>{total}</Badge>}
             </div>
             {error && <p className="px-5 py-3 text-label text-danger-text">{error}</p>}
+
+            <DiasPorDecidir dias={sinEquipo} canEdit={canEdit} userId={userId} Persona={Persona}
+                texto="No había equipo para marcar en su sucursal. Di si trabajó o faltó. Si trabajó, cuentan las horas de su turno."
+                detalle={d => fechaTexto(d.work_date, { weekday: 'long', day: 'numeric', month: 'long' })}
+                acciones={DECISIONES_DEL_DIA} onDecidir={(lista, x) => decidirDia(lista, x.id)} />
 
             <DiasPorDecidir dias={extras} canEdit={canEdit} userId={userId} Persona={Persona}
                 texto="Horas de más. Decide si se pagan con su recargo o van al banco de horas."

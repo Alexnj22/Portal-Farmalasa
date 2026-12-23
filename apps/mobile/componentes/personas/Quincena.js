@@ -25,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 import { agruparMarcasPorDia, approveTimesheetsBulk, closeQuincenaTimesheets, fetchAsistenciaPorResolver, fetchPendientesDeQuincena, marcarMarcajesRevisados, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
 import { fmtTimeCSTStr, getCurrentQuincenaStart, getQuincenaEnd, motivoDeAlerta, nextQuincena, prevQuincena } from '@nucleo/utils/quincena';
 import { resumenDeQuincena, RESUMEN_VACIO, ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
+import { DECISIONES_DEL_DIA, decidirDiasSinMarca, faltaDecidirElDia } from '@nucleo/data/recalculoDeHoras';
 import { autorizarHorasExtra, decidirHorasExtra } from '@nucleo/data/payroll';
 import { DECISION_EXTRA } from '@nucleo/utils/reglasDePago';
 import { quienAutorizo, textoDeHorasDeMas } from '@nucleo/utils/textoDeHorasExtra';
@@ -180,6 +181,15 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   const deLosQueSeVen = useMemo(() => (ts || []).filter((t) => ids.has(String(t.employee_id)) && t.status !== 'APPROVED'), [ts, ids]);
   const extras = deLosQueSeVen.filter((t) => Number(t.overtime_hours) > 0 && !t.extra_decision);
   const sinAutorizar = deLosQueSeVen.filter((t) => Number(t.extra_sin_autorizar_horas) > 0);
+  // No marcó y en su sucursal no había equipo: no se sabe si faltó.
+  const sinEquipo = deLosQueSeVen.filter(faltaDecidirElDia);
+  const decidirDia = async (lista, accion) => {
+    const { error, texto } = await decidirDiasSinMarca(lista, accion.id);
+    if (error) { fallo('No se guardó', mensajeAmigable(error)); return false; }
+    listo('Listo', texto);
+    cargar();
+    return true;
+  };
   const decidirExtra = async (lista, accion) => {
     const { error } = await decidirHorasExtra(lista.map((d) => d.id), accion.id);
     if (error) { fallo('No se guardó', mensajeAmigable(error)); return false; }
@@ -336,6 +346,9 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
             </View>
           ) : null}
 
+          <DiasPorDecidir titulo="Sin equipo para marcar" dias={sinEquipo} detalle={(d) => fechaTexto(d.work_date, { weekday: 'long', day: 'numeric', month: 'long' })}
+            texto="Di si trabajó o faltó. Si trabajó, cuentan las horas de su turno." puedeEditar={puedeEditar} usuarioId={usuario?.id} empleados={empleados}
+            acciones={DECISIONES_DEL_DIA} onDecidir={decidirDia} />
           <DiasPorDecidir titulo="Horas de más" dias={extras} detalle={(d) => [textoDeHorasDeMas(d, d.overtime_hours, d.nocturnal_overtime_hours), quienAutorizo(d)].filter(Boolean).join(' · ')}
             texto="Decide si se pagan con su recargo o van al banco de horas." puedeEditar={puedeEditar} usuarioId={usuario?.id} empleados={empleados}
             acciones={[{ id: DECISION_EXTRA.PAGO, label: 'Pagar' }, { id: DECISION_EXTRA.BANCO, label: 'Al banco' }]} onDecidir={decidirExtra} />

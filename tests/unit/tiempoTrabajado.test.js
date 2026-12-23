@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     splitNocturnal, getWorkSegments, calcBreakMinutes, cstTimeToUTC, mondayOfWeek,
-    minutosDeTardanza, toMinutes, LUNCH_OUT, LUNCH_IN,
+    minutosDeTardanza, toMinutes, LUNCH_OUT, LUNCH_IN, consolidarDia, repartirExtra, turnoEnInstantes,
 } from '../../supabase/functions/_shared/tiempoTrabajado.ts';
 import { minutosDeTardanza as tardanzaDeLaPantalla } from '@nucleo/data/attendanceAudit';
 
@@ -148,5 +148,44 @@ describe('tardanza — una sola regla', () => {
 
     it('la pantalla usa la MISMA función que el cron', () => {
         expect(tardanzaDeLaPantalla).toBe(minutosDeTardanza);
+    });
+});
+
+/* Horas extra: sólo se paga la autorizada (RIT Art. 22; usuario, 2026-12-23). */
+describe('repartirExtra', () => {
+    const DIA = '2027-01-05';
+    const codigo = { autorizacionServidor: { cuando: 'x' } };
+    const dia = (marcas, turno = { inicio: '08:00', fin: '16:00', pagados: 480 }) => consolidarDia(
+        marcas.map(([h, type, details]) => ({ type, details, timestamp: sv(`${DIA}T${h}`).toISOString() })),
+        {
+            inicioDelDia: sv(`${DIA}T00:00`), finDelDia: sv(`${DIA}T23:59`),
+            turno: turno && turnoEnInstantes(DIA, { trabaja: true, inicio: turno.inicio, fin: turno.fin, minutos_pagados: turno.pagados }, {}),
+        });
+    const reparto = (d, o = {}) => repartirExtra(d, { turnoExtra: false, minutosDeTH: 0, ...o });
+
+    it('quedarse sin código se ve y no se paga', () => {
+        expect(reparto(dia([['08:00', 'IN'], ['18:00', 'OUT']]))).toMatchObject({ autorizados: 0, sinAutorizar: 120, por: [] });
+    });
+    it('el horario de más de 8 h autoriza sólo lo suyo', () => {
+        const d = dia([['08:00', 'IN'], ['19:00', 'OUT']], { inicio: '08:00', fin: '17:00', pagados: 540 });
+        expect(reparto(d)).toMatchObject({ autorizados: 60, sinAutorizar: 120, por: ['HORARIO'] });
+    });
+    it('el código vale para su lado del turno, no para el otro', () => {
+        const d = dia([['07:00', 'IN', { extraTimeAuthorized: true, ...codigo }], ['18:00', 'OUT']]);
+        expect(reparto(d)).toMatchObject({ autorizados: 60, sinAutorizar: 120, por: ['CODIGO'] });
+    });
+    it('la bandera sin el sello del servidor no autoriza', () => {
+        expect(reparto(dia([['08:00', 'IN'], ['18:00', 'OUT', { authorizedLate: true }]])).autorizados).toBe(0);
+    });
+    it('nunca se pierde un minuto: autorizado más sin autorizar es todo lo extra, de día y de noche', () => {
+        for (const th of [0, 30, 90, 600]) for (const det of [undefined, { authorizedLate: true, ...codigo }]) for (const h of ['16:00', '17:30', '20:15', '23:00']) {
+            const d = dia([['07:10', 'IN'], [h, 'OUT', det]]);
+            const r = reparto(d, { minutosDeTH: th });
+            expect(r.autorizados + r.sinAutorizar).toBeCloseTo(d.minutosExtra);
+            expect(r.nocturnosAutorizados + r.nocturnosSinAutorizar).toBeCloseTo(d.minutosNocturnosExtra);
+            expect(r.nocturnosAutorizados).toBeLessThanOrEqual(r.autorizados);
+            expect(r.nocturnosSinAutorizar).toBeLessThanOrEqual(r.sinAutorizar);
+            expect(Math.min(r.nocturnosAutorizados, r.nocturnosSinAutorizar)).toBeGreaterThanOrEqual(0);
+        }
     });
 });

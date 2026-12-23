@@ -75,7 +75,9 @@ const CON_MOTIVO = ['sin-sala', 'publica', 'deuda', 'modulo-de-red', 'cruza-por-
 /* Cómo se reconoce que el código compara la sala. Ayudantes del proyecto, no
  * nombres de variables cualesquiera: una regla que acepte «branch» aceptaría
  * cualquier función que nombre una sucursal, que son todas. */
-const ALCANCE_EDGE = /\balcanceTodo\b|\bpuedeObrarPor\b/;
+// `asistencia_puede_corregir` (2026-12-23): la regla de las policies de `attendance`,
+// preguntada con la sesión de la persona.
+const ALCANCE_EDGE = /\balcanceTodo\b|\bpuedeObrarPor\b|rpc\('asistencia_puede_corregir'/;
 // `reserva_puede_manejar` (2026-10-21): la sala de la ficha O la de su horario
 // de hoy (`empleado_sala_de_hoy`), o quien edita ofertas — la guarda única de reservas.
 const ALCANCE_RPC = /auth_module_scope|auth_employee_branch_id|auth_employee_erp_sucursal_id|auth_can_edit_scope_all|alcance_de_ventas|bitacora_exigir_acceso|facturas_sala_guarda|reserva_puede_manejar|preventa_puede/i;

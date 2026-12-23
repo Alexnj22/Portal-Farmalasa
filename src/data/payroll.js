@@ -69,7 +69,7 @@ async function todasOError(armar) {
 
 export function fetchTimesheetsForPeriod(startDate, endDate) {
     return todasOError(() => supabase.from('timesheets')
-        .select('id, employee_id, status, is_absent, absence_type, work_date, regular_hours, nocturnal_hours, nocturnal_overtime_hours, overtime_hours, late_minutes, is_holiday_worked, is_rest_day_worked, extra_decision, extra_sin_autorizar_horas, extra_sin_autorizar_nocturna_horas, extra_autorizada_por, extra_autorizacion_th')
+        .select('id, employee_id, status, is_absent, absence_type, work_date, regular_hours, nocturnal_hours, nocturnal_overtime_hours, overtime_hours, late_minutes, is_holiday_worked, is_rest_day_worked, extra_decision, extra_sin_autorizar_horas, extra_sin_autorizar_nocturna_horas, extra_autorizada_por, extra_autorizacion_th, sin_marcador, dia_decision')
         .gte('work_date', startDate)
         .lte('work_date', endDate)
         .order('work_date').order('id'));

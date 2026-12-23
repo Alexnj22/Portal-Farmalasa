@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.5 — Lo que cambia en una quincena pagada va a la siguiente
+## v2.1668.7 — Lo que cambia en una quincena pagada va a la siguiente
 
 Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
 en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
@@ -41,10 +41,16 @@ en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
 después con motivo. Las listas de horas de más se deciden de una vez para varios
 días, también con teclado y en la app. Nadie decide lo suyo.
 
-Exige las migraciones de `planilla/` (1, 2, 3 y 5). No publicar antes.
+- El cálculo del día separa lo autorizado de lo que no. Un turno extra aprobado
+  cuenta también para quien no tenía horario publicado.
+- Un día aprobado que cambia se vuelve a abrir; uno ya pagado va como ajuste.
+- «Trabajó» o «Faltó» en los días sin equipo para marcar, varios a la vez.
+- Quien no marca asistencia no tiene ausencias ni días por revisar.
+
+Exige las migraciones de `planilla/` (1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.4 — La quincena de la app abre con las marcaciones por revisar
+### La quincena de la app abre con las marcaciones por revisar
 
 Revisión encontró que la pantalla Quincena de la app se caía al abrir: la cuenta
 de lo pendiente leía un estado antes de declararlo.
@@ -56,7 +62,7 @@ de lo pendiente leía un estado antes de declararlo.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.3 — La quincena no se cierra con marcaciones por revisar
+### La quincena no se cierra con marcaciones por revisar
 
 Talento Humano revisa antes de aprobar las horas, pero la cuenta de lo pendiente
 no veía las marcaciones con alerta ni las correcciones pedidas, y la quincena se
@@ -76,6 +82,69 @@ Va DESPUÉS de su migración (`asistencia_por_resolver`).
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+## v2.1668.6 — Las horas del día se recalculan al corregir una marca
+
+**Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de
+tiempos, en el portal y en la app, las horas de ESE día y ESA persona se
+calculan en el acto (`recalcularHorasDelDia`). Una marca de antes de las 8 a. m.
+recalcula también el día anterior, porque puede ser la salida de la noche. Si
+falla, la corrección queda guardada y la madrugada la recoge.
+
+**La puerta.** `consolidate-timesheets` acepta además una sesión: exige
+personas concretas y pregunta como el usuario `asistencia_puede_corregir`
+(editar Auditoría de tiempos, con su alcance). El día de hoy no se consolida,
+un día aprobado no se toca y no se ponen salidas automáticas.
+
+**Sin equipo para marcar.** El día guarda `sin_marcador` y Talento Humano decide
+«Trabajó» (las horas del turno) o «Faltó» con `decidir_dias_sin_marca`, que
+firma y anota. Una marca real o una novedad que cubre el día ganan siempre.
+
+**Novedades registradas tarde.** Una vacación, incapacidad, permiso o suspensión
+registrada o anulada después recalcula sus días ya pasados.
+
+Va después de `3_recalcular_y_decidir.sql`: sin ella la función falla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla
+
+**Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos
+están guardados una vez, con año 2026 y «cada año»: el 1 de enero de 2027 se
+habría pagado sin recargo y como ausencia a quien no marcara. Ahora pregunta a
+`asueto_nacional`. Los asuetos de un municipio dejan de contar: contaban para
+todas las sucursales por igual.
+
+**Salida.** Con una salida automática y otra puesta a mano en el mismo tramo, el
+día quedaba «marcación incompleta», se perdían las horas extra y frenaba el
+cierre de la quincena. Ahora vale la de la persona, también si cruza la
+medianoche; en la jornada partida sólo reemplaza la de su tramo.
+
+**Vacaciones y permisos sin solicitud.** Sólo contaba la solicitud aprobada: una
+vacación registrada directo en el historial, o un plan confirmado, se
+descontaba como ausencia. Ahora valen los tres (`ausencias_justificadas_en`).
+
+**Sucursal sin marcador.** Si al empezar su turno la sucursal no tenía ningún
+equipo activo, quien no marcó no queda ausente: el día queda por revisar y
+frena el cierre hasta que Talento Humano decida. Cuenta la sucursal de la
+cobertura.
+
+**Marcador.** Una suspensión revocada o un permiso por horas ya no impiden
+marcar todo el día, y un permiso de días sueltos vale esos días y no sólo el
+primero. La regla quedó escrita una vez (`novedad_cubre_el_dia`). La pantalla
+del marcador usaba la fecha de Greenwich: desde las 6 p. m. miraba las
+novedades del día siguiente.
+
+**Marcas corregidas o borradas.** Si Talento Humano borra una marca en Auditoría de tiempos después de que las
+horas de ese día ya se calcularon, esa noche se vuelven a calcular. Antes el día
+seguía pagado sin marca. También vale para quien se queda sin ninguna marca en su
+día libre o sin horario: sus horas pasan a cero.
+
+La salida que se puso sola, si se rechaza, ya no se vuelve a poner: el día queda
+incompleto hasta que alguien agregue la verdadera. Un día aprobado no cambia.
+
+Migraciones `20261223155912`, `20261223160054` y `20261223160235`, aplicadas antes de
+desplegar `consolidate-timesheets`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.2 — Sucursales dice el horario especial de hoy
 

@@ -411,7 +411,7 @@ export default function RutaDeReparto() {
                 {ruta.status === 'en_ruta' && gestiona && pendientes > 0 ? (
                   <BotonGrande texto="Cerrar ruta" borde color={MARCA.rojo} deshabilitado={!!ocupado} onPress={cerrarConPendientes} />
                 ) : null}
-                {ruta.vuelta_base_at ? <Aviso texto={`Llegó a base a las ${hora12(ruta.vuelta_base_at)}.`} /> : null}
+                {ruta.vuelta_base_at ? <Aviso texto={`Llegó a base a las ${hora12(ruta.vuelta_base_at)}`} /> : null}
               </View>
             ) : null}
           </>

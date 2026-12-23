@@ -79,7 +79,10 @@ export function trozosDelMensaje(texto, estado, { hoy = fechaSV() } = {}) {
     return String(texto || '').split(/(\{abre\}|\{cierra\})/).filter((t) => t !== '').map((t) => {
         if (!(t in valores)) return { texto: t };
         return valores[t] ? { texto: valores[t], marcador: true } : { texto: t, marcador: true, faltante: true };
-    });
+        // La hora ya termina en punto: el de la frase no se repite. Igual que
+        // `sinPuntoDoble` en app-clientes.
+    }).map((t, i, todos) => (!t.marcador && t.texto[0] === '.' && todos[i - 1]?.texto.endsWith('.') ? { ...t, texto: t.texto.slice(1) } : t))
+        .filter((t) => t.texto !== '');
 }
 
 /** El estado de la farmacia en una línea, para la píldora del encabezado. */

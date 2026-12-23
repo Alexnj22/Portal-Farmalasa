@@ -44,13 +44,13 @@ export default function CierreDeDiferencias({ row, resueltas, actuar, quien }) {
   } else if (row.corregido_bodega_at) {
     cuerpo = actuar?.esSala ? (
       <View style={{ gap: 8 }}>
-        <Text style={{ color: MARCA.ambar, fontSize: 14 }}>{`Bodega ya marcó la corrección · ${fmtDia(row.corregido_bodega_at)} ${fmtHM(row.corregido_bodega_at)}. Falta que confirmes que la recibiste.`}</Text>
+        <Text style={{ color: MARCA.ambar, fontSize: 14 }}>{`Bodega ya marcó la corrección · ${fmtDia(row.corregido_bodega_at)} ${fmtHM(row.corregido_bodega_at)} Falta que confirmes que la recibiste.`}</Text>
         {row.corregido_bodega_nota ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`«${row.corregido_bodega_nota}»`}</Text> : null}
         <BotonGrande texto="Confirmar corrección recibida" color={MARCA.verde} deshabilitado={ocupado}
           onPress={() => Alert.alert('Confirmar corrección', '¿La sucursal recibió la corrección de bodega?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Confirmar', onPress: paso('confirmar_correccion', 'Corrección confirmada', 'PEDIDO_CORRECCION_CONFIRMADA') }])} />
       </View>
     ) : (
-      <Text style={{ color: MARCA.ambar, fontSize: 14 }}>{`Falta que ${sala} confirme que recibió la corrección. Bodega la marcó el ${fmtDia(row.corregido_bodega_at)} a las ${fmtHM(row.corregido_bodega_at)}.`}</Text>
+      <Text style={{ color: MARCA.ambar, fontSize: 14 }}>{`Falta que ${sala} confirme que recibió la corrección. Bodega la marcó el ${fmtDia(row.corregido_bodega_at)} a las ${fmtHM(row.corregido_bodega_at)}`}</Text>
     );
   } else if (!actuar || actuar.esSala) {
     cuerpo = <Text style={{ color: MARCA.ambar, fontSize: 14 }}>Falta que bodega marque la corrección como completa.</Text>;

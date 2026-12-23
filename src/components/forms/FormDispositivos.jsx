@@ -146,7 +146,7 @@ const FormDispositivos = ({ formData }) => {
                     </Button>
                     {enviado && (
                         <Notice variant="success" icon={CheckCircle2}>
-                            Ticket enviado. Escanéalo antes de las {hora12(enviado.vence)}.
+                            Ticket enviado. Escanéalo antes de las {hora12(enviado.vence)}
                         </Notice>
                     )}
                 </section>

@@ -293,7 +293,7 @@ function Detalle({ deposito, nombreSala, onClose, onCambio }) {
                     <Notice variant="warning" icon={Ban}>
                         <span className="font-bold">Este cierre se corrigió</span>
                         <span className="block mt-0.5 font-normal text-content-2">
-                            {d.anulado_motivo} · {d.anulado_por || '—'} · {selloDeTiempo(d.anulado_at)}.
+                            {d.anulado_motivo} · {d.anulado_por || '—'} · {selloDeTiempo(d.anulado_at)}
                             {' '}Sus bolsas volvieron a estar por cerrar.
                         </span>
                     </Notice>

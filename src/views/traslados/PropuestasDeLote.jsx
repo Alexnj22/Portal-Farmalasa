@@ -54,7 +54,7 @@ export default function PropuestasDeLote() {
                     </span>
                     {p.propuesta?.propuesta_at && (
                         <span className="block mt-1 text-caption">
-                            Si nadie contesta, se acepta solo a las {hora(p.propuesta.propuesta_at)}.
+                            Si nadie contesta, se acepta solo a las {hora(p.propuesta.propuesta_at)}
                         </span>
                     )}
                     <span className="flex flex-wrap gap-2 mt-2">

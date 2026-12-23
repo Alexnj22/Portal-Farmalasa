@@ -516,7 +516,7 @@ export default function Traslado() {
               {/* La propuesta a la sucursal que pidió. */}
               {propuesta?.estado === 'pendiente' ? (
                 <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>
-                  {`Le preguntamos a ${salaQuePide} si acepta el lote que vence antes.${horaSola ? ` Si nadie contesta, se acepta solo a las ${horaSola}.` : ''} Si cambias el lote, se le vuelve a preguntar.`}
+                  {`Le preguntamos a ${salaQuePide} si acepta el lote que vence antes.${horaSola ? ` Si nadie contesta, se acepta solo a las ${horaSola}` : ''} Si cambias el lote, se le vuelve a preguntar.`}
                 </Text>
               ) : null}
               {propuesta?.estado === 'aceptada' ? (

@@ -38,7 +38,7 @@ describe('el horario en palabras', () => {
 
     it('el mensaje: reemplaza los marcadores y marca el que falta en vez de inventar una hora', () => {
         const abierta = trozosDelMensaje('Atendemos hasta las {cierra}. Abrimos {abre}.', { abierta: true, cierra: '22:00', abre: null }, { hoy: HOY });
-        expect(abierta.map((t) => llano(t.texto)).join('')).toBe('Atendemos hasta las 10:00 p. m.. Abrimos {abre}.');
+        expect(abierta.map((t) => llano(t.texto)).join('')).toBe('Atendemos hasta las 10:00 p. m. Abrimos {abre}.');
         expect(abierta.find((t) => t.texto === '{abre}')).toEqual({ texto: '{abre}', marcador: true, faltante: true });
         expect(abierta.find((t) => llano(t.texto) === '10:00 p. m.')).toEqual(expect.objectContaining({ marcador: true }));
         expect(trozosDelMensaje('', null)).toEqual([]);

@@ -495,6 +495,8 @@ const horaBonita = (hm: string | null) => {
   const [h, m] = hm.split(":").map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`;
 };
+// La hora ya termina en punto («p. m.»): al cerrar la frase no se pone otro.
+const sinPuntoDoble = (t: string) => t.replace(/([ap]\.\s?m\.)\./g, "$1");
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 // deno-lint-ignore no-explicit-any
 async function horarioFarmacia(admin: any) {
@@ -518,9 +520,9 @@ async function horarioFarmacia(admin: any) {
     const dia = fecha === hoy ? "hoy" : fecha === manana ? "mañana" : `el ${DIAS[new Date(`${fecha}T12:00:00Z`).getUTCDay()]}`;
     abre = `${dia} a las ${horaBonita(hm)}`;
   }
-  const texto = e.abierta
+  const texto = sinPuntoDoble(e.abierta
     ? `Atendemos hasta las ${cierra}${e.feriado ? ` (${e.feriado})` : ""}. Te respondemos en unos minutos.`
-    : `Escríbenos igual: te responderemos a la brevedad cuando abramos${abre ? `, ${abre}` : ""}.`;
+    : `Escríbenos igual: te responderemos a la brevedad cuando abramos${abre ? `, ${abre}` : ""}.`);
   return { abierta: !!e.abierta, cierra, abre, feriado: e.feriado ?? null, texto };
 }
 
@@ -2964,8 +2966,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         const plantilla = (abierto ? aj?.mensaje_abierto : aj?.mensaje_cerrado)
           ?? (abierto ? "¡Gracias por escribirnos! Recibimos tu mensaje y en un momento te atiende alguien de nuestro equipo."
             : "¡Gracias por escribirnos! En este momento estamos fuera de horario. Te responderemos a la brevedad cuando abramos, {abre}.");
-        const texto = String(plantilla).replaceAll("{abre}", hor.abre ?? "en nuestro próximo horario")
-          .replaceAll("{cierra}", hor.cierra ?? "");
+        const texto = sinPuntoDoble(String(plantilla).replaceAll("{abre}", hor.abre ?? "en nuestro próximo horario")
+          .replaceAll("{cierra}", hor.cierra ?? ""));
         const { data: a, error: eA } = await admin.from("app_chat_mensajes").insert({
           conversacion_id: cv.id, autor: "sistema", texto,
         }).select("id, autor, employee_id, texto, foto_ruta, adjunto, respuesta_a, created_at, editado_at, borrado_at, automatica").single();

@@ -729,7 +729,7 @@ export function DecisionTraslado({ fila, onHecho }) {
             {modo !== 'rechazo' && propuesta?.estado === 'pendiente' && (
                 <Notice variant="warning">
                     Le preguntamos a {salaQuePide} si acepta el lote que vence antes.
-                    {horaSola && ` Si nadie contesta, se acepta solo a las ${horaSola}.`}
+                    {horaSola && ` Si nadie contesta, se acepta solo a las ${horaSola}`}
                     {' '}Si cambias el lote, se le vuelve a preguntar.
                 </Notice>
             )}

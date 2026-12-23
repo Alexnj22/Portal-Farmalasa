@@ -390,7 +390,7 @@ export default function Empleado() {
         </Seccion>
 
         {puedeCarne && !inactiva ? (
-          <Seccion titulo="Carné del día" pie={carne === false ? 'No se pudo saber si tiene uno vigente.' : carne ? `Tiene uno vigente: vence ${hora12(carne.vence_el)}.` : carne === null ? 'No tiene uno vigente.' : null}>
+          <Seccion titulo="Carné del día" pie={carne === false ? 'No se pudo saber si tiene uno vigente.' : carne ? `Tiene uno vigente: vence ${hora12(carne.vence_el)}` : carne === null ? 'No tiene uno vigente.' : null}>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Accion icono="Printer" rotulo="Imprimir" color={MARCA.azulClaro}
                 onPress={() => imprimirCarne({ employeeId: emp.id, nombre: emp.name, cargo: emp.role || '', sala: sala?.name || '', motivo: 'Desde el perfil', alTerminar: leerCarne })} />

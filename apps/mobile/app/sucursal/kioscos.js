@@ -171,7 +171,7 @@ export default function Kioscos() {
               </Text>
             ) : null}
             <BotonGrande texto={enviando ? 'Enviando…' : 'Imprimir ticket en la sucursal'} deshabilitado={enviando || cupoElegido.lleno} onPress={imprimirTicket} />
-            {enviado ? <Text style={{ color: MARCA.verde, fontSize: 14, fontWeight: "600" }}>Ticket enviado. Escanéalo antes de las {hora12(enviado.vence)}.</Text> : null}
+            {enviado ? <Text style={{ color: MARCA.verde, fontSize: 14, fontWeight: "600" }}>Ticket enviado. Escanéalo antes de las {hora12(enviado.vence)}</Text> : null}
           </Seccion>
         ) : null}
         {lista == null ? <Cargando /> : (

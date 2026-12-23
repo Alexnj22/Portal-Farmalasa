@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.4 — La hora ya no lleva dos puntos seguidos
+
+El chat de clientes ya no pone dos puntos seguidos después de la hora («10:00 p. m.. Te respondemos»). Se corrigió igual en los demás textos que terminan en una hora: traslados, horarios, kioscos, rutas, depósitos, pedidos, carné del día y liquidación.
+
+Gemelo: conteo_inventario — el portal no termina esa frase en una hora
+Gemelo: staff_list — el portal no muestra esa frase
+Gemelo: pedidos — el portal ya no ponía ese punto
+Gemelo: branches — el mismo cambio va en el formulario de dispositivos del portal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.3 — La app web de clientes queda dentro de su ancho
 
 En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.

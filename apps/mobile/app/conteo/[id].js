@@ -895,7 +895,7 @@ export default function Conteo() {
           {conteo?.status === 'CERRADO' && !conteo.aplica_en_caja ? (
             <View style={{ marginHorizontal: 16, gap: 10 }}>
               {conteo.ajuste_erp_aplicado ? (
-                <Aviso tono="nota" texto={`Ajuste aplicado el ${fechaTexto(conteo.ajuste_erp_at, { day: 'numeric', month: 'short', year: 'numeric' })} a las ${fmtHM(conteo.ajuste_erp_at)}.${conteo.ajuste_erp_nota ? ` Nota: «${conteo.ajuste_erp_nota}»` : ''}`} />
+                <Aviso tono="nota" texto={`Ajuste aplicado el ${fechaTexto(conteo.ajuste_erp_at, { day: 'numeric', month: 'short', year: 'numeric' })} a las ${fmtHM(conteo.ajuste_erp_at)}${conteo.ajuste_erp_nota ? ` Nota: «${conteo.ajuste_erp_nota}»` : ''}`} />
               ) : faltaAjusteDelConteo(conteo) ? (
                 <>
                   <Aviso tono="cuidado" texto={`Falta aplicar el ajuste de ${conteo.total_diferencias} ${Number(conteo.total_diferencias) === 1 ? 'producto' : 'productos'}. Aplícalo y márcalo aquí.`} />

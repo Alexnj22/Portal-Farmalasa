@@ -335,9 +335,9 @@ export function sugerenciasDelCatalogo(turnos, sucursales, ignoradas = new Set()
             const branch = enumerarSalas([...val.branches]);
             let text = '';
             if (val.reason === 'no_hours') text = plural ? 'No tienen su horario operativo configurado. Configúralo en Sucursales para poder revisar el catálogo.' : 'No tiene su horario operativo configurado. Configúralo en Sucursales para poder revisar el catálogo.';
-            else if (val.reason === 'no_valid_shifts') text = `${plural ? 'Operan' : 'Opera'} de ${horaRedonda(val.limits.minOpen)} a ${horaRedonda(val.limits.maxClose)}. Ningún turno del catálogo cabe en ese horario.`;
-            else if (val.reason === 'apertura_global') text = `${plural ? 'Abren' : 'Abre'} a las ${horaRedonda(val.limits.minOpen)} pero los turnos válidos empiezan a las ${horaRedonda(val.branchMinStart)}. Crea un turno de apertura exacto.`;
-            else if (val.reason === 'cierre_global') text = `${plural ? 'Cierran' : 'Cierra'} a las ${horaRedonda(val.limits.maxClose)} pero los turnos válidos terminan a las ${horaRedonda(val.branchMaxEnd)}. Crea un turno de cierre exacto.`;
+            else if (val.reason === 'no_valid_shifts') text = `${plural ? 'Operan' : 'Opera'} de ${horaRedonda(val.limits.minOpen)} a ${horaRedonda(val.limits.maxClose)} Ningún turno del catálogo cabe en ese horario.`;
+            else if (val.reason === 'apertura_global') text = `${plural ? 'Abren' : 'Abre'} a las ${horaRedonda(val.limits.minOpen)} pero los turnos válidos empiezan a las ${horaRedonda(val.branchMinStart)} Crea un turno de apertura exacto.`;
+            else if (val.reason === 'cierre_global') text = `${plural ? 'Cierran' : 'Cierra'} a las ${horaRedonda(val.limits.maxClose)} pero los turnos válidos terminan a las ${horaRedonda(val.branchMaxEnd)} Crea un turno de cierre exacto.`;
             return { key, type: val.type, branch, text, action: val.action };
         })
         .slice(0, 6);

@@ -293,7 +293,7 @@ export default function TabLiquidacion({ emisor, puedeConfigurar }) {
                                 </dd>
                             </dl>
                             {c.nota && <p className="text-caption text-content-2">Motivo: {c.nota}</p>}
-                            <p className="text-caption text-content-3">Cerró {shortEmployeeName(c.cerrada_por)} a las {hora12(c.cerrada_at)}.</p>
+                            <p className="text-caption text-content-3">Cerró {shortEmployeeName(c.cerrada_por)} a las {hora12(c.cerrada_at)}</p>
                             {c.cambio_despues && (
                                 <Notice variant="warning" icon={AlertTriangle} bloque>
                                     Hubo ventas o cobros después del cierre. El efectivo a entregar ahora es {formatMoney(esperado)}. Reábrela para volver a contar.

@@ -166,8 +166,9 @@ export function fetchStockConfig() {
     return supabase.from('stock_config').select('analysis_days,approaching_pct').eq('id', 1).single();
 }
 
+/** La ficha de una cuenta. El correo de la cuenta es el usuario más el dominio, no el correo personal. */
 export function fetchEmployeeByEmail(email) {
-    return supabase.from('employees').select('id,name,photo_url').eq('email', email).maybeSingle();
+    return supabase.from('employees').select('id,name,photo_url').eq('username', String(email).split('@')[0]).maybeSingle();
 }
 
 // El `id` va incluido desde el 2026-09-04: sin él `AvatarConEstado` no tiene a
@@ -175,14 +176,14 @@ export function fetchEmployeeByEmail(email) {
 // exactamente igual que la de alguien presente, que es el silencio que esa
 // categoría del gate existe para cerrar.
 //
-// `username` y `email` van por otra razón, medida el mismo día: la misma persona
+// `username` va por otra razón, medida el mismo día: la misma persona
 // se nombra de TRES formas según de dónde salga la firma. `employees.name` dice
 // «EDWIN ALEXANDER NUNEZ JOYA», `audit_logs.user_name` guardó «EDWIN NUÑEZ» —lo
 // que se escribió ese día— y `product_stock_params.manual_por` guarda
-// «edwin.nunez@farmalasa.app», que es `auth.email()`. Un índice por nombre falla
-// en dos de las tres.
+// «edwin.nunez@farmalasa.app», que es `auth.email()`: el usuario más el dominio.
+// Un índice por nombre falla en dos de las tres.
 export function fetchEmployeesBasic() {
-    return supabase.from('employees').select('id,name,username,email,photo_url');
+    return supabase.from('employees').select('id,name,username,photo_url');
 }
 
 // Por RPC y no leyendo `audit_logs`: el mismo motivo que en `branches.js`. El

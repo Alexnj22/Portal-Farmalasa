@@ -1031,7 +1031,7 @@ export const createEmployeeSlice = (set, get) => ({
                 // que la base ya escribió. Si falla, el documento ESTÁ puesto:
                 // se avisa y se sigue, no se finge que no pasó nada.
                 const { data: recargado, error: errRelectura } = await supabase
-                    .from('employees').select('employee_documents').eq('id', newEmp.id).maybeSingle();
+                    .from('employees_safe').select('employee_documents').eq('id', newEmp.id).maybeSingle();
                 if (errRelectura) console.warn('documentos pendientes, relectura:', errRelectura.message);
                 else if (recargado?.employee_documents) newEmp.employee_documents = recargado.employee_documents;
             }

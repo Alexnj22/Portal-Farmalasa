@@ -694,6 +694,10 @@
    "area": "personal",
    "por": "código"
   },
+  "asistencia_desde": {
+   "area": "asistencia",
+   "por": "llamada"
+  },
   "asistencia_dias_por_reconsolidar": {
    "area": "asistencia",
    "por": "manual",
@@ -708,6 +712,14 @@
    "area": "asistencia",
    "por": "manual",
    "manual": true
+  },
+  "asistencia_por_resolver": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "asistencia_puede_corregir": {
+   "area": "asistencia",
+   "por": "código"
   },
   "asueto_nacional": {
    "area": "horarios",
@@ -2507,6 +2519,10 @@
    "area": "pedidos",
    "por": "código"
   },
+  "decidir_dias_sin_marca": {
+   "area": "asistencia",
+   "por": "código"
+  },
   "decidir_diferencia_pedido": {
    "area": "pedidos",
    "por": "código"
@@ -2621,6 +2637,10 @@
   "devolver_meta_gerente": {
    "area": "metas",
    "por": "código"
+  },
+  "dia_de_la_marca": {
+   "area": "asistencia",
+   "por": "llamada"
   },
   "diferencias_resella_cortes": {
    "area": "cortes-efectivo",
@@ -3034,6 +3054,10 @@
    "area": "distribucion",
    "por": "trigger"
   },
+  "documento_compartido_conmigo": {
+   "area": "personal",
+   "por": "tablas"
+  },
   "documentos_para_explicar_corte": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -3225,6 +3249,10 @@
   "empleado_sala_de_hoy": {
    "area": "ventas",
    "por": "código"
+  },
+  "empleados_datos_personales": {
+   "area": "personal",
+   "por": "tablas"
   },
   "empleados_en_turno": {
    "area": "traslados",
@@ -3621,6 +3649,10 @@
   "es_dui_valido": {
    "area": "facturacion-dte",
    "por": "código"
+  },
+  "es_feriado_nacional": {
+   "area": "horarios",
+   "por": "tablas"
   },
   "es_inyectable": {
    "area": "ventas",
@@ -4849,9 +4881,21 @@
    "por": "manual",
    "manual": true
   },
+  "horario_de_farmacias": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "horario_de_sala": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "horario_semanal_de_sala": {
+   "area": "sucursales",
+   "por": "tablas"
+  },
+  "horario_vigente_de_sala": {
+   "area": "sucursales",
+   "por": "tablas"
   },
   "horarios_de_la_semana": {
    "area": "horarios",
@@ -5518,6 +5562,10 @@
   "mapfre_ya_cobrada": {
    "area": "cortes-efectivo",
    "por": "tablas"
+  },
+  "marcacion_con_alerta": {
+   "area": "asistencia",
+   "por": "llamada"
   },
   "marcar_abonos_impresos": {
    "area": "cortes-efectivo",
@@ -8158,6 +8206,10 @@
   "texto_de_push": {
    "area": "solicitudes",
    "por": "llamada"
+  },
+  "timesheets_decision_solo_por_funcion": {
+   "area": "asistencia",
+   "por": "trigger"
   },
   "timesheets_freno_de_cierre": {
    "area": "asistencia",

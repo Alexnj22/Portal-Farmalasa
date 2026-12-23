@@ -42501,6 +42501,10 @@ export type Database = {
         Returns: number
       }
       dist_vendedores: { Args: Record<PropertyKey, never>; Returns: Json }
+      documento_compartido_conmigo: {
+        Args: { p_ruta: string }
+        Returns: boolean
+      }
       documentos_para_explicar_corte: {
         Args: { p_corte_id: number }
         Returns: Json
@@ -42704,6 +42708,87 @@ export type Database = {
       empleado_sala_de_hoy: {
         Args: { p_employee_id?: string; p_fecha?: string }
         Returns: number
+      }
+      empleados_datos_personales: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_type: string
+          acreditaciones: Json
+          additional_skills: Json
+          address: string
+          afp_estado: string
+          afp_institution: string
+          alt_identity_document_type: string
+          birth_date: string
+          blood_type: string
+          carne_dependiente_url: string
+          carne_dependiente_vence: string
+          chronic_conditions: Json
+          contador_license_number: string
+          contract_end_date: string
+          contract_start_date: string
+          contract_temporal_legal_basis: string
+          contract_temporal_reason: string
+          contract_type: string
+          contrato_fecha_celebracion: string
+          contrato_lugar_celebracion: string
+          contrato_prorrogas: Json
+          cumple_mes_dia: string
+          department: string
+          disability_grade: string
+          disability_has_certification: boolean
+          disability_type: string
+          distrito: string
+          economic_dependents: Json
+          education_grade_completed: string
+          education_level: string
+          education_specialty: string
+          email: string
+          emergency_contact_extra_phones: string[]
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          emergency_contact_relationship: string
+          emergency_contacts: Json
+          employee_documents: Json
+          extra_addresses: Json
+          extra_emails: string[]
+          extra_phones: string[]
+          forma_estipulacion_salario: string
+          gender: string
+          has_car: boolean
+          has_car_license: boolean
+          has_disability: boolean
+          has_maestria: boolean
+          has_motorcycle: boolean
+          has_motorcycle_license: boolean
+          has_srs_accreditation: boolean
+          herramientas_entregadas: Json
+          id: string
+          is_studying: boolean
+          isss_estado: string
+          lugar_nacimiento: string
+          lugar_pago: string
+          maestria_is_studying: boolean
+          maestria_study_duration_years: number
+          maestria_study_start_date: string
+          maestria_title: string
+          marital_status: string
+          medico_license_number: string
+          medio_pago: string
+          mtps_remitido_fecha: string
+          municipality: string
+          nationality: string
+          nursing_license_number: string
+          periodo_pago: string
+          pharmacist_license_number: string
+          phone: string
+          profession: string
+          srs_accreditation_expiry: string
+          study_duration_years: number
+          study_start_date: string
+          tiene_acreditacion_dependiente: boolean
+          weekly_contracted_hours: number
+        }[]
       }
       empleados_en_turno: {
         Args: { p_branch_id: number }

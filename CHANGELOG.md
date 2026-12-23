@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
+
+Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos
+sólo para quien tiene permiso en Personal; cada quien ve los suyos. El cumpleaños
+(día y mes) lo siguen viendo todos.
+
+Guardar una ficha, sus documentos y el reparto leen de `employees_safe`. En Mín·Máx,
+la persona de la sesión se busca por su usuario.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.12 — La lista de lo pendiente declara su forma
 
 Sin cambio visible: `fetchAsistenciaPorResolver` lee un JSON y el gate de tipos lo pedía

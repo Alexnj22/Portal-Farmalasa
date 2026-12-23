@@ -803,28 +803,28 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             fetchEmployeesBasic(),
             fetchSolicitudesDeProducto(row.erp_product_id, row._erp_sucursal_id),
         ]);
-        /* El índice de personas, por las CUATRO claves con las que aparece una
+        /* El índice de personas, por las TRES claves con las que aparece una
          * firma. El mapa lleva la ficha entera y no sólo la foto: sin `id`,
          * `AvatarConEstado` no puede pintar el aro de estado.
          *
-         * Cuatro claves porque la misma persona se nombra distinto según de
+         * Tres claves porque la misma persona se nombra distinto según de
          * dónde salga la firma (medido el 2026-09-04):
          *
          *   employees.name                → «EDWIN ALEXANDER NUNEZ JOYA»
          *   audit_logs.user_name          → «EDWIN NUÑEZ» (lo que se escribió ese día)
-         *   product_stock_params.manual_por → «edwin.nunez@farmalasa.app» (auth.email())
+         *   product_stock_params.manual_por → «edwin.nunez@farmalasa.app» (auth.email(): el usuario más el dominio)
          *
          * Un índice por nombre acertaba en una de las tres, y el modo de falla es
          * el de siempre: no hay error, sale la inicial en un círculo y el nombre
          * crudo. Se ve como si esa persona no tuviera foto cargada.
          *
          * El `id` es la clave BUENA —`audit_logs.user_id` es el id del empleado,
-         * verificado— y las otras tres son la red para lo que sólo trae texto.
+         * verificado— y las otras dos son la red para lo que sólo trae texto.
          */
         const photoMap = {};
         await signPhotosDeep(emps || []);
         (emps || []).forEach(e => {
-            [e.id, e.name, e.username, e.email].forEach(k => {
+            [e.id, e.name, e.username].forEach(k => {
                 if (k) photoMap[String(k).trim().toLowerCase()] = e;
             });
         });

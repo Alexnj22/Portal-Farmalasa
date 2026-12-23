@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.83 — Los productos nuevos traen sus datos completos al día siguiente
+
+Falta su migración: programa la lectura y no cambia ninguna función.
+
+- A las 2:45 a. m. se leen los datos de los productos activos que no los tienen, hasta 25 por noche. Hoy son 20.
+- Si no falta ninguno, no se hace ninguna lectura.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.82 — Los precios al cargar una compra
 
 Con un precio nuevo, la compra usa la presentación que ya lo tiene, la

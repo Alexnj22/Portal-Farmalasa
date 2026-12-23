@@ -1092,7 +1092,7 @@ export const AREAS = [
                  'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
                  'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
-        crons: ['precios-por-revisar-0820-sv', 
+        crons: ['precios-por-revisar-0820-sv', 'leer-fichas-nuevas-0245-sv', 
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',

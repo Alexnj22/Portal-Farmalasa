@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.76 — Crédito fiscal de la app: control de tipos
+
+- La lectura del crédito fiscal pedido desde la app pasa el control de tipos
+  mientras su tabla llega a producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.75 — Clientes: crédito fiscal en dos columnas
 
 - Los datos para crédito fiscal del cliente se leen en dos columnas.

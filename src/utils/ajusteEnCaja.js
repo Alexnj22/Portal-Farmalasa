@@ -97,16 +97,19 @@ export function accionesDe(m, movs, medidos = []) {
     const yaRevertido = !esReverso(m) && movs.some((r) => esReverso(r) && mismoProducto(r, m));
     const fallo = m.estado === 'ERROR' || m.estado === 'INCIERTO';
     const enCola = movs.some((x) => x.estado === 'PENDIENTE' || x.estado === 'APLICANDO');
-    const movio = (m.lineas ?? []).some((l) => l.hecho && Number(l.movido ?? 1) !== 0);
+    const movio = (m.lineas ?? []).some((l) => l.hecho && Number(l.movido) !== 0);
+    // Igual que la base: con una línea en duda, o hecha sin anotar cuánto, no se revierte.
+    const enDuda = (m.lineas ?? []).some((l) => l.incierto || (l.hecho && (l.movido ?? '') === ''));
     let aviso = null;
     if (medido) aviso = 'Otro conteo más nuevo ya midió este producto. Ciérralo sin aplicar.';
     else if (fallo && yaRevertido) aviso = 'Este producto ya se revirtió. No se puede reintentar.';
     else if (m.estado === 'INCIERTO') aviso = 'Puede haberse aplicado una parte. Revisa los movimientos del producto antes de reintentar.';
+    else if (enDuda && !fallo && !esReverso(m) && !yaRevertido) aviso = 'No se sabe con exactitud cuánto se movió. No se puede revertir desde aquí.';
     return {
         reintentar: fallo && !yaRevertido && !medido,
         cerrar: CERRABLES.has(m.estado),
         // De uno por revisar no se sabe cuánto se movió: la base no lo revierte.
-        revertir: !esReverso(m) && !yaRevertido && !enCola && movio && ['HECHO', 'ERROR', 'DESCARTADO'].includes(m.estado),
+        revertir: !esReverso(m) && !yaRevertido && !enCola && movio && !enDuda && ['HECHO', 'ERROR', 'DESCARTADO'].includes(m.estado),
         aviso,
     };
 }

@@ -13,6 +13,9 @@ import { formatQty } from '@nucleo/utils/formatNumber';
 import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
 
+// Sin marcar, el borde de la casilla se pierde en oscuro; aquí confirma algo delicado.
+const CASILLA = '[&>input:not(:checked)+span]:border-content-3';
+
 // Los cuatro diálogos del ajuste en la caja (2026-12-23): autorizar,
 // reintentar, cerrar sin aplicar y revertir. Todos muestran qué se va a mover
 // ANTES del botón, y el botón dice la cantidad.
@@ -45,7 +48,7 @@ function Cuando({ resumen, cuantos, ahora, onAhora }) {
                     : `La sucursal está abierta. Empieza cuando cierre y tarda ${cuantoTarda(cuantos, resumen.por_minuto)}.`}
             </p>
             {cabe ? (
-                <Checkbox checked={ahora} onChange={onAhora} label="Aplicar ahora, con la sucursal abierta"
+                <Checkbox className={CASILLA} checked={ahora} onChange={onAhora} label="Aplicar ahora, con la sucursal abierta"
                     description="Úsalo sólo si nadie está vendiendo esos productos." />
             ) : resumen.maximo_abierta > 0 && (
                 <p className="text-caption text-content-3">Con la sucursal abierta se aplican hasta {productos(resumen.maximo_abierta)}.</p>
@@ -145,7 +148,7 @@ export function ReintentarProducto({ mov, resumen, ocupado, onCerrar, onConfirma
             {porRevisar && (
                 <Notice variant="warning">
                     <span className="block mb-2">Puede haberse aplicado una parte. Si reintentas sin revisar, puede entrar o salir dos veces.</span>
-                    <Checkbox checked={revisado} onChange={setRevisado}
+                    <Checkbox className={CASILLA} checked={revisado} onChange={setRevisado}
                         label="Ya revisé los movimientos de este producto y lo que falta no se aplicó" />
                 </Notice>
             )}
@@ -273,7 +276,7 @@ export function RevertirAjuste({ leer, resumen, unProducto = null, ocupado, onCe
                     {r.puede.length > 0 && (
                         <section aria-label="Productos a revertir" className="flex flex-col gap-2">
                             {!unProducto && r.puede.length > 1 && (
-                                <Checkbox checked={todos} indeterminate={!todos && r.marcados.length > 0}
+                                <Checkbox className={CASILLA} checked={todos} indeterminate={!todos && r.marcados.length > 0}
                                     onChange={() => setQuitados(todos ? new Set(r.puede.map((p) => p.producto_id)) : new Set())}
                                     label={`Todos (${r.puede.length})`} />
                             )}
@@ -283,7 +286,7 @@ export function RevertirAjuste({ leer, resumen, unProducto = null, ocupado, onCe
                                     return (
                                         <li key={`${p.producto_id}|${p.vencidos}`} className="flex flex-col gap-1 rounded-lg border border-border-card bg-surface-card-hover px-3 py-2">
                                             {!unProducto && r.puede.length > 1
-                                                ? <Checkbox checked={!quitados.has(p.producto_id)} onChange={() => cambiar(p.producto_id)} label={nombre} />
+                                                ? <Checkbox className={CASILLA} checked={!quitados.has(p.producto_id)} onChange={() => cambiar(p.producto_id)} label={nombre} />
                                                 : <p className="text-body font-bold text-content">{nombre}</p>}
                                             <LineasDelAjuste lineas={p.lineas} />
                                         </li>

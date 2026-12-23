@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.85 — Revertir sólo se ofrece cuando se sabe cuánto se movió
+
+- En el ajuste en la caja de un conteo, «Revertir» ya no sale en un producto del que no se sabe con exactitud cuánto se movió. La pantalla dice por qué.
+- Las casillas de esos diálogos se ven también en el tema oscuro.
+
+Gemelo: conteo_inventario — el cambio de la app sale de la misma regla (`src/utils/ajusteEnCaja.js`); la casilla es sólo del portal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.84 — El ajuste en la caja del conteo se autoriza, se sigue y se revierte
 
 Un conteo aprobado ya se puede llevar a la caja desde el portal y desde la app.

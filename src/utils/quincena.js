@@ -48,9 +48,26 @@ export function formatTime12h(t) {
 // en que la vista las pregunta es lo que decide qué distintivo gana.
 export const isEditedPunch  = (p) => !!(p?.details?.manualAudit || p?.details?.editedBy || p?.details?.auditedByName);
 export const isAutoPunch    = (p) => !!(p?.details?.autoInserted);
-/** Pendiente de revisión de RRHH, y sólo si NO la puso el sistema: una que el
- *  sistema insertó ya tiene su propio distintivo y no espera a nadie. */
-export const isPendingPunch = (p) => !!(p?.details?.pendingHRReview && !p?.details?.autoInserted);
+/** Con alerta y sin revisar por Talento Humano: frena el cierre de la quincena
+ *  (2026-12-23). También la salida que se puso sola —antes se excluía, y sin
+ *  poder revisarla la quincena no cerraría nunca— y la salida normal marcada
+ *  antes de la hora, que el kiosco anota en `salidaTemprana` sin más alerta.
+ *  Gemela de `public.marcacion_con_alerta`: se mueven juntas. */
+export const isPendingPunch = (p) => {
+    const d = p?.details;
+    if (!d) return false;
+    if (d.pendingHRReview && !['false', '0'].includes(String(d.pendingHRReview))) return true;
+    return !!d.salidaTemprana && typeof d.salidaTemprana === 'object' && !Array.isArray(d.salidaTemprana) && !d.hrReviewedAt && !d.confirmedAt;
+};
+
+/** Por qué tiene alerta, en palabras. */
+export function motivoDeAlerta(p) {
+    const d = p?.details || {};
+    if (d.autoInserted) return 'La salida se puso sola a la hora del turno';
+    if (d.skipReason) return d.skipReason;
+    if (d.salidaTemprana?.minutos) return `Salió ${d.salidaTemprana.minutos} min antes de su hora`;
+    return 'Marcación por revisar';
+}
 
 // ── Los bordes del período que se paga ──────────────────────────────────────
 // Del 1 al 15, y del 16 al último día del mes. El último día se pregunta, no se

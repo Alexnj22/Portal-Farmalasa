@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.3 — La quincena no se cierra con marcaciones por revisar
+
+Talento Humano revisa antes de aprobar las horas, pero la cuenta de lo pendiente
+no veía las marcaciones con alerta ni las correcciones pedidas, y la quincena se
+podía cerrar sin mirarlas.
+
+- La cuenta suma las marcaciones con alerta sin revisar (sin código, sin
+  horario, sin internet, salida que se puso sola, salida antes de la hora) y las
+  correcciones de marcación sin resolver, también las que esperan al jefe.
+  Llegar tarde se ve, pero no frena.
+- «Por decidir» las lista: «Revisado», «Corregir» y «Ver solicitud». La app
+  también, en Quincena.
+- La salida que se puso sola ahora se puede marcar como revisada.
+- El cierre va por tandas de 150 días: con toda la plantilla la petición no
+  cabía. Si una tanda falla, dice cuántos días sí se aprobaron.
+
+Va DESPUÉS de su migración (`asistencia_por_resolver`).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1668.2 — Sucursales dice el horario especial de hoy
 
 «Abierta», «Cerrada» y las horas de hoy salían del horario semanal, en el portal

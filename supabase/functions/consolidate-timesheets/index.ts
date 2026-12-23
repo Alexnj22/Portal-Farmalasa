@@ -244,6 +244,27 @@ Deno.serve(async (req) => {
     for (const [empId, lista] of punchMap) {
       if (lista.some(p => new Date(p.timestamp).getTime() <= finDelDia)) aConsolidar.add(empId);
     }
+
+    // Las marcas borradas de este día (`asistencia_marcas_borradas`, la escribe
+    // un disparador). A quien le borraron todas ya no lo trae ni la marca ni, en
+    // su día libre, el horario: sin esto conservaba las horas de una marca que
+    // no existe. Y la salida automática que Talento Humano rechazó no se vuelve
+    // a generar: el día queda incompleto hasta que alguien ponga la verdadera.
+    const { data: borradas, error: borradasErr } = await supabase
+      .from('asistencia_marcas_borradas')
+      .select('employee_id, marca_at, salida_automatica')
+      .gte('marca_at', dayStart)
+      .lte('marca_at', ventanaFin)
+      .order('id', { ascending: false })
+      .limit(900);
+    if (borradasErr) throw new Error(`asistencia_marcas_borradas: ${borradasErr.message}`);
+    const conMarcaBorrada = new Set<string>();
+    const salidaRechazada = new Set<string>();
+    for (const b of borradas || []) {
+      if (new Date(b.marca_at).getTime() <= finDelDia) conMarcaBorrada.add(String(b.employee_id));
+      if (b.salida_automatica) salidaRechazada.add(String(b.employee_id));
+    }
+    for (const empId of conMarcaBorrada) aConsolidar.add(empId);
     const idsAConsolidar = [...aConsolidar];
 
     // Pre-cargar timesheets existentes del día en un Map (evita un SELECT por empleado)
@@ -295,7 +316,10 @@ Deno.serve(async (req) => {
         || String(rawShiftId).toUpperCase() === 'LIBRE';
       // Sin turno y sin marcar: no hay nada que consolidar. Pero si marcó, sí
       // hay — y ahí se consolida lo que efectivamente trabajó.
-      if (isOffInRoster && !exception && !marcoHoy) {
+      // Tampoco si le borraron las marcas, salvo que ya tenga horas de ese día:
+      // ésas hay que ponerlas en cero.
+      if (isOffInRoster && !exception && !marcoHoy
+          && !(conMarcaBorrada.has(empId) && timesheetIdMap.has(empId))) {
         skipped++;
         continue;
       }
@@ -350,7 +374,7 @@ Deno.serve(async (req) => {
       const ultimaApertura = Math.max(0, ...empPunches
         .filter(p => ABRE_TRAMO.has(p.type) && new Date(p.timestamp).getTime() <= finDelDia)
         .map(p => new Date(p.timestamp).getTime()));
-      if (dia.abierta && turno && !suspendidos.has(empId)
+      if (dia.abierta && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
           && turno.fin.getTime() > ultimaApertura && turno.fin.getTime() <= Date.now()) {
         const autoEndTime = turno.fin;
         const punchType   = isOffInRoster ? 'OUT_EXTRA' : 'OUT';

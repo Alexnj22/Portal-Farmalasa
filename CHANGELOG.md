@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.2 — Borrar una marca corrige las horas de ese día
+
+Si Talento Humano borra una marca en Auditoría de tiempos después de que las
+horas de ese día ya se calcularon, esa noche se vuelven a calcular. Antes el día
+seguía pagado sin marca. También vale para quien se queda sin ninguna marca en su
+día libre o sin horario: sus horas pasan a cero.
+
+La salida que se puso sola, si se rechaza, ya no se vuelve a poner: el día queda
+incompleto hasta que alguien agregue la verdadera. Un día aprobado no cambia.
+
+Necesita antes en producción `marcas-borradas/1_marcas_borradas_recalculan.sql`
+(después de `horas-corregidas`), y luego el despliegue de `consolidate-timesheets`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1668.1 — El horario especial de cada sucursal vale en todo el portal
 
 El horario especial de una farmacia (24, 25 y 31 de diciembre, 1 de enero) lo

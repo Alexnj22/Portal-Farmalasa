@@ -21,6 +21,23 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.3 — Se elige quién marca asistencia
+
+Por su contrato hay quien cumple su horario sin marcarlo. La ficha tiene el
+interruptor «Marca asistencia» (portal y app), con motivo y fecha, y queda en la
+bitácora. Lo escribe sólo `poner_marca_asistencia`: exige editar el Listado y
+nadie lo cambia para sí.
+
+Quien no marca sale en el monitor como «No marca» y no se le pide la entrada para
+vender. Se guardan todos los cambios con su fecha: al recalcular un día viejo vale
+lo que regía ese día. `consolidate-timesheets` lo lee en su propio cambio.
+
+Va después de `7_datos_personales.sql` y `4_quien_marca_asistencia.sql`.
+
+Gemelo: monitor — la app pinta el rótulo desde `estadoDeAsistencia`, que ya dice «No marca»
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.2 — Cada sucursal tiene su fiesta patronal
 
 La fiesta patronal de cada sucursal cuenta como asueto sólo para la gente de esa sucursal (CT Art. 190): 2 de febrero en Salud 5, 19 de marzo en La Popular, 24 de junio en Salud 1, 2, 3, Bodega y Administración, y 30 de diciembre en Salud 4. Las fechas siguen en el mismo calendario de feriados; cada fiesta dice ahora en qué sucursales vale.

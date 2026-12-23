@@ -44,9 +44,9 @@ import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
 const EMPTY_ARRAY = [];
 
-// Las 4 columnas del tablero cubren, entre todas, los 9 estados posibles de
+// Las 4 columnas del tablero cubren, entre todas, los 10 estados posibles de
 // evaluateEmployeeStatus (WORKING/EXTRA_WORKING/LUNCH/LACTATION/BUSINESS_OUT/
-// EARLY_EXIT/FINISHED/OFF_DAY/PENDING) — ningún empleado queda sin columna.
+// EARLY_EXIT/FINISHED/OFF_DAY/NO_MARCA/PENDING) — ningún empleado queda sin columna.
 const KANBAN_COLUMNS = [
   {
     id: "working",
@@ -72,7 +72,7 @@ const KANBAN_COLUMNS = [
   {
     id: "finished",
     label: "Finalizado / libre",
-    match: (status) => status === "FINISHED" || status === "EARLY_EXIT" || status === "OFF_DAY",
+    match: (status) => status === "FINISHED" || status === "EARLY_EXIT" || status === "OFF_DAY" || status === "NO_MARCA",
     tint: "bg-surface-card/60 border-border-card",
     dot: "bg-content-3",
   },
@@ -260,6 +260,10 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
       case "BUSINESS_OUT":
         return (
           <Badge variant="warning" icon={MapPin}>Gestión externa</Badge>
+        );
+      case "NO_MARCA":
+        return (
+          <Badge variant="neutral" icon={Clock}>No marca</Badge>
         );
       case "OFF_DAY":
         return (

@@ -309,6 +309,7 @@ export const AREAS = [
             'src/data/attendanceAudit.js',
             'src/data/recalculoDeHoras.js',
             'src/utils/reglasDePago.js', 'src/components/asistencia/PorDecidirPanel.jsx', 'src/components/asistencia/DiasPorDecidir.jsx', 'src/utils/textoDeHorasExtra.js',
+            'src/utils/marcaAsistencia.js',
         ],
         tablas: ['attendance', 'asistencia_marcas_borradas', 'timesheets', 'overtime_bank', 'descanso_semanal_decisiones'],
         edge: ['consolidate-timesheets'],

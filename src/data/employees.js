@@ -412,3 +412,11 @@ export async function fetchUltimasBajas() {
         .eq('type', 'TERMINATION').order('id'));
     return filas || [];
 }
+
+/**
+ * Cambia si la persona marca asistencia. `desde` en `null` = siempre. La base
+ * comprueba el permiso, firma y anota. Devuelve `{ data, error }`.
+ */
+export function ponerMarcaAsistencia(empleadoId, { marca, motivo = null, desde = null }) {
+    return supabase.rpc('poner_marca_asistencia', { p_empleado: empleadoId, p_marca: marca, p_motivo: motivo, p_desde: desde });
+}

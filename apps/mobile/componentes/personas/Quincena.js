@@ -22,9 +22,9 @@ import { Alert, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { approveTimesheetsBulk, closeQuincenaTimesheets, fetchPendientesDeQuincena, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
-import { getCurrentQuincenaStart, getQuincenaEnd, nextQuincena, prevQuincena } from '@nucleo/utils/quincena';
-import { resumenDeQuincena, RESUMEN_VACIO } from '@nucleo/utils/auditoriaDeTiempos';
+import { agruparMarcasPorDia, approveTimesheetsBulk, closeQuincenaTimesheets, fetchAsistenciaPorResolver, fetchPendientesDeQuincena, marcarMarcajesRevisados, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
+import { fmtTimeCSTStr, getCurrentQuincenaStart, getQuincenaEnd, motivoDeAlerta, nextQuincena, prevQuincena } from '@nucleo/utils/quincena';
+import { resumenDeQuincena, RESUMEN_VACIO, ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
 import { ordenDeCargo } from '@nucleo/utils/planilla';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -48,6 +48,32 @@ function Cifra({ valor, rotulo, color }) {
     <View style={{ alignItems: 'center', minWidth: 54 }}>
       <Text style={{ color: color ?? colorSistema.texto, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{valor}</Text>
       <Text style={{ color: colorSistema.texto2, fontSize: 10, fontWeight: '600' }}>{rotulo}</Text>
+    </View>
+  );
+}
+
+// Una marca con alerta o una corrección pedida: quién, qué día, qué pasó y su botón.
+function TarjetaPorRevisar({ emp, dia, lineas, accion, onAccion, ocupado = false }) {
+  return (
+    <View style={{ marginHorizontal: 16 }}>
+      <Vidrio radio={20}>
+        <View style={{ padding: 12, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            {emp ? <Avatar empleado={emp} tamano={36} /> : null}
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{emp ? shortEmployeeName(emp) : 'Empleado'}</Text>
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{fechaTexto(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+              {lineas.map((l, i) => <Text key={i} style={{ color: colorSistema.texto2, fontSize: 13 }}>{l}</Text>)}
+            </View>
+          </View>
+          {accion ? (
+            <Pressable disabled={ocupado} onPress={onAccion} accessibilityRole="button"
+              style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', backgroundColor: `${MARCA.ambar}2E`, opacity: ocupado ? 0.5 : pressed ? 0.7 : 1 })}>
+              <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '700' }}>{accion}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </Vidrio>
     </View>
   );
 }
@@ -91,7 +117,7 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
     // El freno del cierre (2026-11-23): lo pendiente de Talento Humano frena
     // aprobar. La base frena igual; esto lo dice antes y en palabras.
     const { data: pend } = await fetchPendientesDeQuincena(inicio, fin, [e.id]);
-    if (Number(pend?.total) > 0) { fallo('Falta resolver', `${shortEmployeeName(e)} tiene ${textoDePendientes(pend)}. Resuélvelo en Auditoría de tiempos del portal.`); return; }
+    if (Number(pend?.total) > 0) { fallo('Falta resolver', `${shortEmployeeName(e)} tiene ${textoDePendientes(pend)}. Mira «Por revisar» aquí abajo. Lo demás se resuelve en Auditoría de tiempos del portal.`); return; }
     Alert.alert('Aprobar la quincena', `${pendientes.length} día${pendientes.length === 1 ? '' : 's'} de ${shortEmployeeName(e)} quedan aprobados.`, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Aprobar', onPress: async () => {
@@ -112,18 +138,42 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   const rotuloQuincena = `${fechaTexto(inicio, { day: 'numeric' })} – ${fechaTexto(fin, { day: 'numeric', month: 'long' })}`;
   // Lo que falta resolver de las personas que se ven: frena el cierre.
   const [pendientesQ, setPendientesQ] = useState(null);
+  const [vueltas, setVueltas] = useState(0);
   const idsVisibles = useMemo(() => [...ids], [ids]);
   useEffect(() => {
     if (!idsVisibles.length) { setPendientesQ(null); return undefined; }
     let vivo = true;
     fetchPendientesDeQuincena(inicio, fin, idsVisibles).then(({ data }) => { if (vivo) setPendientesQ(data); });
     return () => { vivo = false; };
-  }, [inicio, fin, idsVisibles, ts]);
+  }, [inicio, fin, idsVisibles, ts, vueltas]);
+  // Las marcas con alerta y las correcciones sin resolver, de las que se ven.
+  const [porResolver, setPorResolver] = useState({ marcas: [], correcciones: [] });
+  useEffect(() => {
+    if (!idsVisibles.length) { setPorResolver({ marcas: [], correcciones: [] }); return undefined; }
+    let vivo = true;
+    fetchAsistenciaPorResolver(inicio, fin, idsVisibles).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) console.error('Quincena: lo pendiente de revisar falló:', error.message);
+      setPorResolver(data ?? { marcas: [], correcciones: [] });
+    });
+    return () => { vivo = false; };
+  }, [inicio, fin, idsVisibles, ts, vueltas]);
+  const porRevisar = useMemo(() => agruparMarcasPorDia(porResolver.marcas), [porResolver]);
+  const revisar = async (g, e) => {
+    setOcupado(g.clave);
+    try {
+      await marcarMarcajesRevisados(g.marcas, { employeeId: g.employee_id, date: g.dia, revisadoPor: usuario?.name });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      listo('Revisado', `${g.marcas.length === 1 ? '1 marcación' : `${g.marcas.length} marcaciones`} de ${shortEmployeeName(e)}.`);
+    } catch (err) { fallo('No se pudo marcar como revisado', mensajeAmigable(err, 'Intenta de nuevo.')); }
+    setOcupado(null);
+    setVueltas((v) => v + 1);
+  };
   const cerrar = async () => {
     if (!sinAprobar.length) return;
     const { data: pend, error: pendErr } = await fetchPendientesDeQuincena(inicio, fin, idsVisibles);
     if (pendErr) { fallo('No se pudo revisar', mensajeAmigable(pendErr, 'Intenta de nuevo.')); return; }
-    if (Number(pend?.total) > 0) { setPendientesQ(pend); fallo('No se puede cerrar', `Falta resolver ${textoDePendientes(pend)}. Resuélvelo en Auditoría de tiempos del portal.`); return; }
+    if (Number(pend?.total) > 0) { setPendientesQ(pend); fallo('No se puede cerrar', `Falta resolver ${textoDePendientes(pend)}. Mira «Por revisar» aquí abajo. Lo demás se resuelve en Auditoría de tiempos del portal.`); return; }
     const quien = salaNombre ? `de ${salaNombre}` : 'de todas las sucursales que ves';
     Alert.prompt('Cerrar la quincena',
       `Se aprueban ${sinAprobar.length} día${sinAprobar.length === 1 ? '' : 's'} sin aprobar ${quien} (${rotuloQuincena}). La planilla se arma con esas horas.\n\nEscribe CERRAR para confirmar.`, [
@@ -133,11 +183,12 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
           setOcupado('cerrar');
           const lista = sinAprobar.map((t) => t.id);
           // `CERRAR_QUINCENA` lo anota la función, igual que en el portal.
-          const { error } = await closeQuincenaTimesheets(lista, { quincena: inicio, new_value: `${lista.length} días aprobados ${quien}`, desde: 'app' });
+          const { error, aprobados } = await closeQuincenaTimesheets(lista, { quincena: inicio, new_value: `${lista.length} días aprobados ${quien}`, desde: 'app' });
           setOcupado(null);
-          if (error) { fallo('No se pudo cerrar', mensajeAmigable(error, 'Intenta de nuevo.')); return; }
+          const listos = new Set(aprobados);
+          if (listos.size) setTs((prev) => (prev || []).map((t) => (listos.has(t.id) ? { ...t, status: 'APPROVED' } : t)));
+          if (error) { fallo(listos.size ? `Se aprobaron ${listos.size} de ${lista.length} días` : 'No se pudo cerrar', mensajeAmigable(error, 'Intenta de nuevo.')); return; }
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-          setTs((prev) => (prev || []).map((t) => (lista.includes(t.id) ? { ...t, status: 'APPROVED' } : t)));
           listo('Quincena cerrada', `${lista.length} día(s) aprobados.`);
         } },
       ], 'plain-text');
@@ -229,6 +280,25 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
               style={({ pressed }) => ({ alignSelf: 'center', minHeight: 44, paddingHorizontal: 18, borderRadius: 22, justifyContent: 'center', backgroundColor: `${MARCA.azulClaro}2E`, opacity: pressed ? 0.7 : 1 })}>
               <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '700' }}>Exportar CSV</Text>
             </Pressable>
+          ) : null}
+
+          {porRevisar.length || porResolver.correcciones.length ? (
+            <View style={{ gap: 8 }}>
+              <Encabezado>{`Por revisar · ${porResolver.marcas.length + porResolver.correcciones.length}`}</Encabezado>
+              {porRevisar.map((g) => {
+                const emp = (empleados || []).find((x) => String(x.id) === String(g.employee_id));
+                return (
+                  <TarjetaPorRevisar key={g.clave} emp={emp} dia={g.dia}
+                    lineas={g.marcas.map((m) => `${ROTULO_MARCA[m.type] ?? m.type} ${fmtTimeCSTStr(m.timestamp)} · ${motivoDeAlerta(m)}`)}
+                    accion={puedeEditar ? (ocupado === g.clave ? '…' : 'Revisado') : null} ocupado={!!ocupado} onAccion={() => revisar(g, emp)} />
+                );
+              })}
+              {porResolver.correcciones.map((c) => (
+                <TarjetaPorRevisar key={c.id} emp={(empleados || []).find((x) => String(x.id) === String(c.employee_id))} dia={c.dia}
+                  lineas={[`Pide corregir: ${c.marca || 'Marcación'} ${[c.hora_antes, c.hora_despues].filter(Boolean).join(' → ')}`, c.espera_al_jefe ? 'Espera a su jefe de sucursal' : null].filter(Boolean)}
+                  accion="Ver solicitud" onAccion={() => router.push(`/solicitud/${c.id}`)} />
+              ))}
+            </View>
           ) : null}
 
           {turnosExtra.length ? (

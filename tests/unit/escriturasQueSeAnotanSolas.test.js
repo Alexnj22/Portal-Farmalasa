@@ -179,6 +179,32 @@ describe('asistencia — cerrar la quincena', () => {
         expect(ultima().detalle).not.toHaveProperty('quincena');
     });
 
+    it('con toda la plantilla va por tandas y se anota una sola vez', async () => {
+        const ids = Array.from({ length: 400 }, (_, i) => i + 1);
+        const r = await closeQuincenaTimesheets(ids, { quincena: '2026-10-01' });
+        await asentar();
+        const tandas = estado.escrituras.map(e => e.ops.find(([m]) => m === 'in')[2]);
+        expect(tandas.map(t => t.length)).toEqual([150, 150, 100]);
+        expect(tandas.flat()).toEqual(ids);
+        expect(r).toEqual({ error: null, aprobados: ids });
+        expect(estado.anotaciones).toHaveLength(1);
+        expect(ultima().detalle.count).toBe(400);
+    });
+
+    it('si una tanda falla se para ahí y dice cuáles sí entraron', async () => {
+        const ids = Array.from({ length: 400 }, (_, i) => i + 1);
+        const bien = { data: null, error: null }, mal = { data: null, error: new Error('quedan 2 por resolver') };
+        let n = 0;
+        Object.defineProperty(estado, 'respuesta', { configurable: true, get: () => (++n === 2 ? mal : bien), set: () => {} });
+        const r = await closeQuincenaTimesheets(ids, { quincena: '2026-10-01', new_value: '400 días aprobados de todas' });
+        Object.defineProperty(estado, 'respuesta', { configurable: true, writable: true, value: null });
+        await asentar();
+        expect(r.error.message).toMatch(/2 por resolver/);
+        expect(r.aprobados).toHaveLength(150);
+        expect(estado.escrituras).toHaveLength(2);
+        expect(ultima().detalle).toMatchObject({ count: 150, faltaron: 250, new_value: '150 de 400 días aprobados' });
+    });
+
     it('el teléfono puede afinar el texto del detalle', async () => {
         await closeQuincenaTimesheets([1], { quincena: '2026-10-16', new_value: '1 días aprobados de Salud 2', desde: 'app' });
         await asentar();

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.10 — La quincena no se cierra con marcaciones sin revisar
+
+La cuenta de lo pendiente suma las marcaciones con alerta sin revisar y las
+correcciones sin resolver, también las que esperan al jefe. Llegar tarde se ve, pero
+no frena. Cuenta desde el 1 de enero de 2027 (`asistencia_desde()`). La lista y el
+número salen de la misma función, `asistencia_por_resolver`; portal y app.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
 
 Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app

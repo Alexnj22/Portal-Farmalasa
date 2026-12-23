@@ -224,6 +224,29 @@ export async function fetchPendientesDeQuincena(desde, hasta, employeeIds = null
     return { data: error ? null : data, error };
 }
 
+/**
+ * La lista detrás de esa cuenta: las marcas con alerta sin revisar y las
+ * correcciones de marcación sin resolver (`asistencia_por_resolver`). El número
+ * sale de la misma función, así que no pueden decir cosas distintas.
+ */
+export async function fetchAsistenciaPorResolver(desde, hasta, employeeIds = null) {
+    const { data, error } = await supabase.rpc('asistencia_por_resolver', {
+        p_desde: desde, p_hasta: hasta, p_employee_ids: employeeIds,
+    });
+    return { data: error ? null : { marcas: data?.marcas || [], correcciones: data?.correcciones || [] }, error };
+}
+
+/** Las marcas con alerta juntas por persona y día: se revisan de una vez. */
+export function agruparMarcasPorDia(marcas) {
+    const grupos = new Map();
+    for (const m of marcas || []) {
+        const clave = `${m.employee_id}|${m.dia}`;
+        if (!grupos.has(clave)) grupos.set(clave, { clave, employee_id: m.employee_id, dia: m.dia, marcas: [] });
+        grupos.get(clave).marcas.push(m);
+    }
+    return [...grupos.values()];
+}
+
 /** En palabras, para la pantalla: «2 días con horas de más, 1 marcación incompleta». */
 export function textoDePendientes(p) {
     if (!p) return '';
@@ -232,6 +255,8 @@ export function textoDePendientes(p) {
     if (n(p.horas_extra)) partes.push(`${n(p.horas_extra)} ${n(p.horas_extra) === 1 ? 'día con horas de más' : 'días con horas de más'}`);
     if (n(p.descanso)) partes.push(`${n(p.descanso)} ${n(p.descanso) === 1 ? 'semana con el descanso en duda' : 'semanas con el descanso en duda'}`);
     if (n(p.incompletas)) partes.push(`${n(p.incompletas)} ${n(p.incompletas) === 1 ? 'marcación incompleta' : 'marcaciones incompletas'}`);
+    if (n(p.por_revisar)) partes.push(`${n(p.por_revisar)} ${n(p.por_revisar) === 1 ? 'marcación por revisar' : 'marcaciones por revisar'}`);
+    if (n(p.correcciones)) partes.push(`${n(p.correcciones)} ${n(p.correcciones) === 1 ? 'corrección de marcación sin resolver' : 'correcciones de marcación sin resolver'}`);
     if (partes.length < 2) return partes[0] || '';
     return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
 }
@@ -241,14 +266,30 @@ export function textoDePendientes(p) {
  * `CERRAR_QUINCENA` (D3: la anota esta función, así la pantalla del portal y
  * la del teléfono dejan la misma entrada). `contexto.quincena` es el inicio
  * de la quincena y va como target, igual que lo anotaba el teléfono.
+ *
+ * Va por tandas: los ids viajan en la dirección de la petición y con toda la
+ * plantilla (unos 650 días) ya no caben. Si una tanda falla se para ahí y
+ * `aprobados` dice cuáles sí entraron, para que la pantalla no muestre de más;
+ * volver a cerrar sigue con las que faltan.
  */
-export function closeQuincenaTimesheets(ids, contexto = {}) {
+const DIAS_POR_TANDA = 150;
+export async function closeQuincenaTimesheets(ids, contexto = {}) {
     const { quincena = null, ...resto } = contexto;
-    return conBitacora(supabase.from('timesheets').update({ status: 'APPROVED' }).in('id', ids),
-        'CERRAR_QUINCENA', quincena != null ? String(quincena) : null, {
-            timeline_title: 'Quincena cerrada', dimension: 'HR',
-            new_value: `${ids.length} días aprobados`, count: ids.length, ...resto,
+    const aprobados = [];
+    let error = null;
+    for (let i = 0; i < ids.length && !error; i += DIAS_POR_TANDA) {
+        const tanda = ids.slice(i, i + DIAS_POR_TANDA);
+        ({ error } = await supabase.from('timesheets').update({ status: 'APPROVED' }).in('id', tanda));
+        if (!error) aprobados.push(...tanda);
+    }
+    if (aprobados.length) {
+        anotar('CERRAR_QUINCENA', quincena != null ? String(quincena) : null, {
+            timeline_title: error ? 'Quincena cerrada en parte' : 'Quincena cerrada', dimension: 'HR',
+            new_value: `${aprobados.length} días aprobados`, ...resto,
+            count: aprobados.length, ...(error ? { new_value: `${aprobados.length} de ${ids.length} días aprobados`, faltaron: ids.length - aprobados.length } : {}),
         });
+    }
+    return { error: error || null, aprobados };
 }
 
 export function fetchEmployeeExceptions(employeeId) {

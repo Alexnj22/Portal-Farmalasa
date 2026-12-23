@@ -38,7 +38,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { getMondayOfCurrentWeek, fmtTimeCSTStr, formatTime12h, isEditedPunch, isAutoPunch,
-         isPendingPunch, getCurrentQuincenaStart, getQuincenaEnd, prevQuincena, nextQuincena }
+         isPendingPunch, motivoDeAlerta, getCurrentQuincenaStart, getQuincenaEnd, prevQuincena, nextQuincena }
     from '@nucleo/utils/quincena';
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto, lunesDe, sumarDias } from '@nucleo/utils/fecha';
@@ -488,13 +488,13 @@ function DayCard({ dateStr, emp, horario, shiftById, timesheets, homeBranchId, b
             </p>
           )}
 
-          {/* Pending review note */}
-          {isPendDay && dayPunches.find(p => isPendingPunch(p) && !reviewedPunchIds?.has(p.id))?.details?.skipReason && (
-            <p className="text-micro font-bold text-warning-text flex items-center gap-1">
+          {/* Por qué espera a Talento Humano. La que se puso sola ya lo dice arriba. */}
+          {isPendDay && dayPunches.filter(p => isPendingPunch(p) && !isAutoPunch(p) && !reviewedPunchIds?.has(p.id)).map(p => (
+            <p key={p.id} className="text-micro font-bold text-warning-text flex items-center gap-1">
               <ShieldAlert size={10} strokeWidth={2.5} />
-              {dayPunches.find(p => isPendingPunch(p) && !reviewedPunchIds?.has(p.id)).details.skipReason}
+              {motivoDeAlerta(p)}
             </p>
-          )}
+          ))}
         </div>
       )}
 
@@ -915,11 +915,11 @@ const AttendanceAuditView = () => {
       return;
     }
     const ids = unapproved.map(ts => ts.id);
-    const { error } = await closeQuincenaTimesheets(ids, { quincena: selectedQuincena });
-    if (!error) {
-      setQuincenaTS(prev => prev.map(ts => ids.includes(ts.id) ? { ...ts, status: 'APPROVED' } : ts));
-    } else {
-      showToast('No se pudo cerrar', mensajeAmigable(error), 'error');
+    const { error, aprobados } = await closeQuincenaTimesheets(ids, { quincena: selectedQuincena });
+    const listos = new Set(aprobados);
+    if (listos.size) setQuincenaTS(prev => prev.map(ts => listos.has(ts.id) ? { ...ts, status: 'APPROVED' } : ts));
+    if (error) {
+      showToast(listos.size ? `Se aprobaron ${listos.size} de ${ids.length} días` : 'No se pudo cerrar', mensajeAmigable(error), 'error');
     }
     setIsClosingQuincena(false);
   }, [isClosingQuincena, quincenaTS, selectedQuincena, quincenaEnd, showToast, irAlPanel]);
@@ -971,6 +971,15 @@ const AttendanceAuditView = () => {
     setCorrectionTarget({ emp, dateStr, dayPunches, turno, dayConfig });
   }, [canEdit, isDemoMode, showToast]);
 
+  // Desde «Por decidir»: abre la corrección de ese día, igual que su tarjeta.
+  const corregirDia = useCallback((empId, dateStr) => {
+    const emp = employees.find(e => String(e.id) === String(empId));
+    if (!emp) return;
+    const d = auditarDia({ dateStr, emp, horario: horarioDeLaSemana(horariosQ, emp.id, dateStr), shiftById, timesheets: quincenaTS, homeBranchId: emp.branchId, branchNameById });
+    handleCorrect(emp, dateStr, d.dayPunches, d.turno, d.dayConfig);
+  }, [employees, horariosQ, shiftById, quincenaTS, branchNameById, handleCorrect]);
+  const anotarRevisadas = useCallback((ids) => setReviewedPunchIds(prev => new Set([...prev, ...ids])), []);
+
   const handleSaveCorrection = useCallback(async ({ type, time, reason }) => {
     if (!correctionTarget) return;
     const { emp, dateStr } = correctionTarget;
@@ -991,11 +1000,12 @@ const AttendanceAuditView = () => {
       });
       showToast('Guardado','Marcación registrada.','success');
       setCorrectionTarget(null);
+      refrescarPendientes();
     } catch(err) {
       console.error(err);
       showToast('Error','No se pudo guardar la marcación.','error');
     }
-  }, [correctionTarget, isDemoMode, insertAttendancePunchAt, user, showToast]);
+  }, [correctionTarget, isDemoMode, insertAttendancePunchAt, user, showToast, refrescarPendientes]);
 
   // ── Mark pending HR review punches as reviewed ──────────────────────────
   const handleMarkReviewed = useCallback(async (emp, dateStr, pendingPunches) => {
@@ -1007,11 +1017,12 @@ const AttendanceAuditView = () => {
       showToast('Revisado', `${pendingPunches.length} marcación(es) marcada(s) como revisada(s).`, 'success');
       const ids = pendingPunches.map(p => p.id);
       setReviewedPunchIds(prev => new Set([...prev, ...ids]));
+      refrescarPendientes();
     } catch (err) {
       console.error(err);
       showToast('Error', 'No se pudo marcar como revisado.', 'error');
     }
-  }, [isDemoMode, canEdit, user, showToast]);
+  }, [isDemoMode, canEdit, user, showToast, refrescarPendientes]);
 
   // ── Process SHIFT_EXCEPTION (confirm or reject) ─────────────────────────
   const handleProcessShiftException = useCallback(async (req, action, confirmedStart, confirmedEnd, motivo = '') => {
@@ -1163,7 +1174,8 @@ const AttendanceAuditView = () => {
 
         {/* Horas de más y descanso semanal: lo decide Talento Humano (reglas de pago). */}
         <PorDecidirPanel desde={selectedQuincena} hasta={quincenaEnd} empleados={visiblePorDecidir}
-          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} />
+          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} version={versionPendientes}
+          onCorregir={corregirDia} onRevisadas={anotarRevisadas} revisadoPor={user?.name} />
 
         {/* SHIFT_EXCEPTION review panel */}
         {shiftExceptions.length > 0 && (

@@ -78,8 +78,12 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
 «Talento Humano debe confirmar todo eso antes de cada 15 o fin de mes.»
 
 - **Freno**: mientras quede algo por resolver en la quincena, no se cierra:
-  horas de más sin decidir, semanas con el descanso en duda y **marcaciones
-  incompletas**. La cuenta es UNA, en la base: `pendientes_de_quincena(desde,
+  horas de más sin decidir, semanas con el descanso en duda, **marcaciones
+  incompletas**, y desde el 2026-12-23 las **marcas con alerta sin revisar**
+  (`marcacion_con_alerta`, gemela de `isPendingPunch`: sin código, sin horario,
+  sin internet, salida que se puso sola, salida antes de la hora) y las
+  **correcciones de marcación sin resolver**, también las que esperan al jefe.
+  Llegar tarde se ve, pero no frena. La lista es `asistencia_por_resolver`. La cuenta es UNA, en la base: `pendientes_de_quincena(desde,
   hasta, personas)`. La consultan Auditoría de tiempos (portal) y la Quincena
   de la app antes de cerrar o de aprobar a una persona, y el trigger de
   sentencia `timesheets_freno_de_cierre` rechaza cualquier UPDATE que apruebe

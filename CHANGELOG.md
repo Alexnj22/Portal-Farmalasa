@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.13 — La base del recordatorio de entrada queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.12 — Marca tu entrada primero, al abrir la venta
 
 Al abrir la venta, en el portal y en la app, quien no ha marcado su entrada lo ve ahí mismo.

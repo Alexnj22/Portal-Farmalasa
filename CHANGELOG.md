@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.6 — Sacar dinero: el aviso de «parece que entra» sale también sin comprobante
+
+En «Sacar dinero» de la app del personal, el aviso de que la nota parece dinero
+que entra no salía cuando faltaba el comprobante: la pantalla leía ese dato antes
+de tenerlo. El control que detecta ese error ahora revisa también las dos apps.
+Gemelo: cortes_caja — el portal ya lo hacía bien (`SalidaDeBolsa.jsx`)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla
 
 **Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos

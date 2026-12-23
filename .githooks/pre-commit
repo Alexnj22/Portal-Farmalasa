@@ -167,7 +167,7 @@ if git diff --cached --name-only | grep -qE '^(src|apps/mobile)/'; then
   node scripts/undefinidos-gate.mjs --hook || exit 1
 fi
 
-# tdz-gate: hermano del de arriba, y también sólo si el commit toca `src/`.
+# tdz-gate: hermano del de arriba, si el commit toca `src/` o una app.
 # Aquél caza la variable que NO EXISTE; éste, la que existe pero TODAVÍA NO —
 # leída antes de su propio `const`.
 #
@@ -182,7 +182,7 @@ fi
 # MINIFICADO («Cannot access 'E' before initialization») con una pila que
 # apunta a react-dom, así que no dice dónde: se buscó primero en imports
 # circulares, que eran cero.
-if git diff --cached --name-only | grep -qE '^src/'; then
+if git diff --cached --name-only | grep -qE '^(src|apps/mobile|apps/clientes)/'; then
   node scripts/tdz-gate.mjs --hook || exit 1
 fi
 

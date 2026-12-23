@@ -27,7 +27,9 @@ function Recuento({ fila, onGuardar, onCerrarProducto, onOcupado }) {
     setGuardando(true); onOcupado(true);
     const g = await accion();
     setGuardando(false); onOcupado(false);
-    if (g.error) { avisarFallo(); setError(g.error); }
+    if (g.error) { avisarFallo(); setError(g.error); return; }
+    // Si se volvió a mover sigue este mismo lote: hay que contarlo otra vez, no reenviar lo de antes.
+    setPartes([parteVacia()]); setNota('');
   };
   const guardar = () => {
     const r = partesDelRecuento(partes, factor);
@@ -44,7 +46,7 @@ function Recuento({ fila, onGuardar, onCerrarProducto, onOcupado }) {
         <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ flex: 1, gap: 4 }}>
             <Rotulo>Cuántos hay</Rotulo>
-            <Campo multiline={false} ref={(r) => { campos.current[i] = r; }} autoFocus value={p.cantidad} keyboardType="number-pad" maxLength={6} accessibilityLabel="Cuántos hay"
+            <Campo multiline={false} ref={(r) => { campos.current[i] = r; }} autoFocus value={p.cantidad} keyboardType="number-pad" maxLength={20} accessibilityLabel="Cuántos hay"
               onChangeText={(v) => poner(i, 'cantidad', v.replace(/\D/g, ''))} onSiguiente={guardar} style={GRANDE} />
           </View>
           {factor ? (

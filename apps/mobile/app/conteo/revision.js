@@ -14,7 +14,7 @@ import { avisoDeVencidos, dineroDe, textoDeDinero } from '@nucleo/utils/ajusteEn
 import { PROBLEMA_DE_AJUSTE, rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
-import { PORQUE_NO_APRUEBA, TAREA, conSigno, esperandoVentas, loteDelRenglon, queHacerConVencido } from '@nucleo/utils/revisionConteo';
+import { PORQUE_NO_APRUEBA, TAREA, conSigno, esVencido, esperandoVentas, loteDelRenglon, queHacerConVencido } from '@nucleo/utils/revisionConteo';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import FijoArriba from '../../componentes/FijoArriba';
 import { useOcultarBurbuja } from '../../componentes/chat/acompanante';
@@ -41,7 +41,7 @@ function Renglon({ f, primero, eligiendo, elegida, onPress, onLongPress }) {
       ) : null}
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{f.producto}</Text>
-        <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{f.vencidos ? <Text style={{ color: MARCA.rojo, fontWeight: '700' }}>{'Vencido · '}</Text> : null}{loteDelRenglon(f)}</Text>
+        <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{esVencido(f) ? <Text style={{ color: MARCA.rojo, fontWeight: '700' }}>{'Vencido · '}</Text> : null}{loteDelRenglon(f)}</Text>
       </View>
       {motivo ? <Text style={{ color: f.diferencia < 0 ? MARCA.rojo : MARCA.verde, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{conSigno(f.diferencia)}</Text> : null}
     </Pressable>
@@ -101,12 +101,13 @@ export default function RevisionDeConteo() {
   const aprobarConteo = useStaffStore((s) => s.aprobarConteoInventario);
   const puedeAtender = hasPermission('conteo_inventario', 'can_approve') || hasPermission('conteo_inventario_recontar');
   const [conteo, setConteo] = useState(null);
+  const [sinConteo, setSinConteo] = useState('');
   const [recargando, setRecargando] = useState(false);
   const [hoja, setHoja] = useState(null);            // { filas, previo }
   const [elegidas, setElegidas] = useState(null);    // null: no se está eligiendo
   const [ocupado, setOcupado] = useState(false);
 
-  const leerConteo = useCallback(() => fetchConteoDetalle(conteoId).then(setConteo).catch((e) => fallo('No se pudo abrir el conteo', mensajeAmigable(e))), [conteoId, fetchConteoDetalle]);
+  const leerConteo = useCallback(() => fetchConteoDetalle(conteoId).then((c) => { setConteo(c); setSinConteo(''); }).catch((e) => setSinConteo(mensajeAmigable(e))), [conteoId, fetchConteoDetalle]);
   useEffect(() => { leerConteo(); }, [leerConteo]);
 
   const grupos = useMemo(() => ['A_MEDIAS', 'RECONTAR', 'MOTIVO'].map((t) => ({ t, filas: filas.filter((f) => f.tarea === t) })).filter((g) => g.filas.length), [filas]);
@@ -181,6 +182,7 @@ export default function RevisionDeConteo() {
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 40 }}
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await Promise.all([cargar(), leerConteo()]); setRecargando(false); }} />}>
         {error ? <View style={{ gap: 12 }}><Aviso tono="freno" texto={error} /><BotonGrande borde texto="Intentar de nuevo" onPress={cargar} /></View> : null}
+        {sinConteo && !conteo ? <View style={{ gap: 12 }}><Aviso tono="freno" texto={`No se pudo leer el conteo, y sin eso no se aprueba. ${sinConteo}`} /><BotonGrande borde texto="Intentar de nuevo" onPress={leerConteo} /></View> : null}
         {!datos ? (error ? null : <Cargando />) : !enRevision ? <Vacio titulo="Este conteo no está por aprobar" /> : (<>
           {grupos.map((g) => (
             <Seccion key={g.t} titulo={TAREA[g.t].titulo} pie={g.t === 'MOTIVO' && g.filas.length > 1 && puedeAtender && !elegidas ? 'Mantén presionado para elegir varias con el mismo motivo.' : undefined}>

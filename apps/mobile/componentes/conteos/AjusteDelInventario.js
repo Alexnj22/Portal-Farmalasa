@@ -14,9 +14,8 @@ import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import {
   MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
-  loQueSeCierra, planDeReversion, productos, textoDeDinero, totalesDe, unidades,
+  loQueSeCierra, planDeReversion, productos, textoDeDinero, totalesDe, unidades, valorDelLote,
 } from '@nucleo/utils/ajusteEnCaja';
-import { formatMoney } from '@nucleo/utils/formatNumber';
 import Avatar from '../Avatar';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Cargando, Dato, Ficha, Seccion } from '../formulario/Piezas';
@@ -26,7 +25,7 @@ import { fallo, listo, trabajando, cerrarProgreso } from '../Progreso';
 const TANDA = 8;
 const nombreDe = (m) => `${m.producto ?? `Producto ${m.erp_product_id ?? m.producto_id}`}${m.is_vencidos || m.vencidos ? ' · vencidos' : ''}`;
 const lineasDe = (m, conEstado) => (m.lineas ?? []).filter((l) => Number(l.unidades))
-  .map((l) => `${Number(l.unidades) > 0 ? 'Entra' : 'Sale'} ${rotuloDeAjuste(l)}${conEstado ? ` · ${estadoDeLinea(l)}` : ''}${loteYaVencido(m, l, hoySV()) ? ' · Vencido' : ''}${l.valor === undefined ? '' : ` · ${l.valor === null ? 'sin valor' : formatMoney(l.valor)}`}`);
+  .map((l) => `${Number(l.unidades) > 0 ? 'Entra' : 'Sale'} ${rotuloDeAjuste(l)}${conEstado ? ` · ${estadoDeLinea(l)}` : ''}${loteYaVencido(m, l, hoySV()) ? ' · Vencido' : ''}${l.valor === undefined ? '' : ` · ${l.valor === null ? 'sin valor' : valorDelLote(l.valor)}`}`);
 const cortar = (lista, n = 5) => [...lista.slice(0, n), ...(lista.length > n ? [`…y ${lista.length - n} más`] : [])].join('\n');
 const deQue = (t) => `Entran ${unidades(t.entran)} y salen ${unidades(t.salen)}.`;
 

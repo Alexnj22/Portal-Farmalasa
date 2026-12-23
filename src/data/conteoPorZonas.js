@@ -26,12 +26,16 @@ const ESPERA_AL_REENVIAR = 20000;
 export const EVENTO_COLA_CONTEO = 'conteo-por-zonas:cola';
 const SIN_SENAL = 'Sin señal. Revisa la conexión e intenta de nuevo.';
 
+const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, anótalo en partes.';
 const ERRORES = {
     SIN_PERMISO: 'No tienes permiso para esto.',
     FUERA_DE_ALCANCE: 'Ese conteo es de otra sucursal.',
     CONTEO_NO_ENCONTRADO: 'No se encontró el conteo.',
     CONTEO_CERRADO_NO_EDITABLE: 'El conteo ya se cerró. Avisa a quien lo dirige.',
     CONTADO_ANTES_DEL_CONTEO: 'La hora del equipo está mal: dice que contaste antes de abrir el conteo.',
+    CANTIDAD_IMPOSIBLE,
+    // Un código de 12 o 13 dígitos ni siquiera cabe en el número: la base lo dice con otro error.
+    'out of range for type integer': CANTIDAD_IMPOSIBLE,
     CANTIDAD_INVALIDA: 'Escribe una cantidad de 0 o más.',
     PRECIO_SIN_EMPAQUE: 'Elige de qué presentación es el precio.',
     ZONA_CON_CAPTURAS: 'Esa zona ya tiene productos contados y no se puede quitar.',

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.11 — Escanear otra caja no se guarda como cantidad
+
+Al aprobar y al autorizar un conteo, el dinero que entra y que sale va en grande junto a las unidades. El aviso de vencidos queda arriba, y en la revisión cada lote vencido se marca «Vencido», en el portal y en la app. El recuadro «Regulados sin lote» ya no tiene borde negro.
+
+Con un producto abierto, escanear otra caja ya no deja su código como cantidad. Lo escrito queda como estaba y la pantalla avisa. En el portal y en la app, al contar por zonas no se guarda una cantidad de más de 999, ni un precio tan grande como un código. La pantalla lo dice antes de guardar, también sin internet.
+
+Si al guardar un recuento el lote se volvió a mover, la cantidad queda en blanco: hay que contarlo otra vez. Y si no se pudo leer el conteo, no se puede aprobar y sale «Intentar de nuevo».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.10 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
 Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en

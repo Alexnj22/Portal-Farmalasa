@@ -2,8 +2,10 @@
  * Revisar un conteo antes de aprobarlo (2026-12-23): lo que comparten la app y
  * el portal sin saber de pantallas. Los datos salen de `revisionDelConteo`.
  */
+import { PRECIO_IMPOSIBLE, cantidadImposible, precioImposible } from './capturaPorZonas';
 import { esLoteGenerico } from './unidadesInventario';
-import { mesAnioTexto } from './fecha';
+import { hoySV, mesAnioTexto } from './fecha';
+import { lineaVencida } from './inventarioInicial';
 
 /** Qué hay que hacer con un renglón. Lo que se recuenta va antes que el motivo: puede cuadrar. */
 export const tareaDe = (f) => (f.por_recontar ? 'RECONTAR' : f.recuento_a_medias ? 'A_MEDIAS' : 'MOTIVO');
@@ -18,6 +20,8 @@ export const porAtenderEnOrden = (filas) => (filas ?? []).map((f) => ({ ...f, ta
     .sort((a, b) => ORDEN[a.tarea] - ORDEN[b.tarea] || String(a.producto).localeCompare(String(b.producto)) || String(a.lote ?? '').localeCompare(String(b.lote ?? '')));
 
 export const loteDelRenglon = (f) => [String(f.presentacion ?? '').trim().replace(/blister/i, (x) => (x === x.toUpperCase() ? 'BLÍSTER' : 'blíster')), esLoteGenerico(f.lote) ? null : `Lote ${f.lote}`, f.vence ? `Vence ${mesAnioTexto(f.vence)}` : null].filter(Boolean).join(' · ');
+/** Del área de vencidos, o ya vencido aunque estuviera entre lo que se vende. */
+export const esVencido = (f, hoy = hoySV()) => !!f?.vencidos || lineaVencida(f, hoy);
 export const conSigno = (n) => (Number(n) > 0 ? `+${n}` : String(n).replace('-', '−'));
 
 /** Los motivos que valen para TODO lo elegido: uno de faltante no va con un sobrante. */
@@ -50,6 +54,11 @@ export function partesDelRecuento(filas, factor) {
     const escritas = filas.map((f, i) => ({ ...f, i })).filter((f, i) => i === 0 || f.cantidad !== '' || f.precio !== '');
     const mala = escritas.find((f) => !/^\d+$/.test(String(f.cantidad)));
     if (mala) return { falta: 'Escribe cuántos hay. Si no hay, escribe 0.', i: mala.i };
+    // Más de 999 puede ser de verdad aquí: según lo que diga el sistema, lo decide la base.
+    const codigo = escritas.find((f) => cantidadImposible(f.cantidad, 99999));
+    if (codigo) return { falta: 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado.', i: codigo.i };
+    const caro = escritas.find((f) => precioImposible(f.precio));
+    if (caro) return { falta: PRECIO_IMPOSIBLE, i: caro.i };
     return { partes: escritas.map((f) => ({ cantidad: Number(f.cantidad), ...(aPrecio(f.precio) && factor ? { precio: aPrecio(f.precio), precio_unidades: factor } : {}) })) };
 }
 

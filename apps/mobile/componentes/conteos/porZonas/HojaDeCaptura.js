@@ -143,7 +143,7 @@ export default function HojaDeCaptura({ conteoId, zona, producto, simple = false
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Rotulo>{`Cuántos hay, por ${porPres}`}</Rotulo>
-                <Campo multiline={false} ref={(r) => { campos.current.cantidad = r; }} value={f.cantidad} keyboardType="number-pad" maxLength={6}
+                <Campo multiline={false} ref={(r) => { campos.current.cantidad = r; }} value={f.cantidad} keyboardType="number-pad" maxLength={20}
                   onChangeText={(v) => poner('cantidad')(v.replace(/\D/g, ''))} onSiguiente={guardar} style={{ fontSize: 28, fontWeight: '700', minHeight: 60 }} />
               </View>
               <View style={{ flex: 1, gap: 4 }}>

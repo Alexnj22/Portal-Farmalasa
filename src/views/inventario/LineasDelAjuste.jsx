@@ -1,8 +1,7 @@
 import React from 'react';
 import Badge from '../../components/common/Badge';
 import { rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
-import { dineroDe, estadoDeLinea, loteYaVencido } from '@nucleo/utils/ajusteEnCaja';
-import { formatMoney } from '@nucleo/utils/formatNumber';
+import { dineroDe, estadoDeLinea, loteYaVencido, valorDelLote } from '@nucleo/utils/ajusteEnCaja';
 import { hoySV } from '@nucleo/utils/fecha';
 
 /**
@@ -28,7 +27,7 @@ export default function LineasDelAjuste({ mov, conEstado = false }) {
                         </span>
                         {dinero && (
                             <span className="shrink-0 tabular-nums font-semibold text-content">
-                                {l.valor == null ? 'Sin valor' : formatMoney(l.valor)}
+                                {valorDelLote(l.valor)}
                             </span>
                         )}
                     </li>
@@ -37,7 +36,7 @@ export default function LineasDelAjuste({ mov, conEstado = false }) {
             {dinero && lineas.length > 1 && (
                 <li className="flex items-baseline justify-between gap-2 border-t border-border-card pt-1">
                     <span className="font-bold text-content">Diferencia del producto</span>
-                    <span className="tabular-nums font-bold text-content">{formatMoney(dinero.entra - dinero.sale)}</span>
+                    <span className="tabular-nums font-bold text-content">{valorDelLote(dinero.entra - dinero.sale)}</span>
                 </li>
             )}
         </ul>

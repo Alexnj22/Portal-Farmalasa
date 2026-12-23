@@ -7,6 +7,7 @@ import Button from '../../components/common/Button';
 import Notice from '../../components/common/Notice';
 import PortalInput from '../../components/common/PortalInput';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import useRafagaDelLector from '@plataforma/useRafagaDelLector';
 import { useFactorDePresentacion } from '@nucleo/hooks/useRevisionDeConteo';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { conSigno, loteDelRenglon, motivosPara, parteVacia, partesDelRecuento } from '@nucleo/utils/revisionConteo';
@@ -18,6 +19,15 @@ function Recuento({ fila, onGuardar, onCerrarProducto }) {
     const [error, setError] = useState('');
     const [guardando, setGuardando] = useState(false);
     const cajaRef = useRef(null);
+    // Un código escaneado aquí no es una cantidad: lo escrito queda como estaba.
+    const antesDelLector = useRef(null);
+    useRafagaDelLector(true, {
+        alEmpezar: () => { antesDelLector.current = { partes, nota }; },
+        alLeer: () => {
+            if (antesDelLector.current) { setPartes(antesDelLector.current.partes); setNota(antesDelLector.current.nota); }
+            setError('Eso es un código de barras. Aquí escribe cuántos hay.');
+        },
+    });
     const enfocar = (k) => requestAnimationFrame(() => cajaRef.current?.querySelector(`[data-campo="${k}"]`)?.focus());
     const poner = (i, k, v) => { setPartes((x) => x.map((p, j) => (j === i ? { ...p, [k]: v } : p))); setError(''); };
     const guardar = async () => {
@@ -27,14 +37,16 @@ function Recuento({ fila, onGuardar, onCerrarProducto }) {
         setGuardando(true);
         const g = await onGuardar(fila, r.partes, nota.trim());
         setGuardando(false);
-        if (g.error) setError(g.error);
+        if (g.error) { setError(g.error); return; }
+        // Si se volvió a mover sigue este mismo lote: hay que contarlo otra vez, no reenviar lo de antes.
+        setPartes([parteVacia()]); setNota('');
     };
     const enter = (sigue) => (e) => { if (e.key === 'Enter') { e.preventDefault(); if (sigue) enfocar(sigue); else guardar(); } };
     return (
         <div ref={cajaRef} className="space-y-4">
             {partes.map((p, i) => (
                 <div key={i} className="grid grid-cols-2 gap-3">
-                    <PortalInput name={`recuento-cantidad-${i}`} data-campo={`cantidad-${i}`} data-primero={i === 0 ? '' : undefined} label="Cuántos hay" inputMode="numeric" maxLength={6} autoComplete="off"
+                    <PortalInput name={`recuento-cantidad-${i}`} data-campo={`cantidad-${i}`} data-primero={i === 0 ? '' : undefined} label="Cuántos hay" inputMode="numeric" maxLength={20} autoComplete="off"
                         value={p.cantidad} onChange={(e) => poner(i, 'cantidad', e.target.value.replace(/\D/g, ''))} onKeyDown={enter(factor && p.cantidad !== '' ? `precio-${i}` : null)} />
                     {factor ? (
                         <PortalInput name={`recuento-precio-${i}`} data-campo={`precio-${i}`} label="Precio impreso" prefix="$" inputMode="decimal" autoComplete="off"

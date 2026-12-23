@@ -71,6 +71,18 @@ export function avanceDeConteo(contados, esperados) {
     return { texto: `${n.toLocaleString('es-SV')} ${n === 1 ? 'contado' : 'contados'}`, pct: null };
 }
 
+/**
+ * Un código de barras no es una cantidad ni un precio: el lector escribe donde
+ * esté el foco. El campo deja ver el número entero; cortarlo a seis dígitos lo
+ * volvía una cantidad que sí se guardaba. Se frena aquí y no sólo en la base:
+ * sin internet el rechazo llega cuando ya nadie está frente al estante.
+ */
+export const TOPE_POR_ANOTACION = 999;
+export const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, anótalo en partes.';
+export const PRECIO_IMPOSIBLE = 'Ese precio es demasiado grande. Revisa que no sea un código escaneado.';
+export const cantidadImposible = (t, tope = TOPE_POR_ANOTACION) => Number(t) > tope;
+export const precioImposible = (t) => Number(String(t ?? '').replace(',', '.')) > 9999;
+
 /** Qué le falta a una captura para guardarla: `{ campo, texto }`, o null. */
 export function faltaEnCaptura(f, { producto, simple = false } = {}) {
     if (!f.presentacion) return { campo: 'presentacion', texto: 'Elige la presentación.' };
@@ -81,6 +93,8 @@ export function faltaEnCaptura(f, { producto, simple = false } = {}) {
         if (f.elegido === 'otro' && !f.venceIso && pideFecha(producto)) return { campo: 'vence', texto: 'Escribe el vencimiento que trae la caja.' };
     }
     if (!/^\d+$/.test(String(f.cantidad ?? '')) || Number(f.cantidad) <= 0) return { campo: 'cantidad', texto: 'Escribe cuántos hay.' };
+    if (cantidadImposible(f.cantidad)) return { campo: 'cantidad', texto: CANTIDAD_IMPOSIBLE };
+    if (precioImposible(f.precio)) return { campo: 'precio', texto: PRECIO_IMPOSIBLE };
     return null;
 }
 

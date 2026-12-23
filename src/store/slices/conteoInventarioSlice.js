@@ -9,6 +9,7 @@ import { formatMoney } from '../../utils/formatNumber';
 
 // Las RPCs del módulo levantan códigos, no frases. Sin esta traducción el
 // usuario veía el identificador crudo de Postgres en el toast.
+const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, avisa a quien dirige el conteo.';
 const ERRORES = {
     // Los que EMPIEZAN por un código más corto van ANTES que él: el traductor
     // busca por substring, así que con `SIN_PERMISO` primero un
@@ -35,6 +36,9 @@ const ERRORES = {
     CONTEO_NO_ENCONTRADO_O_NO_FINALIZADO: 'El conteo no está finalizado todavía.',
     CONTEO_NO_ENCONTRADO: 'No se encontró el conteo.',
     APROBADOR_ES_QUIEN_FINALIZO: 'No puedes aprobar un conteo que finalizaste tú mismo: debe firmarlo otra persona.',
+    CANTIDAD_IMPOSIBLE,
+    // Un código de 12 o 13 dígitos ni siquiera cabe en el número: la base lo dice con otro error.
+    'out of range for type integer': CANTIDAD_IMPOSIBLE,
     ITEM_NO_ENCONTRADO: 'No se encontró el producto.',
     ESTADO_INVALIDO: 'Estado de producto inválido.',
     PRESENTACION_Y_LOTE_REQUERIDOS: 'Elige presentación y lote antes de agregar.',

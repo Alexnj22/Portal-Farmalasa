@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loQueFalta, motivosPara, partesDelRecuento, porAtenderEnOrden } from '@nucleo/utils/revisionConteo.js';
+import { esVencido, loQueFalta, motivosPara, partesDelRecuento, porAtenderEnOrden } from '@nucleo/utils/revisionConteo.js';
 import { csvDeReporteDeConteo, reporteEnOrden } from '@nucleo/utils/conteoPapel.js';
 
 const fila = (x) => ({ item_id: x.producto, producto: 'A', lote: 'L1', diferencia: -1, por_recontar: null, falta_motivo: true, recuento_a_medias: false, ...x });
@@ -35,5 +35,12 @@ describe('revisar un conteo', () => {
         const { headers, rows } = csvDeReporteDeConteo(r);
         expect(rows).toHaveLength(3);
         rows.forEach((f) => expect(f).toHaveLength(headers.length));
+    });
+    it('un vencido se marca aunque estuviera entre lo que se vende', () => {
+        const hoy = '2026-12-23';
+        expect(esVencido({ vence: '2026-01-01' }, hoy)).toBe(true);
+        expect(esVencido({ vencidos: true, vence: null }, hoy)).toBe(true);
+        expect(esVencido({ vence: '2027-08-01' }, hoy)).toBe(false);
+        expect(esVencido({ vence: null }, hoy)).toBe(false);
     });
 });

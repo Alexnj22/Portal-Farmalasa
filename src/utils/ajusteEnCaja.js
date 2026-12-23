@@ -59,12 +59,20 @@ export function dineroDe(movs) {
     return vino ? { entra, sale, sinCosto } : null;
 }
 
+/** «Un lote no tiene valor y no se suma.» Si todos tienen, ''. */
+export function textoSinValor(d) {
+    if (!d?.sinCosto) return '';
+    return d.sinCosto === 1 ? 'Un lote no tiene valor y no se suma.' : `${formatQty(d.sinCosto)} lotes no tienen valor y no se suman.`;
+}
+
 /** «Vale $12.40 lo que entra y $3.00 lo que sale.» Sin dinero que mostrar, ''. */
 export function textoDeDinero(d) {
     if (!d) return '';
-    const falta = d.sinCosto ? ` ${d.sinCosto === 1 ? 'Un lote no tiene' : `${formatQty(d.sinCosto)} lotes no tienen`} valor y no se ${d.sinCosto === 1 ? 'suma' : 'suman'}.` : '';
-    return `Vale ${formatMoney(d.entra)} lo que entra y ${formatMoney(d.sale)} lo que sale.${falta}`;
+    return [`Vale ${formatMoney(d.entra)} lo que entra y ${formatMoney(d.sale)} lo que sale.`, textoSinValor(d)].filter(Boolean).join(' ');
 }
+
+/** El valor de un lote, con el mismo menos que las cantidades. */
+export const valorDelLote = (v) => (v == null ? 'Sin valor' : formatMoney(v).replace('-', '−'));
 
 /** ¿Es un lote que ya venció, fuera del área de vencidos? */
 export const loteYaVencido = (m, l, hoy) => !m?.is_vencidos && lineaVencida(l, hoy);

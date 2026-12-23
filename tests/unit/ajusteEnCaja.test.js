@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accionesDe, avanceEnCaja, avisoDeVencidos, cuantoTarda, dineroDe, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, textoDeDinero, totalesDe } from '@nucleo/utils/ajusteEnCaja';
+import { accionesDe, avanceEnCaja, avisoDeVencidos, cuantoTarda, dineroDe, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, textoDeDinero, valorDelLote, totalesDe } from '@nucleo/utils/ajusteEnCaja';
 
 const mov = (id, estado, extra = {}) => ({ id: `m${id}`, erp_product_id: id, is_vencidos: false, sentido: 'AJUSTE', estado, lineas: [{ lote: 'A', unidades: 5 }], ...extra });
 const hecha = [{ lote: 'A', unidades: 5, hecho: true, movido: 5 }];
@@ -66,6 +66,7 @@ describe('ajuste en la caja: qué se ofrece', () => {
         const d = dineroDe([{ lineas: [{ unidades: 3, valor: 12.4 }, { unidades: -1, valor: -3 }] }, { lineas: [{ unidades: 2, valor: null }, { unidades: 0, valor: 0 }] }]);
         expect(d).toEqual({ entra: 12.4, sale: 3, sinCosto: 1 });
         expect(textoDeDinero(d)).toBe('Vale $12.40 lo que entra y $3.00 lo que sale. Un lote no tiene valor y no se suma.');
+        expect([valorDelLote(-6.4), valorDelLote(8), valorDelLote(null)]).toEqual(['−$6.40', '$8.00', 'Sin valor']);
     });
     it('el vencido se reconoce entre o salga; el del área de vencidos y el de este mes, no', () => {
         const hoy = '2026-12-23';

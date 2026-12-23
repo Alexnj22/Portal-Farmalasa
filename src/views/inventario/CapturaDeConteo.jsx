@@ -16,6 +16,7 @@ import { anotarEnConteo } from '@nucleo/data/conteoPorZonas';
 import { armarCaptura, capturaInicial, claveDeLote, conBarra, faltaEnCaptura, lotesParaCapturar, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, yaContado } from '@nucleo/utils/capturaPorZonas';
 import { avisoDeVence, venceDeCaja, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import useRafagaDelLector from '@plataforma/useRafagaDelLector';
 import { hoySV } from '@nucleo/utils/fecha';
 import { formatQty } from '@nucleo/utils/formatNumber';
 
@@ -40,6 +41,13 @@ export default function CapturaDeConteo({ conteoId, zona, producto, simple, capt
     const fecha = elegido ? elegido.vence : venceIso;
     const aviso = simple ? null : avisoDeVence(fecha, hoySV());
     const sinFecha = !simple && f.elegido && !fecha && (producto.regulado || producto.perecedero);
+
+    // Otra caja escaneada con ésta abierta: lo escrito queda como estaba.
+    const antesDelLector = useRef(null);
+    useRafagaDelLector(true, {
+        alEmpezar: () => { antesDelLector.current = f; },
+        alLeer: () => { if (antesDelLector.current) setF(antesDelLector.current); setError('Escaneaste otra caja. Primero guarda o cancela este producto.'); },
+    });
 
     // Al abrir, el teclado queda en lo primero que hay que contestar.
     useEffect(() => { enfocar(simple || corregir ? 'cantidad' : 'elegir'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -129,7 +137,7 @@ export default function CapturaDeConteo({ conteoId, zona, producto, simple, capt
                     <PortalInput name="conteo-vence" data-campo="vence" label="Vence (mes/año)" placeholder="mm/aa" inputMode="numeric" value={f.vence} autoComplete="off" onChange={(e) => poner('vence', conBarra(e.target.value))} onKeyDown={enter('vence')} />
                 </>)}
                 <PortalInput name="conteo-precio" data-campo="precio" label="Precio impreso" prefix="$" inputMode="decimal" value={f.precio} autoComplete="off" onChange={(e) => poner('precio', e.target.value.replace(/[^\d.,]/g, ''))} onKeyDown={enter('precio')} />
-                <PortalInput name="conteo-cantidad" data-campo="cantidad" label="Cuántos hay" inputMode="numeric" maxLength={6} value={f.cantidad} autoComplete="off" onChange={(e) => poner('cantidad', e.target.value.replace(/\D/g, ''))} onKeyDown={enter('cantidad')} />
+                <PortalInput name="conteo-cantidad" data-campo="cantidad" label="Cuántos hay" inputMode="numeric" maxLength={20} value={f.cantidad} autoComplete="off" onChange={(e) => poner('cantidad', e.target.value.replace(/\D/g, ''))} onKeyDown={enter('cantidad')} />
             </div>
             {aviso && <Notice variant={aviso.vencido ? 'danger' : 'warning'}>{`${aviso.texto}${aviso.vencido ? ' Se guarda aparte, en vencidos.' : ''}`}</Notice>}
             {sinFecha && <Notice variant="warning">Está sin fecha de vencimiento. Queda por completar.</Notice>}

@@ -23,7 +23,7 @@ import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { PORQUE_NO_APRUEBA, TAREA, conSigno, esperandoVentas, loteDelRenglon } from '@nucleo/utils/revisionConteo';
+import { PORQUE_NO_APRUEBA, TAREA, conSigno, esVencido, esperandoVentas, loteDelRenglon } from '@nucleo/utils/revisionConteo';
 
 const AjusteAntesDeAprobar = lazy(() => import('./AjusteAntesDeAprobar'));
 const TONO = { RECONTAR: 'warning', A_MEDIAS: 'warning', MOTIVO: 'neutral' };
@@ -46,7 +46,7 @@ function Fila({ f, i, activa, marcada, conMarca, onElegir, onMarcar }) {
                 <span className="block text-body font-bold text-content line-clamp-2">{f.producto}</span>
                 <span className="block text-label text-content-3">{loteDelRenglon(f)}</span>
             </span>
-            {f.vencidos && <Badge size="sm" variant="danger" uppercase={false}>Vencido</Badge>}
+            {esVencido(f) && <Badge size="sm" variant="danger" uppercase={false}>Vencido</Badge>}
             {f.tarea === 'MOTIVO'
                 ? <span className={`text-body-xl font-black tabular-nums ${f.diferencia < 0 ? 'text-danger-text' : 'text-success-text'}`}>{conSigno(f.diferencia)}</span>
                 : <Badge size="sm" variant={TONO[f.tarea]} uppercase={false}>{TAREA[f.tarea].rotulo}</Badge>}
@@ -64,6 +64,7 @@ export default function RevisionDeConteoView() {
     const aprobarConteo = useStaffStore((s) => s.aprobarConteoInventario);
     const puedeAtender = hasPermission('conteo_inventario', 'can_approve') || hasPermission('conteo_inventario_recontar');
     const [conteo, setConteo] = useState(null);
+    const [sinConteo, setSinConteo] = useState('');
     const [activaId, setActivaId] = useState(null);
     const [marcadas, setMarcadas] = useState(() => new Set());
     const [aprobando, setAprobando] = useState(false);
@@ -72,7 +73,7 @@ export default function RevisionDeConteoView() {
     const listaRef = useRef(null);
     const cabezaRef = useRef(null);
 
-    const leerConteo = useCallback(() => fetchConteoDetalle(conteoId).then(setConteo).catch((e) => showToast('No se pudo abrir el conteo', mensajeAmigable(e), 'error')), [conteoId, fetchConteoDetalle, showToast]);
+    const leerConteo = useCallback(() => fetchConteoDetalle(conteoId).then((c) => { setConteo(c); setSinConteo(''); }).catch((e) => setSinConteo(mensajeAmigable(e))), [conteoId, fetchConteoDetalle]);
     useEffect(() => { leerConteo(); }, [leerConteo]);
 
     const activa = Math.max(0, filas.findIndex((f) => f.item_id === activaId));
@@ -161,7 +162,7 @@ export default function RevisionDeConteoView() {
                                     </LiquidTooltip>
                                 ))}
                             </div>
-                            {enRevision && datos.puede_aprobar && <Button tone="success" icon={ShieldCheck} disabled={!listo || ocupado} onClick={() => setAprobando(true)}>Aprobar</Button>}
+                            {enRevision && datos.puede_aprobar && <Button tone="success" icon={ShieldCheck} disabled={!listo || ocupado || !conteo} onClick={() => setAprobando(true)}>Aprobar</Button>}
                         </div>
                         {/* Sin filas, lo que falta es lo principal y va en grande abajo. */}
                         {enRevision && ((hayFilas && falta.length > 0) || noAprueba) && (
@@ -172,6 +173,8 @@ export default function RevisionDeConteoView() {
                         )}
                     </header>
                     {error && <Notice variant="danger">{error}</Notice>}
+                    {/* Sin leerlo no se sabe si va a la caja: no se aprueba a ciegas. */}
+                    {sinConteo && !conteo && <Notice variant="danger" action={<Button size="sm" variant="secondary" onClick={leerConteo}>Intentar de nuevo</Button>}>{`No se pudo leer el conteo, y sin eso no se aprueba. ${sinConteo}`}</Notice>}
                     {enRevision && (hayFilas ? (
                         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start">
                             <section data-surface="card" className="p-3 md:p-4" aria-label="Por atender">
@@ -201,7 +204,7 @@ export default function RevisionDeConteoView() {
             {aprobando && conteo?.aplica_en_caja && (
                 <Suspense fallback={null}><AjusteAntesDeAprobar open conteoId={conteoId} busy={ocupado} onClose={() => setAprobando(false)} onConfirm={aprobar} /></Suspense>
             )}
-            <PromptModal isOpen={aprobando && !conteo?.aplica_en_caja} onClose={() => setAprobando(false)} onConfirm={aprobar} title="Aprobar conteo" message="Queda cerrado y firmado."
+            <PromptModal isOpen={aprobando && !!conteo && !conteo.aplica_en_caja} onClose={() => setAprobando(false)} onConfirm={aprobar} title="Aprobar conteo" message="Queda cerrado y firmado."
                 placeholder="Nota (opcional)" confirmText="Aprobar" cancelText="Cancelar" isProcessing={ocupado} />
         </GlassViewLayout>
     );

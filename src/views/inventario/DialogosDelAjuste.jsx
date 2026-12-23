@@ -9,9 +9,9 @@ import Checkbox from '../../components/common/Checkbox';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import { SkeletonText } from '../../components/common/StateViews';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { formatQty } from '@nucleo/utils/formatNumber';
-import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, textoDeDinero, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
+import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
+import Totales from './TotalesDelAjuste';
 
 // Sin marcar, el borde de la casilla se pierde en oscuro; aquí confirma algo delicado.
 const CASILLA = '[&>input:not(:checked)+span]:border-content-3';
@@ -19,21 +19,6 @@ const CASILLA = '[&>input:not(:checked)+span]:border-content-3';
 // Los cuatro diálogos del ajuste en la caja (2026-12-23): autorizar,
 // reintentar, cerrar sin aplicar y revertir. Todos muestran qué se va a mover
 // ANTES del botón, y el botón dice la cantidad.
-
-/** Los tres números que se confirman. */
-function Totales({ t, entra = 'Entran', sale = 'Salen' }) {
-    return (
-        <dl className="grid grid-cols-3 gap-2">
-            {[['Productos', t.productos], [entra, t.entran], [sale, t.salen]].map(([rotulo, n], i) => (
-                <div key={rotulo} className="rounded-lg border border-border-card bg-surface-card-hover px-3 py-2">
-                    <dt className="text-caption text-content-3">{rotulo}</dt>
-                    <dd className="text-title-sm font-black text-content tabular-nums">{formatQty(n)}</dd>
-                    {i > 0 && <dd className="text-caption text-content-3">{Number(n) === 1 ? 'unidad' : 'unidades'}</dd>}
-                </div>
-            ))}
-        </dl>
-    );
-}
 
 /** Cuándo se aplica. Con la sucursal abierta y pocos productos se puede elegir ahora. */
 function Cuando({ resumen, cuantos, ahora, onAhora }) {
@@ -109,7 +94,7 @@ export function AutorizarAjuste({ resumen, dinero, cambio, ocupado, onCerrar, on
     // Los números que se vieron al abrir: si la pantalla se refresca detrás, no
     // cambian solos. Con otros, quien llama lo monta de nuevo y avisa.
     const [t] = useState(resumen.por_autorizar);
-    const [vale] = useState(() => textoDeDinero(dinero));
+    const [vale] = useState(dinero);
     const [ahora, setAhora] = useState(false);
     const yaMismo = ahora && resumen.abierta_ahora && t.productos <= resumen.maximo_abierta;
     return (
@@ -122,8 +107,7 @@ export function AutorizarAjuste({ resumen, dinero, cambio, ocupado, onCerrar, on
                 </Button>
             )}>
             {cambio && <Notice variant="warning">Los totales cambiaron mientras los veías. Estos son los nuevos: revísalos y autoriza de nuevo.</Notice>}
-            <Totales t={t} />
-            {vale && <p className="text-body-sm text-content-2 tabular-nums">{vale}</p>}
+            <Totales t={t} dinero={vale} />
             <Cuando resumen={resumen} cuantos={t.productos} ahora={ahora} onAhora={setAhora} />
         </Marco>
     );

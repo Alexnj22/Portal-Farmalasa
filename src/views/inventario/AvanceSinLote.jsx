@@ -31,7 +31,7 @@ export default function AvanceSinLote({ branchId, conteoId, refrescar }) {
     const pctConteo = enConteo?.sin_lote ? Math.floor((enConteo.contados / enConteo.sin_lote) * 100) : 0;
 
     return (
-        <div className="rounded-card border border-line bg-surface-2 px-4 py-3 flex flex-col gap-3">
+        <div className="rounded-card border border-border-card bg-surface-2 px-4 py-3 flex flex-col gap-3">
             <div className="flex items-center gap-2 text-body-sm font-bold text-content">
                 <Tags size={16} className="text-content-3" aria-hidden />
                 Regulados sin lote

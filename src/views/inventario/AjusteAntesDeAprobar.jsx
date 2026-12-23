@@ -9,8 +9,9 @@ import { SkeletonText } from '../../components/common/StateViews';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { PROBLEMA_DE_AJUSTE } from '@nucleo/utils/conteoDeInventario';
-import { dineroDe, textoDeDinero } from '@nucleo/utils/ajusteEnCaja';
+import { dineroDe, totalesDe } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
+import TotalesDelAjuste from './TotalesDelAjuste';
 import AvisoDeVencidos from './AvisoDeVencidos';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -50,9 +51,6 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
     });
     // El que quedó a medio contar no se ajusta: no se suma a lo que se autoriza.
     const porAutorizar = productos.filter((p) => !p.a_medio_contar);
-    const lineas = porAutorizar.flatMap((p) => p.lineas ?? []);
-    const entra = lineas.reduce((n, l) => n + Math.max(0, Number(l.unidades) || 0), 0);
-    const sale = lineas.reduce((n, l) => n + Math.max(0, -(Number(l.unidades) || 0)), 0);
     const avisos = problemas;
     // Un lote que entró después del conteo sin recontar: la base no deja aprobar.
     const frena = problemas.some((p) => p.tipo === 'LOTE_ENTRO_DESPUES');
@@ -68,6 +66,8 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
             </div>
 
             <div className="px-6 py-5 max-h-[60vh] overflow-y-auto flex flex-col gap-3 relative z-base">
+                {/* Arriba: lo que no entra ya no sale en la lista y nadie lo buscaría al final. */}
+                <AvisoDeVencidos conteoId={conteoId} />
                 {error ? (
                     <Notice variant="danger">{error}</Notice>
                 ) : !plan ? (
@@ -79,11 +79,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         <Notice variant="info">
                             Al aprobar, el conteo queda firmado. Después, en el paso 2, autorizas lo que entra y sale de la caja.
                         </Notice>
-                        <p className="text-body-sm text-content-2">
-                            Quedan por autorizar <strong>{porAutorizar.length}</strong> {porAutorizar.length === 1 ? 'producto' : 'productos'}:
-                            entrarían <strong className="tabular-nums">{entra}</strong> y saldrían <strong className="tabular-nums">{sale}</strong> unidades.
-                            {' '}<span className="tabular-nums">{textoDeDinero(dineroDe(porAutorizar))}</span>
-                        </p>
+                        <TotalesDelAjuste t={totalesDe(porAutorizar)} dinero={dineroDe(porAutorizar)} entra="Entrarían" sale="Saldrían" />
                         {avisos.length > 0 && (
                             <Notice variant="warning" icon={AlertTriangle}>
                                 {avisos.length === 1 ? 'Hay un producto' : `Hay ${avisos.length} productos`} para revisar antes de aprobar (están marcados abajo).
@@ -114,7 +110,6 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         </ul>
                     </>
                 )}
-                <AvisoDeVencidos conteoId={conteoId} />
                 {/* Primero se lee la lista: el foco no salta a la nota del final. */}
                 <PortalTextarea
                     data-sin-foco-inicial

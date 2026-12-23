@@ -14,9 +14,13 @@ import { presentacionesParaContar, srsValido, ultimasSinRepetir } from '../utils
 // Ninguna función de este archivo lanza: devuelven `{ …, error }`.
 // ═══════════════════════════════════════════════════════════════════════════
 
+const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, anótalo en partes.';
 const ERRORES = {
     SIN_PERMISO: 'No tienes permiso para esto.',
     INVENTARIO_CERRADO: 'Este inventario ya se cerró.',
+    CANTIDAD_IMPOSIBLE,
+    // Un código de 12 o 13 dígitos ni siquiera cabe en el número: la base lo dice con otro error.
+    'out of range for type integer': CANTIDAD_IMPOSIBLE,
     VENCE_FUERA_DE_RANGO: 'Revisa el vencimiento: la fecha no es posible.',
     PRODUCTO_NO_ENCONTRADO: 'No se encontró el producto.',
     PRESENTACION_REQUERIDA: 'Elige la presentación.',

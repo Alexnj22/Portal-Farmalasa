@@ -699,19 +699,19 @@ export default function Conteo() {
         const avisos = plan?.problemas ?? [];
         const lineas = productos.slice(0, 12).map((p) => `${p.producto ?? p.erp_product_id}${p.a_medio_contar ? ' (no se ajusta, faltan lotes por contar)' : ''}\n${(p.lineas ?? []).map((l) => `  ${rotuloDeAjuste(l)}`).join('\n')}`);
         mensaje = productos.length
-          ? `Se ajustan ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
-          : 'No hay diferencias. Al aprobarlo, el inventario no cambia.';
+          ? `Paso 1 de 2. Aprobar no cambia la caja. Después autorizas ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
+          : 'No hay diferencias. No habrá nada que autorizar en la caja.';
         if (avisos.length) mensaje += `\n\nRevisa antes:\n${avisos.map((a) => `• ${a.producto ?? a.erp_product_id}: ${PROBLEMA_DE_AJUSTE[a.tipo] ?? a.tipo}`).join('\n')}`;
       } catch (e) { fallo('No se pudo leer el ajuste', mensajeAmigable(e)); return; }
     }
-    Alert.prompt(conteo?.aplica_en_caja ? 'Aprobar y ajustar' : 'Aprobar conteo', mensaje, [
+    Alert.prompt('Aprobar conteo', mensaje, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Aprobar', onPress: async (nota) => {
           trabajando('Aprobando el conteo…');
           try {
             await aprobarConteoInventario(id, (nota || '').trim() || null);
-            listo('Conteo aprobado', 'Queda cerrado y firmado.');
+            listo('Conteo aprobado', conteo?.aplica_en_caja ? 'La caja no cambió. Falta autorizar el ajuste.' : 'Queda cerrado y firmado.');
             cargarConteo();
           } catch (e) { fallo('No se pudo aprobar', mensajeAmigable(e)); }
         },
@@ -884,7 +884,7 @@ export default function Conteo() {
           ) : null}
           {conteo?.aplica_en_caja && conteo.status === 'FINALIZADO' ? (
             <View style={{ marginHorizontal: 16 }}>
-              <Aviso tono="cuidado" texto="Al aprobarlo, el inventario queda como se contó, lote por lote. Antes de firmar verás qué entra y qué sale. Lo que no se contó no cambia." />
+              <Aviso tono="cuidado" texto="Aprobar no cambia la caja. Primero apruebas el conteo y después autorizas lo que entra y sale. Lo que no se contó no cambia." />
             </View>
           ) : null}
           {conteo?.aplica_en_caja && conteo.status === 'CERRADO' ? (

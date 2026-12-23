@@ -14,11 +14,10 @@ import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 /**
  * El conteo que ajusta el inventario, antes de firmarlo (2026-11-06).
  *
- * Aprobar manda las diferencias a la caja en ese mismo momento y no hay vuelta
- * atrás: antes se aprobaba con un «quedará como se contó» y nada más. Acá se
- * ve exactamente qué entra y qué sale, producto por producto y lote por lote,
- * y los avisos que conviene mirar antes (una venta pegada al momento en que se
- * contó, una presentación sin contenido conocido).
+ * Aprobar NO cambia la caja (2026-12-23): firma el conteo y deja los productos
+ * por autorizar, que es el segundo paso (`AjusteEnCaja`). Acá se ve qué
+ * entraría y qué saldría, lote por lote, y los avisos que conviene mirar antes
+ * (una venta pegada al momento en que se contó, una presentación sin contenido).
  *
  * El plan lo calcula la base (`get_conteo_caja_plan`) con la MISMA función que
  * después arma la cola: lo que se aprueba es lo que se aplica.
@@ -46,7 +45,9 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
         const k = `${p.erp_product_id}|${p.is_vencidos}`;
         porProducto.set(k, [...(porProducto.get(k) ?? []), p]);
     });
-    const lineas = productos.flatMap((p) => p.lineas ?? []);
+    // El que quedó a medio contar no se ajusta: no se suma a lo que se autoriza.
+    const porAutorizar = productos.filter((p) => !p.a_medio_contar);
+    const lineas = porAutorizar.flatMap((p) => p.lineas ?? []);
     const entra = lineas.reduce((n, l) => n + Math.max(0, Number(l.unidades) || 0), 0);
     const sale = lineas.reduce((n, l) => n + Math.max(0, -(Number(l.unidades) || 0)), 0);
     const avisos = problemas;
@@ -54,11 +55,11 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
     const frena = problemas.some((p) => p.tipo === 'LOTE_ENTRO_DESPUES');
 
     return (
-        <LiquidModal open={open} onClose={onClose} maxWidth="max-w-2xl" ariaLabel="Aprobar y ajustar el inventario">
+        <LiquidModal open={open} onClose={onClose} maxWidth="max-w-2xl" ariaLabel="Aprobar el conteo">
             <div className="flex-none bg-transparent px-6 py-5 border-b border-border-card flex items-center justify-between gap-3 relative z-base">
                 <div className="min-w-0">
-                    <TituloDeSeccion nivel="tarjeta">Aprobar y ajustar el inventario</TituloDeSeccion>
-                    <p className="text-caption text-content-3">Esto es lo que se va a cargar y descontar.</p>
+                    <TituloDeSeccion nivel="tarjeta">Aprobar el conteo</TituloDeSeccion>
+                    <p className="text-caption text-content-3">Paso 1 de 2. Aprobar no cambia la caja.</p>
                 </div>
                 <Button variant="ghost" size="sm" icon={X} iconOnly aria-label="Cerrar" onClick={onClose} />
             </div>
@@ -69,12 +70,15 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                 ) : !plan ? (
                     <SkeletonText lines={5} className="w-full" />
                 ) : productos.length === 0 ? (
-                    <Notice variant="success">No hay diferencias. Al aprobarlo, el inventario no cambia.</Notice>
+                    <Notice variant="success">No hay diferencias. No habrá nada que autorizar en la caja.</Notice>
                 ) : (
                     <>
+                        <Notice variant="info">
+                            Al aprobar, el conteo queda firmado. Después, en el paso 2, autorizas lo que entra y sale de la caja.
+                        </Notice>
                         <p className="text-body-sm text-content-2">
-                            <strong>{productos.length}</strong> {productos.length === 1 ? 'producto' : 'productos'}:
-                            entran <strong className="tabular-nums">{entra}</strong> y salen <strong className="tabular-nums">{sale}</strong> unidades.
+                            Quedan por autorizar <strong>{porAutorizar.length}</strong> {porAutorizar.length === 1 ? 'producto' : 'productos'}:
+                            entrarían <strong className="tabular-nums">{entra}</strong> y saldrían <strong className="tabular-nums">{sale}</strong> unidades.
                         </p>
                         {avisos.length > 0 && (
                             <Notice variant="warning" icon={AlertTriangle}>
@@ -87,7 +91,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                                 const suyos = porProducto.get(`${p.erp_product_id}|${p.is_vencidos}`) ?? [];
                                 return (
                                     <li key={`${p.erp_product_id}|${p.is_vencidos}`}
-                                        className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-3 py-2">
+                                        className="flex flex-col gap-1 rounded-lg border border-border-card bg-surface-card-hover px-3 py-2">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="text-body font-bold text-content">{p.producto ?? `Producto ${p.erp_product_id}`}</span>
                                             {p.is_vencidos && <Badge variant="neutral" size="sm" uppercase={false}>Área de vencidos</Badge>}
@@ -112,7 +116,9 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         </ul>
                     </>
                 )}
+                {/* Primero se lee la lista: el foco no salta a la nota del final. */}
                 <PortalTextarea
+                    data-sin-foco-inicial
                     aria-label="Nota de aprobación"
                     value={nota}
                     onChange={(e) => setNota(e.target.value)}
@@ -125,7 +131,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                 <Button variant="ghost" onClick={onClose}>Cancelar</Button>
                 <Button tone="success" icon={ShieldCheck} loading={busy} disabled={busy || !plan || frena}
                     onClick={() => onConfirm(nota)}>
-                    {productos.length ? 'Aprobar y ajustar' : 'Aprobar'}
+                    Aprobar el conteo
                 </Button>
             </div>
         </LiquidModal>
@@ -157,7 +163,7 @@ export function ProblemasDelAjuste({ open, problemas, onClose, onIr, titulo = 'A
                 <ul className="flex flex-col gap-2">
                     {lista.map((p) => (
                         <li key={`${p.erp_product_id}|${p.is_vencidos}|${p.tipo}`}
-                            className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-3 py-2">
+                            className="flex flex-col gap-1 rounded-lg border border-border-card bg-surface-card-hover px-3 py-2">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-body font-bold text-content">{p.producto ?? `Producto ${p.erp_product_id}`}</span>
                                 {p.is_vencidos && <Badge variant="neutral" size="sm" uppercase={false}>Área de vencidos</Badge>}

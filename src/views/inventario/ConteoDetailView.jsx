@@ -2527,7 +2527,7 @@ export default function ConteoDetailView() {
         setBusy(true);
         try {
             await aprobarConteoInventario(id, nota);
-            showToast('Conteo aprobado', 'Queda cerrado y firmado', 'success');
+            showToast('Conteo aprobado', conteo?.aplica_en_caja ? 'La caja no cambió. Falta autorizar el ajuste' : 'Queda cerrado y firmado', 'success');
             await load();
         } catch (err) {
             showToast('No se aprobó', mensajeAmigable(err), 'error');
@@ -2887,7 +2887,7 @@ export default function ConteoDetailView() {
                         {conteo.aplica_en_caja && conteo.status === 'FINALIZADO' && (
                             <div className="mt-4">
                                 <Notice variant="warning">
-                                    Al aprobarlo, la existencia queda como se contó, lote por lote. Antes de firmar verás qué entra y qué sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
+                                    Aprobar no cambia la caja. Primero apruebas el conteo y después autorizas lo que entra y sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
                                 </Notice>
                             </div>
                         )}

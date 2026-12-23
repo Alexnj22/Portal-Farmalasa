@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.84 — El ajuste en la caja del conteo se autoriza, se sigue y se revierte
+
+Un conteo aprobado ya se puede llevar a la caja desde el portal y desde la app.
+
+- Aprobar y corregir la caja son dos pasos, y la pantalla lo dice. Aprobar no cambia la caja.
+- Se autoriza con el total de productos y de unidades a la vista. Si cambian, se vuelve a preguntar con los nuevos.
+- Se ve el avance, y cada producto se puede reintentar, cerrar sin aplicar o revertir. También todo el conteo.
+- Cerrar y revertir piden motivo. Un producto que quizá se aplicó en parte pide confirmar que ya se revisó.
+- Lo que un conteo más nuevo ya midió se cierra de un toque para poder autorizar el resto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.83 — Conteo: sin sesión en la caja se reintenta, no se revisa
 
 Si no se pudo entrar a la caja, el producto queda con error y no «por revisar»: no se movió nada.

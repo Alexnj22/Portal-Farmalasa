@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.6 — Cobrar con tarjeta usa el POS correcto
+## v2.1670.8 — Cobrar con tarjeta usa el POS correcto
 
 Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de
 servicios. El Promerica sale una sola vez, de último. Su voucher de tarjeta trae dos números, el de
@@ -36,6 +36,34 @@ La base va primero (`caja_terminales_pos.uso`), después la web y al final `prev
 
 Gemelo: preventa — la app del personal no cobra ventas.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.7 — La base de la copia de horarios queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.6 — La copia del sábado no repite un día de fiesta
+
+El aviso de la copia de horarios dice en qué sucursales es una fiesta patronal. Antes
+salía como si fuera asueto en todas.
+
+Va con el despliegue de `auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
+### La copia del sábado no repite los días de fiesta
+
+Al copiar los horarios a la semana siguiente, un día que fue asueto, fiesta patronal
+o día especial ya no se repite: se usa el mismo día de la última semana normal, hasta
+cuatro semanas atrás. Si así alguien queda sin día libre, toda la sucursal copia su
+última semana normal. El aviso a Talento Humano dice qué sucursal copió qué semana, a
+quién hay que revisar y qué ratos quedan sin nadie.
+
+Necesita antes la migración `horario_para_copiar`, y después desplegar
+`auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
 
 ## v2.1670.5 — La base de quitar feriado queda archivada
 

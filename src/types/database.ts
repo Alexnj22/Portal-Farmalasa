@@ -45728,6 +45728,10 @@ export type Database = {
           origen: string
         }[]
       }
+      horario_para_copiar: {
+        Args: { p_empleados?: string[]; p_semana: string }
+        Returns: Json
+      }
       horario_por_turnos: {
         Args: { p_branch: number; p_fecha: string }
         Returns: {
@@ -49843,6 +49847,7 @@ export type Database = {
         Returns: number
       }
       touch_session: { Args: { p_device_class?: string }; Returns: undefined }
+      tramos_sin_personal: { Args: { p_semana: string }; Returns: Json }
       traslado_avisar_propuesta: {
         Args: { p_actor: string; p_evento: string; p_request_id: string }
         Returns: undefined

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
+
+Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app
+los aceptaba al unirse, al reservar sin cuenta y en el NIT de 9 dígitos. Los 17,380
+DUI guardados empiezan con 0: ahora se exige, en la pantalla y en el servidor.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.8 — La app web de clientes queda dentro de su ancho
 
 En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.

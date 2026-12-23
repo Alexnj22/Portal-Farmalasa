@@ -4,7 +4,8 @@ const soloDigitos = (s) => String(s ?? '').replace(/\D/g, '');
 
 export function duiValido(dui) {
   const d = soloDigitos(dui);
-  if (d.length !== 9) return false;
+  // 000000000 cumple la suma y no es de nadie: los de un solo número repetido no valen.
+  if (d.length !== 9 || /^(\d)\1{8}$/.test(d)) return false;
   const suma = d.slice(0, 8).split('').reduce((s, c, i) => s + Number(c) * (9 - i), 0);
   return (10 - (suma % 10)) % 10 === Number(d[8]);
 }

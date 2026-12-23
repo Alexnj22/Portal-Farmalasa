@@ -29,6 +29,13 @@ export async function olvidarEntrada() {
   await SecureStore.deleteItemAsync(CLAVE).catch(() => {});
 }
 
+/**
+ * ¿El servidor dijo que esos datos ya no son de nadie? Es lo ÚNICO que los borra
+ * del teléfono: sin señal, con el servidor caído o con demasiados intentos, los
+ * datos siguen siendo buenos.
+ */
+export const noLosReconoce = (r) => r?.ok === false && r.motivo === 'no_encontrado';
+
 /** `{ biometria, datos }` si se puede entrar con la cara o la huella; si no, null. */
 export async function entradaDisponible() {
   const [biometria, v] = await Promise.all([nombreBiometria(), SecureStore.getItemAsync(CLAVE).catch(() => null)]);

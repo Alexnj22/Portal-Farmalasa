@@ -10,12 +10,16 @@
 // OPACAS, en la superficie de Material 3 (`colorSistema.fondo`): la barra es
 // la «top app bar» chica de Material —título a la izquierda, 22 sp, flecha
 // de volver—, sin títulos grandes ni transparencias.
-import { Image, Platform, useColorScheme, View } from 'react-native';
+import { Image, Platform, Text, useColorScheme, View } from 'react-native';
 import { useBarraWeb } from './MargenWeb';
 import { Stack } from 'expo-router';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import Aurora from './Aurora';
 import Campana from './Campana';
+import Presionable from './Presionable';
+import { useSinCuenta } from '../lib/invitado';
+import { navegar } from '../lib/navegar';
+import { useTema } from '../tema/tema';
 import { AlLado } from './MargenWeb';
 import { colorSistema } from './sistema';
 import { useVisible } from '../lib/visible';
@@ -85,8 +89,20 @@ function LogoEncabezado() {
 }
 // En la web el encabezado no le da margen a lo de los lados (en el teléfono sí):
 // la campana quedaba pegada a la orilla (2026-11-14). Se alinea con la columna.
+// Sin cuenta no hay bandeja (2026-12-22): la campana no pintaba nada, pero el
+// iPhone dejaba su burbuja vacía en la barra. Ahí va «Entrar».
+function Entrar() {
+  const t = useTema();
+  return (
+    <Presionable onPress={() => navegar('/entrar')} hitSlop={6} accessibilityRole="button" accessibilityLabel="Entrar"
+      style={({ pressed }) => ({ minWidth: 44, minHeight: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+      <Text maxFontSizeMultiplier={1.3} style={{ color: t.color.magentaTexto, fontSize: 16, fontWeight: '700' }}>Entrar</Text>
+    </Presionable>
+  );
+}
+const AlaDerecha = () => (useSinCuenta() ? <Entrar /> : <Campana />);
 const ENCABEZADO_MARCA = { headerTitle: () => <LogoEncabezado />, headerTitleAlign: 'center',
-  headerRight: () => (Platform.OS === 'web' ? <AlLado lado="der"><Campana /></AlLado> : <Campana />) };
+  headerRight: () => (Platform.OS === 'web' ? <AlLado lado="der"><AlaDerecha /></AlLado> : <AlaDerecha />) };
 
 export default function PilaDePestana({ titulo, auroraQuieta = true, sinBarra = false }) {
   useColorScheme();

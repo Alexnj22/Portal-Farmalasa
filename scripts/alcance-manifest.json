@@ -127,7 +127,8 @@
       "guarda": "cron"
     },
     "consolidate-timesheets": {
-      "guarda": "cron"
+      "guarda": "alcance",
+      "motivo": "El cron (x-cron-secret) consolida a todos. Con sesión sólo recalcula a las personas pedidas, y pregunta COMO el usuario `asistencia_puede_corregir`: editar time_audit y, si su alcance no es toda la red, sólo gente de su sucursal."
     },
     "consultar-profesional-cssp": {
       "guarda": "sin-sala",

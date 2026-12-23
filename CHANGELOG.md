@@ -21,6 +21,30 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.5 — Las horas del día se recalculan al corregir una marca
+
+**Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de
+tiempos, en el portal y en la app, las horas de ESE día y ESA persona se
+calculan en el acto (`recalcularHorasDelDia`). Una marca de antes de las 8 a. m.
+recalcula también el día anterior, porque puede ser la salida de la noche. Si
+falla, la corrección queda guardada y la madrugada la recoge.
+
+**La puerta.** `consolidate-timesheets` acepta además una sesión: exige
+personas concretas y pregunta como el usuario `asistencia_puede_corregir`
+(editar Auditoría de tiempos, con su alcance). El día de hoy no se consolida,
+un día aprobado no se toca y no se ponen salidas automáticas.
+
+**Sin equipo para marcar.** El día guarda `sin_marcador` y Talento Humano decide
+«Trabajó» (las horas del turno) o «Faltó» con `decidir_dias_sin_marca`, que
+firma y anota. Una marca real o una novedad que cubre el día ganan siempre.
+
+**Novedades registradas tarde.** Una vacación, incapacidad, permiso o suspensión
+registrada o anulada después recalcula sus días ya pasados.
+
+Va después de `3_recalcular_y_decidir.sql`: sin ella la función falla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.4 — El 1 de enero cuenta como asueto y la salida puesta a mano reemplaza a la automática
 
 **Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos

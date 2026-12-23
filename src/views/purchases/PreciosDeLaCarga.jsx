@@ -23,10 +23,10 @@ export default function PreciosDeLaCarga({ precios }) {
                         .filter(x => x.regular !== x.regular_antes || x.precios.some(c => c.antes !== c.despues || c.motivo === 'bajo_costo'))
                         .map(x => (
                             <div key={x.id_presentacion} className="space-y-1">
-                                <p className="text-label font-bold text-content-3">{x.descripcion}</p>
+                                <p className="text-label font-bold text-content-3">{x.descripcion}{x.nueva ? ' · nueva' : ''}</p>
                                 <dl className="grid grid-cols-2 sm:grid-cols-5 gap-x-4 gap-y-1.5 tabular-nums">
-                                    <Precio rotulo="Regular" antes={x.regular_antes} despues={x.regular} />
-                                    {x.precios.map(c => <Precio key={c.lista} rotulo={c.nombre} antes={c.antes} despues={c.despues} malo={c.motivo === 'bajo_costo'} />)}
+                                    <Precio rotulo="Regular" antes={x.nueva ? x.regular : x.regular_antes} despues={x.regular} />
+                                    {x.precios.map(c => <Precio key={c.lista} rotulo={c.nombre} antes={x.nueva ? c.despues : c.antes} despues={c.despues} malo={c.motivo === 'bajo_costo'} />)}
                                 </dl>
                             </div>
                         ))}

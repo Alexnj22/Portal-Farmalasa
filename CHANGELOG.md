@@ -21,11 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.73 — Al cargar una compra, los otros precios siguen al Regular
+## v2.1666.74 — Al cargar una compra, cada Regular tiene su presentación y sus otros precios
 
-En construcción. No está publicado y falta su migración.
+Falta su migración: no se despliega sin ella.
 
 - Si la compra cambia el Regular, se calculan Público, Preferente y los dos de mayoreo con el porcentaje guardado, y se ven antes de cargar. Lo que quedaría bajo el costo va en rojo y no se cambia.
+- Si ya hay una presentación de ese tamaño con ese Regular, la compra entra ahí. Si no, y todavía queda producto del precio viejo, se usa otra que ya se agotó o se crea una nueva. La vieja no se toca.
+- Cuando no se sabe si queda, pregunta: «Quedan 14 en existencia. ¿Son del precio de $7.51?». Se contesta con un toque o con S y N.
+- La carga ya no deja el precio en espera. Los lotes que estaban en espera terminan solos.
 - Productos tiene la lista «Precios por revisar».
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"

@@ -32,9 +32,9 @@ export default function PreciosDeLaCarga({ precios }) {
             .filter((x) => x.regular !== x.regular_antes || x.precios.some((c) => c.antes !== c.despues || c.motivo === 'bajo_costo'))
             .map((x) => (
               <View key={x.id_presentacion} style={{ gap: 3 }}>
-                <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600' }}>{x.descripcion}</Text>
-                <Precio rotulo="Regular" antes={x.regular_antes} despues={x.regular} />
-                {x.precios.map((c) => <Precio key={c.lista} rotulo={c.nombre} antes={c.antes} despues={c.despues} malo={c.motivo === 'bajo_costo'} />)}
+                <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600' }}>{`${x.descripcion}${x.nueva ? ' · nueva' : ''}`}</Text>
+                <Precio rotulo="Regular" antes={x.nueva ? x.regular : x.regular_antes} despues={x.regular} />
+                {x.precios.map((c) => <Precio key={c.lista} rotulo={c.nombre} antes={x.nueva ? c.despues : c.antes} despues={c.despues} malo={c.motivo === 'bajo_costo'} />)}
               </View>
             ))}
           {p.avisos.map((t) => (

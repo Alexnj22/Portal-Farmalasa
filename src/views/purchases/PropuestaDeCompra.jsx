@@ -28,7 +28,7 @@ import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
     preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
-    decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
+    decisionDeRenglon, conEleccion, entraEn, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
@@ -814,6 +814,17 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         }
         return m;
     }, [entraComo, bonifSinResponder]);
+    // Contestada la última pregunta se revisa sola; mientras quede otra, el
+    // teclado pasa a la siguiente.
+    const contesto = useRef(false);
+    const elegirEntrada = (i, x) => { contesto.current = true; ajustar(i, 'presentacion', x); };
+    useEffect(() => {
+        if (!contesto.current || revisando) return;
+        contesto.current = false;
+        if ([...entraComo.values()].some(x => x.eleccion?.pregunta)) document.querySelector('[data-pregunta-de-precio]')?.focus();
+        else revisar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo cuando cambia lo contestado
+    }, [ajustes]);
     const subenDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio >= 0.5).length;
     const bajanDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio <= -0.5).length;
     const conMargenMalo = [...costos.values()].filter(c => c.alerta).length;
@@ -1246,13 +1257,12 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                             </p>
                                                         )}
                                                         {(() => {
-                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence, vinetas: vinetasDe(r, i) });
+                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence });
                                                             return av ? (
                                                                 <div className="mt-1 text-caption text-warning-text tabular-nums" data-aviso="vinetas">
                                                                     <p className="font-bold">Van a convivir dos precios</p>
                                                                     {av.lineas.map(t => <p key={t}>{t}</p>)}
                                                                     <p className="font-bold">{av.cierre}</p>
-                                                                    {av.precio ? <p>{av.precio}</p> : null}
                                                                 </div>
                                                             ) : null;
                                                         })()}
@@ -1287,6 +1297,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                             presentaciones={vinetasDe(r, i)}
                                             valor={aj.reparto} onChange={v => ajustar(i, 'reparto', v)} />
                                     )}
+                                    {!aj.servicio && !aj.erroneo && <EntraEn sim={sim} puedeEditar={puedeEditar}
+                                        onElegir={x => elegirEntrada(i, conEleccion(aj, productoDe(r, i), x))} />}
                                     {sim?.linea && !aj.servicio && <ComoEntra sim={sim} costo={costos.get(i)} />}
                                     {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costos.get(i)?.sugerida && !cantidadSospechosa(sim, costos.get(i)) && (
                                         <Notice variant="warning" icon={HelpCircle} className="mt-2">
@@ -1939,6 +1951,43 @@ function PresentacionComparada({ tam, presentaciones, nombre, juicio }) {
                 </Notice>
             )}
         </>
+    );
+}
+
+/* En qué presentación entra, y por qué. Después de elegir otra se revisa de nuevo. */
+function EntraEn({ sim, puedeEditar, onElegir }) {
+    const e = entraEn(sim);
+    if (!e) return null;
+    if (e.pregunta) {
+        const contestar = queda => puedeEditar && onElegir({ precio: e.pregunta.precio, queda });
+        // S y N contestan; Enter solo no, para que un lector de códigos no decida.
+        const tecla = ev => {
+            const k = ev.key.toLowerCase();
+            if (ev.ctrlKey || ev.metaKey || ev.altKey || (k !== 's' && k !== 'n')) return;
+            ev.preventDefault();
+            contestar(k === 's');
+        };
+        return (
+            <div role="group" tabIndex={-1} data-pregunta-de-precio aria-label={e.motivo} onKeyDown={tecla}
+                className="mt-3 pt-3 border-t border-divider flex flex-wrap items-center gap-x-4 gap-y-2 outline-none">
+                <p className="min-w-[14rem] flex-1 text-body font-bold text-content">{e.motivo}</p>
+                <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" disabled={!puedeEditar} title="Tecla S" onClick={() => contestar(true)}>Sí, o algunas</Button>
+                    <Button size="sm" variant="secondary" disabled={!puedeEditar} title="Tecla N" onClick={() => contestar(false)}>No, ninguna</Button>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <div className="mt-3 pt-3 border-t border-divider grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-end">
+            <div className="min-w-0">
+                <p className={rotuloCampo('text-content-3', { denso: true })}>Entra en</p>
+                <LiquidSelect compact clearable={false} disabled={!puedeEditar} ariaLabel="Presentación en que entra"
+                    placeholder="Elige la presentación" value={e.valor} options={e.opciones}
+                    onChange={v => { if (v && v !== e.valor) onElegir({ id: v }); }} />
+            </div>
+            <p className="text-label font-bold sm:pb-1.5 text-content-2">{e.motivo}</p>
+        </div>
     );
 }
 

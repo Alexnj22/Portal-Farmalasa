@@ -10,7 +10,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
 import { venceCorto, venceTexto } from '@nucleo/utils/venceCorto';
 import {
   MOTIVOS_VENCIDOS, cantidadSospechosa, cargarAyuda, cargarDe, nombreConTamano, nombrePres, presDelCatalogo, tamanoAprendible,
-  unidadesQueEntran, unidadesQueLlegaron, vinetaActual, avisoDeVinetas,
+  unidadesQueEntran, unidadesQueLlegaron, vinetaActual, avisoDeVinetas, entraEn,
   LOTE_VACIO, cambiarOtroLote, decisionDeRenglon, hayVariosLotes, puedeLlevarVariosLotes, lotesDelRenglon, loteEsCodigoDeBarras, problemaDeLotes, vencesDeDecision, llevaLote, preguntaDePack,
   servicioDudoso, textoDelRenglon,
 } from '@nucleo/utils/cargaDeCompra';
@@ -219,6 +219,33 @@ function RepartoASalas({ salas, total, valor, presentaciones, onChange, puedeEdi
   );
 }
 
+/** En qué presentación entra, y por qué. Después de elegir otra se revisa de nuevo. */
+function EntraEn({ sim, puedeEditar, onElegir }) {
+  const e = entraEn(sim);
+  if (!e) return null;
+  if (e.pregunta) {
+    const contestar = (queda) => onElegir({ precio: e.pregunta.precio, queda });
+    return (
+      <View style={{ gap: 6, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
+        <Nota>{e.motivo}</Nota>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Ficha texto="Sí, o algunas" activa={false} deshabilitada={!puedeEditar} onPress={() => contestar(true)} />
+          <Ficha texto="No, ninguna" activa={false} deshabilitada={!puedeEditar} onPress={() => contestar(false)} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 6, paddingTop: 8, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
+      <Rotulo>Entra en</Rotulo>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {e.opciones.map((o) => <Ficha key={o.value} texto={o.label} activa={o.value === e.valor} deshabilitada={!puedeEditar} onPress={() => { if (o.value !== e.valor) onElegir({ id: o.value }); }} />)}
+      </View>
+      <Nota color={colorSistema.texto2}>{e.motivo}</Nota>
+    </View>
+  );
+}
+
 /** Cómo entra después de revisar: unidades, costo contra el anterior y margen. */
 function ComoEntra({ sim, costo }) {
   const cambio = costo?.cambio;
@@ -266,7 +293,7 @@ export default function RenglonDeCarga(props) {
   const nueva = Number(aj.venta);
   const cambiaVineta = nueva > 0 && actual != null && Math.abs(nueva - actual) >= 0.005;
   // Viñetas que conviven (2026-12-08): lo mismo que en el portal.
-  const avisoVinetas = avisoDeVinetas(lotesEnExistencia, { venta: aj.venta, factor: aj.factor, vence: aj.vence, vinetas });
+  const avisoVinetas = avisoDeVinetas(lotesEnExistencia, { venta: aj.venta, factor: aj.factor, vence: aj.vence });
   const saldo = elegido && 'saldo' in elegido ? elegido.saldo : (elegido && elegido.product_id !== r.producto_id ? null : r.saldo_sugerido);
   const sospecha = sim?.linea ? cantidadSospechosa(sim, costo) : null;
   const raro = !tamanoAprendible(aj.factor, vinetas, r);
@@ -336,7 +363,7 @@ export default function RenglonDeCarga(props) {
               <Campo multiline={false} keyboardType="decimal-pad" editable={puedeEditar && !aj.erroneo} placeholder={actual != null ? actual.toFixed(2) : 'sin cambio'}
                 value={aj.venta ?? ''} onChangeText={(v) => props.onAjustar('venta', v.replace(/[^\d.]/g, ''))} />
               {cambiaVineta ? <Nota color={nueva > actual ? MARCA.ambar : MARCA.verde}>{`${nueva > actual ? 'Sube' : 'Baja'} ${Math.abs((nueva - actual) / actual * 100).toFixed(1)} % · antes ${formatMoney(actual)}`}</Nota> : null}
-              {avisoVinetas ? <Nota color={MARCA.ambar}>{['Van a convivir dos precios.', ...avisoVinetas.lineas, avisoVinetas.cierre, avisoVinetas.precio].filter(Boolean).join('\n')}</Nota> : null}
+              {avisoVinetas ? <Nota color={MARCA.ambar}>{['Van a convivir dos precios.', ...avisoVinetas.lineas, avisoVinetas.cierre].filter(Boolean).join('\n')}</Nota> : null}
             </View>
             {!aj.erroneo ? <OtrosLotes r={r} aj={aj} puedeEditar={puedeEditar} onChange={(v) => props.onAjustar('otrosLotes', v)} /> : null}
             {!aj.erroneo ? <Llegaron puedeEditar={puedeEditar} total={total} valor={aj.llegaron} onChange={(v) => props.onAjustar('llegaron', v)} /> : null}
@@ -345,6 +372,7 @@ export default function RenglonDeCarga(props) {
 
         {venta && conProducto && !aj.erroneo && !aj.servicio && aj.vencidos ? <AVencidos valor={aj.vencidos} puedeEditar={puedeEditar} total={llegan} onChange={(v) => props.onAjustar('vencidos', v)} /> : null}
         {venta && conProducto && !aj.erroneo && !aj.servicio ? <RepartoASalas salas={salas} puedeEditar={puedeEditar} total={llegan} presentaciones={vinetas} valor={aj.reparto} onChange={(v) => props.onAjustar('reparto', v)} /> : null}
+        {!aj.servicio && !aj.erroneo ? <EntraEn sim={sim} puedeEditar={puedeEditar} onElegir={props.onPresentacion} /> : null}
         {sim?.linea && !aj.servicio ? <ComoEntra sim={sim} costo={costo} /> : null}
         {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costo?.sugerida && !sospecha ? (
           <Sugerencia color={MARCA.ambar} accion={`Usar ${formatMoney(costo.sugerida)}`} onPress={() => props.onAjustar('venta', costo.sugerida.toFixed(2))}

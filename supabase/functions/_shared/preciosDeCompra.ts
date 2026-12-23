@@ -17,10 +17,10 @@ export interface ProductoDeCompra {
   nombre: string;
   presentaciones: Presentacion[];
   regla: Regla;
+  /** Presentaciones que esta compra crea o vuelve a mostrar: se escriben enteras, no por la cola. */
+  nuevas?: Set<number>;
   /** Precio fijo de una promoción. */
   fijo?: boolean;
-  /** «Precios a mano»: nunca se recalculan solos. */
-  aMano?: boolean;
   /** Los Regular que trae la compra. */
   regulares: Map<number, number>;
   /** El costo de UNA unidad en esta compra. */
@@ -37,10 +37,10 @@ interface PrecioDeLista {
 export interface PreciosTrasCompra {
   product_id: number;
   nombre: string;
-  estado: "recalcula" | "sin_cambios" | "sin_porcentaje" | "promocion" | "a_mano";
+  estado: "recalcula" | "sin_cambios" | "sin_porcentaje" | "promocion";
   presentaciones: {
     id_presentacion: number; descripcion: string; factor: number;
-    regular_antes: number; regular: number; precios: PrecioDeLista[];
+    regular_antes: number; regular: number; precios: PrecioDeLista[]; nueva?: boolean;
   }[];
   cambios: CambioDeLista[];
   avisos: string[];
@@ -51,18 +51,23 @@ const dinero = (n: number) => `$${n.toFixed(2)}`;
 const distinto = (a: number, b: number) => Math.abs(a - b) > 0.00005;
 
 export function preciosTrasCompra(p: ProductoDeCompra): PreciosTrasCompra {
-  const congelado = p.fijo ? "promocion" : p.aMano ? "a_mano" : null;
+  const congelado = p.fijo ? "promocion" : null;
   const conRegla = LISTAS_DE_VENTA.some((l) => p.regla[l] != null);
   const cambios: CambioDeLista[] = [];
   const avisos: string[] = [];
+
+  // La que comparte tamaño con la que entra conserva los suyos: de ese precio
+  // todavía queda producto, o nadie dijo que cambiara.
+  const entran = new Set(p.presentaciones.filter((x) => p.regulares.has(x.id_presentacion)).map((x) => x.factor));
+  const quieta = (x: { id_presentacion: number; factor: number }) => entran.has(x.factor) && !p.regulares.has(x.id_presentacion);
 
   const presentaciones = p.presentaciones.map((x) => {
     const regular = r2(p.regulares.get(x.id_presentacion) ?? x.precios.vineta);
     const costo = p.costoUnidad != null ? p.costoUnidad * (x.factor || 1) : x.costo;
     const precios = LISTAS_DE_VENTA.map((lista): PrecioDeLista => {
-      const antes = x.precios[lista], porcentaje = p.regla[lista] ?? null;
+      const antes = p.nuevas?.has(x.id_presentacion) ? Math.min(regular, x.precios[lista]) : x.precios[lista], porcentaje = p.regla[lista] ?? null;
       const fila: PrecioDeLista = { lista, nombre: NOMBRE_LISTA[lista], antes, despues: antes, porcentaje, motivo: null };
-      if (congelado) return fila;
+      if (congelado || quieta(x)) return fila;
       if (porcentaje == null) return { ...fila, motivo: "sin_porcentaje" };
       // El redondeo a 5 centavos sube: nunca por encima del Regular.
       const nuevo = Math.min(regular, precioConDescuento(regular, porcentaje));
@@ -73,11 +78,10 @@ export function preciosTrasCompra(p: ProductoDeCompra): PreciosTrasCompra {
       if (distinto(antes, nuevo)) cambios.push({ id_presentacion: x.id_presentacion, lista, antes, despues: nuevo });
       return { ...fila, despues: nuevo };
     });
-    return { id_presentacion: x.id_presentacion, descripcion: x.descripcion, factor: x.factor, regular_antes: x.precios.vineta, regular, precios };
+    return { id_presentacion: x.id_presentacion, descripcion: x.descripcion, factor: x.factor, regular_antes: x.precios.vineta, regular, precios, ...(p.nuevas?.has(x.id_presentacion) ? { nueva: true } : {}) };
   });
 
   if (congelado === "promocion") avisos.push("Tiene el precio fijo de una promoción. Los otros precios no cambian.");
-  else if (congelado === "a_mano") avisos.push("Sus precios se ponen a mano. Los otros precios no cambian.");
   else if (!conRegla) avisos.push("No tiene porcentajes guardados. Los otros precios se quedan como están: revísalos en Productos.");
   else {
     const faltan = LISTAS_DE_VENTA.filter((l) => p.regla[l] == null).map((l) => NOMBRE_LISTA[l]);

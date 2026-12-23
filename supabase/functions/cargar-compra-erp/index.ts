@@ -20,6 +20,7 @@
 
 import { LISTAS, type Precios, reglaEfectiva } from "../_shared/precios.ts";
 import { LISTAS_DE_VENTA, preciosTrasCompra, type PreciosTrasCompra } from "../_shared/preciosDeCompra.ts";
+import { lectorDeLotes, prepararPresentaciones, presentacionesPorPreparar, presentacionPara, unSoloRegular } from "../_shared/presentacionesDeLaCarga.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { BASE, login, pedir } from "../_shared/erp-dte.ts";
@@ -158,8 +159,12 @@ function loQueSeMueve(rev: any) {
 }
 
 /** Los precios que la revisión mostró: se guarda exactamente eso. */
-const loQueCambiaDePrecio = (rev: any) => (rev?.precios ?? [])
-  .flatMap((p: any) => (p.cambios ?? []).map((c: any) => [p.product_id, c.id_presentacion, c.lista, c.antes, c.despues]));
+const loQueCambiaDePrecio = (rev: any) => [
+  (rev?.precios ?? []).flatMap((p: any) => (p.cambios ?? []).map((c: any) => [p.product_id, c.id_presentacion, c.lista, c.antes, c.despues])),
+  rev?.preparar ?? [],
+];
+
+interface CambioDeProducto { prp: Map<number, number>; nuevas: { de: number; venta: number }[]; costo: number | null }
 
 /**
  * Los otros precios de cada producto al que esta compra le cambia el Regular
@@ -167,14 +172,17 @@ const loQueCambiaDePrecio = (rev: any) => (rev?.precios ?? [])
  * datos. Sin ningún Regular que cambie no se lee nada.
  */
 async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTrasCompra[]> {
-  const conCambio = new Map<number, { prp: Map<number, number>; costo: number | null }>();
+  const conCambio = new Map<number, CambioDeProducto>();
   for (const x of detalle) {
     const l = x?.linea;
     if (!l || l.bandera !== "PRODUCTO" || Number(l.id_producto) === PRODUCTO_ERRONEO) continue;
     const venta = Number(l.venta), antes = Number(x.venta_anterior);
     if (!(venta > 0) || !(antes > 0) || Math.abs(venta - antes) < 0.005) continue;
-    const id = Number(l.id_producto), c = conCambio.get(id) ?? { prp: new Map(), costo: null };
-    c.prp.set(Number(l.id_presentacion), venta);
+    const id = Number(l.id_producto);
+    const c: CambioDeProducto = conCambio.get(id) ?? { prp: new Map(), nuevas: [], costo: null };
+    if (x.eleccion?.preparar) {
+      if (!c.nuevas.some((n) => n.venta === venta && n.de === Number(x.eleccion.base))) c.nuevas.push({ de: Number(x.eleccion.base), venta });
+    } else c.prp.set(Number(l.id_presentacion), venta);
     // Regalado entra en $0: no dice cuánto cuesta.
     if (Number(l.compra) > 0) c.costo = Math.max(c.costo ?? 0, Number(l.compra) / (Number(l.unidad) || 1));
     conCambio.set(id, c);
@@ -187,7 +195,7 @@ async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTras
     admin.from("product_precios").select("product_id, id_presentacion, descripcion, factor, costo, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7")
       .in("product_id", ids).eq("activo", true).order("factor").order("id_presentacion").limit(900),
     admin.from("producto_presentaciones").select("id_prp, tipo_erp").in("product_id", ids).limit(900),
-    admin.from("precio_reglas").select("product_id, descuento_1, vip, clinica, mayoreo, a_mano").in("product_id", ids).limit(900),
+    admin.from("precio_reglas").select("product_id, descuento_1, vip, clinica, mayoreo").in("product_id", ids).limit(900),
   ]);
   for (const r of [cat, pres, prps, reglas]) if (r.error) throw r.error;
   const labs = [...new Set((cat.data ?? []).map((p: any) => p.laboratorio_id).filter((x: any) => x != null))];
@@ -204,14 +212,26 @@ async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTras
     const suya = (reglas.data ?? []).find((r: any) => r.product_id === id);
     const regulares = new Map<number, number>();
     for (const [prp, v] of c.prp) if (tipo.has(prp)) regulares.set(Number(tipo.get(prp)), v);
+    const suyas = (pres.data ?? []).filter((x: any) => x.product_id === id).map((x: any) => ({
+      id_presentacion: x.id_presentacion, descripcion: String(x.descripcion ?? "Presentación"), factor: Number(x.factor) || 1, costo: Number(x.costo) || 0,
+      precios: Object.fromEntries(LISTAS.map((l) => [l, Number(x[l]) || 0])) as Precios,
+    }));
+    // La que se crea o se muestra nace como la de su tamaño, con el Regular de
+    // la compra. Lleva un número propio, negativo: todavía no tiene el suyo.
+    const nuevas = new Set<number>();
+    c.nuevas.forEach((n, k) => {
+      const de = suyas.find((x: any) => x.id_presentacion === tipo.get(n.de));
+      if (!de) return;
+      nuevas.add(-1 - k);
+      regulares.set(-1 - k, n.venta);
+      suyas.push({ ...de, id_presentacion: -1 - k });
+    });
     return preciosTrasCompra({
-      product_id: id, nombre: String(p?.nombre ?? `Producto ${id}`).trim(), fijo: fijo != null, aMano: suya?.a_mano === true,
+      nuevas,
+      product_id: id, nombre: String(p?.nombre ?? `Producto ${id}`).trim(), fijo: fijo != null,
       regla: reglaEfectiva(regla(suya), regla((deLab ?? []).find((r: any) => r.laboratorio_id === p?.laboratorio_id))),
       regulares, costoUnidad: c.costo,
-      presentaciones: (pres.data ?? []).filter((x: any) => x.product_id === id).map((x: any) => ({
-        id_presentacion: x.id_presentacion, descripcion: String(x.descripcion ?? "Presentación"), factor: Number(x.factor) || 1, costo: Number(x.costo) || 0,
-        precios: Object.fromEntries(LISTAS.map((l) => [l, Number(x[l]) || 0])) as Precios,
-      })),
+      presentaciones: suyas,
     });
   }));
 }
@@ -225,8 +245,11 @@ async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTras
 async function encolarPreciosDeLaCarga(admin: any, revision: any, quien: string) {
   const lote = crypto.randomUUID();
   for (const p of (revision?.precios ?? []) as PreciosTrasCompra[]) {
-    if (!p.cambios.length) continue;
-    const { error } = await admin.from("precio_cambios").insert(p.cambios.map((c) => ({
+    // Las que esta compra crea o muestra ya se escribieron enteras.
+    const nuevas = new Set(p.presentaciones.filter((x) => x.nueva).map((x) => x.id_presentacion));
+    const cambios = p.cambios.filter((c) => !nuevas.has(c.id_presentacion));
+    if (!cambios.length) continue;
+    const { error } = await admin.from("precio_cambios").insert(cambios.map((c) => ({
       product_id: p.product_id, id_presentacion: c.id_presentacion, lista: c.lista, antes: c.antes, despues: c.despues,
       origen: "compra", lote, empleado_id: quien, erp_aplica: true,
     })));
@@ -323,6 +346,21 @@ async function enviarCompra(admin: any, x: {
     const { error } = await admin.from("compra_carga").update({ estado, updated_at: new Date().toISOString(), ...extra }).eq("id", x.cargaId);
     if (error) console.error("[cargar-compra-erp] anotar la carga", x.cargaId, estado, JSON.stringify(extra).slice(0, 300), error.message);
   };
+
+  // Crear o mostrar la presentación va ANTES de la compra: la línea necesita su
+  // número. Si falla no se mandó nada, y al reintentar la que ya se creó se
+  // reconoce por su Regular.
+  if (x.revision.preparar?.length) {
+    try {
+      await prepararPresentaciones(admin, x);
+      const { error } = await admin.from("compra_carga").update({ sobre: x.sobre, revision: x.revision }).eq("id", x.cargaId);
+      if (error) throw new Error(error.message);
+    } catch (e: any) {
+      const m = String(e?.message ?? e);
+      await marcar("fallida", { error: `Presentación: ${m}` });
+      return { enviada: false, error: `No se pudo preparar la presentación y no se mandó la compra: ${m}` };
+    }
+  }
 
   const form = new URLSearchParams();
   for (const [k, v] of Object.entries(x.sobre)) {
@@ -3552,6 +3590,7 @@ Deno.serve(async (req: Request) => {
         };
       }
     }
+    const lotesDe = lectorDeLotes(admin);
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       // Bonificado: el que devuelve el pie (Imberton) o el que se cobra a un
@@ -3604,35 +3643,16 @@ Deno.serve(async (req: Request) => {
           venta: pid === PRODUCTO_ERRONEO ? null : (Number((x as any).venta) > 0 ? Number((x as any).venta) : null),
         };
       }
-      const res = lineaDelSobre(i, r, dec);
-      // El precio sigue al lote (2026-12-08, camino «a» del usuario): una
-      // viñeta MÁS CARA no sube el precio mientras quede en la cadena
-      // existencia más barata. La línea va con el precio de hoy, el registro
-      // guarda la viñeta impresa y `precio_retenido`, y la subida la hace
-      // `precios-catalogo` (accion «subir_por_lote») cuando se acaba lo barato.
-      let vinetaImpresa: number | null = null, precioRetenido: number | null = null;
-      if (res.linea && res.linea.bandera === "PRODUCTO" && dec.tipo === "producto" && Number(dec.venta) > 0) {
-        const antes = Number(res.detalle?.venta_anterior), nueva = Number(res.linea.venta), u = Number(res.linea.unidad) || 1;
-        // Con otra presentación visible del mismo tamaño, el precio viejo vive
-        // en ésa (así se maneja hoy: una presentación por precio). No se retiene.
-        let gemela = false;
-        if (antes > 0 && nueva > antes + 0.005) {
-          const { data: pp, error: ePp } = await admin.from("producto_presentaciones").select("id_prp")
-            .eq("product_id", Number(res.linea.id_producto)).eq("unidades", u).eq("oculta", false).eq("en_sistema", true);
-          if (ePp) console.error("[cargar-compra-erp] presentaciones:", ePp.message);
-          gemela = !!ePp || (pp ?? []).some((x: any) => String(x.id_prp) !== String(res.linea!.id_presentacion));
-        }
-        if (antes > 0 && nueva > antes + 0.005 && !gemela) {
-          const { data: lx, error: eLx } = await admin.rpc("lotes_en_existencia_json", { p_product_ids: [Number(res.linea.id_producto)] });
-          if (eLx) console.error("[cargar-compra-erp] lotes en existencia:", eLx.message);
-          // Sin viñeta escrita, el lote se vende al precio de hoy: es «más barato».
-          const masBarato = (lx ?? []).some((l: any) => Number(l.existencia) > 0
-            && !(Number(l.vineta) > 0 && Number(l.vineta_unidades) > 0 && Number(l.vineta) / Number(l.vineta_unidades) >= nueva / u - 0.00005));
-          if (!eLx && masBarato) {
-            vinetaImpresa = nueva; precioRetenido = antes;
-            res.linea.venta = antes.toFixed(4);
-          }
-        }
+      let res = lineaDelSobre(i, r, dec);
+      // Una presentación por precio, mientras se use la caja vieja. La regla
+      // entera vive en `presentacionDeLaCompra`; aquí sólo se le pregunta.
+      let eleccion: Record<string, unknown> | null = null;
+      if (res.linea?.bandera === "PRODUCTO" && dec.tipo === "producto"
+        && dec.producto.id !== PRODUCTO_ERRONEO && (decisiones[String(i)] as any)?.erroneo !== true) {
+        const e = await presentacionPara(admin, dec, res.linea, (decisiones[String(i)] as any) ?? null, lotesDe);
+        eleccion = e.eleccion;
+        if (e.problema) problemas.push({ renglon: i, texto: `«${dec.producto.nombre}»: ${e.problema}` });
+        if (e.dec !== dec) { dec = e.dec; res = lineaDelSobre(i, r, e.dec); }
       }
       // El renglón de la bonificación no está en la factura: sus avisos van sin
       // número. Y lleva vencimiento: sin él el sistema rechaza la compra entera.
@@ -3794,9 +3814,9 @@ Deno.serve(async (req: Request) => {
         lotes: delRenglon.length > 1
           ? delRenglon.map((l, j) => ({ lote: String(pideLotes[j]?.lote ?? "").trim() || null, vence: l.vence === "NULL" || !l.vence ? null : l.vence, unidades: Number(l.cant) * (Number(l.unidad) || 1),
               // La viñeta impresa de este lote; sin escribir, la del renglón.
-              vineta: Number(pideLotes[j]?.venta) > 0 ? Number(pideLotes[j].venta) : (vinetaImpresa ?? (Number(l.venta) > 0 ? Number(l.venta) : null)) }))
+              vineta: Number(pideLotes[j]?.venta) > 0 ? Number(pideLotes[j].venta) : (Number(l.venta) > 0 ? Number(l.venta) : null) }))
           : null,
-        vineta_impresa: vinetaImpresa, precio_retenido: precioRetenido,
+        eleccion,
       });
     }
 
@@ -3927,8 +3947,11 @@ Deno.serve(async (req: Request) => {
       },
     };
 
+    problemas.push(...unSoloRegular(detalle, PRODUCTO_ERRONEO));
     const precios = uso === "venta" ? await preciosDeLaCarga(admin, detalle) : [];
-    const revision = { regalos, bonificados, totales, nota_descuento: notaDescuento, precios,
+    const { preparar, problemas: noSePuede } = await presentacionesPorPreparar(admin, detalle, precios);
+    problemas.push(...noSePuede);
+    const revision = { regalos, bonificados, totales, nota_descuento: notaDescuento, precios, preparar,
       problemas, listo: problemas.length === 0,
       total_documento: totalDoc, total_armado: Number(tot.total),
       diferencia: totalDoc == null ? null : Math.round((Number(tot.total) - totalDoc) * 100) / 100,

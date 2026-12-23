@@ -46,7 +46,9 @@ export type RenglonDoc = {
 };
 
 export type Decision =
-  | { tipo: "producto"; producto: ProductoDelSistema; factor: number; lote: string | null; vence: string | null; venta?: number | null }
+  | { tipo: "producto"; producto: ProductoDelSistema; factor: number; lote: string | null; vence: string | null; venta?: number | null;
+      /** La fila elegida cuando hay varias del mismo tamaño (`presentacionDeLaCompra`). */
+      presentacion?: string | null }
   | { tipo: "consumo" }
   // Un renglón que no es mercadería dentro de una compra que sí lo es: el
   // flete (2026-11-05). Entra como SERVICIO en la MISMA compra —el botón
@@ -152,11 +154,13 @@ export function lineaDelSobre(
     });
     return { linea: null, problemas };
   }
-  let pres = p.presentaciones.find((x) => x.unidad === factor) ?? null;
+  const deTamano = (u: number) => p.presentaciones.find((x) => x.unidad === u && x.id === d.presentacion)
+    ?? p.presentaciones.find((x) => x.unidad === u) ?? null;
+  let pres = deTamano(factor);
   let cant = r.cantidad;
   let compra = costo;
   if (!pres) {
-    pres = p.presentaciones.find((x) => x.unidad === 1) ?? null;
+    pres = deTamano(1);
     if (pres) { cant = r4(r.cantidad * factor); compra = r4(costo / factor); }
   }
   if (!pres) {

@@ -21,8 +21,18 @@ describe('los precios cuando una compra cambia el Regular', () => {
         expect(r.cambios.some(c => c.lista === 'premium' || c.lista === 'vineta')).toBe(false);
     });
     it('alcanza a las otras presentaciones, cada una sobre SU Regular', () => {
-        const r = preciosTrasCompra(base({ presentaciones: [pres(9, 7.51, 6.2, 5.9, 5.65, 5.3), pres(38, 10, 1, 1, 1, 1)] }));
+        const r = preciosTrasCompra(base({ presentaciones: [pres(9, 7.51, 6.2, 5.9, 5.65, 5.3), pres(38, 10, 1, 1, 1, 1, { factor: 10 })] }));
         expect(despues(r, 1)).toEqual([8.2, 7.8, 7.5, 7]);
+    });
+    it('a la otra del mismo tamaño no la toca', () => {
+        const r = preciosTrasCompra(base({ presentaciones: [pres(9, 7.51, 6.2, 5.9, 5.65, 5.3), pres(38, 7.51, 6.2, 5.9, 5.65, 5.3)], costoUnidad: 6 }));
+        expect(despues(r, 1)).toEqual([6.2, 5.9, 5.65, 5.3]);
+        expect(r.cambios.every(c => c.id_presentacion === 9)).toBe(true);
+        expect(r.avisos).toEqual([]);
+    });
+    it('una nueva más barata y sin porcentaje no nace con un precio sobre su Regular', () => {
+        const r = preciosTrasCompra(base({ regla: {}, regulares: new Map([[9, 6]]), nuevas: new Set([9]) }));
+        expect(despues(r)).toEqual([6, 5.9, 5.65, 5.3]);
     });
     it('sin porcentajes no inventa', () => {
         const r = preciosTrasCompra(base({ regla: {} }));
@@ -35,12 +45,14 @@ describe('los precios cuando una compra cambia el Regular', () => {
         expect(despues(r)).toEqual([6.2, 7.65, 7.35, 6.85]);
         expect(r.avisos.join()).toMatch(/Público/);
     });
-    it('promoción con precio fijo y precios a mano: no se tocan', () => {
-        for (const [k, estado] of [['fijo', 'promocion'], ['aMano', 'a_mano']]) {
-            const r = preciosTrasCompra(base({ [k]: true }));
-            expect(r.estado).toBe(estado);
-            expect(r.cambios).toEqual([]);
-        }
+    it('promoción con precio fijo: no se tocan', () => {
+        const r = preciosTrasCompra(base({ fijo: true }));
+        expect(r.estado).toBe('promocion');
+        expect(r.cambios).toEqual([]);
+    });
+    it('marca la presentación que se crea', () => {
+        const r = preciosTrasCompra(base({ nuevas: new Set([9]) }));
+        expect(r.presentaciones[0].nueva).toBe(true);
     });
     it('no escribe un precio bajo el costo NUEVO, y los demás sí', () => {
         const r = preciosTrasCompra(base({ costoUnidad: 7 }));

@@ -72,31 +72,14 @@ export const MOTIVO_PRECIO = {
     distinto_a_su_igual: 'Distinto a su presentación igual',
 };
 
-const textoDePrecios = (error, ver) => {
-    if (error.code === '42501' || /FORBIDDEN/.test(error.message || '')) {
-        return ver ? 'No tienes permiso para ver los precios.' : 'No tienes permiso para cambiar los precios.';
-    }
-    return 'No se pudo completar. Intenta de nuevo.';
-};
-
 /** Los precios que alguien tiene que mirar, una fila por presentación. */
 export async function leerPreciosPorRevisar() {
     const { data, error } = await supabase.rpc('get_precios_por_revisar');
     if (error) {
         console.error('[precios] get_precios_por_revisar:', error.message);
-        return { data: null, error: textoDePrecios(error, true) };
+        return { data: null, error: error.code === '42501' ? 'No tienes permiso para ver los precios.' : 'No se pudo completar. Intenta de nuevo.' };
     }
     return { data: data ?? [], error: null };
-}
-
-/** Marca un producto para que sus precios nunca se recalculen solos, o quita la marca. */
-export async function marcarPreciosAMano(productId, aMano) {
-    const { error } = await supabase.rpc('precio_marcar_a_mano', { p_product_id: productId, p_a_mano: aMano });
-    if (error) {
-        console.error('[precios] precio_marcar_a_mano:', error.message);
-        return { ok: false, error: textoDePrecios(error, false) };
-    }
-    return { ok: true, error: null };
 }
 
 /** Un producto con todas sus presentaciones por revisar, en el orden que llega. */

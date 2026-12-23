@@ -21,7 +21,7 @@ import {
 } from '@nucleo/data/cargarCompra';
 import { notificarVenceCorto } from '@nucleo/data/venceCorto';
 import {
-  ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, decisionDeRenglon, faltaDelRenglon, huellaDe,
+  ajusteInicial, claveDe, conBorrador, conCarga, costoDeLaRevision, conEleccion, decisionDeRenglon, faltaDelRenglon, huellaDe,
   avisoDeServicios, productoDelRenglon, tamanoAprendible, vencesDeDecision, bonificacionDeCarga, textoDeBonificacion,
   preguntaDePack, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
@@ -374,6 +374,14 @@ export default function PropuestaDeCompra() {
     for (const x of entraComo.values()) { const c = costoDeLaRevision(x); if (c) m.set(x.renglon, c); }
     return m;
   }, [entraComo, bonifSinResponder]);
+  // Contestada la última pregunta de precio, se revisa sola.
+  const contesto = useRef(false);
+  const elegirEntrada = (i, x) => { contesto.current = true; ajustar(i, 'presentacion', x); };
+  useEffect(() => {
+    if (!contesto.current || revisando) return;
+    contesto.current = false;
+    if (![...entraComo.values()].some((x) => x.eleccion?.pregunta)) revisar();
+  }, [ajustes]); // eslint-disable-line react-hooks/exhaustive-deps -- sólo cuando cambia lo contestado
   const subenDeCosto = [...costos.values()].filter((c) => c.cambio != null && c.cambio >= 0.5).length;
   const bajanDeCosto = [...costos.values()].filter((c) => c.cambio != null && c.cambio <= -0.5).length;
   const conMargenMalo = [...costos.values()].filter((c) => c.alerta).length;
@@ -525,7 +533,7 @@ export default function PropuestaDeCompra() {
                 });
                 return (
                   <RenglonDeCarga key={`${r.codigo_proveedor}-${i}`} r={r} i={i} aj={aj} elegido={elegido} uso={uso} puedeEditar={puedeEditar}
-                    conProducto={conProducto} vinetas={vinetas} juicio={juicio} lotesEnExistencia={lotesEx[productoDe(r, i)]} sim={entraComo.get(i)} costo={costos.get(i)} salas={salasReparto}
+                    conProducto={conProducto} vinetas={vinetas} juicio={juicio} lotesEnExistencia={lotesEx[productoDe(r, i)]} onPresentacion={(x) => elegirEntrada(i, conEleccion(aj, productoDe(r, i), x))} sim={entraComo.get(i)} costo={costos.get(i)} salas={salasReparto}
                     guardando={guardando === k} buscando={buscando === k} duda={duda === k}
                     factorCambio={!r.parte && conProducto && (r.llave || r.codigo_proveedor) && Number(aj.factor) !== Number(elegido?.factor ?? r.factor_proveedor ?? 1)}
                     onAjustar={(campo, v) => ajustar(i, campo, v)} onCargar={(v) => ajustarCarga(i, r, v)}

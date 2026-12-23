@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.83 — Un DUI no puede tener dos cuentas en la app de clientes
+
+Si el DUI ya está registrado con otro teléfono, la app no abre otra cuenta: le
+pide a la persona comunicarse con la farmacia al 2301-0013. Con el mismo
+teléfono entra a la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.82 — La app de clientes no acepta un DUI de un solo número repetido
 
 Al registrarse, entrar, comprar sin cuenta o guardar los datos de crédito

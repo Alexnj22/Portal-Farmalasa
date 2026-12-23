@@ -544,9 +544,8 @@ async function vigentesHoy(admin: any) {
   return documentosVigentes(new Date(), typeof data === "string" ? data.slice(0, 10) : null);
 }
 
-// Para el alta que no se puede hacer desde la app (el documento ya tiene un
-// registro pendiente con otro teléfono). No dice por qué: confirmar que ese
-// documento está registrado sería regalar el dato.
+// Para el alta que no se puede hacer desde la app: el documento ya tiene cuenta,
+// ficha o registro pendiente con otro teléfono.
 //
 // H9 (auditoría 2026-10-21, decisión del dueño 2026-10-22): antes era un
 // callejón sin salida —el pre-registro ajeno no vence— y la persona dueña del
@@ -555,14 +554,15 @@ async function vigentesHoy(admin: any) {
 // se elimina el pre-registro ajeno; después se puede registrar normalmente.
 // `motivo: "soporte"` es lo que la app usa para ofrecer el contacto.
 //
-// Enumeración (auditoría 2026-11-04): es la MISMA respuesta que la de datos
-// retirados (`DATOS_RETIRADOS` es un alias). Con dos mensajes distintos, quien
-// probaba un DUI ajeno distinguía «tiene un registro pendiente» de «pidió
-// retirar sus datos». La app sólo lee `motivo: "soporte"` (registro.js).
+// Un DUI, una cuenta (2026-12-22, decisión del usuario): se dice que el DUI ya
+// está registrado y el número de la farmacia. La respuesta sale después del
+// freno (8 fallos por dirección en 15 minutos). Es la MISMA que la de datos
+// retirados (`DATOS_RETIRADOS` es un alias): con dos mensajes, quien probara un
+// DUI ajeno sabría que esa persona pidió retirar los suyos.
 const NO_SE_PUDO_REGISTRAR = {
   ok: false,
   motivo: "soporte",
-  mensaje: "No pudimos completar tu registro con este documento. Escríbenos a soporte o acércate a una sucursal con tu DUI. Verificamos tus datos y te habilitamos.",
+  mensaje: "Ese DUI ya está registrado. Comunícate con la farmacia al 2301-0013.",
 };
 
 /** 'AAAA-MM-DD' de una fecha REAL entre 1900 y hoy; null si viene vacía; false si es inválida. */
@@ -663,7 +663,7 @@ const telValido = (d: string) => /^[267]\d{7}$/.test(d);
 // Lo que «Mis facturas» muestra: crédito fiscal y sus notas de crédito, no el
 // consumidor final (2026-10-20).
 const TIPOS_EN_MIS_FACTURAS = ["CCF", "NC", "NCR"];
-const DUI_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu DUI: son 9 números." };
+const DUI_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu DUI." };
 const DUI_POR_CONFIRMAR = { ok: false, motivo: "dui_por_confirmar", mensaje: "Muestra tu DUI en cualquiera de nuestras sucursales para usar esto." };
 const CIERRES: Record<string, string> = {
   dui_confirmado: "Ya confirmamos tu DUI. Entra otra vez para ver tus puntos y compras.",
@@ -1069,6 +1069,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (error) throw error;
     // deno-lint-ignore no-explicit-any
     const r = data as any;
+    if (r.estado === "dui_ocupado") return json(NO_SE_PUDO_REGISTRAR);
     if (r.nuevo) await anotarInvitacion(r.preregistro_id, String(d.referido ?? ""));
     if (r.estado !== "creada") {
       return json({ ok: true, token: await abrirSesion({ preregistro_id: r.preregistro_id }), registrado: true });
@@ -1268,17 +1269,20 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const previo = (previos ?? []).find((x) => x.telefono === tel) ?? previos?.[0];
       if (previo) {
         // Mismo teléfono: es la misma persona volviendo, entra a su registro.
-        // Otro teléfono: no se dice nada más — confirmar que ese documento
-        // está registrado sería regalar el dato.
         if (previo.telefono !== tel) return json(NO_SE_PUDO_REGISTRAR);
         await anotarAcierto(doc);
         return json({ ok: true, token: await abrirSesion({ preregistro_id: previo.id }) });
       }
+      const { data: ocupado, error: eOc } = await admin.rpc("app_dui_ocupado", { p_documento: doc });
+      if (eOc) throw eOc;
+      if (ocupado) return json(NO_SE_PUDO_REGISTRAR);
 
       const { data: nuevo, error: eIns } = await admin.from("app_cliente_preregistros").insert({
         nombre: nombre.toUpperCase(), documento: doc, telefono: tel, email, fecha_nacimiento: nacimiento,
         acepta_programa: true, acepta_promociones: aceptaPromos, version_aviso: VERSION_AVISO,
       }).select("id").single();
+      // Otro envío con ese DUI entró primero.
+      if (eIns?.code === "23505") return json(NO_SE_PUDO_REGISTRAR);
       if (eIns) throw eIns;
       await anotarInvitacion(nuevo.id, String(body?.referido ?? ""));
       // A propósito NO se anota como acierto: cada alta nueva cuenta contra el

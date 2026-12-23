@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { anularCaptura, buscarEnConteo, quitarDeLaColaDelConteo, reintentarDelConteo, terminarZona } from '@nucleo/data/conteoPorZonas';
 import { loteDeCaptura } from '@nucleo/utils/capturaPorZonas';
+import { numeroDeEstante } from '@nucleo/utils/estantes';
 import { useConteoPorZonas } from '@nucleo/hooks/useConteoPorZonas';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mesAnioTexto } from '@nucleo/utils/fecha';
@@ -27,7 +28,8 @@ import { BARRA_FIJA } from '../../componentes/PilaDePestana';
 import Refrescar from '../../componentes/inventarioInicial/piel/Refrescar';
 import { colorSistema } from '../../componentes/inventarioInicial/piel/Formulario';
 import { Aviso, BotonGrande, Campo, Cargando, Seccion, Vacio } from '../../componentes/inventarioInicial/piel/Piezas';
-import { ElegirDeLista } from '../../componentes/inventarioInicial/piel/carga';
+import { CampoDeEleccion, ElegirDeLista } from '../../componentes/inventarioInicial/piel/carga';
+import { avisarContado, avisarFallo } from '../../componentes/inventarioInicial/confirmar';
 import { MARCA } from '../../componentes/inventarioInicial/piel/marca';
 import FotoDeProducto from '../../componentes/inventarioInicial/FotoDeProducto';
 import HojaDeCaptura from '../../componentes/conteos/porZonas/HojaDeCaptura';
@@ -37,8 +39,8 @@ import { fallo, listo } from '../../componentes/Progreso';
 // Entre cerrar una hoja y abrir la cámara: iOS no abre un modal mientras otro se está yendo.
 const RESPIRO = 450;
 
-function Captura({ c, primero, onReintentar, onCorregir, onQuitar }) {
-  const sub = [c.presentacion?.toLowerCase(), loteDeCaptura(c), c.vence ? mesAnioTexto(c.vence) : null, Number(c.precio) > 0 ? formatMoney(c.precio) : null].filter(Boolean).join(' · ');
+function Captura({ c, estante, primero, onReintentar, onCorregir, onQuitar }) {
+  const sub = [estante, c.presentacion?.toLowerCase(), loteDeCaptura(c), c.vence ? mesAnioTexto(c.vence) : null, Number(c.precio) > 0 ? formatMoney(c.precio) : null].filter(Boolean).join(' · ');
   return (
     <Pressable onPress={onCorregir} disabled={!onCorregir} onLongPress={onQuitar} accessibilityRole={onCorregir ? 'button' : undefined}
       accessibilityHint={onQuitar ? 'Toca para corregirlo. Mantén presionado para quitarlo' : undefined}
@@ -71,6 +73,7 @@ export default function ConteoPorZonas() {
   useOcultarBurbuja();   // la barra de abajo quedaría tapada
   const {
     datos, setDatos, error, zona, tomando, bajado, lista, cola, esperan, enEsta, cargandoCapturas, abierto, dirige, avance,
+    estantes, estante, estantesDeAqui, ponerEstante,
     cargar, bajar, recargar, enviar: enviarCola, abrirZona: tomar, salir,
   } = useConteoPorZonas(conteoId);
   const [recargando, setRecargando] = useState(false);
@@ -81,6 +84,7 @@ export default function ConteoPorZonas() {
   const [varios, setVarios] = useState(null);
   const [hoja, setHoja] = useState(null);             // { producto, corregir, aMano }
   const [editando, setEditando] = useState(false);
+  const [eligiendoEstante, setEligiendoEstante] = useState(false);
 
   const enviar = useCallback(async (manual = false) => {
     const r = await enviarCola();
@@ -123,6 +127,16 @@ export default function ConteoPorZonas() {
   ]);
 
   const leido = async (codigo) => {
+    // La etiqueta del estante: la cámara sigue abierta para el primer producto.
+    const numero = numeroDeEstante(codigo);
+    if (numero != null) {
+      const r = ponerEstante(numero);
+      if (!r.error) { avisarContado(); return true; }
+      avisarFallo();
+      setEscaneando(false);
+      setTimeout(() => Alert.alert('No es de aquí', r.error), RESPIRO);
+      return true;
+    }
     const encontrados = buscarEnConteo(conteoId, String(codigo)).porCodigo;
     setEscaneando(false);
     setTimeout(() => {
@@ -182,6 +196,9 @@ export default function ConteoPorZonas() {
       {bajado?.error ? (
         <View style={{ gap: 8 }}><Aviso tono="cuidado" texto={bajado.error} /><BotonGrande texto="Intentar de nuevo" borde onPress={bajar} /></View>
       ) : null}
+      {abierto && estantesDeAqui.length && q.length < 2 ? (
+        <CampoDeEleccion texto={estante ? `${estante.zona} · ${estante.nombre}` : ''} vacio="Estante: escanéalo o elígelo" onPress={() => setEligiendoEstante(true)} />
+      ) : null}
       {desconocido ? <Aviso tono="cuidado" texto={`El código ${desconocido} no está en este conteo. Búscalo por su nombre.`} /> : null}
       {buscando ? (
         <View style={{ gap: 6 }}>
@@ -202,7 +219,7 @@ export default function ConteoPorZonas() {
       {q.length > 1 ? null : (<>
         {cargandoCapturas && !lista.length ? <Cargando /> : lista.length ? (
           <Seccion titulo="Lo último contado aquí" pie={lista.some(mio) ? 'Toca uno para corregirlo. Mantén presionado para quitarlo.' : undefined}>
-            {lista.map((c, i) => <Captura key={c.clave ?? c.id} c={c} primero={!i} onReintentar={async () => { const r = await reintentarDelConteo(c.clave); if (r.enviadas) recargar(); }} onCorregir={mio(c) ? () => corregir(c) : undefined} onQuitar={mio(c) ? () => quitar(c) : undefined} />)}
+            {lista.map((c, i) => <Captura key={c.clave ?? c.id} c={c} estante={c.ubicacion_id ? estantes.find((x) => Number(x.id) === Number(c.ubicacion_id))?.nombre : null} primero={!i} onReintentar={async () => { const r = await reintentarDelConteo(c.clave); if (r.enviadas) recargar(); }} onCorregir={mio(c) ? () => corregir(c) : undefined} onQuitar={mio(c) ? () => quitar(c) : undefined} />)}
           </Seccion>
         ) : buscando ? null : <Vacio titulo="Nada contado aquí todavía" detalle="Escanea el primer producto." />}
         {abierto && lista.length ? (
@@ -249,12 +266,15 @@ export default function ConteoPorZonas() {
           <View style={{ flex: 2 }}><BotonGrande texto="Escanear" deshabilitado={!bajado || !!bajado.error} onPress={() => setEscaneando(true)} /></View>
         </View>
       ) : null}
-      <Escaner visible={escaneando} titulo={zona?.nombre ?? 'Conteo'} ayuda="Apunta al código de barras del producto." pie={avance?.texto} onCodigo={leido} onCerrar={() => setEscaneando(false)} />
+      <Escaner visible={escaneando} titulo={zona?.nombre ?? 'Conteo'} ayuda={estante ? `Contando en ${estante.nombre}. Apunta al producto.` : estantesDeAqui.length ? 'Apunta a la etiqueta del estante o al producto.' : 'Apunta al código de barras del producto.'} pie={avance?.texto} onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       <ElegirDeLista visible={!!varios} titulo={`El código ${varios?.codigo ?? ''} es de varios`} valor={null}
         opciones={(varios?.productos ?? []).map((p) => ({ id: p.id, label: p.nombre }))}
         onElegir={(v) => { const p = varios.productos.find((x) => String(x.id) === String(v)); setVarios(null); setTimeout(() => setHoja({ producto: p }), RESPIRO); }} onCerrar={() => setVarios(null)} />
+      <ElegirDeLista visible={eligiendoEstante} titulo="¿En qué estante cuentas?" valor={estante?.id ?? null}
+        opciones={[{ id: 0, label: 'Sin estante' }, ...estantesDeAqui.map((x) => ({ id: x.id, label: x.nombre, detalle: x.zona }))]}
+        onElegir={(v) => ponerEstante(Number(v) || null)} onCerrar={() => setEligiendoEstante(false)} />
       {hoja && zona ? (
-        <HojaDeCaptura conteoId={conteoId} zona={zona} producto={hoja.producto} simple={!!bajado?.simple} capturas={lista} corregir={hoja.corregir} aMano={!!hoja.aMano}
+        <HojaDeCaptura conteoId={conteoId} zona={zona} estante={estante} producto={hoja.producto} simple={!!bajado?.simple} capturas={lista} corregir={hoja.corregir} aMano={!!hoja.aMano}
           puedeDirigir={dirige} userId={user?.id} onCerrar={() => setHoja(null)} onGuardado={guardado} />
       ) : null}
       {editando ? (

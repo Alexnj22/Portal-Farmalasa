@@ -132,20 +132,24 @@ export default function Conteos() {
             color={MARCA.rojo} onPress={() => alternar('SIN_AJUSTE')} />
         </FilaDeKpis>
         <FiltrosActivos grupos={grupos} />
-        {/* La otra pestaña del portal: Consultas de existencia (pedir que
-            cuenten un producto y contestar lo que le preguntaron a la sucursal). */}
-        <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/consultas-existencia'); }}
-          style={({ pressed }) => ({ marginHorizontal: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <Vidrio radio={20} interactivo>
-            <View style={{ padding: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>Consultas de existencia</Text>
-                <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Pedir que cuenten un producto y contar lo que te preguntaron</Text>
+        {/* Las otras dos pestañas del portal. */}
+        {[
+          ['/consultas-existencia', 'Consultas de existencia', 'Pedir que cuenten un producto y contar lo que te preguntaron'],
+          ['/conteo/estantes', 'Estantes', 'Los de la sucursal, con su etiqueta para escanear al contar'],
+        ].map(([ruta, titulo, detalle]) => (
+          <Pressable key={ruta} accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push(ruta); }}
+            style={({ pressed }) => ({ marginHorizontal: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <Vidrio radio={20} interactivo>
+              <View style={{ padding: 14, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>{titulo}</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{detalle}</Text>
+                </View>
+                <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text>
               </View>
-              <Text style={{ color: colorSistema.texto2, fontSize: 18 }}>›</Text>
-            </View>
-          </Vidrio>
-        </Pressable>
+            </Vidrio>
+          </Pressable>
+        ))}
         {visibles.some(puedeBorrar) ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>Mantén presionado un conteo para eliminarlo.</Text> : null}
         {cargando && !mios.length ? <Cargando /> : visibles.map((c) => {
           const r = resumenes[c.id];

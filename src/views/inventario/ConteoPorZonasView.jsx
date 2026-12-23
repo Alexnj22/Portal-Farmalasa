@@ -3,7 +3,7 @@
 // volver a buscar sin tocar el ratón. La zona y su avance quedan a la vista.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, ChevronLeft, ClipboardCheck, MapPin, Package, Pencil, RefreshCw, ScanBarcode, Settings2, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ClipboardCheck, LayoutGrid, MapPin, Package, Pencil, RefreshCw, ScanBarcode, Settings2, Trash2 } from 'lucide-react';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import Badge from '../../components/common/Badge';
@@ -15,12 +15,14 @@ import Notice from '../../components/common/Notice';
 import PortalInput from '../../components/common/PortalInput';
 import { EmptyState, LoadingState } from '../../components/common/StateViews';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import LiquidSelect from '../../components/common/LiquidSelect';
 import CapturaDeConteo from './CapturaDeConteo';
 import { BarraDeAvance, EditarZonas, ListaDeZonas } from './ZonasDeConteo';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useConteoPorZonas } from '@nucleo/hooks/useConteoPorZonas';
 import { anularCaptura, buscarEnConteo, quitarDeLaColaDelConteo, reintentarDelConteo, terminarZona } from '@nucleo/data/conteoPorZonas';
 import { loteDeCaptura } from '@nucleo/utils/capturaPorZonas';
+import { numeroDeEstante } from '@nucleo/utils/estantes';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { escucharConexion, soltarConexion } from '@plataforma/conexion';
 import { mesAnioTexto } from '@nucleo/utils/fecha';
@@ -31,7 +33,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 const comoEmpleado = (p) => ({ id: p.id, name: p.nombre, photo: p.photo_url });
 const comoPersona = (e) => ({ id: e.id, nombre: e.name, photo_url: e.photo });
 
-function FilaContada({ c, yo, puede, onReintentar, onCorregir, onQuitar }) {
+function FilaContada({ c, yo, puede, estante, onReintentar, onCorregir, onQuitar }) {
     // Lo que espera en el equipo lo contó quien lo guardó.
     const quien = c.contado_por ?? (yo && (!c.quien || c.quien === yo.id) ? comoPersona(yo) : null);
     return (
@@ -40,7 +42,7 @@ function FilaContada({ c, yo, puede, onReintentar, onCorregir, onQuitar }) {
             <div className="flex-1 min-w-0">
                 <p className="text-body font-bold text-content truncate">{c.producto}</p>
                 <p className="text-label text-content-3 truncate">
-                    {[c.presentacion, loteDeCaptura(c), c.vence ? `Vence ${mesAnioTexto(c.vence)}` : null, quien ? shortEmployeeName(quien.nombre) : null, c.contado_el ? hora12(c.contado_el) : null].filter(Boolean).join(' · ')}
+                    {[estante, c.presentacion, loteDeCaptura(c), c.vence ? `Vence ${mesAnioTexto(c.vence)}` : null, quien ? shortEmployeeName(quien.nombre) : null, c.contado_el ? hora12(c.contado_el) : null].filter(Boolean).join(' · ')}
                 </p>
                 {c.error && <Notice variant="danger">{c.error}</Notice>}
             </div>
@@ -65,6 +67,7 @@ export default function ConteoPorZonasView() {
     const { showToast } = useToastStore();
     const {
         datos, setDatos, error, zona, tomando, bajado, lista, cola, esperan, enEsta, cargandoCapturas, abierto, dirige, avance,
+        estantes, estante, estantesDeAqui, ponerEstante,
         cargar, bajar, recargar, enviar, abrirZona, salir,
     } = useConteoPorZonas(conteoId);
     const [texto, setTexto] = useState('');
@@ -93,6 +96,7 @@ export default function ConteoPorZonasView() {
     }, [texto, conteoId, bajado]);
 
     const abrir = (producto) => { setTexto(''); setAviso(''); setMarcado(0); setCaptura({ producto }); };
+    const alEstante = (numero) => { setTexto(''); setAviso(ponerEstante(numero).error ?? ''); alCampo(); };
     const alTeclear = (e) => {
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             if (!hallados.length) return;
@@ -104,6 +108,8 @@ export default function ConteoPorZonasView() {
             // antes de que la lista se vuelva a pintar.
             const q = e.currentTarget.value.trim();
             if (!q) return;
+            const numero = numeroDeEstante(q);
+            if (numero != null) { alEstante(numero); return; }
             const r = buscarEnConteo(conteoId, q, null, 8);
             if (r.porCodigo.length === 1) { abrir(r.porCodigo[0]); return; }
             const todos = [...r.porCodigo, ...r.porNombre];
@@ -183,7 +189,7 @@ export default function ConteoPorZonasView() {
         centro = (<>
             {captura ? (
                 <CapturaDeConteo key={`${captura.producto.id}-${captura.corregir?.id ?? captura.corregir?.clave ?? ''}`} conteoId={conteoId} zona={zona} producto={captura.producto} corregir={captura.corregir}
-                    simple={!!bajado?.simple} capturas={lista} dirige={dirige} userId={user?.id} onCerrar={() => setCaptura(null)} onGuardado={guardado} />
+                    estante={estante} simple={!!bajado?.simple} capturas={lista} dirige={dirige} userId={user?.id} onCerrar={() => setCaptura(null)} onGuardado={guardado} />
             ) : (
                 <section data-surface="card" className="p-4 md:p-5 space-y-3" aria-label="Buscar producto">
                     <div ref={campoRef}>
@@ -191,6 +197,12 @@ export default function ConteoPorZonasView() {
                             role="combobox" aria-expanded={hallados.length > 0} aria-controls="hallados" aria-activedescendant={hallados.length ? `hallado-${marcado}` : undefined}
                             onChange={(e) => { setTexto(e.target.value); setMarcado(0); setAviso(''); }} onKeyDown={alTeclear} />
                     </div>
+                    {estantesDeAqui.length > 0 && (
+                        <div className="max-w-sm">
+                            <LiquidSelect value={estante?.id ?? null} onChange={(v) => alEstante(v || null)} clearable icon={LayoutGrid} ariaLabel="Estante" placeholder="Estante: escanéalo o elígelo"
+                                options={estantesDeAqui.map((x) => ({ value: x.id, label: `${x.zona} · ${x.nombre}` }))} />
+                        </div>
+                    )}
                     {bajado?.error && <div className="flex flex-wrap items-center gap-2"><Notice variant="warning">{bajado.error}</Notice><Button variant="secondary" size="sm" onClick={bajar}>Intentar de nuevo</Button></div>}
                     {!bajado && <p className="text-label text-content-3">Preparando los productos…</p>}
                     {aviso && <Notice variant="warning">{aviso}</Notice>}
@@ -215,7 +227,7 @@ export default function ConteoPorZonasView() {
             <section data-surface="card" className="p-4 md:p-5" aria-label="Lo contado en esta zona">
                 <TituloDeSeccion nivel="seccion" className="mb-1">{`Contado en ${zona.nombre}`}</TituloDeSeccion>
                 {cargandoCapturas && !lista.length ? <LoadingState size="sm" label="Cargando" />
-                    : lista.length ? <ul>{lista.map((c) => <FilaContada key={c.id ?? c.clave} c={c} yo={user} puede={mio(c)} onReintentar={reintentar} onCorregir={corregir} onQuitar={quitar} />)}</ul>
+                    : lista.length ? <ul>{lista.map((c) => <FilaContada key={c.id ?? c.clave} c={c} estante={c.ubicacion_id ? estantes.find((x) => Number(x.id) === Number(c.ubicacion_id))?.nombre : null} yo={user} puede={mio(c)} onReintentar={reintentar} onCorregir={corregir} onQuitar={quitar} />)}</ul>
                         : <p className="py-4 text-body text-content-3">Todavía no hay nada contado aquí.</p>}
             </section>
         </>);

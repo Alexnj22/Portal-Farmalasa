@@ -21,12 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.12 — Conteo de inventario por zonas, con revisión y ajuste autorizado
+## v2.1670.16 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
 Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
 producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Estantes de la sucursal con etiqueta para escanear al contar
+
+Conteo de inventario tiene la pestaña «Estantes», en el portal y en la app. Cada sucursal agrega los suyos por zona, los cambia o deja de usarlos, e imprime su etiqueta en la caja.
+
+Al contar por zonas se escanea la etiqueta del estante, o se elige de la lista, y lo contado queda en ese estante. Si la etiqueta es de otra zona del conteo, avisa y no la usa; si el estante se agregó con el conteo abierto, dice que hay que salir y volver a entrar. El mismo producto en dos estantes ya no se toma como repetido.
+
+Si una zona tiene más de 30 estantes, sus etiquetas salen por partes: el botón dice cuántas faltan y sigue con ésas, sin repetir las que ya salieron. Al terminar vuelve a ofrecerlas todas.
 
 ### Escanear otra caja no se guarda como cantidad
 

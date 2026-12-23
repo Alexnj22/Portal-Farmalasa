@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { escuchar } from '@plataforma/eventos';
 import {
-    EVENTO_COLA_CONTEO, bajarConteo, capturasDelConteo, colaDelConteo, enviarColaDelConteo, tomarZona, zonasDelConteo,
+    EVENTO_COLA_CONTEO, bajarConteo, conteoBajado, capturasDelConteo, colaDelConteo, enviarColaDelConteo, tomarZona, zonasDelConteo,
 } from '../data/conteoPorZonas';
 import { avanceDeConteo } from '../utils/capturaPorZonas';
+import { buscarEstante, estantesDeLaZona } from '../utils/estantes';
 
 const REINTENTO = 20000;
 
@@ -20,6 +21,7 @@ export function useConteoPorZonas(conteoId) {
     const [bajado, setBajado] = useState(null);       // { simple, error }
     const [leidas, setLeidas] = useState(null);       // { zonaId, capturas }
     const [cola, setCola] = useState(() => colaDelConteo(conteoId));
+    const [enEstante, setEnEstante] = useState(null); // { zonaId, estante }: donde se está contando
 
     const cargar = useCallback(async () => {
         const r = await zonasDelConteo(conteoId);
@@ -69,6 +71,17 @@ export function useConteoPorZonas(conteoId) {
     const salir = useCallback(() => { setZonaId(null); cargar(); }, [cargar]);
 
     const zona = datos?.zonas?.find((z) => z.id === zonaId) ?? null;
+    // Se bajan con el conteo: sirven sin internet.
+    const estantes = useMemo(() => (bajado ? conteoBajado(conteoId)?.ubicaciones ?? [] : []), [bajado, conteoId]);
+    const estante = enEstante && enEstante.zonaId === zonaId ? enEstante.estante : null;
+    const estantesDeAqui = useMemo(() => (zona ? estantesDeLaZona(estantes, zona, datos?.zonas) : []), [estantes, zona, datos]);
+    /** `{ estante }` o `{ error }`. Sin número, se cuenta sin estante. */
+    const ponerEstante = (numero) => {
+        if (numero == null) { setEnEstante(null); return {}; }
+        const r = buscarEstante(numero, estantes, zona, datos?.zonas);
+        if (r.estante) setEnEstante({ zonaId, estante: r.estante });
+        return r;
+    };
     const capturas = leidas?.zonaId === zonaId ? leidas.capturas : null;
     const enEsta = useMemo(() => cola.filter((c) => c.zona_id === zonaId), [cola, zonaId]);
     // Lo del equipo primero: es lo último que se contó.
@@ -83,6 +96,7 @@ export function useConteoPorZonas(conteoId) {
         cargandoCapturas: capturas == null, enEsta: enEsta.length,
         abierto: ['BORRADOR', 'EN_PROGRESO'].includes(datos?.conteo?.estado), dirige: !!datos?.puede_dirigir,
         avance: zona ? avanceDeConteo(zona.contados, zona.esperados) : datos ? avanceDeConteo(datos.conteo?.contados, datos.conteo?.esperados) : null,
+        estantes, estante, estantesDeAqui, ponerEstante,
         cargar, bajar, recargar, enviar, abrirZona, salir,
     };
 }

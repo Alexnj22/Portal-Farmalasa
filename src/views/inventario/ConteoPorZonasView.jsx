@@ -28,14 +28,15 @@ import { formatQty } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 
+const comoEmpleado = (p) => ({ id: p.id, name: p.nombre, photo: p.photo_url });
+const comoPersona = (e) => ({ id: e.id, nombre: e.name, photo_url: e.photo });
+
 function FilaContada({ c, yo, puede, onReintentar, onCorregir, onQuitar }) {
     // Lo que espera en el equipo lo contó quien lo guardó.
-    const quien = c.contado_por ?? (yo && (!c.quien || c.quien === yo.id) ? { id: yo.id, nombre: yo.name, photo_url: yo.photo } : null);
-    const persona = quien && { id: quien.id, name: quien.nombre, photo: quien.photo_url };
+    const quien = c.contado_por ?? (yo && (!c.quien || c.quien === yo.id) ? comoPersona(yo) : null);
     return (
         <li className="flex items-center gap-3 py-2.5 border-t border-divider first:border-t-0">
-            {persona && <AvatarConEstado emp={persona} px={36} mostrarChip={false} />}
-            {!persona && <span className="w-9 h-9 shrink-0" />}
+            <span className="w-9 h-9 shrink-0">{quien && <AvatarConEstado emp={comoEmpleado(quien)} px={36} mostrarChip={false} />}</span>
             <div className="flex-1 min-w-0">
                 <p className="text-body font-bold text-content truncate">{c.producto}</p>
                 <p className="text-label text-content-3 truncate">
@@ -226,7 +227,7 @@ export default function ConteoPorZonasView() {
                 {!datos ? (
                     error ? <div className="space-y-3"><Notice variant="danger">{error}</Notice><Button variant="secondary" onClick={cargar}>Intentar de nuevo</Button></div> : <LoadingState label="Cargando el conteo" />
                 ) : (<>
-                    <header data-surface="card" className="sticky top-0 z-tabs px-4 py-3 space-y-2">
+                    <header data-surface="card" className="sticky top-0 lg:top-24 z-tabs px-4 py-3 space-y-2">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                             <Button variant="ghost" icon={ChevronLeft} onClick={() => navigate(`/conteo-inventario/${conteoId}`)}>Volver</Button>
                             <div className="flex-1 min-w-0">

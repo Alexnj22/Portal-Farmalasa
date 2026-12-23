@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.85 — Revisar y aprobar un conteo, con su reporte completo
+
+Un conteo finalizado se revisa en su propia pantalla, con el teclado: primero se recuenta lo que se movió, después se pone el motivo de cada diferencia y al final se aprueba. Dice en todo momento qué falta. Se eligen varias diferencias para el mismo motivo, y un producto recontado a medias se puede cerrar dejando el resto en 0.
+
+Reporte completo del conteo en PDF y en planilla: quién contó y recontó, zonas, precios impresos y motivos.
+
+Gemelo: conteo_inventario — la misma revisión en la app va en el siguiente commit de esta rama.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.84 — Conteo por zonas: las pantallas con lo último del servidor
 
 Unión de las pantallas de contar por zonas con lo nuevo del servidor: revisar, recontar, motivos, estantes, reporte e inventario inicial. Preparado, sin poner en producción.

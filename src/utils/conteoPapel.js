@@ -3,6 +3,9 @@
 // el CSV del ajuste. Lo usan el PDF del portal (`conteoInventarioPrint`) y el
 // papel del teléfono (`conteoPapelHtml`), para que digan lo mismo.
 
+import { fechaNumerica } from './fecha';
+import { hora12 } from './hora';
+
 // Un conteo sencillo no lleva lote ni vencimiento: sus columnas no van.
 export const esSimple = (conteo) => conteo?.modo === 'SIMPLE';
 
@@ -76,3 +79,29 @@ export function csvDeAjustesConteo(conteo, items = []) {
     const suc = (conteo?.branches?.name || 'sucursal').replace(/[^a-zA-Z0-9]/g, '_');
     return { headers, rows, nombre: `Ajuste_${suc}_${String(conteo?.id ?? '').slice(0, 8)}` };
 }
+
+/** El reporte completo (`conteo_reporte`): `{ headers, rows, nombre }`. */
+export function csvDeReporteDeConteo(r) {
+    const c = r?.conteo ?? {};
+    const headers = ['Producto', 'Presentacion', 'Lote', 'Vence', 'Area', 'Zona', 'Estante', 'Precio impreso', 'Sistema', 'Primer conteo', 'Fisico', 'Diferencia', 'Valor', 'Motivo', 'Nota', 'Conto', 'Reconto', 'Contado el'];
+    const rows = (r?.productos ?? []).map((p) => [
+        p.producto ?? '', p.presentacion ?? '', p.lote ?? '', p.vence ?? '', p.vencidos ? 'VENCIDOS' : 'NORMAL', p.zonas ?? '', p.estantes ?? '', p.precios ?? '',
+        p.existencia ?? '', p.primer_conteo ?? '', p.contado ?? '', p.diferencia ?? '', p.valor ?? '', p.motivo ?? '', p.motivo_nota ?? '',
+        p.conto ?? '', p.reconto ?? '', p.contado_el ? `${fechaNumerica(p.contado_el)} ${hora12(p.contado_el)}` : '',
+    ]);
+    return { headers, rows, nombre: `Conteo_${String(c.sucursal || 'sucursal').replace(/[^a-zA-Z0-9]/g, '_')}_${String(c.id ?? '').slice(0, 8)}` };
+}
+
+/** Quién y cuándo, para la cabeza del reporte: `[[rótulo, valor]]`. */
+export function firmasDelReporte(r) {
+    const c = r?.conteo ?? {};
+    const cuando = (t) => (t ? `${fechaNumerica(t)} ${hora12(t)}` : null);
+    return [
+        ['Abrió', c.abrio, c.abierto_el], ['Finalizó', c.finalizo, c.finalizado_el], ['Aprobó', c.aprobo, c.aprobado_el],
+    ].filter(([, , t]) => t).map(([k, quien, t]) => [k, [quien, cuando(t)].filter(Boolean).join(', ')]);
+}
+/** Las diferencias primero: es lo que se lee en el papel. Un lote en 0 que sigue en 0 no dice nada. */
+export const reporteEnOrden = (r) => {
+    const l = r?.productos ?? [];
+    return { conDiferencia: l.filter((p) => Number(p.diferencia)), iguales: l.filter((p) => !Number(p.diferencia) && (Number(p.contado) || Number(p.existencia))) };
+};

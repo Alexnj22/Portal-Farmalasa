@@ -1108,7 +1108,7 @@ export const AREAS = [
         modulos: ['inventario', 'gestion_stock', 'conteo_inventario', 'conteo_ver_sistema',
                   'conteo_inventario_descargar', 'conteo_inventario_ver_montos', 'conteo_inventario_eliminar', 'conteo_inventario_recontar',
                   'ventas_perdidas', 'ventas_perdidas_descargar'],
-        rutas: ['/inventario', '/gestion-stock', '/conteo-inventario', '/conteo-inventario/:id',
+        rutas: ['/inventario', '/gestion-stock', '/conteo-inventario', '/conteo-inventario/:id', '/conteo-inventario/:id/revision',
                 '/ventas-perdidas'],
         archivos: [
             'src/views/InventarioView.jsx', 'src/views/GestionStockView.jsx',
@@ -1122,7 +1122,8 @@ export const AREAS = [
             'src/data/evidencia.js',
             'src/data/conteoInventario.js', 'src/data/conteoPorZonas.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
             'src/store/slices/conteoInventarioSlice.js',
-            'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js',
+            'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js', 'src/utils/revisionConteo.js',
+            'src/hooks/useRevisionDeConteo.js',
         ],
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.

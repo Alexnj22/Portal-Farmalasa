@@ -5,11 +5,11 @@
 
 import { exportCsv } from './csvExport';
 import { descargarPdf } from '@plataforma/descargas';
-import { fechaNumerica } from './fecha';
+import { fechaNumerica, mesAnioTexto } from './fecha';
 import { formatMoney } from './formatNumber';
 import { cifrasDelConteo } from './conteoDeInventario';
 import {
-    FUENTE_LABEL, SCOPE_LABEL, avisoDeConteoParcial, csvDeAjustesConteo, esAjuste, esSimple, ordenarParaDigitar, ordenarRenglonesDeConteo, valorAjuste,
+    FUENTE_LABEL, SCOPE_LABEL, avisoDeConteoParcial, csvDeAjustesConteo, csvDeReporteDeConteo, firmasDelReporte, reporteEnOrden, esAjuste, esSimple, ordenarParaDigitar, ordenarRenglonesDeConteo, valorAjuste,
 } from './conteoPapel';
 
 // pdfmake bajo demanda — mismo motivo que en pedidoPrint.js: estático metía
@@ -840,4 +840,52 @@ export async function printResultadosConteo(conteo, items, { soloDiferencias = f
         footer: footerFirmas('Contado por', 'Revisado por'),
     };
     await downloadPdf(docDefinition, `Conteo_${(conteo.branches?.name || 'sucursal').replace(/[^a-zA-Z0-9]/g, '_')}_Resultados.pdf`);
+}
+
+/** El reporte completo en planilla: todos los productos. */
+export function exportReporteDeConteo(r) {
+    const { headers, rows, nombre } = csvDeReporteDeConteo(r);
+    exportCsv(headers, rows, `${nombre}.csv`, 'conteo_inventario');
+}
+
+/** El reporte completo en PDF: las diferencias con su motivo primero, lo que cuadró después. */
+export async function printReporteDeConteo(r) {
+    const { conDiferencia, iguales } = reporteEnOrden(r);
+    const c = r.conteo;
+    const conValor = c.faltante != null;
+    // Un conteo hecho en la lista no tiene zonas: la columna saldría vacía.
+    const conZona = (r.productos ?? []).some((p) => p.zonas);
+    const linea = (p) => [p.presentacion, p.lote && p.lote !== 'GENERICO' ? `Lote ${p.lote}` : null, p.vence ? `Vence ${mesAnioTexto(p.vence)}` : null, p.vencidos ? 'Área de vencidos' : null].filter(Boolean).join(' · ');
+    const titulo = (t) => ({ text: t, bold: true, fontSize: 11, margin: [0, 12, 0, 4], headlineLevel: 1 });
+    const tabla = (filas, conMotivo) => ({
+        table: {
+            headerRows: 1, dontBreakRows: true,
+            widths: ['*', ...(conZona ? [90] : []), 36, 32, 28, ...(conMotivo ? [...(conValor ? [46] : []), 130] : []), 90],
+            body: [
+                ['Producto', ...(conZona ? ['Zona'] : []), 'Sistema', 'Físico', 'Dif.', ...(conMotivo ? [...(conValor ? ['Valor'] : []), 'Motivo'] : []), 'Contó'].map((t) => ({ text: t, bold: true, fontSize: 8 })),
+                ...filas.map((p) => [
+                    { stack: [{ text: p.producto, bold: true }, { text: [linea(p), p.precios].filter(Boolean).join(' · '), fontSize: 7 }] },
+                    ...(conZona ? [p.zonas || ''] : []), { text: num(p.existencia), alignment: 'right' }, { text: num(p.contado), alignment: 'right' }, { text: num(p.diferencia), alignment: 'right', bold: true },
+                    ...(conMotivo ? [...(conValor ? [{ text: p.valor != null ? fmtMoney(p.valor) : '', alignment: 'right' }] : []), [p.motivo, p.motivo_nota].filter(Boolean).join('. ')] : []),
+                    [p.conto, p.reconto ? `Recontó ${p.reconto}` : null].filter(Boolean).join('. '),
+                ]),
+            ],
+        },
+        layout: 'lightHorizontalLines', fontSize: 8,
+    });
+    await downloadPdf({
+        pageSize: 'LETTER', pageOrientation: 'landscape', pageMargins: PAGE_MARGINS, info: { title: `Reporte de conteo ${c.sucursal}` }, defaultStyle: { fontSize: 9 },
+        // Un título no se queda solo al pie de la hoja.
+        pageBreakBefore: (n) => n.headlineLevel === 1 && n.startPosition.top > n.startPosition.pageInnerHeight - 30,
+        content: [
+            { text: 'Reporte del conteo', bold: true, fontSize: 15 }, { text: c.sucursal, fontSize: 11, margin: [0, 0, 0, 6] },
+            ...firmasDelReporte(r).map(([k, v]) => ({ text: [{ text: `${k}: `, bold: true }, v] })),
+            ...(c.nota ? [{ text: [{ text: 'Nota: ', bold: true }, c.nota] }] : []),
+            ...(conValor ? [{ text: [{ text: 'Faltante: ', bold: true }, fmtMoney(c.faltante), { text: '   Sobrante: ', bold: true }, fmtMoney(c.sobrante)] }] : []),
+            ...((r.zonas ?? []).length ? [titulo('Zonas'), ...r.zonas.map((z) => ({ text: [{ text: `${z.nombre}: `, bold: true }, z.personas || 'Sin personas'] }))] : []),
+            titulo(`Con diferencia: ${conDiferencia.length}`), ...(conDiferencia.length ? [tabla(conDiferencia, true)] : []),
+            titulo(`Cuadraron: ${iguales.length}`), ...(iguales.length ? [tabla(iguales, false)] : []),
+        ],
+        footer: footerFirmas('Contado por', 'Aprobado por'),
+    }, `${csvDeReporteDeConteo(r).nombre}_Reporte.pdf`);
 }

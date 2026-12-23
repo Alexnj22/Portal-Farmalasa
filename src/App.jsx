@@ -125,6 +125,7 @@ const PuntosView = lazy(IMPORTADORES.PuntosView);
 const InyeccionesView = lazy(IMPORTADORES.InyeccionesView);
 const ConteoDetailView = lazy(IMPORTADORES.ConteoDetailView);
 const ConteoPorZonasView = lazy(IMPORTADORES.ConteoPorZonasView);
+const RevisionDeConteoView = lazy(IMPORTADORES.RevisionDeConteoView);
 const FacturacionView = lazy(IMPORTADORES.FacturacionView);
 const CotizacionesView = lazy(IMPORTADORES.CotizacionesView);
 const DistribucionView = lazy(IMPORTADORES.DistribucionView);
@@ -1097,6 +1098,7 @@ function MainApp() {
                                     <Route path="inventario-inicial" element={<IrAInventarioInicial />} />
                                     <Route path="conteo-inventario/:id" element={<PermissionGuard moduleKey="conteo_inventario"><ConteoDetailView /></PermissionGuard>} />
                                     <Route path="conteo-inventario/:id/zonas" element={<PermissionGuard moduleKey="conteo_inventario"><ConteoPorZonasView /></PermissionGuard>} />
+                                    <Route path="conteo-inventario/:id/revision" element={<PermissionGuard moduleKey="conteo_inventario"><RevisionDeConteoView /></PermissionGuard>} />
                                     <Route path="encuesta" element={<PermissionGuard moduleKey="encuesta"><EncuestaView /></PermissionGuard>} />
                                     <Route path="encuesta-admin" element={<PermissionGuard moduleKey="encuesta_admin"><EncuestaAdminView /></PermissionGuard>} />
 

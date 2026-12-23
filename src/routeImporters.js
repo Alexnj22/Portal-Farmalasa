@@ -98,6 +98,7 @@ export const IMPORTADORES = {
     ConteoInventarioView: () => import("./views/ConteoInventarioView"),
     ConteoDetailView: () => import("./views/inventario/ConteoDetailView"),
     ConteoPorZonasView: () => import("./views/inventario/ConteoPorZonasView"),
+    RevisionDeConteoView: () => import("./views/inventario/RevisionDeConteoView"),
     FacturacionView: () => import("./views/FacturacionView"),
     CotizacionesView: () => import("./views/CotizacionesView"),
     DistribucionView: () => import("./views/DistribucionView"),

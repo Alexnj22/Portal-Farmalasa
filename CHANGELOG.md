@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.75 — Un cierre de sesión colgado no deja esperando a quien entra
+
+Si el servidor no contesta al cerrar la sesión, quien entra después espera como
+mucho 8 segundos desde ese cierre, y su sesión queda guardada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.73 — Los tipos de caja al día con la base
 
 Anotaciones de tipos en `bolsas.js` y `pendientesDeCaja.js`: `gate:tipos` vuelve a verde. No cambia nada en pantalla.

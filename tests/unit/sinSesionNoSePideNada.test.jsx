@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act, cleanup } from '@testing-library/react';
 
 const h = vi.hoisted(() => ({
-    sesion: null, error: null, oyente: null, pedidos: [], perfil: null, getSession: null, auth: null, soltar: null,
+    sesion: null, error: null, oyente: null, pedidos: [], perfil: null, getSession: null, auth: null, soltar: null, demora: null, candado: null,
 }));
 
 vi.mock('@plataforma/pushEquipo', async (original) => ({
@@ -28,7 +28,7 @@ vi.mock('@nucleo/supabaseClient', () => {
         supabase: {
             auth: {
                 getSession: () => h.getSession(),
-                signOut: async () => { h.revocada = h.sesion?.de; h.sesion = null; localStorage.removeItem('sb-x-auth-token'); return {}; },
+                signOut: async () => { h.candado = h.demora; await h.candado; h.revocada = h.sesion?.de; h.sesion = null; localStorage.removeItem('sb-x-auth-token'); return {}; },
                 signInWithPassword: async () => { h.sesion = { access_token: 'x', de: 'B', user: { id: 'u2', email: 'b@staff.local' } }; return { data: { session: h.sesion }, error: null }; },
                 getUser: () => h.getUser(),
                 onAuthStateChange: (fn) => { h.oyente = fn; return { data: { subscription: { unsubscribe() {} } } }; },
@@ -57,7 +57,7 @@ beforeEach(async () => {
     const fuente = (await import('node:fs')).readFileSync('src/context/AuthContext.jsx', 'utf8');
     LS_USER = /LS_USER\s*=\s*['"]([^'"]+)/.exec(fuente)[1];
     LS_LAST = /LS_LAST\s*=\s*['"]([^'"]+)/.exec(fuente)[1];
-    Object.assign(h, { sesion: null, error: null, oyente: null, pedidos: [], revocada: null, soltar: null, perfil: Promise.resolve({ data: { ok: false } }) });
+    Object.assign(h, { sesion: null, error: null, oyente: null, pedidos: [], revocada: null, soltar: null, demora: null, candado: null, perfil: Promise.resolve({ data: { ok: false } }) });
     h.getUser = async () => ({ data: {}, error: null });
     h.getSession = async () => ({ data: { session: h.sesion }, error: h.error });
     localStorage.setItem(LS_USER, JSON.stringify(YO));
@@ -160,4 +160,17 @@ describe('un cierre atrasado no saca a quien entra después', () => {
         expect(screen.getByText('BETO')).toBeTruthy();
         expect(h.sesion?.de).toBe('B');
     });
+
+    it('el servidor tarda más de 3 s en revocar: quien entra conserva su sesión guardada', async () => {
+        await conAnaAdentro();
+        // Como auth-js: `getSession` hace fila detrás de un `signOut` en curso.
+        h.getSession = async () => { await h.candado; return { data: { session: h.sesion }, error: null }; };
+        h.demora = new Promise((r) => setTimeout(r, 3600));
+        await act(async () => { await h.auth.logout(); });
+        h.perfil = Promise.resolve({ data: { ok: true, user: B } });
+        await act(async () => { await h.auth.loginWithEmail('b@x', 'clave'); await new Promise((r) => setTimeout(r, 900)); });
+        expect(h.revocada).toBe('A');
+        expect(h.sesion?.de).toBe('B');
+        expect(screen.getByText('BETO')).toBeTruthy();
+    }, 10_000);
 });

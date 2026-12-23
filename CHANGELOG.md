@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.15 — La fila de nómina suma lo que se paga
+## v2.1669.3 — La fila de nómina suma lo que se paga
 
 - «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en
   la pantalla, la planilla impresa y la app. La bonificación de un contrato por
@@ -33,7 +33,34 @@ Gemelo: payroll — va en los dos lados en este mismo cambio
 Gemelo: aguinaldo — va en los dos lados en este mismo cambio
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.14 — Un contrato por servicios no lleva prestaciones, y la fiesta patronal cuenta por sucursal
+## v2.1669.2 — Cada sucursal tiene su fiesta patronal
+
+La fiesta patronal de cada sucursal cuenta como asueto sólo para la gente de esa sucursal (CT Art. 190): 2 de febrero en Salud 5, 19 de marzo en La Popular, 24 de junio en Salud 1, 2, 3, Bodega y Administración, y 30 de diciembre en Salud 4. Las fechas siguen en el mismo calendario de feriados; cada fiesta dice ahora en qué sucursales vale.
+
+- Horarios → Feriados, en el portal y en la app: se eligen las sucursales de cada fiesta y se puede cambiar un feriado. Agregar uno municipal fallaba siempre. Los de cada año salen también el año siguiente.
+- El calendario del Inicio dice de qué sucursal es la fiesta.
+- Vacaciones, permisos y solicitudes ya no marcan ni bloquean la fiesta de otra sucursal. En un apoyo temporal manda la sucursal de destino.
+- Quitar un feriado decía que sí aunque no se quitara. Ahora avisa.
+
+Antes de publicar: la migración `fiestas_patronales_por_sucursal`. El cálculo de horas la lee por `asuetos_de_sucursales(fecha)`.
+
+Gemelo: staff_list — mismo cambio del portal en src/components/forms/FormNovedad.jsx, en este commit
+Gemelo: vacation_plan — la app no marca los asuetos al elegir las fechas
+Gemelo: requests — la app no marca los asuetos al elegir las fechas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.1 — El horario de apertura sale de los turnos publicados
+
+La hora en que abre y cierra cada sucursal sale de la primera entrada y la última
+salida de los turnos publicados. Un día especial cargado a mano sigue mandando, y sin
+turnos publicados se usa el horario habitual. La sucursal muestra hoy y los seis días
+que siguen, en el portal y en la app.
+
+Necesita antes la migración `horario_de_turnos`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.15 — Un contrato por servicios no lleva prestaciones, y sólo se paga la extra autorizada
 
 ### Aguinaldo, Quincena 25, vacaciones y liquidación
 
@@ -60,7 +87,7 @@ persona cubrió ese día, o la suya si no cubrió o no trabajó. Si no recibe un
 lista se detiene: no guarda el día como normal.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.13 — Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
+### Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
 
 ### Los ajustes y los frenos respetan el contrato por servicios
 
@@ -126,6 +153,30 @@ días, también con teclado y en la app. Nadie decide lo suyo.
 - Quien no marca asistencia no tiene ausencias ni días por revisar.
 
 Exige las migraciones de `planilla/` (0, 1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.14 — La ficha dice el departamento y los dos jefes
+
+Hay cargos con dos jefes, y sólo se veía el primero. «Responde a…» sale de una
+sola función (`respondeA`) en las tarjetas del Listado y en la ficha, en el portal
+y en la app. La ficha del portal no lo mostraba.
+
+La ficha dice además el departamento de la empresa. Va por cargo (`departamentos` y
+`roles.departamento_id`), no por persona; `employees.department` es el del
+domicilio y no se toca. Va después de `5_departamentos.sql`: sin esa tabla los
+cargos no cargan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
+
+Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos
+sólo para quien tiene permiso en Personal; cada quien ve los suyos. El cumpleaños
+(día y mes) lo siguen viendo todos.
+
+Guardar una ficha, sus documentos y el reparto leen de `employees_safe`. En Mín·Máx,
+la persona de la sesión se busca por su usuario.
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.12 — La lista de lo pendiente declara su forma

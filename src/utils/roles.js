@@ -103,6 +103,24 @@ export function cadenaDeSuperiores(roles, roleId) {
 }
 
 /**
+ * A quién responde un cargo: su superior y, si tiene, el segundo jefe
+ * (`secondary_parent_role_id`). «Jefe/a de Sala» o «X y también a Y»; `null` si nadie.
+ */
+export function respondeA(roles, roleId) {
+    const porId = new Map((roles || []).map(r => [String(r?.id), r]));
+    const cargo = porId.get(String(roleId));
+    const nombres = [cargo?.parent_role_id, cargo?.secondary_parent_role_id]
+        .map(id => (id == null ? null : porId.get(String(id))?.name))
+        .filter(Boolean);
+    return [...new Set(nombres)].join(' y también a ') || null;
+}
+
+/** El departamento de la empresa de un cargo. NO es `employees.department`, que es el del domicilio. */
+export function departamentoDeCargo(roles, roleId) {
+    return (roles || []).find(r => String(r?.id) === String(roleId))?.departamento?.nombre || null;
+}
+
+/**
  * Profundidad del cargo en el árbol. 0 es la raíz (Gerente General).
  *
  * `null` cuando el cargo no está en la tabla — y `null` NO es 0: un cargo

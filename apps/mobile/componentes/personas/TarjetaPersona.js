@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { estadoDePersona, estaAusenteHoy } from '@nucleo/utils/estadoDePersona';
 import { alertasDePersona, datosPendientesDePersona } from '@nucleo/utils/alertasDePersona';
-import { cadenaDeSuperiores } from '@nucleo/utils/roles';
+import { respondeA as aQuienResponde } from '@nucleo/utils/roles';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { anotar } from '@nucleo/data/audit';
 import { colorSistema } from '../Formulario';
@@ -82,11 +82,7 @@ export default function TarjetaPersona({ emp, roles, nombreDeSala, destacada = f
   const nombre = shortEmployeeName(emp);
   const inactiva = INACTIVOS.includes(emp.status);
   const areas = (emp.assigned_branch_ids || []).length;
-  let respondeA = null;
-  if (destacada || conSuperior) {
-    const [padre] = cadenaDeSuperiores(roles || [], emp.role_id);
-    respondeA = (roles || []).find((r) => String(r.id) === String(padre))?.name || null;
-  }
+  const respondeA = destacada || conSuperior ? aQuienResponde(roles, emp.role_id) : null;
   const abrir = () => {
     Haptics.selectionAsync().catch(() => {});
     router.push({ pathname: '/empleado/[id]', params: { id: String(emp.id) } });

@@ -57,6 +57,32 @@ quedaba `disabled`, y como `consolidate-timesheets` sólo lee los `PUBLISHED`,
 El detalle —la copia del sábado, el cron duplicado que dejaba muda a su propia
 alarma, y por qué el catálogo del módulo NO son los turnos del reglamento— en
 `docs/HORARIOS-LA-SEMANA-EL-DIA-Y-LA-COPIA-AUTOMATICA-2026-08-24.md`.
+## REGLA: el horario de apertura sale de los turnos (2026-12-23)
+
+Usuario: «el horario de apertura tómalo del horario de los empleados». Una sola
+puerta: `horario_de_sala(sucursal, fecha)`; nadie lee `weekly_hours` para saber si
+una farmacia abre un día concreto. Gana el primero que conteste:
+
+1. **Día especial** (`sucursal_horario_especial`), cargado a mano.
+2. **Turnos publicados** (`horario_por_turnos`): primera entrada y última salida de
+   quienes trabajan ese día en esa sucursal, con `turno_del_dia`. Quién está dónde:
+   cobertura del día > apoyo vigente > su sucursal.
+3. **Feriado**: el horario de domingo.
+4. **Horario habitual** (`branches.weekly_hours`).
+
+Los turnos NO contestan, y se sigue con 3 o 4, cuando: falta publicar a alguien de
+la sucursal (salvo vacaciones o incapacidad), nadie trabaja ese día, un turno cruza
+la medianoche, o el horario saldría más corto que el habitual porque una ausencia
+dejó a alguien en `LIBRE`. Tampoco cuando el día es una **copia automática** del
+sábado: feriado con turnos de día normal, o las mismas horas de un feriado o día
+especial de las 4 semanas anteriores. Bodega y Administración usan el habitual.
+
+Un día corto que no es feriado ni está cargado como especial (24 y 31 de
+diciembre) no se distingue de un cambio real: la copia de la semana siguiente sí
+cambiaría la apertura. Por eso esos días se cargan como especiales.
+
+`horario_de_farmacias(desde, días)` da todas las farmacias en una consulta.
+
 ## REGLA: la lactancia sale de la maternidad (2026-11-23)
 
 RIT Cap. X. La maternidad dura 16 semanas (112 días), 10 de ellas después del

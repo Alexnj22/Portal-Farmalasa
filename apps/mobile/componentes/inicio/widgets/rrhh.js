@@ -19,6 +19,7 @@ import { empleadosActivos, presentesEl, problemasPorSala } from '@nucleo/utils/i
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { cuandoLlego } from '@nucleo/utils/notificacionTexto';
 import { fechaTexto, hoySV, sumarDias } from '@nucleo/utils/fecha';
+import { rotuloDelAsueto } from '@nucleo/utils/asuetos';
 import Widget, { Chip, Esqueleto, Renglon, Vacio } from '../Widget';
 import { useDato, datos } from '../useDato';
 import Avatar from '../../Avatar';
@@ -194,6 +195,7 @@ export function SolicitudesPendientes({ ctx }) {
 // ── Calendario de feriados ──────────────────────────────────────────────────
 export function Calendario() {
   const feriados = useStaffStore((s) => s.holidays);
+  const sucursales = useStaffStore((s) => s.branches);
   const [mes, setMes] = useState(() => hoySV().slice(0, 7));
   const [elegido, setElegido] = useState(null);
   const [anio, m] = mes.split('-').map(Number);
@@ -206,11 +208,11 @@ export function Calendario() {
       const fecha = String(f.holiday_date).slice(0, 10);
       const clave = f.is_recurring ? `${mes}-${fecha.slice(8, 10)}` : fecha;
       if (f.is_recurring ? fecha.slice(5, 7) === mes.slice(5, 7) : fecha.startsWith(mes)) {
-        r.set(clave, [...(r.get(clave) || []), f.name]);
+        r.set(clave, [...(r.get(clave) || []), rotuloDelAsueto(f, sucursales)]);
       }
     });
     return r;
-  }, [feriados, mes]);
+  }, [feriados, sucursales, mes]);
   const mover = (n) => { const d = new Date(anio, m - 1 + n, 1); LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setMes(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); setElegido(null); };
   const celdas = [...Array(primero).fill(null), ...Array.from({ length: dias }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`)];
   const mesLargo = new Date(anio, m - 1, 1).toLocaleDateString('es-SV', { month: 'long' });

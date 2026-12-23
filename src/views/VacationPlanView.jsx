@@ -26,6 +26,7 @@ import PortalTextarea from '../components/common/PortalTextarea';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
 import { hora12 } from '@nucleo/utils/hora';
+import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, llevaVacaciones, planesVisibles } from '@nucleo/utils/planDeVacaciones';
 import { dialogoDiferido } from '@nucleo/utils/dialogoDiferido';
@@ -521,6 +522,12 @@ const VacationPlanView = () => {
     ], [uniqueBranches]);
 
     const selectedEmployee = useMemo(() => employees.find(e => String(e.id) === String(empId)), [employees, empId]);
+    // Una fiesta patronal sólo cuenta para la gente de su sucursal.
+    const asuetosDeLaPersona = useMemo(() => {
+        const id = editingPlan?.employee_id ?? empId;
+        const e = employees.find(x => String(x.id) === String(id));
+        return asuetosDeSucursal(holidays, e?.branch_id ?? e?.branchId);
+    }, [holidays, employees, editingPlan?.employee_id, empId]);
 
     // La elegibilidad: núcleo (`elegibilidadDeVacaciones`), la misma de la app.
     const eligibilityInfo = useMemo(
@@ -821,7 +828,7 @@ const VacationPlanView = () => {
                                         startDate={startDate}
                                         endDate={endDate}
                                         onRangeChange={handleRangeChange}
-                                        holidays={holidays || []}
+                                        holidays={asuetosDeLaPersona}
                                         defaultDays={15}
                                         label="Seleccionar fechas"
                                     />

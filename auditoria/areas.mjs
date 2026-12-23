@@ -1120,7 +1120,7 @@ export const AREAS = [
             // la devolución de un pedido y el envío por avería. Va acá porque el
             // depósito es `inventario-evidencia` y de acá salieron sus reglas.
             'src/data/evidencia.js',
-            'src/data/conteoInventario.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
+            'src/data/conteoInventario.js', 'src/data/conteoPorZonas.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
             'src/store/slices/conteoInventarioSlice.js',
             'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js',
         ],
@@ -1128,7 +1128,7 @@ export const AREAS = [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                  'conteo_inventario_costos',
                  'inventory', 'inventory_sync_huella', 'inventory_sync_log',
-                 'conteos_inventario', 'conteo_inventario_items', 'conteo_inventario_item_history',
+                 'conteos_inventario', 'conteo_inventario_items', 'conteo_zonas', 'conteo_zona_personas', 'conteo_anotaciones', 'sucursal_ubicaciones', 'conteo_inventario_item_history',
                  'ventas_perdidas', 'traslados_erp_linea', 'productos_sin_venta_avisados',
                  // Consultas de existencia (2026-10-29): una sala cuenta un producto a ciegas.
                  'consultas_existencia', 'consultas_existencia_salas',

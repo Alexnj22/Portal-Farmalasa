@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.78 — Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
+
+Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.
+
+Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
 
 Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al

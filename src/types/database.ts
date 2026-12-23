@@ -6844,6 +6844,7 @@ export type Database = {
           entidad: string
           id: number
           terminal: string
+          uso: string
         }
         ComputedFields: never
         Insert: {
@@ -6852,6 +6853,7 @@ export type Database = {
           entidad?: string
           id?: never
           terminal: string
+          uso?: string
         }
         Update: {
           branch_id?: number
@@ -6859,6 +6861,7 @@ export type Database = {
           entidad?: string
           id?: never
           terminal?: string
+          uso?: string
         }
         Relationships: [
           {
@@ -39375,6 +39378,10 @@ export type Database = {
         }
         Returns: Json
       }
+      agregar_pos_de_tarjeta: {
+        Args: { p_branch_id: number; p_entidad: string; p_terminal: string }
+        Returns: Json
+      }
       agregar_renglones_a_promocion: {
         Args: { p_id: number; p_renglones: Json }
         Returns: Json
@@ -40884,6 +40891,7 @@ export type Database = {
         Returns: Json
       }
       caja_pos_de_la_lectura: { Args: { p_lectura: Json }; Returns: Json }
+      caja_pos_de_tarjeta_del_voucher: { Args: { p_lectura: Json }; Returns: Json }
       caja_puede_resolver: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -48224,6 +48232,7 @@ export type Database = {
         Args: { p_item_id: number }
         Returns: undefined
       }
+      quitar_pos_de_tarjeta: { Args: { p_id: number }; Returns: Json }
       quitar_renglon: { Args: { p_renglon_id: number }; Returns: Json }
       quitar_renglones_sin_salir: {
         Args: { p_motivo: string; p_request_id: string }

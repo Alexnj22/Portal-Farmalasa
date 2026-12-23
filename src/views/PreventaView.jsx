@@ -40,6 +40,7 @@ import {
     ensayarCobro, cobrarPreventa, cobroEncendido, terminalesDeSala,
 } from '@nucleo/data/preventas';
 import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
+import { rotuloDePos } from '@nucleo/utils/posDeTarjeta';
 import { imprimirTicketDeLaCaja } from '../plataforma/impresoraDeLaCaja';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeCobroKiosco } from '@nucleo/utils/ticketDeCobroKiosco';
@@ -617,9 +618,11 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const esMixto = venta.pago === 'mixto';
     const [terminales, setTerminales] = useState(null);
     useEffect(() => {
-        if (!cobrando || (venta.pago !== 'tarjeta' && venta.pago !== 'mixto') || !sala || terminales) return undefined;
+        // Al dejar la tarjeta se olvida una lectura fallida: elegirla otra vez reintenta.
+        if (venta.pago !== 'tarjeta' && venta.pago !== 'mixto') { if (terminales?.error) setTerminales(null); return undefined; }
+        if (!cobrando || !sala || terminales?.sala === sala) return undefined;
         let vivo = true;
-        terminalesDeSala(sala).then((t) => { if (vivo) setTerminales(t); }).catch(() => { if (vivo) setTerminales({ propias: [], otras: [] }); });
+        terminalesDeSala(sala).then((t) => { if (vivo) setTerminales({ ...t, sala }); }).catch(() => { if (vivo) setTerminales({ propias: [], otras: [], error: true, sala }); });
         return () => { vivo = false; };
     }, [cobrando, venta.pago, sala, terminales]);
     // Copago del asegurado al cobrar (2026-12-11): la venta va a crédito, y lo
@@ -630,6 +633,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const faltaDelCopago = copagoEnCobro && !estadoCopago.valido ? `Copago: ${estadoCopago.falta}` : null;
     const faltaDelPagoVenta = !cobrando || esDemo() ? null
         : esMixto ? problemaDelMixto({ partes: partesMixto, total: aCobrar, clienteGenerico: !venta.cliente })
+        : venta.pago === 'tarjeta' && terminales && !terminales.propias.length && !terminales.escribePromerica ? 'Falta el POS de tarjeta'
         : problemaDelPago({ pago: venta.pago, detalle: detallePago, total: aCobrar, efectivo: enEfectivo ? recibidoNum : aCobrar, clienteGenerico: !venta.cliente });
     const faltaDelConvenio = !cobrando || !conCubre ? null
         : pagaPersona <= 0 ? (venta.pago === 'credito' ? null : `${nombreConvenio} cubre todo: va a crédito.`)
@@ -2160,6 +2164,9 @@ function ventaDeCobro(p) {
 }
 
 /** Lo que pide cada forma de pago que no es efectivo. */
+/** El Promerica cuyo número de tarjeta aún no se sabe: se escribe del voucher. */
+const PROMERICA_ESCRITO = 'promerica-escrito';
+
 /** Pago mixto: cada forma con su monto; el efectivo es lo que entrega el cliente. */
 function PagoMixto({ partes, total, terminales, onCambiar }) {
     const { pagado, credito, vuelto } = repartirMixto(partes, total);
@@ -2209,19 +2216,34 @@ function PagoMixto({ partes, total, terminales, onCambiar }) {
 }
 
 function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
+    // Con un solo POS en la sucursal ya sale elegido.
+    const unico = pago === 'tarjeta' && terminales?.propias?.length === 1 ? terminales.propias[0].terminal : null;
+    useEffect(() => { if (unico && !detalle.terminal && !detalle.escrito) onCambiar({ terminal: unico }); }, [unico, detalle.terminal, detalle.escrito]); // eslint-disable-line react-hooks/exhaustive-deps
     const campo = (name, label, extra = {}) => (
         <PortalInput compact label={label} name={`pago-${name}`} value={detalle[name] ?? ''}
             onChange={(e) => onCambiar({ [name]: e.target.value.slice(0, 40) })} {...extra} />
     );
     if (pago === 'tarjeta') {
         const opciones = [
-            ...(terminales?.propias ?? []).map((t) => ({ value: t.terminal, label: `POS ${t.entidad} · ${t.terminal}` })),
+            ...(terminales?.propias ?? []).map((t) => ({ value: t.terminal, label: `POS ${rotuloDePos(t)}` })),
+            ...(terminales?.escribePromerica ? [{ value: PROMERICA_ESCRITO, label: 'POS Promerica · escribe su número' }] : []),
             ...(terminales?.otras ?? []).map((t) => ({ value: t.terminal, label: `POS de otra sucursal · ${t.terminal}` })),
         ];
+        // Sin POS propio no se ofrece el de otra sucursal: la boleta quedaría en el equivocado.
+        if (terminales && !terminales.propias.length && !terminales.escribePromerica) {
+            return (
+                <p className="text-body-sm text-warning-text" role="alert" data-campo="pos-de-tarjeta">
+                    {terminales.error ? 'No se pudieron cargar los POS. Vuelve a elegir tarjeta.'
+                        : 'Esta sucursal no tiene registrado su POS de tarjeta. Pide a Soporte que lo registre. Mientras tanto, cobra de otra forma.'}
+                </p>
+            );
+        }
         return (
             <div className="space-y-2">
-                <LiquidSelect label="POS" placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.terminal ?? ''}
-                    options={opciones} onChange={(v) => onCambiar({ terminal: v || '' })} />
+                <LiquidSelect label="POS" clearable={opciones.length > 1} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
+                    options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: true } : { terminal: v || '', escrito: false })} />
+                {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: 'Los 8 dígitos que dice el voucher',
+                    onChange: (e) => onCambiar({ terminal: e.target.value.replace(/\D/g, '').slice(0, 8) }) })}
                 {campo('boleta', 'Número de boleta', { inputMode: 'numeric', placeholder: '000123',
                     onChange: (e) => onCambiar({ boleta: e.target.value.replace(/\D/g, '').slice(0, 12) }) })}
                 {/* Del voucher, para cuadrar con la liquidación del banco. Nunca el número entero de la tarjeta. */}

@@ -32,7 +32,9 @@ describe('cobro desde el portal por sucursal (2026-12-11)', () => {
     });
     it('dice qué falta', () => {
         expect(faltaParaCobrar({ caja_latido: null, terminales: 0 }, ahora))
-            .toEqual(['No tiene caja de impresión', 'Sin terminal POS para tarjeta']);
+            .toEqual(['No tiene caja de impresión', 'Sin POS de tarjeta registrado']);
+        expect(faltaParaCobrar({ caja_latido: '2026-12-11T15:59:00Z', terminales: 1, equipos_de_caja: 0 }, ahora)).toEqual(['Sin computadora de caja registrada']);
+        expect(faltaParaCobrar({ caja_latido: '2026-12-11T15:59:00Z', terminales: 1, equipos_de_caja: 1 }, ahora)).toEqual([]);
         expect(faltaParaCobrar({ caja_latido: '2026-12-11T15:00:00Z', terminales: 1 }, ahora))
             .toEqual(['La caja de impresión no da señal']);
     });

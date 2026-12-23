@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.9 — Cobrar con tarjeta usa el POS correcto
+
+Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de
+servicios. El Promerica sale una sola vez, de último, con el número que imprime en el voucher de
+tarjeta; donde ese número aún no se sabe, quien cobra lo escribe del voucher. Un POS que no está
+registrado no se acepta.
+
+En Mantenimiento se agregan y se quitan los POS de cada sucursal, y se avisa si le falta la
+computadora de caja. El aviso de por qué no se puede guardar ya no queda debajo del botón de al lado.
+
+La base va primero (`caja_terminales_pos.uso`), después la web y al final `preventa-caja`.
+
+Gemelo: preventa — la app del personal no cobra ventas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.8 — La base de enero queda archivada
 
 Los once cambios de la base aplicados hoy, con su archivo: quién marca asistencia, régimen de

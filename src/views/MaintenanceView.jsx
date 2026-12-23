@@ -18,6 +18,7 @@ import { fetchLockableModules, lockModule, unlockModule } from '@nucleo/data/mod
 import { fetchTrasladoSwitch, setTrasladoSwitch } from '@nucleo/data/trasladoSwitch';
 import { fetchCobroPorSucursal, setCobroEncendido } from '@nucleo/data/cobroInterruptor';
 import AvisoDelPortal from '../components/mantenimiento/AvisoDelPortal';
+import PosDeTarjeta from '../components/mantenimiento/PosDeTarjeta';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { hora12 } from '@nucleo/utils/hora';
 import { HORAS_DE_CANDADO, horasDelCandado, rotuloDeInterruptor, tiempoRestante, faltaParaCobrar, detalleDeCobro } from '@nucleo/utils/mantenimiento';
@@ -289,6 +290,7 @@ export default function MaintenanceView() {
                         })}
                     </div>
                 </>)}
+                {cobro.length > 0 && <PosDeTarjeta sucursales={cobro} puedeEditar={Boolean(rolePerms?.maintenance?.can_edit)} onCambio={recargarCobro} />}
                 <ConfirmModal isOpen={Boolean(porEncender)} onClose={() => setPorEncender(null)}
                     onConfirm={() => porEncender && cambiarCobro(porEncender, true)}
                     isDestructive={false} confirmText="Encender"

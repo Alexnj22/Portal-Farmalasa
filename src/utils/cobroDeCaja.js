@@ -192,7 +192,7 @@ export const MINIMO_TARJETA = 5;
 
 /**
  * Qué le falta a la forma de pago para cobrar, o null.
- * @param {{ pago: string, detalle?: { terminal?: string, boleta?: string, banco?: string, referencia?: string, numero?: string, ultimos4?: string, autorizacion?: string },
+ * @param {{ pago: string, detalle?: { terminal?: string, escrito?: boolean, boleta?: string, banco?: string, referencia?: string, numero?: string, ultimos4?: string, autorizacion?: string },
  *   total: number|string, efectivo?: number|string, clienteGenerico?: boolean }} cobro
  */
 export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGenerico }) {
@@ -200,6 +200,7 @@ export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGe
     if (pago === 'contado' && !(Number(efectivo) >= Number(total))) return 'El efectivo no alcanza para el total.';
     if (pago === 'tarjeta') {
         if (Number(total) < MINIMO_TARJETA) return `Con tarjeta el mínimo es $${MINIMO_TARJETA.toFixed(2)}.`;
+        if (detalle.escrito && !/^\d{8}$/.test(limpio(detalle.terminal))) return 'Escribe los 8 dígitos del POS que dice el voucher.';
         if (!limpio(detalle.terminal)) return 'Elige el POS con que se pagó.';
         if (!/^\d{1,12}$/.test(limpio(detalle.boleta))) return 'Escribe el número de boleta del POS.';
         // Del voucher, para cuadrar con la liquidación del banco (usuario, 2026-12-11).

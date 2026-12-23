@@ -87,6 +87,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "agregar_pos_de_tarjeta": {
+   "area": "permisos",
+   "por": "código"
+  },
   "agregar_renglones_a_promocion": {
    "area": "promociones",
    "por": "código"
@@ -7153,6 +7157,10 @@
   },
   "quitar_extra_de_pedido": {
    "area": "pedidos",
+   "por": "código"
+  },
+  "quitar_pos_de_tarjeta": {
+   "area": "permisos",
    "por": "código"
   },
   "quitar_renglon": {

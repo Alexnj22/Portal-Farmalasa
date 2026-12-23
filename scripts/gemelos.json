@@ -582,10 +582,12 @@
     "maintenance": {
       "web": [
         "src/components/mantenimiento/AvisoDelPortal.jsx",
+        "src/components/mantenimiento/PosDeTarjeta.jsx",
         "src/views/MaintenanceView.jsx"
       ],
       "app": [
-        "apps/mobile/app/mantenimiento.js"
+        "apps/mobile/app/mantenimiento.js",
+        "apps/mobile/componentes/mantenimiento/PosDeTarjeta.js"
       ]
     },
     "marketing": {

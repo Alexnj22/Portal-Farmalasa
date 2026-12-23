@@ -9,6 +9,7 @@ import {
   prepararCobroEnLaCaja, preventaVivaEnLaCaja, sesionDeCaja,
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
+import { posAceptado } from "../../../src/utils/posDeTarjeta.js";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
@@ -686,7 +687,12 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     // operación. También para la tarjeta de un pago mixto.
     const tarjetas = pago === "tarjeta" ? [{ terminal: detalle.terminal, boleta: detalle.boleta, monto: plan.totales.total }]
       : mixto.filter((x) => x.pago === "tarjeta").map((x) => ({ terminal: String(x.detalle?.terminal ?? ""), boleta: String(x.detalle?.boleta ?? ""), monto: x.monto }));
+    // El POS del voucher: uno de tarjeta registrado, o el Promerica escrito a mano (`posAceptado`).
+    const { data: pos, error: ePos } = tarjetas.length
+      ? await admin.from("caja_terminales_pos").select("terminal, entidad, branch_id, uso").limit(200) : { data: [], error: null };
+    if (ePos) return responder({ ok: false, error: "No se pudo revisar el POS." }, 503);
     for (const t of tarjetas) {
+      if (!posAceptado(pos ?? [], pv.branch_id, t.terminal)) return responder({ ok: false, error: "Ese POS no está registrado para cobrar con tarjeta. Avísale a Soporte." }, 409);
       const desde = new Date(Date.now() - 3 * 86400_000).toISOString();
       const { data: rep, error: eRep } = await admin.from("cobro_kiosco_cobros").select("externo_id, total")
         .eq("pago", "tarjeta").eq("detalle->>terminal", t.terminal).eq("detalle->>boleta", t.boleta).gte("created_at", desde);

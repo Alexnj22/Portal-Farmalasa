@@ -3,20 +3,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 let yo = 'ana';
 vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc: (...a) => rpc(...a), from: vi.fn(), auth: { getSession: async () => ({ data: { session: yo ? { user: { id: yo } } : null } }) } } }));
-const { anotarEnConteo, colaDelConteo, enviarColaDelConteo, reintentarDelConteo, quitarDeLaColaDelConteo, terminarZonaDelConteo, bajarConteo, buscarEnConteo } = await import('@nucleo/data/conteoPorZonas');
+const { anotarEnConteo, colaDelConteo, enviarColaDelConteo, reintentarDelConteo, quitarDeLaColaDelConteo, terminarZona, bajarConteo, buscarEnConteo, zonasDelConteo } = await import('@nucleo/data/conteoPorZonas');
 
 const SIN_RED = { data: null, error: { message: 'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host', code: '' } };
 const REGLA = { data: null, error: { code: 'P0001', message: 'CONTEO_CERRADO_NO_EDITABLE' } };
 const BIEN = { data: { id: 9, item_id: 'i1', total: 3 }, error: null };
 const llamadas = (n) => rpc.mock.calls.filter(([f]) => f === n);
-const linea = { itemId: 'i1', cantidad: 3, zonaId: 5, nombre: 'Prueba' };
+const linea = { item_id: 'i1', cantidad: 3, zona_id: 5, nombre: 'Prueba' };
 
 describe('la cola del conteo por zonas', () => {
     beforeEach(() => { localStorage.clear(); rpc.mockReset(); yo = 'ana'; });
 
     it('con señal entra y no deja nada', async () => {
         rpc.mockResolvedValue(BIEN);
-        expect(await anotarEnConteo('c1', linea)).toMatchObject({ id: 9, total: 3, enEspera: false, error: null });
+        expect(await anotarEnConteo('c1', linea)).toEqual({ id: 9 });
         expect(colaDelConteo('c1')).toHaveLength(0);
     });
 
@@ -26,7 +26,7 @@ describe('la cola del conteo por zonas', () => {
         const [e] = colaDelConteo('c1');
         rpc.mockReset(); rpc.mockResolvedValue(BIEN);
         expect((await enviarColaDelConteo()).enviadas).toBe(1);
-        expect(llamadas('conteo_anotar')[0][1]).toMatchObject({ p_clave: e.clave, p_contado_el: e.contadoEl });
+        expect(llamadas('conteo_anotar')[0][1]).toMatchObject({ p_clave: e.clave, p_contado_el: e.contado_el });
         expect(colaDelConteo('c1')).toHaveLength(0);
     });
 
@@ -38,16 +38,19 @@ describe('la cola del conteo por zonas', () => {
         expect(colaDelConteo('c1').every((x) => !x.error)).toBe(true);
     });
 
-    it('lo que la base rechaza se queda con su motivo hasta que la persona decide', async () => {
+    it('lo que la base rechaza en el momento lo dice y no se queda; si pasa al reenviar, se queda con su motivo', async () => {
         rpc.mockResolvedValue(REGLA);
         expect((await anotarEnConteo('c1', linea)).error).toMatch(/ya se cerró/);
+        expect(colaDelConteo('c1')).toHaveLength(0);
+        rpc.mockResolvedValue(SIN_RED); await anotarEnConteo('c1', linea);
+        rpc.mockReset(); rpc.mockResolvedValue(REGLA);
+        expect((await enviarColaDelConteo()).errores).toBe(1);
         await enviarColaDelConteo();
         const [e] = colaDelConteo('c1');
         expect([e.error.length > 0, llamadas('conteo_anotar').length]).toEqual([true, 1]);
         rpc.mockResolvedValue(BIEN);
         expect((await reintentarDelConteo(e.clave)).enviadas).toBe(1);
-        expect(colaDelConteo('c1')).toHaveLength(0);
-        rpc.mockResolvedValue(REGLA); await anotarEnConteo('c1', linea);
+        rpc.mockResolvedValue(SIN_RED); await anotarEnConteo('c1', linea);
         quitarDeLaColaDelConteo(colaDelConteo('c1')[0].clave);
         expect(colaDelConteo('c1')).toHaveLength(0);
     });
@@ -60,12 +63,22 @@ describe('la cola del conteo por zonas', () => {
         expect((await enviarColaDelConteo()).enviadas).toBe(1);
     });
 
-    it('al corregir, si se corta después de anotar se repite con la misma clave', async () => {
-        rpc.mockImplementation(async (f) => (f === 'conteo_anular_anotacion' ? SIN_RED : BIEN));
-        expect((await anotarEnConteo('c1', { ...linea, reemplaza: 4 })).enEspera).toBe(true);
-        rpc.mockResolvedValue(BIEN); rpc.mockImplementation(async () => BIEN);
+    it('al corregir algo que todavía espera, sale una sola y dice cuál reemplaza', async () => {
+        rpc.mockResolvedValue(SIN_RED); await anotarEnConteo('c1', linea);
+        const [vieja] = colaDelConteo('c1');
+        expect((await anotarEnConteo('c1', { ...linea, cantidad: 5, reemplaza: [vieja, { id: 4 }] })).enEspera).toBe(true);
+        expect(colaDelConteo('c1').map((x) => x.cantidad)).toEqual([5]);
+        rpc.mockReset(); rpc.mockResolvedValue(BIEN);
         expect((await enviarColaDelConteo()).enviadas).toBe(1);
-        expect(new Set(llamadas('conteo_anotar').map(([, a]) => a.p_clave)).size).toBe(1);
+        expect(llamadas('conteo_anotar')[0][1].p_reemplaza).toEqual([{ id: null, clave: vieja.clave }, { id: 4, clave: null }]);
+        expect(colaDelConteo('c1')).toHaveLength(0);
+    });
+
+    it('sin señal se entra con las últimas zonas vistas', async () => {
+        rpc.mockResolvedValue({ data: { zonas: [{ id: 5 }] }, error: null }); await zonasDelConteo('c1');
+        rpc.mockResolvedValue(SIN_RED);
+        expect(await zonasDelConteo('c1')).toMatchObject({ zonas: [{ id: 5 }], recordado: true });
+        expect(await zonasDelConteo('c2')).toMatchObject({ deRed: true });
     });
 
     it('sin espacio y sin señal lo dice: no promete que espera', async () => {
@@ -77,10 +90,10 @@ describe('la cola del conteo por zonas', () => {
 
     it('no termina la zona si queda algo por enviar', async () => {
         rpc.mockResolvedValue(SIN_RED); await anotarEnConteo('c1', linea);
-        expect((await terminarZonaDelConteo(5)).faltan).toBe(1);
+        expect((await terminarZona(5)).faltan).toBe(1);
         expect(llamadas('conteo_zona_terminar')).toHaveLength(0);
         rpc.mockResolvedValue({ data: { ok: true, estado: 'LISTA' }, error: null });
-        expect((await terminarZonaDelConteo(5)).data.estado).toBe('LISTA');
+        expect((await terminarZona(5)).estado).toBe('LISTA');
     });
 
     it('lo descargado se busca sin señal, por código con o sin cero y por nombre', async () => {
@@ -89,8 +102,9 @@ describe('la cola del conteo por zonas', () => {
         await bajarConteo('c1');
         rpc.mockResolvedValue(SIN_RED);
         expect((await bajarConteo('c1')).recordado).toBe(true);
-        expect(buscarEnConteo('c1', '741234567890')).toMatchObject({ porCodigo: true, productos: [{ id: 1 }] });
-        expect(buscarEnConteo('c1', 'ibupro').productos.map((p) => p.id)).toEqual([2]);
+        expect(buscarEnConteo('c1', '741234567890')).toMatchObject({ porCodigo: [{ id: 1 }], porNombre: [] });
+        expect(buscarEnConteo('c1', 'ibupro').porNombre.map((p) => p.id)).toEqual([2]);
+        expect(buscarEnConteo('c1', null, 2).porId.id).toBe(2);
         expect((await bajarConteo('c2')).error).toMatch(/Sin señal/);
     });
 });

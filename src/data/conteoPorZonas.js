@@ -11,11 +11,13 @@ import * as almacen from '@plataforma/almacen';
 import { emitir } from '@plataforma/eventos';
 import { supabase } from '../supabaseClient';
 import { filtrar } from '../utils/busqueda';
+import { signPhotosDeep } from '../utils/storageFiles';
 import { uuidV4 } from './distribucionSinSenal';
 import { esFallaDeRed } from './inventarioInicial';
 
 const CLAVE = 'conteo_por_zonas_cola';
 const DESCARGA = 'conteo_por_zonas_descarga';
+const ZONAS = 'conteo_por_zonas_zonas';
 const ESPERA_MAXIMA = 4000;
 // Al reenviar aguanta más, pero no para siempre: una petición colgada dejaba
 // la cola tomada y nada más salía.
@@ -68,23 +70,54 @@ async function llamar(fn, args) {
 }
 
 // ── Zonas ───────────────────────────────────────────────────────────────────
-export const verZonasDelConteo = (conteoId) => llamar('conteo_zonas_ver', { p_conteo_id: conteoId });
-/** `zonas` es la lista COMPLETA: `[{ id?, nombre, orden }]`. Lo que falte se quita. */
-export const guardarZonasDelConteo = (conteoId, zonas) => llamar('conteo_zonas_guardar', { p_conteo_id: conteoId, p_zonas: zonas });
-/** También vuelve a abrir una zona terminada. */
-export const tomarZonaDelConteo = (zonaId) => llamar('conteo_zona_tomar', { p_zona_id: zonaId });
 /**
- * Terminar la zona. Primero sale lo que falte por enviar de ella: si algo se
- * queda, no se termina.
+ * `{ conteo, zonas, puede_dirigir }`, o `{ error, deRed }`. Sin señal devuelve
+ * las últimas que se vieron (`recordado: true`): se puede entrar a contar igual.
  */
-export async function terminarZonaDelConteo(zonaId) {
-    await enviarColaDelConteo();
-    const faltan = leer().filter((x) => x.zonaId === zonaId).length;
-    if (faltan) return { data: null, error: `Faltan ${faltan} por enviar de esta zona.`, deRed: false, reintentar: true, faltan };
-    return llamar('conteo_zona_terminar', { p_zona_id: zonaId });
+export async function zonasDelConteo(conteoId) {
+    const r = await llamar('conteo_zonas_ver', { p_conteo_id: conteoId });
+    if (r.data) {
+        try { almacen.guardar(ZONAS, JSON.stringify({ conteoId, datos: r.data })); } catch { /* sin espacio: sólo no se recuerdan */ }
+        return signPhotosDeep(r.data);
+    }
+    if (r.reintentar) {
+        try {
+            const g = JSON.parse(almacen.leer(ZONAS) || 'null');
+            if (g?.conteoId === conteoId) return { ...g.datos, recordado: true };
+        } catch { /* dañado */ }
+    }
+    return { error: r.error ?? 'No se encontró el conteo.', deRed: r.deRed };
 }
-export const ultimoContado = (conteoId, zonaId = null, limite = 50) => llamar('conteo_anotaciones_ver', { p_conteo_id: conteoId, p_zona_id: zonaId, p_limite: limite });
-export const anularContado = (anotacionId) => llamar('conteo_anular_anotacion', { p_id: anotacionId });
+/** `zonas` es la lista COMPLETA: `[{ id?, nombre, orden }]`. Lo que falte se quita. */
+export async function guardarZonasDelConteo(conteoId, zonas) {
+    const r = await llamar('conteo_zonas_guardar', { p_conteo_id: conteoId, p_zonas: zonas });
+    return r.error ? { error: r.error, deRed: r.deRed } : signPhotosDeep(r.data);
+}
+/** `{ estado }` o `{ error, deRed }`. También vuelve a abrir una zona terminada. */
+export async function tomarZona(zonaId) {
+    const r = await llamar('conteo_zona_tomar', { p_zona_id: zonaId });
+    return r.error ? { error: r.error, deRed: r.deRed } : { estado: /** @type {any} */ (r.data)?.estado };
+}
+/** Primero sale lo que falte por enviar de la zona: si algo se queda, no se termina. */
+export async function terminarZona(zonaId) {
+    await enviarColaDelConteo();
+    const faltan = leer().filter((x) => x.zona_id === zonaId);
+    if (faltan.length) {
+        return { error: faltan.some((x) => x.error) ? 'Hay productos que no se pudieron guardar en esta zona. Corrígelos o quítalos.'
+            : `Faltan ${faltan.length} por enviar de esta zona. Espera a tener señal.`, deRed: !faltan.some((x) => x.error), faltan: faltan.length };
+    }
+    const r = await llamar('conteo_zona_terminar', { p_zona_id: zonaId });
+    return r.error ? { error: r.error, deRed: r.deRed } : { estado: /** @type {any} */ (r.data)?.estado };
+}
+/** Lo contado en la zona, también lo de otros, lo más nuevo primero: `{ capturas, error }`. */
+export async function capturasDelConteo(conteoId, zonaId = null, limite = 200) {
+    const r = await llamar('conteo_anotaciones_ver', { p_conteo_id: conteoId, p_zona_id: zonaId, p_limite: limite });
+    return { capturas: r.data ? await signPhotosDeep(r.data) : [], error: r.error, deRed: r.deRed };
+}
+export async function anularCaptura(id) {
+    const r = await llamar('conteo_anular_anotacion', { p_id: id });
+    return r.error ? { error: r.error, deRed: r.deRed } : { error: null };
+}
 
 // ── La cola ─────────────────────────────────────────────────────────────────
 function leer() {
@@ -115,27 +148,23 @@ export const quitarDeLaColaDelConteo = (clave) => escribir(leer().filter((x) => 
 
 async function mandar(e) {
     const r = await llamar('conteo_anotar', {
-        p_conteo_id: e.conteoId, p_clave: e.clave, p_cantidad: e.cantidad, p_contado_el: e.contadoEl,
-        p_item_id: e.itemId ?? null, p_producto: e.productoId ?? null, p_presentacion: e.presentacion ?? null,
+        p_conteo_id: e.conteoId, p_clave: e.clave, p_cantidad: e.cantidad, p_contado_el: e.contado_el, p_reloj: new Date().toISOString(),
+        p_item_id: e.item_id ?? null, p_producto: e.producto_id ?? null, p_presentacion: e.presentacion ?? null,
         p_lote: e.lote ?? null, p_vence: e.vence ?? null, p_vencidos: !!e.vencidos,
-        p_zona_id: e.zonaId ?? null, p_ubicacion_id: e.ubicacionId ?? null,
-        p_precio: e.precio ?? null, p_precio_unidades: e.precio ? (e.precioUnidades ?? null) : null,
+        p_zona_id: e.zona_id ?? null, p_ubicacion_id: e.ubicacion_id ?? null,
+        p_precio: e.precio ?? null, p_precio_unidades: e.precio ? (e.precio_unidades ?? null) : null,
+        // La corrección entra junto con lo nuevo, o no entra nada.
+        p_reemplaza: (e.reemplaza ?? []).map(({ id, clave }) => ({ id: id ?? null, clave: clave ?? null })),
     });
     if (r.reintentar) return { enEspera: true };
-    let error = r.error;
-    // Al corregir se anula lo de antes. Si se corta aquí se reintenta todo: la
-    // clave evita contarlo dos veces.
-    if (!error && e.reemplaza) {
-        const a = await anularContado(e.reemplaza);
-        if (a.reintentar) return { enEspera: true };
-        if (a.error) error = `Quedó también lo de antes: ${a.error}`;
+    if (r.error) {
+        escribir(leer().map((x) => (x.clave === e.clave ? { ...x, error: r.error } : x)));
+        return { error: r.error };
     }
-    if (error) {
-        escribir(leer().map((x) => (x.clave === e.clave ? { ...x, error } : x)));
-        return { error };
-    }
-    escribir(leer().filter((x) => x.clave !== e.clave));
-    return { id: /** @type {any} */ (r.data)?.id, itemId: /** @type {any} */ (r.data)?.item_id, total: /** @type {any} */ (r.data)?.total };
+    // Lo corregido que aún esperaba ya no sale.
+    const fuera = new Set([e.clave, ...(e.reemplaza ?? []).map((x) => x.clave).filter(Boolean)]);
+    escribir(leer().filter((x) => !fuera.has(x.clave)));
+    return { id: /** @type {any} */ (r.data)?.id, total: /** @type {any} */ (r.data)?.total };
 }
 async function mandarConPlazo(e, plazo) {
     let reloj;
@@ -149,37 +178,46 @@ async function mandarConPlazo(e, plazo) {
 
 /**
  * Anotar lo contado. Se guarda en el equipo y se intenta mandar.
- * `{ id, itemId, total }` si entró; `{ enEspera: true }` si sale después;
- * `{ error }` si la base lo rechazó (se queda en la cola con ese texto).
- * `linea`: `cantidad` (en la presentación contada), `itemId` o `productoId` +
- * `presentacion`, `lote`, `vence`, `vencidos`, `zonaId`, `ubicacionId`,
- * `precio` + `precioUnidades`, `reemplaza` (la anotación que corrige), y
- * `nombre` y lo que haga falta para mostrarla mientras espera.
+ * `{ id }` si entró; `{ enEspera: true }` si sale después; `{ error }` si la
+ * base lo rechazó en el momento: no se queda en la cola, porque la pantalla
+ * todavía lo tiene escrito y al corregirlo se contaría dos veces.
+ *
+ * `linea`: `{ item_id, producto_id, nombre, foto, presentacion, lote, vence,
+ * vencidos, cantidad, precio, precio_unidades, zona_id, zona, contado_el,
+ * reemplaza }`. `reemplaza` es la lista de lo que corrige: `[{ id }]` lo ya
+ * enviado, `[{ clave }]` lo que espera.
  */
 export async function anotarEnConteo(conteoId, linea) {
     // La hora se toma ANTES de esperar nada: es la hora en que se contó.
-    const e = { ...linea, conteoId, clave: linea.clave || uuidV4(), contadoEl: linea.contadoEl || new Date().toISOString(), error: null, quien: null };
-    const guardo = escribir([...leer().filter((x) => x.clave !== e.clave), e]);
+    const e = { ...linea, reemplaza: (linea.reemplaza ?? []).map(({ id, clave }) => ({ id, clave })), conteoId, clave: uuidV4(), contado_el: linea.contado_el || new Date().toISOString(), error: null, quien: null };
+    const guardo = escribir([...leer(), e]);
     const quien = await quienSoy();
     if (quien) escribir(leer().map((x) => (x.clave === e.clave ? { ...x, quien } : x)));
     const r = await mandarConPlazo(e, guardo ? ESPERA_MAXIMA : ESPERA_AL_REENVIAR);
     if (r.enEspera && !guardo) return { error: 'No hay espacio en el equipo y no hay señal. No se guardó: anótalo de nuevo.' };
-    return { enEspera: false, id: null, error: null, ...r, clave: e.clave };
+    if (r.enEspera) {
+        // Mientras espera, lo que corrige no se ve ni sale: va dentro de ella.
+        const viejas = new Set(e.reemplaza.map((x) => x.clave).filter(Boolean));
+        if (viejas.size) escribir(leer().filter((x) => x.clave === e.clave || !viejas.has(x.clave)));
+        return { enEspera: true };
+    }
+    if (r.error) { quitarDeLaColaDelConteo(e.clave); return { error: r.error }; }
+    return { id: r.id };
 }
 
 let enviando = null;
-/** Manda lo que quedó. `{ enviadas, enEspera, errores, deOtraPersona }`. */
+/** Manda lo que quedó. `{ enviadas, sinSenal, errores, deOtraPersona }`. */
 export function enviarColaDelConteo() {
     if (enviando) return enviando;
     enviando = (async () => {
-        const out = { enviadas: 0, enEspera: false, errores: 0, deOtraPersona: 0 };
+        const out = { enviadas: 0, sinSenal: false, errores: 0, deOtraPersona: 0 };
         const yo = await quienSoy();
         for (const e of leer().filter((x) => !x.error)) {
             // En un equipo compartido, lo de otra persona sale cuando ella entre:
             // si no, quedaría a nombre de quien no lo contó.
             if (!yo || (e.quien && e.quien !== yo)) { out.deOtraPersona += 1; continue; }
             const r = await mandarConPlazo(e, ESPERA_AL_REENVIAR);
-            if (r.enEspera) { out.enEspera = true; break; }
+            if (r.enEspera) { out.sinSenal = true; break; }
             if (r.error) out.errores += 1; else out.enviadas += 1;
         }
         return out;
@@ -194,18 +232,18 @@ export function reintentarDelConteo(clave) {
 
 // ── Contar sin señal: lo descargado ─────────────────────────────────────────
 let bajado = null;   // { conteoId, version, modo, ubicaciones, productos }
-/** Baja el conteo. Sin señal usa lo último bajado (`recordado: true`). `{ data, error, recordado }`. */
+/** Baja el conteo: `{ simple, error }`. Si ya se había bajado, sin señal sirve ése y no hay error. */
 export async function bajarConteo(conteoId) {
     const r = await llamar('conteo_descarga', { p_conteo_id: conteoId });
     if (r.data) {
         bajado = { .../** @type {any} */ (r.data), conteoId };
         // Uno a la vez: son 2 MB. Si no cabe, queda en memoria mientras no se cierre.
         try { almacen.guardar(DESCARGA, JSON.stringify(bajado)); } catch { try { almacen.borrar(DESCARGA); } catch { /* sin almacén */ } }
-        return { data: bajado, error: null, recordado: false };
+        return { simple: bajado.modo === 'SIMPLE', error: null };
     }
     const antes = conteoBajado(conteoId);
-    if (r.reintentar && antes) return { data: antes, error: null, recordado: true };
-    return { data: null, error: r.error, recordado: false };
+    if (r.reintentar && antes) return { simple: antes.modo === 'SIMPLE', error: null, recordado: true };
+    return { simple: false, error: r.error };
 }
 /** Lo que ya está en el equipo, sin pedir nada. */
 export function conteoBajado(conteoId) {
@@ -218,14 +256,14 @@ export function conteoBajado(conteoId) {
 }
 // Un lector lee el mismo código con o sin el cero de adelante (UPC y EAN).
 const sinCeros = (c) => String(c ?? '').trim().replace(/^0+/, '');
-/** Por código exacto o, si no es un código, por nombre. `{ productos, porCodigo, aproximado }`. */
-export function buscarEnConteo(conteoId, textoOCodigo, limite = 30) {
-    const q = String(textoOCodigo ?? '').trim();
+/** `{ porCodigo, porNombre, porId }`: por código exacto, por nombre o un producto por su id. */
+export function buscarEnConteo(conteoId, texto, productoId = null, limite = 30) {
     const productos = conteoBajado(conteoId)?.productos ?? [];
-    if (!q) return { productos: [], porCodigo: false, aproximado: false };
+    const porId = productoId == null ? null : productos.find((p) => Number(p.id) === Number(productoId)) ?? null;
+    const q = String(texto ?? '').trim();
+    if (!q) return { porCodigo: [], porNombre: [], porId };
     const c = sinCeros(q);
-    const exactos = c.length >= 4 ? productos.filter((p) => p.codigos.some((x) => sinCeros(x) === c)) : [];
-    if (exactos.length) return { productos: exactos, porCodigo: true, aproximado: false };
-    const { resultados, aproximado } = filtrar(q, productos, (p) => [p.nombre, p.laboratorio]);
-    return { productos: resultados.slice(0, limite), porCodigo: false, aproximado };
+    const porCodigo = c.length >= 4 ? productos.filter((p) => p.codigos.some((x) => sinCeros(x) === c)) : [];
+    const { resultados } = porCodigo.length ? { resultados: [] } : filtrar(q, productos, (p) => [p.nombre, p.laboratorio]);
+    return { porCodigo, porNombre: resultados.slice(0, limite), porId };
 }

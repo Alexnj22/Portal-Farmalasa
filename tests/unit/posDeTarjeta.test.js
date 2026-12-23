@@ -1,6 +1,6 @@
 import { problemaDelPago } from '@nucleo/utils/cobroDeCaja';
 import { describe, expect, it } from 'vitest';
-import { motivoDePos, posAceptado, repartirPos, rotuloDePos } from '@nucleo/utils/posDeTarjeta';
+import { motivoDePos, posAceptado, posUnico, repartirPos, rotuloDePos } from '@nucleo/utils/posDeTarjeta';
 
 describe('el POS de tarjeta en Mantenimiento', () => {
     it('pide 8 dígitos y banco', () => {
@@ -35,13 +35,20 @@ describe('el POS al cobrar con tarjeta', () => {
         expect(posAceptado(filas, 27, '60347001')).toBe(true); // el voucher puede traer el mismo
         expect(posAceptado(filas, 27, '60348001')).toBe(false); // el de servicios de otra
         expect(posAceptado(filas, 27, '6049900')).toBe(false);
+        expect(posAceptado(filas, 27, '60499007')).toBe(false); // no tiene la forma del Promerica
+        expect(posAceptado(filas, 27, '00306608')).toBe(false);
         expect(posAceptado(filas, 28, '60499001')).toBe(false); // ya tiene el suyo
         expect(posAceptado(filas, 28, '60348001')).toBe(false);
         expect(posAceptado(filas, 28, '00306603')).toBe(true); // el de otra sucursal, registrado
     });
+    it('sale elegido sólo si hay un aparato, no si además está el Promerica por escribir', () => {
+        expect(posUnico(repartirPos(filas, 27))).toBeNull();
+        expect(posUnico(repartirPos([f('69876001', 29, 'PROMERICA', 'corresponsal'), f('69843001', 29, 'PROMERICA', 'tarjeta')], 29))).toBe('69843001');
+        expect(posUnico(null)).toBeNull();
+    });
     it('escrito a medias no deja cobrar', () => {
         const d = { escrito: true, boleta: '12', ultimos4: '1234', autorizacion: 'A1B2C3' };
-        expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '6049' } })).toMatch('8 dígitos');
+        expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '6049' } })).toMatch('Revisa el número');
         expect(problemaDelPago({ pago: 'tarjeta', total: 10, detalle: { ...d, terminal: '60499001' } })).toBeNull();
     });
 });

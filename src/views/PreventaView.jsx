@@ -40,7 +40,7 @@ import {
     ensayarCobro, cobrarPreventa, cobroEncendido, terminalesDeSala,
 } from '@nucleo/data/preventas';
 import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
-import { rotuloDePos } from '@nucleo/utils/posDeTarjeta';
+import { posUnico, rotuloDePos } from '@nucleo/utils/posDeTarjeta';
 import { imprimirTicketDeLaCaja } from '../plataforma/impresoraDeLaCaja';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeCobroKiosco } from '@nucleo/utils/ticketDeCobroKiosco';
@@ -2217,7 +2217,7 @@ function PagoMixto({ partes, total, terminales, onCambiar }) {
 
 function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
     // Con un solo POS en la sucursal ya sale elegido.
-    const unico = pago === 'tarjeta' && terminales?.propias?.length === 1 ? terminales.propias[0].terminal : null;
+    const unico = pago === 'tarjeta' ? posUnico(terminales) : null;
     useEffect(() => { if (unico && !detalle.terminal && !detalle.escrito) onCambiar({ terminal: unico }); }, [unico, detalle.terminal, detalle.escrito]); // eslint-disable-line react-hooks/exhaustive-deps
     const campo = (name, label, extra = {}) => (
         <PortalInput compact label={label} name={`pago-${name}`} value={detalle[name] ?? ''}
@@ -2240,7 +2240,7 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
         }
         return (
             <div className="space-y-2">
-                <LiquidSelect label="POS" clearable={opciones.length > 1} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
+                <LiquidSelect label="POS" clearable={opciones.length > 1 && !unico} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
                     options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: true } : { terminal: v || '', escrito: false })} />
                 {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: 'Los 8 dígitos que dice el voucher',
                     onChange: (e) => onCambiar({ terminal: e.target.value.replace(/\D/g, '').slice(0, 8) }) })}

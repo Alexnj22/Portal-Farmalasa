@@ -22,6 +22,11 @@ export function motivoDePos(terminal, entidad) {
  * pero en ese voucher sale OTRO número: son dos filas del mismo aparato. En la
  * venta sólo cuenta la de tarjeta. Mientras no se sepa ese número, quien cobra
  * lo escribe del voucher. */
+// Los nueve que conocemos: 60352001, 69876001, 60491001… Atrapa casi todo dedazo.
+const FORMA_PROMERICA = /^6\d{4}001$/;
+/** Lo que impide usar el número escrito del voucher, o null. */
+export const motivoDePosEscrito = (n) => (FORMA_PROMERICA.test(String(n ?? '')) ? null : 'Revisa el número del POS: empieza con 6 y termina en 001.');
+
 const mismaSucursal = (a, b) => Number(a) === Number(b);
 const esDe = (branchId, uso) => (f) => mismaSucursal(f.branch_id, branchId) && f.uso === uso;
 const promericaPorEscribir = (filas, branchId) =>
@@ -39,10 +44,17 @@ export function repartirPos(filas = [], branchId) {
     };
 }
 
-/** ¿Con este número se puede cobrar una venta en la sucursal? Lo pregunta el servidor. */
+/** El que sale ya elegido: sólo si la sucursal tiene un aparato y no dos. */
+export const posUnico = (t) => (t?.propias?.length === 1 && !t.escribePromerica ? t.propias[0].terminal : null);
+
+/**
+ * ¿Con este número se puede cobrar una venta en la sucursal? Lo pregunta el
+ * servidor. Uno de tarjeta registrado vale aunque sea de otra sucursal, a
+ * propósito: si falla el propio se presta el de otra y la pantalla lo ofrece.
+ */
 export function posAceptado(filas = [], branchId, terminal) {
     const fila = filas.find((f) => f.terminal === terminal);
     if (fila?.uso === 'tarjeta') return true;
-    if (!/^\d{8}$/.test(String(terminal ?? '')) || !promericaPorEscribir(filas, branchId)) return false;
+    if (motivoDePosEscrito(terminal) || !promericaPorEscribir(filas, branchId)) return false;
     return !fila || mismaSucursal(fila.branch_id, branchId);
 }

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.10 — El POS no se elige solo cuando hay dos
+
+Si la sucursal tiene un POS registrado y además el Promerica por escribir, no sale ninguno elegido.
+El número escrito del voucher tiene que empezar con 6 y terminar en 001.
+
+Gemelo: preventa — la app del personal no cobra ventas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.9 — Cobrar con tarjeta usa el POS correcto
 
 Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de

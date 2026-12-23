@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.13 — El teclado ya no tapa el número del POS ni el motivo
+
+En la app, al agregar un POS o quitar un feriado, el teclado tapaba el campo que se estaba
+escribiendo. Ahora la pantalla sube con él.
+
+Gemelo: maintenance — en el portal no hay teclado en pantalla.
+Gemelo: schedules — en el portal no hay teclado en pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.12 — Cobrar se lee completo en pantallas pequeñas
 
 En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.

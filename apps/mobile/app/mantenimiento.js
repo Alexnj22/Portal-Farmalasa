@@ -15,7 +15,7 @@
 // sí se puede terminar. El motivo y la duración sólo los cambia quien puso el
 // candado; los demás los ven en sólo lectura.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActionSheetIOS, Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
 import Indicador from '../componentes/Indicador';
@@ -265,8 +265,9 @@ export default function Mantenimiento() {
           onChangeText: (e) => setTexto(e.nativeEvent.text), onCancelButtonPress: () => setTexto(''),
         },
       }} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
-        contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         <Aviso tono="cuidado" texto="El candado frena a las personas. Las actualizaciones automáticas siguen corriendo." />
         <Franja />
@@ -309,6 +310,7 @@ export default function Mantenimiento() {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
       {editando ? (
         <EditarCandado k={editando} lock={activos[editando]} esMio={!activos[editando] || esMio(editando)} onCerrar={() => setEditando(null)}
           onGuardar={async (k, motivo, horas) => { setEditando(null); await poner(k, motivo, horas, { via: 'app', edit: 'motivo' }); }} />

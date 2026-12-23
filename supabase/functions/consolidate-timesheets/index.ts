@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
+import { checkCronSecret, getCorsHeaders, requireActiveEmployeeUser } from "../_shared/security.ts";
 import {
   ABRE_TRAMO, CST_OFFSET_MS, mondayOfWeek,
   consolidarDia, sinSalidasReemplazadas, turnoEnInstantes, type MarcaConDetalle,
@@ -33,38 +33,49 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: getCorsHeaders(req) });
   }
 
-  // Auditoría 2026-07: gate obligatorio — cron.job (jobid 148) ya envía
-  // x-cron-secret, confirmado. Ver AUDITORIA-2026-07.md, sección Remediado.
-  if (!checkCronSecret(req)) {
-    return new Response(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
+  const H = { ...getCorsHeaders(req), 'Content-Type': 'application/json' };
+  const responder = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: H });
 
   try {
-    let workDate: string;
-    try {
-      const body = await req.json();
-      workDate = body?.work_date || yesterdayCST();
-    } catch {
-      workDate = yesterdayCST();
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    );
+    const cuerpo = await req.json().catch(() => null) as { work_date?: string; employee_ids?: unknown } | null;
+
+    // Dos puertas. El cron (con su secreto) consolida el día de todos. Una
+    // persona con sesión sólo recalcula, al momento, el día y la gente que
+    // acaba de corregir en Auditoría de tiempos (2026-12-23): la base decide si
+    // puede, con la misma regla que las policies de `attendance`.
+    let personas: string[] | null = null;
+    if (!checkCronSecret(req)) {
+      const quien = await requireActiveEmployeeUser(req, supabase);
+      if (!quien) return responder({ ok: false, error: 'UNAUTHORIZED' }, 401);
+      const ids = Array.isArray(cuerpo?.employee_ids) ? [...new Set(cuerpo.employee_ids.map(String))] : [];
+      const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if (!ids.length || ids.length > 100 || !ids.every(x => UUID.test(x)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(cuerpo?.work_date))) {
+        return responder({ ok: false, error: 'DATOS_INVALIDOS' }, 400);
+      }
+      const suSesion = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: puede, error: puedeErr } = await suSesion.rpc('asistencia_puede_corregir', { p_empleados: ids });
+      if (puedeErr) throw new Error(`asistencia_puede_corregir: ${puedeErr.message}`);
+      if (puede !== true) return responder({ ok: false, error: 'SIN_PERMISO' }, 403);
+      personas = ids;
     }
+
+    const workDate = cuerpo?.work_date || yesterdayCST();
+    // El día de hoy sigue abierto: lo calcula la madrugada.
+    if (personas && workDate > yesterdayCST()) return responder({ ok: true, work_date: workDate, abierto: true });
 
     // La asistencia arranca de cero el 1-ene-2027 (decisión del usuario,
     // 2026-12-14: no se importa nada). El cron puede quedar encendido desde
     // antes: un día anterior al arranque no se consolida.
     if (workDate < ARRANQUE_DE_ASISTENCIA) {
-      return new Response(
-        JSON.stringify({ ok: true, work_date: workDate, antes_del_arranque: true }),
-        { headers: { 'Content-Type': 'application/json' } },
-      );
+      return responder({ ok: true, work_date: workDate, antes_del_arranque: true });
     }
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
 
     // Day of week key: 0=Sun, 1=Mon … 6=Sat. En UTC a propósito: la fecha es
     // un día de calendario y `getDay()` dependería de la zona del runtime.
@@ -266,7 +277,7 @@ Deno.serve(async (req) => {
       if (b.salida_automatica) salidaRechazada.add(String(b.employee_id));
     }
     for (const empId of conMarcaBorrada) aConsolidar.add(empId);
-    const idsAConsolidar = [...aConsolidar];
+    const idsAConsolidar = personas ?? [...aConsolidar];
 
     // Pre-cargar timesheets existentes del día en un Map (evita un SELECT por empleado)
     const timesheetIdMap = new Map<string, number>();
@@ -276,6 +287,7 @@ Deno.serve(async (req) => {
     // Talento Humano lo reabre primero.
     const aprobados = new Set<string>();
     const extraPrevia = new Map<string, number>();
+    const decisionDelDia = new Map<string, string>();
     if (idsAConsolidar.length > 0) {
       // ACOTADA POR EL DATO: `employee_id` se repite en `timesheets` (una fila
       // por persona y día), pero el `.eq('work_date', …)` fija UN día, así que
@@ -283,7 +295,7 @@ Deno.serve(async (req) => {
       // un máximo de 7 marcaciones en un mismo día.
       const { data: existingTs, error: existingTsErr } = await supabase
         .from('timesheets')
-        .select('id, employee_id, overtime_hours, status')
+        .select('id, employee_id, overtime_hours, status, sin_marcador, dia_decision')
         .eq('work_date', workDate)
         .in('employee_id', idsAConsolidar);
       // El Map vacío hace creer que no hay timesheet previo y se duplica el día.
@@ -292,6 +304,7 @@ Deno.serve(async (req) => {
         if (t.status === 'APPROVED') aprobados.add(String(t.employee_id));
         timesheetIdMap.set(String(t.employee_id), t.id);
         extraPrevia.set(String(t.employee_id), Number(t.overtime_hours) || 0);
+        if (t.dia_decision) decisionDelDia.set(String(t.employee_id), t.dia_decision);
       }
     }
 
@@ -320,7 +333,7 @@ Deno.serve(async (req) => {
       // Tampoco si le borraron las marcas, salvo que ya tenga horas de ese día:
       // ésas hay que ponerlas en cero.
       if (isOffInRoster && !exception && !marcoHoy
-          && !(conMarcaBorrada.has(empId) && timesheetIdMap.has(empId))) {
+          && !((conMarcaBorrada.has(empId) || personas) && timesheetIdMap.has(empId))) {
         skipped++;
         continue;
       }
@@ -375,7 +388,9 @@ Deno.serve(async (req) => {
       const ultimaApertura = Math.max(0, ...empPunches
         .filter(p => ABRE_TRAMO.has(p.type) && new Date(p.timestamp).getTime() <= finDelDia)
         .map(p => new Date(p.timestamp).getTime()));
-      if (dia.abierta && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
+      // Al recalcular a mano tampoco: quien corrige puede estar por poner la
+      // salida. Si no la pone, la genera la madrugada.
+      if (dia.abierta && !personas && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
           && turno.fin.getTime() > ultimaApertura && turno.fin.getTime() <= Date.now()) {
         const autoEndTime = turno.fin;
         const punchType   = isOffInRoster ? 'OUT_EXTRA' : 'OUT';
@@ -409,15 +424,26 @@ Deno.serve(async (req) => {
       // lo justifique: por revisar, no ausente. Frena el cierre de la quincena.
       const sinDondeMarcar = noMarco && !absenceTypeMap.has(empId)
         && !habiaEquipo(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId), turno!.inicio);
-      const isAbsent    = noMarco && !sinDondeMarcar;
+      // Lo que decidió Talento Humano sobre ese día (`decidir_dias_sin_marca`).
+      // Una marca real o una justificación ganan: ahí ya no hay nada que decidir.
+      const decision    = sinDondeMarcar ? decisionDelDia.get(empId) : undefined;
+      if (decision === 'TRABAJO') {
+        // Las horas del turno, por el mismo camino que un día marcado entero.
+        dia = consolidarDia([
+          { type: 'IN', timestamp: turno!.inicio.toISOString() },
+          { type: 'OUT', timestamp: turno!.fin.toISOString() },
+        ], { ...ventanaDelDia, turno });
+      }
+      const isAbsent    = noMarco && (!sinDondeMarcar || decision === 'FALTO');
       // Día de descanso trabajado (CT Art. 175, RIT Art. 30): tenía horario
       // publicado esa semana, ese día no trabajaba, y marcó. Sin horario
       // publicado no se sabe cuál era su descanso: no se marca.
       // «Trabajado» = marcó, no «no ausente»: un asueto o un libre sin marcas
       // ya no es ausencia, y tampoco es un día trabajado.
       const isRestDayWorked = !dia.sinMarcas && !!scheduleData && isOffInRoster && !(exception?.customStart && exception?.customEnd);
-      const actualStart = dia.inicioReal;
-      const actualEnd   = dia.finReal;
+      // Sin marca no hay hora real, aunque se le pongan las horas del turno.
+      const actualStart = decision ? null : dia.inicioReal;
+      const actualEnd   = decision ? null : dia.finReal;
       const regularHours     = dia.minutosRegulares / 60;
       const overtimeHours    = dia.minutosExtra / 60;
       const nocturnalHours   = parseFloat((dia.minutosNocturnos / 60).toFixed(2));
@@ -440,6 +466,7 @@ Deno.serve(async (req) => {
         nocturnal_overtime_hours:  nocturnalOTHours,
         late_minutes:              lateMinutes,
         is_absent:                 isAbsent,
+        sin_marcador:              sinDondeMarcar,
         // La suspensión se anota AUNQUE la persona no figure ausente. Suena
         // contradictorio y por eso mismo se escribe: alguien suspendido que
         // igual tiene marcajes es justo lo que quien revisa la planilla tiene
@@ -454,7 +481,7 @@ Deno.serve(async (req) => {
         // falta la entrada sigue siendo un día por revisar.
         // La salida generada en una corrida anterior también cuenta: volver a
         // consolidar el día no puede borrar que se generó sola.
-        status:                    (dia.incompleta || sinDondeMarcar) ? 'INCOMPLETE'
+        status:                    (dia.incompleta || (sinDondeMarcar && !decision)) ? 'INCOMPLETE'
                                      : ((autoPunched || sinSalidasReemplazadas(empPunches).some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
                                         ? 'AUTO_PUNCHED' : 'PENDING'),
         updated_at:                new Date().toISOString(),
@@ -481,15 +508,10 @@ Deno.serve(async (req) => {
       }
     }
 
-    return new Response(
-      JSON.stringify({ ok: true, work_date: workDate, upserted, skipped, failed }),
-      { headers: { 'Content-Type': 'application/json' } },
-    );
+    return responder({ ok: failed === 0 || !personas, work_date: workDate, upserted, skipped, failed });
   } catch (err) {
     console.error('consolidate-timesheets error:', err);
-    return new Response(JSON.stringify({ ok: false, error: String(err) }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    // Al navegador no se le cuenta el detalle: queda en los registros.
+    return responder({ ok: false, error: checkCronSecret(req) ? String(err) : 'NO_SE_PUDO' }, 500);
   }
 });

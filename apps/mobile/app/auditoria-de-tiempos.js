@@ -87,6 +87,7 @@ export default function AuditoriaDeTiempos() {
   const [abierto, setAbierto] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(null); // { persona, dia, a }
+  const [versionHoras, setVersionHoras] = useState(0); // sube al corregir una marca
 
   useEffect(() => { cargarAsistencia?.(35); }, [cargarAsistencia]);
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function AuditoriaDeTiempos() {
     setTs(null);
     fetchQuincenaTimesheets(dia, dia).then(({ data }) => { if (vivo) setTs(data || []); });
     return () => { vivo = false; };
-  }, [dia]);
+  }, [dia, versionHoras]);
   // El horario publicado de la semana del día elegido: un día de la semana
   // pasada se juzga con SU horario, no con el de ésta (como el portal).
   const [horarios, setHorarios] = useState(null);
@@ -237,7 +238,7 @@ export default function AuditoriaDeTiempos() {
         )}
       </ScrollView>
       <CorregirMarcas objetivo={corrigiendo} usuario={user}
-        onCerrar={(guardo) => { setCorrigiendo(null); if (guardo) cargarAsistencia?.(35); }} />
+        onCerrar={(guardo) => { setCorrigiendo(null); if (guardo) { cargarAsistencia?.(35); setVersionHoras((v) => v + 1); } }} />
     </>
   );
 }

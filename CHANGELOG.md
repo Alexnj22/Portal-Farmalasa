@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.11 — Las horas del día se recalculan al corregir una marca
+
+Al agregar, ajustar o rechazar una marca en Auditoría de tiempos, en el portal y en la
+app, las horas de ese día y esa persona se calculan en el acto. Si falla, la corrección
+queda guardada y la madrugada la recoge. `consolidate-timesheets` acepta también una
+sesión y pregunta `asistencia_puede_corregir`; hoy y los días aprobados no se tocan.
+Un día sin equipo para marcar se decide con «Trabajó» o «Faltó», nunca el propio. Los
+días de una suspensión revocada no cuentan como falta.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.10 — La quincena no se cierra con marcaciones sin revisar
 
 La cuenta de lo pendiente suma las marcaciones con alerta sin revisar y las

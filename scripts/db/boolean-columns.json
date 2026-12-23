@@ -452,7 +452,8 @@
     ],
     "timesheets": [
       "is_absent",
-      "is_holiday_worked"
+      "is_holiday_worked",
+      "sin_marcador"
     ],
     "traslado_interruptor": [
       "pausado"

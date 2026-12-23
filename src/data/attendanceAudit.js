@@ -12,6 +12,7 @@
 import { supabase } from '../supabaseClient';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { diaSV } from '../utils/fecha';
+export { recalcularHorasDelDia, TEXTO_DE_HORAS } from './recalculoDeHoras';
 import { anotar, conBitacora } from './audit';
 import { updateAttendancePunch, updateEmployee } from './employees';
 import { resolverApprovalRequest } from './requests';

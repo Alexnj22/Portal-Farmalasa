@@ -16,6 +16,7 @@ import { aplicarPendientes } from '../../data/documentosCompartidos';
 // Un día a la vez: reescribir el roster entero pisa lo que otra sesión guardó
 // en otro día de la misma semana.
 import { guardarDiaDeHorario } from '../../data/schedules';
+import { recalcularPorMarcas } from '../../data/recalculoDeHoras';
 import { TERMINATION_REASONS, SIN_ASIGNAR } from '../../data/constants';
 import { claveDeDia } from '../../utils/scheduleHelpers';
 import * as almacen from '@plataforma/almacen';
@@ -1988,13 +1989,18 @@ export const createEmployeeSlice = (set, get) => ({
             })
         }));
 
-        return newPunch;
+        // Las horas de ese día, al momento. No lanza: la marca ya quedó.
+        const horas = await recalcularPorMarcas(employeeId, timestamp);
+        return { ...newPunch, horas };
     },
 
     // action: 'CONFIRM' | 'REJECT' | 'ADJUST'
     // options: { confirmedBy, confirmedByName, adjustedTimestamp }
     confirmAttendancePunch: async (punchId, employeeId, action, options = {}) => {
         const { confirmedBy, confirmedByName, adjustedTimestamp } = options;
+        // De qué momento era, antes de tocarla: después ya no está.
+        const momentoDeAntes = (get().employees || []).find(e => String(e.id) === String(employeeId))
+            ?.attendance?.find(p => String(p.id) === String(punchId))?.timestamp ?? null;
 
         try {
             if (action === 'REJECT') {
@@ -2052,6 +2058,10 @@ export const createEmployeeSlice = (set, get) => ({
                 employeeId,
                 { punchId, action, confirmedBy, confirmedByName, adjustedTimestamp: adjustedTimestamp || null }
             ).catch(console.error);
+
+            // Confirmar no cambia ninguna hora; ajustar toca el día de antes y el nuevo.
+            if (action === 'CONFIRM') return 'al_dia';
+            return await recalcularPorMarcas(employeeId, momentoDeAntes, action === 'ADJUST' ? adjustedTimestamp : null);
 
         } catch (err) {
             console.error('❌ Error al confirmar marcaje:', err);

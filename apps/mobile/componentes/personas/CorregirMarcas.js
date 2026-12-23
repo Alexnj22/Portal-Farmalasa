@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { buildCSTDate } from '@nucleo/data/attendanceAudit';
+import { buildCSTDate, TEXTO_DE_HORAS } from '@nucleo/data/attendanceAudit';
 import { ROTULO_MARCA, tiposDeMarcaParaCorregir } from '@nucleo/utils/auditoriaDeTiempos';
 import { fmtTimeCSTStr } from '@nucleo/utils/quincena';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -42,12 +42,12 @@ export default function CorregirMarcas({ objetivo, usuario, onCerrar }) {
     if (!ts || Number.isNaN(ts.getTime())) { fallo('Hora inválida', ''); return; }
     setGuardando(true);
     try {
-      await insertar(objetivo.persona.id, ts.toISOString(), tipo, {
+      const marca = await insertar(objetivo.persona.id, ts.toISOString(), tipo, {
         manualAudit: true, auditedByName: usuario?.name || usuario?.email, auditedById: usuario?.id,
         reason: motivo.trim(), editedAt: new Date().toISOString(),
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      listo('Marca registrada', `${tipos.find((t) => t.value === tipo)?.label} · ${hora12(hora)}`);
+      listo('Marca registrada', `${tipos.find((t) => t.value === tipo)?.label} · ${hora12(hora)}. ${TEXTO_DE_HORAS[marca.horas]}`);
       setTipo(''); setMotivo('');
       onCerrar(true);
     } catch (e) {

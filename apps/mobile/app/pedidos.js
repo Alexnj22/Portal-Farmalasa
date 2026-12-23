@@ -251,7 +251,7 @@ export default function Pedidos() {
             ) : null}
             {filas == null ? null : visibles.length
               ? visibles.map((r) => <Tarjeta key={`${r.pedido_id}-${r.erp_sucursal_id}`} r={r} todas={todas} puede={puede} miErp={miErp} esSupervision={esSupervision} />)
-              : (
+              : error ? null : (
                 <Vacio titulo={q ? `Ningún pedido coincide con «${q}».` : estado === 'all' ? 'No hay pedidos en curso en este período.' : 'Ningún pedido con este filtro.'} icono={q ? 'Search' : undefined} />
               )}
           </>

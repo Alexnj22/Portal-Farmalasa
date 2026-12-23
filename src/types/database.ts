@@ -1399,7 +1399,7 @@ export type Database = {
           al_verificar: Json | null
           codigo_hash: string
           created_at: string
-          customer_id: number
+          customer_id: number | null
           dispositivo_id: string
           id: string
           intentos: number
@@ -1411,7 +1411,7 @@ export type Database = {
           al_verificar?: Json | null
           codigo_hash: string
           created_at?: string
-          customer_id: number
+          customer_id?: number | null
           dispositivo_id: string
           id?: string
           intentos?: number
@@ -1422,7 +1422,7 @@ export type Database = {
           al_verificar?: Json | null
           codigo_hash?: string
           created_at?: string
-          customer_id?: number
+          customer_id?: number | null
           dispositivo_id?: string
           id?: string
           intentos?: number
@@ -1441,6 +1441,64 @@ export type Database = {
             foreignKeyName: "app_cliente_codigos_entrada_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
+      app_cliente_contribuyente: {
+        Row: {
+          created_at: string
+          customer_id: number
+          departamento: string | null
+          direccion: string
+          distrito: string | null
+          giro: string
+          municipio: string | null
+          nit: string
+          nombre: string
+          nrc: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: number
+          departamento?: string | null
+          direccion: string
+          distrito?: string | null
+          giro: string
+          municipio?: string | null
+          nit: string
+          nombre: string
+          nrc: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: number
+          departamento?: string | null
+          direccion?: string
+          distrito?: string | null
+          giro?: string
+          municipio?: string | null
+          nit?: string
+          nombre?: string
+          nrc?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cliente_contribuyente_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cliente_contribuyente_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
             referencedRelation: "dte_rechazos_vigentes"
             referencedColumns: ["customer_id"]
           },
@@ -1537,6 +1595,49 @@ export type Database = {
           },
           {
             foreignKeyName: "app_cliente_correos_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
+      app_cliente_datos_intentos: {
+        Row: {
+          created_at: string
+          customer_id: number
+          dato: string
+          id: number
+          resultado: string
+          sesion_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: number
+          dato: string
+          id?: never
+          resultado: string
+          sesion_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          customer_id?: number
+          dato?: string
+          id?: never
+          resultado?: string
+          sesion_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cliente_datos_intentos_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cliente_datos_intentos_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "dte_rechazos_vigentes"
@@ -1938,6 +2039,7 @@ export type Database = {
           preregistro_id: string | null
           push_token: string | null
           revocada_at: string | null
+          revocada_motivo: string | null
           token_hash: string
           ultimo_uso_at: string
         }
@@ -1955,6 +2057,7 @@ export type Database = {
           preregistro_id?: string | null
           push_token?: string | null
           revocada_at?: string | null
+          revocada_motivo?: string | null
           token_hash: string
           ultimo_uso_at?: string
         }
@@ -1971,6 +2074,7 @@ export type Database = {
           preregistro_id?: string | null
           push_token?: string | null
           revocada_at?: string | null
+          revocada_motivo?: string | null
           token_hash?: string
           ultimo_uso_at?: string
         }
@@ -1995,6 +2099,72 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "app_cliente_preregistros"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      app_cuentas_por_confirmar: {
+        Row: {
+          confirmado_at: string | null
+          confirmado_en: string | null
+          confirmado_por: string | null
+          created_at: string
+          customer_id: number
+          dui_declarado: string | null
+          estado: string
+          pedido: string | null
+          telefono: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          confirmado_at?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          created_at?: string
+          customer_id: number
+          dui_declarado?: string | null
+          estado?: string
+          pedido?: string | null
+          telefono?: string | null
+        }
+        Update: {
+          confirmado_at?: string | null
+          confirmado_en?: string | null
+          confirmado_por?: string | null
+          created_at?: string
+          customer_id?: number
+          dui_declarado?: string | null
+          estado?: string
+          pedido?: string | null
+          telefono?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "app_cuentas_por_confirmar_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: true
+            referencedRelation: "dte_rechazos_vigentes"
+            referencedColumns: ["customer_id"]
           },
         ]
       }
@@ -3426,6 +3596,55 @@ export type Database = {
           },
           {
             foreignKeyName: "approval_requests_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      asistencia_marcas_borradas: {
+        Row: {
+          borrada_por: string | null
+          created_at: string
+          employee_id: string
+          id: number
+          marca_at: string
+          marca_id: number
+          salida_automatica: boolean
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          borrada_por?: string | null
+          created_at?: string
+          employee_id: string
+          id?: never
+          marca_at: string
+          marca_id: number
+          salida_automatica?: boolean
+          tipo: string
+        }
+        Update: {
+          borrada_por?: string | null
+          created_at?: string
+          employee_id?: string
+          id?: never
+          marca_at?: string
+          marca_id?: number
+          salida_automatica?: boolean
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asistencia_marcas_borradas_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asistencia_marcas_borradas_employee_id_fkey"
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees_safe"
@@ -12652,6 +12871,36 @@ export type Database = {
           },
         ]
       }
+      departamentos: {
+        Row: {
+          cargo_jefe_id: number | null
+          created_at: string
+          id: number
+          nombre: string
+        }
+        ComputedFields: never
+        Insert: {
+          cargo_jefe_id?: number | null
+          created_at?: string
+          id?: never
+          nombre: string
+        }
+        Update: {
+          cargo_jefe_id?: number | null
+          created_at?: string
+          id?: never
+          nombre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "departamentos_cargo_jefe_id_fkey"
+            columns: ["cargo_jefe_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       depositos_bancarios: {
         Row: {
           anulado_at: string | null
@@ -18531,6 +18780,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: NonNullable<Json>
           employee_documents: Json | null
+          es_propietario: boolean
           exceptions: Json | null
           extra_addresses: NonNullable<Json>
           extra_emails: string[]
@@ -18560,6 +18810,7 @@ export type Database = {
           maestria_study_duration_years: number | null
           maestria_study_start_date: string | null
           maestria_title: string | null
+          marca_periodos: Json | null
           marital_status: string | null
           medico_license_number: string | null
           medio_pago: string | null
@@ -18567,6 +18818,7 @@ export type Database = {
           municipality: string | null
           name: string | null
           nationality: string | null
+          no_marca_motivo: string | null
           nombre_corto: string | null
           nombre_elegido_el: string | null
           nombre_preferido: string | null
@@ -18577,6 +18829,7 @@ export type Database = {
           photo_url: string | null
           profession: string | null
           role_id: number | null
+          sale_en_planilla: boolean
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -18648,6 +18901,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -18677,6 +18931,7 @@ export type Database = {
           maestria_study_duration_years?: number | null
           maestria_study_start_date?: string | null
           maestria_title?: string | null
+          marca_periodos?: Json | null
           marital_status?: string | null
           medico_license_number?: string | null
           medio_pago?: string | null
@@ -18684,6 +18939,7 @@ export type Database = {
           municipality?: string | null
           name?: never
           nationality?: string | null
+          no_marca_motivo?: string | null
           nombre_corto?: string | null
           nombre_elegido_el?: string | null
           nombre_preferido?: string | null
@@ -18694,6 +18950,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -18764,6 +19021,7 @@ export type Database = {
           emergency_contact_relationship?: string | null
           emergency_contacts?: NonNullable<Json>
           employee_documents?: Json | null
+          es_propietario?: boolean
           exceptions?: Json | null
           extra_addresses?: NonNullable<Json>
           extra_emails?: string[]
@@ -18793,6 +19051,7 @@ export type Database = {
           maestria_study_duration_years?: number | null
           maestria_study_start_date?: string | null
           maestria_title?: string | null
+          marca_periodos?: Json | null
           marital_status?: string | null
           medico_license_number?: string | null
           medio_pago?: string | null
@@ -18800,6 +19059,7 @@ export type Database = {
           municipality?: string | null
           name?: never
           nationality?: string | null
+          no_marca_motivo?: string | null
           nombre_corto?: string | null
           nombre_elegido_el?: string | null
           nombre_preferido?: string | null
@@ -18810,6 +19070,7 @@ export type Database = {
           photo_url?: string | null
           profession?: string | null
           role_id?: number | null
+          sale_en_planilla?: boolean
           secondary_role_id?: number | null
           shift_id?: number | null
           srs_accreditation_expiry?: string | null
@@ -20384,6 +20645,7 @@ export type Database = {
       }
       holidays: {
         Row: {
+          branch_ids: number[] | null
           created_at: string | null
           holiday_date: string
           id: string
@@ -20394,6 +20656,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          branch_ids?: number[] | null
           created_at?: string | null
           holiday_date: string
           id?: string
@@ -20403,6 +20666,7 @@ export type Database = {
           type: string
         }
         Update: {
+          branch_ids?: number[] | null
           created_at?: string | null
           holiday_date?: string
           id?: string
@@ -25472,6 +25736,9 @@ export type Database = {
       payroll_entries: {
         Row: {
           afp_deduction: number | null
+          ajuste_no_sujeto: number
+          ajuste_sujeto: number
+          ajustes_detalle: NonNullable<Json>
           bonificaciones_detalle: string | null
           bonifications: number | null
           branch_id: number | null
@@ -25499,12 +25766,14 @@ export type Database = {
           other_discounts_detalle: string | null
           period_id: string
           recargo_descanso_trabajado: number
+          regimen: string
           renta_deduction: number | null
           salary_advance: number | null
           status: string | null
           subtotal_a: number | null
           subtotal_b: number | null
           suspension_pendiente_dias: number
+          tarifa_dia: number | null
           total_deductions: number | null
           updated_at: string | null
           vacation_bonus: number | null
@@ -25514,6 +25783,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           afp_deduction?: number | null
+          ajuste_no_sujeto?: number
+          ajuste_sujeto?: number
+          ajustes_detalle?: NonNullable<Json>
           bonificaciones_detalle?: string | null
           bonifications?: number | null
           branch_id?: number | null
@@ -25541,12 +25813,14 @@ export type Database = {
           other_discounts_detalle?: string | null
           period_id: string
           recargo_descanso_trabajado?: number
+          regimen?: string
           renta_deduction?: number | null
           salary_advance?: number | null
           status?: string | null
           subtotal_a?: number | null
           subtotal_b?: number | null
           suspension_pendiente_dias?: number
+          tarifa_dia?: number | null
           total_deductions?: number | null
           updated_at?: string | null
           vacation_bonus?: number | null
@@ -25555,6 +25829,9 @@ export type Database = {
         }
         Update: {
           afp_deduction?: number | null
+          ajuste_no_sujeto?: number
+          ajuste_sujeto?: number
+          ajustes_detalle?: NonNullable<Json>
           bonificaciones_detalle?: string | null
           bonifications?: number | null
           branch_id?: number | null
@@ -25582,12 +25859,14 @@ export type Database = {
           other_discounts_detalle?: string | null
           period_id?: string
           recargo_descanso_trabajado?: number
+          regimen?: string
           renta_deduction?: number | null
           salary_advance?: number | null
           status?: string | null
           subtotal_a?: number | null
           subtotal_b?: number | null
           suspension_pendiente_dias?: number
+          tarifa_dia?: number | null
           total_deductions?: number | null
           updated_at?: string | null
           vacation_bonus?: number | null
@@ -27033,6 +27312,151 @@ export type Database = {
         }
         Relationships: []
       }
+      planilla_ajustes: {
+        Row: {
+          antes: Json | null
+          banco_diurnas: number
+          banco_nocturnas: number
+          created_at: string
+          decidido_el: string | null
+          decidido_por: string | null
+          decision: string | null
+          decision_nota: string | null
+          despues: Json | null
+          employee_id: string
+          estado: string
+          falta: string | null
+          id: number
+          monto_no_sujeto: number
+          monto_sujeto: number
+          motivo: string
+          period_id: string | null
+          tarifa_dia: number
+          tipo: string
+          updated_at: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          antes?: Json | null
+          banco_diurnas?: number
+          banco_nocturnas?: number
+          created_at?: string
+          decidido_el?: string | null
+          decidido_por?: string | null
+          decision?: string | null
+          decision_nota?: string | null
+          despues?: Json | null
+          employee_id: string
+          estado?: string
+          falta?: string | null
+          id?: never
+          monto_no_sujeto?: number
+          monto_sujeto?: number
+          motivo: string
+          period_id?: string | null
+          tarifa_dia: number
+          tipo?: string
+          updated_at?: string
+          work_date: string
+        }
+        Update: {
+          antes?: Json | null
+          banco_diurnas?: number
+          banco_nocturnas?: number
+          created_at?: string
+          decidido_el?: string | null
+          decidido_por?: string | null
+          decision?: string | null
+          decision_nota?: string | null
+          despues?: Json | null
+          employee_id?: string
+          estado?: string
+          falta?: string | null
+          id?: never
+          monto_no_sujeto?: number
+          monto_sujeto?: number
+          motivo?: string
+          period_id?: string | null
+          tarifa_dia?: number
+          tipo?: string
+          updated_at?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planilla_ajustes_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planilla_ajustes_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planilla_ajustes_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      planilla_dias_pagados: {
+        Row: {
+          created_at: string
+          datos: Json | null
+          employee_id: string
+          period_id: string
+          tarifa_dia: number
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          datos?: Json | null
+          employee_id: string
+          period_id: string
+          tarifa_dia: number
+          work_date: string
+        }
+        Update: {
+          created_at?: string
+          datos?: Json | null
+          employee_id?: string
+          period_id?: string
+          tarifa_dia?: number
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "planilla_dias_pagados_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planilla_dias_pagados_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "planilla_dias_pagados_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pos_proveedores: {
         Row: {
           activo: boolean
@@ -27338,6 +27762,52 @@ export type Database = {
           },
           {
             foreignKeyName: "precio_cambios_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      precio_por_revisar: {
+        Row: {
+          avisado_at: string | null
+          created_at: string
+          id: number
+          id_presentacion: number
+          motivo: string
+          product_id: number
+          resuelto_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avisado_at?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion: number
+          motivo: string
+          product_id: number
+          resuelto_at?: string | null
+        }
+        Update: {
+          avisado_at?: string | null
+          created_at?: string
+          id?: never
+          id_presentacion?: number
+          motivo?: string
+          product_id?: number
+          resuelto_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "precio_por_revisar_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "precio_por_revisar_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products_with_lab"
@@ -34377,6 +34847,7 @@ export type Database = {
       roles: {
         Row: {
           created_at: string | null
+          departamento_id: number | null
           es_cuenta_de_pruebas: boolean
           id: number
           idle_limit_min: number
@@ -34392,6 +34863,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          departamento_id?: number | null
           es_cuenta_de_pruebas?: boolean
           id?: number
           idle_limit_min?: number
@@ -34406,6 +34878,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
+          departamento_id?: number | null
           es_cuenta_de_pruebas?: boolean
           id?: number
           idle_limit_min?: number
@@ -34419,6 +34892,13 @@ export type Database = {
           secondary_parent_role_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "roles_departamento_id_fkey"
+            columns: ["departamento_id"]
+            isOneToOne: false
+            referencedRelation: "departamentos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "roles_parent_role_id_fkey"
             columns: ["parent_role_id"]
@@ -37251,10 +37731,17 @@ export type Database = {
           actual_end_time: string | null
           actual_start_time: string | null
           created_at: string | null
+          dia_decidida_el: string | null
+          dia_decidida_por: string | null
+          dia_decision: string | null
           employee_id: string
+          extra_autorizacion_th: Json | null
+          extra_autorizada_por: string[]
           extra_decidida_el: string | null
           extra_decidida_por: string | null
           extra_decision: string | null
+          extra_sin_autorizar_horas: number
+          extra_sin_autorizar_nocturna_horas: number
           id: string
           is_absent: boolean | null
           is_holiday_worked: boolean | null
@@ -37265,6 +37752,7 @@ export type Database = {
           overtime_hours: number | null
           regular_hours: number | null
           scheduled_shift_id: number | null
+          sin_marcador: boolean
           status: string | null
           updated_at: string | null
           work_date: string
@@ -37275,10 +37763,17 @@ export type Database = {
           actual_end_time?: string | null
           actual_start_time?: string | null
           created_at?: string | null
+          dia_decidida_el?: string | null
+          dia_decidida_por?: string | null
+          dia_decision?: string | null
           employee_id: string
+          extra_autorizacion_th?: Json | null
+          extra_autorizada_por?: string[]
           extra_decidida_el?: string | null
           extra_decidida_por?: string | null
           extra_decision?: string | null
+          extra_sin_autorizar_horas?: number
+          extra_sin_autorizar_nocturna_horas?: number
           id?: string
           is_absent?: boolean | null
           is_holiday_worked?: boolean | null
@@ -37289,6 +37784,7 @@ export type Database = {
           overtime_hours?: number | null
           regular_hours?: number | null
           scheduled_shift_id?: number | null
+          sin_marcador?: boolean
           status?: string | null
           updated_at?: string | null
           work_date: string
@@ -37298,10 +37794,17 @@ export type Database = {
           actual_end_time?: string | null
           actual_start_time?: string | null
           created_at?: string | null
+          dia_decidida_el?: string | null
+          dia_decidida_por?: string | null
+          dia_decision?: string | null
           employee_id?: string
+          extra_autorizacion_th?: Json | null
+          extra_autorizada_por?: string[]
           extra_decidida_el?: string | null
           extra_decidida_por?: string | null
           extra_decision?: string | null
+          extra_sin_autorizar_horas?: number
+          extra_sin_autorizar_nocturna_horas?: number
           id?: string
           is_absent?: boolean | null
           is_holiday_worked?: boolean | null
@@ -37312,6 +37815,7 @@ export type Database = {
           overtime_hours?: number | null
           regular_hours?: number | null
           scheduled_shift_id?: number | null
+          sin_marcador?: boolean
           status?: string | null
           updated_at?: string | null
           work_date?: string
@@ -38183,6 +38687,7 @@ export type Database = {
           emergency_contact_relationship: string | null
           emergency_contacts: Json | null
           employee_documents: Json | null
+          es_propietario: boolean | null
           exceptions: Json | null
           extra_addresses: Json | null
           extra_emails: string[] | null
@@ -38210,6 +38715,8 @@ export type Database = {
           maestria_study_duration_years: number | null
           maestria_study_start_date: string | null
           maestria_title: string | null
+          marca_motivo: string | null
+          marca_periodos: Json | null
           marital_status: string | null
           medico_license_number: string | null
           medio_pago: string | null
@@ -38228,6 +38735,7 @@ export type Database = {
           profession: string | null
           rango: number | null
           role_id: number | null
+          sale_en_planilla: boolean | null
           secondary_role_id: number | null
           shift_id: number | null
           srs_accreditation_expiry: string | null
@@ -38932,6 +39440,20 @@ export type Database = {
         Args: { p_id: number; p_salas: boolean; p_supervision: boolean }
         Returns: Json
       }
+      ajuste_falta: {
+        Args: {
+          p_banco_diurnas: number
+          p_banco_nocturnas: number
+          p_employee_id: string
+          p_fecha: string
+          p_incompleta: boolean
+          p_no_sujeto: number
+          p_nuevo: Json
+          p_period_id: string
+          p_sujeto: number
+        }
+        Returns: string
+      }
       alcance_de_ventas: {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
@@ -39458,6 +39980,43 @@ export type Database = {
         }
         Returns: Json
       }
+      app_cuenta_declarada: {
+        Args: { p_dui: string; p_telefono: string }
+        Returns: number
+      }
+      app_datos_contribuyente: {
+        Args: { p: Json; p_customer: number; p_sesion: string }
+        Returns: Json
+      }
+      app_datos_desde: {
+        Args: { p_customer: number; p_dato: string }
+        Returns: string
+      }
+      app_datos_giros: { Args: { p_texto: string }; Returns: Json }
+      app_datos_nacimiento: {
+        Args: { p_customer: number; p_fecha: string; p_sesion: string }
+        Returns: Json
+      }
+      app_datos_puerta: {
+        Args: {
+          p_customer: number
+          p_dato: string
+          p_sesion: string
+          p_tope: number
+        }
+        Returns: Json
+      }
+      app_datos_telefono: {
+        Args: {
+          p_customer: number
+          p_dispositivo?: string
+          p_sesion: string
+          p_solo_revisar?: boolean
+          p_telefono: string
+        }
+        Returns: Json
+      }
+      app_dui_ocupado: { Args: { p_documento: string }; Returns: boolean }
       app_existencias_netas: { Args: { p_ids: number[] }; Returns: Json }
       app_frase_del_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       app_frase_dia: { Args: Record<PropertyKey, never>; Returns: string }
@@ -39501,6 +40060,7 @@ export type Database = {
         Args: { p_ids: number[] }
         Returns: number[]
       }
+      app_registro_crear: { Args: { p: Json }; Returns: Json }
       app_reserva_pago_confirmar: {
         Args: {
           p_codigo: string
@@ -39615,6 +40175,7 @@ export type Database = {
         Args: { p_documento: Json; p_employee_ids: string[] }
         Returns: Json
       }
+      asistencia_desde: { Args: Record<PropertyKey, never>; Returns: string }
       asistencia_dias_por_reconsolidar: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -39624,7 +40185,27 @@ export type Database = {
         Returns: undefined
       }
       asistencia_marcas_para_mirar: { Args: { p_dia: string }; Returns: Json }
+      asistencia_por_resolver: {
+        Args: { p_desde: string; p_employee_ids?: string[]; p_hasta: string }
+        Returns: Json
+      }
+      asistencia_puede_corregir: {
+        Args: { p_empleados: string[] }
+        Returns: boolean
+      }
+      asueto_base_legal: {
+        Args: { p_fecha: string; p_tipo: string }
+        Returns: string
+      }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
+      asuetos_de_sucursales: {
+        Args: { p_fecha: string }
+        Returns: {
+          branch_id: number
+          nombre: string
+          tipo: string
+        }[]
+      }
       audiencia_de_aviso: {
         Args: { p_target_type: string; p_target_value: Json }
         Returns: string[]
@@ -39638,6 +40219,7 @@ export type Database = {
         Returns: Json
       }
       audit_log_de_sucursal: { Args: { p_branch_id: string }; Returns: Json }
+      ausencias_justificadas_en: { Args: { p_fecha: string }; Returns: Json }
       auth_can_edit_any: { Args: { p_modules: string[] }; Returns: boolean }
       auth_can_edit_scope_all: {
         Args: { p_modules: string[] }
@@ -39688,6 +40270,10 @@ export type Database = {
       }
       auth_ve_costos: { Args: Record<PropertyKey, never>; Returns: boolean }
       auth_yo: { Args: Record<PropertyKey, never>; Returns: Json }
+      autorizar_horas_extra: {
+        Args: { p_ids: string[]; p_motivo: string }
+        Returns: number
+      }
       avisar_a_empleados: {
         Args: {
           p_body?: string
@@ -40357,6 +40943,19 @@ export type Database = {
         Args: { p_erp_product_ids?: number[]; p_erp_sucursal_id?: number }
         Returns: Json
       }
+      cambiar_feriado: {
+        Args: {
+          p_fecha: string
+          p_id: string
+          p_motivo: string
+          p_municipio: string
+          p_nombre: string
+          p_se_repite: boolean
+          p_sucursales: number[]
+          p_tipo: string
+        }
+        Returns: Json
+      }
       cancelar_envio: {
         Args: { p_motivo: string; p_request_id: string }
         Returns: boolean
@@ -40621,6 +41220,16 @@ export type Database = {
         Args: { p_dui?: string; p_nombre: string; p_telefono?: string }
         Returns: Json
       }
+      cliente_dui_visto: {
+        Args: {
+          p_customer_id: number
+          p_en: string
+          p_pedido?: string
+          p_telefono_es_suyo: boolean
+          p_telefono_nuevo?: string
+        }
+        Returns: Json
+      }
       cliente_es_empleado: { Args: { p_customer: number }; Returns: boolean }
       cliente_es_generico: { Args: { p_customer: number }; Returns: boolean }
       cliente_expediente: { Args: { p_customer_id: number }; Returns: Json }
@@ -40668,6 +41277,7 @@ export type Database = {
       clientes_anotar_nacimiento: { Args: { p_filas: Json }; Returns: number }
       clientes_importar_de_caja: { Args: { p_filas: Json }; Returns: Json }
       clientes_niveles: { Args: { p_ids: number[] }; Returns: Json }
+      clientes_por_dui_declarado: { Args: { p_q: string }; Returns: number[] }
       clientes_seguimiento: {
         Args: { p_branch?: number; p_lista: string }
         Returns: Json
@@ -41587,6 +42197,10 @@ export type Database = {
         Args: { p_anonimizacion: number; p_motivo: string }
         Returns: Json
       }
+      decidir_ajustes_de_planilla: {
+        Args: { p_ids: number[]; p_nota?: string; p_que: string }
+        Returns: number
+      }
       decidir_bono_semestral: {
         Args: {
           p_employee_id: string
@@ -41623,6 +42237,10 @@ export type Database = {
       decidir_devolucion_pedido: {
         Args: { p_accion: string; p_id: string; p_nota?: string }
         Returns: Json
+      }
+      decidir_dias_sin_marca: {
+        Args: { p_decision: string; p_ids: string[] }
+        Returns: number
       }
       decidir_diferencia_pedido: {
         Args: {
@@ -41772,6 +42390,11 @@ export type Database = {
         Args: { p_id: number; p_nota: string }
         Returns: undefined
       }
+      dia_de_la_marca: {
+        Args: { p_momento: string; p_tipo: string }
+        Returns: string
+      }
+      dia_para_pago: { Args: { p: Json }; Returns: Json }
       discard_stock_drafts: {
         Args: { p_erp_sucursal_id: number }
         Returns: number
@@ -42157,6 +42780,10 @@ export type Database = {
         Returns: number
       }
       dist_vendedores: { Args: Record<PropertyKey, never>; Returns: Json }
+      documento_compartido_conmigo: {
+        Args: { p_ruta: string }
+        Returns: boolean
+      }
       documentos_para_explicar_corte: {
         Args: { p_corte_id: number }
         Returns: Json
@@ -42360,6 +42987,87 @@ export type Database = {
       empleado_sala_de_hoy: {
         Args: { p_employee_id?: string; p_fecha?: string }
         Returns: number
+      }
+      empleados_datos_personales: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_type: string
+          acreditaciones: Json
+          additional_skills: Json
+          address: string
+          afp_estado: string
+          afp_institution: string
+          alt_identity_document_type: string
+          birth_date: string
+          blood_type: string
+          carne_dependiente_url: string
+          carne_dependiente_vence: string
+          chronic_conditions: Json
+          contador_license_number: string
+          contract_end_date: string
+          contract_start_date: string
+          contract_temporal_legal_basis: string
+          contract_temporal_reason: string
+          contract_type: string
+          contrato_fecha_celebracion: string
+          contrato_lugar_celebracion: string
+          contrato_prorrogas: Json
+          cumple_mes_dia: string
+          department: string
+          disability_grade: string
+          disability_has_certification: boolean
+          disability_type: string
+          distrito: string
+          economic_dependents: Json
+          education_grade_completed: string
+          education_level: string
+          education_specialty: string
+          email: string
+          emergency_contact_extra_phones: string[]
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          emergency_contact_relationship: string
+          emergency_contacts: Json
+          employee_documents: Json
+          extra_addresses: Json
+          extra_emails: string[]
+          extra_phones: string[]
+          forma_estipulacion_salario: string
+          gender: string
+          has_car: boolean
+          has_car_license: boolean
+          has_disability: boolean
+          has_maestria: boolean
+          has_motorcycle: boolean
+          has_motorcycle_license: boolean
+          has_srs_accreditation: boolean
+          herramientas_entregadas: Json
+          id: string
+          is_studying: boolean
+          isss_estado: string
+          lugar_nacimiento: string
+          lugar_pago: string
+          maestria_is_studying: boolean
+          maestria_study_duration_years: number
+          maestria_study_start_date: string
+          maestria_title: string
+          marital_status: string
+          medico_license_number: string
+          medio_pago: string
+          mtps_remitido_fecha: string
+          municipality: string
+          nationality: string
+          nursing_license_number: string
+          periodo_pago: string
+          pharmacist_license_number: string
+          phone: string
+          profession: string
+          srs_accreditation_expiry: string
+          study_duration_years: number
+          study_start_date: string
+          tiene_acreditacion_dependiente: boolean
+          weekly_contracted_hours: number
+        }[]
       }
       empleados_en_turno: {
         Args: { p_branch_id: number }
@@ -42792,6 +43500,7 @@ export type Database = {
         Returns: boolean
       }
       es_dui_valido: { Args: { p_dui: string }; Returns: boolean }
+      es_feriado_nacional: { Args: { p_fecha: string }; Returns: boolean }
       es_inyectable: { Args: { p_descripcion: string }; Returns: boolean }
       es_jefe_de_sala: {
         Args: { p_branch_id: number; p_employee_id: string }
@@ -42941,6 +43650,14 @@ export type Database = {
       }
       familias_lista: { Args: Record<PropertyKey, never>; Returns: Json }
       farmacia_estado: { Args: Record<PropertyKey, never>; Returns: Json }
+      feriado_por_quitar: { Args: { p_id: string }; Returns: Json }
+      feriado_usado: {
+        Args: { p_fecha: string; p_se_repite: boolean; p_sucursales: number[] }
+        Returns: {
+          como: string
+          dia: string
+        }[]
+      }
       ficha_compras: { Args: { p_product: number }; Returns: Json }
       ficha_costos_de_presentaciones: {
         Args: { p_product: number }
@@ -44290,6 +45007,10 @@ export type Database = {
         Returns: Json
       }
       get_precios_para_descuento: { Args: { p_ids: number[] }; Returns: Json }
+      get_precios_por_revisar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_presentaciones_de_producto: {
         Args: { p_erp_product_id: number }
         Returns: Json
@@ -44995,12 +45716,42 @@ export type Database = {
         Args: { p_hora: string; p_turno: Json }
         Returns: boolean
       }
+      horario_de_farmacias: {
+        Args: { p_desde: string; p_dias?: number }
+        Returns: Json
+      }
       horario_de_sala: {
         Args: { p_branch: number; p_fecha: string }
         Returns: {
           abre: string
           cierra: string
           origen: string
+        }[]
+      }
+      horario_para_copiar: {
+        Args: { p_empleados?: string[]; p_semana: string }
+        Returns: Json
+      }
+      horario_por_turnos: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: {
+          abre: string
+          cierra: string
+          hay_ausencia: boolean
+        }[]
+      }
+      horario_semanal_de_sala: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: {
+          abre: string
+          cierra: string
+        }[]
+      }
+      horario_vigente_de_sala: {
+        Args: { p_branch: number; p_fecha: string }
+        Returns: {
+          abre: string
+          cierra: string
         }[]
       }
       horarios_de_la_semana: {
@@ -45751,6 +46502,15 @@ export type Database = {
       }
       mapfre_facturas_de_corte: { Args: { p_corte_id: number }; Returns: Json }
       mapfre_ya_cobrada: { Args: { p_invoice_id: number }; Returns: boolean }
+      marca_asistencia_el: {
+        Args: { p_empleado: string; p_fecha: string }
+        Returns: boolean
+      }
+      marca_en_periodos: {
+        Args: { p_fecha: string; p_periodos: Json }
+        Returns: boolean
+      }
+      marcacion_con_alerta: { Args: { p_detalles: Json }; Returns: boolean }
       marcar_abonos_impresos: { Args: { p_ids: number[] }; Returns: number }
       marcar_ajuste_erp: {
         Args: { p_conteo_id: string; p_nota?: string }
@@ -45852,6 +46612,14 @@ export type Database = {
       marcar_pedido_enviado: {
         Args: { p_enviado_por?: string; p_pedido_id: string }
         Returns: undefined
+      }
+      marcar_propietario: {
+        Args: {
+          p_empleado: string
+          p_en_planilla?: boolean
+          p_propietario: boolean
+        }
+        Returns: Json
       }
       marcar_solventado_internamente: {
         Args: { p_actor?: string; p_invoice_id: number }
@@ -46140,6 +46908,7 @@ export type Database = {
       }
       modulo_de_aprobacion: { Args: { p_type: string }; Returns: string }
       modulo_de_notificacion: { Args: { p_type: string }; Returns: string }
+      motivo_de_no_marcar: { Args: { p_empleado: string }; Returns: string }
       motivo_de_solicitud: {
         Args: { p_metadata: Json; p_note: string }
         Returns: string
@@ -46242,6 +47011,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      novedad_cubre_el_dia: {
+        Args: { p_desde: string; p_fecha: string; p_meta: Json; p_tipo: string }
+        Returns: boolean
+      }
+      novedad_impide_marcar: {
+        Args: { p_employee_id: string; p_fecha: string }
+        Returns: string
+      }
       novedades_android_agregados: {
         Args: { p_empleados: string[] }
         Returns: number
@@ -46255,6 +47032,15 @@ export type Database = {
       nuevo_folio_de_bolsa: { Args: { p_branch_id: number }; Returns: string }
       numeros_de_caja: { Args: { p: Json }; Returns: string }
       oferta_imagen_publicada: { Args: { p_name: string }; Returns: boolean }
+      pago_de_dia: {
+        Args: { p_dia: Json; p_tarifa_dia: number }
+        Returns: {
+          banco_diurnas: number
+          banco_nocturnas: number
+          no_sujeto: number
+          sujeto: number
+        }[]
+      }
       pago_en_linea_bloqueo: {
         Args: {
           p: Omit<
@@ -46428,6 +47214,10 @@ export type Database = {
         Args: { p_pedido_id: string; p_run_id: string; p_sucursal_id: number }
         Returns: Json
       }
+      planilla_falta_para_aprobar: {
+        Args: { p_planilla: string }
+        Returns: string[]
+      }
       planilla_incapacidades_de_quincena: {
         Args: { p_desde: string; p_hasta: string }
         Returns: Json
@@ -46437,6 +47227,15 @@ export type Database = {
         Returns: string
       }
       podar_renglones_de_compra: { Args: { p_rows: Json }; Returns: number }
+      poner_marca_asistencia: {
+        Args: {
+          p_desde?: string
+          p_empleado: string
+          p_marca: boolean
+          p_motivo?: string
+        }
+        Returns: Json
+      }
       pos_de_otra_sala: {
         Args: {
           m: Omit<
@@ -46488,6 +47287,18 @@ export type Database = {
           p_regular: number
         }
         Returns: number
+      }
+      precios_por_revisar_al_dia: {
+        Args: { p_avisar?: boolean }
+        Returns: Json
+      }
+      precios_que_revisar: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id_presentacion: number
+          motivo: string
+          product_id: number
+        }[]
       }
       precios_vigentes_json: {
         Args: { p_erp_sucursal: number; p_product_ids?: number[] }
@@ -46984,6 +47795,10 @@ export type Database = {
         Args: { p_employee_id: string }
         Returns: boolean
       }
+      puede_quitar_feriados: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       puntos_acumular: {
         Args: {
           p_desde: string
@@ -47447,6 +48262,7 @@ export type Database = {
           via: string
         }[]
       }
+      quienes_no_marcan: { Args: { p_fecha: string }; Returns: string[] }
       quincena25_calculo: {
         Args: { p_corte: string; p_ingreso: string; p_mensual: number }
         Returns: Json
@@ -47456,6 +48272,10 @@ export type Database = {
       quitar_extra_de_pedido: {
         Args: { p_item_id: number }
         Returns: undefined
+      }
+      quitar_feriado: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
       }
       quitar_renglon: { Args: { p_renglon_id: number }; Returns: Json }
       quitar_renglones_sin_salir: {
@@ -47764,6 +48584,16 @@ export type Database = {
           p_salida: string
         }
         Returns: Json
+      }
+      regimen_de_pago: { Args: { p_contrato: string }; Returns: string }
+      registrar_ajuste_de_dia: {
+        Args: {
+          p_datos: Json
+          p_employee_id: string
+          p_fecha: string
+          p_motivo: string
+        }
+        Returns: string
       }
       registrar_bitacora: {
         Args: {
@@ -48784,6 +49614,11 @@ export type Database = {
         Args: { p_branch_id: number }
         Returns: string
       }
+      sin_prestacion_por_propietario: { Args: { p_que: string }; Returns: Json }
+      sin_prestacion_por_servicios: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       sincronizar_apoyo_del_horario: {
         Args: { p_branch_id: number; p_employee_id: string; p_semana: string }
         Returns: undefined
@@ -49020,6 +49855,7 @@ export type Database = {
         Returns: number
       }
       touch_session: { Args: { p_device_class?: string }; Returns: undefined }
+      tramos_sin_personal: { Args: { p_semana: string }; Returns: Json }
       traslado_avisar_propuesta: {
         Args: { p_actor: string; p_evento: string; p_request_id: string }
         Returns: undefined

@@ -61,7 +61,7 @@ import {
 // filas —el único uso vivo era el del peer de SHIFT_CHANGE, que consulta aparte—
 // y la columna se está retirando. Va contra `employees`, la tabla, así que
 // tampoco puede pedir `rango`: ése lo publica `employees_safe`.
-const COLUMNAS_PERSONA = 'id, name, first_names, last_names, email, photo_url, role_id, branch_id';
+const COLUMNAS_PERSONA = 'id, name, first_names, last_names, photo_url, role_id, branch_id';
 
 /**
  * Le agrega a cada persona su foto firmada, el NOMBRE de su cargo y el de su

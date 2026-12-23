@@ -23,6 +23,8 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fetchCustomersPage, fetchCustomersStats, fetchNivelesDeClientes } from '@nucleo/data/customers';
+import { fetchCuentasPorConfirmar } from '@nucleo/data/duiVisto';
+import { marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { RANGOS } from '@nucleo/data/mayoristas';
 import { NIVELES } from '@nucleo/utils/chatClientes';
 import { documentoAnonimizado } from '@nucleo/data/solicitudesDatos';
@@ -97,7 +99,8 @@ function InsigniasDePuntos({ info, verMonto }) {
     );
 }
 
-function ClienteCell({ row, puntos, verMonto }) {
+function ClienteCell({ row, puntos, verMonto, cuenta }) {
+    const marca = marcaDeCuenta(cuenta);
     return (
         <div className="flex items-center gap-2 min-w-0">
             <IconoEnCaja tamano="sm" className="border border-divider">
@@ -135,6 +138,7 @@ function ClienteCell({ row, puntos, verMonto }) {
                         </Badge>
                     )}
                 </div>
+                {marca && <Badge size="sm" variant={marca.variant} uppercase={false}>{marca.label}</Badge>}
                 <InsigniasDePuntos info={puntos} verMonto={verMonto} />
             </div>
         </div>
@@ -227,9 +231,11 @@ export default function ClientesView({ openModal }) {
     // `{ [id]: { programa, rango, nivel, … } }` de la página a la vista. Llega
     // después de la lista: si falla, la lista se ve igual, sin las insignias.
     const [niveles, setNiveles] = useState({});
+    const [cuentas, setCuentas] = useState({});
     const [total, setTotal] = useState(0);
     const [sonParecidos, setSonParecidos] = useState(false);
     const [stats, setStats] = useState(null);
+    const [statsNoCargo, setStatsNoCargo] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -268,6 +274,10 @@ export default function ClientesView({ openModal }) {
             fetchNivelesDeClientes(r.map((x) => x.id))
                 .then((m) => { if (mio === pedidoRef.current) setNiveles(m); })
                 .catch((e) => console.error('ClientesView.jsx: niveles', e));
+            setCuentas({});
+            fetchCuentasPorConfirmar(r.map((x) => x.id))
+                .then((m) => { if (mio === pedidoRef.current) setCuentas(m); })
+                .catch((e) => console.error('ClientesView.jsx: DUI por confirmar', e));
             setSonParecidos(aproximado);
             setDocAnonimizado(false);
             if (n === 0 && String(searchAplicado ?? '').replace(/[^0-9]/g, '').length >= 8) {
@@ -291,8 +301,8 @@ export default function ClientesView({ openModal }) {
 
     const cargarStats = useCallback(() => {
         fetchCustomersStats()
-            .then(setStats)
-            .catch(e => console.error('ClientesView.jsx: stats', e));
+            .then((s) => { setStats(s); setStatsNoCargo(false); })
+            .catch(e => { console.error('ClientesView.jsx: stats', e); setStatsNoCargo(true); });
     }, []);
     useEffect(() => { cargarStats(); }, [cargarStats]);
 
@@ -513,20 +523,20 @@ export default function ClientesView({ openModal }) {
                     dato. "Por completar" es la única que además filtra — es la
                     cola de trabajo del módulo, no una métrica más. */}
                 <div className="flex flex-col gap-3">
-                    <CarrilCards ariaLabel="Resumen del catálogo de clientes">
+                    <CarrilCards fallo={statsNoCargo && !stats} ariaLabel="Resumen del catálogo de clientes">
                         <StatCard icon={Users} label="Clientes"
                             value={stats ? stats.total.toLocaleString('es-SV') : '—'}
-                            sub="En el catálogo" loading={!stats} />
+                            sub="En el catálogo" loading={!stats && !statsNoCargo} />
                         <StatCard icon={IdCard} label="Completos"
                             value={stats ? stats.completas.toLocaleString('es-SV') : '—'}
                             iconBg="bg-success/10" iconCls="text-success"
-                            sub="Según su categoría" loading={!stats} />
+                            sub="Según su categoría" loading={!stats && !statsNoCargo} />
                         <StatCard icon={Receipt} label="Por completar"
                             value={stats ? stats.por_completar.toLocaleString('es-SV') : '—'}
                             iconBg="bg-warning/10" iconCls="text-warning"
                             valueCls="text-warning-text"
                             sub="Compran y no tienen datos"
-                            loading={!stats}
+                            loading={!stats && !statsNoCargo}
                             active={soloPorCompletar}
                             tono="warning"
                             onClick={() => {
@@ -538,12 +548,12 @@ export default function ClientesView({ openModal }) {
                             }} />
                         <StatCard icon={ShieldCheck} label="Contribuyentes"
                             value={stats ? stats.contribuyentes.toLocaleString('es-SV') : '—'}
-                            sub="Se declaran al MH" loading={!stats} />
+                            sub="Se declaran al MH" loading={!stats && !statsNoCargo} />
                         <StatCard icon={FileWarning} label="A revisar"
                             value={stats ? stats.a_revisar.toLocaleString('es-SV') : '—'}
                             iconBg="bg-danger/10" iconCls="text-danger"
                             valueCls={stats?.a_revisar ? 'text-danger-text' : undefined}
-                            sub="DUI, teléfono o nombre" loading={!stats} />
+                            sub="DUI, teléfono o nombre" loading={!stats && !statsNoCargo} />
                     </CarrilCards>
                     <div className="flex justify-end min-w-0">{barraFiltros}</div>
                 </div>
@@ -552,7 +562,7 @@ export default function ClientesView({ openModal }) {
                 {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
                 {!error && sonParecidos && rows.length > 0 && <AvisoParecidos texto={searchAplicado} />}
 
-                <DataTable
+                <DataTable error={error}
                     columns={cols}
                     /* El toque de la fila acá SÍ va a un destino: `abrirFicha`
                        abre el expediente completo del cliente, que es más de lo
@@ -591,7 +601,7 @@ export default function ClientesView({ openModal }) {
                         const f = FICHA[row.ficha] || FICHA.vacia;
                         return (
                             <DataRow key={row.id} index={i} onClick={() => abrirFicha(row)}>
-                                <DataCell><ClienteCell row={row} puntos={niveles[row.id]} verMonto={canVerMontos} /></DataCell>
+                                <DataCell><ClienteCell row={row} puntos={niveles[row.id]} verMonto={canVerMontos} cuenta={cuentas[row.id]} /></DataCell>
                                 <DataCell hideBelow="md"><DocumentoCell row={row} /></DataCell>
                                 <DataCell>
                                     <div className="flex flex-col items-start gap-1">

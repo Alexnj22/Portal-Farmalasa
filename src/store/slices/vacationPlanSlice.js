@@ -9,6 +9,7 @@ import {
 import { resolverApprovalRequest, updateApprovalRequest } from '../../data/requests';
 import { SUPABASE_URL } from '@plataforma/config';
 import { fechaTexto, fechaNumerica } from '../../utils/fecha';
+import { motivoSinPrestacion } from '../../utils/contrato';
 
 export const createVacationPlanSlice = (set, get) => ({
     vacationPlans: [],
@@ -206,6 +207,9 @@ export const createVacationPlanSlice = (set, get) => ({
         try {
             const employees = get().employees || [];
             const emp = employees.find(e => String(e.id) === String(planData.employee_id));
+
+            const noLleva = motivoSinPrestacion(emp, 'vacaciones');
+            if (noLleva) throw new Error(`${noLleva}.`);
 
             let metadata = planData.metadata || {};
 

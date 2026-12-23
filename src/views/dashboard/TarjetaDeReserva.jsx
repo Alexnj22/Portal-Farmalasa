@@ -8,6 +8,7 @@ import { codigoDeReserva } from '@nucleo/data/reservas';
 import { textoDePreventa } from '@nucleo/utils/preventa';
 import { cuentasDeReserva, estadoDeReserva, renglonesDe, telefonoLegible } from './reservaVista';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { cuentaDeReserva } from '@nucleo/utils/duiVisto';
 import { InsigniaDeNivel } from './AvisosDeReserva';
 import {
     PRODUCTOS_EN_TARJETA, detalleDelRenglonDeReserva, plazoDeReserva, productosOcultos,
@@ -89,6 +90,9 @@ export default function TarjetaDeReserva({ r, todas = false, acciones = [], onAb
                             <span className="inline-flex items-center gap-1"><FileText size={12} aria-hidden /> Crédito fiscal</span>
                         )}
                     </span>
+                    {cuentaDeReserva(r) && (
+                        <span className="block mt-1 text-caption font-semibold text-warning-text">DUI por confirmar</span>
+                    )}
                     {sinCuenta?.faltaConfirmar && (
                         <span className="block mt-1 text-caption font-semibold text-warning-text">{FALTA_CONFIRMAR}</span>
                     )}

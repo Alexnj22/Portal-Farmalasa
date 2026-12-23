@@ -100,11 +100,14 @@ export function filaDeInspeccion(esperada, boleta = null) {
         calculado,
         motivo: c.motivo ?? null,
         boleta: boleta ? { monto: leido?.total ?? boleta.monto, url: boleta.archivo_url, fecha_pago: boleta.fecha_pago } : null,
-        estado: 'falta',
+        // La base dice que no le toca (contrato por servicios): no falta su boleta.
+        estado: c.no_lleva ? 'no_lleva' : 'falta',
         diferencias: [],
         sinComparar: [],
     };
     if (!boleta) return fila;
+    // Subieron una boleta de algo que no le toca: se señala, no se da por buena.
+    if (c.no_lleva) return { ...fila, estado: 'difiere', diferencias: [{ key: 'no_lleva', texto: 'No lleva esta prestación', esperado: null, boleta: null, dinero: true, sinCifras: true }] };
 
     // La base ya comparó (`cuadra`, tolerancia de un centavo): se usa eso, no
     // una segunda comparación aquí. null = no se pudo comparar, nunca «no

@@ -22,6 +22,7 @@ import {
   PRODUCTOS_EN_TARJETA, cuentasDeReserva, detalleDelRenglonDeReserva, estadoDeReserva, plazoDeReserva, productosOcultos, renglonesDe, telefonoLegible,
 } from '@nucleo/utils/reservasDeSala';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { cuentaDeReserva } from '@nucleo/utils/duiVisto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { colorSistema } from '../Formulario';
 import { Pildora } from '../avisos/Piezas';
@@ -85,6 +86,7 @@ export default function TarjetaDeReserva({ r, verTodas, marcas = null, acciones 
             <View style={{ gap: 2 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }} numberOfLines={1}>{r.cliente ?? 'Sin cliente'}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{de}</Text>
+              {cuentaDeReserva(r) ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>DUI por confirmar</Text> : null}
               {sinCuenta?.faltaConfirmar ? <Text style={{ color: MARCA.ambar, fontSize: 13, fontWeight: '600' }}>{FALTA_CONFIRMAR}</Text> : null}
             </View>
 

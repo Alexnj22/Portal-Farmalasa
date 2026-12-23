@@ -11,6 +11,8 @@ import { Appearance, KeyboardAvoidingView, Platform, PlatformColor, ScrollView, 
 import { Host, Switch } from '@expo/ui';
 import BotonNativo from './BotonNativo';
 import Vidrio from './Vidrio';
+import Icono from './Icono';
+import Presionable from './Presionable';
 import { useTema } from '../tema/tema';
 
 const ios = Platform.OS === 'ios';
@@ -62,12 +64,12 @@ for (const [k, [nativo, web]] of Object.entries(COLORES)) {
 // pone la barra transparente, y al tocar el primer campo todo el formulario
 // subía y quedaba escondido bajo el título (Unirme y Entrar, 2026-10-06).
 // `pie` (2026-11-09): fuera del desplazamiento; queda siempre a la vista, sobre el teclado.
-export function Formulario({ children, contentContainerStyle, pie = null, ...props }) {
+export function Formulario({ children, contentContainerStyle, pie = null, refLista = null, ...props }) {
   return (
     // Android también con 'padding' (2026-11-09): la app va de borde a borde y la
     // ventana ya no se encoge sola con el teclado; sin esto, el botón quedaba debajo.
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView style={{ flex: 1 }}
+      <ScrollView ref={refLista} style={{ flex: 1 }}
         contentContainerStyle={[{ paddingVertical: 20, gap: 24, width: '100%', maxWidth: 560, alignSelf: 'center' }, contentContainerStyle]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
         contentInsetAdjustmentBehavior="automatic" {...props}>
@@ -118,6 +120,27 @@ export const FilaCampo = forwardRef(function FilaCampo({ style, accessibilityLab
   );
 });
 
+/**
+ * El campo con su error debajo, en rojo (2026-12-22). La caja está siempre,
+ * con error o sin él: si apareciera sólo con error, el campo se volvería a
+ * crear y se perdería el teclado a media palabra.
+ */
+export const FilaCampoRevisada = forwardRef(function FilaCampoRevisada({ error, pista, ...props }, ref) {
+  return (
+    <View>
+      <FilaCampo ref={ref} {...props} accessibilityHint={error ?? pista ?? props.accessibilityHint} />
+      <MensajeDeCampo error={error} pista={pista} />
+    </View>
+  );
+});
+
+export function MensajeDeCampo({ error, pista }) {
+  if (!error && !pista) return null;
+  return (
+    <Text accessibilityLiveRegion="polite" style={{ fontSize: 14, lineHeight: 19, fontWeight: '600', color: error ? colorSistema.rojo : colorSistema.texto2, paddingHorizontal: 16, paddingBottom: 12, marginTop: -4 }}>{error ?? pista}</Text>
+  );
+}
+
 /** Una fila de texto. */
 export function FilaTexto({ children, color, style }) {
   return (
@@ -140,6 +163,18 @@ export function BotonSistema({ etiqueta, alTocar, variante = 'filled', deshabili
  * Una fila con interruptor del sistema, como las de Ajustes. iOS no tiene
  * casillas de verificación: un «sí / no» es un interruptor.
  */
+/** Un documento que se acepta con el botón de la pantalla: marcado, y se toca para leerlo. */
+export function FilaDocumento({ titulo, alLeer, color }) {
+  return (
+    <Presionable onPress={alLeer} accessibilityRole="link" accessibilityLabel={`${titulo}, aceptado. Leer`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: FILA.alto, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ flex: 1, fontSize: FILA.fontSize, color: colorSistema.texto }}>{titulo}</Text>
+      <Text style={{ fontSize: 15, fontWeight: '700', textDecorationLine: 'underline', color: colorSistema.texto2 }}>Leer</Text>
+      <Icono sf="checkmark.circle.fill" respaldo="✓" tam={26} color={color} />
+    </Presionable>
+  );
+}
+
 export function FilaInterruptor({ titulo, detalle, valor, alCambiar, color }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: FILA.alto }}>

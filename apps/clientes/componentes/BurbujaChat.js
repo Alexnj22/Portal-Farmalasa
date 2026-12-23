@@ -67,10 +67,10 @@ const PressableAnimado = Animated.createAnimatedComponent(Pressable);
 export default function BurbujaChat() {
   const t = useTema();
   const ins = useSafeAreaInsets();
-  // Web: junto a la columna del contenido, por FUERA si cabe (así no tapa un
-  // botón de la tarjeta) y si no, a 16 de la orilla como en el teléfono.
+  // Web: DENTRO de la columna, como en el teléfono. Iba por fuera, y el usuario
+  // pidió que nada se salga del ancho de la app (2026-12-23).
   const margen = useMargenLateral();
-  const derecha = Platform.OS === 'web' ? Math.max(16, margen - 16 - TAM - 16) : 16;
+  const derecha = Platform.OS === 'web' ? margen : 16;
   const segmentos = useSegments();
   const token = useSesion((s) => s.token);
   // Con el bloqueo (2026-10-14, «la burbuja sale encima de la pantalla de
@@ -89,7 +89,7 @@ export default function BurbujaChat() {
   // (También la que simula el modo de prueba, 2026-10-20.)
   const conCodigo = useConCodigo();
   // También en la web (2026-11-14): sin ella, el chat sólo se encontraba en Cuenta.
-  const visible = !!token && !bloqueada && conFicha && !oculta && resumen?.alcance !== 'codigo' && !conCodigo;
+  const visible = !!token && !bloqueada && conFicha && !resumen.dui_por_confirmar && !oculta && resumen?.alcance !== 'codigo' && !conCodigo;
   const sinLeer = Number(resumen?.chat?.sin_leer ?? resumen?.chat_sin_leer) || 0;
   // `null`: el servidor todavía no lo dice (una versión anterior) — sin punto.
   const abierta = typeof resumen?.chat?.abierta === 'boolean' ? resumen.chat.abierta : null;

@@ -117,12 +117,12 @@ export default function LibroComprasCompleto() {
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
         {filas && !esDecl ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="BookOpen" rotulo="Facturas" valor={String(t.docs)} color={MARCA.azul} apoyo={`${t.docs - t.sinCompra} registradas · ${t.sinCompra} sin registrar`} />
               <Kpi icono="SearchX" rotulo="Sin registrar" valor={String(t.sinCompra)} color={t.sinCompra ? MARCA.ambar : MARCA.verde} apoyo={`crédito ${m(t.creditoSinCompra)}`} onPress={t.sinCompra ? () => setPestana('sin_compra') : undefined} />
             </FilaDeKpis>
             {verMontos ? (
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !filas?.length}>
                 <Kpi icono="ShoppingCart" rotulo="Compras" valor={m(t.total)} color={MARCA.violeta} apoyo="del período" />
                 <Kpi icono="Percent" rotulo="Crédito fiscal" valor={m(t.credito)} color={MARCA.verde} apoyo="del período" />
               </FilaDeKpis>
@@ -132,7 +132,7 @@ export default function LibroComprasCompleto() {
         ) : null}
         {filas && td ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="Percent" rotulo="Crédito declarable" valor={m(td.credito)} color={MARCA.verde} apoyo={`${td.docs - td.sinCuenta} cuentan · ${td.sinCuenta} no`} />
               <Kpi icono="Lock" rotulo="No cuentan" valor={String(td.sinCuenta)} color={td.sinCuenta ? MARCA.ambar : MARCA.verde} apoyo={td.trabado ? `trabado ${m(td.trabado)}` : 'nada trabado'} />
             </FilaDeKpis>
@@ -177,7 +177,7 @@ export default function LibroComprasCompleto() {
               </Vidrio>
             </Pressable>
           );
-        }) : <Vacio>Sin compras este mes</Vacio>}
+        }) : error ? null : <Vacio>Sin compras este mes</Vacio>}
         {vistas.length > paginas * PAGINA ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto={`Ver más · quedan ${vistas.length - paginas * PAGINA}`} borde color={MARCA.azulClaro} onPress={() => setPaginas((p) => p + 1)} /></View> : null}
       </ScrollView>
     </>

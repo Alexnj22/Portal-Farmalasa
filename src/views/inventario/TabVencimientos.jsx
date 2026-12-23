@@ -108,7 +108,7 @@ export default function TabVencimientos({ searchTerm = '' }) {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-start gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de vencimientos">
+                <CarrilCards fallo={error && !filas.length} className="flex-1" ariaLabel="Resumen de vencimientos">
                     {tarjeta('enviar', Send, 'Enviar ya')}
                     {tarjeta('fuera_de_plazo', CalendarClock, 'Fuera de plazo')}
                     {tarjeta('vencido', Ban, 'Vencidos')}

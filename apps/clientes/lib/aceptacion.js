@@ -61,8 +61,7 @@ async function leerLocal() {
   try { return JSON.parse((await SecureStore.getItemAsync(CLAVE)) ?? 'null'); } catch { return null; }
 }
 
-async function guardarLocal(vigentes) {
-  const token = useSesion.getState().token;
+async function guardarLocal(vigentes, token = useSesion.getState().token) {
   await SecureStore.setItemAsync(CLAVE, JSON.stringify({ ...vigentes, sesion: huella(token) })).catch(() => {});
 }
 
@@ -153,10 +152,12 @@ export async function revisarAlVolver() {
 /**
  * Guarda la aceptación en el servidor y, SÓLO si quedó guardada, en el
  * teléfono. Devuelve `{ ok, mensaje?, documentos? }`; con `motivo: 'version'`
- * los documentos cambiaron mientras se leían y trae los vigentes.
+ * los documentos cambiaron mientras se leían y trae los vigentes. `nuevo`: el
+ * token de una sesión que todavía no se abrió (Unirme).
  */
-export async function aceptarDocumentos(vigentes) {
-  const r = await useSesion.getState().pedir('aceptar_documentos', {
+export async function aceptarDocumentos(vigentes, nuevo = null) {
+  const pedir = nuevo ? (accion, datos) => llamar(accion, { ...datos, token: nuevo }) : useSesion.getState().pedir;
+  const r = await pedir('aceptar_documentos', {
     reglamento_version: vigentes.reglamento,
     aviso_version: vigentes.aviso,
     plataforma,
@@ -168,7 +169,23 @@ export async function aceptarDocumentos(vigentes) {
   }
   const actuales = normal(r.documentos) ?? vigentes;
   estadoCache = { huella: null, promesa: null };
-  await guardarLocal(actuales);
+  await guardarLocal(actuales, nuevo ?? undefined);
   useAceptacion.getState().listo(actuales);
   return { ok: true, documentos: actuales };
+}
+
+let recienUnido = false;
+/** ¿Se acaba de unir en esta apertura? Se contesta una vez. */
+export function seAcabaDeUnir() { const si = recienUnido; recienUnido = false; return si; }
+
+/**
+ * Al unirse (2026-12-22): el reglamento y el aviso se aceptan en la misma
+ * pantalla, y quedan archivados con su versión ANTES de abrir la sesión — si no,
+ * la guía los pedía otra vez. Si no se pudo guardar, la guía los pide como antes.
+ */
+export async function aceptarAlUnirse(r, documentos) {
+  const v = normal(documentos);
+  if (v) await aceptarDocumentos(v, r.token).catch(() => null);
+  // Con la aceptación guardada la cuenta parece «ya conocida», y se quedaría sin la guía.
+  recienUnido = r.registrado === true;
 }

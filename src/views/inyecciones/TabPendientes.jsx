@@ -128,7 +128,7 @@ export default function TabPendientes({ filterBranch, setFilterBranch, branchOpt
                 </div>
             )}
 
-            <DataTable
+            <DataTable error={error}
                 columns={[
                     { key: 'cliente',  label: 'Cliente' },
                     { key: 'producto', label: 'Inyección' },

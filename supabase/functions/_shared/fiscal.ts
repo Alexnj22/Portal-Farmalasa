@@ -8,10 +8,15 @@
 
 const soloDigitos = (s: unknown) => String(s ?? "").replace(/\D/g, "");
 
-/** El dígito verificador del DUI: pesos 9..2 sobre los 8 primeros. */
+/** El dígito verificador del DUI: pesos 9..2 sobre los 8 primeros. Un solo
+ *  dígito repetido (000000000, 222222222…) cuadra, pero no es de nadie.
+ *  Todo DUI empieza con 0 (los 17,380 guardados, 2026-12-23): uno de cada diez
+ *  números inventados cumple la suma por casualidad.
+ *  Sólo juzga lo que se escribe en la app: el de `erp-clientes.ts` NO lleva este
+ *  rechazo, porque la corrida de fichas borra el DUI que no pasa. */
 export function duiValido(dui: string): boolean {
   const d = soloDigitos(dui);
-  if (d.length !== 9) return false;
+  if (d.length !== 9 || d[0] !== "0" || /^(\d)\1{8}$/.test(d)) return false;
   const suma = d.slice(0, 8).split("").reduce((s, c, i) => s + Number(c) * (9 - i), 0);
   return (10 - (suma % 10)) % 10 === Number(d[8]);
 }

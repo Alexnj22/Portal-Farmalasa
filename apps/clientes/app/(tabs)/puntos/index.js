@@ -40,6 +40,7 @@ import { AlLado } from '../../../componentes/MargenWeb';
 import { useDesplazamiento } from '../../../lib/desplazamiento';
 import { useShallow } from 'zustand/react/shallow';
 import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import MuestraTuDui from '../../../componentes/MuestraTuDui';
 import { useSinCuenta } from '../../../lib/invitado';
 
 const MINIMO_DE_CANJE = 100;
@@ -155,6 +156,21 @@ function Puntos() {
           </Texto>
           <Texto nivel={3}>Mientras tanto ya puedes ver las ofertas.</Texto>
         </Tarjeta>
+      </Pantalla>
+    );
+  }
+
+  // Con el DUI por confirmar no hay saldo que mostrar: el servidor lo manda en
+  // cero, y un «0 puntos» diría que no está acumulando.
+  if (resumen.dui_por_confirmar) {
+    return (
+      <Pantalla alRefrescar={refrescar} refrescando={refrescando} sinVidrio>
+        <Entrada indice={0}><Historias generacion={generacion} /></Entrada>
+        <Entrada indice={0}><MuestraTuDui /></Entrada>
+        <InvitacionAvisos resumen={resumen} conCodigo={sesionDeCodigo || resumen.alcance === 'codigo'} alGuardar={() => cargar({ forzar: true })} />
+        <Entrada indice={1}><FraseDelDia /></Entrada>
+        <Entrada indice={2}><Seccion>Accesos rápidos</Seccion></Entrada>
+        <Entrada indice={2}><Menu resumen={resumen} urgentes={0} /></Entrada>
       </Pantalla>
     );
   }
@@ -644,7 +660,12 @@ function Menu({ resumen, urgentes }) {
       ? { sf: 'syringe.fill', titulo: 'Inyecciones', color: t.acentos.verde.fuerte, ruta: '/inyecciones', resaltar: true,
           detalle: `${r.inyecciones_pendientes} por aplicar` }
       : { sf: 'person.2.fill', titulo: 'Invitar', color: t.acentos.verde.fuerte, ruta: '/invitar', detalle: '+50 puntos' };
-  const casillas = [
+  const casillas = r.dui_por_confirmar ? [
+    { sf: 'bag.fill', titulo: 'Reservas', ruta: '/reservas', resaltar: r.reservas_listas > 0,
+      detalle: r.reservas_listas ? `${r.reservas_listas} lista${r.reservas_listas === 1 ? '' : 's'}` : r.reservas_abiertas ? `${r.reservas_abiertas} en curso` : 'Ninguna' },
+    { sf: 'tag.fill', titulo: 'Ofertas', ruta: '/ofertas', detalle: 'Precios bajos' },
+    { sf: 'mappin.and.ellipse', titulo: 'Sucursales', ruta: '/sucursales', detalle: 'Horarios' },
+  ] : [
     { sf: 'bag.fill', titulo: 'Reservas', color: t.color.magenta, ruta: '/reservas', resaltar: r.reservas_listas > 0,
       detalle: r.reservas_listas ? `${r.reservas_listas} lista${r.reservas_listas === 1 ? '' : 's'}` : r.reservas_abiertas ? `${r.reservas_abiertas} en curso` : 'Ninguna' },
     // En la web, Ofertas en lugar de Tratamientos (sin recordatorios ahí).

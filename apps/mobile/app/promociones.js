@@ -205,18 +205,18 @@ export default function Promociones() {
         {pestana === 'activas' ? (
           promos == null ? <Cargando /> : (
             <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="Star" rotulo="Activas" valor={String(c.activas)} color={MARCA.verde} onPress={() => setFEstado(fEstado === 'activa' ? 'todos' : 'activa')} />
                 <Kpi icono="CalendarClock" rotulo="Por vencer" valor={String(c.porVencer)} color={MARCA.ambar} pide={c.porVencer > 0}
                   onPress={() => setFEstado(fEstado === 'por_vencer' ? 'todos' : 'por_vencer')} />
               </FilaDeKpis>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="FileText" rotulo="En borrador" valor={String(c.borrador)} color={colorSistema.texto2} onPress={() => setFEstado(fEstado === 'borrador' ? 'todos' : 'borrador')} />
                 <Kpi icono="Package" rotulo="Abiertos" valor={fmtUnidades(c.abiertos)} color={MARCA.azulClaro} apoyo={`${c.bajanPrecio} bajan el precio`} />
               </FilaDeKpis>
               {vivas.length ? <DescargarCsv cuenta={`${vivas.length} vigente${vivas.length === 1 ? '' : 's'}`} csv={() => csvListaDePromociones(vivas, 'vigentes')} /> : null}
               {vivas.map((p) => <TarjetaPromocion key={p.id} p={p} puedeEditar={puedeEditar} onAbrir={() => abrir(p)} onMenu={() => menu(p)} />)}
-              {!vivas.length ? (
+              {!vivas.length ? error ? null : (
                 <Vacio>
                   {q || fEstado !== 'todos' || fTipo !== 'todos' || fLab !== 'todos' ? 'Ninguna promoción vigente con ese filtro'
                     : terminadas.length ? 'Sin promociones vigentes: las demás están en Histórico' : 'Todavía no hay promociones'}
@@ -230,14 +230,14 @@ export default function Promociones() {
         {pestana === 'historico' ? (
           promos == null ? <Cargando /> : (
             <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="Archive" rotulo="Terminadas" valor={String(terminadas.length)} color={colorSistema.texto2} />
                 <Kpi icono="Package" rotulo="Productos" valor={fmtUnidades(terminadas.reduce((a, p) => a + (Number(p.renglones) || 0), 0))} color={MARCA.azulClaro}
                   apoyo={`${new Set(terminadas.flatMap((p) => p.laboratorios || [])).size} laboratorios`} />
               </FilaDeKpis>
               {terminadas.length ? <DescargarCsv cuenta={`${terminadas.length} terminada${terminadas.length === 1 ? '' : 's'}`} csv={() => csvListaDePromociones(terminadas, 'terminadas')} /> : null}
               {terminadas.map((p) => <TarjetaPromocion key={p.id} p={p} puedeEditar={puedeEditar} onAbrir={() => abrir(p)} onMenu={() => menu(p)} />)}
-              {!terminadas.length ? <Vacio>Sin promociones terminadas</Vacio> : null}
+              {!terminadas.length ? error ? null : <Vacio>Sin promociones terminadas</Vacio> : null}
             </>
           )
         ) : null}

@@ -119,13 +119,13 @@ export default function Conteos() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await fetchConteosInventario(); setRecargando(false); }} />}>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={errorLista && !conteos?.length}>
           <Kpi icono="ClipboardCheck" rotulo="Conteos" valor={resumen.total.toLocaleString('es-SV')} apoyo={foco === 'TODOS' ? 'viendo todos' : 'ver todos'}
             color={MARCA.azulClaro} onPress={() => setFoco('TODOS')} />
           <Kpi icono="Clock" rotulo="Abiertos" valor={String(resumen.abiertos)} apoyo={foco === 'ABIERTOS' ? 'filtrando' : 'contándose ahora'} pide={resumen.abiertos > 0}
             color={MARCA.ambar} onPress={() => alternar('ABIERTOS')} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={errorLista && !conteos?.length}>
           <Kpi icono="FileCheck" rotulo="Por aprobar" valor={String(resumen.porAprobar)} apoyo={foco === 'POR_APROBAR' ? 'filtrando' : 'esperan otra firma'} pide={resumen.porAprobar > 0}
             color={MARCA.azulClaro} onPress={() => alternar('POR_APROBAR')} />
           <Kpi icono="AlertTriangle" rotulo="Sin ajustar" valor={String(resumen.sinAjuste)} apoyo={foco === 'SIN_AJUSTE' ? 'filtrando' : 'la existencia aún sin corregir'} pide={resumen.sinAjuste > 0}

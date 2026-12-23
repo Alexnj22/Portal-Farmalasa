@@ -374,7 +374,7 @@ export default function CuentasPorPagarView() {
             <div className="p-5 md:p-6 space-y-5">
 
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen de lo que se debe">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen de lo que se debe" fallo={error && !filas?.length}>
                         <StatCard icon={Wallet} label="Debemos" value={formatMoney(totales.saldo)}
                             sub={`${totales.proveedores} proveedor(es)`} loading={cargando} tono="brand" />
                         <StatCard icon={AlertTriangle} label="Vencido" value={formatMoney(totales.vencido)}
@@ -417,7 +417,7 @@ export default function CuentasPorPagarView() {
                 )}
 
                 {tab === 'pagos' ? (
-                    <DataTable columns={COLS_PAGOS} dense loading={cargando}
+                    <DataTable columns={COLS_PAGOS} dense loading={cargando} error={error}
                         empty={{ icon: Landmark, message: 'Sin pagos registrados en el período' }}
                         movil={{ identidad: 'proveedor', ancla: 'monto', acciones: puedeAprobar }}>
                         {enPantalla.map((p, i) => (
@@ -454,7 +454,7 @@ export default function CuentasPorPagarView() {
                         ))}
                     </DataTable>
                 ) : (
-                    <DataTable columns={COLS} dense loading={cargando}
+                    <DataTable columns={COLS} dense loading={cargando} error={error}
                         empty={{ icon: CheckCircle2, message: 'No le debemos nada a nadie en este período' }}
                         movil={{ identidad: 'proveedor', ancla: 'saldo', usarAccionDeFila: true }}>
                         {enPantalla.map((f, i) => (

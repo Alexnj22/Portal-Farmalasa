@@ -41,7 +41,8 @@
 // modules/reserva-viva. Sólo con «Todas» o «Abiertas»: son las lecturas que
 // traen TODAS las abiertas; con otro filtro se darían por terminadas.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Text, View } from 'react-native';
+import Hoja from '../componentes/Hoja';
 import Presionable from '../componentes/Presionable';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -233,7 +234,8 @@ export default function Reservas() {
         // la calificación (lib/calificar.js decide si toca).
         if (r?.ok && !r.sinConexion && (r.reservas ?? []).some((x) => x.estado === 'retirada' && !esDeMuestra(x))) pedirCalificacion();
       }),
-      pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
+      // Los encargos también esperan a que una sucursal vea el DUI.
+      useCuenta.getState().resumen?.dui_por_confirmar ? null : pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
     ]);
   }, [pedir, filtro]);
   // Ver más: desde la última reserva mostrada (cursor), se suma a la lista.
@@ -720,7 +722,7 @@ const textoPreparando = (r) => {
   if (enCamino(r)) return 'Viene en camino desde otra sucursal. Te avisamos cuando esté lista.';
   const base = 'La sucursal la está preparando. Te avisamos cuando esté lista.';
   return r.estado === 'pendiente' && r.plazo_hasta && Number.isFinite(Date.parse(r.plazo_hasta))
-    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}.` : base;
+    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}` : base;   // la hora ya termina en «p. m.»
 };
 const mapa = (r) => {
   const q = encodeURIComponent(`Farmacia ${r.sala}, ${r.sala_direccion ?? ''}, El Salvador`);
@@ -1306,7 +1308,7 @@ function EnRevision({ g, resaltada, alSubir, subiendo, alCancelar, alQuitarRecet
       <Presionable onPress={alCancelar} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.rojo }}>{g.filas.length > 1 ? 'Cancelar pedido' : 'Cancelar reserva'}</Text>
       </Presionable>
-      <Modal visible={verFoto} animationType="fade" presentationStyle="overFullScreen" transparent onRequestClose={() => setVerFoto(false)}>
+      <Hoja columna visible={verFoto} animationType="fade" presentationStyle="overFullScreen" transparent onRequestClose={() => setVerFoto(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', paddingTop: ins.top + 12, paddingBottom: ins.bottom + 12 }}>
           <Presionable onPress={() => setVerFoto(false)} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={12}
             style={{ alignSelf: 'flex-end', paddingHorizontal: 18, minHeight: 44, justifyContent: 'center' }}>
@@ -1314,7 +1316,7 @@ function EnRevision({ g, resaltada, alSubir, subiendo, alCancelar, alQuitarRecet
           </Presionable>
           {r.receta_url ? <Image source={{ uri: r.receta_url }} style={{ flex: 1 }} contentFit="contain" accessibilityLabel="Foto de tu receta" /> : null}
         </View>
-      </Modal>
+      </Hoja>
     </Tarjeta>
   );
 }

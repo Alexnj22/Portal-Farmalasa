@@ -177,6 +177,7 @@ export default function Productos() {
   const abrirMas = () => {
     Haptics.selectionAsync().catch(() => {});
     const ops = [['Presentaciones', '/presentaciones'], ...(verRevision ? [['Revisión de factor', '/producto/revision-factor']] : []),
+      ...(hasPermission('productos_editar_precios') ? [['Precios por revisar', '/producto/precios-por-revisar']] : []),
       ...(verRentabilidad ? [['Rentabilidad', '/rentabilidad']] : []), ['Enriquecer SRS', '/producto/enriquecer-srs']];
     ActionSheetIOS.showActionSheetWithOptions({ options: [...ops.map((o) => o[0]), 'Cancelar'], cancelButtonIndex: ops.length },
       (i) => { if (i < ops.length) router.push(ops[i][1]); });
@@ -201,7 +202,7 @@ export default function Productos() {
         cabecera={(
           <View style={{ gap: 10, marginBottom: 2 }}>
             <FiltrosActivos grupos={grupos} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ overflow: 'visible' }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
               {[
                 ['todos', 'Activos', cuentas?.activos, null],
                 ['inactivos', 'Inactivos', cuentas?.inactivos, null],

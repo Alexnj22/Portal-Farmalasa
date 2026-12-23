@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
+import { lineaDeFeriado } from "./lineaDeFeriado.ts";
 
 // Event types that block a silent roster copy
 const BLOCKING_EVENT_TYPES = ['VACATION', 'DISABILITY', 'PERMIT'];
@@ -12,6 +13,18 @@ const TH_ROLE_ID = 11;
 // `employees.system_role`, un rango escrito por persona que podía contradecir al
 // organigrama; ahora sale del cargo y es un tramo de la escala.
 const RANGO_DE_RESPALDO = 3;
+
+/** Lo que devuelve `horario_para_copiar` por persona. */
+type HorarioParaCopiar = {
+  employee_id: string;
+  schedule_data: Record<string, unknown>;
+  cambiados: { dia: string; de: string }[];
+  sin_normal: string[];
+  sin_descanso: boolean;
+};
+/** La sucursal que copió entera otra semana, y quién no la tenía. */
+type SucursalCopiada = { sucursal: string; semana: string; fuera: string[] };
+type TramoSinNadie = { sucursal: string; fecha: string; desde: string; hasta: string };
 
 /** Next Monday from a given Saturday (CST) */
 function nextMonday(saturdayDate: Date): Date {
@@ -187,7 +200,9 @@ Deno.serve(async (req) => {
 
     const { data: feriados, error: fErr } = await supabase
       .from('holidays')
-      .select('holiday_date, name, type, municipality, is_recurring');
+      // Con '*': `branch_ids` llega con la migración de fiestas patronales, y
+      // pedirla por su nombre antes frenaría la copia entera.
+      .select('*');
     if (fErr) throw new Error(`feriados de la semana entrante: ${fErr.message}`);
 
     // Un feriado recurrente guarda el día y el mes; el año de la fila es el que
@@ -206,14 +221,33 @@ Deno.serve(async (req) => {
     const toCopy    = missing.filter(r => !conflictMap.has(String(r.employee_id)));
     const conflicted = missing.filter(r =>  conflictMap.has(String(r.employee_id)));
 
+    // Un día que esta semana fue asueto, fiesta patronal o día especial no se
+    // copia: sale de la última semana en que fue normal. Lo decide la base.
+    // Si no se puede leer se frena todo: copiar igual repetiría la fiesta.
+    const { data: paraCopiar, error: pcErr } = await supabase
+      .rpc('horario_para_copiar', { p_semana: curWeekStr, p_empleados: toCopy.map(r => r.employee_id) });
+    if (pcErr) throw new Error(`horario para copiar: ${pcErr.message}`);
+    const horarioDe = new Map<string, HorarioParaCopiar>(
+      ((paraCopiar?.personas || []) as HorarioParaCopiar[]).map(h => [String(h.employee_id), h]),
+    );
+
     let copied = 0;
+    const cambiados = new Map<string, string>();   // día de fiesta → de qué fecha salió
+    const sinNormal = new Map<string, string[]>();  // persona → días de fiesta copiados igual
+    const sucursalesCopiadas = (paraCopiar?.sucursales || []) as SucursalCopiada[];
+    const sinDescanso: string[] = [];
     for (const roster of toCopy) {
+      const horario = horarioDe.get(String(roster.employee_id));
+      if (!horario) {
+        console.error(`Sin horario para copiar: ${roster.employee_id}`);
+        continue;
+      }
       const { error: insErr } = await supabase
         .from('employee_rosters')
         .insert({
           employee_id:     roster.employee_id,
           week_start_date: nextWeekStr,
-          schedule_data:   roster.schedule_data,
+          schedule_data:   horario.schedule_data,
           status:          'PUBLISHED',
         });
       if (insErr) {
@@ -222,6 +256,13 @@ Deno.serve(async (req) => {
         }
       } else {
         copied++;
+        for (const c of horario.cambiados) {
+          // Si cada quien sale de una semana distinta, se nombra la más reciente.
+          if (c.de > (cambiados.get(c.dia) ?? '')) cambiados.set(c.dia, c.de);
+        }
+        const id = String(roster.employee_id);
+        if (horario.sin_normal.length > 0) sinNormal.set(id, horario.sin_normal);
+        if (horario.sin_descanso) sinDescanso.push(id);
       }
     }
 
@@ -229,7 +270,19 @@ Deno.serve(async (req) => {
     //    También se avisa cuando la semana entrante trae un feriado, aunque no
     //    haya ni un conflicto: la copia le armó a todo el mundo un día normal
     //    sobre un asueto, y eso lo tiene que decidir una persona.
-    if (conflicted.length > 0 || feriadosDeLaSemana.length > 0) {
+    //    Y cuando una sucursal copió otra semana entera, quedó un rato sin nadie,
+    //    o alguien quedó sin día libre o con un día de fiesta copiado.
+    const porRevisar = [...new Set([...sucursalesCopiadas.flatMap(s => s.fuera), ...sinDescanso, ...sinNormal.keys()])];
+
+    // Se mira la semana ya escrita: cuenta lo que estaba cargado y a quien no se
+    // le copió. Si falla, la copia ya está hecha: se dice en el aviso.
+    const { data: tramosData, error: tramosErr } = await supabase
+      .rpc('tramos_sin_personal', { p_semana: nextWeekStr });
+    if (tramosErr) console.error(`tramos sin personal: ${tramosErr.message}`);
+    const tramos = (tramosData || []) as TramoSinNadie[];
+
+    if (conflicted.length > 0 || feriadosDeLaSemana.length > 0 || porRevisar.length > 0
+        || sucursalesCopiadas.length > 0 || tramos.length > 0 || tramosErr) {
       // Resolve names for conflicted employees
       // Los cuatro queries de este bloque resuelven A QUIÉN se le avisa. Si
       // fallan en silencio, la lista queda vacía, el aviso "se manda" y el
@@ -237,7 +290,7 @@ Deno.serve(async (req) => {
       const { data: empRows, error: empRowsErr } = await supabase
         .from('employees')
         .select('id, name, first_names, last_names, nombre_corto')
-        .in('id', conflicted.map(r => r.employee_id));
+        .in('id', [...conflicted.map(r => String(r.employee_id)), ...porRevisar]);
       if (empRowsErr) throw new Error(`employees en conflicto: ${empRowsErr.message}`);
 
       const nameMap = new Map<string, string>();
@@ -310,12 +363,15 @@ Deno.serve(async (req) => {
         ? ' (Talento Humano no disponible hoy)'
         : '';
 
-      const lineasFeriado = feriadosDeLaSemana.map(h => {
-        const donde = h.type === 'MUNICIPAL'
-          ? ` (municipal${h.municipality ? ` · ${h.municipality}` : ''})`
-          : '';
-        return `• ${h.cae}: ${h.name}${donde}`;
-      });
+      // Una fiesta patronal dice de qué sucursales es. Si no se pueden leer los
+      // nombres, sale con su municipio: la copia ya está hecha y hay que avisar.
+      const sucursales = new Map<number, string>();
+      if (feriadosDeLaSemana.some(h => h.type === 'LOCAL')) {
+        const { data: salas, error: salasErr } = await supabase.from('branches').select('id, name');
+        if (salasErr) console.error(`nombres de sucursales: ${salasErr.message}`);
+        for (const s of salas || []) sucursales.set(Number(s.id), s.name);
+      }
+      const lineasFeriado = feriadosDeLaSemana.map(h => lineaDeFeriado(h, sucursales));
 
       const partes: string[] = [
         `Se copiaron los horarios de esta semana hacia la semana del ${nextWeekStr}.`,
@@ -325,6 +381,46 @@ Deno.serve(async (req) => {
           '',
           'Estas personas tienen algo anotado que puede cambiarles el horario:',
           ...lines,
+        );
+      }
+      if (cambiados.size > 0) {
+        partes.push(
+          '',
+          'Estos días fueron de fiesta y se copiaron de una semana normal:',
+          ...[...cambiados].sort().map(([dia, de]) => `• ${dia}: se usó el ${de}`),
+        );
+      }
+      if (sucursalesCopiadas.length > 0) {
+        partes.push(
+          '',
+          'En estas sucursales alguien quedaba sin día libre, y se copió otra semana completa:',
+          ...sucursalesCopiadas.map(s => `• ${s.sucursal}: la semana del ${s.semana}`),
+        );
+        const fuera = sucursalesCopiadas.flatMap(s => s.fuera.map(id => `• ${nameMap.get(id) || id} (${s.sucursal})`));
+        if (fuera.length > 0) {
+          partes.push('', 'Estas personas no tenían horario normal en esa semana y conservan el de ahora:', ...fuera);
+        }
+      }
+      if (tramos.length > 0) {
+        partes.push(
+          '',
+          'Estos ratos quedan sin nadie entre la apertura y el cierre:',
+          ...tramos.map(h => `• ${h.sucursal}, ${h.fecha}: de ${h.desde} a ${h.hasta}`),
+        );
+      }
+      if (tramosErr) partes.push('', 'No se pudo revisar si las sucursales quedan cubiertas. Revísalo en Horarios.');
+      if (sinNormal.size > 0) {
+        partes.push(
+          '',
+          'A estas personas se les copió un día de fiesta, porque no tienen una semana normal reciente:',
+          ...[...sinNormal].map(([id, dias]) => `• ${nameMap.get(id) || id}: ${dias.join(', ')}`),
+        );
+      }
+      if (sinDescanso.length > 0) {
+        partes.push(
+          '',
+          'Estas personas quedaron sin día libre:',
+          ...sinDescanso.map(id => `• ${nameMap.get(id) || id}`),
         );
       }
       if (lineasFeriado.length > 0) {
@@ -337,7 +433,8 @@ Deno.serve(async (req) => {
       }
       partes.push('', 'Revisa y ajusta en Horarios antes del lunes.');
 
-      const title = feriadosDeLaSemana.length > 0 && conflicted.length === 0
+      const title = feriadosDeLaSemana.length > 0 && conflicted.length === 0 && porRevisar.length === 0
+          && sucursalesCopiadas.length === 0 && tramos.length === 0 && !tramosErr
         ? `La semana del ${nextWeekStr} tiene asueto`
         : `Horarios de la próxima semana para revisar (${nextWeekStr})`;
       const message = partes.join('\n');
@@ -379,6 +476,11 @@ Deno.serve(async (req) => {
         evaluated:         missing.length,
         copied,
         conflicts:         conflicted.length,
+        dias_cambiados:    Object.fromEntries(cambiados),
+        sin_normal:        sinNormal.size,
+        sucursales_copiadas: sucursalesCopiadas.map(s => `${s.sucursal} ${s.semana}`),
+        tramos_sin_nadie:  tramosErr ? null : tramos.length,
+        sin_descanso:      sinDescanso.length,
         feriados:          feriadosDeLaSemana.map(h => `${h.cae} ${h.name}`),
         conflict_employees: conflicted.map(r => String(r.employee_id)),
       }),

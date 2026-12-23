@@ -5,7 +5,7 @@
  * (`icono: 'AlertTriangle'`): el núcleo no conoce componentes.
  */
 import { formatTime12h } from './helpers';
-import { relojSV } from './fecha';
+import { fechaTexto, relojSV } from './fecha';
 import { idsDeEnfermeria } from './edicionDeSucursal';
 
 export const TIPOS_DE_SUCURSAL = {
@@ -27,6 +27,41 @@ export const horarioDefinido = (branch) => {
     if (!weekly || Object.keys(weekly).length === 0) return false;
     return Object.values(weekly).some(day => day.isOpen && day.start && day.end);
 };
+
+/**
+ * La sucursal con el horario que le toca en `fecha` (YYYY-MM-DD) puesto en ese
+ * día de la semana. `delDia` es lo que contestó `horario_de_sala`; `null` = ese
+ * día no abre. Una sucursal sin horario cargado se queda igual: «no abre» y «no
+ * se sabe» no son lo mismo.
+ */
+export const conHorarioDelDia = (branch, fecha, delDia) => {
+    const dia = String(new Date(`${fecha}T12:00:00Z`).getUTCDay());
+    const semana = leerAjustes(branch?.weeklyHours || branch?.weekly_hours);
+    if (!delDia && !(semana[dia]?.start && semana[dia]?.end)) return branch;
+    const hoy = delDia
+        ? { ...semana[dia], isOpen: true, start: String(delDia.abre).slice(0, 5), end: String(delDia.cierra).slice(0, 5) }
+        : { ...semana[dia], isOpen: false };
+    return { ...branch, weeklyHours: { ...semana, [dia]: hoy } };
+};
+
+const NOTA_DEL_ORIGEN = { especial: 'Día especial', feriado: 'Feriado', semanal: 'Horario habitual' };
+
+/**
+ * Los próximos días de `useHorarioDeHoy`, listos para pintar. La nota dice cuándo
+ * el día NO sale de los turnos publicados.
+ */
+export const filasDeProximosDias = (dias) => (dias || []).map((d, i) => {
+    const dia = fechaTexto(d.fecha, { weekday: 'long', day: 'numeric' });
+    return {
+        fecha: d.fecha,
+        dia: i === 0 ? 'Hoy' : dia.charAt(0).toUpperCase() + dia.slice(1),
+        abre: !!d.abre,
+        horas: d.abre ? `${formatTime12h(d.abre)} – ${formatTime12h(d.cierra)}` : 'Cerrada',
+        nota: NOTA_DEL_ORIGEN[d.origen] ?? null,
+    };
+});
+
+export const PIE_DEL_HORARIO = 'Sale de los turnos publicados. Sin turnos, se usa el horario habitual.';
 
 export const abiertaAhora = (branch, currentDay, currentTimeStr) => {
     const weekly = branch?.weeklyHours || branch?.weekly_hours;

@@ -3,7 +3,7 @@
 // (`app/nomina.js`, que la convierte en PDF). Vivía dentro de la vista.
 // Los colores son de PAPEL (negro, gris de rejilla): no hay tema en una hoja.
 import { formatMoney } from './formatNumber';
-import { montoEnLetras, rotuloDePeriodo } from './planilla';
+import { cobraPorServicios, extrasDeLaFila, montoEnLetras, rotuloDePeriodo } from './planilla';
 
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
 
@@ -24,12 +24,12 @@ function filas(entries, branches) {
         const emp    = e.employee || {};
         const branch = branches.find(b => String(b.id) === String(emp.branchId || emp.branch_id));
         return `<tr>
-          <td>${emp.name||'—'}</td><td>${branch?.name||'Otras áreas'}</td>
+          <td>${emp.name||'—'}${cobraPorServicios(e) ? ' (por servicios)' : ''}</td><td>${branch?.name||'Otras áreas'}</td>
           <td class="right">${round2(e.days_worked)}</td>
           <td class="right">${formatMoney(round2(e.ordinary_salary))}</td>
-          <td class="right">${formatMoney(round2(e.subtotal_b))}</td>
-          <td class="right">${formatMoney(round2(e.isss_deduction))}</td>
-          <td class="right">${formatMoney(round2(e.afp_deduction))}</td>
+          <td class="right">${formatMoney(extrasDeLaFila(e))}</td>
+          <td class="right">${cobraPorServicios(e) ? '—' : formatMoney(round2(e.isss_deduction))}</td>
+          <td class="right">${cobraPorServicios(e) ? '—' : formatMoney(round2(e.afp_deduction))}</td>
           <td class="right">${formatMoney(round2(e.renta_deduction))}</td>
           <td class="right">${formatMoney(round2(e.total_deductions))}</td>
           <td class="right"><b>${formatMoney(round2(e.net_pay))}</b></td>

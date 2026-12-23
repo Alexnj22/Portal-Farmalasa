@@ -1,7 +1,7 @@
 // Auditoría de la preventa (2026-11-16): lo que ve quien vende es lo que
 // cobra la caja. Una caja de mentira contesta como la de verdad.
 import { describe, it, expect } from 'vitest';
-import { enviarPreventaALaCaja } from '../../supabase/functions/_shared/preventaCaja.ts';
+import { enviarPreventaALaCaja, leerRenglonDeStock, loteNormal } from '../../supabase/functions/_shared/preventaCaja.ts';
 
 const tr = (precios, { stock = 50, regulado = false, lotes = '' } = {}) =>
     `<td id='cant_stock'>${stock}</td><input id='exento' name='exento' value='0'>`
@@ -93,6 +93,28 @@ describe('enviarPreventaALaCaja: caja armada de varios lotes', () => {
         const suma = r.renglones_caja.reduce((t, x) => t + Number(x.subtotal), 0);
         expect(Math.round(suma * 100) / 100).toBe(10);
         expect(r.total_caja).toBe(10);
+    });
+});
+
+describe('el lote que llega con su fecha pegada', () => {
+    const op = (nombre, id, stock = 5) => `<option data-stock='${stock}' data-vencimiento='2027-11-30' value='${id}' >${nombre}</option>`;
+    const conLotes = (lotes) => caja({ precios: ['4.00'], fila: { stock: 10, regulado: true, lotes } });
+    const vende = (http, bloqueados, extra = {}) => enviarPreventaALaCaja(http, venta({ precio: 4, precio_normal: 4, ...extra }), { bloqueados: new Map([[5, new Set(bloqueados)]]) });
+
+    it('el nombre queda sin la fecha; un guion propio se respeta', () => {
+        const lee = (n) => leerRenglonDeStock(op(n, 1)).lotes[0].nombre;
+        expect(['AB12 - 2027-11-30', 'AB12 - 30/11/2027', 'A-5 - 2027-11-30', 'A-5', 'A - 5', 'AB12'].map(lee))
+            .toEqual(['AB12', 'AB12', 'A-5', 'A-5', 'A - 5', 'AB12']);
+    });
+    it.each([['AB12 - 2027-11-30', 'CD34 - 2027-11-30'], ['AB12', 'CD34']])('un lote bloqueado no sale: «%s»', async (malo, bueno) => {
+        const r = await vende(conLotes(op(malo, 1) + op(bueno, 2)), [loteNormal('AB12')]);
+        expect(r.renglones_caja[0].id_lote).toBe(2);
+        expect(r.renglones_caja).toHaveLength(1);
+    });
+    it('si lo que queda no alcanza, se detiene antes de mandar', async () => {
+        const http = conLotes(op('AB12 - 2027-11-30', 1));
+        await expect(vende(http, [loteNormal('AB12')])).rejects.toThrow(/lotes bloqueados/);
+        expect(http.enviados.some((d) => d.process === 'insert_preventa')).toBe(false);
     });
 });
 

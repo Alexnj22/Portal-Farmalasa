@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { esperaDatosDelCliente, yaLaTieneElMH } from '../../supabase/functions/_shared/reintentoDte.ts';
+import { readFileSync } from 'node:fs';
+import { esperaDatosDelCliente, filtroDeExcluidas, yaLaTieneElMH } from '../../supabase/functions/_shared/reintentoDte.ts';
 
 describe('«ya la tiene el MH» no es una falla', () => {
   it('reconoce el aviso real y no su contrario', () => {
@@ -24,5 +25,18 @@ describe('esperar a que cambien los datos del cliente', () => {
     expect(esperaDatosDelCliente(null, antes, antes)).toBe(false);
     expect(esperaDatosDelCliente(nrc, null, antes)).toBe(false);
     expect(esperaDatosDelCliente({ ...nrc, observaciones: null }, antes, antes)).toBe(false);
+  });
+});
+
+describe('las excluidas a propósito no cuentan como pendientes', () => {
+  it('arma el filtro, y sin excluidas no filtra', () => {
+    expect(filtroDeExcluidas(new Map([[6735144, 'x'], [1625013, 'y']]).keys())).toBe('(6735144,1625013)');
+    expect(filtroDeExcluidas([])).toBeNull();
+  });
+  it('el conteo de lo pendiente lo usa; el de anuladas sin trámite no cambia', () => {
+    const f = readFileSync('supabase/functions/regularizar-dte/index.ts', 'utf8');
+    const cuerpo = (desde, hasta) => f.slice(f.indexOf(desde), f.indexOf(hasta));
+    expect(cuerpo('const contar = async', 'const contarSinTramite')).toContain('q.not("id", "in", filtroExcluidas)');
+    expect(cuerpo('const contarSinTramite', 'const anuladasSinTramite')).not.toContain('filtroExcluidas');
   });
 });

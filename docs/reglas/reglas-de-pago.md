@@ -37,6 +37,14 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
   (`timesheets.extra_decision`). Mientras no decide, la planilla no las paga ni
   las banca y no se puede aprobar (`payroll_entries.extras_por_decidir_horas`).
   Hasta el 2026-11-23 iban al banco solas.
+- **Sólo se paga la extra autorizada (RIT Art. 22; usuario, 2026-12-23).**
+  Autorizan, y queda escrito en `timesheets.extra_autorizada_por`: el horario
+  publicado de más de 8 h (`HORARIO`), el turno extra aprobado (`TURNO_EXTRA`),
+  el código de un jefe en el marcador, sólo del lado del turno que autorizó
+  (`CODIGO`), y Talento Humano después, con motivo y hasta las horas que
+  autorizó (`TALENTO_HUMANO`, `autorizar_horas_extra`). Reparte `repartirExtra`.
+  Lo demás va a `extra_sin_autorizar_horas`: se ve en «Por decidir», no se paga
+  y no frena el cierre. Nadie autoriza ni decide las suyas.
 - Si una reconsolidación cambia las horas de más de un día, la decisión vuelve a
   «por decidir»: era sobre otras horas.
 
@@ -49,7 +57,20 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
   marca en `timesheets.is_rest_day_worked` cuando la persona tenía horario
   publicado, ese día no trabajaba y marcó.
 - **Asueto trabajado — CT Art. 192**: salario ordinario más 100 % (× 2).
+- **Fiesta patronal — CT Art. 190**: es asueto sólo en las sucursales de
+  `holidays.branch_ids` (se cambian en Horarios → Feriados). Quién la tiene un
+  día lo contesta `asuetos_de_sucursales(fecha)`: todas si es nacional, las suyas
+  si es patronal, y error si no se pudo leer. `asueto_nacional(fecha)` sigue
+  contestando sólo los nacionales. Cuenta la sucursal donde la persona trabajó
+  ese día: la de cobertura, si cubre (decisión del usuario, 2026-12-23). En las
+  pantallas la misma regla vive en `src/utils/asuetos.js`.
 - **Nocturno — CT Art. 168**: un mínimo de 25 % desde las 19:00.
+- **Quitar un feriado, o cambiarle algo más que el nombre, es de Talento Humano**
+  (usuario, 2026-12-23): con motivo, por `quitar_feriado` / `cambiar_feriado`, y
+  nunca si ya hay horas calculadas o una quincena aprobada con ese día. Uno que
+  se repite y ya se usó no se puede quitar; la mejora pendiente es poder dejar de
+  usarlo desde un año. El 10 de mayo y el 17 de junio no están en el Art. 190:
+  los dan el D. L. 339 de 2016 (público y privado) y el D. L. 208 de 2012.
 - **Extra o nocturno en descanso o asueto — CT Arts. 175 y 192, inciso 2**: el
   recargo se calcula sobre el salario extraordinario de ese día (× 1,5 o × 2).
 - Interpretación escrita (para revisar con el contador): el sueldo es mensual y
@@ -78,8 +99,12 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
 «Talento Humano debe confirmar todo eso antes de cada 15 o fin de mes.»
 
 - **Freno**: mientras quede algo por resolver en la quincena, no se cierra:
-  horas de más sin decidir, semanas con el descanso en duda y **marcaciones
-  incompletas**. La cuenta es UNA, en la base: `pendientes_de_quincena(desde,
+  horas de más sin decidir, semanas con el descanso en duda, **marcaciones
+  incompletas**, y desde el 2026-12-23 las **marcas con alerta sin revisar**
+  (`marcacion_con_alerta`, gemela de `isPendingPunch`: sin código, sin horario,
+  sin internet, salida que se puso sola, salida antes de la hora) y las
+  **correcciones de marcación sin resolver**, también las que esperan al jefe.
+  Llegar tarde se ve, pero no frena. La lista es `asistencia_por_resolver`. La cuenta es UNA, en la base: `pendientes_de_quincena(desde,
   hasta, personas)`. La consultan Auditoría de tiempos (portal) y la Quincena
   de la app antes de cerrar o de aprobar a una persona, y el trigger de
   sentencia `timesheets_freno_de_cierre` rechaza cualquier UPDATE que apruebe
@@ -115,3 +140,24 @@ Para el contador (no se cambió): la boleta trata las extras, los recargos, el
 bono vacacional y los viáticos como «no sujetos a retención». El portal lo
 replica tal cual. Que las horas extra y los recargos no coticen ISSS/AFP ni
 paguen renta es un criterio de la empresa que conviene confirmar.
+
+## Lo que cambia después de aprobar (2026-12-23)
+
+- **Aprobado y la planilla en borrador**: si el cálculo da distinto, el día se
+  vuelve a abrir. Si da igual, no se toca.
+- **Ya pagado** (`planilla_dias_pagados`): la fila no se toca nunca. La
+  diferencia va a `planilla_ajustes` y entra en la quincena siguiente
+  (`registrar_ajuste_de_dia`). También el último día de la quincena, que se paga
+  completo y se calcula en la madrugada siguiente.
+- **A favor** se suma solo. **En contra** no se descuenta solo: Talento Humano lo
+  decide en Nómina con motivo, y queda su nombre.
+- Si se corrige una llegada tarde, el descanso que se había perdido vuelve a
+  «Por decidir».
+
+## Días sin equipo para marcar y quienes no marcan (2026-12-23)
+
+- Tenía turno, no marcó y en su sucursal no había equipo: el día queda por
+  decidir (`sin_marcador`) y frena el cierre. «Trabajó» cuenta las horas de su
+  turno; «Faltó» es una ausencia sin justificar. Una marca o un permiso ganan.
+- Quien no marca asistencia (`quienes_no_marcan(fecha)`) no tiene filas en
+  `timesheets`: ni ausencias, ni pendientes. Su sueldo se paga completo.

@@ -57,7 +57,7 @@
     "modulo:encuesta_admin": "FUERA_DE_LA_APP (apps/mobile/pantallas.js): el usuario la ocultó de la app el 2026-11-12",
     "modulo:entrevistas": "próximamente: no tiene pantalla en ningún lado (EXCEPCIONES de scripts/app-nativa-gate.mjs)",
     "modulo:ios_test": "diagnóstico del dispositivo: el portal prueba el navegador y la app prueba el teléfono; cada lado mide lo suyo",
-    "src/components/asistencia/PorDecidirPanel.jsx": "las decisiones de pago (horas de más a pago o banco, pérdida del descanso semanal) las toma Talento Humano en el portal, junto a la planilla; la app sólo consulta la auditoría",
+    "src/components/asistencia/PorDecidirPanel.jsx": "en la app la pérdida del descanso semanal se decide en el portal, junto a la planilla; las horas de más, las marcaciones con alerta y las correcciones sí están en `personas/Quincena.js`",
     "src/views/SoloComputadoraView.jsx": "la pantalla que en un teléfono manda del portal a la app: en la app no tiene sentido",
     "modulo:trazabilidad": "informe impreso para auditoría, en hoja carta: sólo admin y Compras, en el portal (decisión del usuario 2026-12-02)",
     "src/views/TrazabilidadView.jsx": "módulo trazabilidad: sólo en el portal (decisión del usuario 2026-12-02)",
@@ -200,12 +200,14 @@
     "clientes": {
       "web": [
         "src/views/ClientesView.jsx",
-        "src/views/clientes/**"
+        "src/views/clientes/**",
+        "src/components/clientes/**"
       ],
       "app": [
         "apps/mobile/app/cliente-nuevo.js",
         "apps/mobile/app/cliente/[id].js",
         "apps/mobile/app/clientes.js",
+        "apps/mobile/app/dui-visto.js",
         "apps/mobile/componentes/clientes/**",
         "apps/mobile/componentes/clientes/ElegirGiro.js"
       ]
@@ -770,9 +772,11 @@
     "payroll": {
       "web": [
         "src/components/UnifiedModal.jsx",
-        "src/views/PayrollView.jsx"
+        "src/views/PayrollView.jsx",
+        "src/components/nomina/**"
       ],
       "app": [
+        "apps/mobile/componentes/nomina/**",
         "apps/mobile/app/boleta/[id].js",
         "apps/mobile/app/nomina.js",
         "apps/mobile/app/nomina/periodo.js", "apps/mobile/app/nomina/fila/**"
@@ -852,13 +856,15 @@
         "src/views/productos/EditorDePrecios.jsx",
         "src/views/productos/TabPresentaciones.jsx",
         "src/views/productos/TabRentabilidad.jsx",
-        "src/views/productos/TabRevisionFactor.jsx"
+        "src/views/productos/TabRevisionFactor.jsx",
+        "src/views/productos/TabPreciosPorRevisar.jsx"
       ],
       "app": [
         "apps/mobile/app/presentaciones.js",
         "apps/mobile/app/producto/**",
         "apps/mobile/app/producto/enriquecer-srs.js",
         "apps/mobile/app/producto/revision-factor.js",
+        "apps/mobile/app/producto/precios-por-revisar.js",
         "apps/mobile/app/productos.js",
         "apps/mobile/app/rentabilidad.js",
         "apps/mobile/componentes/producto/**"
@@ -1014,6 +1020,7 @@
         "apps/mobile/app/horarios.js",
         "apps/mobile/app/horarios/**",
         "apps/mobile/app/monitor-ventas.js",
+        "apps/mobile/componentes/formulario/QuitarFeriado.js",
         "apps/mobile/componentes/inicio/MiniSala.js",
         "apps/mobile/componentes/personas/EditorDeDia.js",
         "apps/mobile/componentes/personas/GraficaTx.js",
@@ -1035,7 +1042,9 @@
       "web": [
         "src/components/UnifiedModal.jsx",
         "src/components/personal/CarneDelDia.jsx",
+        "src/components/personal/EsPropietario.jsx",
         "src/components/personal/LectorDeFiniquito.jsx",
+        "src/components/personal/MarcaAsistencia.jsx",
         "src/components/personal/SancionModal.jsx",
         "src/components/practicantes/SeccionDeLaPractica.jsx",
         "src/views/EmployeeDetailView.jsx",
@@ -1060,12 +1069,14 @@
     },
     "time_audit": {
       "web": [
-        "src/views/AttendanceAuditView.jsx"
+        "src/views/AttendanceAuditView.jsx",
+        "src/components/asistencia/DiasPorDecidir.jsx"
       ],
       "app": [
         "apps/mobile/app/auditoria-de-tiempos.js",
         "apps/mobile/componentes/personas/CorregirMarcas.js",
         "apps/mobile/componentes/personas/Piezas.js",
+        "apps/mobile/componentes/personas/DiasPorDecidir.js",
         "apps/mobile/componentes/personas/Quincena.js"
       ]
     },
@@ -1109,7 +1120,8 @@
     "ventas": {
       "web": [
         "src/components/facturacion/DocumentoParaCliente.jsx",
-        "src/views/VentasView.jsx"
+        "src/views/VentasView.jsx",
+        "src/views/ventas/BotonReimprimir.jsx"
       ],
       "app": [
         "apps/mobile/app/producto-vendido/[id].js",

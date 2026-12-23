@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Inbox, Loader2, Sparkles } from 'lucide-react';
+import { AlertTriangle, Inbox, Loader2, Sparkles } from 'lucide-react';
 
 /**
  * StateViews — los tres estados que toda vista con datos necesita.
@@ -85,8 +85,18 @@ export const EmptyState = memo(({
     // el mismo componente y el mismo vocabulario; lo que cambia es cuánto
     // espacio se permite ocupar cuando no tiene nada que mostrar.
     linea = false,
+    // ── `fallo`: no hay nada que mostrar porque la LECTURA falló ─────────────
+    // «Todo está al día» en verde debajo de un error es la peor respuesta: se
+    // cree. Con `fallo` el mismo hueco dice que no cargó, sin su ícono ni su acción.
+    fallo = false,
     className = '',
-}) => (linea ? (
+}) => {
+    if (fallo) {
+        Icon = AlertTriangle; iconClass = 'text-danger-text'; glowClass = 'bg-danger/30';
+        title = 'No se pudo cargar'; subtitle = 'Revisa la conexión e intenta de nuevo.'; action = null;
+    }
+    const marca = fallo ? { 'data-fallo': '' } : { 'data-vacio': '' };
+    return (linea ? (
     // ── `data-vacio`: que la pantalla DIGA que está vacía ───────────────────
     // Sin esto, cualquier medición tiene que ADIVINAR si una vista sin datos
     // está vacía, cargando o rota — y las dos formas de adivinar fallaron. Se
@@ -99,7 +109,7 @@ export const EmptyState = memo(({
     // Un atributo no cambia un pixel y convierte la pregunta en una respuesta.
     // Es lo mismo que `data-destino` hizo por las fichas: en tiempo de render el
     // portal sí sabe qué está mostrando, y decirlo cuesta menos que inferirlo.
-    <div data-vacio className={`flex items-center justify-center gap-2.5 px-4 py-5 text-center
+    <div {...marca} className={`flex items-center justify-center gap-2.5 px-4 py-5 text-center
         animate-in fade-in duration-[var(--dur-lento)] ${className}`}>
         <Icon size={16} strokeWidth={2} className={`shrink-0 ${iconClass}`} />
         <div className="min-w-0">
@@ -109,7 +119,7 @@ export const EmptyState = memo(({
         {action && <div className="shrink-0">{action}</div>}
     </div>
 ) : (
-    <div data-vacio className={`flex flex-col items-center justify-center ${compact ? 'min-h-[200px]' : 'min-h-[400px]'}
+    <div {...marca} className={`flex flex-col items-center justify-center ${compact ? 'min-h-[200px]' : 'min-h-[400px]'}
         animate-in fade-in zoom-in-95 duration-[var(--dur-lento)] ease-[var(--ease-spring)] ${className}`}>
         <div className="relative group flex flex-col items-center text-center">
             <div className={`absolute top-2 ${compact ? 'w-20 h-20' : 'w-28 h-28'} rounded-full blur-[40px] opacity-30 ${glowClass}`} />
@@ -128,7 +138,8 @@ export const EmptyState = memo(({
             {action && <div className="mt-5">{action}</div>}
         </div>
     </div>
-)));
+));
+});
 
 /* ── Loading ──────────────────────────────────────────────────────────────
    Un solo componente con tres variantes, en vez de tres pantallas sueltas.

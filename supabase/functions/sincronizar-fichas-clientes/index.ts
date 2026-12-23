@@ -350,7 +350,7 @@ Deno.serve(async (req) => {
               // Lo que la unión automática no puede hacer (una cuenta que alguien
               // ya unió a mano hacia otro lado, o un destino fuera del programa)
               // sigue yendo a revisión, con la razón que dio la base.
-              if (error && /TIENE_PUNTOS|no participa en el programa|ya se unió/.test(error.message ?? "")) {
+              if (error && /TIENE_PUNTOS|no participa en el programa|ya se unió|DUI_POR_CONFIRMAR/.test(error.message ?? "")) {
                 aRevisar.push({
                   erp_id: erpId, name: c.name, motivo: "fusion_con_puntos",
                   customer_id: c.customer_id,

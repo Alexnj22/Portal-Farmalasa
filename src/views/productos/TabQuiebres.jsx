@@ -48,7 +48,7 @@ export default function TabQuiebres({ searchTerm = '', lockedErpId = null }) {
     const cargar = useCallback(async (id) => {
         setResp(null);
         const { data, error } = await fetchQuiebresSala(id, 30);
-        if (error) { console.error('TabQuiebres: get_quiebres_sala falló:', error.message); setResp({ dias_foto: 0, filas: [] }); return; }
+        if (error) { console.error('TabQuiebres: get_quiebres_sala falló:', error.message); setResp({ dias_foto: 0, filas: [], fallo: true }); return; }
         setResp(data);
     }, []);
 
@@ -94,7 +94,7 @@ export default function TabQuiebres({ searchTerm = '', lockedErpId = null }) {
     return (
         <div className="p-4 md:p-5 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1 min-w-0">
+                <CarrilCards className="flex-1 min-w-0" fallo={resp?.fallo}>
                     <StatCard icon={PackageX} label="Agotados que venden" value={formatQty(resumen.total)}
                         sub={`en ${diasFoto} día${diasFoto === 1 ? '' : 's'} mirados`} />
                     <StatCard icon={Ban} label="Nunca hubo" value={formatQty(resumen.sinNada)}
@@ -132,6 +132,7 @@ export default function TabQuiebres({ searchTerm = '', lockedErpId = null }) {
             </div>
 
             <DataTable
+                error={resp?.fallo}
                 columns={COLUMNS}
                 minWidth="720px"
                 empty={{ icon: PackageSearch, message: activos || searchTerm

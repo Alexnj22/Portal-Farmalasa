@@ -14,7 +14,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { useAuth } from '@nucleo/context/AuthContext';
 import useKioscoDeCaja from './useKioscoDeCaja';
-import { esperaTexto, minutosDesde, queToca, tonoDeEspera, useColaDeCaja, useColaHechaEnLaCaja, useEstadoDeCaja } from './datosDeLaCola';
+import { esperaTexto, minutosDesde, queToca, ticketAbierto, tonoDeEspera, useColaDeCaja, useColaHechaEnLaCaja, useEstadoDeCaja } from './datosDeLaCola';
 import { TRAMITES, tramitesDe } from './tramites';
 import { guardarDestino, tomarDestino } from './sesionDeCaja';
 import { Anillo, Etiquetas, Pide } from './piezasDelKiosco';
@@ -234,7 +234,15 @@ export default function CajaDelKiosco({
     const { hasPermission, rolePerms, getScope } = useAuth();
     const puede = { vender: hasPermission('preventa', 'can_edit'), caja: hasPermission('caja_vales', 'can_edit') };
     const [elegida, setElegida] = useState(null);
-    const detalle = elegida ? datosCola.cola?.find((p) => p.id === elegida) : null;
+    // El ticket mientras se cobra y hasta tocar «Siguiente»: la cola ya no lo tiene.
+    const [fijo, setFijo] = useState(null);
+    if (!abierta && fijo) setFijo(null); // al terminar la sesión, la siguiente persona empieza limpia
+    const detalle = ticketAbierto({ elegida, cola: datosCola.cola, fijo: fijo?.ticket });
+    const cobrandoAhora = Boolean(detalle) && fijo?.ticket.id === detalle.id && fijo.estado === 'cobrando';
+    const alCobro = (estado) => {
+        setFijo(estado === 'no' ? null : { ticket: detalle, estado });
+        if (estado === 'cobrada') datosCola.quitar(detalle.id);
+    };
     // Venta rápida (2026-12-11): sólo con la caja abierta (cerrada, Vender queda
     // como hoy y el aviso de arriba pide abrirla). La preventa recién armada se abre a cobrar en
     // cuanto la cola la trae (lee cada 1.5 s, hasta 8 veces; si no llega,
@@ -303,6 +311,7 @@ export default function CajaDelKiosco({
 
     // Cobrar pide sesión: sin ella, el ticket queda elegido y se pide el carné.
     const elegirTicket = (id) => {
+        if (cobrandoAhora) return; // la respuesta de la caja se perdería
         setElegida(id);
         if (id && !abierta) setAccion('vender');
     };
@@ -393,7 +402,7 @@ export default function CajaDelKiosco({
                                 <div className="flex items-center gap-3 rounded-[var(--radius-btn)] bg-brand/10 pl-4 pr-1 py-1">
                                     <Wallet size={18} className="text-brand-text" aria-hidden="true" />
                                     <span className="text-body font-bold text-content">Cobrando la #{detalle.referencia}</span>
-                                    <Button size="sm" variant="ghost" icon={X} onClick={() => setElegida(null)}>Cerrar preventa <kbd className="ml-1 rounded border border-border-card px-1 text-micro font-bold">Esc</kbd></Button>
+                                    <Button size="sm" variant="ghost" icon={X} disabled={cobrandoAhora} onClick={() => setElegida(null)}>Cerrar preventa <kbd className="ml-1 rounded border border-border-card px-1 text-micro font-bold">Esc</kbd></Button>
                                 </div>
                             ) : (
                             <SegmentedControl className="kiosco-nav" label="Qué estás haciendo" tone="brand"
@@ -462,7 +471,8 @@ export default function CajaDelKiosco({
                                     {detalle ? (
                                         <PreventaView key={detalle.id} enKiosco cobrando={detalle} activa={enVenta}
                                             onMovimientoDeCaja={enVentaOCaja}
-                                            onTerminarCobro={() => { setElegida(null); datosCola.leer(); }} />
+                                            onCobro={alCobro}
+                                            onTerminarCobro={() => { setElegida(null); setFijo(null); datosCola.leer(); }} />
                                     ) : (
                                         <PreventaView enKiosco activa={enVenta} onMovimientoDeCaja={enVentaOCaja} agregarDesdeFuera={paraAgregar}
                                             onCobrarYa={puede.caja && estadoCaja?.abierta ? (id) => setPorCobrar({ id, vueltas: 0 }) : null} />

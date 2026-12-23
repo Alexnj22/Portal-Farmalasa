@@ -154,9 +154,11 @@ export default function BajaLegal({ formData, setFormData, empleado }) {
     // Lo que la empresa ya pagó antes de la baja (el aguinaldo de diciembre,
     // unas vacaciones adelantadas): se ve, pero no se suma otra vez.
     const yaPagados = formData?.rubrosYaPagados;
+    const contrato = empleado?.contract_type ?? null;
+    const propietario = empleado?.es_propietario === true;
     const liquidacion = useMemo(() => liquidacionEstimada({
-        motivo, salarioMensual: salario, ingreso, baja: formData?.date, salarioMinimoMensual: minimo, preavisoDias, yaPagados,
-    }), [motivo, salario, ingreso, formData?.date, minimo, preavisoDias, yaPagados]);
+        contrato, propietario, motivo, salarioMensual: salario, ingreso, baja: formData?.date, salarioMinimoMensual: minimo, preavisoDias, yaPagados,
+    }), [contrato, propietario, motivo, salario, ingreso, formData?.date, minimo, preavisoDias, yaPagados]);
     const marcarPagado = (clave, pagado) => setFormData((prev) => {
         const antes = Array.isArray(prev?.rubrosYaPagados) ? prev.rubrosYaPagados : [];
         return { ...prev, rubrosYaPagados: pagado ? [...new Set([...antes, clave])] : antes.filter((c) => c !== clave) };
@@ -380,7 +382,7 @@ export default function BajaLegal({ formData, setFormData, empleado }) {
                         escribirlo (2026-11-11). */}
                     <div data-surface="card" className="p-4 space-y-3">
                         <TituloSeccion icon={Calculator}
-                            estado={liquidacion && salario != null && minimoValido && ingreso && formData?.date
+                            estado={liquidacion && !liquidacion.noLleva && salario != null && minimoValido && ingreso && formData?.date
                                 ? <span className="text-body font-black tabular-nums text-content">{formatMoney(acordado > 0 ? acordado : liquidacion.total)}</span> : null}>
                             Liquidación
                         </TituloSeccion>
@@ -392,6 +394,8 @@ export default function BajaLegal({ formData, setFormData, empleado }) {
                                     <p className="text-caption text-content-3">Para calcularla faltan la fecha de ingreso o la fecha de la baja.</p>
                                 ) : !minimoValido ? (
                                     <p className="text-caption text-warning-text">Escribe el salario mínimo para calcularla.</p>
+                                ) : liquidacion?.noLleva ? (
+                                    <p className="text-body-sm text-content-2">{liquidacion.noLleva}</p>
                                 ) : liquidacion && (
                                     <>
                                         <ul className="divide-y divide-border-card">
@@ -432,12 +436,12 @@ export default function BajaLegal({ formData, setFormData, empleado }) {
                                         placeholder={String(MINIMO_INICIAL)} />
                                     <PortalInput name="montoAcordado" label="Total que se pagará" inputMode="decimal" maskType="DECIMAL"
                                         value={String(acordadoTexto)} onChange={(e) => poner('montoAcordado', e.target.value)}
-                                        placeholder={liquidacion ? String(liquidacion.total) : 'Opcional'} />
+                                        placeholder={liquidacion && !liquidacion.noLleva ? String(liquidacion.total) : 'Opcional'} />
                                 </div>
                                 <p className="text-caption text-content-3">
                                     El mínimo de comercio y servicios es ${MINIMO_INICIAL.toFixed(2)}. Cámbialo si es otro. Si se pagará un total distinto al estimado, escríbelo en «Total que se pagará». Si lo dejas vacío, se toma el estimado.
                                 </p>
-                                {acordado > 0 && liquidacion && Math.abs(acordado - liquidacion.total) >= 0.01 && (
+                                {acordado > 0 && liquidacion && !liquidacion.noLleva && Math.abs(acordado - liquidacion.total) >= 0.01 && (
                                     <p className="text-caption text-content-2">
                                         Se pagará <b>{formatMoney(acordado)}</b>, {formatMoney(Math.abs(acordado - liquidacion.total))} {acordado > liquidacion.total ? 'más' : 'menos'} que lo estimado. Quedan guardados los dos.
                                     </p>

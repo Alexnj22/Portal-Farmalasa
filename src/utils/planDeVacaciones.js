@@ -6,6 +6,7 @@
  */
 import { smartFilter } from './searchUtils';
 import { diasEntre } from './fecha';
+import { motivoSinPrestacion } from './contrato';
 
 /**
  * Los días de vacación de un período. Un extremo con HORA no es un día de
@@ -16,6 +17,9 @@ export function diasDeVacacion(inicio, fin, horaInicio, horaFin) {
     if (!inicio || !fin || fin < inicio) return 0;
     return Math.max(0, diasEntre(inicio, fin) + 1 - (horaInicio ? 1 : 0) - (horaFin ? 1 : 0));
 }
+
+/** Por qué no entra en el plan de vacaciones, o `null` si entra (usuario, 2026-12-23). */
+export const motivoSinVacaciones = (empleado) => motivoSinPrestacion(empleado, 'vacaciones');
 
 /** Rótulo de cada estado de un plan. */
 export const ESTADO_PLAN = {

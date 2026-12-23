@@ -15,7 +15,8 @@
 //   · `Calificar`: «¿Cómo te atendimos?» cuando el equipo resolvió la consulta.
 //   · `TextoConEnlaces`: enlaces, correos y teléfonos de un mensaje, tocables.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Linking, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, FlatList, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -76,7 +77,7 @@ export function BuscadorProducto({ visible, titulo = 'Consultar un producto', al
   // en vez del hex a mano: el mismo tono. En iPhone, el agrupado del sistema.
   const fondo = IOS ? (t.oscuro ? '#1C1C1E' : '#F2F2F7') : colorSistema.fondo;
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle={IOS ? 'pageSheet' : 'fullScreen'} onRequestClose={alCerrar}>
+    <Hoja visible={visible} animationType="slide" presentationStyle={IOS ? 'pageSheet' : 'fullScreen'} onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo, paddingTop: IOS ? 0 : ins.top }}>
         {/* La barra de la hoja: Cancelar a la izquierda y el título al centro, como en iOS. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8 }}>
@@ -138,7 +139,7 @@ export function BuscadorProducto({ visible, titulo = 'Consultar un producto', al
           )}
         />
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

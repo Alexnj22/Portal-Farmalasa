@@ -198,6 +198,19 @@ const CRONS = [
           + 'solicitudes PENDING con propuesta pendiente (casi siempre cero). Sólo la base propia.',
   },
   {
+    job: 'precios-por-revisar-0820-sv', slug: null, cadencia: '20 14 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'Precios por revisar (2026-12-22): una pasada al día por los precios del catálogo, ~0.1 s, y sólo '
+          + 'escribe lo que cambió. Avisa a las 8:20 a. m. si hay algo nuevo. Sólo la base propia.',
+  },
+  {
+    job: 'leer-fichas-nuevas-0245-sv', slug: 'leer-fichas-productos', cadencia: '45 8 * * *',
+    corridasDia: 1, sistema: 5,
+    motivo: 'Productos nuevos (2026-12-22): lee una vez los datos de los activos que no los tienen, a las 2:45 a. m. '
+          + 'Un login más una lectura por producto, con tope de 25. La primera noche son 21 (20 productos); después, '
+          + 'los del día: 19 altas en 11 días, ~2. El propio cron no llama si no falta ninguno o con el circuito cortado.',
+  },
+  {
     job: 'purge-compra-carga-simulada', slug: null, cadencia: '5 10 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'Cargar compra (2026-10-30): borra las revisiones «simulada» de más de 30 días que nunca se '

@@ -199,7 +199,7 @@ export default function TabHistorico({ salaNombre, canEdit, onAgregarMeta, reloa
                 {/* El vacío de la tabla también distingue «no hay nada» de «tu
                     recorte no encontró nada» (§18.1): con filtros puestos la
                     salida es soltarlos, no registrar una meta. */}
-                <DataTable columns={COLS} loading={loading} empty={hayFiltro ? {
+                <DataTable columns={COLS} loading={loading} error={error} empty={hayFiltro ? {
                     icon: Search,
                     message: 'Sin resultados',
                     subtext: 'Ningún mes del histórico coincide con el recorte aplicado.',

@@ -7,6 +7,7 @@ import { fechaTexto } from './fecha';
 import { formatMoney } from './formatNumber';
 import { fechaHora12 } from './hora';
 import { llevaDelRenglon, unidadesDelRenglon } from './compraSinCuenta';
+import { cuentaDeReserva } from './duiVisto';
 import { faltaDelTraslado, puedeEnviarPreventa } from './preventa';
 
 const ABIERTAS = ['en_revision', 'pendiente', 'lista'];
@@ -319,7 +320,7 @@ export const productosOcultos = (n) => (n > 0 ? `+ ${n} ${n === 1 ? 'producto m�
  * va al detalle. `renglon` es el renglón sobre el que actúa resolver/traer:
  * en un pedido de varios productos, el que lo necesita y no el primero.
  */
-export function accionesDeReservaNucleo(r, { soloLectura = false, puedeRecetas = false, puedePreventa = false } = {}) {
+export function accionesDeReservaNucleo(r, { soloLectura = false, puedeRecetas = false, puedePreventa = false, puedeVerDui = false } = {}) {
     if (!r) return [];
     const enRevision = r.estado === 'en_revision';
     if (soloLectura && !enRevision) return [];
@@ -346,6 +347,10 @@ export function accionesDeReservaNucleo(r, { soloLectura = false, puedeRecetas =
     }
     const hayPendiente = filas.some((x) => x.estado === 'pendiente');
     const hayLista = filas.some((x) => x.estado === 'lista');
+    // La cuenta de la app sigue limitada hasta que alguien vea su DUI
+    // (2026-12-22). Va primero cuando está por retirar: es cuando el cliente viene.
+    const dui = puedeVerDui && cuentaDeReserva(r) ? { k: 'dui', label: 'DUI visto', title: 'Pide el DUI y confirma su teléfono' } : null;
+    if (dui && hayLista) lista.push(dui);
     const porResolverDe = filas.find(reservaPorResolver);
     const porTraerDe = filas.find(reservaPorTraer);
     const enCamino = filas.some((x) => x.estado === 'pendiente' && x.traslado_estado);
@@ -361,6 +366,7 @@ export function accionesDeReservaNucleo(r, { soloLectura = false, puedeRecetas =
         title: faltaDelTraslado(r) ?? 'Deja la venta armada en caja: producto, cliente y tú como vendedor' });
     if (!porResolverDe && porTraerDe) lista.push({ k: 'traer', label: 'Traer de otra sucursal', renglon: porTraerDe,
         title: `Si esta sucursal no tiene ${porTraerDe.producto}, pídelo a otra sucursal o a Bodega` });
+    if (dui && !hayLista) lista.push(dui);
     // Avisarle que está lista cuando no lo está es mandarlo a la sala por nada.
     if (hayLista && !conFalta && !r.tiene_app) lista.push({ k: 'whatsapp', label: 'Avisar por WhatsApp' });
     // La prórroga (`modoDeProrroga`): la directa de 7 días de las condiciones

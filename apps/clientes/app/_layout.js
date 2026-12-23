@@ -17,7 +17,7 @@ import * as SystemUI from 'expo-system-ui';
 import * as SplashScreen from 'expo-splash-screen';
 import { useConCodigo, useSesion } from '../lib/sesion';
 // Sólo por lo que hace al cargarse: limpia la cuenta y el widget sin sesión.
-import '../lib/cuenta';
+import { useDuiPorConfirmar } from '../lib/cuenta';
 import { useInvitado } from '../lib/invitado';
 import { useReservasInvitado } from '../lib/reservasInvitado';
 import { vivas } from '../lib/reservaInvitada';
@@ -35,7 +35,7 @@ import AvisoSinConexion from '../componentes/AvisoSinConexion';
 import HojasAndroid, { instalarHojasAndroid } from '../componentes/HojasAndroid';
 import NovedadesHoja from '../componentes/NovedadesHoja';
 import { guiaVista, marcarGuiaVista, revisarAlAbrir, usePresentacion } from '../lib/novedades';
-import { cuentaConocida, revisarAceptacion, revisarAlVolver, useAceptacion } from '../lib/aceptacion';
+import { cuentaConocida, revisarAceptacion, revisarAlVolver, seAcabaDeUnir, useAceptacion } from '../lib/aceptacion';
 import { revisarActualizacion } from '../lib/actualizacion';
 import { vigilarActualizacionesPorAire } from '../lib/actualizacionAire';
 
@@ -93,7 +93,11 @@ const ABIERTAS = new Set(['vitrina', 'laboratorios', 'sucursales', 'oferta', 'o'
 // lista blanca del servidor (app-clientes), y una pantalla que falte aquí
 // igual recibe «Para ver esto, entra con tu DUI y teléfono».
 const SOLO_COMPLETA = new Set(['chat', 'compras', 'creditos', 'encuesta', 'facturas', 'invitar', 'inyecciones',
-  'notificaciones', 'notificaciones-borradas', 'reservas', 'tratamientos']);
+  'mis-datos', 'notificaciones', 'notificaciones-borradas', 'reservas', 'tratamientos']);
+// Lo que espera a que una sucursal vea el DUI (`SIN_DUI_VISTO` del servidor).
+// Un enlace o un aviso que lleve ahí cae en la pantalla que lo explica.
+const CON_DUI_VISTO = new Set(['chat', 'compras', 'creditos', 'encuesta', 'facturas', 'familia', 'invitar', 'inyecciones',
+  'mis-datos', 'movimientos', 'tratamientos']);
 const WEB = Platform.OS === 'web';
 let entradaAutomaticaHecha = false;
 
@@ -137,6 +141,7 @@ function Guardia() {
   const { token, lista, cargar, completando } = useSesion();
   // La sesión de código, o la del modo de prueba que la simula (2026-10-20).
   const conCodigo = useConCodigo();
+  const duiPorConfirmar = useDuiPorConfirmar();
   const segmentos = useSegments();
   // Comprar sin cuenta (2026-12-21): quien eligió mirar sin registrarse se
   // queda en las pestañas; Inicio, Bienestar y Cuenta le muestran «Únete».
@@ -170,6 +175,7 @@ function Guardia() {
   useEffect(() => {
     if (!lista || !invitadoListo) return;
     if (token && conCodigo && SOLO_COMPLETA.has(segmentos[0])) { router.replace('/completar'); return; }
+    if (token && duiPorConfirmar && CON_DUI_VISTO.has(segmentos[0])) { router.replace('/completar'); return; }
     if (ABIERTAS.has(segmentos[0])) return;
     const publica = PUBLICAS.has(segmentos[0]);
     if (!token && invitado && (segmentos[0] === '(tabs)' || SIN_CUENTA.has(segmentos[0]))) return;
@@ -186,7 +192,7 @@ function Guardia() {
     // abierta con la sesión viva, hasta que entre o vuelva atrás.
     if (token && completando && segmentos[0] === 'entrar') return;
     if (token && (publica || !segmentos.length)) { limpiarPila(); router.replace('/puntos'); }
-  }, [token, lista, segmentos, conCodigo, completando, invitado, invitadoListo]);
+  }, [token, lista, segmentos, conCodigo, duiPorConfirmar, completando, invitado, invitadoListo]);
   return null;
 }
 
@@ -243,7 +249,7 @@ function AbrirAviso() {
 // contesta, vale lo de antes (la guía, que trae la aceptación).
 async function abrirBienvenida() {
   if (await guiaVista()) { revisarAceptacion(); return; }
-  if (await cuentaConocida()) { await marcarGuiaVista(); revisarAceptacion(); return; }
+  if (!seAcabaDeUnir() && await cuentaConocida()) { await marcarGuiaVista(); revisarAceptacion(); return; }
   usePresentacion.getState().pedirGuia();
 }
 
@@ -491,6 +497,9 @@ function Raiz() {
             <Stack.Screen name="encuesta" options={{ title: 'Encuesta' }} />
             <Stack.Screen name="tratamientos" options={{ title: 'Mis tratamientos' }} />
             <Stack.Screen name="familia" options={{ title: 'Mi familia' }} />
+            <Stack.Screen name="mis-datos/index" options={{ title: 'Mis datos' }} />
+            <Stack.Screen name="mis-datos/telefono" options={{ title: 'Cambiar tu número' }} />
+            <Stack.Screen name="mis-datos/fiscal" options={{ title: 'Crédito fiscal' }} />
             <Stack.Screen name="borrar-cuenta" options={{ title: 'Borrar mi cuenta' }} />
             <Stack.Screen name="escaner" options={{ title: 'Escanear producto' }} />
             <Stack.Screen name="creditos" options={{ title: 'Mis créditos' }} />

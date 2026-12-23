@@ -134,11 +134,11 @@ export default function ClientesTorogoz() {
         {/* «N ventas sin señal» en todo el marco de Torogoz, como `TorogozLayout` del portal. */}
         <BandaSinSenal style={{ marginHorizontal: 16 }} />
         <FiltrosActivos grupos={grupos} />
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !clientes?.length}>
           <Kpi icono="Users" rotulo="Clientes" valor={String(stats.activos)} color={PETROLEO} apoyo="activos" />
           <Kpi icono="ShieldCheck" rotulo="Con NRC" valor={String(stats.contribuyentes)} color={MARCA.verde} apoyo="reciben Crédito Fiscal" />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !clientes?.length}>
           <Kpi icono="ShieldAlert" rotulo="Sin licencia" valor={String(stats.sinLicencia)} color={MARCA.rojo} pide={stats.sinLicencia > 0}
             apoyo={soloSinLicencia ? 'filtrando · toca para quitar' : 'sin, vencida o por vencer'} onPress={() => cambiar(setSoloSinLicencia)(!soloSinLicencia)} />
           <Kpi icono="CreditCard" rotulo="Con crédito" valor={String(stats.credito)} color={MARCA.azulClaro} apoyo="plazo aprobado" />

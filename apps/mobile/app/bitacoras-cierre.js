@@ -47,7 +47,7 @@ function Flecha({ texto, onPress, deshabilitado }) {
 function PorArea({ titulo, filas, sinRegistrar }) {
   if (!filas?.length) return null;
   return (
-    <Seccion titulo={titulo}>
+    <Seccion alBorde titulo={titulo}>
       {filas.map((a, i) => (
         <View key={a.area_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador, paddingTop: i ? 8 : 0 }}>
           <View style={{ flex: 1 }}>
@@ -148,7 +148,7 @@ export default function CierreDeBitacoras() {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 60, gap: 14 }} keyboardShouldPersistTaps="handled"
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
-          <Seccion titulo={nombreSala || 'Sucursal'}>
+          <Seccion alBorde titulo={nombreSala || 'Sucursal'}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Flecha texto="‹" onPress={() => setPeriodo((p) => correrPeriodo(p, -1))} />
               <Text style={{ flex: 1, textAlign: 'center', color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>{nombreMes}</Text>
@@ -187,7 +187,7 @@ export default function CierreDeBitacoras() {
               <PorArea titulo="Por área" filas={resumen.por_area} sinRegistrar="sin anotar" />
 
               {!cerrado && !enCurso && puedeFirmar ? (
-                <Seccion titulo={`Cerrar ${nombreMes.toLowerCase()}`}>
+                <Seccion alBorde titulo={`Cerrar ${nombreMes.toLowerCase()}`}>
                   {L.faltantes + Li.faltantes > 0 ? <Aviso tono="cuidado" texto={`Puedes cerrar el mes así. Quedan guardados los ${L.faltantes + Li.faltantes} registros sin anotar.`} /> : null}
                   {libroPend > 0 ? <Aviso tono="freno" texto={`En el libro quedan ${libroPend} ${libroPend === 1 ? 'folio' : 'folios'} sin receta. Después de cerrar ya no se pueden completar sin reabrir el mes. Complétalos antes. Si la receta no va a llegar, escribe abajo el motivo.`} /> : null}
                   <Campo value={obs} onChangeText={setObs} placeholder={libroPend > 0 ? 'Por qué cierras con folios sin completar' : 'Observaciones del regente (opcional)'} />
@@ -197,7 +197,7 @@ export default function CierreDeBitacoras() {
               {!cerrado && !enCurso && !puedeFirmar ? <View style={{ marginHorizontal: 16 }}><Aviso texto="El mes lo da por finalizado el regente. Aquí puedes revisar cómo va." /></View> : null}
 
               {cerrado && puedeFirmar ? (
-                <Seccion titulo="Reabrir" pie="Queda registrado quién reabrió el mes, cuándo y por qué.">
+                <Seccion alBorde titulo="Reabrir" pie="Queda registrado quién reabrió el mes, cuándo y por qué.">
                   {reabriendo ? (
                     <>
                       <Campo value={motivo} onChangeText={setMotivo} placeholder="Por qué lo reabres (p. ej. apareció el registro en papel del 12)" />
@@ -211,7 +211,7 @@ export default function CierreDeBitacoras() {
               ) : null}
 
               {puedeImprimir ? (
-                <Seccion titulo="Imprimir el mes" pie="La grilla, la limpieza y el libro del mes en un solo papel.">
+                <Seccion alBorde titulo="Imprimir el mes" pie="La grilla, la limpieza y el libro del mes en un solo papel.">
                   <View style={{ flexDirection: 'row', gap: 10 }}>
                     <View style={{ flex: 1 }}><BotonGrande texto={Platform.OS === 'ios' ? 'AirPrint' : 'Imprimir'} borde onPress={() => imprimir(false)} /></View>
                     <View style={{ flex: 1 }}><BotonGrande texto="Compartir PDF" borde onPress={() => imprimir(true)} /></View>
@@ -220,7 +220,7 @@ export default function CierreDeBitacoras() {
               ) : null}
 
               {historia.length ? (
-                <Seccion titulo="Qué pasó con este mes">
+                <Seccion alBorde titulo="Qué pasó con este mes">
                   {historia.map((c) => (
                     <Text key={c.id} style={{ color: colorSistema.texto2, fontSize: 14 }}>
                       {`${c.accion === 'cerrar' ? 'Cerrado' : 'Reabierto'} · ${fechaHora12(c.created_at, { day: '2-digit', month: 'short', year: 'numeric' })}${c.motivo ? ` · ${c.motivo}` : ''}`}

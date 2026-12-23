@@ -6,7 +6,7 @@ import { isDependentAgeOnly, isDependentAgeInvalid, getDependentAge, MIN_DEPENDE
 import {
     codigoDeCarneLibre, duiDisponible,
     upsertEducationCatalogEntries, insertEmployee, updateEmployee as updateEmployeeRow, updateEmployeeReturning,
-    guardarDatosProtegidos,
+    guardarDatosProtegidos, ponerMarcaAsistencia, marcarPropietario,
     insertEmployeeEventRaw, insertEmployeeEventConId, fetchAttendanceSince, cuentaDeAcceso,
     insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails, updateAttendancePunch,
 } from '../../data/employees';
@@ -16,6 +16,7 @@ import { aplicarPendientes } from '../../data/documentosCompartidos';
 // Un día a la vez: reescribir el roster entero pisa lo que otra sesión guardó
 // en otro día de la misma semana.
 import { guardarDiaDeHorario } from '../../data/schedules';
+import { recalcularPorMarcas } from '../../data/recalculoDeHoras';
 import { TERMINATION_REASONS, SIN_ASIGNAR } from '../../data/constants';
 import { claveDeDia } from '../../utils/scheduleHelpers';
 import * as almacen from '@plataforma/almacen';
@@ -1030,7 +1031,7 @@ export const createEmployeeSlice = (set, get) => ({
                 // que la base ya escribió. Si falla, el documento ESTÁ puesto:
                 // se avisa y se sigue, no se finge que no pasó nada.
                 const { data: recargado, error: errRelectura } = await supabase
-                    .from('employees').select('employee_documents').eq('id', newEmp.id).maybeSingle();
+                    .from('employees_safe').select('employee_documents').eq('id', newEmp.id).maybeSingle();
                 if (errRelectura) console.warn('documentos pendientes, relectura:', errRelectura.message);
                 else if (recargado?.employee_documents) newEmp.employee_documents = recargado.employee_documents;
             }
@@ -1988,13 +1989,38 @@ export const createEmployeeSlice = (set, get) => ({
             })
         }));
 
-        return newPunch;
+        // Las horas de ese día, al momento. No lanza: la marca ya quedó.
+        const horas = await recalcularPorMarcas(employeeId, timestamp);
+        return { ...newPunch, horas };
+    },
+
+    /** Cambia si la persona marca asistencia (`poner_marca_asistencia`). Lanza si no se pudo. */
+    ponerMarcaAsistencia: async (empleadoId, { marca, motivo, desde }) => {
+        const { data, error } = await ponerMarcaAsistencia(empleadoId, { marca, motivo, desde });
+        if (error) throw error;
+        const r = /** @type {{ periodos?: any[] | null, motivo?: string | null } | null} */ (data);
+        const campos = { marca_periodos: r?.periodos ?? null, marca_motivo: r?.motivo ?? null };
+        set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
+        return campos;
+    },
+
+    /** Marca al propietario (`marcar_propietario`). Lanza si no se pudo. */
+    marcarPropietario: async (empleadoId, { propietario, enPlanilla }) => {
+        const { data, error } = await marcarPropietario(empleadoId, { propietario, enPlanilla });
+        if (error) throw error;
+        const r = /** @type {{ es_propietario: boolean, sale_en_planilla: boolean }} */ (/** @type {unknown} */ (data));
+        const campos = { es_propietario: r.es_propietario, sale_en_planilla: r.sale_en_planilla };
+        set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
+        return campos;
     },
 
     // action: 'CONFIRM' | 'REJECT' | 'ADJUST'
     // options: { confirmedBy, confirmedByName, adjustedTimestamp }
     confirmAttendancePunch: async (punchId, employeeId, action, options = {}) => {
         const { confirmedBy, confirmedByName, adjustedTimestamp } = options;
+        // De qué momento era, antes de tocarla: después ya no está.
+        const momentoDeAntes = (get().employees || []).find(e => String(e.id) === String(employeeId))
+            ?.attendance?.find(p => String(p.id) === String(punchId))?.timestamp ?? null;
 
         try {
             if (action === 'REJECT') {
@@ -2052,6 +2078,10 @@ export const createEmployeeSlice = (set, get) => ({
                 employeeId,
                 { punchId, action, confirmedBy, confirmedByName, adjustedTimestamp: adjustedTimestamp || null }
             ).catch(console.error);
+
+            // Confirmar no cambia ninguna hora; ajustar toca el día de antes y el nuevo.
+            if (action === 'CONFIRM') return 'al_dia';
+            return await recalcularPorMarcas(employeeId, momentoDeAntes, action === 'ADJUST' ? adjustedTimestamp : null);
 
         } catch (err) {
             console.error('❌ Error al confirmar marcaje:', err);

@@ -71,6 +71,8 @@ import Dependientes from '../../componentes/personas/ficha/Dependientes';
 import Acreditaciones from '../../componentes/personas/ficha/Acreditaciones';
 import DocumentosDeLaFicha from '../../componentes/personas/ficha/DocumentosDeLaFicha';
 import Contrato from '../../componentes/personas/ficha/Contrato';
+import MarcaAsistencia from '../../componentes/personas/ficha/MarcaAsistencia';
+import EsPropietario from '../../componentes/personas/ficha/EsPropietario';
 import { Habilidades, Herramientas, Vehiculos } from '../../componentes/personas/ficha/Extras';
 import Acceso, { Banco } from '../../componentes/personas/ficha/Acceso';
 import { ElegirConOtro, Enlace, Fichas, Nota, op } from '../../componentes/personas/ficha/Piezas';
@@ -438,6 +440,8 @@ export default function EditarEmpleado() {
               </Seccion>
               <Contrato form={form} setForm={setForm} cambiar={cambiar} esAlta={esAlta} veSalario={veSalario} salarioConocido={!!emp?.salario_conocido}
                 nombreSala={sala?.name} errores={{ contract_end_date: err('contract_end_date'), weekly_contracted_hours: problemas.weekly_contracted_hours, base_salary: err('base_salary') }} />
+              {!esAlta && emp?.id ? <MarcaAsistencia empleadoId={emp.id} /> : null}
+              {!esAlta && emp?.id ? <EsPropietario empleadoId={emp.id} /> : null}
               {veIdentidad ? (
                 <Acreditaciones form={form} setForm={setForm} cambiar={cambiar} aplicables={aplicables} empleadoId={emp?.id || null} quien={user} />
               ) : null}

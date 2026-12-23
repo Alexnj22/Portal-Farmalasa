@@ -211,7 +211,7 @@ function Ficha({ cliente, info, cotizacion, faltanCcf, puedeEditar, onQuitar, on
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Anillo pct={minimo > 0 ? Math.min(100, (disp / minimo) * 100) : 100} color={listoCanje ? MARCA.verde : MARCA.ambar} texto={String(disp)} tamano={48} />
               <Text style={{ color: listoCanje ? MARCA.verde : colorSistema.texto2, fontSize: 13, fontWeight: '600' }}>
-                {!p.puede_canjear ? 'No canjea' : listoCanje ? `puntos · ${formatMoney(descuentoDePuntos(disp, p.valor))}` : `faltan ${minimo - disp}`}
+                {p.dui_por_confirmar ? 'Falta ver el DUI' : !p.puede_canjear ? 'No canjea' : listoCanje ? `puntos · ${formatMoney(descuentoDePuntos(disp, p.valor))}` : `faltan ${minimo - disp}`}
               </Text>
             </View>
           ) : null}

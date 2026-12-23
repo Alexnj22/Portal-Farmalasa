@@ -28,13 +28,15 @@ import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
     preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
-    decisionDeRenglon, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
+    decisionDeRenglon, conEleccion, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { ORIGEN, OTRA, ESTADO_CARGA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
+import EntraEn from './EntraEn';
+import PreciosDeLaCarga from './PreciosDeLaCarga';
 import { Llegaron, BuscadorProducto, LotesDelRenglon, VencesDeLoRecibido } from './CargarCompraPiezas';
 import PartirRenglon from './PartirRenglon';
 import PackPorConfirmar from './PackPorConfirmar';
@@ -813,6 +815,17 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
         }
         return m;
     }, [entraComo, bonifSinResponder]);
+    // Contestada la última pregunta se revisa sola; mientras quede otra, el
+    // teclado pasa a la siguiente.
+    const contesto = useRef(false);
+    const elegirEntrada = (i, x) => { contesto.current = true; ajustar(i, 'presentacion', x); };
+    useEffect(() => {
+        if (!contesto.current || revisando) return;
+        contesto.current = false;
+        if ([...entraComo.values()].some(x => x.eleccion?.pregunta)) document.querySelector('[data-pregunta-de-precio]')?.focus();
+        else revisar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo cuando cambia lo contestado
+    }, [ajustes]);
     const subenDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio >= 0.5).length;
     const bajanDeCosto = [...costos.values()].filter(c => c.cambio != null && c.cambio <= -0.5).length;
     const conMargenMalo = [...costos.values()].filter(c => c.alerta).length;
@@ -1005,6 +1018,7 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                         </Notice>
                     ))}
 
+                    <PreciosDeLaCarga precios={revision?.precios} />
                     {revision?.totales && <TotalesLadoALado t={revision.totales} conNota={!!revision.nota_descuento?.aplicada} />}
                     {/* Mientras se vuelve a revisar se queda la nota anterior: el panel no se
                         desmonta y no se pierden las regalías a medio escribir. */}
@@ -1244,13 +1258,12 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                                             </p>
                                                         )}
                                                         {(() => {
-                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence, vinetas: vinetasDe(r, i) });
+                                                            const av = avisoDeVinetas(lotesEx[productoDe(r, i)], { venta: aj.venta, factor: aj.factor, vence: aj.vence });
                                                             return av ? (
                                                                 <div className="mt-1 text-caption text-warning-text tabular-nums" data-aviso="vinetas">
                                                                     <p className="font-bold">Van a convivir dos precios</p>
                                                                     {av.lineas.map(t => <p key={t}>{t}</p>)}
                                                                     <p className="font-bold">{av.cierre}</p>
-                                                                    {av.precio ? <p>{av.precio}</p> : null}
                                                                 </div>
                                                             ) : null;
                                                         })()}
@@ -1285,6 +1298,8 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                             presentaciones={vinetasDe(r, i)}
                                             valor={aj.reparto} onChange={v => ajustar(i, 'reparto', v)} />
                                     )}
+                                    {!aj.servicio && !aj.erroneo && <EntraEn sim={sim} puedeEditar={puedeEditar}
+                                        onElegir={x => elegirEntrada(i, conEleccion(aj, productoDe(r, i), x))} />}
                                     {sim?.linea && !aj.servicio && <ComoEntra sim={sim} costo={costos.get(i)} />}
                                     {sim?.linea && puedeEditar && !aj.erroneo && !aj.servicio && costos.get(i)?.sugerida && !cantidadSospechosa(sim, costos.get(i)) && (
                                         <Notice variant="warning" icon={HelpCircle} className="mt-2">

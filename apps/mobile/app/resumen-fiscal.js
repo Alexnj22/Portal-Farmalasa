@@ -74,7 +74,7 @@ export default function ResumenFiscal() {
             <FilaDeKpis>
               <Kpi icono="CreditCard" rotulo="Anticipo por tarjeta" valor={formatMoney(tar.monto)} color={MARCA.violeta} apoyo={`${tasaEnTexto(tar.tasa)} de lo cobrado con tarjeta · estimado`} />
             </FilaDeKpis>
-            <Seccion titulo="Cómo se llega ahí">
+            <Seccion alBorde titulo="Cómo se llega ahí">
               {lineas.map((l) => (
                 <View key={l.etiqueta} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6, borderTopWidth: l.fuerte ? 0.5 : 0, borderTopColor: colorSistema.separador, marginTop: l.fuerte ? 4 : 0 }}>
                   <View style={{ flex: 1 }}>
@@ -85,11 +85,11 @@ export default function ResumenFiscal() {
                 </View>
               ))}
             </Seccion>
-            <Seccion titulo="Pago a cuenta">
+            <Seccion alBorde titulo="Pago a cuenta">
               <Text style={{ color: colorSistema.texto, fontSize: 22, fontWeight: '800' }}>{formatMoney(pac.monto)}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${tasaEnTexto(pac.tasa)} sobre ${formatMoney(pac.base)} de ventas del mes. Se paga siempre, haya o no IVA a pagar. ${pac.fundamento ?? ''}.`}</Text>
             </Seccion>
-            <Seccion titulo="Anticipo por tarjeta · estimado">
+            <Seccion alBorde titulo="Anticipo por tarjeta · estimado">
               <Text style={{ color: colorSistema.texto, fontSize: 22, fontWeight: '800' }}>{formatMoney(tar.monto)}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${tasaEnTexto(tar.tasa)} de ${formatMoney(tar.base)} cobrados con tarjeta. Lo retiene el procesador de tarjetas. El monto real sale en el estado de cuenta. ${tar.fundamento ?? ''}.`}</Text>
             </Seccion>

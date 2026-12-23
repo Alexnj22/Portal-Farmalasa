@@ -11,7 +11,9 @@
 // Todo en el hilo de la interfaz (gesture-handler + Reanimated), igual en
 // iPhone y en Android.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, FlatList, Modal, StatusBar, Text, View } from 'react-native';
+import { Dimensions, FlatList, StatusBar, Text, View } from 'react-native';
+import Hoja from './Hoja';
+import { anchoDeColumna } from './MargenWeb';
 import { Image } from 'expo-image';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -25,7 +27,8 @@ const MAX = 4;
 
 export default function VisorFotos({ fotos, inicio = 0, alCerrar }) {
   const ins = useSafeAreaInsets();
-  const { width: W, height: H } = Dimensions.get('window');
+  const { width, height: H } = Dimensions.get('window');
+  const W = anchoDeColumna(width);
   const [i, setI] = useState(inicio);
   const [acercada, setAcercada] = useState(false);
   const fondo = useSharedValue(1);
@@ -36,7 +39,7 @@ export default function VisorFotos({ fotos, inicio = 0, alCerrar }) {
   const estiloFondo = useAnimatedStyle(() => ({ opacity: fondo.value }));
   if (!visible) return null;
   return (
-    <Modal visible transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={cerrar} statusBarTranslucent>
+    <Hoja columna visible transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={cerrar} statusBarTranslucent>
       <StatusBar barStyle="light-content" />
       <GestureHandlerRootView style={{ flex: 1 }}>
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#000' }, estiloFondo]} />
@@ -69,7 +72,7 @@ export default function VisorFotos({ fotos, inicio = 0, alCerrar }) {
           <View style={{ width: 40 }} />
         </Animated.View>
       </GestureHandlerRootView>
-    </Modal>
+    </Hoja>
   );
 }
 

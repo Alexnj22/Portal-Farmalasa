@@ -14,7 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     getMondayOfCurrentWeek, fmtTimeCSTStr, formatTime12h,
-    isEditedPunch, isAutoPunch, isPendingPunch,
+    isEditedPunch, isAutoPunch, isPendingPunch, motivoDeAlerta,
     getCurrentQuincenaStart, getQuincenaEnd, prevQuincena, nextQuincena,
 } from '@nucleo/utils/quincena';
 
@@ -137,12 +137,22 @@ describe('de dónde vino una marcación', () => {
         expect(isEditedPunch(null)).toBe(false);
     });
 
-    it('una insertada por el sistema NO espera a RRHH', () => {
-        // Ya tiene su propio distintivo. Contarla como pendiente inventaría
-        // trabajo de revisión que nadie tiene que hacer.
-        expect(isPendingPunch({ details: { pendingHRReview: true, autoInserted: true } })).toBe(false);
+    it('la que se puso sola también espera a Talento Humano, hasta que la revisa', () => {
+        // Cambió el 2026-12-23: frena el cierre, así que tiene que poder revisarse.
+        expect(isPendingPunch({ details: { pendingHRReview: true, autoInserted: true } })).toBe(true);
+        expect(isPendingPunch({ details: { pendingHRReview: false, autoInserted: true, hrReviewedAt: 'x' } })).toBe(false);
         expect(isPendingPunch({ details: { pendingHRReview: true } })).toBe(true);
+        for (const v of [false, 'false', 0, '0', '', null]) expect(isPendingPunch({ details: { pendingHRReview: v } })).toBe(false);
         expect(isAutoPunch({ details: { autoInserted: true } })).toBe(true);
+    });
+
+    it('la salida antes de la hora espera revisión aunque no traiga otra alerta', () => {
+        const salidaTemprana = { minutos: 40, fin_turno: '17:00' };
+        expect(isPendingPunch({ details: { salidaTemprana } })).toBe(true);
+        expect(motivoDeAlerta({ details: { salidaTemprana } })).toBe('Salió 40 min antes de su hora');
+        expect(isPendingPunch({ details: { salidaTemprana, pendingHRReview: false, hrReviewedAt: 'x' } })).toBe(false);
+        expect(isPendingPunch({ details: { salidaTemprana, confirmedAt: 'x' } })).toBe(false);
+        expect(isPendingPunch({ details: { salidaTemprana: true } })).toBe(false);
     });
 
     it('una automática Y editada es las DOS cosas en el dato', () => {

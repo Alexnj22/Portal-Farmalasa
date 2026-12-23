@@ -27,6 +27,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { descartarClientePorRevisar, fetchClientesPorRevisar, fetchCustomersPage, fetchCustomersStats, fetchNivelesDeClientes } from '@nucleo/data/customers';
+import { fetchCuentasPorConfirmar } from '@nucleo/data/duiVisto';
+import { marcaDeCuenta } from '@nucleo/utils/duiVisto';
 import { documentoAnonimizado } from '@nucleo/data/solicitudesDatos';
 import { RANGOS } from '@nucleo/data/mayoristas';
 import { NIVELES } from '@nucleo/utils/chatClientes';
@@ -76,7 +78,7 @@ function PorRevisar() {
   if (!d) return <Cargando />;
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !d.total}>
         <Kpi icono="Lock" rotulo="Fiscales congelados" valor={d.congelado.toLocaleString('es-SV')} color={MARCA.azulClaro} pide={familia === 'congelado'}
           apoyo="se completan a mano" onPress={() => setFamilia((v) => (v === 'congelado' ? '' : 'congelado'))} />
         <Kpi icono="Users" rotulo="Posible repetido" valor={d.repetido.toLocaleString('es-SV')} color={MARCA.ambar} pide={familia === 'repetido'}
@@ -112,7 +114,7 @@ function PorRevisar() {
           </Pressable>
         );
       })}
-      {!d.rows.length ? <Vacio titulo={familia ? 'Sin pendientes en este grupo' : 'Sin clientes por revisar'} tono="bien" /> : null}
+      {!d.rows.length && !error ? <Vacio titulo={familia ? 'Sin pendientes en este grupo' : 'Sin clientes por revisar'} tono="bien" /> : null}
     </>
   );
 }
@@ -135,7 +137,8 @@ function PildorasDePuntos({ info }) {
 
 const FICHA = { completa: ['Completos', MARCA.verde], parcial: ['Por completar', MARCA.ambar], vacia: ['Sin datos', MARCA.rojo] };
 
-function Fila({ c, verMontos, puntos }) {
+function Fila({ c, verMontos, puntos, cuenta }) {
+  const marca = marcaDeCuenta(cuenta);
   const [ficha, color] = FICHA[c.ficha] ?? [c.ficha ?? '—', colorSistema.texto2];
   const doc = c.dui ? `DUI ${c.dui}` : c.nit ? `NIT ${c.nit}` : c.pasaporte ? `Pasaporte ${c.pasaporte}` : 'Sin documento';
   return (
@@ -156,6 +159,7 @@ function Fila({ c, verMontos, puntos }) {
               {c.dui_sospechoso ? <Pildora texto="DUI inválido" color={MARCA.rojo} /> : null}
               {c.nombre_corrupto ? <Pildora texto="Nombre dañado" color={MARCA.ambar} /> : null}
               {c.dup_con ? <Pildora texto="Duplicado" color={MARCA.ambar} /> : null}
+              {marca ? <Pildora texto={marca.label} color={MARCA.ambar} /> : null}
               <PildorasDePuntos info={puntos} />
             </View>
             {/* `dup_con` sólo viene con el filtro «Duplicados» (calcularlo
@@ -202,6 +206,7 @@ export default function Clientes() {
   const [error, setError] = useState(null);
   const [stats, setStats] = useState(null);
   const [niveles, setNiveles] = useState({});
+  const [cuentas, setCuentas] = useState({});
   // Buscar un documento que no aparece puede ser de alguien que pidió
   // anonimizar sus datos: se dice, en vez de que se le cree una ficha nueva.
   const [docAnonimizado, setDocAnonimizado] = useState(false);
@@ -229,7 +234,10 @@ export default function Clientes() {
       if (yo !== pedido.current) return;   // llegó tarde: ya se pidió otra cosa
       setError(null);
       setDatos((d) => (pagina === 1 ? r : { ...r, rows: [...d.rows, ...r.rows] }));
-      if (pagina === 1) setNiveles({});
+      if (pagina === 1) { setNiveles({}); setCuentas({}); }
+      fetchCuentasPorConfirmar(r.rows.map((x) => x.id))
+        .then((m) => { if (yo === pedido.current) setCuentas((n) => ({ ...n, ...m })); })
+        .catch((e) => console.warn('clientes: DUI por confirmar', e));
       fetchNivelesDeClientes(r.rows.map((x) => x.id))
         .then((m) => { if (yo === pedido.current) setNiveles((n) => ({ ...n, ...m })); })
         .catch(() => { /* sin niveles, la lista sigue igual */ });
@@ -326,7 +334,7 @@ export default function Clientes() {
             {`${datos.total.toLocaleString('es-SV')} ficha${datos.total === 1 ? '' : 's'}`}
           </Text>
         ) : null}
-        {datos.rows.map((c) => <Fila key={c.id} c={c} verMontos={verMontos} puntos={niveles[c.id]} />)}
+        {datos.rows.map((c) => <Fila key={c.id} c={c} verMontos={verMontos} puntos={niveles[c.id]} cuenta={cuentas[c.id]} />)}
         {cargando ? <Cargando /> : null}
         {!cargando && quedan ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Ver más" borde onPress={() => setPagina((p) => p + 1)} /></View> : null}
         {!cargando && !datos.rows.length && !error ? (

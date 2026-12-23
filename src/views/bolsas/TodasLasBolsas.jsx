@@ -236,7 +236,8 @@ export default function TodasLasBolsas({
             label: `Conteo · ${cuantas(resumen.conDif, 'sin resolver', 'sin resolver')}`,
             onClick: resumen.conDif ? () => onFiltro?.('dif') : undefined },
     ] : []), [bolsas, verMontos, resumen, onFiltro]);
-    useEffect(() => { onMetricas?.(metricas); }, [metricas, onMetricas]);
+    const sinLeer = error && !bolsas?.length;
+    useEffect(() => { onMetricas?.(sinLeer ? [] : metricas); }, [metricas, onMetricas, sinLeer]);
     useEffect(() => () => { onMetricas?.([]); onOpciones?.([]); }, [onMetricas, onOpciones]);
 
     const pag = usePaginaEnUrl({ total: visibles.length, tamPorDefecto: 50 });
@@ -251,7 +252,7 @@ export default function TodasLasBolsas({
                 <Notice variant="danger">No se pudieron cargar todas las bolsas. Recarga la página.</Notice>
             )}
 
-            <DataTable
+            <DataTable error={error}
                 columns={columnas}
                 sortKey={orden.key} sortDir={orden.dir} onSort={onSort}
                 loading={bolsas === null}

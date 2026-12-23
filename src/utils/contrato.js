@@ -297,5 +297,34 @@ export const TIPOS_DE_CONTRATO = [
     { value: 'SERVICIOS', label: 'Servicios profesionales' },
 ];
 
+/**
+ * Cómo se le paga a alguien según su contrato (2026-12-23). El ÚNICO sitio que
+ * lo decide: lo leen el cálculo de la planilla, la boleta y las pantallas.
+ *
+ * SERVICIOS: el honorario de la quincena menos el 10 % de renta, sin ISSS ni
+ * AFP (decisión del usuario). Todo lo demás, vacío y desconocido incluidos, se
+ * calcula como empleado: `tipoDeContratoDesconocido` es quien lo avisa.
+ */
+export const REGIMEN_LABORAL = 'LABORAL';
+export const REGIMEN_SERVICIOS = 'SERVICIOS';
+export const RENTA_POR_SERVICIOS = 0.10;
+/** Lo que dicen las pantallas donde a un contrato por servicios no le toca nada. */
+export const SIN_PRESTACION = 'Contrato por servicios: no lleva esta prestación';
+// Gemelo: `public.regimen_de_pago`. Los dos se cambian juntos.
+export const regimenDePago = (tipo) => (esContratoCivil(tipo) ? REGIMEN_SERVICIOS : REGIMEN_LABORAL);
+export const tipoDeContratoDesconocido = (tipo) => !TIPOS_DE_CONTRATO.some((t) => t.value === tipo);
+
 /** El temporal y el de servicios tienen plazo: llevan fecha de fin. */
 export const contratoConPlazo = (tipo) => tipo === 'TEMPORAL' || tipo === 'SERVICIOS';
+
+/**
+ * Por qué a esta persona no le toca una prestación, o `null` si le toca. El
+ * propietario no lleva ninguna de las cuatro (usuario, 2026-12-23). Gemelo:
+ * `sin_prestacion_por_servicios` y `sin_prestacion_por_propietario` en la base.
+ * @param {{ contract_type?: string|null, es_propietario?: boolean|null } | null | undefined} persona
+ * @param {'aguinaldo'|'Quincena 25'|'vacaciones'|'liquidación'} que
+ */
+export function motivoSinPrestacion(persona, que) {
+    if (regimenDePago(persona?.contract_type) === REGIMEN_SERVICIOS) return SIN_PRESTACION;
+    return persona?.es_propietario === true ? `Propietario: no lleva ${que}` : null;
+}

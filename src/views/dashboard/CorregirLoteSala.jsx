@@ -75,7 +75,8 @@ export default function CorregirLoteSala({ erpSucursalId, branchName, enConteo =
             const { filas, error: e } = await buscarConExistencia({ erpSucursalId, texto: q });
             if (!vivo) return;
             setCargando(false);
-            if (e) { setError(mensajeAmigable(e)); return; }
+            if (e) { setError(mensajeAmigable(e)); setCandidatos([]); return; }
+            setError('');
             const vistos = new Set();
             setCandidatos((filas ?? []).filter(f => !vistos.has(f.erp_product_id) && vistos.add(f.erp_product_id)));
         }, 300);
@@ -211,7 +212,7 @@ export default function CorregirLoteSala({ erpSucursalId, branchName, enConteo =
                         {busqueda.trim().length >= 2 ? (
                             cargando ? <SkeletonText lines={3} /> :
                             candidatos.length === 0 ? (
-                                <EmptyState compact title="Sin existencia" subtitle="Ese producto no está en la sucursal." />
+                                <EmptyState compact fallo={Boolean(error)} title="Sin existencia" subtitle="Ese producto no está en la sucursal." />
                             ) : candidatos.map(f => {
                                 const contando = enConteo?.has(Number(f.erp_product_id));
                                 return (

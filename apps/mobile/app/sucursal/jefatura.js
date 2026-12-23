@@ -86,7 +86,7 @@ export default function Jefatura() {
         headerSearchBarOptions: { placeholder: 'Nombre o cargo', hideWhenScrolling: false, onChangeText: (e) => setBuscar(e.nativeEvent.text), onCancelButtonPress: () => setBuscar('') } }} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 60, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <Seccion titulo={`${sucursal.name} · ${cargo}`} pie={elegido ? `${shortEmployeeName(elegido)} asumirá como ${cargo}. ${TEXTO_DEL_MOVIMIENTO[movimiento] || ''}` : 'Elige a la persona de la lista.'}>
+          <Seccion alBorde titulo={`${sucursal.name} · ${cargo}`} pie={elegido ? `${shortEmployeeName(elegido)} asumirá como ${cargo}. ${TEXTO_DEL_MOVIMIENTO[movimiento] || ''}` : 'Elige a la persona de la lista.'}>
             {lista.map((e, i) => {
               const sel = e.id === elegidoId;
               return (
@@ -104,7 +104,7 @@ export default function Jefatura() {
             {!lista.length ? <Text style={{ color: colorSistema.texto2 }}>Nadie con ese nombre o cargo.</Text> : null}
           </Seccion>
 
-          <Seccion titulo="Tipo de asignación">
+          <Seccion alBorde titulo="Tipo de asignación">
             <Segmentos opciones={[{ id: 'si', label: 'Permanente' }, { id: 'no', label: 'Interino' }]} activa={permanente ? 'si' : 'no'} onCambiar={(v) => setPermanente(v === 'si')} margen={0} />
             {!permanente ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>

@@ -177,7 +177,7 @@ export default function PrecioTorogoz() {
                 <Campo multiline={false} value={texto} onChangeText={setTexto} autoCorrect={false} autoFocus
                   placeholder="Nombre, principio activo o código de barras" />
                 {buscando ? <Indicador /> : null}
-                {!buscando && buscado.trim().length >= 2 && !opciones.length ? <Vacio enSeccion>Nada con ese texto.</Vacio> : null}
+                {!buscando && !error && buscado.trim().length >= 2 && !opciones.length ? <Vacio enSeccion>Nada con ese texto.</Vacio> : null}
                 {buscado.trim().length < 2 ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Escribe al menos dos letras.</Text> : null}
                 {opciones.map((p, i) => (
                   <Pressable key={p.id} onPress={() => { Haptics.selectionAsync().catch(() => {}); setProducto(p); }}

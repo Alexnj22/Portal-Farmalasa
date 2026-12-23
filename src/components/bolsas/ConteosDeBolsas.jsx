@@ -526,7 +526,7 @@ function Detalle({ conteo, onClose }) {
  * Ahora las carga `CircuitoDeBolsas`, que es quien ya carga todo lo demás.
  */
 export default function ConteosDeBolsas({
-    lista = [], cargando = false, conteoId = '', plegada, onPlegar,
+    lista = [], cargando = false, error = false, conteoId = '', plegada, onPlegar,
 }) {
     const [abierto, setAbierto] = useState(null);
 
@@ -606,6 +606,7 @@ export default function ConteosDeBolsas({
             <DataTable
                 columns={COLUMNAS}
                 loading={cargando}
+                error={error}
                 /* El toque de la fila va a un destino de verdad —el cuadre de la
                    tanda y sus bolsas—, no a la hoja genérica. */
                 movil={{ usarAccionDeFila: true }}

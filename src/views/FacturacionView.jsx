@@ -717,6 +717,8 @@ function TabAnuladas({ branches, filterBranch, searchTerm, currentUser, canEdit,
     // Las que se cerraron SIN trámite ante Hacienda, por decisión escrita.
     const [excluidas, setExcluidas] = useState(new Set());
     const [loading, setLoading] = useState(true);
+    // La lectura falló: sin esto la cola vacía decía «Todo está al día».
+    const [fallo, setFallo] = useState(false);
     const [solvingId, setSolvingId] = useState(null);
     const [comment, setComment] = useState('');
     const [saving, setSaving] = useState(false);
@@ -758,6 +760,7 @@ function TabAnuladas({ branches, filterBranch, searchTerm, currentUser, canEdit,
             for (const inv of (d || [])) invMap[inv.id] = inv;
         }
 
+        setFallo(invoicesData === null);
         setRows(invoicesData || []);
         setResolvedIds(resolvedIdSet);
         setResolved((historialRes.data || []).map(r => ({ ...r, invoice: invMap[r.invoice_id] || null })));
@@ -886,7 +889,7 @@ function TabAnuladas({ branches, filterBranch, searchTerm, currentUser, canEdit,
             {/* Carril de métricas + píldora, en UNA fila (§17.0). El color va
                 donde ES el dato: el número y el ícono. El fondo, nunca. */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de anulaciones">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de anulaciones" fallo={fallo}>
                     <StatCard
                         loading={loading}
                         icon={Ban} label="Pendientes" value={filtered.length}
@@ -942,7 +945,7 @@ function TabAnuladas({ branches, filterBranch, searchTerm, currentUser, canEdit,
             {loading ? (
                 <EsqueletoCola />
             ) : filtered.length === 0 ? (
-                <EmptyState icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
+                <EmptyState fallo={fallo} icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
                     title={searchTerm ? 'Sin resultados' : 'Todo está al día'}
                     subtitle={searchTerm
                         ? `Ninguna anulación pendiente coincide con «${searchTerm}».`
@@ -1090,6 +1093,7 @@ function TabPendienteMH({ branches, filterBranch, searchTerm, currentUser, canEd
     const resolvedSectionRef = useRef(null);
     const pollingRef2 = useRef(false);
     const [loading, setLoading]         = useState(true);
+    const [fallo, setFallo] = useState(false);
     const [solvingId, setSolvingId]     = useState(null);
     const [comment, setComment]         = useState('');
     const [saving, setSaving]           = useState(false);
@@ -1164,6 +1168,7 @@ function TabPendienteMH({ branches, filterBranch, searchTerm, currentUser, canEd
             ]);
         } catch (e) {
             console.error('loadData (pendiente MH):', e?.message || e);
+            setFallo(true);
             useToastStore.getState().showToast(
                 'No se pudo cargar lo pendiente del MH',
                 mensajeAmigable(e, 'Inténtalo de nuevo en un momento.'),
@@ -1208,6 +1213,7 @@ function TabPendienteMH({ branches, filterBranch, searchTerm, currentUser, canEd
             return db.localeCompare(da);
         });
 
+        setFallo(false);
         setRows(filteredPend);
         setResolved(allResolved);
         setConfirmadasMes(confirmadas ?? 0);
@@ -1314,7 +1320,7 @@ function TabPendienteMH({ branches, filterBranch, searchTerm, currentUser, canEd
         <div className="p-5 md:p-6 space-y-5">
             {/* Carril de métricas + píldora en UNA fila (§17.0). */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de pendientes del MH">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de pendientes del MH" fallo={fallo && !rows.length}>
                     <StatCard
                         loading={loading}
                         icon={Clock} label="Sin sello" value={filtered.length}
@@ -1361,7 +1367,7 @@ function TabPendienteMH({ branches, filterBranch, searchTerm, currentUser, canEd
             {loading ? (
                 <EsqueletoCola />
             ) : filtered.length === 0 ? (
-                <EmptyState icon={CheckCircle2} iconClass="text-chart-3-text" glowClass="bg-chart-3"
+                <EmptyState fallo={fallo && !rows.length} icon={CheckCircle2} iconClass="text-chart-3-text" glowClass="bg-chart-3"
                     title={searchTerm ? 'Sin resultados' : 'Sin pendientes'}
                     subtitle={searchTerm
                         ? `Ningún documento pendiente coincide con «${searchTerm}».`
@@ -1520,6 +1526,7 @@ function TabSaltos({ branches, filterBranch, currentUser, canEdit, barraFiltros,
     const [gapResolutions, setGapResolutions] = useState([]);
     const [nullResolvedIds, setNullResolvedIds] = useState(new Set());
     const [loading, setLoading] = useState(true);
+    const [fallo, setFallo] = useState(false);
     const [solvingGap, setSolvingGap] = useState(null);
     const [solvingNull, setSolvingNull] = useState(null);
     const [comment, setComment] = useState('');
@@ -1549,6 +1556,7 @@ function TabSaltos({ branches, filterBranch, currentUser, canEdit, barraFiltros,
         if (nErr) console.error('load: fetch sales_invoice_nulls failed:', nErr.message);
         if (rErr) console.error('load: fetch sales_gap_resolutions failed:', rErr.message);
         if (nrErr) console.error('load: fetch sales_null_resolutions failed:', nrErr.message);
+        setFallo(Boolean(gErr || nErr));
         setGaps(gData || []);
         setNulls(nData || []);
         setGapResolutions(rData || []);
@@ -1633,7 +1641,7 @@ function TabSaltos({ branches, filterBranch, currentUser, canEdit, barraFiltros,
 
             {/* Carril de métricas + píldora en UNA fila (§17.0). */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de saltos de correlativo">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de saltos de correlativo" fallo={fallo && !gaps.length && !nulls.length}>
                     <StatCard
                         loading={loading}
                         icon={Hash} label="Saltos abiertos" value={pendingGaps.length}
@@ -1669,7 +1677,7 @@ function TabSaltos({ branches, filterBranch, currentUser, canEdit, barraFiltros,
                 <TituloDeSeccion nivel="seccion" className="px-1">Saltos en correlativos</TituloDeSeccion>
 
                 {pendingGaps.length === 0 ? (
-                    <EmptyState icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
+                    <EmptyState fallo={fallo && !gaps.length} icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
                         linea title="Sin saltos detectados" subtitle="Los correlativos están en orden. No hay brechas." />
                 ) : (
                     <div className="space-y-6">
@@ -1782,7 +1790,7 @@ function TabSaltos({ branches, filterBranch, currentUser, canEdit, barraFiltros,
             <div className="space-y-3">
                 <TituloDeSeccion nivel="seccion" className="px-1">Campos indefinidos / nulos</TituloDeSeccion>
                 {activeNulls.length === 0 ? (
-                    <EmptyState icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
+                    <EmptyState fallo={fallo && !nulls.length} icon={CheckCircle2} iconClass="text-success" glowClass="bg-success"
                         linea title="Sin campos indefinidos" subtitle="Todos los documentos tienen sus campos completos." />
                 ) : (
                     <div className="space-y-6">
@@ -1897,6 +1905,7 @@ function TabNoEfectivo({ branches, filterBranch, searchTerm, currentUser, canEdi
     const [confirmedIds, setConfirmedIds] = useState(new Set());
     const [confirmed, setConfirmed] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [fallo, setFallo] = useState(false);
     const [confirmingId, setConfirmingId] = useState(null);
     const [confirmNotes, setConfirmNotes] = useState('');
     const [confirmFile, setConfirmFile] = useState(null);
@@ -1951,6 +1960,7 @@ function TabNoEfectivo({ branches, filterBranch, searchTerm, currentUser, canEdi
             for (const inv of (d || [])) invMap[inv.id] = inv;
         }
 
+        setFallo(invoicesData === null);
         setPending(invoicesData || []);
         setConfirmedIds(cidSet);
         setConfirmed(hData.map(r => ({ ...r, invoice: invMap[r.invoice_id] || null })));
@@ -2113,7 +2123,7 @@ function TabNoEfectivo({ branches, filterBranch, searchTerm, currentUser, canEdi
                 que es lo suyo — son etiquetas, no métricas. */}
             <div className="p-5 md:p-6 pb-0 space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen de pagos no-efectivo">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen de pagos no-efectivo" fallo={fallo}>
                         <StatCard
                             loading={loading}
                             icon={CreditCard} label="Por confirmar" value={pendingFiltered.length}
@@ -2171,7 +2181,7 @@ function TabNoEfectivo({ branches, filterBranch, searchTerm, currentUser, canEdi
                     ))}
                 </div>
             ) : pendingFiltered.length === 0 ? (
-                <EmptyState icon={CheckCircle2} iconClass="text-chart-1-text" glowClass="bg-chart-1"
+                <EmptyState fallo={fallo} icon={CheckCircle2} iconClass="text-chart-1-text" glowClass="bg-chart-1"
                     title={searchTerm ? 'Sin resultados' : 'Nada por confirmar'}
                     subtitle={searchTerm
                         ? `Ningún pago pendiente coincide con «${searchTerm}».`
@@ -2507,7 +2517,7 @@ function TabObservaciones({ branches, filterBranch, searchTerm, barraFiltros, ob
                 {/* Tarjetas FIJAS (§17.0): el carril lo dibuja la vista, no el
                     dato. El desglose por código es la ranura "Observación" de
                     la píldora, con su conteo por opción. */}
-                <CarrilCards className="flex-1" ariaLabel="Resumen de observaciones">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de observaciones" fallo={error}>
                     <StatCard
                         loading={loading}
                         icon={AlertTriangle} label="Facturas" value={pendientes.length}

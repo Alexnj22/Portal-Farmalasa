@@ -136,9 +136,9 @@ del turno y marca la fila `AUTO_PUNCHED`. La marcación insertada lleva
 
 Dos consecuencias que hay que conocer:
 
-- **Una marcación automática NO espera a que RRHH la revise**, aunque traiga
-  `pendingHRReview`. Ya tiene su propio distintivo en pantalla; contarla como
-  pendiente inventaría trabajo de revisión que nadie tiene que hacer. Está
+- **Una marcación automática SÍ espera a que Talento Humano la revise** (cambió
+  el 2026-12-23: antes no). Las marcas con alerta frenan el cierre de la
+  quincena, así que todas tienen su botón «Revisado», también ésta. Está
   anclado en las pruebas.
 - **Sin hora de fin del turno no se genera nada.** Quien marcó sin horario
   publicado y no marcó salida queda con la jornada abierta y en cero horas —

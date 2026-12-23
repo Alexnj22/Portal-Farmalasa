@@ -199,6 +199,8 @@ const REGLAS = [
     // `FORBIDDEN` viaja igual de crudo y no lo atrapa `esTextoTecnico` (es una
     // sola palabra en mayúsculas, sin `:` detrás): lo lanzan, entre otras,
     // `identificar_por_carne` y `get_kiosk_auth_code`.
+    // Unir o corregir a quien se registró en la app sin que nadie vea su DUI (2026-12-22).
+    [/DUI_POR_CONFIRMAR/, 'Falta ver el DUI de este cliente. Ábrelo en Clientes y confirma con «DUI visto».'],
     [/PERMISSION_DENIED|FORBIDDEN/i, 'No tienes permiso para hacer esto. Consulta con un supervisor o administrador.'],
     // `guardar_carga_producto` (2026-10-31): la toma del producto venció y otra
     // persona lo abrió; guardar encima pisaría lo suyo.

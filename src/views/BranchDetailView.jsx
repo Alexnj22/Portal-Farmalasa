@@ -15,12 +15,15 @@ import TabExpediente from './branch-tabs/TabExpediente';
 import TabExpenses from './branch-tabs/TabExpenses';
 import TabStaff from './branch-tabs/TabStaff';
 import TabResumen from './branch-tabs/TabResumen';
+import HorarioDeLosProximosDias from './branch-tabs/HorarioDeLosProximosDias';
 
 import GlassViewLayout from '../components/GlassViewLayout';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
+import { horarioDeHoy } from '@nucleo/utils/sucursales';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { fechaTexto, relojSV } from '@nucleo/utils/fecha';
 import { jefaturaDeSucursal } from '@nucleo/utils/edicionDeSucursal';
 import { sucursalLlevaKiosco } from '@nucleo/utils/kioscos';
 import { alertaDelExpediente, personalNormativoDeSucursal } from '@nucleo/utils/expedienteDeSucursal';
@@ -53,6 +56,8 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     const liveBranch = useMemo(() => {
         return branches.find(b => String(b.id) === String(branch?.id)) || branch;
     }, [branches, branch]);
+
+    const conHorarioDeHoy = useHorarioDeHoy(branches);
 
     const branchType = liveBranch?.type || 'FARMACIA';
     const isFarmacia = branchType === 'FARMACIA';
@@ -187,9 +192,14 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     }, [liveBranch]);
 
     const todaySchedule = useMemo(() => {
+        // Hoy tiene un horario distinto al de la semana (día especial, turnos o feriado).
+        const deHoy = conHorarioDeHoy(liveBranch);
+        const texto = deHoy === liveBranch ? null : horarioDeHoy(deHoy, relojSV().getUTCDay());
+        const semanal = texto && horarioDeHoy(liveBranch, relojSV().getUTCDay());
+        if (texto && texto !== semanal) return { label: 'Hoy', timeStr: texto === 'CERRADO' ? 'Cerrado' : texto, isOpen: texto !== 'CERRADO', isToday: true };
         const todayGroup = groupedSchedule.find(g => g.isToday);
         return todayGroup ? todayGroup : { label: 'Hoy', timeStr: 'No definido', isOpen: false, isToday: true };
-    }, [groupedSchedule]);
+    }, [groupedSchedule, conHorarioDeHoy, liveBranch]);
 
     const TABS = [
         // El resumen diario (PENDIENTES 32) es de las salas de venta: es donde
@@ -396,7 +406,12 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
 
                     <div data-surface="card" className="p-6 md:p-8 min-h-[700px] relative overflow-hidden flex flex-col w-full mt-2">
                         <div key={activeTab} className="animate-view-enter flex-1 flex flex-col">
-                        {activeTab === 'resumen' && <TabResumen liveBranch={liveBranch} />}
+                        {activeTab === 'resumen' && (
+                            <>
+                                <HorarioDeLosProximosDias dias={conHorarioDeHoy(liveBranch).proximosDias} />
+                                <TabResumen liveBranch={liveBranch} />
+                            </>
+                        )}
 
                         {activeTab === 'history' && (
                             <TabHistory liveBranch={liveBranch} history={history} isLoadingHistory={isLoadingHistory} historyError={historyError} employees={employees} openModal={openModal} />

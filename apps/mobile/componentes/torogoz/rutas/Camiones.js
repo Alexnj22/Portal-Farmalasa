@@ -94,11 +94,11 @@ export default function Camiones({ puedeConfigurar }) {
 
   return (
     <View style={{ gap: 14 }}>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !camiones}>
         <Kpi icono="Truck" rotulo="En ruta" color={PETROLEO} valor={camiones ? formatQty(totales.camiones) : '…'} apoyo="Con carga abierta" />
         <Kpi icono="Package" rotulo="Unidades" color={MARCA.azulClaro} valor={camiones ? formatQty(totales.unidades) : '…'} apoyo="Fuera de bodega" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !camiones}>
         <Kpi icono="FileText" rotulo="Sin Nota de Remisión" color={MARCA.ambar} pide={totales.sinNota > 0}
           valor={camiones ? formatQty(totales.sinNota) : '…'} apoyo="No deberían circular así" />
       </FilaDeKpis>

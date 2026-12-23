@@ -141,12 +141,14 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
     const e = estadoDeCarga(estados[f.document_id]);
     return e[0] === 'Pendiente' ? null : e;
   };
+  // Sin lectura no hay cuenta: «$0.00 que esperan» sería mentira.
+  const caida = !!error && !filas?.length;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-        <Cuenta rotulo="Sin cargar" valor={filas?.length} sub={`${t.renglones} productos`} />
-        <Cuenta rotulo="Monto" valor={filas ? formatMoney(t.monto) : null} sub="que esperan" color={MARCA.ambar} />
-        <Cuenta rotulo="+15 días" valor={filas ? t.viejos : null} sub="facturas" color={t.viejos ? MARCA.ambar : undefined} />
+        <Cuenta rotulo="Sin cargar" valor={caida ? null : filas?.length} sub={caida ? undefined : `${t.renglones} productos`} />
+        <Cuenta rotulo="Monto" valor={filas && !caida ? formatMoney(t.monto) : null} sub={caida ? undefined : 'que esperan'} color={caida ? undefined : MARCA.ambar} />
+        <Cuenta rotulo="+15 días" valor={filas && !caida ? t.viejos : null} sub={caida ? undefined : 'facturas'} color={!caida && t.viejos ? MARCA.ambar : undefined} />
       </View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       {sacada ? (
@@ -199,7 +201,7 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
             'Ábrelas para confirmarlo y sacarlas de la lista.'].filter(Boolean).join(' ')} />
         </View>
       ) : null}
-      {filas == null ? <Indicador /> : !visibles.length ? <Vacio titulo="Sin facturas esperando carga en este período." /> : (
+      {filas == null ? <Indicador /> : error && !visibles.length ? null : !visibles.length ? <Vacio titulo="Sin facturas esperando carga en este período." /> : (
         <View style={{ marginHorizontal: 16 }}>
           <Vidrio radio={20}>
             <View style={{ paddingVertical: 4 }}>
@@ -302,19 +304,21 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
     } },
   ]);
 
+  // Sin lectura no hay cuenta: «$0.00 que esperan» sería mentira.
+  const caida = !!error && !filas?.length;
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-        <Cuenta rotulo={ESTADOS.find((e) => e.id === estado)?.label} valor={filas ? t.preguntas : null} sub="productos distintos" />
-        <Cuenta rotulo="Productos de la factura" valor={filas ? t.renglones : null} sub="que destraban" />
-        {estado === 'pendientes' ? <Cuenta rotulo="Sin candidato" valor={filas ? t.sinCandidato : null} sub="a mano" color={t.sinCandidato ? MARCA.ambar : undefined} /> : null}
+        <Cuenta rotulo={ESTADOS.find((e) => e.id === estado)?.label} valor={filas && !caida ? t.preguntas : null} sub={caida ? undefined : 'productos'} />
+        <Cuenta rotulo="En facturas" valor={filas && !caida ? t.renglones : null} sub={caida ? undefined : 'que destraban'} />
+        {estado === 'pendientes' ? <Cuenta rotulo="Sin candidato" valor={filas && !caida ? t.sinCandidato : null} sub={caida ? undefined : 'a mano'} color={!caida && t.sinCandidato ? MARCA.ambar : undefined} /> : null}
       </View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       <View style={{ marginHorizontal: 16 }}>
         <Aviso texto={estado === 'apartados' ? 'Lo que se marcó como que no es un producto. Si fue un error, toca «Devolver a la lista».' : 'Cada fila es un producto de un proveedor. Al confirmarla se resuelven todas las facturas donde aparece, las de hoy y las que vengan.'} />
       </View>
       {puedeEditar ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Actualizar la lista" borde onPress={barrer} /></View> : null}
-      {filas == null ? <Cargando /> : !visibles.length ? (estado === 'pendientes' ? <Vacio titulo="Sin productos por confirmar" detalle="Si llegaron facturas nuevas, toca «Actualizar la lista»." tono="bien" /> : <Vacio titulo="Nada en esta lista." />) : (
+      {filas == null ? <Cargando /> : error && !visibles.length ? null : !visibles.length ? (estado === 'pendientes' ? <Vacio titulo="Sin productos por confirmar" detalle="Si llegaron facturas nuevas, toca «Actualizar la lista»." tono="bien" /> : <Vacio titulo="Nada en esta lista." />) : (
         visibles.slice(0, hasta).map((f) => {
           const o = ORIGEN[f.sugerido_origen];
           return (

@@ -13,6 +13,7 @@ import { BlurView } from 'expo-blur';
 import BotonNativo from './BotonNativo';
 import Icono from './Icono';
 import Vidrio, { SinVidrio } from './Vidrio';
+import { TARJETA_WEB } from './MargenWeb';
 import { ContextoDesplazamiento, crearDesplazamiento } from '../lib/desplazamiento';
 import { useTirarParaRefrescar } from './TirarParaRefrescar';
 import { esListaDelDocumento } from '../lib/documentoWeb';
@@ -230,7 +231,7 @@ export function Tarjeta({ children, estilo, tono }) {
   // Con tono, el tinte de la marca va ENCIMA de un velo del fondo: sólo el
   // tinte dejaba el texto sobre magenta translúcido, difícil de leer.
   return (
-    <Vidrio radio={RADIO.tarjeta} tinte={tono ? suave(tono, 0.22) : undefined}>
+    <Vidrio radio={RADIO.tarjeta} tinte={tono ? suave(tono, 0.22) : undefined} style={TARJETA_WEB}>
       <View style={[{ padding: 18, gap: 8 },
         tono && { backgroundColor: t.oscuro ? 'rgba(18,16,24,0.4)' : 'rgba(255,255,255,0.5)' }, estilo]}>{children}</View>
     </Vidrio>

@@ -30,7 +30,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { clickable } from '@nucleo/utils/clickable';
 import { estadoResuelto, hayQuePreguntar, pedirEstado, suscribirse, versionDeEstados } from '@nucleo/data/estadosDePersonas';
 import { getRoleTheme } from '@nucleo/utils/scheduleHelpers';
-import { cadenaDeSuperiores } from '@nucleo/utils/roles';
+import { respondeA as aQuienResponde } from '@nucleo/utils/roles';
 import { repartirSala } from '@nucleo/utils/mandoDeSala';
 import { alertasDePersona, antiguedadDePersona, pesoDeSucursal } from '@nucleo/utils/alertasDePersona';
 import { soloPersonalEnPlanilla, soloNoEmpleados, esFichaQueNoEsEmpleado } from '@nucleo/utils/tipoDeFicha';
@@ -191,8 +191,7 @@ function TarjetaPersona({ emp, estadoDe, sucursal, roles, nombreDeSucursal, dest
   // aparte.
   const respondeA = useMemo(() => {
     if (!destacada && !conSuperior) return null;
-    const [padre] = cadenaDeSuperiores(roles, emp.role_id);
-    return (roles || []).find(r => String(r.id) === String(padre))?.name || null;
+    return aQuienResponde(roles, emp.role_id);
   }, [destacada, conSuperior, roles, emp.role_id]);
 
   return (
@@ -278,7 +277,7 @@ function TarjetaPersona({ emp, estadoDe, sucursal, roles, nombreDeSucursal, dest
         {respondeA && (
           <p className="flex items-center gap-1 text-micro font-black uppercase tracking-widest text-content-3">
             <CornerDownRight size={11} strokeWidth={2.5} className="shrink-0" />
-            <span className="truncate">Responde a {respondeA}</span>
+            <span className="min-w-0">Responde a {respondeA}</span>
           </p>
         )}
 

@@ -95,6 +95,7 @@ export default function ConteosBolsas() {
   const verMontos = hasPermission('bolsas_ver_montos');
   const [rango, setRango] = useState('30');
   const [lista, setLista] = useState(null);
+  const [noCargo, setNoCargo] = useState(false);
   const [recargando, setRecargando] = useState(false);
   const [cuantos, setCuantos] = useState(POR_PAGINA);
   const totales = useMemo(() => totalesDeConteos(lista), [lista]);
@@ -102,7 +103,9 @@ export default function ConteosBolsas() {
   const alFinal = useMasAlFinal(() => setCuantos((n) => n + POR_PAGINA));
   const cargar = useCallback(async () => {
     const desde = rango === 'todo' ? null : sumarDias(hoySV(), -Number(rango));
-    setLista((await Promise.resolve(fetchConteos({ desde, hasta: null })).catch(() => [])) || []);
+    const filas = await Promise.resolve(fetchConteos({ desde, hasta: null })).catch(() => null);
+    setNoCargo(filas === null);
+    setLista(filas || []);
   }, [rango]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
 
@@ -121,6 +124,7 @@ export default function ConteosBolsas() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         <View style={{ marginHorizontal: 16, gap: 10 }}>
           {lista == null ? <Cargando />
+            : noCargo ? <Aviso tono="freno" texto="No se pudieron cargar los conteos. Revisa la conexión e intenta de nuevo." />
             : !lista.length ? <Vacio titulo="Sin conteos en estas fechas." />
               : (<>
                 <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 4, fontVariant: ['tabular-nums'] }}>

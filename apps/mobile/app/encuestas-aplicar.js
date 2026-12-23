@@ -331,7 +331,7 @@ export default function EncuestasAplicar() {
           );
         }) : null}
 
-        {encuestas && !encuestas.length ? (
+        {encuestas && !encuestas.length ? error ? null : (
           <View style={{ marginHorizontal: 24, marginTop: 40, gap: 6 }}>
             <Vacio>Sin encuestas para aplicar</Vacio>
             <Text style={{ color: colorSistema.texto2, fontSize: 14, textAlign: 'center' }}>Cuando marketing publique una encuesta para entrevista, tablet o campo, aparece aquí.</Text>

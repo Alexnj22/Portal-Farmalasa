@@ -158,7 +158,7 @@ export const AREAS = [
             'src/components/forms/FormRoleEmployees.jsx',
             'scripts/permissions-gate.mjs',
         ],
-        tablas: ['role_permissions', 'roles', 'permisos_restrictivos'],
+        tablas: ['role_permissions', 'roles', 'departamentos', 'permisos_restrictivos'],
         edge: [],
         crons: [],
         docs: ['docs/planes-cerrados/AUDITORIA-PERMISOS-2026-08-03.md'],
@@ -307,9 +307,11 @@ export const AREAS = [
             'src/utils/quincena.js',
             'src/views/AttendanceMonitorView.jsx', 'src/views/AttendanceAuditView.jsx',
             'src/data/attendanceAudit.js',
-            'src/utils/reglasDePago.js', 'src/components/asistencia/PorDecidirPanel.jsx',
+            'src/data/recalculoDeHoras.js',
+            'src/utils/reglasDePago.js', 'src/components/asistencia/PorDecidirPanel.jsx', 'src/components/asistencia/DiasPorDecidir.jsx', 'src/utils/textoDeHorasExtra.js',
+            'src/utils/marcaAsistencia.js',
         ],
-        tablas: ['attendance', 'timesheets', 'overtime_bank', 'descanso_semanal_decisiones'],
+        tablas: ['attendance', 'asistencia_marcas_borradas', 'timesheets', 'overtime_bank', 'descanso_semanal_decisiones'],
         edge: ['consolidate-timesheets'],
         crons: ['consolidate-timesheets-daily', 'reconsolidar-marcas-sin-internet', 'avisar-cierre-quincena-8am-sv', 'avisar-asistencia-de-ayer-0820-sv'],
         docs: ['docs/ASISTENCIA-COMO-SE-CUENTA-EL-TIEMPO-2026-08-24.md', 'docs/reglas/reglas-de-pago.md'],
@@ -325,7 +327,7 @@ export const AREAS = [
             'src/views/SchedulesView.jsx', 'src/views/schedule-tabs/', 'src/views/VacationPlanView.jsx',
             'src/data/schedules.js', 'src/data/vacationPlans.js',
             'src/store/slices/vacationPlanSlice.js',
-            'src/utils/scheduleHelpers.js', 'src/utils/semana.js', 'src/utils/turnoDelDia.js',
+            'src/utils/scheduleHelpers.js', 'src/utils/semana.js', 'src/utils/turnoDelDia.js', 'src/utils/quitarFeriado.js',
             // `FormPlanificador`, `FormTurnos` y `FormAiSchedulerPreview` se
             // borraron el 2026-08-27: ningún `openModal` los abría.
             'src/components/forms/FormWfmAnalytics.jsx',
@@ -358,11 +360,12 @@ export const AREAS = [
             'src/utils/planillaDePapel.js',
             'src/views/nomina/AguinaldoView.jsx', 'src/data/aguinaldo.js', 'src/data/finiquitos.js',
             'src/views/PayrollView.jsx', 'src/utils/boletaDePapel.js',
+            'src/components/nomina/AjustesDePlanilla.jsx',
             'src/data/payroll.js',
             'src/store/slices/payrollSlice.js',
             'src/components/forms/FormNewPayrollPeriod.jsx', 'src/components/forms/FormEditPayrollEntry.jsx',
         ],
-        tablas: ['payroll_entries', 'payroll_periods', 'anticipos_en_planilla', 'aguinaldo_pagos'],
+        tablas: ['payroll_entries', 'payroll_periods', 'anticipos_en_planilla', 'aguinaldo_pagos', 'planilla_dias_pagados', 'planilla_ajustes'],
         edge: ['leer-boleta-aguinaldo'],
         crons: [],
         docs: ['docs/NOMINA-COMO-SE-ARMA-UNA-QUINCENA-2026-08-24.md',
@@ -467,7 +470,7 @@ export const AREAS = [
             'src/components/forms/FormNursingRegents.jsx',
             'src/components/forms/FormPharmacovigilance.jsx',
             // Días puntuales y feriados de cada sala (2026-10-12). La regla
-            // —especial > feriado con horario de domingo > semanal— vive en
+            // —especial > turnos publicados > feriado con horario de domingo > semanal— vive en
             // `horario_de_sala()`; la usa `farmacia_estado()` para el chat.
             'src/components/forms/HorariosEspeciales.jsx',
             // Ubicar la sala desde su enlace de Maps o un pin (2026-10-29).
@@ -785,7 +788,7 @@ export const AREAS = [
         archivos: [
             'src/views/FacturacionView.jsx', 'src/views/ClientesView.jsx', 'src/views/clientes/',
             'src/views/CotizacionesView.jsx',
-            'src/data/facturacion.js', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
+            'src/data/facturacion.js', 'src/data/duiVisto.js', 'src/components/clientes/', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
             'src/data/datosPedidos.js', 'src/views/dashboard/WidgetDatoPedido.jsx',
             'src/data/elSalvadorGeo.js',
             'src/utils/clienteValidacion.js', 'src/utils/duiUtils.js', 'src/utils/nitUtils.js',
@@ -948,9 +951,14 @@ export const AREAS = [
             // Beneficiarios de un convenio (ola de la venta, 5).
             'src/data/convenioBeneficiarios.js',
             'src/utils/preventaDirecta.js',
+            'src/utils/cobrarLoQueSeVe.js',
             'src/utils/ticketDeCobroKiosco.js',
             'src/plataforma/impresoraDeLaCaja.js',
             'tests/unit/preventaDirecta.test.js',
+            'tests/unit/cobrarLoQueSeVe.test.js',
+            'tests/unit/cajaIgualAlPortal.test.js',
+            'tests/unit/cobroEnPantalla.test.jsx',
+            'tests/unit/cobradaEnElKiosco.test.jsx',
             'supabase/functions/preventa-caja/',
             'supabase/functions/_shared/preventaCaja.ts', 'supabase/functions/_shared/lotesBloqueados.ts',
             'supabase/functions/_shared/ofertaDeDescuento.ts',
@@ -973,7 +981,7 @@ export const AREAS = [
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                  'apartado_aplicaciones', 'saldo_favor_usos', 'app_ajustes', 'app_chat_reacciones', 'app_cliente_aceptaciones', 'app_errores', 'app_tratamientos', 'clientes_mayoristas', 'clientes_mayoristas_historial', 'clientes_convenio', 'mayoristas_resumen_mensual', 'producto_insumo', 'puntos_codigo_acceso',
-                 'app_cliente_sesiones', 'app_cliente_preregistros', 'ofertas_clientes', 'app_cliente_muestras', 'app_cliente_referido_codigo', 'app_cliente_referidos', 'app_cliente_avisos', 'app_cliente_correos', 'app_cliente_correo_envios', 'wallet_registros', 'wallet_google_tarjetas', 'app_historias', 'app_historias_vistas', 'app_reservas', 'app_reservas_pagos', 'app_reservas_invitado', 'prorrogas_retiro', 'app_catalogo_destacados', 'app_banners', 'app_catalogo_ocultos', 'app_encargos', 'app_cliente_avisame', 'app_cliente_familiares',
+                 'app_cliente_sesiones', 'app_cliente_preregistros', 'app_cuentas_por_confirmar', 'app_cliente_contribuyente', 'app_cliente_datos_intentos', 'ofertas_clientes', 'app_cliente_muestras', 'app_cliente_referido_codigo', 'app_cliente_referidos', 'app_cliente_avisos', 'app_cliente_correos', 'app_cliente_correo_envios', 'wallet_registros', 'wallet_google_tarjetas', 'app_historias', 'app_historias_vistas', 'app_reservas', 'app_reservas_pagos', 'app_reservas_invitado', 'prorrogas_retiro', 'app_catalogo_destacados', 'app_banners', 'app_catalogo_ocultos', 'app_encargos', 'app_cliente_avisame', 'app_cliente_familiares',
                  // Chat con la farmacia y foto de perfil (2026-10-12). Los archivos
                  // viven en el bucket privado `app-clientes-archivos`.
                  'app_chat_conversaciones', 'app_chat_mensajes', 'app_chat_respuestas', 'app_cliente_fotos',
@@ -1054,6 +1062,8 @@ export const AREAS = [
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.
+            'src/views/productos/TabPreciosPorRevisar.jsx',
+            'supabase/functions/_shared/preciosDeCompra.ts', 'tests/unit/preciosDeCompra.test.js',
             'src/views/productos/TabRevisionFactor.jsx', 'src/data/revisionFactor.js',
             'src/views/LaboratoriosView.jsx',
             // Fotos de productos (2026-10-30): la cola para completar foto y principio activo.
@@ -1077,7 +1087,7 @@ export const AREAS = [
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
                  'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision', 'producto_foto_medida',
-                 'precio_reglas', 'precio_cambios', 'sistema_unico',
+                 'precio_reglas', 'precio_cambios', 'precio_por_revisar', 'sistema_unico',
                  // Precios por laboratorio (2026-12-19).
                  'precios_config', 'precio_reglas_historial', 'precio_ajustes',
                  'producto_codigos', 'producto_ficha',
@@ -1090,7 +1100,7 @@ export const AREAS = [
                  'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
                  'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
-        crons: [
+        crons: ['precios-por-revisar-0820-sv', 'leer-fichas-nuevas-0245-sv', 
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',

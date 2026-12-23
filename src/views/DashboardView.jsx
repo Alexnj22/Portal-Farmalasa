@@ -89,6 +89,7 @@ import { fetchTopProductosDelMes } from '@nucleo/data/ventas';
 import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { announcementAppliesToUser } from '@nucleo/utils/announcementAudience';
 import { hora12 } from '@nucleo/utils/hora';
+import { rotuloDelAsueto } from '@nucleo/utils/asuetos';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
@@ -2412,9 +2413,9 @@ const DashboardView = ({ openModal }) => {
 
   const calendarEvents = useMemo(()=>{
     const map={},y=calMonth.getFullYear();
-    holidays.forEach(h=>{if(!h.holiday_date)return; const k=h.is_recurring?`${y}-${h.holiday_date.slice(5)}`:h.holiday_date.slice(0,10); if(!map[k])map[k]={holidays:[]}; map[k].holidays.push(h.name);});
+    holidays.forEach(h=>{if(!h.holiday_date)return; const k=h.is_recurring?`${y}-${h.holiday_date.slice(5)}`:h.holiday_date.slice(0,10); if(!map[k])map[k]={holidays:[]}; map[k].holidays.push(rotuloDelAsueto(h, branches));});
     return map;
-  },[holidays,calMonth]);
+  },[holidays,calMonth,branches]);
 
   const calendarDays = useMemo(()=>{
     const y=calMonth.getFullYear(),m=calMonth.getMonth();
@@ -3340,8 +3341,8 @@ const DashboardView = ({ openModal }) => {
             const y = Number(hoyStr.slice(0, 4));
             const prox = holidays
               .flatMap(h => !h.holiday_date ? [] : h.is_recurring
-                ? [`${y}-${h.holiday_date.slice(5, 10)}`, `${y + 1}-${h.holiday_date.slice(5, 10)}`].map(d => ({ d, n: h.name }))
-                : [{ d: h.holiday_date.slice(0, 10), n: h.name }])
+                ? [`${y}-${h.holiday_date.slice(5, 10)}`, `${y + 1}-${h.holiday_date.slice(5, 10)}`].map(d => ({ d, n: rotuloDelAsueto(h, branches) }))
+                : [{ d: h.holiday_date.slice(0, 10), n: rotuloDelAsueto(h, branches) }])
               .filter(x => x.d >= hoyStr)
               .sort((a, b) => a.d.localeCompare(b.d))[0];
             const hoyTxt = fechaTexto(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });

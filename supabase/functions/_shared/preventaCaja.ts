@@ -25,7 +25,7 @@
 
 import { PAGOS_DE_CAJA } from "../../../src/utils/preventa.js";
 import {
-  armarFinalizado, armarGuardado, clienteDePreventa, CODIGO_DE_PAGO, datosExtrasDelPago, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar,
+  armarFinalizado, armarGuardado, clienteDePreventa, CODIGO_DE_PAGO, datosExtrasDelPago, diferenciaConLaCaja, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar,
   problemaDelPago, totalesDeCobro,
 } from "../../../src/utils/cobroDeCaja.js";
 import { ERP_RAIZ } from "./erpBase.ts";
@@ -55,6 +55,8 @@ export interface ResultadoCaja {
   total_caja: number;
   renglones_caja: Record<string, unknown>[];
   avisos: string[];
+  /** false: se corrigió, pero al releerla la caja no muestra esa venta. */
+  confirmada?: boolean;
 }
 
 /** Una sesión nueva en el sistema de la caja, con la sala ya fijada. */
@@ -89,6 +91,10 @@ export async function sesionDeCaja(usuario: string, clave: string, erpSucursal: 
 const num = (s: unknown) => Number(String(s ?? "").replace(/,/g, ""));
 const igual = (a: number, b: number | null) => b != null && Math.abs(a - b) < 0.005;
 
+/** La caja puede escribir el lote con su fecha («AB12 - 2027-11-30»): el nombre es lo de antes. Un guion propio («A - 5») se queda. */
+export const sinFechaDeLote = (s: string) =>
+  s.replace(/\s+-\s+(\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})?\s*$/, "").trim();
+
 /** El renglón que devuelve `consultar_stock`, leído. */
 export function leerRenglonDeStock(tr: string) {
   const stock = num(tr.match(/id='cant_stock'>([^<]*)</)?.[1]);
@@ -96,7 +102,7 @@ export function leerRenglonDeStock(tr: string) {
   const unidades = num(tr.match(/id='unidades' name='unidades' value='([^']*)'/)?.[1] ?? "1") || 1;
   const regulado = /data-regulado='1'/.test(tr);
   const lotes = [...tr.matchAll(/<option data-stock='([\d.]+)' data-vencimiento='([^']*)' value='(\d+)'\s*>([^<]*)</g)]
-    .map((m) => ({ stock: num(m[1]), vence: m[2], id: m[3], nombre: m[4].trim() }));
+    .map((m) => ({ stock: num(m[1]), vence: m[2], id: m[3], nombre: sinFechaDeLote(m[4]) }));
   const selPres = tr.match(/<select class=\\?"sel form-control\\?">(.*?)<\/select>/s)?.[1] ?? "";
   const presentaciones = [...selPres.matchAll(/<option([^>]*)value=\\?"(\d+)\\?"([^>]*)>([^<]*)</g)]
     .map((m) => ({ id: m[2], elegida: /selected/.test(m[1] + m[3]), texto: m[4].trim() }));
@@ -499,10 +505,12 @@ export async function enviarPreventaALaCaja(
   if (opc.idFactura) {
     let j: Record<string, unknown> = {};
     try { j = JSON.parse(await http.post("venta.php", { process: "cargar_data", n_ref: opc.idFactura, fecha })); } catch { j = {}; }
-    const quedo = String(j.id_factura ?? "") === opc.idFactura
-      && venta.renglones.every((r) => new RegExp(`\\b${r.producto_id}\\b`).test(String(j.lista ?? "")));
+    const quedo = String(j.id_factura ?? "") === opc.idFactura && !diferenciaConLaCaja({
+      cabecera: { id_cliente: clienteDePreventa(j.select_cliente), tipo_documento: String(j.tipo_documento ?? "") },
+      renglones: leerRenglonesDeLista(j.lista), venta, enviados: renglonesCaja,
+    });
     if (!quedo) avisos.push("No se pudo confirmar la corrección en la caja: revísala allá.");
-    return { referencia, externo_id: opc.idFactura, total_caja: total, renglones_caja: renglonesCaja, avisos };
+    return { referencia, externo_id: opc.idFactura, total_caja: total, renglones_caja: renglonesCaja, avisos, confirmada: quedo };
   }
 
   // El número de la venta: por la referencia en la lista de la sala, y se relee.
@@ -538,7 +546,9 @@ export async function prepararCobroEnLaCaja(
   http: Http, externoId: string,
   // `pago`/`detalle`: la forma de pago que eligió quien cobra (sin ellos, el
   // ensayo usa la que trae la preventa en la caja, que es lo que cobraría ella).
-  esperado: { total: number | null; efectivo: number; pago?: string; detalle?: Record<string, string> },
+  // `venta`/`enviados`: lo que guardó el portal, para no cobrar otra cosa.
+  esperado: { total: number | null; efectivo: number; pago?: string; detalle?: Record<string, string>;
+    venta?: Record<string, unknown> | null; enviados?: Record<string, unknown>[] | null },
   // El ensayo en paralelo lee la caja UNA vez por corrida y la pasa aquí.
   cajaLeida: ReturnType<typeof leerCajaAbierta> | undefined = undefined,
 ) {
@@ -578,6 +588,11 @@ export async function prepararCobroEnLaCaja(
   }
   const pago = esperado.pago ?? (Object.entries(CODIGO_DE_PAGO).find(([, c]) => c === cabecera.credito)?.[0] ?? "");
   let motivo = motivoParaNoCobrar({ renglones, tipo_documento: cabecera.tipo_documento, totales });
+  // Se compara lo que tiene la CAJA, no sólo el total: con el mismo total puede
+  // ser otro cliente, otro lote u otro producto (2026-12-23).
+  let distinta: string | null = esperado.venta
+    ? diferenciaConLaCaja({ cabecera, renglones, venta: esperado.venta, enviados: esperado.enviados ?? null }) : null;
+  if (!motivo && distinta) motivo = `En la caja esta preventa tiene ${distinta}. No se cobró. Guárdala otra vez antes de cobrar.`;
   // El portal guarda el total con IVA y sin retención: se compara eso. En
   // crédito fiscal el IVA se calcula sobre la suma sin IVA, y un centavo de
   // redondeo entre los dos caminos es esperable.
@@ -585,6 +600,7 @@ export async function prepararCobroEnLaCaja(
   const holgura = cabecera.tipo_documento === "CCF" ? 0.025 : 0.005;
   if (!motivo && esperado.total != null && Math.abs(comparable - esperado.total) >= holgura) {
     motivo = `En la caja la preventa suma ${comparable.toFixed(2)} y en el portal ${esperado.total.toFixed(2)}. Revísala antes de cobrar.`;
+    if (esperado.venta) distinta = "otro total";
   }
   if (!motivo) {
     motivo = problemaDelPago({ pago, detalle: esperado.detalle ?? {}, total: totales.total, efectivo: esperado.efectivo,
@@ -593,7 +609,7 @@ export async function prepararCobroEnLaCaja(
   const guardado = armarGuardado({ renglones, cabecera, caja, impuestos });
   // El número del documento lo da la caja al guardar: en el ensayo va vacío.
   const finalizado = armarFinalizado({ cabecera, guardado: { id_factura: externoId, ultimo: "" }, caja, efectivo: esperado.efectivo });
-  return { motivo, totales, caja, cabecera, renglones: renglones.length, guardado, finalizado };
+  return { motivo, caja_distinta: distinta, totales, caja, cabecera, renglones: renglones.length, guardado, finalizado };
 }
 
 // ─── Cobrar de verdad (etapa 2, 2026-11-18) ─────────────────────────────────

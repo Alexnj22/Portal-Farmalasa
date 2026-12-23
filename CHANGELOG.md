@@ -21,9 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.88 — Revisar, aprobar y ajustar un conteo, todo junto
+## v2.1670.10 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
-Unión de la revisión del conteo con el ajuste en la caja. En la app, el dinero y lo vencido se ven al aprobar desde la revisión. Preparado, sin poner en producción.
+Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
+producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -31,15 +32,12 @@ Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 Al aprobar un conteo se ve cuánto vale lo que entra y lo que sale, por producto y en total; un lote sin costo dice «Sin valor» y no se suma. Un lote vencido se marca «Vencido», y si sobra se avisa que no entra a la venta y hay que apartarlo. Igual en el portal y en la app.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
 ### Revertir sólo se ofrece cuando se sabe cuánto se movió
 
 - En el ajuste en la caja de un conteo, «Revertir» ya no sale en un producto del que no se sabe con exactitud cuánto se movió. La pantalla dice por qué.
 - Las casillas de esos diálogos se ven también en el tema oscuro.
 
 Gemelo: conteo_inventario — el cambio de la app sale de la misma regla (`src/utils/ajusteEnCaja.js`); la casilla es sólo del portal.
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ### El ajuste en la caja del conteo se autoriza, se sigue y se revierte
 
@@ -51,39 +49,27 @@ Un conteo aprobado ya se puede llevar a la caja desde el portal y desde la app.
 - Cerrar y revertir piden motivo. Un producto que quizá se aplicó en parte pide confirmar que ya se revisó.
 - Lo que un conteo más nuevo ya midió se cierra de un toque para poder autorizar el resto.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.87 — La revisión de un conteo empieza por lo que falta
+### La revisión de un conteo empieza por lo que falta
 
 La revisión de un conteo empieza por lo que falta para poder aprobarlo. Un conteo cerrado ya no dice «En vivo». Un producto vencido dice si sólo se aparta o cuántas unidades hay que retirar. Y siempre se escribe «blíster».
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.86 — Revisar y aprobar un conteo desde la app
+### Revisar y aprobar un conteo desde la app
 
 La app también revisa y aprueba un conteo: recuenta, pone el motivo a una o varias diferencias y pasa solo a la siguiente. El reporte completo sale en PDF y en CSV.
 
 Al contar, un lote nuevo de un producto con lote o perecedero pide el vencimiento antes de guardarse. Sin internet quedaba en espera y después se rechazaba.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.85 — Revisar y aprobar un conteo, con su reporte completo
+### Revisar y aprobar un conteo, con su reporte completo
 
 Un conteo finalizado se revisa en su propia pantalla, con el teclado: primero se recuenta lo que se movió, después se pone el motivo de cada diferencia y al final se aprueba. Dice en todo momento qué falta. Se eligen varias diferencias para el mismo motivo, y un producto recontado a medias se puede cerrar dejando el resto en 0.
 
 Reporte completo del conteo en PDF y en planilla: quién contó y recontó, zonas, precios impresos y motivos.
 
-Gemelo: conteo_inventario — la misma revisión en la app va en el siguiente commit de esta rama.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.84 — Conteo por zonas: las pantallas con lo último del servidor
+### Conteo por zonas: las pantallas con lo último del servidor
 
 Unión de las pantallas de contar por zonas con lo nuevo del servidor: revisar, recontar, motivos, estantes, reporte e inventario inicial. Preparado, sin poner en producción.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.79 — Contar el inventario por zonas, en la app y en el portal
+### Contar el inventario por zonas, en la app y en el portal
 
 Preparado, sin poner en producción. En la app y en el portal se cuenta por
 lugares: se escanea o se busca, se elige el lote o el vencimiento que trae la
@@ -91,39 +77,22 @@ caja, se escribe cuántos hay y se sigue. La zona y el avance quedan a la vista.
 En el portal todo se hace con el teclado. Avisa si algo ya estaba contado en esa
 zona y deja sumar o corregir. Sin internet se sigue contando.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
-
-Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
-anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
-corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.83 — Conteo: sin sesión en la caja se reintenta, no se revisa
+### Conteo: sin sesión en la caja se reintenta, no se revisa
 
 Si no se pudo entrar a la caja, el producto queda con error y no «por revisar»: no se movió nada.
 Todavía sin desplegar.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.82 — Corregir un lote espera al conteo
+### Corregir un lote espera al conteo
 
 Mientras un producto tiene un conteo por aprobar, o un ajuste sin terminar en la caja, no se corrige su lote. El conteo ya guardó la diferencia y se movería dos veces. `corregir-lote-inventario` pregunta a `lote_frenado_por_conteo`: esa migración va antes de desplegarla.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.81 — El freno de la caja respeta feriados y horarios especiales
+### El freno de la caja respeta feriados y horarios especiales
 
 El ajuste del conteo en la caja sólo sale con la sucursal cerrada, y ahora ese
 dato mira el horario especial del día, el feriado y el semanal. Sin horario, o con
 horas que no cuadran, la trata como abierta.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-
-## v2.1666.80 — El ajuste del conteo en la caja necesita su propia autorización
+### El ajuste del conteo en la caja necesita su propia autorización
 
 Aprobar un conteo que corrige la caja escribía en la caja en cerca de un minuto,
 sin otro paso. Ahora los productos quedan por autorizar y la base no admite en la
@@ -137,37 +106,752 @@ cola nada sin autorización.
 - `aplicar-conteo-caja` anota cuánto movió cada línea; lo aplicado antes de esto
   se revierte a mano.
 
-La función se despliega antes que la migración. Faltan las pantallas.
+La función se despliega antes que la migración.
 
-Gemelo: conteo_inventario — sin pantalla todavía.
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-
-## v2.1666.79 — Conteo: un producto recontado a medias no se aprueba
+### Conteo: un producto recontado a medias no se aprueba
 
 Preparado, sin poner en producción. Si se recuenta un lote y faltan otros del
 mismo producto, el conteo no se aprueba hasta recontarlos o cerrar el producto.
 Antes, los otros quedaban en 0 al aprobar.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.78 — Conteo: revisar, recontar con precio, motivos, estantes y reporte
+### Conteo: revisar, recontar con precio, motivos, estantes y reporte
 
 Las llamadas del conteo por zonas para revisar y aprobar: recuento con precio,
 motivo de cada diferencia, vencidos por apartar, conteo corto sugerido, estantes
 con código y reporte. También aprobar el inventario inicial de una sucursal.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.77 — Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
+### Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
 
 Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1666.76 — Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
+### Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
 
 Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
+
+## v2.1670.9 — La base del propietario queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.8 — El propietario queda fuera de la planilla y sus prestaciones
+
+- En la ficha de cada persona, quien edita salarios puede marcar «Es el
+  propietario»: sin aguinaldo, Quincena 25, vacaciones ni liquidación, y las
+  pantallas dicen el motivo. Lo decide la base (`employees.es_propietario`).
+- Aparte, «Sale en la planilla», apagado para el propietario. Apagado, no entra
+  en la quincena ni la frena. Se enciende desde la misma ficha.
+- Lo escribe sólo `marcar_propietario` y queda en la bitácora. La base también
+  rechaza un plan de vacaciones para quien no lleva, por servicios incluido.
+
+Va después de `7_propietario.sql`; `generate-vacation-plan` también.
+
+Gemelo: payroll — la quincena se genera en `payrollSlice`, que usan los dos lados
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: aguinaldo — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.7 — La base de la copia de horarios queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.6 — La copia del sábado no repite un día de fiesta
+
+El aviso de la copia de horarios dice en qué sucursales es una fiesta patronal. Antes
+salía como si fuera asueto en todas.
+
+Va con el despliegue de `auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
+### La copia del sábado no repite los días de fiesta
+
+Al copiar los horarios a la semana siguiente, un día que fue asueto, fiesta patronal
+o día especial ya no se repite: se usa el mismo día de la última semana normal, hasta
+cuatro semanas atrás. Si así alguien queda sin día libre, toda la sucursal copia su
+última semana normal. El aviso a Talento Humano dice qué sucursal copió qué semana, a
+quién hay que revisar y qué ratos quedan sin nadie.
+
+Necesita antes la migración `horario_para_copiar`, y después desplegar
+`auto-copy-weekly-roster`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado".
+
+## v2.1670.5 — La base de quitar feriado queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.4 — La app muestra todas las horas por resolver de la quincena
+
+En la app, «Horas de más» de la quincena no mostraba las de los días ya aprobados, pero sí las pedía para cerrar. Ahora salen todas, igual que en el portal.
+
+En Aguinaldo y Quincena 25, sin acceso o con error ya no se queda en «Leyendo las boletas…».
+
+Gemelo: time_audit — el portal ya las muestra
+Gemelo: aguinaldo — el portal ya lo hace bien
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.3 — El lote se reconoce aunque venga con su fecha
+
+La caja puede escribir el lote con su fecha pegada («AB12 - 2027-11-30»). Al
+compararlo con los lotes bloqueados ya se le quita la fecha; un guion propio del
+lote se queda. Va en `preventa-caja`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.2 — Quitar un feriado, sólo Talento Humano
+
+Sólo Talento Humano puede quitar un feriado, o cambiarle algo más que el nombre.
+Antes se ve qué dice la ley (Código de Trabajo, arts. 190, 192 y 627, y los
+decretos 339 de 2016 y 208 de 2012), a cuántas personas con turno afecta, y se
+escribe el motivo. Lo quita la base (`quitar_feriado`, `cambiar_feriado`), que lo
+comprueba todo otra vez y guarda en la bitácora la fila completa.
+
+Si el feriado ya se usó —hay horas calculadas o una quincena aprobada con ese
+día—, no se quita ni se cambia. Por la tabla directa sólo se corrige el nombre.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.8 — La base de enero queda archivada
+
+Los once cambios de la base aplicados hoy, con su archivo: quién marca asistencia, régimen de
+pago, frenos y ajustes de la planilla, horas extra autorizadas, respaldo, prestaciones por
+servicios, departamentos, fiestas patronales por sucursal, horario de apertura según los turnos
+y un solo aviso por reserva pagada. Tipos de la base al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.7 — El plan de vacaciones ve todos los feriados del año
+
+Los feriados de cada año están guardados con fecha de 2026, así que el plan de 2027 sólo veía Semana Santa. Ahora ve todos los del año pedido, sin repetirlos.
+
+La fiesta patronal sale aparte y dice de qué sucursales es: sólo cuenta para su gente. Si los feriados no se pueden leer, o no hay ninguno, el plan se detiene antes de tocar el borrador anterior.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.6 — Se cobra lo que se ve en la pantalla
+
+Limpieza interna, sin cambio para quien usa el portal: sólo anotaciones de tipos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Corregir conserva al médico y el vuelto sigue en pantalla
+
+Al corregir una preventa se conserva el médico que recetó; el beneficiario, si sigue el mismo
+convenio y la misma persona. Antes se borraban, porque la pantalla de corregir no los manda.
+
+En el kiosco, la cola se relee cada 10 s y, al ver la venta cobrada, cerraba la pantalla con el
+vuelto y el aviso «Venta cobrada». Ahora esa pantalla sigue hasta tocar «Siguiente en la cola»,
+y la venta sale de la cola en el acto. Mientras la caja responde no se puede abrir otra.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Se cobra lo que tiene la caja, no lo que cree el portal
+
+Si la caja guardaba un cambio y no contestaba, el portal volvía a la venta de antes y, con
+el mismo total, se podía cobrar otro cliente, lote o producto. Ahora, antes de cobrar, se
+compara lo que tiene la caja (cliente, comprobante, productos, cantidades y lote) con la
+venta guardada. Si no es igual, no se cobra, se dice qué cambia, y al tocar Cobrar otra vez
+se guarda como se ve.
+
+- Una corrección hecha al cobrar que la caja no confirma cuenta como no guardada.
+- La confirmación mira cliente, comprobante, cantidades y lote, no sólo los productos.
+- Si una corrección falla, la venta conserva su médico y su beneficiario.
+- Se conserva el motivo del precio autorizado.
+- El total no puede quedar por debajo del saldo a favor que ya se apartó.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Reimprimir una venta desde Ventas
+
+Si el ticket no salía al cobrar, el aviso mandaba a «Facturación», donde no había nada
+que tocar. Ahora la venta se abre en Ventas y tiene el botón Reimprimir: da el mismo
+ticket de la caja. Lo ve quien opera la caja, y sólo con las ventas de su sucursal.
+`preventa-caja` ya sabía hacerlo.
+
+Gemelo: ventas — el ticket sale por la impresora de la computadora de la caja
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Se cobra lo que se ve en la pantalla
+
+Al abrir una preventa para cobrarla se podían cambiar productos, cantidades, precio,
+cliente, comprobante y puntos, pero la caja cobraba la original: lo agregado se
+entregaba sin facturar. Ahora el cambio se guarda primero por el mismo camino de
+«Corregir», se comprueba que quedó como se ve, la caja da el total y sólo entonces se
+cobra. Si algo no se pudo guardar, no se cobra y se dice por qué. Si la caja da otro
+total, se muestra y hay que tocar Cobrar otra vez.
+
+- La venta sigue siendo de quien la hizo, y conserva su nota, médico y precio autorizado.
+- La cola se releía cada 10 segundos y borraba lo que se estaba cambiando: ya no.
+- Quien usó todos sus puntos en la preventa salía con 0 al cobrarle: ya no.
+- `preventa-caja` compara además lo que se ve con lo guardado, y el total. Se despliega
+  ANTES que la web.
+
+Gemelo: preventa — la app del personal no cobra preventas, sólo las envía y las corrige
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Una boleta de tarjeta no se repite aunque sea parte de un pago mixto
+
+Al cobrar con tarjeta se revisa que la boleta del POS no se haya usado ya por el mismo monto. Esa revisión no miraba las boletas que entraron dentro de un pago mixto, así que se podían repetir en otra venta. No pasó con ninguna: en producción todavía no hay cobros con tarjeta ni mixtos.
+
+Sólo cambia `preventa-caja`. No necesita migración.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.5 — Las pruebas no llaman a producción
+
+La suite leía la dirección de la base del `.env` y el 2026-12-23 llamó cuatro
+veces a la bitácora de producción, que las rechazó. Ahora la pone
+`vite.config.js` (`test.env`) y es de mentira: `pruebas.invalid`. Lo cuida
+`tests/unit/pruebasSinRed.test.js`.
+
+## v2.1669.4 — La nómina por servicios suma lo que paga
+
+- «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en
+  la pantalla, la planilla impresa y la app. La bonificación de un contrato por
+  servicios no se veía y la fila no sumaba el líquido.
+- La quincena no se genera si no llega el tipo de contrato de nadie: quien no
+  puede ver ese dato pagaría los servicios como empleados.
+- En Aguinaldo, «no lleva esta prestación» ya no sale como advertencia.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: aguinaldo — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Un contrato por servicios no lleva prestaciones, y la fiesta patronal cuenta por sucursal
+
+### Aguinaldo, Quincena 25, vacaciones y liquidación
+
+Quien cobra por servicios no las lleva (decisión del usuario, 2026-12-23). Lo
+decide `regimenDePago` y su gemelo en la base, `regimen_de_pago`. La persona
+sigue en las listas y la pantalla dice «Contrato por servicios: no lleva esta
+prestación». No cuenta como boleta pendiente. No se le pueden asignar vacaciones.
+Exige `planilla/6_prestaciones_por_servicios.sql`.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El 10 % de renta va también sobre la bonificación
+
+En un contrato por servicios. Los viáticos se pagan sin descuento. La boleta
+pone la bonificación con el honorario y dice sobre qué monto se calculó.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La fiesta patronal cuenta en la sucursal donde se trabajó
+
+El cálculo de horas pregunta `asuetos_de_sucursales` y mira la sucursal que la
+persona cubrió ese día, o la suya si no cubrió o no trabajó. Si no recibe una
+lista se detiene: no guarda el día como normal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
+
+### Los ajustes y los frenos respetan el contrato por servicios
+
+Lo encontró Revisión. A quien cobra por servicios un día pagado que cambia no le
+crea ajuste, y sus horas sin aprobar no frenan la planilla. Un pago editado a
+mano se recalcula con el sueldo diario que guardó, no con el de hoy.
+Gemelo: payroll — es cálculo del núcleo, lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### «Por decidir» dice primero de qué es cada grupo
+
+El nombre de cada grupo va en negrita y la explicación debajo, como en la app.
+Nómina escribe las fechas del período como el resto del portal. Editar un pago
+por servicios dice «Honorario diario».
+Gemelo: time_audit — la app ya tiene el nombre del grupo aparte
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La planilla distingue el contrato por servicios
+
+Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %
+de renta: sin ISSS, sin AFP, sin horas extra, recargos ni bono vacacional
+(decisión del usuario, 2026-12-23). Lo decide `regimenDePago` y queda guardado
+en cada pago (`payroll_entries.regimen`), así que editar uno viejo no lo cambia.
+La boleta, la planilla impresa, la tabla y la edición lo dicen, en el portal y
+en la app. Sin tipo de contrato se calcula como empleado y se avisa al generar.
+Los contratos de trabajo no cambian ni un centavo.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Los ajustes dicen cuántas horas extra hay que decidir
+
+Nómina muestra las horas extra por decidir, no un monto que todavía no es el
+final. El cálculo de horas lee de la base la fecha en que empieza la asistencia
+(`asistencia_desde()`, la misma del freno y los avisos): va después del SQL de
+las alertas.
+Gemelo: payroll — el texto sale del núcleo y lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Lo que cambia en una quincena pagada va a la siguiente
+
+Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
+en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
+
+- Al generar, la planilla suma los ajustes que ya no esperan nada. Lo que es
+  sueldo lleva ISSS, AFP y renta; horas extra y recargos, no. La boleta los pinta
+  en renglones propios.
+- Nómina lista los que esperan una decisión: lo pagado de más, las horas extra
+  sin elegir pago o banco, un pago editado a mano. Descontar pide motivo.
+- El botón de aprobar sale sólo con el permiso de aprobar, como lo exige la base.
+- Aprobar o marcar pagada sin permiso ya no dice «Listo».
+- La hoja guarda el sueldo diario con que se calculó.
+- El respaldo semanal lleva las dos tablas nuevas.
+
+**Horas extra.** Sólo se pagan las autorizadas (RIT Art. 22). Las demás se ven en
+«Por decidir» sin sumar ni frenar el cierre, y Talento Humano puede autorizarlas
+después con motivo. Las listas de horas de más se deciden de una vez para varios
+días, también con teclado y en la app. Nadie decide lo suyo.
+
+- El cálculo del día separa lo autorizado de lo que no. Un turno extra aprobado
+  cuenta también para quien no tenía horario publicado.
+- Un día aprobado que cambia se vuelve a abrir; uno ya pagado va como ajuste.
+- «Trabajó» o «Faltó» en los días sin equipo para marcar, varios a la vez.
+- Quien no marca asistencia no tiene ausencias ni días por revisar.
+
+Exige las migraciones de `planilla/` (0, 1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.3 — Se elige quién marca asistencia
+
+Por su contrato hay quien cumple su horario sin marcarlo. La ficha tiene el
+interruptor «Marca asistencia» (portal y app), con motivo y fecha, y queda en la
+bitácora. Lo escribe sólo `poner_marca_asistencia`: exige editar el Listado y
+nadie lo cambia para sí.
+
+Quien no marca sale en el monitor como «No marca» y no se le pide la entrada para
+vender. Se guardan todos los cambios con su fecha: al recalcular un día viejo vale
+lo que regía ese día. `consolidate-timesheets` lo lee en su propio cambio.
+
+Va después de `7_datos_personales.sql` y `4_quien_marca_asistencia.sql`.
+
+Gemelo: monitor — la app pinta el rótulo desde `estadoDeAsistencia`, que ya dice «No marca»
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.2 — Cada sucursal tiene su fiesta patronal
+
+La fiesta patronal de cada sucursal cuenta como asueto sólo para la gente de esa sucursal (CT Art. 190): 2 de febrero en Salud 5, 19 de marzo en La Popular, 24 de junio en Salud 1, 2, 3, Bodega y Administración, y 30 de diciembre en Salud 4. Las fechas siguen en el mismo calendario de feriados; cada fiesta dice ahora en qué sucursales vale.
+
+- Horarios → Feriados, en el portal y en la app: se eligen las sucursales de cada fiesta y se puede cambiar un feriado. Agregar uno municipal fallaba siempre. Los de cada año salen también el año siguiente.
+- El calendario del Inicio dice de qué sucursal es la fiesta.
+- Vacaciones, permisos y solicitudes ya no marcan ni bloquean la fiesta de otra sucursal. En un apoyo temporal manda la sucursal de destino.
+- Quitar un feriado decía que sí aunque no se quitara. Ahora avisa.
+
+Antes de publicar: la migración `fiestas_patronales_por_sucursal`. El cálculo de horas la lee por `asuetos_de_sucursales(fecha)`.
+
+Gemelo: staff_list — mismo cambio del portal en src/components/forms/FormNovedad.jsx, en este commit
+Gemelo: vacation_plan — la app no marca los asuetos al elegir las fechas
+Gemelo: requests — la app no marca los asuetos al elegir las fechas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1669.1 — El horario de apertura sale de los turnos publicados
+
+La hora en que abre y cierra cada sucursal sale de la primera entrada y la última
+salida de los turnos publicados. Un día especial cargado a mano sigue mandando, y sin
+turnos publicados se usa el horario habitual. La sucursal muestra hoy y los seis días
+que siguen, en el portal y en la app.
+
+Necesita antes la migración `horario_de_turnos`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.15 — Un contrato por servicios no lleva prestaciones, y sólo se paga la extra autorizada
+
+### Aguinaldo, Quincena 25, vacaciones y liquidación
+
+Quien cobra por servicios no las lleva (decisión del usuario, 2026-12-23). Lo
+decide `regimenDePago` y su gemelo en la base, `regimen_de_pago`. La persona
+sigue en las listas y la pantalla dice «Contrato por servicios: no lleva esta
+prestación». No cuenta como boleta pendiente. No se le pueden asignar vacaciones.
+Exige `planilla/6_prestaciones_por_servicios.sql`.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El 10 % de renta va también sobre la bonificación
+
+En un contrato por servicios. Los viáticos se pagan sin descuento. La boleta
+pone la bonificación con el honorario y dice sobre qué monto se calculó.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La fiesta patronal cuenta en la sucursal donde se trabajó
+
+El cálculo de horas pregunta `asuetos_de_sucursales` y mira la sucursal que la
+persona cubrió ese día, o la suya si no cubrió o no trabajó. Si no recibe una
+lista se detiene: no guarda el día como normal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
+
+### Los ajustes y los frenos respetan el contrato por servicios
+
+Lo encontró Revisión. A quien cobra por servicios un día pagado que cambia no le
+crea ajuste, y sus horas sin aprobar no frenan la planilla. Un pago editado a
+mano se recalcula con el sueldo diario que guardó, no con el de hoy.
+Gemelo: payroll — es cálculo del núcleo, lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### «Por decidir» dice primero de qué es cada grupo
+
+El nombre de cada grupo va en negrita y la explicación debajo, como en la app.
+Nómina escribe las fechas del período como el resto del portal. Editar un pago
+por servicios dice «Honorario diario».
+Gemelo: time_audit — la app ya tiene el nombre del grupo aparte
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La planilla distingue el contrato por servicios
+
+Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %
+de renta: sin ISSS, sin AFP, sin horas extra, recargos ni bono vacacional
+(decisión del usuario, 2026-12-23). Lo decide `regimenDePago` y queda guardado
+en cada pago (`payroll_entries.regimen`), así que editar uno viejo no lo cambia.
+La boleta, la planilla impresa, la tabla y la edición lo dicen, en el portal y
+en la app. Sin tipo de contrato se calcula como empleado y se avisa al generar.
+Los contratos de trabajo no cambian ni un centavo.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Los ajustes dicen cuántas horas extra hay que decidir
+
+Nómina muestra las horas extra por decidir, no un monto que todavía no es el
+final. El cálculo de horas lee de la base la fecha en que empieza la asistencia
+(`asistencia_desde()`, la misma del freno y los avisos): va después del SQL de
+las alertas.
+Gemelo: payroll — el texto sale del núcleo y lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Lo que cambia en una quincena pagada va a la siguiente
+
+Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
+en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
+
+- Al generar, la planilla suma los ajustes que ya no esperan nada. Lo que es
+  sueldo lleva ISSS, AFP y renta; horas extra y recargos, no. La boleta los pinta
+  en renglones propios.
+- Nómina lista los que esperan una decisión: lo pagado de más, las horas extra
+  sin elegir pago o banco, un pago editado a mano. Descontar pide motivo.
+- El botón de aprobar sale sólo con el permiso de aprobar, como lo exige la base.
+- Aprobar o marcar pagada sin permiso ya no dice «Listo».
+- La hoja guarda el sueldo diario con que se calculó.
+- El respaldo semanal lleva las dos tablas nuevas.
+
+**Horas extra.** Sólo se pagan las autorizadas (RIT Art. 22). Las demás se ven en
+«Por decidir» sin sumar ni frenar el cierre, y Talento Humano puede autorizarlas
+después con motivo. Las listas de horas de más se deciden de una vez para varios
+días, también con teclado y en la app. Nadie decide lo suyo.
+
+- El cálculo del día separa lo autorizado de lo que no. Un turno extra aprobado
+  cuenta también para quien no tenía horario publicado.
+- Un día aprobado que cambia se vuelve a abrir; uno ya pagado va como ajuste.
+- «Trabajó» o «Faltó» en los días sin equipo para marcar, varios a la vez.
+- Quien no marca asistencia no tiene ausencias ni días por revisar.
+
+Exige las migraciones de `planilla/` (0, 1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.14 — La ficha dice el departamento y los dos jefes
+
+Hay cargos con dos jefes, y sólo se veía el primero. «Responde a…» sale de una
+sola función (`respondeA`) en las tarjetas del Listado y en la ficha, en el portal
+y en la app. La ficha del portal no lo mostraba.
+
+La ficha dice además el departamento de la empresa. Va por cargo (`departamentos` y
+`roles.departamento_id`), no por persona; `employees.department` es el del
+domicilio y no se toca. Va después de `5_departamentos.sql`: sin esa tabla los
+cargos no cargan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
+
+Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos
+sólo para quien tiene permiso en Personal; cada quien ve los suyos. El cumpleaños
+(día y mes) lo siguen viendo todos.
+
+Guardar una ficha, sus documentos y el reparto leen de `employees_safe`. En Mín·Máx,
+la persona de la sesión se busca por su usuario.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.12 — La lista de lo pendiente declara su forma
+
+Sin cambio visible: `fetchAsistenciaPorResolver` lee un JSON y el gate de tipos lo pedía
+declarado.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.11 — Las horas del día se recalculan al corregir una marca
+
+Al agregar, ajustar o rechazar una marca en Auditoría de tiempos, en el portal y en la
+app, las horas de ese día y esa persona se calculan en el acto. Si falla, la corrección
+queda guardada y la madrugada la recoge. `consolidate-timesheets` acepta también una
+sesión y pregunta `asistencia_puede_corregir`; hoy y los días aprobados no se tocan.
+Un día sin equipo para marcar se decide con «Trabajó» o «Faltó», nunca el propio. Los
+días de una suspensión revocada no cuentan como falta.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.10 — La quincena no se cierra con marcaciones sin revisar
+
+La cuenta de lo pendiente suma las marcaciones con alerta sin revisar y las
+correcciones sin resolver, también las que esperan al jefe. Llegar tarde se ve, pero
+no frena. Cuenta desde el 1 de enero de 2027 (`asistencia_desde()`). La lista y el
+número salen de la misma función, `asistencia_por_resolver`; portal y app.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
+
+Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app
+los aceptaba al unirse, al reservar sin cuenta y en el NIT de 9 dígitos. Los 17,380
+DUI guardados empiezan con 0: ahora se exige, en la pantalla y en el servidor.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.8 — La app web de clientes queda dentro de su ancho
+
+En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.
+
+El recuadro con el código QR sólo sale cuando hay espacio al lado, así que ya no tapa el contenido en ventanas medianas. En el teléfono todo sigue igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.7 — El conteo valora la caja con el costo de la caja
+
+En 83 de 18,327 existencias la presentación tiene un espacio al final («CAJA ») y
+el conteo tomaba el costo de la unidad en vez del de la caja, así que el faltante
+salía mucho más barato. Ahora se busca por cuántas unidades trae. Vale para los
+conteos nuevos; el de Bodega del 23 de noviembre, ya cerrado, no se toca
+(decisión del usuario). Migración `20261223162700`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.6 — Sacar dinero: el aviso de «parece que entra» sale también sin comprobante
+
+En «Sacar dinero» de la app del personal, el aviso de que la nota parece dinero
+que entra no salía cuando faltaba el comprobante: la pantalla leía ese dato antes
+de tenerlo. El control que detecta ese error ahora revisa también las dos apps.
+Gemelo: cortes_caja — el portal ya lo hacía bien (`SalidaDeBolsa.jsx`)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla
+
+**Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos
+están guardados una vez, con año 2026 y «cada año»: el 1 de enero de 2027 se
+habría pagado sin recargo y como ausencia a quien no marcara. Ahora pregunta a
+`asueto_nacional`. Los asuetos de un municipio dejan de contar: contaban para
+todas las sucursales por igual.
+
+**Salida.** Con una salida automática y otra puesta a mano en el mismo tramo, el
+día quedaba «marcación incompleta», se perdían las horas extra y frenaba el
+cierre de la quincena. Ahora vale la de la persona, también si cruza la
+medianoche; en la jornada partida sólo reemplaza la de su tramo.
+
+**Vacaciones y permisos sin solicitud.** Sólo contaba la solicitud aprobada: una
+vacación registrada directo en el historial, o un plan confirmado, se
+descontaba como ausencia. Ahora valen los tres (`ausencias_justificadas_en`).
+
+**Sucursal sin marcador.** Si al empezar su turno la sucursal no tenía ningún
+equipo activo, quien no marcó no queda ausente: el día queda por revisar y
+frena el cierre hasta que Talento Humano decida. Cuenta la sucursal de la
+cobertura.
+
+**Marcador.** Una suspensión revocada o un permiso por horas ya no impiden
+marcar todo el día, y un permiso de días sueltos vale esos días y no sólo el
+primero. La regla quedó escrita una vez (`novedad_cubre_el_dia`). La pantalla
+del marcador usaba la fecha de Greenwich: desde las 6 p. m. miraba las
+novedades del día siguiente.
+
+**Marcas corregidas o borradas.** Si Talento Humano borra una marca en Auditoría de tiempos después de que las
+horas de ese día ya se calcularon, esa noche se vuelven a calcular. Antes el día
+seguía pagado sin marca. También vale para quien se queda sin ninguna marca en su
+día libre o sin horario: sus horas pasan a cero.
+
+La salida que se puso sola, si se rechaza, ya no se vuelve a poner: el día queda
+incompleto hasta que alguien agregue la verdadera. Un día aprobado no cambia.
+
+Migraciones `20261223155912`, `20261223160054` y `20261223160235`, aplicadas antes de
+desplegar `consolidate-timesheets`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.2 — Sucursales dice el horario especial de hoy
+
+«Abierta», «Cerrada» y las horas de hoy salían del horario semanal, en el portal
+y en la app del personal. Ahora cada farmacia pregunta su horario de hoy a la
+base (`horario_de_sala`, que ya existe: no espera a la migración). La que no
+contesta se queda con su semanal. Bodega y Administración, igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.1 — El horario especial de cada sucursal vale en todo el portal
+
+El horario especial de una farmacia (24, 25 y 31 de diciembre, 1 de enero) lo
+usan ahora los avisos, las alertas del Inicio, los traslados sin aprobar, el
+cierre automático de caja, la lista de sucursales de la app de clientes y la
+respuesta de horario del chat. Antes sólo lo leía el aviso de «abierto o
+cerrado». El cierre automático nunca actúa antes que en un día normal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.0 — Las facturas que no se envían al MH ya no cuentan como pendientes
+
+El envío de las 10:30 p. m. contaba como pendiente una factura que se decidió no
+enviar, y salía «1» todas las noches. Ahora el conteo descuenta las excluidas. No
+cambia qué se envía. Migración 20261223142220 aplicada y `regularizar-dte` desplegada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1667.0 — Una lista que no cargó ya no dice que está vacía
+
+En el portal y en la app del personal, si una lectura falla, la lista dice «No
+se pudo cargar» y la tarjeta dice «—». Antes decían que no había nada, o 0, a
+veces en verde. Los datos que ya se veían se quedan. Además: tarjetas pegadas al
+borde del teléfono, textos cortados y dos campos con el número sobre el ícono.
+
+Gemelo: compras — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: cotizaciones — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: facturas_compra — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: proveedores — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: ventas — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: encuestas_clientes — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: laboratorios — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: ofertas_clientes — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: pedidos — la web ya dice que no se pudo cargar y ofrece reintentar
+Gemelo: promociones — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: bitacoras — la app ya calla la lista vacía si hubo error
+Gemelo: corte_z — la app ya mostraba sólo el error, sin cifras
+Gemelo: resumen_fiscal — la app ya mostraba sólo el error, sin cifras
+Gemelo: cumplimiento — la app ya calla la lista vacía si hubo error
+Gemelo: overview — son los diálogos y widgets de la web; el Inicio de la app no cambia
+Gemelo: requests — son los diálogos de la web; la app los resuelve en otras pantallas
+Gemelo: productos — la app ya dice «No se pudo cargar» con las cifras en «—»
+Gemelo: proveedores — la app ya calla la lista vacía si hubo error
+Gemelo: branches — sólo el margen del teléfono
+Gemelo: carne_temporal — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: cierre_periodo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: conteo_inventario — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: datos_personales — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: distribucion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_aplicar — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: facturacion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: galeria — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: impresion — sólo el margen del teléfono
+Gemelo: laboratorios — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libro_compras_completo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libros_iva — texto o recorte propio del teléfono
+Gemelo: marketing — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: minmax — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: ofertas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: pedidos — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: preventa — texto o recorte propio del teléfono
+Gemelo: productos — texto o recorte propio del teléfono
+Gemelo: promociones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reclamos_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reservas — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: resumen_fiscal — sólo el margen del teléfono
+Gemelo: sesiones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: traslados — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: roles — sólo visual, el campo de la web tenía el ícono encima
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.86 — La app de clientes: la tienda primero, errores claros y entrar con Face ID
+
+- **La tienda es lo primero en la bienvenida**: una tarjeta grande con fotos de productos, «Entra a la tienda, sin registrarte». Las fotos llegan con la consulta que ya se hacía. En el navegador, «Ya soy cliente» y «Quiero unirme» quedan debajo; antes se iban al fondo de la página.
+- **Unirme**: el programa y las promociones nacen encendidos, y el reglamento y el aviso de privacidad van en la misma lista, aceptados y con su enlace. Se archivan los cuatro, cada uno con su versión, antes de abrir la sesión.
+- **Los errores se dicen junto a su campo**, en rojo, al dejarlo. El botón está siempre encendido: al tocarlo va al primer dato que falta. Igual en Reservar sin cuenta y en Entrar.
+- **Nombre completo en «Nombres»**: avisa en Apellidos y, con tres o cuatro palabras, propone cómo separarlo. La persona decide.
+- **Un DUI de un solo número repetido** (00000000-0) ya no se acepta.
+- **Un DUI que no se puede registrar** muestra, junto al campo, «Llamar al 2301-0013» y «Ya soy cliente».
+- **Entrar con Face ID** va arriba y grande, con el nombre, y se queda con «Intentar de nuevo» si se cancela o no reconoce. También lo tiene quien recién se unió.
+- **Corregido**: la entrada guardada se borraba con cualquier fallo, también sin señal, y el botón no volvía. Ahora sólo si el servidor ya no reconoce esos datos.
+- **Corregido**: sin cuenta, el iPhone dejaba una burbuja vacía donde va la campana. Ahí va «Entrar».
+- **En Android**, el botón sube siempre al dato que falta, también si ese campo ya tenía el cursor.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
+
+Con su migración aplicada. No cambia ninguna función ni pantalla.
+
+- A las 2:45 a. m. se leen los datos de los productos activos que no los tienen, hasta 25 por noche. Hoy son 20.
+- Si no falta ninguno, no se hace ninguna lectura.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.84 — Un DUI no puede tener dos cuentas en la app de clientes
+
+Si el DUI ya está registrado con otro teléfono, la app no abre otra cuenta: le
+pide a la persona comunicarse con la farmacia al 2301-0013. Con el mismo
+teléfono entra a la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.83 — La app de clientes no acepta un DUI de un solo número repetido
+
+Al registrarse, entrar, comprar sin cuenta o guardar los datos de crédito
+fiscal, un DUI como 000000000 se rechaza. Si falta el nombre o el apellido, el
+mensaje dice cuál. Los clientes que ya tienen un DUI así no cambian.
+
+## v2.1666.82 — Los precios al cargar una compra
+
+Con un precio nuevo, la compra usa la presentación que ya lo tiene, la
+actualiza o crea otra si queda producto con el precio anterior, y enseña los
+cuatro precios antes de guardar. «Precios por revisar» junta lo que hay que ver.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.81 — La app de clientes: registro completo, Mis datos y la cuenta con el DUI por confirmar
+
+El cliente se registra con sus datos completos, cambia los suyos y, mientras no
+enseñe su DUI, ve cómo desbloquear sus puntos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.80 — Ajuste de los datos para crédito fiscal del cliente
+
+Ajuste de la revisión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.79 — El servidor del registro de clientes y de sus datos
+
+El cliente se registra completo en la app y cambia su teléfono, su fecha de
+nacimiento y sus datos para crédito fiscal. En producción desde el 22-dic,
+8:16 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.78 — Los datos para crédito fiscal del cliente se ven y se corrigen
+
+Nombre, NIT, NRC, actividad y dirección en los datos del cliente, en el portal
+y en la app del personal.
+
+Gemelo: preventa — la pantalla de la app la comparten Clientes y Preventa; en el portal va en los datos del cliente
+Gemelo: clientes — en el portal va en FormClienteDetail, que abre desde los datos del cliente
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.77 — El empleado confirma el DUI de quien se registró en la app
+
+Quien se registra en la app acumula puntos desde el primer día; para verlos y
+canjearlos enseña su DUI en la sucursal y el empleado toca «DUI visto».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
+
+Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
+anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
+corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

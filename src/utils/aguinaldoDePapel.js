@@ -9,7 +9,7 @@ import { fechaTexto } from './fecha';
 const html = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fecha = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const dinero = (v) => (v == null ? '' : formatMoney(Number(v)));
-const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
+const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide', no_lleva: 'No lleva' };
 
 /**
  * @param {{ anio: number, filas: object[], conBoleta: number, total: number, corte?: string, conSalario?: boolean, titulo?: string, conPeriodo?: boolean }} p
@@ -18,7 +18,7 @@ const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
  */
 export function documentoDeAguinaldo({ anio, filas, conBoleta, total, corte = null, conSalario = true, titulo = 'Aguinaldo', conPeriodo = false }) {
     const cuerpo = (filas || []).map((f) => {
-        const dif = f.diferencias?.length ? ` (${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')})` : '';
+        const dif = f.estado === 'no_lleva' ? `. ${f.motivo ?? ''}` : f.diferencias?.length ? ` (${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')})` : '';
         return `<tr><td>${html(f.nombre_completo ?? f.nombre)}</td><td>${html(f.sucursal)}</td><td>${html(fecha(f.fecha_ingreso))}</td>`
             + (conPeriodo ? `<td>${html(f.periodo)}</td>` : `<td>${html(f.antiguedad)}</td><td>${html(f.rango)}</td>`)
             + (conSalario ? `<td class="n">${html(dinero(f.salario_mensual))}</td><td class="n">${html(dinero(f.salario_diario))}</td>` : '')

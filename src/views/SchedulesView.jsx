@@ -8,7 +8,7 @@ import { tokenMatch, normSearch } from '@nucleo/utils/searchUtils';
 import {
     CalendarDays, ChevronLeft, ArrowRight, Building2, BookOpen,
     X, Save, Loader2,
-    Star, Trash2, Plus, Globe, MapPin, RefreshCw, ChevronRight, CheckCircle2,
+    Star, Trash2, Plus, Pencil, Globe, MapPin, RefreshCw, ChevronRight, CheckCircle2,
     AlertTriangle
 } from 'lucide-react';
 
@@ -31,6 +31,8 @@ import InlineDayEditor from './schedule-tabs/components/InlineDayEditor';
 import ScheduleChart from './schedule-tabs/components/ScheduleChart';
 import ScheduleCalendar from './schedule-tabs/components/ScheduleCalendar';
 import ConfirmModal from '../components/common/ConfirmModal';
+import QuitarFeriado from './schedule-tabs/components/QuitarFeriado';
+import { puedeQuitarFeriados } from '@nucleo/data/system';
 import {
     fetchScheduleCoverageAtBranch, fetchScheduleCoverageFromBranch,
     fetchBranchHourlySales, deleteScheduleCoverage, upsertScheduleCoverage,
@@ -42,6 +44,7 @@ import PortalInput from '../components/common/PortalInput';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { personasDelHorario } from '@nucleo/utils/horarioDeLaSala';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
+import { asuetosDelAnio, asuetoCompleto, cambiaElPago, esAsuetoLocal, sucursalesDelAsueto } from '@nucleo/utils/asuetos';
 
 const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
@@ -57,24 +60,43 @@ const ALL_SCHED_TABS = [
 // ── HOLIDAYS PANEL ─────────────────────────────────────────────────────────────
 const HolidaysPanel = ({
     holidays, holidayYear, setHolidayYear, currentYear,
-    showForm, setShowForm,
+    showForm,
     hName, setHName, hDate, setHDate, hType, setHType,
-    hMuni, setHMuni, hRecurring, setHRecurring,
-    hSaving, hDeleting, canEdit, onSave, onDelete,
+    hMuni, setHMuni, hRecurring, setHRecurring, hSucursales, setHSucursales, branches,
+    hSaving, canEdit, editando, onAbrir, onCerrar, onSave,
     searchTerm = '',
 }) => {
-    const yearHolidays = (holidays || []).filter(h => {
-        const yearMatch = h.holiday_date?.startsWith(String(holidayYear));
-        const nameMatch = !searchTerm || tokenMatch(searchTerm, h.name);
-        return yearMatch && nameMatch;
-    });
+    // Quitar uno es sólo de Talento Humano: sin respuesta, no hay botón.
+    const [puedeQuitar, setPuedeQuitar] = useState(false);
+    const [porQuitar, setPorQuitar] = useState(null);
+    const showToast = useToastStore(s => s.showToast);
+    // Cambiar algo más que el nombre pasa por el mismo aviso que quitarlo.
+    const guardar = () => {
+        const datos = { holiday_date: hDate, name: hName, type: hType, municipality: hMuni, branch_ids: hSucursales, is_recurring: hRecurring };
+        const antes = editando && (holidays || []).find(h => h.id === editando);
+        if (!antes || !cambiaElPago(antes, datos)) onSave();
+        else if (puedeQuitar) setPorQuitar({ ...antes, cambio: datos });
+        else showToast('No se cambió', 'Sólo Talento Humano puede cambiar algo más que el nombre.', 'error');
+    };
+    useEffect(() => {
+        let vigente = true;
+        puedeQuitarFeriados().then((si) => vigente && setPuedeQuitar(si)).catch(() => {});
+        return () => { vigente = false; };
+    }, []);
+    // Al tocar «Cambiar» en un mes de abajo, el formulario se abre arriba.
+    const formulario = useRef(null);
+    useEffect(() => { if (editando) formulario.current?.scrollIntoView({ block: 'nearest' }); }, [editando]);
+    const yearHolidays = asuetosDelAnio(holidays, holidayYear)
+        .filter(h => !searchTerm || tokenMatch(searchTerm, `${h.name} ${sucursalesDelAsueto(h, branches)}`));
+    const completo = asuetoCompleto({ holiday_date: hDate, name: hName, type: hType, municipality: hMuni, branch_ids: hSucursales });
     const byMonth = MONTHS_ES.map((month, idx) => ({
         month, idx,
-        items: yearHolidays.filter(h => parseInt(h.holiday_date?.split('-')[1], 10) === idx + 1),
+        items: yearHolidays.filter(h => Number(h.fecha.slice(5, 7)) === idx + 1),
     })).filter(m => m.items.length > 0);
 
     return (
         <div className="p-4 md:p-6 space-y-6 animate-view-enter">
+            {porQuitar && <QuitarFeriado key={porQuitar.id} feriado={porQuitar} cambio={porQuitar.cambio} onClose={() => setPorQuitar(null)} onListo={porQuitar.cambio ? onCerrar : undefined} />}
             {/* Year toggle + Add button */}
             <div className="flex items-center justify-between gap-3 flex-wrap">
                 <SegmentedControl
@@ -92,7 +114,7 @@ const HolidaysPanel = ({
                         variant={showForm ? 'secondary' : undefined}
                         tone={showForm ? null : 'warning'}
                         icon={showForm ? X : Plus}
-                        onClick={() => setShowForm(v => !v)}
+                        onClick={() => (showForm ? onCerrar() : onAbrir(null))}
                     >
                         {showForm ? 'Cancelar' : 'Agregar feriado'}
                     </Button>
@@ -101,8 +123,8 @@ const HolidaysPanel = ({
 
             {/* Add form */}
             {showForm && canEdit && (
-                <div data-surface="card" className="p-5 space-y-4 animate-in slide-in-from-top-2 duration-[var(--dur-base)]">
-                    <p className="text-caption font-black text-warning uppercase tracking-widest">Nuevo Feriado</p>
+                <div ref={formulario} data-surface="card" className="p-5 space-y-4 animate-in slide-in-from-top-2 duration-[var(--dur-base)]">
+                    <p className="text-caption font-black text-warning uppercase tracking-widest">{editando ? 'Cambiar feriado' : 'Nuevo feriado'}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label className={rotuloCampo('text-content-2', { denso: true })}>Nombre</label>
@@ -126,10 +148,10 @@ const HolidaysPanel = ({
                             onChange={setHType}
                             options={[
                                 { value: 'NATIONAL',  label: 'Nacional',  icon: Globe },
-                                { value: 'MUNICIPAL', label: 'Municipal', icon: MapPin },
+                                { value: 'LOCAL',     label: 'Municipal', icon: MapPin },
                             ]}
                         />
-                        {hType === 'MUNICIPAL' && (
+                        {hType === 'LOCAL' && (
                             <PortalInput
                                         aria-label="Municipio del feriado" className="flex-1 min-w-[140px]"
                                         value={hMuni} onChange={e => setHMuni(e.target.value)}
@@ -148,7 +170,28 @@ const HolidaysPanel = ({
                             Recurrente
                         </Button>
                     </div>
-                    <Button tone="warning" icon={Save} loading={hSaving} disabled={!hDate || !hName.trim()} onClick={onSave}>
+                    {hType === 'LOCAL' && (
+                        <div>
+                            <p className={rotuloCampo('text-content-2', { denso: true })}>Sucursales donde es asueto</p>
+                            <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Sucursales donde es asueto">
+                                {(branches || []).map(b => {
+                                    const marcada = hSucursales.includes(Number(b.id));
+                                    return (
+                                        <Button key={b.id} size="sm" soft
+                                            aria-pressed={marcada}
+                                            variant={marcada ? undefined : 'secondary'}
+                                            tone={marcada ? 'success' : null}
+                                            icon={marcada ? CheckCircle2 : Building2}
+                                            onClick={() => setHSucursales(v => (marcada ? v.filter(x => x !== Number(b.id)) : [...v, Number(b.id)]))}
+                                        >
+                                            {b.name}
+                                        </Button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                    <Button tone="warning" icon={Save} loading={hSaving} disabled={!completo} onClick={guardar}>
                         {hSaving ? 'Guardando...' : 'Guardar feriado'}</Button>
                 </div>
             )}
@@ -178,11 +221,11 @@ const HolidaysPanel = ({
                                 <Badge variant="warning" size="sm" uppercase={false}>{items.length} {items.length === 1 ? 'feriado' : 'feriados'}</Badge>
                             </div>
                             <div className="space-y-2.5">
-                                {items.sort((a,b) => a.holiday_date.localeCompare(b.holiday_date)).map(h => {
-                                    const d = new Date(h.holiday_date + 'T12:00:00Z');
+                                {items.map(h => {
+                                    const d = new Date(h.fecha + 'T12:00:00Z');
                                     const dayNum  = d.getUTCDate();
                                     const dayName = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][d.getUTCDay()];
-                                    const isNat   = h.type === 'NATIONAL';
+                                    const isNat   = !esAsuetoLocal(h);
                                     // §20.3 · el material y el lift los pone `data-surface="card"`;
                                     // escribir el lift además en la clase los SUMA (DESIGN.md §5).
                                     return (
@@ -206,14 +249,19 @@ const HolidaysPanel = ({
                                                         ) : (
                                                             <Badge variant="chart-1" size="sm" icon={MapPin} uppercase={false}>Municipal{h.municipality ? ` · ${h.municipality}` : ''}</Badge>
                                                         )}
+                                                        {!isNat && (
+                                                            <Badge variant="neutral" size="sm" icon={Building2} uppercase={false}>{sucursalesDelAsueto(h, branches) || 'Sin sucursales'}</Badge>
+                                                        )}
                                                         {h.is_recurring && (
                                                             <Badge variant="success" size="sm" icon={RefreshCw} uppercase={false}>Recurrente</Badge>
                                                         )}
                                                     </div>
                                                 </div>
-                                                {/* Delete */}
                                                 {canEdit && (
-                                                    <Button variant="destructive" size="sm" iconOnly icon={Trash2} aria-label="Eliminar feriado" loading={hDeleting === h.id} onClick={() => onDelete(h.id)} />
+                                                    <Button variant="secondary" size="sm" iconOnly icon={Pencil} aria-label="Cambiar feriado" onClick={() => onAbrir(h)} />
+                                                )}
+                                                {puedeQuitar && (
+                                                    <Button variant="destructive" size="sm" iconOnly icon={Trash2} aria-label={`Quitar ${h.name}`} onClick={() => setPorQuitar(h)} />
                                                 )}
                                             </div>
                                         </div>
@@ -239,7 +287,7 @@ const SchedulesView = ({ openModal, setView }) => {
     const guardarDia = useStaff(s => s.guardarDiaDeHorario);
     const fetchBoot = useStaff(s => s.fetchBoot);
     const addHoliday = useStaff(s => s.addHoliday);
-    const deleteHoliday = useStaff(s => s.deleteHoliday);
+    const updateHoliday = useStaff(s => s.updateHoliday);
     const { user, hasPermission, getScope } = useAuth();
     const canEdit  = hasPermission('schedules', 'can_edit');
     const SCHED_TABS = ALL_SCHED_TABS.filter(t => hasPermission(`schedules_tab_${t.key}`));
@@ -282,8 +330,18 @@ const SchedulesView = ({ openModal, setView }) => {
     const [hType, setHType]               = useState('NATIONAL');
     const [hMuni, setHMuni]               = useState('');
     const [hRecurring, setHRecurring]     = useState(false);
+    const [hSucursales, setHSucursales]   = useState([]);
+    const [hEditando, setHEditando]       = useState(null);
     const [hSaving, setHSaving]           = useState(false);
-    const [hDeleting, setHDeleting]       = useState(null);
+    // Abre el formulario vacío, o con los datos del feriado que se va a cambiar.
+    const abrirFeriado = (h) => {
+        setHEditando(h?.id ?? null);
+        setHName(h?.name ?? ''); setHDate(h?.holiday_date ?? ''); setHMuni(h?.municipality ?? '');
+        setHType(h && esAsuetoLocal(h) ? 'LOCAL' : 'NATIONAL');
+        setHRecurring(!!h?.is_recurring); setHSucursales((h?.branch_ids || []).map(Number));
+        setShowHolidayForm(true);
+    };
+    const cerrarFeriado = () => { setShowHolidayForm(false); setHEditando(null); };
 
     const [startDate, setStartDate]       = useState(getLocalMonday());
     const [weeklyRosters, setWeeklyRosters] = useState({});
@@ -732,33 +790,27 @@ const SchedulesView = ({ openModal, setView }) => {
                         holidays={holidays}
                         holidayYear={holidayYear} setHolidayYear={setHolidayYear}
                         currentYear={currentYear}
-                        showForm={showHolidayForm} setShowForm={setShowHolidayForm}
+                        showForm={showHolidayForm} editando={hEditando}
+                        onAbrir={abrirFeriado} onCerrar={cerrarFeriado}
                         hName={hName} setHName={setHName}
                         hDate={hDate} setHDate={setHDate}
                         hType={hType} setHType={setHType}
                         hMuni={hMuni} setHMuni={setHMuni}
                         hRecurring={hRecurring} setHRecurring={setHRecurring}
-                        hSaving={hSaving} hDeleting={hDeleting}
+                        hSucursales={hSucursales} setHSucursales={setHSucursales} branches={branches}
+                        hSaving={hSaving}
                         canEdit={canEdit}
                         searchTerm={searchTerm}
                         onSave={async () => {
-                            if (!hDate || !hName.trim()) return;
+                            const datos = { holiday_date: hDate, name: hName, type: hType, municipality: hMuni, branch_ids: hSucursales, is_recurring: hRecurring };
+                            if (!asuetoCompleto(datos)) return;
                             setHSaving(true);
                             try {
-                                await addHoliday({ holiday_date: hDate, name: hName.trim(), type: hType, municipality: hMuni.trim() || null, is_recurring: hRecurring });
-                                showToast('Feriado agregado', `${hName} guardado correctamente.`, 'success');
-                                setHName(''); setHDate(''); setHType('NATIONAL'); setHMuni(''); setHRecurring(false);
-                                setShowHolidayForm(false);
+                                if (hEditando) await updateHoliday(hEditando, datos); else await addHoliday(datos);
+                                showToast(hEditando ? 'Feriado cambiado' : 'Feriado agregado', `${hName.trim()} guardado correctamente.`, 'success');
+                                cerrarFeriado();
                             } catch(e) { showToast('Error', mensajeAmigable(e), 'error'); }
                             finally { setHSaving(false); }
-                        }}
-                        onDelete={async (id) => {
-                            setHDeleting(id);
-                            try {
-                                await deleteHoliday(id);
-                                showToast('Feriado eliminado', '', 'success');
-                            } catch(e) { showToast('Error', mensajeAmigable(e), 'error'); }
-                            finally { setHDeleting(null); }
                         }}
                     />
                 </motion.div>

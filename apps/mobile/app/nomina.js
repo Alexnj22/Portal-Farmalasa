@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
-import { ESTADO_PLANILLA, csvDelBanco, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
@@ -46,6 +46,7 @@ import { colorSistema } from '../componentes/Formulario';
 import { BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
+import AjustesDePlanilla from '../componentes/nomina/AjustesDePlanilla';
 import Avatar from '../componentes/Avatar';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
@@ -148,9 +149,12 @@ export default function Nomina() {
 
   const cambiarEstado = (status) => {
     const aprobar = status === 'APPROVED';
-    const aviso = aprobar && sinAprobar > 0
-      ? `Hay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período. ¿Aprobarla igual?`
-      : `¿Seguro que quieres ${aprobar ? 'aprobar' : 'marcar como pagada'} «${periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date)}»?`;
+    // Con horas sin aprobar la base no la deja aprobar: se dice antes de tocar.
+    if (aprobar && sinAprobar > 0) {
+      fallo('Falta aprobar horas', `Hay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período.`);
+      return;
+    }
+    const aviso = `¿Seguro que quieres ${aprobar ? 'aprobar' : 'marcar como pagada'} «${periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date)}»?`;
     Alert.alert(aprobar ? 'Aprobar planilla' : 'Marcar como pagada', aviso, [
       { text: 'Cancelar', style: 'cancel' },
       { text: aprobar ? 'Aprobar' : 'Marcar pagada', onPress: async () => {
@@ -186,12 +190,9 @@ export default function Nomina() {
           try {
             const r = await generatePayrollEntries(periodo.id, sala === 'ALL' ? null : sala);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-            const pendTH = (r?.incapacidadesPendientes || 0) + (r?.suspensionesSinDecidir || 0);
-            if (r?.warnings?.length) {
-              listo('Planilla generada con advertencias', `${r.warnings.length} persona(s) sin salario base: ${r.warnings.slice(0, 2).join(', ')}${r.warnings.length > 2 ? ' y más…' : ''}`);
-            } else if (pendTH > 0) {
-              listo('Planilla generada con pendientes', `${pendTH} fila(s) esperan una decisión de Talento Humano (incapacidad o suspensión). No se podrá aprobar hasta resolverlas.`);
-            } else listo('Planilla generada', nombre);
+            const revisar = advertenciasDePlanilla(r);
+            if (revisar) listo('Planilla generada con advertencias', revisar);
+            else listo('Planilla generada', nombre);
           } catch (e) {
             fallo('No se pudo generar', mensajeAmigable(e, 'Intenta de nuevo.'));
           } finally { setOcupado(false); }
@@ -330,6 +331,8 @@ export default function Nomina() {
           </Pressable>
         ) : null}
 
+        {periodo && estadoKey === 'DRAFT' ? <AjustesDePlanilla empleados={empleados} puedeEditar={puedeEditar} usuarioId={user?.id} version={entradas} /> : null}
+
         {/* Las boletas de aguinaldo firmadas: su propia pantalla (2026-12-18). */}
         {puedeVerAguinaldo ? <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push('/nomina/aguinaldo'); }} style={{ marginHorizontal: 16 }}
           accessibilityRole="button" accessibilityLabel="Aguinaldo">
@@ -363,7 +366,7 @@ export default function Nomina() {
           </View>
         ) : null}
 
-        {periodo && puedeDecidir && conRenglones && (estadoKey === 'DRAFT' || estadoKey === 'APPROVED') ? (
+        {periodo && conRenglones && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
           <View style={{ marginHorizontal: 16 }}>
             {estadoKey === 'DRAFT'
               ? <BotonGrande texto="Aprobar planilla" color={MARCA.verde} onPress={() => cambiarEstado('APPROVED')} deshabilitado={ocupado} />
@@ -396,9 +399,10 @@ export default function Nomina() {
                         <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{e.employee?.name ? shortEmployeeName(e.employee) : 'Sin datos'}</Text>
                         {e.employee?.role ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{e.employee.role}</Text> : null}
                         <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>
-                          {[`${e.days_worked ?? '—'} días`, Number(e.subtotal_b) ? `extras ${formatMoney(e.subtotal_b)}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
+                          {[`${e.days_worked ?? '—'} días`, extrasDeLaFila(e) ? `extras ${formatMoney(extrasDeLaFila(e))}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
                         </Text>
                         {e.status === 'EDITED' ? <Text style={{ color: MARCA.ambar, fontSize: 11, fontWeight: '700' }}>Editada</Text> : null}
+                        {cobraPorServicios(e) ? <Text style={{ color: colorSistema.texto2, fontSize: 11, fontWeight: '700' }}>Por servicios</Text> : null}
                         {pendienteDeTH(e) ? <Text style={{ color: MARCA.rojo, fontSize: 11, fontWeight: '700' }}>{pendienteDeTH(e)}</Text> : null}
                       </View>
                       <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(e.net_pay)}</Text>

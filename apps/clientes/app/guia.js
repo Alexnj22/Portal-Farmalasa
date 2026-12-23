@@ -41,7 +41,8 @@
 // al dedo, y con «Reducir movimiento» o en un teléfono liviano ni eso — cambian
 // de golpe.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, BackHandler, Image, Modal, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, BackHandler, Image, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import Hoja from '../componentes/Hoja';
 import Animated, { Extrapolation, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -403,7 +404,7 @@ function HojaDocumento({ documento, alCerrar }) {
   const t = useTema();
   const ins = useSafeAreaInsets();
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       {/* En iPhone la hoja ya empieza debajo de la barra de estado. */}
       <View style={{ flex: 1, paddingTop: Platform.OS === 'ios' ? 0 : ins.top, backgroundColor: t.oscuro ? '#121016' : '#FFFFFF' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 12 }}>
@@ -414,7 +415,7 @@ function HojaDocumento({ documento, alCerrar }) {
         </View>
         <DocumentoLegal url={documento.url} />
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

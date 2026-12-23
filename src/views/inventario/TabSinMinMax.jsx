@@ -203,7 +203,7 @@ export default function TabSinMinMax({ sala, onSala, searchTerm = '' }) {
             {/* §17.0 — el carril y la píldora en UNA fila. Las dos tarjetas de
                 sugerencia filtran, igual que el desplegable de la derecha. */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de vendidos sin Mín/Máx">
+                <CarrilCards fallo={error && !filas.length} className="flex-1" ariaLabel="Resumen de vendidos sin Mín/Máx">
                     <StatCard icon={ListPlus} iconBg="bg-warning/10" iconCls="text-warning-text"
                         label="Sin Mín/Máx" value={filas.length.toLocaleString('es-SV')}
                         sub="se venden y no se reponen solos" loading={cargando && filas.length === 0} />
@@ -256,7 +256,7 @@ export default function TabSinMinMax({ sala, onSala, searchTerm = '' }) {
                 </Notice>
             )}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLUMNAS}
                 sortKey={sortField}
                 sortDir={sortDir}

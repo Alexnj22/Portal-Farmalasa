@@ -89,6 +89,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Icono from '../componentes/Icono';
+import { EN_COLUMNA, useMargenLateral } from '../componentes/MargenWeb';
 import { Vacio } from '../componentes/ui';
 import { colorSistema } from '../componentes/sistema';
 import { useSesion } from '../lib/sesion';
@@ -209,7 +210,7 @@ function esElEnviado(m, e) {
   // La cita, sólo si el servidor la trae (puede no resolverla).
   return !m.responde_a || !e.cita || m.responde_a.id === e.cita.id;
 }
-const CONTENIDO_LISTA = { paddingBottom: 8, paddingHorizontal: 10, paddingTop: 12 };
+const CONTENIDO_LISTA = { paddingBottom: 8, paddingHorizontal: 10, paddingTop: 12, ...EN_COLUMNA };
 const MANTENER_POSICION = { minIndexForVisible: 0, autoscrollToTopThreshold: 80 };
 
 /** El primer mensaje sin leer: el N-ésimo del equipo contando desde el final. */
@@ -1324,8 +1325,9 @@ function FranjaNuevos({ n }) {
 // El botón redondo para bajar al final, con lo que llegó mientras tanto.
 function BotonAlFinal({ n, alTocar }) {
   const t = useTema();
+  const margen = useMargenLateral();
   return (
-    <Animated.View entering={FadeIn.duration(160)} style={{ position: 'absolute', right: 12, bottom: 12 }}>
+    <Animated.View entering={FadeIn.duration(160)} style={{ position: 'absolute', right: Platform.OS === 'web' ? margen - 4 : 12, bottom: 12 }}>
       <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); alTocar(); }} hitSlop={6} accessibilityRole="button"
         accessibilityLabel={n ? `Ir al final, ${n} ${n === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : 'Ir al final'}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
@@ -1355,7 +1357,7 @@ function Esqueleto({ arriba }) {
   const gris = t.oscuro ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)';
   const filas = [[false, 180], [false, 120], [true, 200], [false, 230], [true, 140], [true, 90]];
   return (
-    <Animated.View style={[{ flex: 1, justifyContent: 'flex-end', paddingTop: arriba, paddingHorizontal: 12, paddingBottom: 100, gap: 6 }, animado]}
+    <Animated.View style={[{ flex: 1, justifyContent: 'flex-end', paddingTop: arriba, paddingHorizontal: 12, paddingBottom: 100, gap: 6, ...EN_COLUMNA }, animado]}
       accessible accessibilityLabel="Cargando la conversación">
       {filas.map(([mio, ancho], i) => (
         <View key={i} style={{ flexDirection: 'row', justifyContent: mio ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: 8 }}>

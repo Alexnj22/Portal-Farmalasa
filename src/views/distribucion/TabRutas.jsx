@@ -112,7 +112,7 @@ function Hoy({ puedeConfigurar }) {
         <div className="flex flex-col gap-4">
             {/* Avance a la izquierda, la píldora de filtros a la derecha (DESIGN §17). */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Avance de la ruta">
+                <CarrilCards className="flex-1" ariaLabel="Avance de la ruta" fallo={error && !datos}>
                     <StatCard icon={MapPin} label="Por visitar" value={formatQty(n.total - n.visitados)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={`de ${formatQty(n.total)} clientes`} />
                     <StatCard icon={ShoppingBag} label="Con venta" value={formatQty(n.venta)} loading={cargando}

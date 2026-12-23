@@ -258,7 +258,7 @@ export default function Aguinaldo() {
   const faltan = filas.filter((f) => f.estado === 'falta');
   const difieren = filas.filter((f) => f.estado === 'difiere');
   const visibles = vista === 'faltan' ? faltan : vista === 'difieren' ? difieren : filas;
-  const total = filas.length;
+  const total = filas.filter((f) => f.estado !== 'no_lleva').length;
   const conBoleta = total - faltan.length;
   const avance = total ? conBoleta / total : 0;
   // Quién sube lo decide la base; un jefe ve sólo su sucursal (la lista ya viene recortada).
@@ -319,7 +319,7 @@ export default function Aguinaldo() {
       <Stack.Screen options={{ ...BARRA_FIJA, title: P.titulo }} />
       <FijoArriba>
         <Segmentos activa={vista} onCambiar={setVista}
-          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: total, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
+          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: filas.length, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
       </FijoArriba>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
@@ -327,18 +327,21 @@ export default function Aguinaldo() {
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
           <Opciones valor={concepto} onCambiar={setConcepto}
             opciones={CONCEPTOS.map((k) => ({ id: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
-          <View style={{ gap: 8 }}>
-            <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
-              {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
-            </Text>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}
-              accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
-              <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
+          {/* Sin acceso o con error no hay nada que contar: abajo se dice cuál. */}
+          {sinAcceso || error ? null : (
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
+                {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
+              </Text>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}
+                accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
+                <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
+              </View>
+              {esQ25 && esperado?.corte ? (
+                <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fechaTexto(esperado.corte, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</Text>
+              ) : null}
             </View>
-            {esQ25 && esperado?.corte ? (
-              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fechaTexto(esperado.corte, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</Text>
-            ) : null}
-          </View>
+          )}
 
           {puedeEditar ? <SubirBoleta key={concepto} concepto={concepto} empleados={empleados} boletas={lista?.boletas} esperadoPorId={esperadoPorId} onGuardada={cargar} /> : null}
 
@@ -357,7 +360,7 @@ export default function Aguinaldo() {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{dinero(f.calculado)}</Text>
                         <Text style={{ fontSize: 13, fontWeight: '600', color: f.estado === 'difiere' ? MARCA.rojo : f.estado === 'falta' ? MARCA.ambar : colorSistema.texto2 }}>
-                          {f.estado === 'falta' ? 'Falta' : f.estado === 'difiere' ? `Boleta ${dinero(f.boleta?.monto)}` : 'Coincide'}
+                          {f.estado === 'no_lleva' ? 'No lleva' : f.estado === 'falta' ? 'Falta' : f.estado === 'difiere' ? `Boleta ${dinero(f.boleta?.monto)}` : 'Coincide'}
                         </Text>
                       </View>
                     )} />
@@ -368,7 +371,7 @@ export default function Aguinaldo() {
                   {f.estado === 'difiere' ? (
                     <Text style={{ color: MARCA.rojo, fontSize: 13, marginLeft: 48 }}>{`No coincide: ${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')}`}</Text>
                   ) : null}
-                  {f.motivo ? <Text style={{ color: MARCA.ambar, fontSize: 13, marginLeft: 48 }}>{f.motivo}</Text> : null}
+                  {f.motivo ? <Text style={{ color: f.estado === 'no_lleva' ? colorSistema.texto2 : MARCA.ambar, fontSize: 13, marginLeft: 48 }}>{f.motivo}</Text> : null}
                 </View>
               ))}
               <BotonGrande borde texto="Compartir la lista" onPress={compartir} />

@@ -147,7 +147,7 @@ export function cruzarConElPadron(nombres, empleados, excluir = null) {
  * fichas: no necesita paginar.
  */
 export async function fichasSinDocumento(categoria) {
-    const { data, error } = await supabase.from('employees')
+    const { data, error } = await supabase.from('employees_safe')
         .select('id, name, first_names, last_names, employee_documents')
         .eq('status', 'ACTIVO')
         .order('name');

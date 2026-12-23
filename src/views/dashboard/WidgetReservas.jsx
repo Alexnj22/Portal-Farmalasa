@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeftRight, ArrowRight, Banknote, Building2, CalendarPlus, CheckCircle2, FileCheck, HandCoins, Link2, MessageCircle, PackageCheck, PhoneCall, Plus, Send, ShoppingBag, Truck, Wallet, Wrench, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ArrowRight, Banknote, Building2, CalendarPlus, CheckCircle2, FileCheck, HandCoins, IdCard, Link2, MessageCircle, PackageCheck, PhoneCall, Plus, Send, ShoppingBag, Truck, Wallet, Wrench, XCircle } from 'lucide-react';
 import Badge from '../../components/common/Badge';
 import Button from '../../components/common/Button';
 import FilaConAcciones from './FilaConAcciones';
@@ -11,6 +11,7 @@ import WidgetEncargos from './WidgetEncargos';
 import Encabezado from './EncabezadoDeLista';
 import TarjetaDeReserva from './TarjetaDeReserva';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega } from '@nucleo/utils/compraSinCuenta';
+import { cuentaDeReserva, lugarDeReserva } from '@nucleo/utils/duiVisto';
 import TarjetaCompacta from './TarjetaCompacta';
 import { TRASLADO } from './reservaVista';
 import { RegistrarLlamada } from './AvisosDeReserva';
@@ -74,6 +75,7 @@ function esperaDeReceta(desde, ahora) {
 const DialogoApartar = lazy(() => import('../../components/caja/DialogoApartar'));
 // Retirar aplica lo ya pagado a la factura (vale o abono al crédito): ver
 // `DialogoRetirar`. «Retirada» a secas marcaba pagado lo que no se cobró.
+const DialogoDuiVisto = lazy(() => import('../../components/clientes/DialogoDuiVisto'));
 const DialogoRetirar = lazy(() => import('../../components/caja/DialogoRetirar'));
 // La revisión de la receta (2026-10-12) también se baja al abrirla.
 const RevisarReceta = lazy(() => import('./RevisarReceta'));
@@ -97,7 +99,7 @@ const MAX_FILAS = 6;
 // (`ViewTabBar`), `nueva` de la acción de la píldora, y `onConteo` alimenta
 // el carril de métricas. Sin esas props, la baldosa sigue como siempre.
 export default function WidgetReservas({ todas = false, completa = false, soloLectura = false, sala = undefined,
-    codigo: codigoDeAfuera = undefined, nueva: nuevaDeAfuera = false, onNuevaCerrada = null, onConteo = null,
+    codigo: codigoDeAfuera = undefined, nueva: nuevaDeAfuera = false, onNuevaCerrada = null, onConteo = null, onFallo = null,
     salasParaApartar = null }) {
     const { user, hasPermission, getScope } = useAuth();
     const navigate = useNavigate();
@@ -114,6 +116,8 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
     // Enviar la preventa a caja (2026-10-21): editar la pantalla de Reservas.
     // La sala y el permiso los vuelve a decidir el servidor.
     const puedePreventa = !soloLectura && hasPermission('reservas', 'can_edit');
+    // El mismo permiso que pide la base en `cliente_dui_visto`.
+    const puedeVerDui = hasPermission('clientes', 'can_edit') || hasPermission('clientes_crear');
     const branches = useStaff((st) => st.branches);
     // ── En la baldosa, con alcance ALL se elige la sala (2026-11-04) ───────
     // Quien ve todas las salas trabaja desde Administración: con su propia
@@ -152,6 +156,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
     // La reserva (o el pedido) que se está por cancelar: pide confirmación y motivo.
     const [cancelando, setCancelando] = useState(null);
     const [amarrando, setAmarrando] = useState(null);
+    const [viendoDui, setViendoDui] = useState(null);
     const [ventaFacturada, setVentaFacturada] = useState(null);
     const [ocupada, setOcupada] = useState(null);
     const [whatsapp, setWhatsapp] = useState(null);
@@ -271,6 +276,8 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             onConteo({ preparar, listas, saldos });
         }
     }, [onConteo, claveConteo]);
+    const sinReservasLeidas = Boolean(errorCarga) && !filas?.length;
+    useEffect(() => { onFallo?.(sinReservasLeidas); }, [onFallo, sinReservasLeidas]);
 
     // Un código completo (R-000123 o P-XXXXXX) que no es de esta sala puede
     // ser un saldo a favor de otra: se busca en toda la red.
@@ -424,6 +431,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             apartar: { icon: PackageCheck, onClick: () => mover(r, 'lista') },
             retirar: { icon: CheckCircle2, onClick: () => setRetirando(filasDe.filter((x) => x.estado === 'lista')
                 .map((x) => ({ id: x.id, sala: x.branch_id ?? r.branch_id ?? miSala }))) },
+            dui: { icon: IdCard, onClick: () => setViendoDui(r) },
             caja: { icon: Send, onClick: () => enviarACaja(r) },
             traer: { icon: ArrowLeftRight, onClick: (a) => setResolviendo(a.renglon) },
             whatsapp: { icon: MessageCircle, onClick: () => setWhatsapp({ ...r, mensaje: mensajeDeReservaLista(r, r.sala ?? nombreSala) }) },
@@ -433,7 +441,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             amarrar: { icon: Link2, onClick: (a) => setAmarrando({ r, x: a.renglon }) },
             cancelar: { icon: XCircle, onClick: () => setCancelando(r) },
         };
-        return accionesDeReservaNucleo(r, { soloLectura, puedeRecetas, puedePreventa })
+        return accionesDeReservaNucleo(r, { soloLectura, puedeRecetas, puedePreventa, puedeVerDui })
             .filter((a) => hacer[a.k])
             .map((a) => ({ ...a, icon: hacer[a.k].icon, onClick: () => hacer[a.k].onClick(a),
                 loading: ocupada === r.id && ['apartar', 'retirar', 'caja', 'prorrogar', 'amarrar', 'cancelar'].includes(a.k) }));
@@ -949,6 +957,13 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             </div>
             {modalNueva}
             {modalRetirar}
+            {viendoDui && (
+                <Suspense fallback={null}>
+                    <DialogoDuiVisto customerId={cuentaDeReserva(viendoDui)?.customer_id} nombre={viendoDui.cliente}
+                        {...lugarDeReserva(viendoDui)} onClose={() => setViendoDui(null)}
+                        onListo={() => { setViendoDui(null); cargar(); }} />
+                </Suspense>
+            )}
             {viendo && (
                 <Suspense fallback={null}>
                     <DetalleDeReserva r={viendo} acciones={accionesDeReserva(viendo)} onClose={() => setViendo(null)} />

@@ -300,7 +300,7 @@ export default function EncuestaCliente() {
                       <LecturaDeSaly lectura={lecturaSaly} nombre={nombreDelFiltro} leyendo={leyendo} onActualizar={leerResultados} />
                     )}
                     {nps.respuestas > 0 ? (
-                      <Seccion titulo="Recomendación">
+                      <Seccion alBorde titulo="Recomendación">
                         <View style={{ flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: colorSistema.separador }}>
                           <View style={{ width: `${pct(nps.promotores)}%`, backgroundColor: MARCA.verde }} />
                           <View style={{ width: `${pct(nps.pasivos)}%`, backgroundColor: MARCA.ambar }} />
@@ -312,7 +312,7 @@ export default function EncuestaCliente() {
                       </Seccion>
                     ) : null}
                     {datos.por_dimension?.length ? (
-                      <Seccion titulo="Por tema (0 a 100)">
+                      <Seccion alBorde titulo="Por tema (0 a 100)">
                         {datos.por_dimension.map((d, i) => (
                           <View key={d.clave} style={{ gap: 4, paddingTop: i ? 8 : 0 }}>
                             <View style={{ flexDirection: 'row' }}>
@@ -328,7 +328,7 @@ export default function EncuestaCliente() {
                       </Seccion>
                     ) : null}
                     {datos.por_sucursal?.length > 1 && datos.por_sucursal.some((s) => s.nps != null) ? (
-                      <Seccion titulo="NPS por sucursal">
+                      <Seccion alBorde titulo="NPS por sucursal">
                         {datos.por_sucursal.map((s, i) => (
                           <View key={s.branch_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: i ? 8 : 0 }}>
                             <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 14 }}>{s.nombre}</Text>
@@ -342,7 +342,7 @@ export default function EncuestaCliente() {
                       <UbicacionesDeCampo encuestaId={encuesta.id} zonas={encuesta.zonas_campo} />
                     ) : null}
                     {datos.por_pregunta?.some((p) => p.tipo !== 'texto') ? (
-                      <Seccion titulo="Pregunta por pregunta">
+                      <Seccion alBorde titulo="Pregunta por pregunta">
                         <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>Toca una respuesta para ver sólo a quienes la eligieron.</Text>
                         <PreguntaPorPregunta preguntas={datos.por_pregunta} numeroDe={numeroDe} filtro={filtros} onFiltrar={filtrarPorRespuesta} />
                       </Seccion>

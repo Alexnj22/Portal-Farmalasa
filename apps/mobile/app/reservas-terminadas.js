@@ -56,11 +56,11 @@ export default function ReservasTerminadas() {
           {`${verTodas ? 'Todas' : nombreSala} · retiradas y canceladas de los últimos 30 días`}
         </Text>
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No se pudieron leer las reservas. ${error}`} /></View> : null}
-        {filas && !visibles.length ? (
+        {filas && !visibles.length ? error ? null : (
           <Vacio titulo={codigo ? 'Ninguna con ese código' : 'Sin reservas terminadas'} detalle="Aquí salen las retiradas y canceladas de los últimos 30 días." />
         ) : null}
         {visibles.length ? (
-          <Seccion titulo={`Terminadas · ${visibles.length}`}>
+          <Seccion alBorde titulo={`Terminadas · ${visibles.length}`}>
             {visibles.map((r, i) => {
               const est = estadoDeTerminada(r);
               const { total, pagado, pagadoTodo } = cuentasDeReserva(r);

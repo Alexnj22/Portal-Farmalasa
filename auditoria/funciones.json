@@ -145,6 +145,10 @@
    "area": "promociones",
    "por": "código"
   },
+  "ajuste_falta": {
+   "area": "nomina",
+   "por": "tablas"
+  },
   "alcance_de_ventas": {
    "area": "ventas",
    "por": "tablas"
@@ -464,6 +468,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "app_dui_ocupado": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "app_encargos_avisar": {
    "area": "app-clientes",
    "por": "trigger"
@@ -521,6 +529,36 @@
    "por": "trigger"
   },
   "app_preregistro_completar_ficha": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
+  "app_registro_crear": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_sesion_de_cuenta_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "asistencia_anotar_marca_borrada": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "asuetos_de_sucursales": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "ausencias_justificadas_en": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "autorizar_horas_extra": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "cliente_dui_visto": {
    "area": "app-clientes",
    "por": "tablas"
   },
@@ -668,6 +706,10 @@
    "area": "personal",
    "por": "código"
   },
+  "asistencia_desde": {
+   "area": "asistencia",
+   "por": "llamada"
+  },
   "asistencia_dias_por_reconsolidar": {
    "area": "asistencia",
    "por": "manual",
@@ -682,6 +724,18 @@
    "area": "asistencia",
    "por": "manual",
    "manual": true
+  },
+  "asistencia_por_resolver": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "asistencia_puede_corregir": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "asueto_base_legal": {
+   "area": "horarios",
+   "por": "llamada"
   },
   "asueto_nacional": {
    "area": "horarios",
@@ -1347,6 +1401,108 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "decidir_ajustes_de_planilla": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "dia_para_pago": {
+   "area": "nomina",
+   "por": "llamada"
+  },
+  "get_precios_por_revisar": {
+   "area": "productos",
+   "por": "código"
+  },
+  "holidays_sucursales_existen": {
+   "area": "horarios",
+   "por": "trigger"
+  },
+  "horario_por_turnos": {
+   "area": "horarios",
+   "por": "tablas"
+  },
+  "marca_asistencia_el": {
+   "area": "personal",
+   "por": "tablas"
+  },
+  "marca_en_periodos": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "marcar_propietario": {
+   "area": "personal",
+   "por": "código"
+  },
+  "motivo_de_no_marcar": {
+   "area": "personal",
+   "por": "tablas"
+  },
+  "novedad_cubre_el_dia": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "novedad_impide_marcar": {
+   "area": "asistencia",
+   "por": "manual",
+   "manual": true
+  },
+  "pago_de_dia": {
+   "area": "nomina",
+   "por": "llamada"
+  },
+  "pago_editado_frena_ajustes": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "planilla_falta_para_aprobar": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "planilla_freno_de_estado": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "planilla_guardar_lo_pagado": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "planilla_sin_quien_no_sale": {
+   "area": "nomina",
+   "por": "trigger"
+  },
+  "poner_marca_asistencia": {
+   "area": "personal",
+   "por": "código"
+  },
+  "precios_por_revisar_al_dia": {
+   "area": "productos",
+   "por": "cron"
+  },
+  "precios_que_revisar": {
+   "area": "productos",
+   "por": "llamada"
+  },
+  "quienes_no_marcan": {
+   "area": "asistencia",
+   "por": "código"
+  },
+  "regimen_de_pago": {
+   "area": "nomina",
+   "por": "llamada"
+  },
+  "registrar_ajuste_de_dia": {
+   "area": "nomina",
+   "por": "código"
+  },
+  "sin_prestacion_por_propietario": {
+   "area": "personal",
+   "por": "código"
+  },
+  "sin_prestacion_por_servicios": {
+   "area": "nomina",
+   "por": "llamada"
+  },
   "solicitud_efectivo_sin_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -1458,6 +1614,10 @@
   },
   "cargo_de_apoyo_vigente": {
    "area": "acceso",
+   "por": "código"
+  },
+  "cambiar_feriado": {
+   "area": "horarios",
    "por": "código"
   },
   "cargos_de_administracion": {
@@ -2495,6 +2655,10 @@
    "area": "pedidos",
    "por": "código"
   },
+  "decidir_dias_sin_marca": {
+   "area": "asistencia",
+   "por": "código"
+  },
   "decidir_diferencia_pedido": {
    "area": "pedidos",
    "por": "código"
@@ -2609,6 +2773,10 @@
   "devolver_meta_gerente": {
    "area": "metas",
    "por": "código"
+  },
+  "dia_de_la_marca": {
+   "area": "asistencia",
+   "por": "llamada"
   },
   "diferencias_resella_cortes": {
    "area": "cortes-efectivo",
@@ -3022,6 +3190,10 @@
    "area": "distribucion",
    "por": "trigger"
   },
+  "documento_compartido_conmigo": {
+   "area": "personal",
+   "por": "tablas"
+  },
   "documentos_para_explicar_corte": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -3213,6 +3385,10 @@
   "empleado_sala_de_hoy": {
    "area": "ventas",
    "por": "código"
+  },
+  "empleados_datos_personales": {
+   "area": "personal",
+   "por": "tablas"
   },
   "empleados_en_turno": {
    "area": "traslados",
@@ -3610,6 +3786,10 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "es_feriado_nacional": {
+   "area": "horarios",
+   "por": "tablas"
+  },
   "es_inyectable": {
    "area": "ventas",
    "por": "llamada"
@@ -3777,6 +3957,14 @@
   "farmacia_estado": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "feriado_por_quitar": {
+   "area": "horarios",
+   "por": "código"
+  },
+  "feriado_usado": {
+   "area": "horarios",
+   "por": "llamada"
   },
   "ficha_compras": {
    "area": "productos",
@@ -4837,9 +5025,26 @@
    "por": "manual",
    "manual": true
   },
+  "horario_de_farmacias": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "horario_de_sala": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "horario_para_copiar": {
+   "area": "horarios",
+   "por": "manual",
+   "manual": true
+  },
+  "horario_semanal_de_sala": {
+   "area": "sucursales",
+   "por": "tablas"
+  },
+  "horario_vigente_de_sala": {
+   "area": "sucursales",
+   "por": "tablas"
   },
   "horarios_de_la_semana": {
    "area": "horarios",
@@ -5506,6 +5711,10 @@
   "mapfre_ya_cobrada": {
    "area": "cortes-efectivo",
    "por": "tablas"
+  },
+  "marcacion_con_alerta": {
+   "area": "asistencia",
+   "por": "llamada"
   },
   "marcar_abonos_impresos": {
    "area": "cortes-efectivo",
@@ -6546,6 +6755,10 @@
    "area": "minmax",
    "por": "código"
   },
+  "holidays_freno_de_cambio": {
+   "area": "horarios",
+   "por": "trigger"
+  },
   "puede_aprobar_modulo": {
    "area": "plataforma",
    "por": "transversal"
@@ -6560,6 +6773,10 @@
   },
   "puede_enviar_producto": {
    "area": "traslados",
+   "por": "código"
+  },
+  "puede_quitar_feriados": {
+   "area": "horarios",
    "por": "código"
   },
   "puntos_acumular": {
@@ -7013,6 +7230,10 @@
   },
   "quitar_extra_de_pedido": {
    "area": "pedidos",
+   "por": "código"
+  },
+  "quitar_feriado": {
+   "area": "horarios",
    "por": "código"
   },
   "quitar_renglon": {
@@ -7476,6 +7697,54 @@
   "app_precios_invitado": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "app_cliente_contribuyente_seguir": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "app_datos_contribuyente": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_desde": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_giros": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_nacimiento": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_puerta": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_telefono": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_cuenta_declarada": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "clientes_por_dui_declarado": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
+  "customers_guardar_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "puntos_cuenta_guardar_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "app_avisos_de_cuenta_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
   },
   "cliente_por_confirmar": {
    "area": "app-clientes",
@@ -8099,6 +8368,14 @@
    "area": "solicitudes",
    "por": "llamada"
   },
+  "timesheets_a_ajuste": {
+   "area": "asistencia",
+   "por": "trigger"
+  },
+  "timesheets_decision_solo_por_funcion": {
+   "area": "asistencia",
+   "por": "trigger"
+  },
   "timesheets_freno_de_cierre": {
    "area": "asistencia",
    "por": "trigger"
@@ -8157,6 +8434,11 @@
   "touch_session": {
    "area": "plataforma",
    "por": "código"
+  },
+  "tramos_sin_personal": {
+   "area": "horarios",
+   "por": "manual",
+   "manual": true
   },
   "traslado_avisar_propuesta": {
    "area": "traslados",
@@ -8296,6 +8578,10 @@
   "va_al_libro": {
    "area": "bitacoras",
    "por": "llamada"
+  },
+  "vacaciones_solo_a_quien_le_tocan": {
+   "area": "horarios",
+   "por": "trigger"
   },
   "validar_cargo_de_apoyo": {
    "area": "personal",
@@ -8509,11 +8795,13 @@
    "area": "inventario",
    "por": "manual",
    "manual": true
-  },  "conteo_a_medias": {
+  },
+  "conteo_a_medias": {
    "area": "inventario",
    "por": "manual",
    "manual": true
-  },  "conteo_partes_de_precio": {
+  },
+  "conteo_partes_de_precio": {
    "area": "inventario",
    "por": "manual",
    "manual": true
@@ -8574,6 +8862,61 @@
   },
   "inventario_inicial_aprobar": {
    "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_anotar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_caja_medidos_despues": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_caja_movio_algo": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_caja_valores": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_leido_hasta": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_lineas_con_valor": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_motivo_caduca": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_movimientos": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_traslados_por_leer": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_vencido_contado": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_frenado_por_conteo": {
+   "area": "inventario",
    "por": "manual",
    "manual": true
   }

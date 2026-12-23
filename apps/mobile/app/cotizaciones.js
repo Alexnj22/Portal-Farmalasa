@@ -84,11 +84,11 @@ export default function Cotizaciones() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         {filas ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="FileText" rotulo="Total" valor={String(cuentas.total)} color={MARCA.azulClaro} apoyo="cotizaciones" onPress={() => setEstado('todas')} />
               <Kpi icono="Check" rotulo="Activas" valor={String(cuentas.activas)} color={MARCA.verde} apoyo="vigentes" onPress={() => setEstado('vigentes')} />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="Ban" rotulo="Anuladas" valor={String(cuentas.anuladas)} color={MARCA.rojo} apoyo="no se facturan" onPress={() => setEstado('anuladas')} />
               <Kpi icono="DollarSign" rotulo="Monto" valor={formatMoney(cuentas.monto)} color={MARCA.violetaClaro} apoyo="de las activas" />
             </FilaDeKpis>

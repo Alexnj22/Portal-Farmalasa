@@ -99,22 +99,17 @@ const FormRegisterPayment = ({ formData, setFormData }) => {
                     {/* MONTO EXACTO */}
                     <div className="space-y-1.5">
                         <label className={rotuloCampo('text-content-3')}><span className="flex items-center gap-1.5"><DollarSign size={12} className="text-brand-text" /> Monto Pagado Exacto</span></label>
-                        <div className="relative group">
-                            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                <span className="text-content-3 font-black text-title-sm">$</span>
-                            </div>
-                            <PortalInput
-                                aria-label="Monto del pago"
-                                inputMode="decimal"
-                                maskType="DECIMAL"
-                                value={paymentData.amount}
-                                onChange={(e) => handleUpdate('amount', e.target.value)}
-                                placeholder="0.00"
-                                required
-                                tono="brand"
-                                inputClassName="font-black text-content text-title-sm"
-                            />
-                        </div>
+                        <PortalInput prefix="$"
+                            aria-label="Monto del pago"
+                            inputMode="decimal"
+                            maskType="DECIMAL"
+                            value={paymentData.amount}
+                            onChange={(e) => handleUpdate('amount', e.target.value)}
+                            placeholder="0.00"
+                            required
+                            tono="brand"
+                            inputClassName="font-black text-content text-title-sm"
+                        />
                     </div>
 
                     {/* MES QUE CUBRE (LIQUID DATE PICKER) */}

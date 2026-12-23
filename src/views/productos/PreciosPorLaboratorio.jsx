@@ -137,7 +137,7 @@ export function ResumenDePreciosPorLaboratorio({ onElegir }) {
                 <SegmentedControl size="sm" label="Ver" value={ver} onChange={setVer}
                     options={[{ value: 'por_revisar', label: 'Por revisar' }, { value: 'todos', label: 'Todos' }]} />
             </div>
-            <DataTable dense loading={filas === null}
+            <DataTable error={error} dense loading={filas === null}
                 columns={[
                     { key: 'lab', label: 'Laboratorio' },
                     { key: 'revisar', label: 'Por revisar', align: 'right' },

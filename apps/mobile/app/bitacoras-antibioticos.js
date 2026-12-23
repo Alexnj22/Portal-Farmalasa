@@ -374,7 +374,7 @@ export default function AntibioticosDeBitacoras() {
               </View>
             ) : null}
             {errorListado ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={mensajeAmigable(errorListado)} /></View> : null}
-            {filas == null ? <Cargando /> : !listaActual.length ? (
+            {filas == null ? <Cargando /> : !listaActual.length ? errorListado ? null : (
               <Vacio titulo={busqueda ? 'Nada coincide con la búsqueda'
                 : vista === 'listado' ? 'Sin antibióticos en el catálogo' : vista === 'revisar' ? 'Todo lo del libro está en el listado' : 'Nadie sacó ningún producto del listado'}
                 tono={vista === 'revisar' && !busqueda ? 'bien' : undefined} />
@@ -455,7 +455,7 @@ export default function AntibioticosDeBitacoras() {
                   ].filter(Boolean).join(' ')} />
                 </View>
               ) : null}
-            {cargandoLotes && !registro ? <Cargando /> : !lotesVisibles.length ? (
+            {cargandoLotes && !registro ? <Cargando /> : errorLotes && !lotesVisibles.length ? null : !lotesVisibles.length ? (
               <Vacio titulo={busqueda ? 'Ningún lote coincide con la búsqueda' : filtroLotes === 'diferencia' ? 'Ningún lote con diferencia este mes' : 'Sin lotes que mostrar'} />
             ) : tramo.visibles.map((f) => {
               const e = estadoDeFila(f);
@@ -562,7 +562,7 @@ function ResumenDelCuadre({ cuadre }) {
   const conOtros = filas.filter((f) => distinto(f.otros)).length;
   const terminado = c && (c.status === 'FINALIZADO' || c.status === 'CERRADO');
   return (
-    <Seccion titulo="Cuadre de antibióticos" pie="El cuadre se hace cada mes.">
+    <Seccion alBorde titulo="Cuadre de antibióticos" pie="El cuadre se hace cada mes.">
       <Pildora color={!c ? MARCA.ambar : terminado ? (c.diferencias > 0 ? MARCA.ambar : MARCA.verde) : MARCA.azulClaro}
         texto={!c ? 'Sin conteo este mes'
           : terminado ? `Conteo terminado el ${fechaTexto(c.finalizado || c.creado, { day: 'numeric', month: 'long' })}`

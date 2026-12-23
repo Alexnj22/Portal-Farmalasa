@@ -122,7 +122,7 @@ export default function Galeria() {
             })}
           </View>
         )}
-        {piezas && !visibles.length ? <Vacio>Todavía no hay piezas liberadas</Vacio> : null}
+        {piezas && !visibles.length ? error ? null : <Vacio>Todavía no hay piezas liberadas</Vacio> : null}
         {piezas?.length ? <View style={{ marginHorizontal: 16 }}><Pildora texto={`${visibles.length} pieza${visibles.length === 1 ? '' : 's'}`} color={MARCA.azulClaro} /></View> : null}
       </ScrollView>
       {abierta ? <Detalle pieza={abierta} firmadas={firmadas} onCerrar={() => setAbierta(null)} /> : null}

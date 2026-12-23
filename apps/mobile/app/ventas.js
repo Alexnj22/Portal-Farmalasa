@@ -195,12 +195,12 @@ export default function Ventas() {
     if (!verCifras) return;
     if (porLaBase) {
       // Sin comparativo, igual que el portal: compararía universos distintos.
-      const { data } = await fetchVentasRecetaStats({
+      const { data, error: e } = await fetchVentasRecetaStats({
         fini, ffin, branchFilter: sala, anuladas: anuladas ? 'solo' : 'todas',
         searchTerm: buscando ? busqueda : null, soloReceta: receta,
       });
       const r = data?.[0] || {};
-      setCifras({ facturas: +r.total_count_todas || 0, validas: +r.total_count || 0, total: +r.total_sum || 0, puntos: +r.total_puntos || 0, previo: null });
+      setCifras({ facturas: +r.total_count_todas || 0, validas: +r.total_count || 0, total: +r.total_sum || 0, puntos: +r.total_puntos || 0, previo: null, noCargo: !!e });
       return;
     }
     const { prevFini, prevFfin } = periodoAnterior(fini, ffin);
@@ -215,8 +215,9 @@ export default function Ventas() {
     const a = act.data?.[0] || {};
     const p = ant.data?.[0] || {};
     setCifras({
+      noCargo: !!(act.error || ptsAct.error),
       facturas: +a.total_count_todas || 0, validas: +a.total_count || 0, total: +a.total_sum || 0, puntos: +ptsAct.data || 0,
-      previo: { facturas: +p.total_count_todas || 0, validas: +p.total_count || 0, total: +p.total_sum || 0, puntos: +ptsAnt.data || 0,
+      previo: ant.error || ptsAnt.error ? null : { facturas: +p.total_count_todas || 0, validas: +p.total_count || 0, total: +p.total_sum || 0, puntos: +ptsAnt.data || 0,
         dias: diasDelRango(prevFini, prevFfin) },
     });
   }, [verCifras, porLaBase, fini, ffin, sala, anuladas, buscando, busqueda, receta]);
@@ -333,13 +334,13 @@ export default function Ventas() {
           : vista === 'vendedores' ? <Vendedores key={`${fini}|${ffin}|${sala}`} fini={fini} ffin={ffin} sala={sala} busqueda={busqueda} verCifras={verCifras} privado={privado} /> : (<>
         {verCifras && c && !privado ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={c.noCargo}>
               <Kpi icono="TrendingUp" rotulo="Total" valor={formatMoney(c.total, { decimales: 0 })} color={MARCA.verde}
                 apoyo={c.previo ? conSigno(variacionPorDia(c.total, dias, c.previo.total, c.previo.dias)) : null} />
               <Kpi icono="Receipt" rotulo="Facturas" valor={c.facturas.toLocaleString('es-SV')} color={MARCA.azul}
                 apoyo={c.previo ? conSigno(variacionPorDia(c.facturas, dias, c.previo.facturas, c.previo.dias)) : null} />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={c.noCargo}>
               <Kpi icono="ShoppingCart" rotulo="Ticket promedio" valor={formatMoney(ticket)} color={MARCA.violeta}
                 apoyo={ticketPrevio ? `antes ${formatMoney(ticketPrevio)}` : null} />
               <Kpi icono="Star" rotulo="Puntos canjeados" valor={formatMoney(c.puntos)} color={MARCA.ambar} pide={canjeo}

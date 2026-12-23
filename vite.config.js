@@ -198,6 +198,15 @@ export default defineConfig(({ mode }) => ({
     environment: 'jsdom',
     globals: true,
     setupFiles: './tests/setup.js',
+    // Las pruebas NO hablan con ninguna base. Sin esto vitest leía el `.env` del
+    // árbol, y la suite llamó a la bitácora de producción (2026-12-23). `.invalid`
+    // no existe en internet por norma (RFC 2606), así que ni por error sale algo.
+    env: {
+      VITE_SUPABASE_URL: 'https://pruebas.invalid',
+      VITE_SUPABASE_ANON_KEY: 'llave-de-mentira',
+      VITE_VAPID_PUBLIC_KEY: '',
+      VITE_GOOGLE_MAPS_API_KEY: '',
+    },
     // `apps/` es la app del teléfono: tiene sus propias dependencias (y sus pruebas).
     // `.claude/` son los worktrees de los agentes: sin excluirlo, vitest corría
     // las pruebas de cada copia y de sus node_modules (2026-10-21).

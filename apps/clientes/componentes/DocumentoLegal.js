@@ -18,6 +18,7 @@
 // el logo embebido, scripts) se descarta.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { COLUMNA } from './MargenWeb';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Vacio } from './ui';
 import { colorSistema } from './sistema';
@@ -139,7 +140,7 @@ export default function DocumentoLegal({ url }) {
   if (error) return <Vacio titulo="No se pudo abrir" accion="Reintentar" alAccion={cargar}>Revisa tu conexión y vuelve a intentar.</Vacio>;
   if (!bloques) return <ActivityIndicator style={{ marginTop: 40 }} color={t.color.magenta} />;
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 + ins.bottom, gap: 12, maxWidth: 680, width: '100%', alignSelf: 'center' }}>
+    <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 32 + ins.bottom, gap: 12, maxWidth: COLUMNA, width: '100%', alignSelf: 'center' }}>
       {bloques.map((b, i) => {
         if (b.tipo === 'h1') return <Partes key={i} partes={b.partes} estilo={{ fontSize: 26, lineHeight: 32, fontWeight: '800', color: colorSistema.texto }} />;
         if (b.tipo === 'h2' || b.tipo === 'h3') {

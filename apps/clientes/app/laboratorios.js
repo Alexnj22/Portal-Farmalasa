@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import Icono from '../componentes/Icono';
 import Presionable from '../componentes/Presionable';
 import Vidrio from '../componentes/Vidrio';
+import { EN_COLUMNA } from '../componentes/MargenWeb';
 import { Boton, ESPACIO_BURBUJA } from '../componentes/ui';
 import { colorSistema } from '../componentes/sistema';
 import { useTema } from '../tema/tema';
@@ -60,7 +61,7 @@ export default function Laboratorios() {
 
   if (error && !labs) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, ...EN_COLUMNA }}>
         <Text style={{ fontSize: 15, textAlign: 'center', color: colorSistema.texto2 }}>No se pudieron cargar los laboratorios. Revisa tu conexión.</Text>
         <Boton alTocar={cargar}>Reintentar</Boton>
       </View>

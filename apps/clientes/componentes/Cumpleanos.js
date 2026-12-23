@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Dimensions, Modal, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Presionable from './Presionable';
+import { COLUMNA } from './MargenWeb';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
@@ -99,7 +100,7 @@ function Fiesta({ nombre, puntos, alCerrar }) {
         contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: compacta ? 10 : 14,
           paddingTop: ins.top + 20, paddingBottom: Math.max(ins.bottom, 12) + 20, paddingHorizontal: 28 }}>
         <Animated.Text maxFontSizeMultiplier={1} style={[{ fontSize: compacta ? 84 : 110 }, estiloPastel]}>🎂</Animated.Text>
-        <Animated.View style={[{ alignSelf: 'stretch', alignItems: 'center', gap: compacta ? 8 : 10 }, estiloTexto]}>
+        <Animated.View style={[{ width: '100%', maxWidth: COLUMNA, alignItems: 'center', gap: compacta ? 8 : 10 }, estiloTexto]}>
           <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 15, fontWeight: '800', letterSpacing: 2, color: t.color.magentaTexto }}>HOY ES TU DÍA</Text>
           <Text maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={nombre ? 3 : 2}
             style={{ alignSelf: 'stretch', fontSize: compacta ? 30 : 34, fontWeight: '900', textAlign: 'center', letterSpacing: -0.5, color: t.oscuro ? '#FFFFFF' : '#2B0B3A' }}>

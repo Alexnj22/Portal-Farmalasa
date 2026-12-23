@@ -9,6 +9,7 @@ import { memo, useCallback, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Presionable from './Presionable';
 import Icono from './Icono';
+import { COLUMNA, RELLENO } from './MargenWeb';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { Image as ImagenCache } from 'expo-image';
@@ -59,7 +60,7 @@ export default memo(function BannerPromos({ titulo = null }) {
   // se rellenaba con los productos de más descuento.
   const ofertas = tarjetasDePromos(banners, datos?.ofertas);
   if (!ofertas.length) return null;
-  const ancho = Math.min(width, 720) - 32;
+  const ancho = Math.min(width, COLUMNA) - 2 * RELLENO;
   const paso = ancho + 10;
   // En la web con ratón no hay dedo que deslice: dos flechas junto a los puntos.
   const mover = (d) => {

@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useTema } from '../tema/tema';
 import CodigoQR from './CodigoQR';
+import { COLUMNA, RELLENO } from './MargenWeb';
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.wnapp.id1750888957164';
 const CLAVE = 'descarga-android:cerrada';
@@ -28,8 +29,11 @@ const PAUSA_MS = 3 * 24 * 60 * 60 * 1000;
 
 const CLAVE_COSTADO = 'descarga-costado:cerrada';
 const PAUSA_COSTADO_MS = 7 * 24 * 60 * 60 * 1000;
-// Desde este ancho la columna de la app deja libre el costado (MargenWeb).
-const ANCHO_COSTADO = 1000;
+// Desde este ancho la columna de la app deja libre el costado (MargenWeb): con
+// 1000 el recuadro tapaba el contenido en ventanas medianas (2026-12-23).
+const ANCHO_TARJETA = 260;
+const SEPARACION = 24;
+const ANCHO_COSTADO = COLUMNA + 2 * (ANCHO_TARJETA + SEPARACION + RELLENO);
 
 const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent || '');
 const esAndroidEnNavegador = () => Platform.OS === 'web' && /Android/i.test(ua());
@@ -64,7 +68,7 @@ function TarjetaCostado() {
   return (
     <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(150)}
       accessibilityRole="complementary" accessibilityLabel="Descarga la app Puntos Salud"
-      style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 1500, width: 260, backgroundColor: c.tarjeta,
+      style={{ position: 'fixed', right: SEPARACION, bottom: SEPARACION, zIndex: 1500, width: ANCHO_TARJETA, backgroundColor: c.tarjeta,
         borderRadius: 24, borderWidth: 1, borderColor: c.borde, padding: 20, alignItems: 'center', gap: 12,
         boxShadow: '0 12px 32px rgba(0,0,0,0.18)' }}>
       <Pressable onPress={cerrar} accessibilityRole="button" accessibilityLabel="Cerrar"

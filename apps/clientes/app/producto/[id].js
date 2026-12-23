@@ -10,7 +10,8 @@
 // 2026-10-15: «¿Dónde lo hay?» cuenta por lo que se va a pedir (presentación ×
 // cantidad), dice si la sucursal está abierta y a cuánto queda.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, Text, View } from 'react-native';
+import Hoja from '../../componentes/Hoja';
 import { Image as ImagenFicha } from 'expo-image';
 import Presionable from '../../componentes/Presionable';
 import { MAX_UNIDADES, useCarrito } from '../../lib/carrito';
@@ -139,11 +140,11 @@ export default function Producto() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondo }}>
-      <Modal visible={fotoGrande} transparent animationType="fade" onRequestClose={() => setFotoGrande(false)}>
+      <Hoja columna visible={fotoGrande} transparent animationType="fade" onRequestClose={() => setFotoGrande(false)}>
         <Presionable onPress={() => setFotoGrande(false)} accessibilityRole="button" accessibilityLabel="Cerrar foto" style={{ flex: 1, backgroundColor: '#FFFFFF', padding: 24 }}>
           <ImagenFicha source={{ uri: p.foto }} contentFit="contain" style={{ flex: 1 }} accessibilityIgnoresInvertColors />
         </Presionable>
-      </Modal>
+      </Hoja>
       {/* Web: del ancho de la columna, como el resto de la app (en la
           computadora la ficha ocupaba toda la ventana). */}
       <AireArriba />

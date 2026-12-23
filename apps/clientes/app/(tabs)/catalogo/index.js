@@ -28,6 +28,7 @@ import { ALTO_BARRA_WEB, ESPACIO_BURBUJA, Vacio } from '../../../componentes/ui'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icono from '../../../componentes/Icono';
 import Vidrio from '../../../componentes/Vidrio';
+import { COLUMNA, RELLENO } from '../../../componentes/MargenWeb';
 import FotoProducto from '../../../componentes/FotoProducto';
 import BannerPromos from '../../../componentes/BannerPromos';
 import FilaProductos from '../../../componentes/FilaProductos';
@@ -347,7 +348,7 @@ export default function Catalogo() {
         numColumns={columnas}
         columnWrapperStyle={columnas > 1 ? { gap: 12 } : undefined}
         // Abajo, el lugar de la burbuja del chat (2026-10-13).
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 + (Platform.OS === 'web' ? ALTO_BARRA_WEB + ins.bottom : ESPACIO_BURBUJA), gap: 12, width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 + (Platform.OS === 'web' ? ALTO_BARRA_WEB + ins.bottom : ESPACIO_BURBUJA), gap: 12, width: '100%', maxWidth: COLUMNA, alignSelf: 'center' }}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -483,7 +484,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
 const Buscador = memo(function Buscador({ valor, alCambiar }) {
   return (
     // Vidrio en iOS, superficie opaca en Android: los productos pasan por debajo.
-    <Vidrio radio={ALTO_BUSCADOR / 2} elevacion={3} style={{ width: '100%', maxWidth: 688, height: ALTO_BUSCADOR, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 4 }}>
+    <Vidrio radio={ALTO_BUSCADOR / 2} elevacion={3} style={{ width: '100%', maxWidth: COLUMNA - 2 * RELLENO, height: ALTO_BUSCADOR, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingRight: 4 }}>
       <Icono sf="magnifyingglass" respaldo="⌕" tam={16} color={colorSistema.texto3} />
       <TextInput value={valor} onChangeText={alCambiar} placeholder="Medicamento o principio activo" placeholderTextColor={colorSistema.texto3}
         accessibilityLabel="Buscar medicamento o principio activo" returnKeyType="search" autoCapitalize="none" autoCorrect={false}

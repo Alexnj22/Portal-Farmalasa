@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.8 — La app web de clientes queda dentro de su ancho
+
+En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.
+
+El recuadro con el código QR sólo sale cuando hay espacio al lado, así que ya no tapa el contenido en ventanas medianas. En el teléfono todo sigue igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.7 — El conteo valora la caja con el costo de la caja
 
 En 83 de 18,327 existencias la presentación tiene un espacio al final («CAJA ») y

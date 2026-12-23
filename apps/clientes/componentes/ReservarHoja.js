@@ -19,7 +19,8 @@
 // foto y la sucursal decide. Si la subida falla, la reserva queda igual y la
 // foto se sube desde Mis reservas.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native';
+import Hoja from './Hoja';
 import { MAX_UNIDADES } from '../lib/carrito';
 import Presionable from './Presionable';
 import { Seccion } from './ui';
@@ -163,7 +164,7 @@ export default function ReservarHoja({ oferta, producto, alCerrar }) {
   if (bloqueada) return null;
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
         <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
@@ -291,7 +292,7 @@ export default function ReservarHoja({ oferta, producto, alCerrar }) {
           </View>
         ) : null}
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

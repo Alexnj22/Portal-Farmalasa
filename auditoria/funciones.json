@@ -1397,6 +1397,10 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_pos_de_tarjeta_del_voucher": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
   "caja_puede_resolver": {
    "area": "cortes-efectivo",
    "por": "código"

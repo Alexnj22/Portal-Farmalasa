@@ -7,7 +7,7 @@ import { fetchOvertimeBankRows } from '@nucleo/data/payroll';
 import NocturnalLegalInfo from '../common/NocturnalLegalInfo';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { CONCEPTOS_DE_OTROS_DESCUENTOS, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
+import { CONCEPTOS_DE_OTROS_DESCUENTOS, cobraPorServicios, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
 import LiquidSelect from '../common/LiquidSelect';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 
@@ -27,6 +27,8 @@ const EMPTY_OBJ = {};
 const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
     const entry = formData._entry || EMPTY_OBJ;
     const emp   = entry.employee || EMPTY_OBJ;
+    // Por servicios no hay jornada: ni horas, ni recargos, ni vacaciones.
+    const conJornada = !cobraPorServicios(entry);
     // El sueldo base ya NO viene con la fila del empleado: sale de
     // `get_employee_salarios`, que contesta según quien pregunta y sin la llave
     // «Salarios e ingresos» devuelve vacío. `(emp.base_salary || 0) / 30`
@@ -112,8 +114,8 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
     );
 
     const preview = useMemo(() =>
-        calcPayrollEntry(emp, formData.days_worked ?? entry.days_worked ?? 15, formData),
-    [emp, formData, entry.days_worked]);
+        calcPayrollEntry(emp, formData.days_worked ?? entry.days_worked ?? 15, { ...formData, regimen: entry.regimen }),
+    [emp, formData, entry.days_worked, entry.regimen]);
 
     return (
         <div className="grid grid-cols-2 gap-4">
@@ -236,6 +238,7 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
                 inputClassName="tabular-nums"
             />
 
+            {conJornada && (<>
             <div className="col-span-2 pt-2">
                 <p className="text-micro font-black uppercase tracking-widest text-content-2 mb-3 flex items-center">
                     Horas adicionales <NocturnalLegalInfo />
@@ -245,14 +248,15 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
             {numField('night_hours_extra',     'Hrs. Noct. Extra (50%)')}
             {numField('extra_hours_diurnal',   'Hrs. Extra Diurnas')}
             {numField('extra_hours_nocturnal', 'Hrs. Extra Nocturnas')}
+            </>)}
 
             <div className="col-span-2 pt-2">
                 <p className="text-micro font-black uppercase tracking-widest text-content-2 mb-3">Otros ingresos</p>
             </div>
-            {numField('holiday_surcharge', 'Recargo de Asuetos ($)')}
-            {numField('recargo_descanso_trabajado', 'Recargo por Descanso Trabajado ($)')}
+            {conJornada && numField('holiday_surcharge', 'Recargo de Asuetos ($)')}
+            {conJornada && numField('recargo_descanso_trabajado', 'Recargo por Descanso Trabajado ($)')}
             {numField('bonifications',     'Bonificaciones ($)')}
-            {numField('vacation_bonus',    'Bono Vacacional ($)')}
+            {conJornada && numField('vacation_bonus',    'Bono Vacacional ($)')}
             {numField('viaticos',          'Viáticos ($)')}
             <PortalInput
                 colSpan={2}

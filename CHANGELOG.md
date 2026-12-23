@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.9 — La planilla distingue el contrato por servicios
+
+Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %
+de renta: sin ISSS, sin AFP, sin horas extra, recargos ni bono vacacional
+(decisión del usuario, 2026-12-23). Lo decide `regimenDePago` y queda guardado
+en cada pago (`payroll_entries.regimen`), así que editar uno viejo no lo cambia.
+La boleta, la planilla impresa, la tabla y la edición lo dicen, en el portal y
+en la app. Sin tipo de contrato se calcula como empleado y se avisa al generar.
+Los contratos de trabajo no cambian ni un centavo.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.8 — Los ajustes dicen cuántas horas extra hay que decidir
 
 Nómina muestra las horas extra por decidir, no un monto que todavía no es el

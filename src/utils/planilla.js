@@ -5,12 +5,28 @@
  */
 import { diaDe, diasEntre, fechaNumerica, fechaTexto, sumarDias } from './fecha';
 import { descuentoDeSuspension, quincenaPorDefecto } from './quincena';
+import { REGIMEN_SERVICIOS } from './contrato';
 
 export const JERARQUIA_DE_CARGOS = [2,3,11,12,13,22,19,20,8,23,24,9,14,16,17,18,15,26,30,27];
 export const ordenDeCargo = (emp) => {
     const idx = JERARQUIA_DE_CARGOS.indexOf(Number(emp?.role_id ?? emp?.roleId));
     return idx === -1 ? 999 : idx;
 };
+
+/** ¿Este pago se calculó por servicios (10 % de renta, sin ISSS ni AFP)? Lo dice la fila, no la ficha de hoy. */
+export const cobraPorServicios = (entry) => entry?.regimen === REGIMEN_SERVICIOS;
+
+/** Lo que hay que revisar de una planilla recién generada, o `null`. `r` = lo que devuelve `generatePayrollEntries`. */
+export function advertenciasDePlanilla(r) {
+    const nombres = (l) => `${l.slice(0, 2).join(', ')}${l.length > 2 ? ' y más…' : ''}`;
+    const pend = (r?.incapacidadesPendientes || 0) + (r?.suspensionesSinDecidir || 0);
+    const textos = [
+        r?.warnings?.length ? `Sin salario base (${r.warnings.length}): ${nombres(r.warnings)}.` : null,
+        r?.sinContrato?.length ? `Sin tipo de contrato (${r.sinContrato.length}): ${nombres(r.sinContrato)}. Se calcularon como empleados.` : null,
+        pend ? `${pend} incapacidad(es) o suspensión(es) esperan una decisión de Talento Humano. No se puede aprobar hasta resolverlas.` : null,
+    ].filter(Boolean);
+    return textos.length ? textos.join(' ') : null;
+}
 
 export const ESTADO_PLANILLA = {
     DRAFT:    { label: 'Borrador', variante: 'neutral' },
@@ -176,7 +192,7 @@ export function partidasDeBoleta(entry, baseSalary) {
         diario,
         porHora,
         sujetos: [
-            { rotulo: `Salario ordinario · ${r2(e.days_worked)} días × ${diario.toFixed(2)}`, monto: r2(e.ordinary_salary) },
+            { rotulo: `${cobraPorServicios(e) ? 'Honorario' : 'Salario ordinario'} · ${r2(e.days_worked)} días × ${diario.toFixed(2)}`, monto: r2(e.ordinary_salary) },
             ...ajustesDeBoleta(e, 'sujeto'),
         ],
         subtotalA: r2(e.subtotal_a),
@@ -196,7 +212,9 @@ export function partidasDeBoleta(entry, baseSalary) {
             ...ajustesDeBoleta(e, 'no_sujeto'),
         ]),
         subtotalB: r2(e.subtotal_b),
-        retenciones: sinCero([
+        retenciones: sinCero(cobraPorServicios(e) ? [
+            { rotulo: `Renta · ${r2(e.subtotal_a ?? e.ordinary_salary).toFixed(2)} × 10%`,  monto: r2(e.renta_deduction) },
+        ] : [
             { rotulo: `ISSS · ${r2(e.subtotal_a ?? e.ordinary_salary).toFixed(2)} × 3%`,    monto: r2(e.isss_deduction) },
             { rotulo: `AFP · ${r2(e.subtotal_a ?? e.ordinary_salary).toFixed(2)} × 7.25%`,  monto: r2(e.afp_deduction) },
             { rotulo: 'Renta',                                              monto: r2(e.renta_deduction) },
@@ -624,6 +642,12 @@ export const CAMPOS_EDITABLES_DE_PLANILLA = [
     { key: 'other_discounts',       label: 'Otros descuentos ($)',             grupo: 'descuentos' },
     { key: 'salary_advance',        label: 'Adelanto salarial ($)',            grupo: 'descuentos' },
 ];
+
+/** Los campos que se editan en un pago: por servicios no hay horas ni recargos. */
+const SOLO_CON_JORNADA = new Set(['night_hours_ordinary', 'night_hours_extra', 'extra_hours_diurnal', 'extra_hours_nocturnal',
+    'holiday_surcharge', 'recargo_descanso_trabajado', 'vacation_bonus']);
+export const camposEditablesDe = (entry) => (cobraPorServicios(entry)
+    ? CAMPOS_EDITABLES_DE_PLANILLA.filter((c) => !SOLO_CON_JORNADA.has(c.key)) : CAMPOS_EDITABLES_DE_PLANILLA);
 
 /**
  * Lo que queda en el banco de horas extra de una persona, por tipo. Cada fila

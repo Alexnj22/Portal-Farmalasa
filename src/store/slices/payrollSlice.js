@@ -8,6 +8,7 @@ import {
     updatePendientesDeTH, fetchAjustesPendientes,
 } from '../../data/payroll';
 import { esPersonalEnPlanilla } from '../../utils/tipoDeFicha';
+import { REGIMEN_SERVICIOS, RENTA_POR_SERVICIOS, regimenDePago, tipoDeContratoDesconocido } from '../../utils/contrato';
 import { diasEntre } from '../../utils/fecha';
 import { pagoDeLosDias, semanasConDescansoEnDuda, lunesDe, DECISION_DESCANSO } from '../../utils/reglasDePago';
 // Las reglas de la quincena (`utils/planilla`) llegan por `import()` dentro de
@@ -78,7 +79,18 @@ export function calcRenta(netQuincena) {
 }
 
 // ─── Core payroll calculator for one employee ────────────────────────────────
-export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
+// Lo que nace de una jornada de trabajo: a un contrato por servicios no le toca.
+const SOLO_DE_EMPLEADO = {
+    night_hours_ordinary: 0, night_hours_extra: 0, extra_hours_diurnal: 0, extra_hours_nocturnal: 0,
+    holiday_surcharge: 0, recargo_descanso_trabajado: 0, vacation_bonus: 0,
+};
+
+export function calcPayrollEntry(emp, daysWorked, valores = {}) {
+    // El régimen se SELLA en la fila: editar una planilla vieja usa el de
+    // entonces aunque el contrato haya cambiado después.
+    const regimen = valores.regimen || regimenDePago(emp.contract_type);
+    const porServicios = regimen === REGIMEN_SERVICIOS;
+    const overrides = porServicios ? { ...valores, ...SOLO_DE_EMPLEADO } : valores;
     const monthlySalary = parseFloat(emp.base_salary || 0);
     const dailyRate     = parseFloat((monthlySalary / 30).toFixed(4));
     const hourlyRate    = parseFloat((dailyRate / 8).toFixed(4));
@@ -125,10 +137,10 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
 
     // Retenciones
     const isssBase    = Math.min(Math.max(0, subtotalA), 500);  // ISSS cap: $1,000/mo → $500/quincena
-    const isssDeduct  = aCentavos((isssBase * 0.03));
-    const afpDeduct   = aCentavos((Math.max(0, subtotalA) * 0.0725));
+    const isssDeduct  = porServicios ? 0 : aCentavos((isssBase * 0.03));
+    const afpDeduct   = porServicios ? 0 : aCentavos((Math.max(0, subtotalA) * 0.0725));
     const rentaBase   = aCentavos((subtotalA - isssDeduct - afpDeduct));
-    const rentaDeduct = calcRenta(rentaBase);
+    const rentaDeduct = porServicios ? aCentavos(Math.max(0, subtotalA) * RENTA_POR_SERVICIOS) : calcRenta(rentaBase);
 
     const totalDeductions = aCentavos((
         isssDeduct + afpDeduct + rentaDeduct +
@@ -138,6 +150,7 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
     const netPay = aCentavos((subtotalA - totalDeductions + subtotalB));
 
     return {
+        regimen,
         days_worked:           daysWorked,
         ordinary_salary:       ordinarySalary,
         night_hours_ordinary:  nightOrdinaryHrs,
@@ -381,6 +394,11 @@ export const createPayrollSlice = (set, get) => ({
             const noSalary = employees
                 .filter(e => !parseFloat(e.base_salary || 0))
                 .map(e => e.name || String(e.id));
+            // Sin tipo de contrato se calcula como empleado, y se avisa.
+            const sinContrato = employees.filter(e => tipoDeContratoDesconocido(e.contract_type)).map(e => e.name || String(e.id));
+            // Quien cobra por servicios no tiene jornada: cobra la quincena
+            // contratada, sin horas, ausencias, descansos ni vacaciones.
+            const esPorServicios = (emp) => regimenDePago(emp.contract_type) === REGIMEN_SERVICIOS;
 
             // Los días consolidados. Se leen desde el LUNES de la primera semana
             // cuyo domingo cae en la quincena: el descanso semanal (RIT Art. 26)
@@ -414,7 +432,7 @@ export const createPayrollSlice = (set, get) => ({
             const tarifaHoraDe = (emp) => parseFloat(((parseFloat(emp.base_salary || 0) / 30) / 8).toFixed(4));
             const pagoDe = new Map();
             for (const emp of employees) {
-                pagoDe.set(String(emp.id), pagoDeLosDias(tsPorPersona.get(String(emp.id)), tarifaHoraDe(emp)));
+                pagoDe.set(String(emp.id), pagoDeLosDias(esPorServicios(emp) ? [] : tsPorPersona.get(String(emp.id)), tarifaHoraDe(emp)));
             }
 
             // Anticipos: los aprobados en un día de ESTA quincena (hora de El
@@ -442,7 +460,7 @@ export const createPayrollSlice = (set, get) => ({
                 // vacaciones toda la quincena no tiene ni una fila, y era
                 // justo a quien se le saltaba (2026-12-14).
                 const emp = employees.find(e => String(e.id) === empId);
-                if (!emp) continue;
+                if (!emp || esPorServicios(emp)) continue;
                 // Days of this plan that fall inside the payroll period
                 const planStart = vp.start_date > period.start_date ? vp.start_date : period.start_date;
                 const planEnd   = vp.end_date   < period.end_date   ? vp.end_date   : period.end_date;
@@ -498,8 +516,10 @@ export const createPayrollSlice = (set, get) => ({
 
             // Los días que Talento Humano todavía tiene que decidir, con la
             // misma regla para renglones nuevos y editados.
+            const porServicios = new Set(employees.filter(esPorServicios).map(e => String(e.id)));
             const diasDe = (empId) => {
                 const contrato = contratoDe.get(empId);
+                if (porServicios.has(empId)) return { dias: contrato.dias, pendientes: 0, suspensionPendiente: 0 };
                 const inc = incapacidades.get(empId);
                 return diasPagadosDeQuincena(tsPorPersona.get(empId), {
                     contratados: contrato.dias, desde: contrato.desde, hasta: contrato.hasta, huecos: contrato.huecos,
@@ -529,7 +549,7 @@ export const createPayrollSlice = (set, get) => ({
                 // RIT Arts. 25/26, CT Art. 171: sólo cuenta la pérdida del
                 // descanso que Talento Humano CONFIRMÓ; la propuesta sin decidir
                 // no descuenta y traba la aprobación.
-                const semanas    = semanasEnDuda.filter(w => String(w.employee_id) === empId);
+                const semanas    = porServicios.has(empId) ? [] : semanasEnDuda.filter(w => String(w.employee_id) === empId);
                 const perdidas   = semanas.filter(w => w.decision === DECISION_DESCANSO.PIERDE).length;
                 const porDecidir = semanas.filter(w => !w.decision).length;
 
@@ -581,7 +601,7 @@ export const createPayrollSlice = (set, get) => ({
                 const { error: marcaErr } = await updatePendientesDeTH(periodId, emp.id, {
                     incapacidad: pendientes, suspension: suspensionPendiente,
                     extras: pagoDe.get(String(emp.id))?.horasPorDecidir || 0,
-                    descanso: semanasEnDuda.filter(w => String(w.employee_id) === String(emp.id) && !w.decision).length,
+                    descanso: porServicios.has(String(emp.id)) ? 0 : semanasEnDuda.filter(w => String(w.employee_id) === String(emp.id) && !w.decision).length,
                 }, conAjustes(emp));
                 if (marcaErr) throw new Error(`No se pudo actualizar lo pendiente de Talento Humano en un pago editado: ${marcaErr.message}`);
             }
@@ -636,6 +656,8 @@ export const createPayrollSlice = (set, get) => ({
                 renglones: rows.length, banco_de_horas: bankRows.length,
                 sucursal: branchId || null, editados_respetados: yaFijados.size,
                 sin_salario: noSalary.length,
+                sin_tipo_de_contrato: sinContrato.length,
+                por_servicios: porServicios.size,
                 con_orden_de_descuento: rows.filter(r => r.order_discount > 0).length,
                 anticipos_descontados: ligar.length,
                 con_ajustes: rows.filter(r => r.ajustes_detalle.length > 0).length,
@@ -649,6 +671,7 @@ export const createPayrollSlice = (set, get) => ({
             });
             return {
                 warnings: noSalary,
+                sinContrato,
                 incapacidadesPendientes: rows.filter(r => r.incapacidad_pendiente_dias > 0).length,
                 suspensionesSinDecidir: rows.filter(r => r.suspension_pendiente_dias > 0).length,
             };
@@ -704,7 +727,7 @@ export const createPayrollSlice = (set, get) => ({
             throw e;
         }
         const newCalc  = calcPayrollEntry(emp, updates.days_worked ?? existing.days_worked, {
-            ajuste_sujeto: existing.ajuste_sujeto, ajuste_no_sujeto: existing.ajuste_no_sujeto, ajustes_detalle: existing.ajustes_detalle,
+            regimen: existing.regimen, ajuste_sujeto: existing.ajuste_sujeto, ajuste_no_sujeto: existing.ajuste_no_sujeto, ajustes_detalle: existing.ajustes_detalle,
             ...updates,
         });
         // «Otros descuentos» lleva su motivo (la base lo exige igual; acá se

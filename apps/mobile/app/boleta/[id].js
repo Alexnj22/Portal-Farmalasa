@@ -17,7 +17,7 @@ import { ActionSheetIOS, ScrollView, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { montoEnLetras, partidasDeBoleta, rotuloDePeriodo } from '@nucleo/utils/planilla';
+import { cobraPorServicios, montoEnLetras, partidasDeBoleta, rotuloDePeriodo } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
@@ -94,9 +94,9 @@ export default function Boleta() {
         </Vidrio>
         {p.diario ? (
           <Seccion titulo="Base">
-            <Dato primero rotulo="Sueldo base mensual" valor={formatMoney(empleado.base_salary)} />
-            <Dato rotulo="Sueldo diario" valor={formatMoney(p.diario)} />
-            <Dato rotulo="Sueldo por hora" valor={formatMoney(p.porHora, { decimales: 4 })} />
+            <Dato primero rotulo={cobraPorServicios(e) ? 'Honorario mensual' : 'Sueldo base mensual'} valor={formatMoney(empleado.base_salary)} />
+            <Dato rotulo={cobraPorServicios(e) ? 'Honorario diario' : 'Sueldo diario'} valor={formatMoney(p.diario)} />
+            {cobraPorServicios(e) ? null : <Dato rotulo="Sueldo por hora" valor={formatMoney(p.porHora, { decimales: 4 })} />}
           </Seccion>
         ) : null}
         <Seccion titulo="A · Ingresos sujetos a retención">

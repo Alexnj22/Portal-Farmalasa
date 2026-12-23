@@ -297,5 +297,19 @@ export const TIPOS_DE_CONTRATO = [
     { value: 'SERVICIOS', label: 'Servicios profesionales' },
 ];
 
+/**
+ * Cómo se le paga a alguien según su contrato (2026-12-23). El ÚNICO sitio que
+ * lo decide: lo leen el cálculo de la planilla, la boleta y las pantallas.
+ *
+ * SERVICIOS: el honorario de la quincena menos el 10 % de renta, sin ISSS ni
+ * AFP (decisión del usuario). Todo lo demás, vacío y desconocido incluidos, se
+ * calcula como empleado: `tipoDeContratoDesconocido` es quien lo avisa.
+ */
+export const REGIMEN_LABORAL = 'LABORAL';
+export const REGIMEN_SERVICIOS = 'SERVICIOS';
+export const RENTA_POR_SERVICIOS = 0.10;
+export const regimenDePago = (tipo) => (esContratoCivil(tipo) ? REGIMEN_SERVICIOS : REGIMEN_LABORAL);
+export const tipoDeContratoDesconocido = (tipo) => !TIPOS_DE_CONTRATO.some((t) => t.value === tipo);
+
 /** El temporal y el de servicios tienen plazo: llevan fecha de fin. */
 export const contratoConPlazo = (tipo) => tipo === 'TEMPORAL' || tipo === 'SERVICIOS';

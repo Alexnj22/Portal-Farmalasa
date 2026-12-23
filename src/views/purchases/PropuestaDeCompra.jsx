@@ -28,13 +28,14 @@ import {
     avisoDeVinetas, ajusteInicial, conBorrador, vinetaActual, presDelCatalogo, nombrePres, nombreConTamano, tamanoAprendible,
     cargarDe, cargarAyuda, conCarga, fraccionDelRenglon, nombreDelRenglon, barrasDelRenglon, textoDelRenglon, detalleDelRenglon, pctContraRegular, nivelDelAlta, problemaDelNivel, problemaDelCodigo, preciosDelAlta, problemaDelNombre, pareceElMismoProducto,
     preciosVistosDePresentacion, problemaDePresentacion, presentacionesParaEnviar, MAX_PRESENTACIONES, huellaDe, claveDe, MOTIVOS_VENCIDOS,
-    decisionDeRenglon, conEleccion, entraEn, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
+    decisionDeRenglon, conEleccion, productoDelRenglon, faltaDelRenglon, costoDeLaRevision, cantidadSospechosa,
     hayVariosLotes, LOTE_VACIO, vencesDeDecision, puedeLlevarVariosLotes, loteEsCodigoDeBarras, bonificacionDeCarga,
     servicioDudoso, avisoDeServicios, textoDeBonificacion, llevaLote, BONIF_VACIA, BONIF_OPCIONES, totalDeBonificacion, unidadesRecibidas,
 } from '@nucleo/utils/cargaDeCompra';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { ORIGEN, OTRA, ESTADO_CARGA, estadoDeCarga, fmtFecha } from './cargarCompraComun';
+import EntraEn from './EntraEn';
 import PreciosDeLaCarga from './PreciosDeLaCarga';
 import { Llegaron, BuscadorProducto, LotesDelRenglon, VencesDeLoRecibido } from './CargarCompraPiezas';
 import PartirRenglon from './PartirRenglon';
@@ -1951,43 +1952,6 @@ function PresentacionComparada({ tam, presentaciones, nombre, juicio }) {
                 </Notice>
             )}
         </>
-    );
-}
-
-/* En qué presentación entra, y por qué. Después de elegir otra se revisa de nuevo. */
-function EntraEn({ sim, puedeEditar, onElegir }) {
-    const e = entraEn(sim);
-    if (!e) return null;
-    if (e.pregunta) {
-        const contestar = queda => puedeEditar && onElegir({ precio: e.pregunta.precio, queda });
-        // S y N contestan; Enter solo no, para que un lector de códigos no decida.
-        const tecla = ev => {
-            const k = ev.key.toLowerCase();
-            if (ev.ctrlKey || ev.metaKey || ev.altKey || (k !== 's' && k !== 'n')) return;
-            ev.preventDefault();
-            contestar(k === 's');
-        };
-        return (
-            <div role="group" tabIndex={-1} data-pregunta-de-precio aria-label={e.motivo} onKeyDown={tecla}
-                className="mt-3 pt-3 border-t border-divider flex flex-wrap items-center gap-x-4 gap-y-2 outline-none">
-                <p className="min-w-[14rem] flex-1 text-body font-bold text-content">{e.motivo}</p>
-                <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="secondary" disabled={!puedeEditar} title="Tecla S" onClick={() => contestar(true)}>Sí, o algunas</Button>
-                    <Button size="sm" variant="secondary" disabled={!puedeEditar} title="Tecla N" onClick={() => contestar(false)}>No, ninguna</Button>
-                </div>
-            </div>
-        );
-    }
-    return (
-        <div className="mt-3 pt-3 border-t border-divider grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:items-end">
-            <div className="min-w-0">
-                <p className={rotuloCampo('text-content-3', { denso: true })}>Entra en</p>
-                <LiquidSelect compact clearable={false} disabled={!puedeEditar} ariaLabel="Presentación en que entra"
-                    placeholder="Elige la presentación" value={e.valor} options={e.opciones}
-                    onChange={v => { if (v && v !== e.valor) onElegir({ id: v }); }} />
-            </div>
-            <p className="text-label font-bold sm:pb-1.5 text-content-2">{e.motivo}</p>
-        </div>
     );
 }
 

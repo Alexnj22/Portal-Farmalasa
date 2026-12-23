@@ -16,6 +16,8 @@ export interface Candidata {
   precio: number;
   nombre?: string;
   oculta?: boolean;
+  /** Tiene otro código de barras: puede ser otro empaque. Sólo la usa quien la elige. */
+  ajena?: boolean;
 }
 
 /** Una fila de `lotes_en_existencia_json`; `existencia` va en unidades. */
@@ -106,8 +108,9 @@ export function elegirPresentacion(x: {
   if (igual) return da("igual", igual.id, `Ya tiene el Regular de ${dinero(v)}. No cambia ningún precio.`);
 
   // La más parecida en precio primero: es la que menos se mueve.
-  const cerca = [...visibles].sort((a, b) => Math.abs(a.precio - v) - Math.abs(b.precio - v));
+  const cerca = visibles.filter((c) => !c.ajena || c.id === base.id).sort((a, b) => Math.abs(a.precio - v) - Math.abs(b.precio - v));
   const agotada = cerca.find((c) => estado.get(c.id)!.queda === "agotado");
+  if (agotada && !(agotada.precio > 0)) return da("reutiliza", agotada.id, `Hay una sin precio. Se usa esa para ${dinero(v)}.`);
   if (agotada) {
     return visibles.length === 1
       ? da("actualiza", agotada.id, `Ya no queda producto con el Regular de ${dinero(agotada.precio)}: pasa a ${dinero(v)}.`)

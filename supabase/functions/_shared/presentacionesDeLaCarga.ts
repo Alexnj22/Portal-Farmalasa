@@ -37,6 +37,7 @@ export async function presentacionPara(
   if (visibles.length === 1 && (vineta == null || Math.abs(vineta - base.precio) < 0.005)) return { dec, eleccion: null };
   const cambia = vineta != null && !visibles.some((x) => Math.abs(x.precio - vineta) < 0.005);
   let ocultas: { id: string; unidad: number; precio: number; oculta: true }[] = [];
+  const ajenas = new Set<string>();
   if (cambia) {
     // Con el precio fijo de una promoción no se reparte nada: decide la promoción.
     const { data: fijo, error: eF } = await admin.rpc("promocion_precio_fijo_vigente", { p_product_id: p.id });
@@ -45,21 +46,26 @@ export async function presentacionPara(
     const { data, error } = await admin.from("producto_presentaciones").select("id_prp, unidades, codigo, precios, oculta")
       .eq("product_id", p.id).eq("unidades", unidad).eq("en_sistema", true).limit(200);
     if (error) throw error;
-    const codigo = (data ?? []).find((x: any) => String(x.id_prp) === base.id)?.codigo ?? null;
-    // Sólo una oculta con su mismo código de barras: otra puede ser otro empaque.
+    const deBase = (data ?? []).find((x: any) => String(x.id_prp) === base.id), codigo = deBase?.codigo ?? null;
+    // Sólo las de su mismo código de barras: otra puede ser otro empaque.
+    if (deBase) for (const x of data ?? []) if ((x.codigo ?? null) !== codigo) ajenas.add(String(x.id_prp));
     ocultas = (data ?? []).filter((x: any) => x.oculta && (x.codigo ?? null) === codigo)
       .map((x: any) => ({ id: String(x.id_prp), unidad, precio: Number(x.precios?.[0]) || 0, oculta: true as const }));
   }
   const e = elegirPresentacion({
-    candidatas: [...visibles, ...ocultas], base: base.id, vineta, pedida: dijo?.presentacion == null ? null : String(dijo.presentacion), quedan: dijo?.quedan ?? null,
+    candidatas: [...visibles.map((c) => ({ ...c, ajena: ajenas.has(c.id) })), ...ocultas], base: base.id, vineta, pedida: dijo?.presentacion == null ? null : String(dijo.presentacion), quedan: dijo?.quedan ?? null,
     lotes: vineta == null ? [] : await lotesDe(p.id),
   });
-  const preparar = e.como === "crea" ? "crear" : e.como === "muestra" ? "mostrar" : null;
-  const eleccion = { como: e.como, motivo: e.motivo, opciones: e.opciones, pregunta: e.pregunta ?? null, base: base.id, preparar };
+  // Una visible sin precio (la caja la creó y no le quedaron, o nunca los tuvo)
+  // pide los siete antes de mandar: si no, vendería con cuatro precios en $0.
+  const sinPrecio = vineta != null && visibles.some((c) => c.id === e.id && !(c.precio > 0));
+  const preparar = e.como === "crea" ? "crear" : e.como === "muestra" ? "mostrar" : sinPrecio ? "precios" : null;
+  const modelo = sinPrecio ? visibles.find((c) => c.precio > 0 && !ajenas.has(c.id)) ?? base : base;
+  const eleccion = { como: e.como, motivo: e.motivo, opciones: e.opciones, pregunta: e.pregunta ?? null, base: modelo.id, preparar };
   if (e.id == null) return { dec, eleccion, problema: e.motivo };
   // Lo que entra ya cuenta para los renglones que siguen de este producto.
   if (vineta != null) (await lotesDe(p.id))?.push({ existencia: Number(linea.cant) * unidad, vineta, vineta_unidades: unidad, vineta_confirmada: true });
-  const producto = preparar ? { ...p, presentaciones: [...p.presentaciones, { ...base, id: e.id }] } : p;
+  const producto = preparar ? { ...p, presentaciones: [...p.presentaciones.filter((c) => c.id !== e.id), { ...modelo, id: e.id }] } : p;
   return { dec: { ...dec, producto, presentacion: e.id }, eleccion };
 }
 
@@ -79,7 +85,7 @@ export function unSoloRegular(detalle: any[], erroneo: number): Problema[] {
 }
 
 export interface PorPreparar {
-  accion: "crear" | "mostrar"; product_id: number; id_prp: string; tipo: number; descripcion: string;
+  accion: "crear" | "mostrar" | "precios"; product_id: number; id_prp: string; tipo: number; descripcion: string;
   unidades: number; costo: number; codigo: string; regular: number; precios: number[];
 }
 
@@ -102,14 +108,16 @@ export async function presentacionesPorPreparar(admin: any, detalle: any[], prec
     const calc = precios.find((q) => q.product_id === id)?.presentaciones.find((q) => q.nueva && q.regular === regular && q.factor === unidades);
     const falla = (texto: string) => problemas.push({ renglon: x.renglon, texto: `«${x.descripcion}»: ${texto}` });
     if (!de || !calc) { falla("no se pudieron leer sus presentaciones. Revisa la carga de nuevo."); continue; }
+    let tipo = Number(de.tipo_erp);
     if (accion === "crear") {
       const ya = [...suyas.map((f: any) => Number(f.tipo_erp)), ...preparar.filter((q) => q.product_id === id && q.accion === "crear").map((q) => q.tipo)];
       const libre = numeroLibre(Number(de.tipo_erp), ya, tipos.data ?? []);
       if (libre == null) { falla("ya no admite otra presentación de este tipo. Elige una de las que tiene."); continue; }
+      tipo = libre;
     }
     const lista = new Map(calc.precios.map((q) => [q.lista as string, q.despues]));
     preparar.push({
-      accion, product_id: id, id_prp: x.linea.id_presentacion, tipo: Number(de.tipo_erp), descripcion: String(de.descripcion ?? ""),
+      accion, product_id: id, id_prp: x.linea.id_presentacion, tipo, descripcion: String(de.descripcion ?? ""),
       unidades, costo: Number(x.linea.compra) || 0, codigo: String(de.codigo ?? ""), regular,
       // Premium y Precio 7 no se usan: van como en la de su tamaño.
       precios: LISTAS.map((l, k) => l === "vineta" ? regular : lista.get(l) ?? (Number(de.precios?.[k]) || 0)),
@@ -124,7 +132,8 @@ export async function prepararPresentaciones(admin: any, x: { cookie: string; so
   if (error) throw new Error(error.message);
   for (const p of x.revision.preparar as PorPreparar[]) {
     let idPp = p.tipo, idPrp = p.id_prp;
-    if (p.accion === "mostrar") {
+    if (p.accion !== "crear") {
+      // Con «precios» ya está a la vista: sólo se lee.
       const f = await ocultarPresentacion(x.cookie, p.product_id, idPrp, false);
       idPp = Number(f.presentaciones.find((q) => q.id_prp === idPrp)?.id_pp);
     } else {
@@ -133,8 +142,20 @@ export async function prepararPresentaciones(admin: any, x: { cookie: string; so
       }, () => p.precios, tipos ?? []);
       idPp = r.idPp; idPrp = r.idPrp;
     }
-    const ficha = await fijarPreciosDeProducto(x.cookie, p.product_id, [{ idPp, idPrp, precios: p.precios }]);
-    await guardarCopiaDeFicha(admin, ficha).catch((e) => console.error("[presentacionesDeLaCarga] copia de la presentación:", e?.message ?? e));
+    const copiar = (ficha: Awaited<ReturnType<typeof fijarPreciosDeProducto>>) => guardarCopiaDeFicha(admin, ficha)
+      .catch((e) => console.error("[presentacionesDeLaCarga] copia de la presentación:", e?.message ?? e));
+    const ponerPrecios = () => fijarPreciosDeProducto(x.cookie, p.product_id, [{ idPp, idPrp, precios: p.precios }]);
+    try {
+      await copiar(await ponerPrecios().catch(ponerPrecios));
+    } catch (e) {
+      // A la vista y sin sus precios se vendería mal: se oculta, y la copia
+      // guarda que existe para que el reintento la muestre en vez de crear otra.
+      if (p.accion !== "precios") {
+        await ocultarPresentacion(x.cookie, p.product_id, idPrp, true).then(copiar)
+          .catch((e2) => console.error("[presentacionesDeLaCarga] quedó a la vista y sin precios:", p.product_id, idPrp, e2?.message ?? e2));
+      }
+      throw e;
+    }
     if (idPrp === p.id_prp) continue;
     const suya = (l: any, producto: unknown, unidad: unknown) => l?.id_presentacion === p.id_prp && Number(producto) === p.product_id
       && Number(unidad) === p.unidades && Math.abs(Number(l.venta) - p.regular) < 0.005;
@@ -147,3 +168,7 @@ export async function prepararPresentaciones(admin: any, x: { cookie: string; so
     p.id_prp = idPrp;
   }
 }
+
+/** Ninguna línea puede salir con el número de mentira. */
+export const quedaSinNumero = (sobre: Record<string, unknown>) =>
+  (JSON.parse(String(sobre.json_arr ?? "[]")) as LineaSobre[]).some((l) => l.id_presentacion === ID_NUEVA);

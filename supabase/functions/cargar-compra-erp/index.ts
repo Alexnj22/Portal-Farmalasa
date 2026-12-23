@@ -20,7 +20,7 @@
 
 import { LISTAS, type Precios, reglaEfectiva } from "../_shared/precios.ts";
 import { LISTAS_DE_VENTA, preciosTrasCompra, type PreciosTrasCompra } from "../_shared/preciosDeCompra.ts";
-import { lectorDeLotes, prepararPresentaciones, presentacionesPorPreparar, presentacionPara, unSoloRegular } from "../_shared/presentacionesDeLaCarga.ts";
+import { lectorDeLotes, prepararPresentaciones, presentacionesPorPreparar, presentacionPara, quedaSinNumero, unSoloRegular } from "../_shared/presentacionesDeLaCarga.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { BASE, login, pedir } from "../_shared/erp-dte.ts";
@@ -164,7 +164,7 @@ const loQueCambiaDePrecio = (rev: any) => [
   rev?.preparar ?? [],
 ];
 
-interface CambioDeProducto { prp: Map<number, number>; nuevas: { de: number; venta: number }[]; costo: number | null }
+interface CambioDeProducto { prp: Map<number, number>; nuevas: { de: number; venta: number; prp: number }[]; costo: number | null }
 
 /**
  * Los otros precios de cada producto al que esta compra le cambia el Regular
@@ -177,11 +177,11 @@ async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTras
     const l = x?.linea;
     if (!l || l.bandera !== "PRODUCTO" || Number(l.id_producto) === PRODUCTO_ERRONEO) continue;
     const venta = Number(l.venta), antes = Number(x.venta_anterior);
-    if (!(venta > 0) || !(antes > 0) || Math.abs(venta - antes) < 0.005) continue;
+    if (!(venta > 0) || (!x.eleccion?.preparar && (!(antes > 0) || Math.abs(venta - antes) < 0.005))) continue;
     const id = Number(l.id_producto);
     const c: CambioDeProducto = conCambio.get(id) ?? { prp: new Map(), nuevas: [], costo: null };
     if (x.eleccion?.preparar) {
-      if (!c.nuevas.some((n) => n.venta === venta && n.de === Number(x.eleccion.base))) c.nuevas.push({ de: Number(x.eleccion.base), venta });
+      if (!c.nuevas.some((n) => n.venta === venta && n.de === Number(x.eleccion.base))) c.nuevas.push({ de: Number(x.eleccion.base), venta, prp: Number(l.id_presentacion) });
     } else c.prp.set(Number(l.id_presentacion), venta);
     // Regalado entra en $0: no dice cuánto cuesta.
     if (Number(l.compra) > 0) c.costo = Math.max(c.costo ?? 0, Number(l.compra) / (Number(l.unidad) || 1));
@@ -222,6 +222,9 @@ async function preciosDeLaCarga(admin: any, detalle: any[]): Promise<PreciosTras
     c.nuevas.forEach((n, k) => {
       const de = suyas.find((x: any) => x.id_presentacion === tipo.get(n.de));
       if (!de) return;
+      // La que ya existe sin precio no se muestra dos veces.
+      const ya = suyas.findIndex((x: any) => x.id_presentacion === tipo.get(n.prp));
+      if (ya >= 0) suyas.splice(ya, 1);
       nuevas.add(-1 - k);
       regulares.set(-1 - k, n.venta);
       suyas.push({ ...de, id_presentacion: -1 - k });
@@ -360,6 +363,11 @@ async function enviarCompra(admin: any, x: {
       await marcar("fallida", { error: `Presentación: ${m}` });
       return { enviada: false, error: `No se pudo preparar la presentación y no se mandó la compra: ${m}` };
     }
+  }
+
+  if (quedaSinNumero(x.sobre)) {
+    await marcar("fallida", { error: "Una presentación quedó sin número." });
+    return { enviada: false, error: "Una presentación quedó sin crear y no se mandó la compra. Revisa la carga de nuevo." };
   }
 
   const form = new URLSearchParams();

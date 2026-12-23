@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.77 — Una presentación creada sin precios no se queda en $0
+
+Lo encontró Revisión en la entrega anterior.
+
+- Si la caja crea la presentación y fallan sus precios, se reintenta una vez y se oculta. Al volver a cargar se usa esa misma, con sus precios.
+- Una presentación a la vista con el Regular en $0 recibe todos sus precios antes de mandar la compra.
+- Otra con distinto código de barras sólo se usa si alguien la elige.
+- La pregunta de precio ya no la puede contestar un lector de códigos.
+- «Precios por revisar» se calcula en menos de un segundo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: cargar_compra — el teclado y el lector sólo existen en el portal; en la app se contesta con un toque, y ya está
+
 ## v2.1666.76 — Al cargar una compra, cada Regular tiene su presentación y sus otros precios
 
 Falta su migración: no se despliega sin ella.

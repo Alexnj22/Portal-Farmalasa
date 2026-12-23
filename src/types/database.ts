@@ -39710,6 +39710,7 @@ export type Database = {
         }
         Returns: Json
       }
+      app_dui_ocupado: { Args: { p_documento: string }; Returns: boolean }
       app_existencias_netas: { Args: { p_ids: number[] }; Returns: Json }
       app_frase_del_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       app_frase_dia: { Args: Record<PropertyKey, never>; Returns: string }

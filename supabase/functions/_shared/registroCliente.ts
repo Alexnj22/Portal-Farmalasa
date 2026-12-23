@@ -10,6 +10,14 @@ export function nombreDeRegistro(nombres: unknown, apellidos: unknown): string |
   return NOMBRE.test(n) && NOMBRE.test(a) ? `${n} ${a}`.toUpperCase() : null;
 }
 
+/** Qué parte del nombre falta, en palabras; null si están las dos. */
+export function faltaDelNombre(nombres: unknown, apellidos: unknown): string | null {
+  const n = limpio(nombres).length < 2, a = limpio(apellidos).length < 2;
+  if (n && a) return "Escribe tus nombres y tus apellidos.";
+  if (n) return "Escribe tus nombres.";
+  return a ? "Escribe tus apellidos." : null;
+}
+
 /** ¿La app manda el registro completo? La versión anterior no manda nada de ubicación. */
 // deno-lint-ignore no-explicit-any
 export const traeUbicacion = (b: any) => [b?.departamento, b?.municipio, b?.distrito].some((x) => x != null);

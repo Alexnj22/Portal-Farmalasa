@@ -21,14 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.83 — Los productos nuevos traen sus datos completos al día siguiente
+## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
 
-Falta su migración: programa la lectura y no cambia ninguna función.
+Con su migración aplicada. No cambia ninguna función ni pantalla.
 
 - A las 2:45 a. m. se leen los datos de los productos activos que no los tienen, hasta 25 por noche. Hoy son 20.
 - Si no falta ninguno, no se hace ninguna lectura.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.84 — Un DUI no puede tener dos cuentas en la app de clientes
+
+Si el DUI ya está registrado con otro teléfono, la app no abre otra cuenta: le
+pide a la persona comunicarse con la farmacia al 2301-0013. Con el mismo
+teléfono entra a la suya.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.83 — La app de clientes no acepta un DUI de un solo número repetido
+
+Al registrarse, entrar, comprar sin cuenta o guardar los datos de crédito
+fiscal, un DUI como 000000000 se rechaza. Si falta el nombre o el apellido, el
+mensaje dice cuál. Los clientes que ya tienen un DUI así no cambian.
 
 ## v2.1666.82 — Los precios al cargar una compra
 

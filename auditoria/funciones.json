@@ -464,6 +464,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "app_dui_ocupado": {
+   "area": "app-clientes",
+   "por": "código"
+  },
   "app_encargos_avisar": {
    "area": "app-clientes",
    "por": "trigger"

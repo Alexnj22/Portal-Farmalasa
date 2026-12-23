@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.18 — Mis reservas: la hora sin doble punto
+
+- Mis reservas (app de clientes): la hora en que estará lista ya no termina con
+  doble punto.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.17 — App de clientes: cuenta con el DUI por confirmar
 
 - App de clientes: quien se registró y todavía no ha mostrado su DUI ve «Ya

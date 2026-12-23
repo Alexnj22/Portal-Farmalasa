@@ -721,7 +721,7 @@ const textoPreparando = (r) => {
   if (enCamino(r)) return 'Viene en camino desde otra sucursal. Te avisamos cuando esté lista.';
   const base = 'La sucursal la está preparando. Te avisamos cuando esté lista.';
   return r.estado === 'pendiente' && r.plazo_hasta && Number.isFinite(Date.parse(r.plazo_hasta))
-    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}.` : base;
+    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}` : base;   // la hora ya termina en «p. m.»
 };
 const mapa = (r) => {
   const q = encodeURIComponent(`Farmacia ${r.sala}, ${r.sala_direccion ?? ''}, El Salvador`);

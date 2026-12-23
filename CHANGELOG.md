@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.5 — Las pruebas no llaman a producción
+
+La suite leía la dirección de la base del `.env` y el 2026-12-23 llamó cuatro
+veces a la bitácora de producción, que las rechazó. Ahora la pone
+`vite.config.js` (`test.env`) y es de mentira: `pruebas.invalid`. Lo cuida
+`tests/unit/pruebasSinRed.test.js`.
+
 ## v2.1669.4 — La nómina por servicios suma lo que paga
 
 - «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en

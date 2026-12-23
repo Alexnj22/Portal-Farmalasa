@@ -47,7 +47,7 @@ import VoucherDeTarjeta from '../components/caja/VoucherDeTarjeta';
 import { imprimirTicketDeLaCaja } from '../plataforma/impresoraDeLaCaja';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { ticketDeCobroKiosco } from '@nucleo/utils/ticketDeCobroKiosco';
-import { estadoDeCaja, subirComprobanteOEncolar } from '@nucleo/data/bolsas';
+import { estadoDeCaja, dejarComprobanteEnCola } from '@nucleo/data/bolsas';
 import {
     MAX_PRODUCTOS, NOMBRE_DE_PROGRAMA, PAGOS, agregarConCantidad, agregarLinea, datosQueFaltan, desgloseDeVenta, descuentoDePuntos, estadoDePreventa,
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
@@ -132,7 +132,7 @@ const FORMAS_MIXTO = [
     { value: 'transferencia', label: 'Transferencia' }, { value: 'cheque', label: 'Cheque' },
     { value: 'credito', label: 'Crédito (lo que falta)' },
 ];
-const MIXTO_INICIAL = [{ pago: 'contado', monto: '' }, { pago: 'tarjeta', monto: '' }];
+const MIXTO_INICIAL = [{ id: 1, pago: 'contado', monto: '' }, { id: 2, pago: 'tarjeta', monto: '' }];
 
 const VACIA = { cliente: null, lineas: [], documento: 'consumidor_final', pago: 'contado', puntos: '', nota: '', corrigiendo: null, saldo: null, asegurado: null, gestion: '' };
 // Cobrando en el kiosco: la misma mano, con lo que hace falta para cobrar.
@@ -615,7 +615,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         const de = `${cobrando.id}|${clienteId}|${pagaPersona}`;
         if (convenioRepartido.current === de) return;
         convenioRepartido.current = de;
-        if (pagaPersona > 0) setPartesMixto((p) => mixtoDelConvenio(p.some((x) => x.pago === 'credito') ? p : [], pagaPersona));
+        if (pagaPersona > 0) setPartesMixto((p) => mixtoDelConvenio(p.some((x) => x.pago === 'credito') ? p : [], pagaPersona).map((x, i) => ({ ...x, id: x.id ?? i + 1 })));
         setVenta((v) => ({ ...v, pago: pagaPersona > 0 ? 'mixto' : 'credito' }));
     }, [cobrando, conCubre, cotizando, pagaPersona, clienteId]);
     // Un convenio con copago va siempre a crédito, también si se eligió al cobrar.
@@ -671,15 +671,15 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             .catch((e) => showToast('No se anotó el copago', `${mensajeAmigable(e)} Anótalo en Mi caja → Pago de Mapfre.`, 'error'));
         setPagoCopago(FORMA_DE_PAGO_INICIAL);
     };
-    // La foto se guarda al cobrar, para no guardar los intentos. Una que no sube
-    // no detiene la venta. La dirección se recuerda: un reintento no la repite.
+    // La foto se guarda al cobrar, para no guardar los intentos, y sube por detrás:
+    // la venta no la espera. La dirección se recuerda: un reintento no la repite.
     const fotosGuardadas = useRef(new WeakMap());
     const conSuFoto = async (d = {}) => {
         if (!(d.foto instanceof Blob)) return detalleParaCobrar(d);
         let url = fotosGuardadas.current.get(d.foto) ?? null;
         if (!url) {
             try {
-                ({ url } = await subirComprobanteOEncolar(d.foto, { salaId: sala, userId: user?.id }));
+                url = await dejarComprobanteEnCola(d.foto, { salaId: sala, userId: user?.id });
                 fotosGuardadas.current.set(d.foto, url);
             } catch { showToast('No se guardó la foto', 'La venta se cobra igual. Guarda el voucher.', 'warning'); }
         }
@@ -2208,7 +2208,8 @@ function PagoMixto({ partes, total, terminales, sala, onCambiar }) {
     return (
         <div className="space-y-2" data-campo="pago-mixto">
             {partes.map((p, i) => (
-                <div key={i} className="rounded-xl border border-subtle p-2.5 space-y-2">
+                // Por `id` y no por lugar: al quitar otra, la foto que se está leyendo sigue en la suya.
+                <div key={p.id ?? i} className="rounded-xl border border-subtle p-2.5 space-y-2">
                     {/* La forma a todo el ancho: angosta se leía «Ef…» (revisión, 2026-12-11). */}
                     <div className="flex items-end gap-2">
                         <div className="flex-1 min-w-0">
@@ -2235,7 +2236,7 @@ function PagoMixto({ partes, total, terminales, sala, onCambiar }) {
                 </div>
             ))}
             {libre && partes.length < 5 && (
-                <Button size="sm" variant="secondary" icon={Plus} onClick={() => onCambiar([...partes, { pago: libre.value, monto: '' }])}>
+                <Button size="sm" variant="secondary" icon={Plus} onClick={() => onCambiar([...partes, { id: Math.max(0, ...partes.map((p) => p.id ?? 0)) + 1, pago: libre.value, monto: '' }])}>
                     Agregar otra forma
                 </Button>
             )}
@@ -2273,7 +2274,7 @@ function DatosDelPago({ pago, detalle, terminales, sala, monto, onCambiar }) {
             );
         }
         return (
-            <VoucherDeTarjeta detalle={detalle} sala={sala} monto={monto} servicios={terminales?.escribePromerica ?? null} onCambiar={onCambiar}>
+            <VoucherDeTarjeta detalle={detalle} sala={sala} monto={monto} servicios={terminales?.escribePromerica ?? null} unico={unico} onCambiar={onCambiar}>
                 <LiquidSelect label="POS" clearable={opciones.length > 1 && !unico} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
                     options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: terminales.escribePromerica } : { terminal: v || '', escrito: false })} />
                 {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: '6____001',

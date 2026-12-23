@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.18 — La foto del voucher no hace esperar la venta
+
+La venta se cobra sin esperar a que suba la foto del voucher: la foto queda en la computadora y sube
+sola por detrás. La lectura llena sólo lo que está vacío y no cambia lo que alguien ya escribió. Si
+la foto se quita, lo escrito a mano sigue a la vista. En un pago mixto, la lectura se queda en su
+forma aunque se quite otra.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.17 — La foto del voucher llena el cobro con tarjeta
 
 Al cobrar con tarjeta, también en un pago mixto, lo primero es la foto del voucher. De ahí salen el

@@ -23,7 +23,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1667.1 — La app de clientes dice el horario especial de cada sucursal
 
-_(pendiente de redactar)_
+El 24 las farmacias cierran a las 7, pero la lista de sucursales y la respuesta
+automática de horario del chat leían el horario semanal. Ahora preguntan a la
+base (`horario_de_farmacias`), que pone primero el horario especial. Se despliega
+después de la migración `paso1_horario_especial`: sin ella, las dos fallan.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1667.0 — Una lista que no cargó ya no dice que está vacía
 

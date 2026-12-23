@@ -40903,7 +40903,10 @@ export type Database = {
         Returns: Json
       }
       caja_pos_de_la_lectura: { Args: { p_lectura: Json }; Returns: Json }
-      caja_pos_de_tarjeta_del_voucher: { Args: { p_lectura: Json }; Returns: Json }
+      caja_pos_de_tarjeta_del_voucher: {
+        Args: { p_lectura: Json }
+        Returns: Json
+      }
       caja_puede_resolver: {
         Args: Record<PropertyKey, never>
         Returns: boolean

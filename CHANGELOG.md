@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.11 — La base de los POS de tarjeta queda archivada
+
+Los cuatro cambios de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.10 — Cobrar con tarjeta usa el POS correcto
 
 Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de

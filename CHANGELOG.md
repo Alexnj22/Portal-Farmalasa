@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.3 — El lote se reconoce aunque venga con su fecha
+
+
+
 ## v2.1670.2 — Quitar un feriado, sólo Talento Humano
 
 Sólo Talento Humano puede quitar un feriado, o cambiarle algo más que el nombre.

@@ -66,6 +66,10 @@ async function invocar(body) {
             return {
                 ok: false, error: detalle || error.message || 'No se pudo.',
                 ...(cuerpo?.no_en_caja ? { no_en_caja: true } : {}),
+                // El total de la caja no es el que se vio: viene con el suyo.
+                // La caja tiene otra versión de la venta: dice qué cambia.
+                ...(cuerpo?.caja_distinta ? { caja_distinta: String(cuerpo.caja_distinta) } : {}),
+                ...(cuerpo?.total_cambio ? { total_cambio: true, totales: cuerpo.totales } : {}),
                 ...(sinSaberSiLlego(error) ? { sinSaber: true } : {}),
             };
         }
@@ -79,10 +83,12 @@ async function invocar(body) {
  * Mandar la venta a caja, o corregir la que ya está (`preventaId`).
  * Devuelve `{ ok, referencia, codigo, corregida, avisos }` o `{ ok: false, error }`. Nunca lanza.
  */
-export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null, beneficiarioId = null }) =>
+export const enviarPreventaDirecta = ({ branchId, customerId, documento, pago = 'contado', puntos = 0, nota, lineas, preventaId = null, motivoPrecio = null, totalEsperado = null, aseguradoId = null, copagoPct = null, medicoId = null, beneficiarioId = null, alCobrar = false }) =>
     invocar({
         accion: 'directa', branch_id: Number(branchId), customer_id: customerId ? Number(customerId) : null,
         documento, pago, puntos, nota, lineas, ...(preventaId ? { preventa_id: Number(preventaId) } : {}),
+        // Corregida por quien la cobra: la venta sigue siendo de quien la hizo.
+        ...(preventaId && alCobrar ? { al_cobrar: true } : {}),
         ...(motivoPrecio ? { motivo_precio: motivoPrecio } : {}),
         // El asegurado de un convenio con copago (Mapfre): con él, la base calcula el copago.
         ...(Number(aseguradoId) > 0 ? { asegurado_id: Number(aseguradoId) } : {}),
@@ -126,9 +132,16 @@ export const ensayarCobro = (preventaId, efectivo) =>
  * la caja la guarda y la finaliza, y después va a Hacienda. Sólo si la
  * sucursal tiene el cobro encendido. Devuelve `{ ok, total, efectivo, vuelto,
  * numero, documento, cliente, mh }` o `{ ok: false, error }`. Nunca lanza.
+ * `visto` y `totalVisto`: lo que muestra la pantalla; si no es lo guardado, no cobra.
  */
-export const cobrarPreventa = (preventaId, efectivo, pago = 'contado', detalle = {}) =>
-    invocar({ accion: 'cobrar', preventa_id: Number(preventaId), efectivo: Number(efectivo) || 0, pago, detalle });
+export const cobrarPreventa = (preventaId, efectivo, pago = 'contado', detalle = {}, { visto = null, totalVisto = null } = {}) =>
+    invocar({
+        accion: 'cobrar', preventa_id: Number(preventaId), efectivo: Number(efectivo) || 0, pago, detalle,
+        ...(visto ? { visto } : {}), ...(totalVisto != null ? { total_visto: totalVisto } : {}),
+    });
+
+/** El ticket de una venta, el mismo que da la caja. `{ ok, ticket, pago, venta }` o `{ ok: false, error }`. */
+export const reimprimirVenta = (invoiceId) => invocar({ accion: 'reimprimir', invoice_id: Number(invoiceId) });
 
 /** ¿La sucursal tiene encendido el cobro desde el kiosco? Si no se puede leer, no. */
 export async function cobroEncendido(branchId) {

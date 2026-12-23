@@ -21,6 +21,77 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.6 — Se cobra lo que se ve en la pantalla
+
+Limpieza interna, sin cambio para quien usa el portal: sólo anotaciones de tipos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Corregir conserva al médico y el vuelto sigue en pantalla
+
+Al corregir una preventa se conserva el médico que recetó; el beneficiario, si sigue el mismo
+convenio y la misma persona. Antes se borraban, porque la pantalla de corregir no los manda.
+
+En el kiosco, la cola se relee cada 10 s y, al ver la venta cobrada, cerraba la pantalla con el
+vuelto y el aviso «Venta cobrada». Ahora esa pantalla sigue hasta tocar «Siguiente en la cola»,
+y la venta sale de la cola en el acto. Mientras la caja responde no se puede abrir otra.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Se cobra lo que tiene la caja, no lo que cree el portal
+
+Si la caja guardaba un cambio y no contestaba, el portal volvía a la venta de antes y, con
+el mismo total, se podía cobrar otro cliente, lote o producto. Ahora, antes de cobrar, se
+compara lo que tiene la caja (cliente, comprobante, productos, cantidades y lote) con la
+venta guardada. Si no es igual, no se cobra, se dice qué cambia, y al tocar Cobrar otra vez
+se guarda como se ve.
+
+- Una corrección hecha al cobrar que la caja no confirma cuenta como no guardada.
+- La confirmación mira cliente, comprobante, cantidades y lote, no sólo los productos.
+- Si una corrección falla, la venta conserva su médico y su beneficiario.
+- Se conserva el motivo del precio autorizado.
+- El total no puede quedar por debajo del saldo a favor que ya se apartó.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Reimprimir una venta desde Ventas
+
+Si el ticket no salía al cobrar, el aviso mandaba a «Facturación», donde no había nada
+que tocar. Ahora la venta se abre en Ventas y tiene el botón Reimprimir: da el mismo
+ticket de la caja. Lo ve quien opera la caja, y sólo con las ventas de su sucursal.
+`preventa-caja` ya sabía hacerlo.
+
+Gemelo: ventas — el ticket sale por la impresora de la computadora de la caja
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Se cobra lo que se ve en la pantalla
+
+Al abrir una preventa para cobrarla se podían cambiar productos, cantidades, precio,
+cliente, comprobante y puntos, pero la caja cobraba la original: lo agregado se
+entregaba sin facturar. Ahora el cambio se guarda primero por el mismo camino de
+«Corregir», se comprueba que quedó como se ve, la caja da el total y sólo entonces se
+cobra. Si algo no se pudo guardar, no se cobra y se dice por qué. Si la caja da otro
+total, se muestra y hay que tocar Cobrar otra vez.
+
+- La venta sigue siendo de quien la hizo, y conserva su nota, médico y precio autorizado.
+- La cola se releía cada 10 segundos y borraba lo que se estaba cambiando: ya no.
+- Quien usó todos sus puntos en la preventa salía con 0 al cobrarle: ya no.
+- `preventa-caja` compara además lo que se ve con lo guardado, y el total. Se despliega
+  ANTES que la web.
+
+Gemelo: preventa — la app del personal no cobra preventas, sólo las envía y las corrige
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Una boleta de tarjeta no se repite aunque sea parte de un pago mixto
+
+Al cobrar con tarjeta se revisa que la boleta del POS no se haya usado ya por el mismo monto. Esa revisión no miraba las boletas que entraron dentro de un pago mixto, así que se podían repetir en otra venta. No pasó con ninguna: en producción todavía no hay cobros con tarjeta ni mixtos.
+
+Sólo cambia `preventa-caja`. No necesita migración.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.5 — Las pruebas no llaman a producción
 
 La suite leía la dirección de la base del `.env` y el 2026-12-23 llamó cuatro

@@ -23,6 +23,7 @@ import { colorSistema } from '../../../componentes/sistema';
 import { useTema } from '../../../tema/tema';
 import { navegar } from '../../../lib/navegar';
 import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import { useDuiPorConfirmar } from '../../../lib/cuenta';
 import { useSinCuenta } from '../../../lib/invitado';
 
 // Botiquín (2026-11-04): el de juntar al caer, con física. Reemplazó al de
@@ -89,6 +90,7 @@ export default function BienestarSegunCuenta() {
 
 function Bienestar() {
   const t = useTema();
+  const sinDui = useDuiPorConfirmar();
   // El contenido saltaba arriba y abajo en iPhone (2026-11-11, el usuario: «tomé
   // captura y se hizo para arriba la vista»). Es lo mismo que el Carrito: con
   // la barra transparente, el margen de arriba lo ponía el ajuste automático de
@@ -122,7 +124,7 @@ function Bienestar() {
         <Tarjeta estilo={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icono sf="heart.text.square.fill" respaldo="♥" tam={22} color={t.color.magentaTexto} />
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: colorSistema.texto2 }}>
-            Si el estrés o la tristeza no se te quitan, no estás solo: habla con tu médico. También puedes escribirnos por el chat.
+            Si el estrés o la tristeza no se te quitan, no estás solo: habla con tu médico.{sinDui ? '' : ' También puedes escribirnos por el chat.'}
           </Text>
         </Tarjeta>
       </Entrada>

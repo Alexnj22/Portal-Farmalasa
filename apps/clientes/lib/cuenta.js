@@ -29,6 +29,9 @@ let vuelta = 0;
 // saldo y las reservas de antes del cambio. Sólo se aplica la del último.
 let ultimoPedido = 0;
 
+/** ¿Se registró en la app y falta que una sucursal vea su DUI? Lo dice el servidor en el resumen. */
+export const useDuiPorConfirmar = () => useCuenta((s) => !!s.resumen?.dui_por_confirmar);
+
 export const useCuenta = create((set, get) => ({
   resumen: null,
   error: null,

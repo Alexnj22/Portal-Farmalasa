@@ -39,7 +39,7 @@ function materialDe(resumen) {
 
 export function publicarEnWidget(resumen) {
   const a = abrir();
-  if ((!a && Platform.OS !== 'android') || !resumen || resumen.pendiente) return;
+  if ((!a && Platform.OS !== 'android') || !resumen || resumen.pendiente || resumen.dui_por_confirmar) return;
   const hoy = Date.now() - 6 * 3600_000;
   const vencen90 = (resumen.vencimientos ?? [])
     .filter((v) => { const t = Date.parse(`${v.vence}T00:00:00Z`); return t >= hoy - 86400_000 && t <= hoy + 90 * 86400_000; })

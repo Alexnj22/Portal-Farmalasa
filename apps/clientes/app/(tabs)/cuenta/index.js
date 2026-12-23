@@ -56,6 +56,7 @@ import { usarVistaPreviaFoto } from '../../../componentes/VistaPreviaFoto';
 import { usePresentacion } from '../../../lib/novedades';
 import CanjearCuponHoja from '../../../componentes/CanjearCuponHoja';
 import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import MuestraTuDui from '../../../componentes/MuestraTuDui';
 import { useSinCuenta } from '../../../lib/invitado';
 
 
@@ -183,7 +184,11 @@ function Cuenta() {
   // perfil, facturas, créditos, chat, permisos ni borrar la cuenta; en su
   // lugar, el camino a entrar con DUI y teléfono.
   const conCodigo = useConCodigo() || resumen?.alcance === 'codigo';
-  const completa = conFicha && !conCodigo;
+  // Se registró en la app y falta que una sucursal vea su DUI (2026-12-22): sólo
+  // lo que el servidor le abre —comprar, sus reservas, los avisos y su cuenta—.
+  const sinDui = !!resumen?.dui_por_confirmar;
+  const conDocumento = conFicha && !conCodigo;
+  const completa = conDocumento && !sinDui;
   useFocusEffect(useCallback(() => {
     if (!completa || !resumen?.codigo) return;
     refrescarFotoPerfil(resumen.codigo);
@@ -403,13 +408,13 @@ function Cuenta() {
               detalle={listas ? `${plural(listas, 'lista', 'listas')} para retirar` : abiertas ? `${plural(abiertas, 'en curso', 'en curso')}` : 'Aparta y retira en tu sucursal'}
               alTocar={() => navegar('/reservas')} />
           ) : null}
-          {!conCodigo ? (
+          {completa ? (
             <FilaAccion sf="list.bullet.rectangle.fill" tinte={t.acentos.violeta.fuerte} texto="Mis compras"
               detalle="Lo que compraste, para volver a pedirlo" alTocar={() => navegar('/compras')} />
           ) : null}
           {/* Sólo créditos fiscales (2026-10-20): sin ninguno, no hay qué ver.
               Un servidor viejo no manda `con_ccf`: ahí se ofrece igual. */}
-          {!conCodigo && resumen?.con_ccf !== false ? (
+          {completa && resumen?.con_ccf !== false ? (
             <FilaAccion sf="doc.richtext.fill" tinte={t.acentos.azul.fuerte} texto="Mis facturas"
               detalle="Descárgalas o envíalas por correo" alTocar={() => navegar('/facturas')} />
           ) : null}
@@ -454,7 +459,10 @@ function Cuenta() {
       ) : null}
 
       {/* Mis puntos: el programa, invitar, mayoreo y la tarjeta en Wallet. */}
-      {conFicha ? (
+      {conFicha && sinDui && !conCodigo ? (
+        <View style={{ marginHorizontal: 16 }}><MuestraTuDui /></View>
+      ) : null}
+      {conFicha && !sinDui ? (
         <Grupo titulo="Mis puntos">
           {/* Usar un cupón (2026-11-30): se escribe el código y aparece el raspable arriba. */}
           <FilaAccion sf="ticket.fill" tinte={t.color.magenta} texto="Usar un cupón"
@@ -487,7 +495,7 @@ function Cuenta() {
       ) : null}
 
       {/* Mis datos (2026-12-22): con la cuenta completa y el DUI ya visto. */}
-      {completa && !resumen?.dui_por_confirmar ? (
+      {completa ? (
         <Grupo>
           <FilaAccion sf="person.text.rectangle.fill" tinte={t.color.magenta} texto="Mis datos"
             detalle="Teléfono, fecha de nacimiento y crédito fiscal" alTocar={() => navegar('/mis-datos')} />
@@ -527,7 +535,7 @@ function Cuenta() {
           <FilaInterruptor titulo={Platform.OS === 'web' ? 'Avisos en este dispositivo' : 'Avisos en este teléfono'} valor={valorDe('avisos', resumen?.acepta_avisos === true)}
             alCambiar={avisos} color={t.color.magenta} />
         ) : null}
-        {completa ? (
+        {conDocumento ? (
           <FilaInterruptor titulo="Promociones" detalle={c?.textos?.promociones}
             valor={valorDe('promociones', c?.promociones === true)} alCambiar={(v) => permiso('promociones', v)} color={t.color.magenta} />
         ) : null}
@@ -542,8 +550,8 @@ function Cuenta() {
       {/* Ayuda (2026-10-12; desde el 2026-11-03 con las sucursales también
           aquí, que salieron del Inicio sólo con ficha pendiente). El chat,
           con los sin leer; con la sesión de código no hay chat. */}
-      <Grupo titulo="Ayuda" pie={conFicha && !conCodigo ? 'Te responde el equipo de Farmacia Salud en el horario de las sucursales.' : undefined}>
-        {conFicha && !conCodigo ? (
+      <Grupo titulo="Ayuda" pie={completa ? 'Te responde el equipo de Farmacia Salud en el horario de las sucursales.' : undefined}>
+        {completa ? (
           <FilaAccion sf="bubble.left.and.bubble.right.fill" tinte={t.color.magenta} texto="Pregúntale a la farmacia" insignia={chatSinLeer}
             detalle={chatSinLeer ? `${plural(chatSinLeer, 'respuesta', 'respuestas')} sin leer` : 'Escríbenos por el chat'}
             alTocar={() => navegar('/chat')} />
@@ -556,8 +564,8 @@ function Cuenta() {
           alTocar={() => usePresentacion.getState().abrirNovedades()} />
       </Grupo>
 
-      <Grupo titulo="Legal y privacidad" pie={completa ? 'Si quitas el programa, tu saldo queda en pausa; no se pierde.' : undefined}>
-        {completa ? (
+      <Grupo titulo="Legal y privacidad" pie={conDocumento ? 'Si quitas el programa, tu saldo queda en pausa; no se pierde.' : undefined}>
+        {conDocumento ? (
           <FilaInterruptor titulo="Programa de puntos" detalle={c?.textos?.programa}
             valor={valorDe('programa', c?.programa !== false)} alCambiar={(v) => permiso('programa', v)} color={t.color.magenta} />
         ) : null}

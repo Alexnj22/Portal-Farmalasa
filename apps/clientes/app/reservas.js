@@ -233,7 +233,8 @@ export default function Reservas() {
         // la calificación (lib/calificar.js decide si toca).
         if (r?.ok && !r.sinConexion && (r.reservas ?? []).some((x) => x.estado === 'retirada' && !esDeMuestra(x))) pedirCalificacion();
       }),
-      pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
+      // Los encargos también esperan a que una sucursal vea el DUI.
+      useCuenta.getState().resumen?.dui_por_confirmar ? null : pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
     ]);
   }, [pedir, filtro]);
   // Ver más: desde la última reserva mostrada (cursor), se suma a la lista.

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.17 — App de clientes: cuenta con el DUI por confirmar
+
+- App de clientes: quien se registró y todavía no ha mostrado su DUI ve «Ya
+  estás acumulando puntos. Muestra tu DUI en cualquier sucursal para verlos y
+  canjearlos.» en vez de un saldo en cero.
+- Esa cuenta sólo muestra lo que puede usar: comprar, pedir crédito fiscal, sus
+  reservas, las ofertas y los avisos. Un enlace a lo demás abre esa explicación.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.16 — App de clientes: «Mis datos»
 
 - Cuenta → «Mis datos»: el cliente cambia su teléfono, su fecha de nacimiento y

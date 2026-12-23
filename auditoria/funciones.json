@@ -2111,6 +2111,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "conteo_caja_sucursal_cerrada": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_tomar": {
    "area": "inventario",
    "por": "código"

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.81 — El freno de la caja respeta feriados y horarios especiales
+
+El ajuste del conteo en la caja sólo sale con la sucursal cerrada, y ahora ese
+dato mira el horario especial del día, el feriado y el semanal. Sin horario, o con
+horas que no cuadran, la trata como abierta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.80 — El ajuste del conteo en la caja necesita su propia autorización
 
 Aprobar un conteo que corrige la caja escribía en la caja en cerca de un minuto,

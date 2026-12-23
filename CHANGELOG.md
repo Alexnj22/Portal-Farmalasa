@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.15 — La suite de GitHub mide lo mismo que la local
+
+Instala las librerías de la app de clientes, para que no se salte sus 32 pruebas, y dice
+cuántas pasaron y cuántas se saltaron.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.14 — La suite completa corre en GitHub
 
 `npm run suite:github` corre las pruebas, los tipos y la compilación en los servidores de

@@ -34,9 +34,12 @@ try {
     else {
         const { jobs } = JSON.parse(correr('gh', ['run', 'view', String(run.databaseId), '-R', repo, '--json', 'jobs']));
         for (const j of jobs) console.log(`${j.conclusion === 'success' ? '✓' : '✗'} ${j.name}`);
-        const log = correr('gh', ['run', 'view', String(run.databaseId), '-R', repo, '--log']).split('\n').map((l) => l.split('\t').pop().replace(/^\S+Z /, '').replace(/\u001b\[[\d;]*m/g, ''));
+        const log = correr('gh', ['run', 'view', String(run.databaseId), '-R', repo, '--log']).split('\n').map((l) => l.split('\t').pop().replace(/^\S+Z /, '').replace(/(?:\u001b|\^\[)\[[\d;]*m/g, ''));
+        // `gh` escribe el escape de los colores como «^[», no como el carácter.
         const pasan = log.map((l) => l.match(/^\s*Tests\s.*?(\d+) passed/)).filter(Boolean);
         console.log(`Pasan ${pasan.reduce((n, m) => n + Number(m[1]), 0)} pruebas en ${pasan.length} de 4 partes.`);
+        const saltadas = log.map((l) => l.match(/^\s*Tests\s.*?(\d+) skipped/)).filter(Boolean).reduce((n, m) => n + Number(m[1]), 0);
+        if (saltadas) console.log(`Saltadas: ${saltadas}.`);
         for (const l of new Set(log.filter((x) => /^\s*FAIL\s/.test(x)))) console.log(l.trim());
         bien = run.conclusion === 'success' && pasan.length === 4;
         console.log(`${bien ? '✓ Suite en verde' : `✗ Suite en rojo: ${run.url}`} · ${Math.round((Date.now() - inicio) / 1000)} s`);

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.9 — Los avisos del POS se leen completos al cobrar
+
+Al escribir el número del Promerica, la explicación sale entera bajo el campo y el motivo cabe en el
+botón de cobrar.
+
+Gemelo: preventa — la app del personal no cobra ventas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.8 — Cobrar con tarjeta usa el POS correcto
 
 Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de

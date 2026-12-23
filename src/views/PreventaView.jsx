@@ -2226,7 +2226,7 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
     if (pago === 'tarjeta') {
         const opciones = [
             ...(terminales?.propias ?? []).map((t) => ({ value: t.terminal, label: `POS ${rotuloDePos(t)}` })),
-            ...(terminales?.escribePromerica ? [{ value: PROMERICA_ESCRITO, label: 'POS Promerica · escribe su número' }] : []),
+            ...(terminales?.escribePromerica ? [{ value: PROMERICA_ESCRITO, label: 'Promerica · escríbelo' }] : []),
             ...(terminales?.otras ?? []).map((t) => ({ value: t.terminal, label: `POS de otra sucursal · ${t.terminal}` })),
         ];
         // Sin POS propio no se ofrece el de otra sucursal: la boleta quedaría en el equivocado.
@@ -2242,8 +2242,9 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
             <div className="space-y-2">
                 <LiquidSelect label="POS" clearable={opciones.length > 1 && !unico} placeholder={terminales ? 'Elige el POS' : 'Cargando…'} value={detalle.escrito ? PROMERICA_ESCRITO : detalle.terminal ?? ''}
                     options={opciones} onChange={(v) => onCambiar(v === PROMERICA_ESCRITO ? { terminal: '', escrito: terminales.escribePromerica } : { terminal: v || '', escrito: false })} />
-                {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: '6____001', helperText: `En el voucher salen dos. No es el ${detalle.escrito}.`,
+                {detalle.escrito && campo('terminal', 'Número del POS', { inputMode: 'numeric', placeholder: '6____001',
                     onChange: (e) => onCambiar({ terminal: e.target.value.replace(/\D/g, '').slice(0, 8) }) })}
+                {detalle.escrito && <p className="text-micro text-content-2">En el voucher salen dos. Escribe el que empieza con 6 y termina en 001, no el {detalle.escrito}.</p>}
                 {campo('boleta', 'Número de boleta', { inputMode: 'numeric', placeholder: '000123',
                     onChange: (e) => onCambiar({ boleta: e.target.value.replace(/\D/g, '').slice(0, 12) }) })}
                 {/* Del voucher, para cuadrar con la liquidación del banco. Nunca el número entero de la tarjeta. */}

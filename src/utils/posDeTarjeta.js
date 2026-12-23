@@ -26,9 +26,10 @@ export function motivoDePos(terminal, entidad) {
 // Los nueve que conocemos: 60352001, 69876001, 60491001… Atrapa casi todo dedazo.
 const FORMA_PROMERICA = /^6\d{4}001$/;
 /** Lo que impide usar el número escrito del voucher, o null. */
+// Cortos: salen dentro del botón de cobrar. La explicación va bajo el campo.
 export function motivoDePosEscrito(n, deServicio) {
-    if (!FORMA_PROMERICA.test(String(n ?? ''))) return 'Revisa el número del POS: empieza con 6 y termina en 001.';
-    return n === deServicio ? `El ${deServicio} es el de servicios. Escribe el otro que sale en el voucher.` : null;
+    if (!FORMA_PROMERICA.test(String(n ?? ''))) return 'Revisa el número del POS.';
+    return n === deServicio ? 'Ese número es el de servicios.' : null;
 }
 
 const mismaSucursal = (a, b) => Number(a) === Number(b);

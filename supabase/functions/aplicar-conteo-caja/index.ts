@@ -38,17 +38,19 @@ Deno.serve(conReporte("aplicar-conteo-caja", async (req) => {
       conteos.add(mov.conteo_id);
 
       let r;
+      let sinMover = !mov.erp_sucursal_id;
       try {
         if (!mov.erp_sucursal_id) throw new Error("La sucursal no tiene inventario ligado.");
         // Una sesión por producto: la sucursal es estado global de la sesión y
         // el descargo abre la suya; compartirla entre escrituras es cómo una
         // termina en otra sala.
-        const cookie = await sesionEn(mov.erp_sucursal_id, login);
+        // Sin sesión no se movió nada: es un error que se reintenta, no algo por revisar.
+        const cookie = await sesionEn(mov.erp_sucursal_id, login).catch((e) => { sinMover = true; throw e; });
         r = await aplicarAjusteDeConteo(admin, cookie, mov);
       } catch (e) {
         // Se cortó antes o durante: si alguna línea quedó hecha está anotada en
         // `lineas`; si no se sabe, se marca para revisar y no se reintenta solo.
-        r = { estado: "INCIERTO", lineas: mov.lineas, error: (e as Error).message, resultado: { at: new Date().toISOString() } };
+        r = { estado: sinMover ? "ERROR" : "INCIERTO", lineas: mov.lineas, error: (e as Error).message, resultado: { at: new Date().toISOString() } };
       }
 
       const { error: eU } = await admin.from("conteo_caja_movimiento").update({

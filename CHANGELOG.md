@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.83 — Conteo: sin sesión en la caja se reintenta, no se revisa
+
+Si no se pudo entrar a la caja, el producto queda con error y no «por revisar»: no se movió nada.
+Todavía sin desplegar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.82 — Corregir un lote espera al conteo
 
 Mientras un producto tiene un conteo por aprobar, o un ajuste sin terminar en la caja, no se corrige su lote. El conteo ya guardó la diferencia y se movería dos veces. `corregir-lote-inventario` pregunta a `lote_frenado_por_conteo`: esa migración va antes de desplegarla.

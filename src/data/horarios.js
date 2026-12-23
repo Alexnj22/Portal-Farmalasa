@@ -27,6 +27,21 @@ export async function fetchFarmaciaEstado() {
     return sinError(await supabase.rpc('farmacia_estado'));
 }
 
+/**
+ * El horario de varias sucursales en una fecha, como lo decide la base.
+ * `Map(id → {abre, cierra, origen} | null)`; `null` = ese día no abre. La que no
+ * contestó no viene en el mapa: una sola que falle no deja a las demás sin su
+ * horario.
+ */
+export async function fetchHorariosDelDia(ids, fecha) {
+    const leidos = await Promise.all(ids.map(async (id) => {
+        const { data, error } = await supabase.rpc('horario_de_sala', { p_branch: id, p_fecha: fecha });
+        if (error) { console.warn('horario de hoy:', id, error.message); return null; }
+        return [id, data?.[0] ?? null];
+    }));
+    return new Map(leidos.filter(Boolean));
+}
+
 // ── Mensajes automáticos del chat ───────────────────────────────────────────
 
 export async function fetchAjustesDelChat() {

@@ -28,6 +28,22 @@ export const horarioDefinido = (branch) => {
     return Object.values(weekly).some(day => day.isOpen && day.start && day.end);
 };
 
+/**
+ * La sucursal con el horario que le toca en `fecha` (YYYY-MM-DD) puesto en ese
+ * día de la semana. `delDia` es lo que contestó `horario_de_sala`; `null` = ese
+ * día no abre. Una sucursal sin horario cargado se queda igual: «no abre» y «no
+ * se sabe» no son lo mismo.
+ */
+export const conHorarioDelDia = (branch, fecha, delDia) => {
+    const dia = String(new Date(`${fecha}T12:00:00Z`).getUTCDay());
+    const semana = leerAjustes(branch?.weeklyHours || branch?.weekly_hours);
+    if (!delDia && !(semana[dia]?.start && semana[dia]?.end)) return branch;
+    const hoy = delDia
+        ? { ...semana[dia], isOpen: true, start: String(delDia.abre).slice(0, 5), end: String(delDia.cierra).slice(0, 5) }
+        : { ...semana[dia], isOpen: false };
+    return { ...branch, weeklyHours: { ...semana, [dia]: hoy } };
+};
+
 export const abiertaAhora = (branch, currentDay, currentTimeStr) => {
     const weekly = branch?.weeklyHours || branch?.weekly_hours;
     if (!weekly || Object.keys(weekly).length === 0) return { status: 'UNKNOWN', label: 'Horario no definido' };

@@ -89,6 +89,9 @@ const EXCEPCIONES = {
     'src/utils/ticketCampos.js': {
         'zona-a-mano': ['`selloDeTiempo`/`selloCorto` FORMATEAN la fecha para el papel (dd/mm/aaaa) en la zona de la sala: es presentación, no el cálculo del día', 2],
     },
+    'src/utils/sucursales.js': {
+        'hhmm-crudo':  ['`conHorarioDelDia` deja la hora en HH:MM, la forma de `weekly_hours`, para que `abiertaAhora` la compare; lo que se pinta pasa por `formatTime12h`', 1],
+    },
     'src/views/BranchesView.jsx': {
         'time-string': ['`currentTime.timeStr` es la clave con la que `isBranchOpenNow` compara contra `weekly_hours` (HH:MM); no se pinta', 2],
         'hhmm-crudo':  ['el mismo `timeStr`: dato de comparación, no texto', 1],

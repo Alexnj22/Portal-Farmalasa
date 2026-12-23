@@ -23,6 +23,7 @@ import { kioscosActivos } from '@nucleo/utils/kioscos';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchBranchKiosks } from '@nucleo/data/branches';
+import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
 import { fetchResumenDeSalas } from '@nucleo/data/resumenSala';
 import { abiertaAhora, ahoraEnSV, alertasDeSucursal, horarioDeHoy, ORDEN_DE_TIPOS, TIPOS_DE_SUCURSAL } from '@nucleo/utils/sucursales';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
@@ -59,14 +60,15 @@ export default function Sucursales() {
     }).catch(() => {});
     return () => { vivo = false; };
   }, []);
+  const conHorarioDeHoy = useHorarioDeHoy(sucursales);
   const { dia, hora } = ahoraEnSV();
   const ahora = Date.now();
 
   // Como el portal: sin «Externos», y la gente activa de cada una.
   const filas = useMemo(() => (sucursales || []).filter((b) => (b.type || 'FARMACIA') !== 'EXTERNA').map((b) => {
     const gente = (empleados || []).filter((e) => String(e.branchId ?? e.branch_id) === String(b.id) && (e.status || '').toUpperCase() !== 'INACTIVO');
-    return { b, gente, abierta: abiertaAhora(b, dia, hora), alertas: alertasDeSucursal(b, ahora, gente) };
-  }), [sucursales, empleados, dia, hora, ahora]);
+    return { b, gente, abierta: abiertaAhora(conHorarioDeHoy(b), dia, hora), alertas: alertasDeSucursal(b, ahora, gente) };
+  }), [sucursales, empleados, conHorarioDeHoy, dia, hora, ahora]);
 
   const q = texto.trim();
   const visibles = filas.filter(({ b, alertas, gente }) => {
@@ -116,7 +118,7 @@ export default function Sucursales() {
                     </View>
                     {b.address ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{[b.address, b.settings?.location?.municipality, b.settings?.location?.department].filter(Boolean).join(', ')}</Text> : null}
                     <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
-                      {[tipo === 'FARMACIA' ? `Hoy ${horarioDeHoy(b, dia)}` : null, `${gente.length} persona${gente.length === 1 ? '' : 's'}`, kioscos[b.id] != null ? `${kioscos[b.id]}/3 marcadores` : null].filter(Boolean).join(' · ')}
+                      {[tipo === 'FARMACIA' ? `Hoy ${horarioDeHoy(conHorarioDeHoy(b), dia)}` : null, `${gente.length} persona${gente.length === 1 ? '' : 's'}`, kioscos[b.id] != null ? `${kioscos[b.id]}/3 marcadores` : null].filter(Boolean).join(' · ')}
                     </Text>
                     {alertas.hasAlerts ? <Pildora texto={alertas.message} color={alertas.critica ? MARCA.rojo : MARCA.ambar} /> : null}
                     <LineaDeSaly resumen={resumenes.get(String(b.id))} />

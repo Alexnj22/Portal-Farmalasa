@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.5 — Las horas del día se recalculan al corregir una marca
+## v2.1668.6 — Las horas del día se recalculan al corregir una marca
 
 **Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de
 tiempos, en el portal y en la app, las horas de ESE día y ESA persona se
@@ -45,7 +45,7 @@ Va después de `3_recalcular_y_decidir.sql`: sin ella la función falla.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.4 — El 1 de enero cuenta como asueto y la salida puesta a mano reemplaza a la automática
+## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla
 
 **Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos
 están guardados una vez, con año 2026 y «cada año»: el 1 de enero de 2027 se
@@ -73,11 +73,7 @@ primero. La regla quedó escrita una vez (`novedad_cubre_el_dia`). La pantalla
 del marcador usaba la fecha de Greenwich: desde las 6 p. m. miraba las
 novedades del día siguiente.
 
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1668.3 — Borrar una marca corrige las horas de ese día
-
-Si Talento Humano borra una marca en Auditoría de tiempos después de que las
+**Marcas corregidas o borradas.** Si Talento Humano borra una marca en Auditoría de tiempos después de que las
 horas de ese día ya se calcularon, esa noche se vuelven a calcular. Antes el día
 seguía pagado sin marca. También vale para quien se queda sin ninguna marca en su
 día libre o sin horario: sus horas pasan a cero.
@@ -85,8 +81,16 @@ día libre o sin horario: sus horas pasan a cero.
 La salida que se puso sola, si se rechaza, ya no se vuelve a poner: el día queda
 incompleto hasta que alguien agregue la verdadera. Un día aprobado no cambia.
 
-Necesita antes en producción `marcas-borradas/1_marcas_borradas_recalculan.sql`
-(después de `horas-corregidas`), y luego el despliegue de `consolidate-timesheets`.
+Migraciones `20261223155912`, `20261223160054` y `20261223160235`, aplicadas antes de
+desplegar `consolidate-timesheets`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.2 — Sucursales dice el horario especial de hoy
+
+«Abierta», «Cerrada» y las horas de hoy salían del horario semanal, en el portal
+y en la app del personal. Ahora cada farmacia pregunta su horario de hoy a la
+base (`horario_de_sala`, que ya existe: no espera a la migración). La que no
+contesta se queda con su semanal. Bodega y Administración, igual.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

@@ -3603,6 +3603,55 @@ export type Database = {
           },
         ]
       }
+      asistencia_marcas_borradas: {
+        Row: {
+          borrada_por: string | null
+          created_at: string
+          employee_id: string
+          id: number
+          marca_at: string
+          marca_id: number
+          salida_automatica: boolean
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          borrada_por?: string | null
+          created_at?: string
+          employee_id: string
+          id?: never
+          marca_at: string
+          marca_id: number
+          salida_automatica?: boolean
+          tipo: string
+        }
+        Update: {
+          borrada_por?: string | null
+          created_at?: string
+          employee_id?: string
+          id?: never
+          marca_at?: string
+          marca_id?: number
+          salida_automatica?: boolean
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asistencia_marcas_borradas_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asistencia_marcas_borradas_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       attendance: {
         Row: {
           created_at: string
@@ -39892,6 +39941,7 @@ export type Database = {
         Returns: Json
       }
       audit_log_de_sucursal: { Args: { p_branch_id: string }; Returns: Json }
+      ausencias_justificadas_en: { Args: { p_fecha: string }; Returns: Json }
       auth_can_edit_any: { Args: { p_modules: string[] }; Returns: boolean }
       auth_can_edit_scope_all: {
         Args: { p_modules: string[] }
@@ -46529,6 +46579,14 @@ export type Database = {
       notify_missing_roster: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      novedad_cubre_el_dia: {
+        Args: { p_desde: string; p_fecha: string; p_meta: Json; p_tipo: string }
+        Returns: boolean
+      }
+      novedad_impide_marcar: {
+        Args: { p_employee_id: string; p_fecha: string }
+        Returns: string
       }
       novedades_android_agregados: {
         Args: { p_empleados: string[] }

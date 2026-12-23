@@ -18,9 +18,11 @@ import TabResumen from './branch-tabs/TabResumen';
 
 import GlassViewLayout from '../components/GlassViewLayout';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
+import { horarioDeHoy } from '@nucleo/utils/sucursales';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
-import { fechaTexto } from '@nucleo/utils/fecha';
+import { fechaTexto, relojSV } from '@nucleo/utils/fecha';
 import { jefaturaDeSucursal } from '@nucleo/utils/edicionDeSucursal';
 import { sucursalLlevaKiosco } from '@nucleo/utils/kioscos';
 import { alertaDelExpediente, personalNormativoDeSucursal } from '@nucleo/utils/expedienteDeSucursal';
@@ -53,6 +55,8 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     const liveBranch = useMemo(() => {
         return branches.find(b => String(b.id) === String(branch?.id)) || branch;
     }, [branches, branch]);
+
+    const conHorarioDeHoy = useHorarioDeHoy(branches);
 
     const branchType = liveBranch?.type || 'FARMACIA';
     const isFarmacia = branchType === 'FARMACIA';
@@ -187,9 +191,14 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     }, [liveBranch]);
 
     const todaySchedule = useMemo(() => {
+        // Hoy tiene un horario distinto al de la semana (día especial o feriado).
+        const deHoy = conHorarioDeHoy(liveBranch);
+        const texto = deHoy === liveBranch ? null : horarioDeHoy(deHoy, relojSV().getUTCDay());
+        const semanal = texto && horarioDeHoy(liveBranch, relojSV().getUTCDay());
+        if (texto && texto !== semanal) return { label: 'Hoy', timeStr: texto === 'CERRADO' ? 'Cerrado' : texto, isOpen: texto !== 'CERRADO', isToday: true };
         const todayGroup = groupedSchedule.find(g => g.isToday);
         return todayGroup ? todayGroup : { label: 'Hoy', timeStr: 'No definido', isOpen: false, isToday: true };
-    }, [groupedSchedule]);
+    }, [groupedSchedule, conHorarioDeHoy, liveBranch]);
 
     const TABS = [
         // El resumen diario (PENDIENTES 32) es de las salas de venta: es donde

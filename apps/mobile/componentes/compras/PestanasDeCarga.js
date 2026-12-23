@@ -369,7 +369,7 @@ export function PestanaErroneos({ puedeEditar, pausada }) {
       {pausada && puedeEditar ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="Con las compras en pausa no se da salida ni se devuelve al estante." /></View> : null}
       <NotasDeCredito puedeEditar={puedeEditar} pausada={pausada} onCambio={cargar} />
       <EntregasAlProveedor />
-      {!filas.length ? <Vacio titulo="No hay productos erróneos." tono="bien" /> : filas.map((f) => {
+      {!filas.length ? error ? null : <Vacio titulo="No hay productos erróneos." tono="bien" /> : filas.map((f) => {
         const [estRot, estTono] = ESTADO_ERRONEO[f.estado] ?? ESTADO_ERRONEO.por_mover;
         const ocupado = guardando === f.id;
         return (
@@ -483,11 +483,11 @@ export function PestanaPorLlegar({ puedeEditar, pausada, busca }) {
     <View style={{ gap: 12 }}>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-        <Cuenta rotulo="Pendiente" valor={abiertos.length} sub="productos" color={abiertos.length ? MARCA.ambar : undefined} />
-        <Cuenta rotulo="Monto" valor={formatMoney(monto)} sub="que se espera" />
+        <Cuenta rotulo="Pendiente" valor={error && !filas?.length ? null : abiertos.length} sub={error && !filas?.length ? undefined : 'productos'} color={abiertos.length ? MARCA.ambar : undefined} />
+        <Cuenta rotulo="Monto" valor={error && !filas?.length ? null : formatMoney(monto)} sub={error && !filas?.length ? undefined : 'que se espera'} />
       </View>
       <View style={{ marginHorizontal: 16 }}><Aviso texto={`Lo que el proveedor cobró y no mandó. Se queda aquí hasta que llegue el producto o su nota de crédito. Con la nota, «Dar salida» la registra en el libro de compras y descarga de Bodega lo que faltó. A los ${DIAS_PARA_RECLAMAR} días sin llegar se marca para reclamar.`} /></View>
-      {!vista.length ? <Vacio titulo="No hay nada por llegar." tono="bien" /> : vista.map((f) => {
+      {!vista.length ? error ? null : <Vacio titulo="No hay nada por llegar." tono="bien" /> : vista.map((f) => {
         const [estRot, estTono] = ESTADO_POR_LLEGAR[f.estado] ?? ESTADO_POR_LLEGAR.por_llegar;
         const viejo = f.estado === 'por_llegar' && f.dias >= DIAS_PARA_RECLAMAR;
         const esperando = f.estado === 'por_llegar' || f.estado === 'reclamar';
@@ -590,7 +590,7 @@ export function PestanaRegistro({ busca }) {
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       {difieren > 0 ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={`${difieren === 1 ? 'Un producto tiene' : `${difieren} productos tienen`} cantidad o costo distintos a la compra registrada en Bodega. Revísalo.`} /></View> : null}
       <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Descargar CSV" borde deshabilitado={!vista.length} onPress={exportar} /></View>
-      {filas == null ? <Cargando /> : !vista.length ? <Vacio titulo="Sin compras cargadas desde el portal en estas fechas" /> : vista.slice(0, hasta).map((f) => {
+      {filas == null ? <Cargando /> : !vista.length ? error ? null : <Vacio titulo="Sin compras cargadas desde el portal en estas fechas" /> : vista.slice(0, hasta).map((f) => {
         const dC = pct(f.costo_anterior, f.costo);
         const dV = pct(f.vineta_anterior, f.vineta);
         const tipo = TIPO_REGISTRO[f.tipo];

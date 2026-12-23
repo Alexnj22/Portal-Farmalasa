@@ -83,7 +83,7 @@ export default function TorogozInicio() {
   const serie = useMemo(() => serieDiaria(datos?.serie), [datos]);
   const semana = useMemo(() => semanaCompleta(datos?.por_dia_semana).map((f) => ({ ...f, tenue: !f.mejor })), [datos]);
   const horas = useMemo(() => horasDelDia(datos?.por_hora), [datos]);
-  const sinVentas = !cargando && datos && num(r.documentos) === 0;
+  const sinVentas = !cargando && !error && datos && num(r.documentos) === 0;
   const recorte = (clave, lista) => (todos[clave] ? lista : lista.slice(0, VISIBLES));
   const verTodos = (clave, lista) => (lista.length > VISIBLES ? {
     accion: todos[clave] ? 'Ver menos' : `Ver los ${lista.length}`,
@@ -120,15 +120,15 @@ export default function TorogozInicio() {
           </View>
         ) : null}
 
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="Wallet" rotulo="Ventas" color={PETROLEO} valor={cargando ? '…' : formatMoneyCorto(num(r.ventas))} apoyo={<Variacion actual={r.ventas} antes={a.ventas} />} />
           <Kpi icono="Receipt" rotulo="Facturas" color={MARCA.azulClaro} valor={cargando ? '…' : formatQty(num(r.documentos))} apoyo={<Variacion actual={r.documentos} antes={a.documentos} />} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="ShoppingCart" rotulo="Ticket promedio" color={MARCA.violetaClaro} valor={cargando ? '…' : formatMoney(num(r.ticket))} apoyo={<Variacion actual={r.ticket} antes={a.ticket} />} />
           <Kpi icono="Users" rotulo="Clientes" color={MARCA.verde} valor={cargando ? '…' : formatQty(num(r.clientes))} apoyo={<Variacion actual={r.clientes} antes={a.clientes} />} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="Package" rotulo="Unidades" color={MARCA.azulInfo} valor={cargando ? '…' : formatQty(num(r.unidades))} apoyo="Vendidas en el período" />
           <Kpi icono="ClipboardList" rotulo="Preventas" color={MARCA.ambar} pide={num(datos?.preventas?.total) > 0}
             valor={cargando ? '…' : formatMoneyCorto(num(datos?.preventas?.monto))} apoyo={`${formatQty(num(datos?.preventas?.total))} por facturar`}
@@ -166,7 +166,7 @@ export default function TorogozInicio() {
                   detalle={`${formatQty(num(x.documentos))} facturas · ${formatQty(num(x.clientes))} clientes`} />
               ))}
             </View>
-          ) : <Vacio texto="Sin ventas en el período." />}
+          ) : <Vacio texto={error ? 'No se pudo cargar' : 'Sin ventas en el período.'} />}
         </Widget>
 
         <Widget titulo="Vendedores" icono="Medal" color={MARCA.ambar} {...verTodos('vendedores', vendedores)}>
@@ -182,7 +182,7 @@ export default function TorogozInicio() {
               titulo={shortEmployeeName(v) || 'Vendedor'} valor={formatMoneyCorto(num(v.ventas))}
               proporcion={num(v.ventas) / maximoDe(vendedores)}
               detalle={`${formatQty(num(v.documentos))} facturas · ${formatQty(num(v.clientes))} clientes`} />
-          )) : <Vacio texto="Sin ventas en el período." />}
+          )) : <Vacio texto={error ? 'No se pudo cargar' : 'Sin ventas en el período.'} />}
         </Widget>
 
         <Widget titulo="Productos más vendidos" icono="Package" color={MARCA.verde} {...verTodos('productos', productos)}>
@@ -190,7 +190,7 @@ export default function TorogozInicio() {
             <FilaRanking key={p.product_id} primero={i === 0} color={MARCA.verde} izquierda={<Puesto n={i + 1} />}
               titulo={p.nombre} valor={formatMoneyCorto(num(p.ventas))} proporcion={num(p.ventas) / maximoDe(productos)}
               detalle={`${formatQty(num(p.unidades))} unidades · en ${formatQty(num(p.documentos))} facturas`} />
-          )) : <Vacio texto="Sin ventas en el período." />}
+          )) : <Vacio texto={error ? 'No se pudo cargar' : 'Sin ventas en el período.'} />}
         </Widget>
 
         <Widget titulo="Mejores clientes" icono="Users" color={MARCA.violeta} {...verTodos('clientes', clientes)}>
@@ -198,7 +198,7 @@ export default function TorogozInicio() {
             <FilaRanking key={c.id} primero={i === 0} color={MARCA.violeta} izquierda={<Puesto n={i + 1} />}
               titulo={c.nombre} valor={formatMoneyCorto(num(c.ventas))} proporcion={num(c.ventas) / maximoDe(clientes)}
               detalle={`${rotuloTipoCliente(c.tipo)} · ${formatQty(num(c.documentos))} compras · última ${fechaNumerica(c.ultima)}`} />
-          )) : <Vacio texto="Sin ventas en el período." />}
+          )) : <Vacio texto={error ? 'No se pudo cargar' : 'Sin ventas en el período.'} />}
         </Widget>
 
         <Widget titulo="Cuándo se vende" icono="Clock" color={MARCA.azulInfo}>
@@ -242,17 +242,17 @@ export default function TorogozInicio() {
             <Renglon key={c.id} primero={i === 0} titulo={c.nombre}
               detalle={`${c.ultima ? `Última compra ${fechaNumerica(c.ultima)}` : 'Nunca ha comprado'} · ${c.ruta ?? ''}`}
               derecha="Vender" colorDerecha={PETROLEO} onPress={() => router.push(`/torogoz/venta?cliente=${c.id}`)} />
-          ))) : <Vacio texto="Todos compraron este mes" bien />}
+          ))) : <Vacio texto={error ? 'No se pudo cargar' : 'Todos compraron este mes'} bien={!error} />}
         </Widget>
 
         <Widget titulo="Lotes que vencen en 90 días" icono="Boxes" color={MARCA.rojo} cuenta={num(datos?.inventario?.por_vencer_total)}>
           {cargando && !datos ? <Esqueleto /> : (datos?.inventario?.por_vencer ?? []).length ? datos.inventario.por_vencer.slice(0, 3).map((l, i) => (
             <Renglon key={l.id} primero={i === 0} titulo={l.nombre} detalle={`Lote ${l.lote}`}
               derecha={`${formatQty(num(l.existencia))} u. · ${num(l.dias)} d`} colorDerecha={num(l.dias) <= 30 ? MARCA.rojo : MARCA.ambar} />
-          )) : <Vacio texto="Ningún lote por vencer" bien />}
+          )) : <Vacio texto={error ? 'No se pudo cargar' : 'Ningún lote por vencer'} bien={!error} />}
         </Widget>
 
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="PackageMinus" rotulo="Ventas perdidas" color={MARCA.rojo} pide={num(datos?.perdidas?.pendientes) > 0}
             valor={cargando ? '…' : formatQty(num(datos?.perdidas?.pendientes))} apoyo={datos?.perdidas?.top?.[0]?.producto ?? 'Sin pendientes'}
             onPress={() => router.push('/torogoz/perdidas')} />

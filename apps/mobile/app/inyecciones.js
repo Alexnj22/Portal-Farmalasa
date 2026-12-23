@@ -116,7 +116,7 @@ function Pendientes({ busqueda, salaPropia, salaFiltro, nombreSala, puedeAplicar
   if (filas == null) return <Cargando />;
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="Hourglass" rotulo="Por aplicar" valor={String(r.aplicaciones)} color={MARCA.azul} apoyo={`${formatMoney(r.total)} cobrados · ${r.clientes} clientes`} />
         <Kpi icono="AlertTriangle" rotulo="Con 7 días o más" valor={String(r.viejas)} color={r.viejas ? MARCA.ambar : MARCA.verde} apoyo="¿volvió el cliente?" />
       </FilaDeKpis>
@@ -337,11 +337,11 @@ function Bitacora({ busqueda, limpiarBusqueda, sala, periodo, libre, setLibre, e
       ) : null}
       {/* Las tres tarjetas del portal, que también filtran: tocar Aplicadas o
           Pendientes deja sólo esas; tocarla otra vez, todas. */}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="ClipboardList" rotulo="Pagadas" valor={filas == null ? '—' : String(res.total)} color={MARCA.azul}
           apoyo={filas == null ? undefined : `${formatMoney(monto)} cobrados`} pide={estado === 'todas'} onPress={() => setEstado('todas')} />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="CheckCircle2" rotulo="Aplicadas" valor={filas == null ? '—' : String(aplicadas)} color={MARCA.verde}
           pide={estado === 'APLICADA'} onPress={() => alternar('APLICADA')} />
         <Kpi icono="Hourglass" rotulo="Pendientes" valor={filas == null ? '—' : String(res.total - aplicadas)} color={MARCA.ambar}

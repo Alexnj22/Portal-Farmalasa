@@ -225,7 +225,7 @@ export default function TabDocumentos({ puedeVender, buscar }) {
 
             {/* ── Las cubetas: tocar una filtra la lista ── */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Qué falta con el MH">
+                <CarrilCards fallo={error && !docs.length} className="flex-1" ariaLabel="Qué falta con el MH">
                     <StatCard icon={Clock} label="Sin sello" value={formatQty(grupos.porEnviar.length)} loading={cargando}
                         iconBg="bg-warning/10" iconCls="text-warning" valueCls={grupos.porEnviar.length ? 'text-warning-text' : undefined}
                         sub="Firmar o reenviar al MH" active={cubeta === 'accion' && sub === 'por_enviar'} tono="warning"
@@ -252,7 +252,7 @@ export default function TabDocumentos({ puedeVender, buscar }) {
 
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

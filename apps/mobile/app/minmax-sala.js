@@ -532,7 +532,7 @@ export default function MinMaxSala() {
         </View>
       ) : null}
       {filas ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !filas?.length}>
           <Kpi icono="FileText" rotulo="Borradores" valor={aDescartar.borradores.toLocaleString('es-SV')} color={MARCA.azulClaro}
             apoyo={aDescartar.sinDatos ? `${aDescartar.sinDatos} sin datos` : 'por revisar'} onPress={() => setVista(vista === 'borradores' ? 'todos' : 'borradores')} />
           <Kpi icono="AlertTriangle" rotulo="Sin existencia o baja" valor={alertas.toLocaleString('es-SV')} color={alertas ? MARCA.rojo : MARCA.verde}
@@ -577,7 +577,7 @@ export default function MinMaxSala() {
           contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" initialNumToRender={20} windowSize={9}
           contentContainerStyle={{ paddingBottom: 48 }}
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}
-          ListEmptyComponent={<Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
+          ListEmptyComponent={error ? null : <Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
           renderItem={({ item: r }) => (
             <Fila r={r} esBodega={esBodega}
               onAbrir={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(r.erp_product_id), nombre: r.product_name } }); }}

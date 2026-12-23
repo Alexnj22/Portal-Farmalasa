@@ -77,20 +77,20 @@ export default function Lotes({ emisor, puedeVender, puedeConfigurar, buscar }) 
       <MenuDeFiltros grupos={grupos} extra={extra} />
       <FiltrosActivos grupos={grupos} />
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !lotes}>
         <Kpi icono="Boxes" rotulo="Productos" color={PETROLEO} valor={cargando ? '…' : formatQty(stats.productos)} apoyo={`${formatQty(stats.unidades)} unidades`} />
         <Kpi icono="ShieldAlert" rotulo="En cuarentena" color={MARCA.ambar} valor={cargando ? '…' : formatQty(enCuarentena)}
           apoyo={cuarentena.length ? `${cuarentena.length} por decidir` : 'Nada por decidir'} pide={cuarentena.length > 0}
           onPress={() => setVerCuarentena(true)} />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !lotes}>
         <Kpi icono="CalendarClock" rotulo="Por vencer" color={MARCA.ambar} valor={cargando ? '…' : formatQty(stats.porVencer)}
           apoyo={filtro === 'porVencer' ? 'Filtrando · tocar quita' : `Lotes en ${POR_VENCER} días o menos`} pide={filtro === 'porVencer'} onPress={() => alternar('porVencer')} />
         <Kpi icono="AlertTriangle" rotulo="Vencidos" color={MARCA.rojo} valor={cargando ? '…' : formatQty(stats.vencidos)}
           apoyo={filtro === 'vencidos' ? 'Filtrando · tocar quita' : 'Con existencia. No se venden'} pide={filtro === 'vencidos' || stats.vencidos > 0} onPress={() => alternar('vencidos')} />
       </FilaDeKpis>
       {puedeConfigurar ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !lotes}>
           <Kpi icono="DollarSign" rotulo="Valor al costo" color={MARCA.verde} valor={cargando ? '…' : formatMoney(stats.valor)}
             apoyo={stats.sinCosto ? `${stats.sinCosto} productos todavía sin costo` : 'Costo promedio, sin IVA'} />
         </FilaDeKpis>
@@ -100,7 +100,7 @@ export default function Lotes({ emisor, puedeVender, puedeConfigurar, buscar }) 
         <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>¿Hay en alguna sucursal? Ver existencias en las siete ›</Text>
       </Pressable>
 
-      {cargando ? <Cargando /> : filtrados.length === 0 ? (
+      {cargando ? <Cargando /> : filtrados.length === 0 ? error ? null : (
         buscar || filtro
           ? <Vacio titulo="Sin resultados" texto="Ningún lote coincide con la búsqueda o el filtro." />
           : <Vacio titulo="Sin existencias" texto={puedeVender ? 'Registra lo que llega con «Entrada de lote» (el + de arriba).' : undefined} />

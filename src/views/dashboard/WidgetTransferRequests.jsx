@@ -229,7 +229,7 @@ function PanelTraslados({ porConfirmar, porRecibir, envios, error, onCambio }) {
             {cargando && <SkeletonText lines={3} />}
 
             {vacio && (
-                <EmptyState linea icon={CheckCircle2} title="Sin traslados pendientes" />
+                <EmptyState linea fallo={Boolean(error)} icon={CheckCircle2} title="Sin traslados pendientes" />
             )}
 
             {!cargando && puedeConfirmar && porConfirmar.length > 0 && (

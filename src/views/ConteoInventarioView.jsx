@@ -301,7 +301,7 @@ export default function ConteoInventarioView() {
                 el layout equivocado no falla: le roba 314px a la píldora en
                 silencio. El canónico es `StaffManagementView`. */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <CarrilCards className="flex-1" ariaLabel="Resumen de conteos">
+            <CarrilCards className="flex-1" ariaLabel="Resumen de conteos" fallo={errorLista && !conteos?.length}>
                 {/* Ésta NO es un filtro: es el total, y por eso no lleva `active` ni
                     `onClick`. Con `active` StatCard dibuja una × de "quitar este
                     filtro", y quitar "todos" no significa nada. */}

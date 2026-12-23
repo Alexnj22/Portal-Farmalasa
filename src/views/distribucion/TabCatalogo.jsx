@@ -230,7 +230,7 @@ export default function TabCatalogo({ emisor, puedeConfigurar, buscar }) {
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen del catálogo">
+                <CarrilCards fallo={error && !items.length} className="flex-1" ariaLabel="Resumen del catálogo">
                     <StatCard icon={PackageSearch} label="En catálogo" value={stats.total} loading={cargando} sub="Se ofrecen en los pedidos" />
                     <StatCard icon={ShieldCheck} label="Venta libre" value={stats.libre} loading={cargando}
                         iconBg="bg-success/10" iconCls="text-success" sub="Tiendas y supermercados"
@@ -250,7 +250,7 @@ export default function TabCatalogo({ emisor, puedeConfigurar, buscar }) {
 
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={puedeConfigurar ? { usarAccionDeFila: true } : undefined}
                 loading={cargando}

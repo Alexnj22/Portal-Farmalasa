@@ -143,7 +143,7 @@ export default function LotesPorRevisar() {
           </View>
         ) : null}
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={mensajeAmigable(error)} /></View> : null}
-        {filas == null ? <Cargando /> : !lista.length ? (
+        {filas == null ? <Cargando /> : !lista.length ? error ? null : (
           <Vacio titulo={vista === 'abiertas' ? 'No hay lotes del libro por revisar.' : 'Ninguno confirmado todavía'} tono={vista === 'abiertas' ? 'bien' : undefined} />
         ) : tramo.visibles.map((f) => {
           const m = MOTIVO_LOTE[f.motivo];

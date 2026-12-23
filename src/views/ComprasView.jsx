@@ -255,10 +255,12 @@ function TabFacturas({
     const { enTelefono, abierto } = useExpedienteMovil(rows, expandedId);
 
     // Dos búsquedas seguidas pueden volver al revés: la vieja pisaría a la nueva.
+    const [noCargo, setNoCargo] = useState(false);
     const vigente = useRef(0);
     const load = useCallback(async () => {
         const turno = ++vigente.current;
         setLoading(true);
+        setNoCargo(false);
         setExpandedId(null);
         const from = (page - 1) * PAGE_SIZE;
         const to   = from + PAGE_SIZE - 1;
@@ -269,8 +271,10 @@ function TabFacturas({
             if (error) console.warn('[compras] no se pudo leer qué entró desde el portal:', error.message);
             idsPortal = ids;
         }
-        const { data, count } = await fetchPurchaseReceiptsPage({ from, to, dateStart, dateEnd, sinProveedor, supplierId, searchTerm, origen, idsPortal });
+        const { data, count, error: e } = await fetchPurchaseReceiptsPage({ from, to, dateStart, dateEnd, sinProveedor, supplierId, searchTerm, origen, idsPortal });
         if (turno !== vigente.current) return;
+        if (e) console.error('[compras] no se pudo leer la lista:', e.message);
+        setNoCargo(Boolean(e));
         setRows(data || []);
         setTotal(count || 0);
         setLoading(false);
@@ -358,7 +362,7 @@ function TabFacturas({
                 {loading ? 'Cargando…' : `${total.toLocaleString('es-SV')} factura${total !== 1 ? 's' : ''}`}
             </div>
 
-            <DataTable columns={cols} loading={loading} /* La inferencia toma la primera columna como identidad, y acá esa
+            <DataTable columns={cols} loading={loading} error={noCargo} /* La inferencia toma la primera columna como identidad, y acá esa
                    es la fecha: la ficha decía «05/08/2026 · $2.00 · JOSE…». A una
                    lista de compras se entra buscando a QUIÉN se le compró. */
                 /* `apilada`: la celda del proveedor es una fila horizontal
@@ -466,15 +470,19 @@ function TabProductos({ searchTerm }) {
     const [page,    setPage]    = useState(1);
     const [total,   setTotal]   = useState(0);
 
+    const [noCargo, setNoCargo] = useState(false);
     const vigente = useRef(0);
     const load = useCallback(async () => {
         const turno = ++vigente.current;
         setLoading(true);
+        setNoCargo(false);
         const from = (page - 1) * PAGE_SIZE;
         const to   = from + PAGE_SIZE - 1;
 
-        const { data, count } = await fetchProductPurchaseSummaryPage(from, to, searchTerm);
+        const { data, count, error: e } = await fetchProductPurchaseSummaryPage(from, to, searchTerm);
         if (turno !== vigente.current) return;
+        if (e) console.error('[compras] no se pudo leer la lista:', e.message);
+        setNoCargo(Boolean(e));
         setRows(data || []);
         setTotal(count || 0);
         setLoading(false);
@@ -491,7 +499,7 @@ function TabProductos({ searchTerm }) {
                 {loading ? 'Cargando…' : `${total.toLocaleString('es-SV')} producto${total !== 1 ? 's' : ''} comprados por Bodega · el más reciente primero`}
             </div>
 
-            <DataTable columns={cols} loading={loading}
+            <DataTable columns={cols} loading={loading} error={noCargo}
                 movil={{ identidad: 'producto', ancla: 'last_cost' }}
                 empty={{ icon: Package, message: 'Sin productos con historial de compras' }}>
                 {rows.map((row, i) => (

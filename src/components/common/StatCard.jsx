@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, Loader2, X } from 'lucide-react';
+import { useContext } from 'react';
 import LiquidTooltip from './LiquidTooltip';
+import { FalloDeTarjetas } from './falloDeTarjetas';
 
 /**
  * StatCard -- tarjeta de metrica reutilizable.
@@ -103,7 +105,17 @@ import LiquidTooltip from './LiquidTooltip';
  * por eso en la misma fila había tarjetas con vidrio y tarjetas casi
  * transparentes, que es lo que el usuario reportó. Las dos props se retiraron.
  */
-export default function StatCard({
+export default function StatCard(props) {
+    const fallo = useContext(FalloDeTarjetas);
+    // Sin dato: ni color, ni detalle, ni filtro que tocar. La que todavía
+    // carga sigue diciendo que carga.
+    const sinDato = fallo && !props.loading && !props.oculto;
+    return <Tarjeta {...props} {...(sinDato ? {
+        value: '—', valueCls: 'text-content-3', iconBg: undefined, iconCls: undefined, sub: undefined, delta: null, tooltip: undefined, active: false, onClick: undefined, sinDato,
+    } : null)} />;
+}
+
+function Tarjeta({
     icon: Icon,
     iconBg     = 'bg-surface-card-hover',
     iconCls    = 'text-content-3',
@@ -128,6 +140,7 @@ export default function StatCard({
     oculto = false,
     tooltip,
     style,
+    sinDato = false,
 }) {
     const isClickable = !!onClick;
     const Tag = isClickable ? 'button' : 'div';
@@ -163,7 +176,7 @@ export default function StatCard({
             // spinner, así que el botón se anunciaba como "botón" a secas
             // (encontrado el 2026-07-28 barriendo nombres accesibles en vivo).
             // `aria-busy` es lo que hace que el lector avise que está cargando.
-            aria-label={loading ? `${label}: cargando` : oculto ? `${label}: oculto` : `${label}: ${value ?? 0}${delta != null ? `, ${delta >= 0 ? 'sube' : 'baja'} ${Math.abs(delta).toFixed(1)}%` : ''}${sub ? `, ${sub}` : ''}`}
+            aria-label={loading ? `${label}: cargando` : oculto ? `${label}: oculto` : sinDato ? `${label}: no se pudo cargar` : `${label}: ${value ?? 0}${delta != null ? `, ${delta >= 0 ? 'sube' : 'baja'} ${Math.abs(delta).toFixed(1)}%` : ''}${sub ? `, ${sub}` : ''}`}
             aria-busy={loading || undefined}
             disabled={isClickable && loading ? true : undefined}
             // `data-surface` SIEMPRE. Antes se le quitaba a la tarjeta activa y a

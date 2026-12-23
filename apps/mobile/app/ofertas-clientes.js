@@ -174,7 +174,7 @@ export default function OfertasClientes() {
           : pestana === 'ofertas' ? (
           ofertas == null ? <Cargando /> : (
             <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !ofertas?.length}>
                 <Kpi icono="Smartphone" rotulo="En la app" valor={String(cuenta('vigente'))} color={MARCA.verde} apoyo="hoy la ve el cliente" onPress={() => setEstado(estado === 'vigente' ? 'todas' : 'vigente')} />
                 <Kpi icono="CalendarClock" rotulo="Programadas" valor={String(cuenta('programada'))} color={MARCA.azulClaro} apoyo={`${cuenta('borrador')} sin publicar`} onPress={() => setEstado(estado === 'programada' ? 'todas' : 'programada')} />
               </FilaDeKpis>
@@ -214,7 +214,7 @@ export default function OfertasClientes() {
                   </Pressable>
                 );
               })}
-              {!visibles.length ? <Vacio>Sin ofertas con ese filtro</Vacio> : null}
+              {!visibles.length ? error ? null : <Vacio>Sin ofertas con ese filtro</Vacio> : null}
               {puedeEditar && visibles.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>Mantén presionada una oferta para publicarla, retirarla o borrarla.</Text> : null}
             </>
           )
@@ -240,7 +240,7 @@ export default function OfertasClientes() {
                   </Vidrio>
                 </Pressable>
               ))}
-              {!preVisibles.length ? <Vacio>Sin pre-registros pendientes</Vacio> : null}
+              {!preVisibles.length ? error ? null : <Vacio>Sin pre-registros pendientes</Vacio> : null}
             </>
           )
         )}

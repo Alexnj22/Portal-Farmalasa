@@ -100,9 +100,11 @@ export function Ficha({ texto, activa, onPress, color = MARCA.azul, deshabilitad
   );
 }
 
-export function Seccion({ titulo, pie, children }) {
+// `alBorde`: la sección es hija directa de una lista sin margen lateral. Sin
+// esto la tarjeta llega de borde a borde de la pantalla (2026-12-22).
+export function Seccion({ titulo, pie, children, alBorde = false }) {
   return (
-    <View style={{ gap: 7 }}>
+    <View style={{ gap: 7, marginHorizontal: alBorde ? 16 : 0 }}>
       {titulo ? <Text style={ANDROID
         // Android: el subtítulo de lista de Material 3 — primario, 14, medio.
         ? { color: colorSistema.acento, fontSize: 14, fontWeight: '500', marginLeft: 16 }

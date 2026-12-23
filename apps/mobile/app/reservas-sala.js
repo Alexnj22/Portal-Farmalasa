@@ -110,6 +110,8 @@ export default function ReservasDeSala() {
   const puedeApartar = !soloLectura && miSala != null && !esBodega && (sala == null ? !todas : String(sala) === String(miSala));
   const [ahora, setAhora] = useState(0);
   const [filas, setFilas] = useState(null);
+  const [noCargo, setNoCargo] = useState(false);
+  const caida = noCargo && !filas?.length;
   const [codigo, setCodigo] = useState('');
   const [saldosDeFuera, setSaldosDeFuera] = useState([]);
   // Saldo apartado para pagar una factura (2026-11-21): falta aplicarlo.
@@ -124,8 +126,8 @@ export default function ReservasDeSala() {
         fetchReservasDeSucursal(sala, true),
         sala && !verTodas ? fetchSaldoPorAplicar(sala).catch((e) => { console.error('reservas-sala: saldo por aplicar', e); return []; }) : [],
       ]);
-      setFilas(leidas); setPorAplicar(pendientes ?? []); setAhora(Date.now());
-    } catch (e) { fallo('No se pudieron cargar', mensajeAmigable(e, '')); setFilas((f) => f ?? []); }
+      setFilas(leidas); setNoCargo(false); setPorAplicar(pendientes ?? []); setAhora(Date.now());
+    } catch (e) { fallo('No se pudieron cargar', mensajeAmigable(e, '')); setFilas((f) => f ?? []); setNoCargo(true); }
   }, [sala, verTodas]);
   useEffect(() => { const t = setInterval(cargar, REFRESCO_MS); return () => clearInterval(t); }, [cargar]);
   // Al volver de revisar una receta, de apartar o de retirar, se relee.
@@ -220,9 +222,9 @@ export default function ReservasDeSala() {
         </Text>
         {conteo && (sala || verTodas) && !esBodega ? (
           <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-            <Cifra valor={conteo.preparar} texto="Por preparar" color={MARCA.ambar} />
-            <Cifra valor={conteo.listas} texto="Listas para retirar" color={MARCA.verde} />
-            <Cifra valor={conteo.saldos} texto="Saldos a favor" color={colorSistema.texto} />
+            <Cifra valor={caida ? null : conteo.preparar} texto="Por preparar" color={caida ? colorSistema.texto2 : MARCA.ambar} />
+            <Cifra valor={caida ? null : conteo.listas} texto="Listas para retirar" color={caida ? colorSistema.texto2 : MARCA.verde} />
+            <Cifra valor={caida ? null : conteo.saldos} texto="Saldos a favor" color={colorSistema.texto} />
           </View>
         ) : null}
         {puedeProrroga && prorrogas > 0 ? (
@@ -244,14 +246,16 @@ export default function ReservasDeSala() {
           </View>
         ) : null}
         {pedido.renglones.length ? (
-          <Seccion titulo={`Pedido ${pedido.pedido}`} pie={pedido.prueba ? 'PAGO DE PRUEBA. Cóbralo en caja.' : pedido.pagado ? (pedido.renglones[0].origen === 'sucursal' ? 'Pagado.' : 'Pagado en línea. En caja NO se cobra.')
+          <Seccion alBorde titulo={`Pedido ${pedido.pedido}`} pie={pedido.prueba ? 'PAGO DE PRUEBA. Cóbralo en caja.' : pedido.pagado ? (pedido.renglones[0].origen === 'sucursal' ? 'Pagado.' : 'Pagado en línea. En caja NO se cobra.')
             : anticipoPedido > 0.004 ? `Anticipo ${formatMoney(anticipoPedido)} · falta ${formatMoney(pedido.total - anticipoPedido)} al retirar.` : 'Se cobra en caja.'}>
             <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{`${pedido.renglones.length} ${pedido.renglones.length === 1 ? 'producto' : 'productos'} · ${pilaDelCliente(pedido.renglones[0])} · total ${formatMoney(pedido.total)}${pedido.renglones.some((r) => r.estado === 'pendiente') && pedido.renglones.some((r) => r.estado === 'lista') ? ' · una parte todavía en camino' : ''}`}</Text>
             {pedido.fiscal ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Facturar con crédito fiscal: ${pedido.fiscal.nombre} · NIT ${pedido.fiscal.nit} · NRC ${pedido.fiscal.nrc} · ${pedido.fiscal.giro} · ${pedido.fiscal.direccion}`}</Text> : null}
           </Seccion>
         ) : null}
         {filas && buscado && !visibles.length && !saldosDeFuera.length ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
-        {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." /> : null}
+        {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? (caida
+          ? <Vacio titulo="No se pudieron cargar" detalle="Desliza hacia abajo para intentar de nuevo." />
+          : <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." />) : null}
 
         {secciones.map((s) => (
           <View key={s.clave} style={{ gap: 10 }}>
@@ -266,7 +270,7 @@ export default function ReservasDeSala() {
         ))}
 
         {porAplicar.length ? (
-          <Seccion titulo={`Saldo por aplicar · ${porAplicar.length}`} pie="Ya se apartó. Aplícalo a su factura con el vale o el abono al crédito.">
+          <Seccion alBorde titulo={`Saldo por aplicar · ${porAplicar.length}`} pie="Ya se apartó. Aplícalo a su factura con el vale o el abono al crédito.">
             {porAplicar.map((u, i) => (
               <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -286,7 +290,7 @@ export default function ReservasDeSala() {
           </Seccion>
         ) : null}
         {saldos.length ? (
-          <Seccion titulo={`Saldos a favor · ${saldos.length}`} pie="Se usan en cualquier sucursal y pagan parte de una compra.">
+          <Seccion alBorde titulo={`Saldos a favor · ${saldos.length}`} pie="Se usan en cualquier sucursal y pagan parte de una compra.">
             {saldos.map((r, i) => {
               const deOtra = verTodas || String(r.branch_id) !== String(sala);
               return (
@@ -322,7 +326,7 @@ export default function ReservasDeSala() {
           </Seccion>
         ) : null}
         {porEntregar.length && !buscado ? (
-          <Seccion titulo={`Devoluciones por entregar · ${porEntregar.length}`} pie="Autorizadas: se entregan en efectivo y salen de la caja como vale «Devolución a un cliente».">
+          <Seccion alBorde titulo={`Devoluciones por entregar · ${porEntregar.length}`} pie="Autorizadas: se entregan en efectivo y salen de la caja como vale «Devolución a un cliente».">
             {porEntregar.map((r, i) => (
               <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flex: 1, gap: 2 }}>

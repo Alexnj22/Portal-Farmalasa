@@ -85,7 +85,7 @@ export default function Saltos({ sala, nombreSala, recarga, canEdit = false, use
 
   return (
     <View style={{ gap: 10 }}>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Hourglass" rotulo="Saltos" valor={String(d.gaps.length)} color={MARCA.azulClaro} apoyo={`${d.res.length} solventados`} />
         <Kpi icono="AlertTriangle" rotulo="Sin resolver" valor={String(pendientes.length)} color={pendientes.length ? MARCA.rojo : MARCA.verde} pide={pendientes.length > 0}
           apoyo={pendientes.length ? `${faltan} número${faltan === 1 ? '' : 's'} faltante${faltan === 1 ? '' : 's'} · ${nulos.length} con campos nulos` : `correlativos en orden · ${nulos.length} con campos nulos`} />
@@ -124,7 +124,7 @@ export default function Saltos({ sala, nombreSala, recarga, canEdit = false, use
           </Vidrio>
         </View>
       ))}
-      {!pendientes.length && !nulos.length ? <Vacio>Sin saltos ni campos nulos</Vacio> : null}
+      {!pendientes.length && !nulos.length ? error ? null : <Vacio>Sin saltos ni campos nulos</Vacio> : null}
 
       {d.res.length ? (
         <View style={{ marginHorizontal: 16, gap: 8, marginTop: 8 }}>

@@ -160,7 +160,7 @@ export default function TabTablero({ periodo = '30d' }) {
         <div className="p-3 md:p-5 flex flex-col gap-4">
             {/* ── Indicadores y filtros ── */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Indicadores del período">
+                <CarrilCards className="flex-1" ariaLabel="Indicadores del período" fallo={error && !datos}>
                     <StatCard icon={Wallet} label="Ventas" value={formatMoney(num(r.ventas))} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={<Variacion actual={r.ventas} antes={a.ventas} />} />
                     <StatCard icon={Receipt} label="Facturas" value={formatQty(num(r.documentos))} loading={cargando}

@@ -143,7 +143,7 @@ export default function TabTablero({ salaNombre, canEdit, onAgregarMeta, reloadK
                 le reserva sitio al carril que tiene al lado, así que si el
                 carril está en otro renglón le descuenta 314px a cambio de nada. */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <CarrilCards className="flex-1" ariaLabel="Resumen de metas">
+            <CarrilCards className="flex-1" ariaLabel="Resumen de metas" fallo={error}>
                 <StatCard
                     icon={Target} label="Meta del mes"
                     value={resumen.meta > 0 ? dinero(resumen.meta) : '—'}

@@ -221,7 +221,7 @@ export default function TabRegistroLote({ registro, cargando, error, filtro, bus
                 movil={MOVIL}
                 empty={{
                     icon: Pill,
-                    message: busqueda ? 'Ningún lote coincide con la búsqueda'
+                    message: error ? 'No se pudo cargar la lista' : busqueda ? 'Ningún lote coincide con la búsqueda'
                         : filtro === 'diferencia' ? 'Ningún lote con diferencia este mes'
                             : 'Sin lotes que mostrar',
                 }}

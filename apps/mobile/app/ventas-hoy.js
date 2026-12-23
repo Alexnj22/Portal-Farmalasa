@@ -5,6 +5,7 @@
 //
 // Los datos son los del tablero del portal (`branch_hourly_sales`, por
 // `fetchTodayHourlySales`) y la cuenta, la del núcleo (`ventasPorSala`).
+import { hora12 } from '@nucleo/utils/hora';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Refrescar from '../componentes/Refrescar';
@@ -105,7 +106,7 @@ export default function VentasHoy() {
           <Kpi icono="Wallet" rotulo="Ticket promedio" valor={formatMoney(promedio)} color={MARCA.violeta} />
         </FilaDeKpis>
         <FilaDeKpis>
-          <Kpi icono="Activity" rotulo="Hora pico" valor={pico >= 0 && s.total ? `${7 + pico}:00` : '—'} apoyo={pico >= 0 && s.total ? formatMoney(s.porHora[pico]) : null} color={MARCA.ambar} />
+          <Kpi icono="Activity" rotulo="Hora pico" valor={pico >= 0 && s.total ? hora12(`${7 + pico}:00`) : '—'} apoyo={pico >= 0 && s.total ? formatMoney(s.porHora[pico]) : null} color={MARCA.ambar} />
           <Kpi icono="TrendingUp" rotulo="Contra ayer" valor={cambio == null ? '—' : `${cambio > 0 ? '+' : ''}${cambio}%`} apoyo="a esta hora"
             color={cambio == null || cambio >= 0 ? MARCA.verde : MARCA.rojo} pide={cambio != null} />
         </FilaDeKpis>

@@ -326,7 +326,7 @@ export default function TabInventario({ emisor, puedeVender, puedeConfigurar, bu
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen del inventario">
+                <CarrilCards fallo={error && !lotes.length} className="flex-1" ariaLabel="Resumen del inventario">
                     <StatCard icon={Boxes} label="Productos" value={stats.productos} loading={cargando} sub={`${stats.unidades} unidades en existencia`} />
                     <StatCard icon={CalendarClock} label="Por vencer" value={stats.porVencer} loading={cargando}
                         iconBg="bg-warning/10" iconCls="text-warning" sub={`Lotes en ${POR_VENCER} días o menos`}
@@ -352,7 +352,7 @@ export default function TabInventario({ emisor, puedeVender, puedeConfigurar, bu
 
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={puedeConfigurar ? [...COLS, COL_COSTO] : COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

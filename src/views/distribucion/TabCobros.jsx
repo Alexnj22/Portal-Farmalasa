@@ -77,7 +77,7 @@ export default function TabCobros({ emisor, puedeVender, puedeConfigurar, buscar
         <div className="p-3 md:p-5 flex flex-col gap-4">
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <CarrilCards ariaLabel="Resumen de la cartera">
+            <CarrilCards fallo={error && !datos} ariaLabel="Resumen de la cartera">
                 <StatCard icon={Wallet} label="Por cobrar" value={formatMoney(Number(r.por_cobrar ?? 0))} loading={cargando}
                     iconBg="bg-brand/10" iconCls="text-brand-text" sub={`${formatQty(Number(r.clientes ?? 0))} clientes con saldo`} />
                 <StatCard icon={AlertTriangle} label="Atrasado" value={formatMoney(Number(r.vencido ?? 0))} loading={cargando}
@@ -120,7 +120,7 @@ export default function TabCobros({ emisor, puedeVender, puedeConfigurar, buscar
                 </div>
             </section>
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

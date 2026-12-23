@@ -310,7 +310,7 @@ export default function TabBono({
                     </div>
 
                     <div className="hidden md:block">
-                        <DataTable columns={cols} loading={loading} empty={{
+                        <DataTable columns={cols} loading={loading} error={error} empty={{
                             icon: Users,
                             message: 'Sin personal en la sucursal',
                             subtext: 'El reparto necesita al menos una persona activa asignada aquí.',

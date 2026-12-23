@@ -165,7 +165,7 @@ export default function RegenciaDeBitacoras() {
               </View>
             ))}
 
-            <Seccion titulo={nombreDelPeriodo(mes)}>
+            <Seccion alBorde titulo={nombreDelPeriodo(mes)}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T fuerte style={{ flex: 1 }}>{`${horas.toFixed(1)} h anotadas${minimo ? ` de ${minimo} h que pide la categoría` : ''}`}</T>
                 {minimo !== null ? <Pildora texto={cumple ? 'Cumple' : `Faltan ${(minimo - horas).toFixed(1)} h`} color={cumple ? MARCA.verde : MARCA.ambar} /> : null}

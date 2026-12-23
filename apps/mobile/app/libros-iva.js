@@ -115,7 +115,8 @@ export default function LibrosIva() {
     const fallo = r.find((x) => x.error)?.error;
     setError(fallo ? mensajeAmigable(fallo) : null);
     const [c, k, a, co, pe, re, nc, rt, fu, rv] = r.map((x) => x.data || []);
-    setDatos({ libros: { consumidor: c, contribuyente: k, anulados: a, compras: co, percepcion: pe, retencion: re, notas: nc, renta: rt, retencionVentas: rv }, fuera: fu[0] ?? null, cofNoche: cn?.data ?? null });
+    const cae = (...n) => n.some((i) => r[i].error);
+    setDatos({ fallos: { consumidor: cae(0), contribuyente: cae(1), anulados: cae(2), compras: cae(3, 6), percepcion: cae(4), retencion: cae(5), notas: cae(6), renta: cae(7), retencionVentas: cae(9) }, libros: { consumidor: c, contribuyente: k, anulados: a, compras: co, percepcion: pe, retencion: re, notas: nc, renta: rt, retencionVentas: rv }, fuera: fu[0] ?? null, cofNoche: cn?.data ?? null });
   }, [mes, sala, verCofNoche]);
   useEffect(() => { setDatos(null); setAbierto(null); cargar(); }, [cargar]);
   const nombreSala = useCallback((id) => (sucursales || []).find((b) => String(b.id) === String(id))?.name ?? '', [sucursales]);
@@ -143,7 +144,7 @@ export default function LibrosIva() {
         {t == null ? <Cargando /> : (
           <>
             {verMontos ? (
-              <FilaDeKpis>
+              <FilaDeKpis fallo={datos.fallos.consumidor || datos.fallos.contribuyente || datos.fallos.compras}>
                 <Kpi icono="TrendingUp" rotulo="Débito fiscal" valor={formatMoney(debito)} color={MARCA.ambar} apoyo="de las ventas" />
                 <Kpi icono="TrendingDown" rotulo="Crédito fiscal" valor={formatMoney(t.compras.debito)} color={MARCA.verde} apoyo={`${t.compras.docs} compras`} />
               </FilaDeKpis>
@@ -151,28 +152,31 @@ export default function LibrosIva() {
             {!libros.length ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="Tu cargo no tiene ningún libro asignado." /></View> : null}
             {(datos.fuera?.documentos ?? 0) > 0 ? (
               <View style={{ marginHorizontal: 16 }}>
-                <Aviso tono="cuidado" texto={`${datos.fuera.documentos} venta(s) por ${formatMoney(datos.fuera.monto)} se quedaron fuera del libro: ${datos.fuera.sin_sello ?? 0} sin sello y ${datos.fuera.sello_invalido ?? 0} con sello inválido.`} />
+                <Aviso tono="cuidado" texto={`${datos.fuera.documentos} ${datos.fuera.documentos === 1 ? 'venta' : 'ventas'} por ${formatMoney(datos.fuera.monto)} ${datos.fuera.documentos === 1 ? 'quedó' : 'quedaron'} fuera del libro: ${datos.fuera.sin_sello ?? 0} sin sello y ${datos.fuera.sello_invalido ?? 0} con sello inválido.`} />
               </View>
             ) : null}
             {libros.map((l) => {
               const x = t[l.k];
               if (!x) return null;
               const open = abierto === l.k;
+              // Un libro que no se leyó no dice $0.00.
+              const noCargo = datos.fallos[l.k];
+              const monto = (v) => (noCargo ? '—' : formatMoney(v));
               return (
                 <View key={l.k} style={{ gap: 10 }}>
-                <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setAbierto(open ? null : l.k); }}
+                <Pressable disabled={noCargo} onPress={() => { Haptics.selectionAsync().catch(() => {}); setAbierto(open ? null : l.k); }}
                   style={({ pressed }) => ({ marginHorizontal: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                   <Vidrio radio={20} interactivo tinte={open ? `${MARCA.azulClaro}24` : undefined}>
                     <View style={{ padding: 12, gap: 2 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                         <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>{l.t}</Text>
-                        <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${x.docs} ${l.k === 'consumidor' && !sala ? 'filas (día · sucursal)' : l.docs}  ${open ? '▴' : '›'}`}</Text>
+                        <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{noCargo ? 'No se pudo leer' : `${x.docs} ${l.k === 'consumidor' && !sala ? 'filas (día · sucursal)' : l.docs}  ${open ? '▴' : '›'}`}</Text>
                       </View>
-                      {x.exentas ? <Dato rotulo="Exentas" valor={formatMoney(x.exentas)} primero /> : null}
-                      {l.k !== 'anulados' ? <Dato rotulo={l.base ?? 'Gravadas'} valor={formatMoney(x.gravadas)} primero={!x.exentas} /> : null}
-                      {l.imp ? <Dato rotulo={l.imp} valor={formatMoney(x.debito)} /> : null}
-                      {x.retencion ? <Dato rotulo="Retención del cliente" valor={formatMoney(x.retencion)} /> : null}
-                      {!l.base ? <Dato rotulo="Total" valor={formatMoney(x.total)} fuerte primero={l.k === 'anulados'} /> : null}
+                      {x.exentas ? <Dato rotulo="Exentas" valor={monto(x.exentas)} primero /> : null}
+                      {l.k !== 'anulados' ? <Dato rotulo={l.base ?? 'Gravadas'} valor={monto(x.gravadas)} primero={!x.exentas} /> : null}
+                      {l.imp ? <Dato rotulo={l.imp} valor={monto(x.debito)} /> : null}
+                      {x.retencion ? <Dato rotulo="Retención del cliente" valor={monto(x.retencion)} /> : null}
+                      {!l.base ? <Dato rotulo="Total" valor={monto(x.total)} fuerte primero={l.k === 'anulados'} /> : null}
                     </View>
                   </Vidrio>
                 </Pressable>

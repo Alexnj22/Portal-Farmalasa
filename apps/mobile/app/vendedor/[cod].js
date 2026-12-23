@@ -59,7 +59,7 @@ export default function Vendedor() {
           </View>
         </View>
         {dias ? (
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !dias?.length}>
             <Kpi icono="TrendingUp" rotulo="Vendió" valor={formatMoney(total, { decimales: 0 })} color={MARCA.verde}
               apoyo={dias.length ? `${formatMoney(total / dias.length, { decimales: 0 })} por día` : null} />
             <Kpi icono="Receipt" rotulo="Facturas" valor={facturas.toLocaleString('es-SV')} color={MARCA.azul}

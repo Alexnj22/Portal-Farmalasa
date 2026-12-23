@@ -4,6 +4,7 @@
 // línea de apoyo y, si la hay, una forma que se lee de un vistazo (la curva
 // de ventas del día, la barra de cuántos llegaron). Si pide acción (`pide`),
 // el número toma el color de estado. En vidrio sobre la aurora.
+import { createContext, useContext } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -17,7 +18,16 @@ import IconoFijo from '../IconoFijo';
 // Android: la onda de Material dentro de la tarjeta; iOS: la tarjeta se achica.
 const ANDROID = Platform.OS === 'android';
 
-export default function Kpi({ icono, rotulo, valor, apoyo, color, pide = false, onPress, visual }) {
+// Si la lectura falló, un 0 en verde miente («Sin sello 0 · todo sellado»):
+// la fila recibe `fallo` y cada tarjeta dice «—», en gris y sin apoyo (2026-12-22).
+const Fallo = createContext(false);
+
+export default function Kpi(props) {
+  const fallo = useContext(Fallo);
+  return <Tarjeta {...props} {...(fallo ? { valor: '—', apoyo: null, visual: null, pide: false, onPress: undefined, color: '#8E8E93' } : null)} />;
+}
+
+function Tarjeta({ icono, rotulo, valor, apoyo, color, pide = false, onPress, visual }) {
   return (
     <Pressable style={ANDROID ? { flex: 1, borderRadius: 16, overflow: 'hidden' } : { flex: 1 }} disabled={!onPress}
       android_ripple={ANDROID && onPress ? { color: 'rgba(127,127,127,0.20)', foreground: true } : undefined}
@@ -45,8 +55,13 @@ export default function Kpi({ icono, rotulo, valor, apoyo, color, pide = false, 
   );
 }
 
-export function FilaDeKpis({ children }) {
-  return <View style={{ flexDirection: 'row', gap: 12, marginHorizontal: 16 }}>{children}</View>;
+/** `fallo`: no se pudo leer y no hay datos de antes que mostrar. */
+export function FilaDeKpis({ children, fallo = false }) {
+  return (
+    <Fallo.Provider value={Boolean(fallo)}>
+      <View style={{ flexDirection: 'row', gap: 12, marginHorizontal: 16 }}>{children}</View>
+    </Fallo.Provider>
+  );
 }
 
 /** La curva del día: cuánto se vendió en cada hora, suavizada, con relleno. */

@@ -142,7 +142,7 @@ export default function RegaliasProveedor({ puedeEditar }) {
             </div>
 
             {vista === 'productos' ? (
-                <DataTable columns={COLS_PRODUCTOS} dense loading={datos === null}
+                <DataTable columns={COLS_PRODUCTOS} dense error={error} loading={datos === null}
                     empty={{ icon: Gift, message: 'Este proveedor no tiene productos emparejados' }}
                     movil={{ identidad: 'producto', ancla: 'regalia', apilada: true, acciones: 'mantener' }}>
                     {productos.map((x, i) => (
@@ -177,7 +177,7 @@ export default function RegaliasProveedor({ puedeEditar }) {
                     ))}
                 </DataTable>
             ) : (
-                <DataTable columns={COLS_HISTORIAL} dense loading={datos === null}
+                <DataTable columns={COLS_HISTORIAL} dense error={error} loading={datos === null}
                     empty={{ icon: History, message: 'Sin cambios de regalías para este proveedor' }}
                     movil={{ identidad: 'producto', ancla: 'cambio' }}>
                     {historial.map((h, i) => (

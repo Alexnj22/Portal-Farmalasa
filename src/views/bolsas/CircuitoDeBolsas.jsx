@@ -1243,6 +1243,10 @@ export default function CircuitoDeBolsas({
     // lista vacía por un tropiezo de red se lee como «no hay bolsas», y en el
     // refresco de fondo además desmontaba el monto que alguien estaba escribiendo.
     const [falloCarga, setFalloCarga] = useState(false);
+    // Dos lecturas que no frenan la pantalla, pero su vacío no puede mentir.
+    const [tandasNoCargo, setTandasNoCargo] = useState(false);
+    const [difNoCargo, setDifNoCargo] = useState(false);
+    const [invarNoCargo, setInvarNoCargo] = useState(false);
     const [elegidas, setElegidas] = useState(() => new Set());
     const [ocupado, setOcupado] = useState(null);
     // `true` = la sucursal única de la lista; un id = la sucursal del grupo
@@ -1313,7 +1317,10 @@ export default function CircuitoDeBolsas({
             setRefrescando(false);
         };
         if (vivas == null || contadas == null) { fallar(); return; }
+        setTandasNoCargo(lasTandas === null);
+        setDifNoCargo(conDif == null);
         setTandas(lasTandas || []);
+        setInvarNoCargo(invar === null);
         setInvariante(invar || []);
         // Una diferencia puede estar además dentro del rango: se deduplica por
         // id para no dibujar la misma bolsa dos veces en «Contadas».
@@ -2101,20 +2108,22 @@ export default function CircuitoDeBolsas({
                cifra. Una baldosa que dice 0 sobre una lista vacía y sobre una
                lista sana se lee igual, y una de las dos es un problema. */
             { clave: 'invariante', icon: ShieldCheck, label: 'El corte y su bolsa',
-              value: String(diasQueNoCuadran.length),
-              sub: invariante.length
+              value: invarNoCargo ? '—' : String(diasQueNoCuadran.length),
+              sub: invarNoCargo ? 'no se pudo leer' : invariante.length
                   ? (diasQueNoCuadran.length
                       ? `${cuantas(diasQueNoCuadran.length)} sin guardar · ${invariante.length} revisados`
                       : `${invariante.length} ${invariante.length === 1 ? 'día revisado' : 'días revisados'}`)
                   : 'sin días que revisar',
-              iconBg: diasQueNoCuadran.length ? 'bg-danger/10' : 'bg-success/10',
-              iconCls: diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text',
-              valueCls: diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text' },
+              iconBg: invarNoCargo ? undefined : diasQueNoCuadran.length ? 'bg-danger/10' : 'bg-success/10',
+              iconCls: invarNoCargo ? undefined : diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text',
+              valueCls: invarNoCargo ? 'text-content-3' : diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text' },
         ];
     }, [verCards, verMontos, enSala, enCamino, porContar, sinResolver, nombreSala,
-        invariante, diasQueNoCuadran]);
+        invariante, diasQueNoCuadran, invarNoCargo]);
 
-    useEffect(() => { onMetricas?.(metricas); }, [metricas, onMetricas]);
+    // Sin bolsas leídas no hay tarjetas: «$0.00, todo recibido» sería mentira.
+    const sinLeer = falloCarga && !bolsas.length;
+    useEffect(() => { onMetricas?.(sinLeer ? VACIO : metricas); }, [metricas, onMetricas, sinLeer]);
     useEffect(() => () => onMetricas?.(VACIO), [onMetricas]);
 
     useEffect(() => { onAcciones?.(acciones); }, [acciones, onAcciones]);
@@ -2316,7 +2325,7 @@ export default function CircuitoDeBolsas({
                 saldo de la bolsa, que es lo que el permiso protege. */}
             {etapa === 'diferencias' && (
                 sinResolver.length === 0 ? (
-                    <EmptyState icon={Scale} title="Sin diferencias por resolver"
+                    <EmptyState fallo={falloCarga || difNoCargo} icon={Scale} title="Sin diferencias por resolver"
                         subtitle={alcanceTodos
                             ? 'Cuando una tanda deje una diferencia sin causa anotada, aparece aquí.'
                             : 'Si una bolsa de la sucursal no cuadra al contarla, aparece aquí y te llega un aviso.'} />
@@ -2709,7 +2718,7 @@ export default function CircuitoDeBolsas({
                 montos no contesta ninguna de las preguntas por las que existe. */}
             {verMontos && (
                 <Suspense fallback={null}>
-                    <ConteosDeBolsas lista={tandas} cargando={cargando}
+                    <ConteosDeBolsas lista={tandas} cargando={cargando} error={tandasNoCargo}
                         conteoId={conteoId}
                         plegada={cerradas.has('conteos')}
                         onPlegar={() => plegar('conteos')} />

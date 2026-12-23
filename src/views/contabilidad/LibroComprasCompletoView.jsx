@@ -333,7 +333,7 @@ export default function LibroComprasCompletoView({ openModal }) {
         >
             <div className="p-5 md:p-6 space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen del libro">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen del libro" fallo={error}>
                         {esDecl ? (<>
                             <StatCard icon={BookOpen} label="Documentos" value={totDecl.docs} loading={loading}
                                 sub={`${totDecl.docs - totDecl.sinCuenta} cuentan · ${totDecl.sinCuenta} no`} />
@@ -441,7 +441,7 @@ export default function LibroComprasCompletoView({ openModal }) {
                     la fecha y el estado son contexto. El número de documento va
                     a la hoja, donde entra completo y con su rótulo. */}
                 {esDecl ? (
-                <DataTable columns={COLS_DECL} dense loading={loading} empty={vacio}
+                <DataTable columns={COLS_DECL} dense loading={loading} error={error} empty={vacio}
                     /* `apilada`: el nombre del proveedor es un `line-clamp-2` y
                        en la mitad izquierda de la ficha se recortaba — medido,
                        161px en 15 de 54 tarjetas, que es el peor del portal.
@@ -499,7 +499,7 @@ export default function LibroComprasCompletoView({ openModal }) {
                     ))}
                 </DataTable>
                 ) : (
-                <DataTable columns={COLS} dense loading={loading} empty={vacio}
+                <DataTable columns={COLS} dense loading={loading} error={error} empty={vacio}
                     movil={{ identidad: 'proveedor', chips: ['fecha', 'origen'], usarAccionDeFila: true, apilada: true }}>
                     {paginadas.map((r, i) => (
                         <DataRow key={`${r.origen}-${r.documento_completo}-${i}`}

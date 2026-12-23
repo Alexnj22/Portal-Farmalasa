@@ -66,7 +66,7 @@ export default function Metricas() {
     <View style={{ gap: 12 }}>
       <Subfiltro activa={rango} onCambiar={setRango} opciones={RANGOS} />
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      {!datos ? <Cargando /> : !ind.pedidos ? (
+      {!datos ? <Cargando /> : !ind.pedidos ? error ? null : (
         <Vacio titulo="Sin tiempos registrados en este rango." />
       ) : (
         <>

@@ -100,7 +100,7 @@ export default function TabRegistros({ tipos, branchId, sala, puedeEditar, retir
             {cargando && registros.length === 0 ? (
                 <LoadingState label="Cargando registros…" />
             ) : registros.length === 0 ? (
-                <EmptyState icon={ClipboardList} title={vacio?.titulo || 'Sin registros'} subtitle={vacio?.subtitulo} />
+                <EmptyState fallo={Boolean(error)} icon={ClipboardList} title={vacio?.titulo || 'Sin registros'} subtitle={vacio?.subtitulo} />
             ) : (
                 <ul className="space-y-2">
                     {registros.map((r) => {

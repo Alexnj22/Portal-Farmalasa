@@ -168,7 +168,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
     <View style={{ gap: 10 }}>
       <PasoDeMes mes={mes} onCambiar={setMes} />
       {pend ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error}>
           <Kpi icono="CreditCard" rotulo="Pendientes" valor={String(visibles.length)} color={visibles.length ? MARCA.ambar : MARCA.verde} apoyo="sin confirmar" />
           <Kpi icono="DollarSign" rotulo="Total pendiente" valor={verMontos ? formatMoney(total) : '—'} color={MARCA.violeta} apoyo={`${delMes} confirmados este mes`} />
         </FilaDeKpis>
@@ -209,7 +209,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
           })}
         </View>
       ))}
-      {pend && !visibles.length ? <Vacio>Todo confirmado este mes</Vacio> : null}
+      {pend && !visibles.length ? error ? null : <Vacio>Todo confirmado este mes</Vacio> : null}
 
       {historial.length ? (
         <View style={{ marginHorizontal: 16, gap: 8, marginTop: 8 }}>
@@ -268,7 +268,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
               {facturasConf && confirmadosFiltrados.length > confVisibles.length ? (
                 <BotonGrande texto={`Ver más · quedan ${confirmadosFiltrados.length - confVisibles.length}`} borde color={MARCA.azulClaro} onPress={() => setConfPaginas((p) => p + 1)} />
               ) : null}
-              {facturasConf && !confirmadosFiltrados.length ? <Vacio enSeccion>Sin pagos confirmados con ese filtro.</Vacio> : null}
+              {facturasConf && !error && !confirmadosFiltrados.length ? <Vacio enSeccion>Sin pagos confirmados con ese filtro.</Vacio> : null}
             </>
           ) : null}
         </View>

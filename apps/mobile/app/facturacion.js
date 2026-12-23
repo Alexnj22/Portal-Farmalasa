@@ -141,6 +141,7 @@ export default function Facturacion() {
         Promise.resolve(fetchInvoiceNullIds()).then((r) => new Set((r.data || []).map((x) => x.id))).catch(() => new Set()),
       ]);
       if (obs.error) throw new Error(obs.error.message);
+      if (nulas === null) throw new Error('No se pudieron leer las anuladas.');
       const res = resHist.data || [];
       const mes = hoySV().slice(0, 7);
       const idsNulas = new Set((nulas || []).map((r) => r.id));
@@ -264,34 +265,34 @@ export default function Facturacion() {
           <>
             {cola === 'mh' ? (
               <>
-                <FilaDeKpis>
+                <FilaDeKpis fallo={error}>
                   <Kpi icono="Clock" rotulo="Sin sello" valor={String(n('mh'))} color={n('mh') ? MARCA.ambar : MARCA.verde} apoyo={n('mh') ? 'esperan al MH' : 'todo sellado'} />
                   <Kpi icono="AlertTriangle" rotulo="Vencidas" valor={String(vencidas)} color={vencidas ? MARCA.rojo : MARCA.verde} pide={vencidas > 0} apoyo={`más de ${GRACIA_SELLO_DIAS} días`} />
                 </FilaDeKpis>
-                <FilaDeKpis>
+                <FilaDeKpis fallo={error}>
                   <Kpi icono="AlertTriangle" rotulo="CCF urgentes" valor={String(ccf('mh'))} color={ccf('mh') ? MARCA.rojo : MARCA.verde} pide={ccf('mh') > 0} apoyo="créditos fiscales" />
                   <Kpi icono="Hourglass" rotulo="Al cierre" valor={textoDias} color={colorDeVariante(tonoDeDiasQuedan(diasQuedan))} pide={diasQuedan <= 2} apoyo={diasQuedan === 0 ? 'hoy cierra el mes' : `día${diasQuedan === 1 ? '' : 's'} del mes`} />
                 </FilaDeKpis>
-                <FilaDeKpis>
+                <FilaDeKpis fallo={error}>
                   <Kpi icono="CheckCircle2" rotulo="Selladas" valor={datos.confirmadasMes == null ? '—' : String(datos.confirmadasMes)} color={MARCA.verde} apoyo="por el MH este mes" />
                 </FilaDeKpis>
                 <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>Sin sello del MH. Cada noche se vuelven a enviar solas.</Text>
               </>
             ) : null}
             {cola === 'obs' ? (
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error}>
                 <Kpi icono="AlertTriangle" rotulo="Facturas" valor={String(n('obs'))} color={n('obs') ? MARCA.rojo : MARCA.verde} apoyo={obsCode !== 'todos' ? `${lista.length} en el filtro` : 'con observaciones'} />
                 <Kpi icono="Hourglass" rotulo="Más antigua" valor={n('obs') ? `${masVieja} d` : '—'} color={MARCA.ambar} apoyo="sigue abierta" />
               </FilaDeKpis>
             ) : null}
             {cola === 'nulas' ? (
               <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error}>
                 <Kpi icono="Ban" rotulo="Pendientes" valor={String(n('nulas'))} color={n('nulas') ? MARCA.ambar : MARCA.verde}
                   apoyo={n('nulas') ? (verMontos ? formatMoney(montoNulas) : 'por atender') : 'nada por atender'} />
                 <Kpi icono="Hourglass" rotulo="Más antigua" valor={n('nulas') ? `${nulaMasVieja} d` : '—'} color={nulaMasVieja > 7 ? MARCA.ambar : colorSistema.texto2} apoyo="sin solventar" />
               </FilaDeKpis>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error}>
                 <Kpi icono="AlertTriangle" rotulo="CCF urgentes" valor={String(ccf('nulas'))} color={ccf('nulas') ? MARCA.rojo : MARCA.verde} pide={ccf('nulas') > 0} apoyo="crédito fiscal" />
                 <Kpi icono="FileCheck" rotulo="Solventadas" valor={String(datos.nulasSolventadasMes)} color={MARCA.verde} apoyo="este mes" />
               </FilaDeKpis>
@@ -366,7 +367,7 @@ export default function Facturacion() {
             {lista.length > visibles.length ? (
               <View style={{ marginHorizontal: 16 }}><BotonGrande texto={`Ver más · quedan ${lista.length - visibles.length}`} borde color={MARCA.azulClaro} onPress={() => setPaginas((p) => p + 1)} /></View>
             ) : null}
-            {!lista.length ? <Vacio>Nada pendiente aquí</Vacio> : null}
+            {!lista.length ? error ? null : <Vacio>Nada pendiente aquí</Vacio> : null}
             {cola === 'mh' || cola === 'nulas' ? <Resueltas cola={cola} sala={sala} nombreSala={nombreSala} verMontos={verMontos} recarga={recargaHija} /> : null}
             {cola === 'obs' ? <ObservacionesSolventadas filas={datos.obsSolventadas || []} nombreSala={nombreSala} verMontos={verMontos} /> : null}
           </>

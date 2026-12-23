@@ -68,6 +68,7 @@ export default function ReservasView() {
     const terminadas = pestana === 'terminadas';
     const [nueva, setNueva] = useState(false);
     const [conteo, setConteo] = useState(null);
+    const [noCargo, setNoCargo] = useState(false);
     // Apartar (2026-11-05, «que se pueda crear una nueva»): quien edita
     // reservas aparta siempre. Con alcance de toda la red elige la sala donde
     // retira el cliente; en la propia se cobra en caja, en otra por enlace o
@@ -84,7 +85,7 @@ export default function ReservasView() {
             )}>
             <div className="p-4 md:p-6 space-y-6">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen de reservas">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen de reservas" fallo={noCargo}>
                         {METRICAS.map((m) => (
                             <StatCard key={m.clave} icon={m.icon} iconBg={m.iconBg} iconCls={m.iconCls}
                                 label={m.label} value={conteo?.[m.clave] ?? 0} valueCls={m.valueCls} loading={!conteo} />
@@ -105,7 +106,7 @@ export default function ReservasView() {
                     carril y el alta de «Nueva reserva» vive en ella. */}
                 <div className={terminadas ? 'hidden' : undefined}>
                     <WidgetReservas key={sala} todas={todas && fija == null} sala={fija} completa soloLectura={!puedeEditar}
-                        codigo={codigo} nueva={nueva} onNuevaCerrada={() => setNueva(false)} onConteo={setConteo}
+                        codigo={codigo} nueva={nueva} onNuevaCerrada={() => setNueva(false)} onConteo={setConteo} onFallo={setNoCargo}
                         salasParaApartar={salasParaApartar} />
                 </div>
                 {terminadas && (

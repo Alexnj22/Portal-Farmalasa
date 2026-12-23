@@ -120,14 +120,14 @@ export default function CajaDiferencias() {
         ) : null}
         {!cargando || dias.length ? (
           signo === 'falta' ? (
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !dias.length}>
               <Kpi icono="AlertTriangle" rotulo="Sin resolver" valor={String(resumen.sin_resolver)} color={resumen.sin_resolver ? MARCA.rojo : MARCA.verde}
                 onPress={() => setFiltro('sin_resolver')} />
               <Kpi icono="HandCoins" rotulo="Por cobrar" valor={formatMoney(resumen.saldo)} color={MARCA.ambar}
                 apoyo={`${resumen.con_saldo} día${resumen.con_saldo === 1 ? '' : 's'}`} onPress={() => setFiltro('con_saldo')} />
             </FilaDeKpis>
           ) : (
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !dias.length}>
               <Kpi icono="Archive" rotulo="Acumulado" valor={formatMoney(resumen.montoAcumulado)} color={MARCA.ambar}
                 apoyo="sobrantes sin causa" onPress={() => setFiltro('acumulado')} />
               <Kpi icono="Clock" rotulo="Por confirmar" valor={String(resumen.por_confirmar)} color={MARCA.violeta}

@@ -39,6 +39,7 @@ export default function DepositosBanco() {
   const verMontos = hasPermission('bolsas_ver_montos');
   const [rango, setRango] = useState('30');
   const [lista, setLista] = useState(null);
+  const [noCargo, setNoCargo] = useState(false);
   const [recargando, setRecargando] = useState(false);
   const [cuantos, setCuantos] = useState(POR_PAGINA);
   // La página siguiente se pinta sola al acercarse al final (el botón queda de respaldo).
@@ -47,7 +48,8 @@ export default function DepositosBanco() {
 
   const cargar = useCallback(async () => {
     const desde = rango === 'todo' ? null : sumarDias(hoySV(), -Number(rango));
-    const filas = await Promise.resolve(fetchDepositos({ desde, hasta: null })).catch(() => []);
+    const filas = await Promise.resolve(fetchDepositos({ desde, hasta: null })).catch(() => null);
+    setNoCargo(filas === null);
     setLista(filas || []);
   }, [rango]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
@@ -68,7 +70,8 @@ export default function DepositosBanco() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         <View style={{ marginHorizontal: 16, gap: 10 }}>
           {lista == null ? <Cargando /> : !lista.length ? (
-            <Aviso texto="Sin depósitos en estas fechas." />
+            noCargo ? <Aviso tono="freno" texto="No se pudieron cargar los depósitos. Revisa la conexión e intenta de nuevo." />
+              : <Aviso texto="Sin depósitos en estas fechas." />
           ) : (<>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 4, fontVariant: ['tabular-nums'] }}>
               {`${lista.length} ${lista.length === 1 ? 'cierre' : 'cierres'} · al banco ${formatMoney(totales.banco)}${totales.efectivo >= 0.01 ? ` · en mano ${formatMoney(totales.efectivo)}` : ''}`}

@@ -150,7 +150,7 @@ export default function TabConteo({ puedeVender, puedeConfigurar, buscar }) {
         <div className="p-5 md:p-6 space-y-5">
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de conteo y descartes">
+                <CarrilCards fallo={error && !conteos.length && !lotes.length} className="flex-1" ariaLabel="Resumen de conteo y descartes">
                     <StatCard icon={ClipboardCheck} label="Conteo" value={conteo ? `${formatQty(contados)} / ${formatQty(total)}` : 'Sin abrir'} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={conteo ? 'lotes contados' : 'Nadie está contando'} />
                     {conteo?.ve_sistema && (

@@ -101,7 +101,7 @@ export default function VentasPerdidas() {
           Lo que los clientes pidieron y no se les pudo vender. Es la lista de lo que hay que comprar.
         </Text>
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-        {filas == null ? <Cargando /> : filtrados.length === 0 ? (
+        {filas == null ? <Cargando /> : filtrados.length === 0 ? error ? null : (
           buscar ? <Vacio titulo="Sin resultados" texto="Ninguna venta perdida coincide con la búsqueda." />
             : vista === 'pendiente' ? <Vacio titulo="Sin pendientes" texto="Nada de lo que pidieron quedó sin atender." />
               : <Vacio titulo={vista === 'atendida' ? 'Sin atendidas' : 'Sin descartadas'} />

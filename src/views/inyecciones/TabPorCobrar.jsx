@@ -138,7 +138,7 @@ export default function TabPorCobrar({
     return (
         <div className="p-4 md:p-6 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de inyecciones">
+                <CarrilCards fallo={error && !ventas.length} className="flex-1" ariaLabel="Resumen de inyecciones">
                     <StatCard icon={Syringe} label="Ventas con inyección"
                         value={loading ? '—' : ventas.length.toLocaleString('es-SV')}
                         sub="Facturas del período" loading={loading} />
@@ -204,7 +204,7 @@ export default function TabPorCobrar({
             </Notice>
 
             {/* ── Por vendedor ─────────────────────────────────────────── */}
-            <DataTable
+            <DataTable error={error}
                 columns={[
                     { key: 'vendedor', label: 'Vendedor' },
                     { key: 'ventas',   label: 'Ventas con inyección', align: 'right' },
@@ -238,7 +238,7 @@ export default function TabPorCobrar({
             </DataTable>
 
             {/* ── Detalle venta por venta ──────────────────────────────── */}
-            <DataTable
+            <DataTable error={error}
                 columns={[
                     { key: 'fecha',    label: 'Fecha' },
                     { key: 'factura',  label: 'Factura', hideBelow: 'md' },

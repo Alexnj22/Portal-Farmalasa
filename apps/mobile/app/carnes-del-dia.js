@@ -102,7 +102,7 @@ export default function CarnesDelDia() {
             ))}
           </View>
         ))}
-        {vigentes && !filas.length ? <Vacio>{texto.trim() ? 'Nadie con ese nombre tiene un carné vigente' : 'Nadie tiene un carné de papel hoy'}</Vacio> : null}
+        {vigentes && !filas.length ? error ? null : <Vacio>{texto.trim() ? 'Nadie con ese nombre tiene un carné vigente' : 'Nadie tiene un carné de papel hoy'}</Vacio> : null}
         {texto.trim() ? (
           <View style={{ gap: 8, marginTop: 8 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginHorizontal: 20 }}>Imprimir un carné</Text>

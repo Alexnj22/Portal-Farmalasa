@@ -21,6 +21,62 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.0 — Una lista que no cargó ya no dice que está vacía
+
+En el portal y en la app del personal, si una lectura falla, la lista dice «No
+se pudo cargar» y la tarjeta dice «—». Antes decían que no había nada, o 0, a
+veces en verde. Los datos que ya se veían se quedan. Además: tarjetas pegadas al
+borde del teléfono, textos cortados y dos campos con el número sobre el ícono.
+
+Gemelo: compras — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: cotizaciones — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: facturas_compra — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: proveedores — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: ventas — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: encuestas_clientes — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: laboratorios — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: ofertas_clientes — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: pedidos — la web ya dice que no se pudo cargar y ofrece reintentar
+Gemelo: promociones — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: bitacoras — la app ya calla la lista vacía si hubo error
+Gemelo: corte_z — la app ya mostraba sólo el error, sin cifras
+Gemelo: resumen_fiscal — la app ya mostraba sólo el error, sin cifras
+Gemelo: cumplimiento — la app ya calla la lista vacía si hubo error
+Gemelo: overview — son los diálogos y widgets de la web; el Inicio de la app no cambia
+Gemelo: requests — son los diálogos de la web; la app los resuelve en otras pantallas
+Gemelo: productos — la app ya dice «No se pudo cargar» con las cifras en «—»
+Gemelo: proveedores — la app ya calla la lista vacía si hubo error
+Gemelo: branches — sólo el margen del teléfono
+Gemelo: carne_temporal — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: cierre_periodo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: conteo_inventario — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: datos_personales — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: distribucion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_aplicar — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: facturacion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: galeria — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: impresion — sólo el margen del teléfono
+Gemelo: laboratorios — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libro_compras_completo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libros_iva — texto o recorte propio del teléfono
+Gemelo: marketing — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: minmax — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: ofertas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: pedidos — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: preventa — texto o recorte propio del teléfono
+Gemelo: productos — texto o recorte propio del teléfono
+Gemelo: promociones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reclamos_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reservas — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: resumen_fiscal — sólo el margen del teléfono
+Gemelo: sesiones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: traslados — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: roles — sólo visual, el campo de la web tenía el ícono encima
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.86 — La app de clientes: la tienda primero, errores claros y entrar con Face ID
 
 - **La tienda es lo primero en la bienvenida**: una tarjeta grande con fotos de productos, «Entra a la tienda, sin registrarte». Las fotos llegan con la consulta que ya se hacía. En el navegador, «Ya soy cliente» y «Quiero unirme» quedan debajo; antes se iban al fondo de la página.

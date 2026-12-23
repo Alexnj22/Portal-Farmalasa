@@ -218,7 +218,7 @@ export default function AnotarDiseno() {
             </View>
           </View>
 
-          <Seccion titulo={`Marcas en este diseño${marcados.length ? ` · ${marcados.length}` : ''}`}>
+          <Seccion alBorde titulo={`Marcas en este diseño${marcados.length ? ` · ${marcados.length}` : ''}`}>
             {comentarios == null ? <Indicador /> : marcados.length ? marcados.map((c, i) => {
               const p = personas[c.autor_id];
               const activa = resaltada === c.numero;

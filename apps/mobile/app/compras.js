@@ -169,7 +169,7 @@ export default function Compras() {
           </Pressable>
         ) : null}
         {!cargando || datos.filas.length ? (
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !datos.filas?.length}>
             <Kpi icono="ShoppingCart" rotulo="Compras" valor={datos.total.toLocaleString('es-SV')} color={MARCA.azul} apoyo={sinProveedor ? 'sin proveedor' : libre ? 'en el rango' : 'en el mes'} />
             {verMontos ? <Kpi icono="DollarSign" rotulo="Total" valor={datos.filas.length === datos.total ? formatMoney(totalMes) : '…'} color={MARCA.violeta} apoyo={datos.filas.length === datos.total ? (libre ? 'del rango' : 'del mes') : 'carga todas para sumar'} /> : null}
           </FilaDeKpis>

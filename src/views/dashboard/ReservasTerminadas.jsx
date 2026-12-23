@@ -52,7 +52,7 @@ export default function ReservasTerminadas({ sala = null, todas = false, codigo 
         <div className="space-y-3">
             <p className="text-body-sm text-content-3">Las retiradas y canceladas de los últimos 30 días.</p>
             {error && <Notice variant="danger">{`No se pudieron leer las reservas. ${error}`}</Notice>}
-            <DataTable columns={COLUMNAS(todas)} loading={filas === null} minWidth="860px"
+            <DataTable error={error} columns={COLUMNAS(todas)} loading={filas === null} minWidth="860px"
                 movil={{ usarAccionDeFila: true }}
                 empty={{ icon: Archive, message: codigo ? 'Ninguna reserva terminada con ese código' : 'Sin reservas terminadas en los últimos 30 días' }}>
                 {visibles.map((r, i) => {

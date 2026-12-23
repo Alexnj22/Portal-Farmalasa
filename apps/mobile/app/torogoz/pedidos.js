@@ -122,16 +122,16 @@ export default function TorogozPedidos() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         {/* «N ventas sin señal» en todo el marco de Torogoz, como `TorogozLayout` del portal. */}
         <BandaSinSenal style={{ marginHorizontal: 16 }} />
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !pedidos?.length}>
           <Kpi icono="ClipboardList" rotulo="Pendientes" color={PETROLEO} valor={v(stats.porFacturar)} apoyo="Preventas por finalizar"
             onPress={() => router.setParams({ vista: 'pendientes' })} />
           <Kpi icono="Check" rotulo="Hoy" color={MARCA.verde} valor={v(stats.facturadosHoy)} apoyo="Facturados hoy" />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !pedidos?.length}>
           <Kpi icono="Clock" rotulo="Sin sello" color={MARCA.ambar} pide={stats.sinSello > 0} valor={v(stats.sinSello)} apoyo="Aún no cuentan ante el MH" />
           <Kpi icono="AlertTriangle" rotulo="Rechazados" color={MARCA.rojo} pide={stats.rechazados > 0} valor={v(stats.rechazados)} apoyo="Hay que volver a facturar" />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !pedidos?.length}>
           <Kpi icono="Receipt" rotulo="Sin comprobante" color={MARCA.ambar} pide={sinComprobante > 0} valor={v(sinComprobante)} apoyo="Tarjeta, transferencia o cheque" />
         </FilaDeKpis>
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}

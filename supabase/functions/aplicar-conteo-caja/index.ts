@@ -1,6 +1,8 @@
 // Aplica en la caja los conteos que la corrigen (2026-11-05), de a un producto.
-// Lo llama el cron `conteo-caja-cada-minuto` sólo cuando hay cola; la cola la
-// arma `aprobar_conteo_inventario` (ver la migración `conteo_caja`). La lógica
+// Lo llama `conteo-caja-cada-minuto` (por `tick-minuto`: su fila va inactiva)
+// sólo si hay algo AUTORIZADO: aprobar deja los productos por autorizar y
+// `conteo_caja_autorizar` los pone en cola. El tope por minuto y el freno con
+// la sucursal abierta viven en `conteo_caja_tomar`. La lógica
 // de cada producto vive en `_shared/erp-ajuste-conteo.ts`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";

@@ -70,6 +70,14 @@ const ERRORES = {
     ZONAS_SIN_TERMINAR: 'Hay zonas sin terminar. Termínalas antes de cerrar el conteo.',
     FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
     RECUENTO_A_MEDIAS: 'Recontaste un lote y faltan otros del mismo producto. Recuéntalos o cierra el producto.',
+    CONTEO_NO_VA_A_LA_CAJA: 'Este conteo no corrige la caja o todavía no está aprobado.',
+    NADA_POR_APLICAR: 'No queda nada por aplicar en la caja.',
+    TOTAL_CAMBIO: 'Los totales cambiaron. Revísalos y confirma de nuevo.',
+    DEMASIADOS_CON_LA_SUCURSAL_ABIERTA: 'Son demasiados productos para aplicarlos con la sucursal abierta. Se aplican al cerrar.',
+    HAY_UN_CONTEO_MAS_NUEVO: 'Hay un conteo más nuevo de alguno de estos productos. Descarta este ajuste.',
+    SE_ESTA_APLICANDO: 'Todavía se está aplicando en la caja. Intenta cuando termine.',
+    MOTIVO_MUY_CORTO: 'Escribe el motivo.',
+    NADA_POR_REVERTIR: 'No hay nada que se pueda revertir.',
     POR_RECONTAR: 'Hay productos que se movieron mientras se contaban. Recuéntalos antes de aprobar.',
     FALTA_MOTIVO: 'Hay diferencias sin motivo. Elige el motivo de cada una antes de aprobar.',
     APROBADOR_CONTO: 'Contaste en este conteo: lo aprueba otra persona.',
@@ -119,8 +127,8 @@ export const createConteoInventarioSlice = (set, get) => ({
     // `fuenteSistema` contra qué se compara ('HOJA' contra el snapshot impreso,
     // 'VIVO' contra la existencia del momento). Cada default es explícito para
     // que un llamador que no los piense obtenga algo definido.
-    // `aplicaEnCaja` (2026-11-05): al aprobarlo, las diferencias se aplican en
-    // la caja, lote por lote. Exige por lote y en vivo.
+    // `aplicaEnCaja` (2026-11-05): al aprobarlo, las diferencias quedan por
+    // autorizar para la caja, lote por lote (`autorizarConteoCaja`). Exige por lote y en vivo.
     crearConteoInventario: async ({ branchId, scopeType, scopeFilter, erpProductIds, modo = 'LOTE', fuenteSistema = 'HOJA', aplicaEnCaja = false }) => {
         const { data, error } = await supabase.rpc('crear_conteo_inventario', {
             p_branch_id: branchId,
@@ -631,6 +639,34 @@ export const createConteoInventarioSlice = (set, get) => ({
     // Lo que se aplicó en la caja de un conteo que la corrige, producto por producto.
     fetchConteoCaja: async (conteoId) => {
         const { data, error } = await supabase.rpc('get_conteo_caja', { p_conteo_id: conteoId });
+        if (error) throw traducirError(error);
+        return data;
+    },
+
+    // Aprobar no escribe en la caja (2026-12-22): cada conteo se autoriza con
+    // sus totales a la vista. La base lo exige y deja el registro.
+    fetchConteoCajaResumen: async (conteoId) => {
+        const { data, error } = await supabase.rpc('conteo_caja_resumen', { p_conteo_id: conteoId });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    autorizarConteoCaja: async (conteoId, { productos, entran, salen }, aunqueAbierta = false) => {
+        const { data, error } = await supabase.rpc('conteo_caja_autorizar', {
+            p_conteo_id: conteoId, p_productos: productos, p_entran: entran, p_salen: salen, p_aunque_abierta: aunqueAbierta,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    descartarConteoCaja: async (conteoId, motivo) => {
+        const { data, error } = await supabase.rpc('conteo_caja_descartar', { p_conteo_id: conteoId, p_motivo: motivo });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    // Sin `motivo` sólo muestra qué se puede revertir y qué no.
+    revertirConteoCaja: async (conteoId, { motivo = null, productos = null, aunqueAbierta = false } = {}) => {
+        const { data, error } = await supabase.rpc('conteo_caja_revertir', {
+            p_conteo_id: conteoId, p_motivo: motivo, p_productos: productos, p_solo_ver: motivo == null, p_aunque_abierta: aunqueAbierta,
+        });
         if (error) throw traducirError(error);
         return data;
     },

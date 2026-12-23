@@ -668,7 +668,7 @@ const CRONS = [
     job: 'conteo-caja-cada-minuto', via: 'tick-minuto', slug: 'aplicar-conteo-caja', cadencia: '* * * * *',
     corridasDia: 1440, sistema: 0,
     motivo: 'El cron sólo llama a la función si hay productos en cola (WHERE EXISTS en el propio '
-          + 'SQL del cron): sin un conteo que corrige la caja recién aprobado, cero peticiones al '
+          + 'SQL del cron): sin un conteo autorizado para la caja, con la sucursal cerrada, cero peticiones al '
           + 'sistema de origen. Con '
           + 'cola, ~6 por producto (sesión, lectura, carga, relectura, descargo) y sólo esos días.',
   },

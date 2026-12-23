@@ -1136,6 +1136,8 @@ export const AREAS = [
                  'consultas_existencia_grupos',
                  // El conteo que corrige la caja (2026-11-05): la cola de lo que se aplica.
                  'conteo_caja_movimiento',
+                 // Quién mandó cada conteo a la caja, y el tope por minuto (2026-12-22).
+                 'conteo_caja_autorizaciones', 'conteo_caja_config',
                  // Foto de la existencia lote por lote antes de aplicar un conteo (2026-12-01).
                  'respaldo_existencia'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',

@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.80 — El ajuste del conteo en la caja necesita su propia autorización
+
+Aprobar un conteo que corrige la caja escribía en la caja en cerca de un minuto,
+sin otro paso. Ahora los productos quedan por autorizar y la base no admite en la
+cola nada sin autorización.
+
+- **Autorizar:** se confirman productos y unidades; si cambiaron, no pasa.
+- **Ritmo:** 20 productos por minuto y sólo con la sucursal cerrada. Con la
+  sucursal abierta, hasta 5 si se pide.
+- **Descartar y revertir:** con motivo, con quién lo pidió y una sola vez. El
+  reverso saca lo que de verdad se movió y se niega si la existencia ya no alcanza.
+- `aplicar-conteo-caja` anota cuánto movió cada línea; lo aplicado antes de esto
+  se revierte a mano.
+
+La función se despliega antes que la migración. Faltan las pantallas.
+
+Gemelo: conteo_inventario — sin pantalla todavía.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.79 — Conteo: un producto recontado a medias no se aprueba
 
 Preparado, sin poner en producción. Si se recuenta un lote y faltan otros del

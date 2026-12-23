@@ -2063,6 +2063,14 @@
    "area": "productos",
    "por": "tablas"
   },
+  "conteo_caja_autorizar": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_descartar": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_encolar": {
    "area": "inventario",
    "por": "tablas"
@@ -2071,9 +2079,17 @@
    "area": "inventario",
    "por": "tablas"
   },
+  "conteo_caja_plan_reverso": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_problemas_de": {
    "area": "inventario",
    "por": "tablas"
+  },
+  "conteo_caja_puerta": {
+   "area": "inventario",
+   "por": "código"
   },
   "conteo_caja_recalcular": {
    "area": "inventario",
@@ -2083,7 +2099,23 @@
    "area": "inventario",
    "por": "código"
   },
+  "conteo_caja_resumen": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_revertir": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_se_puede": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_tomar": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_totales": {
    "area": "inventario",
    "por": "código"
   },

@@ -200,15 +200,23 @@ Deno.serve(async (req) => {
     // viejo da lo mismo, y el día en que se vincula no castiga al turno anterior.
     const { data: equipos, error: equiposErr } = await supabase
       .from('kiosk_devices')
-      .select('branch_id, created_at, revoked_at')
+      .select('branch_id, created_at, revoked_at, token_vence_at, last_active_at, vigencia_desde')
       .lte('created_at', ventanaFin)
       .order('created_at', { ascending: false })
       .limit(900);
     if (equiposErr) throw new Error(`kiosk_devices: ${equiposErr.message}`);
+    // Y vigente a esa hora: el marcador rechaza un equipo con la llave vencida o
+    // con 30 días sin uso (`kiosco_vigente`), aunque nadie lo haya revocado.
+    const equipoVigente = (e: { token_vence_at: string | null; last_active_at: string | null; vigencia_desde: string | null }, momento: Date): boolean => {
+      if (e.token_vence_at && new Date(e.token_vence_at).getTime() <= momento.getTime()) return false;
+      const usos = [e.last_active_at, e.vigencia_desde].filter(Boolean).map(x => new Date(x as string).getTime());
+      return !usos.length || Math.max(...usos) > momento.getTime() - 30 * 86400000;
+    };
     const habiaEquipo = (sucursal: string | undefined, momento: Date): boolean =>
       (equipos || []).some(e => String(e.branch_id) === sucursal
         && new Date(e.created_at).getTime() <= momento.getTime()
-        && (!e.revoked_at || new Date(e.revoked_at).getTime() > momento.getTime()));
+        && (!e.revoked_at || new Date(e.revoked_at).getTime() > momento.getTime())
+        && equipoVigente(e, momento));
 
     // Index punches by employee_id
     const punchMap = new Map<string, MarcaConDetalle[]>();

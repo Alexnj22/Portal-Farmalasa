@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireActiveEmployeeUser, secretoDeCircuito } from "../_shared/security.ts";
+import { avisoDeQueYaLaTiene } from "../_shared/reintentoDte.ts";
 import {
   BASE, ANULAR, login, pedir, leerRespuesta, formatearDui, estaAnulada, enviarDteAlMH,
   RechazoMH, leerFicha,
@@ -523,6 +524,16 @@ Deno.serve(conReporte("aplicar-solicitud-facturacion", async (req) => {
             // divergen. El aviso es el de la lista negra: quien aprueba no
             // necesita saber el motivo.
             avisos.push("No se transmite al MH por decisión escrita.");
+          } else if (avisoDeQueYaLaTiene(r)) {
+            // El MH YA la tenía y su sello no llegó: ni «no entró» ni «la
+            // rechazó». Se frena igual —sin sello no se puede invalidar allá— y
+            // ni se pregunta por el cierre interno: ése es para lo que el MH
+            // nunca va a recibir.
+            return json({
+              ok: false,
+              codigo: "SIN_SELLO_TODAVIA",
+              error: `${avisoDeQueYaLaTiene(r)} No se anuló: intenta de nuevo en unos minutos.`,
+            }, 409);
           } else {
             // No entró. Antes de frenar, se le pregunta a la base si éste es el
             // caso que NUNCA va a entrar —el crédito fiscal emitido a quien no

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
+
+Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
+anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
+corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.75 — Un cierre de sesión colgado no deja esperando a quien entra
 
 Si el servidor no contesta al cerrar la sesión, quien entra después espera como

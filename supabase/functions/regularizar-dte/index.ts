@@ -7,6 +7,7 @@ import { login, formatearDui, enviarDteAlMH, RechazoMH } from "../_shared/erp-dt
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { esDeMesCerrado, MENSAJE_MES_CERRADO } from "../_shared/mesCerrado.ts";
 import { corteDeLaNoche, esperaHoraHabil, filtroAntesDelCorte } from "../_shared/horaHabil.ts";
+import { esperaDatosDelCliente, yaLaTieneElMH } from "../_shared/reintentoDte.ts";
 
 // Termina lo que quedó a medias entre el ERP y Hacienda.
 //
@@ -176,6 +177,30 @@ async function registrarIntento(
   if (error) console.error(`dte_mh_intentos (factura ${f.id}):`, error.message);
 }
 
+// El código con que sale cada envío se escribe ANTES de mandarlo
+// (`dte_envios`). Va aparte de `dte_mh_intentos` a propósito: ahí el último
+// renglón sin sello se lee como un rechazo, y éste todavía no tiene respuesta.
+// Ninguna de las dos lanza: es un registro, no una condición para enviar. Y
+// ninguna espera más de `PLAZO_DE_ANOTAR_MS`: una base colgada tampoco frena el
+// envío. Si se corta, el renglón puede quedar sin cerrar: se lee como «se mandó
+// y no se sabe qué contestó», nunca como un rechazo.
+const PLAZO_DE_ANOTAR_MS = 3_000;
+async function anotarEnvio(admin: ClienteAdmin, f: Pendiente, d: { codigoGeneracion: string; tipoDte: string }): Promise<number | null> {
+  const { data, error } = await admin.from("dte_envios").insert({
+    invoice_id: f.id, bolsa: f.bolsa,
+    codigo_generacion: d.codigoGeneracion || null, tipo_dte: d.tipoDte || null,
+  }).select("id").abortSignal(AbortSignal.timeout(PLAZO_DE_ANOTAR_MS)).single();
+  if (error) console.error(`dte_envios (factura ${f.id}):`, error.message);
+  return data?.id ?? null;
+}
+async function cerrarEnvio(admin: ClienteAdmin, id: number | null, r: { sello?: string | null; codigo_msg?: string | null }) {
+  if (id === null) return;
+  const { error } = await admin.from("dte_envios")
+    .update({ respondido_at: new Date().toISOString(), sello: r.sello || null, codigo_msg: r.codigo_msg || null }).eq("id", id)
+    .abortSignal(AbortSignal.timeout(PLAZO_DE_ANOTAR_MS));
+  if (error) console.error(`dte_envios (envío ${id}):`, error.message);
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -330,6 +355,35 @@ Deno.serve(async (req) => {
       }
     }
 
+    // ── El reintento de cada 10 minutos no repite un rechazo que ya conoce ───
+    // Si Hacienda se quejó de un dato del cliente y ese dato sigue igual, espera
+    // a que cambie. SÓLO este reintento: la corrida de la noche y los botones
+    // mandan como siempre, y la segunda vuelta acaba de corregir el dato.
+    let enEspera = 0;
+    if (soloCcf && esCron && alcance !== "una" && !segundaVuelta) {
+      for (const f of [...pendientes]) {
+        // Una por factura y con `limit(1)`: con `.in()` una sola factura muy
+        // reintentada llena las 1000 filas y tapa a las demás. Sin `codigo_msg`
+        // no hubo respuesta de Hacienda, y eso no dice nada del dato.
+        const [ult, fac] = await Promise.all([
+          admin.from("dte_mh_intentos").select("observaciones, descripcion_msg, created_at")
+            .eq("invoice_id", f.id).eq("bolsa", "sin_sello").not("codigo_msg", "is", null)
+            .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          admin.from("sales_invoices").select("updated_at, customers(updated_at)").eq("id", f.id).maybeSingle(),
+        ]);
+        if (ult.error || fac.error) {
+          // Sin poder leerlo se manda, como antes.
+          console.error(`espera de datos (factura ${f.id}):`, ult.error?.message ?? fac.error?.message);
+          continue;
+        }
+        const cli = fac.data?.customers as unknown as { updated_at: string } | null;
+        if (esperaDatosDelCliente(ult.data, cli?.updated_at, fac.data?.updated_at)) {
+          pendientes.splice(pendientes.indexOf(f), 1);
+          enEspera++;
+        }
+      }
+    }
+
     // Cuántas hay DE VERDAD, más allá de las que entran en esta corrida. Sin
     // esto, un tope de 60 sobre un atraso de 300 reporta "60 revisadas" y se
     // lee como "ya está todo": el mismo defecto que el `.limit(500)` del
@@ -402,6 +456,8 @@ Deno.serve(async (req) => {
           // se intentan. Se anotan para que no desaparezcan del radar.
           anuladas_sin_tramite: anuladasSinTramite,
           excluidas: excluidas.size,
+          // CCF que esperan que alguien corrija los datos del cliente.
+          en_espera_de_datos: enEspera,
           // Salas en pausa: sus facturas no se miraron ni se cuentan en
           // `total_pendiente`. Se anota para que la pausa no se olvide puesta.
           sucursales_en_pausa: [...pausadas.keys()],
@@ -437,7 +493,7 @@ Deno.serve(async (req) => {
       if (!soloCcf) await registrarCorrida(sinNadaQueHacer, "INFO");
       return json({ ok: true, total_pendiente: totalPendiente,
                     anuladas_sin_tramite: anuladasSinTramite,
-                    excluidas: excluidas.size, ...sinNadaQueHacer });
+                    excluidas: excluidas.size, en_espera_de_datos: enEspera, ...sinNadaQueHacer });
     }
 
     // Responsable de las invalidaciones: el mismo siempre, definido por la
@@ -450,6 +506,8 @@ Deno.serve(async (req) => {
     const detalle: unknown[] = [];
     const aResincronizar = new Set<string>();   // `branch_id|fecha`
     let resueltas = 0, fallidas = 0, conObservaciones = 0;
+    // Las que Hacienda ya tenía: se completan con el sello después de releer.
+    const yaLasTenia: { invoice_id: number; ok: boolean; omitida: string; sello?: string; aviso?: string }[] = [];
 
     const arranque = Date.now();
     // El presupuesto también mira la edad del WORKER: el reloj de 400 s corre
@@ -467,6 +525,7 @@ Deno.serve(async (req) => {
         invoice_id: f.id, erp_invoice_id: f.erp_invoice_id,
         correlativo: f.correlativo, branch_id: f.branch_id, bolsa: f.bolsa,
       };
+      let envio: number | null = null;
       try {
         // La lista se armó hace un rato y el re-sync horario pudo haber
         // resuelto ésta en el medio. Volver a mirar cuesta una lectura y evita
@@ -493,7 +552,9 @@ Deno.serve(async (req) => {
           anula: f.bolsa === "anuladas",
           nombreResp: respCfg?.nombre,
           duiResp: respDui ?? undefined,
+          antesDeEnviar: async (d) => { envio = await anotarEnvio(admin, f, d); },
         });
+        await cerrarEnvio(admin, envio, { sello: mh.sello, codigo_msg: mh.codigo });
         await registrarIntento(admin, f, {
           ok: true, sello: mh.sello, codigo_msg: mh.codigo,
           descripcion_msg: mh.descripcion, observaciones: mh.observaciones,
@@ -513,12 +574,26 @@ Deno.serve(async (req) => {
         procesadas++;
         await new Promise(r => setTimeout(r, PAUSA_ENTRE_ENVIOS_MS));
       } catch (e) {
-        fallidas++;
         const msg = e instanceof Error ? e.message : String(e);
+        // Hacienda ya la tiene y sólo falta su sello: se relee esa fecha y no se
+        // anota como rechazo.
+        if (f.bolsa === "sin_sello" && yaLaTieneElMH(msg)) {
+          const fila = { ...base, ok: true, omitida: "el MH ya la tenía" };
+          detalle.push(fila);
+          yaLasTenia.push(fila);
+          aResincronizar.add(`${f.branch_id}|${f.fecha}`);
+          resueltas++;
+          procesadas++;
+          continue;
+        }
+        fallidas++;
         // Un rechazo DE Hacienda trae sus observaciones enteras; un fallo ANTES
         // de Hacienda (el ERP no armó el documento, la sesión se cayó) no tiene
         // ninguna. La bandeja los separa por eso, así que no se mezclan acá.
         const r = e instanceof RechazoMH ? e : null;
+        // Sin respuesta de Hacienda el envío queda ABIERTO: es el que hay que
+        // preguntarle por su código.
+        if (r) await cerrarEnvio(admin, envio, { codigo_msg: r.codigo });
         await registrarIntento(admin, f, {
           ok: false, error: msg,
           observaciones: r?.observaciones ?? [],
@@ -559,6 +634,19 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.error(`resync ${clave}:`, e instanceof Error ? e.message : String(e));
       }
+    }
+
+    // ¿Llegó el sello de las que Hacienda ya tenía? Se mira la fila, no se
+    // supone: si todavía no está, no cuenta como resuelta y se dice.
+    let sinSelloAun = 0;
+    for (const d of yaLasTenia) {
+      const { data, error } = await admin.from("sales_invoices")
+        .select("recibido_mh").eq("id", d.invoice_id).maybeSingle();
+      if (error) console.error(`sello de la factura ${d.invoice_id}:`, error.message);
+      if (tieneSello(data?.recibido_mh)) { d.sello = data!.recibido_mh as string; continue; }
+      d.aviso = "El MH ya la tiene, pero su sello todavía no llegó al portal.";
+      sinSelloAun++;
+      resueltas--;
     }
 
     // ── La segunda vuelta: corregir y REENVIAR la misma noche ─────────────
@@ -735,6 +823,7 @@ Deno.serve(async (req) => {
       revisadas: procesadas, resueltas, fallidas,
       con_observaciones: conObservaciones,
       restantes: Math.max(0, totalPendiente - resueltas),
+      ya_las_tenia: yaLasTenia.length, sin_sello_aun: sinSelloAun,
       cortada_por_tiempo: cortadaPorTiempo,
       segunda_vuelta: segundaVueltaHecha,
       // Cuántas fichas se tocaron para lograrlo. Es lo que separa «entró» de
@@ -744,7 +833,7 @@ Deno.serve(async (req) => {
       // igual que una noche en la que no hacía falta — y son cosas distintas.
       segunda_vuelta_motivo: segundaVueltaMotivo,
       detalle,
-    }, (fallidas > 0 || conObservaciones > 0 || cortadaPorTiempo) ? "WARNING" : "INFO");
+    }, (fallidas > 0 || conObservaciones > 0 || sinSelloAun > 0 || cortadaPorTiempo) ? "WARNING" : "INFO");
 
     return json({
       ok: true,
@@ -756,6 +845,8 @@ Deno.serve(async (req) => {
       restantes: Math.max(0, totalPendiente - resueltas),
       anuladas_sin_tramite: anuladasSinTramite,
       excluidas: excluidas.size,
+      en_espera_de_datos: enEspera,
+      ya_las_tenia: yaLasTenia.length, sin_sello_aun: sinSelloAun,
       cortada_por_tiempo: cortadaPorTiempo,
       segunda_vuelta: segundaVueltaHecha,
       // Cuántas fichas se tocaron para lograrlo. Es lo que separa «entró» de

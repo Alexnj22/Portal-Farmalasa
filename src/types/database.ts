@@ -17434,6 +17434,65 @@ export type Database = {
           },
         ]
       }
+      dte_envios: {
+        Row: {
+          bolsa: string
+          codigo_generacion: string | null
+          codigo_msg: string | null
+          created_at: string
+          id: number
+          invoice_id: number
+          respondido_at: string | null
+          sello: string | null
+          tipo_dte: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bolsa: string
+          codigo_generacion?: string | null
+          codigo_msg?: string | null
+          created_at?: string
+          id?: never
+          invoice_id: number
+          respondido_at?: string | null
+          sello?: string | null
+          tipo_dte?: string | null
+        }
+        Update: {
+          bolsa?: string
+          codigo_generacion?: string | null
+          codigo_msg?: string | null
+          created_at?: string
+          id?: never
+          invoice_id?: number
+          respondido_at?: string | null
+          sello?: string | null
+          tipo_dte?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoice_nulls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dte_envios_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "ventas_sin_producto"
+            referencedColumns: ["invoice_id"]
+          },
+        ]
+      }
       dte_excluidas_del_barrido: {
         Row: {
           created_at: string

@@ -14,6 +14,17 @@ import { suave, useTema } from '../tema/tema';
 const IOS = Platform.OS === 'ios';
 const CAMPOS = ['nombres', 'apellidos', 'documento', 'telefono'];
 
+/**
+ * Lleva a un campo. En Android, pedir el cursor para el que ya lo tiene no hace
+ * nada, y la pantalla se quedaba abajo sin mostrar lo que faltaba: se suelta y
+ * se vuelve a tomar.
+ */
+export function irACampo(ref) {
+  const campo = ref.current;
+  if (!campo) return;
+  if (Platform.OS === 'android' && campo.isFocused?.()) { campo.blur(); setTimeout(() => campo.focus(), 60); } else campo.focus();
+}
+
 /** Qué campos ya se dejaron, y por eso se dice su error. */
 export function useVistos() {
   const [vistos, setVistos] = useState({});
@@ -45,7 +56,7 @@ export function useDatosDePersona() {
       ver(CAMPOS);
       const primero = CAMPOS.find((c) => errores[c]);
       if (!primero) return true;
-      refs[primero].current?.focus();
+      irACampo(refs[primero]);
       AccessibilityInfo.announceForAccessibility(errores[primero]);
       return false;
     },

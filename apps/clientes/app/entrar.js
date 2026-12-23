@@ -14,7 +14,7 @@ import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
 import { documentoEscrito, nombrePropio, telefonoEscrito } from '../lib/formato';
 import { errorDeDui, errorDeTelefono, seVeMal } from '../lib/revisionDatos';
-import { useVistos } from '../componentes/DatosDePersona';
+import { irACampo, useVistos } from '../componentes/DatosDePersona';
 import BotonBiometria from '../componentes/BotonBiometria';
 import { conBiometria, nombreBiometria, rotuloBiometria, useBloqueo } from '../lib/bloqueo';
 import { datosConBiometria, entradaDisponible, guardarEntrada, noLosReconoce, olvidarEntrada } from '../lib/entradaGuardada';
@@ -131,7 +131,7 @@ export default function Entrar() {
     if (enviando) return;
     if (!listo) {
       ver(modo === 'codigo' ? ['codigo'] : ['documento', 'telefono']);
-      (modo === 'codigo' ? codigoRef : errorDeDui(documento) ? duiRef : telRef).current?.focus();
+      irACampo(modo === 'codigo' ? codigoRef : errorDeDui(documento) ? duiRef : telRef);
       return;
     }
     await entrarCon({ documento: modo === 'codigo' ? codigo : documento, telefono: modo === 'codigo' ? '' : telefono });

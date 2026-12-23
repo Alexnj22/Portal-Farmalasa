@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — La app de clientes: en Android, el botón sube al dato que falta
+
+- **Al tocar el botón en Android, sube siempre al dato que falta**, también si ese campo ya tenía el cursor.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — La app de clientes: la tienda primero, Unirme avisa qué falta y Entrar con Face ID
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"

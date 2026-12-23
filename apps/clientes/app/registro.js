@@ -11,7 +11,7 @@ import { AccessibilityInfo, Text, View } from 'react-native';
 import * as Device from 'expo-device';
 import { BotonSistema, colorSistema, FilaCampo, FilaCampoRevisada, FilaDocumento, FilaInterruptor, Formulario, Grupo, MensajeDeCampo } from '../componentes/sistema';
 import { Aviso } from '../componentes/ui';
-import DatosDePersona, { useDatosDePersona, useVistos } from '../componentes/DatosDePersona';
+import DatosDePersona, { irACampo, useDatosDePersona, useVistos } from '../componentes/DatosDePersona';
 import { llamar } from '../lib/api';
 import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
@@ -112,7 +112,7 @@ export default function Registro() {
     otros.ver(['distrito', 'email']);
     if (!datos.revisar()) return;
     if (!ubicacion) { AccessibilityInfo.announceForAccessibility(SIN_DISTRITO); abrirDistrito.current?.(); return; }
-    if (correoMalo) { correoRef.current?.focus(); return; }
+    if (correoMalo) { irACampo(correoRef); return; }
     if (fechaMala) { setError('Revisa tu fecha de nacimiento.'); return; }
     if (!programa) return;
     if (!textos) { setError('No se pudieron cargar tus permisos. Revisa tu señal e intenta de nuevo.'); pedirTextos(); return; }

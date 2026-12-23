@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.7 — Una suspensión revocada no se cuenta como falta
+
+Si una suspensión se revoca, los días en que la persona no pudo marcar quedan
+justificados al recalcular (`ausencias_justificadas_en`, en
+`3_recalcular_y_decidir.sql`). Nadie decide sus propios días sin marca, y la firma
+de esa decisión no se puede escribir desde el navegador.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.6 — Las horas del día se recalculan al corregir una marca
 
 **Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de

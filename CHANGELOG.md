@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — Una boleta de tarjeta no se repite aunque sea parte de un pago mixto
+
+Al cobrar con tarjeta se revisa que la boleta del POS no se haya usado ya por el mismo monto. Esa revisión no miraba las boletas que entraron dentro de un pago mixto, así que se podían repetir en otra venta. No pasó con ninguna: en producción todavía no hay cobros con tarjeta ni mixtos.
+
+Sólo cambia `preventa-caja`. No necesita migración.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
 
 Con su migración aplicada. No cambia ninguna función ni pantalla.

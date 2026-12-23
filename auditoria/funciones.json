@@ -8870,6 +8870,11 @@
    "por": "manual",
    "manual": true
   },
+  "conteo_cantidad_posible": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
   "conteo_caja_medidos_despues": {
    "area": "inventario",
    "por": "manual",

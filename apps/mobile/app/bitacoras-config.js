@@ -93,7 +93,7 @@ function HorarioDeLaSucursal({ sala, areas, puedeEditar, onCambio }) {
   ]);
 
   return (
-    <Seccion titulo="Horarios de la sucursal" pie={`Valen para todas las áreas.${rango ? ` Van entre la apertura y el cierre de la sucursal (${hora12(rango.abre)} a ${hora12(rango.cierra)}).` : ''}`}>
+    <Seccion alBorde titulo="Horarios de la sucursal" pie={`Valen para todas las áreas.${rango ? ` Van entre la apertura y el cierre de la sucursal (${hora12(rango.abre)} a ${hora12(rango.cierra)}).` : ''}`}>
       <Horario titulo="Lecturas de temperatura" filas={franjas} horas={horas} onCambiar={puedeEditar ? setFranjas : null} />
       <Horario titulo="Limpieza" filas={limpiezas} horas={horas} onCambiar={puedeEditar ? setLimpiezas : null} />
       {puedeEditar && sucio ? <BotonGrande texto="Guardar el horario" onPress={guardar} /> : null}
@@ -122,7 +122,7 @@ function Refrigerador({ sala, areas, puedeEditar, onCambio }) {
     } },
   ]);
   return (
-    <Seccion titulo="Refrigerador con medicamentos" pie="Si lo enciendes, pide termómetro calibrado y dos lecturas al día entre 2 y 8 °C.">
+    <Seccion alBorde titulo="Refrigerador con medicamentos" pie="Si lo enciendes, pide termómetro calibrado y dos lecturas al día entre 2 y 8 °C.">
       {!puedeEditar ? <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{activo ? 'Encendido.' : 'Esta sucursal no lleva refrigerador.'}</Text> : activo ? (
         <>
           <Text style={{ color: colorSistema.texto, fontSize: 15 }}>
@@ -187,7 +187,7 @@ function Area({ area, puedeEditar, onGuardado }) {
   ]);
 
   return (
-    <Seccion titulo={area.nombre} pie={`Lleva bitácora desde el ${fechaTexto(area.vigente_desde)}. Los días anteriores no cuentan como faltantes.`}>
+    <Seccion alBorde titulo={area.nombre} pie={`Lleva bitácora desde el ${fechaTexto(area.vigente_desde)}. Los días anteriores no cuentan como faltantes.`}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {TIPO_AREA[area.tipo] !== area.nombre ? <Pildora texto={TIPO_AREA[area.tipo] || area.tipo} color={colorSistema.texto2} /> : null}
         {sinTemperatura ? <Pildora texto="sólo limpieza" color={MARCA.verde} /> : <Pildora texto={rotularRango(area)} color={MARCA.azulClaro} />}
@@ -247,7 +247,7 @@ function AgregarArea({ sala, areas, onCreada }) {
     } },
   ]);
   return (
-    <Seccion titulo="Agregar un área" pie="El refrigerador se enciende arriba.">
+    <Seccion alBorde titulo="Agregar un área" pie="El refrigerador se enciende arriba.">
       <Pressable onPress={() => hoja('Qué área', disponibles, setTipo)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 44, opacity: pressed ? 0.6 : 1 })}>
         <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16 }}>Qué área</Text>
         <Text style={{ color: colorSistema.acento, fontSize: 16 }}>{tipo ? TIPO_AREA[tipo] || tipo : 'Elegir'}</Text>

@@ -244,7 +244,7 @@ export default function ReservasDeSala() {
           </View>
         ) : null}
         {pedido.renglones.length ? (
-          <Seccion titulo={`Pedido ${pedido.pedido}`} pie={pedido.prueba ? 'PAGO DE PRUEBA. Cóbralo en caja.' : pedido.pagado ? (pedido.renglones[0].origen === 'sucursal' ? 'Pagado.' : 'Pagado en línea. En caja NO se cobra.')
+          <Seccion alBorde titulo={`Pedido ${pedido.pedido}`} pie={pedido.prueba ? 'PAGO DE PRUEBA. Cóbralo en caja.' : pedido.pagado ? (pedido.renglones[0].origen === 'sucursal' ? 'Pagado.' : 'Pagado en línea. En caja NO se cobra.')
             : anticipoPedido > 0.004 ? `Anticipo ${formatMoney(anticipoPedido)} · falta ${formatMoney(pedido.total - anticipoPedido)} al retirar.` : 'Se cobra en caja.'}>
             <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{`${pedido.renglones.length} ${pedido.renglones.length === 1 ? 'producto' : 'productos'} · ${pilaDelCliente(pedido.renglones[0])} · total ${formatMoney(pedido.total)}${pedido.renglones.some((r) => r.estado === 'pendiente') && pedido.renglones.some((r) => r.estado === 'lista') ? ' · una parte todavía en camino' : ''}`}</Text>
             {pedido.fiscal ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Facturar con crédito fiscal: ${pedido.fiscal.nombre} · NIT ${pedido.fiscal.nit} · NRC ${pedido.fiscal.nrc} · ${pedido.fiscal.giro} · ${pedido.fiscal.direccion}`}</Text> : null}
@@ -266,7 +266,7 @@ export default function ReservasDeSala() {
         ))}
 
         {porAplicar.length ? (
-          <Seccion titulo={`Saldo por aplicar · ${porAplicar.length}`} pie="Ya se apartó. Aplícalo a su factura con el vale o el abono al crédito.">
+          <Seccion alBorde titulo={`Saldo por aplicar · ${porAplicar.length}`} pie="Ya se apartó. Aplícalo a su factura con el vale o el abono al crédito.">
             {porAplicar.map((u, i) => (
               <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flex: 1, gap: 2 }}>
@@ -286,7 +286,7 @@ export default function ReservasDeSala() {
           </Seccion>
         ) : null}
         {saldos.length ? (
-          <Seccion titulo={`Saldos a favor · ${saldos.length}`} pie="Se usan en cualquier sucursal y pagan parte de una compra.">
+          <Seccion alBorde titulo={`Saldos a favor · ${saldos.length}`} pie="Se usan en cualquier sucursal y pagan parte de una compra.">
             {saldos.map((r, i) => {
               const deOtra = verTodas || String(r.branch_id) !== String(sala);
               return (
@@ -322,7 +322,7 @@ export default function ReservasDeSala() {
           </Seccion>
         ) : null}
         {porEntregar.length && !buscado ? (
-          <Seccion titulo={`Devoluciones por entregar · ${porEntregar.length}`} pie="Autorizadas: se entregan en efectivo y salen de la caja como vale «Devolución a un cliente».">
+          <Seccion alBorde titulo={`Devoluciones por entregar · ${porEntregar.length}`} pie="Autorizadas: se entregan en efectivo y salen de la caja como vale «Devolución a un cliente».">
             {porEntregar.map((r, i) => (
               <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flex: 1, gap: 2 }}>

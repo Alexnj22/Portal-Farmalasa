@@ -151,7 +151,7 @@ export default function LibrosIva() {
             {!libros.length ? <View style={{ marginHorizontal: 16 }}><Aviso tono="cuidado" texto="Tu cargo no tiene ningún libro asignado." /></View> : null}
             {(datos.fuera?.documentos ?? 0) > 0 ? (
               <View style={{ marginHorizontal: 16 }}>
-                <Aviso tono="cuidado" texto={`${datos.fuera.documentos} venta(s) por ${formatMoney(datos.fuera.monto)} se quedaron fuera del libro: ${datos.fuera.sin_sello ?? 0} sin sello y ${datos.fuera.sello_invalido ?? 0} con sello inválido.`} />
+                <Aviso tono="cuidado" texto={`${datos.fuera.documentos} ${datos.fuera.documentos === 1 ? 'venta' : 'ventas'} por ${formatMoney(datos.fuera.monto)} ${datos.fuera.documentos === 1 ? 'quedó' : 'quedaron'} fuera del libro: ${datos.fuera.sin_sello ?? 0} sin sello y ${datos.fuera.sello_invalido ?? 0} con sello inválido.`} />
               </View>
             ) : null}
             {libros.map((l) => {

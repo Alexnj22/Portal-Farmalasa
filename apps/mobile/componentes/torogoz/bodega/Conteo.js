@@ -254,7 +254,7 @@ export default function Conteo({ puedeVender, puedeConfigurar, buscar }) {
           <BotonGrande borde texto="Pedir un descarte" color={MARCA.rojo} onPress={() => setPidiendoBaja(true)} deshabilitado={!lotes.length} />
         </View>
       ) : null}
-      {bajas.length === 0 ? <Vacio enSeccion>Sin descartes.</Vacio> : bajas.slice(0, 20).map((b) => (
+      {bajas.length === 0 ? error ? null : <Vacio enSeccion>Sin descartes.</Vacio> : bajas.slice(0, 20).map((b) => (
         <Ficha key={b.id}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
             <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{b.products?.nombre}</Text>

@@ -106,7 +106,7 @@ export default function Utilidad({ buscar }) {
         </View>
       ) : null}
 
-      {cargando && !datos ? <Cargando /> : filas.length === 0 ? (
+      {cargando && !datos ? <Cargando /> : filas.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Nada coincide con la búsqueda." /> : <Vacio titulo="Sin ventas" texto="No hay ventas en el período." />
       ) : (
         <>

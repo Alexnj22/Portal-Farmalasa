@@ -100,7 +100,7 @@ export default function Lotes({ emisor, puedeVender, puedeConfigurar, buscar }) 
         <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>¿Hay en alguna sucursal? Ver existencias en las siete ›</Text>
       </Pressable>
 
-      {cargando ? <Cargando /> : filtrados.length === 0 ? (
+      {cargando ? <Cargando /> : filtrados.length === 0 ? error ? null : (
         buscar || filtro
           ? <Vacio titulo="Sin resultados" texto="Ningún lote coincide con la búsqueda o el filtro." />
           : <Vacio titulo="Sin existencias" texto={puedeVender ? 'Registra lo que llega con «Entrada de lote» (el + de arriba).' : undefined} />

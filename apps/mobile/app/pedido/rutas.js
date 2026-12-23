@@ -131,7 +131,7 @@ export default function RutasDeReparto() {
         {rutas == null ? (
           <View style={{ marginHorizontal: 16 }}><Vidrio radio={20}><View style={{ padding: 14 }}><Esqueleto lineas={4} /></View></Vidrio></View>
         ) : null}
-        {rutas && !activas.length && !completadas.length ? (
+        {rutas && !error && !activas.length && !completadas.length ? (
           <Vacio titulo={buscar.trim() ? `Ninguna ruta coincide con «${buscar.trim()}».`
               : conductor || estado !== 'activas' ? 'Ninguna ruta con ese filtro.'
                 : 'No hay rutas en la calle. Las completadas están en el filtro de estado.'} />

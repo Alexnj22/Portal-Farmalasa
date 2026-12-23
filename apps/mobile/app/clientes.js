@@ -114,7 +114,7 @@ function PorRevisar() {
           </Pressable>
         );
       })}
-      {!d.rows.length ? <Vacio titulo={familia ? 'Sin pendientes en este grupo' : 'Sin clientes por revisar'} tono="bien" /> : null}
+      {!d.rows.length && !error ? <Vacio titulo={familia ? 'Sin pendientes en este grupo' : 'Sin clientes por revisar'} tono="bien" /> : null}
     </>
   );
 }

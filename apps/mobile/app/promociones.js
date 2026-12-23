@@ -216,7 +216,7 @@ export default function Promociones() {
               </FilaDeKpis>
               {vivas.length ? <DescargarCsv cuenta={`${vivas.length} vigente${vivas.length === 1 ? '' : 's'}`} csv={() => csvListaDePromociones(vivas, 'vigentes')} /> : null}
               {vivas.map((p) => <TarjetaPromocion key={p.id} p={p} puedeEditar={puedeEditar} onAbrir={() => abrir(p)} onMenu={() => menu(p)} />)}
-              {!vivas.length ? (
+              {!vivas.length ? error ? null : (
                 <Vacio>
                   {q || fEstado !== 'todos' || fTipo !== 'todos' || fLab !== 'todos' ? 'Ninguna promoción vigente con ese filtro'
                     : terminadas.length ? 'Sin promociones vigentes: las demás están en Histórico' : 'Todavía no hay promociones'}
@@ -237,7 +237,7 @@ export default function Promociones() {
               </FilaDeKpis>
               {terminadas.length ? <DescargarCsv cuenta={`${terminadas.length} terminada${terminadas.length === 1 ? '' : 's'}`} csv={() => csvListaDePromociones(terminadas, 'terminadas')} /> : null}
               {terminadas.map((p) => <TarjetaPromocion key={p.id} p={p} puedeEditar={puedeEditar} onAbrir={() => abrir(p)} onMenu={() => menu(p)} />)}
-              {!terminadas.length ? <Vacio>Sin promociones terminadas</Vacio> : null}
+              {!terminadas.length ? error ? null : <Vacio>Sin promociones terminadas</Vacio> : null}
             </>
           )
         ) : null}

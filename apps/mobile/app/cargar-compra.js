@@ -199,7 +199,7 @@ function Facturas({ busca, dias, puedeEditar, escribiendo, setEscribiendo }) {
             'Ábrelas para confirmarlo y sacarlas de la lista.'].filter(Boolean).join(' ')} />
         </View>
       ) : null}
-      {filas == null ? <Indicador /> : !visibles.length ? <Vacio titulo="Sin facturas esperando carga en este período." /> : (
+      {filas == null ? <Indicador /> : error && !visibles.length ? null : !visibles.length ? <Vacio titulo="Sin facturas esperando carga en este período." /> : (
         <View style={{ marginHorizontal: 16 }}>
           <Vidrio radio={20}>
             <View style={{ paddingVertical: 4 }}>
@@ -305,8 +305,8 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-        <Cuenta rotulo={ESTADOS.find((e) => e.id === estado)?.label} valor={filas ? t.preguntas : null} sub="productos distintos" />
-        <Cuenta rotulo="Productos de la factura" valor={filas ? t.renglones : null} sub="que destraban" />
+        <Cuenta rotulo={ESTADOS.find((e) => e.id === estado)?.label} valor={filas ? t.preguntas : null} sub="productos" />
+        <Cuenta rotulo="En facturas" valor={filas ? t.renglones : null} sub="que destraban" />
         {estado === 'pendientes' ? <Cuenta rotulo="Sin candidato" valor={filas ? t.sinCandidato : null} sub="a mano" color={t.sinCandidato ? MARCA.ambar : undefined} /> : null}
       </View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
@@ -314,7 +314,7 @@ function PorConfirmar({ busca, estado, puedeEditar }) {
         <Aviso texto={estado === 'apartados' ? 'Lo que se marcó como que no es un producto. Si fue un error, toca «Devolver a la lista».' : 'Cada fila es un producto de un proveedor. Al confirmarla se resuelven todas las facturas donde aparece, las de hoy y las que vengan.'} />
       </View>
       {puedeEditar ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto="Actualizar la lista" borde onPress={barrer} /></View> : null}
-      {filas == null ? <Cargando /> : !visibles.length ? (estado === 'pendientes' ? <Vacio titulo="Sin productos por confirmar" detalle="Si llegaron facturas nuevas, toca «Actualizar la lista»." tono="bien" /> : <Vacio titulo="Nada en esta lista." />) : (
+      {filas == null ? <Cargando /> : error && !visibles.length ? null : !visibles.length ? (estado === 'pendientes' ? <Vacio titulo="Sin productos por confirmar" detalle="Si llegaron facturas nuevas, toca «Actualizar la lista»." tono="bien" /> : <Vacio titulo="Nada en esta lista." />) : (
         visibles.slice(0, hasta).map((f) => {
           const o = ORIGEN[f.sugerido_origen];
           return (

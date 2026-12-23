@@ -122,7 +122,7 @@ export default function EncuestasClientes() {
             </Pressable>
           );
         })}
-        {encuestas && !filas.length ? <Vacio>{fEstado !== 'todos' || texto.trim() ? 'Sin encuestas con ese filtro' : plantillas ? 'Sin plantillas' : grupo === 'campo' ? 'Ninguna encuesta en campo' : grupo === 'cerradas' ? 'Ninguna cerrada todavía' : 'Ninguna en diseño'}</Vacio> : null}
+        {encuestas && !filas.length ? error ? null : <Vacio>{fEstado !== 'todos' || texto.trim() ? 'Sin encuestas con ese filtro' : plantillas ? 'Sin plantillas' : grupo === 'campo' ? 'Ninguna encuesta en campo' : grupo === 'cerradas' ? 'Ninguna cerrada todavía' : 'Ninguna en diseño'}</Vacio> : null}
       </ScrollView>
     </>
   );

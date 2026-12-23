@@ -127,7 +127,7 @@ export default function ReclamosClientes() {
           {vencidos ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={`${vencidos === 1 ? 'Un reclamo pasó' : `${vencidos} reclamos pasaron`} de los diez días hábiles sin respuesta.`} /></View> : null}
 
           {puedeRegistrar && alta ? (
-            <Seccion titulo="Registrar reclamo" pie="Los tres reglamentos dan diez días hábiles para responder.">
+            <Seccion alBorde titulo="Registrar reclamo" pie="Los tres reglamentos dan diez días hábiles para responder.">
               <Opciones opciones={OP_PROGRAMAS} valor={programa} onCambiar={setPrograma} />
               {deTodaLaRed ? <Opciones opciones={opcionesSala} valor={sala} onCambiar={setSala} /> : null}
               <Campo multiline={false} placeholder="Nombre de quien reclama" value={nombre} onChangeText={setNombre} />
@@ -181,7 +181,7 @@ export default function ReclamosClientes() {
               </Tocable>
             );
           })}
-          {filas && !visibles.length ? <Vacio>{texto.trim() ? 'Sin coincidencias' : pestana === 'abiertos' ? 'No hay reclamos por responder' : 'Sin reclamos respondidos'}</Vacio> : null}
+          {filas && !visibles.length ? error ? null : <Vacio>{texto.trim() ? 'Sin coincidencias' : pestana === 'abiertos' ? 'No hay reclamos por responder' : 'Sin reclamos respondidos'}</Vacio> : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </>

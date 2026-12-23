@@ -21,6 +21,51 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — Una lista que no pudo cargar ya no dice que está vacía
+
+Cuando una lista no podía cargar, salía el aviso de error y debajo un texto que
+decía que no había nada: «Sin productos por confirmar», «Todo confirmado este
+mes», «Nada pendiente aquí». Quien miraba sólo la lista creía que no tenía
+trabajo. Ahora, con un error de carga, la lista no afirma nada. Va en la app del
+personal completa y, en la web, en Cargar compra y en el registro por lote. Lo
+cuida `tests/unit/errorNoEsListaVacia.test.js`, que lee el código de la app.
+
+También en la app: Preventa ya no dice «Llega a caja de  con…» sin sucursal
+elegida, la hora pico lleva a. m. o p. m., los montos del cierre de período no se
+parten en dos líneas y las tarjetas de los formularios no tocan el borde de la
+pantalla. En la web, el límite de plazas de un cargo y el monto de un pago ya no
+salen encima de su ícono.
+
+Gemelo: branches — sólo el margen del teléfono
+Gemelo: carne_temporal — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: cierre_periodo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: conteo_inventario — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: datos_personales — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: distribucion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_aplicar — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: encuestas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: facturacion — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: galeria — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: impresion — sólo el margen del teléfono
+Gemelo: laboratorios — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libro_compras_completo — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: libros_iva — texto o recorte propio del teléfono
+Gemelo: marketing — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: minmax — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: ofertas_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: pedidos — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: preventa — texto o recorte propio del teléfono
+Gemelo: productos — texto o recorte propio del teléfono
+Gemelo: promociones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reclamos_clientes — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: reservas — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: resumen_fiscal — sólo el margen del teléfono
+Gemelo: sesiones — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: traslados — el arreglo es del aviso en la app; el mismo en la web va en una entrega aparte
+Gemelo: roles — sólo visual, el campo de la web tenía el ícono encima
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
 
 Con su migración aplicada. No cambia ninguna función ni pantalla.

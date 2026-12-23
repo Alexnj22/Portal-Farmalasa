@@ -354,7 +354,7 @@ export default function CargarCompraView() {
                 })()}
 
                 <DataTable columns={COLS} dense loading={filas === null}
-                    empty={{ icon: CheckCircle2, message: 'Sin facturas esperando carga en este período' }}
+                    empty={error && !filas?.length ? { icon: AlertTriangle, message: 'No se pudo cargar la lista' } : { icon: CheckCircle2, message: 'Sin facturas esperando carga en este período' }}
                     movil={{ identidad: 'proveedor', ancla: 'total', usarAccionDeFila: true }}>
                     {enPantalla.map((f, i) => (
                         <DataRow key={f.document_id} index={i} onClick={() => setSel(f)}

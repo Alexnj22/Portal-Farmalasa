@@ -202,7 +202,7 @@ export default function Productos() {
         cabecera={(
           <View style={{ gap: 10, marginBottom: 2 }}>
             <FiltrosActivos grupos={grupos} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ overflow: 'visible' }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
               {[
                 ['todos', 'Activos', cuentas?.activos, null],
                 ['inactivos', 'Inactivos', cuentas?.inactivos, null],

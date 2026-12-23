@@ -68,7 +68,7 @@ export default function Reposicion({ puedeConfigurar, buscar }) {
         </Text>
       ) : null}
 
-      {cargando ? <Cargando /> : filas.length === 0 ? (
+      {cargando ? <Cargando /> : filas.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Ningún producto coincide." />
           : <Vacio titulo={soloBajo === 'bajo' ? 'Nada bajo el mínimo' : 'Sin productos'} texto={soloBajo === 'bajo' ? 'Todo está sobre su mínimo.' : undefined} />
       ) : (

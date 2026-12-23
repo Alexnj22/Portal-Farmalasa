@@ -63,7 +63,7 @@ export default function Relacionadas({ buscar }) {
       <View style={{ marginHorizontal: 16 }}>
         <Aviso texto="Entre empresas del mismo grupo el precio tiene que ser el de mercado, el que se le cobraría a un tercero. Si las operaciones con relacionadas del año superan el monto que fija el Código Tributario, se presenta el informe de precios de transferencia (F-982). El margen y si aplica el informe los confirma el contador." />
       </View>
-      {cargando ? <Cargando /> : filas.length === 0 ? (
+      {cargando ? <Cargando /> : filas.length === 0 ? error ? null : (
         <Vacio titulo="Sin compras a relacionadas" texto="Marca al proveedor como «empresa relacionada» y sus compras aparecen aquí." />
       ) : filas.map((f) => (
         <Ficha key={f.product_id}>

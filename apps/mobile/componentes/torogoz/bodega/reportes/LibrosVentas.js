@@ -107,7 +107,7 @@ export default function LibrosVentas({ buscar }) {
       ) : null}
       {!cargando && sinArchivo ? <View style={{ marginHorizontal: 16 }}><Aviso texto="Algunas filas son datos de muestra sin su archivo: sus montos se derivaron del total." /></View> : null}
 
-      {cargando ? <Cargando /> : filas.length === 0 ? (
+      {cargando ? <Cargando /> : filas.length === 0 ? error ? null : (
         <Vacio titulo={libro === 'anulados' ? 'Sin anulados' : libro === 'consumidor' ? 'Sin ventas' : 'Sin créditos fiscales'}
           texto={libro === 'anulados' ? 'No se invalidó ninguna factura este mes.' : libro === 'consumidor' ? 'No hay Facturas selladas este mes.' : 'No hay Créditos Fiscales sellados este mes.'} />
       ) : libro === 'contribuyente' ? filas.map((f) => (

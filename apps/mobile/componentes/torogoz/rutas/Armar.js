@@ -36,7 +36,7 @@ export default function Armar() {
             detalle={`${r.vendedor?.name ? shortEmployeeName(r.vendedor.name) : 'Sin vendedor'} · ${diasDeRuta(r.dias)}`}
             derecha={r.activo ? null : <Etiqueta variante="neutral" texto="Inactiva" />}
             onPress={() => router.push(`/torogoz/ruta/${r.id}`)} />
-        )) : <Vacio texto="Todavía no hay rutas." />}
+        )) : error ? null : <Vacio texto="Todavía no hay rutas." />}
       </Widget>
     </View>
   );

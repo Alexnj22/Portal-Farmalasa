@@ -56,7 +56,7 @@ export default function Retenciones() {
       <FilaDeKpis>
         <Kpi icono="Percent" rotulo="Impuesto (referencial)" color={MARCA.ambar} valor={formatMoney(r.impuesto)} apoyo="Débito − crédito. Lo liquida el contador" />
       </FilaDeKpis>
-      {cargando ? <Cargando /> : listados.map((l) => (
+      {cargando ? <Cargando /> : error && !ventas?.length && !compras?.length ? null : listados.map((l) => (
         <View key={l.clave} style={{ marginHorizontal: 16 }}>
           <Seccion>
             <View style={{ flexDirection: 'row', gap: 8 }}>

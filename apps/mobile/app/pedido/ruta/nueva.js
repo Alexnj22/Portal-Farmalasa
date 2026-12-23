@@ -247,7 +247,7 @@ export default function NuevaRuta() {
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
         {disponibles == null ? <Cargando /> : paso === '1' ? (
           <View style={{ marginHorizontal: 16, gap: 12 }}>
-            {!disponibles.length ? <Vacio titulo="No hay sucursales finalizadas esperando salir." /> : (
+            {!disponibles.length ? error ? null : <Vacio titulo="No hay sucursales finalizadas esperando salir." /> : (
               <Seccion titulo={`Listos para salir · ${disponibles.length}`} pie={conductor.corto ? `Conduce ${conductor.corto}.` : null}>
                 {disponibles.length > 1 ? (
                   <Pressable onPress={() => setElegidos(elegidos.size === disponibles.length ? new Set() : new Set(disponibles.map((p) => p.key)))} style={{ minHeight: 40, justifyContent: 'center' }}>

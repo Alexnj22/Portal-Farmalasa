@@ -124,7 +124,7 @@ export default function Saltos({ sala, nombreSala, recarga, canEdit = false, use
           </Vidrio>
         </View>
       ))}
-      {!pendientes.length && !nulos.length ? <Vacio>Sin saltos ni campos nulos</Vacio> : null}
+      {!pendientes.length && !nulos.length ? error ? null : <Vacio>Sin saltos ni campos nulos</Vacio> : null}
 
       {d.res.length ? (
         <View style={{ marginHorizontal: 16, gap: 8, marginTop: 8 }}>

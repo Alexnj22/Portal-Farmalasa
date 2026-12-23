@@ -263,7 +263,7 @@ export default function Laboratorios() {
             </>) : null}
           </View>
         )}
-        ListEmptyComponent={pestana === 'ubicaciones' && labs ? (
+        ListEmptyComponent={pestana === 'ubicaciones' && labs ? error ? null : (
           <Vacio>Ningún laboratorio con esa búsqueda</Vacio>
         ) : null} />
       {editando ? (

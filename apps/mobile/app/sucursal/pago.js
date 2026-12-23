@@ -84,13 +84,13 @@ export default function PagoDeSucursal() {
       <Stack.Screen options={{ ...BARRA_NATIVA, title: subiendoComprobante ? 'Subir comprobante' : `Pago de ${nombre}` }} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 60, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <Seccion titulo={sucursal.name}>
+          <Seccion alBorde titulo={sucursal.name}>
             <Dato rotulo="Servicio" valor={nombre} primero />
             <Dato rotulo="Último mes pagado" valor={datos.paidThrough ? nombreDelMes(datos.paidThrough) : 'Sin pagos previos'} />
             {datos.provider ? <Dato rotulo="Proveedor" valor={datos.provider} /> : null}
           </Seccion>
 
-          <Seccion titulo="Mes que cubre">
+          <Seccion alBorde titulo="Mes que cubre">
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Flecha texto="‹" onPress={() => setMes((m) => correrMes(m, -1))} />
               <Text style={{ flex: 1, textAlign: 'center', color: conflicto ? MARCA.rojo : colorSistema.texto, fontSize: 17, fontWeight: '700' }}>{nombreDelMes(mes)}</Text>
@@ -99,12 +99,12 @@ export default function PagoDeSucursal() {
             {conflicto ? <Aviso tono="cuidado" texto="Ese mes ya figura pagado. Si lo registras, se actualiza el pago de ese mes." /> : null}
           </Seccion>
 
-          <Seccion titulo="Monto pagado exacto">
+          <Seccion alBorde titulo="Monto pagado exacto">
             <Campo multiline={false} keyboardType="decimal-pad" value={monto} onChangeText={(v) => setMonto(v.replace(/[^0-9.]/g, ''))} placeholder="0.00" />
             <Campo value={notas} onChangeText={setNotas} placeholder="Notas (opcional)" />
           </Seccion>
 
-          <Seccion titulo="Comprobante" pie="Sin comprobante el pago queda registrado y el mes marcado con «comprobante pendiente», para subirlo después.">
+          <Seccion alBorde titulo="Comprobante" pie="Sin comprobante el pago queda registrado y el mes marcado con «comprobante pendiente», para subirlo después.">
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{origen ? `Elegido: ${origen.nombre}` : 'Sin comprobante.'}</Text>
             <BotonGrande texto={origen ? 'Elegir otro' : 'Adjuntar comprobante'} borde onPress={async () => { const f = await elegirOrigen(); if (f) setOrigen(f); }} />
           </Seccion>

@@ -366,7 +366,7 @@ export default function Facturacion() {
             {lista.length > visibles.length ? (
               <View style={{ marginHorizontal: 16 }}><BotonGrande texto={`Ver más · quedan ${lista.length - visibles.length}`} borde color={MARCA.azulClaro} onPress={() => setPaginas((p) => p + 1)} /></View>
             ) : null}
-            {!lista.length ? <Vacio>Nada pendiente aquí</Vacio> : null}
+            {!lista.length ? error ? null : <Vacio>Nada pendiente aquí</Vacio> : null}
             {cola === 'mh' || cola === 'nulas' ? <Resueltas cola={cola} sala={sala} nombreSala={nombreSala} verMontos={verMontos} recarga={recargaHija} /> : null}
             {cola === 'obs' ? <ObservacionesSolventadas filas={datos.obsSolventadas || []} nombreSala={nombreSala} verMontos={verMontos} /> : null}
           </>

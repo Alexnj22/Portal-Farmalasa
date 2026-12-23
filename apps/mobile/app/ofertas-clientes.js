@@ -214,7 +214,7 @@ export default function OfertasClientes() {
                   </Pressable>
                 );
               })}
-              {!visibles.length ? <Vacio>Sin ofertas con ese filtro</Vacio> : null}
+              {!visibles.length ? error ? null : <Vacio>Sin ofertas con ese filtro</Vacio> : null}
               {puedeEditar && visibles.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>Mantén presionada una oferta para publicarla, retirarla o borrarla.</Text> : null}
             </>
           )
@@ -240,7 +240,7 @@ export default function OfertasClientes() {
                   </Vidrio>
                 </Pressable>
               ))}
-              {!preVisibles.length ? <Vacio>Sin pre-registros pendientes</Vacio> : null}
+              {!preVisibles.length ? error ? null : <Vacio>Sin pre-registros pendientes</Vacio> : null}
             </>
           )
         )}

@@ -101,7 +101,7 @@ export default function Resueltas({ cola, sala, nombreSala, verMontos, recarga }
                 </Vidrio>
               );
             })}
-            {!visibles.length ? <Vacio enSeccion>Nada resuelto en este período.</Vacio> : null}
+            {!visibles.length && !error ? <Vacio enSeccion>Nada resuelto en este período.</Vacio> : null}
             <Tocable onPress={() => setTodos((v) => !v)} hitSlop={8} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
               <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>{todos ? 'Ver solo este mes' : 'Ver todas'}</Text>
             </Tocable>

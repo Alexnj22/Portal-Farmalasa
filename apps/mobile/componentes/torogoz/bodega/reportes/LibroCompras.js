@@ -65,7 +65,7 @@ export default function LibroCompras({ buscar }) {
           <Aviso texto={`${fuera} compra${fuera === 1 ? '' : 's'} con Factura o Sujeto excluido se listan abajo pero no entran al libro.`} />
         </View>
       ) : null}
-      {cargando ? <Cargando /> : visibles.length === 0 ? (
+      {cargando ? <Cargando /> : visibles.length === 0 ? error ? null : (
         buscar ? <Vacio titulo="Sin resultados" texto="Ninguna compra coincide con la búsqueda." /> : <Vacio titulo="Sin compras" texto="No se recibió ninguna compra en este mes." />
       ) : visibles.map((f) => (
         <Ficha key={f.id}>

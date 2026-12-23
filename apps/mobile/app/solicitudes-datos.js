@@ -173,7 +173,7 @@ export default function SolicitudesDatos() {
             </Tocable>
           );
         })}
-        {filas && !visibles.length ? <Vacio>{texto.trim() ? 'Sin coincidencias' : 'Sin solicitudes aquí'}</Vacio> : null}
+        {filas && !visibles.length ? error ? null : <Vacio>{texto.trim() ? 'Sin coincidencias' : 'Sin solicitudes aquí'}</Vacio> : null}
         </>)}
       </ScrollView>
     </>

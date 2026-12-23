@@ -153,7 +153,7 @@ export default function PoliticaVencimiento({ texto, canEdit }) {
                       ) : null}
                     </View>
                   )))}
-                  {!lista.length ? <Vacio enSeccion>Sin proveedores registrados.</Vacio> : null}
+                  {!lista.length && !error ? <Vacio enSeccion>Sin proveedores registrados.</Vacio> : null}
                   {canEdit && editando === `nuevo-${lab.id}` ? <Editor inicial={VACIO} onGuardar={(d) => crear(lab, d)} onCancelar={() => setEditando(null)} /> : null}
                   {canEdit && editando !== `nuevo-${lab.id}` ? (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -167,7 +167,7 @@ export default function PoliticaVencimiento({ texto, canEdit }) {
           </View>
         );
       })}
-      {!visibles.length ? <Vacio>Sin resultados</Vacio> : null}
+      {!visibles.length && !error ? <Vacio>Sin resultados</Vacio> : null}
     </View>
   );
 }

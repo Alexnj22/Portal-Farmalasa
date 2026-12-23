@@ -177,7 +177,7 @@ export default function LibroComprasCompleto() {
               </Vidrio>
             </Pressable>
           );
-        }) : <Vacio>Sin compras este mes</Vacio>}
+        }) : error ? null : <Vacio>Sin compras este mes</Vacio>}
         {vistas.length > paginas * PAGINA ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto={`Ver más · quedan ${vistas.length - paginas * PAGINA}`} borde color={MARCA.azulClaro} onPress={() => setPaginas((p) => p + 1)} /></View> : null}
       </ScrollView>
     </>

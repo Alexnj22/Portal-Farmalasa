@@ -577,7 +577,7 @@ export default function MinMaxSala() {
           contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" initialNumToRender={20} windowSize={9}
           contentContainerStyle={{ paddingBottom: 48 }}
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}
-          ListEmptyComponent={<Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
+          ListEmptyComponent={error ? null : <Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
           renderItem={({ item: r }) => (
             <Fila r={r} esBodega={esBodega}
               onAbrir={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(r.erp_product_id), nombre: r.product_name } }); }}

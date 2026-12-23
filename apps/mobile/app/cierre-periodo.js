@@ -101,7 +101,7 @@ export default function CierrePeriodo() {
         {cadena.length ? (
           <View style={{ gap: 6 }}>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '700', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginHorizontal: 20 }}>El remanente, mes a mes</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ overflow: 'visible' }} contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}>
               {cadena.map((f, i) => {
                 const paga = f.aPagar > 0;
                 const sig = cadena[i + 1];
@@ -111,7 +111,7 @@ export default function CierrePeriodo() {
                     <Vidrio radio={16}>
                       <View style={{ padding: 12, width: 132, gap: 2, borderStyle: f.en_curso ? 'dashed' : 'solid' }}>
                         <Text style={{ color: colorSistema.texto2, fontSize: 11, fontWeight: '800', textTransform: MAYUSCULAS, letterSpacing: 0.5 }}>{`${mesCorto(f.periodo)}${f.en_curso ? ' · en curso' : ''}`}</Text>
-                        <Text style={{ color, fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(paga ? f.aPagar : f.remanente)}</Text>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color, fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(paga ? f.aPagar : f.remanente)}</Text>
                         <Text style={{ color, fontSize: 11, fontWeight: '800', textTransform: MAYUSCULAS }}>{paga ? 'a pagar' : 'a favor'}</Text>
                         <Text style={{ color: colorSistema.texto2, fontSize: 12, marginTop: 4 }}>
                           {f.en_curso ? 'todavía no se cierra' : f.remanente > 0 && sig ? `pasa a ${mesCorto(sig.periodo)}: ${formatMoney(f.remanente)}` : 'no pasa nada'}
@@ -126,7 +126,7 @@ export default function CierrePeriodo() {
             {t.perdido > 0 ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`Si un mes no se cierra, su remanente no pasa al siguiente. Hoy se pierden ${formatMoney(t.perdido)}.`} /></View> : null}
           </View>
         ) : null}
-        {filas == null ? <Cargando /> : !cadena.length ? (
+        {filas == null ? <Cargando /> : !cadena.length ? error ? null : (
           <Vacio>Sin períodos</Vacio>
         ) : [...cadena].reverse().map((f) => {
           const idx = cadena.indexOf(f);

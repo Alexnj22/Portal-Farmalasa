@@ -137,7 +137,7 @@ export default function DocumentoPropio() {
       <Stack.Screen options={{ ...BARRA_NATIVA, title: existente ? 'Editar documento' : 'Nuevo documento' }} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 60, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <Seccion titulo="El documento">
+          <Seccion alBorde titulo="El documento">
             <Campo multiline={false} value={datos.title} onChangeText={(v) => cambiar('title', v)} placeholder="Nombre (p. ej. Póliza de seguro)" />
             <Pressable onPress={elegirCategoria} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 10, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 16 }}>Categoría</Text>
@@ -146,14 +146,14 @@ export default function DocumentoPropio() {
             </Pressable>
           </Seccion>
 
-          <Seccion titulo="Fechas" pie="Si no las escribes y subes el archivo, se intentan leer del documento.">
+          <Seccion alBorde titulo="Fechas" pie="Si no las escribes y subes el archivo, se intentan leer del documento.">
             <Fila titulo="Tiene fecha de emisión" primero><Interruptor value={datos.hasIssueDate} onValueChange={(v) => cambiar('hasIssueDate', v)} /></Fila>
             {datos.hasIssueDate ? <Fila titulo="Emitido"><Fecha valor={datos.issueDate} onCambiar={(v) => cambiar('issueDate', v)} /></Fila> : null}
             <Fila titulo="Vence"><Interruptor value={datos.hasExpiration} onValueChange={(v) => cambiar('hasExpiration', v)} /></Fila>
             {datos.hasExpiration ? <Fila titulo="Fecha de vencimiento"><Fecha valor={datos.expDate} onCambiar={(v) => cambiar('expDate', v)} /></Fila> : null}
           </Seccion>
 
-          <Seccion titulo="Archivo" pie="PDF o foto (JPG, PNG o WEBP), hasta 10 MB.">
+          <Seccion alBorde titulo="Archivo" pie="PDF o foto (JPG, PNG o WEBP), hasta 10 MB.">
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
               {origen ? `Elegido: ${origen.nombre}` : existente?.url ? 'Ya tiene archivo; elige otro para reemplazarlo.' : 'Sin archivo todavía.'}
             </Text>

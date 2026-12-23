@@ -209,7 +209,7 @@ export default function Sesiones() {
             </Pressable>
           );
         })}
-        {filas && !visibles.length ? <Vacio>Nadie en este grupo</Vacio> : null}
+        {filas && !visibles.length ? error ? null : <Vacio>Nadie en este grupo</Vacio> : null}
       </ScrollView>
       {elegida ? (
         <Ficha p={elegida} onCerrar={() => setAbierta(null)} puedeCerrar={puedeCerrar} puedeBloquear={puedeBloquear}

@@ -229,7 +229,7 @@ export function TabRegistro({ busca }) {
                 </Notice>
             )}
             <DataTable columns={COLS_REGISTRO} dense loading={filas === null}
-                empty={{ icon: CheckCircle2, message: 'Sin compras cargadas desde el portal en estas fechas' }}
+                empty={error ? { icon: AlertTriangle, message: 'No se pudo cargar la lista' } : { icon: CheckCircle2, message: 'Sin compras cargadas desde el portal en estas fechas' }}
                 movil={{ identidad: 'producto', ancla: 'costo' }}>
                 {vista.map((f, i) => {
                     const dC = pct(f.costo_anterior, f.costo);
@@ -376,7 +376,7 @@ export function TabPorLlegar({ puedeEditar, busca }) {
                     message={`Se registra la nota de crédito ${confirmaSalida.nota_numero} en el libro de compras y se descargan ${Number(confirmaSalida.faltan)} unidades de «${confirmaSalida.producto ?? confirmaSalida.descripcion_proveedor}» de Bodega. No se puede deshacer.`}
                     confirmText="Dar salida" />
             )}
-            {!vista.length && <p className="text-label text-content-3">No hay nada por llegar.</p>}
+            {!vista.length && !error && <p className="text-label text-content-3">No hay nada por llegar.</p>}
             {vista.map(f => {
                 const est = ESTADO_POR_LLEGAR[f.estado] ?? ESTADO_POR_LLEGAR.por_llegar;
                 const viejo = f.estado === 'por_llegar' && f.dias >= DIAS_PARA_RECLAMAR;
@@ -777,7 +777,7 @@ export function TabErroneos({ puedeEditar, onAbrirFactura }) {
             </Notice>
             <NotasDeCredito puedeEditar={puedeEditar} onCambio={cargar} onAbrirFactura={onAbrirFactura} />
             <EntregasAlProveedor />
-            {!filas.length && <p className="text-label text-content-3">No hay productos erróneos.</p>}
+            {!filas.length && !error && <p className="text-label text-content-3">No hay productos erróneos.</p>}
             {confirmaSalida && (
                 <ConfirmModal isOpen onClose={() => guardando !== confirmaSalida.id && setConfSal(null)} onConfirm={() => darSalida(confirmaSalida)}
                     isProcessing={guardando === confirmaSalida.id} isDestructive={false}
@@ -1054,7 +1054,7 @@ export function TabPorConfirmar({ puedeEditar, busca = '' }) {
 
         <div className="flex flex-col gap-2">
             {filas === null && <p className="text-label text-content-3">Cargando…</p>}
-            {filas !== null && visibles.length === 0 && (
+            {filas !== null && visibles.length === 0 && !error && (
                 estado === 'apartados' ? (
                     <Notice variant="info" icon={EyeOff}>
                         Nadie apartó nada todavía. Aquí aparece lo que se marque como <b>que no es un producto</b>.

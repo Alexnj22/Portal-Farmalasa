@@ -13,7 +13,7 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import {
-    GRUPOS, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, estadoEnCaja, grupoDe, loQueSeCierra, productos, unidades,
+    GRUPOS, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, estadoEnCaja, grupoDe, loQueSeCierra, productos, textoDeDinero, unidades,
 } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
 import { AutorizarAjuste, CerrarSinAplicar, ReintentarProducto, ReintentarTodos, RevertirAjuste } from './DialogosDelAjuste';
@@ -160,6 +160,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const elegido = dialogo?.id ? movs.find((m) => m.id === dialogo.id) : null;
     const aCerrar = dialogo?.tipo === 'cerrar' ? loQueSeCierra(movs, dialogo.ids) : [];
     const t = resumen.por_autorizar;
+    const dinero = dineroDe(movs.filter((m) => m.estado === 'POR_AUTORIZAR'));
 
     return (
         <section aria-label="Ajuste en la caja" className="flex flex-col gap-3">
@@ -174,6 +175,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
                 <Notice variant="warning" icon={PackageCheck}>
                     <span className="block font-bold">{productos(t.productos)} por autorizar. La caja todavía no cambió.</span>
                     <span className="block tabular-nums">Entran {unidades(t.entran)} y salen {unidades(t.salen)}.</span>
+                    {dinero && <span className="block tabular-nums">{textoDeDinero(dinero)}</span>}
                     {!puede && <span className="block">Lo autoriza quien aprueba los conteos.</span>}
                 </Notice>
             )}
@@ -243,7 +245,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
                                         <span className="text-micro text-content-3 tabular-nums">{cuando(m.updated_at)}</span>
                                     )}
                                 </div>
-                                <LineasDelAjuste lineas={m.lineas} conEstado={problema || m.estado === 'DESCARTADO'} />
+                                <LineasDelAjuste mov={m} conEstado={problema || m.estado === 'DESCARTADO'} />
                                 {acc.aviso && <p className="text-caption font-semibold text-warning-text">{acc.aviso}</p>}
                                 {problema && m.error && <p className="text-caption text-content-2">{m.error}</p>}
                                 {puede && (acc.reintentar || acc.cerrar || acc.revertir) && (
@@ -287,7 +289,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
             )}
 
             {dialogo?.tipo === 'autorizar' && t.productos > 0 && (
-                <AutorizarAjuste key={dialogo.cambio ?? 0} resumen={resumen} cambio={!!dialogo.cambio} ocupado={ocupado} onCerrar={cerrar}
+                <AutorizarAjuste key={dialogo.cambio ?? 0} resumen={resumen} dinero={dinero} cambio={!!dialogo.cambio} ocupado={ocupado} onCerrar={cerrar}
                     onConfirmar={(tot, ahora) => hacer(() => autorizar(conteoId, tot, ahora), 'Ajuste autorizado')} />
             )}
             {dialogo?.tipo === 'reintentar' && elegido && (

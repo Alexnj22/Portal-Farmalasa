@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — Al aprobar un conteo se ve el dinero y lo vencido
+
+Al aprobar un conteo se ve cuánto vale lo que entra y lo que sale, por producto y en total; un lote sin costo dice «Sin valor» y no se suma. Un lote vencido se marca «Vencido», y si sobra se avisa que no entra a la venta y hay que apartarlo. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.85 — Revertir sólo se ofrece cuando se sabe cuánto se movió
 
 - En el ajuste en la caja de un conteo, «Revertir» ya no sale en un producto del que no se sabe con exactitud cuánto se movió. La pantalla dice por qué.

@@ -10,7 +10,7 @@ import PortalTextarea from '../../components/common/PortalTextarea';
 import { SkeletonText } from '../../components/common/StateViews';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
-import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
+import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, textoDeDinero, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
 
 // Sin marcar, el borde de la casilla se pierde en oscuro; aquí confirma algo delicado.
@@ -68,7 +68,7 @@ function ListaCorta({ lista, conEstado }) {
                         {m.is_vencidos && <Badge variant="neutral" size="sm" uppercase={false}>Área de vencidos</Badge>}
                         {m.sentido === 'REVERSO' && <Badge variant="neutral" size="sm" uppercase={false}>Reversión</Badge>}
                     </span>
-                    <LineasDelAjuste lineas={m.lineas} conEstado={conEstado} />
+                    <LineasDelAjuste mov={m} conEstado={conEstado} />
                 </li>
             ))}
             {lista.length > VISIBLES && <li className="text-caption text-content-3">Y {productos(lista.length - VISIBLES)} más.</li>}
@@ -105,10 +105,11 @@ function Marco({ titulo, subtitulo, icono, tono, ocupado, onCerrar, onEnviar, pi
  * Paso 2: mandar a la caja lo aprobado. Se confirma con los MISMOS números que
  * se ven: si cambiaron, la base no lo acepta y acá salen los nuevos.
  */
-export function AutorizarAjuste({ resumen, cambio, ocupado, onCerrar, onConfirmar }) {
+export function AutorizarAjuste({ resumen, dinero, cambio, ocupado, onCerrar, onConfirmar }) {
     // Los números que se vieron al abrir: si la pantalla se refresca detrás, no
     // cambian solos. Con otros, quien llama lo monta de nuevo y avisa.
     const [t] = useState(resumen.por_autorizar);
+    const [vale] = useState(() => textoDeDinero(dinero));
     const [ahora, setAhora] = useState(false);
     const yaMismo = ahora && resumen.abierta_ahora && t.productos <= resumen.maximo_abierta;
     return (
@@ -122,6 +123,7 @@ export function AutorizarAjuste({ resumen, cambio, ocupado, onCerrar, onConfirma
             )}>
             {cambio && <Notice variant="warning">Los totales cambiaron mientras los veías. Estos son los nuevos: revísalos y autoriza de nuevo.</Notice>}
             <Totales t={t} />
+            {vale && <p className="text-body-sm text-content-2 tabular-nums">{vale}</p>}
             <Cuando resumen={resumen} cuantos={t.productos} ahora={ahora} onAhora={setAhora} />
         </Marco>
     );
@@ -288,7 +290,7 @@ export function RevertirAjuste({ leer, resumen, unProducto = null, ocupado, onCe
                                             {!unProducto && r.puede.length > 1
                                                 ? <Checkbox className={CASILLA} checked={!quitados.has(p.producto_id)} onChange={() => cambiar(p.producto_id)} label={nombre} />
                                                 : <p className="text-body font-bold text-content">{nombre}</p>}
-                                            <LineasDelAjuste lineas={p.lineas} />
+                                            <LineasDelAjuste mov={p} />
                                         </li>
                                     );
                                 })}

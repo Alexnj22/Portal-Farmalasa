@@ -29,6 +29,8 @@ import { FiltrosActivos, MenuDeFiltros } from '../../componentes/Filtros';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { vencidosPorApartar } from '@nucleo/data/conteoPorZonas';
+import { avisoDeVencidos, dineroDe, textoDeDinero } from '@nucleo/utils/ajusteEnCaja';
 import { ALCANCE_CONTEO, cantidadValida, conteoEditable, ESTADO_CONTEO, FILTROS_CONTEO, faltaAjusteDelConteo, guardadoDelRenglon, noUbicado, unidadDeConteo, esLoteGenerico, rotuloDeAjuste, PROBLEMA_DE_AJUSTE, avanceSinLote, estadoDelProducto, totalesDelProducto, faltaDelRenglon, reglaDeLoteYVence, rotuloDeLoQuePide, partirFilasVacias, rotuloFilasVacias } from '@nucleo/utils/conteoDeInventario';
 import { avisoDeConteoParcial } from '@nucleo/utils/conteoPapel';
 import Interruptor from '../../componentes/Interruptor';
@@ -693,7 +695,7 @@ export default function Conteo() {
     let mensaje = 'Queda cerrado y firmado. No puedes aprobar un conteo que finalizaste tú.';
     if (conteo?.aplica_en_caja) {
       try {
-        const plan = await fetchConteoCajaPlan(id);
+        const [plan, vencidos] = await Promise.all([fetchConteoCajaPlan(id), vencidosPorApartar(id)]);
         const productos = plan?.productos ?? [];
         // Todos, también los que frenan (un lote que entró después: la base no deja aprobar).
         const avisos = plan?.problemas ?? [];
@@ -701,6 +703,8 @@ export default function Conteo() {
         mensaje = productos.length
           ? `Paso 1 de 2. Aprobar no cambia la caja. Después autorizas ${productos.length} ${productos.length === 1 ? 'producto' : 'productos'}:\n\n${lineas.join('\n')}${productos.length > 12 ? `\n…y ${productos.length - 12} más` : ''}`
           : 'No hay diferencias. No habrá nada que autorizar en la caja.';
+        const porAutorizar = productos.filter((p) => !p.a_medio_contar);
+        for (const linea of [textoDeDinero(dineroDe(porAutorizar)), vencidos?.error ? `No se pudo ver lo vencido. ${vencidos.error}` : avisoDeVencidos(vencidos?.datos)]) if (linea) mensaje += `\n\n${linea}`;
         if (avisos.length) mensaje += `\n\nRevisa antes:\n${avisos.map((a) => `• ${a.producto ?? a.erp_product_id}: ${PROBLEMA_DE_AJUSTE[a.tipo] ?? a.tipo}`).join('\n')}`;
       } catch (e) { fallo('No se pudo leer el ajuste', mensajeAmigable(e)); return; }
     }

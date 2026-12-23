@@ -8,7 +8,10 @@ import PortalTextarea from '../../components/common/PortalTextarea';
 import { SkeletonText } from '../../components/common/StateViews';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { PROBLEMA_DE_AJUSTE, rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
+import { PROBLEMA_DE_AJUSTE } from '@nucleo/utils/conteoDeInventario';
+import { dineroDe, textoDeDinero } from '@nucleo/utils/ajusteEnCaja';
+import LineasDelAjuste from './LineasDelAjuste';
+import AvisoDeVencidos from './AvisoDeVencidos';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 /**
@@ -79,6 +82,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         <p className="text-body-sm text-content-2">
                             Quedan por autorizar <strong>{porAutorizar.length}</strong> {porAutorizar.length === 1 ? 'producto' : 'productos'}:
                             entrarían <strong className="tabular-nums">{entra}</strong> y saldrían <strong className="tabular-nums">{sale}</strong> unidades.
+                            {' '}<span className="tabular-nums">{textoDeDinero(dineroDe(porAutorizar))}</span>
                         </p>
                         {avisos.length > 0 && (
                             <Notice variant="warning" icon={AlertTriangle}>
@@ -100,13 +104,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                                                 <Badge key={q.tipo} variant={q.bloquea ? 'danger' : 'warning'} size="sm" uppercase={false}>{PROBLEMA_DE_AJUSTE[q.tipo] ?? q.tipo}</Badge>
                                             ))}
                                         </div>
-                                        <ul className="text-caption text-content-2 tabular-nums">
-                                            {(p.lineas ?? []).map((l) => (
-                                                <li key={`${l.lote}|${l.vence}`} className={Number(l.unidades) > 0 ? 'text-success-text' : 'text-danger-text'}>
-                                                    {rotuloDeAjuste(l)}
-                                                </li>
-                                            ))}
-                                        </ul>
+                                        <LineasDelAjuste mov={p} />
                                         {suyos.map((q, k) => (
                                             <p key={`${q.tipo}-${k}`} className="text-micro text-content-3">{q.detalle}</p>
                                         ))}
@@ -116,6 +114,7 @@ export default function AjusteAntesDeAprobar({ open, conteoId, busy, onClose, on
                         </ul>
                     </>
                 )}
+                <AvisoDeVencidos conteoId={conteoId} />
                 {/* Primero se lee la lista: el foco no salta a la nota del final. */}
                 <PortalTextarea
                     data-sin-foco-inicial

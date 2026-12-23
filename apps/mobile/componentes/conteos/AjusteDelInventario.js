@@ -11,11 +11,12 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaNumerica } from '@nucleo/utils/fecha';
+import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import {
-  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, estadoDeLinea, estadoEnCaja, grupoDe,
-  loQueSeCierra, planDeReversion, productos, totalesDe, unidades,
+  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
+  loQueSeCierra, planDeReversion, productos, textoDeDinero, totalesDe, unidades,
 } from '@nucleo/utils/ajusteEnCaja';
+import { formatMoney } from '@nucleo/utils/formatNumber';
 import Avatar from '../Avatar';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Cargando, Dato, Ficha, Seccion } from '../formulario/Piezas';
@@ -25,7 +26,7 @@ import { fallo, listo, trabajando, cerrarProgreso } from '../Progreso';
 const TANDA = 8;
 const nombreDe = (m) => `${m.producto ?? `Producto ${m.erp_product_id ?? m.producto_id}`}${m.is_vencidos || m.vencidos ? ' · vencidos' : ''}`;
 const lineasDe = (m, conEstado) => (m.lineas ?? []).filter((l) => Number(l.unidades))
-  .map((l) => `${Number(l.unidades) > 0 ? 'Entra' : 'Sale'} ${rotuloDeAjuste(l)}${conEstado ? ` · ${estadoDeLinea(l)}` : ''}`);
+  .map((l) => `${Number(l.unidades) > 0 ? 'Entra' : 'Sale'} ${rotuloDeAjuste(l)}${conEstado ? ` · ${estadoDeLinea(l)}` : ''}${loteYaVencido(m, l, hoySV()) ? ' · Vencido' : ''}${l.valor === undefined ? '' : ` · ${l.valor === null ? 'sin valor' : formatMoney(l.valor)}`}`);
 const cortar = (lista, n = 5) => [...lista.slice(0, n), ...(lista.length > n ? [`…y ${lista.length - n} más`] : [])].join('\n');
 const deQue = (t) => `Entran ${unidades(t.entran)} y salen ${unidades(t.salen)}.`;
 
@@ -77,6 +78,7 @@ export default function AjusteDelInventario({ conteoId }) {
   }
 
   const t = resumen.por_autorizar;
+  const dinero = dineroDe(movs.filter((m) => m.estado === 'POR_AUTORIZAR'));
   const medidos = resumen.medidos_despues ?? [];
   const conAcciones = movs.map((m) => ({ m, acc: accionesDe(m, movs, medidos) }));
   const fallidos = conAcciones.filter(({ m, acc }) => m.estado === 'ERROR' && acc.reintentar).map(({ m }) => m);
@@ -107,7 +109,7 @@ export default function AjusteDelInventario({ conteoId }) {
   function preguntarAutorizar(r = resumen, cambio = false) {
     const tot = r.por_autorizar;
     Alert.alert('Autorizar el ajuste en la caja',
-      `${cambio ? 'Los totales cambiaron. Estos son los nuevos.\n\n' : ''}Paso 2 de 2. Esto sí cambia la existencia.\n\n${productos(tot.productos)}\n${deQue(tot)}\n\n${r.abierta_ahora
+      `${cambio ? 'Los totales cambiaron. Estos son los nuevos.\n\n' : ''}Paso 2 de 2. Esto sí cambia la existencia.\n\n${productos(tot.productos)}\n${deQue(tot)}${dinero && !cambio ? `\n${textoDeDinero(dinero)}` : ''}\n\n${r.abierta_ahora
         ? 'La sucursal está abierta. Empieza cuando cierre.' : `Empieza en cerca de un minuto y tarda ${cuantoTarda(tot.productos, r.por_minuto)}.`}`,
       botonesDeCuando(r, tot.productos, 'Autorizar', (ahora) => hacer('Autorizando…', () => autorizar(conteoId, tot, ahora), 'Ajuste autorizado')));
   }
@@ -192,6 +194,7 @@ export default function AjusteDelInventario({ conteoId }) {
             <Dato rotulo="Por autorizar" valor={productos(t.productos)} fuerte />
             <Dato rotulo="Entran" valor={unidades(t.entran)} />
             <Dato rotulo="Salen" valor={unidades(t.salen)} />
+            {dinero ? <Aviso texto={textoDeDinero(dinero)} /> : null}
           </>
         ) : null}
         {a.mandados ? <Dato rotulo="Procesados" valor={`${a.terminados} de ${a.mandados}`} /> : null}

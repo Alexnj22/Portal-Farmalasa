@@ -2,7 +2,8 @@
 // el portal y la app. Aprobar un conteo no cambia la caja: deja los productos
 // por autorizar, y desde ahí se autoriza, se reintenta, se cierra o se
 // revierte. La base decide siempre; esto sólo evita ofrecer lo que va a negar.
-import { formatQty } from './formatNumber';
+import { formatMoney, formatQty } from './formatNumber';
+import { lineaVencida } from './inventarioInicial';
 
 export const MOTIVO_MINIMO = 5;
 
@@ -38,6 +39,44 @@ export function totalesDe(movs, { soloFalta = false } = {}) {
         }
     }
     return { productos: (movs ?? []).length, entran, salen };
+}
+
+/**
+ * Lo que vale lo que entra y lo que sale. `valor` viene por línea, con signo, y
+ * sólo a quien puede ver montos: sin él, null (no se muestra dinero). Una línea
+ * con `valor` null (sin costo, o corregida al aplicar) se cuenta en `sinCosto`, nunca como $0.
+ */
+export function dineroDe(movs) {
+    let entra = 0; let sale = 0; let sinCosto = 0; let vino = false;
+    for (const m of movs ?? []) {
+        for (const l of m.lineas ?? []) {
+            if (l.valor === undefined || !Number(l.unidades)) continue;
+            vino = true;
+            if (l.valor === null) sinCosto += 1;
+            else if (Number(l.valor) >= 0) entra += Number(l.valor); else sale -= Number(l.valor);
+        }
+    }
+    return vino ? { entra, sale, sinCosto } : null;
+}
+
+/** «Vale $12.40 lo que entra y $3.00 lo que sale.» Sin dinero que mostrar, ''. */
+export function textoDeDinero(d) {
+    if (!d) return '';
+    const falta = d.sinCosto ? ` ${d.sinCosto === 1 ? 'Un lote no tiene' : `${formatQty(d.sinCosto)} lotes no tienen`} valor y no se ${d.sinCosto === 1 ? 'suma' : 'suman'}.` : '';
+    return `Vale ${formatMoney(d.entra)} lo que entra y ${formatMoney(d.sale)} lo que sale.${falta}`;
+}
+
+/** ¿Es un lote que ya venció, fuera del área de vencidos? */
+export const loteYaVencido = (m, l, hoy) => !m?.is_vencidos && lineaVencida(l, hoy);
+
+/**
+ * Lo vencido que sobra no entra a la venta: la base lo quita del plan y lo deja
+ * en `vencidosPorApartar`. Con esa lista se dice por qué falta; '' si no hay.
+ */
+export function avisoDeVencidos(lista) {
+    const n = (lista ?? []).filter((x) => Number(x.no_entran_unidades) > 0).length;
+    if (!n) return '';
+    return n === 1 ? 'Un lote vencido que sobra no entra a la venta. Apártalo.' : `${formatQty(n)} lotes vencidos que sobran no entran a la venta. Apártalos.`;
 }
 
 /** Cómo quedó un lote, para los productos que no terminaron bien. */

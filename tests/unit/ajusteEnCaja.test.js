@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accionesDe, avanceEnCaja, cuantoTarda, estadoDeLinea, loQueSeCierra, planDeReversion, totalesDe } from '@nucleo/utils/ajusteEnCaja';
+import { accionesDe, avanceEnCaja, avisoDeVencidos, cuantoTarda, dineroDe, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, textoDeDinero, totalesDe } from '@nucleo/utils/ajusteEnCaja';
 
 const mov = (id, estado, extra = {}) => ({ id: `m${id}`, erp_product_id: id, is_vencidos: false, sentido: 'AJUSTE', estado, lineas: [{ lote: 'A', unidades: 5 }], ...extra });
 const hecha = [{ lote: 'A', unidades: 5, hecho: true, movido: 5 }];
@@ -58,5 +58,24 @@ describe('ajuste en la caja: qué se ofrece', () => {
     it('hecho e incierto a la vez se lee como que no se sabe', () => {
         expect(estadoDeLinea({ hecho: true, incierto: true })).toMatch(/no se sabe/);
         expect(cuantoTarda(2600, 20)).toBe('unas 2 h 10 min'); expect(cuantoTarda(5, 20)).toBe('cerca de un minuto');
+    });
+
+    it('el dinero sale sólo si vino, y lo que no tiene costo se dice en vez de sumar cero', () => {
+        expect(dineroDe([{ lineas: [{ unidades: 3 }] }])).toBe(null);
+        expect(textoDeDinero(null)).toBe('');
+        const d = dineroDe([{ lineas: [{ unidades: 3, valor: 12.4 }, { unidades: -1, valor: -3 }] }, { lineas: [{ unidades: 2, valor: null }, { unidades: 0, valor: 0 }] }]);
+        expect(d).toEqual({ entra: 12.4, sale: 3, sinCosto: 1 });
+        expect(textoDeDinero(d)).toBe('Vale $12.40 lo que entra y $3.00 lo que sale. Un lote no tiene valor y no se suma.');
+    });
+    it('el vencido se reconoce entre o salga; el del área de vencidos y el de este mes, no', () => {
+        const hoy = '2026-12-23';
+        expect(loteYaVencido({}, { unidades: -2, vence: '2026-01-01' }, hoy)).toBe(true);
+        expect(loteYaVencido({ is_vencidos: true }, { unidades: 2, vence: '2026-01-01' }, hoy)).toBe(false);
+        expect(loteYaVencido({}, { unidades: 2, vence: '2026-12-01' }, hoy)).toBe(false);
+    });
+    it('dice lo vencido que no entra, y calla si sólo había vencido ya registrado', () => {
+        expect(avisoDeVencidos([{ no_entran_unidades: 20 }, { no_entran_unidades: 0 }])).toBe('Un lote vencido que sobra no entra a la venta. Apártalo.');
+        expect(avisoDeVencidos([{ no_entran_unidades: 0 }])).toBe('');
+        expect(avisoDeVencidos(null)).toBe('');
     });
 });

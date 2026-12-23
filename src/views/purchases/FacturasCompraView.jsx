@@ -630,6 +630,7 @@ function TabDocumentos({
     const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchPurchaseDteDocuments(dateStart, dateEnd);
             setRows(data); setNoCargo(false);
@@ -1191,6 +1192,7 @@ function TabRevision({ searchTerm, refreshKey, bumpRefresh, dateStart, dateEnd, 
     const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchPurchaseDteReviewQueue('pendiente');
             setRows(data); setNoCargo(false);

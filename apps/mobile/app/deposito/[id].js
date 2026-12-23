@@ -38,20 +38,25 @@ export default function Deposito() {
   const sucursales = useStaffStore((s) => s.branches);
   const nombreSala = (bid) => (sucursales || []).find((b) => String(b.id) === String(bid))?.name ?? '';
   const [d, setD] = useState(() => depositoRecordado(id) ?? undefined);
+  const [noCargo, setNoCargo] = useState(false);
   const [fotos, setFotos] = useState([]);
   const [motivo, setMotivo] = useState('');
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const releer = useCallback(async () => {
-    const filas = await Promise.resolve(fetchDepositos({})).catch(() => []);
-    setD((filas || []).find((x) => String(x.id) === String(id)) ?? null);
+    const filas = await Promise.resolve(fetchDepositos({})).catch(() => null);
+    // Si la lectura falla no se sabe si existe: se queda lo que ya se veía.
+    setNoCargo(!filas);
+    if (filas) setD(filas.find((x) => String(x.id) === String(id)) ?? null);
+    else setD((antes) => antes ?? null);
   }, [id]);
   useEffect(() => { if (!depositoRecordado(id)) releer(); }, [id, releer]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
 
   if (d === undefined) return <PantallaSinDato cargando />;
   if (!d) {
-    return <PantallaSinDato titulo={'Depósito'} texto="No se encontró este depósito." />;
+    return <PantallaSinDato titulo={'Depósito'} texto={noCargo ? 'No se pudo cargar el depósito' : 'No se encontró este depósito.'}
+      detalle={noCargo ? 'Revisa la conexión y vuelve a entrar.' : undefined} />;
   }
   const anulado = !!d.anulado_at;
   const anterior = d.destino === 'ANTERIOR';

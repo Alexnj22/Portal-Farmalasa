@@ -2114,9 +2114,9 @@ export default function CircuitoDeBolsas({
                       ? `${cuantas(diasQueNoCuadran.length)} sin guardar · ${invariante.length} revisados`
                       : `${invariante.length} ${invariante.length === 1 ? 'día revisado' : 'días revisados'}`)
                   : 'sin días que revisar',
-              iconBg: diasQueNoCuadran.length ? 'bg-danger/10' : 'bg-success/10',
-              iconCls: diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text',
-              valueCls: diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text' },
+              iconBg: invarNoCargo ? undefined : diasQueNoCuadran.length ? 'bg-danger/10' : 'bg-success/10',
+              iconCls: invarNoCargo ? undefined : diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text',
+              valueCls: invarNoCargo ? 'text-content-3' : diasQueNoCuadran.length ? 'text-danger-text' : 'text-success-text' },
         ];
     }, [verCards, verMontos, enSala, enCamino, porContar, sinResolver, nombreSala,
         invariante, diasQueNoCuadran, invarNoCargo]);

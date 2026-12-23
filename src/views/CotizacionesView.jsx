@@ -273,6 +273,7 @@ export default function CotizacionesView() {
     const [noCargo, setNoCargo] = useState(false);
     const loadList = useCallback(async () => {
         setLoadingList(true);
+        setNoCargo(false);
         const { data, error } = await fetchCotizacionesList(cotScope === 'BRANCH' && user?.branchId ? user.branchId : null);
         if (error) console.error('CotizacionesView: la lista no cargó:', error.message);
         setNoCargo(Boolean(error));

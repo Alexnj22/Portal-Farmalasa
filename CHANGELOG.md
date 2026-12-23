@@ -21,6 +21,22 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.88 — Al reintentar, la lista dice que está cargando
+
+Después de un fallo, al volver a leer seguía el «No se pudo cargar la lista»
+hasta que llegaban los datos. Ahora se ve la carga. Va en depósitos al banco,
+compras, cotizaciones, facturas de compra, proveedores y vendedores.
+
+En la app, un depósito que no se pudo leer ya no dice «No se encontró». En
+Bolsas, «El corte y su bolsa» sin leer sale en gris y no en verde.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: compras — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: cotizaciones — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: facturas_compra — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: proveedores — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+Gemelo: ventas — la app no tiene ese aviso pegado: su lista recarga con el gesto de deslizar
+
 ## v2.1666.87 — Un resumen que no pudo cargar ya no dice cero
 
 Con la conexión caída, las tarjetas de resumen decían que todo estaba en orden:

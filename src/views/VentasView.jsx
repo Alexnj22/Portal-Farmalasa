@@ -1190,6 +1190,7 @@ function TabVendedores({ branches, filterBranch, setFilterBranch, employees, sea
     const [noCargo, setNoCargo] = useState(false);
     const fetchVendedores = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         const { data, error } = await fetchResumenDeVendedores({
             p_fini: fini, p_ffin: ffin,
             p_branch_id: filterBranch ? Number(filterBranch) : null,

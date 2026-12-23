@@ -260,6 +260,7 @@ export default function ProveedoresView({ openModal }) {
     const [noCargo, setNoCargo] = useState(false);
     const load = useCallback(async () => {
         setLoading(true);
+        setNoCargo(false);
         try {
             const data = await fetchProveedoresMaestro();
             setRows(data); setNoCargo(false);

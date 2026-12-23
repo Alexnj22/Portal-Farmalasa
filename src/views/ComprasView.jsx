@@ -260,6 +260,7 @@ function TabFacturas({
     const load = useCallback(async () => {
         const turno = ++vigente.current;
         setLoading(true);
+        setNoCargo(false);
         setExpandedId(null);
         const from = (page - 1) * PAGE_SIZE;
         const to   = from + PAGE_SIZE - 1;
@@ -474,6 +475,7 @@ function TabProductos({ searchTerm }) {
     const load = useCallback(async () => {
         const turno = ++vigente.current;
         setLoading(true);
+        setNoCargo(false);
         const from = (page - 1) * PAGE_SIZE;
         const to   = from + PAGE_SIZE - 1;
 

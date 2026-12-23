@@ -357,6 +357,7 @@ export default function DepositosAlBanco({ desde, hasta, nombreSala, plegada, on
     const [noCargo, setNoCargo] = useState(false);
     const cargar = useCallback(async () => {
         setCargando(true);
+        setNoCargo(false);
         const filas = await fetchDepositos({ desde, hasta });
         setNoCargo(filas === null);
         setLista(filas || []);

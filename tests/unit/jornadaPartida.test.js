@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { consolidarDia, turnoEnInstantes } from '../../supabase/functions/_shared/tiempoTrabajado.ts';
+import { consolidarDia, sinSalidasReemplazadas, turnoEnInstantes } from '../../supabase/functions/_shared/tiempoTrabajado.ts';
 import {
     resolverTurnoDelDia, esJornadaPartida, finDeLaPausa, regresoEsperadoDeLaPausa,
 } from '@nucleo/utils/turnoDelDia';
@@ -167,6 +167,57 @@ describe('consolidación por tramos', () => {
         const t = turnoEnInstantes(FECHA, { trabaja: true, inicio: '07:00', fin: '18:00', pausa_inicio: '12:00', pausa_minutos: 60, minutos_pagados: 600 }, {});
         const d = consolidarDia([m('IN', '07:00'), m('OUT_LUNCH', '12:00'), m('IN_LUNCH', '13:00'), m('OUT', '18:00')], { ...VENTANA, turno: t });
         expect(horas(d)).toEqual({ reg: 8, extra: 2 });
+    });
+
+    describe('la salida puesta a mano reemplaza a la automática', () => {
+        const AUTO = { autoInserted: true, pendingHRReview: true };
+        const MANO = { manualAudit: true, auditedByName: 'X' };
+        const almuerzo = [m('OUT_LUNCH', '12:00'), m('IN_LUNCH', '13:00')];
+        const dia = (k, marcas) => consolidarDia(marcas, { ...VENTANA, turno: turno(k) });
+
+        it('salió más tarde: la hora de más cuenta y el día no queda incompleto', () => {
+            const r = dia('normal', [m('IN', '07:00'), ...almuerzo, m('OUT', '16:00', FECHA, AUTO), m('OUT', '17:00', FECHA, MANO)]);
+            expect(r.incompleta).toBe(false);
+            expect(horas(r)).toEqual({ reg: 8, extra: 1 });
+        });
+        it('salió más temprano: vale la de la persona', () => {
+            const r = dia('normal', [m('IN', '07:00'), ...almuerzo, m('OUT', '15:00', FECHA, MANO), m('OUT', '16:00', FECHA, AUTO)]);
+            expect(r.incompleta).toBe(false);
+            expect(horas(r)).toEqual({ reg: 7, extra: 0 });
+        });
+        it('la automática corregida a mano es de la persona', () => {
+            const r = dia('normal', [m('IN', '07:00'), ...almuerzo, m('OUT', '16:30', FECHA, { ...AUTO, editedBy: 'X' })]);
+            expect(horas(r)).toEqual({ reg: 8, extra: 0.5 });
+            expect(r.incompleta).toBe(false);
+        });
+        it('turno que cruza la medianoche: la de las 7 reemplaza a la de las 6', () => {
+            const DESPUES = '2026-11-25';
+            const base = [m('IN', '22:00'), m('OUT_LUNCH', '23:30'), m('IN_LUNCH', '00:30', DESPUES)];
+            const r = dia('nocturno', [...base, m('OUT', '06:00', DESPUES, AUTO), m('OUT', '07:00', DESPUES, MANO)]);
+            expect(r.incompleta).toBe(false);
+            expect(horas(r)).toEqual({ reg: 7, extra: 1 });
+            // Y esas dos salidas no ensucian el día siguiente.
+            const manana = consolidarDia([m('OUT', '06:00', DESPUES, AUTO), m('OUT', '07:00', DESPUES, MANO)],
+                { inicioDelDia: new Date(sv('00:00', DESPUES)), finDelDia: new Date(sv('23:59', DESPUES)), turno: null });
+            expect(manana).toMatchObject({ sinMarcas: true, incompleta: false });
+        });
+        it('jornada partida: sólo reemplaza la de su tramo', () => {
+            const r = dia('partida', [m('IN', '07:00'), m('OUT', '12:00', FECHA, MANO), m('IN', '16:00'), m('OUT', '19:00', FECHA, AUTO)]);
+            expect(r.incompleta).toBe(false);
+            expect(horas(r)).toEqual({ reg: 8, extra: 0 });
+            const tarde = dia('partida', [m('IN', '07:00'), m('OUT', '12:00'), m('IN', '16:00'), m('OUT', '19:00', FECHA, AUTO), m('OUT', '20:00', FECHA, MANO)]);
+            expect(tarde.incompleta).toBe(false);
+            expect(horas(tarde)).toEqual({ reg: 8, extra: 1 });
+        });
+        it('sin una salida de persona, nada cambia', () => {
+            const marcas = [m('IN', '07:00'), ...almuerzo, m('OUT', '16:00', FECHA, AUTO)];
+            expect(sinSalidasReemplazadas(marcas)).toBe(marcas);
+            expect(horas(dia('normal', marcas))).toEqual({ reg: 8, extra: 0 });
+            // La salida a la pausa no reemplaza: sigue faltando el regreso.
+            expect(dia('normal', [m('IN', '07:00'), m('OUT_LUNCH', '12:00'), m('OUT', '16:00', FECHA, AUTO)]).incompleta).toBe(true);
+            // Dos salidas puestas por personas: eso sí lo tiene que mirar alguien.
+            expect(dia('normal', [m('IN', '07:00'), ...almuerzo, m('OUT', '16:00'), m('OUT', '17:00')]).incompleta).toBe(true);
+        });
     });
 
     it('salida generada al fin del horario cuando quedó dentro de un tramo', () => {

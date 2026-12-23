@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders } from "../_shared/security.ts";
 import {
   ABRE_TRAMO, CST_OFFSET_MS, mondayOfWeek,
-  consolidarDia, turnoEnInstantes, type MarcaConDetalle,
+  consolidarDia, sinSalidasReemplazadas, turnoEnInstantes, type MarcaConDetalle,
 } from "../_shared/tiempoTrabajado.ts";
 
 // La matemática pura (descansos, reparto nocturno, tramos, tardanza) vive en
@@ -73,15 +73,15 @@ Deno.serve(async (req) => {
     // 1. Holiday check
     // Si esto falla en silencio, el día deja de ser asueto y las horas se
     // consolidan como jornada normal — un error de planilla, no de sistema.
-    const { data: holidayRows, error: holidayErr } = await supabase
-      .from('holidays')
-      .select('id')
-      .eq('holiday_date', workDate)
-      .limit(1);
+    // Lo decide la base (`asueto_nacional`): los feriados fijos se guardan una
+    // vez con «cada año», y buscarlos por fecha exacta dejaba el 1 de enero de
+    // 2027 como día normal (2026-12-23). Los de un municipio NO entran: no
+    // valen para todas las sucursales.
+    const { data: asueto, error: holidayErr } = await supabase.rpc('asueto_nacional', { p_fecha: workDate });
     // El `error` se desestructuraba y nunca se miraba (auditoría 2026-10-21):
     // si la lectura fallaba el 15-sep, el día se consolidaba sin recargo.
     if (holidayErr) throw holidayErr;
-    const isHoliday = (holidayRows?.length ?? 0) > 0;
+    const isHoliday = !!asueto;
 
     // 2. Load PUBLISHED rosters for this exact week + shifts in parallel
     const weekStart = mondayOfWeek(workDate);
@@ -425,7 +425,7 @@ Deno.serve(async (req) => {
         // La salida generada en una corrida anterior también cuenta: volver a
         // consolidar el día no puede borrar que se generó sola.
         status:                    dia.incompleta ? 'INCOMPLETE'
-                                     : ((autoPunched || empPunches.some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
+                                     : ((autoPunched || sinSalidasReemplazadas(empPunches).some(p => (p.details as Record<string, unknown> | null | undefined)?.autoInserted))
                                         ? 'AUTO_PUNCHED' : 'PENDING'),
         updated_at:                new Date().toISOString(),
         // Si las horas de más cambiaron, la decisión de Talento Humano (pago o

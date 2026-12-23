@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.2 — El 1 de enero cuenta como asueto y la salida puesta a mano reemplaza a la automática
+
+**Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos
+están guardados una vez, con año 2026 y «cada año»: el 1 de enero de 2027 se
+habría pagado sin recargo y como ausencia a quien no marcara. Ahora pregunta a
+`asueto_nacional`. Los asuetos de un municipio dejan de contar: contaban para
+todas las sucursales por igual.
+
+**Salida.** Con una salida automática y otra puesta a mano en el mismo tramo, el
+día quedaba «marcación incompleta», se perdían las horas extra y frenaba el
+cierre de la quincena. Ahora vale la de la persona, también si cruza la
+medianoche; en la jornada partida sólo reemplaza la de su tramo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.1 — El horario especial de cada sucursal vale en todo el portal
 
 El horario especial de una farmacia (24, 25 y 31 de diciembre, 1 de enero) lo

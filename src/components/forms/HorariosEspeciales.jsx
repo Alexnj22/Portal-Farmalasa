@@ -20,7 +20,7 @@ import {
 /**
  * Horarios especiales de una sala (2026-10-12): un día puntual con otro
  * horario, o cerrado. Manda sobre todo lo demás en `horario_de_sala()`:
- *   especial  >  feriado (usa el horario de DOMINGO)  >  día de la semana.
+ *   especial  >  turnos publicados  >  feriado (horario de DOMINGO)  >  día de la semana.
  *
  * A diferencia del horario semanal de arriba —que viaja con el botón
  * «Guardar» del formulario—, cada día especial se guarda AL MOMENTO en su
@@ -117,7 +117,7 @@ export default function HorariosEspeciales({ branchId, weeklyHours }) {
                 <CalendarClock size={18} className="text-brand-text shrink-0" />
                 <div className="min-w-0">
                     <h4 className="text-body-sm font-black text-content">Horarios especiales (feriados y días puntuales)</h4>
-                    <p className="text-caption text-content-3">Ese día reemplazan el horario semanal. Se guardan al momento, sin el botón «Guardar».</p>
+                    <p className="text-caption text-content-3">Ese día mandan sobre los turnos y el horario habitual. Se guardan al momento, sin el botón «Guardar».</p>
                 </div>
             </div>
 
@@ -221,7 +221,7 @@ export default function HorariosEspeciales({ branchId, weeklyHours }) {
                                         <p className="text-caption text-content-2">
                                             {esp
                                                 ? (esp.cerrada ? 'Tiene horario especial: cerrada' : `Tiene horario especial: ${rangoLegible(esp.abre, esp.cierra)}`)
-                                                : (domingo ? `Usará horario de domingo: ${rangoLegible(domingo.abre, domingo.cierra)}` : 'Usará horario de domingo: cerrada')}
+                                                : `Horario de domingo: ${domingo ? rangoLegible(domingo.abre, domingo.cierra) : 'cerrada'}. Si los turnos de ese día tienen otras horas, mandan los turnos.`}
                                         </p>
                                     </div>
                                     {puedeEditar && (

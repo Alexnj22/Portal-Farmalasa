@@ -246,7 +246,7 @@ export default function EditarSucursal() {
           ) : null}
 
           {seccion === 'horarios' ? (
-            <Seccion titulo="Horario de atención" pie="Los días abiertos necesitan apertura y cierre.">
+            <Seccion titulo="Horario habitual" pie="Se usa los días sin turnos publicados. Los días abiertos necesitan apertura y cierre.">
               {WEEK_DAYS.map((d, i) => {
                 const dia = diaDelHorario(horario, d.id);
                 const incompleto = dia.isOpen && (!dia.start || !dia.end);

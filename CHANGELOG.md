@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.1 — El horario de apertura sale de los turnos publicados
+
+La hora en que abre y cierra cada sucursal sale de la primera entrada y la última
+salida de los turnos publicados. Un día especial cargado a mano sigue mandando, y sin
+turnos publicados se usa el horario habitual. La sucursal muestra hoy y los seis días
+que siguen, en el portal y en la app.
+
+Necesita antes la migración `horario_de_turnos`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.15 — Un contrato por servicios no lleva prestaciones, y sólo se paga la extra autorizada
 
 ### Aguinaldo, Quincena 25, vacaciones y liquidación

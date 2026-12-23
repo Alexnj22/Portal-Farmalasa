@@ -5,8 +5,9 @@ import { anotar } from './audit';
  * Horario real de las salas y los mensajes automáticos del chat (2026-10-12).
  *
  * El horario de una sala en una fecha lo decide la base (`horario_de_sala`):
- * un horario ESPECIAL cargado para ese día > si es feriado, el horario de
- * DOMINGO de la sala > el día de la semana de `weekly_hours`. El chat de la
+ * un horario ESPECIAL cargado para ese día > los TURNOS publicados del personal
+ * (primera entrada y última salida) > si es feriado, el horario de DOMINGO de
+ * la sala > el día de la semana de `weekly_hours`. El chat de la
  * app pregunta `farmacia_estado()` y con eso elige cuál de los dos mensajes de
  * `app_chat_ajustes` manda.
  *
@@ -28,18 +29,19 @@ export async function fetchFarmaciaEstado() {
 }
 
 /**
- * El horario de varias sucursales en una fecha, como lo decide la base.
- * `Map(id → {abre, cierra, origen} | null)`; `null` = ese día no abre. La que no
- * contestó no viene en el mapa: una sola que falle no deja a las demás sin su
- * horario.
+ * El horario de cada farmacia, de `desde` (YYYY-MM-DD) a siete días, como lo
+ * decide la base. `Map(id → [{ fecha, abre, cierra, origen }])`; sin `abre`, ese
+ * día no abre. Un solo JSON de 42 filas: no pasa por el techo de 1000.
  */
-export async function fetchHorariosDelDia(ids, fecha) {
-    const leidos = await Promise.all(ids.map(async (id) => {
-        const { data, error } = await supabase.rpc('horario_de_sala', { p_branch: id, p_fecha: fecha });
-        if (error) { console.warn('horario de hoy:', id, error.message); return null; }
-        return [id, data?.[0] ?? null];
-    }));
-    return new Map(leidos.filter(Boolean));
+export async function fetchHorariosDeFarmacias(desde) {
+    const filas = sinError(await supabase.rpc('horario_de_farmacias', { p_desde: desde, p_dias: 7 }));
+    const porSucursal = new Map();
+    for (const { branch_id, fecha, abre, cierra, origen } of filas ?? []) {
+        const id = Number(branch_id);
+        if (!porSucursal.has(id)) porSucursal.set(id, []);
+        porSucursal.get(id).push({ fecha, abre, cierra, origen });
+    }
+    return porSucursal;
 }
 
 // ── Mensajes automáticos del chat ───────────────────────────────────────────

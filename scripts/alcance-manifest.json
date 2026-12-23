@@ -1150,7 +1150,7 @@
     },
     "horario_de_sala": {
       "guarda": "sin-sala",
-      "motivo": "Sólo lee el horario de apertura de una sucursal (especial, feriado o semanal), que es información pública que se muestra a los clientes en el chat. No escribe ni lee datos de la operación de la sala."
+      "motivo": "Sólo lee el horario de apertura de una sucursal (especial, turnos publicados, feriado o semanal), que es información pública que se muestra a los clientes en el chat. De los turnos sólo salen la primera entrada y la última salida, sin decir de quién. No escribe."
     },
     "get_cof_sin_envio_mh": {
       "guarda": "cruza-por-diseno",

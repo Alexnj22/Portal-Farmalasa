@@ -34,7 +34,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { fetchBranchExpensesHistory, fetchBranchKiosks } from '@nucleo/data/branches';
 import { jefaturaDeSucursal } from '@nucleo/utils/edicionDeSucursal';
 import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
-import { abiertaAhora, ahoraEnSV, alertasDeSucursal, completitudDelPerfil, TIPOS_DE_SUCURSAL } from '@nucleo/utils/sucursales';
+import { abiertaAhora, ahoraEnSV, alertasDeSucursal, completitudDelPerfil, filasDeProximosDias, PIE_DEL_HORARIO, TIPOS_DE_SUCURSAL } from '@nucleo/utils/sucursales';
 import { SIN_DATO, documentosDeSucursal, estadoDeDocumento, vencimientoEfectivo } from '@nucleo/utils/expedienteDeSucursal';
 import { gastosPorMes, serviciosDeSucursal, totalOperativo, variacionDeGastos } from '@nucleo/utils/gastosDeSucursal';
 import { DIMENSIONES_DEL_HISTORIAL, csvDelHistorial, dimensionDelRegistro, historialConApertura, lecturaDelRegistro, papelDelHistorial, rotuloDelRegistro } from '@nucleo/utils/historialDeSucursal';
@@ -183,6 +183,7 @@ function Resumen({ b, conHorario, gente, kioscos, puedeEditar }) {
   const faltaJefatura = (b.type || 'FARMACIA') === 'ADMINISTRATIVA' ? [] : [...(jefe ? [] : ['Jefe/a de Sala']), ...(subjefe ? [] : ['Subjefe/a de Sala'])];
   const comp = completitudDelPerfil(b);
   const semana = conHorario.weeklyHours || conHorario.weekly_hours || {};
+  const proximos = filasDeProximosDias(conHorario.proximosDias);
   const tipo = b.type || 'FARMACIA';
   const ubicacion = [b.address, b.settings?.location?.municipality, b.settings?.location?.department].filter(Boolean).join(', ');
   const mapas = b.settings?.location?.mapsUrl || `https://maps.apple.com/?q=${encodeURIComponent(ubicacion || b.name)}`;
@@ -228,8 +229,10 @@ function Resumen({ b, conHorario, gente, kioscos, puedeEditar }) {
         <Kpi icono="Users" rotulo="Personal" valor={String(gente.length)} color={MARCA.azulClaro} apoyo={gente.length ? 'asignados' : 'nadie asignado'} />
       </FilaDeKpis>
       {tipo === 'FARMACIA' ? (
-        <Seccion titulo={`Horario · ${abiertaAhora(conHorario, dia, hora).label}`}>
-          {ORDEN_DIAS.map((d, i) => {
+        <Seccion titulo={`Horario · ${abiertaAhora(conHorario, dia, hora).label}`} pie={proximos.length ? PIE_DEL_HORARIO : null}>
+          {proximos.length ? proximos.map((f, i) => (
+            <Dato key={f.fecha} primero={i === 0} rotulo={f.dia} valor={f.nota ? `${f.horas}\n${f.nota}` : f.horas} fuerte={i === 0} />
+          )) : ORDEN_DIAS.map((d, i) => {
             const x = semana[String(d)];
             const v = !x || x.isOpen === false ? 'Cerrado' : x.start && x.end ? `${formatTime12h(x.start)} – ${formatTime12h(x.end)}` : 'No definido';
             return <Dato key={d} primero={i === 0} rotulo={d === dia ? `${DIAS[d]} (hoy)` : DIAS[d]} valor={v} fuerte={d === dia} />;

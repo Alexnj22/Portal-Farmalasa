@@ -15,6 +15,7 @@ import TabExpediente from './branch-tabs/TabExpediente';
 import TabExpenses from './branch-tabs/TabExpenses';
 import TabStaff from './branch-tabs/TabStaff';
 import TabResumen from './branch-tabs/TabResumen';
+import HorarioDeLosProximosDias from './branch-tabs/HorarioDeLosProximosDias';
 
 import GlassViewLayout from '../components/GlassViewLayout';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -191,7 +192,7 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     }, [liveBranch]);
 
     const todaySchedule = useMemo(() => {
-        // Hoy tiene un horario distinto al de la semana (día especial o feriado).
+        // Hoy tiene un horario distinto al de la semana (día especial, turnos o feriado).
         const deHoy = conHorarioDeHoy(liveBranch);
         const texto = deHoy === liveBranch ? null : horarioDeHoy(deHoy, relojSV().getUTCDay());
         const semanal = texto && horarioDeHoy(liveBranch, relojSV().getUTCDay());
@@ -405,7 +406,12 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
 
                     <div data-surface="card" className="p-6 md:p-8 min-h-[700px] relative overflow-hidden flex flex-col w-full mt-2">
                         <div key={activeTab} className="animate-view-enter flex-1 flex flex-col">
-                        {activeTab === 'resumen' && <TabResumen liveBranch={liveBranch} />}
+                        {activeTab === 'resumen' && (
+                            <>
+                                <HorarioDeLosProximosDias dias={conHorarioDeHoy(liveBranch).proximosDias} />
+                                <TabResumen liveBranch={liveBranch} />
+                            </>
+                        )}
 
                         {activeTab === 'history' && (
                             <TabHistory liveBranch={liveBranch} history={history} isLoadingHistory={isLoadingHistory} historyError={historyError} employees={employees} openModal={openModal} />

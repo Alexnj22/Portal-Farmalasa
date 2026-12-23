@@ -52,7 +52,7 @@ const DayCard = memo(({ day, index, d, open, isInvalid, setDay, copyPreviousDay 
 
 const BranchTabHorarios = ({ setDay, copyPreviousDay, safeDay, branchId, schedule }) => (
     <div className="w-full">
-        <SeccionDeFormulario icon={Clock} titulo="Horario semanal" subtitulo="La apertura y el cierre de cada día">
+        <SeccionDeFormulario icon={Clock} titulo="Horario habitual" subtitulo="Se usa los días sin turnos publicados">
             {/* Dos por fila como máximo: cada día lleva DOS selectores de hora
                 y a tres por fila el «AM» de la apertura se montaba sobre la
                 hora del cierre (medido a 1568px, modal de 896). */}

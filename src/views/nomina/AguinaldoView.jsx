@@ -529,8 +529,8 @@ export default function AguinaldoView() {
                                         <DataCell align="right">
                                             <span className="block tabular-nums font-semibold">{dinero(f.calculado)}</span>
                                             {f.motivo && (
-                                                <span className="ml-auto flex max-w-[15rem] items-start justify-end gap-1 text-left text-caption text-warning-text">
-                                                    <AlertTriangle size={12} aria-hidden="true" className="mt-0.5 shrink-0" /><span>{f.motivo}</span>
+                                                <span className={`ml-auto flex max-w-[15rem] items-start justify-end gap-1 text-left text-caption ${f.estado === 'no_lleva' ? 'text-content-3' : 'text-warning-text'}`}>
+                                                    {f.estado !== 'no_lleva' && <AlertTriangle size={12} aria-hidden="true" className="mt-0.5 shrink-0" />}<span>{f.motivo}</span>
                                                 </span>
                                             )}
                                         </DataCell>

@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.15 — La fila de nómina suma lo que se paga
+
+- «Extras» es todo lo ganado menos el salario ordinario (`extrasDeLaFila`), en
+  la pantalla, la planilla impresa y la app. La bonificación de un contrato por
+  servicios no se veía y la fila no sumaba el líquido.
+- La quincena no se genera si no llega el tipo de contrato de nadie: quien no
+  puede ver ese dato pagaría los servicios como empleados.
+- En Aguinaldo, «no lleva esta prestación» ya no sale como advertencia.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: aguinaldo — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.14 — Un contrato por servicios no lleva prestaciones, y la fiesta patronal cuenta por sucursal
 
 ### Aguinaldo, Quincena 25, vacaciones y liquidación

@@ -368,7 +368,7 @@ export default function Aguinaldo() {
                   {f.estado === 'difiere' ? (
                     <Text style={{ color: MARCA.rojo, fontSize: 13, marginLeft: 48 }}>{`No coincide: ${f.diferencias.map((d) => d.texto.toLowerCase()).join(', ')}`}</Text>
                   ) : null}
-                  {f.motivo ? <Text style={{ color: MARCA.ambar, fontSize: 13, marginLeft: 48 }}>{f.motivo}</Text> : null}
+                  {f.motivo ? <Text style={{ color: f.estado === 'no_lleva' ? colorSistema.texto2 : MARCA.ambar, fontSize: 13, marginLeft: 48 }}>{f.motivo}</Text> : null}
                 </View>
               ))}
               <BotonGrande borde texto="Compartir la lista" onPress={compartir} />

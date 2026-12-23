@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.82 — La app de clientes no acepta un DUI de un solo número repetido
+
+Al registrarse, entrar, comprar sin cuenta o guardar los datos de crédito
+fiscal, un DUI como 000000000 se rechaza. Si falta el nombre o el apellido, el
+mensaje dice cuál. Los clientes que ya tienen un DUI así no cambian.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.81 — La app de clientes: registro completo, Mis datos y la cuenta con el DUI por confirmar
 
 El cliente se registra con sus datos completos, cambia los suyos y, mientras no

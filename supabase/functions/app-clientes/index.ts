@@ -45,7 +45,7 @@ import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
-import { nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
+import { faltaDelNombre, nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -1228,8 +1228,11 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         return json({ ok: false, motivo: "consentimiento", mensaje: "Para unirte hay que aceptar el programa." });
       }
       if (nombre.length < 3 || nombre.length > 120) {
-        return json({ ok: false, motivo: "datos", mensaje: completo ? "Escribe tus nombres y tus apellidos." : "Escribe tu nombre completo." });
+        return json({ ok: false, motivo: "datos", mensaje: completo
+          ? faltaDelNombre(body?.nombres, body?.apellidos) ?? "Revisa tus nombres y tus apellidos: sólo letras." : "Escribe tu nombre completo." });
       }
+      // La app anterior manda un solo campo: con una palabra falta el apellido.
+      if (!completo && !nombre.includes(" ")) return json({ ok: false, motivo: "datos", mensaje: "Escribe también tus apellidos." });
       if (!duiValido(doc)) return json(DUI_MALO);
       if (!telValido(tel)) return json(TEL_MALO);
       if (completo && !ubicacion) return json({ ok: false, motivo: "distrito", mensaje: "Elige tu departamento, municipio y distrito." });
@@ -1827,6 +1830,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       return json(data?.existe ? { ok: true, existe: true, token: data.token, pedido: data.pedido } : { ok: true, existe: false });
     }
     if (accion === "invitado_reservar") {
+      const falta = faltaDelNombre(body?.nombres, body?.apellidos) ?? (duiValido(limpiarDoc(body?.documento)) ? null : "Revisa tu DUI.");
+      if (falta) return json(respuestaAlReservar({ estado: "rechazada", motivo: "datos", mensaje: falta }, null));
       const { data: r, error } = await admin.rpc("invitado_reserva_crear", { p: {
         clave_envio: String(body?.clave_envio ?? ""), nombres: String(body?.nombres ?? ""), apellidos: String(body?.apellidos ?? ""),
         documento: limpiarDoc(body?.documento), telefono: telSV(body?.telefono), branch_id: Math.trunc(Number(body?.branch_id)) || 0,

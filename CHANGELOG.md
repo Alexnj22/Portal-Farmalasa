@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1669.9 — La quincena se puede cerrar desde la app
+
+En la app, «Horas de más» de la quincena no mostraba las de los días ya aprobados, pero sí las pedía para cerrar. Ahora salen todas, igual que en el portal.
+
+En Aguinaldo y Quincena 25, sin acceso o con error ya no se queda en «Leyendo las boletas…».
+
+Gemelo: time_audit — el portal ya las muestra
+Gemelo: aguinaldo — el portal ya lo hace bien
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1669.8 — La base de enero queda archivada
 
 Los once cambios de la base aplicados hoy, con su archivo: quién marca asistencia, régimen de

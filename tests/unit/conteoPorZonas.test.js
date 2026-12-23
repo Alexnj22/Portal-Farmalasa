@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 let yo = 'ana';
 vi.mock('@nucleo/supabaseClient', () => ({ supabase: { rpc: (...a) => rpc(...a), from: vi.fn(), auth: { getSession: async () => ({ data: { session: yo ? { user: { id: yo } } : null } }) } } }));
-const { anotarEnConteo, colaDelConteo, enviarColaDelConteo, reintentarDelConteo, quitarDeLaColaDelConteo, terminarZona, bajarConteo, buscarEnConteo, zonasDelConteo } = await import('@nucleo/data/conteoPorZonas');
+const { anotarEnConteo, colaDelConteo, enviarColaDelConteo, reintentarDelConteo, quitarDeLaColaDelConteo, terminarZona, bajarConteo, buscarEnConteo, zonasDelConteo, recontarProducto, revisionDelConteo } = await import('@nucleo/data/conteoPorZonas');
 
 const SIN_RED = { data: null, error: { message: 'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host', code: '' } };
 const REGLA = { data: null, error: { code: 'P0001', message: 'CONTEO_CERRADO_NO_EDITABLE' } };
@@ -106,5 +106,19 @@ describe('la cola del conteo por zonas', () => {
         expect(buscarEnConteo('c1', 'ibupro').porNombre.map((p) => p.id)).toEqual([2]);
         expect(buscarEnConteo('c1', null, 2).porId.id).toBe(2);
         expect((await bajarConteo('c2')).error).toMatch(/Sin señal/);
+    });
+});
+
+describe('revisar el conteo', () => {
+    beforeEach(() => rpc.mockReset());
+    it('el recuento manda una parte por precio y dice por qué no se pudo', async () => {
+        rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'RECUENTO_MISMO_CONTADOR' } });
+        const partes = [{ cantidad: 2, precio: 1.5, precio_unidades: 1 }, { cantidad: 3, precio: 1.75, precio_unidades: 1 }];
+        expect(await recontarProducto('i1', partes)).toEqual({ error: 'Lo contaste tú. El recuento lo hace otra persona.', deRed: false });
+        expect(llamadas('conteo_recontar')[0][1]).toMatchObject({ p_item_id: 'i1', p_partes: partes });
+    });
+    it('sin señal la revisión lo dice', async () => {
+        rpc.mockResolvedValue(SIN_RED);
+        expect(await revisionDelConteo('c1')).toMatchObject({ deRed: true });
     });
 });

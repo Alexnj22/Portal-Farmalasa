@@ -1128,7 +1128,7 @@ export const AREAS = [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                  'conteo_inventario_costos',
                  'inventory', 'inventory_sync_huella', 'inventory_sync_log',
-                 'conteos_inventario', 'conteo_inventario_items', 'conteo_zonas', 'conteo_zona_personas', 'conteo_anotaciones', 'sucursal_ubicaciones', 'conteo_inventario_item_history',
+                 'conteos_inventario', 'conteo_inventario_items', 'conteo_zonas', 'conteo_zona_personas', 'conteo_anotaciones', 'conteo_motivos', 'producto_ubicaciones', 'sucursal_ubicaciones', 'conteo_inventario_item_history',
                  'ventas_perdidas', 'traslados_erp_linea', 'productos_sin_venta_avisados',
                  // Consultas de existencia (2026-10-29): una sala cuenta un producto a ciegas.
                  'consultas_existencia', 'consultas_existencia_salas',
@@ -1136,13 +1136,15 @@ export const AREAS = [
                  'consultas_existencia_grupos',
                  // El conteo que corrige la caja (2026-11-05): la cola de lo que se aplica.
                  'conteo_caja_movimiento',
+                 // Quién mandó cada conteo a la caja, y el tope por minuto (2026-12-22).
+                 'conteo_caja_autorizaciones', 'conteo_caja_config',
                  // Foto de la existencia lote por lote antes de aplicar un conteo (2026-12-01).
                  'respaldo_existencia'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',
                // La sala corrige lote/vencimiento directo (2026-11-16).
                'corregir-lote-inventario'],
         crons: ['refresh-inv-mv-2min', 'crear-conteos-ciclicos-mensual', 'vacuum-inventory-hourly',
-                'leer-traslados-erp', 'conteo-caja-cada-minuto'],
+                'leer-traslados-erp', 'conteo-caja-cada-minuto', 'avisar-conteos-sin-aprobar'],
         docs: ['docs/planes-cerrados/RETOMAR-AJUSTE-INVENTARIO-2026-08-06.md',
                'docs/FALTANTES-DE-CAJA-Y-DE-INVENTARIO-2026-08-27.md'],
     },

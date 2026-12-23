@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.84 — Conteo por zonas: las pantallas con lo último del servidor
+
+Unión de las pantallas de contar por zonas con lo nuevo del servidor: revisar, recontar, motivos, estantes, reporte e inventario inicial. Preparado, sin poner en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.79 — Contar el inventario por zonas, en la app y en el portal
 
 Preparado, sin poner en producción. En la app y en el portal se cuenta por
@@ -31,19 +37,81 @@ zona y deja sumar o corregir. Sin internet se sigue contando.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1666.78 — Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
-
-Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.
-
-Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
 ## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
 
 Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
 anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
 corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.83 — Conteo: sin sesión en la caja se reintenta, no se revisa
+
+Si no se pudo entrar a la caja, el producto queda con error y no «por revisar»: no se movió nada.
+Todavía sin desplegar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.82 — Corregir un lote espera al conteo
+
+Mientras un producto tiene un conteo por aprobar, o un ajuste sin terminar en la caja, no se corrige su lote. El conteo ya guardó la diferencia y se movería dos veces. `corregir-lote-inventario` pregunta a `lote_frenado_por_conteo`: esa migración va antes de desplegarla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.81 — El freno de la caja respeta feriados y horarios especiales
+
+El ajuste del conteo en la caja sólo sale con la sucursal cerrada, y ahora ese
+dato mira el horario especial del día, el feriado y el semanal. Sin horario, o con
+horas que no cuadran, la trata como abierta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.80 — El ajuste del conteo en la caja necesita su propia autorización
+
+Aprobar un conteo que corrige la caja escribía en la caja en cerca de un minuto,
+sin otro paso. Ahora los productos quedan por autorizar y la base no admite en la
+cola nada sin autorización.
+
+- **Autorizar:** se confirman productos y unidades; si cambiaron, no pasa.
+- **Ritmo:** 20 productos por minuto y sólo con la sucursal cerrada. Con la
+  sucursal abierta, hasta 5 si se pide.
+- **Descartar y revertir:** con motivo, con quién lo pidió y una sola vez. El
+  reverso saca lo que de verdad se movió y se niega si la existencia ya no alcanza.
+- `aplicar-conteo-caja` anota cuánto movió cada línea; lo aplicado antes de esto
+  se revierte a mano.
+
+La función se despliega antes que la migración. Faltan las pantallas.
+
+Gemelo: conteo_inventario — sin pantalla todavía.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
+## v2.1666.79 — Conteo: un producto recontado a medias no se aprueba
+
+Preparado, sin poner en producción. Si se recuenta un lote y faltan otros del
+mismo producto, el conteo no se aprueba hasta recontarlos o cerrar el producto.
+Antes, los otros quedaban en 0 al aprobar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.78 — Conteo: revisar, recontar con precio, motivos, estantes y reporte
+
+Las llamadas del conteo por zonas para revisar y aprobar: recuento con precio,
+motivo de cada diferencia, vencidos por apartar, conteo corto sugerido, estantes
+con código y reporte. También aprobar el inventario inicial de una sucursal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.77 — Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
+
+Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.76 — Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
+
+Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

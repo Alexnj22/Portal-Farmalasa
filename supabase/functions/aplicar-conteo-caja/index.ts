@@ -1,6 +1,8 @@
 // Aplica en la caja los conteos que la corrigen (2026-11-05), de a un producto.
-// Lo llama el cron `conteo-caja-cada-minuto` sólo cuando hay cola; la cola la
-// arma `aprobar_conteo_inventario` (ver la migración `conteo_caja`). La lógica
+// Lo llama `conteo-caja-cada-minuto` (por `tick-minuto`: su fila va inactiva)
+// sólo si hay algo AUTORIZADO: aprobar deja los productos por autorizar y
+// `conteo_caja_autorizar` los pone en cola. El tope por minuto y el freno con
+// la sucursal abierta viven en `conteo_caja_tomar`. La lógica
 // de cada producto vive en `_shared/erp-ajuste-conteo.ts`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
@@ -36,17 +38,19 @@ Deno.serve(conReporte("aplicar-conteo-caja", async (req) => {
       conteos.add(mov.conteo_id);
 
       let r;
+      let sinMover = !mov.erp_sucursal_id;
       try {
         if (!mov.erp_sucursal_id) throw new Error("La sucursal no tiene inventario ligado.");
         // Una sesión por producto: la sucursal es estado global de la sesión y
         // el descargo abre la suya; compartirla entre escrituras es cómo una
         // termina en otra sala.
-        const cookie = await sesionEn(mov.erp_sucursal_id, login);
+        // Sin sesión no se movió nada: es un error que se reintenta, no algo por revisar.
+        const cookie = await sesionEn(mov.erp_sucursal_id, login).catch((e) => { sinMover = true; throw e; });
         r = await aplicarAjusteDeConteo(admin, cookie, mov);
       } catch (e) {
         // Se cortó antes o durante: si alguna línea quedó hecha está anotada en
         // `lineas`; si no se sabe, se marca para revisar y no se reintenta solo.
-        r = { estado: "INCIERTO", lineas: mov.lineas, error: (e as Error).message, resultado: { at: new Date().toISOString() } };
+        r = { estado: sinMover ? "ERROR" : "INCIERTO", lineas: mov.lineas, error: (e as Error).message, resultado: { at: new Date().toISOString() } };
       }
 
       const { error: eU } = await admin.from("conteo_caja_movimiento").update({

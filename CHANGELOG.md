@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.4 — La quincena de la app abre con las marcaciones por revisar
+
+Revisión encontró que la pantalla Quincena de la app se caía al abrir: la cuenta
+de lo pendiente leía un estado antes de declararlo.
+
+- El estado se declara antes de los dos efectos. Al marcar «Revisado», la cuenta
+  se actualiza.
+- En el portal, guardar una corrección también actualiza la cuenta, y el texto
+  dice que la marcación corregida se marca como revisada.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.3 — La quincena no se cierra con marcaciones por revisar
 
 Talento Humano revisa antes de aprobar las horas, pero la cuenta de lo pendiente

@@ -1000,11 +1000,12 @@ const AttendanceAuditView = () => {
       });
       showToast('Guardado','Marcación registrada.','success');
       setCorrectionTarget(null);
+      refrescarPendientes();
     } catch(err) {
       console.error(err);
       showToast('Error','No se pudo guardar la marcación.','error');
     }
-  }, [correctionTarget, isDemoMode, insertAttendancePunchAt, user, showToast]);
+  }, [correctionTarget, isDemoMode, insertAttendancePunchAt, user, showToast, refrescarPendientes]);
 
   // ── Mark pending HR review punches as reviewed ──────────────────────────
   const handleMarkReviewed = useCallback(async (emp, dateStr, pendingPunches) => {

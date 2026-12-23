@@ -218,7 +218,7 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             {porRevisar.length > 0 && (
                 <div className="divide-y divide-warning/20 border-t border-warning/20">
                     <p className="px-5 pt-3 pb-1 text-caption text-content-2">
-                        Marcaciones con alerta. Revísalas o corrígelas antes de cerrar la quincena.
+                        Marcaciones con alerta. Márcalas como revisadas antes de cerrar la quincena. Si una hora está mal, corrígela primero.
                     </p>
                     {porRevisar.map(g => {
                         const busy = ocupado === `m-${g.clave}`;
@@ -237,8 +237,8 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
                                 </div>
                                 {canEdit && (
                                     <div className="flex gap-2">
-                                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => revisar(g)}>
-                                            {busy ? <Loader2 size={14} className="animate-spin" /> : 'Revisado'}
+                                        <Button size="sm" variant="secondary" loading={busy} onClick={() => revisar(g)}>
+                                            Revisado
                                         </Button>
                                         {onCorregir && (
                                             <Button size="sm" variant="secondary" disabled={busy} onClick={() => onCorregir(g.employee_id, g.dia)}>Corregir</Button>

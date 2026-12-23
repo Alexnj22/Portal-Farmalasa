@@ -138,6 +138,7 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   const rotuloQuincena = `${fechaTexto(inicio, { day: 'numeric' })} – ${fechaTexto(fin, { day: 'numeric', month: 'long' })}`;
   // Lo que falta resolver de las personas que se ven: frena el cierre.
   const [pendientesQ, setPendientesQ] = useState(null);
+  const [vueltas, setVueltas] = useState(0);
   const idsVisibles = useMemo(() => [...ids], [ids]);
   useEffect(() => {
     if (!idsVisibles.length) { setPendientesQ(null); return undefined; }
@@ -147,7 +148,6 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   }, [inicio, fin, idsVisibles, ts, vueltas]);
   // Las marcas con alerta y las correcciones sin resolver, de las que se ven.
   const [porResolver, setPorResolver] = useState({ marcas: [], correcciones: [] });
-  const [vueltas, setVueltas] = useState(0);
   useEffect(() => {
     if (!idsVisibles.length) { setPorResolver({ marcas: [], correcciones: [] }); return undefined; }
     let vivo = true;

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.76 — Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
+
+Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.75 — Un cierre de sesión colgado no deja esperando a quien entra
 
 Si el servidor no contesta al cerrar la sesión, quien entra después espera como

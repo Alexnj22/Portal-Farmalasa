@@ -123,17 +123,20 @@ export default function TabEstantes() {
         if (r.error && cambio.activa !== undefined) showToast('No se pudo guardar', r.error, 'error');
         return r;
     };
+    // También la que sale sola: si era la última de su zona, el botón vuelve a ofrecerlas todas.
+    const anotar = (ids) => setImpresos((x) => [...new Set([...x, ...ids])]);
     const imprimir = async (lista) => {
         setImprimiendo(true);
         try {
             if (lista.length === 1) {
                 const r = await imprimirDocumento(etiquetaDeEstante(lista[0], nombre), { sala: Number(sucursal), tituloDeCola: `Estante ${lista[0].zona} ${lista[0].nombre}` });
+                if (r.ok) anotar([lista[0].id]);
                 showToast(r.ok ? 'Etiqueta enviada' : 'No se pudo imprimir', r.detalle, r.ok ? 'success' : 'error');
                 return;
             }
             // Varias van sólo a la caja: por el navegador saldría una ventana por etiqueta.
             const r = await imprimirEtiquetas(lista, nombre, (ticket, tituloDeCola) => imprimirDocumento(ticket, { sala: Number(sucursal), soloCola: true, tituloDeCola }));
-            setImpresos((x) => [...x.filter((i) => !lista.some((e) => e.id === i)), ...r.ids]);
+            anotar(r.ids);
             if (r.error) showToast(r.enviadas ? `Se enviaron ${r.enviadas} de ${lista.length}` : 'No se pudo imprimir', `${r.error.replace(/ Elige otra .*$/, '')} Puedes imprimirlas una por una en esta computadora.`, 'error');
             else showToast(`${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Cuando salgan éstas, vuelve a tocar el botón.` : `Salen en la caja de ${nombre}.`, r.faltan ? 'warning' : 'success');
         } catch (e) {

@@ -102,7 +102,8 @@ export default function Estantes() {
   const imprimir = async (lista) => {
     trabajando('Enviando…');
     const r = await imprimirEtiquetas(lista, nombre, (ticket, titulo) => imprimirEnLaSala(ticket, sucursal, titulo));
-    if (lista.length > 1) setImpresos((x) => [...x.filter((i) => !lista.some((e) => e.id === i)), ...r.ids]);
+    // También la que sale sola: si era la última de su zona, el botón vuelve a ofrecerlas todas.
+    setImpresos((x) => [...new Set([...x, ...r.ids])]);
     if (r.error) fallo(r.enviadas ? `Se enviaron ${r.enviadas} de ${lista.length}` : 'No se pudo imprimir', r.error);
     else listo(r.enviadas === 1 ? 'Etiqueta enviada' : `${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Cuando salgan éstas, vuelve a tocar el botón.` : `Sale en la caja de ${nombre}.`);
   };

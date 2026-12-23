@@ -43,7 +43,8 @@
 //     centro y los atajos ¼ ½ 1 2 3 debajo, en una sola caja.
 //   · La nota de privacidad baja al final, en chico: arriba estorbaba.
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -215,7 +216,7 @@ export default function TomasHoja({ tratamiento, actual, alCerrar }) {
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
         <AireArriba />
         {/* La barra de una hoja de edición de iOS (2026-11-04): «Cancelar» a la
@@ -408,7 +409,7 @@ export default function TomasHoja({ tratamiento, actual, alCerrar }) {
         </ScrollView>
         </ConTeclado>
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

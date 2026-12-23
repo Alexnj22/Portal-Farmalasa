@@ -3,7 +3,8 @@
 // contesta la lista, o una promesa de `{ datos }` o `{ error }` si la da el
 // servidor.
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Modal, Platform, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Platform, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icono from './Icono';
@@ -24,10 +25,10 @@ export default function HojaBuscar({ abierto, titulo, campo, vacio, elegido, bus
   // `onDismiss`: mientras la hoja baja, la web no deja salir el foco de ella.
   const devolver = () => { const el = antes.current; antes.current = null; el?.focus?.(); };
   return (
-    <Modal visible={abierto} animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar} onDismiss={devolver}>
+    <Hoja visible={abierto} animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar} onDismiss={devolver}>
       {abierto ? <Lista titulo={titulo} campo={campo} vacio={vacio} elegido={elegido} buscar={buscar} alCerrar={alCerrar}
         alElegir={(x) => { Haptics.selectionAsync().catch(() => {}); bajarTeclado(); alElegir(x); alCerrar(); }} /> : null}
-    </Modal>
+    </Hoja>
   );
 }
 

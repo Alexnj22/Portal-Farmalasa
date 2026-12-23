@@ -11,7 +11,9 @@
 //     Sin «Más información» (usuario, 2026-11-26): la historia es la pieza.
 //   · cada vista se anota en el servidor: el portal cuenta quién la vio.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Dimensions, Image, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Dimensions, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Hoja from './Hoja';
+import { anchoDeColumna } from './MargenWeb';
 import Presionable from './Presionable';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ImagenCache } from 'expo-image';
@@ -136,7 +138,8 @@ export default function Historias({ generacion = 0 }) {
 
 function Visor({ historias, inicio, alVer, alTocarBoton, alCerrar }) {
   const ins = useSafeAreaInsets();
-  const { width: W, height: H } = Dimensions.get('window');
+  const { width, height: H } = Dimensions.get('window');
+  const W = anchoDeColumna(width);
   const [i, setI] = useState(inicio);
   const avance = useSharedValue(0);
   const caida = useSharedValue(0);
@@ -205,7 +208,7 @@ function Visor({ historias, inicio, alVer, alTocarBoton, alCerrar }) {
   const barra = useAnimatedStyle(() => ({ transform: [{ scaleX: avance.value }] }));
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={cerrar} statusBarTranslucent>
+    <Hoja columna visible transparent animationType="fade" onRequestClose={cerrar} statusBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)' }}>
         <GestureDetector gesture={gestos}>
           <Animated.View style={[{ flex: 1, overflow: 'hidden', backgroundColor: '#000' }, estiloCaida]}
@@ -261,7 +264,7 @@ function Visor({ historias, inicio, alVer, alTocarBoton, alCerrar }) {
           </Animated.View>
         </GestureDetector>
       </GestureHandlerRootView>
-    </Modal>
+    </Hoja>
   );
 }
 

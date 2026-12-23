@@ -5,8 +5,17 @@
 // metro de la tarjeta; en un teléfono el margen sigue siendo 16.
 import { Platform, useWindowDimensions, View } from 'react-native';
 
-const COLUMNA = 560;
-const RELLENO = 16;
+export const COLUMNA = 560;
+export const RELLENO = 16;
+// Una tarjeta suelta, fuera de la lista de `Pantalla`, nunca pasa de la columna
+// (2026-12-23, «se sale del ancho de la app»): la invitación a unirse y los
+// errores de carga se estiraban a toda la ventana. En la app no cambia nada.
+export const TARJETA_WEB = Platform.OS === 'web' ? { width: '100%', maxWidth: COLUMNA - 2 * RELLENO, alignSelf: 'center' } : null;
+
+/** El ancho para dibujar algo a la medida de la ventana: en la web, a lo sumo la columna. */
+export const anchoDeColumna = (w) => (Platform.OS === 'web' ? Math.min(w, COLUMNA) : w);
+/** Lo que va de lado a lado (la barra del chat): en la web, centrado en la columna. */
+export const EN_COLUMNA = Platform.OS === 'web' ? { width: '100%', maxWidth: COLUMNA, alignSelf: 'center' } : null;
 
 export function useMargenLateral() {
   const { width } = useWindowDimensions();

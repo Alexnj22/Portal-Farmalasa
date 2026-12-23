@@ -131,15 +131,21 @@ const regla = {
   },
 };
 
+/* Las apps también (2026-12-23): «Quincena» de la app del personal leía `vueltas`
+ * tres líneas antes de su `useState` y este gate, que sólo miraba `src/`, dio
+ * verde. Ahí bloquean las inmediatas; las diferidas no entran en el baseline. */
+const CARPETAS = ['src', 'apps/mobile/app', 'apps/mobile/componentes', 'apps/clientes/app', 'apps/clientes/componentes']
+  .filter((c) => existsSync(join(RAIZ, c)));
+
 // ── Qué se mira ────────────────────────────────────────────────────────────
 let archivos;
 let leer;
 if (soloIndexado) {
-  archivos = [...archivosIndexados(RAIZ, ['src'])].filter(f => /\.(js|jsx)$/.test(f));
+  archivos = [...archivosIndexados(RAIZ, CARPETAS)].filter(f => /\.(js|jsx)$/.test(f));
   const contenido = leerDelIndice(RAIZ, archivos);
   leer = (f) => contenido.get(f) ?? '';
 } else {
-  archivos = execSync("find src -type f \\( -name '*.js' -o -name '*.jsx' \\)",
+  archivos = execSync(`find ${CARPETAS.join(' ')} -name node_modules -prune -o -type f \\( -name '*.js' -o -name '*.jsx' \\) -print`,
     { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .trim().split('\n').filter(Boolean);
   leer = (f) => readFileSync(join(RAIZ, f), 'utf8');
@@ -147,7 +153,7 @@ if (soloIndexado) {
 
 console.log('');
 if (!archivos.length) {
-  console.log('  ✓ gate:tdz — el commit no toca `src/`, nada que mirar.');
+  console.log('  ✓ gate:tdz — el commit no toca pantallas ni núcleo, nada que mirar.');
   process.exit(0);
 }
 
@@ -188,7 +194,8 @@ for (const archivo of archivos) {
      * creerle un número al instrumento, mirar qué está contando. */
     if (m.ruleId !== 'tdz/antes-del-const') continue;
     const h = { archivo, linea: m.line, mensaje: m.message };
-    (m.messageId === 'inmediata' ? inmediatas : diferidas).push(h);
+    if (m.messageId === 'inmediata') inmediatas.push(h);
+    else if (archivo.startsWith('src/')) diferidas.push(h);
   }
 }
 

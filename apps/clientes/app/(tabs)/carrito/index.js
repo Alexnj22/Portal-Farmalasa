@@ -15,7 +15,8 @@
 // `carrito_existencias`); una sucursal con 1 de las 3 cajas pedidas ya no
 // cuenta como que «tiene todo». La regla es la de componentes/DondeLoHay.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, PlatformColor, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, PlatformColor, Text, View } from 'react-native';
+import Hoja from '../../../componentes/Hoja';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { posAvisoWeb } from '../../../componentes/MargenWeb';
 import Presionable from '../../../componentes/Presionable';
@@ -613,14 +614,14 @@ function Carrito() {
           el carrito tal cual. */}
       <Boton tipo="secundario" alTocar={() => navegar('/catalogo')}>Seguir comprando</Boton>
 
-      <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
+      <Hoja visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <Terminos terminos={terminos} resumen={{
           total, sala: salas?.find((s) => s.id === sala)?.sala, pago: pagoReal, domicilio: aDomicilio, receta: conReceta, porConfirmar: faltan > 0,
         }} alAceptar={async () => {
           await SecureStore.setItemAsync(CLAVE_TERMINOS, terminos.version).catch(() => {});
           enviar(terminos.version);
         }} alCerrar={() => setTerminos(null)} />
-      </Modal>
+      </Hoja>
     </Pantalla>
   );
 }

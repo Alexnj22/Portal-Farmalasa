@@ -24,13 +24,15 @@ describe('DUI, teléfono y correo', () => {
   it('un solo número repetido no es un DUI, aunque cumpla la suma', () => {
     for (let n = 0; n < 10; n++) expect(duiValido(String(n).repeat(9))).toBe(false);
     expect(duiValido('00000000-0')).toBe(false);
-    expect(duiValido('959000153')).toBe(true);
+    expect(duiValido('095900017')).toBe(true);
   });
   it('dice qué pasa con cada uno', () => {
     expect(errorDeDui('')).toBe('Escribe tu DUI.');
     expect(errorDeDui('1234')).toMatch(/9 números/);
-    expect(errorDeDui('959000154')).toMatch(/no es válido/);
-    expect(errorDeDui('95900015-3')).toBeNull();
+    expect(errorDeDui('095900018')).toMatch(/no es válido/);
+    expect(errorDeDui('09590001-7')).toBeNull();
+    // Cumple la suma por casualidad, pero ningún DUI empieza con 5.
+    expect(errorDeDui('53532213-1')).toMatch(/no es válido/);
     expect(errorDeTelefono('7959')).toMatch(/8 números/);
     expect(errorDeTelefono('99999999')).toMatch(/2, 6 o 7/);
     expect(errorDeTelefono('7959-0015')).toBeNull();
@@ -39,7 +41,7 @@ describe('DUI, teléfono y correo', () => {
   });
   it('mientras escribe sólo avisa con el número completo', () => {
     expect(seVeMal('documento', '95900')).toBe(false);
-    expect(seVeMal('documento', '959000154')).toBe(true);
+    expect(seVeMal('documento', '095900018')).toBe(true);
     expect(seVeMal('nombres', '')).toBe(false);
   });
 });
@@ -47,7 +49,7 @@ describe('DUI, teléfono y correo', () => {
 describe('nombre y apellido juntos en «Nombres»', () => {
   const de = (nombres, apellidos = '') => ({ nombres, apellidos });
   it('sin apellidos se dice en Apellidos', () => {
-    expect(erroresDePersona({ ...de('Ana Paz'), documento: '959000153', telefono: '79590015' })).toEqual({ apellidos: 'Escribe aquí tus apellidos.' });
+    expect(erroresDePersona({ ...de('Ana Paz'), documento: '095900017', telefono: '79590015' })).toEqual({ apellidos: 'Escribe aquí tus apellidos.' });
   });
   it('con dos palabras avisa pero no propone', () => {
     expect(nombreJunto(de('Ana María'))).toBe(true);

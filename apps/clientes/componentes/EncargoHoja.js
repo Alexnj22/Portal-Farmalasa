@@ -3,7 +3,8 @@
 // solicitud y confirman precio y fecha. El cliente paga el anticipo después,
 // cuando ya sabe cuánto cuesta y cuándo llega.
 import { useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -51,7 +52,7 @@ export default function EncargoHoja({ producto, presentacion, salas, alCerrar })
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       {/* El teclado de la nota tapaba la nota y el botón (2026-11-04): la hoja
           se ENCOGE con el teclado, como ProrrogaHoja. */}
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: fondo }} behavior="padding">
@@ -133,7 +134,7 @@ export default function EncargoHoja({ producto, presentacion, salas, alCerrar })
           </ScrollView>
         )}
       </KeyboardAvoidingView>
-    </Modal>
+    </Hoja>
   );
 }
 

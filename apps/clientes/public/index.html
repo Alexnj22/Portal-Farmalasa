@@ -88,6 +88,11 @@
         -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
         box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
       }
+      /* El fondo de la barra, del ancho de la columna (COLUMNA en
+         componentes/MargenWeb.js) y no de toda la ventana (2026-12-23). */
+      @media (min-width: 561px) {
+        html.documento.desplazada [data-pegado] { clip-path: inset(0 calc((100% - 560px) / 2) round 0 0 20px 20px); }
+      }
       html.documento.desplazada.oscura [data-pegado] { background-color: rgba(21, 19, 27, 0.8); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06); }
       /* Safari del iPhone: sin difuminado cerca del borde (lib/documentoWeb). */
       html.documento.desplazada [data-flota][data-sin-desenfoque] {

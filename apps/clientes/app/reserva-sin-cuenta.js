@@ -8,7 +8,8 @@
 // supo en qué quedó, la próxima vez va con la misma clave (lib/envioInvitado),
 // y con una reserva por pagar no se crea otra: se paga ésa en Mis reservas.
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Platform, Text, View } from 'react-native';
+import { Alert, Platform, Text, View } from 'react-native';
+import Hoja from '../componentes/Hoja';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { BotonSistema, colorSistema, FilaTexto, Formulario, Grupo } from '../componentes/sistema';
@@ -205,7 +206,7 @@ export default function ReservaSinCuenta() {
           </Text>
         </Presionable>
       </Formulario>
-      <Modal visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
+      <Hoja visible={!!terminos} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setTerminos(null)}>
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
           <AireArriba />
           <CondicionesReserva terminos={terminos} resumen={{ total, sala: nombreSala, pago: 'en_linea', sinCuenta: true }} alCerrar={() => setTerminos(null)}
@@ -213,7 +214,7 @@ export default function ReservaSinCuenta() {
             {terminos?.soloLeer ? null : <Boton alTocar={aceptarYPagar}>{`Aceptar y pagar ${dolares(total)}`}</Boton>}
           </CondicionesReserva>
         </View>
-      </Modal>
+      </Hoja>
     </>
   );
 }

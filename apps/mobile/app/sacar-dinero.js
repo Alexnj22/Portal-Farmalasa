@@ -296,11 +296,11 @@ export default function SacarDinero() {
   // Bolsa primero y la caja el resto (`elegirOrigen`): dos escrituras ligadas.
   const mixta = eleccion.origen === 'MIXTO';
   const esOtro = TIPOS_OTRO.includes(t?.caja_tipo);
+  // Sin foto en un tipo que la pide como prueba: sale igual (cajón o bolsa) y queda pendiente de autorización.
+  const sinComprobante = !!tiposCaja.find((c) => c.codigo === t?.caja_tipo)?.sin_comprobante_autoriza && !fotos.length;
   // ¿La nota suena a dinero que ENTRA? Se confirma antes de sacarlo (2026-12-05).
   const avisoSentido = (esOtro || sinComprobante) ? avisoDeSentido('SALIDA', `${nota} ${motivoSinFoto}`) : null;
   const avisoOtro = esOtro ? vaEnOtroLado(conceptos, 'SALIDA', nota) : null;
-  // Sin foto en un tipo que la pide como prueba: sale igual (cajón o bolsa) y queda pendiente de autorización.
-  const sinComprobante = !!tiposCaja.find((c) => c.codigo === t?.caja_tipo)?.sin_comprobante_autoriza && !fotos.length;
 
   useEffect(() => {
     if (!t?.pide_boleta || !boleta.trim()) { setRepetida([]); return undefined; }

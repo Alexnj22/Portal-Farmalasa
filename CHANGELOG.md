@@ -21,7 +21,9 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.10 — «Por decidir» dice primero de qué es cada grupo
+## v2.1668.11 — Asistencia y planilla listas para la primera quincena de enero
+
+### «Por decidir» dice primero de qué es cada grupo
 
 El nombre de cada grupo va en negrita y la explicación debajo, como en la app.
 Nómina escribe las fechas del período como el resto del portal. Editar un pago
@@ -36,7 +38,7 @@ justificados al recalcular (`ausencias_justificadas_en`, en
 `3_recalcular_y_decidir.sql`). Nadie decide sus propios días sin marca, y la firma
 de esa decisión no se puede escribir desde el navegador.
 
-## v2.1668.9 — La planilla distingue el contrato por servicios
+### La planilla distingue el contrato por servicios
 
 Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %
 de renta: sin ISSS, sin AFP, sin horas extra, recargos ni bono vacacional
@@ -48,7 +50,7 @@ Los contratos de trabajo no cambian ni un centavo.
 Gemelo: payroll — va en los dos lados en este mismo cambio
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.8 — Los ajustes dicen cuántas horas extra hay que decidir
+### Los ajustes dicen cuántas horas extra hay que decidir
 
 Nómina muestra las horas extra por decidir, no un monto que todavía no es el
 final. El cálculo de horas lee de la base la fecha en que empieza la asistencia
@@ -57,7 +59,7 @@ las alertas.
 Gemelo: payroll — el texto sale del núcleo y lo leen los dos lados
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.7 — Lo que cambia en una quincena pagada va a la siguiente
+### Lo que cambia en una quincena pagada va a la siguiente
 
 Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
 en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
@@ -118,7 +120,7 @@ Va DESPUÉS de su migración (`asistencia_por_resolver`).
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.6 — Las horas del día se recalculan al corregir una marca
+### Las horas del día se recalculan al corregir una marca
 
 **Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de
 tiempos, en el portal y en la app, las horas de ESE día y ESA persona se
@@ -139,6 +141,37 @@ firma y anota. Una marca real o una novedad que cubre el día ganan siempre.
 registrada o anulada después recalcula sus días ya pasados.
 
 Va después de `3_recalcular_y_decidir.sql`: sin ella la función falla.
+
+## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
+
+Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app
+los aceptaba al unirse, al reservar sin cuenta y en el NIT de 9 dígitos. Los 17,380
+DUI guardados empiezan con 0: ahora se exige, en la pantalla y en el servidor.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.8 — La app web de clientes queda dentro de su ancho
+
+En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.
+
+El recuadro con el código QR sólo sale cuando hay espacio al lado, así que ya no tapa el contenido en ventanas medianas. En el teléfono todo sigue igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.7 — El conteo valora la caja con el costo de la caja
+
+En 83 de 18,327 existencias la presentación tiene un espacio al final («CAJA ») y
+el conteo tomaba el costo de la unidad en vez del de la caja, así que el faltante
+salía mucho más barato. Ahora se busca por cuántas unidades trae. Vale para los
+conteos nuevos; el de Bodega del 23 de noviembre, ya cerrado, no se toca
+(decisión del usuario). Migración `20261223162700`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.6 — Sacar dinero: el aviso de «parece que entra» sale también sin comprobante
+
+En «Sacar dinero» de la app del personal, el aviso de que la nota parece dinero
+que entra no salía cuando faltaba el comprobante: la pantalla leía ese dato antes
+de tenerlo. El control que detecta ese error ahora revisa también las dos apps.
+Gemelo: cortes_caja — el portal ya lo hacía bien (`SalidaDeBolsa.jsx`)
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

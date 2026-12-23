@@ -5,7 +5,9 @@ const soloDigitos = (s) => String(s ?? '').replace(/\D/g, '');
 export function duiValido(dui) {
   const d = soloDigitos(dui);
   // 000000000 cumple la suma y no es de nadie: los de un solo número repetido no valen.
-  if (d.length !== 9 || /^(\d)\1{8}$/.test(d)) return false;
+  // Todo DUI empieza con 0 (los 17,380 guardados, 2026-12-23): 53532213-1 cumple la
+  // suma por casualidad, como uno de cada diez números inventados.
+  if (d.length !== 9 || d[0] !== '0' || /^(\d)\1{8}$/.test(d)) return false;
   const suma = d.slice(0, 8).split('').reduce((s, c, i) => s + Number(c) * (9 - i), 0);
   return (10 - (suma % 10)) % 10 === Number(d[8]);
 }

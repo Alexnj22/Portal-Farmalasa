@@ -63,7 +63,7 @@ export function UneteParaUsar() {
   const t = useTema();
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'transparent' }}>
-      <Tarjeta estilo={{ gap: 14, paddingVertical: 24, alignItems: 'center', maxWidth: 520, alignSelf: 'center', width: '100%' }}>
+      <Tarjeta estilo={{ gap: 14, paddingVertical: 24, alignItems: 'center' }}>
         <View style={{ width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
           backgroundColor: suave(t.color.magenta, t.oscuro ? 0.28 : 0.14) }}>
           <Icono sf="person.crop.circle.badge.plus" respaldo="+" tam={24} color={t.color.magentaTexto} />

@@ -34,6 +34,7 @@ import { clienteDelEnlace, enlaceDePase, paseDeCliente } from "../_shared/pase.t
 import { enlaceGoogleWallet, expirarObjetoGoogle, googleWalletListo } from "../_shared/paseGoogle.ts";
 import { escaleraDeNiveles, nivelDeCliente, nivelDelEquipo, programaParaApp } from "../_shared/nivel.ts";
 import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
+import { CODIGOS_DE_CAMBIO_AL_DIA, DATOS_NO, enmascararDoc, enmascararTel } from "../_shared/misDatos.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar, TERMINOS_RESERVA_INVITADO } from "../_shared/compraSinCuenta.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
@@ -44,6 +45,7 @@ import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -291,6 +293,8 @@ async function borrarLoPersonal(admin: any, customerId: number) {
   if (eFa) throw eFa;
   const { error: eAv } = await admin.from("app_cliente_avisame").delete().eq("customer_id", customerId);
   if (eAv) throw eAv;
+  const { error: eCo } = await admin.from("app_cliente_contribuyente").delete().eq("customer_id", customerId);
+  if (eCo) throw eCo;
   const { data: hecho, error: eB } = await admin.rpc("app_borrar_datos_de_cuenta", { p_customer: customerId });
   if (eB) throw eB;
   // deno-lint-ignore no-explicit-any
@@ -660,6 +664,12 @@ const telValido = (d: string) => /^[267]\d{7}$/.test(d);
 // consumidor final (2026-10-20).
 const TIPOS_EN_MIS_FACTURAS = ["CCF", "NC", "NCR"];
 const DUI_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu DUI: son 9 números." };
+const DUI_POR_CONFIRMAR = { ok: false, motivo: "dui_por_confirmar", mensaje: "Muestra tu DUI en cualquiera de nuestras sucursales para usar esto." };
+const CIERRES: Record<string, string> = {
+  dui_confirmado: "Ya confirmamos tu DUI. Entra otra vez para ver tus puntos y compras.",
+  dui_por_revisar: "Ya vimos tu DUI. Entra otra vez para seguir usando tu cuenta.",
+  telefono_cambiado: "Cambiaste tu número. Entra con el nuevo. Si no fuiste tú, avísanos.",
+};
 const TEL_MALO = { ok: false, motivo: "datos", mensaje: "Revisa tu teléfono: son 8 números y empieza con 2, 6 o 7." };
 const plataformaValida = (p: unknown) => (["ios", "android", "web"].includes(String(p)) ? String(p) : null);
 
@@ -878,11 +888,32 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   // COMPLETA (DUI + teléfono): el código del ticket no prueba nada del teléfono.
   const idDispositivo = (v: unknown) => (typeof v === "string" && /^[a-z0-9]{16,64}$/.test(v) ? v : null);
 
-  async function exigeCodigoWhatsapp(): Promise<boolean> {
-    const { data, error } = await admin.from("security_config").select("estado")
-      .eq("key", "clientes_codigo_whatsapp").maybeSingle();
-    if (error) { console.error("codigo-whatsapp: no se leyó el interruptor:", error.message); return false; }
-    return data?.estado === "exigir";
+  // Una cuenta nacida del registro y sin «DUI visto» tiene su propio
+  // interruptor, `clientes_codigo_registro` (2026-12-21): vale al registrarse y
+  // también al volver a entrar, para que no se salte entrando.
+  // Con `customerId` null se pregunta por un registro nuevo. `estricto`: si no se
+  // puede leer, lanza en vez de seguir sin código (cambiar el número).
+  async function exigeCodigoWhatsapp(customerId: number | null, estricto = false): Promise<boolean> {
+    const { data, error } = await admin.from("security_config").select("key, estado")
+      .in("key", ["clientes_codigo_whatsapp", "clientes_codigo_registro"]);
+    if (error) { console.error("codigo-whatsapp: no se leyó el interruptor:", error.message); if (estricto) throw error; return false; }
+    const exige = (k: string) => (data ?? []).some((x) => x.key === k && x.estado === "exigir");
+    return exige("clientes_codigo_whatsapp") || (exige("clientes_codigo_registro") && (customerId == null || await duiPorConfirmar(customerId)));
+  }
+
+  /** ¿La ficha nació del registro y nadie de la sucursal ha visto el DUI? */
+  async function duiPorConfirmar(customerId: number): Promise<boolean> {
+    const { data, error } = await admin.from("app_cuentas_por_confirmar").select("customer_id")
+      .eq("customer_id", customerId).neq("estado", "confirmada").maybeSingle();
+    if (error) throw error;
+    return !!data;
+  }
+
+  /** La cuenta que esta persona abrió en la app y sigue sin DUI en su ficha. */
+  async function cuentaDeclarada(doc: string, tel: string): Promise<number | null> {
+    const { data, error } = await admin.rpc("app_cuenta_declarada", { p_dui: doc, p_telefono: tel });
+    if (error) throw error;
+    return data == null ? null : Number(data);
   }
 
   async function dispositivoConocido(customerId: number, idDisp: string): Promise<boolean> {
@@ -914,22 +945,32 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
   async function pedirCodigoSiHaceFalta(customerId: number, tel: string, alVerificar: Record<string, unknown> | null = null): Promise<Response | null> {
     const idDisp = idDispositivo(body?.id_dispositivo);
     if (idDisp && await dispositivoConocido(customerId, idDisp)) return null;
-    if (!whatsappListo() || !(await exigeCodigoWhatsapp())) return null;
+    if (!whatsappListo() || !(await exigeCodigoWhatsapp(customerId))) return null;
     // La cuenta del revisor de las tiendas (y la de prueba) entra sin código
     // (2026-11-11, pedido del usuario): Apple y Google revisan desde teléfonos
     // que nunca vimos y no reciben nuestro WhatsApp; con el código exigido la
     // revisión se rechaza por «no pudimos entrar» (guía 2.1). Sólo esas dos
     // fichas tienen muestras (`app_cliente_muestras`); ningún cliente real.
     if (await tieneMuestras(customerId)) return null;
+    return await mandarCodigo(customerId, tel, alVerificar);
+  }
+
+  /** Manda el código. `customerId` null = un registro que todavía no crea nada:
+   *  lo escrito espera en `alVerificar.registro` (2026-12-21). */
+  // deno-lint-ignore no-explicit-any
+  async function mandarCodigo(customerId: number | null, tel: string, alVerificar: any, sinWhatsapp?: string): Promise<Response> {
+    const idDisp = idDispositivo(body?.id_dispositivo);
     // Una app sin el paso del código no manda el id: no puede entrar desde un
     // teléfono nuevo. Mejor eso que dejarla pasar sin verificar.
     if (!idDisp) return json({ ok: false, motivo: "actualizar", mensaje: "Actualiza la app para entrar desde este teléfono." });
     if (!recibeWhatsapp(tel)) {
-      return json({ ok: false, motivo: "sin_whatsapp", mensaje: "Para entrar desde un teléfono nuevo te mandamos un código por WhatsApp, y ese número no lo recibe. Pide en cualquiera de nuestras sucursales que actualicen tu teléfono." });
+      return json({ ok: false, motivo: "sin_whatsapp", mensaje: sinWhatsapp ?? "Para entrar desde un teléfono nuevo te mandamos un código por WhatsApp, y ese número no lo recibe. Pide en cualquiera de nuestras sucursales que actualicen tu teléfono." });
     }
     const hace15 = new Date(Date.now() - 15 * 60_000).toISOString();
-    const { count, error: eC } = await admin.from("app_cliente_codigos_entrada")
-      .select("id", { count: "exact", head: true }).eq("customer_id", customerId).gte("created_at", hace15);
+    const cuenta = admin.from("app_cliente_codigos_entrada")
+      .select("id", { count: "exact", head: true }).gte("created_at", hace15);
+    const { count, error: eC } = await (customerId ? cuenta.eq("customer_id", customerId)
+      : cuenta.eq("al_verificar->registro->>telefono", tel));
     if (eC) throw eC;
     if ((count ?? 0) >= 3) {
       return json({ ok: false, motivo: "muchos_intentos", mensaje: "Ya te mandamos varios códigos. Espera unos minutos." }, 429);
@@ -984,6 +1025,59 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     });
     if (error) throw error;
     return data as any;
+  }
+
+  // Llegó invitado: se anota quién lo invitó. El premio lo decide la base
+  // (`puntos_premiar_referidos`) cuando haga su primera compra de $10.
+  // Un código que no existe no frena el alta: se ignora.
+  async function anotarInvitacion(preregistroId: string, referido: string) {
+    const ref = referido.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (ref.length !== 6) return;
+    const { data: quien, error: eR } = await admin.from("app_cliente_referido_codigo")
+      .select("customer_id").eq("codigo", ref).maybeSingle();
+    if (eR) console.error("no se pudo leer el código de invitación:", eR.message);
+    if (!quien) return;
+    const { error: eRef } = await admin.from("app_cliente_referidos")
+      .insert({ referidor_id: quien.customer_id, preregistro_id: preregistroId, codigo: ref });
+    if (eRef) console.error("no se pudo anotar la invitación:", eRef.message);
+  }
+
+  /** Registrarse con el DUI y el teléfono de una ficha que ya existe es ENTRAR.
+   *  `probado`: ya escribió el código que llegó a ese teléfono. */
+  async function entrarSiEsCliente(doc: string, tel: string, promos: boolean, probado: boolean): Promise<Response | null> {
+    const cli = await buscarCliente(doc, tel);
+    if (!cli) return null;
+    await anotarAcierto(doc);
+    // Los permisos se guardan recién al verificar.
+    const pide = probado ? null : await pedirCodigoSiHaceFalta(cli.id, tel, { promociones: promos });
+    if (pide) return pide;
+    await guardarPermisos(cli.id, true, promos);
+    const token = await abrirSesion({ customer_id: cli.id });
+    await anotarDispositivo(cli.id, idDispositivo(body?.id_dispositivo), probado ? "whatsapp" : "conocido");
+    return json({ ok: true, token, ya_era_cliente: true });
+  }
+
+  /** El registro completo (2026-12-21): la ficha nace aquí, con el DUI sólo
+   *  declarado. Si el nombre ya es de otra ficha queda por revisar, y la
+   *  respuesta es la misma. */
+  // deno-lint-ignore no-explicit-any
+  async function registrarCompleto(d: any, probado: boolean): Promise<Response> {
+    const yaEra = await entrarSiEsCliente(d.documento, d.telefono, d.acepta_promociones, probado);
+    if (yaEra) return yaEra;
+    if (await documentoAnonimizado(admin, d.documento)) return json(DATOS_RETIRADOS);
+    const { data, error } = await admin.rpc("app_registro_crear", { p: { ...d, version_aviso: VERSION_AVISO } });
+    if (error) throw error;
+    // deno-lint-ignore no-explicit-any
+    const r = data as any;
+    if (r.nuevo) await anotarInvitacion(r.preregistro_id, String(d.referido ?? ""));
+    if (r.estado !== "creada") {
+      return json({ ok: true, token: await abrirSesion({ preregistro_id: r.preregistro_id }), registrado: true });
+    }
+    const id = Number(r.customer_id);
+    await guardarPermisos(id, true, d.acepta_promociones);
+    const token = await abrirSesion({ customer_id: id });
+    await anotarDispositivo(id, idDispositivo(body?.id_dispositivo), probado ? "whatsapp" : "conocido");
+    return json({ ok: true, token, registrado: true });
   }
 
   try {
@@ -1042,7 +1136,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const corte = await frenar(doc, esCodigo);
       if (corte) return corte;
 
-      const cli = await buscarCliente(doc, tel);
+      let cli = await buscarCliente(doc, tel);
+      // La cuenta que abrió en la app, mientras nadie vea su DUI (2026-12-21).
+      if (!cli && !esCodigo) {
+        const suya = await cuentaDeclarada(doc, tel);
+        if (suya) cli = { id: suya };
+      }
       if (cli) {
         await anotarAcierto(doc);
         const alcance = esCodigo ? "codigo" : "completo";
@@ -1087,7 +1186,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const { data: filas, error } = await admin.rpc("app_cliente_codigo_intento", { p_id: reto, p_dispositivo: idDisp });
       if (error) throw error;
       const fila = Array.isArray(filas) ? filas[0] : null;
-      if (!fila) return json(VENCIDO);
+      // El código para cambiar de número no abre sesiones (ver `cambiar_telefono`).
+      if (!fila || fila.al_verificar?.cambio_telefono) return json(VENCIDO);
       if (await sha256(`${reto}:${codigo}`) !== fila.codigo_hash) {
         return json(fila.intentos >= 5 ? VENCIDO
           : { ok: false, motivo: "codigo", mensaje: "Ese código no es. Revisa el mensaje de WhatsApp." });
@@ -1097,6 +1197,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         .update({ usado_at: new Date().toISOString() }).eq("id", reto).is("usado_at", null).select("id");
       if (eU) throw eU;
       if (!usado?.length) return json(VENCIDO);
+      if (fila.al_verificar?.registro) return await registrarCompleto(fila.al_verificar.registro, true);
       const customerId = Number(fila.customer_id);
       if (fila.al_verificar && typeof fila.al_verificar.promociones === "boolean") {
         await guardarPermisos(customerId, true, fila.al_verificar.promociones);
@@ -1110,7 +1211,12 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (accion === "registrar") {
       const doc = limpiarDoc(body?.documento);
       const tel = telSV(body?.telefono);
-      const nombre = String(body?.nombre ?? "").replace(/\s+/g, " ").trim();
+      // Registro completo (2026-12-21): con distrito, la ficha nace aquí mismo.
+      // Una app anterior no lo manda y sigue quedando pendiente.
+      const completo = traeUbicacion(body);
+      const nombre = completo ? nombreDeRegistro(body?.nombres, body?.apellidos) ?? ""
+        : String(body?.nombre ?? "").replace(/\s+/g, " ").trim();
+      const ubicacion = completo ? ubicacionDeCodigos(body?.departamento, body?.municipio, body?.distrito) : null;
       const email = String(body?.email ?? "").trim().toLowerCase() || null;
       const nacimiento = fechaDeNacimiento(body?.fecha_nacimiento);
       if (nacimiento === false) {
@@ -1122,10 +1228,11 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         return json({ ok: false, motivo: "consentimiento", mensaje: "Para unirte hay que aceptar el programa." });
       }
       if (nombre.length < 3 || nombre.length > 120) {
-        return json({ ok: false, motivo: "datos", mensaje: "Escribe tu nombre completo." });
+        return json({ ok: false, motivo: "datos", mensaje: completo ? "Escribe tus nombres y tus apellidos." : "Escribe tu nombre completo." });
       }
       if (!duiValido(doc)) return json(DUI_MALO);
       if (!telValido(tel)) return json(TEL_MALO);
+      if (completo && !ubicacion) return json({ ok: false, motivo: "distrito", mensaje: "Elige tu departamento, municipio y distrito." });
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return json({ ok: false, motivo: "datos", mensaje: "Revisa tu correo." });
       }
@@ -1135,26 +1242,27 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const corte = await frenar(doc, false);
       if (corte) return corte;
 
-      // ¿Ya es cliente? Entonces no hay nada que pre-registrar: entra.
-      const cli = await buscarCliente(doc, tel);
-      if (cli) {
-        await anotarAcierto(doc);
-        // Registrarse con los datos de una ficha que ya existe es ENTRAR: pasa
-        // por el mismo código. Los permisos se guardan recién al verificar.
-        const pide = await pedirCodigoSiHaceFalta(cli.id, tel, { promociones: aceptaPromos });
-        if (pide) return pide;
-        await guardarPermisos(cli.id, true, aceptaPromos);
-        const token = await abrirSesion({ customer_id: cli.id });
-        await anotarDispositivo(cli.id, idDispositivo(body?.id_dispositivo), "conocido");
-        return json({ ok: true, token, ya_era_cliente: true });
+      if (ubicacion) {
+        const datos = { nombre, documento: doc, telefono: tel, email, fecha_nacimiento: nacimiento, ...ubicacion,
+          acepta_promociones: aceptaPromos, referido: String(body?.referido ?? "") };
+        // Con el código encendido se pide aquí, ANTES de mirar si el DUI o el
+        // nombre ya existen: a todos se les contesta lo mismo.
+        if (whatsappListo() && await exigeCodigoWhatsapp(null)) return await mandarCodigo(null, tel, { registro: datos });
+        return await registrarCompleto(datos, false);
       }
+
+      // ¿Ya es cliente? Entonces no hay nada que pre-registrar: entra.
+      const yaEra = await entrarSiEsCliente(doc, tel, aceptaPromos, false);
+      if (yaEra) return yaEra;
 
       if (await documentoAnonimizado(admin, doc)) return json(DATOS_RETIRADOS);
 
       // ¿Ya hay un pre-registro pendiente con ese documento?
-      const { data: previo, error: ePrev } = await admin.from("app_cliente_preregistros")
-        .select("id, telefono").eq("documento", doc).eq("estado", "pendiente").maybeSingle();
+      const { data: previos, error: ePrev } = await admin.from("app_cliente_preregistros")
+        .select("id, telefono").eq("documento", doc).eq("estado", "pendiente")
+        .order("created_at").limit(20); // tope deliberado: uno por teléfono
       if (ePrev) throw ePrev;
+      const previo = (previos ?? []).find((x) => x.telefono === tel) ?? previos?.[0];
       if (previo) {
         // Mismo teléfono: es la misma persona volviendo, entra a su registro.
         // Otro teléfono: no se dice nada más — confirmar que ese documento
@@ -1169,20 +1277,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         acepta_programa: true, acepta_promociones: aceptaPromos, version_aviso: VERSION_AVISO,
       }).select("id").single();
       if (eIns) throw eIns;
-      // Llegó invitado: se anota quién lo invitó. El premio lo decide la base
-      // (`puntos_premiar_referidos`) cuando haga su primera compra de $10.
-      // Un código que no existe no frena el alta: se ignora.
-      const ref = String(body?.referido ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if (ref.length === 6) {
-        const { data: quien, error: eR } = await admin.from("app_cliente_referido_codigo")
-          .select("customer_id").eq("codigo", ref).maybeSingle();
-        if (eR) console.error("no se pudo leer el código de invitación:", eR.message);
-        if (quien) {
-          const { error: eRef } = await admin.from("app_cliente_referidos")
-            .insert({ referidor_id: quien.customer_id, preregistro_id: nuevo.id, codigo: ref });
-          if (eRef) console.error("no se pudo anotar la invitación:", eRef.message);
-        }
-      }
+      await anotarInvitacion(nuevo.id, String(body?.referido ?? ""));
       // A propósito NO se anota como acierto: cada alta nueva cuenta contra el
       // tope de la IP (8 en 15 min). Sin esto, desde un solo teléfono se podían
       // crear pre-registros sin límite con documentos ajenos.
@@ -1803,10 +1898,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (token.length < 30) return json({ ok: false, motivo: "sin_sesion" }, 401);
     const hash = await sha256(token);
     const { data: ses, error: eSes } = await admin.from("app_cliente_sesiones")
-      .select("id, customer_id, preregistro_id, ultimo_uso_at, revocada_at, acepta_avisos, alcance")
+      .select("id, customer_id, preregistro_id, ultimo_uso_at, revocada_at, revocada_motivo, acepta_avisos, alcance")
       .eq("token_hash", hash).maybeSingle();
     if (eSes) throw eSes;
     const vencida = ses && Date.now() - new Date(ses.ultimo_uso_at).getTime() > DIAS_SESION * 86400_000;
+    // Con «DUI visto» se cierran las sesiones de esa cuenta: la app dice por qué.
+    const cierre = ses?.revocada_at ? CIERRES[ses.revocada_motivo ?? ""] : undefined;
+    if (cierre) return json({ ok: false, motivo: "sin_sesion", cierre: ses!.revocada_motivo, mensaje: cierre }, 401);
     if (!ses || ses.revocada_at || vencida) return json({ ok: false, motivo: "sin_sesion" }, 401);
 
     // El uso se anota a lo sumo una vez por hora: anotar cada consulta sería
@@ -1855,16 +1953,43 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // es una LISTA BLANCA: una acción nueva queda cerrada para el código hasta
     // que alguien la agregue aquí a propósito. Cualquier valor que no sea
     // 'completo' cuenta como código (falla cerrada).
+    // Una cuenta limitada ve sólo lo que hizo ella misma en la app: ni lo que
+    // la sucursal apartó a su nombre ni saldo a favor (2026-12-21).
+    let soloLoSuyo = false;
+    const origenes = () => (soloLoSuyo ? ["app"] : ["app", "sucursal"]);
     if (ses.alcance !== "completo") {
       const permitida = CON_CODIGO.has(accion)
         // Avisos al teléfono: se pueden APAGAR, no encender — los avisos
         // hablan de reservas, chat y facturas, que el código no ve.
         || (accion === "avisos" && body?.acepta !== true);
+      // El código del ticket tampoco abre los puntos de una cuenta sin «DUI
+      // visto» (2026-12-21): valen las dos listas a la vez.
+      const sinDui = !!customerId && await duiPorConfirmar(customerId);
+      soloLoSuyo = sinDui;
+      if (sinDui && !SIN_DUI_VISTO.has(accion)) return json(DUI_POR_CONFIRMAR, 403);
       if (!permitida) {
         return json({ ok: false, motivo: "requiere_documento", alcance: "codigo",
           mensaje: "Para ver esto, entra con tu DUI y teléfono." }, 403);
       }
-      if (accion === "resumen") recorte = resumenConCodigo;
+      // deno-lint-ignore no-explicit-any
+      if (accion === "resumen") recorte = sinDui ? (b: any) => resumenConCodigo(resumenSinDuiVisto(b)) : resumenConCodigo;
+    } else if (customerId && await duiPorConfirmar(customerId)) {
+      // Registrada en la app y sin «DUI visto» (2026-12-21): compra y ve sus
+      // pedidos; lo demás espera a que la sucursal vea el DUI.
+      soloLoSuyo = true;
+      if (!SIN_DUI_VISTO.has(accion)) return json(DUI_POR_CONFIRMAR, 403);
+      if (["cancelar_reserva", "pagar_reserva", "prorrogar_reserva", "pedir_prorroga", "receta_subir_url", "receta_confirmar", "quitar_receta"].includes(accion)) {
+        // Los encargos no son para estas cuentas, tampoco su prórroga.
+        if (accion === "pedir_prorroga" && body?.tipo === "encargo") return json(DUI_POR_CONFIRMAR, 403);
+        const ids = [...new Set([...(Array.isArray(body?.ids) ? body.ids : []), body?.id ?? body?.reserva_id].map(Number).filter((n) => Number.isFinite(n) && n > 0))];
+        if (ids.length > 50) return json({ ok: false, mensaje: "Son demasiadas reservas a la vez." });
+        if (ids.length) {
+          const { data, error } = await admin.from("app_reservas").select("id").in("id", ids).eq("customer_id", customerId).in("origen", origenes());
+          if (error) throw error;
+          if ((data ?? []).length !== ids.length) return json({ ok: false, mensaje: "Esa reserva ya no está disponible." });
+        }
+      }
+      if (accion === "resumen") recorte = resumenSinDuiVisto;
     } else if (accion === "resumen") {
       // La app también aprende que la sesión es completa (para quitar el aviso).
       // deno-lint-ignore no-explicit-any
@@ -1925,6 +2050,10 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (customerId) {
         const { error } = await admin.from("app_cliente_preregistros").delete().eq("customer_id", customerId);
         if (error) throw error;
+        // El DUI que declaró tampoco se queda.
+        const { error: eDui } = await admin.from("app_cuentas_por_confirmar").update({ dui_declarado: null })
+          .eq("customer_id", customerId).neq("estado", "confirmada");
+        if (eDui) throw eDui;
       }
       const { error: eYo } = await admin.from("app_cliente_sesiones")
         .update({ revocada_at: ahora, push_token: null }).eq("id", ses.id);
@@ -2952,7 +3081,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         (async () => {
           if (!((filtro === "todas" || filtro === "abiertas") && !antes)) return [] as any[];
           const { data, error } = await admin.from("app_reservas").select(COLS).limit(200) // tope deliberado: son pocas
-            .eq("customer_id", customerId).in("estado", ABIERTAS)
+            .eq("customer_id", customerId).in("estado", ABIERTAS).in("origen", origenes())
             .order("created_at", { ascending: false }).order("id", { ascending: false });
           if (error) throw error;
           return (data ?? []) as any[];
@@ -2961,7 +3090,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         (async () => {
           if (filtro === "abiertas") return [] as any[];
           let q = admin.from("app_reservas").select(COLS).limit(20) // = POR_PAGINA
-            .eq("customer_id", customerId).in("estado", TERMINADAS[filtro])
+            .eq("customer_id", customerId).in("estado", TERMINADAS[filtro]).in("origen", origenes())
             .order("created_at", { ascending: false }).order("id", { ascending: false });
           if (cursorOk) {
             const C = String(antes.created_at), I = Number(antes.id);
@@ -2972,7 +3101,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           return (data ?? []) as any[];
         })(),
         salasDeLaRed(admin),
-        saldosAFavor(customerId as number),
+        soloLoSuyo ? null : saldosAFavor(customerId as number),
       ]);
       let siguiente: { created_at: string; id: number } | null = null;
       const ultima = terminadas[terminadas.length - 1];
@@ -4203,10 +4332,136 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // Los datos fiscales de la ficha, para pedir un crédito fiscal: si están
     // completos la app sólo los muestra; si falta algo, los pide.
     if (accion === "mis_datos_fiscales") {
-      const { data: c, error } = await admin.from("customers").select("name, nit, nrc, giro, direccion").eq("id", customerId).maybeSingle();
-      if (error) throw error;
-      const v = validarFiscales({ nombre: c?.name, nit: c?.nit, nrc: c?.nrc, giro: c?.giro, direccion: c?.direccion });
-      return json({ ok: true, completos: v.ok, datos: { nombre: c?.name ?? "", nit: c?.nit ?? "", nrc: c?.nrc ?? "", giro: c?.giro ?? "", direccion: c?.direccion ?? "" } });
+      // Si guardó los de su empresa en «Mis datos», valen ésos.
+      const [{ data: c, error }, { data: k, error: eK }] = await Promise.all([
+        admin.from("customers").select("name, nit, nrc, giro, direccion").eq("id", customerId).maybeSingle(),
+        admin.from("app_cliente_contribuyente").select("nombre, nit, nrc, giro, direccion").eq("customer_id", customerId).maybeSingle(),
+      ]);
+      if (error || eK) throw error ?? eK;
+      const datos = k ?? { nombre: c?.name ?? "", nit: c?.nit ?? "", nrc: c?.nrc ?? "", giro: c?.giro ?? "", direccion: c?.direccion ?? "" };
+      return json({ ok: true, completos: validarFiscales(datos).ok, datos });
+    }
+
+    // ── «Mis datos» (2026-12-22) ───────────────────────────────────────────
+    // Lo que el cliente cambia de su propia ficha. Salvo `giros_buscar` (un
+    // catálogo), ninguna está en CON_CODIGO ni en SIN_DUI_VISTO: piden la sesión completa y el DUI visto, y la base lo
+    // vuelve a comprobar (`app_datos_puerta`). La base también pone los topes,
+    // escribe el historial y deja el cambio en la cola de la caja.
+    if (["mis_datos", "giros_buscar", "guardar_nacimiento", "guardar_contribuyente", "cambiar_telefono"].includes(accion)) {
+      if (!customerId) return json(DATOS_NO.sin_ficha);
+      // deno-lint-ignore no-explicit-any
+      const no = (x: any) => json({ ...(DATOS_NO[x?.motivo] ?? { ok: false, motivo: "datos", mensaje: "No se pudo guardar. Intenta de nuevo." }),
+        ...(x?.desde ? { desde: x.desde } : {}) }, x?.motivo === "muchos_intentos" ? 429 : x?.motivo === "sin_sesion" ? 401 : x?.motivo === "dui_por_confirmar" ? 403 : 200);
+      const leer = async () => {
+        const [ficha, empresa, dTel, dNac] = await Promise.all([
+          admin.from("customers").select("name, dui, nit, nrc, giro, direccion, departamento, municipio, distrito, phone, fecha_nacimiento").eq("id", customerId).single(),
+          admin.from("app_cliente_contribuyente").select("nombre, nit, nrc, giro, direccion, departamento, municipio, distrito").eq("customer_id", customerId).maybeSingle(),
+          admin.rpc("app_datos_desde", { p_customer: customerId, p_dato: "telefono" }),
+          admin.rpc("app_datos_desde", { p_customer: customerId, p_dato: "nacimiento" }),
+        ]);
+        const e = ficha.error ?? empresa.error ?? dTel.error ?? dNac.error;
+        if (e) throw e;
+        const c = ficha.data!;
+        // Con NRC en la ficha, el contribuyente es la misma persona.
+        const contribuyente = empresa.data ?? (String(c.nrc ?? "").trim() ? {
+          nombre: c.name, nit: c.nit, nrc: c.nrc, giro: c.giro, direccion: c.direccion,
+          departamento: c.departamento, municipio: c.municipio, distrito: c.distrito } : null);
+        const conDocumento = !!limpiarDoc(c.dui || c.nit);
+        return { ok: true, nombre: c.name, documento: enmascararDoc(c.dui || c.nit), telefono: enmascararTel(c.phone),
+          fecha_nacimiento: c.fecha_nacimiento, contribuyente,
+          puede: { telefono: conDocumento && !dTel.data, telefono_desde: dTel.data ?? null,
+            fecha_nacimiento: !c.fecha_nacimiento || !dNac.data, fecha_desde: c.fecha_nacimiento ? dNac.data ?? null : null } };
+      };
+
+      if (accion === "mis_datos") return json(await leer());
+
+      if (accion === "giros_buscar") {
+        const { data, error } = await admin.rpc("app_datos_giros", { p_texto: String(body?.texto ?? "").slice(0, 80) });
+        if (error) throw error;
+        return json({ ok: true, giros: data ?? [] });
+      }
+
+      if (accion === "guardar_nacimiento") {
+        const fecha = fechaDeNacimiento(body?.fecha_nacimiento);
+        if (!fecha) return json({ ok: false, motivo: "datos", mensaje: "Revisa tu fecha de nacimiento." });
+        const { data, error } = await admin.rpc("app_datos_nacimiento", { p_customer: customerId, p_sesion: ses.id, p_fecha: fecha });
+        if (error) throw error;
+        if (!data?.ok) return no(data?.motivo === "limite" ? { ...data, motivo: "limite_nacimiento" } : data);
+        return json({ ok: true, fecha_nacimiento: fecha });
+      }
+
+      if (accion === "guardar_contribuyente") {
+        const v = validarFiscales(body?.datos_fiscales);
+        if (!v.ok) return json({ ok: false, motivo: "datos", mensaje: v.mensaje });
+        const ubicacion = traeUbicacion(body) ? ubicacionDeCodigos(body?.departamento, body?.municipio, body?.distrito) : null;
+        if (traeUbicacion(body) && !ubicacion) return json(DATOS_NO.distrito);
+        const { data, error } = await admin.rpc("app_datos_contribuyente", { p_customer: customerId, p_sesion: ses.id, p: { ...v.datos, ...ubicacion } });
+        if (error) throw error;
+        if (!data?.ok) return no(data);
+        return json({ ok: true, contribuyente: (await leer()).contribuyente });
+      }
+
+      // cambiar_telefono
+      const tel = telSV(body?.telefono);
+      if (!telValido(tel)) return json(TEL_MALO);
+      if (telSV(body?.telefono_repetido) !== tel) return json(DATOS_NO.no_coinciden);
+      const idDisp = idDispositivo(body?.id_dispositivo);
+      const cambiar = async (soloRevisar: boolean) => {
+        const { data, error } = await admin.rpc("app_datos_telefono", { p_customer: customerId, p_sesion: ses.id, p_telefono: tel, p_dispositivo: idDisp, p_solo_revisar: soloRevisar });
+        if (error) throw error;
+        return data;
+      };
+      // Con el código en «exigir», primero se prueba que el número nuevo es suyo.
+      // Las cuentas de muestra (el revisor de las tiendas) no reciben WhatsApp.
+      // Al revés que al entrar: si no se puede mandar el código, no se cambia.
+      let probado = false;
+      if (await exigeCodigoWhatsapp(customerId, true) && !(await tieneMuestras(customerId))) {
+        if (!whatsappListo()) return json(DATOS_NO.sin_codigo);
+        const reto = String(body?.reto ?? "");
+        if (!reto) {
+          const rev = await cambiar(true);
+          if (!rev?.ok) return no(rev);
+          // Los códigos van a un número que puede ser de otro: pocos al día.
+          const { count, error: eD } = await admin.from("app_cliente_codigos_entrada").select("id", { count: "exact", head: true })
+            .eq("customer_id", customerId).not("al_verificar->>cambio_telefono", "is", null)
+            .gte("created_at", new Date(Date.now() - 86400_000).toISOString());
+          if (eD) throw eD;
+          if ((count ?? 0) >= CODIGOS_DE_CAMBIO_AL_DIA) return json(DATOS_NO.muchos_codigos, 429);
+          return await mandarCodigo(customerId, tel, { cambio_telefono: tel, sesion: ses.id },
+            "Ese número no recibe WhatsApp y ahí te llegan los códigos. Escribe un número de celular.");
+        }
+        const codigo = String(body?.codigo ?? "").replace(/\D/g, "");
+        if (!/^[0-9a-f-]{36}$/.test(reto) || codigo.length !== 6 || !idDisp) return json(DATOS_NO.codigo_incompleto);
+        const { data: filas, error } = await admin.rpc("app_cliente_codigo_intento", { p_id: reto, p_dispositivo: idDisp });
+        if (error) throw error;
+        const fila = Array.isArray(filas) ? filas[0] : null;
+        // El reto tiene que ser de ESTE cambio: la misma ficha, sesión y número.
+        if (!fila || Number(fila.customer_id) !== customerId || fila.al_verificar?.cambio_telefono !== tel
+          || fila.al_verificar?.sesion !== ses.id) return json(DATOS_NO.codigo_vencido);
+        if (await sha256(`${reto}:${codigo}`) !== fila.codigo_hash) return json(fila.intentos >= 5 ? DATOS_NO.codigo_vencido : DATOS_NO.codigo);
+        const { data: usado, error: eU } = await admin.from("app_cliente_codigos_entrada")
+          .update({ usado_at: new Date().toISOString() }).eq("id", reto).is("usado_at", null).select("id");
+        if (eU) throw eU;
+        if (!usado?.length) return json(DATOS_NO.codigo_vencido);
+        probado = true;
+      }
+      const hecho = await cambiar(false);
+      if (!hecho?.ok) return no(hecho);
+      if (idDisp) await anotarDispositivo(customerId, idDisp, probado ? "whatsapp" : "conocido");
+      // El aviso sale a los teléfonos que se acaban de cerrar. Si falla, el
+      // cambio ya está hecho y al abrir la app lo dice igual (`CIERRES`).
+      const aviso = { tipo: "cuenta", titulo: "Cambiaste tu número", cuerpo: "Si no fuiste tú, avísanos.", url: "/" };
+      // deno-lint-ignore no-explicit-any
+      const destinos = (hecho.avisar ?? []) as any[];
+      if (destinos.length) {
+        try {
+          await enviarPushClientes(destinos.map((t) => mensajePush(aviso, t.push_token, t.plataforma, t.avisos_formato) as MensajeExpo));
+        } catch (e) { console.error("cambiar_telefono: no salió el aviso:", (e as Error).message); }
+      }
+      const { error: eAv } = await admin.from("app_cliente_avisos").insert({ customer_id: customerId, tipo: "cuenta", ref: `telefono:${Date.now()}`,
+        titulo: aviso.titulo, cuerpo: aviso.cuerpo, url: aviso.url, enviado: true });
+      if (eAv) console.error("cambiar_telefono: no se anotó el aviso:", eAv.message);
+      return json({ ok: true, telefono: enmascararTel(tel), sesiones_cerradas: hecho.cerradas ?? 0 });
     }
 
     if (accion === "reservar_carrito") {
@@ -4645,6 +4900,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       return json({
         ok: true, pendiente: true, nombre: pre?.nombre ?? null, registrado_el: pre?.created_at ?? null,
         acepta_avisos: ses.acepta_avisos,
+        // Mientras la sucursal lo revisa puede comprar sin cuenta. No se dice por qué espera.
+        comprar_sin_cuenta: await compraSinCuentaActiva(),
       });
     }
 
@@ -4735,7 +4992,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         // al agregarlo al carrito o reservarlo otra vez (2026-10-09). Son pocas
         // filas (tope de 3 reservas activas), así que viajan en el resumen.
         admin.from("app_reservas").select("id, estado, producto_id, producto_nombre, pago_estado, pedido")
-          .eq("customer_id", customerId).in("estado", ["en_revision", "pendiente", "lista"]),
+          .eq("customer_id", customerId).in("estado", ["en_revision", "pendiente", "lista"]).in("origen", origenes()),
         // Mensajes del chat sin leer (2026-10-12): el punto de «Pregúntale a la farmacia».
         admin.from("app_chat_conversaciones").select("sin_leer_cliente")
           .eq("customer_id", customerId).maybeSingle(),
@@ -4807,7 +5064,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         // falla, el resumen sigue: la app cae a lo que trae `nivel`.
         programaParaApp(admin).catch((e) => { console.error("resumen programa:", (e as Error)?.message); return null; }),
         // El saldo a favor (2026-10-19): Cuenta lo muestra con su vigencia.
-        saldosAFavor(customerId as number),
+        soloLoSuyo ? null : saldosAFavor(customerId as number),
         // ¿Tiene algún crédito fiscal? (2026-10-20) «Mis facturas» muestra sólo
         // CCF, así que sin ninguno la fila no se ofrece. Si falla, se ofrece:
         // esconderle sus documentos a quien sí los tiene es el peor error.

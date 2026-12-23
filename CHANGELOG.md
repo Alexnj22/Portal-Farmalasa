@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.79 — El servidor del registro de clientes y de sus datos
+
+El cliente se registra completo en la app y cambia su teléfono, su fecha de
+nacimiento y sus datos para crédito fiscal. En producción desde el 22-dic,
+8:16 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.78 — Los datos para crédito fiscal del cliente se ven y se corrigen
 
 Nombre, NIT, NRC, actividad y dirección en los datos del cliente, en el portal

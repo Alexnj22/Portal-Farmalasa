@@ -79,7 +79,7 @@ async function porNombre(cookie: string, nombre: string): Promise<{ mismos: Fila
   return { mismos: [...vistos.values()], lleno };
 }
 
-async function buscarExistente(cookie: string, f: FichaPortal):
+async function buscarExistente(cookie: string, f: FichaPortal & { por_confirmar?: boolean }):
   Promise<{ vincular?: FilaCaja; revisar?: string }> {
   // Por documento: un DUI o NIT identifican a la persona.
   const porDoc = new Map<string, FilaCaja>();
@@ -104,6 +104,10 @@ async function buscarExistente(cookie: string, f: FichaPortal):
       ? { revisar: `El nombre es muy común y la caja devolvió más de ${TOPE_BUSQUEDA} coincidencias. Búscala a mano antes de crearla.` }
       : {};
   }
+  // Se registró en la app y nadie ha visto su DUI (2026-12-21): el puro nombre
+  // no prueba que sea la misma persona.
+  if (f.por_confirmar)
+    return { revisar: `En la caja ya hay un cliente llamado «${mismos[0].nombre}» (cliente ${mismos[0].id}) y esta cuenta tiene el DUI por confirmar.` };
   if (f.dui && mismos.some(r => r.dui && r.dui !== f.dui))
     return { revisar: `En la caja ya hay otro cliente llamado «${mismos[0].nombre}» con otro DUI (cliente ${mismos[0].id}).` };
   if (mismos.length > 1)
@@ -111,7 +115,7 @@ async function buscarExistente(cookie: string, f: FichaPortal):
   return { vincular: mismos[0] };
 }
 
-async function altaDeUna(cookie: string, f: FichaPortal & { puede_crear?: boolean }): Promise<Resultado> {
+async function altaDeUna(cookie: string, f: FichaPortal & { puede_crear?: boolean; por_confirmar?: boolean }): Promise<Resultado> {
   const previa = await buscarExistente(cookie, f);
   if (previa.revisar) return { ok: false, error: previa.revisar, revisar: true };
   if (previa.vincular) return { ok: true, erp_id: previa.vincular.id, como: "vinculada" };

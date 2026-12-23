@@ -524,6 +524,18 @@
    "area": "app-clientes",
    "por": "tablas"
   },
+  "app_registro_crear": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_sesion_de_cuenta_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "cliente_dui_visto": {
+   "area": "app-clientes",
+   "por": "tablas"
+  },
   "app_preregistro_resolver": {
    "area": "app-clientes",
    "por": "código"
@@ -7440,6 +7452,54 @@
   "app_precios_invitado": {
    "area": "app-clientes",
    "por": "código"
+  },
+  "app_cliente_contribuyente_seguir": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "app_datos_contribuyente": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_desde": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_giros": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_nacimiento": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_puerta": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_datos_telefono": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "app_cuenta_declarada": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "clientes_por_dui_declarado": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
+  "customers_guardar_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "puntos_cuenta_guardar_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
+  },
+  "app_avisos_de_cuenta_por_confirmar": {
+   "area": "app-clientes",
+   "por": "trigger"
   },
   "cliente_por_confirmar": {
    "area": "app-clientes",

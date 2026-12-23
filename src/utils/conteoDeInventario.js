@@ -338,7 +338,7 @@ export function rotuloDeAjuste(linea) {
     const contado = pres.map((p) => {
         const n = Number(p.cantidad);
         const plural = pluralDePresentacion(p.presentacion);
-        const nombre = Math.abs(n) === 1 ? String(p.presentacion ?? '').trim().toLowerCase().replace(/\s*x\s*\d+.*$/, '') || 'unidad' : plural;
+        const nombre = Math.abs(n) === 1 ? String(p.presentacion ?? '').trim().toLowerCase().replace(/\s*x\s*\d+.*$/, '').replace(/^blister$/, 'blíster') || 'unidad' : plural;
         return `${signo(n)}${Math.abs(n)} ${nombre}`;
     }).join(', ');
     const suma = pres.reduce((t, p) => t + Number(p.cantidad), 0);

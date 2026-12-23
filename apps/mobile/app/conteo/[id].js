@@ -804,7 +804,7 @@ export default function Conteo() {
                   {/* Contra qué se compara lo que se teclea: decide si una venta
                       hecha mientras se cuenta sale como diferencia. */}
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <Pildora texto={conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'} color={conteo.fuente_sistema === 'VIVO' ? MARCA.ambar : colorSistema.texto2} />
+                    {conteo.fuente_sistema === 'VIVO' && conteo.status === 'CERRADO' ? null : <Pildora texto={conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'} color={conteo.fuente_sistema === 'VIVO' ? MARCA.ambar : colorSistema.texto2} />}
                     {conteo.aplica_en_caja ? <Pildora texto="Ajusta el inventario" color={MARCA.azulClaro} /> : null}
                     <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>
                       {`Iniciado ${fechaTexto(conteo.created_at, { day: 'numeric', month: 'short', year: 'numeric' })} · Alcance: ${ALCANCE_CONTEO[conteo.scope_type] ?? conteo.scope_type ?? '—'}`}

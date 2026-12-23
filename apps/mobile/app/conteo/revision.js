@@ -13,7 +13,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { PROBLEMA_DE_AJUSTE, rotuloDeAjuste } from '@nucleo/utils/conteoDeInventario';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
-import { PORQUE_NO_APRUEBA, TAREA, conSigno, loteDelRenglon } from '@nucleo/utils/revisionConteo';
+import { PORQUE_NO_APRUEBA, TAREA, conSigno, esperandoVentas, loteDelRenglon, queHacerConVencido } from '@nucleo/utils/revisionConteo';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import FijoArriba from '../../componentes/FijoArriba';
 import { useOcultarBurbuja } from '../../componentes/chat/acompanante';
@@ -57,13 +57,14 @@ function Vencidos({ conteoId }) {
   if (r?.error) return <Aviso tono="cuidado" texto={`No se pudo ver lo vencido. ${r.error}`} />;
   if (!r?.datos?.length) return null;
   return (
-    <Seccion titulo="Vencidos por apartar" pie="Se encontraron en el estante de venta. Quítalos de ahí.">
+    <Seccion titulo="Vencidos por apartar" pie="Se encontraron en el estante de venta. Lo que sobra no entra a la venta.">
       {r.datos.map((x, i) => (
         <View key={x.item_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: i ? 10 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
           <FotoDeProducto uri={x.foto} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{x.producto}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{loteDelRenglon(x)}</Text>
+            {queHacerConVencido(x) ? <Text style={{ color: colorSistema.texto, fontSize: 14, fontWeight: '600' }}>{queHacerConVencido(x)}</Text> : null}
           </View>
           <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatQty(x.cantidad)}</Text>
         </View>
@@ -168,8 +169,8 @@ export default function RevisionDeConteo() {
       {enRevision ? (
         <FijoArriba>
           <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 3 }}>
-            <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{filas.length ? `${formatQty(filas.length)} por atender` : listo ? 'Listo para aprobar' : 'Nada por atender'}</Text>
-            {[...falta.map((x) => x.texto), noAprueba].filter(Boolean).map((t) => <Text key={t} style={{ color: colorSistema.texto2, fontSize: 14 }}>{t}</Text>)}
+            <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{filas.length ? `${formatQty(filas.length)} por atender` : listo ? 'Listo para aprobar' : 'Todavía no se puede aprobar'}</Text>
+            {[...(filas.length ? falta.map((x) => x.texto) : []), noAprueba].filter(Boolean).map((t) => <Text key={t} style={{ color: colorSistema.texto2, fontSize: 14 }}>{t}</Text>)}
           </View>
         </FijoArriba>
       ) : null}
@@ -186,8 +187,8 @@ export default function RevisionDeConteo() {
             </Seccion>
           ))}
           {!filas.length ? (
-            <Vacio tono={falta.length ? undefined : 'bien'} titulo={falta.length ? 'Nada por atender ahora' : 'Todo revisado'}
-              detalle={falta.length ? 'Puede aparecer algo cuando se terminen de revisar las ventas.' : datos.puede_aprobar ? 'Ya puedes aprobarlo.' : 'Falta que otra persona lo apruebe.'} />
+            <Vacio tono={falta.length ? undefined : 'bien'} titulo={falta.length ? falta[0].texto : 'Todo revisado'}
+              detalle={falta.length ? [...falta.slice(1).map((x) => x.texto), esperandoVentas(datos) ? 'Si algo se vendió mientras se contaba, aparecerá aquí para recontarlo.' : null].filter(Boolean).join(' ') : datos.puede_aprobar ? 'Ya puedes aprobarlo.' : 'Falta que otra persona lo apruebe.'} />
           ) : null}
         </>)}
         {datos ? <Vencidos conteoId={conteoId} /> : null}

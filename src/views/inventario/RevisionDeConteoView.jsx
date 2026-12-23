@@ -4,7 +4,7 @@
 // al que sigue. Gemela de `apps/mobile/app/conteo/revision.js`.
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Check, ChevronLeft, ClipboardCheck, ShieldCheck } from 'lucide-react';
+import { Check, ChevronLeft, ClipboardCheck, Clock, ShieldCheck } from 'lucide-react';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import Badge from '../../components/common/Badge';
@@ -23,7 +23,7 @@ import { useToastStore } from '@nucleo/store/toastStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { PORQUE_NO_APRUEBA, TAREA, conSigno, loteDelRenglon } from '@nucleo/utils/revisionConteo';
+import { PORQUE_NO_APRUEBA, TAREA, conSigno, esperandoVentas, loteDelRenglon } from '@nucleo/utils/revisionConteo';
 
 const AjusteAntesDeAprobar = lazy(() => import('./AjusteAntesDeAprobar'));
 const TONO = { RECONTAR: 'warning', A_MEDIAS: 'warning', MOTIVO: 'neutral' };
@@ -152,7 +152,7 @@ export default function RevisionDeConteoView() {
                             <Button variant="ghost" icon={ChevronLeft} onClick={() => navigate(`/conteo-inventario/${conteoId}`)}>Volver</Button>
                             <div className="flex-1 min-w-0">
                                 <h2 className="text-body-xl font-black text-content truncate">{conteo?.branches?.name ?? 'Conteo'}</h2>
-                                <p className="text-label text-content-3 tabular-nums">{!enRevision ? 'Este conteo no está por aprobar.' : filas.length ? `${formatQty(filas.length)} por atender` : listo ? 'Listo para aprobar' : 'Nada por atender'}</p>
+                                <p className="text-label text-content-3 tabular-nums">{!enRevision ? 'Este conteo no está por aprobar.' : filas.length ? `${formatQty(filas.length)} por atender` : listo ? 'Listo para aprobar' : 'Todavía no se puede aprobar'}</p>
                             </div>
                             <div className="flex -space-x-2">
                                 {(datos.personas ?? []).slice(0, 6).map((p) => (
@@ -163,9 +163,10 @@ export default function RevisionDeConteoView() {
                             </div>
                             {enRevision && datos.puede_aprobar && <Button tone="success" icon={ShieldCheck} disabled={!listo || ocupado} onClick={() => setAprobando(true)}>Aprobar</Button>}
                         </div>
-                        {enRevision && (falta.length > 0 || noAprueba) && (
+                        {/* Sin filas, lo que falta es lo principal y va en grande abajo. */}
+                        {enRevision && ((hayFilas && falta.length > 0) || noAprueba) && (
                             <ul className="text-body text-content-2 space-y-0.5" aria-label="Falta para aprobar">
-                                {falta.map((x) => <li key={x.clave}>{x.texto}</li>)}
+                                {hayFilas && falta.map((x) => <li key={x.clave}>{x.texto}</li>)}
                                 {noAprueba && <li>{noAprueba}</li>}
                             </ul>
                         )}
@@ -189,8 +190,8 @@ export default function RevisionDeConteoView() {
                             )}
                         </div>
                     ) : (
-                        <EmptyState compact icon={ShieldCheck} title={falta.length ? 'Nada por atender ahora' : 'Todo revisado'}
-                            subtitle={falta.length ? 'Puede aparecer algo cuando se terminen de revisar las ventas.' : datos.puede_aprobar ? 'Ya puedes aprobarlo.' : 'Falta que otra persona lo apruebe.'} />
+                        <EmptyState compact icon={falta.length ? Clock : ShieldCheck} title={falta.length ? falta[0].texto : 'Todo revisado'}
+                            subtitle={falta.length ? [...falta.slice(1).map((x) => x.texto), esperandoVentas(datos) ? 'Si algo se vendió mientras se contaba, aparecerá aquí para recontarlo.' : null].filter(Boolean).join(' ') : datos.puede_aprobar ? 'Ya puedes aprobarlo.' : 'Falta que otra persona lo apruebe.'} />
                     ))}
                     <VencidosPorApartar conteoId={conteoId} />
                 </>)}

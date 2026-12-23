@@ -17,7 +17,7 @@ export const TAREA = {
 export const porAtenderEnOrden = (filas) => (filas ?? []).map((f) => ({ ...f, tarea: tareaDe(f) }))
     .sort((a, b) => ORDEN[a.tarea] - ORDEN[b.tarea] || String(a.producto).localeCompare(String(b.producto)) || String(a.lote ?? '').localeCompare(String(b.lote ?? '')));
 
-export const loteDelRenglon = (f) => [f.presentacion, esLoteGenerico(f.lote) ? null : `Lote ${f.lote}`, f.vence ? `Vence ${mesAnioTexto(f.vence)}` : null].filter(Boolean).join(' · ');
+export const loteDelRenglon = (f) => [String(f.presentacion ?? '').trim().replace(/blister/i, (x) => (x === x.toUpperCase() ? 'BLÍSTER' : 'blíster')), esLoteGenerico(f.lote) ? null : `Lote ${f.lote}`, f.vence ? `Vence ${mesAnioTexto(f.vence)}` : null].filter(Boolean).join(' · ');
 export const conSigno = (n) => (Number(n) > 0 ? `+${n}` : String(n).replace('-', '−'));
 
 /** Los motivos que valen para TODO lo elegido: uno de faltante no va con un sobrante. */
@@ -51,4 +51,15 @@ export function partesDelRecuento(filas, factor) {
     const mala = escritas.find((f) => !/^\d+$/.test(String(f.cantidad)));
     if (mala) return { falta: 'Escribe cuántos hay. Si no hay, escribe 0.', i: mala.i };
     return { partes: escritas.map((f) => ({ cantidad: Number(f.cantidad), ...(aPrecio(f.precio) && factor ? { precio: aPrecio(f.precio), precio_unidades: factor } : {}) })) };
+}
+
+/**
+ * Qué hacer con un vencido. Se retira del sistema sólo lo REGISTRADO: lo que
+ * sobra nunca entró, y retirarlo sacaría unidades que no existen.
+ */
+export function queHacerConVencido(x) {
+    const n = Number(x?.registrado_unidades);
+    if (x?.registrado_unidades == null || !Number.isFinite(n)) return '';
+    if (n <= 0) return 'Sólo apártalo. No hay nada que retirar.';
+    return `Apártalo y retira ${n} ${n === 1 ? 'unidad' : 'unidades'}.`;
 }

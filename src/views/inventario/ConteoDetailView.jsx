@@ -2803,13 +2803,16 @@ export default function ConteoDetailView() {
                                             decide si una venta hecha mientras se cuenta sale
                                             como diferencia, así que no puede vivir solo en el
                                             modal de creación. */}
-                                        <Badge
-                                            variant={conteo.fuente_sistema === 'VIVO' ? 'warning' : 'neutral'}
-                                            size="sm" uppercase={false}
-                                            icon={conteo.fuente_sistema === 'VIVO' ? Radio : Printer}
-                                        >
-                                            {conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'}
-                                        </Badge>
+                                        {/* Cerrado ya no se compara con nada: «En vivo» sobraba. */}
+                                        {!(conteo.fuente_sistema === 'VIVO' && conteo.status === 'CERRADO') && (
+                                            <Badge
+                                                variant={conteo.fuente_sistema === 'VIVO' ? 'warning' : 'neutral'}
+                                                size="sm" uppercase={false}
+                                                icon={conteo.fuente_sistema === 'VIVO' ? Radio : Printer}
+                                            >
+                                                {conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'}
+                                            </Badge>
+                                        )}
                                         {conteo.aplica_en_caja && (
                                             <Badge variant="info" size="sm" uppercase={false}>Ajusta el inventario</Badge>
                                         )}

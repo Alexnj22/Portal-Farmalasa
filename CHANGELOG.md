@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.87 — La revisión de un conteo empieza por lo que falta
+
+La revisión de un conteo empieza por lo que falta para poder aprobarlo. Un conteo cerrado ya no dice «En vivo». Un producto vencido dice si sólo se aparta o cuántas unidades hay que retirar. Y siempre se escribe «blíster».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.86 — Revisar y aprobar un conteo desde la app
 
 La app también revisa y aprueba un conteo: recuenta, pone el motivo a una o varias diferencias y pasa solo a la siguiente. El reporte completo sale en PDF y en CSV.

@@ -8,7 +8,7 @@ import Notice from '../../components/common/Notice';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { vencidosPorApartar } from '@nucleo/data/conteoPorZonas';
 import { formatQty } from '@nucleo/utils/formatNumber';
-import { loteDelRenglon } from '@nucleo/utils/revisionConteo';
+import { loteDelRenglon, queHacerConVencido } from '@nucleo/utils/revisionConteo';
 
 export default function VencidosPorApartar({ conteoId }) {
     const [r, setR] = useState(null);
@@ -22,7 +22,7 @@ export default function VencidosPorApartar({ conteoId }) {
     return (
         <section data-surface="card" className="p-4 md:p-5" aria-label="Vencidos por apartar">
             <TituloDeSeccion nivel="seccion">Vencidos por apartar</TituloDeSeccion>
-            <p className="text-label text-content-3 mb-2">Se encontraron en el estante de venta. Quítalos de ahí.</p>
+            <p className="text-label text-content-3 mb-2">Se encontraron en el estante de venta. Lo que sobra no entra a la venta.</p>
             <ul>
                 {r.datos.map((x) => (
                     <li key={x.item_id} className="flex items-center gap-3 py-2.5 border-t border-divider first:border-t-0">
@@ -30,6 +30,7 @@ export default function VencidosPorApartar({ conteoId }) {
                         <span className="flex-1 min-w-0">
                             <span className="block text-body font-bold text-content truncate">{x.producto}</span>
                             <span className="block text-label text-content-3 truncate">{loteDelRenglon(x)}</span>
+                            <span className="block text-label font-semibold text-content-2">{queHacerConVencido(x)}</span>
                         </span>
                         <span className="text-body-xl font-black text-content tabular-nums">{formatQty(x.cantidad)}</span>
                     </li>

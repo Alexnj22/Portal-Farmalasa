@@ -40935,6 +40935,19 @@ export type Database = {
         Args: { p_erp_product_ids?: number[]; p_erp_sucursal_id?: number }
         Returns: Json
       }
+      cambiar_feriado: {
+        Args: {
+          p_fecha: string
+          p_id: string
+          p_motivo: string
+          p_municipio: string
+          p_nombre: string
+          p_se_repite: boolean
+          p_sucursales: number[]
+          p_tipo: string
+        }
+        Returns: Json
+      }
       cancelar_envio: {
         Args: { p_motivo: string; p_request_id: string }
         Returns: boolean
@@ -40958,19 +40971,6 @@ export type Database = {
       cargo_de_apoyo_vigente: {
         Args: { p_dia?: string; p_employee_id: string }
         Returns: number
-      }
-      cambiar_feriado: {
-        Args: {
-          p_fecha: string
-          p_id: string
-          p_motivo: string
-          p_municipio: string
-          p_nombre: string
-          p_se_repite: boolean
-          p_sucursales: number[]
-          p_tipo: string
-        }
-        Returns: Json
       }
       cargos_de_administracion: {
         Args: Record<PropertyKey, never>
@@ -47775,7 +47775,10 @@ export type Database = {
         Args: { p_employee_id: string }
         Returns: boolean
       }
-      puede_quitar_feriados: { Args: never; Returns: boolean }
+      puede_quitar_feriados: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       puntos_acumular: {
         Args: {
           p_desde: string

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.5 — La base de quitar feriado queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.4 — La app muestra todas las horas por resolver de la quincena
 
 En la app, «Horas de más» de la quincena no mostraba las de los días ya aprobados, pero sí las pedía para cerrar. Ahora salen todas, igual que en el portal.

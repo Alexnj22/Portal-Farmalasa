@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.12 — Cobrar se lee completo en pantallas pequeñas
+
+En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.
+Ahora cada producto se acomoda en dos filas cuando no cabe en una. También se leen completos el
+buscador, el número del POS y el botón de terminar.
+
+Gemelo: preventa — la app del personal ya acomoda el producto en filas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.11 — La base de los POS de tarjeta queda archivada
 
 Los cuatro cambios de la base, con la versión del servidor, y los tipos al día.

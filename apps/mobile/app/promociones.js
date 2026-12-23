@@ -205,12 +205,12 @@ export default function Promociones() {
         {pestana === 'activas' ? (
           promos == null ? <Cargando /> : (
             <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="Star" rotulo="Activas" valor={String(c.activas)} color={MARCA.verde} onPress={() => setFEstado(fEstado === 'activa' ? 'todos' : 'activa')} />
                 <Kpi icono="CalendarClock" rotulo="Por vencer" valor={String(c.porVencer)} color={MARCA.ambar} pide={c.porVencer > 0}
                   onPress={() => setFEstado(fEstado === 'por_vencer' ? 'todos' : 'por_vencer')} />
               </FilaDeKpis>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="FileText" rotulo="En borrador" valor={String(c.borrador)} color={colorSistema.texto2} onPress={() => setFEstado(fEstado === 'borrador' ? 'todos' : 'borrador')} />
                 <Kpi icono="Package" rotulo="Abiertos" valor={fmtUnidades(c.abiertos)} color={MARCA.azulClaro} apoyo={`${c.bajanPrecio} bajan el precio`} />
               </FilaDeKpis>
@@ -230,7 +230,7 @@ export default function Promociones() {
         {pestana === 'historico' ? (
           promos == null ? <Cargando /> : (
             <>
-              <FilaDeKpis>
+              <FilaDeKpis fallo={error && !promos?.length}>
                 <Kpi icono="Archive" rotulo="Terminadas" valor={String(terminadas.length)} color={colorSistema.texto2} />
                 <Kpi icono="Package" rotulo="Productos" valor={fmtUnidades(terminadas.reduce((a, p) => a + (Number(p.renglones) || 0), 0))} color={MARCA.azulClaro}
                   apoyo={`${new Set(terminadas.flatMap((p) => p.laboratorios || [])).size} laboratorios`} />

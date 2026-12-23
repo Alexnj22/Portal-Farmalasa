@@ -120,15 +120,15 @@ export default function TorogozInicio() {
           </View>
         ) : null}
 
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="Wallet" rotulo="Ventas" color={PETROLEO} valor={cargando ? '…' : formatMoneyCorto(num(r.ventas))} apoyo={<Variacion actual={r.ventas} antes={a.ventas} />} />
           <Kpi icono="Receipt" rotulo="Facturas" color={MARCA.azulClaro} valor={cargando ? '…' : formatQty(num(r.documentos))} apoyo={<Variacion actual={r.documentos} antes={a.documentos} />} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="ShoppingCart" rotulo="Ticket promedio" color={MARCA.violetaClaro} valor={cargando ? '…' : formatMoney(num(r.ticket))} apoyo={<Variacion actual={r.ticket} antes={a.ticket} />} />
           <Kpi icono="Users" rotulo="Clientes" color={MARCA.verde} valor={cargando ? '…' : formatQty(num(r.clientes))} apoyo={<Variacion actual={r.clientes} antes={a.clientes} />} />
         </FilaDeKpis>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="Package" rotulo="Unidades" color={MARCA.azulInfo} valor={cargando ? '…' : formatQty(num(r.unidades))} apoyo="Vendidas en el período" />
           <Kpi icono="ClipboardList" rotulo="Preventas" color={MARCA.ambar} pide={num(datos?.preventas?.total) > 0}
             valor={cargando ? '…' : formatMoneyCorto(num(datos?.preventas?.monto))} apoyo={`${formatQty(num(datos?.preventas?.total))} por facturar`}
@@ -252,7 +252,7 @@ export default function TorogozInicio() {
           )) : <Vacio texto={error ? 'No se pudo cargar' : 'Ningún lote por vencer'} bien={!error} />}
         </Widget>
 
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !datos}>
           <Kpi icono="PackageMinus" rotulo="Ventas perdidas" color={MARCA.rojo} pide={num(datos?.perdidas?.pendientes) > 0}
             valor={cargando ? '…' : formatQty(num(datos?.perdidas?.pendientes))} apoyo={datos?.perdidas?.top?.[0]?.producto ?? 'Sin pendientes'}
             onPress={() => router.push('/torogoz/perdidas')} />

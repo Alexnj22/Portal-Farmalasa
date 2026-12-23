@@ -211,7 +211,7 @@ export default function Inventario() {
     const [prox, inv, venc] = await Promise.all([
       fetchInventarioProximosAVencer(base), fetchInventarioInversion(base), fetchExpiredInventoryCount(erp, hoySV()),
     ]);
-    setCifras({ proximos: Number(prox.data) || 0, inversion: Number(inv.data) || 0, vencidos: venc.count ?? 0 });
+    setCifras({ proximos: Number(prox.data) || 0, inversion: Number(inv.data) || 0, vencidos: venc.count ?? 0, noCargo: !!(prox.error || inv.error || venc.error) });
   }, [erp, cat, q, labId]);
   useEffect(() => { cargarCifras().catch(() => setCifras(null)); }, [cargarCifras]);
 
@@ -300,13 +300,13 @@ export default function Inventario() {
         <FiltrosActivos grupos={grupos} />
         {cifras ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={cifras.noCargo}>
               <Kpi icono="AlertTriangle" rotulo="Vencidos" apoyo="por fecha" valor={cifras.vencidos.toLocaleString('es-SV')} color={MARCA.rojo}
                 onPress={() => setVista('vencidos')} />
               <Kpi icono="CalendarClock" rotulo="Por vencer" apoyo="en 6 meses" valor={cifras.proximos.toLocaleString('es-SV')} color={MARCA.ambar}
                 onPress={() => setVista('proximos')} />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={cifras.noCargo || (error && !datos.filas.length)}>
               <Kpi icono="Boxes" rotulo="Productos" valor={datos.total.toLocaleString('es-SV')} color={MARCA.azul} />
               <Kpi icono="Wallet" rotulo="Inversión" apoyo="costo sin IVA" valor={formatMoney(cifras.inversion, { decimales: 0 })} color={MARCA.verde} />
             </FilaDeKpis>

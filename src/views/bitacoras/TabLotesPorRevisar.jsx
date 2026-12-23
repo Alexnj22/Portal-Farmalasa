@@ -118,7 +118,7 @@ export default function TabLotesPorRevisar({ branchId = null, puedeCorregir = fa
 
             {error && <Notice variant="danger">{mensajeAmigable(error)}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={[
                     { key: 'renglon', label: 'Producto' },
                     { key: 'lote',    label: 'Lote' },

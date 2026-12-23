@@ -26,6 +26,28 @@ const EXCEPCIONES = {
   'apps/mobile/componentes/torogoz/caja/Liquidacion.js': 'si falla, `liq` queda en null y el vacío va dentro de `liq`',
 };
 
+// Una fila o tabla que sólo se pinta con datos (`{datos ? (`) no puede mentir.
+const SOLO_CON_DATOS = /\{[^{}]*[\w)\]] (\?|&&) *(\(|<)/;
+
+// Estas también lo están, pero la condición no se lee en el JSX.
+const TARJETAS_PROTEGIDAS = {
+  'apps/mobile/app/bitacoras-cierre.js': 'van en la rama donde `resumen` existe; sin él sale el aviso',
+};
+const TABLAS_PROTEGIDAS = {
+  'src/views/ConteoInventarioView.jsx': 'su `empty` ya pregunta por `errorLista`',
+  'src/views/CotizacionesView.jsx': 'el error visible es el de guardar; la lista recibe `noCargo`',
+  'src/views/VentasView.jsx': 'la lista pregunta por `errorRows` en su `empty`; las otras son el detalle de una fila',
+  'src/views/bitacoras/TabRegistroLote.jsx': 'va en la rama sin error',
+  'src/views/bitacoras/TablaDeLaRed.jsx': 'pinta una fila por sucursal aunque falle: nunca queda vacía',
+  'src/views/contabilidad/CofNocheSinEnvio.jsx': 'la sección entera no sale sin datos',
+  'src/views/distribucion/TabCamiones.jsx': 'es el contenido de un camión que ya llegó',
+  'src/views/distribucion/TabLiquidacion.jsx': 'va dentro de `liq`, que sin lectura es null',
+  'src/views/clientes/SinNumeroDeFicha.jsx': 'sólo sale con filas por revisar',
+  'src/views/inventario/TabParados.jsx': 'una es el esqueleto y la otra va por grupo, que ya tiene filas',
+  'src/views/inventario/TabVencimientos.jsx': 'una es el esqueleto y la otra sólo sale con filas',
+  'src/views/productos/EditorDePrecios.jsx': 'va dentro de `datos`, que sin lectura es null',
+};
+
 const archivos = (dir, ext) => fs.readdirSync(path.join(RAIZ, dir), { withFileTypes: true }).flatMap((e) => {
   const r = `${dir}/${e.name}`;
   if (e.isDirectory()) return e.name === 'node_modules' ? [] : archivos(r, ext);
@@ -54,9 +76,10 @@ function pieza(texto, pos) {
   return texto.slice(ini, fin < 0 ? undefined : fin);
 }
 
-export function vaciosSinError(texto, marca) {
+export function vaciosSinError(texto, marca, protege = null) {
   return [...texto.matchAll(marca)].filter((m) => {
     if (!MUESTRA_ERROR.test(pieza(texto, m.index))) return false;
+    if (protege?.test(condicionDe(texto, m.index))) return false;
     const propio = texto.slice(m.index, m.index + 160);
     return !/[eE]rror/.test(condicionDe(texto, m.index)) && !/^[^>]*[eE]rror/.test(propio);
   }).map((m) => texto.slice(0, m.index).split('\n').length);
@@ -76,8 +99,36 @@ describe('un error de carga no se anuncia como lista vacía', () => {
     expect(malos).toEqual([]);
   });
 
+  // «Sin sello 0 · todo sellado» en verde, con la lectura caída.
+  it('app del personal: las tarjetas de resumen reciben `fallo`', () => {
+    const malos = [...archivos('apps/mobile/app', /\.js$/), ...archivos('apps/mobile/componentes', /\.js$/)]
+      .filter((f) => !f.includes('/inventarioInicial/') && !TARJETAS_PROTEGIDAS[f])
+      .flatMap((f) => vaciosSinError(fs.readFileSync(path.join(RAIZ, f), 'utf8'), /<FilaDeKpis\b(?! fallo=)/g, SOLO_CON_DATOS).map((n) => `${f}:${n}`));
+    expect(malos).toEqual([]);
+  });
+
+  it('portal: toda tabla de una pieza que muestra su error lo recibe', () => {
+    const malos = [...archivos('src/views', /\.jsx$/), ...archivos('src/components', /\.jsx$/)]
+      .filter((f) => !f.includes('catalogoDiseno') && !f.includes('/common/') && !TABLAS_PROTEGIDAS[f])
+      .flatMap((f) => {
+        const texto = fs.readFileSync(path.join(RAIZ, f), 'utf8');
+        return [...texto.matchAll(/<DataTable\b/g)].filter((m) => {
+          if (!MUESTRA_ERROR.test(pieza(texto, m.index))) return false;
+          const abre = texto.slice(m.index, texto.indexOf('\n                {', m.index) + 1 || m.index + 900).slice(0, 900);
+          return !/\berror=\{|empty=\{[^\n]*([eE]rror|vacioDe)|propsTabla/.test(abre) && !/[eE]rror/.test(condicionDe(texto, m.index)) && !SOLO_CON_DATOS.test(condicionDe(texto, m.index));
+        }).map((m) => `${f}:${texto.slice(0, m.index).split('\n').length}`);
+      });
+    expect(malos).toEqual([]);
+  });
+
   it('las excepciones siguen existiendo', () => {
-    expect(Object.keys(EXCEPCIONES).filter((f) => !fs.existsSync(path.join(RAIZ, f)))).toEqual([]);
+    expect(Object.keys({ ...EXCEPCIONES, ...TARJETAS_PROTEGIDAS, ...TABLAS_PROTEGIDAS }).filter((f) => !fs.existsSync(path.join(RAIZ, f)))).toEqual([]);
+  });
+
+  it('caza la tarjeta suelta y deja pasar la que sólo sale con datos', () => {
+    const suelta = 'export default function X() {\n  return (\n    <View>{error ? <Aviso /> : null}\n<FilaDeKpis><Kpi valor={n} /></FilaDeKpis></View>\n  );\n}';
+    expect(vaciosSinError(suelta, /<FilaDeKpis\b(?! fallo=)/g, SOLO_CON_DATOS)).toEqual([4]);
+    expect(vaciosSinError(suelta.replace('<FilaDeKpis><Kpi', '{datos ? (<FilaDeKpis><Kpi'), /<FilaDeKpis\b(?! fallo=)/g, SOLO_CON_DATOS)).toEqual([]);
   });
 
   it('caza el defecto cuando está', () => {

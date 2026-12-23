@@ -122,7 +122,7 @@ export default function TabPorRevisar({ openModal }) {
                 {' '}Los <strong>posibles repetidos</strong> tienen el nombre, DUI o NIT de otro cliente.
             </Notice>
 
-            <DataTable columns={COLS} loading={loading} minWidth="320px"
+            <DataTable error={error} columns={COLS} loading={loading} minWidth="320px"
                 /* El toque abre la ficha del cliente. Sin `usarAccionDeFila`
                    gana la hoja genérica de `DataTable`, que sólo repite las
                    columnas que ya se leen en la tarjeta. */

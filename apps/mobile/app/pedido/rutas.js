@@ -116,12 +116,12 @@ export default function RutasDeReparto() {
         <FiltrosActivos grupos={grupos} />
         {rutas ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !rutas?.length}>
               <Kpi icono="Truck" rotulo="En la calle" valor={String(cifras.enCalle.length)} color={MARCA.azulClaro} pide={estado === 'activas'}
                 apoyo={`${cifras.entregadasVivas}/${cifras.paradasVivas} paradas entregadas`} onPress={() => setEstado('activas')} />
               <Kpi icono="Clock" rotulo="Por salir" valor={String(cifras.pendientes.length)} color={MARCA.ambar} apoyo="rutas armadas, sin salir" />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !rutas?.length}>
               <Kpi icono="CheckCircle2" rotulo="Completadas hoy" valor={String(cifras.cerradasHoy.length)} color={MARCA.verde} pide={estado === 'completadas'}
                 apoyo="ver las completadas" onPress={() => setEstado('completadas')} />
             </FilaDeKpis>

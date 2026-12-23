@@ -198,7 +198,7 @@ export default function TabAntibioticos({ busqueda = '', puedeConfirmar = false,
             {error && <Notice variant="danger">{mensajeAmigable(error)}</Notice>}
 
             {vista === 'listado' && (
-                <DataTable
+                <DataTable error={error}
                     columns={[
                         { key: 'molecula',  label: 'Molécula' },
                         { key: 'grupo',     label: 'Grupo AWaRe' },
@@ -285,7 +285,7 @@ export default function TabAntibioticos({ busqueda = '', puedeConfirmar = false,
             )}
 
             {vista === 'revisar' && (
-                <DataTable
+                <DataTable error={error}
                     columns={[
                         { key: 'producto', label: 'Producto' },
                         { key: 'via',      label: 'Vía (por el nombre)' },
@@ -318,7 +318,7 @@ export default function TabAntibioticos({ busqueda = '', puedeConfirmar = false,
             )}
 
             {vista === 'sacados' && (
-                <DataTable
+                <DataTable error={error}
                     columns={[
                         { key: 'producto', label: 'Producto' },
                         { key: 'accion',   label: '' },

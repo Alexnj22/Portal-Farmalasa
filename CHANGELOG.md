@@ -21,6 +21,36 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.87 — Un resumen que no pudo cargar ya no dice cero
+
+Con la conexión caída, las tarjetas de resumen decían que todo estaba en orden:
+«Sin sello 0 · todo sellado», «$0.00 · todo recibido», «Nada por confirmar». Son
+cifras de dinero, Hacienda, existencias y receta, y nadie podía distinguirlas de
+un cero de verdad. Ahora, si la lectura falló y no hay datos, la tarjeta dice «—»
+en gris, sin detalle ni botón, y la lista dice «No se pudo cargar». Si ya había
+datos en pantalla, se quedan.
+
+La regla vive en las piezas comunes y no en cada pantalla: `FilaDeKpis fallo` en
+la app; `CarrilCards fallo`, `DataTable error` y `EmptyState fallo` en la web.
+Varias lecturas devolvían una lista vacía al fallar y ahora devuelven `null`
+(depósitos, conteos de bolsas, el corte y su bolsa, sucursales con caja, salidas
+de bolsa). Lo cuidan `errorNoEsListaVacia.test.js` y `falloEnPiezas.test.jsx`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: encuestas_clientes — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: laboratorios — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: ofertas_clientes — la web no tiene tarjetas de resumen en esa pantalla
+Gemelo: pedidos — la web ya dice que no se pudo cargar y ofrece reintentar
+Gemelo: promociones — pendiente: en la web esas tarjetas todavía dicen 0 si la lectura falla
+Gemelo: bitacoras — la app ya calla la lista vacía si hubo error
+Gemelo: corte_z — la app ya mostraba sólo el error, sin cifras
+Gemelo: resumen_fiscal — la app ya mostraba sólo el error, sin cifras
+Gemelo: cumplimiento — la app ya calla la lista vacía si hubo error
+Gemelo: overview — son los diálogos y widgets de la web; el Inicio de la app no cambia
+Gemelo: requests — son los diálogos de la web; la app los resuelve en otras pantallas
+Gemelo: productos — la app ya dice «No se pudo cargar» con las cifras en «—»
+Gemelo: proveedores — la app ya calla la lista vacía si hubo error
+
 ## v2.1666.86 — Una lista que no pudo cargar ya no dice que está vacía
 
 Cuando una lista no podía cargar, salía el aviso de error y debajo un texto que

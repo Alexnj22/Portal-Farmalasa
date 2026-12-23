@@ -532,7 +532,7 @@ export default function MinMaxSala() {
         </View>
       ) : null}
       {filas ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !filas?.length}>
           <Kpi icono="FileText" rotulo="Borradores" valor={aDescartar.borradores.toLocaleString('es-SV')} color={MARCA.azulClaro}
             apoyo={aDescartar.sinDatos ? `${aDescartar.sinDatos} sin datos` : 'por revisar'} onPress={() => setVista(vista === 'borradores' ? 'todos' : 'borradores')} />
           <Kpi icono="AlertTriangle" rotulo="Sin existencia o baja" valor={alertas.toLocaleString('es-SV')} color={alertas ? MARCA.rojo : MARCA.verde}

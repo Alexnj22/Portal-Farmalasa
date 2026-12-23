@@ -99,7 +99,7 @@ const MAX_FILAS = 6;
 // (`ViewTabBar`), `nueva` de la acción de la píldora, y `onConteo` alimenta
 // el carril de métricas. Sin esas props, la baldosa sigue como siempre.
 export default function WidgetReservas({ todas = false, completa = false, soloLectura = false, sala = undefined,
-    codigo: codigoDeAfuera = undefined, nueva: nuevaDeAfuera = false, onNuevaCerrada = null, onConteo = null,
+    codigo: codigoDeAfuera = undefined, nueva: nuevaDeAfuera = false, onNuevaCerrada = null, onConteo = null, onFallo = null,
     salasParaApartar = null }) {
     const { user, hasPermission, getScope } = useAuth();
     const navigate = useNavigate();
@@ -276,6 +276,8 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             onConteo({ preparar, listas, saldos });
         }
     }, [onConteo, claveConteo]);
+    const sinReservasLeidas = Boolean(errorCarga) && !filas?.length;
+    useEffect(() => { onFallo?.(sinReservasLeidas); }, [onFallo, sinReservasLeidas]);
 
     // Un código completo (R-000123 o P-XXXXXX) que no es de esta sala puede
     // ser un saldo a favor de otra: se busca en toda la red.

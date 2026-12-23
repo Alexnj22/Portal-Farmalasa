@@ -613,7 +613,7 @@ export default function CorteZView() {
         >
             <div className="p-5 md:p-6 space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                    <CarrilCards className="flex-1" ariaLabel="Resumen del cierre mensual">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen del cierre mensual" fallo={error && !filas?.length}>
                         <StatCard icon={Receipt} label="Sucursales" value={totales.sucursales}
                             sub="Del período" loading={loading} />
                         {/* Las dos de dinero van con `corte_z_ver_montos`. Sucursales y

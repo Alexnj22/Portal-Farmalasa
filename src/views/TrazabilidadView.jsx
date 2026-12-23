@@ -117,7 +117,7 @@ const TrazabilidadView = () => {
                         <p className="text-body-sm text-content-3 max-w-2xl">
                             Busca el producto y elige la compra. El informe dice de dónde vino el lote, dónde estuvo y en qué condiciones.
                         </p>
-                        <DataTable
+                        <DataTable error={error}
                             columns={[
                                 { key: 'producto', label: 'Producto' },
                                 { key: 'lote', label: 'Lote' },

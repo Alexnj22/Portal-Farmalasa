@@ -68,7 +68,8 @@ export default function PasarAVencidosBodega({ branchName, onVolver, onHecho, se
             const { filas, error: e } = await buscarConExistencia({ erpSucursalId: 6, texto: q, vencidos: alEstante });
             if (!vivo) return;
             setCargando(false);
-            if (e) { setError(mensajeAmigable(e)); return; }
+            if (e) { setError(mensajeAmigable(e)); setCandidatos([]); return; }
+            setError('');
             setCandidatos(filas);
         }, 300);
         return () => { vivo = false; clearTimeout(t); };
@@ -147,7 +148,7 @@ export default function PasarAVencidosBodega({ branchName, onVolver, onHecho, se
                 {busqueda.trim().length >= 2 ? (
                     cargando ? <SkeletonText lines={3} /> :
                     candidatos.length === 0 ? (
-                        <EmptyState compact title={alEstante ? 'No está en bodega de vencidos' : 'Sin existencia en bodega'}
+                        <EmptyState compact fallo={Boolean(error)} title={alEstante ? 'No está en bodega de vencidos' : 'Sin existencia en bodega'}
                             subtitle={alEstante ? 'No hay ese producto en bodega de vencidos.' : 'No hay ese producto en bodega.'} />
                     ) : candidatos.map(f => (
                         <ListRow

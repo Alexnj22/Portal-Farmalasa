@@ -122,7 +122,7 @@ export default function TabSeguimiento({ lista, openModal }) {
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel={`Resumen de ${LISTAS[lista].titulo.toLowerCase()}`}>
+                <CarrilCards fallo={error && !datos} className="flex-1" ariaLabel={`Resumen de ${LISTAS[lista].titulo.toLowerCase()}`}>
                     <StatCard icon={esRecompra ? Repeat : UserMinus} label={esRecompra ? 'Clientes que recompran' : 'Dejaron de venir'}
                         value={filas.length.toLocaleString('es-SV')} sub={nombreSala} loading={loading} />
                     {esRecompra ? (
@@ -150,7 +150,7 @@ export default function TabSeguimiento({ lista, openModal }) {
                 {' '}Toca el teléfono para llamar. Si el cliente no acepta mensajes, pídele permiso antes de escribirle.
             </Notice>
 
-            <DataTable columns={(esRecompra ? COLS_RECOMPRA : COLS_PERDIDO).filter((c) => montos || c.key !== 'monto')}
+            <DataTable error={error} columns={(esRecompra ? COLS_RECOMPRA : COLS_PERDIDO).filter((c) => montos || c.key !== 'monto')}
                 loading={loading} minWidth="320px"
                 /* El toque abre los datos del cliente: sin `usarAccionDeFila`
                    ganaría la hoja genérica. `apilada`: la primera celda es un

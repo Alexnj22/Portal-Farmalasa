@@ -96,6 +96,8 @@ function TarjetaEnvio({ envio, color, onPress }) {
   );
 }
 
+const NoCargo = () => <Vacio titulo="No se pudo cargar" detalle="Desliza hacia abajo para intentar de nuevo." />;
+
 export default function Traslados() {
   const { user, hasPermission, getScope } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
@@ -118,6 +120,7 @@ export default function Traslados() {
   const [aviso, setAviso] = useState(null);
   const [salaRecibir, setSalaRecibir] = useState(null);
   const [grupos, setGrupos] = useState({});
+  const [historialNoCargo, setHistorialNoCargo] = useState(false);
 
   const todas = getScope?.('traslados') === 'ALL';
   const miSala = salaDelUsuario(user);
@@ -133,7 +136,7 @@ export default function Traslados() {
       fetchTrasladosPorRecibir({ branchId: todas ? salaRecibir : miSala }),
       fetchEnviosVivos(),
     ]);
-    setDatos({ piden: c.filas || [], recibir: r.filas || [], envios: e.envios || [] });
+    setDatos({ piden: c.filas || [], recibir: r.filas || [], envios: e.envios || [], fallos: { piden: c.error, recibir: r.error, envios: e.error } });
     // El estado de los grupos va después y sólo por los que aparecen: es adorno;
     // si falla, las tarjetas se ven igual, sin el encabezado.
     const ids = (r.filas || []).map((f) => f.metadata?.grupo_id).filter(Boolean);
@@ -152,6 +155,7 @@ export default function Traslados() {
       fetchEnviosHistorial(200, { branchId: salaHistorial, semana }),
     ]);
     setHistorial(r.filas || r.data || []);
+    setHistorialNoCargo(!!r.error);
     setEnviosCerrados(e.envios || []);
     setEnviosIncompletos(!!e.incompleto);
   }, [salaHistorial, semana]);
@@ -353,7 +357,7 @@ export default function Traslados() {
           piden.length ? piden.map((f) => (
             <TarjetaTraslado key={f.id} fila={f} persona={persona(f.employee_id)} onPress={() => abrir(f)}
               estado={{ texto: 'Por contestar', color: MARCA.ambar }} />
-          )) : datos ? <Vacio titulo="Nadie te está pidiendo nada" detalle="Lo que otra sucursal le pida a la tuya aparece aquí." /> : null
+          )) : datos?.fallos.piden && !datos.piden.length ? <NoCargo /> : datos ? <Vacio titulo="Nadie te está pidiendo nada" detalle="Lo que otra sucursal le pida a la tuya aparece aquí." /> : null
         ) : null}
 
         {vista === 'recibir' ? (
@@ -387,7 +391,7 @@ export default function Traslados() {
                 {bloques.grupos.length && bloques.sueltas.length ? <Titulo texto="Las demás" n={bloques.sueltas.length} /> : null}
                 {bloques.sueltas.map(tarjetaRecibir)}
               </>
-            ) : datos ? <Vacio titulo="Nada en camino" detalle="Cuando una sucursal despache lo que pediste, aparece aquí. También puedes escanear la caja." /> : null}
+            ) : datos?.fallos.recibir && !datos.recibir.length ? <NoCargo /> : datos ? <Vacio titulo="Nada en camino" detalle="Cuando una sucursal despache lo que pediste, aparece aquí. También puedes escanear la caja." /> : null}
           </>
         ) : null}
 
@@ -401,7 +405,7 @@ export default function Traslados() {
                 {lista.map((e) => <TarjetaEnvio key={e.id} envio={e} color={s.color} onPress={() => router.push({ pathname: '/envio/[id]', params: { id: String(e.id) } })} />)}
               </View>
             );
-          }) : datos ? <Vacio titulo="Nada en curso" detalle="Lo que una sucursal manda sin que se lo pidan aparece aquí." /> : null
+          }) : datos?.fallos.envios && !datos.envios.length ? <NoCargo /> : datos ? <Vacio titulo="Nada en curso" detalle="Lo que una sucursal manda sin que se lo pidan aparece aquí." /> : null
         ) : null}
 
         {vista === 'historial' ? (
@@ -422,7 +426,7 @@ export default function Traslados() {
                   </View>
                 ))}
               </>
-            ) : <Vacio titulo="Nada esa semana" detalle="Usa las flechas para mirar otra semana." />}
+            ) : historialNoCargo ? <NoCargo /> : <Vacio titulo="Nada esa semana" detalle="Usa las flechas para mirar otra semana." />}
             {desenlace === 'todos' && enviosVistos.length ? (
               <>
                 <Titulo texto={enviosIncompletos ? 'Traslados a otra sucursal cerrados · pueden faltar' : 'Traslados a otra sucursal cerrados'} n={enviosVistos.length} />

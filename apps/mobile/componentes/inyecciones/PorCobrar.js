@@ -98,12 +98,12 @@ export default function PorCobrar({ busqueda, sala, nombreSala, puedeAsignar, ra
   return (
     <>
       <Subfiltro activa={estado} onCambiar={setEstado} opciones={[{ id: 'todas', label: 'Todas' }, { id: 'con', label: 'Con cobro' }, { id: 'sin', label: 'Sin cobro' }]} />
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="ClipboardList" rotulo="Ventas con inyección" valor={String(r.ventas)} color={MARCA.azul} apoyo="facturas del período" />
         <Kpi icono="CheckCircle2" rotulo="Con cobro" valor={String(r.con)} color={MARCA.verde} apoyo={`${formatPct(r.pct)} de las ventas`}
           onPress={() => setEstado((e) => (e === 'con' ? 'todas' : 'con'))} />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="AlertTriangle" rotulo="Sin cobro" valor={String(r.sin)} color={r.sin ? MARCA.ambar : MARCA.verde} apoyo="no se encontró su cobro"
           onPress={() => setEstado((e) => (e === 'sin' ? 'todas' : 'sin'))} />
         <Kpi icono="HandCoins" rotulo="Cobros sin venta" valor={String(r.sueltos)} color={MARCA.azulClaro} apoyo={`${formatMoney(r.montoSueltos)} cobrados`} />

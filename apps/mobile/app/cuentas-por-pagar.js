@@ -109,11 +109,11 @@ export default function CuentasPorPagar() {
         <FiltrosActivos grupos={grupos} />
         {filas ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas.length}>
               <Kpi icono="Wallet" rotulo="Debemos" valor={formatMoney(t.saldo)} color={MARCA.violeta} apoyo={`${t.proveedores} proveedores`} />
               <Kpi icono="AlertTriangle" rotulo="Vencido" valor={formatMoney(t.vencido)} color={t.vencido > 0 ? MARCA.ambar : MARCA.verde} pide={t.vencido > 0} apoyo={`${t.conVencido} proveedores`} />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error}>
               <Kpi icono="Clock" rotulo="En trámite" valor={formatMoney(t.tramite)} color={MARCA.azulClaro}
                 apoyo={pendientes.length ? `${pendientes.length} pago${pendientes.length === 1 ? '' : 's'} sin aprobar` : 'nada sin aprobar'}
                 onPress={pendientes.length ? () => setTab('pagos') : undefined} />

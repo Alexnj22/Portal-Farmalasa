@@ -231,6 +231,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     // salas con caja» mientras cargaba (usuario, 2026-11-04: «¿por qué no puedo
     // seleccionar la sucursal?… ya me apareció, pero se tardó»).
     const [conCaja, setConCaja] = useState(null);
+    const [salasNoCargo, setSalasNoCargo] = useState(false);
     const [estado, setEstado] = useState(null);
     /* «No pude leer la caja» y «la caja está cerrada» son respuestas OPUESTAS y
      * se veían igual: la tarjeta decía «Cerrada · Nadie puede vender» sobre una
@@ -310,7 +311,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
     // decidir quién puede operar cuál — eso lo dice el alcance, abajo.
     useEffect(() => {
         let vivo = true;
-        fetchSalasConCaja().then((ids) => { if (vivo) setConCaja(ids); });
+        fetchSalasConCaja().then((ids) => { if (vivo) { setConCaja(ids || VACIO); setSalasNoCargo(ids === null); } });
         return () => { vivo = false; };
     }, []);
 
@@ -1253,7 +1254,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                         subtitle="Buscando qué sucursales tienen caja." />
                 )}
                 {!sala && !(alcance === 'ALL' && (conCaja === null || !branches.length)) && (
-                    <EmptyState compact icon={Wallet}
+                    <EmptyState compact icon={Wallet} fallo={salasNoCargo && alcance === 'ALL' && !salas.length}
                         title={salas.length ? 'Elige una sucursal'
                             : alcance !== 'ALL' ? 'No tienes una sucursal asignada'
                                 : 'No hay sucursales con caja'}

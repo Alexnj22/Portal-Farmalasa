@@ -314,6 +314,10 @@ const CortesView = () => {
     const [cortes, setCortes] = useState(VACIO);
     const [personas, setPersonas] = useState(() => new Map());
     const [cargando, setCargando] = useState(true);
+    // Una lectura caída no es «Sin cortes hoy».
+    const [noCargo, setNoCargo] = useState(false);
+    const [movsNoCargo, setMovsNoCargo] = useState(false);
+    const [faltanMovs, setFaltanMovs] = useState(false);
     // Las diferencias ya resueltas del período. Se piden con los cortes porque
     // lo que hay que HACER con ellas —anotarlas en el sistema— es trabajo
     // pendiente que la pantalla tiene que anunciar, no algo que se descubra
@@ -422,6 +426,7 @@ const CortesView = () => {
         if (enHoy || enDiferencias) { setCargando(false); return; }
         setCargando(true);
         const filas = await fetchCortes({ desde, hasta });
+        setNoCargo(filas === null);
         setCortes(filas || VACIO);
         setCargando(false);
         // Quién firmó cada decisión. Se pide aparte y después: la tarjeta se
@@ -453,6 +458,9 @@ const CortesView = () => {
                 : Promise.resolve(VACIO),
             fetchAnotadosDelPortal({ desde, hasta, branchId: sala || null }),
         ]);
+        setMovsNoCargo(filas === null);
+        // Con una de las cuatro caída, la lista vacía no prueba que no hubo nada.
+        setFaltanMovs([filas, cobrados, salidas, delPortal].includes(null));
         setMovs(filas || VACIO);
         setAnotados(delPortal || VACIO);
         setHistorial(cambios || VACIO);
@@ -861,7 +869,8 @@ const CortesView = () => {
                             ? 'Resumen de los movimientos del período'
                             : enDiferencias
                                 ? 'Resumen de los días con diferencia'
-                                : 'Resumen de los cortes del período'}>
+                                : 'Resumen de los cortes del período'}
+                        fallo={enMovimientos ? movsNoCargo : enDiferencias ? errorDif : noCargo}>
                         {enDiferencias
                             ? METRICAS_DIF[signoDif].map((m) => (
                                 <StatCard key={m.clave} icon={m.icon} iconBg={m.iconBg} iconCls={m.iconCls}
@@ -1015,6 +1024,7 @@ const CortesView = () => {
                     <Suspense fallback={<LoadingState />}>
                         <MovimientosDeCaja
                             movimientos={movs}
+                            fallo={faltanMovs}
                             historial={historial}
                             // Los cortes del período, para dibujar la línea contra la
                             // que se mide cada movimiento. Ya están cargados.
@@ -1099,7 +1109,7 @@ const CortesView = () => {
                     es un vacío FELIZ (§34.3) — la sala quería que no hubiera
                     nada. Los tres llevan su salida (§18.1). */}
                 {enCortes && !cargando && filtrados.length === 0 && (
-                    busqueda ? (
+                    noCargo ? <EmptyState compact fallo /> : busqueda ? (
                         <EmptyState
                             compact icon={Search} title="Sin resultados"
                             subtitle={`Ningún corte coincide con «${busqueda}».`}

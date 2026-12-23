@@ -73,7 +73,7 @@ export default function Vendedores({ fini, ffin, sala, busqueda, verCifras, priv
   return (
     <>
       {verCifras ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !filas?.length}>
           <Kpi icono="TrendingUp" rotulo="Total" valor={montoPrivado(formatMoney(ranking.total, { decimales: 0 }), privado)} color={MARCA.verde}
             apoyo={previo ? conSigno(variacionPorDia(ranking.total, dias, previo.total, previo.dias)) : null} />
           <Kpi icono="Users" rotulo="Vendedores" valor={String(ranking.conocidos.length)} color={MARCA.azul}

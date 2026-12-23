@@ -110,7 +110,7 @@ export default function PoliticaVencimiento({ texto, canEdit }) {
   if (!labs) return <Cargando />;
   return (
     <View style={{ gap: 10 }}>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="FlaskConical" rotulo="Laboratorios" valor={String(labs.length)} color={MARCA.azulClaro} apoyo={`${totalProv} proveedores`} />
         <Kpi icono="RefreshCw" rotulo="Devolutivos" valor={String(totalDev)} color={MARCA.ambar} apoyo="proveedores que reciben vencidos" />
       </FilaDeKpis>

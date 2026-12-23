@@ -235,6 +235,7 @@ export default function ClientesView({ openModal }) {
     const [total, setTotal] = useState(0);
     const [sonParecidos, setSonParecidos] = useState(false);
     const [stats, setStats] = useState(null);
+    const [statsNoCargo, setStatsNoCargo] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -300,8 +301,8 @@ export default function ClientesView({ openModal }) {
 
     const cargarStats = useCallback(() => {
         fetchCustomersStats()
-            .then(setStats)
-            .catch(e => console.error('ClientesView.jsx: stats', e));
+            .then((s) => { setStats(s); setStatsNoCargo(false); })
+            .catch(e => { console.error('ClientesView.jsx: stats', e); setStatsNoCargo(true); });
     }, []);
     useEffect(() => { cargarStats(); }, [cargarStats]);
 
@@ -522,20 +523,20 @@ export default function ClientesView({ openModal }) {
                     dato. "Por completar" es la única que además filtra — es la
                     cola de trabajo del módulo, no una métrica más. */}
                 <div className="flex flex-col gap-3">
-                    <CarrilCards ariaLabel="Resumen del catálogo de clientes">
+                    <CarrilCards fallo={statsNoCargo && !stats} ariaLabel="Resumen del catálogo de clientes">
                         <StatCard icon={Users} label="Clientes"
                             value={stats ? stats.total.toLocaleString('es-SV') : '—'}
-                            sub="En el catálogo" loading={!stats} />
+                            sub="En el catálogo" loading={!stats && !statsNoCargo} />
                         <StatCard icon={IdCard} label="Completos"
                             value={stats ? stats.completas.toLocaleString('es-SV') : '—'}
                             iconBg="bg-success/10" iconCls="text-success"
-                            sub="Según su categoría" loading={!stats} />
+                            sub="Según su categoría" loading={!stats && !statsNoCargo} />
                         <StatCard icon={Receipt} label="Por completar"
                             value={stats ? stats.por_completar.toLocaleString('es-SV') : '—'}
                             iconBg="bg-warning/10" iconCls="text-warning"
                             valueCls="text-warning-text"
                             sub="Compran y no tienen datos"
-                            loading={!stats}
+                            loading={!stats && !statsNoCargo}
                             active={soloPorCompletar}
                             tono="warning"
                             onClick={() => {
@@ -547,12 +548,12 @@ export default function ClientesView({ openModal }) {
                             }} />
                         <StatCard icon={ShieldCheck} label="Contribuyentes"
                             value={stats ? stats.contribuyentes.toLocaleString('es-SV') : '—'}
-                            sub="Se declaran al MH" loading={!stats} />
+                            sub="Se declaran al MH" loading={!stats && !statsNoCargo} />
                         <StatCard icon={FileWarning} label="A revisar"
                             value={stats ? stats.a_revisar.toLocaleString('es-SV') : '—'}
                             iconBg="bg-danger/10" iconCls="text-danger"
                             valueCls={stats?.a_revisar ? 'text-danger-text' : undefined}
-                            sub="DUI, teléfono o nombre" loading={!stats} />
+                            sub="DUI, teléfono o nombre" loading={!stats && !statsNoCargo} />
                     </CarrilCards>
                     <div className="flex justify-end min-w-0">{barraFiltros}</div>
                 </div>
@@ -561,7 +562,7 @@ export default function ClientesView({ openModal }) {
                 {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
                 {!error && sonParecidos && rows.length > 0 && <AvisoParecidos texto={searchAplicado} />}
 
-                <DataTable
+                <DataTable error={error}
                     columns={cols}
                     /* El toque de la fila acá SÍ va a un destino: `abrirFicha`
                        abre el expediente completo del cliente, que es más de lo

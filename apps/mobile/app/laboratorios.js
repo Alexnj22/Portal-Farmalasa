@@ -253,7 +253,7 @@ export default function Laboratorios() {
             {pestana === 'ubicaciones' ? (<>
               {grupos.length ? <FiltrosActivos grupos={grupos} /> : null}
               {labs ? (
-                <FilaDeKpis>
+                <FilaDeKpis fallo={error}>
                   <Kpi icono="FlaskConical" rotulo="Laboratorios" valor={String(labs.length)} color={MARCA.azulClaro} apoyo={`${salas.length} sucursales`} />
                   <Kpi icono="Check" rotulo="Con ubicación" valor={String(conUbicacion)} color={conUbicacion === labs.length ? MARCA.verde : MARCA.ambar} apoyo={`en ${nombreSala}`} />
                 </FilaDeKpis>

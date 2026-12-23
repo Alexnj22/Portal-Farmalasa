@@ -191,7 +191,7 @@ export default function Conteo({ puedeVender, puedeConfigurar, buscar }) {
       <MenuDeFiltros grupos={grupos} extra={abierto && (puedeVender || puedeConfigurar) ? { icono: 'barcode.viewfinder', etiqueta: 'Escanear', onPress: () => setEscaneando(true) } : null} />
       <FiltrosActivos grupos={grupos} />
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !conteo && !bajas.length}>
         <Kpi icono="ClipboardCheck" rotulo="Conteo" color={PETROLEO} valor={conteo ? `${formatQty(dif.contados)} / ${formatQty(dif.total)}` : 'Sin abrir'}
           apoyo={conteo ? 'lotes contados' : 'Nadie está contando'} />
         <Kpi icono="PackageMinus" rotulo="Descartes por aprobar" color={MARCA.rojo} valor={formatQty(pendientes.length)} pide={pendientes.length > 0}

@@ -168,7 +168,7 @@ export default function NoEfectivo({ sala, nombreSala, salas = [], texto, canEdi
     <View style={{ gap: 10 }}>
       <PasoDeMes mes={mes} onCambiar={setMes} />
       {pend ? (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error}>
           <Kpi icono="CreditCard" rotulo="Pendientes" valor={String(visibles.length)} color={visibles.length ? MARCA.ambar : MARCA.verde} apoyo="sin confirmar" />
           <Kpi icono="DollarSign" rotulo="Total pendiente" valor={verMontos ? formatMoney(total) : '—'} color={MARCA.violeta} apoyo={`${delMes} confirmados este mes`} />
         </FilaDeKpis>

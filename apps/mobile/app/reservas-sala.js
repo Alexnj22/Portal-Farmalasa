@@ -110,6 +110,8 @@ export default function ReservasDeSala() {
   const puedeApartar = !soloLectura && miSala != null && !esBodega && (sala == null ? !todas : String(sala) === String(miSala));
   const [ahora, setAhora] = useState(0);
   const [filas, setFilas] = useState(null);
+  const [noCargo, setNoCargo] = useState(false);
+  const caida = noCargo && !filas?.length;
   const [codigo, setCodigo] = useState('');
   const [saldosDeFuera, setSaldosDeFuera] = useState([]);
   // Saldo apartado para pagar una factura (2026-11-21): falta aplicarlo.
@@ -124,8 +126,8 @@ export default function ReservasDeSala() {
         fetchReservasDeSucursal(sala, true),
         sala && !verTodas ? fetchSaldoPorAplicar(sala).catch((e) => { console.error('reservas-sala: saldo por aplicar', e); return []; }) : [],
       ]);
-      setFilas(leidas); setPorAplicar(pendientes ?? []); setAhora(Date.now());
-    } catch (e) { fallo('No se pudieron cargar', mensajeAmigable(e, '')); setFilas((f) => f ?? []); }
+      setFilas(leidas); setNoCargo(false); setPorAplicar(pendientes ?? []); setAhora(Date.now());
+    } catch (e) { fallo('No se pudieron cargar', mensajeAmigable(e, '')); setFilas((f) => f ?? []); setNoCargo(true); }
   }, [sala, verTodas]);
   useEffect(() => { const t = setInterval(cargar, REFRESCO_MS); return () => clearInterval(t); }, [cargar]);
   // Al volver de revisar una receta, de apartar o de retirar, se relee.
@@ -220,9 +222,9 @@ export default function ReservasDeSala() {
         </Text>
         {conteo && (sala || verTodas) && !esBodega ? (
           <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-            <Cifra valor={conteo.preparar} texto="Por preparar" color={MARCA.ambar} />
-            <Cifra valor={conteo.listas} texto="Listas para retirar" color={MARCA.verde} />
-            <Cifra valor={conteo.saldos} texto="Saldos a favor" color={colorSistema.texto} />
+            <Cifra valor={caida ? null : conteo.preparar} texto="Por preparar" color={caida ? colorSistema.texto2 : MARCA.ambar} />
+            <Cifra valor={caida ? null : conteo.listas} texto="Listas para retirar" color={caida ? colorSistema.texto2 : MARCA.verde} />
+            <Cifra valor={caida ? null : conteo.saldos} texto="Saldos a favor" color={colorSistema.texto} />
           </View>
         ) : null}
         {puedeProrroga && prorrogas > 0 ? (
@@ -251,7 +253,9 @@ export default function ReservasDeSala() {
           </Seccion>
         ) : null}
         {filas && buscado && !visibles.length && !saldosDeFuera.length ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
-        {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." /> : null}
+        {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? (caida
+          ? <Vacio titulo="No se pudieron cargar" detalle="Desliza hacia abajo para intentar de nuevo." />
+          : <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." />) : null}
 
         {secciones.map((s) => (
           <View key={s.clave} style={{ gap: 10 }}>

@@ -96,7 +96,7 @@ export default function TabPedidos({ emisor, puedeVender, buscar, vista = 'pendi
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de pedidos">
+                <CarrilCards fallo={error && !pedidos.length} className="flex-1" ariaLabel="Resumen de pedidos">
                     <StatCard icon={ClipboardList} label="Pendientes" value={stats.porFacturar} loading={cargando}
                         sub="Preventas por finalizar" active={vista === 'pendientes'} tono="brand"
                         onClick={() => onVista?.('pendientes')} />
@@ -117,7 +117,7 @@ export default function TabPedidos({ emisor, puedeVender, buscar, vista = 'pendi
 
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

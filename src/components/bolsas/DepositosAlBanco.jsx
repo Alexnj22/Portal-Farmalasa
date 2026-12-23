@@ -354,9 +354,12 @@ export default function DepositosAlBanco({ desde, hasta, nombreSala, plegada, on
      * El costo es un RPC sobre una tabla de cuatro filas al entrar a la
      * pestaña. La sección de Conteos ya lo hacía así —su lista se la pasa el
      * motor, que la carga siempre— y por el mismo motivo. */
+    const [noCargo, setNoCargo] = useState(false);
     const cargar = useCallback(async () => {
         setCargando(true);
-        setLista(await fetchDepositos({ desde, hasta }));
+        const filas = await fetchDepositos({ desde, hasta });
+        setNoCargo(filas === null);
+        setLista(filas || []);
         setCargando(false);
     }, [desde, hasta]);
 
@@ -417,6 +420,7 @@ export default function DepositosAlBanco({ desde, hasta, nombreSala, plegada, on
             <DataTable
                 columns={COLUMNAS}
                 loading={cargando}
+                error={noCargo}
                 /* El toque de la fila va a un destino de verdad —la cuenta del
                    depósito y sus bolsas—, no a la hoja genérica. */
                 movil={{ usarAccionDeFila: true }}

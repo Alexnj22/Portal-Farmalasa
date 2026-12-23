@@ -643,6 +643,8 @@ export default function LibrosIvaView({ openModal }) {
     const [notas,         setNotas]         = useState([]);
     const [loading, setLoading] = useState(true);
     const [error,   setError]   = useState(null);
+    // Aparte de `error`, que también dice los del CSV y el paquete.
+    const [noCargo, setNoCargo] = useState(false);
     // El paquete del mes vuelve a pedir los ocho libros sin filtro de sucursal,
     // así que tarda más que un CSV suelto y necesita su propio estado.
     const [zipeando, setZipeando] = useState(false);
@@ -676,6 +678,7 @@ export default function LibrosIvaView({ openModal }) {
         // Excluido, que salen vacíos aun cuando todo funciona.
         const fallo = c.error || k.error || a.error || co.error || pe.error || re.error || nc.error || rt.error || fu.error || rv.error || cn.error;
         setError(fallo ? mensajeAmigable(fallo) : null);
+        setNoCargo(Boolean(fallo));
         setConsumidor(c.data || []);
         setContribuyente(k.data || []);
         setAnulados(a.data || []);
@@ -842,7 +845,7 @@ export default function LibrosIvaView({ openModal }) {
     // importa especialmente: sin él, un libro que falló por red se ve idéntico
     // a un mes sin operaciones —y eso es justo lo que se declara a Hacienda.
     const vacioDe = (icon, message, subtext) => (
-        error
+        noCargo
             ? { icon: AlertTriangle,
                 message: 'No se pudo generar el libro',
                 subtext: 'Hubo un error al cargarlo. No presentes nada de esta pantalla.' }
@@ -949,7 +952,7 @@ export default function LibrosIvaView({ openModal }) {
                         vistazo al cambiar de pestaña. Lo que cambia es CÓMO se
                         llama cada respuesta — en compras el impuesto es crédito,
                         no débito, y llamarlo igual sería un error contable. */}
-                    <CarrilCards className="flex-1" ariaLabel="Resumen del libro">
+                    <CarrilCards className="flex-1" ariaLabel="Resumen del libro" fallo={noCargo}>
                         {/* Sin sucursal elegida, una fila del libro de consumidor
                             es un día POR sucursal — decir "180 días" de un mes de
                             30 sería mentir sobre lo que se está mirando. */}

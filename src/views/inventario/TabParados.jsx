@@ -203,7 +203,7 @@ export default function TabParados({ sala, onSala, searchTerm = '' }) {
             {/* §17.0 — el carril y la píldora en UNA fila. Las dos últimas
                 tarjetas filtran: son las dos respuestas a «¿adónde va?». */}
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de productos sin venta">
+                <CarrilCards fallo={error} className="flex-1" ariaLabel="Resumen de productos sin venta">
                     <StatCard icon={Package} iconBg="bg-warning/10" iconCls="text-warning-text"
                         label="Sin venta" value={totales.productos.toLocaleString('es-SV')}
                         sub="productos · 6 meses" loading={cargando && filas.length === 0} />

@@ -78,7 +78,7 @@ function PorRevisar() {
   if (!d) return <Cargando />;
   return (
     <>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !d.total}>
         <Kpi icono="Lock" rotulo="Fiscales congelados" valor={d.congelado.toLocaleString('es-SV')} color={MARCA.azulClaro} pide={familia === 'congelado'}
           apoyo="se completan a mano" onPress={() => setFamilia((v) => (v === 'congelado' ? '' : 'congelado'))} />
         <Kpi icono="Users" rotulo="Posible repetido" valor={d.repetido.toLocaleString('es-SV')} color={MARCA.ambar} pide={familia === 'repetido'}

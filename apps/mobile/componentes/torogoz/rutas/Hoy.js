@@ -170,12 +170,12 @@ export default function Hoy({ puedeConfigurar, fecha, vendedorElegido, onFecha, 
       {puedeConfigurar && nombreVendedor && !esMio ? (
         <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`Ruta de ${nombreVendedor.label}`}</Text>
       ) : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos}>
         <Kpi icono="Truck" rotulo="Por visitar" color={PETROLEO} valor={cargando ? '…' : formatQty(n.porVisitar)} apoyo={`de ${formatQty(n.total)} clientes`} />
         <Kpi icono="ShoppingCart" rotulo="Con venta" color={MARCA.verde} valor={cargando ? '…' : formatQty(n.venta)}
           apoyo={n.pctVenta != null ? `${n.pctVenta}% de los visitados` : 'Todavía nadie'} />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error && !datos}>
         <Kpi icono="Check" rotulo="Visitados" color={MARCA.violetaClaro} valor={cargando ? '…' : formatQty(n.visitados)}
           apoyo={datos?.fuera_de_ruta ? `+ ${datos.fuera_de_ruta} ventas fuera de ruta` : 'Venta o visita registrada'} />
         <Kpi icono="Gauge" rotulo="Recorrido" color={MARCA.azulClaro}

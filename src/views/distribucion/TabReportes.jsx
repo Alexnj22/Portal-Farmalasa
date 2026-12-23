@@ -105,7 +105,7 @@ function ReporteUtilidad({ buscar }) {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de la utilidad">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de la utilidad" fallo={error && !datos}>
                     <StatCard icon={Receipt} label="Venta sin IVA" value={formatMoney(venta)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text"
                         sub={`${formatQty(Number(r.documentos ?? 0))} documentos${Number(r.devuelto) > 0 ? ` · ${formatMoney(Number(r.devuelto))} devuelto` : ''}`} />
@@ -152,7 +152,7 @@ function ReporteUtilidad({ buscar }) {
                 </section>
             )}
 
-            <DataTable columns={COLS_UTILIDAD} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+            <DataTable error={error} columns={COLS_UTILIDAD} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                 empty={buscar ? { icon: Search, message: 'Sin resultados', subtext: 'Nada coincide con la búsqueda.' }
                     : { icon: TrendingUp, message: 'Sin ventas', subtext: 'No hay ventas en el período.' }}>
                 {pagina.map((g, i) => {
@@ -228,7 +228,7 @@ function LibroCompras({ buscar }) {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Totales del libro de compras">
+                <CarrilCards className="flex-1" ariaLabel="Totales del libro de compras" fallo={error && !filas.length}>
                     <StatCard icon={BookOpen} label="Compras gravadas" value={formatMoney(t.gravada)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={`${formatQty(t.documentos)} Créditos Fiscales`} />
                     <StatCard icon={Landmark} label="Crédito fiscal" value={formatMoney(t.iva)} loading={cargando}
@@ -256,7 +256,7 @@ function LibroCompras({ buscar }) {
                 </Notice>
             )}
 
-            <DataTable columns={COLS_LIBRO} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+            <DataTable error={error} columns={COLS_LIBRO} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                 empty={buscar ? { icon: Search, message: 'Sin resultados', subtext: 'Ninguna compra coincide con la búsqueda.' }
                     : { icon: BookOpen, message: 'Sin compras', subtext: 'No se recibió ninguna compra en este mes.' }}>
                 {visibles.map((f, i) => (
@@ -346,7 +346,7 @@ function LibrosVentas({ buscar }) {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" key={libro} ariaLabel={`Totales del libro: ${LIBROS_VENTAS.find(l => l.key === libro)?.label ?? ''}`}>
+                <CarrilCards className="flex-1" key={libro} ariaLabel={`Totales del libro: ${LIBROS_VENTAS.find(l => l.key === libro)?.label ?? ''}`} fallo={error && !datos}>
                     {libro === 'contribuyente' ? (<>
                             <StatCard icon={Receipt} label="Ventas gravadas" value={formatMoney(tc.gravadas)} loading={cargando}
                                 iconBg="bg-brand/10" iconCls="text-brand-text" sub={`${formatQty(tc.documentos)} créditos fiscales${tc.notas ? ` · ${formatQty(tc.notas)} notas restan` : ''}`} />
@@ -395,7 +395,7 @@ function LibrosVentas({ buscar }) {
 
 
             {libro === 'contribuyente' && (
-                <DataTable columns={COLS_CONTRIB} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+                <DataTable error={error} columns={COLS_CONTRIB} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                     empty={{ icon: BookOpen, message: 'Sin créditos fiscales', subtext: 'No hay créditos fiscales sellados este mes.' }}>
                     {filas.map((f, i) => (
                         <DataRow key={f.id} index={i}>
@@ -419,7 +419,7 @@ function LibrosVentas({ buscar }) {
                 </DataTable>
             )}
             {libro === 'consumidor' && (
-                <DataTable columns={COLS_CONSUMIDOR} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+                <DataTable error={error} columns={COLS_CONSUMIDOR} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                     empty={{ icon: BookOpen, message: 'Sin ventas', subtext: 'No hay facturas selladas este mes.' }}>
                     {filas.map((f, i) => (
                         <DataRow key={f.fecha} index={i}>
@@ -435,7 +435,7 @@ function LibrosVentas({ buscar }) {
                 </DataTable>
             )}
             {libro === 'anulados' && (
-                <DataTable columns={COLS_ANULADOS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+                <DataTable error={error} columns={COLS_ANULADOS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                     empty={{ icon: FileX2, message: 'Sin anulados', subtext: 'No se invalidó ninguna factura este mes.' }}>
                     {filas.map((f, i) => (
                         <DataRow key={f.id} index={i}>
@@ -504,7 +504,7 @@ function ReporteRelacionadas({ buscar }) {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de compras a relacionadas">
+                <CarrilCards className="flex-1" ariaLabel="Resumen de compras a relacionadas" fallo={error && !datos}>
                     <StatCard icon={ShoppingCartIcono} label="Comprado a relacionadas" value={formatMoney(Number(datos?.anio?.total ?? 0))} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={`${formatQty(Number(r.compras ?? 0))} compras en ${anio} (sin IVA)`} />
                     <StatCard icon={Landmark} label="IVA de esas compras" value={formatMoney(Number(r.iva ?? 0))} loading={cargando}
@@ -528,7 +528,7 @@ function ReporteRelacionadas({ buscar }) {
                 relacionadas del año superan el monto que fija el Código Tributario, se presenta el informe de precios de transferencia (F-982).
                 El margen y si aplica el informe los confirma el contador.
             </Notice>
-            <DataTable columns={COLS_RELACIONADAS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
+            <DataTable error={error} columns={COLS_RELACIONADAS} movil={{ usarAccionDeFila: false }} loading={cargando} minWidth="320px"
                 empty={{ icon: Info, message: 'Sin compras a relacionadas', subtext: 'Marca al proveedor como «empresa relacionada» y sus compras aparecen aquí.' }}>
                 {filas.map((f, i) => (
                     <DataRow key={f.product_id} index={i}>
@@ -615,7 +615,7 @@ function ReporteRetenciones() {
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen fiscal del mes">
+                <CarrilCards className="flex-1" ariaLabel="Resumen fiscal del mes" fallo={error && !ventas}>
                     <StatCard icon={Landmark} label="Débito fiscal" value={formatMoney(r.debito)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub="Contribuyentes + consumidor final" />
                     <StatCard icon={Receipt} label="Crédito fiscal" value={formatMoney(r.credito)} loading={cargando}

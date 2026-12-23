@@ -289,7 +289,7 @@ export default function TabCamiones({ puedeConfigurar, buscar }) {
     return (
         <div className="p-5 md:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de camiones">
+                <CarrilCards fallo={error && !camiones.length} className="flex-1" ariaLabel="Resumen de camiones">
                     <StatCard icon={Truck} label="Camiones en ruta" value={formatQty(totales.camiones)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub="Con carga abierta" />
                     <StatCard icon={PackageOpen} label="Unidades en camiones" value={formatQty(totales.unidades)} loading={cargando}

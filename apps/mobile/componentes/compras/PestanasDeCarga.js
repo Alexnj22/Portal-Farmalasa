@@ -483,8 +483,8 @@ export function PestanaPorLlegar({ puedeEditar, pausada, busca }) {
     <View style={{ gap: 12 }}>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 16 }}>
-        <Cuenta rotulo="Pendiente" valor={abiertos.length} sub="productos" color={abiertos.length ? MARCA.ambar : undefined} />
-        <Cuenta rotulo="Monto" valor={formatMoney(monto)} sub="que se espera" />
+        <Cuenta rotulo="Pendiente" valor={error && !filas?.length ? null : abiertos.length} sub={error && !filas?.length ? undefined : 'productos'} color={abiertos.length ? MARCA.ambar : undefined} />
+        <Cuenta rotulo="Monto" valor={error && !filas?.length ? null : formatMoney(monto)} sub={error && !filas?.length ? undefined : 'que se espera'} />
       </View>
       <View style={{ marginHorizontal: 16 }}><Aviso texto={`Lo que el proveedor cobró y no mandó. Se queda aquí hasta que llegue el producto o su nota de crédito. Con la nota, «Dar salida» la registra en el libro de compras y descarga de Bodega lo que faltó. A los ${DIAS_PARA_RECLAMAR} días sin llegar se marca para reclamar.`} /></View>
       {!vista.length ? error ? null : <Vacio titulo="No hay nada por llegar." tono="bien" /> : vista.map((f) => {

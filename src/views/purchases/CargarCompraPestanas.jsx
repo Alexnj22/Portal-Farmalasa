@@ -995,7 +995,7 @@ export function TabPorConfirmar({ puedeEditar, busca = '' }) {
 
     return (<>
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-            <CarrilCards className="flex-1" ariaLabel="Resumen de lo que falta confirmar">
+            <CarrilCards className="flex-1" ariaLabel="Resumen de lo que falta confirmar" fallo={error && !filas?.length}>
                 <StatCard icon={RESUMEN[estado].icon} label={RESUMEN[estado].label}
                     value={totales.preguntas} sub="productos distintos"
                     loading={filas === null} tono="brand" />

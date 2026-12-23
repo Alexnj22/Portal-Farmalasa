@@ -121,7 +121,7 @@ export default function TabCompras({ emisor, puedeConfigurar, buscar, vista = 'r
             {error && <Notice variant="danger" icon={AlertTriangle}>{error}</Notice>}
 
             <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                <CarrilCards className="flex-1" ariaLabel="Resumen de compras">
+                <CarrilCards fallo={error && !compras.length} className="flex-1" ariaLabel="Resumen de compras">
                     <StatCard icon={ShoppingCart} label="Comprado este mes" value={formatMoney(resumen.comprado)} loading={cargando}
                         iconBg="bg-brand/10" iconCls="text-brand-text" sub={`${formatQty(resumen.documentos)} facturas recibidas`} />
                     <StatCard icon={Landmark} label="Crédito fiscal del mes" value={formatMoney(resumen.credito)} loading={cargando}
@@ -142,7 +142,7 @@ export default function TabCompras({ emisor, puedeConfigurar, buscar, vista = 'r
             </div>
 
 
-            <DataTable
+            <DataTable error={error}
                 columns={COLS}
                 movil={{ usarAccionDeFila: true }}
                 loading={cargando}

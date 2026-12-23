@@ -25,7 +25,7 @@
 
 import React, { createContext, useContext } from 'react';
 import Badge from './Badge';
-import { ArrowUp, ArrowDown, ChevronsUpDown, Inbox } from 'lucide-react';
+import { AlertTriangle, ArrowUp, ArrowDown, ChevronsUpDown, Inbox } from 'lucide-react';
 import Button from './Button';
 import useMediaQuery from '../../plataforma/useMediaQuery';
 import ModalShell from './ModalShell';
@@ -209,14 +209,22 @@ function inferirPapeles(columns, movil) {
   return { identidad, ancla, chips: contexto, hoja: resto.filter(c => !contexto.includes(c)), acciones };
 }
 
+// Lo que dice la tabla cuando la lectura falló y no hay filas que mostrar.
+const NO_CARGO = { icon: AlertTriangle, message: 'No se pudo cargar la lista', subtext: 'Revisa la conexión e intenta de nuevo.' };
+
 export function DataTable({
   columns = [],
   sortKey,
   sortDir = 'asc',
   onSort,
-  loading = false,
+  loading: cargando = false,
   skeletonRows = 7,
-  empty = { icon: Inbox, message: 'Sin resultados' },
+  empty: vacio = { icon: Inbox, message: 'Sin resultados' },
+  // El error de la LECTURA de esta lista (no el de guardar o exportar). Con
+  // error y sin filas, la tabla dice que no cargó en vez de «no hay nada»; con
+  // filas de antes, se quedan. Le gana a `loading`: hay vistas que dejan los
+  // datos en `null` al fallar y se quedaban cargando para siempre.
+  error = null,
   toolbar,
   footer,
   minWidth = '600px',
@@ -242,6 +250,9 @@ export function DataTable({
 }) {
   const tk = { ...useTokens(), pad: dense ? PAD.dense : PAD.normal };
   const childCount = React.Children.count(children);
+  const fallo = Boolean(error) && childCount === 0;
+  const loading = cargando && !fallo;
+  const empty = fallo ? NO_CARGO : vacio;
   const isEmpty = !loading && childCount === 0;
   const enTelefono = useMediaQuery('(max-width: 1023.98px)');
   // El modo del TELÉFONO no depende de si hay datos: depende del ancho. Se
@@ -271,7 +282,7 @@ export function DataTable({
             ? Array.from({ length: skeletonRows }, (_, i) => (
                 <FichaEsqueleto key={`sk-${i}`} i={i} pulse={tk.skeletonPulse} />
               ))
-            : <VacioMovil empty={empty} tk={tk} />}
+            : <VacioMovil empty={empty} fallo={fallo} tk={tk} />}
           {footer && <div className="px-1 pt-1">{footer}</div>}
         </div>
       </TableCtx.Provider>
@@ -398,7 +409,7 @@ export function DataTable({
 
               {/* Empty */}
               {isEmpty && (
-                <tr data-vacio>
+                <tr data-vacio={fallo ? undefined : ''} data-fallo={fallo ? '' : undefined}>
                   <td colSpan={columns.length} className="py-20 text-center">
                     <div className="flex flex-col items-center gap-3">
                       {empty.icon && (
@@ -467,14 +478,14 @@ function FichaEsqueleto({ i, pulse }) {
 // mensaje, subtexto y acción— pero sin `<table>` alrededor: envuelto en una,
 // arrastraba el `minWidth` de 600-720px y con él un carril horizontal en una
 // pantalla donde no hay ninguna columna que deslizar.
-function VacioMovil({ empty, tk }) {
+function VacioMovil({ empty, fallo, tk }) {
   return (
     // `data-vacio`, igual que en `EmptyState`: la mayoría de las vistas del
     // portal no arman su vacío a mano, se lo pasan a `DataTable` por la prop
     // `empty`. Si la marca viviera sólo en `EmptyState`, una medición externa
     // vería mudas a Clientes, Cotizaciones y quince más — que están bien y sí
     // dicen que no hay nada.
-    <div data-vacio data-surface="card" className="w-full px-4 py-14 rounded-card">
+    <div data-vacio={fallo ? undefined : ''} data-fallo={fallo ? '' : undefined} data-surface="card" className="w-full px-4 py-14 rounded-card">
       <div className="flex flex-col items-center gap-3 text-center">
         {empty.icon && <empty.icon size={32} strokeWidth={1.5} className={tk.emptyIcon} />}
         <p className={`text-body font-bold ${tk.emptyText}`}>{empty.message}</p>

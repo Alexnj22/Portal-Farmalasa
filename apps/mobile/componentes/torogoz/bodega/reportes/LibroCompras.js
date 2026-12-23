@@ -52,11 +52,11 @@ export default function LibroCompras({ buscar }) {
       <PasoDeMes mes={mes} onCambiar={setMes} />
       <View style={{ marginHorizontal: 16 }}><BotonPaquete mes={mes} /></View>
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="BookOpen" rotulo="Compras gravadas" color={PETROLEO} valor={formatMoney(t.gravada)} apoyo={`${formatQty(t.documentos)} Créditos Fiscales`} />
         <Kpi icono="Landmark" rotulo="Crédito fiscal" color={MARCA.verde} valor={formatMoney(t.iva)} apoyo="IVA acreditable del mes" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="Percent" rotulo="Percepción" color={MARCA.ambar} valor={formatMoney(t.percepcion)} apoyo="Nos percibieron" />
         <Kpi icono="Receipt" rotulo="Total" color={MARCA.violetaClaro} valor={formatMoney(t.total)} apoyo="De lo que entra al libro" />
       </FilaDeKpis>

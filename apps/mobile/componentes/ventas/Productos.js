@@ -115,13 +115,13 @@ export default function Productos({ fini, ffin, sala, busqueda, verCifras, orden
     <>
       {verCifras ? (
         <>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !todas?.length}>
             <Kpi icono="TrendingUp" rotulo="Ingresos sin IVA" valor={m(formatMoney(tot.neto, { decimales: 0 }))} color={MARCA.azul}
               apoyo={previo ? conSigno(variacionPorDia(tot.neto, dias, previo.neto, previo.dias)) : null} />
             <Kpi icono="Wallet" rotulo="Utilidad" valor={m(formatMoney(tot.utilidad, { decimales: 0 }))} color={MARCA.verde}
               apoyo={privado ? null : `margen ${tot.margen.toFixed(1)}%`} />
           </FilaDeKpis>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !todas?.length}>
             <Kpi icono="TrendingDown" rotulo="Costo" valor={m(formatMoney(tot.costo, { decimales: 0 }))} color={MARCA.rojo}
               apoyo={privado ? null : `con IVA ${formatMoney(tot.conIva, { decimales: 0 })} de ingreso`} />
           </FilaDeKpis>

@@ -270,9 +270,12 @@ export default function CotizacionesView() {
     }, [customerResults, selectedCustomer]);
 
     // ── Carga lista ───────────────────────────────────────────────────────────
+    const [noCargo, setNoCargo] = useState(false);
     const loadList = useCallback(async () => {
         setLoadingList(true);
-        const { data } = await fetchCotizacionesList(cotScope === 'BRANCH' && user?.branchId ? user.branchId : null);
+        const { data, error } = await fetchCotizacionesList(cotScope === 'BRANCH' && user?.branchId ? user.branchId : null);
+        if (error) console.error('CotizacionesView: la lista no cargó:', error.message);
+        setNoCargo(Boolean(error));
         setCotizaciones(data || []);
         setLoadingList(false);
     }, [cotScope, user?.branchId]);
@@ -808,7 +811,7 @@ export default function CotizacionesView() {
             </div>
 
             {/* Tabla */}
-            <DataTable dense
+            <DataTable dense error={noCargo}
                 columns={[
                     { key: 'numero',     label: 'Número' },
                     { key: 'fecha',      label: 'Fecha' },

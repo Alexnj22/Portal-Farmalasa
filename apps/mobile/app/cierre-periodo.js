@@ -93,7 +93,7 @@ export default function CierrePeriodo() {
       <FijoArriba><Segmentos activa={declarable ? 'decl' : 'hoy'} onCambiar={(v) => setDeclarable(v === 'decl')} opciones={[{ id: 'hoy', label: 'El que se declara hoy' }, { id: 'decl', label: 'El declarable' }]} /></FijoArriba>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 10, paddingBottom: 48 }} contentInsetAdjustmentBehavior="automatic"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error && !filas?.length}>
           <Kpi icono="Lock" rotulo="Cerrados" valor={String(t.cerrados)} color={MARCA.verde} apoyo={`${t.abiertos} sin cerrar`} />
           <Kpi icono="TrendingDown" rotulo="Sin arrastrar" valor={formatMoney(t.perdido)} color={t.perdido > 0 ? MARCA.rojo : MARCA.verde} apoyo={t.perdido > 0 ? 'se pierde si no se cierra' : 'nada'} />
         </FilaDeKpis>

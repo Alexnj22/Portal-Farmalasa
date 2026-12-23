@@ -75,28 +75,28 @@ export default function LibrosVentas({ buscar }) {
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
       {libro === 'contribuyente' ? (
         <>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error}>
             <Kpi icono="Receipt" rotulo="Ventas gravadas" color={PETROLEO} valor={formatMoney(tc.gravadas)}
               apoyo={`${formatQty(tc.documentos)} Créditos Fiscales${tc.notas ? ` · ${formatQty(tc.notas)} notas restan` : ''}`} />
             <Kpi icono="Landmark" rotulo="Débito fiscal" color={MARCA.verde} valor={formatMoney(tc.debito)} apoyo="IVA 13 % neto de notas" />
           </FilaDeKpis>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error}>
             <Kpi icono="Percent" rotulo="IVA percibido" color={MARCA.ambar} valor={formatMoney(tc.percibido)} apoyo="Percepción 1 %" />
             <Kpi icono="Percent" rotulo="IVA retenido" color={MARCA.violetaClaro} valor={formatMoney(tc.retenido)} apoyo="Va en la declaración" />
           </FilaDeKpis>
         </>
       ) : libro === 'consumidor' ? (
         <>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error}>
             <Kpi icono="Receipt" rotulo="Ventas del mes" color={PETROLEO} valor={formatMoney(tf.total)} apoyo={`${formatQty(tf.documentos)} Facturas en ${formatQty(tf.dias)} días`} />
             <Kpi icono="Landmark" rotulo="IVA contenido" color={MARCA.verde} valor={formatMoney(tf.debito)} apoyo="Débito de consumidor final" />
           </FilaDeKpis>
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error}>
             <Kpi icono="Receipt" rotulo="Exentas" color={MARCA.violetaClaro} valor={formatMoney(tf.exentas)} apoyo="Ventas exentas" />
           </FilaDeKpis>
         </>
       ) : (
-        <FilaDeKpis>
+        <FilaDeKpis fallo={error}>
           <Kpi icono="Ban" rotulo="Facturas anuladas" color={MARCA.rojo} valor={formatQty(filas.length)} apoyo="Invalidados en el mes" />
         </FilaDeKpis>
       )}

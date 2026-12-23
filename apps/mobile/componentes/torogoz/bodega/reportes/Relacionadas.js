@@ -52,12 +52,12 @@ export default function Relacionadas({ buscar }) {
       <MenuDeFiltros grupos={[]} extra={extra} />
       <Subfiltro opciones={anios} activa={anio} onCambiar={setAnio} />
       {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="ShoppingCart" rotulo="Comprado a relacionadas" color={PETROLEO} valor={formatMoney(Number(datos?.anio?.total ?? 0))}
           apoyo={`${formatQty(Number(r.compras ?? 0))} compras en ${anio} (sin IVA)`} />
         <Kpi icono="Landmark" rotulo="IVA de esas compras" color={MARCA.verde} valor={formatMoney(Number(r.iva ?? 0))} apoyo="Crédito fiscal" />
       </FilaDeKpis>
-      <FilaDeKpis>
+      <FilaDeKpis fallo={error}>
         <Kpi icono="AlertTriangle" rotulo="Productos con aviso" color={MARCA.ambar} valor={formatQty(conAviso)} pide={conAviso > 0} apoyo="Precio fuera de lo razonable" />
       </FilaDeKpis>
       <View style={{ marginHorizontal: 16 }}>

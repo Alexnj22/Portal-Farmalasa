@@ -136,11 +136,11 @@ export default function FacturasCompra() {
         {puedeZip && filas?.length ? <View style={{ marginHorizontal: 16 }}><BotonGrande texto={`ZIP del mes (${visibles.length})`} borde onPress={zipDelMes} /></View> : null}
         {filas && verMontos ? (
           <>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="FileText" rotulo="Total compras" valor={formatMoney(t.totalCompras)} color={MARCA.azul} apoyo={`${(filas || []).length.toLocaleString('es-SV')} facturas`} />
               <Kpi icono="Receipt" rotulo="Crédito IVA" valor={formatMoney(t.creditoFiscal)} color={MARCA.verde} apoyo="excluye invalidados" />
             </FilaDeKpis>
-            <FilaDeKpis>
+            <FilaDeKpis fallo={error && !filas?.length}>
               <Kpi icono="TrendingUp" rotulo="Compras netas" valor={formatMoney(t.comprasNetas)} color={MARCA.violeta} apoyo="tras notas de crédito" />
               <Kpi icono="Ban" rotulo="Invalidados" valor={String(t.invalidadosCount)} color={t.invalidadosCount ? MARCA.rojo : MARCA.verde}
                 apoyo={t.invalidadosCount ? formatMoney(t.invalidadosMonto) : 'sin invalidados'}
@@ -149,7 +149,7 @@ export default function FacturasCompra() {
           </>
         ) : null}
         {filas ? (
-          <FilaDeKpis>
+          <FilaDeKpis fallo={error && !filas?.length}>
             {!verMontos ? <Kpi icono="FileText" rotulo="Facturas" valor={visibles.length.toLocaleString('es-SV')} color={MARCA.azul} apoyo={`${t.invalidadosCount} invalidados`} /> : null}
             <Kpi icono="UserX" rotulo="Sin proveedor" valor={String(t.sinProveedorCount)} color={t.sinProveedorCount ? MARCA.ambar : MARCA.verde} pide={soloSinProv}
               apoyo={soloSinProv ? 'filtrando · tocar para quitar' : 'pendiente de emparejar'}

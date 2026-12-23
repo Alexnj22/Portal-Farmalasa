@@ -65,6 +65,13 @@ const ERRORES = {
     LOTE_REQUERIDO: 'Este producto lleva lote: elige o escribe el lote.',
     VENCE_REQUERIDO: 'Este producto necesita la fecha de vencimiento.',
     VENCE_FUERA_DE_RANGO: 'Esa fecha de vencimiento no parece correcta. Revísala.',
+    // Conteo por zonas (2026-12-22).
+    CONTADO_POR_ZONAS: 'Este producto se contó por zonas. Corrígelo en la zona o con un recuento.',
+    ZONAS_SIN_TERMINAR: 'Hay zonas sin terminar. Termínalas antes de cerrar el conteo.',
+    FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
+    POR_RECONTAR: 'Hay productos que se movieron mientras se contaban. Recuéntalos antes de aprobar.',
+    FALTA_MOTIVO: 'Hay diferencias sin motivo. Elige el motivo de cada una antes de aprobar.',
+    APROBADOR_CONTO: 'Contaste en este conteo: lo aprueba otra persona.',
     NO_SE_PUEDE_REINTENTAR: 'Ese producto ya no tiene nada pendiente que reintentar.',
 };
 

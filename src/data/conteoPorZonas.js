@@ -51,6 +51,14 @@ const ERRORES = {
     VENCE_REQUERIDO: 'Este producto vence: escribe la fecha.',
     VENCE_FUERA_DE_RANGO: 'Revisa el vencimiento: la fecha no es posible.',
     CONTEO_SIN_AREA_DE_VENCIDOS: 'Este conteo no tiene área de vencidos.',
+    CONTEO_NO_ESTA_EN_REVISION: 'Eso se hace con el conteo terminado y sin aprobar.',
+    CONTEO_SIN_FINALIZAR: 'El reporte sale cuando el conteo está terminado.',
+    RECUENTO_MISMO_CONTADOR: 'Lo contaste tú. El recuento lo hace otra persona.',
+    MOTIVO_INVALIDO: 'Elige el motivo.',
+    MOTIVO_NO_APLICA: 'Ese motivo no va con esa diferencia.',
+    MOTIVO_PIDE_NOTA: 'Escribe una nota que explique la diferencia.',
+    UBICACION_INVALIDA: 'Escribe la zona y el nombre de cada estante.',
+    UBICACION_REPETIDA: 'Ya hay un estante con ese nombre en esa zona.',
 };
 function mensaje(error) {
     if (!error) return null;
@@ -117,6 +125,46 @@ export async function capturasDelConteo(conteoId, zonaId = null, limite = 200) {
 export async function anularCaptura(id) {
     const r = await llamar('conteo_anular_anotacion', { p_id: id });
     return r.error ? { error: r.error, deRed: r.deRed } : { error: null };
+}
+
+// ── Revisar y aprobar ───────────────────────────────────────────────────────
+const datosO = (r) => (r.error ? { error: r.error, deRed: r.deRed } : { datos: r.data, error: null });
+/** Lo que falta para aprobar, quién contó, qué atender y los motivos: `{ datos, error }`. */
+export async function revisionDelConteo(conteoId) {
+    const r = await llamar('conteo_revision', { p_conteo_id: conteoId });
+    return datosO(r.data ? { ...r, data: await signPhotosDeep(r.data) } : r);
+}
+/**
+ * Recontar un lote; reemplaza su recuento anterior. `partes` lleva una por
+ * precio: `[{ cantidad, precio?, precio_unidades?, vencidos?, ubicacion_id? }]`.
+ */
+export async function recontarProducto(itemId, partes, nota = null) {
+    const ahora = new Date().toISOString();
+    return datosO(await llamar('conteo_recontar', { p_item_id: itemId, p_partes: partes, p_nota: nota, p_contado_el: ahora, p_reloj: ahora }));
+}
+export async function ponerMotivo(conteoId, itemIds, motivo, nota = null) {
+    return datosO(await llamar('conteo_poner_motivo', { p_conteo_id: conteoId, p_items: itemIds, p_motivo: motivo, p_nota: nota }));
+}
+/** Lo vencido que se encontró en la existencia normal, para apartarlo con el retiro. */
+export async function vencidosPorApartar(conteoId) {
+    return datosO(await llamar('conteo_vencidos_por_apartar', { p_conteo_id: conteoId }));
+}
+/** Todo el conteo para imprimir o exportar. Quien lo saca registra el egreso. */
+export async function reporteDelConteo(conteoId) {
+    return datosO(await llamar('conteo_reporte', { p_conteo_id: conteoId }));
+}
+
+// ── Conteo corto y estantes ─────────────────────────────────────────────────
+/** Lo que conviene contar hoy, con su porqué. */
+export async function conteoCortoSugerido(branchId, cuantos = 25) {
+    return datosO(await llamar('conteo_corto_sugerir', { p_branch_id: branchId, p_cuantos: cuantos }));
+}
+export async function estantesDeLaSucursal(branchId) {
+    return datosO(await llamar('ubicaciones_ver', { p_branch_id: branchId }));
+}
+/** `[{ id?, zona, nombre, orden, activa }]`. Un estante no se borra: se desactiva. */
+export async function guardarEstantes(branchId, estantes) {
+    return datosO(await llamar('ubicaciones_guardar', { p_branch_id: branchId, p_estantes: estantes }));
 }
 
 // ── La cola ─────────────────────────────────────────────────────────────────

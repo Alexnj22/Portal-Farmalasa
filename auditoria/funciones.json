@@ -8408,6 +8408,130 @@
   "zero_out_product_all_branches": {
    "area": "minmax",
    "por": "código"
+  },
+  "conteo_rehacer_item": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_asentar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_puede_dirigir": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_anular_anotacion": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_abrir_puerta": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_zonas_ver": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_zonas_guardar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_zona_tomar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_zona_terminar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_descarga": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_anotaciones_ver": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_conto": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_sin_motivo": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_poner_motivo": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_recontar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_pendiente_para_aprobar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_revision": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_vencidos_por_apartar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_guardar_lo_aprendido": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_corto_sugerir": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "ubicaciones_ver": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "ubicaciones_guardar": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_reporte": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "avisar_conteos_sin_aprobar": {
+   "area": "inventario",
+   "por": "cron"
+  },
+  "inventario_inicial_aprobar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  }
 }

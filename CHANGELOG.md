@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.78 — Conteo: revisar, recontar con precio, motivos, estantes y reporte
+
+Las llamadas del conteo por zonas para revisar y aprobar: recuento con precio,
+motivo de cada diferencia, vencidos por apartar, conteo corto sugerido, estantes
+con código y reporte. También aprobar el inventario inicial de una sucursal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.77 — Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
 
 Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.

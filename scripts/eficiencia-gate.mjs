@@ -178,6 +178,12 @@ const CRONS = [
           + 'son las lecturas y descargos de «Dar salida» de cada producto que cuadra (una vez por nota, no por corrida).',
   },
   {
+    job: 'avisar-conteos-sin-aprobar', slug: null, cadencia: '20 14-22 * * *',
+    corridasDia: 9, sistema: 0,
+    motivo: 'Conteo (2026-12-22): lo que lleva un día terminado sin aprobar le avisa una vez a quien '
+          + 'puede aprobarlo, de 8 a 5. Un SELECT de los conteos terminados. Sólo la base propia.',
+  },
+  {
     job: 'avisar-traslados-sin-aprobar-2h', slug: null, cadencia: '3-59/10 13-23,0-3 * * *',
     corridasDia: 90, sistema: 0,
     motivo: 'Traslados (2026-12-10, decisión del usuario): lo que lleva 2 h sin aprobar con la sucursal '

@@ -1285,6 +1285,15 @@
     "ficha_ventas": {
       "guarda": "alcance",
       "motivo": "La sucursal que recibe NO decide qué ve: lo decide alcance_de_ventas() (una sala ve sólo la suya aunque mande otra). Con alcance de red, el parámetro sólo elige qué sucursal se destaca; una que no vende, o NULL, muestra la red."
+    },
+    "conteo_corto_sugerir": {
+      "guarda": "alcance"
+    },
+    "ubicaciones_ver": {
+      "guarda": "alcance"
+    },
+    "ubicaciones_guardar": {
+      "guarda": "alcance"
     }
   },
   "buckets_abiertos": {

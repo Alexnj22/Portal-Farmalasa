@@ -26,6 +26,14 @@ const ERRORES = {
     LINEA_NO_SE_PUEDE_CAMBIAR: 'Ese producto ya no se puede cambiar.',
     SRS_NO_VALIDO: 'No se pudo guardar el registro de la SRS.',
     LINEA_NO_SE_PUEDE_ANULAR: 'Ese producto ya no se puede quitar.',
+    INVENTARIO_SIN_CERRAR: 'Cierra el inventario antes de aprobarlo.',
+    INVENTARIO_VACIO: 'Este inventario no tiene productos.',
+    APROBADOR_ES_QUIEN_FINALIZO: 'Lo cerraste tú: lo aprueba otra persona.',
+    APROBADOR_CONTO: 'Contaste en este inventario: lo aprueba otra persona.',
+    SUCURSAL_SIN_PREPARAR: 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.',
+    SUCURSAL_CON_EXISTENCIA: 'La sucursal ya tiene existencia. El inventario inicial sólo se aprueba con la sucursal en cero.',
+    CONTEO_POR_APLICAR_EN_SUCURSAL: 'La sucursal tiene un conteo sin terminar. Ciérralo primero.',
+    AJUSTE_CON_PRODUCTOS_POR_RESOLVER: 'Hay productos que no se podrían guardar así como están. Revísalos antes de aprobar.',
 };
 // Cada teléfono lo dice a su manera: iOS «Network request failed», Android
 // «fetch failed: …UnknownHostException: Unable to resolve host».
@@ -277,4 +285,10 @@ export async function equipoDeInventarioInicial(inventarioId) {
 export async function ponerEquipoDeInventarioInicial(inventarioId, empleados) {
     const { error } = await supabase.rpc('inventario_inicial_poner_equipo', { p_id: inventarioId, p_empleados: empleados });
     return { error: fallo(error) };
+}
+
+/** Aprueba el inventario cerrado y manda la existencia: `{ conteoId, error }`. Aprobar dos veces no repite nada. */
+export async function aprobarInventarioInicial(inventarioId, nota = null) {
+    const { data, error } = await supabase.rpc('inventario_inicial_aprobar', { p_id: inventarioId, p_nota: nota });
+    return { conteoId: /** @type {any} */ (data)?.conteo_id ?? null, error: fallo(error), deRed: esFallaDeRed(error) };
 }

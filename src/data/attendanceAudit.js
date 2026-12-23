@@ -234,7 +234,8 @@ export async function fetchAsistenciaPorResolver(desde, hasta, employeeIds = nul
     const { data, error } = await supabase.rpc('asistencia_por_resolver', {
         p_desde: desde, p_hasta: hasta, p_employee_ids: employeeIds,
     });
-    return { data: error ? null : { marcas: data?.marcas || [], correcciones: data?.correcciones || [] }, error };
+    const r = /** @type {any} */ (data);
+    return { data: error ? null : { marcas: r?.marcas || [], correcciones: r?.correcciones || [] }, error };
 }
 
 /** Las marcas con alerta juntas por persona y día: se revisan de una vez. */

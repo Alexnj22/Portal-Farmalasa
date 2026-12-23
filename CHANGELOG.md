@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.12 — La lista de lo pendiente declara su forma
+
+Sin cambio visible: `fetchAsistenciaPorResolver` lee un JSON y el gate de tipos lo pedía
+declarado.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.11 — Las horas del día se recalculan al corregir una marca
 
 Al agregar, ajustar o rechazar una marca en Auditoría de tiempos, en el portal y en la

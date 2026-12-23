@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.15 — Reimprimir las etiquetas de una zona llega hasta la última
+
+Al volver a imprimir las etiquetas de una zona con más de 30 estantes, el botón repetía las primeras 30 y nunca llegaba a las últimas. Ahora la segunda vuelta avanza igual que la primera.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.14 — La última etiqueta de una zona ya no se repite
 
 Cuando a una zona le faltaba imprimir una sola etiqueta, el botón se quedaba en «Imprimir la que falta» y repetía la misma. Ahora, al salir la última, vuelve a ofrecerlas todas.

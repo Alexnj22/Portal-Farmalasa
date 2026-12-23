@@ -78,6 +78,11 @@ export function porImprimir(estantes, impresos) {
     return faltan.length ? faltan : estantes;
 }
 
+/** Lo ya impreso después de mandar `lista`, de la que salieron `ids`. Lo que se mandó y no salió deja de contar: así una segunda vuelta también avanza. */
+export function anotarImpresos(impresos, lista, ids) {
+    return [...impresos.filter((i) => !lista.some((e) => e.id === i)), ...ids];
+}
+
 /** Manda las etiquetas una por una y se detiene en la primera que falla: `{ enviadas, ids, faltan, error }`. */
 export async function imprimirEtiquetas(estantes, sucursal, mandar) {
     const ids = [];

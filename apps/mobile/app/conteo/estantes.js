@@ -10,7 +10,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchBranchIdsConInventario } from '@nucleo/data/conteoInventario';
 import { useEstantes } from '@nucleo/hooks/useEstantes';
 import { ZONAS_COMUNES } from '@nucleo/utils/capturaPorZonas';
-import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente, porImprimir } from '@nucleo/utils/estantes';
+import { estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, ordenSiguiente, porImprimir, anotarImpresos } from '@nucleo/utils/estantes';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import { BARRA_FIJA } from '../../componentes/PilaDePestana';
@@ -103,7 +103,7 @@ export default function Estantes() {
     trabajando('Enviando…');
     const r = await imprimirEtiquetas(lista, nombre, (ticket, titulo) => imprimirEnLaSala(ticket, sucursal, titulo));
     // También la que sale sola: si era la última de su zona, el botón vuelve a ofrecerlas todas.
-    setImpresos((x) => [...new Set([...x, ...r.ids])]);
+    setImpresos((x) => anotarImpresos(x, lista, r.ids));
     if (r.error) fallo(r.enviadas ? `Se enviaron ${r.enviadas} de ${lista.length}` : 'No se pudo imprimir', r.error);
     else listo(r.enviadas === 1 ? 'Etiqueta enviada' : `${r.enviadas} etiquetas enviadas`, r.faltan ? `Faltan ${r.faltan}. Cuando salgan éstas, vuelve a tocar el botón.` : `Sale en la caja de ${nombre}.`);
   };

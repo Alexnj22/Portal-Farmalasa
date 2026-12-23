@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buscarEstante, estanteParaGuardar, estantesDeLaZona, estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, numeroDeEstante, porImprimir } from '@nucleo/utils/estantes';
+import { buscarEstante, estanteParaGuardar, estantesDeLaZona, estantesPorZona, etiquetaDeEstante, faltaEnEstante, imprimirEtiquetas, nombreSiguiente, numeroDeEstante, porImprimir, anotarImpresos } from '@nucleo/utils/estantes';
 import { limpiarValorDeBarras } from '@nucleo/utils/ticketPuro';
 import { seccionesParaElPrograma } from '@nucleo/utils/ticketPrint';
 import { armarCaptura, yaContado } from '@nucleo/utils/capturaPorZonas';
@@ -52,4 +52,21 @@ describe('estantes', () => {
     expect(yaContado([linea], armarCaptura(f, { ...base, estante: estantes[2] }))).toHaveLength(0);
     expect(yaContado([linea], armarCaptura(f, base))).toHaveLength(1);
   });
+});
+
+it('las etiquetas avanzan por tandas, también en la segunda vuelta', async () => {
+  const zona = Array.from({ length: 31 }, (_, i) => ({ id: i, codigo: `EST-${i}`, zona: 'V', nombre: `E${i}` }));
+  let impresos = [];
+  const tocar = async () => {
+    const lista = porImprimir(zona, impresos);
+    const { ids } = await imprimirEtiquetas(lista, '', async () => ({ ok: true }));
+    impresos = anotarImpresos(impresos, lista, ids);
+    return [lista.length, ids[0], ids.length];
+  };
+  expect(await tocar()).toEqual([31, 0, 30]);
+  expect(await tocar()).toEqual([1, 30, 1]);
+  expect(await tocar()).toEqual([31, 0, 30]);
+  expect(await tocar()).toEqual([1, 30, 1]);
+  // Reimprimir una suelta no cambia lo que falta.
+  expect(porImprimir(zona, anotarImpresos([0, 1], [zona[0]], [0]))).toHaveLength(29);
 });

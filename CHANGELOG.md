@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1667.2 — Sucursales dice el horario especial de hoy
+
+«Abierta», «Cerrada» y las horas de hoy salían del horario semanal, en el portal
+y en la app del personal. Ahora cada farmacia pregunta su horario de hoy a la
+base (`horario_de_sala`, que ya existe: no espera a la migración). La que no
+contesta se queda con su semanal. Bodega y Administración, igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1667.1 — La app de clientes dice el horario especial de cada sucursal
 
 El 24 las farmacias cierran a las 7, pero la lista de sucursales y la respuesta

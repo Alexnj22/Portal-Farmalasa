@@ -27,6 +27,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 
 import { smartFilter } from '@nucleo/utils/searchUtils';
 import { fetchBranchKiosks } from '@nucleo/data/branches';
+import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
 import { animoDeSaly, fetchResumenDeSalas } from '@nucleo/data/resumenSala';
 import SalyAvatar from '../components/common/SalyAvatar';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -129,7 +130,7 @@ const Avance = ({ etiqueta, pct, titulo, disabled, onClick }) => {
 const textoDelHorario = (horario) => String(horario || '').replace(' - ', ' – ');
 
 const BranchCard = memo(({
-    branch, branchEmployees, count, asignados = count, activeKiosks, currentTime, resumen = null,
+    branch, conHorario = branch, branchEmployees, count, asignados = count, activeKiosks, currentTime, resumen = null,
     handleViewProfile, openModal, handleDeleteClick, handlePhoneAction, handleWhatsAppAction,
     canEdit = false, staggerIndex = 0
 }) => {
@@ -144,8 +145,8 @@ const BranchCard = memo(({
     const scheduleDefined = isScheduleDefined(branch);
 
     const alertStatus = getAlertStatus(branch, currentTime.timestamp, branchEmployees);
-    const currentStatus = isBranchOpenNow(branch, currentTime.day, currentTime.timeStr);
-    const todaySchedule = getTodaySchedule(branch, currentTime.day);
+    const currentStatus = isBranchOpenNow(conHorario, currentTime.day, currentTime.timeStr);
+    const todaySchedule = getTodaySchedule(conHorario, currentTime.day);
     const completion = getProfileCompletion(branch);
     const direccion = [branch.address, branch.settings?.location?.municipality, branch.settings?.location?.department].filter(Boolean).join(', ');
     const mapa = branch.settings?.location?.mapsUrl
@@ -313,6 +314,7 @@ const BranchesView = ({ openModal }) => {
     const { hasPermission } = useAuth();
     const canEdit = hasPermission('branches', 'can_edit');
     const branches = useStaff(state => state.branches);
+    const conHorarioDeHoy = useHorarioDeHoy(branches);
     const employees = useStaff(state => state.employees);
     const deleteBranch = useStaff(state => state.deleteBranch);
 
@@ -635,6 +637,7 @@ const BranchesView = ({ openModal }) => {
                                                     key={branch.id}
                                                     staggerIndex={i}
                                                     branch={branch}
+                                                    conHorario={conHorarioDeHoy(branch)}
                                                     branchEmployees={employeesMap.get(String(branch.id)) || []}
                                                     count={employeesMap.get(String(branch.id))?.length || 0}
                                                     asignados={asignadosPorSala.get(String(branch.id)) || 0}

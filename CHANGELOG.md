@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.14 — Las pruebas automáticas no hablan con producción
+
+La suite leía la dirección de la base del `.env` y el 2026-12-23 llamó cuatro
+veces a la bitácora de producción, que las rechazó. Ahora la pone
+`vite.config.js` (`test.env`) y es de mentira: `pruebas.invalid`. Lo cuida
+`tests/unit/pruebasSinRed.test.js`.
+
 ## v2.1668.13 — Los datos personales del equipo sólo los ve quien los necesita
 
 Teléfono, dirección, fecha de nacimiento y demás datos personales salen completos

@@ -4985,6 +4985,11 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "horario_para_copiar": {
+   "area": "horarios",
+   "por": "manual",
+   "manual": true
+  },
   "horario_semanal_de_sala": {
    "area": "sucursales",
    "por": "tablas"
@@ -8381,6 +8386,11 @@
   "touch_session": {
    "area": "plataforma",
    "por": "código"
+  },
+  "tramos_sin_personal": {
+   "area": "horarios",
+   "por": "manual",
+   "manual": true
   },
   "traslado_avisar_propuesta": {
    "area": "traslados",

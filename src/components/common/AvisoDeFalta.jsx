@@ -33,7 +33,8 @@ export default function AvisoDeFalta({ motivo, onIr, className = '' }) {
         <Button variant="ghost" size="sm" onClick={onIr} aria-live="polite" title="Ir a ese campo"
             className={`h-auto min-w-0 flex-1 justify-start whitespace-normal py-1.5 text-left text-warning-text hover:text-warning-text ${className}`}>
             <AlertCircle size={14} className="shrink-0 self-start mt-0.5" />
-            <span className="min-w-0 text-label font-semibold leading-snug">
+            {/* El botón no parte renglones: se pide aquí, o el texto se mete debajo del botón de al lado. */}
+            <span className="min-w-0 whitespace-normal text-label font-semibold leading-snug">
                 {motivo}{' '}
                 <span className="inline-flex items-center gap-0.5 whitespace-nowrap underline underline-offset-2">Ir al campo <ArrowRight size={12} /></span>
             </span>

@@ -118,7 +118,8 @@ export function faltaParaCobrar(s, ahora = Date.now()) {
     const latido = s?.caja_latido ? new Date(s.caja_latido).getTime() : null;
     if (!latido) falta.push('No tiene caja de impresión');
     else if (ahora - latido > CAJA_SIN_SENAL_MIN * 60_000) falta.push('La caja de impresión no da señal');
-    if (!(Number(s?.terminales) > 0)) falta.push('Sin terminal POS para tarjeta');
+    if (Number(s?.equipos_de_caja) === 0) falta.push('Sin computadora de caja registrada');
+    if (!(Number(s?.terminales) > 0)) falta.push('Sin POS de tarjeta registrado');
     return falta;
 }
 

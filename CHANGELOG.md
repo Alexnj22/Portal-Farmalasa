@@ -21,22 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.11 — Escanear otra caja no se guarda como cantidad
+## v2.1670.12 — Conteo de inventario por zonas, con revisión y ajuste autorizado
+
+Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
+producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Escanear otra caja no se guarda como cantidad
 
 Al aprobar y al autorizar un conteo, el dinero que entra y que sale va en grande junto a las unidades. El aviso de vencidos queda arriba, y en la revisión cada lote vencido se marca «Vencido», en el portal y en la app. El recuadro «Regulados sin lote» ya no tiene borde negro.
 
 Con un producto abierto, escanear otra caja ya no deja su código como cantidad. Lo escrito queda como estaba y la pantalla avisa. En el portal y en la app, al contar por zonas no se guarda una cantidad de más de 999, ni un precio tan grande como un código. La pantalla lo dice antes de guardar, también sin internet.
 
 Si al guardar un recuento el lote se volvió a mover, la cantidad queda en blanco: hay que contarlo otra vez. Y si no se pudo leer el conteo, no se puede aprobar y sale «Intentar de nuevo».
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.10 — Conteo de inventario por zonas, con revisión y ajuste autorizado
-
-Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
-producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ### Al aprobar un conteo se ve el dinero y lo vencido
 
@@ -137,6 +135,28 @@ Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo 
 ### Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
 
 Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
+
+## v2.1670.11 — La base de los POS de tarjeta queda archivada
+
+Los cuatro cambios de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.10 — Cobrar con tarjeta usa el POS correcto
+
+Al cobrar con tarjeta, la lista trae los POS de tarjeta de la sucursal y ya no los números de
+servicios. El Promerica sale una sola vez, de último. Su voucher de tarjeta trae dos números, el de
+servicios y el de tarjeta: donde el de tarjeta aún no se sabe, quien cobra lo escribe, la pantalla
+dice cuál no es y tiene que empezar con 6 y terminar en 001. En ese caso no sale ningún POS elegido.
+Un POS que no está registrado no se acepta.
+
+En Mantenimiento se agregan y se quitan los POS de cada sucursal, y se avisa si le falta la
+computadora de caja. El aviso de por qué no se puede guardar ya no queda debajo del botón de al lado.
+
+La base va primero (`caja_terminales_pos.uso`), después la web y al final `preventa-caja`.
+
+Gemelo: preventa — la app del personal no cobra ventas.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.9 — La base del propietario queda archivada
 

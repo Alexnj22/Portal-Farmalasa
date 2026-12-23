@@ -1,3 +1,4 @@
+import { repartirPos } from '../utils/posDeTarjeta';
 import { supabase } from '../supabaseClient';
 import { firmarRutas } from './chatClientes';
 
@@ -152,14 +153,12 @@ export async function cobroEncendido(branchId) {
     return data?.encendido === true;
 }
 
-/** Los POS de una sucursal (`caja_terminales_pos`), para el cobro con tarjeta. */
+/** Los POS de TARJETA (`caja_terminales_pos`): ver `repartirPos`. */
 export async function terminalesDeSala(branchId) {
     const { data, error } = await supabase.from('caja_terminales_pos')
-        .select('terminal, entidad, branch_id').order('branch_id');
+        .select('terminal, entidad, branch_id, uso').order('branch_id').order('entidad').limit(200);
     if (error) throw error;
-    const propias = (data ?? []).filter((t) => Number(t.branch_id) === Number(branchId));
-    const otras = (data ?? []).filter((t) => Number(t.branch_id) !== Number(branchId));
-    return { propias, otras };
+    return repartirPos(data ?? [], branchId);
 }
 
 /**

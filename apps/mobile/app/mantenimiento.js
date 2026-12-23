@@ -39,6 +39,7 @@ import { Aviso, BotonGrande, Campo, Opciones, Seccion } from '../componentes/for
 import ConAurora from '../componentes/ConAurora';
 import EncabezadoDeHoja from '../componentes/EncabezadoDeHoja';
 import { MARCA } from '../componentes/inicio/marca';
+import PosDeTarjeta from '../componentes/mantenimiento/PosDeTarjeta';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { ErrorConReintento } from '../componentes/ListaPaginada';
 
@@ -288,6 +289,7 @@ export default function Mantenimiento() {
             ))}
           </Seccion>
         ) : null}
+        {cobro.length ? <PosDeTarjeta sucursales={cobro} puedeEditar={puedo('maintenance')} alCambiar={cargar} /> : null}
         {bloqueables == null ? <Indicador /> : (
           <>
             <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 4 }}>{`${Object.keys(activos).length} módulo${Object.keys(activos).length === 1 ? '' : 's'} en mantenimiento · toca uno puesto para cambiar motivo y duración`}</Text>

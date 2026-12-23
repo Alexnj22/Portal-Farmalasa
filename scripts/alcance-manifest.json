@@ -852,6 +852,13 @@
       "guarda": "alcance",
       "motivo": "Guarda `preventa_puede(auth_employee_id(), p_branch, ...)`: la sala propia, las que cubre ahora o scope ALL del módulo preventa. Sólo lee las compras del cliente elegido (como preventa_cliente)."
     },
+    "agregar_pos_de_tarjeta": {
+      "guarda": "modulo-de-red",
+      "modulos": [
+        "maintenance"
+      ],
+      "motivo": "Registra un POS de tarjeta en una sucursal. Exige `maintenance` can_edit, que sólo tienen cargos de toda la red; queda en audit_logs."
+    },
     "set_cobro_kiosco_encendido": {
       "guarda": "modulo-de-red",
       "modulos": [

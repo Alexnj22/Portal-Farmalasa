@@ -87,6 +87,10 @@
    "area": "inventario",
    "por": "código"
   },
+  "agregar_pos_de_tarjeta": {
+   "area": "permisos",
+   "por": "código"
+  },
   "agregar_renglones_a_promocion": {
    "area": "promociones",
    "por": "código"
@@ -1392,6 +1396,10 @@
   "caja_hay_por_confirmar": {
    "area": "cortes-efectivo",
    "por": "código"
+  },
+  "caja_pos_de_tarjeta_del_voucher": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
   },
   "caja_puede_resolver": {
    "area": "cortes-efectivo",
@@ -7234,6 +7242,10 @@
   },
   "quitar_feriado": {
    "area": "horarios",
+   "por": "código"
+  },
+  "quitar_pos_de_tarjeta": {
+   "area": "permisos",
    "por": "código"
   },
   "quitar_renglon": {

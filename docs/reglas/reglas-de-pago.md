@@ -37,6 +37,14 @@ El código vive en tres sitios y cada regla lleva su artículo al lado:
   (`timesheets.extra_decision`). Mientras no decide, la planilla no las paga ni
   las banca y no se puede aprobar (`payroll_entries.extras_por_decidir_horas`).
   Hasta el 2026-11-23 iban al banco solas.
+- **Sólo se paga la extra autorizada (RIT Art. 22; usuario, 2026-12-23).**
+  Autorizan, y queda escrito en `timesheets.extra_autorizada_por`: el horario
+  publicado de más de 8 h (`HORARIO`), el turno extra aprobado (`TURNO_EXTRA`),
+  el código de un jefe en el marcador, sólo del lado del turno que autorizó
+  (`CODIGO`), y Talento Humano después, con motivo y hasta las horas que
+  autorizó (`TALENTO_HUMANO`, `autorizar_horas_extra`). Reparte `repartirExtra`.
+  Lo demás va a `extra_sin_autorizar_horas`: se ve en «Por decidir», no se paga
+  y no frena el cierre. Nadie autoriza ni decide las suyas.
 - Si una reconsolidación cambia las horas de más de un día, la decisión vuelve a
   «por decidir»: era sobre otras horas.
 
@@ -119,3 +127,24 @@ Para el contador (no se cambió): la boleta trata las extras, los recargos, el
 bono vacacional y los viáticos como «no sujetos a retención». El portal lo
 replica tal cual. Que las horas extra y los recargos no coticen ISSS/AFP ni
 paguen renta es un criterio de la empresa que conviene confirmar.
+
+## Lo que cambia después de aprobar (2026-12-23)
+
+- **Aprobado y la planilla en borrador**: si el cálculo da distinto, el día se
+  vuelve a abrir. Si da igual, no se toca.
+- **Ya pagado** (`planilla_dias_pagados`): la fila no se toca nunca. La
+  diferencia va a `planilla_ajustes` y entra en la quincena siguiente
+  (`registrar_ajuste_de_dia`). También el último día de la quincena, que se paga
+  completo y se calcula en la madrugada siguiente.
+- **A favor** se suma solo. **En contra** no se descuenta solo: Talento Humano lo
+  decide en Nómina con motivo, y queda su nombre.
+- Si se corrige una llegada tarde, el descanso que se había perdido vuelve a
+  «Por decidir».
+
+## Días sin equipo para marcar y quienes no marcan (2026-12-23)
+
+- Tenía turno, no marcó y en su sucursal no había equipo: el día queda por
+  decidir (`sin_marcador`) y frena el cierre. «Trabajó» cuenta las horas de su
+  turno; «Faltó» es una ausencia sin justificar. Una marca o un permiso ganan.
+- Quien no marca asistencia (`quienes_no_marcan(fecha)`) no tiene filas en
+  `timesheets`: ni ausencias, ni pendientes. Su sueldo se paga completo.

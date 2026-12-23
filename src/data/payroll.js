@@ -14,8 +14,12 @@ export function insertPayrollPeriod(payload) {
     return supabase.from('payroll_periods').insert([payload]).select().single();
 }
 
-export function updatePayrollPeriod(periodId, patch) {
-    return supabase.from('payroll_periods').update(patch).eq('id', periodId);
+// Con `.select()`: sin permiso el RLS deja el UPDATE en cero filas SIN error, y
+// la pantalla decía «aprobada» de una planilla que seguía en borrador.
+export async function updatePayrollPeriod(periodId, patch) {
+    const { data, error } = await supabase.from('payroll_periods').update(patch).eq('id', periodId).select('id');
+    if (error) return { error };
+    return { error: data?.length ? null : Object.assign(new Error('No se guardó: falta el permiso de editar la planilla.'), { userFacing: true }) };
 }
 
 // ── Entradas de planilla ─────────────────────────────────────────────────────
@@ -38,7 +42,7 @@ export function deletePendingPayrollEntries(periodId, employeeIds = null) {
 // employee_id) y falla entero. Un renglón por persona: muy por debajo de 1000.
 export function fetchPayrollEntriesNoRegenerables(periodId) {
     return supabase.from('payroll_entries')
-        .select('employee_id')
+        .select('*')
         .eq('period_id', periodId)
         .neq('status', 'PENDING')
         .order('employee_id')
@@ -65,7 +69,7 @@ async function todasOError(armar) {
 
 export function fetchTimesheetsForPeriod(startDate, endDate) {
     return todasOError(() => supabase.from('timesheets')
-        .select('id, employee_id, status, is_absent, absence_type, work_date, regular_hours, nocturnal_hours, nocturnal_overtime_hours, overtime_hours, late_minutes, is_holiday_worked, is_rest_day_worked, extra_decision')
+        .select('id, employee_id, status, is_absent, absence_type, work_date, regular_hours, nocturnal_hours, nocturnal_overtime_hours, overtime_hours, late_minutes, is_holiday_worked, is_rest_day_worked, extra_decision, extra_sin_autorizar_horas, extra_sin_autorizar_nocturna_horas, extra_autorizada_por, extra_autorizacion_th, sin_marcador, dia_decision')
         .gte('work_date', startDate)
         .lte('work_date', endDate)
         .order('work_date').order('id'));
@@ -145,13 +149,34 @@ export function fetchRenglonesPendientesDeTH(periodId) {
 }
 
 /** Refresca sólo las marcas de «pendiente de Talento Humano» de un renglón editado. */
-export function updatePendientesDeTH(periodId, employeeId, { incapacidad, suspension, extras = 0, descanso = 0 }) {
+export function updatePendientesDeTH(periodId, employeeId, { incapacidad, suspension, extras = 0, descanso = 0 }, patch = {}) {
     return supabase.from('payroll_entries')
         .update({
             incapacidad_pendiente_dias: incapacidad, suspension_pendiente_dias: suspension,
             extras_por_decidir_horas: extras, descanso_por_decidir_semanas: descanso,
+            ...patch,
+            // Se miró de nuevo con las horas de hoy: el freno de la base compara
+            // esta fecha con la del último cambio de asistencia.
+            updated_at: new Date().toISOString(),
         })
         .eq('period_id', periodId).eq('employee_id', employeeId);
+}
+
+// ── Ajustes de quincenas ya pagadas (2026-12-23) ────────────────────────────
+// Un día que cambió después de pagado (`registrar_ajuste_de_dia` en la base):
+// el monto ya viene calculado contra lo que se pagó.
+
+/** Los que todavía no entraron en ninguna planilla. */
+export function fetchAjustesPendientes() {
+    return todasOError(() => supabase.from('planilla_ajustes')
+        .select('id, employee_id, work_date, tipo, motivo, antes, despues, monto_sujeto, monto_no_sujeto, banco_diurnas, banco_nocturnas, falta, created_at')
+        .eq('estado', 'PENDIENTE')
+        .order('work_date').order('id'));
+}
+
+/** `que`: PAGO, BANCO, APLICAR, NO_APLICAR o LIQUIDADO. Anota en la bitácora la base. */
+export function decidirAjustes(ids, que, nota = null) {
+    return supabase.rpc('decidir_ajustes_de_planilla', { p_ids: ids, p_que: que, p_nota: nota });
 }
 
 // ── Anticipos ya descontados (una sola vez por anticipo) ────────────────────
@@ -235,6 +260,11 @@ export function fetchDecisionesDeDescanso(desdeLunes, hastaLunes) {
 // la pone la base (`auth_employee_id()`), no el navegador.
 export function decidirHorasExtra(ids, decision) {
     return supabase.rpc('decidir_horas_extra', { p_ids: ids, p_decision: decision });
+}
+
+/** Talento Humano autoriza horas ya trabajadas. La base pide el motivo, anota y no deja autorizar las propias. */
+export function autorizarHorasExtra(ids, motivo) {
+    return supabase.rpc('autorizar_horas_extra', { p_ids: ids, p_motivo: motivo });
 }
 
 export function decidirDescansoSemanal({ employeeId, semana, decision, motivo, minutosTarde = 0, nota = null }) {

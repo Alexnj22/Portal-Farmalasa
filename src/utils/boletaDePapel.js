@@ -4,7 +4,7 @@
 // horas extra como si fueran dólares).
 import { formatMoney } from './formatNumber';
 import { fechaTexto } from './fecha';
-import { montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
+import { ajustesDeBoleta, cobraPorServicios, montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
 
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
 
@@ -53,28 +53,52 @@ function detalleDeHoras(entry) {
     return partes.length ? `<div style="font-size:10px;margin:4px 0"><b>DETALLE DE HORAS EXTRAS Y ASUETOS LABORADOS:</b> ${partes.join(', ')}.</div>` : '';
 }
 
+// Lo que cambió de una quincena ya pagada, con su fecha y su motivo.
+const filasDeAjuste = (entry, cual) => ajustesDeBoleta(entry, cual)
+    .map(({ rotulo, monto }) => `      <tr><td>${esc(rotulo.toUpperCase())}:</td><td class="right">${formatMoney(Math.abs(monto))} ${monto < 0 ? '-' : '+'}</td></tr>\n`).join('');
+
+// Lo que nace de la jornada. No va en una boleta por servicios.
+const horasYRecargos = (entry, hourly) => `      <tr><td>HORAS NOCT. ORDINARIAS (25%): ${horasPor(entry.night_hours_ordinary, hourly * 0.25)}</td><td class="right">${formatMoney(round2(entry.night_hours_ordinary*hourly*0.25))} +</td></tr>
+      <tr><td>HORAS NOCT. EXTRAORDINARIAS (50%): ${horasPor(entry.night_hours_extra, hourly * 0.5)}</td><td class="right">${formatMoney(round2(entry.night_hours_extra*hourly*0.50))} +</td></tr>
+      <tr><td>HORAS EXTRA DIURNAS: ${horasPor(entry.extra_hours_diurnal, hourly * 2)}</td><td class="right">${formatMoney(round2(entry.extra_hours_diurnal*hourly*2))} +</td></tr>
+      <tr><td>HORAS EXTRA NOCTURNAS: ${horasPor(entry.extra_hours_nocturnal, hourly * 2)}</td><td class="right">${formatMoney(round2(entry.extra_hours_nocturnal*hourly*2))} +</td></tr>
+      <tr><td>RECARGO DE ASUETOS:</td><td class="right">${formatMoney(round2(entry.holiday_surcharge))} +</td></tr>
+      <tr><td>${esc(rotuloDescansoTrabajado(entry.descansos_compensatorios).toUpperCase())}:</td><td class="right">${formatMoney(round2(entry.recargo_descanso_trabajado))} +</td></tr>
+`;
+
+const filaDeBonificacion = (entry) => `      <tr><td>BONIFICACIONES:</td><td class="right">${formatMoney(round2(entry.bonifications))} +</td></tr>\n`;
+
+const retenciones = (entry, servicios) => (servicios
+    ? `      <tr><td>RENTA: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 10% =</td><td class="right">${formatMoney(round2(entry.renta_deduction))} -</td></tr>\n`
+    : `      <tr><td>ISSS: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 3% =</td><td class="right">${formatMoney(round2(entry.isss_deduction))} -</td></tr>
+      <tr><td>AFP: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 7.25% =</td><td class="right">${formatMoney(round2(entry.afp_deduction))} -</td></tr>
+      <tr><td>RENTA:</td><td class="right">${formatMoney(round2(entry.renta_deduction))} -</td></tr>
+`);
+
 export function buildBoletaHTML(entry, period, branches) {
     const emp    = entry.employee || {};
     const branch = branches.find(b => String(b.id) === String(emp.branchId || emp.branch_id));
     // El sueldo diario y por hora salen del núcleo: la boleta de la app usa
     // la misma regla para convertir las horas en dinero.
     const { diario: daily, porHora: hourly } = partidasDeBoleta(entry, emp.base_salary);
+    // Por servicios: honorario con 10 % de renta, sin ISSS, AFP ni jornada.
+    const servicios = cobraPorServicios(entry);
     const fd = (d) => d ? fechaTexto(d, {day:'2-digit',month:'long',year:'numeric'}).toUpperCase() : '—';
     return `
 <div class="grid2">
   <div><span class="lbl">PATRONO:</span> JOSE RUTILIO ALEMAN VASQUEZ</div>
-  <div><span class="lbl">EMPLEADO:</span> ${esc((emp.name||'').toUpperCase())}</div>
+  <div><span class="lbl">${servicios ? 'PRESTADOR DEL SERVICIO' : 'EMPLEADO'}:</span> ${esc((emp.name||'').toUpperCase())}</div>
   <div><span class="lbl">CARGO:</span> ${esc(emp.role||'—')}</div>
   <div><span class="lbl">DEPARTAMENTO:</span> ${esc(emp.department||'—')}</div>
   <div><span class="lbl">SUCURSAL:</span> ${esc(branch?.name||'—')}</div>
   <div><span class="lbl">FECHA DE INGRESO:</span> ${fd(emp.hire_date||emp.hireDate)}</div>
   <div><span class="lbl">PERÍODO:</span> ${rotuloDePeriodo(period.start_date,period.end_date).toUpperCase()}</div>
-  <div><span class="lbl">SUELDO DIARIO:</span> ${formatMoney(daily)}</div>
+  <div><span class="lbl">${servicios ? 'HONORARIO DIARIO' : 'SUELDO DIARIO'}:</span> ${formatMoney(daily)}</div>
   <div><span class="lbl">FECHA DE PAGO:</span> ${period.pay_date?fd(period.pay_date):'—'}</div>
   <div><span class="lbl">CUENTA ELECTRÓNICA:</span> ${esc(emp.account_number||'—')}</div>
-  <div><span class="lbl">SUELDO BASE MENSUAL:</span> ${formatMoney(parseFloat(emp.base_salary||0))}</div>
-  <div><span class="lbl">TIPO DE JORNADA:</span> TIEMPO COMPLETO</div>
-  <div><span class="lbl">SUELDO POR HORA:</span> ${formatMoney(hourly, { decimales: 4 })}</div>
+  <div><span class="lbl">${servicios ? 'HONORARIO MENSUAL' : 'SUELDO BASE MENSUAL'}:</span> ${formatMoney(parseFloat(emp.base_salary||0))}</div>
+  ${servicios ? '<div><span class="lbl">CONTRATO:</span> SERVICIOS PROFESIONALES</div>' : `<div><span class="lbl">TIPO DE JORNADA:</span> TIEMPO COMPLETO</div>
+  <div><span class="lbl">SUELDO POR HORA:</span> ${formatMoney(hourly, { decimales: 4 })}</div>`}
   <div><span class="lbl">FORMA DE PAGO:</span> ${emp.bank_name ? 'DEPÓSITO EN ' + esc(emp.bank_name.toUpperCase()) : 'EFECTIVO / NO ESPECIFICADO'}</div>
 </div>
 <hr/>
@@ -83,30 +107,19 @@ export function buildBoletaHTML(entry, period, branches) {
     <div class="sec">INGRESOS SUJETOS A RETENCIÓN</div>
     <table>
       <tr><td>DÍAS TRABAJADOS:</td><td class="right">${round2(entry.days_worked)}</td></tr>
-      <tr><td>SALARIO ORDINARIO: ${round2(entry.days_worked)} X ${formatMoney(daily)} =</td><td class="right">${formatMoney(round2(entry.ordinary_salary))} +</td></tr>
-      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
+      <tr><td>${servicios ? 'HONORARIO' : 'SALARIO ORDINARIO'}: ${round2(entry.days_worked)} X ${formatMoney(daily)} =</td><td class="right">${formatMoney(round2(entry.ordinary_salary))} +</td></tr>
+${filasDeAjuste(entry, 'sujeto')}${servicios ? filaDeBonificacion(entry) : ''}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
     </table><br/>
     <div class="sec">OTROS INGRESOS NO SUJETOS A RETENCIONES</div>
     <table>
-      <tr><td>HORAS NOCT. ORDINARIAS (25%): ${horasPor(entry.night_hours_ordinary, hourly * 0.25)}</td><td class="right">${formatMoney(round2(entry.night_hours_ordinary*hourly*0.25))} +</td></tr>
-      <tr><td>HORAS NOCT. EXTRAORDINARIAS (50%): ${horasPor(entry.night_hours_extra, hourly * 0.5)}</td><td class="right">${formatMoney(round2(entry.night_hours_extra*hourly*0.50))} +</td></tr>
-      <tr><td>HORAS EXTRA DIURNAS: ${horasPor(entry.extra_hours_diurnal, hourly * 2)}</td><td class="right">${formatMoney(round2(entry.extra_hours_diurnal*hourly*2))} +</td></tr>
-      <tr><td>HORAS EXTRA NOCTURNAS: ${horasPor(entry.extra_hours_nocturnal, hourly * 2)}</td><td class="right">${formatMoney(round2(entry.extra_hours_nocturnal*hourly*2))} +</td></tr>
-      <tr><td>RECARGO DE ASUETOS:</td><td class="right">${formatMoney(round2(entry.holiday_surcharge))} +</td></tr>
-      <tr><td>${esc(rotuloDescansoTrabajado(entry.descansos_compensatorios).toUpperCase())}:</td><td class="right">${formatMoney(round2(entry.recargo_descanso_trabajado))} +</td></tr>
-      <tr><td>BONIFICACIONES:</td><td class="right">${formatMoney(round2(entry.bonifications))} +</td></tr>
-      <tr><td>BONO VACACIONAL (30%):</td><td class="right">${formatMoney(round2(entry.vacation_bonus))} +</td></tr>
-      <tr><td>VIÁTICOS:</td><td class="right">${formatMoney(round2(entry.viaticos||0))} +</td></tr>
-      <tr class="tot"><td>SUBTOTAL:</td><td class="right">B ${formatMoney(round2(entry.subtotal_b))}</td></tr>
+${servicios ? '' : horasYRecargos(entry, hourly) + filaDeBonificacion(entry)}${servicios ? '' : `      <tr><td>BONO VACACIONAL (30%):</td><td class="right">${formatMoney(round2(entry.vacation_bonus))} +</td></tr>\n`}      <tr><td>VIÁTICOS:</td><td class="right">${formatMoney(round2(entry.viaticos||0))} +</td></tr>
+${filasDeAjuste(entry, 'no_sujeto')}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">B ${formatMoney(round2(entry.subtotal_b))}</td></tr>
     </table>
   </div>
   <div>
     <div class="sec">RETENCIONES</div>
     <table>
-      <tr><td>ISSS: ${formatMoney(round2(entry.ordinary_salary))} X 3% =</td><td class="right">${formatMoney(round2(entry.isss_deduction))} -</td></tr>
-      <tr><td>AFP: ${formatMoney(round2(entry.ordinary_salary))} X 7.25% =</td><td class="right">${formatMoney(round2(entry.afp_deduction))} -</td></tr>
-      <tr><td>RENTA:</td><td class="right">${formatMoney(round2(entry.renta_deduction))} -</td></tr>
-    </table><br/>
+${retenciones(entry, servicios)}    </table><br/>
     <div class="sec">OTROS DESCUENTOS</div>
     <table>
       <tr><td>ORDEN DE DESCUENTO:</td><td class="right">${formatMoney(round2(entry.order_discount))} -</td></tr>
@@ -126,7 +139,7 @@ export function buildBoletaHTML(entry, period, branches) {
 ${detalleDeHoras(entry)}
 ${(entry.viaticos_detail || entry.bonificaciones_detalle) ? `<div style="font-size:10px;margin:4px 0"><b>CONCEPTO DE VIÁTICOS Y BONIFICACIÓN:</b>${entry.viaticos_detail ? ` VIÁTICO: ${esc(entry.viaticos_detail)}.` : ''}${entry.bonificaciones_detalle ? ` BONIFICACIÓN: ${esc(entry.bonificaciones_detalle)}.` : ''}</div>` : ''}
 ${(entry.edit_history||[]).length>0?`<div style="font-size:9px;margin-top:4px">Boleta editada. Última edición: ${esc(entry.edit_history[entry.edit_history.length-1]?.by)} — ${esc(entry.edit_history[entry.edit_history.length-1]?.reason)}</div>`:''}
-<div class="sig"><div>F. ____________________<br/>PATRONO</div><div>F. ____________________<br/>EMPLEADO</div></div>`;
+<div class="sig"><div>F. ____________________<br/>PATRONO</div><div>F. ____________________<br/>${servicios ? 'PRESTADOR DEL SERVICIO' : 'EMPLEADO'}</div></div>`;
 }
 
 /** El documento completo de una o varias boletas, una por página. */

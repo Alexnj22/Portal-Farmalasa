@@ -21,6 +21,101 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.15 — Un contrato por servicios no lleva prestaciones, y sólo se paga la extra autorizada
+
+### Aguinaldo, Quincena 25, vacaciones y liquidación
+
+Quien cobra por servicios no las lleva (decisión del usuario, 2026-12-23). Lo
+decide `regimenDePago` y su gemelo en la base, `regimen_de_pago`. La persona
+sigue en las listas y la pantalla dice «Contrato por servicios: no lleva esta
+prestación». No cuenta como boleta pendiente. No se le pueden asignar vacaciones.
+Exige `planilla/6_prestaciones_por_servicios.sql`.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El 10 % de renta va también sobre la bonificación
+
+En un contrato por servicios. Los viáticos se pagan sin descuento. La boleta
+pone la bonificación con el honorario y dice sobre qué monto se calculó.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La fiesta patronal cuenta en la sucursal donde se trabajó
+
+El cálculo de horas pregunta `asuetos_de_sucursales` y mira la sucursal que la
+persona cubrió ese día, o la suya si no cubrió o no trabajó. Si no recibe una
+lista se detiene: no guarda el día como normal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
+
+### Los ajustes y los frenos respetan el contrato por servicios
+
+Lo encontró Revisión. A quien cobra por servicios un día pagado que cambia no le
+crea ajuste, y sus horas sin aprobar no frenan la planilla. Un pago editado a
+mano se recalcula con el sueldo diario que guardó, no con el de hoy.
+Gemelo: payroll — es cálculo del núcleo, lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### «Por decidir» dice primero de qué es cada grupo
+
+El nombre de cada grupo va en negrita y la explicación debajo, como en la app.
+Nómina escribe las fechas del período como el resto del portal. Editar un pago
+por servicios dice «Honorario diario».
+Gemelo: time_audit — la app ya tiene el nombre del grupo aparte
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La planilla distingue el contrato por servicios
+
+Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %
+de renta: sin ISSS, sin AFP, sin horas extra, recargos ni bono vacacional
+(decisión del usuario, 2026-12-23). Lo decide `regimenDePago` y queda guardado
+en cada pago (`payroll_entries.regimen`), así que editar uno viejo no lo cambia.
+La boleta, la planilla impresa, la tabla y la edición lo dicen, en el portal y
+en la app. Sin tipo de contrato se calcula como empleado y se avisa al generar.
+Los contratos de trabajo no cambian ni un centavo.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Los ajustes dicen cuántas horas extra hay que decidir
+
+Nómina muestra las horas extra por decidir, no un monto que todavía no es el
+final. El cálculo de horas lee de la base la fecha en que empieza la asistencia
+(`asistencia_desde()`, la misma del freno y los avisos): va después del SQL de
+las alertas.
+Gemelo: payroll — el texto sale del núcleo y lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Lo que cambia en una quincena pagada va a la siguiente
+
+Un día que cambia después de pagado no toca la planilla pagada: la diferencia va
+en la siguiente, con su fecha y su motivo (usuario, 2026-12-23).
+
+- Al generar, la planilla suma los ajustes que ya no esperan nada. Lo que es
+  sueldo lleva ISSS, AFP y renta; horas extra y recargos, no. La boleta los pinta
+  en renglones propios.
+- Nómina lista los que esperan una decisión: lo pagado de más, las horas extra
+  sin elegir pago o banco, un pago editado a mano. Descontar pide motivo.
+- El botón de aprobar sale sólo con el permiso de aprobar, como lo exige la base.
+- Aprobar o marcar pagada sin permiso ya no dice «Listo».
+- La hoja guarda el sueldo diario con que se calculó.
+- El respaldo semanal lleva las dos tablas nuevas.
+
+**Horas extra.** Sólo se pagan las autorizadas (RIT Art. 22). Las demás se ven en
+«Por decidir» sin sumar ni frenar el cierre, y Talento Humano puede autorizarlas
+después con motivo. Las listas de horas de más se deciden de una vez para varios
+días, también con teclado y en la app. Nadie decide lo suyo.
+
+- El cálculo del día separa lo autorizado de lo que no. Un turno extra aprobado
+  cuenta también para quien no tenía horario publicado.
+- Un día aprobado que cambia se vuelve a abrir; uno ya pagado va como ajuste.
+- «Trabajó» o «Faltó» en los días sin equipo para marcar, varios a la vez.
+- Quien no marca asistencia no tiene ausencias ni días por revisar.
+
+Exige las migraciones de `planilla/` (0, 1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.14 — La ficha dice el departamento y los dos jefes
 
 Hay cargos con dos jefes, y sólo se veía el primero. «Responde a…» sale de una

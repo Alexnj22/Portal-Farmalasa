@@ -245,8 +245,59 @@ export type DiaConsolidado = {
   minutosExtra: number;
   minutosNocturnos: number;
   minutosNocturnosExtra: number;
+  /** Extra que cabe DENTRO del horario del día (un turno publicado de más de 8 h). */
+  minutosExtraDelHorario: number;
+  /** Fuera del horario, en un tramo que alguien autorizó con su código. */
+  minutosConCodigo: number;
+  minutosNocturnosConCodigo: number;
   minutosTardanza: number;
 };
+
+const si = (v: unknown) => v !== undefined && v !== null && v !== false && v !== 0 && v !== '';
+
+/**
+ * Lo que autorizó el código de un jefe en esta marca, comprobado en el servidor
+ * (`kiosco_marcar`). `TODO` es el tramo entero fuera del horario.
+ */
+function autorizado(m: MarcaConDetalle): 'TODO' | 'ANTES' | 'DESPUES' | null {
+  const d = (m.details ?? {}) as Record<string, unknown>;
+  if (!si(d.autorizacionServidor) || si(d.sinAutorizacionServidor)) return null;
+  if (m.type === 'IN_EXTRA' || m.type === 'IN_AFTER_SHIFT' || si(d.authorizedAfterShift)) return 'TODO';
+  if (ABRE_TRAMO.has(m.type) && (si(d.authorizedEarly) || si(d.extraTimeAuthorized))) return 'ANTES';
+  if (CIERRA_TRAMO.has(m.type) && si(d.authorizedLate)) return 'DESPUES';
+  return null;
+}
+
+/**
+ * Las horas extra sólo se pagan si alguien las autorizó (RIT Art. 22; usuario,
+ * 2026-12-23). Autorizan: el horario publicado, el turno extra aprobado, el
+ * código en el marcador y Talento Humano después, hasta las horas que autorizó.
+ * El resto se guarda aparte: se ve, no se paga.
+ */
+export function repartirExtra(
+  dia: DiaConsolidado,
+  opts: { turnoExtra: boolean; minutosDeTH: number },
+): { autorizados: number; nocturnosAutorizados: number; sinAutorizar: number; nocturnosSinAutorizar: number; por: string[] } {
+  const por: string[] = [];
+  let queda = dia.minutosExtra;
+  const tomar = (n: number, quien: string) => {
+    const x = Math.min(queda, Math.max(0, n));
+    if (x > 0) { queda -= x; por.push(quien); }
+    return x;
+  };
+  tomar(dia.minutosExtraDelHorario, opts.turnoExtra ? 'TURNO_EXTRA' : 'HORARIO');
+  const conCodigo = tomar(dia.minutosConCodigo, 'CODIGO');
+  const deTH = tomar(opts.minutosDeTH, 'TALENTO_HUMANO');
+  const autorizados = dia.minutosExtra - queda;
+  // La noche va primero a quien la tiene: al código, y lo de Talento Humano la
+  // toma antes que el día. Lo que no quepa en lo sin autorizar es autorizado.
+  const nocCodigo = Math.min(conCodigo, dia.minutosNocturnosConCodigo, dia.minutosNocturnosExtra);
+  const nocturnosAutorizados = Math.max(
+    dia.minutosNocturnosExtra - queda,
+    Math.min(autorizados, nocCodigo + Math.min(deTH, dia.minutosNocturnosExtra - nocCodigo)),
+  );
+  return { autorizados, nocturnosAutorizados, sinAutorizar: queda, nocturnosSinAutorizar: dia.minutosNocturnosExtra - nocturnosAutorizados, por: por.sort() };
+}
 
 /** La salida que generó el sistema y nadie corrigió a mano. */
 const esSalidaAutomatica = (m: MarcaConDetalle) => {
@@ -295,6 +346,8 @@ export function consolidarDia(
   const colaDeAyer = ini0 + 8 * 3600000;
 
   const tramos: Intervalo[] = [];
+  const conCodigo: Intervalo[] = [];
+  let codigoAlAbrir: ReturnType<typeof autorizado> = null;
   let abiertoDesde: number | null = null;
   let incompleta = false;
   let algunaMarca = false;
@@ -323,11 +376,17 @@ export function consolidarDia(
     if ((m.details as Record<string, unknown> | null | undefined)?.skippedLunch) omitioPausa = true;
 
     if (abre) {
-      if (abiertoDesde === null) abiertoDesde = t;
+      if (abiertoDesde === null) { abiertoDesde = t; codigoAlAbrir = autorizado(m); }
       if (!primeraEntrada && ENTRADAS.has(m.type)) primeraEntrada = new Date(t);
     } else if (cierra) {
       if (abiertoDesde === null) { incompleta = true; continue; }      // cerró sin haber abierto
       tramos.push([abiertoDesde, t]);
+      const codigos = [codigoAlAbrir, autorizado(m)];
+      if (!turno) { if (codigos.some(Boolean)) conCodigo.push([abiertoDesde, t]); }
+      else {
+        if (codigos.includes('TODO') || codigos.includes('ANTES')) conCodigo.push([abiertoDesde, Math.min(t, turno.inicio.getTime())]);
+        if (codigos.includes('TODO') || codigos.includes('DESPUES')) conCodigo.push([Math.max(abiertoDesde, turno.fin.getTime()), t]);
+      }
       abiertoDesde = null;
     }
   }
@@ -399,6 +458,10 @@ export function consolidarDia(
   const minutosNocturnosExtra = Math.min(minutosExtra, Math.max(0, nocturnosReales - nocturnosProgramados));
   const minutosNocturnos = Math.min(minutosRegulares, nocturnosReales - minutosNocturnosExtra);
 
+  const codigo = unir(conCodigo);
+  const dentro = turno ? solapa(efectivos, [turno.inicio.getTime(), turno.fin.getTime()]) : 0;
+  const minutosExtraDelHorario = turno ? Math.max(0, Math.min(dentro, turno.minutosPagados) - minutosTope) : 0;
+
   // Tardanza: contra el inicio del horario, o contra el fin de la lactancia si
   // va pegada a la entrada (entra después, con derecho).
   let minutosTardanza = 0;
@@ -423,6 +486,9 @@ export function consolidarDia(
     minutosExtra,
     minutosNocturnos,
     minutosNocturnosExtra,
+    minutosExtraDelHorario,
+    minutosConCodigo: largo(codigo),
+    minutosNocturnosConCodigo: nocturnosDe(codigo),
     minutosTardanza,
   };
 }

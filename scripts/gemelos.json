@@ -57,7 +57,7 @@
     "modulo:encuesta_admin": "FUERA_DE_LA_APP (apps/mobile/pantallas.js): el usuario la ocultó de la app el 2026-11-12",
     "modulo:entrevistas": "próximamente: no tiene pantalla en ningún lado (EXCEPCIONES de scripts/app-nativa-gate.mjs)",
     "modulo:ios_test": "diagnóstico del dispositivo: el portal prueba el navegador y la app prueba el teléfono; cada lado mide lo suyo",
-    "src/components/asistencia/PorDecidirPanel.jsx": "las decisiones de pago (horas de más a pago o banco, pérdida del descanso semanal) las toma Talento Humano en el portal, junto a la planilla; la app sólo consulta la auditoría",
+    "src/components/asistencia/PorDecidirPanel.jsx": "en la app la pérdida del descanso semanal se decide en el portal, junto a la planilla; las horas de más, las marcaciones con alerta y las correcciones sí están en `personas/Quincena.js`",
     "src/views/SoloComputadoraView.jsx": "la pantalla que en un teléfono manda del portal a la app: en la app no tiene sentido",
     "modulo:trazabilidad": "informe impreso para auditoría, en hoja carta: sólo admin y Compras, en el portal (decisión del usuario 2026-12-02)",
     "src/views/TrazabilidadView.jsx": "módulo trazabilidad: sólo en el portal (decisión del usuario 2026-12-02)",
@@ -772,9 +772,11 @@
     "payroll": {
       "web": [
         "src/components/UnifiedModal.jsx",
-        "src/views/PayrollView.jsx"
+        "src/views/PayrollView.jsx",
+        "src/components/nomina/**"
       ],
       "app": [
+        "apps/mobile/componentes/nomina/**",
         "apps/mobile/app/boleta/[id].js",
         "apps/mobile/app/nomina.js",
         "apps/mobile/app/nomina/periodo.js", "apps/mobile/app/nomina/fila/**"
@@ -1064,12 +1066,14 @@
     },
     "time_audit": {
       "web": [
-        "src/views/AttendanceAuditView.jsx"
+        "src/views/AttendanceAuditView.jsx",
+        "src/components/asistencia/DiasPorDecidir.jsx"
       ],
       "app": [
         "apps/mobile/app/auditoria-de-tiempos.js",
         "apps/mobile/componentes/personas/CorregirMarcas.js",
         "apps/mobile/componentes/personas/Piezas.js",
+        "apps/mobile/componentes/personas/DiasPorDecidir.js",
         "apps/mobile/componentes/personas/Quincena.js"
       ]
     },

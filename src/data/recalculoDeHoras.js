@@ -54,3 +54,27 @@ export const TEXTO_DE_HORAS = {
     abierto: 'Las horas de ese día se calculan en la madrugada.',
     madrugada: 'La marca quedó guardada. Las horas se actualizan en la madrugada.',
 };
+
+/** Los días sin equipo para marcar que nadie ha decidido. */
+export const faltaDecidirElDia = (t) => !!t.sin_marcador && !t.dia_decision && t.status === 'INCOMPLETE';
+
+/** `id` es lo que guarda la base. */
+export const DECISIONES_DEL_DIA = [{ id: 'TRABAJO', label: 'Trabajó' }, { id: 'FALTO', label: 'Faltó' }];
+
+/**
+ * «Trabajó» o «Faltó» en días sin equipo para marcar, uno o varios. Guarda la
+ * decisión (la base pide permiso y anota quién) y calcula las horas otra vez,
+ * una vez por fecha. `texto` dice cómo quedaron.
+ */
+export async function decidirDiasSinMarca(dias, decision) {
+    const { error } = await supabase.rpc('decidir_dias_sin_marca', { p_ids: dias.map((d) => d.id), p_decision: decision });
+    if (error) return { error, texto: null };
+    const porFecha = new Map();
+    for (const d of dias) {
+        const f = String(d.work_date).slice(0, 10);
+        porFecha.set(f, [...(porFecha.get(f) || []), d.employee_id]);
+    }
+    const r = await Promise.all([...porFecha].map(([f, ids]) => recalcularHorasDelDia(ids, f)));
+    const queda = decision === 'TRABAJO' ? 'Cuentan las horas de su turno.' : 'Cuenta como ausencia sin justificar.';
+    return { error: null, texto: r.every((x) => x === 'al_dia') ? queda : `${queda} Se actualiza en la madrugada.` };
+}

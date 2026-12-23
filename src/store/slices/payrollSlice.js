@@ -5,9 +5,10 @@ import {
     fetchOvertimeBankRows, deleteEarnedOvertimeBank, insertOvertimeBank, fetchPayrollEntriesNoRegenerables,
     fetchAnticiposYaDescontados, deleteAnticiposDelPeriodo, insertAnticiposEnPlanilla,
     fetchNovedadesParaPlanilla, fetchSolicitudesDeIncapacidad, fetchRenglonesPendientesDeTH,
-    updatePendientesDeTH,
+    updatePendientesDeTH, fetchAjustesPendientes,
 } from '../../data/payroll';
 import { esPersonalEnPlanilla } from '../../utils/tipoDeFicha';
+import { REGIMEN_SERVICIOS, RENTA_POR_SERVICIOS, regimenDePago, tipoDeContratoDesconocido } from '../../utils/contrato';
 import { diasEntre } from '../../utils/fecha';
 import { pagoDeLosDias, semanasConDescansoEnDuda, lunesDe, DECISION_DESCANSO } from '../../utils/reglasDePago';
 // Las reglas de la quincena (`utils/planilla`) llegan por `import()` dentro de
@@ -78,7 +79,18 @@ export function calcRenta(netQuincena) {
 }
 
 // ─── Core payroll calculator for one employee ────────────────────────────────
-export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
+// Lo que nace de una jornada de trabajo: a un contrato por servicios no le toca.
+const SOLO_DE_EMPLEADO = {
+    night_hours_ordinary: 0, night_hours_extra: 0, extra_hours_diurnal: 0, extra_hours_nocturnal: 0,
+    holiday_surcharge: 0, recargo_descanso_trabajado: 0, vacation_bonus: 0,
+};
+
+export function calcPayrollEntry(emp, daysWorked, valores = {}) {
+    // El régimen se SELLA en la fila: editar una planilla vieja usa el de
+    // entonces aunque el contrato haya cambiado después.
+    const regimen = valores.regimen || regimenDePago(emp.contract_type);
+    const porServicios = regimen === REGIMEN_SERVICIOS;
+    const overrides = porServicios ? { ...valores, ...SOLO_DE_EMPLEADO } : valores;
     const monthlySalary = parseFloat(emp.base_salary || 0);
     const dailyRate     = parseFloat((monthlySalary / 30).toFixed(4));
     const hourlyRate    = parseFloat((dailyRate / 8).toFixed(4));
@@ -97,6 +109,10 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
     const orderDiscount     = parseFloat(overrides.order_discount         || 0);
     const otherDiscounts    = parseFloat(overrides.other_discounts        || 0);
     const salaryAdvance     = parseFloat(overrides.salary_advance         || 0);
+    // Diferencias de quincenas ya pagadas (2026-12-23): lo que es sueldo lleva
+    // sus retenciones; lo demás va con los ingresos no sujetos.
+    const ajusteSujeto      = parseFloat(overrides.ajuste_sujeto          || 0);
+    const ajusteNoSujeto    = parseFloat(overrides.ajuste_no_sujeto       || 0);
 
     // Section A — subject to retention
     const ordinarySalary = aCentavos((daysWorked * dailyRate));
@@ -113,18 +129,20 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
     const extraDiurnalAmt   = aCentavos((extraDiurnalHrs   * hourlyRate * 2.00)); // Art.169: 100% OT diurna = doble
     const extraNocturnalAmt = aCentavos((extraNocturnalHrs * hourlyRate * 2.00)); // Art.169: el doble; el 0,5 va en night_hours_extra
 
-    const subtotalA = ordinarySalary;
+    // Por servicios, la bonificación también lleva el 10 %; los viáticos no
+    // (usuario, 2026-12-23). A un empleado no se le retiene por ella.
+    const subtotalA = aCentavos(ordinarySalary + ajusteSujeto + (porServicios ? bonifications : 0));
     const subtotalB = aCentavos((
         nightOrdinaryAmt + nightExtraAmt + extraDiurnalAmt + extraNocturnalAmt +
-        holidaySurcharge + restDaySurcharge + bonifications + vacationBonus + viaticos
+        holidaySurcharge + restDaySurcharge + (porServicios ? 0 : bonifications) + vacationBonus + viaticos + ajusteNoSujeto
     ));
 
     // Retenciones
-    const isssBase    = Math.min(ordinarySalary, 500);  // ISSS cap: $1,000/mo → $500/quincena
-    const isssDeduct  = aCentavos((isssBase * 0.03));
-    const afpDeduct   = aCentavos((ordinarySalary * 0.0725));
-    const rentaBase   = aCentavos((ordinarySalary - isssDeduct - afpDeduct));
-    const rentaDeduct = calcRenta(rentaBase);
+    const isssBase    = Math.min(Math.max(0, subtotalA), 500);  // ISSS cap: $1,000/mo → $500/quincena
+    const isssDeduct  = porServicios ? 0 : aCentavos((isssBase * 0.03));
+    const afpDeduct   = porServicios ? 0 : aCentavos((Math.max(0, subtotalA) * 0.0725));
+    const rentaBase   = aCentavos((subtotalA - isssDeduct - afpDeduct));
+    const rentaDeduct = porServicios ? aCentavos(Math.max(0, subtotalA) * RENTA_POR_SERVICIOS) : calcRenta(rentaBase);
 
     const totalDeductions = aCentavos((
         isssDeduct + afpDeduct + rentaDeduct +
@@ -134,6 +152,7 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
     const netPay = aCentavos((subtotalA - totalDeductions + subtotalB));
 
     return {
+        regimen,
         days_worked:           daysWorked,
         ordinary_salary:       ordinarySalary,
         night_hours_ordinary:  nightOrdinaryHrs,
@@ -153,6 +172,11 @@ export function calcPayrollEntry(emp, daysWorked, overrides = {}) {
         order_discount:        orderDiscount,
         other_discounts:       otherDiscounts,
         salary_advance:        salaryAdvance,
+        // El sueldo diario con que se calculó: si después cambia, los ajustes usan éste.
+        tarifa_dia:            parseFloat((parseFloat(emp.base_salary || 0) / 30).toFixed(4)),
+        ajuste_sujeto:         ajusteSujeto,
+        ajuste_no_sujeto:      ajusteNoSujeto,
+        ajustes_detalle:       overrides.ajustes_detalle || [],
         subtotal_a:            subtotalA,
         subtotal_b:            subtotalB,
         total_deductions:      totalDeductions,
@@ -281,7 +305,7 @@ export const createPayrollSlice = (set, get) => ({
             if (!period) throw new Error('Período no encontrado');
             const {
                 anticiposDeLaQuincena, bajasEnQuincena, contratoEnQuincena, diasPagadosDeQuincena,
-                incapacidadesPorPersona, problemaDeQuincena, suspensionesPorPersona,
+                ajustesPorPersona, incapacidadesPorPersona, problemaDeQuincena, suspensionesPorPersona,
             } = await reglasDePlanilla();
 
             // Sólo se genera sobre un BORRADOR. La pantalla ofrecía «Regenerar»
@@ -372,6 +396,11 @@ export const createPayrollSlice = (set, get) => ({
             const noSalary = employees
                 .filter(e => !parseFloat(e.base_salary || 0))
                 .map(e => e.name || String(e.id));
+            // Sin tipo de contrato se calcula como empleado, y se avisa.
+            const sinContrato = employees.filter(e => tipoDeContratoDesconocido(e.contract_type)).map(e => e.name || String(e.id));
+            // Quien cobra por servicios no tiene jornada: cobra la quincena
+            // contratada, sin horas, ausencias, descansos ni vacaciones.
+            const esPorServicios = (emp) => regimenDePago(emp.contract_type) === REGIMEN_SERVICIOS;
 
             // Los días consolidados. Se leen desde el LUNES de la primera semana
             // cuyo domingo cae en la quincena: el descanso semanal (RIT Art. 26)
@@ -405,7 +434,7 @@ export const createPayrollSlice = (set, get) => ({
             const tarifaHoraDe = (emp) => parseFloat(((parseFloat(emp.base_salary || 0) / 30) / 8).toFixed(4));
             const pagoDe = new Map();
             for (const emp of employees) {
-                pagoDe.set(String(emp.id), pagoDeLosDias(tsPorPersona.get(String(emp.id)), tarifaHoraDe(emp)));
+                pagoDe.set(String(emp.id), pagoDeLosDias(esPorServicios(emp) ? [] : tsPorPersona.get(String(emp.id)), tarifaHoraDe(emp)));
             }
 
             // Anticipos: los aprobados en un día de ESTA quincena (hora de El
@@ -433,7 +462,7 @@ export const createPayrollSlice = (set, get) => ({
                 // vacaciones toda la quincena no tiene ni una fila, y era
                 // justo a quien se le saltaba (2026-12-14).
                 const emp = employees.find(e => String(e.id) === empId);
-                if (!emp) continue;
+                if (!emp || esPorServicios(emp)) continue;
                 // Days of this plan that fall inside the payroll period
                 const planStart = vp.start_date > period.start_date ? vp.start_date : period.start_date;
                 const planEnd   = vp.end_date   < period.end_date   ? vp.end_date   : period.end_date;
@@ -466,6 +495,13 @@ export const createPayrollSlice = (set, get) => ({
             // un solo renglón (auditoría 2026-10-21).
             const { data: fijos, error: fijosErr } = await fetchPayrollEntriesNoRegenerables(periodId);
             if (fijosErr) throw new Error(`No se pudieron leer los pagos ya editados: ${fijosErr.message}`);
+            const { data: ajustes, error: ajustesErr } = await fetchAjustesPendientes();
+            if (ajustesErr) throw new Error(`No se pudieron leer los ajustes de quincenas anteriores: ${ajustesErr.message}`);
+            const ajusteDe = ajustesPorPersona(ajustes);
+            const camposDeAjuste = (empId) => {
+                const a = ajusteDe.get(empId);
+                return { ajuste_sujeto: a?.sujeto || 0, ajuste_no_sujeto: a?.noSujeto || 0, ajustes_detalle: a?.detalle || [] };
+            };
             const yaFijados = new Set((fijos || []).map(f => String(f.employee_id)));
 
             // Con filtro de sucursal se borra SÓLO lo de esas personas: antes
@@ -482,8 +518,10 @@ export const createPayrollSlice = (set, get) => ({
 
             // Los días que Talento Humano todavía tiene que decidir, con la
             // misma regla para renglones nuevos y editados.
+            const porServicios = new Set(employees.filter(esPorServicios).map(e => String(e.id)));
             const diasDe = (empId) => {
                 const contrato = contratoDe.get(empId);
+                if (porServicios.has(empId)) return { dias: contrato.dias, pendientes: 0, suspensionPendiente: 0 };
                 const inc = incapacidades.get(empId);
                 return diasPagadosDeQuincena(tsPorPersona.get(empId), {
                     contratados: contrato.dias, desde: contrato.desde, hasta: contrato.hasta, huecos: contrato.huecos,
@@ -513,7 +551,7 @@ export const createPayrollSlice = (set, get) => ({
                 // RIT Arts. 25/26, CT Art. 171: sólo cuenta la pérdida del
                 // descanso que Talento Humano CONFIRMÓ; la propuesta sin decidir
                 // no descuenta y traba la aprobación.
-                const semanas    = semanasEnDuda.filter(w => String(w.employee_id) === empId);
+                const semanas    = porServicios.has(empId) ? [] : semanasEnDuda.filter(w => String(w.employee_id) === empId);
                 const perdidas   = semanas.filter(w => w.decision === DECISION_DESCANSO.PIERDE).length;
                 const porDecidir = semanas.filter(w => !w.decision).length;
 
@@ -529,6 +567,7 @@ export const createPayrollSlice = (set, get) => ({
                     recargo_descanso_trabajado: pago.montoDescansos,
                     vacation_bonus:        vacBonus,
                     order_discount:        ordenMap.get(empId) || 0,
+                    ...camposDeAjuste(empId),
                 });
                 return {
                     period_id:   periodId,
@@ -551,14 +590,23 @@ export const createPayrollSlice = (set, get) => ({
 
             // Los renglones editados no se recalculan, pero las marcas de
             // «pendiente de Talento Humano» sí se refrescan: si no, una decisión
-            // posterior nunca destrabaría la aprobación.
+            // posterior nunca destrabaría la aprobación. Los ajustes también:
+            // se suman sin tocar lo que se editó a mano.
+            const conAjustes = (emp) => {
+                const fila = fijos.find(f => String(f.employee_id) === String(emp.id));
+                const nuevos = camposDeAjuste(String(emp.id));
+                if (JSON.stringify(nuevos.ajustes_detalle) === JSON.stringify(fila?.ajustes_detalle || [])) return {};
+                // Con el sueldo diario de la fila: un aumento posterior no cambia lo ya editado.
+                const sueldo = fila.tarifa_dia != null ? Number(fila.tarifa_dia) * 30 : emp.base_salary;
+                return calcPayrollEntry({ ...emp, base_salary: sueldo }, fila.days_worked, { ...fila, ...nuevos });
+            };
             for (const emp of employees.filter(e => yaFijados.has(String(e.id)))) {
                 const { pendientes, suspensionPendiente } = diasDe(String(emp.id));
                 const { error: marcaErr } = await updatePendientesDeTH(periodId, emp.id, {
                     incapacidad: pendientes, suspension: suspensionPendiente,
                     extras: pagoDe.get(String(emp.id))?.horasPorDecidir || 0,
-                    descanso: semanasEnDuda.filter(w => String(w.employee_id) === String(emp.id) && !w.decision).length,
-                });
+                    descanso: porServicios.has(String(emp.id)) ? 0 : semanasEnDuda.filter(w => String(w.employee_id) === String(emp.id) && !w.decision).length,
+                }, conAjustes(emp));
                 if (marcaErr) throw new Error(`No se pudo actualizar lo pendiente de Talento Humano en un pago editado: ${marcaErr.message}`);
             }
 
@@ -594,10 +642,10 @@ export const createPayrollSlice = (set, get) => ({
             // Hasta el 2026-11-23 iban todas solas.
             for (const emp of employees) {
                 const empId    = String(emp.id);
-                const diurnal  = pagoDe.get(empId)?.bancoDiurnas || 0;
-                const nocturnal = pagoDe.get(empId)?.bancoNocturnas || 0;
-                if (diurnal  > 0) bankRows.push({ employee_id: emp.id, hours: diurnal,   type: 'EARNED', subtype: 'DIURNAL',   period_id: periodId });
-                if (nocturnal > 0) bankRows.push({ employee_id: emp.id, hours: nocturnal, type: 'EARNED', subtype: 'NOCTURNAL', period_id: periodId });
+                const diurnal  = aCentavos((pagoDe.get(empId)?.bancoDiurnas || 0) + (ajusteDe.get(empId)?.diurnas || 0));
+                const nocturnal = aCentavos((pagoDe.get(empId)?.bancoNocturnas || 0) + (ajusteDe.get(empId)?.nocturnas || 0));
+                if (diurnal  !== 0) bankRows.push({ employee_id: emp.id, hours: diurnal,   type: 'EARNED', subtype: 'DIURNAL',   period_id: periodId });
+                if (nocturnal !== 0) bankRows.push({ employee_id: emp.id, hours: nocturnal, type: 'EARNED', subtype: 'NOCTURNAL', period_id: periodId });
             }
             if (bankRows.length > 0) {
                 const { error: bankErr } = await insertOvertimeBank(bankRows);
@@ -612,8 +660,11 @@ export const createPayrollSlice = (set, get) => ({
                 renglones: rows.length, banco_de_horas: bankRows.length,
                 sucursal: branchId || null, editados_respetados: yaFijados.size,
                 sin_salario: noSalary.length,
+                sin_tipo_de_contrato: sinContrato.length,
+                por_servicios: porServicios.size,
                 con_orden_de_descuento: rows.filter(r => r.order_discount > 0).length,
                 anticipos_descontados: ligar.length,
+                con_ajustes: rows.filter(r => r.ajustes_detalle.length > 0).length,
                 anticipos_rezagados: aRegenerar.reduce((n, e) => n + (advanceMap.get(String(e.id))?.solicitudes || []).filter(x => x.rezagado).length, 0),
                 con_incapacidad_pendiente: rows.filter(r => r.incapacidad_pendiente_dias > 0).length,
                 con_suspension_sin_decidir: rows.filter(r => r.suspension_pendiente_dias > 0).length,
@@ -624,6 +675,7 @@ export const createPayrollSlice = (set, get) => ({
             });
             return {
                 warnings: noSalary,
+                sinContrato,
                 incapacidadesPendientes: rows.filter(r => r.incapacidad_pendiente_dias > 0).length,
                 suspensionesSinDecidir: rows.filter(r => r.suspension_pendiente_dias > 0).length,
             };
@@ -678,7 +730,10 @@ export const createPayrollSlice = (set, get) => ({
             Object.assign(e, { userFacing: true });
             throw e;
         }
-        const newCalc  = calcPayrollEntry(emp, updates.days_worked ?? existing.days_worked, updates);
+        const newCalc  = calcPayrollEntry(emp, updates.days_worked ?? existing.days_worked, {
+            regimen: existing.regimen, ajuste_sujeto: existing.ajuste_sujeto, ajuste_no_sujeto: existing.ajuste_no_sujeto, ajustes_detalle: existing.ajustes_detalle,
+            ...updates,
+        });
         // «Otros descuentos» lleva su motivo (la base lo exige igual; acá se
         // dice en palabras antes de que el CHECK lo rechace).
         const conDescuento = newCalc.other_discounts > 0;

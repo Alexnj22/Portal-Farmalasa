@@ -27,6 +27,7 @@ export const esPdf = (url) => /\.pdf(\?|$)/i.test(String(url || ''));
 export function seccionesDeComprobantes(filas, sucursal) {
     const porId = new Map();
     for (const f of filas || []) {
+        if (f.estado === 'no_lleva') continue; // no le toca: no es una boleta que falte
         const id = String(f.branch_id ?? 'sin');
         if (sucursal !== 'todas' && id !== String(sucursal)) continue;
         if (!porId.has(id)) porId.set(id, { id, nombre: f.sucursal || 'Sin sucursal', conBoleta: [], sinBoleta: [], total: 0 });

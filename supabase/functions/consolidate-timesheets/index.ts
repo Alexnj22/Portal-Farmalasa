@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret, getCorsHeaders, requireActiveEmployeeUser } from "../_shared/security.ts";
 import {
   ABRE_TRAMO, CST_OFFSET_MS, mondayOfWeek,
-  consolidarDia, sinSalidasReemplazadas, turnoEnInstantes, type MarcaConDetalle,
+  consolidarDia, repartirExtra, sinSalidasReemplazadas, turnoEnInstantes, type MarcaConDetalle,
 } from "../_shared/tiempoTrabajado.ts";
 
 // La matemática pura (descansos, reparto nocturno, tramos, tardanza) vive en
@@ -18,14 +18,21 @@ interface DayException {
   note?: string;
 }
 
-const ARRANQUE_DE_ASISTENCIA = '2027-01-01';
-
 // Yesterday in El Salvador (UTC-6)
 function yesterdayCST(): string {
   const now = new Date();
   const cst = new Date(now.getTime() - CST_OFFSET_MS);
   cst.setUTCDate(cst.getUTCDate() - 1);
   return cst.toISOString().split('T')[0];
+}
+
+/** Lo que hace que un día aprobado ya no sea el que se aprobó. Van también en
+ *  el `select` de los días existentes. */
+const LO_QUE_CUENTA = ['regular_hours', 'overtime_hours', 'nocturnal_hours', 'nocturnal_overtime_hours', 'late_minutes',
+  'extra_sin_autorizar_horas', 'extra_sin_autorizar_nocturna_horas', 'is_absent', 'absence_type', 'is_holiday_worked', 'is_rest_day_worked', 'sin_marcador'];
+function cambioElDia(antes: Record<string, unknown>, ahora: Record<string, unknown>): boolean {
+  const v = (x: unknown) => (x === null || x === undefined || x === '' || x === false ? 0 : x === true ? 1 : isNaN(Number(x)) ? x : Number(x));
+  return LO_QUE_CUENTA.some(c => v(antes[c]) !== v(ahora[c])) || (antes.status === 'INCOMPLETE') !== (ahora.status === 'INCOMPLETE');
 }
 
 Deno.serve(async (req) => {
@@ -72,8 +79,11 @@ Deno.serve(async (req) => {
 
     // La asistencia arranca de cero el 1-ene-2027 (decisión del usuario,
     // 2026-12-14: no se importa nada). El cron puede quedar encendido desde
-    // antes: un día anterior al arranque no se consolida.
-    if (workDate < ARRANQUE_DE_ASISTENCIA) {
+    // antes: un día anterior al arranque no se consolida. La fecha la da la base,
+    // la misma que usan el freno y los avisos.
+    const { data: arranque, error: arranqueErr } = await supabase.rpc('asistencia_desde');
+    if (arranqueErr || !arranque) throw new Error(`asistencia_desde: ${arranqueErr?.message ?? 'sin fecha'}`);
+    if (workDate < String(arranque)) {
       return responder({ ok: true, work_date: workDate, antes_del_arranque: true });
     }
 
@@ -84,15 +94,14 @@ Deno.serve(async (req) => {
     // 1. Holiday check
     // Si esto falla en silencio, el día deja de ser asueto y las horas se
     // consolidan como jornada normal — un error de planilla, no de sistema.
-    // Lo decide la base (`asueto_nacional`): los feriados fijos se guardan una
-    // vez con «cada año», y buscarlos por fecha exacta dejaba el 1 de enero de
-    // 2027 como día normal (2026-12-23). Los de un municipio NO entran: no
-    // valen para todas las sucursales.
-    const { data: asueto, error: holidayErr } = await supabase.rpc('asueto_nacional', { p_fecha: workDate });
-    // El `error` se desestructuraba y nunca se miraba (auditoría 2026-10-21):
-    // si la lectura fallaba el 15-sep, el día se consolidaba sin recargo.
-    if (holidayErr) throw holidayErr;
-    const isHoliday = !!asueto;
+    // Lo decide la base: qué sucursales tienen asueto ese día, por ser nacional
+    // o por la fiesta patronal de su municipio (`asuetos_de_sucursales`). Si no
+    // contesta una lista, se detiene: seguir pagaría el asueto como día normal.
+    const { data: asuetos, error: holidayErr } = await supabase.rpc('asuetos_de_sucursales', { p_fecha: workDate });
+    if (holidayErr) throw new Error(`asuetos_de_sucursales: ${holidayErr.message}`);
+    if (!Array.isArray(asuetos)) throw new Error('asuetos_de_sucursales: no devolvió una lista');
+    const conAsueto = new Set(asuetos.map((a: { branch_id: number }) => String(a.branch_id)));
+    const asuetoNacional = asuetos.some((a: { tipo: string }) => a.tipo === 'NATIONAL');
 
     // 2. Load PUBLISHED rosters for this exact week + shifts in parallel
     const weekStart = mondayOfWeek(workDate);
@@ -130,26 +139,7 @@ Deno.serve(async (req) => {
     const shiftMap = new Map<number, Record<string, unknown>>();
     for (const s of shiftsData || []) shiftMap.set(s.id, s as Record<string, unknown>);
 
-    // 3. Load per-employee exceptions for workDate.
     const rosterEmpIds = [...new Set([...(rosters || []).map(r => String(r.employee_id)), ...coberturaDe.keys()])];
-    const exceptionMap = new Map<string, DayException>();
-    const sucursalDe = new Map<string, string>();
-
-    if (rosterEmpIds.length > 0) {
-      const { data: empRows, error: empRowsErr } = await supabase
-        .from('employees')
-        .select('id, exceptions, branch_id')
-        .in('id', rosterEmpIds);
-      // Sin excepciones cargadas, todas se aplican como si no existieran.
-      if (empRowsErr) throw new Error(`employees(exceptions): ${empRowsErr.message}`);
-
-      for (const emp of empRows || []) {
-        if (emp.branch_id != null) sucursalDe.set(String(emp.id), String(emp.branch_id));
-        const list: DayException[] = Array.isArray(emp.exceptions) ? emp.exceptions : [];
-        const ex = list.find(e => e.date === workDate);
-        if (ex) exceptionMap.set(String(emp.id), ex);
-      }
-    }
 
     // 4a. Quién tiene justificado no venir: la solicitud aprobada, la novedad de
     // su historial o el plan de vacaciones confirmado (2026-12-23). Antes sólo
@@ -237,6 +227,12 @@ Deno.serve(async (req) => {
       punchMap.get(key)!.push(p);
     }
 
+    // 4d. Quien no marca asistencia no tiene horas que calcular: ni ausencia, ni
+    // día por revisar (usuario, 2026-12-23). La fecha manda: se mira desde cuándo.
+    const { data: noMarcan, error: noMarcanErr } = await supabase.rpc('quienes_no_marcan', { p_fecha: workDate });
+    if (noMarcanErr) throw new Error(`quienes_no_marcan: ${noMarcanErr.message}`);
+    const exentos = new Set<string>(((noMarcan as string[] | null) || []).map(String));
+
     // Quién se consolida: quien tiene horario publicado MÁS quien marcó ese día.
     //
     // Antes sólo entraban los del roster, y quien no tuviera horario publicado
@@ -279,13 +275,37 @@ Deno.serve(async (req) => {
     for (const empId of conMarcaBorrada) aConsolidar.add(empId);
     const idsAConsolidar = personas ?? [...aConsolidar];
 
+    // 3. Las excepciones del día (turno extra aprobado). De todos los que se van
+    // a calcular, también de quien marcó sin horario publicado: antes sólo se
+    // leían las de quien tenía horario, y su turno extra aprobado no contaba.
+    const exceptionMap = new Map<string, DayException>();
+    const sucursalDe = new Map<string, string>();
+    for (let k = 0; k < idsAConsolidar.length; k += 200) {
+      const { data: empRows, error: empRowsErr } = await supabase
+        .from('employees')
+        .select('id, exceptions, branch_id')
+        .in('id', idsAConsolidar.slice(k, k + 200));
+      // Sin excepciones cargadas, todas se aplican como si no existieran.
+      if (empRowsErr) throw new Error(`employees(exceptions): ${empRowsErr.message}`);
+      for (const emp of empRows || []) {
+        if (emp.branch_id != null) sucursalDe.set(String(emp.id), String(emp.branch_id));
+        const list: DayException[] = Array.isArray(emp.exceptions) ? emp.exceptions : [];
+        const ex = list.find(e => e.date === workDate);
+        if (ex) exceptionMap.set(String(emp.id), ex);
+      }
+    }
+
     // Pre-cargar timesheets existentes del día en un Map (evita un SELECT por empleado)
     const timesheetIdMap = new Map<string, number>();
-    // Un día APROBADO (quincena cerrada) no se vuelve a consolidar: pisar su
-    // status lo devolvía a PENDING, y el freno de cierre sólo vigila la
-    // transición HACIA aprobado (auditoría 2026-12-14). Para corregirlo,
-    // Talento Humano lo reabre primero.
-    const aprobados = new Set<string>();
+    // Un día APROBADO (quincena cerrada) se calcula igual, y sólo hace algo si
+    // cambió (usuario, 2026-12-23): si la planilla sigue en borrador, el día se
+    // vuelve a abrir. Si ya se pagó, su fila no se toca nunca: la diferencia va
+    // como ajuste a la quincena siguiente.
+    const existentes = new Map<string, Record<string, unknown>>();
+    const { data: pagadosFilas, error: pagadosErr } = await supabase
+      .from('planilla_dias_pagados').select('employee_id').eq('work_date', workDate).limit(900);
+    if (pagadosErr) throw new Error(`planilla_dias_pagados: ${pagadosErr.message}`);
+    const pagados = new Set<string>((pagadosFilas || []).map(x => String(x.employee_id)));
     const extraPrevia = new Map<string, number>();
     const decisionDelDia = new Map<string, string>();
     if (idsAConsolidar.length > 0) {
@@ -295,13 +315,13 @@ Deno.serve(async (req) => {
       // un máximo de 7 marcaciones en un mismo día.
       const { data: existingTs, error: existingTsErr } = await supabase
         .from('timesheets')
-        .select('id, employee_id, overtime_hours, status, sin_marcador, dia_decision')
+        .select('id, employee_id, status, dia_decision, extra_autorizacion_th, regular_hours, overtime_hours, nocturnal_hours, nocturnal_overtime_hours, late_minutes, extra_sin_autorizar_horas, extra_sin_autorizar_nocturna_horas, is_absent, absence_type, is_holiday_worked, is_rest_day_worked, sin_marcador')
         .eq('work_date', workDate)
         .in('employee_id', idsAConsolidar);
       // El Map vacío hace creer que no hay timesheet previo y se duplica el día.
       if (existingTsErr) throw new Error(`timesheets del ${workDate}: ${existingTsErr.message}`);
       for (const t of existingTs || []) {
-        if (t.status === 'APPROVED') aprobados.add(String(t.employee_id));
+        existentes.set(String(t.employee_id), t as Record<string, unknown>);
         timesheetIdMap.set(String(t.employee_id), t.id);
         extraPrevia.set(String(t.employee_id), Number(t.overtime_hours) || 0);
         if (t.dia_decision) decisionDelDia.set(String(t.employee_id), t.dia_decision);
@@ -311,9 +331,23 @@ Deno.serve(async (req) => {
     let upserted = 0;
     let skipped  = 0;
     let failed   = 0;
+    let ajustes  = 0;
+    let reabiertos = 0;
 
     for (const empId of idsAConsolidar) {
-      if (aprobados.has(empId)) { skipped++; continue; }
+      const previo = existentes.get(empId);
+      const yaPagado = pagados.has(empId);
+      const cerrado = yaPagado || previo?.status === 'APPROVED';
+      // Quien no marca no tiene fila. Si ya la tenía (dejó de marcar desde una
+      // fecha pasada), se quita: era una ausencia o un día por revisar falso.
+      if (exentos.has(empId)) {
+        if (previo && !cerrado) {
+          const { error: quitarErr } = await supabase.from('timesheets').delete().eq('id', previo.id);
+          if (quitarErr) { console.error(`No se pudo quitar el día de ${empId}:`, quitarErr.message); failed++; }
+        }
+        skipped++;
+        continue;
+      }
       const scheduleData = rosterPorEmpleado.get(empId) as Record<string, { isOff?: boolean; isOffDay?: boolean; shiftId?: string; shift_id?: string; customStart?: string; customEnd?: string }> | undefined;
       const dayData   = (coberturaDe.get(empId) as NonNullable<typeof scheduleData>[string] | undefined) ?? scheduleData?.[dayKey];
       const exception = exceptionMap.get(empId);
@@ -390,7 +424,7 @@ Deno.serve(async (req) => {
         .map(p => new Date(p.timestamp).getTime()));
       // Al recalcular a mano tampoco: quien corrige puede estar por poner la
       // salida. Si no la pone, la genera la madrugada.
-      if (dia.abierta && !personas && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
+      if (dia.abierta && !personas && !cerrado && turno && !suspendidos.has(empId) && !salidaRechazada.has(empId)
           && turno.fin.getTime() > ultimaApertura && turno.fin.getTime() <= Date.now()) {
         const autoEndTime = turno.fin;
         const punchType   = isOffInRoster ? 'OUT_EXTRA' : 'OUT';
@@ -419,7 +453,10 @@ Deno.serve(async (req) => {
       // Y sólo si ese día tenía turno y no era asueto: el asueto no trabajado
       // se paga (CT Art. 190), y un día sin turno no es una falta (auditoría
       // 2026-12-14).
-      const noMarco     = dia.sinMarcas && !!turno && !isHoliday;
+      // Cuenta el asueto de donde TRABAJÓ: la sucursal que cubre, si cubre. Quien
+      // no trabajó, el de la suya (decisión del usuario, 2026-12-23).
+      const esAsuetoEn  = (sucursal: string | undefined) => asuetoNacional || (!!sucursal && conAsueto.has(sucursal));
+      const noMarco     = dia.sinMarcas && !!turno && !esAsuetoEn(sucursalDe.get(empId));
       // Sin equipo al empezar su turno en su sucursal (la de la cobertura, si cubre) y sin nada que
       // lo justifique: por revisar, no ausente. Frena el cierre de la quincena.
       const sinDondeMarcar = noMarco && !absenceTypeMap.has(empId)
@@ -445,9 +482,14 @@ Deno.serve(async (req) => {
       const actualStart = decision ? null : dia.inicioReal;
       const actualEnd   = decision ? null : dia.finReal;
       const regularHours     = dia.minutosRegulares / 60;
-      const overtimeHours    = dia.minutosExtra / 60;
+      // Lo autorizado se paga; lo demás se ve y no se paga (RIT Art. 22).
+      const extra = repartirExtra(dia, {
+        turnoExtra: !!(exception?.customStart && exception?.customEnd),
+        minutosDeTH: Math.round((Number((previo?.extra_autorizacion_th as Record<string, unknown> | null | undefined)?.horas) || 0) * 60),
+      });
+      const overtimeHours    = extra.autorizados / 60;
       const nocturnalHours   = parseFloat((dia.minutosNocturnos / 60).toFixed(2));
-      const nocturnalOTHours = parseFloat((dia.minutosNocturnosExtra / 60).toFixed(2));
+      const nocturnalOTHours = parseFloat((extra.nocturnosAutorizados / 60).toFixed(2));
       const lateMinutes      = dia.minutosTardanza;
       if (dia.pausaSinMarcar) console.log(`Pausa sin marcar para ${empId} el ${workDate}: se descontó la del horario`);
 
@@ -464,6 +506,9 @@ Deno.serve(async (req) => {
         overtime_hours:            parseFloat(overtimeHours.toFixed(2)),
         nocturnal_hours:           nocturnalHours,
         nocturnal_overtime_hours:  nocturnalOTHours,
+        extra_sin_autorizar_horas:          parseFloat((extra.sinAutorizar / 60).toFixed(2)),
+        extra_sin_autorizar_nocturna_horas: parseFloat((extra.nocturnosSinAutorizar / 60).toFixed(2)),
+        extra_autorizada_por:               extra.por,
         late_minutes:              lateMinutes,
         is_absent:                 isAbsent,
         sin_marcador:              sinDondeMarcar,
@@ -475,7 +520,7 @@ Deno.serve(async (req) => {
         absence_type:              suspendidos.has(empId)
                                      ? 'SUSPENSION'
                                      : (isAbsent ? (absenceTypeMap.get(empId) || null) : null),
-        is_holiday_worked:         !dia.sinMarcas && isHoliday,
+        is_holiday_worked:         !dia.sinMarcas && esAsuetoEn(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId)),
         is_rest_day_worked:        isRestDayWorked,
         // INCOMPLETE gana: una salida generada sobre un día al que además le
         // falta la entrada sigue siendo un día por revisar.
@@ -491,6 +536,23 @@ Deno.serve(async (req) => {
           ? { extra_decision: null, extra_decidida_por: null, extra_decidida_el: null }
           : {}),
       };
+
+      if (cerrado) {
+        // Aprobado, sin pagar y sin ninguna diferencia: se queda como está.
+        if (!yaPagado && !cambioElDia(previo!, payload)) { skipped++; continue; }
+        // Pagado: se pregunta siempre, también si volvió a quedar como se pagó
+        // (la base borra el ajuste que ya no hace falta).
+        if (yaPagado && previo) {
+          const { error: ajusteErr } = await supabase.rpc('registrar_ajuste_de_dia', {
+            p_employee_id: empId, p_fecha: workDate, p_datos: payload, p_motivo: 'El día se corrigió después de pagar',
+          });
+          if (ajusteErr) { console.error(`Ajuste de ${empId} en ${workDate}:`, ajusteErr.message); failed++; } else ajustes++;
+          continue;
+        }
+        // Pagado sin fila (el último día de la quincena): se inserta, y el
+        // disparador `timesheets_a_ajuste` hace el ajuste si hay diferencia.
+        if (!yaPagado) reabiertos++;
+      }
 
       const { error: upsertErr } = existingId
         ? await supabase.from('timesheets').update(payload).eq('id', existingId)
@@ -508,7 +570,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return responder({ ok: failed === 0 || !personas, work_date: workDate, upserted, skipped, failed });
+    return responder({ ok: failed === 0 || !personas, work_date: workDate, upserted, skipped, failed, ajustes, reabiertos });
   } catch (err) {
     console.error('consolidate-timesheets error:', err);
     // Al navegador no se le cuenta el detalle: queda en los registros.

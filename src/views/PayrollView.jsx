@@ -30,7 +30,8 @@ import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
 import { abrirVentanaDeImpresion, escribirEImprimir } from '../plataforma/ventanaDeImpresion';
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto } from '@nucleo/utils/fecha';
-import { ESTADO_PLANILLA, csvDelBanco, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
+import AjustesDePlanilla from '../components/nomina/AjustesDePlanilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
 import { PRINT_CSS, buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -40,6 +41,7 @@ const round2 = (n) => parseFloat((n || 0).toFixed(2));
 // Role hierarchy by DB id — lower index = more senior
 // Orden por cargo, estados, el período y el monto en letras: `planilla` (núcleo, lo mismo de la app).
 const roleOrder = ordenDeCargo;
+const fechaDePeriodo = (d) => fechaTexto(d, { day: 'numeric', month: 'short', year: 'numeric' });
 const STATUS_META = ESTADO_PLANILLA;
 
 // El papel de la boleta (CSS, escape y HTML): núcleo, `boletaDePapel`.
@@ -175,6 +177,7 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
                                                 <div>
                                                     <p className="font-black text-content text-label leading-tight">{shortEmployeeName(emp)}</p>
                                                     {emp.role && <p className="text-micro text-content-3 font-medium leading-tight">{emp.role}</p>}
+                                                    {cobraPorServicios(e) && <Badge variant="neutral" size="sm" uppercase={false} className="mt-0.5">Por servicios</Badge>}
                                                     {edited && <Badge variant="warning" size="sm" uppercase={false} className="mt-0.5">editado</Badge>}
                                                     {/* Lo que espera una decisión de Talento Humano: ni se pagó ni se descontó, y la planilla no se aprueba hasta resolverlo. */}
                                                     {pendienteDeTH(e) && <Badge variant="danger" size="sm" uppercase={false} className="mt-0.5">{pendienteDeTH(e)}</Badge>}
@@ -184,8 +187,8 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
                                         <DataCell align="right" className="font-bold">{round2(e.days_worked)}</DataCell>
                                         <DataCell align="right" className="font-bold">{fmt(e.ordinary_salary)}</DataCell>
                                         <DataCell align="right" className="font-bold text-chart-1-text">{fmt(e.subtotal_b)}</DataCell>
-                                        <DataCell align="right" className="text-content-3">{fmt(e.isss_deduction)}</DataCell>
-                                        <DataCell align="right" className="text-content-3">{fmt(e.afp_deduction)}</DataCell>
+                                        <DataCell align="right" className="text-content-3">{cobraPorServicios(e) ? '—' : fmt(e.isss_deduction)}</DataCell>
+                                        <DataCell align="right" className="text-content-3">{cobraPorServicios(e) ? '—' : fmt(e.afp_deduction)}</DataCell>
                                         <DataCell align="right" className="text-content-3">{fmt(e.renta_deduction)}</DataCell>
                                         <DataCell align="right" className="font-bold text-danger">{fmt(e.total_deductions)}</DataCell>
                                         <DataCell align="right" className="font-black text-success-text whitespace-nowrap">{fmt(e.net_pay)}</DataCell>
@@ -305,15 +308,9 @@ const PayrollView = ({ openModal }) => {
         setGenerating(true);
         try {
             const result = await generatePayrollEntries(activePeriod.id, filterBranch || null);
-            const pendTH = (result?.incapacidadesPendientes || 0) + (result?.suspensionesSinDecidir || 0);
-            if (result?.warnings?.length > 0) {
-                const names = result.warnings.slice(0, 2).join(', ') + (result.warnings.length > 2 ? ' y más…' : '');
-                showToast('Planilla generada con advertencias', `${result.warnings.length} empleado(s) sin salario base: ${names}`, 'warning');
-            } else if (pendTH > 0) {
-                showToast('Planilla generada con pendientes', `${pendTH} incapacidad(es) o suspensión(es) esperan una decisión de Talento Humano. No se puede aprobar hasta resolverlas.`, 'warning');
-            } else {
-                showToast('Generado', 'Planilla generada correctamente.', 'success');
-            }
+            const revisar = advertenciasDePlanilla(result);
+            if (revisar) showToast('Planilla generada con advertencias', revisar, 'warning');
+            else showToast('Generado', 'Planilla generada correctamente.', 'success');
         } catch(e) { showToast('Error', mensajeAmigable(e, 'No se pudo generar la planilla.'), 'error'); }
         setGenerating(false);
     };
@@ -456,7 +453,7 @@ const PayrollView = ({ openModal }) => {
                                     <div className="flex flex-wrap items-start justify-between gap-4">
                                         <div>
                                             <h2 className="text-body-xl font-black text-content tracking-tight">{activePeriod.name}</h2>
-                                            <p className="text-caption text-content-3 mt-0.5">{activePeriod.start_date} → {activePeriod.end_date}{activePeriod.pay_date && ` · Pago: ${activePeriod.pay_date}`}</p>
+                                            <p className="text-caption text-content-3 mt-0.5">{fechaDePeriodo(activePeriod.start_date)} → {fechaDePeriodo(activePeriod.end_date)}{activePeriod.pay_date && ` · Pago: ${fechaDePeriodo(activePeriod.pay_date)}`}</p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge variant={STATUS_META[activePeriod?.status]?.variante || 'neutral'}>{(STATUS_META[activePeriod.status]||STATUS_META.DRAFT).label}</Badge>
@@ -475,7 +472,7 @@ const PayrollView = ({ openModal }) => {
                                                     <Button variant="secondary" icon={Download} onClick={downloadCSV}>CSV Banco</Button>
                                                 </>
                                             )}
-                                            {isDraft && payrollEntries.length > 0 && (
+                                            {isDraft && canApprove && payrollEntries.length > 0 && (
                                                 <Button tone="success" icon={CheckCircle2} onClick={() => setConfirming({ action:'APPROVED', label:'aprobar' })}>Aprobar</Button>
                                             )}
                                             {isApproved && (
@@ -513,6 +510,8 @@ const PayrollView = ({ openModal }) => {
                                         </div>
                                     )}
                                 </div>
+
+                                {isDraft && <AjustesDePlanilla canEdit={canEdit} userId={user?.id} version={payrollEntries} />}
 
                                 {/* Entries */}
                                 {/* El esqueleto sale del MISMO `DataTable` que la tabla

@@ -28,6 +28,7 @@ import Fecha from '../formulario/Fecha';
 import { MARCA } from '../inicio/marca';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { SIN_PRESTACION } from '@nucleo/utils/contrato';
 const larga = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'long', year: 'numeric' }) : '—');
 
 // Lo que se le entregó, artículo por artículo (gemelo del segmentado de la
@@ -115,9 +116,10 @@ export default function BajaLegal({ f, pon, emp }) {
 
   // Lo que la empresa ya pagó antes de la baja: se ve, pero no se suma otra vez (igual que el portal).
   const yaPagados = f.rubrosYaPagados;
+  const contrato = emp?.contract_type ?? null;
   const liquidacion = useMemo(() => liquidacionEstimada({
-    motivo, salarioMensual: salario, ingreso, baja: f.date, salarioMinimoMensual: minimo, preavisoDias, yaPagados,
-  }), [motivo, salario, ingreso, f.date, minimo, preavisoDias, yaPagados]);
+    contrato, motivo, salarioMensual: salario, ingreso, baja: f.date, salarioMinimoMensual: minimo, preavisoDias, yaPagados,
+  }), [contrato, motivo, salario, ingreso, f.date, minimo, preavisoDias, yaPagados]);
   const marcarPagado = (clave, pagado) => {
     const antes = Array.isArray(f.rubrosYaPagados) ? f.rubrosYaPagados : [];
     pon({ rubrosYaPagados: pagado ? [...new Set([...antes, clave])] : antes.filter((c) => c !== clave) });
@@ -226,6 +228,7 @@ export default function BajaLegal({ f, pon, emp }) {
             {salario == null ? <Vacio enSeccion>Sólo la ve quien tiene permiso para ver salarios.</Vacio>
               : !ingreso || !f.date ? <Vacio enSeccion>Falta la fecha de ingreso o la fecha de la baja.</Vacio>
                 : !(minimo > 0) ? <Aviso tono="cuidado" texto="Escribe el salario mínimo para calcularla." />
+                  : liquidacion?.porServicios ? <Vacio enSeccion>{SIN_PRESTACION}</Vacio>
                   : liquidacion ? (
                     <>
                       {liquidacion.rubros.map((r) => (
@@ -257,9 +260,9 @@ export default function BajaLegal({ f, pon, emp }) {
                 <Rotulo texto="Salario mínimo mensual" />
                 <Campo multiline={false} keyboardType="decimal-pad" value={String(minimoTexto)} onChangeText={(t) => pon({ salarioMinimoUsado: t.replace(/[^0-9.,]/g, '') })} />
                 <Rotulo texto="Total que se pagará (opcional)" />
-                <Campo multiline={false} keyboardType="decimal-pad" value={String(acordadoTexto)} placeholder={liquidacion ? String(liquidacion.total) : 'Opcional'}
+                <Campo multiline={false} keyboardType="decimal-pad" value={String(acordadoTexto)} placeholder={liquidacion && !liquidacion.porServicios ? String(liquidacion.total) : 'Opcional'}
                   onChangeText={(t) => pon({ montoAcordado: t.replace(/[^0-9.,]/g, '') })} />
-                {acordado > 0 && liquidacion && Math.abs(acordado - liquidacion.total) >= 0.01 ? (
+                {acordado > 0 && liquidacion && !liquidacion.porServicios && Math.abs(acordado - liquidacion.total) >= 0.01 ? (
                   <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
                     {`Se pagará ${formatMoney(acordado)}, ${formatMoney(Math.abs(acordado - liquidacion.total))} ${acordado > liquidacion.total ? 'más' : 'menos'} que lo estimado. Quedan guardados los dos.`}
                   </Text>

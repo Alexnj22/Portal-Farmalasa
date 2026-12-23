@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@nucleo/supabaseClient', () => ({ supabase: { functions: { invoke } } }));
-import { diasDeLaMarca, recalcularHorasDelDia, recalcularPorMarcas, TEXTO_DE_HORAS } from '@nucleo/data/recalculoDeHoras';
+const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
+vi.mock('@nucleo/supabaseClient', () => ({ supabase: { functions: { invoke }, rpc } }));
+import { decidirDiasSinMarca, diasDeLaMarca, faltaDecidirElDia, recalcularHorasDelDia, recalcularPorMarcas, TEXTO_DE_HORAS } from '@nucleo/data/recalculoDeHoras';
 
 const pedidos = () => invoke.mock.calls.map(([, o]) => [o.body.work_date, o.body.employee_ids]);
 
@@ -39,5 +39,31 @@ describe('recalcular las horas al corregir una marca', () => {
     });
     it('cada resultado tiene su texto', () => {
         expect(Object.keys(TEXTO_DE_HORAS).sort()).toEqual(['abierto', 'al_dia', 'madrugada']);
+    });
+});
+
+describe('«Trabajó» o «Faltó»', () => {
+    const dias = [
+        { id: '1', employee_id: 'A', work_date: '2027-01-05' }, { id: '2', employee_id: 'B', work_date: '2027-01-05' }, { id: '3', employee_id: 'A', work_date: '2027-01-06' },
+    ];
+    beforeEach(() => { invoke.mockReset(); rpc.mockReset(); invoke.mockResolvedValue({ data: { ok: true }, error: null }); rpc.mockResolvedValue({ data: 3, error: null }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
+
+    it('guarda todos juntos y calcula una vez por fecha', async () => {
+        expect((await decidirDiasSinMarca(dias, 'TRABAJO')).texto).toBe('Cuentan las horas de su turno.');
+        expect(rpc.mock.calls).toEqual([['decidir_dias_sin_marca', { p_ids: ['1', '2', '3'], p_decision: 'TRABAJO' }]]);
+        expect(pedidos()).toEqual([['2027-01-05', ['A', 'B']], ['2027-01-06', ['A']]]);
+    });
+    it('si no se guardó, no calcula nada', async () => {
+        rpc.mockResolvedValue({ data: null, error: new Error('x') });
+        expect((await decidirDiasSinMarca(dias, 'FALTO')).error).toBeTruthy();
+        expect(invoke).not.toHaveBeenCalled();
+    });
+    it('si el cálculo falla, dice que se actualiza en la madrugada', async () => {
+        invoke.mockResolvedValue({ data: null, error: new Error('x') });
+        expect((await decidirDiasSinMarca(dias, 'FALTO')).texto).toMatch(/madrugada/);
+    });
+    it('sólo espera decisión el día sin equipo que nadie decidió', () => {
+        const d = { sin_marcador: true, dia_decision: null, status: 'INCOMPLETE' };
+        expect([d, { ...d, dia_decision: 'FALTO' }, { ...d, sin_marcador: false }, { ...d, status: 'APPROVED' }].map(faltaDecidirElDia)).toEqual([true, false, false, false]);
     });
 });

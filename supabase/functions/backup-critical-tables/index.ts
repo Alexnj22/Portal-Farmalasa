@@ -13,6 +13,8 @@ const TABLES = [
   "product_stock_params", "dispatch_rules", "stock_config", "minmax_ignored",
   "product_categories", "erp_sucursal_map",
   "kiosk_devices", "overtime_bank", "payroll_periods", "payroll_entries",
+  // Cómo se pagó cada día y las diferencias de quincenas ya pagadas (2026-12-23)
+  "planilla_dias_pagados", "planilla_ajustes",
   "vacation_plan_headers", "vacation_plans",
   // ── Bitácoras: el registro que la norma manda conservar MÁS tiempo ──────
   // RTS 11.02.04:24 §6.2.16 conserva temperatura y humedad **2 años**, y la

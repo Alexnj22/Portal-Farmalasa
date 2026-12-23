@@ -9,6 +9,7 @@ import {
 import { resolverApprovalRequest, updateApprovalRequest } from '../../data/requests';
 import { SUPABASE_URL } from '@plataforma/config';
 import { fechaTexto, fechaNumerica } from '../../utils/fecha';
+import { regimenDePago, REGIMEN_SERVICIOS, SIN_PRESTACION } from '../../utils/contrato';
 
 export const createVacationPlanSlice = (set, get) => ({
     vacationPlans: [],
@@ -206,6 +207,8 @@ export const createVacationPlanSlice = (set, get) => ({
         try {
             const employees = get().employees || [];
             const emp = employees.find(e => String(e.id) === String(planData.employee_id));
+
+            if (regimenDePago(emp?.contract_type) === REGIMEN_SERVICIOS) throw new Error(`${SIN_PRESTACION}.`);
 
             let metadata = planData.metadata || {};
 

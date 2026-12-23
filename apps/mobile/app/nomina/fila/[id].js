@@ -18,7 +18,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { calcPayrollEntry } from '@nucleo/store/slices/payrollSlice';
 import { fetchOvertimeBankRows } from '@nucleo/data/payroll';
-import { CAMPOS_EDITABLES_DE_PLANILLA, CONCEPTOS_DE_OTROS_DESCUENTOS, problemaDeOtrosDescuentos, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
+import { CAMPOS_EDITABLES_DE_PLANILLA, camposEditablesDe, cobraPorServicios, CONCEPTOS_DE_OTROS_DESCUENTOS, problemaDeOtrosDescuentos, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -101,7 +101,7 @@ export default function EditarFila() {
   datos.other_discounts_concepto = conOtros ? (f.other_discounts_concepto || null) : null;
   datos.other_discounts_detalle = conOtros && f.other_discounts_concepto === 'otro' ? String(f.other_discounts_detalle ?? '').trim() : null;
   const faltaMotivoDescuento = problemaDeOtrosDescuentos(datos.other_discounts, datos.other_discounts_concepto, datos.other_discounts_detalle);
-  const vista = calcPayrollEntry(emp, datos.days_worked, datos);
+  const vista = calcPayrollEntry(emp, datos.days_worked, { ...datos, regimen: fila.regimen });
   const valido = !faltaMotivoDescuento && f.motivo.trim().length >= 3 && datos.days_worked >= 0 && datos.days_worked <= 16 && !dError && !nError;
 
   const guardar = () => Alert.alert('Guardar la fila',
@@ -134,7 +134,7 @@ export default function EditarFila() {
           <View style={{ marginHorizontal: 4, gap: 2 }}>
             <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '800' }}>{shortEmployeeName(emp)}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
-              {emp.base_salary == null ? 'Salario diario: —' : `Salario diario: ${formatMoney(r2(emp.base_salary / 30))}`}
+              {`${cobraPorServicios(fila) ? 'Honorario' : 'Salario'} diario: ${emp.base_salary == null ? '—' : formatMoney(r2(emp.base_salary / 30))}`}
             </Text>
           </View>
 
@@ -163,9 +163,9 @@ export default function EditarFila() {
             </Seccion>
           ) : null}
 
-          {GRUPOS.map(([g, titulo]) => (
+          {GRUPOS.filter(([g]) => camposEditablesDe(fila).some((c) => c.grupo === g)).map(([g, titulo]) => (
             <Seccion key={g} titulo={titulo}>
-              {CAMPOS_EDITABLES_DE_PLANILLA.filter((c) => c.grupo === g).map((c) => (
+              {camposEditablesDe(fila).filter((c) => c.grupo === g).map((c) => (
                 <FilaNumero key={c.key} rotulo={c.label} valor={f[c.key]} onCambiar={cambiar(c.key)} />
               ))}
               {g === 'ingresos' ? <Campo value={f.viaticos_detail} onChangeText={cambiar('viaticos_detail')} placeholder="Concepto de los viáticos" /> : null}

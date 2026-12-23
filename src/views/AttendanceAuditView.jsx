@@ -1176,9 +1176,9 @@ const AttendanceAuditView = () => {
         )}
 
         {/* Horas de más y descanso semanal: lo decide Talento Humano (reglas de pago). */}
-        <PorDecidirPanel key={versionHoras} desde={selectedQuincena} hasta={quincenaEnd} empleados={visiblePorDecidir}
-          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} version={versionPendientes}
-          onCorregir={corregirDia} onRevisadas={anotarRevisadas} revisadoPor={user?.name} />
+        <PorDecidirPanel desde={selectedQuincena} hasta={quincenaEnd} empleados={visiblePorDecidir}
+          canEdit={canEdit} enDemo={isDemoMode} onCambio={refrescarPendientes} version={versionPendientes + versionHoras}
+          onCorregir={corregirDia} onRevisadas={anotarRevisadas} revisadoPor={user?.name} userId={user?.id} />
 
         {/* SHIFT_EXCEPTION review panel */}
         {shiftExceptions.length > 0 && (

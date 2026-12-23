@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.1 — El horario especial de cada sucursal vale en todo el portal
+
+El horario especial de una farmacia (24, 25 y 31 de diciembre, 1 de enero) lo
+usan ahora los avisos, las alertas del Inicio, los traslados sin aprobar, el
+cierre automático de caja, la lista de sucursales de la app de clientes y la
+respuesta de horario del chat. Antes sólo lo leía el aviso de «abierto o
+cerrado». El cierre automático nunca actúa antes que en un día normal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.0 — Las facturas que no se envían al MH ya no cuentan como pendientes
 
 El envío de las 10:30 p. m. contaba como pendiente una factura que se decidió no

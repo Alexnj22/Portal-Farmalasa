@@ -38,8 +38,8 @@ medianoche; en la jornada partida sólo reemplaza la de su tramo.
 vacación registrada directo en el historial, o un plan confirmado, se
 descontaba como ausencia. Ahora valen los tres (`ausencias_justificadas_en`).
 
-**Sucursal sin marcador.** Si ese día la sucursal no tuvo ningún equipo ni
-ninguna marca, quien no marcó no queda ausente: el día queda por revisar y
+**Sucursal sin marcador.** Si al empezar su turno la sucursal no tenía ningún
+equipo activo, quien no marcó no queda ausente: el día queda por revisar y
 frena el cierre hasta que Talento Humano decida. Cuenta la sucursal de la
 cobertura.
 

@@ -193,28 +193,22 @@ Deno.serve(async (req) => {
     }
     const finDelDia = new Date(dayEnd).getTime();
 
-    // 4c. En qué sucursales se podía marcar ese día (2026-12-23). Donde no hubo
-    // ningún equipo, no marcar no prueba una falta: el día queda por revisar y
-    // no se descuenta. Se mira la ventana del equipo contra la fecha, no su
-    // estado de hoy, para que volver a consolidar un día viejo dé lo mismo.
-    // Una marca hecha en un equipo de la sucursal también prueba que se podía;
-    // la que puso Talento Humano a mano, no.
+    // 4c. Desde cuándo hubo equipo para marcar en cada sucursal (2026-12-23).
+    // Sin un equipo activo al empezar el turno, no marcar no prueba una falta:
+    // el día queda por revisar y no se descuenta. Se mira la ventana del equipo
+    // contra la hora del turno, no su estado de hoy: volver a consolidar un día
+    // viejo da lo mismo, y el día en que se vincula no castiga al turno anterior.
     const { data: equipos, error: equiposErr } = await supabase
       .from('kiosk_devices')
       .select('branch_id, created_at, revoked_at')
-      .lte('created_at', dayEnd)
+      .lte('created_at', ventanaFin)
       .order('created_at', { ascending: false })
       .limit(900);
     if (equiposErr) throw new Error(`kiosk_devices: ${equiposErr.message}`);
-    const sePodiaMarcar = new Set<string>();
-    for (const e of equipos || []) {
-      if (!e.revoked_at || new Date(e.revoked_at).getTime() >= new Date(dayStart).getTime()) sePodiaMarcar.add(String(e.branch_id));
-    }
-    for (const p of punches) {
-      if (new Date(p.timestamp).getTime() > finDelDia) continue;
-      const enEquipo = ((p.details as Record<string, unknown> | null)?.kiosco as { branch_id?: unknown } | undefined)?.branch_id;
-      if (enEquipo != null) sePodiaMarcar.add(String(enEquipo));
-    }
+    const habiaEquipo = (sucursal: string | undefined, momento: Date): boolean =>
+      (equipos || []).some(e => String(e.branch_id) === sucursal
+        && new Date(e.created_at).getTime() <= momento.getTime()
+        && (!e.revoked_at || new Date(e.revoked_at).getTime() > momento.getTime()));
 
     // Index punches by employee_id
     const punchMap = new Map<string, MarcaConDetalle[]>();
@@ -403,10 +397,10 @@ Deno.serve(async (req) => {
       // se paga (CT Art. 190), y un día sin turno no es una falta (auditoría
       // 2026-12-14).
       const noMarco     = dia.sinMarcas && !!turno && !isHoliday;
-      // Sin equipo en su sucursal (la de la cobertura, si cubre) y sin nada que
+      // Sin equipo al empezar su turno en su sucursal (la de la cobertura, si cubre) y sin nada que
       // lo justifique: por revisar, no ausente. Frena el cierre de la quincena.
       const sinDondeMarcar = noMarco && !absenceTypeMap.has(empId)
-        && !sePodiaMarcar.has(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId) ?? '');
+        && !habiaEquipo(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId), turno!.inicio);
       const isAbsent    = noMarco && !sinDondeMarcar;
       // Día de descanso trabajado (CT Art. 175, RIT Art. 30): tenía horario
       // publicado esa semana, ese día no trabajaba, y marcó. Sin horario

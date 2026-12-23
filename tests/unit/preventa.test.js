@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { recetaAlCorregir,
     armarVenta, cierreAlFacturar, clienteDeLaVenta, codigoDeVendedor, notaDeLaVenta, puedeEnviarPreventa, textoDePreventa,
 } from '@nucleo/utils/preventa';
 
@@ -92,5 +92,23 @@ describe('cierreAlFacturar', () => {
         expect(cierreAlFacturar({ externo_id: '1' }, [{ anticipo: 3 }])).toBe('Al facturarla, se aplica el anticipo y la reserva se cierra sola.');
         expect(cierreAlFacturar({ externo_id: '1' }, [{ anticipo: 0 }])).toBe('Al facturarla, la reserva se cierra sola.');
         expect(cierreAlFacturar({}, [{ anticipo: 3 }])).toBe('Al facturarla, ciérrala con «Retirar».');
+    });
+});
+
+describe('el médico y el beneficiario al corregir', () => {
+    const previa = { customer_id: 50, medico_id: 7, beneficiario_id: 3, venta: { asegurado: { id: 90 } } };
+    it('la pantalla no los manda: la venta los conserva', () => {
+        expect(recetaAlCorregir(previa, { customer_id: 50, asegurado_id: 90 })).toEqual({ medico_id: 7, beneficiario_id: 3 });
+    });
+    it('si vienen, valen los nuevos', () => {
+        expect(recetaAlCorregir(previa, { customer_id: 50, asegurado_id: 90, medico_id: 8, beneficiario_id: 4 })).toEqual({ medico_id: 8, beneficiario_id: 4 });
+    });
+    it('otra persona u otro convenio: el beneficiario no pasa', () => {
+        expect(recetaAlCorregir(previa, { customer_id: 50, asegurado_id: 91 }).beneficiario_id).toBeNull();
+        expect(recetaAlCorregir(previa, { customer_id: 51, asegurado_id: 90 }).beneficiario_id).toBeNull();
+        expect(recetaAlCorregir(previa, { customer_id: 50 })).toEqual({ medico_id: 7, beneficiario_id: null });
+    });
+    it('una venta nueva no trae nada', () => {
+        expect(recetaAlCorregir(null, {})).toEqual({ medico_id: null, beneficiario_id: null });
     });
 });

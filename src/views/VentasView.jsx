@@ -45,6 +45,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { filaDeProductoVendido as mapAggRow, totalesDeProductos, CODIGOS_ESPECIALES as SPECIAL_CODES, diasDelRango as countDays, horaDeCorte as currentHoraCorte, mesEnCurso as currentMonthRange, periodoAnterior as computePrevRange, mesAnteriorDe, puestosDelMesAnterior, rankingDeVendedores, renglonesDeLaVenta, variacionPorDia as dailyPct, ventasDiariasDelVendedor, cuantosOcultos, productosSegunOcultos, laboratoriosDeProductos, DRILL_TIERS, DRILL_TIER_ORDER, detectTier, RELEVANT_CAMPOS, CAMPO_LABELS, fmtCampoVal, lineasDelDrill } from '@nucleo/utils/ventasPeriodo';
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
+import BotonReimprimir from './ventas/BotonReimprimir';
 import StatCard from '../components/common/StatCard';
 // ─── Constants ────────────────────────────────────────────────────────────────
 const SALES_BRANCH_IDS = [4, 25, 27, 28, 29, 2];
@@ -283,6 +284,8 @@ function SortTh({ label, col, sortCol, sortDir, onSort, className = '' }) {
 function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthRange, setMonthRange, employees, branchOptions, privacyMode, setPrivacyMode }) {
     const { getScope, hasPermission } = useAuth();
     const verCards = hasPermission('ventas_ver_cards');
+    // El mismo permiso que pide la función: operar la caja.
+    const puedeReimprimir = hasPermission('caja_vales', 'can_edit');
     const [rows, setRows]             = useState([]);
     // Para no marcar «Pdte. MH» a un COF de la noche (no se envía), salvo los
     // clientes que sí se envían. `null` mientras carga: ahí se marca como antes.
@@ -717,6 +720,11 @@ function TabVentas({ branches, filterBranch, setFilterBranch, searchTerm, monthR
         const noData      = cachedItems && cachedItems.length === 0;
         return (
             <>
+                {puedeReimprimir && (
+                    <div className="mb-2 flex justify-end empty:hidden">
+                        <BotonReimprimir venta={r} anulada={CANCELLED_ESTADOS.includes(r.estado)} />
+                    </div>
+                )}
                 {loadingItems && !cachedItems ? (
                     <div className="flex items-center gap-2 text-label py-1 text-content-3 w-full"><SkeletonText lines={2} /></div>
                 ) : noData ? (

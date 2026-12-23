@@ -214,6 +214,21 @@ export function cierreAlFacturar(res, renglones = []) {
         : 'Al facturarla, la reserva se cierra sola.';
 }
 
+/**
+ * El médico y el beneficiario de una venta que se corrige (2026-12-23). La
+ * pantalla no los muestra al corregir ni al cobrar, así que no los manda: si no
+ * vienen, valen los que tenía. El beneficiario sólo si siguen el mismo convenio
+ * y la misma persona, porque es de ella.
+ */
+export function recetaAlCorregir(previa, body) {
+    const mismaPersona = Number(body?.asegurado_id) > 0 && Number(previa?.customer_id) === Number(body.customer_id)
+        && Number(previa?.venta?.asegurado?.id) === Number(body.asegurado_id);
+    return {
+        medico_id: Number(body?.medico_id) > 0 ? Number(body.medico_id) : previa?.medico_id ?? null,
+        beneficiario_id: Number(body?.beneficiario_id) > 0 ? Number(body.beneficiario_id) : mismaPersona ? previa?.beneficiario_id ?? null : null,
+    };
+}
+
 /** Lo que la sala lee de la preventa de una reserva, en una línea. */
 export function textoDePreventa(r) {
     if (!r?.preventa_estado || r.preventa_estado === 'fallida' || r.preventa_estado === 'descartada') return '';

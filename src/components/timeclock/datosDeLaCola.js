@@ -49,6 +49,22 @@ export function resumenDeProductos(renglones) {
  * sucursal, con la sesión de quien mira. Trae la venta entera: el cobro abre
  * sin otra lectura.
  */
+// Lo cobrado aquí sale de la cola en el acto: la caja la sigue dando hasta la
+// próxima lectura, y una lectura pedida antes de cobrar la volvía a traer.
+const cobradas = new Set();
+export const marcarCobrada = (id) => { cobradas.add(Number(id)); };
+export const sinCobradas = (cola) => (cola ?? []).filter((p) => !cobradas.has(Number(p.id)));
+
+/**
+ * El ticket que se está cobrando. Mientras se cobra, y hasta que la persona
+ * sigue, manda el `fijo`: al cobrarse sale de la cola y con él se cerraban el
+ * vuelto y el aviso «Venta cobrada» (2026-12-23).
+ */
+export function ticketAbierto({ elegida, cola, fijo }) {
+    if (elegida == null) return null;
+    return (fijo?.id === elegida ? fijo : null) ?? cola?.find((p) => p.id === elegida) ?? null;
+}
+
 async function colaDeSala(sala) {
     try {
         const filas = await fetchPreventasDeSala(sala, 2);
@@ -127,6 +143,7 @@ export function useColaDeCaja({ sala = null } = {}) {
         setLeyendo(false);
         setAhora(Date.now());
         if (r.ok) {
+            r.cola = sinCobradas(r.cola);
             if (llegadasNuevas(vistas.current, r.cola).length) sonarLlegada();
             vistas.current = new Set(r.cola.filter((p) => p.estado !== 'enviando').map((p) => p.id));
             setCola(r.cola);
@@ -149,7 +166,8 @@ export function useColaDeCaja({ sala = null } = {}) {
         return () => { clearTimeout(primera); clearInterval(id); document.removeEventListener('visibilitychange', alVolver); };
     }, [leer]);
 
-    return { cola, problema, leyendo, ahora, leer };
+    const quitar = useCallback((id) => { marcarCobrada(id); setCola((c) => (c ? sinCobradas(c) : c)); }, []);
+    return { cola, problema, leyendo, ahora, leer, quitar };
 }
 
 // ── Las preventas hechas EN la caja (usuario, 2026-11-18) ───────────────

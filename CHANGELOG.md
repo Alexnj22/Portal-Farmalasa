@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.75 — Envíos al MH: la tabla de envíos y las dos funciones, en producción
+
+La tabla `dte_envios` y las funciones `regularizar-dte` y `aplicar-solicitud-facturacion` están en producción desde el 22-dic. Aquí queda su migración y sus tipos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.74 — Envíos al MH: el código queda anotado y no se repite un rechazo sin corregir
 
 - Antes de mandar un documento al MH se anota con qué código sale. Si la respuesta se pierde, queda abierto y se sabe por cuál preguntar. Si no se puede anotar en 3 segundos, el envío sigue igual.

@@ -327,7 +327,7 @@ export const AREAS = [
             'src/views/SchedulesView.jsx', 'src/views/schedule-tabs/', 'src/views/VacationPlanView.jsx',
             'src/data/schedules.js', 'src/data/vacationPlans.js',
             'src/store/slices/vacationPlanSlice.js',
-            'src/utils/scheduleHelpers.js', 'src/utils/semana.js', 'src/utils/turnoDelDia.js',
+            'src/utils/scheduleHelpers.js', 'src/utils/semana.js', 'src/utils/turnoDelDia.js', 'src/utils/quitarFeriado.js',
             // `FormPlanificador`, `FormTurnos` y `FormAiSchedulerPreview` se
             // borraron el 2026-08-27: ningún `openModal` los abría.
             'src/components/forms/FormWfmAnalytics.jsx',

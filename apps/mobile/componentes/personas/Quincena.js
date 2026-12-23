@@ -179,7 +179,9 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   // y textos del portal; una por una o varias a la vez.
   const appendAuditLog = useStaffStore((s) => s.appendAuditLog);
   const deLosQueSeVen = useMemo(() => (ts || []).filter((t) => ids.has(String(t.employee_id)) && t.status !== 'APPROVED'), [ts, ids]);
-  const extras = deLosQueSeVen.filter((t) => Number(t.overtime_hours) > 0 && !t.extra_decision);
+  // También las de un día ya aprobado: sin decidir, tampoco dejan cerrar la
+  // quincena, y el portal las muestra (`PorDecidirPanel`).
+  const extras = useMemo(() => (ts || []).filter((t) => ids.has(String(t.employee_id)) && Number(t.overtime_hours) > 0 && !t.extra_decision), [ts, ids]);
   const sinAutorizar = deLosQueSeVen.filter((t) => Number(t.extra_sin_autorizar_horas) > 0);
   // No marcó y en su sucursal no había equipo: no se sabe si faltó.
   const sinEquipo = deLosQueSeVen.filter(faltaDecidirElDia);

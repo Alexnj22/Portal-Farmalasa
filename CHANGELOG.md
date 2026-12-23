@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.16 — La tabla de venta cabe en pantallas pequeñas y el teclado no tapa el campo
+
+En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.
+Ahora cada producto se acomoda en dos filas cuando no cabe en una. También se leen completos el
+buscador, el número del POS y el botón de terminar.
+
+En la app, al agregar un POS o quitar un feriado, el teclado tapaba el campo que se estaba
+escribiendo. Ahora la pantalla sube con él.
+
+Gemelo: preventa — la app del personal ya acomoda el producto en filas.
+Gemelo: maintenance — en el portal no hay teclado en pantalla.
+Gemelo: schedules — en el portal no hay teclado en pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.15 — La suite de GitHub mide lo mismo que la local
 
 Instala las librerías de la app de clientes, para que no se salte sus 32 pruebas, y dice

@@ -2,7 +2,7 @@
 // quita. El gemelo del diálogo del portal (`schedule-tabs/components/QuitarFeriado.jsx`),
 // con los mismos textos. Sólo Talento Humano; la base lo vuelve a comprobar todo.
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { feriadoPorQuitar } from '@nucleo/data/system';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -47,8 +47,8 @@ export default function QuitarFeriado({ feriado, cambio = null, onCerrar, onList
     <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal={!quitando} onRequestClose={cerrar}>
       <ConAurora>
         <EncabezadoDeHoja titulo={cambio ? 'Cambiar feriado' : 'Quitar feriado'} onCerrar={cerrar} />
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? undefined : 'height'} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
             {error ? <Aviso tono="freno" texto={error} /> : !texto ? <Cargando /> : (
               <>
                 <Seccion titulo={feriado.name}>

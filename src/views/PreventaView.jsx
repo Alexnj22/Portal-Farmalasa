@@ -1003,8 +1003,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         son de productos, y así no quedan sueltas arriba. */}
                                     {/* Arriba y no al centro: la lista de resultados crece hacia
                                         abajo y los botones se iban con ella. */}
-                                    <div className="flex items-start gap-2">
-                                        <div className="flex-1 min-w-0"><BuscarProducto onElegir={agregarProducto} /></div>
+                                    <div className="flex flex-wrap items-start gap-2">
+                                        <div className="flex-1 min-w-[min(100%,18rem)]"><BuscarProducto onElegir={agregarProducto} /></div>
                                         {enKiosco && accionesVender.map((a) => (
                                             <Button key={a.key} variant="secondary" icon={a.icon} onClick={a.onClick} className="shrink-0">{a.label}</Button>
                                         ))}
@@ -1014,8 +1014,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                             <Package size={18} strokeWidth={1.5} /> Busca o escanea un producto para empezar.
                                         </p>
                                     ) : (
-                                        <div className="space-y-1" onKeyDown={navegarRenglones}>
-                                            <div className="max-md:hidden grid grid-cols-[minmax(0,1fr)_168px_112px_208px_84px_32px] gap-2 pl-3 pr-1 text-micro font-black text-content-3 uppercase tracking-widest">
+                                        // Por el ancho de la tarjeta, no de la ventana: en 1024 las columnas se encimaban.
+                                        <div className="@container/lineas space-y-1" onKeyDown={navegarRenglones}>
+                                            <div className="hidden @4xl/lineas:grid grid-cols-[minmax(0,1fr)_168px_112px_208px_84px_32px] gap-2 pl-3 pr-1 text-micro font-black text-content-3 uppercase tracking-widest">
                                                 <span>Producto <span className="tabular-nums normal-case tracking-normal font-semibold">· {venta.lineas.length}{venta.lineas.length >= MAX_PRODUCTOS - 5 ? ` de ${MAX_PRODUCTOS}` : ''}</span></span><span>Presentación</span><span className="text-center">Cantidad</span>
                                                 <span>Precio</span><span className="text-right">Subtotal</span><span />
                                             </div>
@@ -1440,7 +1441,7 @@ function navegarRenglones(e) {
     }
     const col = Number(celda.dataset.col);
     const f = Number(fila.dataset.fila);
-    const enfocable = (fi, co) => document.querySelector(`[data-fila="${fi}"] [data-col="${co}"]`)
+    const enfocable = (fi, co) => [...document.querySelectorAll(`[data-fila="${fi}"] [data-col="${co}"]`)].find((x) => x.offsetParent)
         ?.querySelector('input:not([disabled]), [role="combobox"]:not([aria-disabled="true"]), button:not([disabled])');
     let el = null;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -1956,7 +1957,7 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
         <div data-fila={indice} data-campo={`linea-${linea.producto_id}-${linea.factor}`}
             className={`rounded-lg border py-1.5 pl-2 pr-1 transition-colors ${problema
                 ? 'border-danger bg-danger/5' : 'border-transparent focus-within:bg-brand/5 hover:bg-surface-card-hover'}`}>
-            <div className="grid max-md:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_168px_112px_208px_84px_32px] gap-x-2 gap-y-1.5 items-center">
+            <div className="grid @max-4xl/lineas:grid-cols-[minmax(0,1fr)_auto] @4xl/lineas:grid-cols-[minmax(0,1fr)_168px_112px_208px_84px_32px] gap-x-2 gap-y-1.5 items-center">
                 <div className="min-w-0 flex items-center gap-2">
                     <Miniatura src={foto} />
                     <div className="min-w-0">
@@ -1974,9 +1975,9 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
                         </p>
                     </div>
                 </div>
-                <span className="md:hidden"><Button size="sm" variant="ghost" icon={X} iconOnly aria-label={`Quitar ${nombre}`} onClick={onQuitar} /></span>
-                <div className="max-md:col-span-2 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-2 md:contents">
-                    <div className="max-md:w-32 md:w-full min-w-0" data-col="0">
+                <span className="@4xl/lineas:hidden" data-col="3"><Button size="sm" variant="ghost" icon={X} iconOnly aria-label={`Quitar ${nombre}`} onClick={onQuitar} /></span>
+                <div className="@max-4xl/lineas:col-span-2 @max-4xl/lineas:flex @max-4xl/lineas:flex-wrap @max-4xl/lineas:items-center @max-4xl/lineas:gap-2 @4xl/lineas:contents">
+                    <div className="@max-4xl/lineas:w-44 @4xl/lineas:w-full min-w-0" data-col="0">
                         <LiquidSelect compact clearable={false} value={pres.value} options={presentaciones} ariaLabel={`Presentación de ${nombre}`}
                             invalid={problema?.tipo === 'precio'} disabled={presentaciones.length < 2} onChange={(v) => onCambiar(pres.leer(v))} />
                     </div>
@@ -1994,7 +1995,7 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
                         <Button size="xs" variant="ghost" icon={Plus} iconOnly aria-label="Una más" tabIndex={-1} disabled={Boolean(fila?.cobro_con_monto)}
                             onClick={() => onCambiar({ cantidad: Math.min(999, cant + 1) })} />
                     </div>
-                    <div className="max-md:min-w-[9rem] max-md:flex-1 md:w-full md:min-w-0" data-col="2">
+                    <div className="@max-4xl/lineas:min-w-[9rem] @max-4xl/lineas:flex-1 @4xl/lineas:w-full @4xl/lineas:min-w-0" data-col="2">
                         {fila?.cobro_con_monto ? (
                             // Cobro con monto: lo escribe administración (neto + IVA), o pega el correo.
                             <PortalInput compact prefix="$" inputMode="decimal" name={`monto-${linea.producto_id}`}
@@ -2019,10 +2020,10 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
                             </p>
                         )}
                     </div>
-                    <p className={`max-md:ml-auto text-right text-body-sm font-black tabular-nums ${cotizando ? 'text-content-3' : problema ? 'text-danger-text line-through' : 'text-content'}`}>
+                    <p className={`@max-4xl/lineas:ml-auto text-right text-body-sm font-black tabular-nums ${cotizando ? 'text-content-3' : problema ? 'text-danger-text line-through' : 'text-content'}`}>
                         {fila ? formatMoney(fila.subtotal) : '…'}
                     </p>
-                    <div className="max-md:hidden" data-col="3">
+                    <div className="@max-4xl/lineas:hidden" data-col="3">
                         <Button size="sm" variant="ghost" icon={X} iconOnly aria-label={`Quitar ${nombre} (Supr)`} onClick={onQuitar} />
                     </div>
                 </div>
@@ -2030,13 +2031,13 @@ function Linea({ indice, linea, fila, foto, lotes, cotizando, problema, puedeAut
             {/* El lote va en su propia fila, a lo ancho: metido bajo el nombre
                 se partía en tres renglones en la columna angosta (kiosco de
                 Salud 4, 2026-11-17). */}
-            <div className="pl-10 md:pl-11">
+            <div className="pl-10 @4xl/lineas:pl-11">
                 <Lotes lotes={lotes} cantidad={cant} factor={linea.factor} nombre={nombre} elegido={linea.lote}
                     presentacion={fila?.tipo ?? presentaciones.find((p) => p.value === pres.value)?.label}
                     onElegir={(lote) => onCambiar({ lote })} />
             </div>
             {problema && (
-                <div className="mt-1.5 md:pl-11 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                <div className="mt-1.5 @4xl/lineas:pl-11 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                     <p className="min-w-0 flex-1 basis-60 text-micro leading-snug break-words">
                         <span className="font-bold text-danger-text">{conMayuscula(problema.titulo.replace(/^[^:]+:\s*/, ''))}</span>{' '}
                         <span className="text-content-2">{problema.ayuda}</span>
@@ -2235,9 +2236,9 @@ function DatosDelPago({ pago, detalle, terminales, onCambiar }) {
     );
     if (pago === 'tarjeta') {
         const opciones = [
-            ...(terminales?.propias ?? []).map((t) => ({ value: t.terminal, label: `POS ${rotuloDePos(t)}` })),
+            ...(terminales?.propias ?? []).map((t) => ({ value: t.terminal, label: rotuloDePos(t) })),
             ...(terminales?.escribePromerica ? [{ value: PROMERICA_ESCRITO, label: 'Promerica · escríbelo' }] : []),
-            ...(terminales?.otras ?? []).map((t) => ({ value: t.terminal, label: `POS de otra sucursal · ${t.terminal}` })),
+            ...(terminales?.otras ?? []).map((t) => ({ value: t.terminal, label: `Otra sucursal · ${t.terminal}` })),
         ];
         // Sin POS propio no se ofrece el de otra sucursal: la boleta quedaría en el equivocado.
         if (terminales && !terminales.propias.length && !terminales.escribePromerica) {

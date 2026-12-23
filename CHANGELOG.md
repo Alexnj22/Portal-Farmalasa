@@ -34,6 +34,21 @@ día quedaba «marcación incompleta», se perdían las horas extra y frenaba el
 cierre de la quincena. Ahora vale la de la persona, también si cruza la
 medianoche; en la jornada partida sólo reemplaza la de su tramo.
 
+**Vacaciones y permisos sin solicitud.** Sólo contaba la solicitud aprobada: una
+vacación registrada directo en el historial, o un plan confirmado, se
+descontaba como ausencia. Ahora valen los tres (`ausencias_justificadas_en`).
+
+**Sucursal sin marcador.** Si ese día la sucursal no tuvo ningún equipo ni
+ninguna marca, quien no marcó no queda ausente: el día queda por revisar y
+frena el cierre hasta que Talento Humano decida. Cuenta la sucursal de la
+cobertura.
+
+**Marcador.** Una suspensión revocada o un permiso por horas ya no impiden
+marcar todo el día, y un permiso de días sueltos vale esos días y no sólo el
+primero. La regla quedó escrita una vez (`novedad_cubre_el_dia`). La pantalla
+del marcador usaba la fecha de Greenwich: desde las 6 p. m. miraba las
+novedades del día siguiente.
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.3 — Borrar una marca corrige las horas de ese día

@@ -195,9 +195,10 @@ export async function alternativasDelProducto(branchId, productoId) {
 export async function ventaCruzada(branchId, productoIds) {
     const ids = [...new Set((productoIds || []).map(Number).filter((n) => n > 0))];
     if (!ids.length) return { juntos: [], categoria: [], promociones: [], error: null };
-    const { data, error } = await supabase.rpc('preventa_venta_cruzada', {
+    const { data, error } = /** @type {{ data: { juntos?: object[], categoria?: object[], promociones?: object[] } | null, error: any }} */ (
+        await supabase.rpc('preventa_venta_cruzada', {
         p_branch: Number(branchId), p_productos: ids,
-    });
+    }));
     if (error) return { juntos: [], categoria: [], promociones: [], error: error.message };
     return {
         juntos: data?.juntos ?? [], categoria: data?.categoria ?? [], promociones: data?.promociones ?? [], error: null,

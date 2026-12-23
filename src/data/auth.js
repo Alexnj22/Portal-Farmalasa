@@ -7,6 +7,18 @@ import { anotar } from './audit';
 import { mensajeAmigable } from '../utils/errorMessages';
 
 /**
+ * ¿Hay una sesión con la que pedir? La renueva si hace falta. Sin ella, una
+ * petición sale sin firma y la base la rechaza: para lo que corre solo (un
+ * temporizador, el latido) es mejor no pedir nada. Nunca lanza.
+ */
+export async function haySesion() {
+    try {
+        const { data, error } = await supabase.auth.getSession();
+        return !error && Boolean(data?.session);
+    } catch { return false; }
+}
+
+/**
  * Por qué falló un login con usuario y contraseña, en palabras para la persona.
  * Se llama SÓLO después de un `invalid_credentials`: Auth contesta lo mismo para
  * un usuario que no existe y para una contraseña equivocada, y el servidor lo

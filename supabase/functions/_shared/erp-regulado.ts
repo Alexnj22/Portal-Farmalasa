@@ -285,7 +285,7 @@ export async function fijarVineta(
 
 /** Un cambio de precios de una presentación. `antes` son los precios que tenía
  *  cuando se pidió: hacen falta sólo si hay más de una visible del mismo tipo. */
-export interface CambioDePrecios { idPp: number; precios: (number | null)[]; antes?: (number | null)[] }
+export interface CambioDePrecios { idPp: number; precios: (number | null)[]; antes?: (number | null)[]; /** La fila exacta de la ficha, si se conoce. */ idPrp?: string }
 
 /**
  * A qué filas de la ficha va un cambio (2026-12-21). Las OCULTAS no cuentan: con
@@ -304,6 +304,11 @@ export function filasDelCambio(f: Ficha, c: CambioDePrecios): number[] {
     .filter(({ p }) => p.exis && !p.oculta && Number(p.id_pp) === c.idPp);
   if (!visibles.length)
     throw new Error(`${f.nombre}: la presentación ${c.idPp} no está visible en los datos del producto.`);
+  if (c.idPrp != null) {
+    const esa = visibles.find(({ p }) => p.id_prp === c.idPrp);
+    if (!esa) throw new Error(`${f.nombre}: esa presentación no está visible en los datos del producto.`);
+    return [esa.i];
+  }
   if (visibles.length === 1) return [visibles[0].i];
 
   const igual = (texto: string, v: number | null | undefined) =>

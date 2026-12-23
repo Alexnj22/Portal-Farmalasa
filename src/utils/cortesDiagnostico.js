@@ -175,7 +175,7 @@ export function conTramo(cortesDeLaSala) {
  * @param {string} [o.hora]       sólo cuentan los de antes de esta hora; sin
  *   ella, todos (el corte recién hecho todavía no llegó a la tabla)
  * @param {*} [o.excluirId]       el propio corte, si ya está en la lista
- * @returns {{ valor: number, hora: string|null }} `valor: 0` si no hay ninguno
+ * @returns {{ valor: number, hora: string|null, explicado: number }} `valor: 0` si no hay ninguno
  */
 export function acumuladoAntesDe(cortesDelDia, { hora = null, excluirId = null } = {}) {
     const previos = (cortesDelDia || [])

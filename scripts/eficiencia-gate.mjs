@@ -157,6 +157,20 @@ const CRONS = [
           + 'base por minuto, que eran el pico de memoria de cada minuto en un servidor de 2 GB.',
   },
   {
+    job: 'tick-minuto-sql', slug: null, cadencia: '* * * * *',
+    corridasDia: 1440, sistema: 0,
+    motivo: 'El segundo despachador (2026-12-22): en UN proceso corre los crons marcados '
+          + '`via: \'tick-minuto-sql\'` —cinco de SQL corto, de 0.1 a 0.2 s cada uno—, con la misma regla de la '
+          + 'fila apagada. Aparte de `tick-minuto` para que un SQL lento no atrase lo que se encola. Ahorra '
+          + '~4 procesos nuevos de la base por minuto. No toca el sistema por sí mismo.',
+  },
+  {
+    job: 'bitacora-dispensaciones-1min', via: 'tick-minuto-sql', slug: null, cadencia: '* 12-23,0-5 * * *',
+    corridasDia: 1080, sistema: 0,
+    motivo: 'Pasa al libro bajo receta las ventas de los últimos 3 días, cada minuto en horario de sala. '
+          + 'Medido el 2026-12-22: 0.2 s de media. Sólo la base propia.',
+  },
+  {
     job: 'notas-credito-automaticas', slug: 'cargar-compra-erp', cadencia: '5-59/10 13-23,0-3 * * *',
     corridasDia: 90, sistema: 0,
     motivo: 'Cargar compra (2026-12-10, pedido del usuario): una nota de crédito que entra se procesa sola. '
@@ -198,7 +212,7 @@ const CRONS = [
           + '`auth.users`/`auth.sessions` (~130 filas) y `employees`. Sólo la base propia.',
   },
   {
-    job: 'impresion-mantener-1min', slug: null, cadencia: '* * * * *',
+    job: 'impresion-mantener-1min', via: 'tick-minuto-sql', slug: null, cadencia: '* * * * *',
     corridasDia: 1440, sistema: 0,
     motivo: 'La limpieza de la cola de impresión (2026-12-21): devuelve a la cola lo trabado, pasa a ERROR '
           + 'lo que falló 3 veces y vence lo que esperó más de 10 min (avisando a quien lo mandó). Antes '
@@ -228,6 +242,13 @@ const CRONS = [
     corridasDia: 96, sistema: 0,
     motivo: 'Vence las reservas de la app: «lista» con el plazo de 24 h cumplido, o «pendiente» cuya '
           + 'oferta ya terminó. Un UPDATE sobre la propia tabla (decenas de filas a lo sumo).',
+  },
+  {
+    job: 'invitado-pagos-revisar-15min', slug: null, cadencia: '11-59/15 * * * *',
+    corridasDia: 96, sistema: 0,
+    motivo: 'Compras sin cuenta de la app que siguen sin pagar a los 35 min: le pregunta al cobro en línea '
+          + '(n1co, no al sistema de caja) si se pagaron. Sin nada pendiente sale tras un índice parcial, sin '
+          + 'ninguna petición; con pendientes, UNA llamada a app-clientes de hasta 10 pedidos.',
   },
   {
     job: 'reservas-vigilar-15min', slug: null, cadencia: '7-59/15 13-23,0-3 * * *',
@@ -261,7 +282,7 @@ const CRONS = [
   },
   {
     // (2026-10-14) Reemplazó a `chat-recordar-espera-5min`: los escalones son a los 15 y 20 min.
-    job: 'chat-vigilar-espera-1min', slug: null, cadencia: '* * * * *',
+    job: 'chat-vigilar-espera-1min', via: 'tick-minuto-sql', slug: null, cadencia: '* * * * *',
     corridasDia: 1440, sistema: 0,
     motivo: 'Vigila esperas del chat: 15 min aviso a la sala del asignado, 20 min registro y supervisión, '
           + 'sólo con farmacia abierta; SQL puro (`chat_vigilar_espera`, LIMIT 100 + `notify_employees`): '
@@ -332,7 +353,7 @@ const CRONS = [
           + 'Ley de Protección de Datos). SQL puro sobre la propia base.',
   },
   {
-    job: 'avisar-incidentes-datos', slug: null, cadencia: '7 * * * *',
+    job: 'avisar-incidentes-datos', slug: null, cadencia: '9 * * * *',
     corridasDia: 24, sistema: 0,
     motivo: 'Vigila las 72 horas del Art. 25 de la ley de datos sobre los incidentes abiertos (2026-10-24). '
           + 'SQL puro; recorre sólo los incidentes sin cerrar, que son casi siempre cero.',
@@ -357,7 +378,7 @@ const CRONS = [
           + 'terminadas no se releen. ~6 peticiones por corrida.',
   },
   {
-    job: 'promocion-control-hora', slug: null, cadencia: '7 * * * *',
+    job: 'promocion-control-hora', slug: null, cadencia: '11 * * * *',
     corridasDia: 24, sistema: 0,
     motivo: 'Red del control de promociones: el revisor corre al final de cada pasada de '
           + 'sync-dte-sales con las facturas recién entradas (2026-11-27); esto relee los últimos 3 días '
@@ -394,7 +415,7 @@ const CRONS = [
           + 'en que los crons de sync están quietos (corren 12-23,0-5).',
   },
   {
-    job: 'soltar-capturas-abandonadas', slug: 'soltar-captura', cadencia: '7 * * * *',
+    job: 'soltar-capturas-abandonadas', slug: 'soltar-captura', cadencia: '19 * * * *',
     corridasDia: 24, sistema: 0,
     motivo: 'Vacía el buzón `capturas/` — la copia temporal que el teléfono deja para que la '
           + 'computadora la baje. El caso normal NO llega acá: quien la baja llama a '
@@ -723,7 +744,7 @@ const CRONS = [
           + 'que hacer.',
   },
   {
-    job: 'ensayo-cobro-caja', slug: 'ensayo-cobro-caja', cadencia: '* 0-2,14-16 * * *',
+    job: 'ensayo-cobro-caja', via: 'tick-minuto-sql', slug: 'ensayo-cobro-caja', cadencia: '* 0-2,14-16 * * *',
     corridasDia: 360, sistema: 3,
     motivo: 'Ensayo del cobro en paralelo (2026-11-18), TEMPORAL: etapa 1 del cobro desde el '
           + 'kiosco. Cada minuto en las horas pico (8:00-10:59 y 18:00-20:59 SV, pedido del usuario: '
@@ -784,7 +805,7 @@ const CRONS = [
           + '`idx_sales_invoices_fecha` + `idx_sii_invoice_covering`. No toca el sistema de origen.',
   },
   {
-    job: 'facturas-descuadradas-al-momento', slug: null, cadencia: '* 12-23,0-5 * * *',
+    job: 'facturas-descuadradas-al-momento', via: 'tick-minuto-sql', slug: null, cadencia: '* 12-23,0-5 * * *',
     corridasDia: 1080, sistema: 0,
     motivo: 'La misma `avisar_facturas_descuadradas(0)`, sólo las facturas de HOY (fecha de SV), '
           + 'cada minuto en las horas del sincronizador de ventas: el aviso tiene que llegar con '

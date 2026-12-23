@@ -90,6 +90,9 @@ const FOTO_HOJA_PROVEEDOR = {
 /**
  * Los textos de la foto si esta operación —y este motivo— la exigen; si no,
  * `null`. `erpSucursalId` decide el caso de Bodega por vencimiento.
+ * @param {string} opKey
+ * @param {string} [motivo]
+ * @param {{ erpSucursalId?: number|string|null }} [op]
  */
 export function fotoDeAjuste(opKey, motivo, { erpSucursalId } = {}) {
     if (opKey === 'VENCIMIENTO' && Number(erpSucursalId) === ERP_BODEGA) return FOTO_HOJA_PROVEEDOR;

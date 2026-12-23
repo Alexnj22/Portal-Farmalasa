@@ -12,7 +12,7 @@ import { navegar } from '../lib/navegar';
 import { dolares } from '../lib/formato';
 import { nombreProducto } from '../lib/catalogo';
 import { useTema } from '../tema/tema';
-import { precioFinal } from '../lib/precioTuyo';
+import { precioAlRegistrarse, precioFinal, precioNormal, textoPromocion, textoSinPrecio } from '../lib/precioTuyo';
 
 export default function FilaProductos({ titulo, sf, productos, accion, sinAgregar = false }) {
   const t = useTema();
@@ -34,14 +34,18 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
         renderItem={({ item: p }) => {
           // Con precio de mayoreo (2026-10-12), el suyo; si no, el Preferente.
           const final = precioFinal(p);
-          const ahorro = p.precio && final < p.precio ? Math.round(((p.precio - final) / p.precio) * 100) : 0;
+          const normal = precioNormal(p);
+          const promocion = textoPromocion(p);
+          const sinPrecio = textoSinPrecio(p);
+          const ahorro = normal && final < normal ? Math.round(((normal - final) / normal) * 100) : 0;
           return (
             <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar(`/producto/${p.id}`); }}
               // Con el precio y el descuento que se ven (2026-11-04): antes sólo el nombre.
               accessibilityRole="button" accessibilityLabel={[
                 nombreProducto(p.nombre),
-                p.precio != null ? `${dolares(final)}${final < p.precio ? `, antes ${dolares(p.precio)}` : ''}` : null,
+                p.precio != null ? sinPrecio ?? promocion ?? `${dolares(final)}${final < normal ? `, antes ${dolares(normal)}` : ''}` : null,
                 ahorro >= 1 ? `${ahorro}% de descuento` : null,
+                precioAlRegistrarse(p) != null ? `${dolares(precioAlRegistrarse(p))} si te registras como cliente` : null,
               ].filter(Boolean).join('. ')}
               style={({ pressed }) => ({ width: 150, borderRadius: 20, padding: 8, gap: 6,
                 backgroundColor: t.oscuro ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
@@ -55,11 +59,15 @@ export default function FilaProductos({ titulo, sf, productos, accion, sinAgrega
                 {sinAgregar ? null : <BotonAgregar p={p} />}
               </View>
               <Text style={{ fontSize: 13, fontWeight: '700', lineHeight: 17, color: colorSistema.texto, minHeight: 34 }}>{nombreProducto(p.nombre)}</Text>
-              {p.precio != null ? (
+              {sinPrecio ? <Text style={{ fontSize: 13, fontWeight: '700', color: colorSistema.texto2 }}>{sinPrecio}</Text> : p.precio != null ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 }}>
                   <Text style={{ fontSize: 16, fontWeight: '900', color: colorSistema.texto }}>{dolares(final)}</Text>
-                  {final < p.precio ? <Text style={{ fontSize: 11, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(p.precio)}</Text> : null}
+                  {final < normal ? <Text style={{ fontSize: 11, color: colorSistema.texto3, textDecorationLine: 'line-through' }}>{dolares(normal)}</Text> : null}
                 </View>
+              ) : null}
+              {promocion ? <Text style={{ fontSize: 11, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{promocion}</Text> : null}
+              {precioAlRegistrarse(p) != null ? (
+                <Text style={{ fontSize: 11, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(p))} si te registras</Text>
               ) : null}
             </Presionable>
           );

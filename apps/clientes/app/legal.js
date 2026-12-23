@@ -17,6 +17,7 @@ import { useTema } from '../tema/tema';
 
 const DOCUMENTOS = {
   reglamento: { titulo: 'Reglamento', url: 'https://portal.farmasalud.lat/reglamento-puntos' },
+  reservas: { titulo: 'Reglamento de reservas', url: 'https://portal.farmasalud.lat/reglamento-reservas' },
   privacidad: { titulo: 'Aviso de privacidad', url: 'https://portal.farmasalud.lat/privacidad.html' },
 };
 

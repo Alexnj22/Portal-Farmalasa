@@ -33,6 +33,7 @@ import BannerPromos from '../../../componentes/BannerPromos';
 import FilaProductos from '../../../componentes/FilaProductos';
 import BotonAgregar from '../../../componentes/BotonAgregar';
 import HojaAgregar, { AvisoAgregado } from '../../../componentes/HojaAgregar';
+import { FranjaUnete } from '../../../componentes/SinCuenta';
 import { Entrada } from '../../../componentes/animacion';
 import { llamar } from '../../../lib/api';
 import { dolares } from '../../../lib/formato';
@@ -44,7 +45,7 @@ import { esListaDelDocumento } from '../../../lib/documentoWeb';
 const WEB = Platform.OS === 'web';
 // Precio de mayoreo (2026-10-12): el catálogo se pide con la sesión, y a quien
 // le corresponde el servidor le agrega `precio_tuyo` (lib/precioTuyo.js).
-import { datosDePrecio, precioFinal, rotuloPrecioTuyo } from '../../../lib/precioTuyo';
+import { datosDePrecio, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, rotuloPrecioTuyo, textoPromocion, textoSinPrecio } from '../../../lib/precioTuyo';
 
 // Cuántos trae cada «Ver más productos».
 const POR_TANDA = 30;
@@ -60,8 +61,10 @@ const PRIMERA_SIN_BUSCAR = 50;
 
 // Los de mayor ahorro VIP (en %), de los que hay en existencia.
 function mayorAhorro(productos) {
-  return productos.filter((p) => p.precio_vip != null && p.disponible)
-    .sort((a, b) => (b.precio - b.precio_vip) / b.precio - (a.precio - a.precio_vip) / a.precio).slice(0, 10);
+  // Sin cuenta sólo entran los que registrándose cuestan menos.
+  const ahorro = (p) => (precioNormal(p) - p.precio_vip) / precioNormal(p);
+  return productos.filter((p) => p.disponible && (precioDeSocio(p) != null || precioAlRegistrarse(p) != null))
+    .sort((a, b) => ahorro(b) - ahorro(a)).slice(0, 10);
 }
 
 export default function Catalogo() {
@@ -102,6 +105,14 @@ export default function Catalogo() {
   const tope = Platform.OS === 'ios' || Platform.OS === 'web' ? altoBarra : 0;
   const desplazado = useSharedValue(null);
   const posBuscador = useSharedValue(null);
+  // Web: `onLayout` avisa cuando algo cambia de TAMAÑO, no de lugar. Las
+  // promociones y la franja de unirse llegan después y bajan el hueco sin que
+  // cambie su alto: el buscador quedaba encima del título. Se mide el hueco
+  // cada vez que crece el encabezado.
+  const huecoBuscador = useRef(null);
+  const medirHueco = useCallback(() => {
+    if (WEB && huecoBuscador.current) posBuscador.value = huecoBuscador.current.offsetTop + 16;
+  }, [posBuscador]);
   const yaLejos = useSharedValue(false);
   const alDesplazar = useAnimatedScrollHandler((e) => {
     const y = e.contentOffset.y;
@@ -254,12 +265,14 @@ export default function Catalogo() {
     listaRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, []);
   const encabezado = useMemo(() => (
-    <View style={{ gap: 12, marginBottom: 6 }}>
+    <View style={{ gap: 12, marginBottom: 6 }} onLayout={WEB ? medirHueco : undefined}>
       {/* Promociones arriba, el buscador siempre abierto debajo (2026-11-09: en
           Android la barra del sistema no salía abierta como en iOS). */}
+      {/* Sin cuenta: una línea con lo que se gana al unirse (componentes/SinCuenta). */}
+      {!q ? <FranjaUnete estilo={{ marginHorizontal: 16, marginBottom: 12 }} /> : null}
       {!q ? <BannerPromos titulo="Promociones" /> : null}
       {/* El lugar que ocupa el buscador, que va fuera de la lista. */}
-      <View style={{ height: ALTO_BUSCADOR }} onLayout={(e) => { posBuscador.value = e.nativeEvent.layout.y + 16; }} />
+      <View ref={huecoBuscador} style={{ height: ALTO_BUSCADOR }} onLayout={(e) => { posBuscador.value = e.nativeEvent.layout.y + 16; }} />
       {/* Filtrando (2026-11-09, «no sé cómo volver a la tienda»): una sola salida,
           la misma para búsqueda, necesidad y laboratorio, pegada al buscador. */}
       {q ? (
@@ -376,7 +389,10 @@ export default function Catalogo() {
 const TarjetaProducto = memo(function TarjetaProducto({ p }) {
   const t = useTema();
   const final = precioFinal(p);
-  const ahorro = final < p.precio ? p.precio - final : 0;
+  const normal = precioNormal(p);
+  const ahorro = final < normal ? normal - final : 0;
+  const promocion = textoPromocion(p);
+  const sinPrecio = textoSinPrecio(p);
   const suyo = rotuloPrecioTuyo(p);
   return (
     <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); navegar(`/producto/${p.id}`); }}
@@ -387,8 +403,8 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         nombreProducto(p.nombre),
         p.bajo_receta ? 'Bajo Receta' : null,
         p.disponible ? null : 'Sin existencia',
-        `Precio ${dolares(p.precio)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : p.precio_vip != null ? `, Preferente ${dolares(p.precio_vip)}` : ''}`,
-        ahorro >= 0.01 ? `${Math.round((ahorro / p.precio) * 100)}% de descuento` : null,
+        sinPrecio ?? promocion ?? `Precio ${dolares(normal)}${suyo ? `, ${suyo} ${dolares(p.precio_tuyo)}` : precioDeSocio(p) != null ? `, Preferente ${dolares(precioDeSocio(p))}` : precioAlRegistrarse(p) != null ? `, ${dolares(precioAlRegistrarse(p))} si te registras como cliente` : ''}`,
+        ahorro >= 0.01 ? `${Math.round((ahorro / normal) * 100)}% de descuento` : null,
       ].filter(Boolean).join('. ')}
       style={({ pressed }) => ({ flex: 1, borderRadius: 22, padding: 10, gap: 8,
         backgroundColor: t.oscuro ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.82)',
@@ -403,7 +419,7 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
         ) : null}
         {ahorro >= 0.01 ? (
           <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: t.color.verde, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
-            <Text maxFontSizeMultiplier={1.2} style={{ color: '#1A2600', fontSize: 11, fontWeight: '900' }}>−{Math.round((ahorro / p.precio) * 100)}%</Text>
+            <Text maxFontSizeMultiplier={1.2} style={{ color: '#1A2600', fontSize: 11, fontWeight: '900' }}>−{Math.round((ahorro / normal) * 100)}%</Text>
           </View>
         ) : null}
       </View>
@@ -434,20 +450,26 @@ const TarjetaProducto = memo(function TarjetaProducto({ p }) {
               <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 10, fontWeight: '800', color: t.color.magentaTexto }}>{suyo}</Text>
             </View>
           </>
-        ) : p.precio_vip != null ? (
+        ) : precioDeSocio(p) != null ? (
           <>
             <Text style={{ fontSize: 12, color: colorSistema.texto3, textDecorationLine: 'line-through', fontVariant: ['tabular-nums'] }}>
               {dolares(p.precio)}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 }}>
-              <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(p.precio_vip)}</Text>
+              <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>{dolares(precioDeSocio(p))}</Text>
               <Text style={{ fontSize: 11, fontWeight: '800', color: t.color.magentaTexto }}>PREFERENTE</Text>
             </View>
           </>
         ) : (
-          <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>
-            {dolares(p.precio)}
-          </Text>
+          <>
+            {sinPrecio ? <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.texto2 }}>{sinPrecio}</Text> : <Text style={{ fontSize: 19, fontWeight: '900', color: colorSistema.texto, fontVariant: ['tabular-nums'] }}>
+              {dolares(normal)}
+            </Text>}
+            {promocion ? <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.verdeTexto, fontVariant: ['tabular-nums'] }}>{promocion}</Text> : null}
+            {precioAlRegistrarse(p) != null ? (
+              <Text style={{ fontSize: 12, fontWeight: '700', color: t.color.magentaTexto, fontVariant: ['tabular-nums'] }}>{dolares(precioAlRegistrarse(p))} si te registras</Text>
+            ) : null}
+          </>
         )}
       </View>
       {/* Al fondo de la tarjeta: los botones de una fila quedan alineados. */}

@@ -23,7 +23,8 @@ export const LISTAS = {
 
 /** @returns {Promise<{data: {sala:number|null, salas:{id:number,name:string}[], montos:boolean, hoy:string, filas:object[]}|null, error: Error|null}>} */
 export async function fetchSeguimientoDeClientes(lista, sala = null) {
-    const { data, error } = await supabase.rpc('clientes_seguimiento', { p_lista: lista, p_branch: sala });
+    const { data, error } = /** @type {{ data: { sala: number|null, montos: boolean, hoy: string, filas?: object[], salas?: { id: number, name: string }[] } | null, error: any }} */ (
+        await supabase.rpc('clientes_seguimiento', { p_lista: lista, p_branch: sala }));
     if (error) return { data: null, error: Object.assign(new Error(mensajeAmigable(error)), { cause: error }) };
     return { data: { ...data, filas: Array.isArray(data?.filas) ? data.filas : [], salas: data?.salas ?? [] }, error: null };
 }
@@ -36,7 +37,7 @@ export function diasParaRecompra(fila, hoy) {
     const p = aFecha(fila?.proxima);
     const h = aFecha(hoy) ?? new Date();
     if (!p) return null;
-    return Math.round((p - h) / DIA);
+    return Math.round((p.getTime() - h.getTime()) / DIA);
 }
 
 /**

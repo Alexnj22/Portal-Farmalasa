@@ -368,7 +368,8 @@ export const createConteoInventarioSlice = (set, get) => ({
     },
 
     fetchConteoPendientesAlFinalizar: async (conteoId) => {
-        const { data, error } = await supabase.rpc('get_conteo_pendientes_al_finalizar', { p_conteo_id: conteoId });
+        const { data, error } = /** @type {{ data: { sin_contar?: number, vacios_de_contados?: number } | null, error: any }} */ (
+        await supabase.rpc('get_conteo_pendientes_al_finalizar', { p_conteo_id: conteoId }));
         if (error) throw error;
         return {
             sinContar: Number(data?.sin_contar) || 0,
@@ -381,9 +382,10 @@ export const createConteoInventarioSlice = (set, get) => ({
     // nunca toca la tabla inventory real, ni cambia contra qué fila del ERP se
     // compara (eso lo fija source_sync_key), solo la etiqueta del renglón.
     editarLoteConteoItem: async (itemId, { lote, fechaVencimiento }) => {
-        const { data, error } = await supabase.rpc('editar_lote_conteo_item', {
+        const { data, error } = /** @type {{ data: { lote?: string, fecha_vencimiento?: string } | null, error: any }} */ (
+        await supabase.rpc('editar_lote_conteo_item', {
             p_item_id: itemId, p_lote: lote, p_fecha_vencimiento: fechaVencimiento || null,
-        });
+        }));
         if (error) throw traducirError(error);
 
         await get().appendAuditLog('CONTEO_LOTE_CORREGIDO', itemId, {
@@ -574,10 +576,11 @@ export const createConteoInventarioSlice = (set, get) => ({
     },
 
     finalizarConteoInventario: async (conteoId, pendientesComoCero = false) => {
-        const { data, error } = await supabase.rpc('finalizar_conteo_inventario', {
+        const { data, error } = /** @type {{ data: { total_pendientes?: number, valor_faltante?: number, valor_sobrante?: number } | null, error: any }} */ (
+        await supabase.rpc('finalizar_conteo_inventario', {
             p_conteo_id: conteoId,
             p_pendientes_como_cero: pendientesComoCero,
-        });
+        }));
         if (error) throw traducirError(error);
 
         const detalle = await get().fetchConteoDetalle(conteoId);

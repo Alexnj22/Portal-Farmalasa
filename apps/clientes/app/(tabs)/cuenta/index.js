@@ -55,6 +55,8 @@ import { QUE_ES_MAYORISTA, rangoReal } from '../../../componentes/Mayorista';
 import { usarVistaPreviaFoto } from '../../../componentes/VistaPreviaFoto';
 import { usePresentacion } from '../../../lib/novedades';
 import CanjearCuponHoja from '../../../componentes/CanjearCuponHoja';
+import { UneteParaUsar } from '../../../componentes/SinCuenta';
+import { useSinCuenta } from '../../../lib/invitado';
 
 
 // La letra de las filas, la misma de `FilaTexto` (componentes/sistema.js):
@@ -106,7 +108,12 @@ function FilaAccion({ texto, detalle, sf, color, tinte, flecha = true, alTocar, 
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-export default function Cuenta() {
+// Sin cuenta (2026-12-21) la pestaña dice qué se gana al unirse.
+export default function CuentaSegunCuenta() {
+  return useSinCuenta() ? <UneteParaUsar /> : <Cuenta />;
+}
+
+function Cuenta() {
   const ins = useSafeAreaInsets();
   const t = useTema();
   const pedirW = useSesion((s) => s.pedir);

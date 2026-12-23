@@ -370,9 +370,10 @@ export const textoSobrantePorConfirmar = (origen) =>
  * le avisa a la otra sucursal. Nunca lanza.
  */
 export async function confirmarSobrante(envioId, confirma, nota = '') {
-    const { data, error } = await supabase.rpc('confirmar_sobrante', {
+    const { data, error } = /** @type {{ data: { ok?: boolean, error?: string } | null, error: any }} */ (
+        await supabase.rpc('confirmar_sobrante', {
         p_envio: envioId, p_confirma: Boolean(confirma), p_nota: nota?.trim() || null,
-    });
+    }));
     if (error) return { ok: false, error: error.message };
     if (!data?.ok) return { ok: false, error: data?.error ?? 'No se pudo guardar.' };
     if (!confirma) return { ok: true, estado: 'rechazado' };

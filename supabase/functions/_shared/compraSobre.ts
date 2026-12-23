@@ -934,19 +934,32 @@ export function leerModelo(id: number, html: string): Modelo {
 
 /**
  * Los 7 precios del nuevo: el primero es el que pone la persona y los otros
- * guardan la MISMA proporción que en el modelo. Un cero sigue en cero (esa
+ * guardan la MISMA proporción que en el modelo, subidos al múltiplo de $0.05
+ * (`subirA5`). Un cero sigue en cero (esa
  * lista no se usa) y un precio simbólico de ≤ $0.05 se copia tal cual —el
  * modelo trae $0.01 en el séptimo y escalarlo no tiene sentido—.
  */
 export function preciosDelNuevo(modelo: number[], precio: number): number[] {
   const base = modelo[0];
+  // Ningún nivel pasa del Regular: con $31.08 el de arriba daba $31.10.
+  const regular = r2(precio);
   return modelo.map((p, i) => {
-    if (i === 0) return r2(precio);
+    if (i === 0) return regular;
     if (!(p > 0)) return 0;
     if (p <= 0.05 || !(base > 0)) return p;
-    return r2((p / base) * precio);
+    return Math.min(regular, subirA5((p / base) * precio));
   });
 }
+
+/**
+ * Al múltiplo de $0.05 de arriba, como redondea el sistema sus «Precios
+ * automáticos»: al centavo primero y después hacia arriba (gemelo de
+ * `precioConDescuento` en `_shared/precios.ts` y de `subirA5` en
+ * `src/utils/cargaDeCompra.js`). El 2026-12-19 el alta de Fisetina y
+ * Espermidina dejó $27.98 y $26.43 porque aquí se redondeaba sólo al centavo
+ * (usuario, 2026-12-22: «estamos con múltiplos de 5»).
+ */
+export const subirA5 = (n: number) => Math.ceil(Math.round(n * 100) / 5) * 5 / 100;
 
 /**
  * Lo que está mal en los 7 precios que escribe la persona (2026-12-19,
@@ -976,6 +989,20 @@ export function problemasDePrecios(precios: unknown, descuentos: unknown): strin
     }
   }
   return out;
+}
+
+/**
+ * Lo que está mal en los precios que de verdad se van a guardar, presentación
+ * por presentación (`lista` del sobre). Es la última revisión antes de crear:
+ * vale también para los que calculó el servidor, que nadie tecleó.
+ */
+export function problemasDeLaLista(lista: string): string[] {
+  const out = lista.split(";").filter(Boolean).flatMap((f) => {
+    const c = f.split(",");
+    const precios = c.slice(7).join(",").split("#").filter(Boolean).map(Number);
+    return problemasDePrecios(precios, null).map((x) => (Number(c[2]) > 1 ? `${c[2]} unidades: ${x}` : x));
+  });
+  return [...new Set(out)];
 }
 
 /**

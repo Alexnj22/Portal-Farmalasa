@@ -49,6 +49,10 @@ import {
     faltanParaCcf, diferenciasDelCobro, lineasDeVenta, lineasParaCotizar, lineasParaEnviar, maximoDePuntos, opcionesDePresentacion, montoDelCorreo, mesDeVencimiento, mismoLote, planDeLotes, queCompletar, nombreDeComprobante, nombreDeLista, opcionesDePrecio,
     copagoDe, cubreDe, limpiarGestion, notaDeBeneficiario, notaDeCopago, porQueEsaLista, problemasDeVenta, sePuedeAnular, sePuedeCorregir, totalesDe, vencePronto,
 } from '@nucleo/utils/preventaDirecta';
+import {
+    cambiosAlCobrar, cobrarLoQueSeVe, conSusPuntos, contenidoGuardado, contenidoVisto, esConvenioSinCopago, mismoContenido, mixtoDelConvenio,
+    notaLibre, pagoAlGuardar, porQueNoSeGuarda,
+} from '@nucleo/utils/cobrarLoQueSeVe';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidacion';
@@ -168,7 +172,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // ── El borrador: una venta por sucursal y persona ─────────────────────
     // Cobrando (kiosco de caja): la venta sale de la preventa y no del borrador.
     const claveBorrador = cobrando ? `cobro-${cobrando.id}` : `preventa-${sala ?? 'x'}`;
-    const [venta, setVenta] = useState(() => (cobrando ? ventaDeCobro(cobrando, puedeAutorizar) : { ...VACIA, ...(loadDraft(claveBorrador) ?? {}) }));
+    const [venta, setVenta] = useState(() => (cobrando ? ventaDeCobro(cobrando) : { ...VACIA, ...(loadDraft(claveBorrador) ?? {}) }));
     const salaPrevia = useRef(claveBorrador);
     useEffect(() => {
         if (salaPrevia.current === claveBorrador) return;
@@ -186,6 +190,11 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // subtotal). La venta completa —productos, presentación, lote, cliente—
     // se lee de la preventa misma. Sin esto el cobro abría VACÍO (Salud 4,
     // 2026-11-17: en la muestra funcionaba porque trae la venta entera).
+    // Se carga UNA vez por preventa: la cola se relee cada 10 s y, con la fila
+    // entera de dependencia, cada lectura borraba lo que se estaba cambiando.
+    // `guardada` es la preventa como está en la caja: contra ella se sabe si
+    // lo que se ve cambió (`cobrarLoQueSeVe`).
+    const [guardada, setGuardada] = useState(() => (cobrando?.venta ? cobrando : null));
     const [cargaCobro, setCargaCobro] = useState(cobrando && !cobrando.venta ? 'cargando' : null);
     useEffect(() => {
         if (!cobrando || cobrando.venta || !sala) return undefined;
@@ -194,24 +203,36 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             if (!vivo) return;
             const p = filas.find((f) => Number(f.id) === Number(cobrando.id));
             if (!p?.venta) { setCargaCobro('No se pudo abrir esta preventa. Cóbrala en la caja.'); return; }
-            setVenta(ventaDeCobro({ ...p, referencia: cobrando.referencia ?? p.externo_ref }, puedeAutorizar));
+            setVenta(ventaDeCobro({ ...p, referencia: cobrando.referencia ?? p.externo_ref }));
+            setGuardada(p);
             setCargaCobro(null);
         }).catch(() => { if (vivo) setCargaCobro('No se pudo abrir esta preventa. Intenta de nuevo.'); });
         return () => { vivo = false; };
-    }, [cobrando, sala, puedeAutorizar]);
+    }, [cobrando?.id, sala]); // eslint-disable-line react-hooks/exhaustive-deps -- una vez por preventa, no en cada lectura de la cola
 
     // ── El foco: una orden que se cumple después de pintar ────────────────
     const [foco, setFoco] = useState(null);
     useEffect(() => {
         if (!foco) return;
-        if (foco.cantidad) enfocar(`cantidad-${foco.cantidad}`);
+        // Tras un cobro que no salió: a lo recibido si es efectivo; si no, al botón.
+        if (foco.cobro) (document.querySelector('input[name="recibido"]') ?? document.querySelector('[data-accion-enviar]'))?.focus();
+        else if (foco.cantidad) enfocar(`cantidad-${foco.cantidad}`);
         else if (foco.id) enfocar(foco.id);
         setFoco(null);
     }, [foco]);
     const alBuscador = useCallback(() => { if (!tactil) setFoco({ id: ID_BUSCAR_PRODUCTO }); }, [tactil]);
 
     // ── Cotizar en cada cambio (y al volver del editor del cliente) ───────
-    const [cotizacion, setCotizacion] = useState(null);
+    const [cotizada, setCotizacion] = useState(null);
+    // Un convenio sin copago va al precio del convenio, que la cotización del
+    // asegurado no conoce: se muestran los precios con que se guardó.
+    const precioFijo = Boolean(cobrando) && esConvenioSinCopago(guardada);
+    const cotizacion = useMemo(() => (!precioFijo || !cotizada ? cotizada : {
+        ...cotizada, lineas: (cotizada.lineas ?? []).map((f) => {
+            const g = (guardada?.venta?.renglones ?? []).find((x) => Number(x.producto_id) === f.producto_id && (Number(x.factor) || 1) === f.factor);
+            return g ? { ...f, precio: Number(g.precio), subtotal: Math.round(Number(g.precio) * Number(f.cantidad) * 100) / 100 } : f;
+        }),
+    }), [precioFijo, cotizada, guardada]);
     const [cotizando, setCotizando] = useState(false);
     const [errorCotizar, setErrorCotizar] = useState('');
     const [vuelta, setVuelta] = useState(0);
@@ -231,7 +252,13 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     }, [sala, clienteId, pedido, vuelta]);
 
     // ── La ficha del cliente: foto, tipo, nivel, puntos, compras ──────────
-    const [info, setInfo] = useState(null);
+    const [infoLeida, setInfo] = useState(null);
+    // Los puntos que apartó la preventa que se cobra o se corrige son suyos.
+    // Los datos del cliente anterior no valen para el nuevo mientras se leen los suyos.
+    const info = useMemo(() => (infoLeida?.id != null && Number(infoLeida.id) !== Number(clienteId) ? null
+        : conSusPuntos(infoLeida, cobrando
+            ? { cliente: guardada?.customer_id, puntos: guardada?.venta?.puntos } : venta.corrigiendo ?? {})),
+    [infoLeida, clienteId, cobrando, guardada, venta.corrigiendo]);
     useEffect(() => {
         if (!sala || !clienteId) { setInfo(null); return undefined; }
         let vivo = true;
@@ -271,7 +298,10 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const descPuntos = descuentoDePuntos(puntos, info?.puntos?.valor);
     // Copago de un convenio (Mapfre, 2026-12-11): lo que paga el asegurado.
     // La base lo vuelve a calcular; aquí sólo se muestra y se manda el total.
-    const copagoPct = Number(info?.copago_pct) || 0;
+    // Al cobrar vale el % con que se guardó (20 o 15, venta por venta).
+    const clienteCambio = Boolean(cobrando) && Boolean(guardada) && (Number(guardada.customer_id) || null) !== clienteId;
+    const pctGuardado = cobrando && !clienteCambio ? Number(guardada?.venta?.copago?.pct) || null : null;
+    const copagoPct = pctGuardado ?? (Number(info?.copago_pct) || 0);
     const conCopago = copagoPct > 0 && Boolean(venta.cliente);
     const copago = conCopago ? copagoDe(copagoPct, totales.total) : 0;
     // Convenio con tope por factura (Diócesis, 2026-12-11): la factura va
@@ -368,7 +398,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
 
     // ── El cliente: elegir, editar, crear (el editor del portal) ──────────
     const elegirCliente = (c) => {
-        cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '', asegurado: null, gestion: '' });
+        cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '', asegurado: null, gestion: '',
+            // Al cobrar, el crédito era del convenio que se quitó: no lo hereda el cliente nuevo.
+            ...(cobrando && conBeneficiario ? { pago: 'contado' } : {}) });
         if (!tactil) setFoco({ id: c ? ID_BUSCAR_PRODUCTO : ID_BUSCAR_CLIENTE });
     };
     // «DUI visto» al canjear (2026-12-22): sin ver su DUI no usa los puntos.
@@ -525,8 +557,18 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         ensayarCobro(cobrando.id, 1e6).then((r) => { if (vivo) setRevision(r); });
         return () => { vivo = false; };
     }, [cobrando?.id]);
-    const desglose = cobrando && revision?.ok ? revision.totales : null;
-    const aCobrar = desglose ? desglose.total : aPagar;
+    // Lo que se cambió en la pantalla y la caja todavía no sabe. Mientras haya
+    // algo, el total es el de la pantalla: el de la caja es el de antes.
+    const cambios = useMemo(() => (cobrando && guardada && !esDemo() ? cambiosAlCobrar(guardada, venta, cotizacion?.lineas) : []),
+        [cobrando, guardada, venta, cotizacion]);
+    const noSeGuarda = cambios.length ? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar }) : null;
+    const sePuedeDeshacer = cambios.length > 0 && !mismoContenido(contenidoGuardado(guardada), contenidoVisto(venta));
+    const abrirGuardada = (p) => {
+        setGuardada(p);
+        setVenta((v) => ({ ...ventaDeCobro({ ...p, referencia: cobrando.referencia ?? p.externo_ref }), pago: v.pago }));
+    };
+    const desglose = cobrando && revision?.ok && !cambios.length ? revision.totales : null;
+    const aCobrar = desglose ? desglose.total : cobrando && !esDemo() && desgloseVenta ? desgloseVenta.total : aPagar;
     const faltaEfectivo = enEfectivo && recibidoNum < aCobrar;
     // El cobro de verdad (etapa 2, 2026-11-18) se enciende por sucursal con una
     // fila de `cobro_kiosco_sucursales`; apagado, el kiosco sólo puede revisarlo.
@@ -543,6 +585,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const ventaRapida = enKiosco && !cobrando && Boolean(onCobrarYa) && encendido
         && hasPermission('caja_vales', 'can_edit') && !venta.corrigiendo;
     const [cobrandoAhora, setCobrandoAhora] = useState(false);
+    const [pasoDelCobro, setPasoDelCobro] = useState('');
+    // El estado tarda un pintado en llegar: dos toques seguidos pasaban los dos.
+    const cobroEnCurso = useRef(false);
     // Los datos de la forma de pago (POS y boleta, banco y referencia…): la
     // caja sólo tiene un texto libre; aquí se pide cada uno.
     const [detallePago, setDetallePago] = useState({});
@@ -552,17 +597,21 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // solo — el crédito queda en lo que cubre el convenio y la persona paga el
     // resto con su forma (se puede cambiar la forma, no el monto). Una vez por
     // cobro, cuando ya se sabe cuánto paga la persona.
-    const mixtoDelConvenio = useRef(null);
+    // Si al cobrar cambia el total o el cliente, se reparte otra vez y se
+    // conserva la forma que ya eligió la persona.
+    const convenioRepartido = useRef('');
     useEffect(() => {
-        if (!cobrando || !conCubre || cotizando || mixtoDelConvenio.current === cobrando.id) return;
-        mixtoDelConvenio.current = cobrando.id;
-        if (pagaPersona > 0) {
-            setPartesMixto([{ pago: 'credito', monto: '' }, { pago: 'contado', monto: pagaPersona.toFixed(2) }]);
-            setVenta((v) => ({ ...v, pago: 'mixto' }));
-        } else {
-            setVenta((v) => ({ ...v, pago: 'credito' }));
-        }
-    }, [cobrando, conCubre, cotizando, pagaPersona]);
+        if (!cobrando || !conCubre || cotizando) return;
+        const de = `${cobrando.id}|${clienteId}|${pagaPersona}`;
+        if (convenioRepartido.current === de) return;
+        convenioRepartido.current = de;
+        if (pagaPersona > 0) setPartesMixto((p) => mixtoDelConvenio(p.some((x) => x.pago === 'credito') ? p : [], pagaPersona));
+        setVenta((v) => ({ ...v, pago: pagaPersona > 0 ? 'mixto' : 'credito' }));
+    }, [cobrando, conCubre, cotizando, pagaPersona, clienteId]);
+    // Un convenio con copago va siempre a crédito, también si se eligió al cobrar.
+    useEffect(() => {
+        if (cobrando && conCopago && venta.pago !== 'credito') setVenta((v) => ({ ...v, pago: 'credito' }));
+    }, [cobrando, conCopago, venta.pago]);
     const esMixto = venta.pago === 'mixto';
     const [terminales, setTerminales] = useState(null);
     useEffect(() => {
@@ -586,7 +635,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         : partesMixto.filter((x) => x.pago === 'credito').length !== 1 ? `Deja el crédito de ${nombreConvenio}.`
         : Math.round(partesMixto.filter((x) => x.pago !== 'credito').reduce((s, x) => s + (Number(x.monto) || 0), 0) * 100) !== Math.round(pagaPersona * 100)
             ? `La persona paga ${formatMoney(pagaPersona)}; ${nombreConvenio}, ${formatMoney(cubre)} a crédito.` : null;
-    const faltaDelPago = faltaDelPagoVenta ?? faltaDelCopago ?? faltaDelConvenio;
+    const faltaDelPago = noSeGuarda ?? faltaDelPagoVenta ?? faltaDelCopago ?? faltaDelConvenio;
     // Volver a revisar a mano (la caja contesta qué cobraría, sin cobrar).
     const revisarCobro = async () => {
         if (!cobrando?.id || revision?.cargando) return;
@@ -608,25 +657,64 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         setPagoCopago(FORMA_DE_PAGO_INICIAL);
     };
     const cobrarEnKiosco = async () => {
-        if (bloqueada || faltaEfectivo || !cobroConectado || cobrandoAhora || faltaDelPago) return;
+        if (bloqueada || faltaEfectivo || !cobroConectado || cobroEnCurso.current || faltaDelPago) return;
         if (!esDemo()) {
+            cobroEnCurso.current = true;
             setCobrandoAhora(true);
             // Mixto: van los montos YA aplicados (el efectivo, con lo recibido y su vuelto).
             const mixto = esMixto ? repartirMixto(partesMixto, aCobrar) : null;
-            const r = await cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
-                mixto ? { mixto: mixto.partes } : detallePago);
+            const visto = contenidoVisto(venta);
+            const salida = await cobrarLoQueSeVe({
+                original: guardada, visto, filas: precioFijo ? null : cotizacion?.lineas ?? null, totalVisto: aCobrar,
+                revisada: Boolean(desglose), noSeGuarda: noSeGuarda ?? porQueNoSeGuarda({ guardada, venta, puedeVender, puedeAutorizar }),
+                leer: async () => (await fetchPreventasDeSala(sala, 2)).find((f) => Number(f.id) === Number(cobrando.id)) ?? null,
+                // El mismo camino de «Corregir»; la venta sigue siendo de quien la hizo.
+                guardar: () => enviarPreventaDirecta({
+                    branchId: sala, customerId: clienteId, documento: venta.documento, puntos,
+                    pago: pagoAlGuardar({ pago: venta.pago, guardado: guardada?.venta?.pago, conConvenio: conBeneficiario, hayCliente: Boolean(venta.cliente) }),
+                    nota: !clienteCambio ? notaLibre(guardada)
+                        : conCopago ? notaDeCopago({ gestion: venta.gestion, asegurado: venta.asegurado })
+                        : conCubre ? notaDeBeneficiario({ convenio: nombreConvenio, asegurado: venta.asegurado }) : '',
+                    aseguradoId: conBeneficiario ? venta.asegurado?.id : null, copagoPct: pctGuardado,
+                    lineas: lineasParaEnviar(venta.lineas), preventaId: cobrando.id, totalEsperado: aPagar, alCobrar: true,
+                }),
+                revisar: () => ensayarCobro(cobrando.id, 1e6),
+                cobrar: () => cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
+                    mixto ? { mixto: mixto.partes } : detallePago, { visto, totalVisto: aCobrar }),
+                alPaso: setPasoDelCobro,
+            });
+            cobroEnCurso.current = false;
             setCobrandoAhora(false);
+            setPasoDelCobro('');
+            if (salida.recargar) abrirGuardada(salida.guardada);
+            else if (salida.guardada) setGuardada(salida.guardada);
+            if (salida.revision ?? salida.r?.totales) setRevision(salida.revision ?? { ok: true, totales: salida.r.totales });
+            else if (salida.recargar) revisarCobro();
+            if (salida.paso === 'no_se_cobro') {
+                showToast('No se cobró', salida.motivo, 'warning');
+                setVuelta((n) => n + 1);
+                setFoco({ cobro: true });
+                return;
+            }
+            if (salida.paso === 'total_cambio' || salida.r?.total_cambio) {
+                const total = salida.total ?? salida.r.totales.total;
+                showToast('El total cambió', `Son ${formatMoney(total)}. No se cobró. Revisa el pago y toca Cobrar otra vez.`, 'warning');
+                setFoco({ cobro: true });
+                return;
+            }
+            const r = salida.r;
             // Sin respuesta (red cortada, 502/504) no se sabe si la caja la guardó:
             // decir «No se cobró» invitaría a cobrarla otra vez por otro lado.
             if (r?.sinSaber) {
                 showToast('No se sabe si se cobró', 'Revisa la venta en la caja antes de repetir. Si vuelves a tocar Cobrar, no se cobra dos veces.', 'warning');
                 return;
             }
-            if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); return; }
+            if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); setFoco({ cobro: true }); return; }
             const hecho = new Date().toISOString();
             if (copagoEnCobro) anotarElCopago({ preventaId: cobrando.id, aseguradoId: venta.asegurado.id, pago: pagoCopago });
             useStaff.getState().appendAuditLog('KIOSCO_COBRO', String(cobrando.id), {
                 sala, referencia: r.referencia, total: r.total, efectivo: r.efectivo, numero: r.numero, mh: Boolean(r.mh?.enviado),
+                ...(cambios.length ? { cambios } : {}),
             });
             const renglones = venta.lineas.map((l) => {
                 const f = filaDe(l);
@@ -666,7 +754,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             documento: p.venta?.documento === 'credito_fiscal' ? 'credito_fiscal' : 'consumidor_final',
             pago: p.venta?.pago ?? 'contado', puntos: p.venta?.puntos ? String(p.venta.puntos) : '',
             asegurado: p.venta?.asegurado ?? null, gestion: gestionDeLaNota(p.venta?.nota),
-            corrigiendo: { id: p.id, codigo: p.codigo, referencia: p.externo_ref },
+            corrigiendo: { id: p.id, codigo: p.codigo, referencia: p.externo_ref, cliente: p.customer_id, puntos: p.venta?.puntos },
         });
         setResultado(null);
         setPestana('nueva');
@@ -735,7 +823,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // Aprietan el MISMO botón que el ratón (si está deshabilitado, nada pasa).
     const acciones = useRef({});
     acciones.current = {
-        vendiendo, cobrando: Boolean(cobrando), cerrarCobro: onTerminarCobro, lineas: venta.lineas, pedirVaciar, pedirBorrar, quitarLinea,
+        ocupado: cobrandoAhora, vendiendo, cobrando: Boolean(cobrando), cerrarCobro: onTerminarCobro, lineas: venta.lineas, pedirVaciar, pedirBorrar, quitarLinea,
         existencias: (nombre) => setConsulta((c) => (c != null ? null : nombre ?? '')),
         anularCobro: () => pedirAnularCobro(),
     };
@@ -746,6 +834,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             if (document.querySelector('[role="dialog"]')) return; // con un diálogo abierto, las teclas son suyas
             const enCampo = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
             const k = e.key;
+            // Mientras se cobra, ninguna tecla cambia la venta ni la cierra.
+            if (a.ocupado) { if (/^(F\d+|Escape|Delete)$/.test(k)) e.preventDefault(); return; }
             // Esc cierra la preventa, salvo que esté cerrando una lista abierta.
             if (k === 'Escape' && a.cobrando && !document.querySelector('[role="listbox"]')) {
                 e.preventDefault(); a.cerrarCobro?.(); return;
@@ -854,7 +944,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                     ) : resultado ? (
                         <Hecho resultado={resultado} onOtra={nuevaVenta} onVer={() => { setResultado(null); setPestana('hoy'); }} />
                     ) : (
-                        <div className={`grid gap-3 items-start ${cobrando ? 'lg:grid-cols-[minmax(0,1fr)_300px]' : 'lg:grid-cols-[minmax(0,1fr)_340px]'}`}>
+                        <div inert={cobrandoAhora || undefined} aria-busy={cobrandoAhora} className={`grid gap-3 items-start ${cobrando ? 'lg:grid-cols-[minmax(0,1fr)_300px]' : 'lg:grid-cols-[minmax(0,1fr)_340px]'}`}>
                             <div className="space-y-3 min-w-0">
                                 {cargaCobro && (
                                     cargaCobro === 'cargando'
@@ -938,12 +1028,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         onCambiar={(c) => setDetallePago((d) => ({ ...d, ...c }))} />
                                 )}
 
-                                {!cobrando && conCopago && (
+                                {(!cobrando || clienteCambio) && conCopago && (
                                     <CopagoDelAsegurado asegurado={venta.asegurado} gestion={venta.gestion} pct={copagoPct} monto={copago}
                                         conProblema={(c) => problemas.some((p) => p.clave === c)}
                                         onCambiar={cambiar} />
                                 )}
-                                {!cobrando && conCubre && (
+                                {(!cobrando || clienteCambio) && conCubre && (
                                     <BeneficiarioDelConvenio asegurado={venta.asegurado} convenio={nombreConvenio} tope={cubreTope}
                                         cubre={cubre} pagaPersona={pagaPersona} onCambiar={cambiar} />
                                 )}
@@ -1101,6 +1191,16 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
 
                                 {cobrando ? (
                                     <>
+                                        {cambios.length > 0 && (
+                                            <div {...(noSeGuarda ? { 'data-problema': true } : {})}>
+                                                <Notice variant={noSeGuarda ? 'warning' : 'info'} compact
+                                                    action={sePuedeDeshacer ? <Button size="xs" variant="secondary" onClick={() => abrirGuardada(guardada)}>Deshacer</Button> : null}>
+                                                    <span className="block font-semibold">{noSeGuarda ?? 'Cambió la venta. Se guarda y se cobra así:'}</span>
+                                                    {cambios.slice(0, 5).map((c) => <span key={c} className="block">{c}</span>)}
+                                                    {cambios.length > 5 && <span className="block">Y {cambios.length - 5} más.</span>}
+                                                </Notice>
+                                            </div>
+                                        )}
                                         <DesgloseDelCobro desglose={desglose} cargando={Boolean(revision?.cargando)} />
                                         {enEfectivo && (
                                             <div className="space-y-2 border-t border-subtle pt-2.5">
@@ -1122,8 +1222,9 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         )}
                                         <Button className="w-full" size="lg" icon={Wallet} loading={cobrandoAhora} disabled={bloqueada || faltaEfectivo || !cobroConectado || Boolean(faltaDelPago)}
                                             onClick={cobrarEnKiosco} data-accion-enviar>
-                                            {problemas.length > 0
-                                                ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
+                                            {pasoDelCobro === 'guardando' ? 'Guardando el cambio…' : pasoDelCobro === 'revisando' ? 'Revisando el total…'
+                                                : problemas.length > 0 ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
+                                                : noSeGuarda ? 'No se puede cobrar así'
                                                 : faltaEfectivo ? 'Escribe lo recibido' : faltaDelPago && !enEfectivo ? faltaDelPago : `Cobrar ${formatMoney(aCobrar)}`}
                                         </Button>
                                         {anulableEnCobro && (
@@ -2025,9 +2126,11 @@ function Lotes({ lotes, cantidad, factor, presentacion, elegido, nombre, onElegi
 
 // ── Lo que quedó en caja ──────────────────────────────────────────────────
 // La venta de una preventa que llegó a caja, lista para cobrar.
-function ventaDeCobro(p, puedeAutorizar) {
+// El precio autorizado se conserva aunque quien cobra no pueda darlo: es el que
+// la caja va a cobrar. Sin él, la pantalla mostraba otro.
+function ventaDeCobro(p) {
     return {
-        ...VACIA, lineas: lineasDeVenta(p.venta).map((l) => (puedeAutorizar ? l : { ...l, lista: null })),
+        ...VACIA, lineas: lineasDeVenta(p.venta),
         cliente: p.customer_id ? { id: p.customer_id, name: p.cliente } : null,
         documento: p.venta?.documento === 'credito_fiscal' ? 'credito_fiscal' : 'consumidor_final',
         pago: p.venta?.pago ?? 'contado', puntos: p.venta?.puntos ? String(p.venta.puntos) : '',

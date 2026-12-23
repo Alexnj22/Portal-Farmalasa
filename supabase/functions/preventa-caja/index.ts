@@ -11,6 +11,7 @@ import {
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta } from "../../../src/utils/preventa.js";
+import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarVineta, leerFichaDe } from "../_shared/erp-regulado.ts";
 
@@ -255,10 +256,20 @@ async function directa(
   // ── Crear o corregir ────────────────────────────────────────────────────
   const corrige = body.preventa_id != null ? Number(body.preventa_id) : null;
   let vendedorPrevio: string | null = null;
+  // Corrección hecha AL COBRAR (2026-12-23): la venta sigue siendo de quien la
+  // hizo —quien cobra no se la lleva— y conserva el médico y el beneficiario
+  // que la pantalla de cobro no muestra.
+  let alCobrar: { enviada_por: string | null; medico_id: number | null; beneficiario_id: number | null } | null = null;
   if (corrige) {
-    const { data: previa, error: ePrev } = await admin.from("preventas").select("vendedor_codigo").eq("id", corrige).maybeSingle();
+    const { data: previa, error: ePrev } = await admin.from("preventas")
+      .select("vendedor_codigo, enviada_por, customer_id, medico_id, beneficiario_id").eq("id", corrige).maybeSingle();
     if (ePrev) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
     vendedorPrevio = previa?.vendedor_codigo ?? null;
+    if (body.al_cobrar === true && previa) {
+      const mismoConvenio = Number(body.asegurado_id) > 0 && Number(previa.customer_id) === Number(body.customer_id);
+      alCobrar = { enviada_por: previa.enviada_por ?? null, medico_id: previa.medico_id ?? null,
+        beneficiario_id: mismoConvenio ? previa.beneficiario_id ?? null : null };
+    }
   }
   const { data: datos, error: ePrep } = await admin.rpc("preventa_directa_preparar", {
     p_employee: quien.id, p_branch: Number(body.branch_id), p_customer: body.customer_id ? Number(body.customer_id) : null,
@@ -273,8 +284,8 @@ async function directa(
     // El % del copago de esa venta (20, 15 o 0). Con 0 la base la pasa a nombre del asegurado.
     p_copago_pct: Number(body.asegurado_id) > 0 && body.copago_pct != null && Number.isFinite(Number(body.copago_pct)) ? Number(body.copago_pct) : null,
     // El médico que recetó, del registro (ola de la venta, 9).
-    p_medico: Number(body.medico_id) > 0 ? Number(body.medico_id) : null,
-    p_beneficiario: Number(body.beneficiario_id) > 0 ? Number(body.beneficiario_id) : null,
+    p_medico: Number(body.medico_id) > 0 ? Number(body.medico_id) : alCobrar?.medico_id ?? null,
+    p_beneficiario: Number(body.beneficiario_id) > 0 ? Number(body.beneficiario_id) : alCobrar?.beneficiario_id ?? null,
   });
   if (ePrep) {
     const m = String(ePrep.message ?? "");
@@ -287,6 +298,7 @@ async function directa(
     return responder({ ok: false, error: m }, status);
   };
 
+  if (alCobrar && vendedorPrevio) datos.vendedor = { code: vendedorPrevio, role_id: null };
   let venta;
   try { venta = armarVenta(datos); } catch (e) { return await fallar((e as Error).message, 409); }
   // El lote que eligió quien vende viaja con la línea; no cambia precio ni
@@ -416,6 +428,11 @@ async function directa(
     console.error("[preventa-caja] registrar directa:", eReg.message);
     return responder({ ok: false, error: `La preventa #${resultado.referencia} quedó en caja, pero el portal no la pudo guardar.` }, 500);
   }
+  if (alCobrar?.enviada_por && alCobrar.enviada_por !== quien.id) {
+    // Quién corrigió ya quedó en el registro (PREVENTA_CORREGIDA).
+    const { error: eDe } = await admin.from("preventas").update({ enviada_por: alCobrar.enviada_por }).eq("id", preventaId);
+    if (eDe) console.error("[preventa-caja] devolver la venta a quien la hizo:", eDe.message);
+  }
   // Ensayo del cobro en paralelo (etapa 1 del cobro desde el kiosco,
   // 2026-11-18): recién enviada, la preventa SEGURO existe en la caja, y se
   // le arma el cobro que haría el kiosco SIN mandarlo. Revisar la caja cada
@@ -538,7 +555,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   const { data: pv, error: ePv } = await admin.from("preventas")
-    .select("id, branch_id, estado, sistema, externo_id, externo_ref, total").eq("id", id).maybeSingle();
+    .select("id, branch_id, estado, sistema, externo_id, externo_ref, total, customer_id, venta, updated_at").eq("id", id).maybeSingle();
   if (ePv) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
   if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
   if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
@@ -560,6 +577,13 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     if (previo && previo.estado !== "guardada") {
       return responder({ ok: false, error: `La preventa #${pv.externo_ref ?? id} ya se empezó a cobrar y no se sabe si la caja la guardó. Revísala en la caja antes de volver a cobrar.` }, 409);
     }
+  }
+  // Se cobra lo que se ve (2026-12-23): la pantalla manda lo que muestra y, si
+  // la preventa guardada dice otra cosa, no se cobra. Última red; la pantalla
+  // ya guardó el cambio antes de llegar aquí (`cobrarLoQueSeVe`).
+  if (!ensayo && !previo && body.visto && typeof body.visto === "object"
+    && !mismoContenido(contenidoGuardado(pv), body.visto as ReturnType<typeof contenidoGuardado>)) {
+    return responder({ ok: false, error: "La preventa guardada no es igual a la que ves. No se cobró. Ábrela otra vez y revísala." }, 409);
   }
   if (!previo && (pv.estado !== "viva" || !pv.externo_id)) return responder({ ok: false, error: "Esa preventa no está lista para cobrar." }, 409);
 
@@ -616,6 +640,11 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     if (ensayo) return responder({ ok: true, ensayo: true, ...plan, motivo: plan.motivo ?? faltaMixto, mixto: esMixto ? mixto : undefined });
     if (plan.motivo) return responder({ ok: false, error: plan.motivo }, 409);
     if (faltaMixto) return responder({ ok: false, error: faltaMixto }, 409);
+    // El total que se vio es el que se cobra (y del que sale el vuelto).
+    if (body.total_visto != null && Math.round(Number(body.total_visto) * 100) !== Math.round(plan.totales.total * 100)) {
+      return responder({ ok: false, error: `La caja da un total de $${plan.totales.total.toFixed(2)} y en la pantalla dice $${Number(body.total_visto).toFixed(2)}. No se cobró.`,
+        total_cambio: true, totales: plan.totales }, 409);
+    }
     // Lo que no es efectivo se cobra completo: no hay vuelto.
     if (pago !== "contado") efectivo = plan.totales.total;
 
@@ -669,6 +698,15 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       return eIns.code === "23505"
         ? responder({ ok: false, error: "Esa preventa ya se está cobrando." }, 409)
         : responder({ ok: false, error: "No se pudo empezar el cobro." }, 503);
+    }
+
+    // Con el candado puesto nadie más la corrige. Si alguien la cambió mientras
+    // se leía la caja, lo leído ya no vale: se suelta y no se cobra.
+    const { data: ahora, error: eAhora } = await admin.from("preventas").select("estado, updated_at").eq("id", id).maybeSingle();
+    if (eAhora || ahora?.estado !== pv.estado || ahora?.updated_at !== pv.updated_at) {
+      const { error: eDel } = await admin.from("cobro_kiosco_cobros").delete().eq("preventa_id", id).eq("estado", "cobrando");
+      if (eDel) console.error(`[preventa-caja] soltar ${id}:`, eDel.message);
+      return responder({ ok: false, error: "La preventa cambió mientras se cobraba. No se cobró. Revísala e intenta de nuevo." }, 409);
     }
 
     const g = await guardarEnLaCaja(http, plan.guardado);

@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.14 — Se cobra lo que se ve en la pantalla
+
+Al abrir una preventa para cobrarla se podían cambiar productos, cantidades, precio,
+cliente, comprobante y puntos, pero la caja cobraba la original: lo agregado se
+entregaba sin facturar. Ahora el cambio se guarda primero por el mismo camino de
+«Corregir», se comprueba que quedó como se ve, la caja da el total y sólo entonces se
+cobra. Si algo no se pudo guardar, no se cobra y se dice por qué. Si la caja da otro
+total, se muestra y hay que tocar Cobrar otra vez.
+
+- La venta sigue siendo de quien la hizo, y conserva su nota, médico y precio autorizado.
+- La cola se releía cada 10 segundos y borraba lo que se estaba cambiando: ya no.
+- Quien usó todos sus puntos en la preventa salía con 0 al cobrarle: ya no.
+- `preventa-caja` compara además lo que se ve con lo guardado, y el total. Se despliega
+  ANTES que la web.
+
+Gemelo: preventa — la app del personal no cobra preventas, sólo las envía y las corrige
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.13 — Una boleta de tarjeta no se repite aunque sea parte de un pago mixto
 
 Al cobrar con tarjeta se revisa que la boleta del POS no se haya usado ya por el mismo monto. Esa revisión no miraba las boletas que entraron dentro de un pago mixto, así que se podían repetir en otra venta. No pasó con ninguna: en producción todavía no hay cobros con tarjeta ni mixtos.

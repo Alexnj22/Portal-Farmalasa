@@ -949,9 +949,12 @@ export const AREAS = [
             // Beneficiarios de un convenio (ola de la venta, 5).
             'src/data/convenioBeneficiarios.js',
             'src/utils/preventaDirecta.js',
+            'src/utils/cobrarLoQueSeVe.js',
             'src/utils/ticketDeCobroKiosco.js',
             'src/plataforma/impresoraDeLaCaja.js',
             'tests/unit/preventaDirecta.test.js',
+            'tests/unit/cobrarLoQueSeVe.test.js',
+            'tests/unit/cobroEnPantalla.test.jsx',
             'supabase/functions/preventa-caja/',
             'supabase/functions/_shared/preventaCaja.ts', 'supabase/functions/_shared/lotesBloqueados.ts',
             'supabase/functions/_shared/ofertaDeDescuento.ts',

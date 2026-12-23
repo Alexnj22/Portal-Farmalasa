@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders, permisoDeModulo, requireActiveEmployeeUser } from "../_shared/security.ts";
 import { callGemini, parseGeminiJson } from "../_shared/gemini.ts";
+import { leerAsuetosDelAnio, textoDeAsuetos } from "../_shared/asuetos.ts";
 
 Deno.serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
@@ -67,14 +68,9 @@ Deno.serve(async (req) => {
       throw new Error("No hay empleados elegibles para el año indicado (requieren al menos 1 año de antigüedad).");
     }
 
-    // 4. Fetch holidays for target year
-    const { data: holidays, error: holidaysErr } = await supabase
-      .from("holidays")
-      .select("holiday_date, name")
-      .gte("holiday_date", `${year}-01-01`)
-      .lte("holiday_date", `${year}-12-31`);
-    // Un fallo acá genera el plan como si el año no tuviera asuetos.
-    if (holidaysErr) throw new Error(`holidays ${year}: ${holidaysErr.message}`);
+    // 4. Los asuetos del año. Si no se pueden leer, el plan se detiene: seguir
+    // lo generaría como si el año no tuviera ninguno.
+    const asuetos = textoDeAsuetos(await leerAsuetosDelAnio(supabase, year), branchMap);
 
     // 5. Build prompt
     const empList = eligible.map((e: { id: string; name?: string; first_names?: string; last_names?: string; hire_date: string; branch_id: number }) => ({
@@ -84,8 +80,6 @@ Deno.serve(async (req) => {
       sucursal: branchMap[String(e.branch_id)] || "Sin sucursal",
       sucursal_id: e.branch_id,
     }));
-
-    const holidayList = (holidays || []).map((h: { holiday_date: string; name: string }) => `${h.holiday_date} - ${h.name}`).join("\n");
 
     const prompt = `Eres un experto en planificación de vacaciones para empresas en El Salvador.
 
@@ -99,9 +93,13 @@ REGULACIONES DEL CÓDIGO DE TRABAJO DE EL SALVADOR:
 - Evita Semana Santa (usualmente última semana de marzo o primera de abril)
 - Evita la última semana de diciembre y primera semana de enero (temporada navideña de alta venta)
 - Considera los feriados nacionales al asignar (empezar la semana después de un feriado largo es ideal)
+- Considera la fiesta patronal sólo para los empleados cuya "sucursal" aparece en ella
 
 FERIADOS NACIONALES ${year}:
-${holidayList || "No hay feriados registrados"}
+${asuetos.nacionales || "Ninguno"}
+
+FIESTAS PATRONALES ${year} (cada una es feriado SÓLO para los empleados de las sucursales indicadas; para los demás es un día normal):
+${asuetos.locales || "Ninguna"}
 
 EMPLEADOS ELEGIBLES (${eligible.length} empleados):
 ${JSON.stringify(empList, null, 2)}

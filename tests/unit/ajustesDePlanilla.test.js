@@ -58,4 +58,12 @@ describe('qué se le puede hacer a cada ajuste', () => {
             .toMatchObject({ monto: 0, estado: 'Decide si 4 h extra (1 h de noche) se pagan o van al banco.' });
         expect(lecturaDeAjuste(ajuste({ monto_sujeto: '16' }))).toMatchObject({ espera: false, estado: 'Entra al generar la planilla.' });
     });
+
+    it('el sueldo diario guardado reproduce la fila al centavo aunque el sueldo haya cambiado', () => {
+        for (let sueldo = 365; sueldo < 1600; sueldo += 7.35) {
+            const e = { base_salary: sueldo, contract_type: 'INDEFINIDO' };
+            const fila = calcPayrollEntry(e, 14.5, { extra_hours_diurnal: 3, night_hours_ordinary: 2 });
+            expect(calcPayrollEntry({ ...e, base_salary: Number(fila.tarifa_dia) * 30 }, 14.5, fila)).toEqual(fila);
+        }
+    });
 });

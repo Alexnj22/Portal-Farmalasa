@@ -21,7 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.11 — Asistencia y planilla listas para la primera quincena de enero
+## v2.1668.13 — Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
+
+### Los ajustes y los frenos respetan el contrato por servicios
+
+Lo encontró Revisión. A quien cobra por servicios un día pagado que cambia no le
+crea ajuste, y sus horas sin aprobar no frenan la planilla. Un pago editado a
+mano se recalcula con el sueldo diario que guardó, no con el de hoy.
+Gemelo: payroll — es cálculo del núcleo, lo leen los dos lados
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ### «Por decidir» dice primero de qué es cada grupo
 
@@ -30,13 +38,6 @@ Nómina escribe las fechas del período como el resto del portal. Editar un pago
 por servicios dice «Honorario diario».
 Gemelo: time_audit — la app ya tiene el nombre del grupo aparte
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-### Una suspensión revocada no se cuenta como falta
-
-Si una suspensión se revoca, los días en que la persona no pudo marcar quedan
-justificados al recalcular (`ausencias_justificadas_en`, en
-`3_recalcular_y_decidir.sql`). Nadie decide sus propios días sin marca, y la firma
-de esa decisión no se puede escribir desde el navegador.
 
 ### La planilla distingue el contrato por servicios
 
@@ -85,62 +86,32 @@ días, también con teclado y en la app. Nadie decide lo suyo.
 - «Trabajó» o «Faltó» en los días sin equipo para marcar, varios a la vez.
 - Quien no marca asistencia no tiene ausencias ni días por revisar.
 
-Exige las migraciones de `planilla/` (1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
+Exige las migraciones de `planilla/` (0, 1, 2, 3 y 5), `recalcular-dia` y `quien-marca`. No publicar antes.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-### La quincena de la app abre con las marcaciones por revisar
+## v2.1668.12 — La lista de lo pendiente declara su forma
 
-Revisión encontró que la pantalla Quincena de la app se caía al abrir: la cuenta
-de lo pendiente leía un estado antes de declararlo.
-
-- El estado se declara antes de los dos efectos. Al marcar «Revisado», la cuenta
-  se actualiza.
-- En el portal, guardar una corrección también actualiza la cuenta, y el texto
-  dice que la marcación corregida se marca como revisada.
-
+Sin cambio visible: `fetchAsistenciaPorResolver` lee un JSON y el gate de tipos lo pedía
+declarado.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-### La quincena no se cierra con marcaciones por revisar
+## v2.1668.11 — Las horas del día se recalculan al corregir una marca
 
-Talento Humano revisa antes de aprobar las horas, pero la cuenta de lo pendiente
-no veía las marcaciones con alerta ni las correcciones pedidas, y la quincena se
-podía cerrar sin mirarlas.
-
-- La cuenta suma las marcaciones con alerta sin revisar (sin código, sin
-  horario, sin internet, salida que se puso sola, salida antes de la hora) y las
-  correcciones de marcación sin resolver, también las que esperan al jefe.
-  Llegar tarde se ve, pero no frena.
-- «Por decidir» las lista: «Revisado», «Corregir» y «Ver solicitud». La app
-  también, en Quincena.
-- La salida que se puso sola ahora se puede marcar como revisada.
-- El cierre va por tandas de 150 días: con toda la plantilla la petición no
-  cabía. Si una tanda falla, dice cuántos días sí se aprobaron.
-
-Va DESPUÉS de su migración (`asistencia_por_resolver`).
-
+Al agregar, ajustar o rechazar una marca en Auditoría de tiempos, en el portal y en la
+app, las horas de ese día y esa persona se calculan en el acto. Si falla, la corrección
+queda guardada y la madrugada la recoge. `consolidate-timesheets` acepta también una
+sesión y pregunta `asistencia_puede_corregir`; hoy y los días aprobados no se tocan.
+Un día sin equipo para marcar se decide con «Trabajó» o «Faltó», nunca el propio. Los
+días de una suspensión revocada no cuentan como falta.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-### Las horas del día se recalculan al corregir una marca
+## v2.1668.10 — La quincena no se cierra con marcaciones sin revisar
 
-**Al momento.** Al agregar, ajustar o rechazar una marca desde Auditoría de
-tiempos, en el portal y en la app, las horas de ESE día y ESA persona se
-calculan en el acto (`recalcularHorasDelDia`). Una marca de antes de las 8 a. m.
-recalcula también el día anterior, porque puede ser la salida de la noche. Si
-falla, la corrección queda guardada y la madrugada la recoge.
-
-**La puerta.** `consolidate-timesheets` acepta además una sesión: exige
-personas concretas y pregunta como el usuario `asistencia_puede_corregir`
-(editar Auditoría de tiempos, con su alcance). El día de hoy no se consolida,
-un día aprobado no se toca y no se ponen salidas automáticas.
-
-**Sin equipo para marcar.** El día guarda `sin_marcador` y Talento Humano decide
-«Trabajó» (las horas del turno) o «Faltó» con `decidir_dias_sin_marca`, que
-firma y anota. Una marca real o una novedad que cubre el día ganan siempre.
-
-**Novedades registradas tarde.** Una vacación, incapacidad, permiso o suspensión
-registrada o anulada después recalcula sus días ya pasados.
-
-Va después de `3_recalcular_y_decidir.sql`: sin ella la función falla.
+La cuenta de lo pendiente suma las marcaciones con alerta sin revisar y las
+correcciones sin resolver, también las que esperan al jefe. Llegar tarde se ve, pero
+no frena. Cuenta desde el 1 de enero de 2027 (`asistencia_desde()`). La lista y el
+número salen de la misma función, `asistencia_por_resolver`; portal y app.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
 
@@ -172,7 +143,6 @@ En «Sacar dinero» de la app del personal, el aviso de que la nota parece diner
 que entra no salía cuando faltaba el comprobante: la pantalla leía ese dato antes
 de tenerlo. El control que detecta ese error ahora revisa también las dos apps.
 Gemelo: cortes_caja — el portal ya lo hacía bien (`SalidaDeBolsa.jsx`)
-
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla

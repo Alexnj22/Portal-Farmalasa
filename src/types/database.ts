@@ -37516,6 +37516,9 @@ export type Database = {
           actual_end_time: string | null
           actual_start_time: string | null
           created_at: string | null
+          dia_decidida_el: string | null
+          dia_decidida_por: string | null
+          dia_decision: string | null
           employee_id: string
           extra_decidida_el: string | null
           extra_decidida_por: string | null
@@ -37530,6 +37533,7 @@ export type Database = {
           overtime_hours: number | null
           regular_hours: number | null
           scheduled_shift_id: number | null
+          sin_marcador: boolean
           status: string | null
           updated_at: string | null
           work_date: string
@@ -37540,6 +37544,9 @@ export type Database = {
           actual_end_time?: string | null
           actual_start_time?: string | null
           created_at?: string | null
+          dia_decidida_el?: string | null
+          dia_decidida_por?: string | null
+          dia_decision?: string | null
           employee_id: string
           extra_decidida_el?: string | null
           extra_decidida_por?: string | null
@@ -37554,6 +37561,7 @@ export type Database = {
           overtime_hours?: number | null
           regular_hours?: number | null
           scheduled_shift_id?: number | null
+          sin_marcador?: boolean
           status?: string | null
           updated_at?: string | null
           work_date: string
@@ -37563,6 +37571,9 @@ export type Database = {
           actual_end_time?: string | null
           actual_start_time?: string | null
           created_at?: string | null
+          dia_decidida_el?: string | null
+          dia_decidida_por?: string | null
+          dia_decision?: string | null
           employee_id?: string
           extra_decidida_el?: string | null
           extra_decidida_por?: string | null
@@ -37577,6 +37588,7 @@ export type Database = {
           overtime_hours?: number | null
           regular_hours?: number | null
           scheduled_shift_id?: number | null
+          sin_marcador?: boolean
           status?: string | null
           updated_at?: string | null
           work_date?: string
@@ -39918,6 +39930,7 @@ export type Database = {
         Args: { p_documento: Json; p_employee_ids: string[] }
         Returns: Json
       }
+      asistencia_desde: { Args: Record<PropertyKey, never>; Returns: string }
       asistencia_dias_por_reconsolidar: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -39927,6 +39940,14 @@ export type Database = {
         Returns: undefined
       }
       asistencia_marcas_para_mirar: { Args: { p_dia: string }; Returns: Json }
+      asistencia_por_resolver: {
+        Args: { p_desde: string; p_employee_ids?: string[]; p_hasta: string }
+        Returns: Json
+      }
+      asistencia_puede_corregir: {
+        Args: { p_empleados: string[] }
+        Returns: boolean
+      }
       asueto_nacional: { Args: { p_fecha: string }; Returns: string }
       audiencia_de_aviso: {
         Args: { p_target_type: string; p_target_value: Json }
@@ -41939,6 +41960,10 @@ export type Database = {
         Args: { p_accion: string; p_id: string; p_nota?: string }
         Returns: Json
       }
+      decidir_dias_sin_marca: {
+        Args: { p_decision: string; p_ids: string[] }
+        Returns: number
+      }
       decidir_diferencia_pedido: {
         Args: {
           p_accion: string
@@ -42086,6 +42111,10 @@ export type Database = {
       devolver_meta_gerente: {
         Args: { p_id: number; p_nota: string }
         Returns: undefined
+      }
+      dia_de_la_marca: {
+        Args: { p_momento: string; p_tipo: string }
+        Returns: string
       }
       discard_stock_drafts: {
         Args: { p_erp_sucursal_id: number }
@@ -46089,6 +46118,7 @@ export type Database = {
       }
       mapfre_facturas_de_corte: { Args: { p_corte_id: number }; Returns: Json }
       mapfre_ya_cobrada: { Args: { p_invoice_id: number }; Returns: boolean }
+      marcacion_con_alerta: { Args: { p_detalles: Json }; Returns: boolean }
       marcar_abonos_impresos: { Args: { p_ids: number[] }; Returns: number }
       marcar_ajuste_erp: {
         Args: { p_conteo_id: string; p_nota?: string }

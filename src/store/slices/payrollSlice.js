@@ -594,7 +594,9 @@ export const createPayrollSlice = (set, get) => ({
                 const fila = fijos.find(f => String(f.employee_id) === String(emp.id));
                 const nuevos = camposDeAjuste(String(emp.id));
                 if (JSON.stringify(nuevos.ajustes_detalle) === JSON.stringify(fila?.ajustes_detalle || [])) return {};
-                return calcPayrollEntry(emp, fila.days_worked, { ...fila, ...nuevos });
+                // Con el sueldo diario de la fila: un aumento posterior no cambia lo ya editado.
+                const sueldo = fila.tarifa_dia != null ? Number(fila.tarifa_dia) * 30 : emp.base_salary;
+                return calcPayrollEntry({ ...emp, base_salary: sueldo }, fila.days_worked, { ...fila, ...nuevos });
             };
             for (const emp of employees.filter(e => yaFijados.has(String(e.id)))) {
                 const { pendientes, suspensionPendiente } = diasDe(String(emp.id));

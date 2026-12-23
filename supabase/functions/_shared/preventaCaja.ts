@@ -91,6 +91,10 @@ export async function sesionDeCaja(usuario: string, clave: string, erpSucursal: 
 const num = (s: unknown) => Number(String(s ?? "").replace(/,/g, ""));
 const igual = (a: number, b: number | null) => b != null && Math.abs(a - b) < 0.005;
 
+/** La caja puede escribir el lote con su fecha («AB12 - 2027-11-30»): el nombre es lo de antes. Un guion propio («A - 5») se queda. */
+export const sinFechaDeLote = (s: string) =>
+  s.replace(/\s+-\s+(\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})?\s*$/, "").trim();
+
 /** El renglón que devuelve `consultar_stock`, leído. */
 export function leerRenglonDeStock(tr: string) {
   const stock = num(tr.match(/id='cant_stock'>([^<]*)</)?.[1]);
@@ -98,7 +102,7 @@ export function leerRenglonDeStock(tr: string) {
   const unidades = num(tr.match(/id='unidades' name='unidades' value='([^']*)'/)?.[1] ?? "1") || 1;
   const regulado = /data-regulado='1'/.test(tr);
   const lotes = [...tr.matchAll(/<option data-stock='([\d.]+)' data-vencimiento='([^']*)' value='(\d+)'\s*>([^<]*)</g)]
-    .map((m) => ({ stock: num(m[1]), vence: m[2], id: m[3], nombre: m[4].trim() }));
+    .map((m) => ({ stock: num(m[1]), vence: m[2], id: m[3], nombre: sinFechaDeLote(m[4]) }));
   const selPres = tr.match(/<select class=\\?"sel form-control\\?">(.*?)<\/select>/s)?.[1] ?? "";
   const presentaciones = [...selPres.matchAll(/<option([^>]*)value=\\?"(\d+)\\?"([^>]*)>([^<]*)</g)]
     .map((m) => ({ id: m[2], elegida: /selected/.test(m[1] + m[3]), texto: m[4].trim() }));

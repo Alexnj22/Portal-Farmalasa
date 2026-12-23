@@ -327,18 +327,21 @@ export default function Aguinaldo() {
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
           <Opciones valor={concepto} onCambiar={setConcepto}
             opciones={CONCEPTOS.map((k) => ({ id: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
-          <View style={{ gap: 8 }}>
-            <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
-              {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
-            </Text>
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}
-              accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
-              <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
+          {/* Sin acceso o con error no hay nada que contar: abajo se dice cuál. */}
+          {sinAcceso || error ? null : (
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>
+                {lista ? `${conBoleta} de ${total} empleados activos${deSucursal ? ' de tu sucursal' : ''} con boleta` : 'Leyendo las boletas…'}
+              </Text>
+              <View style={{ height: 8, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}
+                accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: conBoleta }}>
+                <View style={{ height: 8, borderRadius: 4, width: `${Math.round(avance * 100)}%`, backgroundColor: MARCA.azul }} />
+              </View>
+              {esQ25 && esperado?.corte ? (
+                <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fechaTexto(esperado.corte, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</Text>
+              ) : null}
             </View>
-            {esQ25 && esperado?.corte ? (
-              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Se paga en enero de ${ANIO}. Cuenta los días hasta el ${fechaTexto(esperado.corte, { day: 'numeric', month: 'long', year: 'numeric' })}.`}</Text>
-            ) : null}
-          </View>
+          )}
 
           {puedeEditar ? <SubirBoleta key={concepto} concepto={concepto} empleados={empleados} boletas={lista?.boletas} esperadoPorId={esperadoPorId} onGuardada={cargar} /> : null}
 

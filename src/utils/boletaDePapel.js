@@ -66,6 +66,8 @@ const horasYRecargos = (entry, hourly) => `      <tr><td>HORAS NOCT. ORDINARIAS 
       <tr><td>${esc(rotuloDescansoTrabajado(entry.descansos_compensatorios).toUpperCase())}:</td><td class="right">${formatMoney(round2(entry.recargo_descanso_trabajado))} +</td></tr>
 `;
 
+const filaDeBonificacion = (entry) => `      <tr><td>BONIFICACIONES:</td><td class="right">${formatMoney(round2(entry.bonifications))} +</td></tr>\n`;
+
 const retenciones = (entry, servicios) => (servicios
     ? `      <tr><td>RENTA: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 10% =</td><td class="right">${formatMoney(round2(entry.renta_deduction))} -</td></tr>\n`
     : `      <tr><td>ISSS: ${formatMoney(round2(entry.subtotal_a ?? entry.ordinary_salary))} X 3% =</td><td class="right">${formatMoney(round2(entry.isss_deduction))} -</td></tr>
@@ -106,12 +108,11 @@ export function buildBoletaHTML(entry, period, branches) {
     <table>
       <tr><td>DÍAS TRABAJADOS:</td><td class="right">${round2(entry.days_worked)}</td></tr>
       <tr><td>${servicios ? 'HONORARIO' : 'SALARIO ORDINARIO'}: ${round2(entry.days_worked)} X ${formatMoney(daily)} =</td><td class="right">${formatMoney(round2(entry.ordinary_salary))} +</td></tr>
-${filasDeAjuste(entry, 'sujeto')}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
+${filasDeAjuste(entry, 'sujeto')}${servicios ? filaDeBonificacion(entry) : ''}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">A ${formatMoney(round2(entry.subtotal_a))} +</td></tr>
     </table><br/>
     <div class="sec">OTROS INGRESOS NO SUJETOS A RETENCIONES</div>
     <table>
-${servicios ? '' : horasYRecargos(entry, hourly)}      <tr><td>BONIFICACIONES:</td><td class="right">${formatMoney(round2(entry.bonifications))} +</td></tr>
-${servicios ? '' : `      <tr><td>BONO VACACIONAL (30%):</td><td class="right">${formatMoney(round2(entry.vacation_bonus))} +</td></tr>\n`}      <tr><td>VIÁTICOS:</td><td class="right">${formatMoney(round2(entry.viaticos||0))} +</td></tr>
+${servicios ? '' : horasYRecargos(entry, hourly) + filaDeBonificacion(entry)}${servicios ? '' : `      <tr><td>BONO VACACIONAL (30%):</td><td class="right">${formatMoney(round2(entry.vacation_bonus))} +</td></tr>\n`}      <tr><td>VIÁTICOS:</td><td class="right">${formatMoney(round2(entry.viaticos||0))} +</td></tr>
 ${filasDeAjuste(entry, 'no_sujeto')}      <tr class="tot"><td>SUBTOTAL:</td><td class="right">B ${formatMoney(round2(entry.subtotal_b))}</td></tr>
     </table>
   </div>

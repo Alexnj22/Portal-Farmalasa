@@ -18,7 +18,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones } from '@nucleo/utils/planDeVacaciones';
+import { diasDeVacacion, diasUsadosPorPersona, elegibilidadDeVacaciones, llevaVacaciones } from '@nucleo/utils/planDeVacaciones';
+import { SIN_PRESTACION } from '@nucleo/utils/contrato';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -73,6 +74,7 @@ export default function PlanDeVacaciones() {
     .map((e) => {
       const el = elegibilidadDeVacaciones(e.hire_date, hoy);
       const motivo = conPlan.has(String(e.id)) ? `Ya tiene vacaciones en ${anio}`
+        : !llevaVacaciones(e) ? SIN_PRESTACION
         : !e.hire_date ? 'Sin fecha de ingreso' : !el?.isEligible ? `${el.monthsWorked} meses · falta${12 - el.monthsWorked === 1 ? '' : 'n'} ${12 - el.monthsWorked}` : null;
       return { e, motivo, sala: nombreSala(e.branch_id ?? e.branchId) };
     })

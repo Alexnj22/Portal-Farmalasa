@@ -94,15 +94,14 @@ Deno.serve(async (req) => {
     // 1. Holiday check
     // Si esto falla en silencio, el día deja de ser asueto y las horas se
     // consolidan como jornada normal — un error de planilla, no de sistema.
-    // Lo decide la base (`asueto_nacional`): los feriados fijos se guardan una
-    // vez con «cada año», y buscarlos por fecha exacta dejaba el 1 de enero de
-    // 2027 como día normal (2026-12-23). Los de un municipio NO entran: no
-    // valen para todas las sucursales.
-    const { data: asueto, error: holidayErr } = await supabase.rpc('asueto_nacional', { p_fecha: workDate });
-    // El `error` se desestructuraba y nunca se miraba (auditoría 2026-10-21):
-    // si la lectura fallaba el 15-sep, el día se consolidaba sin recargo.
-    if (holidayErr) throw holidayErr;
-    const isHoliday = !!asueto;
+    // Lo decide la base: qué sucursales tienen asueto ese día, por ser nacional
+    // o por la fiesta patronal de su municipio (`asuetos_de_sucursales`). Si no
+    // contesta una lista, se detiene: seguir pagaría el asueto como día normal.
+    const { data: asuetos, error: holidayErr } = await supabase.rpc('asuetos_de_sucursales', { p_fecha: workDate });
+    if (holidayErr) throw new Error(`asuetos_de_sucursales: ${holidayErr.message}`);
+    if (!Array.isArray(asuetos)) throw new Error('asuetos_de_sucursales: no devolvió una lista');
+    const conAsueto = new Set(asuetos.map((a: { branch_id: number }) => String(a.branch_id)));
+    const asuetoNacional = asuetos.some((a: { tipo: string }) => a.tipo === 'NATIONAL');
 
     // 2. Load PUBLISHED rosters for this exact week + shifts in parallel
     const weekStart = mondayOfWeek(workDate);
@@ -454,7 +453,10 @@ Deno.serve(async (req) => {
       // Y sólo si ese día tenía turno y no era asueto: el asueto no trabajado
       // se paga (CT Art. 190), y un día sin turno no es una falta (auditoría
       // 2026-12-14).
-      const noMarco     = dia.sinMarcas && !!turno && !isHoliday;
+      // Cuenta el asueto de donde TRABAJÓ: la sucursal que cubre, si cubre. Quien
+      // no trabajó, el de la suya (decisión del usuario, 2026-12-23).
+      const esAsuetoEn  = (sucursal: string | undefined) => asuetoNacional || (!!sucursal && conAsueto.has(sucursal));
+      const noMarco     = dia.sinMarcas && !!turno && !esAsuetoEn(sucursalDe.get(empId));
       // Sin equipo al empezar su turno en su sucursal (la de la cobertura, si cubre) y sin nada que
       // lo justifique: por revisar, no ausente. Frena el cierre de la quincena.
       const sinDondeMarcar = noMarco && !absenceTypeMap.has(empId)
@@ -518,7 +520,7 @@ Deno.serve(async (req) => {
         absence_type:              suspendidos.has(empId)
                                      ? 'SUSPENSION'
                                      : (isAbsent ? (absenceTypeMap.get(empId) || null) : null),
-        is_holiday_worked:         !dia.sinMarcas && isHoliday,
+        is_holiday_worked:         !dia.sinMarcas && esAsuetoEn(sucursalDeCobertura.get(empId) ?? sucursalDe.get(empId)),
         is_rest_day_worked:        isRestDayWorked,
         // INCOMPLETE gana: una salida generada sobre un día al que además le
         // falta la entrada sigue siendo un día por revisar.

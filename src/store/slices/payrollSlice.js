@@ -129,10 +129,12 @@ export function calcPayrollEntry(emp, daysWorked, valores = {}) {
     const extraDiurnalAmt   = aCentavos((extraDiurnalHrs   * hourlyRate * 2.00)); // Art.169: 100% OT diurna = doble
     const extraNocturnalAmt = aCentavos((extraNocturnalHrs * hourlyRate * 2.00)); // Art.169: el doble; el 0,5 va en night_hours_extra
 
-    const subtotalA = aCentavos(ordinarySalary + ajusteSujeto);
+    // Por servicios, la bonificación también lleva el 10 %; los viáticos no
+    // (usuario, 2026-12-23). A un empleado no se le retiene por ella.
+    const subtotalA = aCentavos(ordinarySalary + ajusteSujeto + (porServicios ? bonifications : 0));
     const subtotalB = aCentavos((
         nightOrdinaryAmt + nightExtraAmt + extraDiurnalAmt + extraNocturnalAmt +
-        holidaySurcharge + restDaySurcharge + bonifications + vacationBonus + viaticos + ajusteNoSujeto
+        holidaySurcharge + restDaySurcharge + (porServicios ? 0 : bonifications) + vacationBonus + viaticos + ajusteNoSujeto
     ));
 
     // Retenciones

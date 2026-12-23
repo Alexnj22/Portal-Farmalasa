@@ -308,6 +308,9 @@ export const TIPOS_DE_CONTRATO = [
 export const REGIMEN_LABORAL = 'LABORAL';
 export const REGIMEN_SERVICIOS = 'SERVICIOS';
 export const RENTA_POR_SERVICIOS = 0.10;
+/** Lo que dicen las pantallas donde a un contrato por servicios no le toca nada. */
+export const SIN_PRESTACION = 'Contrato por servicios: no lleva esta prestación';
+// Gemelo: `public.regimen_de_pago`. Los dos se cambian juntos.
 export const regimenDePago = (tipo) => (esContratoCivil(tipo) ? REGIMEN_SERVICIOS : REGIMEN_LABORAL);
 export const tipoDeContratoDesconocido = (tipo) => !TIPOS_DE_CONTRATO.some((t) => t.value === tipo);
 

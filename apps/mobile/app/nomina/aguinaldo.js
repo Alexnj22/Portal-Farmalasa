@@ -258,7 +258,7 @@ export default function Aguinaldo() {
   const faltan = filas.filter((f) => f.estado === 'falta');
   const difieren = filas.filter((f) => f.estado === 'difiere');
   const visibles = vista === 'faltan' ? faltan : vista === 'difieren' ? difieren : filas;
-  const total = filas.length;
+  const total = filas.filter((f) => f.estado !== 'no_lleva').length;
   const conBoleta = total - faltan.length;
   const avance = total ? conBoleta / total : 0;
   // Quién sube lo decide la base; un jefe ve sólo su sucursal (la lista ya viene recortada).
@@ -319,7 +319,7 @@ export default function Aguinaldo() {
       <Stack.Screen options={{ ...BARRA_FIJA, title: P.titulo }} />
       <FijoArriba>
         <Segmentos activa={vista} onCambiar={setVista}
-          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: total, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
+          opciones={SEGMENTOS.map((s) => ({ ...s, label: `${s.label} ${{ todos: filas.length, faltan: faltan.length, difieren: difieren.length }[s.id]}` }))} />
       </FijoArriba>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
@@ -357,7 +357,7 @@ export default function Aguinaldo() {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{dinero(f.calculado)}</Text>
                         <Text style={{ fontSize: 13, fontWeight: '600', color: f.estado === 'difiere' ? MARCA.rojo : f.estado === 'falta' ? MARCA.ambar : colorSistema.texto2 }}>
-                          {f.estado === 'falta' ? 'Falta' : f.estado === 'difiere' ? `Boleta ${dinero(f.boleta?.monto)}` : 'Coincide'}
+                          {f.estado === 'no_lleva' ? 'No lleva' : f.estado === 'falta' ? 'Falta' : f.estado === 'difiere' ? `Boleta ${dinero(f.boleta?.monto)}` : 'Coincide'}
                         </Text>
                       </View>
                     )} />

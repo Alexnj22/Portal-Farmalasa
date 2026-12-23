@@ -33,6 +33,7 @@ import { filaDeInspeccion, compararConBoleta, pagoDeLey, salidaDelPago, PAGOS_DE
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import { motivoCorto } from '@nucleo/utils/motivoCorto';
+import { SIN_PRESTACION } from '@nucleo/utils/contrato';
 import {
     leerBoletaAguinaldo, subirBoletaAguinaldo, guardarBoletaAguinaldo, leerBoletasAguinaldo, leerAguinaldoEsperado, leerQuincena25Esperada,
 } from '@nucleo/data/aguinaldo';
@@ -55,7 +56,7 @@ const VACIO_FORM = { employeeId: '', monto: '', fechaPago: '', desde: '', hasta:
 const activo = (e) => e.status === 'ACTIVO' || e.status === 'ACTIVE';
 const fecha = (f) => (f ? fechaTexto(f, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const dinero = (v) => (v == null ? '—' : formatMoney(Number(v)));
-const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide' };
+const ESTADO = { falta: 'Falta', coincide: 'Coincide', difiere: 'No coincide', no_lleva: 'No lleva' };
 
 export default function AguinaldoView() {
     const showToast = useToastStore((s) => s.showToast);
@@ -230,7 +231,8 @@ export default function AguinaldoView() {
     // finiquito, y si todavía no se leyó, no se inventa: se abre el documento.
     const salieron = esperado?.salieron ?? [];
     const sinAguinaldo = esperado?.salieronSinAguinaldo ?? esperado?.salieronSinQuincena25 ?? [];
-    const total = filas.length;
+    // Quien no la lleva sigue en la lista, pero no cuenta como boleta pendiente.
+    const total = filas.filter((f) => f.estado !== 'no_lleva').length;
     const conBoleta = total - faltan.length;
     const visibles = pestana === 'faltan' ? faltan : pestana === 'difieren' ? difieren : filas;
     // El salario sólo lo ve quien tiene el permiso de Salario: lo dice la base
@@ -250,7 +252,7 @@ export default function AguinaldoView() {
         exportCsv(['Empleado', 'Sucursal', 'Ingreso', ...(esQ25 ? ['Días'] : ['Antigüedad', 'Rango']), ...(conSalario ? ['Salario mensual', 'Salario diario'] : []), 'Calculado', 'Boleta', 'Estado', 'Diferencias'],
             filas.map((f) => [f.nombre_completo ?? f.nombre, f.sucursal ?? '', f.fecha_ingreso ?? '', ...(esQ25 ? [f.periodo ?? ''] : [f.antiguedad ?? '', f.rango ?? '']),
                 ...(conSalario ? [n(f.salario_mensual), n(f.salario_diario)] : []), n(f.calculado), n(f.boleta?.monto), ESTADO[f.estado],
-                f.diferencias.map((d) => d.texto).join(', ')]),
+                f.estado === 'no_lleva' ? f.motivo ?? '' : f.diferencias.map((d) => d.texto).join(', ')]),
             `${concepto}-${ANIO}.csv`, 'aguinaldo');
     };
 
@@ -412,7 +414,7 @@ export default function AguinaldoView() {
 
                         <ViewTabBar tabs={PESTANAS.filter((p) => (p.key !== 'salieron' || salieron.length) && (p.key !== 'sin_aguinaldo' || sinAguinaldo.length)).map((p) => ({ ...p,
                             label: p.key === 'sin_aguinaldo' ? `Salieron sin ${P.minuscula}` : p.label,
-                            cuenta: { todos: total, faltan: faltan.length, difieren: difieren.length, salieron: salieron.length, sin_aguinaldo: sinAguinaldo.length }[p.key] }))}
+                            cuenta: { todos: filas.length, faltan: faltan.length, difieren: difieren.length, salieron: salieron.length, sin_aguinaldo: sinAguinaldo.length }[p.key] }))}
                             activeTab={pestana} onTabChange={setPestana} showSearch={false} />
 
                         {errorLista ? (
@@ -482,7 +484,7 @@ export default function AguinaldoView() {
                                         </DataCell>
                                         <DataCell>{fecha(f.fecha_baja)}</DataCell>
                                         <DataCell>{motivoCorto(f.motivo_baja)}</DataCell>
-                                        <DataCell><span className="text-content-2">{f.nota ?? '—'}</span></DataCell>
+                                        <DataCell><span className="text-content-2">{f.por_servicios ? SIN_PRESTACION : f.nota ?? '—'}</span></DataCell>
                                     </DataRow>
                                 ))}
                             </DataTable>
@@ -542,7 +544,8 @@ export default function AguinaldoView() {
                                                         </Badge>
                                                         : <Badge variant="success" size="sm">Coincide</Badge>}
                                                 </>
-                                            ) : <Badge variant="warning" size="sm">Falta</Badge>}
+                                            ) : f.estado === 'no_lleva' ? <Badge variant="neutral" size="sm">No lleva</Badge>
+                                                : <Badge variant="warning" size="sm">Falta</Badge>}
                                         </DataCell>
                                     </DataRow>
                                 ))}

@@ -2,7 +2,12 @@
 // contrato de trabajo no cambia ni un centavo.
 import { describe, expect, it, vi } from 'vitest';
 import { calcPayrollEntry } from '@nucleo/store/slices/payrollSlice';
-import { regimenDePago, tipoDeContratoDesconocido } from '@nucleo/utils/contrato';
+import { regimenDePago, SIN_PRESTACION, tipoDeContratoDesconocido } from '@nucleo/utils/contrato';
+import { filaDeInspeccion } from '@nucleo/utils/aguinaldoComparar';
+import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
+import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
+import { liquidacionEstimada } from '@nucleo/utils/bajaLegal';
+import { llevaVacaciones } from '@nucleo/utils/planDeVacaciones';
 import { advertenciasDePlanilla, camposEditablesDe, partidasDeBoleta } from '@nucleo/utils/planilla';
 import { buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
@@ -69,5 +74,56 @@ describe('planilla por servicios', () => {
         expect(documentoDePlanilla([e], per, [])).toMatch(/por servicios.*—.*—.*\$30\.00/s);
         expect(camposEditablesDe(e).map((c) => c.key)).toEqual(['bonifications', 'viaticos', 'order_discount', 'other_discounts', 'salary_advance']);
         expect(camposEditablesDe({ regimen: 'LABORAL' })).toHaveLength(12);
+    });
+
+    it('el 10 % va también sobre la bonificación; los viáticos, sin descuento', () => {
+        const r = calcPayrollEntry(servicios(600), 15, { bonifications: 50, viaticos: 20 });
+        expect(r).toMatchObject({ subtotal_a: 350, subtotal_b: 20, renta_deduction: 35, net_pay: 335 });
+        const papel = buildBoletaHTML({ ...r, employee: servicios(600) }, { start_date: '2027-01-01', end_date: '2027-01-15' }, []);
+        expect(papel).toMatch(/RENTA: \$350\.00 X 10% =/);
+        expect(papel.match(/BONIFICACIONES:/g)).toHaveLength(1);
+        expect(papel.indexOf('BONIFICACIONES:')).toBeLessThan(papel.indexOf('NO SUJETOS'));
+        const p = partidasDeBoleta(r, 600);
+        expect(p.sujetos.map((x) => x.monto)).toEqual([300, 50]);
+        expect(p.noSujetos).toEqual([{ rotulo: 'Viáticos', monto: 20 }]);
+        expect(p.retenciones[0].rotulo).toBe('Renta · 350.00 × 10%');
+    });
+
+    it('a un empleado no se le retiene por la bonificación, y su boleta no cambia', () => {
+        const e = { base_salary: 600, contract_type: 'INDEFINIDO', name: 'Prueba' };
+        const sin = calcPayrollEntry(e, 15); const con = calcPayrollEntry(e, 15, { bonifications: 50 });
+        expect(con).toMatchObject({ subtotal_a: 300, subtotal_b: 50, renta_deduction: sin.renta_deduction });
+        expect(partidasDeBoleta(con, 600).noSujetos).toEqual([{ rotulo: 'Bonificaciones', monto: 50 }]);
+        const papel = buildBoletaHTML({ ...con, employee: e }, { start_date: '2027-01-01', end_date: '2027-01-15' }, []);
+        expect(papel.match(/BONIFICACIONES:/g)).toHaveLength(1);
+        expect(papel.indexOf('BONIFICACIONES:')).toBeGreaterThan(papel.indexOf('NO SUJETOS'));
+    });
+});
+
+describe('prestaciones de un contrato por servicios', () => {
+    const calculo = { no_lleva: true, monto: null, motivo: SIN_PRESTACION };
+    const persona = { employee_id: 'a', nombre: 'Prueba', branch_id: 4, sucursal: 'X', calculo };
+
+    it('aguinaldo y Quincena 25: sale en la lista, dice por qué y no falta su boleta', () => {
+        const f = filaDeInspeccion(persona);
+        expect(f).toMatchObject({ estado: 'no_lleva', motivo: SIN_PRESTACION, calculado: null });
+        expect(seccionesDeComprobantes([f], 'todas')).toEqual([]);
+        expect(documentoDeAguinaldo({ anio: 2027, filas: [f], conBoleta: 0, total: 0 })).toContain(`No lleva. ${SIN_PRESTACION}`);
+    });
+
+    it('si le subieron una boleta, se señala', () => {
+        const f = filaDeInspeccion(persona, { monto: 150, archivo_url: 'x', cuadra: { total: null } });
+        expect(f).toMatchObject({ estado: 'difiere', boleta: { monto: 150 } });
+    });
+
+    it('liquidación: nada que sumar; un empleado sigue igual', () => {
+        const p = { motivo: 'RENUNCIA', salarioMensual: 600, ingreso: '2020-01-01', baja: '2027-03-31', salarioMinimoMensual: 408.8 };
+        expect(liquidacionEstimada({ ...p, contrato: 'SERVICIOS' })).toMatchObject({ porServicios: true, rubros: [], total: 0 });
+        expect(liquidacionEstimada({ ...p, contrato: 'INDEFINIDO' })).toEqual(liquidacionEstimada(p));
+        expect(liquidacionEstimada(p).total).toBeGreaterThan(0);
+    });
+
+    it('plan de vacaciones: sólo queda fuera quien es por servicios', () => {
+        expect(['SERVICIOS', 'INDEFINIDO', 'TEMPORAL', null].map((c) => llevaVacaciones({ contract_type: c }))).toEqual([false, true, true, true]);
     });
 });

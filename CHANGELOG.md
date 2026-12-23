@@ -21,6 +21,33 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.14 — Un contrato por servicios no lleva prestaciones, y la fiesta patronal cuenta por sucursal
+
+### Aguinaldo, Quincena 25, vacaciones y liquidación
+
+Quien cobra por servicios no las lleva (decisión del usuario, 2026-12-23). Lo
+decide `regimenDePago` y su gemelo en la base, `regimen_de_pago`. La persona
+sigue en las listas y la pantalla dice «Contrato por servicios: no lleva esta
+prestación». No cuenta como boleta pendiente. No se le pueden asignar vacaciones.
+Exige `planilla/6_prestaciones_por_servicios.sql`.
+Gemelo: payroll — va en los dos lados en este mismo cambio
+Gemelo: vacation_plan — va en los dos lados en este mismo cambio
+Gemelo: staff_list — va en los dos lados en este mismo cambio
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El 10 % de renta va también sobre la bonificación
+
+En un contrato por servicios. Los viáticos se pagan sin descuento. La boleta
+pone la bonificación con el honorario y dice sobre qué monto se calculó.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La fiesta patronal cuenta en la sucursal donde se trabajó
+
+El cálculo de horas pregunta `asuetos_de_sucursales` y mira la sucursal que la
+persona cubrió ese día, o la suya si no cubrió o no trabajó. Si no recibe una
+lista se detiene: no guarda el día como normal.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.13 — Planilla de enero: sólo se paga la extra autorizada y lo ya pagado se ajusta después
 
 ### Los ajustes y los frenos respetan el contrato por servicios

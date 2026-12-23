@@ -187,6 +187,8 @@ export function partidasDeBoleta(entry, baseSalary) {
     const porHora = r4((Number(baseSalary) || 0) / 30 / 8);
     // Una partida con horas y sin monto (sueldo desconocido) se queda: esconderla
     // haría desaparecer horas trabajadas sin decir nada.
+    const servicios = cobraPorServicios(e);
+    const bonificacion = { rotulo: e.bonificaciones_detalle ? `Bonificaciones · ${e.bonificaciones_detalle}` : 'Bonificaciones', monto: r2(e.bonifications) };
     const sinCero = (lista) => lista.filter((p) => p.monto || p.horas);
     return {
         diario,
@@ -194,6 +196,8 @@ export function partidasDeBoleta(entry, baseSalary) {
         sujetos: [
             { rotulo: `${cobraPorServicios(e) ? 'Honorario' : 'Salario ordinario'} · ${r2(e.days_worked)} días × ${diario.toFixed(2)}`, monto: r2(e.ordinary_salary) },
             ...ajustesDeBoleta(e, 'sujeto'),
+            // Por servicios la bonificación lleva el 10 % de renta.
+            ...(servicios && bonificacion.monto ? [bonificacion] : []),
         ],
         subtotalA: r2(e.subtotal_a),
         noSujetos: sinCero([
@@ -206,7 +210,7 @@ export function partidasDeBoleta(entry, baseSalary) {
             // CT Arts. 175 y 176: las horas del descanso × 1,5 y un día
             // compensatorio. Renglón propio desde el 2026-11-23 (iba en asuetos).
             { rotulo: rotuloDescansoTrabajado(e.descansos_compensatorios), monto: r2(e.recargo_descanso_trabajado) },
-            { rotulo: e.bonificaciones_detalle ? `Bonificaciones · ${e.bonificaciones_detalle}` : 'Bonificaciones', monto: r2(e.bonifications) },
+            ...(servicios ? [] : [bonificacion]),
             { rotulo: 'Bono vacacional (30%)',  monto: r2(e.vacation_bonus) },
             { rotulo: 'Viáticos',               monto: r2(e.viaticos) },
             ...ajustesDeBoleta(e, 'no_sujeto'),

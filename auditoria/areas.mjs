@@ -956,6 +956,7 @@ export const AREAS = [
             'tests/unit/cobrarLoQueSeVe.test.js',
             'tests/unit/cajaIgualAlPortal.test.js',
             'tests/unit/cobroEnPantalla.test.jsx',
+            'tests/unit/cobradaEnElKiosco.test.jsx',
             'supabase/functions/preventa-caja/',
             'supabase/functions/_shared/preventaCaja.ts', 'supabase/functions/_shared/lotesBloqueados.ts',
             'supabase/functions/_shared/ofertaDeDescuento.ts',

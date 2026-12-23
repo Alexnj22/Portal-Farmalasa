@@ -10,7 +10,7 @@ import {
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
-import { armarVenta } from "../../../src/utils/preventa.js";
+import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarVineta, leerFichaDe } from "../_shared/erp-regulado.ts";
@@ -260,17 +260,17 @@ async function directa(
   // Corrección hecha AL COBRAR (2026-12-23): la venta sigue siendo de quien la
   // hizo —quien cobra no se la lleva— y conserva el médico y el beneficiario
   // que la pantalla de cobro no muestra.
-  let alCobrar: { enviada_por: string | null; medico_id: number | null; beneficiario_id: number | null } | null = null;
+  let alCobrar: { enviada_por: string | null } | null = null;
+  let receta = recetaAlCorregir(null, body);
   if (corrige) {
     const { data: previa, error: ePrev } = await admin.from("preventas")
-      .select("vendedor_codigo, enviada_por, customer_id, medico_id, beneficiario_id").eq("id", corrige).maybeSingle();
+      .select("vendedor_codigo, enviada_por, customer_id, medico_id, beneficiario_id, venta").eq("id", corrige).maybeSingle();
     if (ePrev) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
     recetaPrevia = previa ? { medico_id: previa.medico_id ?? null, beneficiario_id: previa.beneficiario_id ?? null } : null;
+    receta = recetaAlCorregir(previa, body);
     vendedorPrevio = previa?.vendedor_codigo ?? null;
     if (body.al_cobrar === true && previa) {
-      const mismoConvenio = Number(body.asegurado_id) > 0 && Number(previa.customer_id) === Number(body.customer_id);
-      alCobrar = { enviada_por: previa.enviada_por ?? null, medico_id: previa.medico_id ?? null,
-        beneficiario_id: mismoConvenio ? previa.beneficiario_id ?? null : null };
+      alCobrar = { enviada_por: previa.enviada_por ?? null };
     }
   }
   const { data: datos, error: ePrep } = await admin.rpc("preventa_directa_preparar", {
@@ -286,8 +286,8 @@ async function directa(
     // El % del copago de esa venta (20, 15 o 0). Con 0 la base la pasa a nombre del asegurado.
     p_copago_pct: Number(body.asegurado_id) > 0 && body.copago_pct != null && Number.isFinite(Number(body.copago_pct)) ? Number(body.copago_pct) : null,
     // El médico que recetó, del registro (ola de la venta, 9).
-    p_medico: Number(body.medico_id) > 0 ? Number(body.medico_id) : alCobrar?.medico_id ?? null,
-    p_beneficiario: Number(body.beneficiario_id) > 0 ? Number(body.beneficiario_id) : alCobrar?.beneficiario_id ?? null,
+    p_medico: receta.medico_id,
+    p_beneficiario: receta.beneficiario_id,
   });
   if (ePrep) {
     const m = String(ePrep.message ?? "");

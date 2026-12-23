@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.17 — Corregir conserva al médico y el vuelto sigue en pantalla
+
+Al corregir una preventa se conserva el médico que recetó; el beneficiario, si sigue el mismo
+convenio y la misma persona. Antes se borraban, porque la pantalla de corregir no los manda.
+
+En el kiosco, la cola se relee cada 10 s y, al ver la venta cobrada, cerraba la pantalla con el
+vuelto y el aviso «Venta cobrada». Ahora esa pantalla sigue hasta tocar «Siguiente en la cola»,
+y la venta sale de la cola en el acto. Mientras la caja responde no se puede abrir otra.
+
+Gemelo: preventa — la app del personal no cobra preventas
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.16 — Se cobra lo que tiene la caja, no lo que cree el portal
 
 Si la caja guardaba un cambio y no contestaba, el portal volvía a la venta de antes y, con

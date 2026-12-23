@@ -147,7 +147,7 @@ const conMayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
  * la vista (el kiosco ya tiene su barra); las pestañas van arriba del cuerpo.
  * El cuerpo y los diálogos son los mismos.
  */
-export default function PreventaView({ openModal, enKiosco = false, cobrando = null, onTerminarCobro, activa = true, onMovimientoDeCaja, agregarDesdeFuera = null, onCobrarYa = null }) {
+export default function PreventaView({ openModal, enKiosco = false, cobrando = null, onTerminarCobro, onCobro, activa = true, onMovimientoDeCaja, agregarDesdeFuera = null, onCobrarYa = null }) {
     const { user, hasPermission, getScope } = useAuth();
     const showToast = useToastStore((s) => s.showToast);
     const navigate = useNavigate();
@@ -663,6 +663,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         if (!esDemo()) {
             cobroEnCurso.current = true;
             setCobrandoAhora(true);
+            onCobro?.('cobrando');
             // Mixto: van los montos YA aplicados (el efectivo, con lo recibido y su vuelto).
             const mixto = esMixto ? repartirMixto(partesMixto, aCobrar) : null;
             const visto = contenidoVisto(venta);
@@ -690,6 +691,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
             cobroEnCurso.current = false;
             setCobrandoAhora(false);
             setPasoDelCobro('');
+            onCobro?.(salida.r?.ok ? 'cobrada' : salida.r?.sinSaber ? 'duda' : 'no');
             if (salida.recargar) abrirGuardada(salida.guardada);
             else if (salida.guardada) setGuardada(salida.guardada);
             if (salida.revision ?? salida.r?.totales) setRevision(salida.revision ?? { ok: true, totales: salida.r.totales });
@@ -750,6 +752,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         }
         // En la muestra no se emite nada: se ve cómo queda al terminar.
         marcarCobradaEnMuestra(cobrando.id);
+        onCobro?.('cobrada');
         setCobrada({
             referencia: cobrando.referencia, total: aPagar, cliente: venta.cliente?.name ?? null,
             documento: venta.documento, pago: venta.pago,

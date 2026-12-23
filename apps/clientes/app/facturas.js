@@ -22,7 +22,8 @@
 // - «Seleccionar» (arriba) marca varias, hasta 30: «Enviar por correo» las
 //   manda en un solo correo y «Descargar» las junta en un .zip.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, BackHandler, Modal, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, BackHandler, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import Hoja from '../componentes/Hoja';
 import Presionable from '../componentes/Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useFocusEffect } from 'expo-router';
@@ -569,7 +570,7 @@ function VisorPdf({ visor, alCerrar, alCompartir, alRenovar }) {
     try { await alCompartir(visor.f); } catch { Alert.alert('No se pudo compartir', 'Revisa tu conexión e intenta de nuevo.'); } finally { setCompartiendo(false); }
   };
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
         <AireArriba />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14, gap: 12 }}>
@@ -595,7 +596,7 @@ function VisorPdf({ visor, alCerrar, alCompartir, alRenovar }) {
           <PdfPorArchivo key={visor.archivo} archivo={visor.archivo} fondo={fondo} />
         )}
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

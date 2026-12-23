@@ -41,7 +41,8 @@
 // modules/reserva-viva. Sólo con «Todas» o «Abiertas»: son las lecturas que
 // traen TODAS las abiertas; con otro filtro se darían por terminadas.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Platform, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Text, View } from 'react-native';
+import Hoja from '../componentes/Hoja';
 import Presionable from '../componentes/Presionable';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1307,7 +1308,7 @@ function EnRevision({ g, resaltada, alSubir, subiendo, alCancelar, alQuitarRecet
       <Presionable onPress={alCancelar} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ fontSize: 14, fontWeight: '700', color: colorSistema.rojo }}>{g.filas.length > 1 ? 'Cancelar pedido' : 'Cancelar reserva'}</Text>
       </Presionable>
-      <Modal visible={verFoto} animationType="fade" presentationStyle="overFullScreen" transparent onRequestClose={() => setVerFoto(false)}>
+      <Hoja columna visible={verFoto} animationType="fade" presentationStyle="overFullScreen" transparent onRequestClose={() => setVerFoto(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', paddingTop: ins.top + 12, paddingBottom: ins.bottom + 12 }}>
           <Presionable onPress={() => setVerFoto(false)} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={12}
             style={{ alignSelf: 'flex-end', paddingHorizontal: 18, minHeight: 44, justifyContent: 'center' }}>
@@ -1315,7 +1316,7 @@ function EnRevision({ g, resaltada, alSubir, subiendo, alCancelar, alQuitarRecet
           </Presionable>
           {r.receta_url ? <Image source={{ uri: r.receta_url }} style={{ flex: 1 }} contentFit="contain" accessibilityLabel="Foto de tu receta" /> : null}
         </View>
-      </Modal>
+      </Hoja>
     </Tarjeta>
   );
 }

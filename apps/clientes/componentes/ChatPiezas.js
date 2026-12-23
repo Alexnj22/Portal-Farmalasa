@@ -30,6 +30,7 @@ import { SUAVE } from './movimiento';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import Icono from './Icono';
+import { EN_COLUMNA } from './MargenWeb';
 import { colorSistema } from './sistema';
 import { LIVIANO } from '../lib/rendimiento';
 import { useMicrofono } from './ChatMedios';
@@ -186,7 +187,7 @@ export function Compositor({ texto, alEscribir, alEnviar, alAdjuntar, enviando, 
   // margen de la barra de navegación. Sin `subida` ni `espacio`, la fila para
   // escribir quedaba detrás de esa barra y del teclado (sólo se veían los atajos).
   return (
-    <Animated.View style={[{ backgroundColor: t.oscuro ? '#1E1B24' : '#FFFFFF', elevation: 8 }, subida]}>
+    <Animated.View style={[{ backgroundColor: t.oscuro ? '#1E1B24' : '#FFFFFF', elevation: 8 }, EN_COLUMNA, subida]}>
       {contenido}
       {espacio ?? <View style={{ height: abajoFijo }} />}
       {mic.encima}

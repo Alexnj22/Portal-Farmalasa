@@ -22,7 +22,8 @@
 // «Recordarme tomarlo» (lo siguiente que casi todos hacen). Al elegirlo, la
 // hoja se cierra con el product_id y la pantalla abre la de tomas.
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -107,7 +108,7 @@ export default function AgregarTratamientoHoja({ alCerrar }) {
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => alCerrar(agregado)}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={() => alCerrar(agregado)}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
         <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: 18 }}>
@@ -229,7 +230,7 @@ export default function AgregarTratamientoHoja({ alCerrar }) {
           </ScrollView>
         )}
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

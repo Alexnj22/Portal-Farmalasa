@@ -5,7 +5,8 @@
 // ventana, una vez por persona y quién puede recibir puntos. Aquí sólo se
 // escribe el código y se muestra lo que la base contesta.
 import { useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -49,7 +50,7 @@ export default function CanjearCuponHoja({ alCerrar, alCanjear }) {
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
+    <Hoja visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colorSistema.fondo }} behavior="padding">
         <AireArriba />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 18 }}>
@@ -79,6 +80,6 @@ export default function CanjearCuponHoja({ alCerrar, alCanjear }) {
             : <Boton alTocar={canjear} deshabilitado={!escrito}>Usar cupón</Boton>}
         </ScrollView>
       </KeyboardAvoidingView>
-    </Modal>
+    </Hoja>
   );
 }

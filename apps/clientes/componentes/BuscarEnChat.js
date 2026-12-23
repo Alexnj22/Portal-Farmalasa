@@ -8,7 +8,8 @@
 //     el visor con todas.
 //   · Productos: los productos que se mandaron, para volver a abrirlos.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, Platform, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Text, TextInput, View } from 'react-native';
+import Hoja from './Hoja';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import Presionable from './Presionable';
@@ -66,7 +67,7 @@ export default function BuscarEnChat({ visible, alCerrar, alIr, alVerFotos }) {
   const tarjeta = t.oscuro ? '#2C2C2E' : '#FFFFFF';
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle={IOS ? 'pageSheet' : 'fullScreen'} onRequestClose={alCerrar}>
+    <Hoja visible={visible} animationType="slide" presentationStyle={IOS ? 'pageSheet' : 'fullScreen'} onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
         <AireArriba />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
@@ -143,7 +144,7 @@ export default function BuscarEnChat({ visible, alCerrar, alIr, alVerFotos }) {
             }} />
         )}
       </View>
-    </Modal>
+    </Hoja>
   );
 }
 

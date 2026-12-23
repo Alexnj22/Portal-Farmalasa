@@ -25,7 +25,8 @@
 // como JPEG de 800 px: lo que se sube es exactamente lo que se vio. La receta y
 // el chat siguen igual (la foto entera, sin recortar).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Platform, StatusBar, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, StatusBar, Text, View } from 'react-native';
+import Hoja from './Hoja';
 import Presionable from './Presionable';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -131,7 +132,7 @@ function VistaPreviaFoto({ estado, alCambiar, alUsar, alCancelar }) {
   };
 
   return (
-    <Modal visible animationType="fade" presentationStyle="overFullScreen" transparent statusBarTranslucent onRequestClose={alCancelar}>
+    <Hoja columna visible animationType="fade" presentationStyle="overFullScreen" transparent statusBarTranslucent onRequestClose={alCancelar}>
       <StatusBar barStyle="light-content" />
       <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#000000' }}>
         <View style={{ paddingTop: ins.top + 4, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center' }}>
@@ -197,7 +198,7 @@ function VistaPreviaFoto({ estado, alCambiar, alUsar, alCancelar }) {
           </View>
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </Hoja>
   );
 }
 

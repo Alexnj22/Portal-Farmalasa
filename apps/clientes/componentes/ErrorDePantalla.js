@@ -3,6 +3,7 @@
 // expo-router usa el `ErrorBoundary` que exporta cada ruta o layout.
 import { Text, View } from 'react-native';
 import { Boton } from './ui';
+import { EN_COLUMNA } from './MargenWeb';
 import { colorSistema } from './sistema';
 import { reportarError } from '../lib/errores';
 
@@ -10,7 +11,7 @@ export default function ErrorDePantalla({ error, retry }) {
   console.error('Pantalla con error:', error?.message ?? error);
   reportarError(error, { fatal: false });
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 14, ...EN_COLUMNA }}>
       <Text style={{ fontSize: 44 }}>😕</Text>
       <Text style={{ fontSize: 20, fontWeight: '800', color: colorSistema.texto, textAlign: 'center' }}>Algo salió mal</Text>
       <Text style={{ fontSize: 15, color: colorSistema.texto2, textAlign: 'center' }}>

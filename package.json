@@ -28,6 +28,7 @@
     "afiche:privacidad": "node scripts/afiche-puntos-pdf.mjs docs/legal/afiche-aviso-de-privacidad.html docs/legal/AFICHE-AVISO-DE-PRIVACIDAD.pdf",
     "logo:incrustar": "node scripts/incrustar-logo.mjs",
     "test": "vitest run",
+    "suite:github": "node scripts/suite-github.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "gate:borradores": "node scripts/draft-gate.mjs",

@@ -719,6 +719,14 @@
    "por": "manual",
    "manual": true
   },
+  "asistencia_entrada_pendiente": {
+   "area": "horarios",
+   "por": "tablas"
+  },
+  "asistencia_entrada_se_exige": {
+   "area": "sistema",
+   "por": "tablas"
+  },
   "asistencia_exigir_entrada": {
    "area": "asistencia",
    "por": "manual",
@@ -7802,6 +7810,11 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "mi_recordatorio_de_entrada": {
+   "area": "horarios",
+   "por": "manual",
+   "manual": true
+  },
   "reservas_vencer": {
    "area": "app-clientes",
    "por": "cron"
@@ -8153,6 +8166,10 @@
   "sec_exige": {
    "area": "permisos",
    "por": "nombre"
+  },
+  "security_config_sucursales_existen": {
+   "area": "sistema",
+   "por": "trigger"
   },
   "seguridad_aviso_cambio_de_control": {
    "area": "sistema",

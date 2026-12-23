@@ -412,7 +412,8 @@ export default function CajaDelKiosco({
                             <div className="flex items-center gap-3">
                                 <div className="flex items-center gap-2">
                                     <Anillo restante={restante} />
-                                    <span className={`text-label leading-tight ${restante <= 30_000 ? 'text-warning-text font-semibold' : 'text-content-3'}`}>
+                                    {/* En 1024 no cabe: queda el reloj. */}
+                                    <span className={`max-xl:hidden whitespace-nowrap text-label leading-tight ${restante <= 30_000 ? 'text-warning-text font-semibold' : 'text-content-3'}`}>
                                         Se cierra sola<br />si no la usas
                                     </span>
                                 </div>

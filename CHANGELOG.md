@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.16 — Conteo de inventario por zonas, con revisión y ajuste autorizado
+## v2.1670.17 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
 Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
 producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
@@ -143,6 +143,51 @@ Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo 
 ### Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
 
 Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
+
+## v2.1670.16 — La tabla de venta cabe en pantallas pequeñas y el teclado no tapa el campo
+
+En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.
+Ahora cada producto se acomoda en dos filas cuando no cabe en una. También se leen completos el
+buscador, el número del POS y el botón de terminar.
+
+En la app, al agregar un POS o quitar un feriado, el teclado tapaba el campo que se estaba
+escribiendo. Ahora la pantalla sube con él.
+
+Gemelo: preventa — la app del personal ya acomoda el producto en filas.
+Gemelo: maintenance — en el portal no hay teclado en pantalla.
+Gemelo: schedules — en el portal no hay teclado en pantalla.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.15 — La suite de GitHub mide lo mismo que la local
+
+Instala las librerías de la app de clientes, para que no se salte sus 32 pruebas, y dice
+cuántas pasaron y cuántas se saltaron.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.14 — La suite completa corre en GitHub
+
+`npm run suite:github` corre las pruebas, los tipos y la compilación en los servidores de
+GitHub, en cinco tareas a la vez, y dice qué falló. Libera la computadora donde trabajan
+varias sesiones. El lint ya no mira la página compilada del inventario inicial, y en la
+revisión de cada subida las pruebas corren aunque el lint falle.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.13 — La base del recordatorio de entrada queda archivada
+
+El cambio de la base, con la versión del servidor, y los tipos al día.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.12 — Marca tu entrada primero, al abrir la venta
+
+Al abrir la venta, en el portal y en la app, quien no ha marcado su entrada lo ve ahí mismo.
+Si la regla todavía no frena, es un aviso y se vende igual. Si frena, no se puede enviar
+hasta marcar; «Ya marqué» lo revisa otra vez. Una preventa ya preparada sí se puede cobrar,
+como en la base. Si no se puede leer, se vende sin mensaje. Nace apagado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.11 — La base de los POS de tarjeta queda archivada
 

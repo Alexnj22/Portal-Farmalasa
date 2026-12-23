@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.10 — Guardar una ficha relee sus datos desde la vista
+
+Guardar una ficha, sus documentos y el reparto de un documento leen de
+`employees_safe`, como el resto del Listado. Una prueba vigila las lecturas nuevas.
+
+En Mín·Máx, la persona de la sesión se busca por su usuario: por correo no
+aparecía nunca.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
 
 Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app

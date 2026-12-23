@@ -51,10 +51,30 @@ export function fetchEmployeesPublicByIds(ids) {
 // Una sola cadena literal y no una suma: con `+` TypeScript la ve como `string`
 // a secas, el parser de columnas de supabase-js no la puede leer y la fila que
 // vuelve queda tipada como error (`GenericStringError`) — o sea, sin contrato.
-const DEVUELVE = 'id, name, branch_id, role_id, secondary_role_id, photo_url, employee_documents, education_level, status';
+const DEVUELVE = 'id, name, branch_id, role_id, secondary_role_id, photo_url, status';
 
-export function insertEmployee(dbPayload) {
-    return supabase.from('employees').insert([dbPayload]).select(DEVUELVE).single();
+/**
+ * Le suma a la fila recién guardada sus dos datos personales, que salen de
+ * `employees_safe` y no de la tabla. La ficha YA se guardó: si la relectura
+ * falla, vale lo que se acaba de enviar.
+ */
+async function conLoPersonal({ data, error }, enviado) {
+    if (error || !data) return { data: null, error };
+    const { data: p, error: e } = await supabase.from('employees_safe')
+        .select('employee_documents, education_level').eq('id', data.id).maybeSingle();
+    if (e) console.warn('employees: relectura de lo guardado:', e.message);
+    return {
+        data: {
+            ...data,
+            employee_documents: p?.employee_documents ?? enviado?.employee_documents ?? null,
+            education_level: p?.education_level ?? enviado?.education_level ?? null,
+        },
+        error: null,
+    };
+}
+
+export async function insertEmployee(dbPayload) {
+    return conLoPersonal(await supabase.from('employees').insert([dbPayload]).select(DEVUELVE).single(), dbPayload);
 }
 
 export function updateEmployee(employeeId, patch) {
@@ -69,13 +89,13 @@ export function updateEmployee(employeeId, patch) {
  * una lista que no se pudo leer es justo lo que se quiere evitar.
  */
 export async function fetchEmployeeDocuments(employeeId) {
-    const { data, error } = await supabase.from('employees').select('employee_documents').eq('id', employeeId).single();
+    const { data, error } = await supabase.from('employees_safe').select('employee_documents').eq('id', employeeId).single();
     if (error) throw error;
     return Array.isArray(data?.employee_documents) ? data.employee_documents : [];
 }
 
-export function updateEmployeeReturning(employeeId, patch) {
-    return supabase.from('employees').update(patch).eq('id', employeeId).select(DEVUELVE).single();
+export async function updateEmployeeReturning(employeeId, patch) {
+    return conLoPersonal(await supabase.from('employees').update(patch).eq('id', employeeId).select(DEVUELVE).single(), patch);
 }
 
 /**

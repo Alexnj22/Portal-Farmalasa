@@ -1978,11 +1978,16 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       // pedidos; lo demás espera a que la sucursal vea el DUI.
       soloLoSuyo = true;
       if (!SIN_DUI_VISTO.has(accion)) return json(DUI_POR_CONFIRMAR, 403);
-      const id = Number(body?.id ?? body?.reserva_id);
-      if (id && ["cancelar_reserva", "pagar_reserva", "receta_subir_url", "receta_confirmar", "quitar_receta"].includes(accion)) {
-        const { data, error } = await admin.from("app_reservas").select("id").eq("id", id).eq("customer_id", customerId).in("origen", origenes()).maybeSingle();
-        if (error) throw error;
-        if (!data) return json({ ok: false, mensaje: "Esa reserva ya no está disponible." });
+      if (["cancelar_reserva", "pagar_reserva", "prorrogar_reserva", "pedir_prorroga", "receta_subir_url", "receta_confirmar", "quitar_receta"].includes(accion)) {
+        // Los encargos no son para estas cuentas, tampoco su prórroga.
+        if (accion === "pedir_prorroga" && body?.tipo === "encargo") return json(DUI_POR_CONFIRMAR, 403);
+        const ids = [...new Set([...(Array.isArray(body?.ids) ? body.ids : []), body?.id ?? body?.reserva_id].map(Number).filter((n) => Number.isFinite(n) && n > 0))];
+        if (ids.length > 50) return json({ ok: false, mensaje: "Son demasiadas reservas a la vez." });
+        if (ids.length) {
+          const { data, error } = await admin.from("app_reservas").select("id").in("id", ids).eq("customer_id", customerId).in("origen", origenes());
+          if (error) throw error;
+          if ((data ?? []).length !== ids.length) return json({ ok: false, mensaje: "Esa reserva ya no está disponible." });
+        }
       }
       if (accion === "resumen") recorte = resumenSinDuiVisto;
     } else if (accion === "resumen") {

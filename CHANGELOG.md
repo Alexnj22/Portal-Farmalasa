@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.77 — Clientes: con el DUI por confirmar se puede pagar en la sucursal y pedir más plazo
+
+Quien se registró en la app y no ha mostrado su DUI puede pasar su pedido a pago en la sucursal y pedir más plazo, sólo en reservas que hizo en la app. Sin poner en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.76 — Clientes: la prueba de «Mis datos» al día
 
 La prueba distingue el catálogo de actividades económicas, que es público, de las acciones que cambian datos del cliente.

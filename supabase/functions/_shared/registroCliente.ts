@@ -32,6 +32,7 @@ export const SIN_DUI_VISTO = new Set([
   "ofertas", "historias", "historia_vista", "banners_mios",
   "reserva_terminos", "reserva_existencias", "carrito_existencias", "pago_preparar",
   "reservar", "reservar_carrito", "pagar_reserva", "mis_reservas", "cancelar_reserva",
+  "pedido_a_sucursal", "prorrogar_reserva", "pedir_prorroga",
   "receta_subir_url", "receta_confirmar", "quitar_receta",
   "bandeja", "bandeja_leida", "bandeja_no_leida", "bandeja_ocultar", "bandeja_recuperar",
   "invitado_ligar",

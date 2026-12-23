@@ -21,8 +21,8 @@ describe('registro de la app de clientes', () => {
         expect(traeUbicacion({ departamento: '06' })).toBe(true);
     });
     it('sin DUI visto se compra, y no se ven puntos, facturas ni chat', () => {
-        for (const a of ['reservar', 'reservar_carrito', 'pagar_reserva', 'mis_reservas', 'cancelar_reserva', 'borrar_cuenta']) expect(SIN_DUI_VISTO.has(a)).toBe(true);
-        for (const a of ['movimientos', 'cupon_codigo', 'premio_apartar', 'mis_facturas', 'mis_creditos', 'mis_datos_fiscales', 'chat_mensajes', 'wallet_pase', 'compras']) expect(SIN_DUI_VISTO.has(a)).toBe(false);
+        for (const a of ['reservar', 'reservar_carrito', 'pagar_reserva', 'mis_reservas', 'cancelar_reserva', 'pedido_a_sucursal', 'prorrogar_reserva', 'pedir_prorroga', 'borrar_cuenta']) expect(SIN_DUI_VISTO.has(a)).toBe(true);
+        for (const a of ['movimientos', 'prorrogar_encargo', 'encargar', 'cupon_codigo', 'premio_apartar', 'mis_facturas', 'mis_creditos', 'mis_datos_fiscales', 'chat_mensajes', 'wallet_pase', 'compras']) expect(SIN_DUI_VISTO.has(a)).toBe(false);
         const r = resumenSinDuiVisto({ ok: true, nombre: 'ANA', saldo: 500, codigo: 'ABC1234', creditos: { x: 1 }, reservas_abiertas: 1 });
         expect(r).toMatchObject({ nombre: 'ANA', saldo: 0, codigo: null, creditos: null, reservas_abiertas: 1, dui_por_confirmar: true });
         expect(resumenSinDuiVisto({ ok: false, motivo: 'x' })).toEqual({ ok: false, motivo: 'x' });

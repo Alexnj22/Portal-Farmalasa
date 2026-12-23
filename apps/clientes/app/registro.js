@@ -6,10 +6,11 @@
 // (iOS no tiene casillas de verificación).
 import { useEffect, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { InputAccessoryView, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Text } from 'react-native';
 import * as Device from 'expo-device';
 import { BotonSistema, colorSistema, FilaCampo, FilaInterruptor, Formulario, Grupo } from '../componentes/sistema';
 import { Aviso } from '../componentes/ui';
+import BarraTeclado from '../componentes/BarraTeclado';
 import { llamar } from '../lib/api';
 import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
@@ -19,6 +20,7 @@ import FechaNacimiento from '../componentes/FechaNacimiento';
 import { useBloqueo } from '../lib/bloqueo';
 import { navegar } from '../lib/navegar';
 import { idDispositivo } from '../lib/dispositivo';
+import { nombreLimpio, nombreSirve } from '../lib/reservaInvitada';
 import PasoCodigoWhatsapp from '../componentes/PasoCodigoWhatsapp';
 
 // El teclado numérico de iOS no tiene tecla de «siguiente»: una barra encima
@@ -31,7 +33,7 @@ export default function Registro() {
   const t = useTema();
   const abrir = useSesion((s) => s.abrir);
   const { ref } = useLocalSearchParams();
-  const [f, setF] = useState({ nombre: '', documento: '', telefono: '', email: '', fecha_nacimiento: '', referido: String(ref ?? '').toUpperCase().slice(0, 6) });
+  const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '', email: '', fecha_nacimiento: '', referido: String(ref ?? '').toUpperCase().slice(0, 6) });
   const [programa, setPrograma] = useState(false);
   // Nace encendido (2026-12-14, pedido del usuario); se guarda al tocar «Unirme»
   // y quien no las quiera lo apaga ahí mismo.
@@ -44,6 +46,7 @@ export default function Registro() {
   // pidió el código por WhatsApp. Con el interruptor apagado, nunca se llena.
   const [paso, setPaso] = useState(null);
   const cambiar = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const apellidosRef = useRef(null);
   const duiRef = useRef(null);
   const telRef = useRef(null);
   const correoRef = useRef(null);
@@ -64,11 +67,14 @@ export default function Registro() {
 
   const duiMalo = f.documento.replace(/\D/g, '').length === 9 && !duiValido(f.documento);
   const telMalo = f.telefono.replace(/\D/g, '').length === 8 && !telefonoValido(f.telefono);
-  const listo = f.nombre.trim().length >= 3 && duiValido(f.documento)
+  const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && duiValido(f.documento)
     && telefonoValido(f.telefono) && programa && !!textos && !fechaMala;
 
   const pedirRegistro = async () => llamar('registrar', {
-    ...f, fecha_nacimiento: nacimiento || null, acepta_programa: programa, acepta_promociones: promos,
+    // Separados y obligatorios (2026-12-21), como en la caja. `nombre` junto va
+    // también: es lo que lee un servidor que todavía no los separa.
+    ...f, nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos),
+    nombre: `${nombreLimpio(f.nombres)} ${nombreLimpio(f.apellidos)}`, fecha_nacimiento: nacimiento || null, acepta_programa: programa, acepta_promociones: promos,
     plataforma, dispositivo: Device.modelName ?? null, id_dispositivo: await idDispositivo(),
   });
 
@@ -103,8 +109,11 @@ export default function Registro() {
   return (
     <Formulario>
       <Grupo titulo="Tus datos" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'En tu próxima compra en una sucursal te pedimos el DUI para completar tu registro. Desde esa compra empiezas a acumular.'}>
-        <FilaCampo placeholder="Nombre completo" value={f.nombre} onChangeText={cambiar('nombre')} autoCapitalize="words"
-          textContentType="name" autoComplete="name" returnKeyType="next" blurOnSubmit={false}
+        <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words"
+          textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
+          onSubmitEditing={() => apellidosRef.current?.focus()} />
+        <FilaCampo ref={apellidosRef} placeholder="Apellidos" value={f.apellidos} onChangeText={cambiar('apellidos')} autoCapitalize="words"
+          textContentType="familyName" autoComplete="family-name" returnKeyType="next" blurOnSubmit={false}
           onSubmitEditing={() => duiRef.current?.focus()} />
         {/* Nombres explícitos para el lector de pantalla (2026-11-04): ver FilaCampo. */}
         <FilaCampo ref={duiRef} placeholder="DUI" accessibilityLabel="DUI" value={f.documento} autoCorrect={false}
@@ -163,21 +172,5 @@ export default function Registro() {
       ) : null}
       <BotonSistema etiqueta={enviando ? 'Enviando…' : 'Unirme'} alTocar={enviar} deshabilitado={!listo || enviando} color={t.color.magenta} />
     </Formulario>
-  );
-}
-
-// La barra sobre el teclado numérico (sólo iOS): un botón a la derecha, como
-// la de los formularios del sistema.
-function BarraTeclado({ id, etiqueta, color, alTocar }) {
-  return (
-    <InputAccessoryView nativeID={id}>
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 8,
-        backgroundColor: colorSistema.barra, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
-        <Pressable onPress={alTocar} accessibilityRole="button" hitSlop={6}
-          style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, opacity: pressed ? 0.5 : 1 })}>
-          <Text style={{ fontSize: 17, fontWeight: '600', color }}>{etiqueta}</Text>
-        </Pressable>
-      </View>
-    </InputAccessoryView>
   );
 }

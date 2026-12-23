@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import Presionable from './Presionable';
 import Icono from './Icono';
 import Segmentos from './Segmentos';
+import AireArriba from './AireArriba';
 import { colorSistema } from './sistema';
 import { useSesion } from '../lib/sesion';
 import { navegar } from '../lib/navegar';
@@ -67,7 +68,8 @@ export default function BuscarEnChat({ visible, alCerrar, alIr, alVerFotos }) {
   return (
     <Modal visible={visible} animationType="slide" presentationStyle={IOS ? 'pageSheet' : 'fullScreen'} onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: IOS ? 14 : 18, paddingBottom: 8 }}>
+        <AireArriba />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 }}>
           <Text accessibilityRole="header" style={{ flex: 1, fontSize: 20, fontWeight: '800', color: colorSistema.texto }}>Buscar en el chat</Text>
           <Presionable onPress={alCerrar} hitSlop={10} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
             <Text style={{ fontSize: 17, fontWeight: '600', color: t.color.magentaTexto }}>Listo</Text>

@@ -59,6 +59,7 @@ import { nombrePropio } from '../lib/formato';
 import { useSesion } from '../lib/sesion';
 import { MAX_DIAS_DURACION, finDelTratamiento, INICIO_DEFECTO, MAX_TOMAS_LIBRES, OPCIONES, diaTexto, guardarRecordatorio, horaTexto, horasCada, horasRecomendadas, inicioRecomendado, horasVeces, hoyLocal, opcionGuardada, quitarRecordatorio, revisarHoras, sumarDias } from '../lib/tomas';
 import { useTema } from '../tema/tema';
+import AireArriba from './AireArriba';
 
 const dos = (n) => String(n).padStart(2, '0');
 // Mover una hora: las horas dan la vuelta (23 → 0) y los minutos van de 15 en 15.
@@ -216,6 +217,7 @@ export default function TomasHoja({ tratamiento, actual, alCerrar }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={alCerrar}>
       <View style={{ flex: 1, backgroundColor: fondo }}>
+        <AireArriba />
         {/* La barra de una hoja de edición de iOS (2026-11-04): «Cancelar» a la
             izquierda, el título al centro y «Guardar» en negrita a la derecha. */}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 }}>

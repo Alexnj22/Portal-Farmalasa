@@ -53,9 +53,9 @@ const CODIGOS = ['PERMISSION_DENIED', 'MOTIVO_CORTO', 'DECISION_INVALIDA', 'NO_P
 const NO_SE_SABE = { ok: false, codigo: 'NO_SE_SABE', error: '' };
 
 async function porLaBase({ clase, id, decision, motivo }) {
-    const { data, error } = await supabase.rpc('caja_resolver_pendiente', {
+    const { data, error } = /** @type {any} */ (await supabase.rpc('caja_resolver_pendiente', {
         p_clase: clase, p_id: String(id), p_decision: decision, p_motivo: motivo,
-    });
+    }));
     if (!error) return data?.ok === true ? data : NO_SE_SABE;
     const codigo = CODIGOS.find((c) => String(error.message).includes(c));
     if (codigo) return { ok: false, codigo, error: '' };
@@ -77,7 +77,8 @@ async function porCreditos(body) {
  * Resolver uno a mano. Los abonos a crédito van por `creditos-erp`, que mira la
  * caja antes de anotar; lo demás, por la base. Nunca lanza.
  * @returns {Promise<{ok: boolean, codigo?: string|null, error?: string, queda?: string, aviso?: string,
- *   credito?: string, abono?: string, abonos?: object[], dudosos?: object[], faltan?: object[]}>}
+ *   credito?: string, abono?: string, abonos?: object[], dudosos?: object[], faltan?: object[],
+ *   encontrados?: object[]}>}
  */
 export async function resolverPendienteDeCaja({ clase, id, decision, motivo, abonos = [], revisado = false }) {
     try {

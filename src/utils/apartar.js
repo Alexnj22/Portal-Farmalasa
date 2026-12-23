@@ -65,8 +65,25 @@ export const lineaNueva = ({ nombre, cantidad, srs = null, nota = '', fotoUrl = 
 /** El nombre de un producto nuevo: el escrito, o si quedó vacío, el del registro del SRS elegido. */
 export const nombreDelNuevo = (nombre, srs) => String(nombre ?? '').trim() || String(srs?.nombre ?? '').trim();
 
-/** La clave estable de una presentación (`tipo|factor|precio`). */
-export const clavePresentacion = (p) => (p ? `${p.tipo}|${p.factor}|${p.precio}` : '');
+/** La clave estable de una presentación (`tipo|factor|precio`). `variante` va
+ *  sólo en la segunda con el mismo Regular y otra lista distinta. */
+export const clavePresentacion = (p) => (p ? `${p.tipo}|${p.factor}|${p.precio}${p.variante ? `|${p.variante}` : ''}` : '');
+
+/**
+ * El rótulo de una presentación. Un producto con dos precios tiene dos
+ * presentaciones del mismo tipo (regla del usuario, 2026-12-22): se distinguen
+ * por el precio, y si el Regular también es igual, por el Público.
+ */
+export function rotuloPresentacion(p, todas = [], dinero = (n) => `$${Number(n).toFixed(2)}`) {
+    const iguales = todas.filter((x) => x.tipo === p.tipo && x.factor === p.factor);
+    if (iguales.length < 2) return p.tipo;
+    const publico = p.listas?.find((l) => l.key === 'descuento_1')?.precio;
+    const mismoRegular = iguales.filter((x) => x.precio === p.precio).length > 1;
+    return [p.tipo, dinero(p.precio), mismoRegular && publico ? `Público ${dinero(publico)}` : null].filter(Boolean).join(' · ');
+}
+
+/** Donde sólo cuenta el Regular: una por tamaño y precio. */
+export const unaPorRegular = (ps) => (ps ?? []).filter((p, i, t) => t.findIndex((x) => x.factor === p.factor && x.precio === p.precio) === i);
 
 /** Lo que ya viene en camino a la sala y se puede tomar (sin los que ya tomó otro renglón del pedido). */
 export function trasladosQueVienen({ opciones, elegida, soloEncargo, apartados }) {

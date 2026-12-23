@@ -1028,9 +1028,21 @@
    "por": "manual",
    "manual": true
   },
+  "aviso_es_de_administracion": {
+   "area": "comunicacion",
+   "por": "código"
+  },
+  "aviso_turno_de": {
+   "area": "comunicacion",
+   "por": "llamada"
+  },
   "aviso_ventana": {
    "area": "personal",
    "por": "tablas"
+  },
+  "aviso_ventana_turno": {
+   "area": "comunicacion",
+   "por": "llamada"
   },
   "avisos_entregar_diferidos": {
    "area": "comunicacion",
@@ -3784,6 +3796,10 @@
   },
   "finalizar_conteo_inventario": {
    "area": "inventario",
+   "por": "código"
+  },
+  "finalizar_promocion": {
+   "area": "promociones",
    "por": "código"
   },
   "finalizar_sala_con_cajas": {
@@ -7420,6 +7436,54 @@
   "reservas_v2_rige": {
    "area": "app-clientes",
    "por": "llamada"
+  },
+  "app_precios_invitado": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "cliente_por_confirmar": {
+   "area": "app-clientes",
+   "por": "llamada"
+  },
+  "compra_sin_cuenta_de": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_enlace_tomar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_envio_consultar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_ficha": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_ligar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_pagos_revisar": {
+   "area": "app-clientes",
+   "por": "cron"
+  },
+  "invitado_preguntar_tomar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_reserva_crear": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_reserva_leer": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "invitado_vencer": {
+   "area": "app-clientes",
+   "por": "código"
   },
   "reservas_vencer": {
    "area": "app-clientes",

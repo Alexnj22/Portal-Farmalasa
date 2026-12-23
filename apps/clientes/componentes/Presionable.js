@@ -41,6 +41,13 @@ const SUELTO = { pressed: false };
 const PressableAnimado = Animated.createAnimatedComponent(Pressable);
 const HUNDE = ANDROID ? { pt: 3, tope: 0.03 } : { pt: 6, tope: 0.05 };
 
+// En la web, react-native-web deja el Enter de un enlace (`link`) al navegador,
+// pero lo que pinta es un `div` y el navegador no hace nada: con el teclado no
+// se abría ninguno (2026-12-22). Un botón sí responde solo.
+const conEnter = ({ accessibilityRole, onPress, onKeyDown, disabled }) => (Platform.OS === 'web' && accessibilityRole === 'link' && onPress
+  ? { onKeyDown: (e) => { onKeyDown?.(e); if (e.key === 'Enter' && !e.repeat && !disabled) { e.preventDefault?.(); onPress(e); } } }
+  : null);
+
 const Presionable = forwardRef(function Presionable({ style, android_ripple: onda, sinAcuse = false, onPressIn, onPressOut, onLayout, ...props }, ref) {
   const reducir = useReducedMotion();
   const s = useSharedValue(1);
@@ -52,7 +59,7 @@ const Presionable = forwardRef(function Presionable({ style, android_ripple: ond
   const conTransform = !propio || ANDROID ? !!StyleSheet.flatten(resuelto)?.transform : false;
   const resorte = !sinAcuse && !reducir && !conTransform && (ANDROID || !propio) && Platform.OS !== 'web';
   const ondaFinal = ANDROID ? (onda === undefined ? ONDA : onda || undefined) : onda;
-  if (!resorte) return <Pressable ref={ref} style={resuelto} android_ripple={ondaFinal} onPressIn={onPressIn} onPressOut={onPressOut} onLayout={onLayout} {...props} />;
+  if (!resorte) return <Pressable ref={ref} style={resuelto} android_ripple={ondaFinal} onPressIn={onPressIn} onPressOut={onPressOut} onLayout={onLayout} {...props} {...conEnter(props)} />;
   return (
     <PressableAnimado ref={ref} {...props} android_ripple={ondaFinal} style={[resuelto, animado]}
       onLayout={(e) => { ancho.current = e.nativeEvent.layout.width; onLayout?.(e); }}

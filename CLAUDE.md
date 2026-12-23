@@ -832,7 +832,7 @@ Por qué existe cada uno: `docs/reglas/gates.md` y el encabezado de su script.
 | `gate:eficiencia` | peticiones/día al sistema de origen por cron (baseline), `fetch` sin plazo, crons vivos, salientes en 200; un cron que falla se mide por tasa, no por tropiezo | si toca funciones o migraciones | completo: sí | `scripts/eficiencia-gate.mjs` |
 | `gate:perf` | constantes del buscador, índices, forma del plan, tiempos (D), planes genéricos (E), bloques por llamada (F) | `--hook` sólo si toca sus 3 archivos | completo: sí | `docs/reglas/portal-lento.md` |
 | `gate:undefinidos` | variable que no existe (`no-undef`) | si toca `src/` | no | — |
-| `gate:tdz` | variable leída antes de su `const` en la misma pasada (lanza en cada render): al mover un hook o un `useMemo`, comprobar que lo que lee ya esté declarado | si toca `src/` | no | `scripts/tdz-baseline.json` |
+| `gate:tdz` | variable leída antes de su `const` en la misma pasada (lanza en cada render): al mover un hook o un `useMemo`, comprobar que lo que lee ya esté declarado | si toca `src/` o una app | no | `scripts/tdz-baseline.json` |
 | `gate:busqueda` | buscadores fuera de la regla única (`src/utils/busqueda.js` y `busqueda_*`) | si toca `src/` | no | `docs/planes-cerrados/PLAN-BUSQUEDA-UNIFICADA-2026-09-25.md` |
 | `gate:permisos` | registro de permisos contra el código que los consulta | si toca `src/` | no | `scripts/permissions-gate.mjs` |
 | `gate:alias` | el núcleo cruza su borde por `@nucleo/…` / `@plataforma/…` | si toca `src/` o `tests/` | no | `scripts/nucleo-alias.mjs` |

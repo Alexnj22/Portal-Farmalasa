@@ -21,9 +21,11 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1668.4 — La hora ya no lleva dos puntos seguidos
+## v2.1668.10 — Sin «p. m..» y sin pantallas en inglés
 
 El chat de clientes ya no pone dos puntos seguidos después de la hora («10:00 p. m.. Te respondemos»). Se corrigió igual en los demás textos que terminan en una hora: traslados, horarios, kioscos, rutas, depósitos, pedidos, carné del día y liquidación.
+
+En las dos apps, una dirección que no existe muestra «Esta pantalla no existe» con el botón para ir al inicio. Antes salía en inglés, y se podía ver la lista interna de pantallas.
 
 Gemelo: conteo_inventario — el portal no termina esa frase en una hora
 Gemelo: staff_list — el portal no muestra esa frase
@@ -32,12 +34,76 @@ Gemelo: branches — el mismo cambio va en el formulario de dispositivos del por
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1668.3 — La app web de clientes queda dentro de su ancho
+## v2.1668.9 — Un DUI que no empieza con 0 no es válido en la app de clientes
+
+Uno de cada diez números inventados cumple la suma del DUI por casualidad, y la app
+los aceptaba al unirse, al reservar sin cuenta y en el NIT de 9 dígitos. Los 17,380
+DUI guardados empiezan con 0: ahora se exige, en la pantalla y en el servidor.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.8 — La app web de clientes queda dentro de su ancho
 
 En la computadora, todo lo de la app de clientes queda dentro de su ancho: la invitación a unirse, los errores de carga, la Tienda, el chat y su botón, las hojas, las historias, las fotos y la barra de arriba al bajar.
 
 El recuadro con el código QR sólo sale cuando hay espacio al lado, así que ya no tapa el contenido en ventanas medianas. En el teléfono todo sigue igual.
 
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.7 — El conteo valora la caja con el costo de la caja
+
+En 83 de 18,327 existencias la presentación tiene un espacio al final («CAJA ») y
+el conteo tomaba el costo de la unidad en vez del de la caja, así que el faltante
+salía mucho más barato. Ahora se busca por cuántas unidades trae. Vale para los
+conteos nuevos; el de Bodega del 23 de noviembre, ya cerrado, no se toca
+(decisión del usuario). Migración `20261223162700`.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.6 — Sacar dinero: el aviso de «parece que entra» sale también sin comprobante
+
+En «Sacar dinero» de la app del personal, el aviso de que la nota parece dinero
+que entra no salía cuando faltaba el comprobante: la pantalla leía ese dato antes
+de tenerlo. El control que detecta ese error ahora revisa también las dos apps.
+Gemelo: cortes_caja — el portal ya lo hacía bien (`SalidaDeBolsa.jsx`)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1668.5 — Las marcas corregidas y las vacaciones llegan bien a la planilla
+
+**Asueto.** La consolidación buscaba el feriado por fecha exacta, y los fijos
+están guardados una vez, con año 2026 y «cada año»: el 1 de enero de 2027 se
+habría pagado sin recargo y como ausencia a quien no marcara. Ahora pregunta a
+`asueto_nacional`. Los asuetos de un municipio dejan de contar: contaban para
+todas las sucursales por igual.
+
+**Salida.** Con una salida automática y otra puesta a mano en el mismo tramo, el
+día quedaba «marcación incompleta», se perdían las horas extra y frenaba el
+cierre de la quincena. Ahora vale la de la persona, también si cruza la
+medianoche; en la jornada partida sólo reemplaza la de su tramo.
+
+**Vacaciones y permisos sin solicitud.** Sólo contaba la solicitud aprobada: una
+vacación registrada directo en el historial, o un plan confirmado, se
+descontaba como ausencia. Ahora valen los tres (`ausencias_justificadas_en`).
+
+**Sucursal sin marcador.** Si al empezar su turno la sucursal no tenía ningún
+equipo activo, quien no marcó no queda ausente: el día queda por revisar y
+frena el cierre hasta que Talento Humano decida. Cuenta la sucursal de la
+cobertura.
+
+**Marcador.** Una suspensión revocada o un permiso por horas ya no impiden
+marcar todo el día, y un permiso de días sueltos vale esos días y no sólo el
+primero. La regla quedó escrita una vez (`novedad_cubre_el_dia`). La pantalla
+del marcador usaba la fecha de Greenwich: desde las 6 p. m. miraba las
+novedades del día siguiente.
+
+**Marcas corregidas o borradas.** Si Talento Humano borra una marca en Auditoría de tiempos después de que las
+horas de ese día ya se calcularon, esa noche se vuelven a calcular. Antes el día
+seguía pagado sin marca. También vale para quien se queda sin ninguna marca en su
+día libre o sin horario: sus horas pasan a cero.
+
+La salida que se puso sola, si se rechaza, ya no se vuelve a poner: el día queda
+incompleto hasta que alguien agregue la verdadera. Un día aprobado no cambia.
+
+Migraciones `20261223155912`, `20261223160054` y `20261223160235`, aplicadas antes de
+desplegar `consolidate-timesheets`.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1668.2 — Sucursales dice el horario especial de hoy

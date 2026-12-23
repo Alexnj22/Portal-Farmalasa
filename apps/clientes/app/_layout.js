@@ -86,7 +86,7 @@ async function ligarReservas() {
 }
 const PUBLICAS = new Set(['bienvenida', 'entrar', 'registro']);
 // Se ven con o sin sesión: la vitrina, las sucursales y el detalle de una oferta.
-const ABIERTAS = new Set(['vitrina', 'laboratorios', 'sucursales', 'oferta', 'o', 'producto', 'mis-puntos', 'legal']);
+const ABIERTAS = new Set(['vitrina', 'laboratorios', 'sucursales', 'oferta', 'o', 'producto', 'mis-puntos', 'legal', '+not-found', '_sitemap']);
 // Lo que una sesión de CÓDIGO no abre (2026-10-19, decisión del dueño): todo
 // lo que pide DUI y teléfono. La guardia la manda a «completar» (la pantalla
 // que lo explica y lleva a Entrar). Es la mitad de AVISO: la que decide es la
@@ -492,6 +492,8 @@ function Raiz() {
             <Stack.Screen name="botiquin" options={{ title: 'Botiquín', ...BARRA_DE_JUEGO }} />
             <Stack.Screen name="invitar" options={{ title: 'Invitar a un amigo' }} />
             <Stack.Screen name="legal" options={{ title: '' }} />
+            <Stack.Screen name="+not-found" options={{ title: '' }} />
+            <Stack.Screen name="_sitemap" options={{ title: '' }} />
             <Stack.Screen name="inyecciones" options={{ title: 'Mis inyecciones' }} />
             <Stack.Screen name="facturas" options={{ title: 'Mis facturas' }} />
             <Stack.Screen name="encuesta" options={{ title: 'Encuesta' }} />

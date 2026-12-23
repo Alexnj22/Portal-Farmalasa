@@ -20,6 +20,7 @@
     "apps/mobile/app/**/_layout.js": "navegadores de expo-router, no pantallas",
     "apps/mobile/app/+native-intent.js": "traduce enlaces entrantes (chasis)",
     "apps/mobile/app/+not-found.js": "ruta desconocida (chasis)",
+    "apps/mobile/app/_sitemap.js": "tapa la lista de pantallas de expo-router (chasis)",
     "apps/mobile/app/index.js": "la entrada: redirige según la sesión (chasis)",
     "apps/mobile/app/visor.js": "el visor de archivos de la app: lo usa todo lo que abre un documento",
     "apps/mobile/componentes/inicio/marca.js": "colores y marca del Inicio, la importan 70 pantallas",

@@ -140,7 +140,7 @@ export default function DondeLoHay({ existencias, salas, factor, cantidad, tipo,
           const e = s.estado;
           const horarioTxt = textoHorario(s.h);
           return (
-            <View key={s.id} accessible accessibilityLabel={`${s.sala}. ${e.texto}.${horarioTxt ? ` ${horarioTxt}.` : ''}${s.km != null ? ` ${textoDistancia(s.km)}.` : ''}`}>
+            <View key={s.id} accessible accessibilityLabel={`${s.sala}. ${e.texto}.${horarioTxt ? ` ${horarioTxt}${horarioTxt.endsWith('.') ? '' : '.'}` : ''}${s.km != null ? ` ${textoDistancia(s.km)}.` : ''}`}>
               {i > 0 ? <View style={{ height: 0.5, backgroundColor: colorSistema.separador, marginLeft: 16 }} /> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, minHeight: 56,
                 opacity: e.clave === 'agotado' ? 0.7 : 1 }}>

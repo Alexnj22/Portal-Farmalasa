@@ -89,7 +89,7 @@ export default function BurbujaChat() {
   // (También la que simula el modo de prueba, 2026-10-20.)
   const conCodigo = useConCodigo();
   // También en la web (2026-11-14): sin ella, el chat sólo se encontraba en Cuenta.
-  const visible = !!token && !bloqueada && conFicha && !oculta && resumen?.alcance !== 'codigo' && !conCodigo;
+  const visible = !!token && !bloqueada && conFicha && !resumen.dui_por_confirmar && !oculta && resumen?.alcance !== 'codigo' && !conCodigo;
   const sinLeer = Number(resumen?.chat?.sin_leer ?? resumen?.chat_sin_leer) || 0;
   // `null`: el servidor todavía no lo dice (una versión anterior) — sin punto.
   const abierta = typeof resumen?.chat?.abierta === 'boolean' ? resumen.chat.abierta : null;

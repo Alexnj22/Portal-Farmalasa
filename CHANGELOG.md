@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.81 — La app de clientes: registro completo, Mis datos y la cuenta con el DUI por confirmar
+
+El cliente se registra con sus datos completos, cambia los suyos y, mientras no
+enseñe su DUI, ve cómo desbloquear sus puntos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.80 — Ajuste de los datos para crédito fiscal del cliente
 
 Ajuste de la revisión.

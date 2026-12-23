@@ -1,6 +1,7 @@
-// Unirse desde la app. No crea la ficha: deja un pre-registro que se completa
-// en la primera compra en sala (ver el encabezado de `app-clientes`). Mientras
-// tanto, la persona ya entra y ve las ofertas.
+// Unirse desde la app. Registro completo (2026-12-21, decisión del usuario):
+// nombres, apellidos, DUI, teléfono y distrito son obligatorios; del distrito
+// salen departamento y municipio. La ficha nace al confirmar, con el DUI por
+// confirmar hasta que la sucursal lo vea.
 //
 // Forma del sistema: formulario agrupado y los permisos como interruptores
 // (iOS no tiene casillas de verificación).
@@ -16,6 +17,7 @@ import { plataforma, useSesion } from '../lib/sesion';
 import { useTema } from '../tema/tema';
 import { documentoEscrito, fechaDeNacimiento, telefonoEscrito, telefonoValido } from '../lib/formato';
 import { duiValido } from '../lib/fiscal';
+import SelectorDistrito from '../componentes/SelectorDistrito';
 import FechaNacimiento from '../componentes/FechaNacimiento';
 import { useBloqueo } from '../lib/bloqueo';
 import { navegar } from '../lib/navegar';
@@ -34,6 +36,7 @@ export default function Registro() {
   const abrir = useSesion((s) => s.abrir);
   const { ref } = useLocalSearchParams();
   const [f, setF] = useState({ nombres: '', apellidos: '', documento: '', telefono: '', email: '', fecha_nacimiento: '', referido: String(ref ?? '').toUpperCase().slice(0, 6) });
+  const [ubicacion, setUbicacion] = useState(null);
   const [programa, setPrograma] = useState(false);
   // Nace encendido (2026-12-14, pedido del usuario); se guarda al tocar «Unirme»
   // y quien no las quiera lo apaga ahí mismo.
@@ -68,13 +71,14 @@ export default function Registro() {
   const duiMalo = f.documento.replace(/\D/g, '').length === 9 && !duiValido(f.documento);
   const telMalo = f.telefono.replace(/\D/g, '').length === 8 && !telefonoValido(f.telefono);
   const listo = nombreSirve(f.nombres) && nombreSirve(f.apellidos) && duiValido(f.documento)
-    && telefonoValido(f.telefono) && programa && !!textos && !fechaMala;
+    && telefonoValido(f.telefono) && !!ubicacion && programa && !!textos && !fechaMala;
 
   const pedirRegistro = async () => llamar('registrar', {
     // Separados y obligatorios (2026-12-21), como en la caja. `nombre` junto va
     // también: es lo que lee un servidor que todavía no los separa.
     ...f, nombres: nombreLimpio(f.nombres), apellidos: nombreLimpio(f.apellidos),
-    nombre: `${nombreLimpio(f.nombres)} ${nombreLimpio(f.apellidos)}`, fecha_nacimiento: nacimiento || null, acepta_programa: programa, acepta_promociones: promos,
+    nombre: `${nombreLimpio(f.nombres)} ${nombreLimpio(f.apellidos)}`, fecha_nacimiento: nacimiento || null,
+    departamento: ubicacion?.departamento, municipio: ubicacion?.municipio, distrito: ubicacion?.distrito, acepta_programa: programa, acepta_promociones: promos,
     plataforma, dispositivo: Device.modelName ?? null, id_dispositivo: await idDispositivo(),
   });
 
@@ -108,7 +112,7 @@ export default function Registro() {
 
   return (
     <Formulario>
-      <Grupo titulo="Tus datos" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'En tu próxima compra en una sucursal te pedimos el DUI para completar tu registro. Desde esa compra empiezas a acumular.'}>
+      <Grupo titulo="Tus datos" pie={duiMalo ? 'Revisa tu DUI: ese número no es válido.' : telMalo ? 'Revisa tu teléfono: empieza con 2, 6 o 7.' : 'En tu próxima visita a una sucursal te pedimos el DUI para confirmar tus datos.'}>
         <FilaCampo placeholder="Nombres" value={f.nombres} onChangeText={cambiar('nombres')} autoCapitalize="words"
           textContentType="givenName" autoComplete="given-name" returnKeyType="next" blurOnSubmit={false}
           onSubmitEditing={() => apellidosRef.current?.focus()} />
@@ -125,6 +129,7 @@ export default function Registro() {
           autoComplete="tel" inputAccessoryViewID={IOS ? BARRA_TEL : undefined}
           returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => correoRef.current?.focus()}
           onChangeText={(v) => cambiar('telefono')(telefonoEscrito(v))} />
+        <SelectorDistrito valor={ubicacion} alCambiar={setUbicacion} />
       </Grupo>
       {IOS ? (
         <>

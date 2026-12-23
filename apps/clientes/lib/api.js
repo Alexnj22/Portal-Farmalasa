@@ -15,7 +15,7 @@ const EN_VIVO = new Set(['chat_mensajes', 'chat_escribiendo', 'chat_leido']);
 // se cortan, es «no se pudo consultar», no «no sabemos si se hizo».
 const CONSULTAS = new Set([
   'factura_documento', 'carrito_existencias', 'invitado_existencias', 'invitado_reserva', 'invitado_envio', 'reserva_existencias', 'documentos_estado',
-  'correos_lista', 'mis_datos_fiscales', 'perfil', 'version_publicada',
+  'correos_lista', 'mis_datos_fiscales', 'mis_datos', 'giros_buscar', 'perfil', 'version_publicada',
   'catalogo_mismo_principio', 'catalogo_laboratorios',
   'frase_del_dia', // la app guarda su propia copia por día (lib/fraseDelDia.js)
 ]);
@@ -73,7 +73,8 @@ export async function llamar(accion, datos = {}) {
     // significa que este cliente perdió su sesión: tratarlo así borraba el
     // token de TODOS los teléfonos a la vez.
     if (cuerpo?.motivo === 'sin_sesion') {
-      return { ok: false, sinSesion: true, mensaje: 'Tu sesión terminó. Vuelve a entrar.' };
+      // Con `cierre`, el servidor dice por qué (vio el DUI, cambió el teléfono).
+      return { ok: false, sinSesion: true, cierre: cuerpo.cierre ? cuerpo.mensaje : null, mensaje: (cuerpo.cierre && cuerpo.mensaje) || 'Tu sesión terminó. Vuelve a entrar.' };
     }
     if (!cuerpo) return { ok: false, mensaje: 'No se pudo consultar. Intenta en un rato.' };
     useConexion.getState().marcar(false);

@@ -33,6 +33,7 @@ import { dolares } from '../../lib/formato';
 import { nombreProducto, recordarVisto } from '../../lib/catalogo';
 import { suave, useTema } from '../../tema/tema';
 import { navegar } from '../../lib/navegar';
+import { useDuiPorConfirmar } from '../../lib/cuenta';
 import { seguirSiYaReservado } from '../../lib/reservaDuplicada';
 import { datosDePrecio, mayoreoSoloEnCaja, llevaDe, precioAlRegistrarse, precioDeSocio, precioFinal, precioNormal, pideRegistro, presentacionInicial, REGISTRATE, rotuloPrecioTuyo, textoPromocion } from '../../lib/precioTuyo';
 import { useSesion } from '../../lib/sesion';
@@ -53,6 +54,8 @@ export default function Producto() {
   const [encargando, setEncargando] = useState(false);
   // «Preguntar a la farmacia» (2026-10-13): sólo con sesión (el chat cuelga de la ficha).
   const conSesion = useSesion((s) => !!s.token);
+  // El chat, el encargo y «Avísame» esperan a que una sucursal vea el DUI.
+  const sinDui = useDuiPorConfirmar();
   const cargar = () => {
     setD(null);
     llamar('catalogo_producto', { id: Number(id), ...datosDePrecio() }).then((r) => {
@@ -185,7 +188,7 @@ export default function Producto() {
 
         <View style={{ paddingHorizontal: 20, gap: 8 }}>
           {/* Abre el chat con este producto ya puesto sobre la barra (2026-10-13). */}
-          {conSesion ? (
+          {conSesion && !sinDui ? (
             <Presionable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.back(); setTimeout(() => navegar(`/chat?producto=${p.id}`), 300); }}
               accessibilityRole="button" accessibilityLabel={`Preguntar a la farmacia por ${nombre}`}
               style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 4, paddingHorizontal: 16,
@@ -300,7 +303,7 @@ export default function Producto() {
             <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{p.bajo_receta ? 'Para este producto necesitas registrarte' : REGISTRATE}</Text>
             <Text style={{ textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>Quiero unirme</Text>
           </Presionable>
-        ) : !p.bajo_receta && !(p.existencias ?? []).length ? (
+        ) : !p.bajo_receta && !(p.existencias ?? []).length && !sinDui ? (
           // No hay en ninguna sucursal: se pide por encargo (2026-10-07).
           <Presionable onPress={() => (conSesion ? setEncargando(true) : (router.back(), setTimeout(() => navegar('/registro'), 300)))} accessibilityRole="button" accessibilityLabel={conSesion ? 'Pedir por encargo' : 'Pedir por encargo. Para encargar necesitas registrarte'}
             style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 54, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8,
@@ -309,10 +312,10 @@ export default function Producto() {
             <Icono sf="shippingbox.fill" respaldo="📦" tam={17} color="#FFFFFF" />
             <Text style={{ flexShrink: 1, textAlign: 'center', color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>Pedir por encargo</Text>
           </Presionable>
-        ) : p.bajo_receta && !(p.existencias ?? []).length && conSesion ? (
+        ) : p.bajo_receta && !(p.existencias ?? []).length && conSesion && !sinDui ? (
           <BotonAvisame productoId={p.id} nombre={nombre} bloque />
-        ) : p.bajo_receta && !(p.existencias ?? []).length ? (
-          // Bajo receta y sin existencia: no se encarga desde la app (se pide con la receta en la sucursal).
+        ) : !(p.existencias ?? []).length ? (
+          // Sin existencia y sin encargo: bajo receta (se pide con la receta en la sucursal) o con el DUI por confirmar.
           <View style={{ flex: 1, minHeight: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14,
             backgroundColor: t.oscuro ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)' }}>
             <Text style={{ fontSize: 13, fontWeight: '700', color: colorSistema.texto2, textAlign: 'center' }}>Sin existencia: consúltalo en la sucursal</Text>
@@ -357,7 +360,7 @@ export default function Producto() {
           </>
         )}
         {/* Sin existencia y con encargo disponible: la campana va al lado. */}
-        {!p.bajo_receta && !(p.existencias ?? []).length && conSesion ? <BotonAvisame productoId={p.id} nombre={nombre} /> : null}
+        {!p.bajo_receta && !(p.existencias ?? []).length && conSesion && !sinDui ? <BotonAvisame productoId={p.id} nombre={nombre} /> : null}
         <Presionable onPress={consultar} accessibilityRole="button" accessibilityLabel="Consultar por WhatsApp"
           style={({ pressed }) => ({ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center',
             backgroundColor: VERDE_WHATSAPP, transform: [{ scale: pressed ? 0.94 : 1 }],

@@ -26,6 +26,7 @@ const QUE_TRAE = [
 export default function Bienvenida() {
   const t = useTema();
   const motivo = useSesion((s) => s.motivoCierre);
+  const mensajeCierre = useSesion((s) => s.mensajeCierre);
   const ins = useSafeAreaInsets();
   const sinCuentaEncendida = useInvitado((s) => s.disponible);
   const invitadoListo = useInvitado((s) => s.listo);
@@ -87,7 +88,7 @@ export default function Bienvenida() {
 
       <View style={{ gap: 12, paddingHorizontal: 24, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12) + 8,
         width: '100%', maxWidth: 520, alignSelf: 'center' }}>
-        {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>Tu sesión terminó. Vuelve a entrar para ver tus puntos.</Texto> : null}
+        {motivo === 'vencida' ? <Texto nivel={2} estilo={{ textAlign: 'center' }}>{mensajeCierre ?? 'Tu sesión terminó. Vuelve a entrar para ver tus puntos.'}</Texto> : null}
         <Boton alTocar={() => navegar('/entrar')}>Ya soy cliente</Boton>
         <Boton tipo="secundario" alTocar={() => navegar('/registro')}>Quiero unirme</Boton>
         {/* Comprar sin cuenta (2026-12-21): la Tienda y el Carrito, al precio normal. Sólo si está encendida. */}

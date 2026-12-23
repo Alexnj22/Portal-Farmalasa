@@ -233,7 +233,8 @@ export default function Reservas() {
         // la calificación (lib/calificar.js decide si toca).
         if (r?.ok && !r.sinConexion && (r.reservas ?? []).some((x) => x.estado === 'retirada' && !esDeMuestra(x))) pedirCalificacion();
       }),
-      pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
+      // Los encargos también esperan a que una sucursal vea el DUI.
+      useCuenta.getState().resumen?.dui_por_confirmar ? null : pedir('mis_encargos').then((r) => { if (r?.ok && secuencia.current.encargos === ne) setEncargos(r.encargos); }),
     ]);
   }, [pedir, filtro]);
   // Ver más: desde la última reserva mostrada (cursor), se suma a la lista.
@@ -720,7 +721,7 @@ const textoPreparando = (r) => {
   if (enCamino(r)) return 'Viene en camino desde otra sucursal. Te avisamos cuando esté lista.';
   const base = 'La sucursal la está preparando. Te avisamos cuando esté lista.';
   return r.estado === 'pendiente' && r.plazo_hasta && Number.isFinite(Date.parse(r.plazo_hasta))
-    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}.` : base;
+    ? `${base} Estará lista a más tardar ${diaYHora(r.plazo_hasta)}` : base;   // la hora ya termina en «p. m.»
 };
 const mapa = (r) => {
   const q = encodeURIComponent(`Farmacia ${r.sala}, ${r.sala_direccion ?? ''}, El Salvador`);

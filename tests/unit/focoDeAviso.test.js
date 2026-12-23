@@ -16,6 +16,10 @@ describe('botonConFoco', () => {
     expect(botonConFoco([ir, borrar])).toBe(ir);
     expect(botonConFoco([borrar])).toBeUndefined();
   });
+  it('el que pide el foco lo toma', () => {
+    const pide = { ...no, foco: true };
+    expect(botonConFoco([pide, ir])).toBe(pide);
+  });
   it('sin peligro, el principal', () => {
     expect(botonConFoco([no, ir])).toBe(ir);
     expect(botonConFoco([no])).toBe(no);

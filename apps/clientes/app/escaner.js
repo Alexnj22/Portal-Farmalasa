@@ -10,10 +10,12 @@ import { Boton, Pantalla, Tarjeta } from '../componentes/ui';
 import { colorSistema } from '../componentes/sistema';
 import { llamar } from '../lib/api';
 import { navegar } from '../lib/navegar';
+import { useDuiPorConfirmar } from '../lib/cuenta';
 
 const TIPOS = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'];
 
 export default function Escaner() {
+  const sinDui = useDuiPorConfirmar();
   const [permiso, pedirPermiso] = useCameraPermissions();
   const [estado, setEstado] = useState('leyendo'); // leyendo | buscando | sin_coincidencia | error
   const ocupado = useRef(false);
@@ -47,10 +49,10 @@ export default function Escaner() {
       <Pantalla conPestanas={false}>
         <Tarjeta estilo={{ gap: 12 }}>
           <Text style={{ fontSize: 17, fontWeight: '800', color: colorSistema.texto }}>{sinRed ? 'No se pudo buscar' : 'No reconocimos este código'}</Text>
-          <Text style={{ fontSize: 15, color: colorSistema.texto2 }}>{sinRed ? 'Revisa tu conexión e intenta de nuevo.' : 'Puede que lo tengamos con otro código. Búscalo por nombre o pregúntanos.'}</Text>
+          <Text style={{ fontSize: 15, color: colorSistema.texto2 }}>{sinRed ? 'Revisa tu conexión e intenta de nuevo.' : 'Puede que lo tengamos con otro código. Búscalo por nombre' + (sinDui ? '.' : ' o pregúntanos.')}</Text>
           <Boton alTocar={otraVez}>Escanear otra vez</Boton>
           {sinRed ? null : <Boton tipo="secundario" alTocar={() => router.back()}>Buscar por nombre</Boton>}
-          {sinRed ? null : <Boton tipo="secundario" alTocar={() => navegar('/chat')}>Preguntar a la farmacia</Boton>}
+          {sinRed || sinDui ? null : <Boton tipo="secundario" alTocar={() => navegar('/chat')}>Preguntar a la farmacia</Boton>}
         </Tarjeta>
       </Pantalla>
     );

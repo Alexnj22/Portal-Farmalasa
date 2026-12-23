@@ -2846,6 +2846,9 @@ export default function ConteoDetailView() {
                                 >
                                     Imprimir
                                 </Button>
+                                {editable && (
+                                    <Button variant="secondary" icon={ScanSearch} onClick={() => navigate(`/conteo-inventario/${conteo.id}/zonas`)}>Contar por zonas</Button>
+                                )}
                                 {canFinalize && (
                                     <Button icon={CheckCircle2} disabled={busy} loading={busy} onClick={handleFinalizar}>Finalizar</Button>
                                 )}

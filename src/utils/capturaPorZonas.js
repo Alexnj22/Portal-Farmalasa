@@ -1,0 +1,122 @@
+/**
+ * Contar por zonas (2026-12-22): lo que comparten la app y el portal sin saber
+ * de pantallas. Los datos y la cola viven en `src/data/conteoPorZonas.js`.
+ */
+
+import { mesAnioTexto } from './fecha';
+import { esLoteGenerico } from './unidadesInventario';
+
+// «GENERICO» es como se guarda lo que no lleva lote: vale lo mismo que vacío.
+const lotePlano = (l) => (esLoteGenerico(l) ? '' : String(l ?? '').trim().toUpperCase());
+const mismoTexto = (a, b) => String(a ?? '').trim().toUpperCase() === String(b ?? '').trim().toUpperCase();
+
+/** Los lotes de un producto para elegir: los de esa presentación primero, sin repetir lote y fecha. */
+export function lotesParaCapturar(producto, presentacion) {
+    const vistos = new Set();
+    return [...(producto?.lotes ?? [])]
+        .sort((a, b) => mismoTexto(b.presentacion, presentacion) - mismoTexto(a.presentacion, presentacion)
+            || String(a.vence ?? '9999').localeCompare(String(b.vence ?? '9999')))
+        .filter((l) => {
+            const k = `${lotePlano(l.lote)}|${l.vence ?? ''}|${!!l.vencidos}`;
+            if (vistos.has(k)) return false;
+            vistos.add(k);
+            return true;
+        })
+        // El renglón del conteo sólo vale para SU presentación.
+        .map((l) => (mismoTexto(l.presentacion, presentacion) ? l : { ...l, item_id: null }))
+        // Uno que exige lote no abre un renglón nuevo sin lote: ahí se escribe.
+        .filter((l) => l.item_id || !producto?.regulado || lotePlano(l.lote));
+}
+
+/**
+ * Cómo se pregunta: el lote, si el producto lo exige; si no, sólo la fecha,
+ * porque el lote que se escriba no se guarda.
+ */
+export const preguntaDeLote = (producto) => (producto?.regulado
+    ? { pregunta: '¿Qué lote trae la caja?', otro: 'Otro lote', falta: 'Elige el lote que trae la caja, o toca «Otro lote».' }
+    : { pregunta: '¿Qué vencimiento trae la caja?', otro: 'Otra fecha', falta: 'Elige el vencimiento que trae la caja, o toca «Otra fecha».' });
+export function rotuloDeOpcion(l, producto) {
+    const lote = lotePlano(l.lote);
+    const vence = l.vence ? mesAnioTexto(l.vence) : null;
+    const conLote = !!lote || !!producto?.regulado;
+    return {
+        titulo: conLote ? lote || 'Sin lote' : vence ?? 'Sin fecha',
+        detalle: [conLote ? (vence ? `Vence ${vence}` : 'Sin fecha') : null, l.vencidos ? 'En vencidos' : null].filter(Boolean).join(' · '),
+    };
+}
+/** «Lote AB1», o null si no lleva. */
+export const loteDeCaptura = (c) => (lotePlano(c.lote) ? `Lote ${lotePlano(c.lote)}` : null);
+
+/** Lo mismo ya contado en esta zona: producto, presentación, lote y precio. */
+export function yaContado(capturas, linea) {
+    return (capturas ?? []).filter((c) => Number(c.producto_id) === Number(linea.producto_id)
+        && String(c.zona_id ?? '') === String(linea.zona_id ?? '')
+        && mismoTexto(c.presentacion, linea.presentacion)
+        && lotePlano(c.lote) === lotePlano(linea.lote)
+        && String(c.vence ?? '').slice(0, 7) === String(linea.vence ?? '').slice(0, 7)
+        && !!c.vencidos === !!linea.vencidos
+        && (Number(c.precio) || 0) === (Number(linea.precio) || 0));
+}
+
+export const sumaDeCapturas = (capturas) => (capturas ?? []).reduce((s, c) => s + (Number(c.cantidad) || 0), 0);
+
+/** «38 de 120» si se sabe cuánto toca; si no, «38 contados». */
+export function avanceDeConteo(contados, esperados) {
+    const n = Number(contados) || 0;
+    const de = Number(esperados) || 0;
+    if (de > 0) return { texto: `${n.toLocaleString('es-SV')} de ${de.toLocaleString('es-SV')}`, pct: Math.min(100, Math.round((n / de) * 100)) };
+    return { texto: `${n.toLocaleString('es-SV')} ${n === 1 ? 'contado' : 'contados'}`, pct: null };
+}
+
+/** Qué le falta a una captura para guardarla: `{ campo, texto }`, o null. */
+export function faltaEnCaptura(f, { producto, simple = false } = {}) {
+    if (!f.presentacion) return { campo: 'presentacion', texto: 'Elige la presentación.' };
+    if (!simple) {
+        if (!f.elegido) return { campo: 'lote', texto: preguntaDeLote(producto).falta };
+        if (f.elegido === 'otro' && producto?.regulado && !lotePlano(f.lote)) return { campo: 'lote', texto: 'Escribe el lote que trae la caja.' };
+        if (f.elegido === 'otro' && f.vence && !f.venceIso) return { campo: 'vence', texto: 'Revisa el vencimiento: escríbelo como mes y año, 08/27.' };
+    }
+    if (!/^\d+$/.test(String(f.cantidad ?? '')) || Number(f.cantidad) <= 0) return { campo: 'cantidad', texto: 'Escribe cuántos hay.' };
+    return null;
+}
+
+/** Nombres de zona limpios, sin vacíos ni repetidos; conserva el id de las que ya estaban. */
+export function zonasParaGuardar(zonas) {
+    const vistos = new Set();
+    return (zonas ?? []).map((z) => ({ ...(z.id ? { id: z.id } : {}), nombre: String(z.nombre ?? '').replace(/\s+/g, ' ').trim() }))
+        .filter((z) => {
+            const k = z.nombre.toLowerCase();
+            if (!k || vistos.has(k)) return false;
+            vistos.add(k);
+            return true;
+        })
+        .map((z, i) => ({ ...z, orden: i + 1 }));
+}
+
+export const ZONAS_COMUNES = ['Vitrina', 'Estantes', 'Refrigerador', 'Bodega', 'Vencidos'];
+
+/** «0827» → «08/27» mientras se escribe. */
+export const conBarra = (t) => {
+    const d = String(t ?? '').replace(/\D/g, '').slice(0, 6);
+    return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+};
+export const claveDeLote = (l) => `${l.lote ?? ''}|${l.vence ?? ''}|${!!l.vencidos}`;
+
+/** Lo que se manda a guardar, con lo que está escrito en la hoja. */
+export function armarCaptura(f, { producto, zona, elegido = null, simple = false, venceIso = null, vencido = false, corregir = null }) {
+    const precio = Number(String(f.precio ?? '').replace(',', '.')) || null;
+    const factor = Number((producto.presentaciones ?? []).find((p) => p.nombre === f.presentacion)?.factor) || 1;
+    return {
+        item_id: elegido?.item_id ?? null, producto_id: producto.id, nombre: producto.nombre, foto: producto.foto ?? null,
+        presentacion: f.presentacion, lote: simple ? null : (elegido ? elegido.lote : lotePlano(f.lote)) || null,
+        vence: simple ? null : (elegido ? elegido.vence : venceIso) ?? null, vencidos: !!elegido?.vencidos || !!vencido,
+        cantidad: Number(f.cantidad), precio, precio_unidades: precio ? factor : null,
+        zona_id: zona.id, zona: zona.nombre, contado_el: new Date().toISOString(), reemplaza: corregir ? [corregir] : [],
+    };
+}
+/** Los datos con que abre la hoja: vacíos, o los de la captura que se corrige. */
+export const capturaInicial = (producto, corregir, venceTexto = '') => ({
+    presentacion: corregir?.presentacion ?? producto?.presentaciones?.[0]?.nombre ?? '',
+    elegido: corregir ? 'otro' : null, lote: corregir?.lote ?? '', vence: venceTexto,
+    cantidad: corregir ? String(corregir.cantidad) : '', precio: Number(corregir?.precio) > 0 ? String(corregir.precio) : '',
+});

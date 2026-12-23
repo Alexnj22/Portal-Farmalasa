@@ -819,6 +819,7 @@ export default function Conteo() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{`${contados.toLocaleString('es-SV')} de ${total.toLocaleString('es-SV')} contados`}</Text>
                     {/* Finalizar vive con el avance, que es lo que dice si ya toca. */}
+                    {editable ? <Pastilla texto="Contar por zonas" color={MARCA.azul} lleno onPress={() => router.push({ pathname: '/conteo/por-zonas', params: { id: String(id) } })} /> : null}
                     {editable ? <Pastilla texto="Finalizar" color={MARCA.verde} lleno={total > 0 && contados >= total} onPress={finalizar} /> : null}
                   </View>
                   {/* Contra qué se compara lo que se teclea: decide si una venta

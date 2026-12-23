@@ -110,6 +110,7 @@ const ERRORES = {
     REQUIERE_CONFIRMACION_FISCAL: 'Son datos que se declaran al MH. Confirma el cambio.',
     NOMBRE_INCOMPLETO:            'Escribe nombre y apellido.',
     NOMBRE_DE_OTRA_PERSONA:       'Ya hay un cliente con ese nombre y otro DUI. Búscalo. Si es la misma persona, corrige sus datos; si no, agrega el segundo apellido.',
+    DUI_POR_CONFIRMAR:            'Este cliente se registró en la app y falta ver su DUI. Confírmalo con «DUI visto».',
     FALTA_DOCUMENTO:              'Falta el documento: DUI o NIT (pasaporte si es extranjero).',
 };
 

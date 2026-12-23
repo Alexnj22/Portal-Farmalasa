@@ -26,6 +26,7 @@ import {
   accionesDeReservaNucleo, agruparPorPedido, cuentasDeReserva, estadoDeReserva, formaDePagoLegible, recetaLegible, renglonesDe, reservasAbiertas, telefonoLegible, textoDeFaltante, textoDeProrroga, textoDeVentaAparte, TRASLADO_DE_RESERVA,
 } from '@nucleo/utils/reservasDeSala';
 import { FALTA_CONFIRMAR, compraSinCuenta, nombreDelRenglon, textoDeEntrega, unidadesDelRenglon } from '@nucleo/utils/compraSinCuenta';
+import { avisoDeReserva, cuentaDeReserva } from '@nucleo/utils/duiVisto';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -125,6 +126,7 @@ export default function DetalleDeReserva() {
 
         <Seccion titulo="Cliente">
           <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '700' }}>{r.cliente ?? 'Sin cliente'}</Text>
+          {cuentaDeReserva(r) ? <Aviso tono="cuidado" texto={avisoDeReserva(permisos.puedeVerDui)} /> : null}
           {sinCuenta?.faltaConfirmar ? (
             <View style={{ gap: 6, alignItems: 'flex-start' }}>
               <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>{`${FALTA_CONFIRMAR}.`}</Text>

@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.77 — El empleado confirma el DUI de quien se registró en la app
+
+Quien se registra en la app acumula puntos desde el primer día; para verlos y
+canjearlos enseña su DUI en la sucursal y el empleado toca «DUI visto».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
 
 Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al

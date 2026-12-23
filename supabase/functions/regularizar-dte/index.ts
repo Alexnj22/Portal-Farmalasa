@@ -7,7 +7,7 @@ import { login, formatearDui, enviarDteAlMH, RechazoMH } from "../_shared/erp-dt
 import { presupuestoDelWorker } from "../_shared/relojDelWorker.ts";
 import { esDeMesCerrado, MENSAJE_MES_CERRADO } from "../_shared/mesCerrado.ts";
 import { corteDeLaNoche, esperaHoraHabil, filtroAntesDelCorte } from "../_shared/horaHabil.ts";
-import { esperaDatosDelCliente, yaLaTieneElMH } from "../_shared/reintentoDte.ts";
+import { esperaDatosDelCliente, filtroDeExcluidas, yaLaTieneElMH } from "../_shared/reintentoDte.ts";
 
 // Termina lo que quedó a medias entre el ERP y Hacienda.
 //
@@ -388,6 +388,7 @@ Deno.serve(async (req) => {
     // esto, un tope de 60 sobre un atraso de 300 reporta "60 revisadas" y se
     // lee como "ya está todo": el mismo defecto que el `.limit(500)` del
     // widget, que mostraba 500 de 4,000 como si fueran todas.
+    const filtroExcluidas = filtroDeExcluidas(excluidas.keys());
     const contar = async (bolsaCount: "anuladas" | "sin_sello") => {
       let q = admin.from("sales_invoices").select("id", { count: "exact", head: true });
       q = bolsaCount === "anuladas"
@@ -399,6 +400,8 @@ Deno.serve(async (req) => {
         // divergen, `restantes` miente y el barrido parece atrasado —o al
         // día— sin serlo.
         : q.or(PENDIENTE_DE_ENVIO).not("estado", "in", '("NULA","DTE INVALIDADO EN MH")');
+      // Las que se decidió no mandar tampoco se eligen: no están pendientes.
+      if (filtroExcluidas) q = q.not("id", "in", filtroExcluidas);
       if (bolsaCount === "sin_sello" && soloCcf) q = q.eq("tipo_documento", "CCF").lt("created_at", graciaCcf);
       if (bolsaCount === "sin_sello" && corte) q = q.or(filtroAntesDelCorte(corte));
       if (alcance === "sucursal") q = q.eq("branch_id", Number(branch_id));

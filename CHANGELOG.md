@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1666.86 — Las facturas que no se envían al MH ya no cuentan como pendientes
+
+El envío de las 10:30 p. m. contaba como pendiente una factura que se decidió no
+enviar, y salía «1» todas las noches. Ahora el conteo descuenta las excluidas. No
+cambia qué se envía.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1666.85 — Los productos nuevos traen sus datos completos al día siguiente
 
 Con su migración aplicada. No cambia ninguna función ni pantalla.

@@ -24,7 +24,7 @@ import Badge from '../common/Badge';
 import Button from '../common/Button';
 import AvatarConEstado from '../common/AvatarConEstado';
 import PromptModal from '../common/PromptModal';
-import DiasPorDecidir from './DiasPorDecidir';
+import DiasPorDecidir, { TituloDeGrupo } from './DiasPorDecidir';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -184,27 +184,32 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             {error && <p className="px-5 py-3 text-label text-danger-text">{error}</p>}
 
             <DiasPorDecidir dias={sinEquipo} canEdit={canEdit} userId={userId} Persona={Persona}
-                texto="No había equipo para marcar en su sucursal. Di si trabajó o faltó. Si trabajó, cuentan las horas de su turno."
+                titulo="Sin equipo para marcar"
+                texto="En su sucursal no había dónde marcar. Di si trabajó o faltó. Si trabajó, cuentan las horas de su turno."
                 detalle={d => fechaTexto(d.work_date, { weekday: 'long', day: 'numeric', month: 'long' })}
                 acciones={DECISIONES_DEL_DIA} onDecidir={(lista, x) => decidirDia(lista, x.id)} />
 
             <DiasPorDecidir dias={extras} canEdit={canEdit} userId={userId} Persona={Persona}
-                texto="Horas de más. Decide si se pagan con su recargo o van al banco de horas."
+                titulo="Horas de más"
+                texto="Decide si se pagan con su recargo o van al banco de horas."
                 detalle={d => `${textoDeHorasDeMas(d, d.overtime_hours, d.nocturnal_overtime_hours)}${quienAutorizo(d) ? ` · ${quienAutorizo(d)}` : ''}`}
                 acciones={[{ id: DECISION_EXTRA.PAGO, label: 'Pagar' }, { id: DECISION_EXTRA.BANCO, label: 'Al banco' }]}
                 onDecidir={(lista, x) => decidirExtra(lista, x.id)} />
 
             <DiasPorDecidir dias={sinAutorizar} canEdit={canEdit} userId={userId} Persona={Persona}
-                texto="Horas de más sin autorizar. No se pagan ni frenan el cierre. Si hicieron falta, autorízalas."
+                titulo="Horas sin autorizar"
+                texto="No se pagan ni frenan el cierre. Si hicieron falta, autorízalas."
                 detalle={d => textoDeHorasDeMas(d, d.extra_sin_autorizar_horas, d.extra_sin_autorizar_nocturna_horas)}
                 acciones={[{ id: 'AUTORIZAR', label: 'Autorizar' }]}
                 onDecidir={(lista) => new Promise(resolve => setPorAutorizar({ lista, resolve }))} />
 
             {semanas.length > 0 && (
                 <div className="divide-y divide-warning/20 border-t border-warning/20">
-                    <p className="px-5 pt-3 pb-1 text-caption text-content-2">
-                        Descanso semanal en duda. Si lo confirmas, se descuenta el pago del descanso de esa semana. Los minutos tarde nunca se descuentan.
-                    </p>
+                    <div className="px-5 pt-3 pb-2">
+                        <TituloDeGrupo titulo="Descanso semanal en duda">
+                            Si lo confirmas, se descuenta el pago del descanso de esa semana. Los minutos tarde nunca se descuentan.
+                        </TituloDeGrupo>
+                    </div>
                     {semanas.map(s => {
                         const busy = ocupado === `s-${s.employee_id}-${s.semana}`;
                         return (
@@ -232,9 +237,11 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             )}
             {porRevisar.length > 0 && (
                 <div className="divide-y divide-warning/20 border-t border-warning/20">
-                    <p className="px-5 pt-3 pb-1 text-caption text-content-2">
-                        Marcaciones con alerta. Márcalas como revisadas antes de cerrar la quincena. Si una hora está mal, corrígela primero.
-                    </p>
+                    <div className="px-5 pt-3 pb-2">
+                        <TituloDeGrupo titulo="Marcaciones con alerta">
+                            Márcalas como revisadas antes de cerrar la quincena. Si una hora está mal, corrígela primero.
+                        </TituloDeGrupo>
+                    </div>
                     {porRevisar.map(g => {
                         const busy = ocupado === `m-${g.clave}`;
                         return (
@@ -267,9 +274,11 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             )}
             {correcciones.length > 0 && (
                 <div className="divide-y divide-warning/20 border-t border-warning/20">
-                    <p className="px-5 pt-3 pb-1 text-caption text-content-2">
-                        Correcciones de marcación sin resolver. Apruébalas o recházalas en su solicitud.
-                    </p>
+                    <div className="px-5 pt-3 pb-2">
+                        <TituloDeGrupo titulo="Correcciones sin resolver">
+                            Apruébalas o recházalas en su solicitud.
+                        </TituloDeGrupo>
+                    </div>
                     {correcciones.map(c => (
                         <div key={c.id} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between">
                             <div className="flex flex-col gap-0.5 min-w-0">
@@ -286,9 +295,11 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             )}
             {incompletas.length > 0 && (
                 <div className="divide-y divide-warning/20 border-t border-warning/20">
-                    <p className="px-5 pt-3 pb-1 text-caption text-content-2">
-                        Marcación incompleta. Corrígela: mientras quede una, la quincena no se cierra.
-                    </p>
+                    <div className="px-5 pt-3 pb-2">
+                        <TituloDeGrupo titulo="Marcación incompleta">
+                            Corrígela: mientras quede una, la quincena no se cierra.
+                        </TituloDeGrupo>
+                    </div>
                     {incompletas.map(d => (
                         <div key={d.id} className="px-5 py-3 flex flex-wrap items-center gap-3 justify-between">
                             <div className="flex flex-col gap-0.5 min-w-0">

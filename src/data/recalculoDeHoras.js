@@ -37,8 +37,8 @@ export async function recalcularHorasDelDia(employeeIds, dia) {
 export function diasDeLaMarca(timestamp) {
     const d = new Date(timestamp);
     if (Number.isNaN(d.getTime())) return [];
-    const dia = diaSV(d);
-    return relojSV(d).getUTCHours() < 8 ? [sumarDias(dia, -1), dia] : [dia];
+    const dia = diaSV(d.getTime());
+    return relojSV(d.getTime()).getUTCHours() < 8 ? [sumarDias(dia, -1), dia] : [dia];
 }
 
 /** Recalcula los días que tocan estas marcas. Contesta lo peor que haya pasado. */

@@ -18,7 +18,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { calcPayrollEntry } from '@nucleo/store/slices/payrollSlice';
 import { fetchOvertimeBankRows } from '@nucleo/data/payroll';
-import { CAMPOS_EDITABLES_DE_PLANILLA, camposEditablesDe, CONCEPTOS_DE_OTROS_DESCUENTOS, problemaDeOtrosDescuentos, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
+import { CAMPOS_EDITABLES_DE_PLANILLA, camposEditablesDe, cobraPorServicios, CONCEPTOS_DE_OTROS_DESCUENTOS, problemaDeOtrosDescuentos, saldoDeBancoDeHoras } from '@nucleo/utils/planilla';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -134,7 +134,7 @@ export default function EditarFila() {
           <View style={{ marginHorizontal: 4, gap: 2 }}>
             <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '800' }}>{shortEmployeeName(emp)}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>
-              {emp.base_salary == null ? 'Salario diario: —' : `Salario diario: ${formatMoney(r2(emp.base_salary / 30))}`}
+              {`${cobraPorServicios(fila) ? 'Honorario' : 'Salario'} diario: ${emp.base_salary == null ? '—' : formatMoney(r2(emp.base_salary / 30))}`}
             </Text>
           </View>
 

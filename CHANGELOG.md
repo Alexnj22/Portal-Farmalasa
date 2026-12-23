@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1668.10 — «Por decidir» dice primero de qué es cada grupo
+
+El nombre de cada grupo va en negrita y la explicación debajo, como en la app.
+Nómina escribe las fechas del período como el resto del portal. Editar un pago
+por servicios dice «Honorario diario».
+Gemelo: time_audit — la app ya tiene el nombre del grupo aparte
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Una suspensión revocada no se cuenta como falta
+
+Si una suspensión se revoca, los días en que la persona no pudo marcar quedan
+justificados al recalcular (`ausencias_justificadas_en`, en
+`3_recalcular_y_decidir.sql`). Nadie decide sus propios días sin marca, y la firma
+de esa decisión no se puede escribir desde el navegador.
+
 ## v2.1668.9 — La planilla distingue el contrato por servicios
 
 Quien tiene contrato por servicios cobra la quincena completa con sólo el 10 %

@@ -41,6 +41,7 @@ const round2 = (n) => parseFloat((n || 0).toFixed(2));
 // Role hierarchy by DB id — lower index = more senior
 // Orden por cargo, estados, el período y el monto en letras: `planilla` (núcleo, lo mismo de la app).
 const roleOrder = ordenDeCargo;
+const fechaDePeriodo = (d) => fechaTexto(d, { day: 'numeric', month: 'short', year: 'numeric' });
 const STATUS_META = ESTADO_PLANILLA;
 
 // El papel de la boleta (CSS, escape y HTML): núcleo, `boletaDePapel`.
@@ -452,7 +453,7 @@ const PayrollView = ({ openModal }) => {
                                     <div className="flex flex-wrap items-start justify-between gap-4">
                                         <div>
                                             <h2 className="text-body-xl font-black text-content tracking-tight">{activePeriod.name}</h2>
-                                            <p className="text-caption text-content-3 mt-0.5">{activePeriod.start_date} → {activePeriod.end_date}{activePeriod.pay_date && ` · Pago: ${activePeriod.pay_date}`}</p>
+                                            <p className="text-caption text-content-3 mt-0.5">{fechaDePeriodo(activePeriod.start_date)} → {fechaDePeriodo(activePeriod.end_date)}{activePeriod.pay_date && ` · Pago: ${fechaDePeriodo(activePeriod.pay_date)}`}</p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge variant={STATUS_META[activePeriod?.status]?.variante || 'neutral'}>{(STATUS_META[activePeriod.status]||STATUS_META.DRAFT).label}</Badge>

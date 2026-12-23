@@ -6,7 +6,15 @@ import React, { useState } from 'react';
 import Button from '../common/Button';
 import Checkbox from '../common/Checkbox';
 
-export default function DiasPorDecidir({ texto, dias, detalle, acciones, onDecidir, canEdit, userId, Persona }) {
+/** El nombre del grupo primero, y debajo qué hacer con él. */
+export const TituloDeGrupo = ({ titulo, children }) => (
+    <div className="flex-1 min-w-[220px]">
+        <h3 className="text-body font-black text-content">{titulo}</h3>
+        <p className="text-caption text-content-2 mt-0.5">{children}</p>
+    </div>
+);
+
+export default function DiasPorDecidir({ titulo, texto, dias, detalle, acciones, onDecidir, canEdit, userId, Persona }) {
     const [elegidos, setElegidos] = useState(() => new Set());
     const [ocupado, setOcupado] = useState(null);
     if (!dias.length) return null;
@@ -26,7 +34,7 @@ export default function DiasPorDecidir({ texto, dias, detalle, acciones, onDecid
     return (
         <div className="divide-y divide-warning/20 border-t border-warning/20 first:border-t-0">
             <div className="px-5 pt-3 pb-2 flex flex-wrap items-center gap-3 justify-between">
-                <p className="text-caption text-content-2 flex-1 min-w-[220px]">{texto}</p>
+                <TituloDeGrupo titulo={titulo}>{texto}</TituloDeGrupo>
                 {canEdit && elegibles.length > 1 && (
                     <Checkbox size="sm" label={marcados.length ? `${marcados.length} de ${elegibles.length}` : 'Elegir todos'}
                         checked={marcados.length === elegibles.length} indeterminate={marcados.length > 0 && marcados.length < elegibles.length}

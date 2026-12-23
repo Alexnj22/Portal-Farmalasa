@@ -121,7 +121,7 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
         <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2 bg-brand/5 border border-brand/15 rounded-2xl px-4 py-2.5">
                 <p className="text-label font-black text-brand-text">
-                    {shortEmployeeName(emp)} · Salario diario: {formatMoney(daily)}
+                    {shortEmployeeName(emp)} · {conJornada ? 'Salario' : 'Honorario'} diario: {formatMoney(daily)}
                 </p>
             </div>
 

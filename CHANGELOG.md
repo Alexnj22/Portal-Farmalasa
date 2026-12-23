@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.4 — La app muestra todas las horas por resolver de la quincena
+
+En la app, «Horas de más» de la quincena no mostraba las de los días ya aprobados, pero sí las pedía para cerrar. Ahora salen todas, igual que en el portal.
+
+En Aguinaldo y Quincena 25, sin acceso o con error ya no se queda en «Leyendo las boletas…».
+
+Gemelo: time_audit — el portal ya las muestra
+Gemelo: aguinaldo — el portal ya lo hace bien
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.3 — El lote se reconoce aunque venga con su fecha
 
 La caja puede escribir el lote con su fecha pegada («AB12 - 2027-11-30»). Al

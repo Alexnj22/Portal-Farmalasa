@@ -3,7 +3,7 @@ import {
     AlertTriangle, ArrowDownLeft, ArrowUpRight, Ban, CheckCircle2, Layers, Wallet, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileText, Gift, History, Minus, Package, PackageSearch, Pencil, Plus, Receipt,
     Camera, RefreshCw, Send, ShoppingBag, ShoppingCart, Trash2, UserPen, UserPlus, UserRound, X,
 } from 'lucide-react';
-import { MonitorSmartphone } from 'lucide-react';
+import { IdCard, MonitorSmartphone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ViewTabBar from '../components/common/ViewTabBar';
@@ -31,7 +31,9 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
-import { buscarClientes } from '@nucleo/data/customers';
+import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import { clienteTrasElDui, duiPorConfirmar, porQueNoSeConfirma } from '@nucleo/utils/duiVisto';
+import { buscarClientes, fetchCustomerDetail } from '@nucleo/data/customers';
 import { buscarProductosMinMax } from '@nucleo/data/minmaxRequests';
 import {
     anularPreventa, cotizarPreventa, enviarPreventaDirecta, leerOrdenMapfre, fetchClienteDePreventa, fetchPreventasDeSala, fotosDeProductos, lotesDePreventa,
@@ -61,6 +63,7 @@ import { esDemo, marcarCobradaEnMuestra } from '../components/timeclock/demoDelK
 const FormularioPedirASala = lazy(() =>
     import('./dashboard/inventario/PanelDeInventario').then((m) => ({ default: m.FormularioPedirASala })));
 import { ModalConRanuras } from './dashboard/LanzadorSolicitud';
+const DialogoDuiVisto = lazy(() => import('../components/clientes/DialogoDuiVisto'));
 const DialogoApartar = lazy(() => import('../components/caja/DialogoApartar'));
 // El pedido de traslado, ya repartido entre las sucursales que tienen lo que falta.
 const PedirTrasladoModal = lazy(() => import('./dashboard/PedirTrasladoModal'));
@@ -368,18 +371,41 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         cambiar({ cliente: c ? { id: c.id, name: c.name, phone: c.phone ?? null } : null, puntos: '', asegurado: null, gestion: '' });
         if (!tactil) setFoco({ id: c ? ID_BUSCAR_PRODUCTO : ID_BUSCAR_CLIENTE });
     };
+    // «DUI visto» al canjear (2026-12-22): sin ver su DUI no usa los puntos.
+    const [viendoDui, setViendoDui] = useState(false);
+    const cuentaDui = useCuentaPorConfirmar(info?.puntos?.dui_por_confirmar ? clienteId : null, vuelta);
+    // Ya vista pero sin resolver: el botón no haría nada, se dice por qué.
+    const duiSinSalida = cuentaDui && !duiPorConfirmar(cuentaDui) ? porQueNoSeConfirma(cuentaDui) : '';
+    const alVerDui = async (r) => {
+        setViendoDui(false);
+        // El teléfono no era suyo: la persona que está enfrente es otro cliente.
+        const nuevo = clienteTrasElDui(r, venta.cliente?.id);
+        if (nuevo) {
+            try {
+                const { cliente: otro } = await fetchCustomerDetail(nuevo);
+                elegirCliente(otro);
+            } catch (e) {
+                console.error('PreventaView: cliente tras el DUI', e);
+                elegirCliente(null);
+                showToast('Elige otra vez al cliente', 'Búscalo con su DUI.', 'warning');
+            }
+        }
+        setVuelta((n) => n + 1);
+    };
     const editarCliente = () => {
         if (!venta.cliente) return;
         openModal?.('editCliente', {
             id: venta.cliente.id, nombre: venta.cliente.name, canEdit: puedeEditarClientes,
             completar: queCompletar(venta.documento, info ?? cotizacion?.cliente),
             onSaved: () => setVuelta((n) => n + 1),
+            onDuiVisto: alVerDui,
         });
     };
     const crearCliente = (buscado = '') => {
         openModal?.('editCliente', {
             nombre: 'Nuevo cliente', canEdit: true, inicial: datosDeLoBuscado(buscado),
             onSaved: (r) => { if (r?.id) elegirCliente({ id: r.id, name: r.name }); setVuelta((n) => n + 1); },
+            onDuiVisto: alVerDui,
         });
     };
 
@@ -962,6 +988,14 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         }} />
                                 )}
 
+                                {!conBeneficiario && info?.puntos?.dui_por_confirmar && (
+                                    <Notice variant="warning" icon={IdCard}
+                                        action={!duiSinSalida && (puedeEditarClientes || puedeCrearClientes) ? (
+                                            <Button size="sm" variant="secondary" onClick={() => setViendoDui(true)}>DUI visto</Button>
+                                        ) : null}>
+                                        {duiSinSalida || 'DUI por confirmar. Pide su DUI para que use sus puntos.'}
+                                    </Notice>
+                                )}
                                 {!conBeneficiario && info?.puntos?.puede_canjear && (!enKiosco || info.puntos.disponibles >= info.puntos.minimo_canje) && (
                                     // Los puntos como un bloque propio: cuánto tiene, cuánto descuenta y un toque para usarlos.
                                     <div className="rounded-xl bg-success/10 p-2.5 space-y-2" data-campo="puntos">
@@ -1218,6 +1252,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 </Suspense>
             )}
 
+            {viendoDui && venta.cliente && (
+                <Suspense fallback={null}>
+                    <DialogoDuiVisto customerId={venta.cliente.id} nombre={venta.cliente.name} en="canje"
+                        onClose={() => setViendoDui(false)} onListo={alVerDui} />
+                </Suspense>
+            )}
             <ConfirmModal isOpen={Boolean(porAnular)} onClose={() => setPorAnular(null)} onConfirm={anular}
                 title={`¿Anular la preventa ${porAnular?.externo_ref ? `#${porAnular.externo_ref}` : porAnular?.codigo ?? ''}?`}
                 message="Se borra de caja y ya no se puede facturar. No se puede deshacer." confirmText="Anular" />
@@ -1556,7 +1596,7 @@ function SaldoDelCliente({ puntos: p, compra12m, ultima }) {
                     <span className="min-w-0">
                         <span className="block text-title font-black tabular-nums leading-none text-content">{disp}</span>
                         <span className={`block text-micro font-semibold ${listo ? 'text-success-text' : 'text-content-3'}`}>
-                            {!p.puede_canjear ? 'No canjea' : listo ? `puntos · ${formatMoney(descuentoDePuntos(disp, p.valor))}` : `faltan ${minimo - disp}`}
+                            {p.dui_por_confirmar ? 'Falta ver el DUI' : !p.puede_canjear ? 'No canjea' : listo ? `puntos · ${formatMoney(descuentoDePuntos(disp, p.valor))}` : `faltan ${minimo - disp}`}
                         </span>
                     </span>
                 </button>

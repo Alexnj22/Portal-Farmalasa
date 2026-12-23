@@ -14,6 +14,7 @@ import {
 } from '@nucleo/data/reservas';
 import { cierreAlFacturar, faltaDelTraslado, puedeEnviarPreventa } from '@nucleo/utils/preventa';
 import { modoDeProrroga, opcionesCerrarConVenta } from '@nucleo/utils/reservasDeSala';
+import { cuentaDeReserva, lugarDeReserva } from '@nucleo/utils/duiVisto';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaHora12 } from '@nucleo/utils/hora';
@@ -32,6 +33,8 @@ export function permisosDeReservas(hasPermission) {
     soloLectura,
     puedeRecetas: hasPermission('recetas_app', 'can_approve'),
     puedePreventa: !soloLectura && hasPermission('reservas', 'can_edit'),
+    // El mismo permiso que pide la base en `cliente_dui_visto`.
+    puedeVerDui: hasPermission('clientes', 'can_edit') || hasPermission('clientes_crear'),
   };
 }
 
@@ -249,6 +252,11 @@ export function useAccionesDeReserva({ sala, nombreSala = '', verTodas = false, 
       case 'resolver': case 'traer': resolver(a.renglon ?? r); break;
       case 'apartar': mover(r, 'lista'); break;
       case 'retirar': retirar(r); break;
+      case 'dui': {
+        const { en, pedido } = lugarDeReserva(r);
+        router.push({ pathname: '/dui-visto', params: { id: String(cuentaDeReserva(r)?.customer_id ?? ''), nombre: String(r.cliente ?? ''), en, ...(pedido ? { pedido } : {}) } });
+        break;
+      }
       case 'caja': enviarACaja(r); break;
       case 'whatsapp': avisarPorWhatsapp(r); break;
       case 'prorrogar': prorrogar(r); break;

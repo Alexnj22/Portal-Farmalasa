@@ -21,10 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1666.77 — Una presentación creada sin precios no se queda en $0
+## v2.1666.80 — Al cargar una compra, cada Regular tiene su presentación y sus otros precios
 
-Lo encontró Revisión en la entrega anterior.
+Migración 20261223025635. La función `cargar-compra-erp` va después del portal y la app.
 
+- Si la compra cambia el Regular, se calculan Público, Preferente y los dos de mayoreo con el porcentaje guardado, y se ven antes de cargar. Lo que quedaría bajo el costo va en rojo y no se cambia.
+- Si ya hay una presentación de ese tamaño con ese Regular, la compra entra ahí. Si no, y todavía queda producto del precio viejo, se usa otra que ya se agotó o se crea una nueva. La vieja no se toca.
+- Cuando no se sabe si queda, pregunta: «Quedan 14 en existencia. ¿Son del precio de $7.51?». Se contesta con un toque o con S y N.
+- La carga ya no deja el precio en espera. Los lotes que estaban en espera terminan solos.
+- Productos tiene la lista «Precios por revisar».
 - Si la caja crea la presentación y fallan sus precios, se reintenta una vez y se oculta. Al volver a cargar se usa esa misma, con sus precios.
 - Una presentación a la vista con el Regular en $0 recibe todos sus precios antes de mandar la compra.
 - Otra con distinto código de barras sólo se usa si alguien la elige.
@@ -32,20 +37,38 @@ Lo encontró Revisión en la entrega anterior.
 - «Precios por revisar» se calcula en menos de un segundo.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-Gemelo: cargar_compra — el teclado y el lector sólo existen en el portal; en la app se contesta con un toque, y ya está
 
-## v2.1666.76 — Al cargar una compra, cada Regular tiene su presentación y sus otros precios
+## v2.1666.79 — El servidor del registro de clientes y de sus datos
 
-Falta su migración: no se despliega sin ella.
-
-- Si la compra cambia el Regular, se calculan Público, Preferente y los dos de mayoreo con el porcentaje guardado, y se ven antes de cargar. Lo que quedaría bajo el costo va en rojo y no se cambia.
-- Si ya hay una presentación de ese tamaño con ese Regular, la compra entra ahí. Si no, y todavía queda producto del precio viejo, se usa otra que ya se agotó o se crea una nueva. La vieja no se toca.
-- Cuando no se sabe si queda, pregunta: «Quedan 14 en existencia. ¿Son del precio de $7.51?». Se contesta con un toque o con S y N.
-- La carga ya no deja el precio en espera. Los lotes que estaban en espera terminan solos.
-- Productos tiene la lista «Precios por revisar».
+El cliente se registra completo en la app y cambia su teléfono, su fecha de
+nacimiento y sus datos para crédito fiscal. En producción desde el 22-dic,
+8:16 p. m.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+## v2.1666.78 — Los datos para crédito fiscal del cliente se ven y se corrigen
+
+Nombre, NIT, NRC, actividad y dirección en los datos del cliente, en el portal
+y en la app del personal.
+
+Gemelo: preventa — la pantalla de la app la comparten Clientes y Preventa; en el portal va en los datos del cliente
+Gemelo: clientes — en el portal va en FormClienteDetail, que abre desde los datos del cliente
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.77 — El empleado confirma el DUI de quien se registró en la app
+
+Quien se registra en la app acumula puntos desde el primer día; para verlos y
+canjearlos enseña su DUI en la sucursal y el empleado toca «DUI visto».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1666.76 — Cada envío al Ministerio de Hacienda guarda su código antes de salir
+
+Si la respuesta se pierde, se puede saber si el MH recibió el documento. Al
+anular, «el MH ya la tiene» no se dice como rechazo, y un rechazo que nadie
+corrigió no se vuelve a mandar. En producción desde el 22-dic, 7:39 p. m.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1666.75 — Un cierre de sesión colgado no deja esperando a quien entra
 

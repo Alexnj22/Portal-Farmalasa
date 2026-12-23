@@ -242,7 +242,13 @@ export async function enviarDteAlMH(
   cookie: string,
   erpId: string,
   tipodoc: string,
-  opts: { anula: boolean; nombreResp?: string; duiResp?: string },
+  opts: {
+    anula: boolean; nombreResp?: string; duiResp?: string;
+    /** Se llama justo ANTES de mandarlo, con el código que va a llevar. Si la
+     *  respuesta se pierde, es lo único que dice por cuál preguntarle a
+     *  Hacienda. Opcional, y si falla el envío sigue. */
+    antesDeEnviar?: (d: { codigoGeneracion: string; tipoDte: string }) => Promise<void>;
+  },
 ): Promise<ResultadoMH> {
   const anula = opts.anula ? "1" : "0";
 
@@ -280,6 +286,11 @@ export async function enviarDteAlMH(
   if (!opts.anula) {
     payload.tipoDte = doc.tipoDTE;
     payload.codigoGeneracion = doc.codigoGeneracion;
+  }
+  if (opts.antesDeEnviar) {
+    try {
+      await opts.antesDeEnviar({ codigoGeneracion: String(doc.codigoGeneracion ?? ""), tipoDte: String(doc.tipoDTE ?? "") });
+    } catch (e) { console.error(`aviso antes de enviar (${erpId}):`, e instanceof Error ? e.message : e); }
   }
   const bruto = await pedir(cookie, PROXY_DTE, undefined, {
     cuerpoJson: payload,

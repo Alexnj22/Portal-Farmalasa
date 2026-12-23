@@ -200,12 +200,14 @@
     "clientes": {
       "web": [
         "src/views/ClientesView.jsx",
-        "src/views/clientes/**"
+        "src/views/clientes/**",
+        "src/components/clientes/**"
       ],
       "app": [
         "apps/mobile/app/cliente-nuevo.js",
         "apps/mobile/app/cliente/[id].js",
         "apps/mobile/app/clientes.js",
+        "apps/mobile/app/dui-visto.js",
         "apps/mobile/componentes/clientes/**",
         "apps/mobile/componentes/clientes/ElegirGiro.js"
       ]

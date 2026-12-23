@@ -581,7 +581,7 @@ export function entraEn(sim) {
     const crea = sim.linea?.id_presentacion === 'NUEVA';
     const opciones = (e.opciones ?? []).map(o => ({
         value: String(o.id),
-        label: `${o.nombre} · ${o.precio > 0 ? `$${Number(o.precio).toFixed(2)}` : 'sin precio'}${o.queda === 'queda' ? ` · quedan ${o.unidades}` : ''}`,
+        label: `${o.nombre} · ${o.precio > 0 ? `$${Number(o.precio).toFixed(2)}` : 'sin precio'}${o.queda !== 'queda' ? '' : o.unidades > 0 ? ` · quedan ${o.unidades}` : ' · todavía queda'}`,
     }));
     // Una oculta que se va a mostrar no viene entre las visibles.
     if (e.como === 'muestra') opciones.push({ value: String(sim.linea.id_presentacion), label: `Mostrar la oculta · $${nueva.toFixed(2)}` });

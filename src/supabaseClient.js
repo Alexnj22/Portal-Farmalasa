@@ -18,7 +18,7 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     detectSessionInUrl: false,
     ...(ALMACEN_DE_SESION ? { storage: ALMACEN_DE_SESION } : {}),
   },
-  global: { fetch: conPlazoAlCerrar((url, op) => fetch(url, op)) },
+  global: { fetch: conPlazoAlCerrar((url, opciones) => fetch(url, opciones)) },
 });
 
 // La clave de `localStorage` donde auth-js guarda la sesión (access token +

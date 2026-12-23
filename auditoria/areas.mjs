@@ -785,7 +785,7 @@ export const AREAS = [
         archivos: [
             'src/views/FacturacionView.jsx', 'src/views/ClientesView.jsx', 'src/views/clientes/',
             'src/views/CotizacionesView.jsx',
-            'src/data/facturacion.js', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
+            'src/data/facturacion.js', 'src/data/duiVisto.js', 'src/components/clientes/', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
             'src/data/datosPedidos.js', 'src/views/dashboard/WidgetDatoPedido.jsx',
             'src/data/elSalvadorGeo.js',
             'src/utils/clienteValidacion.js', 'src/utils/duiUtils.js', 'src/utils/nitUtils.js',
@@ -807,7 +807,7 @@ export const AREAS = [
                  'actividades_economicas',
                  'cotizaciones', 'cotizacion_items', 'dte_correcciones_ficha', 'dte_excluidas_del_barrido', 'dte_sucursales_en_pausa', 'dte_clientes_siempre_se_envian', 'dte_entregas_cliente',
                  'dte_datos_pedidos',
-                 'dte_mh_intentos', 'sales_dte_documents', 'espejo_conflictos',
+                 'dte_mh_intentos', 'dte_envios', 'sales_dte_documents', 'espejo_conflictos',
                  'puntos_consulta_intentos', 'dte_rechazos_avisados',
                  // Reponer con una venta de hoy una de un mes ya declarado (2026-11-25).
                  'solventaciones',
@@ -973,7 +973,7 @@ export const AREAS = [
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                  'apartado_aplicaciones', 'saldo_favor_usos', 'app_ajustes', 'app_chat_reacciones', 'app_cliente_aceptaciones', 'app_errores', 'app_tratamientos', 'clientes_mayoristas', 'clientes_mayoristas_historial', 'clientes_convenio', 'mayoristas_resumen_mensual', 'producto_insumo', 'puntos_codigo_acceso',
-                 'app_cliente_sesiones', 'app_cliente_preregistros', 'ofertas_clientes', 'app_cliente_muestras', 'app_cliente_referido_codigo', 'app_cliente_referidos', 'app_cliente_avisos', 'app_cliente_correos', 'app_cliente_correo_envios', 'wallet_registros', 'wallet_google_tarjetas', 'app_historias', 'app_historias_vistas', 'app_reservas', 'app_reservas_pagos', 'app_reservas_invitado', 'prorrogas_retiro', 'app_catalogo_destacados', 'app_banners', 'app_catalogo_ocultos', 'app_encargos', 'app_cliente_avisame', 'app_cliente_familiares',
+                 'app_cliente_sesiones', 'app_cliente_preregistros', 'app_cuentas_por_confirmar', 'app_cliente_contribuyente', 'app_cliente_datos_intentos', 'ofertas_clientes', 'app_cliente_muestras', 'app_cliente_referido_codigo', 'app_cliente_referidos', 'app_cliente_avisos', 'app_cliente_correos', 'app_cliente_correo_envios', 'wallet_registros', 'wallet_google_tarjetas', 'app_historias', 'app_historias_vistas', 'app_reservas', 'app_reservas_pagos', 'app_reservas_invitado', 'prorrogas_retiro', 'app_catalogo_destacados', 'app_banners', 'app_catalogo_ocultos', 'app_encargos', 'app_cliente_avisame', 'app_cliente_familiares',
                  // Chat con la farmacia y foto de perfil (2026-10-12). Los archivos
                  // viven en el bucket privado `app-clientes-archivos`.
                  'app_chat_conversaciones', 'app_chat_mensajes', 'app_chat_respuestas', 'app_cliente_fotos',
@@ -1079,7 +1079,7 @@ export const AREAS = [
                  'product_precios', 'product_precios_changelog', 'product_precios_history',
                  'laboratorios', 'lab_locations', 'factores_sospechosos_avisados',
                  'producto_carga_tomas', 'producto_carga_log', 'producto_carga_revision', 'producto_foto_medida',
-                 'precio_reglas', 'precio_cambios', 'sistema_unico',
+                 'precio_reglas', 'precio_cambios', 'precio_por_revisar', 'sistema_unico',
                  // Precios por laboratorio (2026-12-19).
                  'precios_config', 'precio_reglas_historial', 'precio_ajustes',
                  'producto_codigos', 'producto_ficha',
@@ -1092,7 +1092,7 @@ export const AREAS = [
                  'familias_config', 'medicamentos', 'familias', 'familia_variantes', 'producto_familia',
                  'producto_reemplazo', 'familia_historial', 'familia_minmax', 'familia_propuesta_descartada'],
         edge: ['sync-products', 'notify-new-products-daily', 'recortar-foto-producto', 'precios-catalogo', 'ficha-producto', 'ocultar-presentaciones-repetidas', 'leer-fichas-productos', 'clasificar-categorias', 'describir-principios'],
-        crons: [
+        crons: ['precios-por-revisar-0820-sv', 
                 // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                 'refresh-product-last-sale-daily',
                 'sync-products-10min', 'notify-new-products-daily', 'vacuum-products-hourly',

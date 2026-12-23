@@ -16,6 +16,8 @@ describe('en qué presentación entra, en pantalla', () => {
     it('no ofrece crear una con un precio que ya está', () => {
         const e = entraEn({ linea: { id_presentacion: '9', venta: '9.75' }, eleccion: { como: 'igual', opciones: [op('38', 7.51, 'queda', 5), op('9', 9.75)] } });
         expect(e.opciones.map(o => o.label)).toEqual(['CAJA · $7.51 · quedan 5', 'CAJA · $9.75']);
+        const sinCuenta = entraEn({ linea: { id_presentacion: '9', venta: '9.75' }, eleccion: { como: 'igual', opciones: [op('38', 7.51, 'queda', 0)] } });
+        expect(sinCuenta.opciones[0].label).toBe('CAJA · $7.51 · todavía queda');
         expect(e.valor).toBe('9');
     });
     it('junta las respuestas de un mismo producto, y se olvidan si cambia el Regular', () => {

@@ -48,3 +48,11 @@ describe('lo que dice Facturación tras enviar a Hacienda', () => {
         expect(tonoDeDiasQuedan(5)).toBe('warning');
     });
 });
+
+describe('una factura que el MH ya tenía', () => {
+    it('no dice que la rechazó', async () => {
+        const { resumenDeRegularizarUna } = await import('@nucleo/utils/colasDeFacturacion');
+        const r = resumenDeRegularizarUna({ resueltas: 0, detalle: [{ ok: true, omitida: 'x', aviso: 'y' }] }, 'CCF 9');
+        expect(r.titulo).toBe('El MH ya la tiene');
+    });
+});

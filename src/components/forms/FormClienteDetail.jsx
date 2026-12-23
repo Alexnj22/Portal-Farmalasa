@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     Check, IdCard, MapPin, Phone, ShieldCheck, Receipt,
     History, AlertTriangle, Store, Building2,
@@ -14,7 +14,7 @@ import { LoadingState } from '../common/StateViews';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import {
-    fetchCustomerDetail, updateCustomerFiscal, pushClienteAlErp, motivoSinAplicar,
+    fetchCustomerDetail, fetchCreditoFiscalDeLaApp, updateCustomerFiscal, pushClienteAlErp, motivoSinAplicar,
     codigoDeError, mensajeDeError, crearCliente, altaClienteEnCaja,
 } from '@nucleo/data/customers';
 import {
@@ -27,11 +27,16 @@ import {
     FICHA_NUEVA, GRUPO_DE_CATEGORIA as GRUPO_DE, GRUPOS_DE_CLIENTE, PRIMERA_DEL_GRUPO,
     VARIANTES_DEL_GRUPO as VARIANTES, QUE_ES_CATEGORIA as QUE_ES, faltaAlNacer, rotuloFaltaAlNacer,
 } from '@nucleo/utils/clienteValidacion';
+import useCuentaPorConfirmar from '@nucleo/hooks/useCuentaPorConfirmar';
+import { clienteTrasElDui, duiPorConfirmar, marcaDeCuenta } from '@nucleo/utils/duiVisto';
+import { useAuth } from '@nucleo/context/AuthContext';
 import useBorrador from '@nucleo/hooks/useBorrador';
 import AvisoDeBorrador from '../common/AvisoDeBorrador';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { hora12 } from '@nucleo/utils/hora';
-import { fechaNumerica } from '@nucleo/utils/fecha';
+import { diaSV, fechaNumerica } from '@nucleo/utils/fecha';
+
+const DialogoDuiVisto = lazy(() => import('../clientes/DialogoDuiVisto'));
 
 const CATEGORIAS = CATEGORIAS_CLIENTE;
 
@@ -77,6 +82,42 @@ function Dato({ label, value, valueCls = 'text-content-2' }) {
         <div className="min-w-0">
             <p className="text-micro font-black uppercase tracking-widest text-content-3">{label}</p>
             <p className={`text-body-sm font-bold tabular-nums ${valueCls}`}>{value}</p>
+        </div>
+    );
+}
+
+/** Los datos con que este cliente pide crédito fiscal desde la app, si son de otro. */
+function CreditoFiscalDeLaApp({ id }) {
+    const [datos, setDatos] = useState(null);
+    const [fallo, setFallo] = useState(false);
+    useEffect(() => {
+        let vivo = true;
+        fetchCreditoFiscalDeLaApp(id).then(d => { if (vivo) setDatos(d); })
+            .catch(e => { console.error('FormClienteDetail.jsx: crédito fiscal', e); if (vivo) setFallo(true); });
+        return () => { vivo = false; };
+    }, [id]);
+    if (!datos && !fallo) return null;
+    return (
+        <div className="space-y-3">
+            <SectionHeader icon={Building2}>Datos para crédito fiscal</SectionHeader>
+            {fallo ? (
+                <p className="text-body-sm text-content-3">No se pudieron leer. Cierra y vuelve a abrir al cliente.</p>
+            ) : (
+                <>
+                    <p className="text-caption text-content-3">
+                        Este cliente pide crédito fiscal a nombre de otro. Lo cambia desde su app.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Dato label="A nombre de" value={datos.nombre} valueCls="text-content" />
+                        <Dato label="Giro" value={datos.giro || '—'} />
+                        <Dato label="NIT" value={datos.nit || '—'} />
+                        <Dato label="NRC" value={datos.nrc || '—'} />
+                        <Dato label="Dirección" value={datos.direccion || '—'} />
+                        <Dato label="Ubicación" value={datos.lugar || '—'} />
+                        <Dato label="Actualizado" value={`${fmtDate(diaSV(datos.updated_at))} ${hora12(new Date(datos.updated_at))}`} />
+                    </div>
+                </>
+            )}
         </div>
     );
 }
@@ -180,12 +221,21 @@ const FormClienteDetail = ({ formData }) => {
     // Sin `id` es un alta. Al crearse, la misma ventana pasa a ser la ficha de
     // ese cliente: así se ve en vivo cuando la caja le da su número.
     const [idCreado, setIdCreado] = useState(null);
-    const id = formData?.id ?? idCreado;
+    // Al ver el DUI, si el teléfono no era suyo, la persona pasa a otro cliente:
+    // la misma ventana abre ése.
+    const [idDelDui, setIdDelDui] = useState(null);
+    const id = idDelDui ?? formData?.id ?? idCreado;
     const esNuevo = !id;
     // Crear lo decide `clientes_crear` (lo mira quien abre el alta); ya creada,
     // corregirla vuelve a ser el permiso de editar de siempre.
     const canEdit = esNuevo || formData?.canEdit !== false;
     const [vuelta, setVuelta] = useState(0);   // releer la ficha tras el alta en la caja
+
+    // La cuenta de la app con el DUI sin ver (2026-12-22): marca y «DUI visto».
+    const { hasPermission } = useAuth();
+    const puedeVerDui = hasPermission('clientes', 'can_edit') || hasPermission('clientes_crear');
+    const cuenta = useCuentaPorConfirmar(id, vuelta);
+    const [viendoDui, setViendoDui] = useState(false);
 
     const [cargando, setCargando] = useState(true);
     const [cliente, setCliente] = useState(null);
@@ -416,11 +466,12 @@ const FormClienteDetail = ({ formData }) => {
             } else {
                 console.error('FormClienteDetail.jsx: guardar', e);
                 setError(mensajeDeError(e));
+                if (codigoDeError(e) === 'DUI_POR_CONFIRMAR' && puedeVerDui) setViendoDui(true);
             }
         } finally {
             setGuardando(false);
         }
-    }, [id, cambios, cliente, formData, cargar, descartarBorrador, esNuevo, v.ok]);
+    }, [id, cambios, cliente, formData, cargar, descartarBorrador, esNuevo, v.ok, puedeVerDui]);
 
     if (cargando) return <LoadingState label="Cargando los datos…" />;
 
@@ -475,6 +526,37 @@ const FormClienteDetail = ({ formData }) => {
                     </span>
                     {faltaCategoria && <span className="block mt-1.5 text-caption">Elige Contribuyente arriba: así aparecen sus campos.</span>}
                 </Notice>
+            )}
+
+            {marcaDeCuenta(cuenta) && (duiPorConfirmar(cuenta) ? (
+                <Notice variant="warning" icon={IdCard}
+                    action={puedeVerDui ? (
+                        <Button size="sm" variant="secondary" onClick={() => setViendoDui(true)}>DUI visto</Button>
+                    ) : null}>
+                    <span className="font-bold">DUI por confirmar.</span> Se registró en la app. Pide su DUI para que vea y canjee sus puntos.
+                </Notice>
+            ) : (
+                <Notice variant="warning" icon={IdCard}>
+                    <span className="font-bold">DUI por revisar.</span> El DUI que mostró ya es de otro cliente. Está en Clientes, Por revisar.
+                </Notice>
+            ))}
+            {viendoDui && (
+                <Suspense fallback={null}>
+                    <DialogoDuiVisto customerId={id} nombre={cliente.name} en="ficha" cuenta={duiPorConfirmar(cuenta) ? cuenta : null}
+                        onClose={() => setViendoDui(false)}
+                        onListo={(r) => {
+                            setViendoDui(false);
+                            setError('');
+                            // Los datos cambiaron en la base: lo escrito a medias ya no va.
+                            descartarBorrador();
+                            formData?.onSaved?.();
+                            // Quien abrió la ventana (la preventa) cambia de cliente también.
+                            formData?.onDuiVisto?.(r);
+                            const otro = clienteTrasElDui(r, id);
+                            if (otro) setIdDelDui(otro);
+                            else { setVuelta((n) => n + 1); cargar(); }
+                        }} />
+                </Suspense>
             )}
 
             {cliente.mostrador && (
@@ -716,6 +798,8 @@ const FormClienteDetail = ({ formData }) => {
                             </div>
                         </div>
                     </div>
+
+                    {!esNuevo && !cliente.mostrador && <CreditoFiscalDeLaApp key={id} id={id} />}
 
                     {/* Fiscal y notas */}
                     <div className="space-y-3">

@@ -10,6 +10,8 @@ export const MOTIVO_POR_REVISAR = {
     nombre_repetido:  { label: 'Nombre repetido',  variant: 'warning' },
     dui_repetido:     { label: 'DUI repetido',     variant: 'warning' },
     nit_repetido:     { label: 'NIT repetido',     variant: 'warning' },
+    // Mostró un DUI que ya es de otro cliente (`cliente_dui_visto`).
+    dui_declarado:    { label: 'DUI de otro cliente', variant: 'warning' },
 };
 
 export const motivoPorRevisar = (m) => MOTIVO_POR_REVISAR[m] || { label: m, variant: 'neutral' };

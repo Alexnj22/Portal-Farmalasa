@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
-import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
@@ -399,7 +399,7 @@ export default function Nomina() {
                         <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{e.employee?.name ? shortEmployeeName(e.employee) : 'Sin datos'}</Text>
                         {e.employee?.role ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{e.employee.role}</Text> : null}
                         <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>
-                          {[`${e.days_worked ?? '—'} días`, Number(e.subtotal_b) ? `extras ${formatMoney(e.subtotal_b)}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
+                          {[`${e.days_worked ?? '—'} días`, extrasDeLaFila(e) ? `extras ${formatMoney(extrasDeLaFila(e))}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
                         </Text>
                         {e.status === 'EDITED' ? <Text style={{ color: MARCA.ambar, fontSize: 11, fontWeight: '700' }}>Editada</Text> : null}
                         {cobraPorServicios(e) ? <Text style={{ color: colorSistema.texto2, fontSize: 11, fontWeight: '700' }}>Por servicios</Text> : null}

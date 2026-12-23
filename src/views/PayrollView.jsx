@@ -31,7 +31,7 @@ import { abrirVentanaDeImpresion, escribirEImprimir } from '../plataforma/ventan
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import AjustesDePlanilla from '../components/nomina/AjustesDePlanilla';
-import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
 import { PRINT_CSS, buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -186,7 +186,7 @@ function BranchGroupedTable({ entries, branches, isPaid, period, onPrint, onEdit
                                         </DataCell>
                                         <DataCell align="right" className="font-bold">{round2(e.days_worked)}</DataCell>
                                         <DataCell align="right" className="font-bold">{fmt(e.ordinary_salary)}</DataCell>
-                                        <DataCell align="right" className="font-bold text-chart-1-text">{fmt(e.subtotal_b)}</DataCell>
+                                        <DataCell align="right" className="font-bold text-chart-1-text">{fmt(extrasDeLaFila(e))}</DataCell>
                                         <DataCell align="right" className="text-content-3">{cobraPorServicios(e) ? '—' : fmt(e.isss_deduction)}</DataCell>
                                         <DataCell align="right" className="text-content-3">{cobraPorServicios(e) ? '—' : fmt(e.afp_deduction)}</DataCell>
                                         <DataCell align="right" className="text-content-3">{fmt(e.renta_deduction)}</DataCell>

@@ -8,7 +8,7 @@ import { seccionesDeComprobantes } from '@nucleo/utils/aguinaldoComprobantes';
 import { documentoDeAguinaldo } from '@nucleo/utils/aguinaldoDePapel';
 import { liquidacionEstimada } from '@nucleo/utils/bajaLegal';
 import { llevaVacaciones } from '@nucleo/utils/planDeVacaciones';
-import { advertenciasDePlanilla, camposEditablesDe, partidasDeBoleta } from '@nucleo/utils/planilla';
+import { advertenciasDePlanilla, camposEditablesDe, extrasDeLaFila, partidasDeBoleta } from '@nucleo/utils/planilla';
 import { buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 
@@ -87,12 +87,15 @@ describe('planilla por servicios', () => {
         expect(p.sujetos.map((x) => x.monto)).toEqual([300, 50]);
         expect(p.noSujetos).toEqual([{ rotulo: 'Viáticos', monto: 20 }]);
         expect(p.retenciones[0].rotulo).toBe('Renta · 350.00 × 10%');
+        expect(extrasDeLaFila(r)).toBe(70);
+        expect(r.ordinary_salary + extrasDeLaFila(r) - r.total_deductions).toBe(r.net_pay);
     });
 
     it('a un empleado no se le retiene por la bonificación, y su boleta no cambia', () => {
         const e = { base_salary: 600, contract_type: 'INDEFINIDO', name: 'Prueba' };
         const sin = calcPayrollEntry(e, 15); const con = calcPayrollEntry(e, 15, { bonifications: 50 });
         expect(con).toMatchObject({ subtotal_a: 300, subtotal_b: 50, renta_deduction: sin.renta_deduction });
+        expect([extrasDeLaFila(con), extrasDeLaFila({ ordinary_salary: 300, subtotal_b: 5 })]).toEqual([50, 5]);
         expect(partidasDeBoleta(con, 600).noSujetos).toEqual([{ rotulo: 'Bonificaciones', monto: 50 }]);
         const papel = buildBoletaHTML({ ...con, employee: e }, { start_date: '2027-01-01', end_date: '2027-01-15' }, []);
         expect(papel.match(/BONIFICACIONES:/g)).toHaveLength(1);

@@ -96,6 +96,13 @@ export function totalesDePlanilla(entries) {
  * suma no daba. Los subtotales A y B son los de la fila, nunca recalculados:
  * es lo que se pagó. */
 const r2 = (n) => parseFloat((Number(n) || 0).toFixed(2));
+
+/**
+ * La columna «Extras»: todo lo ganado menos el salario ordinario. No es el
+ * subtotal B a secas: la bonificación de un contrato por servicios y los ajustes
+ * sujetos a retención van en el A, y sin ellos la fila no suma el líquido.
+ */
+export const extrasDeLaFila = (e) => r2(r2(e?.subtotal_a ?? e?.ordinary_salary) - r2(e?.ordinary_salary) + r2(e?.subtotal_b));
 const r4 = (n) => parseFloat((Number(n) || 0).toFixed(4));
 // El sueldo por hora va con CUATRO decimales, como en la boleta de la empresa
 // ($675 → $22.50 diario → $2.8125 la hora; recargos $0.7031, $1.4063 y

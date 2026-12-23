@@ -392,6 +392,12 @@ export const createPayrollSlice = (set, get) => ({
                 throw e;
             }
 
+            // El tipo de contrato es un dato personal: a quien no puede verlo le
+            // llega vacío, y los contratos por servicios se pagarían como empleados.
+            if (employees.length && !employees.some(e => e.contract_type)) {
+                throw Object.assign(new Error('No llegaron los tipos de contrato, así que la quincena no se generó. Suele ser un permiso. Si ya lo tienes, vuelve a entrar al portal e intenta de nuevo.'), { userFacing: true });
+            }
+
             // #5 — employees without base_salary generate $0 entries; collect for warning
             const noSalary = employees
                 .filter(e => !parseFloat(e.base_salary || 0))

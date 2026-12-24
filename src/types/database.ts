@@ -40918,6 +40918,10 @@ export type Database = {
         Args: { p_lectura: Json }
         Returns: Json
       }
+      caja_promerica_del_voucher: {
+        Args: { p_branch_id: number; p_lectura: Json }
+        Returns: Json
+      }
       caja_puede_resolver: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -48765,6 +48769,10 @@ export type Database = {
           p_notas?: string
           p_prima_por_persona: number
         }
+        Returns: Json
+      }
+      registrar_promerica_del_voucher: {
+        Args: { p_preventa_id: number }
         Returns: Json
       }
       registrar_rectificacion: {

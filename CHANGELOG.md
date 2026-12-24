@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.19 — El POS Promerica se registra solo desde el voucher
+
+_(pendiente de redactar)_
+
 ## v2.1670.18 — La foto del voucher no hace esperar la venta
 
 La venta se cobra sin esperar a que suba la foto del voucher: la foto queda en la computadora y sube

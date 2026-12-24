@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.26 — El control de variables sin declarar mira las dos apps
+
+
+
 ## v2.1670.25 — Las pruebas de pantalla no dejan peticiones en el aire
 
 

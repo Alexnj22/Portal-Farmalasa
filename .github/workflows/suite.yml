@@ -20,6 +20,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # La hora de El Salvador, como la Mac: GitHub corre en UTC.
+  TZ: America/El_Salvador
+  # En un repo privado la máquina es más chica y el control de tipos se queda
+  # sin memoria con el tope de fábrica.
+  NODE_OPTIONS: --max-old-space-size=6144
   VITE_SUPABASE_URL: http://127.0.0.1:9
   VITE_SUPABASE_ANON_KEY: sin-llave
 

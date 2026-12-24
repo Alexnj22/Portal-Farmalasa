@@ -10,6 +10,8 @@ import {
 } from "../_shared/preventaCaja.ts";
 import { armarFinalizado, CODIGO_DE_PAGO, problemaDelMixto } from "../../../src/utils/cobroDeCaja.js";
 import { posAceptado } from "../../../src/utils/posDeTarjeta.js";
+import { datosDelVoucher, sinNumeroDeTarjeta, veredictoDelPos } from "../../../src/utils/voucherDeTarjeta.js";
+import { verificarLectura } from "../_shared/cobroCredito.ts";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
@@ -708,10 +710,20 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       }
     }
 
+    // La foto del voucher queda ligada al cobro, para cuadrarlo con el banco.
+    const conVoucher = async (d: Record<string, unknown>, original: unknown) => {
+      const v = await voucherDelCobro(original, String(d.terminal ?? ""), Number(pv.branch_id), String(quien.id));
+      return v ? { ...d, voucher: v } : d;
+    };
+    const originales = Array.isArray(bruto.mixto) ? bruto.mixto as Record<string, unknown>[] : [];
+    const aGuardar = esMixto
+      ? { mixto: await Promise.all(mixto.map(async (x, i) => x.pago === "tarjeta" ? { ...x, detalle: await conVoucher(x.detalle ?? {}, originales[i]?.detalle) } : x)) }
+      : pago === "tarjeta" ? await conVoucher(detalle, bruto) : detalle;
+
     // El candado: dos toques (o dos equipos) no cobran dos veces.
     const { data: nueva, error: eIns } = await admin.from("cobro_kiosco_cobros").insert({
       preventa_id: id, branch_id: pv.branch_id, externo_id: externo, empleado_id: quien.id,
-      total: plan.totales.total, efectivo, pago, detalle: esMixto ? { mixto } : detalle,
+      total: plan.totales.total, efectivo, pago, detalle: aGuardar,
       respuestas: { cabecera: plan.cabecera, caja: plan.caja },
     }).select("*").single();
     if (eIns) {
@@ -832,7 +844,42 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
   await anotar({ mh, respuestas: respuestasMh });
 
-  return responder({ ok: true, ...resumenDeCobro({ ...fila, estado: "finalizada", efectivo, mh, respuestas: respuestasMh }, pv) });
+  // El Promerica que falta registrar: la base decide. Un fallo no toca la venta.
+  const deTarjeta = [fila.detalle, ...partes.map((x) => x.detalle)] as { voucher?: { pos_confirmado?: boolean } }[];
+  let avisoPos: string | null = null;
+  if (deTarjeta.some((d) => d?.voucher?.pos_confirmado)) {
+    const { data: reg, error: ePos } = await admin.rpc("registrar_promerica_del_voucher", { p_preventa_id: id });
+    if (ePos) console.error("[preventa-caja] registrar el POS:", ePos.message);
+    if (reg?.motivo === "en_otra_sucursal") avisoPos = `El POS ${reg.terminal} también sale en ${reg.sucursal}. Avísale a Soporte.`;
+  }
+
+  return responder({ ok: true, ...(avisoPos ? { aviso_pos: avisoPos } : {}), ...resumenDeCobro({ ...fila, estado: "finalizada", efectivo, mh, respuestas: respuestasMh }, pv) });
+}
+
+/**
+ * Lo que se guarda del voucher: la dirección de la foto (sólo del bucket privado
+ * y de esta sucursal) y lo que leyó. «Confirmado» sólo si la lectura la firmó el
+ * servidor y es del POS con que se cobra.
+ */
+async function voucherDelCobro(original: unknown, terminal: string, branchId: number, quien: string) {
+  const v = ((original as Record<string, unknown>)?.voucher ?? null) as { foto?: unknown; lectura?: Record<string, unknown> } | null;
+  if (!v || typeof v !== "object") return null;
+  const base = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/payment-proofs/bolsas/${branchId}/`;
+  const foto = typeof v.foto === "string" && v.foto.length < 300 && v.foto.startsWith(base) && !v.foto.includes("..") ? v.foto : null;
+  const l = v.lectura && typeof v.lectura === "object" ? v.lectura : null;
+  if (!foto && !l) return null;
+  let confirmado = false;
+  if (l) {
+    const firma = await verificarLectura(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      forma: "venta", veredicto: l.firmado, nombreSinReconocer: false, firma: l.firma }, quien, "venta");
+    confirmado = firma.valida && l.firmado === veredictoDelPos({ terminal, confirmado: true }, branchId);
+  }
+  const pos = (l?.pos as { terminal?: unknown } | null)?.terminal;
+  return {
+    ...(foto ? { foto } : {}),
+    ...(l ? { leido: { ...datosDelVoucher(sinNumeroDeTarjeta(l.leido) as Record<string, unknown>), terminal: pos ? String(pos).slice(0, 8) : null } } : {}),
+    pos_confirmado: confirmado,
+  };
 }
 
 // ── Reimprimir una venta ya emitida (2026-12-10) ──────────────────────────

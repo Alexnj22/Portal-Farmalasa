@@ -2,7 +2,7 @@ import { supabase } from '../supabaseClient';
 import { aBase64Reducido } from '@plataforma/fotoParaLeer';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { signPhotosDeep, subirArchivo } from '../utils/storageFiles';
-import { encolarFoto } from './fotosEnEspera';
+import { encolarFoto, vaciarFotosEnEspera } from './fotosEnEspera';
 import { recordarIngresoEnEspera } from './ingresosEnEspera';
 import { repartoDeUnaSalida } from '../utils/repartoDeSalida';
 import { hoySV } from '../utils/fecha';
@@ -811,6 +811,20 @@ export async function subirComprobanteOEncolar(archivo, { salaId, userId }) {
         const url = await encolarFoto({ bucket: BUCKET_COMPROBANTES, path, archivo, contentType: archivo.type });
         return { url, pendiente: true };
     }
+}
+
+/**
+ * La foto que no puede hacer esperar (el voucher de una venta, 2026-12-23): se
+ * guarda en el aparato, se devuelve su dirección definitiva y sube por detrás,
+ * con la misma cola. Lanza si el aparato no la guardó o el archivo no se acepta.
+ */
+export async function dejarComprobanteEnCola(archivo, { salaId, userId }) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type) || archivo.size > 10 * 1024 * 1024) throw new Error('Esa foto no se puede guardar.');
+    const path = rutaDeComprobante(archivo, { salaId, userId });
+    const tope = new Promise((_, no) => { setTimeout(() => no(new Error('El aparato no guardó la foto.')), 3_000); });
+    const url = await Promise.race([encolarFoto({ bucket: BUCKET_COMPROBANTES, path, archivo, contentType: archivo.type }), tope]);
+    vaciarFotosEnEspera().catch(() => { /* la cola la reintenta cada minuto */ });
+    return url;
 }
 
 export async function subirComprobante(archivo, { salaId, userId }) {

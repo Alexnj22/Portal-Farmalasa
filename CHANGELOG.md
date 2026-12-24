@@ -21,13 +21,52 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.17 — Control de código de GitHub en verde
+## v2.1670.20 — Control de código de GitHub en verde
 
 Quedan en cero los 19 errores que hacían fallar el control de GitHub. No cambia lo que se ve. En Seguimiento de clientes y en Reservas terminadas, al cambiar de sucursal ya no puede quedar la lista de la anterior.
 
 Gemelo: overview — sólo se quitó código que no se usaba
 Gemelo: staff_list — sólo se quitó código que no se usaba
 Gemelo: traslados — limpieza de código, sin cambio en pantalla
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.19 — El POS Promerica se registra solo desde el voucher
+
+La base ya sabe registrar sola el Promerica de tarjeta que le falta a una sucursal: hacen falta dos
+ventas distintas con el mismo número en el voucher. Si ese número ya es de otra sucursal, no lo
+registra y lo deja anotado para revisarlo.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.18 — La foto del voucher no hace esperar la venta
+
+La venta se cobra sin esperar a que suba la foto del voucher: la foto queda en la computadora y sube
+sola por detrás. La lectura llena sólo lo que está vacío y no cambia lo que alguien ya escribió. Si
+la foto se quita, lo escrito a mano sigue a la vista. En un pago mixto, la lectura se queda en su
+forma aunque se quite otra.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.17 — La foto del voucher llena el cobro con tarjeta
+
+Al cobrar con tarjeta, también en un pago mixto, lo primero es la foto del voucher. De ahí salen el
+POS, la boleta, los últimos 4 dígitos y la autorización. Quien cobra los revisa y los puede corregir.
+Si el monto no es el de la venta, el POS es de otra sucursal o el pago no pasó, lo dice. Si la foto
+no se lee, los datos se escriben a mano: la lectura no detiene la venta. La foto queda guardada con
+el cobro, en privado. El número entero de la tarjeta no se guarda ni sale del lector.
+
+El Promerica que falta registrar se reconoce por el voucher. Queda registrado solo cuando dos ventas
+cobradas traen el mismo número confirmado por el papel; si también sale en otra sucursal, no se
+registra y se avisa. Queda en la bitácora.
+
+En los demás cobros con comprobante, la foto elegida ya se ve en su campo.
+
+La base va primero (`caja_promerica_del_voucher`, `registrar_promerica_del_voucher`), después
+`leer-pago-de-credito` y `preventa-caja`, y al final la web.
+
+Gemelo: preventa — la app no cobra.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.16 — La tabla de venta cabe en pantallas pequeñas y el teclado no tapa el campo

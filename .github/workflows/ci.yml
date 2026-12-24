@@ -3,13 +3,27 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   # El barrido móvil no puede ir en cada push: son ~16 minutos en dos mitades y
   # necesita la app levantada con sesión. Va de noche y a pedido.
   schedule:
     - cron: '0 9 * * *'   # 03:00 SV — los crons de sync están quietos
   workflow_dispatch:
+
+# Menos minutos sin quitar ninguna prueba (2026-12-24): 192 corridas en ocho
+# días, y 82 empezaron con la anterior todavía andando. Un push nuevo cancela
+# la del anterior: el último commit trae lo de los dos. La nocturna va en su
+# propio grupo, así que un push nunca la corta.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read   # para preguntar si la suite ya pasó con este mismo commit
 
 jobs:
   lint-and-unit:
@@ -22,11 +36,13 @@ jobs:
       # dummy (no secrets reales): estos tests nunca hacen red.
       VITE_SUPABASE_URL: https://placeholder.supabase.co
       VITE_SUPABASE_ANON_KEY: placeholder-anon-key
+      # La hora de El Salvador, como la Mac y la suite: GitHub corre en UTC.
+      TZ: America/El_Salvador
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24   # la misma de la suite y de la Mac
           cache: npm
       - run: npm ci
       # BLOQUEANTE desde el 2026-10-24 (v2.1353.1). Fue `continue-on-error`
@@ -37,9 +53,27 @@ jobs:
       # Los WARNINGS no bloquean —ESLint sale con 0 si sólo hay avisos—; los
       # errores sí.
       - run: npm run lint
+      # `suite.yml` corre estas mismas pruebas y más. Si ya pasó entera con
+      # ESTE commit, no se repiten. Si no se puede preguntar, se corren.
+      - name: ¿La suite ya pasó con este commit?
+        id: suite
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/suite.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count) || n=0
+          echo "Suites en verde con este commit: ${n:-0}"
+          if [ "${n:-0}" -gt 0 ]; then echo "verde=si" >> "$GITHUB_OUTPUT"; fi
+      # Las librerías de la app de clientes: sin ellas fallaban 3 archivos de
+      # pruebas y otras 32 se saltaban en silencio. Igual que en `suite.yml`.
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        if: ${{ !cancelled() && steps.suite.outputs.verde != 'si' }}
+        working-directory: apps/clientes
       # Aunque el lint falle: tapó las pruebas en cada push del 2026-12.
+      # `!cancelled()` y no `always()`: con `always()` una corrida cancelada
+      # seguía con las pruebas hasta el final.
       - run: npm run test
-        if: always()
+        if: ${{ !cancelled() && steps.suite.outputs.verde != 'si' }}
 
       # ── Los gates de diseño, BLOQUEANTES ───────────────────────────────────
       # Hasta el 2026-08-08 sólo vivían en el pre-commit local, y

@@ -13,12 +13,12 @@ import PortalInput from '../../components/common/PortalInput';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { anotarEnConteo } from '@nucleo/data/conteoPorZonas';
-import { armarCaptura, capturaInicial, claveDeLote, conBarra, faltaEnCaptura, lotesParaCapturar, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, yaContado } from '@nucleo/utils/capturaPorZonas';
+import { armarCaptura, capturaInicial, claveDeLote, conBarra, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, yaContado } from '@nucleo/utils/capturaPorZonas';
 import { avisoDeVence, venceDeCaja, venceEnCaja } from '@nucleo/utils/inventarioInicial';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import useRafagaDelLector from '@plataforma/useRafagaDelLector';
 import { hoySV } from '@nucleo/utils/fecha';
-import { formatQty } from '@nucleo/utils/formatNumber';
+import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 
 export default function CapturaDeConteo({ conteoId, zona, estante = null, producto, simple, capturas, corregir = null, dirige, userId, onCerrar, onGuardado }) {
     const presentaciones = producto.presentaciones ?? [];
@@ -40,6 +40,7 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
     const venceIso = f.vence.trim() ? venceDeCaja(f.vence) : null;
     const fecha = elegido ? elegido.vence : venceIso;
     const aviso = simple ? null : avisoDeVence(fecha, hoySV());
+    const precios = simple ? [] : preciosDelLote(producto, elegido ? elegido.lote : otro ? f.lote : null, f.presentacion);
     const sinFecha = !simple && f.elegido && !fecha && (producto.regulado || producto.perecedero);
 
     // Otra caja escaneada con ésta abierta: lo escrito queda como estaba.
@@ -56,7 +57,8 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
 
     const poner = (k, v) => { setF((x) => ({ ...x, [k]: v })); setError(''); };
     const elegirLote = (l) => {
-        poner('elegido', l === 'otro' ? 'otro' : claveDeLote(l));
+        setF((x) => conPrecioDelLote({ ...x, elegido: l === 'otro' ? 'otro' : claveDeLote(l) }, producto, l === 'otro' ? x.lote : l.lote));
+        setError('');
         setMarcado(lotes.indexOf(l));
         if (l === 'otro') { if (otro) enfocar(primero); } else enfocar('precio');
     };
@@ -105,7 +107,7 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
                 <Button variant="ghost" icon={X} iconOnly aria-label="Cancelar" disabled={guardando} onClick={onCerrar} />
             </div>
             {presentaciones.length > 1 && (
-                <SegmentedControl label="Se cuenta por" value={f.presentacion} onChange={(v) => { poner('presentacion', v); if (!otro) poner('elegido', null); }}
+                <SegmentedControl label="Se cuenta por" value={f.presentacion} onChange={(v) => { setF((x) => conPrecioDelLote({ ...x, presentacion: v, elegido: otro ? 'otro' : null }, producto, otro ? x.lote : null)); setError(''); }}
                     options={presentaciones.map((p) => ({ value: p.nombre, label: p.nombre }))} />
             )}
             {!presentaciones.length && <Notice variant="danger">Este producto no tiene presentaciones activas.</Notice>}
@@ -133,12 +135,18 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
             )}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-end">
                 {otro && !simple && (<>
-                    {producto.regulado && <PortalInput name="conteo-lote" data-campo="lote" label="Lote" value={f.lote} autoComplete="off" onChange={(e) => poner('lote', e.target.value.toUpperCase().slice(0, 40))} onKeyDown={enter('lote')} />}
+                    {producto.regulado && <PortalInput name="conteo-lote" data-campo="lote" label="Lote" value={f.lote} autoComplete="off" onChange={(e) => { const lote = e.target.value.toUpperCase().slice(0, 40); setF((x) => conPrecioDelLote({ ...x, lote }, producto, lote)); setError(''); }} onKeyDown={enter('lote')} />}
                     <PortalInput name="conteo-vence" data-campo="vence" label="Vence (mes/año)" placeholder="mm/aa" inputMode="numeric" value={f.vence} autoComplete="off" onChange={(e) => poner('vence', conBarra(e.target.value))} onKeyDown={enter('vence')} />
                 </>)}
                 <PortalInput name="conteo-precio" data-campo="precio" label="Precio impreso" prefix="$" inputMode="decimal" value={f.precio} autoComplete="off" onChange={(e) => poner('precio', e.target.value.replace(/[^\d.,]/g, ''))} onKeyDown={enter('precio')} />
                 <PortalInput name="conteo-cantidad" data-campo="cantidad" label="Cuántos hay" inputMode="numeric" maxLength={20} value={f.cantidad} autoComplete="off" onChange={(e) => poner('cantidad', e.target.value.replace(/\D/g, ''))} onKeyDown={enter('cantidad')} />
             </div>
+            {precios.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-caption text-content-2">{precios.length === 1 ? 'Precio que ya tiene este lote. Revisa que sea el de la caja:' : 'Este lote tiene varios precios. Elige el de la caja:'}</span>
+                    {precios.map((p) => <Button key={p} variant="secondary" size="sm" onClick={() => { poner('precio', p.toFixed(2)); enfocar('cantidad'); }}>{formatMoney(p)}</Button>)}
+                </div>
+            )}
             {aviso && <Notice variant={aviso.vencido ? 'danger' : 'warning'}>{`${aviso.texto}${aviso.vencido ? ' Se guarda aparte, en vencidos.' : ''}`}</Notice>}
             {sinFecha && <Notice variant="warning">Está sin fecha de vencimiento. Queda por completar.</Notice>}
             {error && <Notice variant="danger">{error}</Notice>}

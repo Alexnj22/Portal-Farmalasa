@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.22 — Precios impresos por lote: aparecen al contar y se confirman en una lista corta
+
+Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.
+
+Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. No cambia precios de venta ni existencias. En el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.21 — La base del conteo por zonas quedó instalada
 
 Archiva las 13 migraciones con la versión del servidor, los tipos de la base y

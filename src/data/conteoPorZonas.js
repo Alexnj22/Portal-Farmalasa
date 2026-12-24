@@ -29,7 +29,7 @@ const SIN_SENAL = 'Sin señal. Revisa la conexión e intenta de nuevo.';
 const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, anótalo en partes.';
 const ERRORES = {
     SIN_PERMISO: 'No tienes permiso para esto.',
-    FUERA_DE_ALCANCE: 'Ese conteo es de otra sucursal.',
+    FUERA_DE_ALCANCE: 'Eso es de otra sucursal.',
     CONTEO_NO_ENCONTRADO: 'No se encontró el conteo.',
     CONTEO_CERRADO_NO_EDITABLE: 'El conteo ya se cerró. Avisa a quien lo dirige.',
     CONTADO_ANTES_DEL_CONTEO: 'La hora del equipo está mal: dice que contaste antes de abrir el conteo.',
@@ -63,6 +63,10 @@ const ERRORES = {
     MOTIVO_PIDE_NOTA: 'Escribe una nota que explique la diferencia.',
     UBICACION_INVALIDA: 'Escribe la zona y el nombre de cada estante.',
     UBICACION_REPETIDA: 'Ya hay un estante con ese nombre en esa zona.',
+    YA_NO_HACE_FALTA: 'Ese lote ya no hace falta revisarlo.',
+    YA_SE_CONTESTO: 'Otra persona ya lo contestó.',
+    PRECIO_INVALIDO: 'Revisa el precio.',
+    FALTA_PRECIO_O_NOTA: 'Escribe el precio de la caja o una nota.',
 };
 function mensaje(error) {
     if (!error) return null;
@@ -169,6 +173,21 @@ export async function estantesDeLaSucursal(branchId) {
 /** `[{ id?, zona, nombre, orden, activa }]`. Un estante no se borra: se desactiva. */
 export async function guardarEstantes(branchId, estantes) {
     return datosO(await llamar('ubicaciones_guardar', { p_branch_id: branchId, p_estantes: estantes }));
+}
+
+// ── Confirmar precios por lote ──────────────────────────────────────────────
+/** `{ datos: { pendientes, en_revision, puede_resolver, hechos, total }, error }`. */
+export async function preciosPorConfirmar(branchId) {
+    const r = await llamar('precios_lote_lista', { p_branch_id: branchId });
+    return datosO(r.data ? { ...r, data: await signPhotosDeep(r.data) } : r);
+}
+/** Un precio conocido confirma el lote (`CONFIRMADO`); otro precio o una nota va a revisión (`EN_REVISION`). */
+export async function contestarPrecioDeLote(loteId, precio, nota = null) {
+    return datosO(await llamar('precios_lote_contestar', { p_lote_id: loteId, p_precio: precio, p_nota: nota }));
+}
+/** Quien aprueba: con precio lo confirma; sin precio lo devuelve a la sucursal. */
+export async function resolverPrecioDeLote(loteId, precio = null) {
+    return datosO(await llamar('precios_lote_resolver', { p_lote_id: loteId, p_precio: precio }));
 }
 
 // ── La cola ─────────────────────────────────────────────────────────────────

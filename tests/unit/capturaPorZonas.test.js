@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avanceDeConteo, faltaEnCaptura, lotesParaCapturar, rotuloDeOpcion, sumaDeCapturas, yaContado, zonasParaGuardar } from '@nucleo/utils/capturaPorZonas';
+import { armarCaptura, avanceDeConteo, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, rotuloDeOpcion, sumaDeCapturas, yaContado, zonasParaGuardar } from '@nucleo/utils/capturaPorZonas';
 
 const linea = { producto_id: 5, zona_id: 1, presentacion: 'CAJA', lote: 'ab1', vence: '2027-08-31', vencidos: false, precio: 3 };
 
@@ -41,6 +41,20 @@ describe('contar por zonas', () => {
     expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: 'A', vence: '08/27', venceIso: '2027-08-01' }, { producto: { regulado: true } })).toBe(null);
     expect(lotesParaCapturar({ perecedero: true, lotes: [{ presentacion: 'CAJA', lote: 'GENERICO', vence: null, item_id: 'x' }] }, 'UNIDAD')).toEqual([]);
     expect(faltaEnCaptura({ ...f, elegido: 'otro', lote: 'A', cantidad: '0' }, {}).campo).toBe('cantidad');
+  });
+  it('pone el precio que ya tiene el lote, y nunca pisa el que se escribió', () => {
+    const producto = { id: 5, presentaciones: [{ nombre: 'CAJA', factor: 30 }, { nombre: 'BLISTER', factor: 10 }],
+      precios: [{ lote: 'AB1', precio: 12.5, unidades: 30 }, { lote: 'AB1', precio: 4.2, unidades: 10 }, { lote: 'CD2', precio: 9, unidades: 30 }, { lote: 'CD2', precio: 9.75, unidades: 30 }] };
+    expect(preciosDelLote(producto, ' ab1 ', 'CAJA')).toEqual([12.5]);
+    expect(preciosDelLote(producto, 'GENERICO', 'CAJA')).toEqual([]);
+    expect(preciosDelLote({ presentaciones: [] }, 'AB1', 'CAJA')).toEqual([]);   // la base todavía no los manda
+    const uno = conPrecioDelLote({ presentacion: 'CAJA', precio: '' }, producto, 'AB1');
+    expect(uno.precio).toBe('12.50');
+    expect(armarCaptura({ ...uno, cantidad: '2' }, { producto, zona: { id: 1, nombre: 'V' } })).toMatchObject({ precio: 12.5, precio_unidades: 30 });
+    expect(conPrecioDelLote({ ...uno, presentacion: 'BLISTER' }, producto, 'AB1').precio).toBe('4.20');
+    expect(conPrecioDelLote(uno, producto, 'CD2').precio).toBe('');      // con dos, se elige
+    expect(conPrecioDelLote(uno, producto, 'OTRO').precio).toBe('');
+    expect(conPrecioDelLote({ ...uno, precio: '13' }, producto, 'CD2').precio).toBe('13');
   });
   it('limpia las zonas repetidas y las numera', () => {
     expect(zonasParaGuardar([{ id: 7, nombre: ' Bodega ' }, { nombre: 'bodega' }, { nombre: '' }, { nombre: 'Vitrina' }]))

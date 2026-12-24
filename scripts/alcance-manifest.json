@@ -1301,6 +1301,15 @@
     "conteo_corto_sugerir": {
       "guarda": "alcance"
     },
+    "precios_lote_lista": {
+      "guarda": "alcance"
+    },
+    "precios_lote_contestar": {
+      "guarda": "alcance"
+    },
+    "precios_lote_resolver": {
+      "guarda": "alcance"
+    },
     "lote_precios_conocidos": {
       "guarda": "sin-sala",
       "motivo": "Exige `inventario` can_view, la misma puerta que ya deja leer la existencia de todas las sucursales (policies de `inventory` y `lote_existencias`). Sólo lee: los precios impresos conocidos de un lote, para proponerlos al contar."

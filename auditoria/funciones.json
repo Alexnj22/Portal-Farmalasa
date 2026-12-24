@@ -8982,6 +8982,36 @@
    "por": "manual",
    "manual": true
   },
+  "lote_precio_dudas": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precio_repartir": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precio_confirmar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_lote_lista": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_lote_contestar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "precios_lote_resolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "lote_precios_conocidos": {
    "area": "productos",
    "por": "manual",

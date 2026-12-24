@@ -1524,13 +1524,16 @@ if (!SOLO_LOCAL) {
      * antes, después de un arreglo la tasa BAJA de a poco en vez de saltar. Lo
      * que se ve enseguida es la medición directa (dos lecturas separadas por un
      * minuto); esto es la vista larga. */
+    // Las filas salen también de `reltuples`: un reinicio de Postgres deja
+    // `n_live_tup` en lo escrito desde entonces. El 2026-12-24 `customer_activity`
+    // decía 54 filas con 26,998, y su techo salía 500 veces más chico.
     // Sin `LIMIT`: el total se arma tabla por tabla y entre dos lecturas, así
     // que una tabla que entra o sale del top no puede mover el número. Con el
     // esquema en la clave, porque `auth.users` también aparece acá.
     const churn = canal.consultar(`
       SELECT schemaname || '.' || relname AS tabla, n_tup_ins AS ins, n_tup_upd AS upd,
              coalesce(round(100.0 * n_tup_hot_upd / nullif(n_tup_upd,0)), 100) AS pct_hot,
-             n_live_tup AS filas,
+             greatest(n_live_tup, (SELECT c.reltuples FROM pg_class c WHERE c.oid = relid))::bigint AS filas,
              round(extract(epoch FROM (now() - pg_postmaster_start_time()))/3600) AS horas
         FROM pg_stat_user_tables
        WHERE n_tup_upd > 500 AND n_tup_upd > n_tup_ins * 3

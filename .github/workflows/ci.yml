@@ -3,10 +3,11 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+    # Sólo `.md`: `documentosVigentes.test.js` lee los textos legales de docs/.
+    paths-ignore: ['**/*.md']
   push:
     branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+    paths-ignore: ['**/*.md']
   # El barrido móvil no puede ir en cada push: son ~16 minutos en dos mitades y
   # necesita la app levantada con sesión. Va de noche y a pedido.
   schedule:
@@ -55,6 +56,8 @@ jobs:
       - run: npm run lint
       # `suite.yml` corre estas mismas pruebas y más. Si ya pasó entera con
       # ESTE commit, no se repiten. Si no se puede preguntar, se corren.
+      # La nocturna las corre siempre: el mismo commit puede pasar hoy y fallar
+      # mañana, si una prueba depende de la fecha.
       - name: ¿La suite ya pasó con este commit?
         id: suite
         if: ${{ !cancelled() }}
@@ -67,13 +70,13 @@ jobs:
       # Las librerías de la app de clientes: sin ellas fallaban 3 archivos de
       # pruebas y otras 32 se saltaban en silencio. Igual que en `suite.yml`.
       - run: npm ci --ignore-scripts --no-audit --no-fund
-        if: ${{ !cancelled() && steps.suite.outputs.verde != 'si' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || steps.suite.outputs.verde != 'si') }}
         working-directory: apps/clientes
       # Aunque el lint falle: tapó las pruebas en cada push del 2026-12.
       # `!cancelled()` y no `always()`: con `always()` una corrida cancelada
       # seguía con las pruebas hasta el final.
       - run: npm run test
-        if: ${{ !cancelled() && steps.suite.outputs.verde != 'si' }}
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || steps.suite.outputs.verde != 'si') }}
 
       # ── Los gates de diseño, BLOQUEANTES ───────────────────────────────────
       # Hasta el 2026-08-08 sólo vivían en el pre-commit local, y

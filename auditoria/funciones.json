@@ -8961,6 +8961,31 @@
    "area": "inventario",
    "por": "manual",
    "manual": true
+  },
+  "lote_precio_hora": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precios_aplicar": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precios_al_mover": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precios_fijar_por_conteo": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
+  "lote_precios_conocidos": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
   }
  }
 }

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.21 — El portal abre más ligero
+
+El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.
+
+Gemelo: productos — sólo cómo se baja la pieza en el portal
+Gemelo: laboratorios — sólo cómo se baja la pieza en el portal
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.20 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
 Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-// `m` y no `motion`: este archivo viaja en la entrada (AppLayout lo importa
-// estático) y `motion` traía el motor completo de vuelta, anulando LazyMotion
+// `m` y no `motion`: este archivo viajó en la entrada hasta el 2026-12-24 (hoy lo
+// trae `AvisoNovedadesDiferido`) y `motion` traía el motor completo de vuelta, anulando LazyMotion
 // de MotionProvider (~40 kB gzip). Con alias para no tocar el JSX. 2026-11-23.
 import { m as motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Megaphone, ArrowRight } from 'lucide-react';
@@ -28,16 +28,17 @@ const DURA_MS = 4200;
 const tanda = TANDAS[0];
 const CLAVE = `entrada:${tanda?.id}`;
 
-export default function AvisoNovedades({ empId, roleId, hasPermission, bloqueado = false }) {
+export default function AvisoNovedades({ empId, roleId, hasPermission, bloqueado = false, enUso = false }) {
     const { pathname, search } = useLocation();
     const forzado = new URLSearchParams(search).get('aviso') === 'novedades';
     const puede = hasPermission?.('novedades', 'can_view');
     const { vistas, marcar, leido } = useNovedadesVistas(empId);
     // Se decide UNA vez, cuando ya se sabe qué vio: después no reaparece por navegar.
     // Si la base no respondió, no sale: no saber no es «no la vio» (2026-11-19).
+    // Si ya está usando el portal (`enUso`), queda para la próxima entrada.
     const [toca, setToca] = useState(null);
     if (toca === null && (forzado || vistas !== null)) {
-        setToca(forzado || (leido && hoySV() >= DESDE && !vistas.has(CLAVE) && !pathname.startsWith('/novedades')));
+        setToca(forzado || (leido && !enUso && hoySV() >= DESDE && !vistas.has(CLAVE) && !pathname.startsWith('/novedades')));
     }
     if (!tanda || !puede || bloqueado || !toca) return null;
     return <Entrada roleId={roleId} hasPermission={hasPermission} onVista={() => marcar(CLAVE)} />;

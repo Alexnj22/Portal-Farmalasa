@@ -21,7 +21,7 @@ import PortalInput from '../../components/common/PortalInput';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 
 import PuntoDeEstado from '../../components/common/PuntoDeEstado';
-import CargadorDeFoto from '../../components/common/CargadorDeFoto';
+import CargadorDeFoto from '../../components/common/CargadorDeFotoDiferido';
 
 // La forma de una ubicación y la sección de un laboratorio: `ubicacionLaboratorio` (núcleo, la misma de la app).
 const emptyLoc = ubicacionVacia;

@@ -1096,6 +1096,8 @@ export const AREAS = [
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
                  'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos',
                  'inv_estado', 'inv_movimientos', 'inv_saldos', 'inv_diferencias', 'inv_cuadre',
+                 // Precios impresos por lote (2026-12-25).
+                 'lote_precios', 'lote_precio_conteos', 'lote_precio_movimientos', 'lote_precio_estado', 'lote_precio_fallas',
                  'inventario_inicial', 'inventario_inicial_equipo', 'inventario_inicial_lineas', 'inventario_inicial_costos', 'inventario_inicial_productos_nuevos',
                  'lector_remoto', 'lector_remoto_lecturas',
                  // Familias de productos, etapa A (2026-12-19): medicamento → familia → variante → empaque.

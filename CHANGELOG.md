@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.27 — Consultas de existencia lee menos de la base
+
+Un índice parcial en las solicitudes: la pantalla «Consultas de existencia» recorría todas para encontrar las pocas que corrigen un factor. Instalado en producción el 24-dic (migración 20261224174326).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.26 — El control de variables sin declarar mira las dos apps
 
 

@@ -21,10 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.21 — La base del conteo por zonas quedó instalada
+
+Archiva las 13 migraciones con la versión del servidor, los tipos de la base y
+los permisos de cargos. Declara la guarda de `cambiar_feriado`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.20 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
-Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
-producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
+Todo lo del conteo, con los precios por lote. La base se instaló el 24-dic-2026
+(13 migraciones, `20261224170421` a `20261224171447`) y se comprobó función por
+función contra lo probado.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

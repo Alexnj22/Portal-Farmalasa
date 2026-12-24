@@ -16,7 +16,7 @@ import { MEDIR } from './medicion-movil.js';
 // `webkit-movil` (testMatch /movil\.spec\.js/) no lo toma también.
 const E2E_USER = process.env.E2E_USER;
 const E2E_PASSWORD = process.env.E2E_PASSWORD;
-const BASE = process.env.E2E_BASE_URL || 'http://localhost:4174';
+const BASE = process.env.E2E_BASE_URL || 'http://localhost:4173';
 const SALIDA = 'test-results/matriz-movil';
 
 // iPad Mini vertical entra a propósito: mide 768px, o sea que cae del lado

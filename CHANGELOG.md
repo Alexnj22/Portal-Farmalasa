@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.25 — Las pruebas de pantalla no dejan peticiones en el aire
+
+
+
 ## v2.1670.24 — Las pruebas automáticas gastan menos minutos
 
 

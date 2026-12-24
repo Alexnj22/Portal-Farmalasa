@@ -103,6 +103,9 @@
     "branches": [
       "conteo_ciclico_activo"
     ],
+    "caja_conceptos_de_otro_lado": [
+      "activo"
+    ],
     "caja_tipos_movimiento": [
       "activo",
       "identifica_receptor",
@@ -111,21 +114,37 @@
       "pide_persona",
       "sin_comprobante_autoriza"
     ],
-    "caja_conceptos_de_otro_lado": [
-      "activo"
-    ],
     "compra_renglon_pendiente": [
       "ignorado"
     ],
     "consentimientos_cliente": [
       "otorgado"
     ],
+    "conteo_anotaciones": [
+      "recuento",
+      "vencido"
+    ],
+    "conteo_caja_autorizaciones": [
+      "aunque_abierta"
+    ],
+    "conteo_caja_config": [
+      "id"
+    ],
+    "conteo_caja_movimiento": [
+      "is_vencidos"
+    ],
     "conteo_inventario_items": [
       "es_agregado_manual",
+      "etiqueta_corregida",
       "is_vencidos"
+    ],
+    "conteo_motivos": [
+      "activo",
+      "pide_nota"
     ],
     "conteos_inventario": [
       "ajuste_erp_aplicado",
+      "aplica_en_caja",
       "incluye_vencidos",
       "pendientes_como_cero"
     ],
@@ -276,6 +295,16 @@
       "ocultar_en_app",
       "ocultar_en_minmax",
       "sugerir_en_app"
+    ],
+    "lote_precio_conteos": [
+      "vencidos"
+    ],
+    "lote_precio_estado": [
+      "id"
+    ],
+    "lote_precios": [
+      "confirmado",
+      "vencidos"
     ],
     "marketing_ajustes": [
       "id",
@@ -440,6 +469,9 @@
     ],
     "stock_config": [
       "pedido_recepcion_activa"
+    ],
+    "sucursal_ubicaciones": [
+      "activa"
     ],
     "survey_preguntas": [
       "invertida"

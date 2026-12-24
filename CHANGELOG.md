@@ -21,24 +21,28 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.22 — Reintentar la foto funciona en Chrome
-
-«Reintentar» en la foto de un producto o laboratorio trae la pieza de verdad: Chrome guarda el fallo de un archivo y no lo vuelve a pedir con la misma dirección. El primer fallo se resuelve ahí mismo; si se repite, sale el aviso de versión nueva.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.21 — El portal abre más ligero
+## v2.1670.23 — El portal abre más ligero
 
 El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.
+
+«Reintentar» en la foto de un producto o laboratorio trae la pieza de verdad: Chrome guarda el fallo de un archivo y no lo vuelve a pedir con la misma dirección. El primer fallo se resuelve ahí mismo; si se repite, sale el aviso de versión nueva.
 
 Gemelo: productos — sólo cómo se baja la pieza en el portal
 Gemelo: laboratorios — sólo cómo se baja la pieza en el portal
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+## v2.1670.21 — La base del conteo por zonas quedó instalada
+
+Archiva las 13 migraciones con la versión del servidor, los tipos de la base y
+los permisos de cargos. Declara la guarda de `cambiar_feriado`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.20 — Conteo de inventario por zonas, con revisión y ajuste autorizado
 
-Todo lo del conteo, unido con lo último de producción. **Preparado, sin poner en
-producción**: el orden está en `.git/listo-para-enero/ORDEN-CONTEO.md`.
+Todo lo del conteo, con los precios por lote. La base se instaló el 24-dic-2026
+(13 migraciones, `20261224170421` a `20261224171447`) y se comprobó función por
+función contra lo probado.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

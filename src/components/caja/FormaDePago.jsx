@@ -86,7 +86,7 @@ export default function FormaDePago({ valor, onCambiar, monto, onMontoLeido, mon
                             {/* `data-campo`/`name`: el aviso del pie lleva hasta el
                                 campo que falta (estadoDeFormaDePago → campo). */}
                             <div data-campo="pagoFoto">
-                                <FileField label={`Foto del ${papel}`} accept="image/*" value={v.foto}
+                                <FileField label={`Foto del ${papel}`} accept="image/*" file={v.foto}
                                     onChange={alElegirFoto} hint={leyendo ? 'Leyendo la foto…' : undefined} />
                             </div>
                             {aviso && <p className="text-caption text-content-2">{aviso}</p>}

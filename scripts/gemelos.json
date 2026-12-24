@@ -823,6 +823,7 @@
         "src/components/timeclock/tramites.js",
         "src/components/timeclock/useKioscoDeCaja.js",
         "src/views/KioscoEnPortalView.jsx",
+        "src/components/caja/VoucherDeTarjeta.jsx",
         "src/views/PreventaView.jsx",
         "src/views/chat-clientes/ClienteAvatar.jsx",
         "src/views/chat-clientes/etiquetas.js",

@@ -3,6 +3,9 @@ import { getCorsHeaders, requireActiveEmployeeUser } from "../_shared/security.t
 import { callGemini, parseGeminiJson } from "../_shared/gemini.ts"
 import { TITULAR, esElTitular, esNuestraFarmacia, elPapelNosNombra, norm } from "../_shared/titular.ts"
 import { firmarLectura } from "../_shared/cobroCredito.ts"
+import { PROMPT_TARJETA, PROMPT_VENTA } from "../_shared/voucherPrompt.ts"
+import { boletaSinReferencia } from "../_shared/boletaReferencia.ts"
+import { sinNumeroDeTarjeta, veredictoDelPos } from "../../../src/utils/voucherDeTarjeta.js"
 
 // ════════════════════════════════════════════════════════════════════════════
 // Lee el comprobante con el que un cliente abona un crédito, y LLENA el
@@ -139,37 +142,35 @@ Reglas:
   cortado. No lo completes ni lo corrijas.
 - Si un dato no está, null. No lo inventes.`,
 
-  tarjeta: `Estás mirando el VOUCHER de un pago con tarjeta en un punto de venta (POS),
-casi siempre papel térmico angosto.
-
-Devuelve ÚNICAMENTE un JSON válido con esta forma exacta:
-{
-  "es_comprobante": true | false,
-  "tipo_documento": "VOUCHER | OTRO",
-  "procesador": "el nombre del banco o procesador impreso ARRIBA del voucher, o null",
-  "nombres": ["TODOS los nombres de banco, marca o comercio impresos en el papel"],
-  "comercio": "el nombre del comercio, si aparece, o null",
-  "monto": 0.00,
-  "moneda": "USD" | null,
-  "fecha": "YYYY-MM-DD o null",
-  "referencia": "el número de AUTORIZACIÓN o APROBACIÓN, o null",
-  "numeros_del_papel": ["TODOS los números de 4 dígitos o más que aparezcan"],
-  "aprobado": true | false,
-  "legible": true | false,
-  "motivo": "si es_comprobante es false, en una frase corta y en español, qué se ve"
+  tarjeta: PROMPT_TARJETA,
+  venta: PROMPT_VENTA,
 }
 
-Reglas:
-- "procesador" es el nombre de arriba, que es del BANCO que procesa el cobro y no
-  de la tarjeta ni del comercio. Copialo tal cual.
-- "nombres" lista todo nombre propio impreso, esté donde esté: cabecera, cuerpo,
-  pie, logo. Hace falta porque el procesador no siempre está arriba.
-- "aprobado" es false si el voucher dice DECLINADA, RECHAZADA, ANULADA o
-  similar. Un voucher declinado no acredita ningún pago.
-- "referencia" es la AUTORIZACIÓN. NO uses el número de terminal, el lote, ni los
-  últimos dígitos de la tarjeta.
-- NUNCA devuelvas el número completo de la tarjeta, ni siquiera si se ve.
-- Si un dato no está, null. No lo inventes.`,
+/** El voucher de una venta: el POS lo dice la base, y nada de esto detiene el cobro. */
+// deno-lint-ignore no-explicit-any
+async function laVenta(supabase: any, leido: Record<string, unknown>, quien: string, branchId: number) {
+  leido.numero_boleta = boletaSinReferencia(leido.numero_boleta, leido.numeros_del_papel)
+  const lectura = { leido: { numeros_del_papel: leido.numeros_del_papel } }
+  // deno-lint-ignore no-explicit-any
+  let pos: Record<string, any> | null = null
+  const { data: conocido, error: ePos } = await supabase.rpc("caja_pos_de_tarjeta_del_voucher", { p_lectura: lectura })
+  if (ePos) console.error("[leer-pago] POS del voucher:", ePos.message)
+  if (conocido?.terminal) pos = { ...conocido, registrado: true, confirmado: false }
+  else if (Number.isInteger(branchId) && branchId > 0) {
+    const { data: nuevo, error: eNuevo } = await supabase.rpc("caja_promerica_del_voucher", { p_lectura: lectura, p_branch_id: branchId })
+    if (eNuevo) console.error("[leer-pago] Promerica del voucher:", eNuevo.message)
+    if (nuevo?.terminal) pos = { ...nuevo, registrado: false }
+  }
+  if (pos && Number(pos.branch_id) !== branchId) {
+    const { data: b, error: eB } = await supabase.from("branches").select("name").eq("id", pos.branch_id).maybeSingle()
+    if (eB) console.error("[leer-pago] sucursal:", eB.message)
+    pos.sucursal = b?.name ?? null
+  }
+  const estado = !leido.es_comprobante ? "NO_ES_COMPROBANTE" : leido.legible === false ? "ILEGIBLE" : "OK"
+  console.log("[leer-pago]", JSON.stringify({ forma: "venta", estado, pos: pos?.terminal ?? null, registrado: pos?.registrado ?? null }))
+  const firmado = veredictoDelPos(pos, branchId)
+  const firma = await firmarLectura(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { quien, forma: "venta", veredicto: firmado, nombreSinReconocer: false })
+  return { leido, veredicto: estado, pos, firmado, firma }
 }
 
 Deno.serve(async (req) => {
@@ -186,7 +187,7 @@ Deno.serve(async (req) => {
     const quien = await requireActiveEmployeeUser(req, supabase)
     if (!quien) return json({ error: "SESION_INVALIDA" }, 401)
 
-    const { imagenBase64, mimeType, forma, saldo } = await req.json()
+    const { imagenBase64, mimeType, forma, saldo, branch_id } = await req.json()
     if (!imagenBase64) return json({ error: "SIN_IMAGEN" }, 400)
 
     /* El comprobante del banco llega en PDF tan seguido como en foto —es lo
@@ -205,13 +206,20 @@ Deno.serve(async (req) => {
 
     // El formulario está abierto con el cliente esperando: si tarda más que
     // esto, conviene decirlo y ofrecer reintentar antes que colgar la pantalla.
-    const leido = parseGeminiJson<Record<string, unknown>>(await callGemini({
+    const crudo = parseGeminiJson<Record<string, unknown>>(await callGemini({
       prompt,
       inlineData: [{ mimeType: tipo, data: imagenBase64 }],
       jsonOutput: true,
       temperature: 0,
-      timeoutMs: 45_000,
+      // Al vender hay fila: si tarda, se escribe a mano.
+      timeoutMs: clave === "venta" ? 15_000 : 45_000,
     }))
+    const esTarjeta = clave === "tarjeta" || clave === "venta"
+    // Antes de nada: el número entero de una tarjeta no sale de aquí ni se anota.
+    const leido = (esTarjeta ? sinNumeroDeTarjeta(crudo) : crudo) as Record<string, unknown>
+    if (clave === "venta") {
+      return json(await laVenta(supabase, leido, String(quien.id), Number(branch_id)))
+    }
 
     // ── La regla, en código ────────────────────────────────────────────────
     const monto = Number(leido.monto)

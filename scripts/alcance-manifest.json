@@ -241,7 +241,7 @@
     },
     "leer-pago-de-credito": {
       "guarda": "sin-sala",
-      "motivo": "Lee la imagen que sube quien llama."
+      "motivo": "Lee la imagen que sube quien llama. La sucursal que recibe al vender sólo sirve para decir de quién es el POS del voucher: no lee ni escribe datos de ella."
     },
     "leer-traslados-erp": {
       "guarda": "cron"

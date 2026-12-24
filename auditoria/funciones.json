@@ -1409,6 +1409,14 @@
    "area": "cortes-efectivo",
    "por": "tablas"
   },
+  "caja_promerica_del_voucher": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
+  "registrar_promerica_del_voucher": {
+   "area": "cortes-efectivo",
+   "por": "tablas"
+  },
   "caja_puede_resolver": {
    "area": "cortes-efectivo",
    "por": "código"

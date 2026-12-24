@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.22 — El botón de cobrar dice corto lo que falta
+
+Cuando falta algo del pago, el botón de cobrar ponía la frase entera y se cortaba por los dos lados.
+Ahora dice algo corto («Elige un cliente», «Revisa el pago») y la explicación completa sale encima.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.21 — La base del conteo por zonas quedó instalada
 
 Archiva las 13 migraciones con la versión del servidor, los tipos de la base y

@@ -590,7 +590,7 @@ function FranjaDelSeguro({ personas, onAbrir, version }) {
 }
 
 function SeccionSucursal({ seccion, estadoDe, roles, nombreDeSucursal, abrir, editar, recontratar, puedeEditar, bajaDe }) {
-  const { sucursal, sinSede, personas, activas, bajas, jefe, segundos, vacantesDeSegundo, equipo, adscritos } = seccion;
+  const { sucursal, sinSede, activas, bajas, jefe, segundos, vacantesDeSegundo, equipo, adscritos } = seccion;
 
   // `every` sobre una lista vacía es `true`, y una sección sin personas no
   // existe (se arma agrupando lo que hay) — pero el guard queda escrito para que

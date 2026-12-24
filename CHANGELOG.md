@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.17 — Control de código de GitHub en verde
+
+Quedan en cero los 19 errores que hacían fallar el control de GitHub. No cambia lo que se ve. En Seguimiento de clientes y en Reservas terminadas, al cambiar de sucursal ya no puede quedar la lista de la anterior.
+
+Gemelo: overview — sólo se quitó código que no se usaba
+Gemelo: staff_list — sólo se quitó código que no se usaba
+Gemelo: traslados — limpieza de código, sin cambio en pantalla
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.16 — La tabla de venta cabe en pantallas pequeñas y el teclado no tapa el campo
 
 En pantallas de 1024 y 1366, los productos de la venta se encimaban con la presentación y el precio.

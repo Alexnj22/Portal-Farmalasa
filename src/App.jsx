@@ -298,19 +298,20 @@ const IrAEfectivo = () => {
  *  si ella no reconoce la sesión: en vez de insistir, se ofrece el enlace. */
 const MARCA_INVENTARIO = 'inventario_inicial_abierto_en';
 let yendoAlInventario = false;
+const seAbrioHacePoco = () => {
+    if (yendoAlInventario) return false;
+    try { return Date.now() - Number(sessionStorage.getItem(MARCA_INVENTARIO) || 0) < 4000; } catch { return false; /* sin almacén: se abre */ }
+};
 const IrAInventarioInicial = () => {
-    const [trabado, setTrabado] = useState(false);
+    const [trabado] = useState(seAbrioHacePoco);
     useEffect(() => {
-        if (yendoAlInventario) return;
-        let hace = Infinity;
-        try { hace = Date.now() - Number(sessionStorage.getItem(MARCA_INVENTARIO) || 0); } catch { /* sin almacén: se abre */ }
-        if (hace < 4000) { setTrabado(true); return; }
-        try { sessionStorage.setItem(MARCA_INVENTARIO, String(Date.now())); } catch { /* ídem */ }
+        if (trabado || yendoAlInventario) return;
+        try { sessionStorage.setItem(MARCA_INVENTARIO, String(Date.now())); } catch { /* sin almacén */ }
         yendoAlInventario = true;
         // Con `?desde`: reemplazar por la MISMA dirección es una recarga para el
         // navegador, y «atrás» cambiaba la dirección sin cambiar la pantalla.
         window.location.replace('/inventario-inicial?desde=portal');
-    }, []);
+    }, [trabado]);
     if (!trabado) return <LoadingState variant="route" />;
     return (
         <EmptyState title="No se abrió el inventario inicial" subtitle="Espera unos segundos e intenta otra vez."

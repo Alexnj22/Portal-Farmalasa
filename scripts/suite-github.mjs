@@ -15,6 +15,10 @@ if (remoto === 'origin' && version.startsWith('2.1671.')) { console.error('✗ L
 if (git('status', '--porcelain', '--untracked-files=no')) console.log('⚠ Hay cambios sin commitear: se prueba el commit, no la carpeta.');
 
 const repo = git('remote', 'get-url', remoto).replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
+// Con Actions apagado la rama sube, no corre nada y se esperaba 40 minutos.
+let encendido = null;
+try { encendido = JSON.parse(correr('gh', ['api', `repos/${repo}/actions/permissions`])).enabled; } catch { console.log('⚠ No se pudo ver si GitHub Actions está encendido; sigo.'); }
+if (encendido === false) { console.error(`✗ GitHub Actions está apagado en «${remoto}»: NO se midió. Encenderlo lo decide el usuario; mientras, la suite va en la Mac con --maxWorkers=3.`); process.exit(1); }
 const rama = `suite/${sha.slice(0, 9)}`;
 const inicio = Date.now();
 git('push', '--no-verify', '-q', '-f', remoto, `HEAD:refs/heads/${rama}`);

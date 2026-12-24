@@ -32,7 +32,7 @@ describe('TodasLasBolsas', () => {
         expect(screen.getAllByText('Sin resolver').length).toBeGreaterThan(0);
         expect(onMetricas.mock.calls.at(-1)[0][0].value).toBe('$150.00');
       }
-      expect(onOpciones.mock.calls.at(-1)[0].map((o) => o.label)).toContain('Anuladas (1)');
+      await waitFor(() => expect(onOpciones.mock.calls.at(-1)?.[0].map((o) => o.label)).toContain('Anuladas (1)'));
       unmount();
     }
   });

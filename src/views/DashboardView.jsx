@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
-import { nivelDeVolumen, presentesEl, problemaDeSucursal, problemasPorSala as problemasDeLasSalas, promediosDeVentas, contraSemanaPasada } from '@nucleo/utils/inicio';
+import { nivelDeVolumen, presentesEl, problemasPorSala as problemasDeLasSalas, promediosDeVentas, contraSemanaPasada } from '@nucleo/utils/inicio';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import Button from '../components/common/Button';
 import PeriodStepper from '../components/common/PeriodStepper';
@@ -88,7 +88,6 @@ import { fechaTexto, diaSV, diasDesde } from '@nucleo/utils/fecha';
 import { fetchTopProductosDelMes } from '@nucleo/data/ventas';
 import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { announcementAppliesToUser } from '@nucleo/utils/announcementAudience';
-import { hora12 } from '@nucleo/utils/hora';
 import { rotuloDelAsueto } from '@nucleo/utils/asuetos';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
@@ -968,8 +967,6 @@ const MonthYearPicker = ({ value, onChange, isMobile = false }) => {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const localDateStr = (d = new Date()) => { const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; };
-// Vive en el núcleo (`utils/inicio.js`): la usa también el Inicio de la app.
-const getBranchIssue = problemaDeSucursal;
 
 // ─── Per-tab layout init helpers ──────────────────────────────────────────────
 const initTabLayouts = (userId) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { necesitaFirma, signStorageUrls } from '@nucleo/utils/storageFiles';
 
 /* La foto lista para pintar (2026-12-18).
@@ -51,14 +51,15 @@ export function fotoFirmada(cruda) {
 
 export function useFotoFirmada(cruda) {
   const hayQueFirmar = necesitaFirma(cruda);
-  const [firmada, setFirmada] = useState(() => (hayQueFirmar ? lista(String(cruda)) : null));
+  const guardada = useMemo(() => (hayQueFirmar ? lista(String(cruda)) : null), [hayQueFirmar, cruda]);
+  const [leida, setLeida] = useState(null);   // { cruda, url }: la respuesta de otra foto no vale para ésta
   useEffect(() => {
     if (!hayQueFirmar) return undefined;
     let vivo = true;
-    setFirmada(lista(String(cruda)));
-    fotoFirmada(cruda).then((u) => { if (vivo) setFirmada(u); });
+    fotoFirmada(cruda).then((url) => { if (vivo) setLeida({ cruda, url }); });
     return () => { vivo = false; };
   }, [hayQueFirmar, cruda]);
+  const firmada = leida?.cruda === cruda ? leida.url : guardada;
   if (!cruda) return null;
   return hayQueFirmar ? firmada : cruda;
 }

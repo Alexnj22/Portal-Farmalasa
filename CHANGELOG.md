@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.23 — Avisos de lint del portal corregidos
+
+Quedan en cero los 19 errores que hacían fallar el control de GitHub. No cambia lo que se ve. En Seguimiento de clientes y en Reservas terminadas, al cambiar de sucursal ya no puede quedar la lista de la anterior.
+
+Gemelo: overview — sólo se quitó código que no se usaba
+Gemelo: staff_list — sólo se quitó código que no se usaba
+Gemelo: traslados — limpieza de código, sin cambio en pantalla
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.22 — El botón de cobrar dice corto lo que falta
 
 Cuando falta algo del pago, el botón de cobrar ponía la frase entera y se cortaba por los dos lados.

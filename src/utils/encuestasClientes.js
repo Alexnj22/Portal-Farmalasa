@@ -189,7 +189,7 @@ export function cambiarTipo(pregunta, tipo) {
     }
     if (tipo !== 'multiple') {
         delete n.maximo;
-        if (n.opciones) n.opciones = n.opciones.map(({ exclusiva, ...o }) => o);
+        if (n.opciones) n.opciones = n.opciones.map((o) => { const copia = { ...o }; delete copia.exclusiva; return copia; });
     }
     return n;
 }

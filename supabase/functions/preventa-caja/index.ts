@@ -13,6 +13,7 @@ import { posAceptado } from "../../../src/utils/posDeTarjeta.js";
 import { datosDelVoucher, sinNumeroDeTarjeta, veredictoDelPos } from "../../../src/utils/voucherDeTarjeta.js";
 import { verificarLectura } from "../_shared/cobroCredito.ts";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
+import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, guardadaCon } from "../_shared/cobroGuardado.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
@@ -75,6 +76,7 @@ Deno.serve(conReporte("preventa-caja", async (req) => {
     const accion = String(body.accion ?? "enviar");
     if (accion === "directa" || accion === "anular") return await directa(req, accion, body, responder);
     if (accion === "cobrar") return await cobrar(req, body, responder);
+    if (accion === "estado_cobro") return await estadoDelCobro(req, body, responder);
     if (accion === "cola") return await colaDeLaCaja(req, body, responder);
     if (accion === "reimprimir") return await reimprimir(req, body, responder);
     if (accion !== "enviar") return responder({ ok: false, error: "Acción desconocida." }, 400);
@@ -507,6 +509,10 @@ async function directa(
 //   · `finalizando`   → otro pedido la está finalizando ahora (candado del 2.º paso);
 //   · `cobrando`, `finalizando` o `incierta` → no se sabe si la caja escribió: NO se reintenta;
 //     se revisa en la caja.
+//
+// Todo «no» lleva `codigo` (2026-12-24, `CodigoDeCobro`): sólo NO_SE_COBRO
+// asegura que no se cobró. La fase la lleva `codigo` y avanza con lo que se le
+// manda a la caja; una respuesta sin él (un corte, un error) es «no se sabe».
 async function cobrar(req: Request, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response) {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const quien = await requireActiveEmployeeUser(req, admin);
@@ -515,6 +521,38 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   if (permiso.roto) return responder({ ok: false, error: permiso.roto }, 503);
   if (!permiso.puede) return responder({ ok: false, error: "No tienes permiso para cobrar." }, 403);
   const ensayo = body.ensayo === true;
+  const id = Number(body.preventa_id);
+  if (ensayo || !Number.isInteger(id) || id <= 0) return await cobrarLaVenta(admin, quien, permiso, body, responder, false);
+
+  // El intento queda anotado ANTES de leer nada (2026-12-24): si a la pantalla se
+  // le corta la red, «Revisar si se cobró» sabe si este toque sigue corriendo.
+  const intento = esUuid(body.intento) ? String(body.intento) : crypto.randomUUID();
+  const { data: ini, error: eIni } = await admin.rpc("cobro_intento_empezar", { p_intento: intento, p_preventa: id, p_empleado: quien.id });
+  if (eIni) {
+    console.error(`[preventa-caja] empezar el intento de ${id}:`, eIni.message);
+    return responder({ ok: false, codigo: "NO_SE_SABE", error: "No se pudo leer si esa venta ya se cobró." }, 503);
+  }
+  const emp = ini as { que: string; otro: boolean };
+  if (emp.que === "anulado") return responder({ ok: false, codigo: "NO_SE_COBRO", error: "Ese cobro llegó tarde y se anuló. No se cobró." }, 409);
+  if (emp.que !== "ok") return responder({ ok: false, codigo: "EN_CURSO", error: "Esa preventa ya se está cobrando." }, 409);
+  try {
+    return await cobrarLaVenta(admin, quien, permiso, body, responder, emp.otro);
+  } finally {
+    const { error: eFin } = await admin.rpc("cobro_intento_terminar", { p_intento: intento });
+    if (eFin) console.error(`[preventa-caja] terminar el intento de ${id}:`, eFin.message);
+  }
+}
+
+const esUuid = (v: unknown) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(v ?? ""));
+
+async function cobrarLaVenta(
+  admin: ClienteAdmin, quien: NonNullable<Awaited<ReturnType<typeof requireActiveEmployeeUser>>>,
+  permiso: Awaited<ReturnType<typeof permisoDeModulo>>, body: Record<string, unknown>,
+  contestar: (b: unknown, s?: number) => Response, otroIntento: boolean,
+) {
+  const ensayo = body.ensayo === true;
+  let codigo: CodigoDeCobro = "NO_SE_COBRO";
+  const responder = (b: Record<string, unknown>, s = 200) => contestar(b.ok === false && !ensayo ? { codigo, ...b } : b, s);
 
   const id = Number(body.preventa_id);
   let efectivo = Number(body.efectivo);
@@ -527,7 +565,9 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   // (`_shared/abonoDeVenta.ts`). La lista viaja en `detalle.mixto`, con los
   // montos YA aplicados (`repartirMixto`): el efectivo trae además lo que el
   // cliente entregó y su vuelto.
-  const pedido = ensayo && body.pago == null ? undefined : String(body.pago ?? "contado");
+  // `con_la_guardada`: terminar un cobro que ya quedó guardado, con SU forma de pago.
+  const conLaGuardada = !ensayo && body.con_la_guardada === true;
+  const pedido = conLaGuardada ? "contado" : ensayo && body.pago == null ? undefined : String(body.pago ?? "contado");
   const esMixto = pedido === "mixto";
   const pago = esMixto ? "credito" : pedido;
   if (pago !== undefined && !(pago in CODIGO_DE_PAGO)) return responder({ ok: false, error: "Elige la forma de pago." }, 400);
@@ -571,7 +611,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   const { data: pv, error: ePv } = await admin.from("preventas")
-    .select("id, branch_id, estado, sistema, externo_id, externo_ref, total, customer_id, venta, destino, updated_at").eq("id", id).maybeSingle();
+    .select("id, branch_id, estado, sistema, origen, externo_id, externo_ref, total, customer_id, venta, destino, updated_at").eq("id", id).maybeSingle();
   if (ePv) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
   if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
   if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
@@ -587,13 +627,31 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     if (eSw) return responder({ ok: false, error: "No se pudo saber si el cobro está encendido." }, 503);
     if (!sw?.encendido) return responder({ ok: false, error: "El cobro desde el kiosco no está encendido en esta sucursal." }, 409);
     const { data: c, error: eC } = await admin.from("cobro_kiosco_cobros").select("*").eq("preventa_id", id).maybeSingle();
-    if (eC) return responder({ ok: false, error: "No se pudo leer el cobro." }, 503);
+    if (eC) return responder({ ok: false, codigo: "NO_SE_SABE", error: "No se pudo leer el cobro." }, 503);
     previo = c;
     if (previo?.estado === "finalizada") return responder({ ok: true, ya_cobrada: true, ...resumenDeCobro(previo, pv) });
     if (previo && previo.estado !== "guardada") {
-      return responder({ ok: false, error: `La preventa #${pv.externo_ref ?? id} ya se empezó a cobrar y no se sabe si la caja la guardó. Revísala en la caja antes de volver a cobrar.` }, 409);
+      if (otroIntento) return responder({ ok: false, codigo: "EN_CURSO", error: "Esa preventa ya se está cobrando." }, 409);
+      return responder({ ok: false, codigo: "NO_SE_SABE", error: `La preventa #${pv.externo_ref ?? id} ya se empezó a cobrar y no se sabe si la caja la guardó. Revísala en la caja antes de volver a cobrar.` }, 409);
+    }
+    if (previo) {
+      codigo = "GUARDADA";
+      // La caja ya la guardó con una forma de pago: terminarla con otra dejaría la
+      // factura diciendo algo distinto de lo que se cobró (2026-12-24).
+      if (!conLaGuardada && esOtraForma(previo, { pago: pago ?? "contado", detalle, mixto: esMixto ? mixto : null })) {
+        return responder({ ok: false, codigo: "GUARDADA_CON_OTRA_FORMA", guardada_con: guardadaCon(previo),
+          error: "La venta ya quedó guardada con otra forma de pago. No se terminó de cobrar." }, 409);
+      }
+    } else if (conLaGuardada) {
+      return responder({ ok: false, error: "Esa venta no tiene un cobro guardado. No se cobró." }, 409);
+    } else if (pv.origen !== "directa") {
+      // Una reserva puede traer un anticipo ya pagado: aquí se cobraría dos veces.
+      return responder({ ok: false, error: "Es de una reserva. Se cobra en la caja. No se cobró." }, 409);
     }
   }
+  const delCopago = ensayo || previo ? { copago: null, estado: null }
+    : copagoDelCobro(pv.venta, body.copago, `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/payment-proofs/bolsas/${pv.branch_id}/`);
+  if (delCopago.error !== undefined) return responder({ ok: false, error: delCopago.error }, 409);
   // Se cobra lo que se ve (2026-12-23): la pantalla manda lo que muestra y, si
   // la preventa guardada dice otra cosa, no se cobra. Última red; la pantalla
   // ya guardó el cambio antes de llegar aquí (`cobrarLoQueSeVe`).
@@ -725,10 +783,11 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       preventa_id: id, branch_id: pv.branch_id, externo_id: externo, empleado_id: quien.id,
       total: plan.totales.total, efectivo, pago, detalle: aGuardar,
       respuestas: { cabecera: plan.cabecera, caja: plan.caja },
+      ...(delCopago.copago ? { copago: delCopago.copago, copago_estado: delCopago.estado, copago_at: new Date().toISOString() } : {}),
     }).select("*").single();
     if (eIns) {
       return eIns.code === "23505"
-        ? responder({ ok: false, error: "Esa preventa ya se está cobrando." }, 409)
+        ? responder({ ok: false, codigo: "EN_CURSO", error: "Esa preventa ya se está cobrando." }, 409)
         : responder({ ok: false, error: "No se pudo empezar el cobro." }, 503);
     }
 
@@ -741,8 +800,10 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       return responder({ ok: false, error: "La preventa cambió mientras se cobraba. No se cobró. Revísala e intenta de nuevo." }, 409);
     }
 
+    codigo = "NO_SE_SABE";
     const g = await guardarEnLaCaja(http, plan.guardado);
     if (!g.ok && g.rechazo) {
+      codigo = "NO_SE_COBRO";
       // La caja dijo que no: no escribió nada. Se suelta el candado.
       const { error: eDel } = await admin.from("cobro_kiosco_cobros").delete().eq("preventa_id", id).eq("estado", "cobrando");
       if (eDel) console.error(`[preventa-caja] soltar ${id}:`, eDel.message);
@@ -758,6 +819,7 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
       return responder({ ok: false, error: `La caja guardó la venta #${pv.externo_ref ?? id}, pero el portal no lo pudo anotar. Finalízala en la caja.` }, 500);
     }
     fila = { ...nueva, estado: "guardada", numero, respuestas };
+    codigo = "GUARDADA";
   } else if (ensayo) {
     return responder({ ok: false, error: "Esa preventa ya se está cobrando." }, 409);
   }
@@ -777,13 +839,14 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
     .update({ estado: "finalizando", updated_at: new Date().toISOString() })
     .eq("preventa_id", id).eq("estado", "guardada").select("preventa_id");
   if (eTom) return responder({ ok: false, error: "No se pudo apartar el cobro. No se finalizó nada." }, 503);
-  if (!tomada?.length) return responder({ ok: false, error: "Esa preventa ya se está cobrando." }, 409);
+  if (!tomada?.length) return responder({ ok: false, codigo: "EN_CURSO", error: "Esa preventa ya se está cobrando." }, 409);
+  codigo = "NO_SE_SABE";
   const fin = armarFinalizado({ cabecera, guardado: { ...guardado, id_factura: guardado.id_factura ?? externo }, caja, efectivo });
   const f = await finalizarEnLaCaja(http, fin);
   if (!f.ok && f.rechazo) {
     // La caja dijo que no: no finalizó. Vuelve a «guardada» para reintentar.
     await anotar({ estado: "guardada", efectivo, error: f.rechazo });
-    return responder({ ok: false, error: `La caja guardó la venta pero no la finalizó: ${f.rechazo}. Intenta cobrar otra vez.` }, 409);
+    return responder({ ok: false, codigo: "GUARDADA", error: `La caja guardó la venta pero no la finalizó: ${f.rechazo}. Intenta cobrar otra vez.` }, 409);
   }
   if (!f.ok) {
     await anotar({ estado: "incierta", efectivo, error: f.incierta });
@@ -854,6 +917,41 @@ async function cobrar(req: Request, body: Record<string, unknown>, responder: (b
   }
 
   return responder({ ok: true, ...(avisoPos ? { aviso_pos: avisoPos } : {}), ...resumenDeCobro({ ...fila, estado: "finalizada", efectivo, mh, respuestas: respuestasMh }, pv) });
+}
+
+/**
+ * ¿Se cobró? (2026-12-24). Sólo lee la base: ni entra a la caja ni vuelve a cobrar.
+ * Con `intento`, si ese toque nunca llegó queda anulado; por eso `sin_cobro` es
+ * definitivo. Los intentos se miran ANTES que el cobro: si ya no hay ninguno
+ * vivo, lo que diga la fila es lo último que va a decir.
+ */
+async function estadoDelCobro(req: Request, body: Record<string, unknown>, responder: (b: unknown, s?: number) => Response) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const quien = await requireActiveEmployeeUser(req, admin);
+  if (!quien) return responder({ ok: false, error: "Sesión inválida o empleado inactivo." }, 401);
+  const permiso = await permisoDeModulo(admin, quien.id, "caja_vales", "can_edit");
+  if (permiso.roto) return responder({ ok: false, error: permiso.roto }, 503);
+  if (!permiso.puede) return responder({ ok: false, error: "No tienes permiso para cobrar." }, 403);
+  const id = Number(body.preventa_id);
+  if (!Number.isInteger(id) || id <= 0) return responder({ ok: false, error: "No se dijo qué preventa." }, 400);
+  const { data: pv, error: ePv } = await admin.from("preventas").select("id, branch_id, estado, sistema, externo_id, externo_ref, total")
+    .eq("id", id).maybeSingle();
+  if (ePv) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
+  if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
+  if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
+    return responder({ ok: false, error: "No puedes ver los cobros de esa sucursal." }, 403);
+  }
+  const { data: vivo, error: eVivo } = await admin.rpc("cobro_intento_revisar", { p_intento: esUuid(body.intento) ? String(body.intento) : null, p_preventa: id });
+  if (eVivo) return responder({ ok: false, error: "No se pudo revisar el cobro." }, 503);
+  if (vivo === true) return responder({ ok: true, estado: "en_curso" });
+  const { data: c, error: eC } = await admin.from("cobro_kiosco_cobros").select("*").eq("preventa_id", id).maybeSingle();
+  if (eC) return responder({ ok: false, error: "No se pudo leer el cobro." }, 503);
+  if (c?.estado === "finalizada") return responder({ ok: true, estado: "cobrada", ya_cobrada: true, ...resumenDeCobro(c, pv) });
+  if (c?.estado === "guardada") return responder({ ok: true, estado: "guardada", guardada_con: guardadaCon(c) });
+  if (c) return responder({ ok: true, estado: "no_se_sabe" });
+  // Sin cobro del portal, pero la cobraron en la caja.
+  if (pv.estado === "facturada") return responder({ ok: true, estado: "cobrada", ya_cobrada: true, en_la_caja: true, referencia: pv.externo_ref ?? null, total: Number(pv.total ?? 0), ticket: null, copago: null });
+  return responder({ ok: true, estado: "sin_cobro" });
 }
 
 /**
@@ -958,6 +1056,8 @@ function resumenDeCobro(c: Record<string, any>, pv: Record<string, any>) {
     vuelto: Math.round((efectivo - total) * 100) / 100, numero: c.numero ?? null,
     documento: c.respuestas?.cabecera?.tipo_documento ?? null, cliente: g.nombre ?? null,
     mh: c.mh ?? null, pago: c.pago ?? "contado", detalle: c.detalle ?? {},
+    // El copago de Mapfre: lo normal al cobrar es `pendiente`; se anota al llegar la factura.
+    copago: copagoEnRespuesta(c),
     // Pago mixto: el crédito de la venta, el resultado de cada abono y el vuelto del efectivo.
     ...(Array.isArray(c.detalle?.mixto) ? {
       pago: "mixto", credito: c.respuestas?.credito ?? null, ...abonosDelCobro(c),

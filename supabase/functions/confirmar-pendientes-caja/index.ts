@@ -23,8 +23,12 @@
 //     juez `caja_dinero_sin_confirmar`).
 //
 // NUNCA escribe en la caja: sólo lee la lista de preventas y la base.
+//
+//   · El copago de Mapfre de una venta ya cobrada (2026-12-24): cuando llega la
+//     factura le pide a `operar-caja` que lo anote. Lo escribe ella, una sola
+//     vez; acá sólo se dice qué preventa (`copago_mapfre_tomar`/`_cerrar`).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCorsHeaders, requireInvokeSecret } from "../_shared/security.ts";
+import { getCorsHeaders, requireInvokeSecret, secretoDeCircuito } from "../_shared/security.ts";
 import { getCortesCreds } from "../_shared/creditos.ts";
 import { preventaVivaEnLaCaja, sesionDeCaja } from "../_shared/preventaCaja.ts";
 import { conReporte } from "../_shared/errores.ts";
@@ -50,6 +54,7 @@ Deno.serve(conReporte("confirmar-pendientes-caja", async (req) => {
 
   const admin: Admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
   const arranque = Date.now();
+  const copagos = await anotarCopagos(admin, arranque);
   const quieto = new Date(arranque - MIN_QUIETO).toISOString();
   // Pasado un día ya no se pregunta a la caja cada minuto: es de administración.
   const tope = new Date(arranque - 24 * 3600_000).toISOString();
@@ -68,7 +73,7 @@ Deno.serve(conReporte("confirmar-pendientes-caja", async (req) => {
     ...(kio.data ?? []).map((f: Fila) => ({ tipo: "kiosco" as const, f })),
     ...(sol.data ?? []).map((f: Fila) => ({ tipo: "solventacion" as const, f })),
   ].filter((p) => toca(p.f));
-  if (!pendientes.length) return json({ ok: true, revisados: 0 });
+  if (!pendientes.length) return json({ ok: true, revisados: 0, copagos });
 
   // Una sesión de la caja por sucursal, y sólo si hace falta.
   const { data: mapa, error: eMapa } = await admin.from("erp_sucursal_map")
@@ -134,8 +139,45 @@ Deno.serve(conReporte("confirmar-pendientes-caja", async (req) => {
       await avisarUnaVez(admin, p.tipo, f, porque);
     }
   }
-  return json({ ok: true, revisados: resultados.length, resultados });
+  return json({ ok: true, revisados: resultados.length, resultados, copagos });
 }));
+
+/**
+ * Los copagos de Mapfre cuya factura ya llegó. En orden y sin insistir: un corte
+ * al pedirlo deja la fila apartada, y `copago_mapfre_por_anotar` la revisa a los
+ * 7 minutos contra lo que quedó escrito. Un fallo acá no frena lo demás.
+ */
+async function anotarCopagos(admin: Admin, arranque: number): Promise<Fila[]> {
+  const { data, error } = await admin.rpc("copago_mapfre_por_anotar");
+  if (error) { console.error(`[confirmar-pendientes-caja] copagos: ${error.message}`); return []; }
+  const hechos: Fila[] = [];
+  for (const p of (Array.isArray(data) ? data : []) as Fila[]) {
+    if (Date.now() - arranque > PRESUPUESTO_MS / 2) break;
+    let r: Fila | null = null;
+    try {
+      const resp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/operar-caja`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          "x-cierre-automatico": secretoDeCircuito("fiscal") ?? "",
+        },
+        body: JSON.stringify({ accion: "ingreso", tipo: "MAPFRE", automatico: true, preventa_id: p.preventa_id }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      r = await resp.json();
+    } catch (e) {
+      // Puede seguir corriendo: no se suelta.
+      console.error(`[confirmar-pendientes-caja] copago ${p.preventa_id}: ${(e as Error).message}`);
+      hechos.push({ preventa_id: p.preventa_id, quedo: "sin_respuesta" });
+      continue;
+    }
+    if (r?.sin_tomar) { hechos.push({ preventa_id: p.preventa_id, quedo: r.estado ?? "pendiente", porque: r.error }); continue; }
+    const { data: quedo, error: eC } = await admin.rpc("copago_mapfre_cerrar", { p_preventa: p.preventa_id, p_aviso: r?.ok ? null : String(r?.error ?? "") || null });
+    if (eC) console.error(`[confirmar-pendientes-caja] cerrar copago ${p.preventa_id}: ${eC.message}`);
+    hechos.push({ preventa_id: p.preventa_id, quedo: quedo ?? null, porque: r?.error ?? null });
+  }
+  return hechos;
+}
 
 /** Lo que se escribe en la base según lo que dijo la caja. Nunca en la caja. */
 async function aplicar(admin: Admin, tipo: "kiosco" | "solventacion", f: Fila, v: Veredicto, correlativo: string | null, porque: string) {

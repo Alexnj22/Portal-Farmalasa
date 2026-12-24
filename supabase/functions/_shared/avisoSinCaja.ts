@@ -25,6 +25,7 @@ const NOMBRES: Record<string, [string, string]> = {
   abono_por_reponer: ["Un abono de crédito", "abonos de crédito"],
   cobro_mostrador: ["Un cobro", "cobros"],
   abonos_mostrador: ["Un cobro", "cobros"],
+  copago_mapfre: ["Un copago de Mapfre", "copagos de Mapfre"],
   solventacion: ["Una solventación", "solventaciones"],
 };
 function nombreDe(m: PendienteDeCaja): [string, string] {
@@ -39,6 +40,7 @@ const PASOS: Record<string, string> = {
   cuentas_por_cobrar: "revisa el crédito en Cuentas por cobrar",
   cobro: "termina el cobro",
   ventas: "termina la solventación en Ventas",
+  pago_mapfre: "anótalo en Mi caja, Pago de Mapfre",
   automatico: "espera unos minutos, se confirma solo",
   resolver: "administración lo resuelve en Efectivo",
 };

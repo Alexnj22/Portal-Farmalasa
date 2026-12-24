@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.20 — El copago de Mapfre se anota solo y el cobro dice en qué quedó
+
+El copago del asegurado de Mapfre lo anotaba la pantalla después de cobrar: si la persona salía, se
+perdía sin aviso y el corte daba sobrante. Ahora viaja con el cobro, se guarda en su misma fila y lo
+anota el servidor cuando llega la factura, una sola vez y a nombre de quien cobró, también si el
+cobro estuvo en duda y se confirmó solo. Mientras no esté anotado, frena el corte y lo dice.
+
+- `preventa-caja`: todo «no» de cobrar trae `codigo` (`NO_SE_COBRO` es el único que lo asegura), y
+  `estado_cobro` contesta después si se cobró sin entrar a la caja. Cada toque es un intento con
+  número: revisar anula el que nunca llegó.
+- Reintentar con otra forma de pago una venta que ya quedó guardada no la termina: dice con cuál quedó.
+- Una reserva no se cobra desde el mostrador: puede traer un anticipo ya pagado.
+- `operar-caja` acepta el copago del servidor con el secreto del circuito y sólo el número de la preventa.
+- El ensayo compara el descuento por puntos (-999) con el producto 0 de la venta.
+
+Necesita antes el SQL `cobro_copago`. Orden: SQL, las tres funciones, la pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+
 ## v2.1670.19 — El POS Promerica se registra solo desde el voucher
 
 La base ya sabe registrar sola el Promerica de tarjeta que le falta a una sucursal: hacen falta dos

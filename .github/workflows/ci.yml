@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24   # la misma de la suite y de la Mac
+          node-version: 24   # la misma de la suite
           cache: npm
       - run: npm ci
       # BLOQUEANTE desde el 2026-10-24 (v2.1353.1). Fue `continue-on-error`

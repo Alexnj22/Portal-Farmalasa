@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.21 — El cobro del kiosco no dice «No se cobró» si no es seguro
+
+En el kiosco, «No se cobró» sale sólo cuando es seguro. Si la venta pudo quedar cobrada, en lugar del cobro aparece «No se sabe si se cobró»: no deja cobrarla otra vez (F2 tampoco), dice que no se pase otra vez la tarjeta y tiene «Revisar si se cobró», que también corre solo cada 15 segundos. Un código desconocido cuenta como «no se sabe».
+
+- Al abrir una venta en duda se ve antes de pasar la tarjeta.
+- Si la caja ya la guardó con otra forma de pago, se termina con ésa: «Terminar con Tarjeta».
+- El copago de Mapfre viaja con el cobro y lo anota el servidor. La pantalla ya no espera la factura.
+- Una reserva sale en la cola como «Se cobra en la caja» y no se abre.
+- En lo pendiente de la caja, el copago tiene sus propias respuestas, en el portal y en la app.
+
+Va después de la función `preventa-caja` de esta misma entrega: con la anterior, todo rechazo se leería «No se sabe».
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.20 — El copago de Mapfre se anota solo y el cobro dice en qué quedó
 
 El copago del asegurado de Mapfre lo anotaba la pantalla después de cobrar: si la persona salía, se

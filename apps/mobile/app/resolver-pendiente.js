@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useResolverPendiente } from '@nucleo/hooks/useResolverPendiente';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { avisoDeLoQueFalta, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
+import { avisoDeLoQueFalta, ayudaDe, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Opciones, PantallaSinDato, Seccion } from '../componentes/formulario/Piezas';
@@ -53,6 +53,7 @@ export default function ResolverPendiente() {
               <Seccion titulo="Qué pasó">
                 <Opciones opciones={opciones.map((o) => ({ id: o.value, label: o.label }))} valor={f.decision}
                   onCambiar={(v) => { if (!f.enviando) f.setDecision(v); }} />
+                {ayudaDe(fila.clase) ? <Text style={{ color: colorSistema.texto2, fontSize: 14, paddingVertical: 6 }}>{ayudaDe(fila.clase)}</Text> : null}
               </Seccion>
             ) : (
               <Text style={{ color: colorSistema.texto2, fontSize: 15, marginHorizontal: 4 }}>Al guardar se buscan los abonos en la caja y se anotan.</Text>

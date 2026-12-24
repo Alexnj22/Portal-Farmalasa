@@ -218,7 +218,7 @@ export async function cobrarLoQueSeVe({ original, visto, filas = null, totalVist
     if (p.cobrada_at || p.estado === 'facturada') {
         // Cobrada igual a lo que se ve: el servidor contesta «ya estaba» y da su ticket.
         if (mismoContenido(contenidoGuardado(p), visto)) return { paso: 'cobro', r: await cobrar(), guardada: p };
-        return no('Esta preventa ya se cobró sin tus cambios. No la cobres otra vez. Revísala en Ventas.');
+        return no('Esta preventa ya se cobró sin tus cambios. No la cobres otra vez. Revísala en Ventas.', { titulo: 'Ya estaba cobrada' });
     }
     if (p.estado === 'enviando') return no('Se está guardando un cambio en esta preventa. Espera un momento y toca Cobrar otra vez.');
     if (p.estado !== 'viva') return no('Esta preventa ya no está lista para cobrar. Revísala en la lista de preventas.');

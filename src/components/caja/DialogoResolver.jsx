@@ -11,7 +11,7 @@ import PortalTextarea from '../common/PortalTextarea';
 import SegmentedControl from '../common/SegmentedControl';
 import { useResolverPendiente } from '@nucleo/hooks/useResolverPendiente';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { avisoDeLoQueFalta, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
+import { avisoDeLoQueFalta, ayudaDe, candidatosDe, numeroDeAbono, opcionesDe, rotuloDeAbono, textoDeLoQueFalta, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { irAlCampo } from '../../plataforma/irAlCampo';
 
@@ -70,6 +70,7 @@ export default function DialogoResolver({ fila, onClose, onReleer, onResuelto })
                             <div data-campo="decision">
                                 <SegmentedControl layout="block" label="Qué pasó" options={opciones}
                                     value={f.decision} onChange={f.setDecision} disabled={f.enviando} />
+                                {ayudaDe(fila.clase) && <p className="mt-1.5 text-label text-content-2">{ayudaDe(fila.clase)}</p>}
                             </div>
                         ) : (
                             <p className="text-body-sm text-content-2">Al guardar se buscan los abonos en la caja y se anotan.</p>

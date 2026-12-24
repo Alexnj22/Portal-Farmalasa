@@ -23,7 +23,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ## v2.1670.19 — El POS Promerica se registra solo desde el voucher
 
-_(pendiente de redactar)_
+La base ya sabe registrar sola el Promerica de tarjeta que le falta a una sucursal: hacen falta dos
+ventas distintas con el mismo número en el voucher. Si ese número ya es de otra sucursal, no lo
+registra y lo deja anotado para revisarlo.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.18 — La foto del voucher no hace esperar la venta
 

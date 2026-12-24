@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.20 — El botón de cobrar se lee completo
+
+Cuando falta algo del pago, el botón de cobrar ponía la frase entera y se cortaba por los dos lados.
+Ahora dice algo corto («Elige un cliente», «Revisa el pago») y la explicación completa sale encima.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.19 — El POS Promerica se registra solo desde el voucher
 
 La base ya sabe registrar sola el Promerica de tarjeta que le falta a una sucursal: hacen falta dos

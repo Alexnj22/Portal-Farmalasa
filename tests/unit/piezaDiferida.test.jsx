@@ -12,7 +12,7 @@ vi.mock('@nucleo/data/novedades', () => ({
 }));
 
 import AvisoNovedadesDiferido from '../../src/components/layout/AvisoNovedadesDiferido';
-import { esFalloDeFondo, traerDeFondo, usePiezaDiferida } from '../../src/plataforma/piezaDiferida';
+import { direccionDeReintento, esFalloDeFondo, moduloDe, traerDeFondo, usePiezaDiferida } from '../../src/plataforma/piezaDiferida';
 
 const espera = (ms) => act(() => new Promise((ok) => { setTimeout(ok, ms); }));
 const entrar = (mas = {}) => render(<MemoryRouter><AvisoNovedadesDiferido empId="e1" roleId={2} hasPermission={() => true} {...mas} /></MemoryRouter>);
@@ -78,5 +78,33 @@ describe('una pieza que no llega', () => {
         expect(screen.getByText('La foto')).toBeTruthy();
         expect(traer).toHaveBeenCalledTimes(2);
         callado.mockRestore();
+    });
+
+    it('el primer fallo se queda en su lugar; el segundo ya avisa de la versión nueva', async () => {
+        const callado = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const errores = [new Error('uno'), new Error('dos')];
+        let n = 0;
+        const traer = () => Promise.reject(errores[n++]);
+        const Vista = () => { const { fallo, reintentar } = usePiezaDiferida(traer); return fallo ? <button onClick={reintentar}>Reintentar</button> : <p>Cargando</p>; };
+        render(<Vista />);
+        fireEvent.click(await screen.findByText('Reintentar'));
+        await screen.findByText('Reintentar');
+        expect(errores.map(esFalloDeFondo)).toEqual([true, false]);
+        callado.mockRestore();
+    });
+
+    it('la segunda vez pide otra dirección, y sólo de este sitio', () => {
+        const falla = (u) => new TypeError(`Failed to fetch dynamically imported module: ${u}`);
+        expect(direccionDeReintento(falla('https://portal.test/assets/Foto-a1.js'), 1, 'https://portal.test')).toBe('https://portal.test/assets/Foto-a1.js?r=1');
+        expect(direccionDeReintento(falla('https://portal.test/assets/Foto-a1.js?r=1'), 2, 'https://portal.test')).toBe('https://portal.test/assets/Foto-a1.js?r=2');
+        expect(direccionDeReintento(falla('https://otro.test/x.js'), 1, 'https://portal.test')).toBeNull();
+        expect(direccionDeReintento(new TypeError('Importing a module script failed.'), 1, 'https://portal.test')).toBeNull();
+    });
+
+    it('encuentra la pieza aunque la compilación la junte con otras', () => {
+        const dentro = Object.defineProperty({ default: 'Foto' }, Symbol.toStringTag, { value: 'Module' });
+        expect(moduloDe({ default: 'Foto' }).default).toBe('Foto');
+        expect(moduloDe({ Foto: 'x', Foto$1: dentro, Icono: () => null }).default).toBe('Foto');
+        expect(moduloDe({ Icono: () => null })).toBeNull();
     });
 });

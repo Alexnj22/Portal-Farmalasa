@@ -75,8 +75,8 @@ document.addEventListener('visibilitychange', () => {
 // no registró, que es exactamente lo que el usuario reportaba como «le doy y
 // no abre».
 window.addEventListener('vite:preloadError', (event) => {
-  // Se espera a que quien la pidió atienda el fallo: si era una pieza de fondo
-  // (un aviso), nadie se queda esperándola y no hay nada que recargar.
+  // Se espera a que quien la pidió atienda el fallo: un aviso que nadie pidió, o
+  // una pieza que ya ofrece «Reintentar» en su lugar, no piden recargar.
   setTimeout(() => {
     if (esFalloDeFondo(event.payload)) {
       anotar('chunk-no-cargo', { url: String(event.payload?.message || '').slice(-120), deFondo: true });

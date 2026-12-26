@@ -77,7 +77,7 @@ export const PLANILLA = {
 };
 
 export const PLAN_VACACIONES = {
-  lecturas: { fetchVacationHeaders: 'vacationError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationError' },
+  lecturas: { fetchVacationHeaders: 'vacationHeadersError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationChangesError' },
   estado: { vacationPlans: [], isLoadingVacationPlans: false, vacationHeaders: [], isGeneratingPlan: false, vacationChangeRequests: [] },
   acciones: [
     'fetchVacationHeaders', 'updateHeaderStatus', 'preApprovePlan', 'generateAIPlan',

@@ -928,7 +928,7 @@ export const AREAS = [
             'src/hooks/escrituraDelChat.js',
             'src/data/ofertasClientes.js',
             'src/data/reservas.js',
-            'src/views/dashboard/WidgetReservas.jsx',
+            'src/views/dashboard/WidgetReservas.jsx', 'tests/unit/saldoSinLeer.test.jsx',
             // La pantalla de Reservas del menú (Comercial, 2026-10-21): el mismo
             // widget sin la baldosa, y la fila que no pierde contenido en ningún ancho.
             'src/views/ReservasView.jsx',

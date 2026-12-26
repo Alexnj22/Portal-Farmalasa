@@ -6,6 +6,8 @@ import { hora12 } from './hora';
 
 export const MOTIVO_MINIMO = 10;
 
+const limpio = (v) => String(v ?? '').trim();
+
 const DONDE = {
     mi_caja: 'Se revisa en los movimientos de la caja.',
     bonos: 'Se resuelve en Bonos de promoción por pagar.',
@@ -14,6 +16,7 @@ const DONDE = {
     cobro: 'Falta terminar el cobro.',
     automatico: 'Se está confirmando.',
     ventas: 'Se resuelve en Ventas.',
+    pago_mapfre: 'Anótalo en Mi caja, en Pago de Mapfre.',
 };
 
 export const seResuelveAqui = (fila) => fila?.donde === 'resolver';
@@ -23,6 +26,8 @@ export function dondeSeResuelve(fila, puede) {
     if (seResuelveAqui(fila)) {
         return puede ? null : puede === false ? 'Lo resuelve administración.' : 'No se pudo revisar si puedes resolverlo. Actualiza la pantalla.';
     }
+    // El copago dice él mismo qué falta; el texto viene de la base.
+    if (fila?.clase === 'copago_mapfre' && limpio(fila.aviso)) return limpio(fila.aviso);
     return DONDE[fila?.donde] ?? 'Lo resuelve administración.';
 }
 
@@ -31,11 +36,17 @@ export function opcionesDe(clase) {
     if (clase === 'cobro_credito') {
         return [{ value: 'entro', label: 'Sí entró el abono' }, { value: 'no_entro', label: 'No entró' }];
     }
+    if (clase === 'copago_mapfre') {
+        return [{ value: 'cobrada', label: 'Ya está anotado' }, { value: 'no_cobrada', label: 'No pagó' }];
+    }
     if (clase === 'abonos_mostrador') return [];
     return [{ value: 'cobrada', label: 'Sí se cobró' }, { value: 'no_cobrada', label: 'No se cobró' }];
 }
 
-const limpio = (v) => String(v ?? '').trim();
+/** Lo que conviene saber antes de elegir. `null` = nada. */
+export const ayudaDe = (clase) => (clase === 'copago_mapfre'
+    ? 'Esto no anota dinero. Si el asegurado pagó y falta anotarlo, usa Pago de Mapfre en Mi caja.' : null);
+
 export const abonosCompletos = (filas) => (filas || [])
     .map((a) => ({ credito: limpio(a.credito), abono: limpio(a.abono) }))
     .filter((a) => a.credito && a.abono);
@@ -91,10 +102,12 @@ const QUEDA = {
     sin_cobro: 'Ya se puede cobrar de nuevo.',
     en_caja: 'Quedó sin cobrar.',
     hecho: 'El abono quedó anotado.',
+    anotado: 'Quedó como anotado.',
     soltado: 'Ya se puede cobrar de nuevo.',
     faltan_abonos: 'Falta aplicar los abonos. En un rato salen aquí para resolverlos.',
 };
-export const textoDeLoResuelto = (r) => QUEDA[r?.queda] ?? 'Quedó resuelto.';
+export const textoDeLoResuelto = (r) => (r?.clase === 'copago_mapfre' && r.queda === 'sin_cobro'
+    ? 'Quedó sin copago.' : QUEDA[r?.queda] ?? 'Quedó resuelto.');
 
 /** El dinero que entró y no se aplicó a ningún crédito: hay que decirlo entero. */
 export const textoDeLoQueFalta = (f) =>

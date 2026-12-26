@@ -10,6 +10,7 @@ import { clasificarRespuesta } from "../_shared/respuestaDeLaCaja.ts";
 import { conReporte } from "../_shared/errores.ts";
 import { diaDeCaja, fechaDelPanel } from "../_shared/diaDeCaja.ts";
 import { cajaSinResponder } from "../_shared/cajaSinResponder.ts";
+import { ingresoDelCopago } from "../_shared/cobroGuardado.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Los actos de caja que faltaban en el portal: ABRIR, anotar un INGRESO o una
@@ -323,6 +324,9 @@ const exito = (t: string) => /"typeinfo"\s*:\s*"Success"/i.test(t);
 function puedeEsperarALaCaja(accion: string, body: Record<string, unknown>): boolean {
   return accion === "ingreso"
     && !["APARTADO", "APLICA_ANTICIPO", "APLICACION"].includes(String(body.tipo ?? ""))
+    // El copago automático no se anota sin caja: se vuelve a pedir al minuto. Y si
+    // la caja se corta al mandarlo, queda sin confirmar (nunca «en espera»).
+    && body.automatico !== true
     && !String(body.clave_envio ?? "").startsWith("bono-");
 }
 
@@ -473,7 +477,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     const accion = String(body.accion ?? "");
-    const sala = Number(body.sala);
+    let sala = Number(body.sala);
     // ⚠️ Esta lista es una PUERTA, no una etiqueta. `aplicar_correccion` estuvo
     // acá antes de existir, y el bloque de CERRAR no era una rama sino la COLA
     // de la función: una acción aceptada y sin implementar caía en él y
@@ -493,7 +497,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
           "reenviar_a_caja", "mandar_pendientes"].includes(accion)) {
       return json({ ok: false, error: "Acción desconocida." }, 400);
     }
-    if (!Number.isFinite(sala)) return json({ ok: false, error: "Falta la sucursal." }, 400);
+    /* El copago de Mapfre que anota el servidor (2026-12-24): ver más abajo. */
+    const copagoAutomatico = accion === "ingreso" && body.automatico === true && String(body.tipo ?? "") === "MAPFRE";
+    if (!Number.isFinite(sala) && !copagoAutomatico) return json({ ok: false, error: "Falta la sucursal." }, 400);
 
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -522,7 +528,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
      * efectivo, una sola vez por reserva— lo frena el mismo camino de abajo. */
     const valeAutomatico = accion === "salida" && body.automatico === true
       && String(body.tipo ?? "") === "APLICA_ANTICIPO";
-    if (automatico || valeAutomatico) {
+    if (automatico || valeAutomatico || copagoAutomatico) {
       const secreto = secretoDeCircuito("fiscal");
       if (!secreto || req.headers.get("x-cierre-automatico") !== secreto) {
         return json({ ok: false, error: "UNAUTHORIZED" }, 401);
@@ -553,6 +559,29 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       quienDelVale = emp as NonNullable<typeof quienDelVale>;
       body.aplicar = { reserva_id: reservaId };
     }
+    /* ── EL COPAGO DE MAPFRE SE ANOTA SOLO (2026-12-24) ─────────────────────
+     *
+     * Lo anotaba la pantalla después de cobrar: si la persona salía, se perdía
+     * y el corte daba sobrante. Ahora viaja con el cobro y lo pide
+     * `confirmar-pendientes-caja` cuando llega la factura. De quien llama sólo
+     * se lee el número de la preventa: la sucursal, el monto, la forma de pago
+     * y quién cobró salen de la fila, que `copago_mapfre_tomar` aparta en la
+     * base (dos a la vez: uno solo sigue). De acá en adelante es el mismo
+     * ingreso que se hace a mano, con sus mismos frenos. */
+    if (copagoAutomatico) {
+      const preventaId = Number(body.preventa_id);
+      if (!Number.isInteger(preventaId) || preventaId <= 0) return json({ ok: false, error: "Falta la preventa." }, 400);
+      const { data: t, error: errT } = await supabase.rpc("copago_mapfre_tomar", { p_preventa: preventaId });
+      if (errT || !t) return json({ ok: false, error: errT?.message || "No se pudo apartar el copago." }, 503);
+      if (t.ok !== true) return json({ ok: false, sin_tomar: true, estado: t.estado ?? null, error: t.error }, 409);
+      const { data: emp, error: errEmp } = await supabase.from("employees")
+        .select("id, status, code, name").eq("id", t.empleado_id).maybeSingle();
+      if (errEmp || !emp) return json({ ok: false, error: errEmp?.message || "No se encontró a quien cobró." }, 409);
+      quienDelVale = emp as NonNullable<typeof quienDelVale>;
+      for (const k of Object.keys(body)) delete body[k];
+      Object.assign(body, ingresoDelCopago(t));
+      sala = Number(t.branch_id);
+    }
     const quienOAuto = automatico ? null : (quienDelVale ?? await requireActiveEmployeeUser(req, supabase));
     if (!automatico && !quienOAuto) return json({ ok: false, error: "Sesión inválida o empleado inactivo." }, 401);
     // En `mandar_pendientes` automático `quien` no existe y no se lee: esa
@@ -572,7 +601,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       : ["caja_vales", accion === "estado" ? "can_view" : "can_edit"];   // `abono` incluido: es un ingreso
     // En automático no hay a quién preguntarle: lo autorizó el secreto de arriba
     // (el vale automático, además, ya comprobó la preventa facturada en esta sala).
-    const sinPreguntar = automatico || valeAutomatico;
+    const sinPreguntar = automatico || valeAutomatico || copagoAutomatico;
     const permisoOAuto = sinPreguntar ? null : await permisoDeModulo(supabase, quien.id, modulo, accionDelPermiso);
     const permiso = permisoOAuto as NonNullable<typeof permisoOAuto>;
     if (!sinPreguntar && permiso.roto) return json({ ok: false, error: permiso.roto }, 503);
@@ -850,7 +879,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         // el reenvío automático de uno que ya está anotado.
         await anotarFallaDeLaCaja(supabase, quienOAuto?.id ?? null, sala, accion, e,
           (sinResponder !== null && (sinResponder.que === "esperar" || sinResponder.cuerpo.ok === true))
-            || ["reenviar_a_caja", "mandar_pendientes"].includes(accion));
+            || copagoAutomatico || ["reenviar_a_caja", "mandar_pendientes"].includes(accion));
+        if (copagoAutomatico) return json({ ok: false, error: "La caja no contestó. Se vuelve a intentar solo." }, 409);
         /* La caja no contesta ni para entrar, y la clave YA tiene fila (F4,
          * 2026-12-21): es el reintento de algo que quedó sin confirmar. Un 500
          * genérico haría que la pantalla lo diera por perdido; se dice que

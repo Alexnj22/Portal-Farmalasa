@@ -21,6 +21,79 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.36 — El cobro dice la verdad cuando la caja tarda, y cobra el copago del seguro
+
+- Venta a crédito con el copago en tarjeta: si no se cobró y ya hay foto o boleta del copago, avisa que no se pase otra vez la tarjeta.
+- Si la venta ya no está en la caja, el aviso dice «Ya no está en la caja» y qué revisar. Antes decía «No se cobró».
+
+Gemelo: preventa — la app del personal no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Una venta anulada en la caja no sale como cobrada
+
+Al cobrar, sólo cuenta como cobrada en la caja la factura que vale como venta. Una nula o invalidada
+en el Ministerio de Hacienda no.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El copago dice con qué se pagó
+
+La venta que falta terminar dice también el copago del asegurado y con qué se pagó («$2.34 · Tarjeta · boleta 001234»). Si fue con tarjeta, avisa que no se pase otra vez. Al terminar el cobro se dice lo mismo.
+
+Si al tocar Cobrar resulta que la venta se cobró en la caja, lo dice y no imprime otro ticket.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El cobro no dice «No se cobró» mientras no lo haya leído
+
+- Cobrar empieza en «no se sabe» y sólo dice «No se cobró» después de leer que no hay cobro. Antes,
+  un fallo al leer la preventa, o el cobro apagado, lo decía aunque un toque anterior sí cobró.
+- Una venta que ya se cobró en la caja sale como cobrada, también si su factura llegó y la
+  preventa todavía no estaba marcada.
+- El copago espera el renglón del copago si la factura llega a medias, y de un día anterior ya no
+  dice que se anota solo.
+- Al terminar una venta guardada se dice con qué quedó el copago, y si el reintento lo trae de otra
+  forma, avisa.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El cobro del kiosco no dice «No se cobró» si no es seguro
+
+En el kiosco, «No se cobró» sale sólo cuando es seguro. Si la venta pudo quedar cobrada, en lugar del cobro aparece «No se sabe si se cobró»: no deja cobrarla otra vez (F2 tampoco), dice que no se pase otra vez la tarjeta y tiene «Revisar si se cobró», que también corre solo cada 15 segundos. Un código desconocido cuenta como «no se sabe».
+
+- Al abrir una venta en duda se ve antes de pasar la tarjeta.
+- Si la caja ya la guardó con otra forma de pago, se termina con ésa: «Terminar con Tarjeta».
+- El copago de Mapfre viaja con el cobro y lo anota el servidor. La pantalla ya no espera la factura.
+- Una reserva sale en la cola como «Se cobra en la caja» y no se abre.
+- En lo pendiente de la caja, el copago tiene sus propias respuestas, en el portal y en la app.
+
+Va después de la función `preventa-caja` de esta misma entrega: con la anterior, todo rechazo se leería «No se sabe».
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El copago de Mapfre se anota solo y el cobro dice en qué quedó
+
+El copago del asegurado de Mapfre lo anotaba la pantalla después de cobrar: si la persona salía, se
+perdía sin aviso y el corte daba sobrante. Ahora viaja con el cobro, se guarda en su misma fila y lo
+anota el servidor cuando llega la factura, una sola vez y a nombre de quien cobró, también si el
+cobro estuvo en duda y se confirmó solo. Mientras no esté anotado, frena el corte y lo dice.
+
+- `preventa-caja`: todo «no» de cobrar trae `codigo` (`NO_SE_COBRO` es el único que lo asegura), y
+  `estado_cobro` contesta después si se cobró sin entrar a la caja. Cada toque es un intento con
+  número: revisar anula el que nunca llegó.
+- Reintentar con otra forma de pago una venta que ya quedó guardada no la termina: dice con cuál quedó.
+- Una reserva no se cobra desde el mostrador: puede traer un anticipo ya pagado.
+- `operar-caja` acepta el copago del servidor con el secreto del circuito y sólo el número de la preventa.
+- El ensayo compara el descuento por puntos (-999) con el producto 0 de la venta.
+
+Necesita antes el SQL `cobro_copago`. Orden: SQL, las tres funciones, la pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.35 — Los controles miden bien
 
 

@@ -4247,6 +4247,36 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "cobro_intento_empezar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
+  "cobro_intento_revisar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
+  "cobro_intento_terminar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
+  "copago_mapfre_cerrar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
+  "copago_mapfre_por_anotar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
+  "copago_mapfre_tomar": {
+   "area": "cortes-efectivo",
+   "por": "manual",
+   "manual": true
+  },
   "get_cobro_kiosco_estado": {
    "area": "permisos",
    "por": "código"

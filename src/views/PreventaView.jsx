@@ -22,7 +22,9 @@ import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import ClienteAvatar from './chat-clientes/ClienteAvatar';
 import BuscarFicha from '../components/caja/BuscarFicha';
 import FormaDePago from '../components/caja/FormaDePago';
-import { estadoDeFormaDePago, FORMA_DE_PAGO_INICIAL } from '@nucleo/utils/formaDePago';
+import CobroEnDuda from '../components/caja/CobroEnDuda';
+import { useCobroEnDuda } from '../components/caja/useCobroEnDuda';
+import { datosDeFormaDePago, estadoDeFormaDePago, FORMA_DE_PAGO_INICIAL } from '@nucleo/utils/formaDePago';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import useAnclaje from '../plataforma/useAnclaje';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
@@ -63,6 +65,7 @@ import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidaci
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { casoDelCobro, copagoEnTexto, hayVoucher, llevaTarjeta } from '@nucleo/utils/enQueQuedoElCobro';
 import { avisosDeAbonos } from '@nucleo/utils/abonosDelCobro';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { esDemo, marcarCobradaEnMuestra } from '../components/timeclock/demoDelKiosco';
@@ -633,7 +636,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         return () => { vivo = false; };
     }, [cobrando, venta.pago, sala, terminales]);
     // Copago del asegurado al cobrar (2026-12-11): la venta va a crédito, y lo
-    // que paga el asegurado se cobra con SU forma de pago y se anota solo.
+    // que paga el asegurado se cobra con SU forma de pago.
     const [pagoCopago, setPagoCopago] = useState(FORMA_DE_PAGO_INICIAL);
     const copagoEnCobro = Boolean(cobrando) && conCopago && Boolean(venta.asegurado?.id) && copago > 0;
     const estadoCopago = estadoDeFormaDePago(pagoCopago, copago);
@@ -657,39 +660,118 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         setRevision({ cargando: true });
         setRevision(await ensayarCobro(cobrando.id, 1e6));
     };
-    // El ingreso del copago espera a que la factura llegue (hasta tres minutos)
-    // sin frenar la caja; si no llega, queda listo en el pago de Mapfre de Mi caja.
-    const anotarElCopago = ({ preventaId, aseguradoId, pago }) => {
-        const clave = globalThis.crypto?.randomUUID?.() ?? `copago-${preventaId}`;
-        import('../components/caja/anotarCopagoMapfre')
-            .then(({ anotarCopagoMapfre }) => anotarCopagoMapfre({ sala, userId: user?.id, preventaId, aseguradoId, pago, clave }))
-            .then((r) => {
-                if (r.ok) showToast('Copago anotado', r.yaEstaba ? 'Ya estaba en la caja.' : 'El pago del asegurado entró a la caja.', 'success');
-                else if (r.pendiente) showToast('Falta anotar el copago', 'La factura tarda en llegar. Anótalo en Mi caja → Pago de Mapfre: ya sale elegido.', 'warning');
-                else showToast('No se anotó el copago', `${mensajeAmigable(r.error)} Anótalo en Mi caja → Pago de Mapfre.`, 'error');
-            })
-            .catch((e) => showToast('No se anotó el copago', `${mensajeAmigable(e)} Anótalo en Mi caja → Pago de Mapfre.`, 'error'));
-        setPagoCopago(FORMA_DE_PAGO_INICIAL);
-    };
     // La foto se guarda al cobrar, para no guardar los intentos, y sube por detrás:
     // la venta no la espera. La dirección se recuerda: un reintento no la repite.
     const fotosGuardadas = useRef(new WeakMap());
+    const direccionDeLaFoto = async (foto) => {
+        const ya = fotosGuardadas.current.get(foto);
+        if (ya) return ya;
+        const url = await dejarComprobanteEnCola(foto, { salaId: sala, userId: user?.id });
+        fotosGuardadas.current.set(foto, url);
+        return url;
+    };
     const conSuFoto = async (d = {}) => {
         if (!(d.foto instanceof Blob)) return detalleParaCobrar(d);
-        let url = fotosGuardadas.current.get(d.foto) ?? null;
-        if (!url) {
-            try {
-                url = await dejarComprobanteEnCola(d.foto, { salaId: sala, userId: user?.id });
-                fotosGuardadas.current.set(d.foto, url);
-            } catch { showToast('No se guardó la foto', 'La venta se cobra igual. Guarda el voucher.', 'warning'); }
+        try { return detalleParaCobrar(d, await direccionDeLaFoto(d.foto)); } catch {
+            showToast('No se guardó la foto', 'La venta se cobra igual. Guarda el voucher.', 'warning');
+            return detalleParaCobrar(d);
         }
-        return detalleParaCobrar(d, url);
+    };
+    // El copago viaja con el cobro (2026-12-24) y lo anota el servidor cuando
+    // llega la factura: cerrar la pantalla ya no lo pierde.
+    const copagoParaCobrar = async () => {
+        if (!copagoEnCobro) return null;
+        const url = pagoCopago.forma !== 'EFECTIVO' && pagoCopago.foto ? await direccionDeLaFoto(pagoCopago.foto) : null;
+        return { asegurado_id: Number(venta.asegurado.id), monto: copago, foto_url: url, ...datosDeFormaDePago(pagoCopago, url) };
+    };
+
+    // ── En qué quedó el cobro ─────────────────────────────────────────────
+    const tarjetaEnPantalla = llevaTarjeta(venta.pago, partesMixto) || (copagoEnCobro && pagoCopago.forma === 'TARJETA');
+    // Un «no se cobró» con el voucher ya tomado: el banco sí pudo cobrar esa tarjeta.
+    const elVoucherSirve = hayVoucher({ pago: venta.pago, detalle: detallePago, partes: partesMixto, copago: copagoEnCobro ? pagoCopago : null })
+        ? ' No pases otra vez la tarjeta: sirve el mismo voucher.' : '';
+    const imprimirCobro = (r, hecho = new Date().toISOString()) => {
+        const renglones = venta.lineas.map((l) => {
+            const f = filaDe(l);
+            return { nombre: f?.nombre ?? l.nombre, cantidad: f?.cantidad ?? l.cantidad, precio: f?.precio, subtotal: f?.subtotal };
+        });
+        // El ticket oficial de la caja, por su programa de impresión (abre la
+        // gaveta). Si no se llega a él, el del portal por la ticketera.
+        const porLaTicketera = () => imprimirDocumento(ticketDeCobroKiosco({
+            cobro: { ...r, cliente: r.cliente ?? venta.cliente?.name ?? null }, renglones, sala: nombreSala,
+            cobro_por: user ? shortEmployeeName(user) : null, hechoAt: hecho,
+        })).then((p) => { if (!p?.ok) throw new Error('sin papel'); });
+        (r.ticket ? imprimirTicketDeLaCaja(r.ticket, { efectivo: r.efectivo, cambio: r.vuelto }).catch(porLaTicketera) : porLaTicketera())
+            .catch(() => showToast('No se imprimió', 'La venta sí quedó cobrada. En unos minutos búscala en Ventas, ábrela y toca Reimprimir.', 'warning'));
+    };
+    // `propia`: la cobró esta pantalla, así que falta su ticket. Si se abrió una
+    // que ya estaba cobrada no se imprime sola: pudo salir antes, y abre la gaveta.
+    const mostrarCobrada = (r, { propia = true } = {}) => {
+        if (r.aviso_pos) showToast('Revisa el POS', r.aviso_pos, 'warning');
+        if (propia) {
+            useStaff.getState().appendAuditLog('KIOSCO_COBRO', String(cobrando.id), {
+                sala, referencia: r.referencia, total: r.total, efectivo: r.efectivo, numero: r.numero, mh: Boolean(r.mh?.enviado),
+                ...(cambios.length ? { cambios } : {}),
+            });
+            if (!r.en_la_caja) imprimirCobro(r);
+        }
+        setPagoCopago(FORMA_DE_PAGO_INICIAL);
+        const efectivoMixto = (r.detalle?.mixto ?? []).find((x) => x.pago === 'contado');
+        setCobrada({
+            real: true, referencia: r.referencia ?? cobrando.referencia, total: r.total, cliente: r.cliente ?? venta.cliente?.name ?? null,
+            documento: venta.documento, pago: r.pago ?? (r.en_la_caja ? null : venta.pago),
+            recibido: r.pago === 'contado' ? r.efectivo : efectivoMixto ? Number(efectivoMixto.recibido ?? efectivoMixto.monto) : null,
+            vuelto: r.pago === 'contado' || efectivoMixto ? r.vuelto : null, numero: r.numero, mh: r.mh,
+            yaCobrada: Boolean(r.ya_cobrada), enLaCaja: Boolean(r.en_la_caja), porImprimir: propia || r.en_la_caja ? null : r, copago: r.copago ?? null,
+            abonos: r.abonos ?? null, abonosSinAplicar: Boolean(r.abonos_sin_aplicar), abonosAplicandose: Boolean(r.abonos_aplicandose),
+        });
+    };
+    const enDuda = useCobroEnDuda({
+        preventaId: cobrando && !esDemo() ? cobrando.id : null,
+        alSaber: (caso, r, { alAbrir }) => {
+            if (caso === 'duda') { onCobro?.('duda'); return; }
+            if (caso === 'cobrada') { onCobro?.('cobrada'); mostrarCobrada(alAbrir ? r : { ...r, ya_cobrada: false }, { propia: !alAbrir }); return; }
+            onCobro?.('no');
+            showToast('No se cobró', `La caja no la cobró. Ya puedes cobrarla.${elVoucherSirve}`, 'warning');
+            setFoco({ cobro: true });
+        },
+    });
+    const alContestar = (r) => {
+        const caso = casoDelCobro(r);
+        onCobro?.(caso === 'cobrada' ? 'cobrada' : caso === 'sin_cobro' ? 'no' : 'duda');
+        // La cobraron en la caja: no es un cobro de aquí, ni su ticket.
+        if (caso === 'cobrada') { mostrarCobrada(r, { propia: !r.en_la_caja }); return; }
+        // Salió de la caja sin factura a la vista: decir «No se cobró» sería adivinar.
+        if (caso === 'sin_cobro' && r?.no_en_caja) {
+            showToast('Ya no está en la caja', 'Revisa allá si la cobraron o la borraron. No hagas otra venta igual hasta saberlo.', 'error');
+            return;
+        }
+        if (caso === 'sin_cobro') {
+            showToast('No se cobró', `${r?.error ?? 'Revisa la venta e intenta otra vez.'}${elVoucherSirve}`, 'error');
+            setFoco({ cobro: true });
+            return;
+        }
+        enDuda.marcar(r, { pago: venta.pago, tarjeta: tarjetaEnPantalla, total: aCobrar });
+    };
+    // Terminar lo que la caja ya guardó, con SU forma de pago.
+    const terminarGuardada = async (efectivo) => {
+        if (cobroEnCurso.current) return;
+        cobroEnCurso.current = true;
+        setCobrandoAhora(true);
+        enDuda.empezar();
+        onCobro?.('cobrando');
+        const r = await cobrarPreventa(cobrando.id, efectivo, enDuda.duda?.guardada?.pago ?? 'contado', {}, { conLaGuardada: true });
+        cobroEnCurso.current = false;
+        setCobrandoAhora(false);
+        // Un «no» aquí es de este toque: la venta sigue guardada hasta que se lea otra cosa.
+        alContestar(r?.ok || casoDelCobro(r) !== 'sin_cobro' ? r : { ...r, codigo: 'GUARDADA' });
     };
     const cobrarEnKiosco = async () => {
         if (bloqueada || faltaEfectivo || !cobroConectado || cobroEnCurso.current || faltaDelPago) return;
         if (!esDemo()) {
             cobroEnCurso.current = true;
             setCobrandoAhora(true);
+            enDuda.empezar();
             onCobro?.('cobrando');
             // Mixto: van los montos YA aplicados (el efectivo, con lo recibido y su vuelto).
             const mixto = esMixto ? repartirMixto(partesMixto, aCobrar) : null;
@@ -711,15 +793,23 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                     motivoPrecio: guardada?.venta?.motivo_precio ?? null,
                 }),
                 revisar: () => ensayarCobro(cobrando.id, 1e6),
-                cobrar: async () => cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
-                    mixto ? { mixto: await Promise.all(mixto.partes.map(async (x) => (x.pago === 'tarjeta' ? { ...x, detalle: await conSuFoto(x.detalle) } : x))) }
-                        : venta.pago === 'tarjeta' ? await conSuFoto(detallePago) : detallePago, { visto, totalVisto: aCobrar }),
+                cobrar: async () => {
+                    let suCopago = null;
+                    try { suCopago = await copagoParaCobrar(); } catch {
+                        return { ok: false, codigo: 'NO_SE_COBRO', error: 'No se guardó la foto del copago. No se cobró. Toma la foto otra vez.' };
+                    }
+                    return cobrarPreventa(cobrando.id, enEfectivo ? recibidoNum : aCobrar, venta.pago,
+                        mixto ? { mixto: await Promise.all(mixto.partes.map(async (x) => (x.pago === 'tarjeta' ? { ...x, detalle: await conSuFoto(x.detalle) } : x))) }
+                            : venta.pago === 'tarjeta' ? await conSuFoto(detallePago) : detallePago,
+                        { visto, totalVisto: aCobrar, copago: suCopago });
+                },
                 alPaso: setPasoDelCobro,
             });
             cobroEnCurso.current = false;
             setCobrandoAhora(false);
             setPasoDelCobro('');
-            onCobro?.(salida.r?.ok ? 'cobrada' : salida.r?.sinSaber ? 'duda' : 'no');
+            // La respuesta del cobro la dice `alContestar`; lo de aquí es que no se llegó a cobrar.
+            if (!salida.r || casoDelCobro(salida.r) === 'sin_cobro') onCobro?.('no');
             if (salida.recargar) abrirGuardada(salida.guardada);
             else if (salida.guardada) setGuardada(salida.guardada);
             if (salida.revision ?? salida.r?.totales) setRevision(salida.revision ?? { ok: true, totales: salida.r.totales });
@@ -731,7 +821,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 return;
             }
             if (salida.paso === 'no_se_cobro') {
-                showToast('No se cobró', salida.motivo, 'warning');
+                showToast(salida.titulo ?? 'No se cobró', salida.motivo, 'warning');
                 setVuelta((n) => n + 1);
                 setFoco({ cobro: true });
                 return;
@@ -742,41 +832,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 setFoco({ cobro: true });
                 return;
             }
-            const r = salida.r;
-            // Sin respuesta (red cortada, 502/504) no se sabe si la caja la guardó:
-            // decir «No se cobró» invitaría a cobrarla otra vez por otro lado.
-            if (r?.sinSaber) {
-                showToast('No se sabe si se cobró', 'Revisa la venta en la caja antes de repetir. Si vuelves a tocar Cobrar, no se cobra dos veces.', 'warning');
-                return;
-            }
-            if (!r?.ok) { showToast('No se cobró', r?.error ?? 'Algo falló. Revisa la venta en la caja.', 'error'); setFoco({ cobro: true }); return; }
-            if (r.aviso_pos) showToast('Revisa el POS', r.aviso_pos, 'warning');
-            const hecho = new Date().toISOString();
-            if (copagoEnCobro) anotarElCopago({ preventaId: cobrando.id, aseguradoId: venta.asegurado.id, pago: pagoCopago });
-            useStaff.getState().appendAuditLog('KIOSCO_COBRO', String(cobrando.id), {
-                sala, referencia: r.referencia, total: r.total, efectivo: r.efectivo, numero: r.numero, mh: Boolean(r.mh?.enviado),
-                ...(cambios.length ? { cambios } : {}),
-            });
-            const renglones = venta.lineas.map((l) => {
-                const f = filaDe(l);
-                return { nombre: f?.nombre ?? l.nombre, cantidad: f?.cantidad ?? l.cantidad, precio: f?.precio, subtotal: f?.subtotal };
-            });
-            // El ticket oficial de la caja, por su programa de impresión (abre la
-            // gaveta). Si no se llega a él, el del portal por la ticketera.
-            const porLaTicketera = () => imprimirDocumento(ticketDeCobroKiosco({
-                cobro: { ...r, cliente: r.cliente ?? venta.cliente?.name ?? null }, renglones, sala: nombreSala,
-                cobro_por: user ? shortEmployeeName(user) : null, hechoAt: hecho,
-            })).then((p) => { if (!p?.ok) throw new Error('sin papel'); });
-            (r.ticket ? imprimirTicketDeLaCaja(r.ticket, { efectivo: r.efectivo, cambio: r.vuelto }).catch(porLaTicketera) : porLaTicketera())
-                .catch(() => showToast('No se imprimió', 'La venta sí quedó cobrada. En unos minutos búscala en Ventas, ábrela y toca Reimprimir.', 'warning'));
-            const efectivoMixto = (r.detalle?.mixto ?? []).find((x) => x.pago === 'contado');
-            setCobrada({
-                real: true, referencia: r.referencia ?? cobrando.referencia, total: r.total, cliente: r.cliente ?? venta.cliente?.name ?? null,
-                documento: venta.documento, pago: r.pago ?? venta.pago,
-                recibido: r.pago === 'contado' ? r.efectivo : efectivoMixto ? Number(efectivoMixto.recibido ?? efectivoMixto.monto) : null,
-                vuelto: r.pago === 'contado' || efectivoMixto ? r.vuelto : null, numero: r.numero, mh: r.mh,
-                yaCobrada: Boolean(r.ya_cobrada), abonos: r.abonos ?? null, abonosSinAplicar: Boolean(r.abonos_sin_aplicar), abonosAplicandose: Boolean(r.abonos_aplicandose),
-            });
+            alContestar(salida.r);
             return;
         }
         // En la muestra no se emite nada: se ve cómo queda al terminar.
@@ -865,7 +921,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // Aprietan el MISMO botón que el ratón (si está deshabilitado, nada pasa).
     const acciones = useRef({});
     acciones.current = {
-        ocupado: cobrandoAhora, vendiendo, cobrando: Boolean(cobrando), cerrarCobro: onTerminarCobro, lineas: venta.lineas, pedirVaciar, pedirBorrar, quitarLinea,
+        ocupado: cobrandoAhora, vendiendo: vendiendo && !enDuda.duda, cobrando: Boolean(cobrando), cerrarCobro: onTerminarCobro, lineas: venta.lineas, pedirVaciar, pedirBorrar, quitarLinea,
         existencias: (nombre) => setConsulta((c) => (c != null ? null : nombre ?? '')),
         anularCobro: () => pedirAnularCobro(),
     };
@@ -988,7 +1044,11 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                 )}
                 {sala && (pestana === 'nueva' || enKiosco) && (
                     cobrada ? (
-                        <CobroHecho cobro={cobrada} onSiguiente={onTerminarCobro} />
+                        <CobroHecho cobro={cobrada} onSiguiente={onTerminarCobro} onImprimir={cobrada.porImprimir ? () => imprimirCobro(cobrada.porImprimir) : null} />
+                    ) : cobrando && enDuda.duda ? (
+                        <CobroEnDuda referencia={cobrando.referencia} cliente={venta.cliente?.name ?? cobrando.cliente ?? null}
+                            duda={{ ...enDuda.duda, total: enDuda.duda.total ?? cobrando.total }} revisando={enDuda.revisando} terminando={cobrandoAhora}
+                            onRevisar={enDuda.revisar} onTerminar={terminarGuardada} onOtra={onTerminarCobro} />
                     ) : resultado ? (
                         <Hecho resultado={resultado} onOtra={nuevaVenta} onVer={() => { setResultado(null); setPestana('hoy'); }} />
                     ) : (
@@ -1275,6 +1335,12 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                                     </span>
                                                 </div>
                                             </div>
+                                        )}
+                                        {enDuda.sinLeer && (
+                                            <Notice variant="warning" compact action={<Button size="xs" variant="secondary" loading={enDuda.revisando}
+                                                onClick={() => enDuda.revisar({ alAbrir: true })}>Revisar</Button>}>
+                                                No se pudo revisar si esta venta ya se cobró. Revísalo antes de pasar la tarjeta.
+                                            </Notice>
                                         )}
                                         {!problemas.length && !noSeGuarda && !faltaEfectivo && !cobrandoAhora && faltaEnElBoton(faltaDelPago).explica && (
                                             <p className="text-body-sm font-semibold text-warning-text" role="status" data-campo="falta-del-pago">{faltaDelPago}</p>
@@ -2346,7 +2412,7 @@ function billetesPara(total) {
         .map((m, i) => [i === 0 ? 'Exacto' : formatMoney(m).replace(/\.00$/, ''), m]);
 }
 
-function CobroHecho({ cobro, onSiguiente }) {
+function CobroHecho({ cobro, onSiguiente, onImprimir = null }) {
     return (
         <section data-surface="card" className="p-6 md:p-8 max-w-lg mx-auto text-center flex flex-col items-center gap-4">
             <span className="w-16 h-16 rounded-full bg-success/15 text-success-text flex items-center justify-center">
@@ -2366,12 +2432,23 @@ function CobroHecho({ cobro, onSiguiente }) {
                 {cobro.vuelto != null ? (
                     <div className="flex items-baseline justify-between pt-1"><dt className="font-bold text-content">Vuelto</dt>
                         <dd className="text-display font-black tabular-nums text-success-text leading-none">{formatMoney(cobro.vuelto)}</dd></div>
-                ) : (
+                ) : cobro.pago && (
                     <div className="flex justify-between"><dt className="text-content-3">Pago</dt><dd>{PAGOS_DE_COBRO.find((x) => x.value === cobro.pago)?.label}</dd></div>
                 )}
             </dl>
             {!cobro.real && <Notice variant="info" compact>En la muestra no se emitió ni se imprimió nada.</Notice>}
-            {cobro.real && cobro.yaCobrada && <Notice variant="info" compact>Esta venta ya estaba cobrada. No se cobró otra vez.</Notice>}
+            {cobro.real && cobro.yaCobrada && (
+                <Notice variant="info" compact action={onImprimir ? <Button size="sm" variant="secondary" onClick={onImprimir}>Imprimir ticket</Button> : null}>
+                    {cobro.enLaCaja ? 'Esta venta se cobró en la caja. No se cobró otra vez.' : 'Esta venta ya estaba cobrada. No se cobró otra vez.'}
+                </Notice>
+            )}
+            {cobro.copago && (
+                <Notice variant={cobro.copago.estado === 'falta' ? 'warning' : cobro.copago.estado === 'anotado' ? 'success' : 'info'} compact>
+                    {cobro.copago.estado === 'anotado' ? `El copago ya está en la caja: ${copagoEnTexto(cobro.copago)}.`
+                        : cobro.copago.estado === 'falta' ? `Falta anotar el copago de ${formatMoney(Number(cobro.copago.monto))}. Anótalo en Mi caja, en Pago de Mapfre.`
+                        : `El copago se anota solo en unos minutos: ${copagoEnTexto(cobro.copago)}. Puedes cerrar.`}
+                </Notice>
+            )}
             {avisosDeAbonos(cobro, formatMoney).length > 0 && (
                 <Notice variant="warning" compact>
                     <span className="flex flex-col gap-1">
@@ -2379,7 +2456,7 @@ function CobroHecho({ cobro, onSiguiente }) {
                     </span>
                 </Notice>
             )}
-            {cobro.real && (cobro.mh?.sello
+            {cobro.real && !cobro.enLaCaja && (cobro.mh?.sello
                 ? <Notice variant="success" compact>Enviada al Ministerio de Hacienda.</Notice>
                 : <Notice variant="info" compact>El documento se envía al MH en la noche, como el resto de las ventas.</Notice>)}
             <Button size="lg" icon={ChevronRight} onClick={onSiguiente} autoFocus>Siguiente en la cola</Button>

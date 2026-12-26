@@ -21,11 +21,36 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.62 — La lupa se ve al pasar a oscuro en la app
+## v2.1670.64 — La lupa se ve al pasar a oscuro en la app
 
 En Android, al pasar de claro a oscuro con la app abierta, la lupa de Buscar, Menú y Solicitudes quedaba negra sobre negro. Ahora cambia de color, sin cerrar la app.
 
 Sale por aire: no toca nada nativo.
+
+## v2.1670.63 — Planilla: avisa cuando no se pudo leer
+
+Si no cargan las quincenas o las filas de una quincena, la planilla lo dice y ofrece «Volver a intentar». Mientras tanto no deja generar, aprobar, imprimir ni sacar el CSV del banco. Portal y app.
+
+- Al cambiar de quincena se quitan las filas de la anterior. Si la lectura fallaba, se quedaban en pantalla bajo la quincena nueva.
+- Avisa si no se pudo revisar si quedan horas sin aprobar. Antes no decía nada, como si no quedara ninguna.
+- Al editar un pago avisa si no se leyó el banco de horas extra. Antes parecía que la persona no tenía horas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.62 — Las pantallas avisan si no terminaron de cargar
+
+Si falla la descarga de una parte del portal, la pantalla lo dice y deja volver a intentar.
+
+- Horarios ya no se queda cargando.
+- Solicitudes, Planilla, Vacaciones, Conteo de inventario y Practicantes ya no dicen que no hay nada cuando en realidad no cargaron.
+- El ticket de un documento de la distribuidora avisa si no se pudo armar.
+
+Gemelo: schedules — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: requests — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: payroll — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: vacation_plan — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: distribucion — la app ya trae todo instalado y no descarga pantallas por partes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.61 — El plural de «loción» va sin tilde
 

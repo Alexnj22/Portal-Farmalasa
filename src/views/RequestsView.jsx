@@ -6,12 +6,13 @@ import FilterBar from '../components/common/FilterBar';
 import PeriodStepper from '../components/common/PeriodStepper';
 import ViewTabBar from '../components/common/ViewTabBar';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import {
+import { AlertTriangle, RefreshCw,
     Inbox, ChevronDown, ClipboardList, Palmtree, FileText,
     CheckCircle2, Search, Plus, Users, User,
 } from 'lucide-react';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { smartFilter } from '@nucleo/utils/searchUtils';
 import { useNowTick } from '@nucleo/hooks/useNowTick';
@@ -142,6 +143,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
     const branches       = useStaff(s => s.branches);
     const holidays       = useStaff(s => s.holidays);
     const isLoadingReqs  = useStaff(s => s.isLoadingRequests);
+    const requestsError  = useStaff(s => s.requestsError);
     const fetchRequests  = useStaff(s => s.fetchRequests);
 
     /* El maestro de personal, más los que ese maestro esconde.
@@ -693,6 +695,11 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
                             </section>
                         ))}
                     </div>
+                ) : requestsError ? (
+                    <EmptyState icon={AlertTriangle} iconClass="text-danger" glowClass="bg-danger/30"
+                        title="No se pudieron cargar las solicitudes"
+                        subtitle={mensajeAmigable(requestsError)}
+                        action={<Button icon={RefreshCw} onClick={recargarSolicitudes}>Volver a intentar</Button>} />
                 ) : baseFiltered.length === 0 ? (
                     <EmptyState
                         icon={statusFilter === 'PENDING' ? CheckCircle2 : ClipboardList}

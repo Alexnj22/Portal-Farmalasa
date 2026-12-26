@@ -1,6 +1,8 @@
 import React, { useMemo, useEffect, useState } from 'react';
 import PortalInput from '../common/PortalInput';
 import Button from '../common/Button';
+import Notice from '../common/Notice';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Clock, CreditCard, CalendarOff } from 'lucide-react';
 import { calcPayrollEntry } from '@nucleo/store/slices/payrollSlice';
 import { fetchOvertimeBankRows } from '@nucleo/data/payroll';
@@ -52,13 +54,22 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
     const [nPayInput, setNPayInput] = useState('');
     const [nCompInput,setNCompInput]= useState('');
     const [otApplied, setOtApplied] = useState(false);
+    const [bancoSinLeer, setBancoSinLeer] = useState(false);
+    const [vuelta, setVuelta] = useState(0);
 
     useEffect(() => {
-        if (!emp.id) return;
+        if (!emp.id) return undefined;
+        let vivo = true;
         fetchOvertimeBankRows(emp.id)
             // El saldo por tipo: núcleo (`saldoDeBancoDeHoras`), el mismo de la app.
-            .then(({ data }) => setOtBank(saldoDeBancoDeHoras(data)));
-    }, [emp.id]);
+            .then(({ data, error }) => {
+                if (!vivo) return;
+                setBancoSinLeer(!!error);
+                if (error) mensajeAmigable(error); // avisa a Soporte
+                else setOtBank(saldoDeBancoDeHoras(data));
+            });
+        return () => { vivo = false; };
+    }, [emp.id, vuelta]);
 
     const dPay  = parseFloat(dPayInput)  || 0;
     const dComp = parseFloat(dCompInput) || 0;
@@ -125,6 +136,14 @@ const FormEditPayrollEntry = ({ formData = {}, setFormData }) => {
                 </p>
             </div>
 
+            {bancoSinLeer && (
+                <Notice variant="danger" bloque className="col-span-2">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span>No se pudo leer su banco de horas extra.</span>
+                        <Button variant="secondary" size="sm" onClick={() => setVuelta((v) => v + 1)}>Volver a intentar</Button>
+                    </div>
+                </Notice>
+            )}
             {/* OT Bank widget */}
             {hasBank && !otApplied && (
                 <div className="col-span-2 bg-warning/10 border border-warning/30 rounded-2xl p-3.5 space-y-3">

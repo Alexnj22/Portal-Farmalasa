@@ -3,7 +3,7 @@ import Notice from '../components/common/Notice';
 import Button from '../components/common/Button';
 import { EmptyState } from '../components/common/StateViews';
 import Badge from '../components/common/Badge';
-import {
+import { RefreshCw,
     DollarSign, Plus, Printer, CheckCircle2, Banknote,
     Building2, Search, Pencil, RotateCcw, Download, X, ListFilter,
     AlertTriangle, LockKeyhole, ExternalLink, CalendarDays, Gift } from 'lucide-react';
@@ -239,6 +239,8 @@ const PayrollView = ({ openModal }) => {
     const payrollPeriods         = useStaffStore(s => s.payrollPeriods);
     const payrollEntries         = useStaffStore(s => s.payrollEntries);
     const isLoadingPayroll       = useStaffStore(s => s.isLoadingPayroll);
+    const payrollError           = useStaffStore(s => s.payrollError);
+    const payrollEntriesError    = useStaffStore(s => s.payrollEntriesError);
     const fetchPayrollPeriods    = useStaffStore(s => s.fetchPayrollPeriods);
     const updatePayrollPeriodStatus = useStaffStore(s => s.updatePayrollPeriodStatus);
     const fetchPayrollEntries    = useStaffStore(s => s.fetchPayrollEntries);
@@ -255,6 +257,8 @@ const PayrollView = ({ openModal }) => {
 
     // Timesheet approval check for the active period
     const [unapprovedCount, setUnapprovedCount] = useState(null); // null = loading, 0 = all approved
+    // Sin esa lectura no se sabe si quedan horas por aprobar: se dice.
+    const [horasSinLeer, setHorasSinLeer] = useState(null);
 
     const { showToast } = useToastStore();
 
@@ -265,8 +269,14 @@ const PayrollView = ({ openModal }) => {
     useEffect(() => {
         if (!activePeriod?.start_date || !activePeriod?.end_date) { setUnapprovedCount(null); return; } // eslint-disable-line react-hooks/set-state-in-effect -- reset antes de re-fetch al cambiar de periodo
         setUnapprovedCount(null);
-        fetchUnapprovedTimesheetsCount(activePeriod.start_date, activePeriod.end_date)
-            .then(({ count }) => setUnapprovedCount(count ?? 0));
+        setHorasSinLeer(null);
+        let vivo = true;
+        fetchUnapprovedTimesheetsCount(activePeriod.start_date, activePeriod.end_date).then(({ count, error }) => {
+            if (!vivo) return;
+            setHorasSinLeer(error ? mensajeAmigable(error) : null);
+            setUnapprovedCount(error ? null : count ?? 0);
+        });
+        return () => { vivo = false; };
     }, [activePeriod?.id, activePeriod?.start_date, activePeriod?.end_date]);
 
     const branchOptions = useMemo(() => [
@@ -410,7 +420,11 @@ const PayrollView = ({ openModal }) => {
                                     <Button size="sm" icon={Plus} iconOnly title="Nueva quincena" onClick={() => openModal?.('newPayrollPeriod')} />
                                 )}
                             </div>
-                            {filteredPeriods.length === 0 ? (
+                            {payrollError ? (
+                                <EmptyState compact icon={AlertTriangle} iconClass="text-danger" title="No se pudo cargar la planilla"
+                                    subtitle={mensajeAmigable(payrollError)}
+                                    action={<Button size="sm" icon={RefreshCw} onClick={() => fetchPayrollPeriods()}>Volver a intentar</Button>} />
+                            ) : filteredPeriods.length === 0 ? (
                                 <EmptyState compact icon={CalendarDays} title="Sin períodos"
                                     subtitle={canEdit ? 'Crea el primero con el botón de arriba.' : 'Todavía no hay quincenas creadas.'} />
                             ) : (
@@ -458,7 +472,7 @@ const PayrollView = ({ openModal }) => {
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge variant={STATUS_META[activePeriod?.status]?.variante || 'neutral'}>{(STATUS_META[activePeriod.status]||STATUS_META.DRAFT).label}</Badge>
                                             {/* Generar escribe `payroll_entries`: la misma llave `can_edit`. */}
-                                            {isDraft && canEdit && (
+                                            {isDraft && canEdit && !payrollEntriesError && (
                                                 <Button variant="secondary" icon={RotateCcw} disabled={generating} onClick={handleGenerate}>{generating ? 'Generando…' : payrollEntries.length > 0 ? 'Regenerar' : 'Generar Planilla'}</Button>
                                             )}
                                             {payrollEntries.length > 0 && canDownload && (
@@ -475,7 +489,7 @@ const PayrollView = ({ openModal }) => {
                                             {isDraft && canApprove && payrollEntries.length > 0 && (
                                                 <Button tone="success" icon={CheckCircle2} onClick={() => setConfirming({ action:'APPROVED', label:'aprobar' })}>Aprobar</Button>
                                             )}
-                                            {isApproved && (
+                                            {isApproved && !payrollEntriesError && (
                                                 <Button icon={Banknote} onClick={() => setConfirming({ action:'PAID', label:'marcar como pagada' })}>Marcar Pagada</Button>
                                             )}
                                         </div>
@@ -497,6 +511,11 @@ const PayrollView = ({ openModal }) => {
                                         </div>
                                     )}
 
+                                    {horasSinLeer && (
+                                        <Notice variant="warning" icon={AlertTriangle} className="mt-3">
+                                            No se pudo revisar si quedan horas sin aprobar. {horasSinLeer}
+                                        </Notice>
+                                    )}
                                     {/* Unapproved timesheets warning */}
                                     {unapprovedCount > 0 && (
                                         <div className="mt-3 flex items-center gap-3 bg-warning/10 border border-warning/30 rounded-2xl px-4 py-2.5">
@@ -532,6 +551,11 @@ const PayrollView = ({ openModal }) => {
                                         </div>
                                         <DataTable columns={COLS_PLANILLA} minWidth="720px" loading skeletonRows={6} />
                                     </div>
+                                ) : payrollEntriesError ? (
+                                    <EmptyState icon={AlertTriangle} iconClass="text-danger" glowClass="bg-danger/30"
+                                        title="No se pudo cargar esta planilla"
+                                        subtitle={mensajeAmigable(payrollEntriesError)}
+                                        action={<Button icon={RefreshCw} onClick={() => fetchPayrollEntries(activePeriod.id)}>Volver a intentar</Button>} />
                                 ) : filteredEntries.length === 0 ? (
                                     <div data-surface="card" className="p-12 text-center text-content-3 text-body-sm animate-in fade-in duration-[var(--dur-lento)]">
                                         {payrollEntries.length === 0 ? 'Genera la planilla para ver los datos.' : 'Sin resultados para los filtros actuales.'}

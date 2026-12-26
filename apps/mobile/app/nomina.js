@@ -69,6 +69,8 @@ export default function Nomina() {
   const periodos = useStaffStore((s) => s.payrollPeriods);
   const entradas = useStaffStore((s) => s.payrollEntries);
   const cargando = useStaffStore((s) => s.isLoadingPayroll);
+  const errorPeriodos = useStaffStore((s) => s.payrollError);
+  const errorFilas = useStaffStore((s) => s.payrollEntriesError);
   const fetchPayrollPeriods = useStaffStore((s) => s.fetchPayrollPeriods);
   const fetchPayrollEntries = useStaffStore((s) => s.fetchPayrollEntries);
   const updatePayrollPeriodStatus = useStaffStore((s) => s.updatePayrollPeriodStatus);
@@ -95,6 +97,8 @@ export default function Nomina() {
   const [texto, setTexto] = useState('');
   const [recargando, setRecargando] = useState(false);
   const [sinAprobar, setSinAprobar] = useState(null);
+  // Sin esa lectura no se sabe si quedan horas por aprobar: se dice.
+  const [horasSinLeer, setHorasSinLeer] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => { fetchPayrollPeriods(); }, [fetchPayrollPeriods]);
@@ -110,7 +114,13 @@ export default function Nomina() {
     if (!periodo?.start_date || !periodo?.end_date) { setSinAprobar(null); return undefined; }
     let vivo = true;
     setSinAprobar(null);
-    fetchUnapprovedTimesheetsCount(periodo.start_date, periodo.end_date).then(({ count }) => { if (vivo) setSinAprobar(count ?? 0); });
+    setHorasSinLeer(false);
+    fetchUnapprovedTimesheetsCount(periodo.start_date, periodo.end_date).then(({ count, error }) => {
+      if (!vivo) return;
+      if (error) mensajeAmigable(error); // avisa a Soporte
+      setHorasSinLeer(!!error);
+      setSinAprobar(error ? null : count ?? 0);
+    });
     return () => { vivo = false; };
   }, [periodo?.id, periodo?.start_date, periodo?.end_date]);
 
@@ -181,7 +191,7 @@ export default function Nomina() {
     const re = conRenglones;
     const nombre = periodo.name || rotuloDePeriodo(periodo.start_date, periodo.end_date);
     const alcance = sala === 'ALL' ? 'todas las sucursales' : nombreSala(sala);
-    const avisoHoras = sinAprobar > 0 ? `\n\nHay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período.` : '';
+    const avisoHoras = sinAprobar > 0 ? `\n\nHay ${sinAprobar} hoja${sinAprobar === 1 ? '' : 's'} de horas sin aprobar en este período.` : horasSinLeer ? '\n\nNo se pudo revisar si quedan horas sin aprobar.' : '';
     Alert.alert(re ? 'Regenerar la planilla' : 'Generar la planilla',
       `«${nombre}», ${alcance}. ${re ? 'Se recalculan las filas que no se editaron a mano.' : 'Se arma una fila por persona con sus horas aprobadas.'}${avisoHoras}`, [
         { text: 'Cancelar', style: 'cancel' },
@@ -361,7 +371,7 @@ export default function Nomina() {
         {/* Sólo en borrador: regenerar una aprobada cambiaba sus montos sin
             que nadie la volviera a aprobar (auditoría 2026-10-21). */}
         {/* Generar escribe `payroll_entries`: la misma llave `can_edit` que el portal. */}
-        {periodo && puedeEditar && estadoKey === 'DRAFT' ? (
+        {periodo && puedeEditar && estadoKey === 'DRAFT' && !errorFilas ? (
           <View style={{ marginHorizontal: 16 }}>
             <BotonGrande texto={conRenglones ? 'Regenerar la planilla' : 'Generar la planilla'} borde color={MARCA.azulClaro} onPress={generar} deshabilitado={ocupado} />
           </View>
@@ -414,8 +424,10 @@ export default function Nomina() {
             </View>
           </View>
         ))}
-        {periodos && !periodo ? <Vacio>{estadoFiltro === 'ALL' ? 'Todavía no hay planillas' : 'Ninguna planilla en ese estado'}</Vacio> : null}
-        {periodo && !cargando && !visibles.length ? <Vacio>Esta planilla todavía no tiene personas</Vacio> : null}
+        {errorPeriodos ? <Vacio icono="AlertTriangle" titulo="No se pudo cargar la planilla" detalle={mensajeAmigable(errorPeriodos)} accion={{ texto: 'Volver a intentar', onPress: recargar }} />
+          : errorFilas && periodo ? <Vacio icono="AlertTriangle" titulo="No se pudo cargar esta planilla" detalle={mensajeAmigable(errorFilas)} accion={{ texto: 'Volver a intentar', onPress: recargar }} /> : null}
+        {periodos && !periodo && !errorPeriodos ? <Vacio>{estadoFiltro === 'ALL' ? 'Todavía no hay planillas' : 'Ninguna planilla en ese estado'}</Vacio> : null}
+        {periodo && !cargando && !visibles.length && !errorFilas ? <Vacio>Esta planilla todavía no tiene personas</Vacio> : null}
         {puedeDecidir && periodo ? (
           <View style={{ marginHorizontal: 16, marginTop: 8, gap: 10 }}>
             {conRenglones && estadoKey !== 'PAID' ? <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>Mantén presionada a una persona para editar su fila.</Text> : null}

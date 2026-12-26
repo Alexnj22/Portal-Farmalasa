@@ -66,14 +66,21 @@ export default function EditarFila() {
   };
   const [f, setF] = useState(inicial);
   const [banco, setBanco] = useState(null);
+  const [bancoSinLeer, setBancoSinLeer] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const [guardando, setGuardando] = useState(false);
   useEffect(() => { if (fila) saveDraft(clave, f); }, [f, clave, fila]);
   useEffect(() => {
     if (!fila?.employee_id) return undefined;
     let vivo = true;
-    fetchOvertimeBankRows(fila.employee_id).then(({ data }) => { if (vivo) setBanco(saldoDeBancoDeHoras(data)); });
+    fetchOvertimeBankRows(fila.employee_id).then(({ data, error }) => {
+      if (!vivo) return;
+      setBancoSinLeer(!!error);
+      if (error) mensajeAmigable(error); // avisa a Soporte
+      else setBanco(saldoDeBancoDeHoras(data));
+    });
     return () => { vivo = false; };
-  }, [fila?.employee_id]);
+  }, [fila?.employee_id, vuelta]);
   if (!fila) return <PantallaSinDato texto="No se encontró la fila de la planilla." />;
 
   const cambiar = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
@@ -142,6 +149,12 @@ export default function EditarFila() {
             <FilaNumero rotulo="Días" valor={f.days_worked} onCambiar={cambiar('days_worked')} />
           </Seccion>
 
+          {bancoSinLeer ? (
+            <>
+              <Aviso tono="freno" texto="No se pudo leer su banco de horas extra." />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+            </>
+          ) : null}
           {tieneBanco ? (
             <Seccion titulo="Banco de horas extra" pie="Pagar suma las horas a las extra de esta quincena; compensar las da como tiempo libre. Se descuentan del banco al guardar.">
               {banco.diurnal > 0 ? (

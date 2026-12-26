@@ -81,6 +81,15 @@ const avisoDeIngresos = (ingresos: PendienteDeCaja[]): Aviso => {
   };
 };
 
+// La caja no contestó un corte anterior y no se pudo comprobar si salió
+// (2026-12-26). El cron insiste cada 10 minutos, y cada vez vuelve a revisarlo.
+const avisoSinVerificar = (error: string): Aviso => ({
+  titulo: "el día no se ha cerrado: falta comprobar un corte",
+  cuerpo: "La caja no confirmó el último corte y no se sabe si salió. El portal sigue revisando. "
+    + "Si el día no se cierra, revisa en la caja los cortes de hoy y avisa a Soporte.",
+  motivo: "corte_sin_verificar", datos: { error },
+});
+
 // deno-lint-ignore no-explicit-any
 async function avisarSupervision(supabase: any, sala: number, fecha: string, aviso: Aviso) {
   const { data: roles, error: eRoles } = await supabase.from("roles").select("id").in("name", SUPERVISION);
@@ -244,6 +253,23 @@ Deno.serve(async (req) => {
           await avisarSupervision(supabase, d.branch_id, d.fecha, avisoDeIngresos(ingresos));
         }
         resultados.push({ sala: d.branch_id, cerrado: false, motivo: "ingresos_sin_caja", ingresos });
+        continue;
+      }
+
+      /* ── HAY UN CORTE EN CURSO (2026-12-26) ────────────────────────────
+       * Si alguien está cortando ahora, se vuelve a intentar a los 10 minutos
+       * y no hay nada que avisar. Si es uno del que no se sabe si salió,
+       * supervisión se entera la primera vez de la noche. */
+      if (z?.corte_en_curso === true) {
+        const motivo = z.motivo === "en_curso" ? "corte_en_curso" : "corte_sin_verificar";
+        const { data: previo, error: errPrevio } = await supabase.from("caja_cierres_automaticos")
+          .select("motivo").eq("branch_id", d.branch_id).eq("fecha", d.fecha).maybeSingle();
+        if (errPrevio) console.error(`[cierre-automatico-caja] sala=${d.branch_id} leyendo lo anotado: ${errPrevio.message}`);
+        await anotar(d, "no_cerrado", { motivo, detalle: { error: z.error ?? null } });
+        if (motivo === "corte_sin_verificar" && !errPrevio && previo?.motivo !== motivo) {
+          await avisarSupervision(supabase, d.branch_id, d.fecha, avisoSinVerificar(String(z.error ?? "")));
+        }
+        resultados.push({ sala: d.branch_id, cerrado: false, motivo });
         continue;
       }
 

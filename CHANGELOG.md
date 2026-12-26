@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.39 — App de clientes: el código de WhatsApp se ve y se escribe mejor
+
+El paso del código de WhatsApp en la app de clientes, en Entrar, Unirme y Cambiar tu número:
+
+- Seis casillas. El código se puede pegar entero, o el mensaje completo, y se comprueba solo.
+- Dice que lo manda Farmacia La Salud, a qué número, cuánto le queda al código y cuándo se puede pedir otro.
+- Los avisos dicen si el código no era, si venció o si fueron demasiados intentos.
+
+Las reglas del código no cambian.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.38 — La base de pruebas no pierde lo que se montó a mano
 
 La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir

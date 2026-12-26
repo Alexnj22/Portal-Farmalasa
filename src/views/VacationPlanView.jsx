@@ -348,7 +348,7 @@ const VacationPlanView = () => {
     const employees                  = useStaffStore(s => s.employees);
     const branches                   = useStaffStore(s => s.branches);
     const holidays                   = useStaffStore(s => s.holidays);
-    const vacationPlans              = useStaffStore(s => s.vacationPlans);
+    const planesLeidos               = useStaffStore(s => s.vacationPlans);
     const isLoadingVacationPlans     = useStaffStore(s => s.isLoadingVacationPlans);
     const vacationError              = useStaffStore(s => s.vacationError);
     const vacationHeaders            = useStaffStore(s => s.vacationHeaders);
@@ -376,6 +376,8 @@ const VacationPlanView = () => {
 
     const currentYear = new Date().getFullYear();
     const [year, setYear]               = useState(currentYear);
+    // Manda el año que trae cada plan, no el elegido en pantalla.
+    const vacationPlans = useMemo(() => planesLeidos.filter(vp => vp.year === year), [planesLeidos, year]);
     const [branchFilter, setBranchFilter] = useState(
         getScope('vacation_plan') !== 'ALL' ? String(user?.branchId || '') : 'ALL'
     );

@@ -675,11 +675,27 @@ export function saldoDeBancoDeHoras(filas) {
     return { diurnal: r(diurnal), nocturnal: r(nocturnal) };
 }
 
+/** Las filas que SON de esa quincena: manda la que trae la fila, no la elegida en pantalla. */
+export const filasDeLaQuincena = (filas, periodoId) =>
+    (periodoId == null ? [] : (filas || []).filter((f) => String(f.period_id) === String(periodoId)));
+
+/**
+ * Un papel o un archivo con el nombre de una quincena y las filas de otra no
+ * sale: paga montos que no son. Lanza en palabras.
+ */
+export function exigirMismaQuincena(filas, periodo) {
+    if (periodo?.id == null) return;
+    if ((filas || []).some((f) => f?.period_id != null && String(f.period_id) !== String(periodo.id))) {
+        throw Object.assign(new Error('Estos pagos son de otra quincena. Vuelve a elegir la quincena e intenta de nuevo.'), { userFacing: true });
+    }
+}
+
 /**
  * Las filas del CSV que se lleva el banco: nombre, banco, cuenta, tipo y
  * monto. Sin la llave de aprobar la planilla, la cuenta sale como `****`.
  */
-export function csvDelBanco(entries, { cuentasVisibles }) {
+export function csvDelBanco(entries, { cuentasVisibles, periodo = null }) {
+    exigirMismaQuincena(entries, periodo);
     const r2 = (n) => parseFloat((Number(n) || 0).toFixed(2));
     const filas = (entries || []).map((e) => {
         const emp = e.employee || {};

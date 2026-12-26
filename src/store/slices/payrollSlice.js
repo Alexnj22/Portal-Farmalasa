@@ -191,6 +191,7 @@ export const createPayrollSlice = (set, get) => ({
     payrollPeriods: [],
     activePayrollPeriod: null,
     payrollEntries: [],
+    payrollEntriesPeriodId: null, // la quincena que la pantalla tiene elegida
     isLoadingPayroll: false,
 
     // ── Periods ──────────────────────────────────────────────────────────────
@@ -291,7 +292,7 @@ export const createPayrollSlice = (set, get) => ({
         // Las filas de otra quincena se quitan al empezar, y también si ésta
         // falla: si no, sus boletas y su CSV del banco salían bajo la nueva.
         const deOtra = (get().payrollEntries || []).some((e) => e.period_id !== periodId);
-        set({ isLoadingPayroll: true, ...(deOtra ? { payrollEntries: [] } : {}) });
+        set({ isLoadingPayroll: true, payrollEntriesPeriodId: periodId, ...(deOtra ? { payrollEntries: [] } : {}) });
         const { data, error } = await fetchPayrollEntriesByPeriod(periodId);
         // Se eligió otra quincena mientras tanto: ésta ya no se muestra.
         if (turno !== turnoDeFilas) return [];
@@ -666,7 +667,10 @@ export const createPayrollSlice = (set, get) => ({
                 if (bankErr) throw new Error(`Los pagos se generaron, pero no se pudo guardar el banco de horas: ${bankErr.message}. Vuelve a generar la planilla.`);
             }
 
-            await get().fetchPayrollEntries(periodId);
+            // Sólo si sigue elegida: generar tarda, y volver a leer ésta con otra
+            // en pantalla dejaba sus filas bajo el nombre de la otra.
+            const elegida = get().payrollEntriesPeriodId;
+            if (elegida == null || elegida === periodId) await get().fetchPayrollEntries(periodId);
             // El recálculo BORRA los renglones pendientes y los vuelve a
             // escribir. Sin registro, un monto que cambió entre dos miradas no
             // tiene explicación posible.

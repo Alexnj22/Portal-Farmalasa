@@ -11,6 +11,9 @@ import { SUPABASE_URL } from '@plataforma/config';
 import { fechaTexto, fechaNumerica } from '../../utils/fecha';
 import { motivoSinPrestacion } from '../../utils/contrato';
 
+let turnoDePlanes = 0;
+let enPantalla = null; // { year, branchId }: lo último que pidió la pantalla
+
 export const createVacationPlanSlice = (set, get) => ({
     vacationPlans: [],
     isLoadingVacationPlans: false,
@@ -75,9 +78,10 @@ export const createVacationPlanSlice = (set, get) => ({
             });
             const json = await res.json();
             if (json.error) throw new Error(json.error);
-            // Reload headers + plans for this year
+            // Se relee lo que está en pantalla: mientras generaba se pudo elegir otro año.
+            const ver = enPantalla ?? { year, branchId: null };
             await get().fetchVacationHeaders();
-            await get().fetchVacationPlans(year, null);
+            await get().fetchVacationPlans(ver.year, ver.branchId);
             return { success: true, count: json.count };
         } catch (err) {
             console.error('generateAIPlan:', err);
@@ -183,9 +187,12 @@ export const createVacationPlanSlice = (set, get) => ({
     },
 
     fetchVacationPlans: async (year, branchId = null) => {
+        const turno = ++turnoDePlanes;
+        enPantalla = { year, branchId };
         set({ isLoadingVacationPlans: true });
         try {
             const { data, error } = await fetchVacationPlansData(year, branchId);
+            if (turno !== turnoDePlanes) return []; // ya se eligió otro año o sucursal
             if (error) throw error;
             const employees = get().employees || [];
             const branches  = get().branches  || [];

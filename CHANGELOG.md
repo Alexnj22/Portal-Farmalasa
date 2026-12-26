@@ -21,11 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.64 — La lupa se ve al pasar a oscuro en la app
+## v2.1670.65 — La lupa se ve al pasar a oscuro en la app
 
 En Android, al pasar de claro a oscuro con la app abierta, la lupa de Buscar, Menú y Solicitudes quedaba negra sobre negro. Ahora cambia de color, sin cerrar la app.
 
 Sale por aire: no toca nada nativo.
+
+## v2.1670.64 — Planilla: cada pago sale con su quincena
+
+Si se generaba una quincena y mientras tanto se elegía otra, las boletas, la planilla y el CSV del banco salían con los pagos de la primera y el nombre de la segunda. Ahora manda la quincena que trae cada pago. Si no coinciden, el papel o el archivo no se arma. Portal y app.
+
+- Si se aprueba una planilla y se elige otra, la segunda ya no aparece como aprobada.
+- Aguinaldo y Quincena 25 en la app: si la respuesta del otro pago llega tarde, se descarta. En el portal no se cambia de pago mientras se lee o guarda una boleta.
+- Vacaciones: los planes de un año ya no quedan bajo otro.
+- Asistencia: al cambiar de quincena ya no se pueden aprobar ni exportar los días de la anterior.
+
+Gemelo: vacation_plan — en apps/mobile/app/vacaciones.js (la app ya mostraba sólo los planes del año elegido)
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.63 — Planilla: avisa cuando no se pudo leer
 

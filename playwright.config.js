@@ -11,7 +11,7 @@ export default defineConfig({
     workers: 1,
     reporter: process.env.CI ? 'github' : 'list',
     use: {
-        baseURL: process.env.E2E_BASE_URL || 'http://localhost:4174',
+        baseURL: process.env.E2E_BASE_URL || 'http://localhost:4173',
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },
@@ -27,9 +27,13 @@ export default defineConfig({
         },
     ],
     webServer: process.env.E2E_BASE_URL ? undefined : {
-        command: 'npm run build && npm run preview -- --port 4174',
-        url: 'http://localhost:4174',
-        reuseExistingServer: !process.env.CI,
+        // El 4173 y no otro: la entrada llama a `ensure_user_by_code`, y las
+        // edge functions sólo aceptan ese puerto (`_shared/security.ts`). Con
+        // el 4174 la contraseña pasaba y la ficha no se podía leer.
+        command: 'npm run build && QA_PORT=4173 npm run preview',
+        url: 'http://localhost:4173',
+        // Nunca el que ya esté abierto: puede ser el de otra sesión, contra producción.
+        reuseExistingServer: false,
         timeout: 120_000,
     },
 });

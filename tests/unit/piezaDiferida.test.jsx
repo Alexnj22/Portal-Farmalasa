@@ -11,6 +11,9 @@ vi.mock('@nucleo/data/novedades', () => ({
     marcarVistas: async (c) => { s.marcadas.push(...c); return c.length; },
 }));
 
+const version = vi.hoisted(() => ({ marcar: null }));
+vi.mock('@nucleo/utils/versionNueva', async (orig) => ({ ...(await orig()), marcarVersionNueva: (...a) => version.marcar(...a) }));
+
 import AvisoNovedadesDiferido from '../../src/components/layout/AvisoNovedadesDiferido';
 import { direccionDeReintento, esFalloDeFondo, moduloDe, traerDeFondo, usePiezaDiferida } from '../../src/plataforma/piezaDiferida';
 
@@ -18,7 +21,7 @@ const espera = (ms) => act(() => new Promise((ok) => { setTimeout(ok, ms); }));
 const entrar = (mas = {}) => render(<MemoryRouter><AvisoNovedadesDiferido empId="e1" roleId={2} hasPermission={() => true} {...mas} /></MemoryRouter>);
 const aviso = () => screen.queryByRole('dialog', { name: 'Hay novedades' });
 
-beforeEach(() => { localStorage.clear(); s.marcadas = []; s.vistas = async () => new Set(); });
+beforeEach(() => { localStorage.clear(); s.marcadas = []; version.marcar = vi.fn(); s.vistas = async () => new Set(); });
 afterEach(cleanup);
 
 describe('el aviso de novedades', () => {
@@ -87,8 +90,10 @@ describe('una pieza que no llega', () => {
         const traer = () => Promise.reject(errores[n++]);
         const Vista = () => { const { fallo, reintentar } = usePiezaDiferida(traer); return fallo ? <button onClick={reintentar}>Reintentar</button> : <p>Cargando</p>; };
         render(<Vista />);
-        fireEvent.click(await screen.findByText('Reintentar'));
-        await screen.findByText('Reintentar');
+        const boton = await screen.findByText('Reintentar');
+        expect(version.marcar).not.toHaveBeenCalled();
+        fireEvent.click(boton);
+        await waitFor(() => expect(version.marcar).toHaveBeenCalledExactlyOnceWith({ bloqueado: true }));
         expect(errores.map(esFalloDeFondo)).toEqual([true, false]);
         callado.mockRestore();
     });

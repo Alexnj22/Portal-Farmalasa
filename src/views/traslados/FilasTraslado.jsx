@@ -808,7 +808,7 @@ export function DecisionTraslado({ fila, onHecho }) {
                                     erpProductId={x.erp} producto={x.producto} total={x.unidades}
                                     filas={variosLotes[x.posicion]}
                                     onChange={filas => setVariosLotes(c => ({ ...c, [x.posicion]: filas }))}
-                                    onUnSoloLote={() => setVariosLotes(({ [x.posicion]: _, ...resto }) => resto)}
+                                    onUnSoloLote={() => setVariosLotes(c => { const resto = { ...c }; delete resto[x.posicion]; return resto; })}
                                 />
                             ) : (
                                 <>

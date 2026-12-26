@@ -972,42 +972,6 @@ function enRenglones(texto, ancho) {
 }
 
 /**
- * Una línea de producto en las columnas del origen. El nombre que no entra en 31
- * caracteres **sigue en el renglón de abajo** —así lo hace el origen: su
- * «FLUCONAZOL 150MG X 2 CAPS. MK» continuaba con «CAJA»—, nunca se recorta.
- *
- * Con cuatro columnas usa la geometría medida del origen. Con cualquier otra
- * cantidad cae a rótulo-izquierda / valor-derecha, que es lo único que se puede
- * alinear sin inventar posiciones.
- */
-function filaDeItem(celdas, cantidadPrimero = false) {
-    if (celdas.length !== 4) return [dosColumnas(celdas[0], celdas[celdas.length - 1])];
-    if (cantidadPrimero) {
-        // La distribuidora pone la CANTIDAD delante del nombre (pedido del
-        // usuario, 2026-09-30: «es más ordenado visualmente»). Mismas columnas
-        // de cierre del origen: la cantidad ocupa 1-4, el nombre sigue hasta la
-        // 36 (el hueco que en el orden de la caja era de la cantidad) y los
-        // importes terminan en 44 y 52. El nombre que no entra sigue abajo,
-        // alineado bajo sí mismo.
-        const [cant, nombre, pu, total] = celdas;
-        const ANCHO_CANT = 4;
-        const ancho = FIN_CANT - ANCHO_CANT - 1;
-        const [primera, ...resto] = enRenglones(nombre, ancho);
-        const linea = aDerecha(cant, ANCHO_CANT) + ' ' + primera.padEnd(ancho)
-            + aDerecha(pu, FIN_PU - FIN_CANT)
-            + aDerecha(total, FIN_TOTAL - FIN_PU);
-        return [linea, ...resto.map(r => ' '.repeat(ANCHO_CANT + 1) + r)];
-    }
-    const [nombre, cant, pu, total] = celdas;
-    const [primera, ...resto] = enRenglones(nombre, FIN_NOMBRE);
-    const linea = primera.padEnd(FIN_NOMBRE)
-        + aDerecha(cant, FIN_CANT - FIN_NOMBRE)
-        + aDerecha(pu, FIN_PU - FIN_CANT)
-        + aDerecha(total, FIN_TOTAL - FIN_PU);
-    return [linea, ...resto];
-}
-
-/**
  * Los datos de arriba, de a dos por renglón donde quepan (ver `emparejarDatos`).
  *
  * Cada renglón sale **rellenado hasta las 54 columnas**, y no es cosmético: el
@@ -1055,7 +1019,7 @@ function itemsEnLetraNormal(items) {
     if (cols.length !== 4) {
         renglones.push(dosColumnas(cols[0], cols[cols.length - 1], ancho), raya);
         items.filas.forEach((f, n) => {
-            renglones.push(...filasEnLetraNormal([[f[0], f[f.length - 1]]]).map(l => l.replace(/\x1b!./g, '')));
+            renglones.push(...filasEnLetraNormal([[f[0], f[f.length - 1]]]).map(l => l.replace(new RegExp(`${ESC}!.`, 'g'), '')));
             notasDeFila(items, n).forEach(nota => renglones.push(...enRenglones(nota, ancho - 2).map(r => '  ' + r)));
         });
     } else {
@@ -1099,21 +1063,6 @@ function tituloDelPapel(titulo) {
     return AIRE + SUBTITULO
         + enRenglones(soloASCII(titulo).toUpperCase(), COLUMNAS_TICKET.normal).join('\n')
         + LETRA_CHICA;
-}
-
-/** El encabezado de la tabla, en las mismas posiciones que sus datos. */
-function encabezadoDeItems(columnas, cantidadPrimero = false) {
-    if (columnas.length !== 4) return dosColumnas(columnas[0]?.label, columnas[columnas.length - 1]?.label);
-    const [c1, c2, c3, c4] = columnas.map(c => c.label ?? '');
-    if (cantidadPrimero) {
-        return aDerecha(c1, 4) + ' ' + c2.padEnd(FIN_CANT - 5)
-            + aDerecha(c3, FIN_PU - FIN_CANT)
-            + aDerecha(c4, FIN_TOTAL - FIN_PU);
-    }
-    return c1.padEnd(FIN_NOMBRE)
-        + aDerecha(c2, FIN_CANT - FIN_NOMBRE)
-        + aDerecha(c3, FIN_PU - FIN_CANT)
-        + aDerecha(c4, FIN_TOTAL - FIN_PU);
 }
 
 /**

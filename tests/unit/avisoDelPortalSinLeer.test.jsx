@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, cleanup, screen, renderHook, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El aviso del portal que no se pudo leer no se puede guardar (2026-11-23).

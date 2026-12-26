@@ -33,18 +33,20 @@ const COLUMNAS = (todas) => [
 ];
 
 export default function ReservasTerminadas({ sala = null, todas = false, codigo = '' }) {
-    const [filas, setFilas] = useState(null);
-    const [error, setError] = useState(null);
+    const deQuien = todas ? null : sala;
+    const [leido, setLeido] = useState(null);   // { deQuien, filas, error }
+    const deEsta = leido && leido.deQuien === deQuien ? leido : null;
+    const filas = deEsta?.filas ?? null;
+    const error = deEsta?.error ?? null;
     const [viendo, setViendo] = useState(null);
 
     useEffect(() => {
         let vivo = true;
-        setFilas(null); setError(null);
-        fetchReservasDeSucursal(todas ? null : sala, false)
-            .then((f) => { if (vivo) setFilas(f || []); })
-            .catch((e) => { if (vivo) { setError(mensajeAmigable(e, 'Intenta de nuevo.')); setFilas([]); } });
+        fetchReservasDeSucursal(deQuien, false)
+            .then((f) => { if (vivo) setLeido({ deQuien, filas: f || [], error: null }); })
+            .catch((e) => { if (vivo) setLeido({ deQuien, filas: [], error: mensajeAmigable(e, 'Intenta de nuevo.') }); });
         return () => { vivo = false; };
-    }, [sala, todas]);
+    }, [deQuien]);
 
     const visibles = useMemo(() => reservasTerminadas(filas, codigo), [filas, codigo]);
 

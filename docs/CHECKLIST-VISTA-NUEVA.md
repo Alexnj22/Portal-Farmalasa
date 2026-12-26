@@ -81,7 +81,7 @@ npm run gate:permisos   # solo si la vista tiene módulo o widget
 ## 4 · Mirarla en el teléfono — el único paso que no se puede saltar
 
 ```
-RUTAS=mi-ruta PANTALLAS=4 E2E_BASE_URL=http://localhost:4174 \
+RUTAS=mi-ruta PANTALLAS=4 E2E_BASE_URL=http://localhost:4173 \
   npx playwright test --project=webkit-movil -g "foco"
 ```
 

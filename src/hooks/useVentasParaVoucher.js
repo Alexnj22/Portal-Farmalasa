@@ -36,6 +36,12 @@ export function useVentasParaVoucher({ sala, sobra, activo, total = null, docume
     const [estado, setEstado] = useState(NADA);
     const [elegida, setElegida] = useState(null);
     const vuelta = useRef(0);
+    // Sin nada que buscar, lo encontrado antes ya no vale.
+    const [montoVisto, setMontoVisto] = useState(monto);
+    if (monto !== montoVisto) {
+        setMontoVisto(monto);
+        if (!monto) { setEstado(NADA); setElegida(null); }
+    }
 
     const buscar = useCallback(async () => {
         const mia = ++vuelta.current;
@@ -56,7 +62,7 @@ export function useVentasParaVoucher({ sala, sobra, activo, total = null, docume
 
     // Se espera un momento: el monto cambia con cada tecla del reparto.
     useEffect(() => {
-        if (!monto) { vuelta.current += 1; setEstado(NADA); setElegida(null); return undefined; }
+        if (!monto) { vuelta.current += 1; return undefined; }
         const t = setTimeout(buscar, 350);
         return () => clearTimeout(t);
     }, [monto, buscar]);

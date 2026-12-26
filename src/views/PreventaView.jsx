@@ -40,7 +40,7 @@ import {
     anularPreventa, cotizarPreventa, enviarPreventaDirecta, leerOrdenMapfre, fetchClienteDePreventa, fetchPreventasDeSala, fotosDeProductos, lotesDePreventa,
     ensayarCobro, cobrarPreventa, cobroEncendido, terminalesDeSala,
 } from '@nucleo/data/preventas';
-import { problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
+import { faltaEnElBoton, problemaDelMixto, problemaDelPago, repartirMixto } from '@nucleo/utils/cobroDeCaja';
 import { posUnico, rotuloDePos } from '@nucleo/utils/posDeTarjeta';
 import { detalleParaCobrar, faltaElVoucher } from '@nucleo/utils/voucherDeTarjeta';
 import VoucherDeTarjeta from '../components/caja/VoucherDeTarjeta';
@@ -1276,12 +1276,15 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                                 </div>
                                             </div>
                                         )}
+                                        {!problemas.length && !noSeGuarda && !faltaEfectivo && !cobrandoAhora && faltaEnElBoton(faltaDelPago).explica && (
+                                            <p className="text-body-sm font-semibold text-warning-text" role="status" data-campo="falta-del-pago">{faltaDelPago}</p>
+                                        )}
                                         <Button className="w-full" size="lg" icon={Wallet} loading={cobrandoAhora} disabled={bloqueada || faltaEfectivo || !cobroConectado || Boolean(faltaDelPago)}
                                             onClick={cobrarEnKiosco} data-accion-enviar>
                                             {pasoDelCobro === 'guardando' ? 'Guardando el cambio…' : pasoDelCobro === 'revisando' ? 'Revisando el total…'
                                                 : problemas.length > 0 ? `Resuelve ${problemas.length} pendiente${problemas.length > 1 ? 's' : ''}`
                                                 : noSeGuarda ? 'No se puede cobrar así'
-                                                : faltaEfectivo ? 'Escribe lo recibido' : faltaDelPago && !enEfectivo ? faltaDelPago : `Cobrar ${formatMoney(aCobrar)}`}
+                                                : faltaEfectivo ? 'Escribe lo recibido' : faltaDelPago ? faltaEnElBoton(faltaDelPago).boton : `Cobrar ${formatMoney(aCobrar)}`}
                                         </Button>
                                         {anulableEnCobro && (
                                             <Button className="w-full" variant="secondary" tone="danger" size="sm" icon={Ban} onClick={pedirAnularCobro}>

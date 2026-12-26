@@ -6,7 +6,7 @@ import Notice from '../common/Notice';
 import PortalInput from '../common/PortalInput';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
-import { llevaTarjeta, nombreDeForma, queHacer, renglonesDeLoGuardado, TITULO_DEL_CASO } from '@nucleo/utils/enQueQuedoElCobro';
+import { copagoEnTexto, llevaTarjeta, nombreDeForma, queHacer, renglonesDeLoGuardado, TITULO_DEL_CASO } from '@nucleo/utils/enQueQuedoElCobro';
 
 /**
  * En lugar de la venta cuando no se sabe si se cobró, o falta terminarla
@@ -22,7 +22,7 @@ export default function CobroEnDuda({ referencia, cliente, duda, revisando, term
     const recibidoNum = Number(recibido) || 0;
     const falta = enEfectivo && recibidoNum < total;
     // Si no se sabe con qué se pagó (se abrió así), se avisa como si fuera tarjeta.
-    const tarjeta = duda.tarjeta || llevaTarjeta(guardada?.pago, guardada?.mixto) || (!guardada && !duda.pago);
+    const tarjeta = duda.tarjeta || llevaTarjeta(guardada?.pago, guardada?.mixto) || guardada?.copago?.forma_pago === 'TARJETA' || (!guardada && !duda.pago);
 
     // El foco al primer paso, y otra vez si el aviso cambia de «revisar» a
     // «terminar». Un botón que carga se apaga y lo pierde: al volver, se le devuelve.
@@ -67,6 +67,9 @@ export default function CobroEnDuda({ referencia, cliente, duda, revisando, term
                 <div className="rounded-xl bg-brand/10 p-3">
                     <p className="text-label font-bold text-content-2">Quedó guardada con</p>
                     {renglonesDeLoGuardado(guardada).map((t) => <p key={t} className="text-body font-bold text-content tabular-nums break-words">{t}</p>)}
+                    {copagoEnTexto(guardada.copago) && (
+                        <p className="mt-1 text-body text-content tabular-nums break-words">Copago del asegurado: <span className="font-bold">{copagoEnTexto(guardada.copago)}</span></p>
+                    )}
                 </div>
             )}
             {duda.error && <Notice variant="warning" compact>{duda.error}</Notice>}

@@ -41,6 +41,14 @@ export function renglonesDeLoGuardado(g) {
         .filter(Boolean).join(' · '));
 }
 
+const FORMA_DEL_COPAGO = { EFECTIVO: 'Efectivo', TARJETA: 'Tarjeta', TRANSFERENCIA: 'Transferencia' };
+
+/** El copago de Mapfre y cómo se pagó: «$2.34 · Tarjeta · boleta 001234». `null` si no lleva. */
+export function copagoEnTexto(c) {
+    if (!(Number(c?.monto) > 0)) return null;
+    return [formatMoney(Number(c.monto)), FORMA_DEL_COPAGO[c.forma_pago] ?? 'sin forma de pago', ...datosDe(c)].join(' · ');
+}
+
 /** ¿Ese pago lleva una tarjeta que ya se pudo pasar? */
 export const llevaTarjeta = (pago, partes) => pago === 'tarjeta' || (pago === 'mixto' && (partes ?? []).some((x) => x.pago === 'tarjeta'));
 

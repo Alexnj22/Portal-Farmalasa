@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.22 — El copago dice con qué se pagó
+
+La venta que falta terminar dice también el copago del asegurado y con qué se pagó («$2.34 · Tarjeta · boleta 001234»). Si fue con tarjeta, avisa que no se pase otra vez. Al terminar el cobro se dice lo mismo.
+
+Si al tocar Cobrar resulta que la venta se cobró en la caja, lo dice y no imprime otro ticket.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.21 — El cobro del kiosco no dice «No se cobró» si no es seguro
 
 En el kiosco, «No se cobró» sale sólo cuando es seguro. Si la venta pudo quedar cobrada, en lugar del cobro aparece «No se sabe si se cobró»: no deja cobrarla otra vez (F2 tampoco), dice que no se pase otra vez la tarjeta y tiene «Revisar si se cobró», que también corre solo cada 15 segundos. Un código desconocido cuenta como «no se sabe».

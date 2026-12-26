@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casoDelCobro, casoDelEstado, llevaTarjeta, queHacer, renglonesDeLoGuardado } from '@nucleo/utils/enQueQuedoElCobro';
+import { casoDelCobro, casoDelEstado, copagoEnTexto, llevaTarjeta, queHacer, renglonesDeLoGuardado } from '@nucleo/utils/enQueQuedoElCobro';
 import { ayudaDe, dondeSeResuelve, opcionesDe, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { esReserva, queToca, ticketAbierto } from '../../src/components/timeclock/datosDeLaCola';
 
@@ -25,6 +25,16 @@ describe('en qué quedó el cobro', () => {
     });
     it('con tarjeta, lo primero es no pasarla otra vez', () => {
         for (const caso of ['no_se_sabe', 'en_curso']) expect(queHacer({ caso, tarjeta: true })[0]).toContain('No pases otra vez la tarjeta');
+    });
+});
+
+describe('el copago con que quedó guardada', () => {
+    it('dice el monto y cómo se pagó', () => {
+        expect(copagoEnTexto({ monto: 2.34, forma_pago: 'TARJETA', boleta: '001234' })).toBe('$2.34 · Tarjeta · boleta 001234');
+        expect(copagoEnTexto({ monto: 2.34, forma_pago: 'EFECTIVO' })).toBe('$2.34 · Efectivo');
+        expect(copagoEnTexto({ monto: 2.34, forma_pago: null })).toBe('$2.34 · sin forma de pago');
+        expect(copagoEnTexto(null)).toBeNull();
+        expect(copagoEnTexto({ monto: 0, forma_pago: 'EFECTIVO' })).toBeNull();
     });
 });
 

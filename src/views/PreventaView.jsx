@@ -65,7 +65,7 @@ import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidaci
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { casoDelCobro, llevaTarjeta } from '@nucleo/utils/enQueQuedoElCobro';
+import { casoDelCobro, copagoEnTexto, llevaTarjeta } from '@nucleo/utils/enQueQuedoElCobro';
 import { avisosDeAbonos } from '@nucleo/utils/abonosDelCobro';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { esDemo, marcarCobradaEnMuestra } from '../components/timeclock/demoDelKiosco';
@@ -739,7 +739,8 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const alContestar = (r) => {
         const caso = casoDelCobro(r);
         onCobro?.(caso === 'cobrada' ? 'cobrada' : caso === 'sin_cobro' ? 'no' : 'duda');
-        if (caso === 'cobrada') { mostrarCobrada(r); return; }
+        // La cobraron en la caja: no es un cobro de aquí, ni su ticket.
+        if (caso === 'cobrada') { mostrarCobrada(r, { propia: !r.en_la_caja }); return; }
         if (caso === 'sin_cobro') {
             showToast('No se cobró', `${r?.error ?? 'Revisa la venta e intenta otra vez.'}${elVoucherSirve}`, 'error');
             setFoco({ cobro: true });
@@ -2435,9 +2436,9 @@ function CobroHecho({ cobro, onSiguiente, onImprimir = null }) {
             )}
             {cobro.copago && (
                 <Notice variant={cobro.copago.estado === 'falta' ? 'warning' : cobro.copago.estado === 'anotado' ? 'success' : 'info'} compact>
-                    {cobro.copago.estado === 'anotado' ? `El copago de ${formatMoney(Number(cobro.copago.monto))} ya está en la caja.`
+                    {cobro.copago.estado === 'anotado' ? `El copago ya está en la caja: ${copagoEnTexto(cobro.copago)}.`
                         : cobro.copago.estado === 'falta' ? `Falta anotar el copago de ${formatMoney(Number(cobro.copago.monto))}. Anótalo en Mi caja, en Pago de Mapfre.`
-                        : `El copago de ${formatMoney(Number(cobro.copago.monto))} se anota solo en unos minutos. Puedes cerrar.`}
+                        : `El copago se anota solo en unos minutos: ${copagoEnTexto(cobro.copago)}. Puedes cerrar.`}
                 </Notice>
             )}
             {avisosDeAbonos(cobro, formatMoney).length > 0 && (

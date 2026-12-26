@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.57 — Traslados abre con menos descarga
+
+Traslados abre con menos descarga: 47 kB en vez de 49. No cambia nada de lo que se ve.
+
+Gemelo: traslados — la descarga por partes es del portal en computadora; la app ya trae todo instalado.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.56 — Aprobar una solicitud no queda a medias si falla una descarga
 
 Al aprobar una solicitud de personal, el portal se asegura primero de poder anotarla en el expediente. Si falla la descarga, la solicitud sigue pendiente y sale un aviso.

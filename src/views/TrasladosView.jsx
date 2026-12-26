@@ -31,7 +31,7 @@ const RetiroModal        = lazy(() => import('./traslados/RetiroModal'));
 /* Mismo motivo que las tarjetas de arriba: la lista de faltantes se dibuja sólo
    cuando su consulta volvió con algo, y lo normal es que no haya ninguno. */
 const FilasFaltante      = lazy(() => import('./traslados/FilasFaltante'));
-import { buscadorDePersonas } from '@nucleo/utils/movimientoTexto';
+import { buscadorDePersonas } from '@nucleo/utils/buscadorDePersonas';
 import { textoBuscable } from '@nucleo/utils/trasladoTexto';
 import { fetchTrasladosPorRecibir, fetchTrasladosHistorial, fetchEstadoDeGrupos } from '@nucleo/data/traslados';
 import { fetchEnviosVivos, fetchEnviosHistorial, momentoDelEnvio } from '@nucleo/data/envios';

@@ -195,6 +195,9 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
      * de nadie. Y el RLS ya recorta cuáles — con `requests.can_view` se ven las
      * de la propia sala, sin que eso abra el módulo de Min/Max. */
     const [minmaxFilas, setMinmaxFilas] = useState([]);
+    const [minmaxSinLeer, setMinmaxSinLeer] = useState(false);
+    const [vueltaMinmax, setVueltaMinmax] = useState(0);
+    const faltaMinmax = esSucursal && minmaxSinLeer;
     useEffect(() => {
         // El ámbito personal no las pide; y no hace falta vaciar el estado al
         // salir, porque `delAmbito` sólo las mezcla cuando `esSucursal`.
@@ -207,12 +210,13 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
         // apareciera habiendo dos filas en la base.
         fetchAllMinMaxChangeRequests()
             .then(filas => {
-                if (filas === null) { console.error('RequestsView: fetch min/max falló'); return; }
-                if (vivo) setMinmaxFilas(filas ?? []);
+                if (!vivo) return;
+                setMinmaxSinLeer(filas === null);
+                if (filas) setMinmaxFilas(filas);
             })
-            .catch(e => console.error('RequestsView: fetch min/max failed:', e?.message ?? e));
+            .catch(e => { console.error('RequestsView: fetch min/max failed:', e?.message ?? e); if (vivo) setMinmaxSinLeer(true); });
         return () => { vivo = false; };
-    }, [esSucursal]);
+    }, [esSucursal, vueltaMinmax]);
 
     /* Quien decidió un Min/Max casi siempre es un cargo que el maestro de
      * personal esconde, así que hay que ir a buscarlo aparte. Se pide por la
@@ -672,6 +676,15 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
             <div className="pt-4 px-2 md:px-0 pb-8 space-y-6">
                 {filtrosCuerpo && <div className="flex justify-end">{filtrosCuerpo}</div>}
 
+                {faltaMinmax && (
+                    <Notice variant="danger" bloque icon={AlertTriangle}>
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <span>No se pudieron cargar las solicitudes de Mín/Máx.</span>
+                            <Button variant="secondary" size="sm" onClick={() => setVueltaMinmax(v => v + 1)}>Volver a intentar</Button>
+                        </div>
+                    </Notice>
+                )}
+
                 {isLoadingReqs ? (
                     <div className="space-y-6">
                         {Array.from({ length: 2 }).map((_, si) => (
@@ -700,7 +713,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
                         title="No se pudieron cargar las solicitudes"
                         subtitle={mensajeAmigable(requestsError)}
                         action={<Button icon={RefreshCw} onClick={recargarSolicitudes}>Volver a intentar</Button>} />
-                ) : baseFiltered.length === 0 ? (
+                ) : baseFiltered.length === 0 && faltaMinmax ? null : baseFiltered.length === 0 ? (
                     <EmptyState
                         icon={statusFilter === 'PENDING' ? CheckCircle2 : ClipboardList}
                         title={statusFilter === 'PENDING' ? 'Todo al día' : 'Sin resultados'}

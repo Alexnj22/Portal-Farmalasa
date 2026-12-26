@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from
 import Badge from '../../components/common/Badge';
 import { EmptyState } from '../../components/common/StateViews';
 import Button from '../../components/common/Button';
+import Notice from '../../components/common/Notice';
 import ViewTabBar from '../../components/common/ViewTabBar';
 import { usePestanaEnUrl } from '../../plataforma/usePestanaEnUrl';
 import FilterBar from '../../components/common/FilterBar';
@@ -235,6 +236,8 @@ const EmployeeDocumentsView = () => {
 
     const [allDocs, setAllDocs]       = useState([]);
     const [loading, setLoading]       = useState(true);
+    const [sinLeer, setSinLeer]       = useState(false);
+    const [vuelta, setVuelta]         = useState(0);
     const [search, setSearch]         = useState('');
     const [filterFrom, setFilterFrom] = useState('');
     const [filterTo, setFilterTo]     = useState('');
@@ -250,11 +253,12 @@ const EmployeeDocumentsView = () => {
         fetchOwnApprovalRequests(user.id)
             .then((rows) => {
                 // Constancias + cualquier solicitud con archivo adjunto: `solicitudesConDocumento`.
-                setAllDocs(solicitudesConDocumento(rows || []));
+                setSinLeer(rows === null);
+                if (rows) setAllDocs(solicitudesConDocumento(rows));
                 setLoading(false);
             })
-            .catch((e) => { console.error('EmployeeDocumentsView: documentos falló:', e?.message ?? e); setLoading(false); });
-    }, [user?.id]);
+            .catch((e) => { console.error('EmployeeDocumentsView: documentos falló:', e?.message ?? e); setSinLeer(true); setLoading(false); });
+    }, [user?.id, vuelta]);
 
     // ── Y los que ya están en el expediente ────────────────────────────────
     //
@@ -406,6 +410,15 @@ const EmployeeDocumentsView = () => {
                 {/* Barra de filtros: cuerpo, a la derecha (§17) */}
                 <div className="flex justify-end">{filtrosCuerpo}</div>
 
+                {sinLeer && !loading && (
+                    <Notice variant="danger" bloque>
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <span>No se pudieron cargar los documentos de tus solicitudes.</span>
+                            <Button variant="secondary" size="sm" onClick={() => setVuelta(v => v + 1)}>Volver a intentar</Button>
+                        </div>
+                    </Notice>
+                )}
+
                 {/* Contenido */}
                 {loading ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -413,7 +426,7 @@ const EmployeeDocumentsView = () => {
                             <div key={i} className="skeleton rounded-card h-36" />
                         ))}
                     </div>
-                ) : filtered.length === 0 ? (
+                ) : filtered.length === 0 && sinLeer ? null : filtered.length === 0 ? (
                     <EmptyState
                         icon={search || hasFilters ? Search : FolderOpen}
                         title={search || hasFilters ? 'Sin resultados' : 'Sin documentos aún'}

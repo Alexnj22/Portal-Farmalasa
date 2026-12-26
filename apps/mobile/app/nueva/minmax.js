@@ -27,6 +27,7 @@ import { ajusteSinCambio, equivalenteEnCajas, presentacionDominante, presentacio
 import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constants/erp';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { Aviso, BotonGrande, Campo, Dato, Seccion } from '../../componentes/formulario/Piezas';
 import { MenuDeFiltros } from '../../componentes/Filtros';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
@@ -64,6 +65,8 @@ export default function MinMax() {
   const [max, setMax] = useState('');
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [sinLeer, setSinLeer] = useState(false); // no se pudo leer lo que hay hoy
+  const [vuelta, setVuelta] = useState(0);
 
   useEffect(() => {
     if (producto || aplicado.trim().length < 2) { setResultados([]); return undefined; }
@@ -75,15 +78,16 @@ export default function MinMax() {
   useEffect(() => {
     if (!producto || !erp) { setActual(null); setVentas(null); return undefined; }
     let vivo = true;
-    setActual(undefined); setVentas(null);
-    fetchCurrentStockParams(producto.id, erp).then(({ data }) => {
+    setActual(undefined); setVentas(null); setSinLeer(false);
+    fetchCurrentStockParams(producto.id, erp).then(({ data, error }) => {
       if (!vivo) return;
+      if (error) { mensajeAmigable(error); setActual(null); setSinLeer(true); return; } // avisa a Soporte
       const ef = effectiveMinMaxPair(data);
       setActual({ min: ef.min, max: ef.max, sales6m: data?.units_sold_6m ?? data?.draft_units_sold ?? null, oculto: data?.is_hidden === true });
     });
     fetchMinMaxContextoVenta(producto.id, erp).then((c) => { if (vivo) setVentas(c); });
     return () => { vivo = false; };
-  }, [producto, erp]);
+  }, [producto, erp, vuelta]);
   // Las presentaciones del producto: cuántas unidades trae la caja y el
   // equivalente en cajas de cada número, como el formulario del portal.
   const [pres, setPres] = useState([]);
@@ -112,11 +116,11 @@ export default function MinMax() {
   const cargando = actual === undefined;
   const oculto = !!actual?.oculto;
   const parValido = nMin != null && nMax != null && parMinMaxValido(nMin, nMax);
-  const sinCambio = !cargando && !oculto && parValido && ajusteSinCambio(actual, nMin, nMax);
-  const exigen = useMemo(() => (cargando || !parValido ? [] : motivosQueExigenExplicacion(actual, nMin, nMax)), [cargando, parValido, actual, nMin, nMax]);
+  const sinCambio = !cargando && !sinLeer && !oculto && parValido && ajusteSinCambio(actual, nMin, nMax);
+  const exigen = useMemo(() => (cargando || sinLeer || !parValido ? [] : motivosQueExigenExplicacion(actual, nMin, nMax)), [cargando, sinLeer, parValido, actual, nMin, nMax]);
   const avisoEnvio = avisoDeEnvioMinMax(envio?.minimo, nMin, nMax);
   const envioSinLeer = envio === undefined || !!envio?.fallo;
-  const puedeEnviar = !!producto && erp && !cargando && !oculto && parValido && !sinCambio && !avisoEnvio && !envioSinLeer && (!exigen.length || motivo.trim());
+  const puedeEnviar = !!producto && erp && !cargando && !sinLeer && !oculto && parValido && !sinCambio && !avisoEnvio && !envioSinLeer && (!exigen.length || motivo.trim());
 
   const enviar = async () => {
     setEnviando(true); trabajando('Enviando el ajuste…');
@@ -174,6 +178,12 @@ export default function MinMax() {
                   </>
                 )}
               </Seccion>
+              {sinLeer ? (
+                <>
+                  <Aviso tono="freno" texto="No se pudo leer el Mín/Máx de hoy." />
+                  <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+                </>
+              ) : null}
               {oculto ? <Aviso tono="freno" texto={`Este producto está oculto en ${sala}. Primero hay que mostrarlo de nuevo en Mín/Máx.`} /> : (
                 <>
                   <Seccion titulo="Lo que propones (en unidades)" pie={caja ? `${caja.factor} unidades = 1 ${caja.tipo?.trim() || 'caja'}.${caja.descripcion ? ` Factor calculado: ${caja.descripcion}.` : ''}` : null}>

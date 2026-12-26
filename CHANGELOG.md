@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.66 — Solicitudes: avisa cuando no se pudo leer
+
+Si no cargan las solicitudes, la lista lo dice y ofrece «Volver a intentar». Antes decía «Todo al día» o quedaba con las de antes. Lo mismo con las de Mín/Máx. Portal y app.
+
+- Ajuste de Mín/Máx: si no se lee lo que hay hoy, no deja enviar. Antes se mandaba como si el producto no tuviera nada puesto.
+- Corregir una factura: avisa si no cargaron sus productos o si falló la búsqueda de clientes.
+- Cambio de turno: avisa si no se pudo revisar que el compañero esté libre ese día.
+- Mis documentos: avisa si faltan los de tus solicitudes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.65 — Vacaciones: avisa cuando no se pudo leer
 
 Si no carga el plan de vacaciones, la pantalla lo dice y ofrece «Volver a intentar». Mientras tanto no ofrece generar una propuesta. Antes parecía que ese año no tenía plan. Portal y app.

@@ -17,7 +17,7 @@
 // no declaró horario, que sólo marcó entrada—. Con `time_audit_descargar`, la
 // quincena se exporta en CSV (mismas columnas del portal, anotada como salida
 // de datos), y una quincena pasada y cerrada ofrece «Ver planilla».
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import { router } from 'expo-router';
@@ -87,16 +87,21 @@ function TarjetaPorRevisar({ emp, dia, lineas, accion, onAccion, ocupado = false
 export default function Quincena({ empleados, sucursales, puedeEditar, puedeDescargar = false, usuario, onRecargar, salaNombre = null }) {
   const [inicio, setInicio] = useState(() => getCurrentQuincenaStart());
   const fin = getQuincenaEnd(inicio);
-  const [ts, setTs] = useState(null);
+  const [leidas, setTs] = useState(null);
+  // Manda el día que trae cada fila: las de otra quincena no se aprueban aquí.
+  const ts = useMemo(() => leidas && leidas.filter((t) => t.work_date >= inicio && t.work_date <= fin), [leidas, inicio, fin]);
+  const turno = useRef(0);
   const [turnosExtra, setTurnosExtra] = useState([]);
   const [ocupado, setOcupado] = useState(null);
   const [editando, setEditando] = useState(null); // { id, inicio, fin }
 
   const cargar = useCallback(async () => {
+    const este = ++turno.current;
     const [{ data }, extra] = await Promise.all([
       fetchQuincenaTimesheets(inicio, fin),
       fetchPendingShiftExceptions().catch(() => []),
     ]);
+    if (este !== turno.current) return; // ya se eligió otra
     setTs(data || []);
     setTurnosExtra((extra || []).filter((r) => { const d = r.metadata?.date; return d && d >= inicio && d <= fin; }));
   }, [inicio, fin]);

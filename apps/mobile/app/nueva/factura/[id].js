@@ -22,7 +22,8 @@ import { esAnulada, estadoDeLaCaja, MOTIVO_SIN_ANULAR, ROTULO_PAGO } from '@nucl
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { Aviso, Dato, Seccion, PantallaSinDato } from '../../../componentes/formulario/Piezas';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { Aviso, BotonGrande, Dato, Seccion, PantallaSinDato } from '../../../componentes/formulario/Piezas';
 import { facturaElegida } from '../../../componentes/formulario/facturaElegida';
 import { Chip } from '../../../componentes/inicio/Widget';
 import Vidrio from '../../../componentes/Vidrio';
@@ -55,13 +56,25 @@ export default function Factura() {
   const inv = facturaElegida(id);
   const empleados = useStaffStore((s) => s.employees);
   const [items, setItems] = useState(null);
+  const [sinLeer, setSinLeer] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const [caja, setCaja] = useState('cargando');
 
   useEffect(() => {
     if (!inv) return;
-    fetchInvoiceItemsForInvoice(inv.id).then(({ data }) => setItems(data || []));
     salaConCajaAbierta(inv._sala?.id ?? inv.branch_id).then(setCaja);
   }, [inv]);
+  useEffect(() => {
+    if (!inv) return undefined;
+    let vivo = true;
+    fetchInvoiceItemsForInvoice(inv.id).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) mensajeAmigable(error); // avisa a Soporte
+      setSinLeer(!!error);
+      setItems(data || []);
+    });
+    return () => { vivo = false; };
+  }, [inv, vuelta]);
 
   const vendedor = useMemo(() => (empleados || []).find((e) => String(e.code) === String(inv?.cod_vendedor)), [empleados, inv]);
 
@@ -86,7 +99,12 @@ export default function Factura() {
         </Seccion>
 
         <Seccion titulo="Productos">
-          {items === null ? <Text style={{ color: colorSistema.texto2 }}>Cargando…</Text> : items.length ? items.map((it, i) => (
+          {items === null ? <Text style={{ color: colorSistema.texto2 }}>Cargando…</Text> : sinLeer ? (
+            <>
+              <Aviso tono="freno" texto="No se pudieron cargar los productos de esta venta." />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+            </>
+          ) : items.length ? items.map((it, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10, paddingTop: i ? 9 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
               <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 14 }} numberOfLines={2}>{it.cantidad} × {it.descripcion}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 14, fontVariant: ['tabular-nums'] }}>{formatMoney(it.total_linea)}</Text>

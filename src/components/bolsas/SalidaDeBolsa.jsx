@@ -194,16 +194,17 @@ export default function SalidaDeBolsa({
      * (`sin_comprobante_autoriza`), y la lista de conceptos dice qué no va en
      * «Otro». Las dos son las MISMAS que usa el servidor; acá sólo avisan. */
     const [tiposCaja, setTiposCaja] = useState([]);
-    /* Si el catálogo de la caja se pudo leer. `fetchTiposDeMovimiento` devuelve
-     * `[]` cuando falla, y un catálogo activo vacío no existe: vacío = falló.
+    /* Si los catálogos se pudieron leer. Un catálogo activo vacío no existe: vacío = falló.
      * Sin esto, la lista de motivos quedaba vacía sin decir nada (los motivos
      * con `caja_tipo` no se ofrecen sin su tipo). */
     const [catalogoCaja, setCatalogoCaja] = useState('cargando');
     const leerCatalogoCaja = useCallback(() => {
         setCatalogoCaja('cargando');
-        fetchTiposDeMovimiento().then((x) => {
+        Promise.all([fetchTiposDeMovimiento(), fetchTiposDeSalida(), fetchEntidadesDeSalida()]).then(([x, t, ent]) => {
             setTiposCaja(x || []);
-            setCatalogoCaja(x?.length ? 'listo' : 'fallo');
+            setTipos(t || []);
+            setEntidades(ent || []);
+            setCatalogoCaja(x?.length && t?.length && ent ? 'listo' : 'fallo');
         });
     }, []);
     const [conceptos, setConceptos] = useState([]);
@@ -301,8 +302,6 @@ export default function SalidaDeBolsa({
         // decisión que nadie tomó —la más común no es la única—, y un motivo
         // preseleccionado se registra sin mirarlo. El panel se arma DESPUÉS de
         // la selección: hasta que no hay motivo, no hay campos de motivo.
-        fetchTiposDeSalida().then(setTipos);
-        fetchEntidadesDeSalida().then(setEntidades);
         leerCatalogoCaja();
         fetchConceptosDeOtroLado().then(setConceptos);
         estrenarClave();

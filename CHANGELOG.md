@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.65 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+## v2.1670.70 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):
 
@@ -38,6 +38,63 @@ En los conteos (inventario inicial, por zonas y la lista de siempre):
 Necesita antes el SQL `conteo_en_vivo`.
 
 Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+
+## v2.1670.69 — Planilla: sin papeles mientras se genera
+
+Mientras se genera una quincena, no salen las boletas, la planilla ni el CSV del banco, y no se puede aprobar. Antes, si cambiabas de quincena y volvías, podían salir con sólo una parte del personal. Portal y app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.68 — Caja y bolsas: avisa cuando no se pudo leer
+
+Si no se leen los datos de la caja o de las bolsas, la pantalla lo dice y ofrece «Volver a intentar». Antes parecía que no había nada. Portal y app.
+
+- Etiqueta de la bolsa: si no se leyeron sus salidas o sus cheques, no se imprime. Antes podía salir con un monto que no era.
+- Mi caja: si no cargan los movimientos del día, avisa y pide no anotarlos otra vez.
+- Bolsas: avisa si no se leyó el efectivo por finalizar o las bolsas con diferencia. En el detalle, el saldo sale con «—» si no se leyeron las salidas.
+- Cortes: avisa si no se leyó lo vendido por forma de pago o los datos de las cajas.
+- Reponer una diferencia: si no se leyó quién estaba en el turno, avisa. Antes se quedaba en «Cargando».
+- Sacar y meter dinero: avisa si no cargan los motivos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.67 — La lupa se ve al pasar a oscuro en la app
+
+En Android, al pasar de claro a oscuro con la app abierta, la lupa de Buscar, Menú y Solicitudes quedaba negra sobre negro. Ahora cambia de color, sin cerrar la app.
+
+Sale por aire: no toca nada nativo.
+
+## v2.1670.66 — Solicitudes: avisa cuando no se pudo leer
+
+Si no cargan las solicitudes, la lista lo dice y ofrece «Volver a intentar». Antes decía «Todo al día» o quedaba con las de antes. Lo mismo con las de Mín/Máx. Portal y app.
+
+- Ajuste de Mín/Máx: si no se lee lo que hay hoy, no deja enviar. Antes se mandaba como si el producto no tuviera nada puesto.
+- Corregir una factura: avisa si no cargaron sus productos o si falló la búsqueda de clientes.
+- Cambio de turno: avisa si no se pudo revisar que el compañero esté libre ese día.
+- Mis documentos: avisa si faltan los de tus solicitudes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.65 — Vacaciones: avisa cuando no se pudo leer
+
+Si no carga el plan de vacaciones, la pantalla lo dice y ofrece «Volver a intentar». Mientras tanto no ofrece generar una propuesta. Antes parecía que ese año no tenía plan. Portal y app.
+
+- Si lo que falla son los cambios que pidió el personal, avisa. Antes decía que no había ninguno.
+- Al cambiar de año o de sucursal ya no quedan los planes anteriores si la lectura falla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.64 — Planilla: cada pago sale con su quincena
+
+Si se generaba una quincena y mientras tanto se elegía otra, las boletas, la planilla y el CSV del banco salían con los pagos de la primera y el nombre de la segunda. Ahora manda la quincena que trae cada pago. Si no coinciden, el papel o el archivo no se arma. Portal y app.
+
+- Si se aprueba una planilla y se elige otra, la segunda ya no aparece como aprobada.
+- Aguinaldo y Quincena 25 en la app: si la respuesta del otro pago llega tarde, se descarta. En el portal no se cambia de pago mientras se lee o guarda una boleta.
+- Vacaciones: los planes de un año ya no quedan bajo otro.
+- Asistencia: al cambiar de quincena ya no se pueden aprobar ni exportar los días de la anterior.
+
+Gemelo: vacation_plan — en apps/mobile/app/vacaciones.js (la app ya mostraba sólo los planes del año elegido)
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.63 — Planilla: avisa cuando no se pudo leer

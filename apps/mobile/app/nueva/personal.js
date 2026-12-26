@@ -36,7 +36,7 @@ import Avatar from '../../componentes/Avatar';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
-import { mensajeSiHay } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const corto = (d) => (d ? fechaTexto(d, { weekday: 'short', day: 'numeric', month: 'short' }) : '');
 const largo = (d) => (d ? fechaTexto(d, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const masDias = (d, n) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -70,8 +70,11 @@ export default function NuevaPersonal() {
   const [nota, setNota] = useState('');
   const [fotos, setFotos] = useState([]);
   const [suyas, setSuyas] = useState([]);
+  const [suyasSinLeer, setSuyasSinLeer] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const [diaNuevo, setDiaNuevo] = useState(hoySV());
   const [companeroOcupado, setCompaneroOcupado] = useState(null);
+  const [companeroSinLeer, setCompaneroSinLeer] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const set = (k, v) => setPayload((p) => ({ ...p, [k]: v }));
 
@@ -91,9 +94,9 @@ export default function NuevaPersonal() {
   useEffect(() => {
     if (!empleadoId) return undefined;
     let vivo = true;
-    fetchSolicitudesPersonalesDe(empleadoId).then((r) => { if (vivo) setSuyas(r || []); });
+    fetchSolicitudesPersonalesDe(empleadoId).then((r) => { if (vivo) { setSuyasSinLeer(r === null); setSuyas(r === null ? [] : r); } });
     return () => { vivo = false; };
-  }, [empleadoId]);
+  }, [empleadoId, vuelta]);
 
   const sujeto = useMemo(() => (empleados || []).find((e) => String(e.id) === String(empleadoId)) ?? null, [empleados, empleadoId]);
   const antiguedad = useMemo(() => antiguedadDe(sujeto?.hireDate ?? sujeto?.hire_date), [sujeto]);
@@ -106,9 +109,14 @@ export default function NuevaPersonal() {
   const fin = finDeIncapacidad(payload.startDate, payload.days);
 
   useEffect(() => {
-    if (tipo !== 'SHIFT_CHANGE' || !payload.targetEmployeeId || !payload.date) { setCompaneroOcupado(null); return undefined; }
+    if (tipo !== 'SHIFT_CHANGE' || !payload.targetEmployeeId || !payload.date) { setCompaneroOcupado(null); setCompaneroSinLeer(false); return undefined; }
     let vivo = true;
-    fetchEmployeeEventsByTypes(payload.targetEmployeeId).then(({ data }) => { if (vivo) setCompaneroOcupado(companeroNoDisponible(data, payload.date)); });
+    fetchEmployeeEventsByTypes(payload.targetEmployeeId).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) mensajeAmigable(error); // avisa a Soporte
+      setCompaneroSinLeer(!!error);
+      setCompaneroOcupado(error ? null : companeroNoDisponible(data, payload.date));
+    });
     return () => { vivo = false; };
   }, [tipo, payload.targetEmployeeId, payload.date]);
 
@@ -170,6 +178,12 @@ export default function NuevaPersonal() {
             </Seccion>
           ) : null}
 
+          {suyasSinLeer ? (
+            <>
+              <Aviso tono="cuidado" texto="No se pudieron revisar las solicitudes anteriores de esta persona. Puede que ya haya una igual." />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+            </>
+          ) : null}
           {pendienteDelTipo ? <Aviso tono="cuidado" texto={`Ya hay una solicitud de ${REQUEST_TYPES[tipo]?.label?.toLowerCase()} esperando respuesta.`} /> : null}
 
           {tipo === 'VACATION' ? (
@@ -224,6 +238,7 @@ export default function NuevaPersonal() {
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Con quién (de tu sucursal)</Text>
               <Opciones opciones={companeros.map((e) => ({ id: String(e.id), label: shortEmployeeName(e) }))} valor={String(payload.targetEmployeeId ?? '')}
                 onCambiar={(v) => set('targetEmployeeId', v)} />
+              {companeroSinLeer ? <Aviso tono="cuidado" texto="No se pudo revisar si esa persona está libre ese día. Confírmalo antes de enviar." /> : null}
               {companeroOcupado ? <Aviso tono="freno" texto={`Está ${companeroOcupado.motivo} ese día.`} /> : null}
             </Seccion>
           ) : null}

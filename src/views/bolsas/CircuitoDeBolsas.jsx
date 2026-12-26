@@ -1246,6 +1246,7 @@ export default function CircuitoDeBolsas({
     // Dos lecturas que no frenan la pantalla, pero su vacío no puede mentir.
     const [tandasNoCargo, setTandasNoCargo] = useState(false);
     const [difNoCargo, setDifNoCargo] = useState(false);
+    const [porDepositarNoCargo, setPorDepositarNoCargo] = useState(false);
     const [invarNoCargo, setInvarNoCargo] = useState(false);
     const [elegidas, setElegidas] = useState(() => new Set());
     const [ocupado, setOcupado] = useState(null);
@@ -1319,6 +1320,7 @@ export default function CircuitoDeBolsas({
         if (vivas == null || contadas == null) { fallar(); return; }
         setTandasNoCargo(lasTandas === null);
         setDifNoCargo(conDif == null);
+        setPorDepositarNoCargo(paraBanco == null);
         setTandas(lasTandas || []);
         setInvarNoCargo(invar === null);
         setInvariante(invar || []);
@@ -2161,6 +2163,18 @@ export default function CircuitoDeBolsas({
                 </Notice>
             )}
 
+            {difNoCargo && !falloCarga && etapa !== 'diferencias' && (
+                <Notice variant="danger" icon={AlertTriangle}
+                    action={(
+                        <Button variant="secondary" size="sm" loading={refrescando}
+                            onClick={recargarEnSilencio}>
+                            Reintentar
+                        </Button>
+                    )}>
+                    No se pudieron leer las bolsas con diferencia.
+                </Notice>
+            )}
+
             {/* ── El corte que cuadró y su dinero que no llegó ────────────────
                 El caso PEOR del circuito, y el único que ninguna otra cifra de
                 la pantalla puede delatar: un corte confirmado dice que había
@@ -2675,6 +2689,17 @@ export default function CircuitoDeBolsas({
                 Viene sin rango a propósito: efectivo confirmado que nadie
                 depositó es un pendiente, y un pendiente no puede desaparecer por
                 mover unas fechas. */}
+            {puedeContar && porDepositarNoCargo && !falloCarga && (
+                <Notice variant="danger" icon={AlertTriangle}
+                    action={(
+                        <Button variant="secondary" size="sm" loading={refrescando}
+                            onClick={recargarEnSilencio}>
+                            Reintentar
+                        </Button>
+                    )}>
+                    No se pudo leer el efectivo contado y sin cerrar.
+                </Notice>
+            )}
             {puedeContar && porDepositar.length > 0 && (
                 <div data-surface="card" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 px-4 py-3">
                     <div>

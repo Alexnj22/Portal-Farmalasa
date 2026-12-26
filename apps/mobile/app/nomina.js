@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
-import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, filasDeLaQuincena, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
@@ -67,10 +67,11 @@ export default function Nomina() {
   const sucursales = useStaffStore((s) => s.branches);
   const empleados = useStaffStore((s) => s.employees);
   const periodos = useStaffStore((s) => s.payrollPeriods);
-  const entradas = useStaffStore((s) => s.payrollEntries);
+  const filasLeidas = useStaffStore((s) => s.payrollEntries);
   const cargando = useStaffStore((s) => s.isLoadingPayroll);
   const errorPeriodos = useStaffStore((s) => s.payrollError);
   const errorFilas = useStaffStore((s) => s.payrollEntriesError);
+  const generandoDe = useStaffStore((s) => s.generandoPlanillaDe);
   const fetchPayrollPeriods = useStaffStore((s) => s.fetchPayrollPeriods);
   const fetchPayrollEntries = useStaffStore((s) => s.fetchPayrollEntries);
   const updatePayrollPeriodStatus = useStaffStore((s) => s.updatePayrollPeriodStatus);
@@ -106,6 +107,8 @@ export default function Nomina() {
     .filter((p) => estadoFiltro === 'ALL' || (p.status || 'DRAFT') === estadoFiltro)
     .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))), [periodos, estadoFiltro]);
   const periodo = lista.find((p) => p.id === periodoId) ?? lista[0] ?? null;
+  // Manda la quincena que trae cada fila, no la elegida en pantalla.
+  const entradas = useMemo(() => filasDeLaQuincena(filasLeidas, periodo?.id), [filasLeidas, periodo?.id]);
   useEffect(() => { if (periodo?.id) fetchPayrollEntries(periodo.id); }, [periodo?.id, fetchPayrollEntries]);
 
   // Las horas sin aprobar del período: si las hay, la planilla se armaría
@@ -150,11 +153,13 @@ export default function Nomina() {
   const estadoKey = periodo?.status || 'DRAFT';
   const estado = ESTADO_PLANILLA[estadoKey] ?? null;
   const conRenglones = (entradas || []).length > 0;
+  // Mientras se genera, sus filas están a medias: ni papeles ni aprobar.
+  const armandose = generandoDe != null && generandoDe === periodo?.id;
 
   const recargar = useCallback(async () => {
     setRecargando(true);
-    await fetchPayrollPeriods();
-    if (periodo?.id) await fetchPayrollEntries(periodo.id);
+    // Las dos a la vez: si se elige otra quincena mientras tanto, gana la otra.
+    await Promise.all([fetchPayrollPeriods(), periodo?.id ? fetchPayrollEntries(periodo.id) : null]);
     setRecargando(false);
   }, [fetchPayrollPeriods, fetchPayrollEntries, periodo?.id]);
 
@@ -220,7 +225,7 @@ export default function Nomina() {
       const f = new File(Paths.cache, nombre);
       if (f.exists) f.delete();
       f.create();
-      f.write(csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas }));
+      f.write(csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas, periodo }));
       const r = await Share.share({ url: f.uri, title: nombre });
       if (r.action === Share.sharedAction) {
         registrarEgreso('planilla_banco', { formato: 'csv', filas: visibles.length, detalle: { periodo: periodo.name || null, cuentas_visibles: puedeVerCuentas, via: 'app' } });
@@ -287,7 +292,7 @@ export default function Nomina() {
           onChangeText: (e) => setTexto(e.nativeEvent.text), onCancelButtonPress: () => setTexto(''),
         },
       }} />
-      <MenuDeFiltros grupos={grupos} extra={puedeDescargar && conRenglones ? { icono: 'printer', etiqueta: 'Boletas y banco', onPress: papeles }
+      <MenuDeFiltros grupos={grupos} extra={puedeDescargar && conRenglones && !armandose ? { icono: 'printer', etiqueta: 'Boletas y banco', onPress: papeles }
         : puedeEditar ? { icono: 'plus', etiqueta: 'Nueva quincena', onPress: () => router.push('/nomina/periodo') } : null} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
@@ -377,7 +382,7 @@ export default function Nomina() {
           </View>
         ) : null}
 
-        {periodo && conRenglones && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
+        {periodo && conRenglones && !armandose && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
           <View style={{ marginHorizontal: 16 }}>
             {estadoKey === 'DRAFT'
               ? <BotonGrande texto="Aprobar planilla" color={MARCA.verde} onPress={() => cambiarEstado('APPROVED')} deshabilitado={ocupado} />
@@ -391,7 +396,7 @@ export default function Nomina() {
               <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4 }}>
                 {`${nombreSala(k)} · ${formatMoney(l.reduce((s, e) => s + Number(e.net_pay || 0), 0))}`}
               </Text>
-              {puedeDescargar ? (
+              {puedeDescargar && !armandose ? (
                 <Pressable hitSlop={8} onPress={() => papelesDeSala(k, l)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
                   <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '700' }}>Papeles</Text>
                 </Pressable>

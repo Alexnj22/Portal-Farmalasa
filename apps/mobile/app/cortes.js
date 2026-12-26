@@ -161,8 +161,8 @@ export default function Cortes() {
       fetchEntradasParaCruce({ desde, hasta }),
       fetchVentasPorPago({ desde, hasta }),
       fetchPiezasDelCajon({ desde, hasta, branchId: todas ? null : miSala || null }),
-    ]).then(([aper, asis, porPago, piezas]) => setCajas({ aperturas: aper || [], entradas: asis?.filas || [], pude: asis?.pude !== false, ventas: porPago || [], piezas: piezas || [] }))
-      .catch(() => setCajas(null));
+    ]).then(([aper, asis, porPago, piezas]) => setCajas({ sinLeer: [aper, porPago, piezas].includes(null), aperturas: aper || [], entradas: asis?.filas || [], pude: asis?.pude !== false, ventas: porPago || [], piezas: piezas || [] }))
+      .catch(() => setCajas({ sinLeer: true, aperturas: [], entradas: [], pude: false, ventas: [], piezas: [] }));
   }, [desde, hasta, todas, miSala]);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 
@@ -219,6 +219,12 @@ export default function Cortes() {
             {variosDias ? `${fechaTexto(desde, { day: 'numeric', month: 'short' })} – ${fechaTexto(hasta, { day: 'numeric', month: 'short' })}` : fechaTexto(desde, { weekday: 'long', day: 'numeric', month: 'long' })}
           </Text>
         )}
+        {cajas?.sinLeer && !error ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto="No se pudo leer todo lo de las cajas de estos días." />
+            <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+          </View>
+        ) : null}
         {cajas ? (
           <FichasDeCaja aperturas={(cajas.aperturas || []).filter((a) => !sala || String(a.branch_id) === sala)} entradas={cajas.entradas} pudeLeerAsistencia={cajas.pude}
             salas={new Map((sucursales || []).map((b) => [b.id, b.name]))} ventas={cajas.ventas} piezas={cajas.piezas} veLosMontos={todas} />

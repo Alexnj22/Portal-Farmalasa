@@ -40,7 +40,7 @@ import { Chip } from '../componentes/inicio/Widget';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo } from '../componentes/Progreso';
-import { Cargando, Vacio } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -65,6 +65,7 @@ export default function MisDocumentos() {
   const { user } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
   const [solicitudes, setSolicitudes] = useState(null);
+  const [sinLeer, setSinLeer] = useState(false);
   const [pestana, setPestana] = useState('ALL');
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState('');
@@ -75,8 +76,9 @@ export default function MisDocumentos() {
 
   const cargar = useCallback(async () => {
     if (!user?.id) return;
-    const filas = await fetchOwnApprovalRequests(user.id).catch(() => []);
-    setSolicitudes(solicitudesConDocumento(filas || []));
+    const filas = await fetchOwnApprovalRequests(user.id).catch(() => null);
+    setSinLeer(filas === null);
+    setSolicitudes((antes) => (filas === null ? antes ?? [] : solicitudesConDocumento(filas)));
   }, [user?.id]);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -179,7 +181,13 @@ export default function MisDocumentos() {
             </Pressable>
           );
         })}
-        {solicitudes && !visibles.length ? (
+        {sinLeer ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto="No se pudieron cargar los documentos de tus solicitudes." />
+            <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+          </View>
+        ) : null}
+        {solicitudes && !visibles.length && !sinLeer ? (
           <Vacio titulo={texto || estado || periodo !== 'todo' ? 'Ningún documento con esos filtros' : 'Todavía no tienes documentos'} detalle={!texto ? 'Aquí aparecen los papeles de tu expediente y los de tus solicitudes.' : undefined} />
         ) : null}
       </ScrollView>

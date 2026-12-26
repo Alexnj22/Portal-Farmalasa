@@ -741,7 +741,12 @@ const AttendanceAuditView = () => {
   const [correctionTarget,  setCorrectionTarget]  = useState(null); // { emp, dateStr, dayPunches, turno, dayConfig }
   const [selectedQuincena,  setSelectedQuincena]  = useState(() => getCurrentQuincenaStart());
   const [reviewedPunchIds,  setReviewedPunchIds]  = useState(() => new Set());
-  const [quincenaTS,        setQuincenaTS]        = useState([]);
+  const [horasLeidas,       setQuincenaTS]        = useState([]);
+  // Manda el día que trae cada fila: las de otra quincena no se aprueban ni se exportan aquí.
+  const quincenaTS = useMemo(() => {
+    const hasta = getQuincenaEnd(selectedQuincena);
+    return horasLeidas.filter(t => t.work_date >= selectedQuincena && t.work_date <= hasta);
+  }, [horasLeidas, selectedQuincena]);
   const [isClosingQuincena, setIsClosingQuincena] = useState(false);
   /* Lo que falta resolver antes de cerrar (horas de más, descanso en duda,
    * marcaciones incompletas). La cuenta es de la base (`pendientes_de_quincena`)

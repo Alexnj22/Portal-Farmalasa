@@ -37,15 +37,18 @@ function nombreDe(n) {
   return ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p) ? p.name.getText() : null;
 }
 
+// El store que guarda el error en su clave sí lo entrega: la pantalla lo lee de ahí.
+const guardaElError = (n) => /\bset\(\{[^}]*\w*[eE]rror:\s*(?!null\b)\w/.test(n.getText());
+
 function fallaCallada(fn) {
   const cuerpo = fn.body.getText();
   let callada = false;
   recorrer(fn.body, (m) => {
     if (ts.isIfStatement(m) && /\b\w*[eE]rr(or)?\b|\bfallo\b|={2,3} null/.test(m.expression.getText())) {
-      // El store que guarda el error en su clave sí lo entrega: la pantalla lo lee de ahí.
-      if (/\bset\(\{[^}]*\w*[eE]rror:\s*(?!null\b)\w/.test(m.thenStatement.getText())) return;
+      if (guardaElError(m.thenStatement)) return;
       recorrer(m.thenStatement, (x) => { if (ts.isReturnStatement(x) && esVacio(x.expression)) callada = true; });
     } else if (ts.isCatchClause(m)) {
+      if (guardaElError(m.block)) return;
       let sale = false;
       recorrer(m.block, (x) => {
         if (ts.isReturnStatement(x)) { sale = true; if (esVacio(x.expression)) callada = true; } else if (ts.isThrowStatement(x)) sale = true;

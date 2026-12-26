@@ -30,6 +30,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { REQUEST_TYPES, esOperativa, adaptarMinMax, DISTRIBUCION_REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import { fetchAllMinMaxChangeRequests } from '@nucleo/data/minmaxRequests';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { ERP_NAMES, ERP_ORDEN, BRANCH_A_ERP } from '@nucleo/constants/erp';
 import { familiasDisponibles } from '@nucleo/constants/familiasOperativas';
 import {
@@ -56,7 +57,7 @@ import PasoDeSemana from '../componentes/solicitudes/PasoDeSemana';
 import { ICONO } from '../componentes/solicitudes/iconos';
 import { iconoDe } from '../tema/iconos';
 import { abrirSolicitud } from '../pantallas';
-import { Cargando, Vacio } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import IconoFijo from '../componentes/IconoFijo';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
@@ -173,9 +174,11 @@ export default function Solicitudes() {
   const branches = useStaffStore((s) => s.branches);
   const personas = useStaffStore((s) => s.personasDeSolicitudes);
   const fetchRequests = useStaffStore((s) => s.fetchRequests);
+  const errorLista = useStaffStore((s) => s.requestsError);
   const resolverPersonas = useStaffStore((s) => s.resolverPersonasDeSolicitudes);
   const ahora = useNowTick(60_000);
   const [minmaxFilas, setMinmaxFilas] = useState([]);
+  const [minmaxSinLeer, setMinmaxSinLeer] = useState(false);
   const [estado, setEstado] = useState('PENDING');
   const [familia, setFamilia] = useState('todas');
   const [sala, setSala] = useState('todas');
@@ -205,8 +208,8 @@ export default function Solicitudes() {
     await Promise.all([
       fetchRequests({ ...criterios, ventana: rangoDeSemana(semana) }),
       veSala
-        ? fetchAllMinMaxChangeRequests().then((f) => setMinmaxFilas(f ?? [])).catch(() => {})
-        : Promise.resolve(),
+        ? fetchAllMinMaxChangeRequests().then((f) => { setMinmaxSinLeer(f === null); if (f) setMinmaxFilas(f); }).catch(() => setMinmaxSinLeer(true))
+        : Promise.resolve(setMinmaxSinLeer(false)),
     ]);
     setCargado(true);
   }, [criterios, fetchRequests, veSala, semana]);
@@ -325,6 +328,7 @@ export default function Solicitudes() {
   const puedeCrear = familiasDisponibles(hasPermission).length > 0 || hasPermission('requests_personales', 'can_edit');
   const plegar = (tipo) => { Haptics.selectionAsync().catch(() => {}); setPlegados((p) => { const s = new Set(p); s.has(tipo) ? s.delete(tipo) : s.add(tipo); return s; }); };
 
+  const errorAlLeer = !!errorLista || minmaxSinLeer;
   const vacio = cargado && !results.length;
 
   return (
@@ -361,9 +365,15 @@ export default function Solicitudes() {
           <View style={{ paddingTop: 12, gap: 12, paddingBottom: 6 }}>
             {estado !== 'PENDING' ? <PasoDeSemana semana={semana} onCambiar={setSemana} /> : null}
             <FiltrosActivos grupos={grupos} />
+            {cargado && errorAlLeer ? (
+              <View style={{ marginHorizontal: 16, gap: 8 }}>
+                <Aviso tono="freno" texto={errorLista ? `No se pudieron cargar las solicitudes. ${mensajeAmigable(errorLista)}` : 'No se pudieron cargar las solicitudes de Mín/Máx.'} />
+                <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+              </View>
+            ) : null}
             {/* Vacío, el conteo no dice nada que no diga ya el `Vacio` de abajo
                 (usuario, 2026-11-11: «dice nada pendiente, y abajo lo otro»). */}
-            {vacio || !cargado ? null : (
+            {vacio || !cargado || errorAlLeer ? null : (
               <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>
                 {estado === 'PENDING'
                   ? `${pendientes} pendiente${pendientes === 1 ? '' : 's'} de cualquier semana`
@@ -395,7 +405,7 @@ export default function Solicitudes() {
         renderItem={({ item: r }) => (
           <Tarjeta r={r} detalle={detalleDe(r)} teToca={teToca(r)} porId={porId} ahora={ahora} onAbrir={() => abrirSolicitud(r.id, r.type)} />
         )}
-        ListEmptyComponent={!cargado ? <Cargando /> : vacio ? (
+        ListEmptyComponent={!cargado ? <Cargando /> : vacio && !errorAlLeer ? (
           <Vacio tono={!busqueda && estado === 'PENDING' ? 'bien' : 'neutro'}
             icono={busqueda ? 'Search' : estado === 'PENDING' ? undefined : 'ClipboardList'}
             titulo={busqueda ? 'Sin resultados' : estado === 'PENDING' ? 'Todo al día' : 'Sin solicitudes'}

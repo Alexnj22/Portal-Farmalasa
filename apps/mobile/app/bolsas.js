@@ -241,6 +241,7 @@ export default function Bolsas() {
   const [tanda, setTanda] = useState('todas');
   const [invariante, setInvariante] = useState([]);
   const [invarNoCargo, setInvarNoCargo] = useState(false);
+  const [faltaLeer, setFaltaLeer] = useState(null); // qué no se pudo leer, en palabras
   // «Todas» (como el portal): las bolsas del período por fecha del CORTE, en
   // cualquier estado, con la diferencia del corte y si se resolvió.
   const [todas, setTodas] = useState(null);
@@ -269,6 +270,7 @@ export default function Bolsas() {
     if (esta !== lecturaRef.current) return;
     if (vivas == null || contadas == null) { setFalloCarga(true); return; }
     setInvarNoCargo(invar === null);
+    setFaltaLeer([conDif ? null : 'las bolsas con diferencia', paraBanco ? null : 'el efectivo contado y sin cerrar'].filter(Boolean).join(' ni ') || null);
     setInvariante(invar || []);
     setPorDepositar(paraBanco || []);
     const todas = [...(vivas || []), ...(conDif || []), ...(contadas || [])];
@@ -460,6 +462,13 @@ export default function Bolsas() {
               onPress={async () => { setRecargando(true); await (etapa === 'todas' ? cargarTodas() : cargar()); setRecargando(false); }} />
           </View>
         ) : null}
+        {faltaLeer && etapa !== 'todas' && !falloCarga ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto={`No se pudo leer ${faltaLeer}.`} />
+            <BotonGrande texto="Volver a intentar" borde deshabilitado={recargando}
+              onPress={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />
+          </View>
+        ) : null}
         {etapa === 'todas' && todas && verMontos && difCortes == null ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>
             <Aviso tono="freno" texto="No se pudieron leer las diferencias de los cortes." />
@@ -639,7 +648,7 @@ export default function Bolsas() {
             <BotonGrande borde texto={`Ver ${Math.min(POR_PAGINA, lista.length - cuantos)} más · quedan ${lista.length - cuantos}`} onPress={() => setCuantos((n) => n + POR_PAGINA)} />
           </View>
         ) : null}
-        {bolsas && !lista.length && (etapa !== 'todas' || todas) ? (
+        {bolsas && !lista.length && (etapa !== 'todas' || todas) && !(faltaLeer && (etapa === 'diferencias' || tanda === 'sin-resolver')) ? (
           <Vacio>
             {etapa === 'todas' ? 'Sin bolsas en estas fechas' : etapa === 'sala' ? 'Ninguna bolsa en las sucursales' : etapa === 'camino' ? 'No hay bolsas esperando recepción' : etapa === 'contar' ? 'No hay bolsas por contar'
               : etapa === 'contadas' ? 'Ninguna contada en ese período' : 'Sin diferencias por resolver'}

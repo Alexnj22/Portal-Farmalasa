@@ -31,7 +31,7 @@ import { abrirVentanaDeImpresion, escribirEImprimir } from '../plataforma/ventan
 import { descargarArchivo } from '../plataforma/descargas';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import AjustesDePlanilla from '../components/nomina/AjustesDePlanilla';
-import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, filasDeLaQuincena, ordenDeCargo, pendienteDeTH } from '@nucleo/utils/planilla';
 import { PRINT_CSS, buildBoletaHTML } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -49,7 +49,13 @@ const STATUS_META = ESTADO_PLANILLA;
 // Los cinco papeles de planilla salen por acá. Se abre y se escribe en la
 // misma pasada porque el HTML ya está armado: no hay `await` en el medio que
 // le quite el gesto a la ventana.
-function openPrintWindow(html, w = 840, h = 920) {
+function openPrintWindow(armar, w = 840, h = 920) {
+    let html;
+    // Un papel con las filas de otra quincena no se arma: `armar` lanza.
+    try { html = armar(); } catch (e) {
+        useToastStore.getState().showToast('No se pudo imprimir', mensajeAmigable(e), 'error');
+        return { ok: false };
+    }
     const win = abrirVentanaDeImpresion({ ancho: w, alto: h });
     const r = escribirEImprimir(win, html);
     if (!r.ok) useToastStore.getState().showToast('No se pudo imprimir', r.motivo, 'error');
@@ -57,25 +63,24 @@ function openPrintWindow(html, w = 840, h = 920) {
 }
 
 function printBoleta(entry, period, branches) {
-    const body = buildBoletaHTML(entry, period, branches);
-    openPrintWindow(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>${PRINT_CSS}</style></head><body><h2>BOLETA DE PAGO</h2><h3>FARMACIA LA SALUD</h3>${body}</body></html>`);
+    openPrintWindow(() => `<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>${PRINT_CSS}</style></head><body><h2>BOLETA DE PAGO</h2><h3>FARMACIA LA SALUD</h3>${buildBoletaHTML(entry, period, branches)}</body></html>`);
 }
 
 function printBoletasBatch(entries, period, branches) {
-    const sections = entries.map((e, i) => {
+    const sections = () => entries.map((e, i) => {
         const isLast = i === entries.length - 1;
         return `<div class="${isLast?'':'pb'}"><h2>BOLETA DE PAGO</h2><h3>FARMACIA LA SALUD</h3>${buildBoletaHTML(e, period, branches)}</div>`;
     }).join('');
-    openPrintWindow(`<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>${PRINT_CSS}</style></head><body>${sections}</body></html>`);
+    openPrintWindow(() => `<!DOCTYPE html><html><head><meta charset="UTF-8"/><style>${PRINT_CSS}</style></head><body>${sections()}</body></html>`);
 }
 
 // La planilla impresa vive en el núcleo (`planillaDePapel`): la app saca la misma.
 function printGlobalPlanilla(entries, period, branches) {
-    openPrintWindow(documentoDePlanilla(entries, period, branches), 1100, 700);
+    openPrintWindow(() => documentoDePlanilla(entries, period, branches), 1100, 700);
 }
 
 function printBranchPlanilla(branchEntries, branch, period, branches) {
-    openPrintWindow(documentoDePlanilla(branchEntries, period, branches, { sala: branch || null }), 1100, 700);
+    openPrintWindow(() => documentoDePlanilla(branchEntries, period, branches, { sala: branch || null }), 1100, 700);
 }
 
 // ─── Edit entry form (no ModalShell — rendered inside parent's ModalShell) ───
@@ -237,16 +242,21 @@ const PayrollView = ({ openModal }) => {
     const canDownload            = hasPermission('payroll_descargar');
     const branches               = useStaffStore(s => s.branches);
     const payrollPeriods         = useStaffStore(s => s.payrollPeriods);
-    const payrollEntries         = useStaffStore(s => s.payrollEntries);
+    const filasLeidas            = useStaffStore(s => s.payrollEntries);
     const isLoadingPayroll       = useStaffStore(s => s.isLoadingPayroll);
     const payrollError           = useStaffStore(s => s.payrollError);
     const payrollEntriesError    = useStaffStore(s => s.payrollEntriesError);
+    const generandoDe            = useStaffStore(s => s.generandoPlanillaDe);
     const fetchPayrollPeriods    = useStaffStore(s => s.fetchPayrollPeriods);
     const updatePayrollPeriodStatus = useStaffStore(s => s.updatePayrollPeriodStatus);
     const fetchPayrollEntries    = useStaffStore(s => s.fetchPayrollEntries);
     const generatePayrollEntries = useStaffStore(s => s.generatePayrollEntries);
 
     const [activePeriod, setActivePeriod] = useState(null);
+    // Manda la quincena que trae cada fila, no la elegida en pantalla.
+    // Mientras se genera, sus filas están a medias: ni papeles ni aprobar.
+    const armandose = generandoDe != null && generandoDe === activePeriod?.id;
+    const payrollEntries = useMemo(() => filasDeLaQuincena(filasLeidas, activePeriod?.id), [filasLeidas, activePeriod?.id]);
     const [filterBranch, setFilterBranch] = useState(
         getScope('payroll') !== 'ALL' ? String(user?.branchId || '') : ''
     );
@@ -319,8 +329,8 @@ const PayrollView = ({ openModal }) => {
         try {
             const result = await generatePayrollEntries(activePeriod.id, filterBranch || null);
             const revisar = advertenciasDePlanilla(result);
-            if (revisar) showToast('Planilla generada con advertencias', revisar, 'warning');
-            else showToast('Generado', 'Planilla generada correctamente.', 'success');
+            if (revisar) showToast('Planilla generada con advertencias', `${activePeriod.name}. ${revisar}`, 'warning');
+            else showToast('Planilla generada', activePeriod.name, 'success');
         } catch(e) { showToast('Error', mensajeAmigable(e, 'No se pudo generar la planilla.'), 'error'); }
         setGenerating(false);
     };
@@ -329,7 +339,8 @@ const PayrollView = ({ openModal }) => {
         if (!activePeriod) return;
         try {
             await updatePayrollPeriodStatus(activePeriod.id, status);
-            setActivePeriod(p => ({ ...p, status }));
+            // Si mientras tanto se eligió otra, ésa no queda con el estado de ésta.
+            setActivePeriod(p => (p?.id === activePeriod.id ? { ...p, status } : p));
             showToast('Listo', `Planilla ${status === 'APPROVED' ? 'aprobada' : 'marcada como pagada'}.`, 'success');
         } catch (e) { showToast('Error', mensajeAmigable(e, 'No se pudo actualizar el estado.'), 'error'); }
         setConfirming(null);
@@ -337,7 +348,10 @@ const PayrollView = ({ openModal }) => {
 
     const downloadCSV = () => {
         // El CSV del banco: núcleo (`csvDelBanco`), el mismo que arma la app.
-        const blob = new Blob([csvDelBanco(filteredEntries, { cuentasVisibles: !!canApprove })], { type: 'text/csv' });
+        let csv;
+        try { csv = csvDelBanco(filteredEntries, { cuentasVisibles: !!canApprove, periodo: activePeriod }); }
+        catch (e) { showToast('No se pudo armar el archivo', mensajeAmigable(e), 'error'); return; }
+        const blob = new Blob([csv], { type: 'text/csv' });
         descargarArchivo(blob, `planilla-banco-${activePeriod.name}.csv`);
         // La salida más sensible del portal: nombre, banco y número de cuenta de
         // cada persona. `cuentas_visibles` distingue quién se llevó los números
@@ -475,7 +489,7 @@ const PayrollView = ({ openModal }) => {
                                             {isDraft && canEdit && !payrollEntriesError && (
                                                 <Button variant="secondary" icon={RotateCcw} disabled={generating} onClick={handleGenerate}>{generating ? 'Generando…' : payrollEntries.length > 0 ? 'Regenerar' : 'Generar Planilla'}</Button>
                                             )}
-                                            {payrollEntries.length > 0 && canDownload && (
+                                            {payrollEntries.length > 0 && canDownload && !armandose && (
                                                 <>
                                                     {/* Print ALL boletas in batch */}
                                                     <Button variant="secondary" icon={Printer} onClick={() => printBoletasBatch(filteredEntries, activePeriod, branches)}>Todas las Boletas</Button>
@@ -486,7 +500,7 @@ const PayrollView = ({ openModal }) => {
                                                     <Button variant="secondary" icon={Download} onClick={downloadCSV}>CSV Banco</Button>
                                                 </>
                                             )}
-                                            {isDraft && canApprove && payrollEntries.length > 0 && (
+                                            {isDraft && canApprove && payrollEntries.length > 0 && !armandose && (
                                                 <Button tone="success" icon={CheckCircle2} onClick={() => setConfirming({ action:'APPROVED', label:'aprobar' })}>Aprobar</Button>
                                             )}
                                             {isApproved && !payrollEntriesError && (
@@ -574,7 +588,7 @@ const PayrollView = ({ openModal }) => {
                                         period={activePeriod}
                                         onPrint={(e) => printBoleta(e, activePeriod, branches)}
                                         onEdit={(e) => openModal?.('editPayrollEntry', e)}
-                                        canDownload={canDownload}
+                                        canDownload={canDownload && !armandose}
                                     />
                                     </>
                                 )}

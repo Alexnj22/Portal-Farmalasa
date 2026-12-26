@@ -229,11 +229,14 @@ export default function ModalNuevaPersonal({
 
     // Si el compañero está incapacitado / de permiso / de vacaciones ese día.
     const [companeroOcupado, setCompaneroOcupado] = useState(null);
+    const [companeroSinLeer, setCompaneroSinLeer] = useState(false);
     useEffect(() => {
-        if (!payload.targetEmployeeId || !payload.date) { setCompaneroOcupado(null); return; } // eslint-disable-line react-hooks/set-state-in-effect -- limpia antes de volver a preguntar por otro compañero/fecha
+        if (!payload.targetEmployeeId || !payload.date) { setCompaneroOcupado(null); setCompaneroSinLeer(false); return; } // eslint-disable-line react-hooks/set-state-in-effect -- limpia antes de volver a preguntar por otro compañero/fecha
         let cancelado = false;
-        fetchEmployeeEventsByTypes(payload.targetEmployeeId).then(({ data }) => {
+        fetchEmployeeEventsByTypes(payload.targetEmployeeId).then(({ data, error }) => {
             if (cancelado) return;
+            if (error) mensajeAmigable(error); // avisa a Soporte
+            setCompaneroSinLeer(!!error);
             if (!data?.length) { setCompaneroOcupado(null); return; }
             setCompaneroOcupado(companeroNoDisponible(data, payload.date));
         });
@@ -531,6 +534,9 @@ export default function ModalNuevaPersonal({
                             <AlertTriangle size={13} className="flex-shrink-0" strokeWidth={2.5} />
                             Hay una incapacidad ese día ({periodo(choqueEnDia(payload.date))}). No se puede cambiar el turno.
                         </div>
+                    )}
+                    {companeroSinLeer && (
+                        <Notice variant="warning">No se pudo revisar si esa persona está libre ese día. Confírmalo antes de enviar.</Notice>
                     )}
                     {companeroOcupado && (
                         <div className="flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-danger/10 border border-danger/30 text-label font-bold text-danger-text">

@@ -348,9 +348,10 @@ const VacationPlanView = () => {
     const employees                  = useStaffStore(s => s.employees);
     const branches                   = useStaffStore(s => s.branches);
     const holidays                   = useStaffStore(s => s.holidays);
-    const vacationPlans              = useStaffStore(s => s.vacationPlans);
+    const planesLeidos               = useStaffStore(s => s.vacationPlans);
     const isLoadingVacationPlans     = useStaffStore(s => s.isLoadingVacationPlans);
-    const vacationError              = useStaffStore(s => s.vacationError);
+    const vacationError              = useStaffStore(s => s.vacationError || s.vacationHeadersError);
+    const vacationChangesError       = useStaffStore(s => s.vacationChangesError);
     const vacationHeaders            = useStaffStore(s => s.vacationHeaders);
     const isGeneratingPlan           = useStaffStore(s => s.isGeneratingPlan);
     const vacationChangeRequests     = useStaffStore(s => s.vacationChangeRequests);
@@ -376,6 +377,8 @@ const VacationPlanView = () => {
 
     const currentYear = new Date().getFullYear();
     const [year, setYear]               = useState(currentYear);
+    // Manda el año que trae cada plan, no el elegido en pantalla.
+    const vacationPlans = useMemo(() => planesLeidos.filter(vp => vp.year === year), [planesLeidos, year]);
     const [branchFilter, setBranchFilter] = useState(
         getScope('vacation_plan') !== 'ALL' ? String(user?.branchId || '') : 'ALL'
     );
@@ -940,6 +943,15 @@ const VacationPlanView = () => {
                                 subtitle={mensajeAmigable(vacationError)}
                                 action={<Button icon={RefreshCw} onClick={() => { fetchVacationHeaders(); leerPlanes(); }}>Volver a intentar</Button>} />
                         ) : (<>
+
+                        {vacationChangesError && (
+                            <Notice variant="danger" bloque icon={AlertTriangle}>
+                                <div className="flex items-center justify-between gap-3 flex-wrap">
+                                    <span>No se pudieron cargar los cambios de vacaciones que pidió el personal.</span>
+                                    <Button variant="secondary" size="sm" onClick={() => fetchVacationChangeRequests(year)}>Volver a intentar</Button>
+                                </div>
+                            </Notice>
+                        )}
 
                         {/* Plan header status card */}
                         <div data-surface="card" className="p-5">

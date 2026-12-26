@@ -296,7 +296,7 @@ export default function AguinaldoView() {
     // El selector va también en «Sin acceso»: quien no puede ver un pago no
     // queda encerrado en él y vuelve al otro (Revisión, 2026-12-19).
     const selectorDePago = (
-        <SegmentedControl value={concepto} onChange={setConcepto} label="Pago" className="self-start"
+        <SegmentedControl value={concepto} onChange={setConcepto} disabled={leyendo || guardando || !!armando} label="Pago" className="self-start"
             options={CONCEPTOS.map((k) => ({ value: k, label: `${PAGOS_DE_LEY[k].titulo} ${PAGOS_DE_LEY[k].anio}` }))} />
     );
 

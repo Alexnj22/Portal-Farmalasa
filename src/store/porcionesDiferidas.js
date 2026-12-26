@@ -69,7 +69,7 @@ export function porcionDiferida(cargar, estado, acciones, internas = [], opcione
 
 export const PLANILLA = {
   lecturas: { fetchPayrollPeriods: 'payrollError', fetchPayrollEntries: 'payrollEntriesError' },
-  estado: { payrollPeriods: [], activePayrollPeriod: null, payrollEntries: [], isLoadingPayroll: false },
+  estado: { payrollPeriods: [], activePayrollPeriod: null, payrollEntries: [], payrollEntriesPeriodId: null, generandoPlanillaDe: null, isLoadingPayroll: false },
   acciones: [
     'fetchPayrollPeriods', 'createPayrollPeriod', 'updatePayrollPeriodStatus', 'fetchPayrollEntries',
     'generatePayrollEntries', 'fetchOvertimeBankBalance', 'redeemOvertimeBank', 'updatePayrollEntry',
@@ -77,7 +77,7 @@ export const PLANILLA = {
 };
 
 export const PLAN_VACACIONES = {
-  lecturas: { fetchVacationHeaders: 'vacationError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationError' },
+  lecturas: { fetchVacationHeaders: 'vacationHeadersError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationChangesError' },
   estado: { vacationPlans: [], isLoadingVacationPlans: false, vacationHeaders: [], isGeneratingPlan: false, vacationChangeRequests: [] },
   acciones: [
     'fetchVacationHeaders', 'updateHeaderStatus', 'preApprovePlan', 'generateAIPlan',

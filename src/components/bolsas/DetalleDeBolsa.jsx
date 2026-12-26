@@ -144,6 +144,7 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
     const [difCorte, setDifCorte] = useState(null);
     const [estadoCorte, setEstadoCorte] = useState(null);
     const [estadoSinLeer, setEstadoSinLeer] = useState(false);
+    const [sinLeer, setSinLeer] = useState(null); // 'salidas' | 'eventos' | null
     const [cargando, setCargando] = useState(true);
     const [ocupado, setOcupado] = useState(null);
     // Qué se está anulando: la bolsa entera, o una salida concreta.
@@ -188,7 +189,8 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
             fetchDiferenciaDeUnCorte({ corteId: bolsa.corte_id, branchId: bolsa.branch_id, fecha: bolsa.fecha }),
             bolsa.corte_id ? fetchEstadosDeDiferenciaDeCortes({ desde: bolsa.fecha, hasta: bolsa.fecha }) : null,
         ]);
-        setSalidas(s); setEventos(e); setDifCorte(dc);
+        setSinLeer(!s ? 'salidas' : !e ? 'eventos' : null);
+        setSalidas(s || []); setEventos(e || []); setDifCorte(dc);
         setEstadoCorte(est?.get(bolsa.corte_id) || null);   // { estado, resoluciones }
         setEstadoSinLeer(!!bolsa.corte_id && est === null);
         setCargando(false);
@@ -281,7 +283,8 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
     const saldo = Number(bolsa.monto_inicial || 0) + vivas.reduce((a, s) => a + Number(s.monto || 0), 0);
     const salio = Math.abs(saldo - Number(bolsa.monto_inicial || 0));
     const contado = bolsa.estado === 'CONTADA' ? contadoDeBolsa(bolsa) : null;
-    const dif = contado == null ? null : Math.round((Number(contado) - saldo) * 100) / 100;
+    const noSeSabe = sinLeer === 'salidas'; // sin las salidas, el saldo sería inventado
+    const dif = contado == null || noSeSabe ? null : Math.round((Number(contado) - saldo) * 100) / 100;
     const estado = ESTADO[bolsa.estado] || { label: bolsa.estado, variant: 'neutral' };
 
     // El último evento de cada paso: quién y cuándo. La bitácora viene de la
@@ -309,12 +312,12 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
                     {/* ── Las cifras ──────────────────────────────────────── */}
                     <div className={`grid gap-2 ${contado != null ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
                         <Cifra label="Se guardó" valor={formatMoney(bolsa.monto_inicial)} />
-                        <Cifra label="Salidas" valor={vivas.length ? `−${formatMoney(salio)}` : formatMoney(0)}
-                            nota={vivas.length ? `${vivas.length} ${vivas.length === 1 ? 'vale' : 'vales'}` : 'Sin salidas'} />
-                        <Cifra label="Debe haber" valor={formatMoney(saldo)} fuerte />
+                        <Cifra label="Salidas" valor={noSeSabe ? '—' : vivas.length ? `−${formatMoney(salio)}` : formatMoney(0)}
+                            nota={noSeSabe ? 'No se pudo leer' : vivas.length ? `${vivas.length} ${vivas.length === 1 ? 'vale' : 'vales'}` : 'Sin salidas'} />
+                        <Cifra label="Debe haber" valor={noSeSabe ? '—' : formatMoney(saldo)} fuerte />
                         {contado != null && (
                             <Cifra label="Se contó" valor={formatMoney(contado)} fuerte
-                                tono={Math.abs(dif) < 0.01 ? 'text-success-text' : bolsa.dif_at ? 'text-content' : dif < 0 ? 'text-danger-text' : 'text-warning-text'} />
+                                tono={dif == null ? 'text-content' : Math.abs(dif) < 0.01 ? 'text-success-text' : bolsa.dif_at ? 'text-content' : dif < 0 ? 'text-danger-text' : 'text-warning-text'} />
                         )}
                     </div>
 
@@ -332,10 +335,18 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
                         <Diferencia titulo="Diferencia del conteo"
                             ayuda="Lo que había en la bolsa contra lo que debía haber"
                             valor={dif}
-                            vacio={bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'}
+                            vacio={noSeSabe ? 'No se pudo leer' : bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'}
                             estado={bolsa.dif_at ? ESTADO_DIFERENCIA_ROTULO.resuelto : ESTADO_DIFERENCIA_ROTULO.sin_resolver} />
                     </div>
 
+                    {sinLeer && !cargando && (
+                        <Notice variant="danger" bloque>
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                                <span>{noSeSabe ? 'No se pudo leer lo que salió de esta bolsa.' : 'No se pudo leer el historial de esta bolsa.'}</span>
+                                <Button variant="secondary" size="sm" onClick={cargar}>Volver a intentar</Button>
+                            </div>
+                        </Notice>
+                    )}
                     {Math.abs(difCorte || 0) >= 0.01 && estadoSinLeer && (
                         <Notice variant="danger" bloque>
                             <div className="flex items-center justify-between gap-3 flex-wrap">

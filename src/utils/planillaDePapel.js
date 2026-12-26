@@ -3,7 +3,7 @@
 // (`app/nomina.js`, que la convierte en PDF). Vivía dentro de la vista.
 // Los colores son de PAPEL (negro, gris de rejilla): no hay tema en una hoja.
 import { formatMoney } from './formatNumber';
-import { cobraPorServicios, extrasDeLaFila, montoEnLetras, rotuloDePeriodo } from './planilla';
+import { cobraPorServicios, exigirMismaQuincena, extrasDeLaFila, montoEnLetras, rotuloDePeriodo } from './planilla';
 
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
 
@@ -49,6 +49,7 @@ const encabezado = () => `<tr><th>Empleado</th><th>Sucursal</th><th>Días</th><t
  * @param {{ sala?: any }} [opciones]
  */
 export function documentoDePlanilla(entries, period, branches, { sala } = {}) {
+    exigirMismaQuincena(entries, period);
     const totalNet = entries.reduce((s, e) => s + round2(e.net_pay), 0);
     const deSala = sala !== undefined;
     const titulo = sala?.name || 'Otras áreas';

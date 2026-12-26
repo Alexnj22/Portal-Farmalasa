@@ -19,6 +19,7 @@ import { Appearance, useColorScheme } from 'react-native';
 import { create } from 'zustand';
 import { getMaterialColors } from '@expo/ui/jetpack-compose';
 import { paletaDelSistema } from '../modules/colores-sistema';
+import { unaVezPorPantalla } from './unaVezPorPantalla';
 
 export const SEMILLA = undefined;
 
@@ -100,8 +101,10 @@ function conColorDeIconos(opciones) {
   const color = paletaDe(Appearance.getColorScheme() === 'dark')?.onSurface;
   return color ? { ...opciones, headerSearchBarOptions: { ...busca, headerIconColor: color } } : opciones;
 }
+const esPrimeraVez = unaVezPorPantalla();
 function interceptarOpciones(navigation) {
-  if (!navigation || navigation.__conColorDeIconos) return;
+  if (!esPrimeraVez(navigation)) return;
+  navigation.__ultimas = undefined; // la de afuera también se hereda
   const original = navigation.setOptions;
   navigation.setOptions = (opciones) => {
     if (opciones?.headerSearchBarOptions) {
@@ -113,7 +116,6 @@ function interceptarOpciones(navigation) {
     return original(conColorDeIconos(opciones));
   };
   navigation.__reenviar = () => { if (navigation.__ultimas) original(conColorDeIconos(navigation.__ultimas)); };
-  navigation.__conColorDeIconos = true;
 }
 Appearance.addChangeListener(() => {
   for (const nav of conBuscador) {

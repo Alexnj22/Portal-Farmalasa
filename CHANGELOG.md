@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.37 — El copago del seguro, archivado con la versión del servidor
+
+La migración 20261226013155 y los tipos de la base, como quedaron en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.36 — El cobro dice la verdad cuando la caja tarda, y cobra el copago del seguro
 
 - Venta a crédito con el copago en tarjeta: si no se cobró y ya hay foto o boleta del copago, avisa que no se pase otra vez la tarjeta.

@@ -20,13 +20,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { cobroSinRespuesta, fetchCreditosDelCliente, fetchCreditosReservados, fetchPosProveedores, leerPagoDeCredito, nuevaClaveDeCobro, pagarCreditos } from '@nucleo/data/creditos';
+import { cobroSinRespuesta, fetchCreditosReservados, leerPagoDeCredito, nuevaClaveDeCobro, pagarCreditos } from '@nucleo/data/creditos';
 import {
-  aplicacionesDelPago, APROBACION, estadoDelCobro, FORMAS_DE_COBRO, FORMAS_REALES, MOTIVO_DEL_FRENO,
+  aplicacionesDelPago, APROBACION, AVISO_SIN_LEER, estadoDelCobro, FORMAS_DE_COBRO, FORMAS_REALES, MOTIVO_DEL_FRENO,
   repartoDelMasViejo, repartoDesdeElComprobante, ROTULO_DE_FORMA, sumaDeSaldos,
 } from '@nucleo/utils/abonoDeCredito';
 import { hastaElTope } from '@nucleo/utils/hastaElTope';
 import { horaDeCandidata, rotuloDeCandidata, useVentasParaVoucher } from '@nucleo/hooks/useVentasParaVoucher';
+import useParaElAbono from '@nucleo/hooks/useParaElAbono';
 import { hora12 } from '@nucleo/utils/hora';
 import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -66,8 +67,7 @@ export default function CobrarCredito() {
   const [leyendo, setLeyendo] = useState(false);
   const [lectura, setLectura] = useState(null);
   const [errorLectura, setErrorLectura] = useState(null);
-  const [hermanos, setHermanos] = useState([]);
-  const [posDisponibles, setPosDisponibles] = useState([]);
+  const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releer } = useParaElAbono(credito.id);
   const [repartir, setRepartir] = useState(false);
   const [reparto, setReparto] = useState({ [credito.id]: '' });
   const [quitados, setQuitados] = useState(() => new Set());
@@ -78,11 +78,9 @@ export default function CobrarCredito() {
 
   useEffect(() => {
     let vivo = true;
-    Promise.all([fetchCreditosDelCliente(credito.id), fetchPosProveedores(), fetchCreditosReservados(sala)]).then(([otros, prov, res]) => {
+    fetchCreditosReservados(sala).then((res) => {
       if (!vivo) return;
       setReserva(!res?.ok ? 'sin-leer' : res.porCredito.has(`${sala}:${credito.credito}`) ? 'ocupado' : 'libre');
-      setHermanos(otros || []);
-      setPosDisponibles(prov || []);
     });
     // El borrador se ofrece, no se impone: puede ser de otro intento.
     const b = loadDraft(claveBorrador);
@@ -109,10 +107,10 @@ export default function CobrarCredito() {
     : [credito]), [repartir, hermanos, credito, quitados]);
   const debeTodo = sumaDeSaldos(hermanos, credito);
   // La otra venta se busca con lo que sobra; después el cuadre la cuenta.
-  const previo = estadoDelCobro({ forma, montoDoc, reparto, creditos: lista, lectura, hayArchivo: fotos.length > 0, motivo, deuda: debeTodo });
+  const previo = estadoDelCobro({ forma, montoDoc, reparto, creditos: lista, lectura, hayArchivo: fotos.length > 0, motivo, deuda: debeTodo, repartir, cuentasLeidas, posLeidos });
   const voucher = useVentasParaVoucher({ sala, sobra: previo.sobra, activo: previo.puedeOtraVenta, total: previo.totalPago, documento });
   const rotulo = (v) => `${rotuloDeCandidata(v)}${formatMoney(v.total)} · ${hora12(horaDeCandidata(v))}${v.clase === 'venta' && v.descripcion ? `, de ${v.descripcion}` : ''}`;
-  const e = estadoDelCobro({ forma, montoDoc, reparto, creditos: lista, lectura, hayArchivo: fotos.length > 0, motivo, deuda: debeTodo,
+  const e = estadoDelCobro({ forma, montoDoc, reparto, creditos: lista, lectura, hayArchivo: fotos.length > 0, motivo, deuda: debeTodo, repartir, cuentasLeidas, posLeidos,
     otraVenta: voucher.elegida ? `${voucher.elegida.clase}:${voucher.elegida.id}` : otraVenta });
 
   const cambiarForma = (v) => {
@@ -230,7 +228,13 @@ export default function CobrarCredito() {
             <Opciones opciones={FORMAS_DE_COBRO.map((f) => ({ id: f, label: ROTULO_DE_FORMA[f] || f }))} valor={forma} onCambiar={cambiarForma} />
           </Seccion>
 
-          {e.conPapel ? (
+          {!leyendoCuentas && (!cuentasLeidas || e.sinLeer) ? (
+            <>
+              <Aviso tono={e.sinLeer ? 'freno' : 'cuidado'} texto={`${AVISO_SIN_LEER[e.sinLeer || 'cuentas']} ${e.sinLeer ? 'Sin eso no se puede cobrar así.' : 'Puede que deba más.'}`} />
+              <BotonGrande texto="Volver a intentar" borde onPress={releer} />
+            </>
+          ) : null}
+          {e.conPapel && cuentasLeidas ? (
             <Seccion titulo={`Comprobante (${forma.toLowerCase()})`} pie="Una foto del comprobante o de la pantalla del banco. Se lee sola.">
               <Fotos fotos={fotos} onCambiar={alCambiarFotos} max={1} documento pdf />
             </Seccion>

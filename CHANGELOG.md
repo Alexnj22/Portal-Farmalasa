@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.72 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+## v2.1670.77 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):
 
@@ -38,6 +38,52 @@ En los conteos (inventario inicial, por zonas y la lista de siempre):
 Necesita antes el SQL `conteo_en_vivo`.
 
 Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+
+## v2.1670.76 — Hacer corte avisa si no se pudieron revisar las preventas
+
+En «Hacer corte», si no se podía revisar si hay preventas sin finalizar, la pantalla no decía nada. Ahora lo dice. El corte se vuelve a revisar antes de hacerse, como siempre.
+
+Al volver a intentar una lectura, el aviso se queda en su lugar hasta que termina. Antes se quitaba y un segundo toque caía en el campo del efectivo.
+
+Al recibir un pago de un crédito, el aviso de lo que no se pudo leer sale una sola vez.
+
+Gemelo: cuentas_por_cobrar — la app ya mostraba ese aviso una sola vez
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.75 — El corte suma las bolsas que administración ya recibió
+
+El corte suma lo que ya se guardó en bolsas ese día. Si administración ya había recibido una bolsa y todavía no la contaba, ese dinero no se sumaba y salía un faltante que no existe. Ahora cuenta toda bolsa del día que no esté anulada, una sola vez.
+
+No cambia ningún corte de los últimos 120 días.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.74 — Las reservas avisan si no se pudo buscar el saldo a favor
+
+Al buscar el código de un cliente en Reservas, si no se podía leer su saldo a favor de otra sucursal parecía que no tenía. Ahora la pantalla lo dice y deja volver a intentar. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.73 — Una cotización no lleva productos en $0.00 si fallan los precios
+
+Si no se podían leer los precios, un producto entraba a la cotización en $0.00 y sin presentación. Ahora la pantalla lo dice, no deja agregarlo y permite volver a intentar.
+
+Al editar una cotización, si no se podían leer los productos que ya tenía, se abría vacía y guardarla los reemplazaba. Ahora no se abre hasta leerlos.
+
+Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.72 — Los abonos avisan cuando no se pudo leer
+
+Al recibir un pago de un crédito, si no se podían leer las otras cuentas del cliente parecía que sólo debía ésa, y un comprobante que cubre varias sobraba. Ahora la pantalla lo dice y deja volver a intentar. En efectivo se puede cobrar esa cuenta; con un comprobante, no hasta leerlas.
+
+Con tarjeta, si no se podía leer la lista de POS, el pago podía entrar sin decir en cuál se cobró. Ahora no se cobra hasta leerla.
+
+Igual en el portal y en la app. No cambia cómo se cobra.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.71 — Corte: no se hace si falta leer algo
 

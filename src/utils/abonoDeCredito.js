@@ -70,6 +70,12 @@ export function repartoDesdeElComprobante(monto, credito, otros = []) {
     return { reparto: { ...reparto, ...repartoDelMasViejo(resto, otros) }, repartir: true };
 }
 
+/** Lo que no se pudo leer antes de cobrar, igual en el portal y en la app. */
+export const AVISO_SIN_LEER = {
+    cuentas: 'No se pudieron leer las otras cuentas del cliente.',
+    pos: 'No se pudo leer la lista de POS.',
+};
+
 /**
  * ── Un voucher que paga el crédito Y otra venta (2026-11-25) ──────────────
  * Pedido del usuario: «la diferencia es porque se cobró una aplicación de
@@ -86,7 +92,7 @@ export function repartoDesdeElComprobante(monto, credito, otros = []) {
  * deja una diferencia sin dueño (el banco movió $50 y el portal explicaría $45).
  * Un comprobante a nombre de otro, o sin beneficiario, va a aprobación solo.
  */
-export function estadoDelCobro({ forma, montoDoc, reparto = {}, creditos = [], lectura = null, hayArchivo = false, motivo = '', deuda = null, otraVenta = '' }) {
+export function estadoDelCobro({ forma, montoDoc, reparto = {}, creditos = [], lectura = null, hayArchivo = false, motivo = '', deuda = null, otraVenta = '', repartir = false, cuentasLeidas = true, posLeidos = true }) {
     const pideAprobacion = forma === APROBACION;
     const conPapel = forma !== 'Efectivo' && !pideAprobacion;
     const sumaRepartida = Object.values(reparto).reduce((t, v) => t + (Number(v) || 0), 0);
@@ -103,7 +109,12 @@ export function estadoDelCobro({ forma, montoDoc, reparto = {}, creditos = [], l
     const cuadra = Number.isFinite(totalPago) && totalPago > 0
         && Math.abs(sumaRepartida + parteOtraVenta - totalPago) < 0.005;
     const seExcedeAlguno = creditos.some((h) => (Number(reparto[h.id]) || 0) > (Number(h.saldo) || 0) + 0.004);
-    const listo = !bloqueado && cuadra && !seExcedeAlguno
+    /* Un papel puede cubrir varias cuentas: sin haberlas leído todas, lo que
+     * sobra parecería de otra venta. Y sin la lista, el pago con tarjeta
+     * entraría sin decir en qué POS se cobró. */
+    const sinLeer = (conPapel || repartir) && !cuentasLeidas ? 'cuentas'
+        : forma === 'Tarjeta' && !posLeidos ? 'pos' : null;
+    const listo = !sinLeer && !bloqueado && cuadra && !seExcedeAlguno
         && (!conPapel || (hayArchivo && !!lectura))
         && (!pideAprobacion || String(motivo).trim().length >= 5);
     // Con otra venta posible, lo que sobra lo explica su campo, no un «faltan».
@@ -120,7 +131,8 @@ export function estadoDelCobro({ forma, montoDoc, reparto = {}, creditos = [], l
      * texto), y debe valer `listo === !falta`. */
     const abona = (h) => (h ? `abona-${h.id}` : null);
     const excedido = creditos.find((h) => (Number(reparto[h.id]) || 0) > (Number(h.saldo) || 0) + 0.004);
-    const falta = conPapel && !hayArchivo ? { texto: 'Sube el comprobante.', campo: 'abono-comprobante' }
+    const falta = sinLeer ? { texto: AVISO_SIN_LEER[sinLeer], campo: null }
+        : conPapel && !hayArchivo ? { texto: 'Sube el comprobante.', campo: 'abono-comprobante' }
         : conPapel && !lectura ? { texto: 'Falta que se lea el comprobante.', campo: 'abono-comprobante' }
         : bloqueado ? { texto: MOTIVO_DEL_FRENO[lectura.veredicto] || 'El comprobante no se pudo dar por bueno.', campo: 'abono-comprobante' }
         : pideAprobacion && String(motivo).trim().length < 5 ? { texto: 'Escribe el motivo.', campo: 'abono-motivo' }
@@ -137,7 +149,7 @@ export function estadoDelCobro({ forma, montoDoc, reparto = {}, creditos = [], l
             campo: abona(creditos[0]),
         }
         : null;
-    return { pideAprobacion, conPapel, sumaRepartida, totalPago, bloqueado, iraAprobacion, cuadra, seExcedeAlguno, listo, descuadre, falta, excedeLaDeuda, puedeOtraVenta, parteOtraVenta, numeroOtraVenta, sobra };
+    return { pideAprobacion, conPapel, sumaRepartida, totalPago, bloqueado, iraAprobacion, cuadra, seExcedeAlguno, listo, descuadre, falta, sinLeer, excedeLaDeuda, puedeOtraVenta, parteOtraVenta, numeroOtraVenta, sobra };
 }
 
 /** Lo que se le manda a la caja: crédito por crédito, sólo los que llevan algo. */

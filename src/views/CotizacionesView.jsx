@@ -54,7 +54,6 @@ const calcTotals = totalesDeCotizacion;
 // El papel (HTML) de la cotización: núcleo, `cotizacionPapel`.
 
 // ─── Carga paginada de precios ────────────────────────────────────────────────
-const loadAllPrices = async () => (await fetchAllProductPreciosForCotizaciones()) ?? [];
 
 // ─── Fila de totales helper ────────────────────────────────────────────────────
 const Row = ({ label, val, className = 'text-content-2' }) => (
@@ -65,7 +64,7 @@ const Row = ({ label, val, className = 'text-content-2' }) => (
 );
 
 // ─── ItemCard (fuera del componente para que React no lo desmonte en re-renders) ──
-const ItemCard = React.memo(({ item, idx, isCCF, pricesMap, removeItem, updateItem, allowedPriceCols }) => {
+const ItemCard = React.memo(({ item, idx, isCCF, pricesMap, removeItem, updateItem, allowedPriceCols, sinPrecios }) => {
     const presArr     = pricesMap[item.productId] || [];
     const presOptions = presArr.map(p => ({
         value: String(p.presentacion_id),
@@ -91,7 +90,7 @@ const ItemCard = React.memo(({ item, idx, isCCF, pricesMap, removeItem, updateIt
                 <div className="col-span-1">
                     <label className={rotuloCampo('text-content-2', { denso: true })}>Presentación</label>
                     <LiquidSelect value={item.presentacionId} onChange={v => updateItem(item._id, 'presentacionId', v)}
-                        options={presOptions} placeholder={presOptions.length === 0 ? 'Sin precios' : 'Seleccionar...'}
+                        options={presOptions} placeholder={sinPrecios ? 'Sin leer' : presOptions.length === 0 ? 'Sin precios' : 'Seleccionar...'}
                         icon={Tag} compact clearable={false} />
                 </div>
                 <div className="col-span-1">
@@ -166,6 +165,8 @@ export default function CotizacionesView() {
 
     // Datos maestros
     const [pricesMap, setPricesMap] = useState({});
+    // Sin los precios no se agrega un producto: entraría en $0.00.
+    const [precios, setPrecios] = useState('leyendo');   // leyendo | listos | sin-leer
     const [branches,  setBranches]  = useState([]);
 
     // Búsqueda de productos (server-side — PostgREST limita a 1000 filas)
@@ -229,14 +230,19 @@ export default function CotizacionesView() {
             if (branchErr) console.error('CotizacionesView: fetch branches failed:', branchErr.message);
             setBranches(branchData || []);
 
-            // Prices load in background — doesn't block the form
-            const pricesData = await loadAllPrices();
-            // Las presentaciones con sus precios: núcleo (`mapaDePreciosDeCotizacion`).
-            const map = mapaDePreciosDeCotizacion(pricesData);
-            setPricesMap(map);
         };
         load();
     }, []);
+
+    const leerPrecios = useCallback(async () => {
+        setPrecios('leyendo');
+        const filas = await Promise.resolve(fetchAllProductPreciosForCotizaciones())
+            .catch((e) => { console.error('CotizacionesView: los precios no cargaron:', e?.message || e); return null; });
+        // Las presentaciones con sus precios: núcleo (`mapaDePreciosDeCotizacion`).
+        if (filas) setPricesMap(mapaDePreciosDeCotizacion(filas));
+        setPrecios(filas ? 'listos' : 'sin-leer');
+    }, []);
+    useEffect(() => { leerPrecios(); }, [leerPrecios]);
 
     // ── Búsqueda de productos (server-side) ──────────────────────────────────
     const searchProducts = useCallback(async (term) => {
@@ -412,7 +418,12 @@ export default function CotizacionesView() {
 
     const startEdit = async (cot) => {
         const { data: itemsData, error: itemsErr } = await fetchCotizacionItems(cot.id);
-        if (itemsErr) console.error('startEdit: fetch items failed:', itemsErr.message);
+        // Sin sus productos no se edita: guardar reemplaza los que ya tiene.
+        if (itemsErr) {
+            console.error('startEdit: fetch items failed:', itemsErr.message);
+            useToastStore.getState().showToast('No se pudo abrir la cotización', 'No se pudieron leer sus productos. Vuelve a intentar.', 'error');
+            return;
+        }
         setFecha(cot.fecha);
         setCustomerId(cot.customer_id ? String(cot.customer_id) : '');
         setSelectedCustomer(cot.customer_id ? { id: cot.customer_id, name: cot.customer_name, nit: cot.customer_nit } : null);
@@ -565,9 +576,17 @@ export default function CotizacionesView() {
                                 serverSearch
                                 parecidos={productosParecidos}
                                 isLoading={productSearching}
-                                placeholder="Buscar y agregar producto..." icon={Package} compact clearable={false} />
+                                disabled={precios !== 'listos'}
+                                placeholder={precios === 'leyendo' ? 'Cargando precios...' : 'Buscar y agregar producto...'} icon={Package} compact clearable={false} />
                         </div>
                     </div>
+
+                    {precios === 'sin-leer' && (
+                        <Notice variant="danger" icon={AlertTriangle}
+                            action={<Button size="sm" variant="secondary" onClick={leerPrecios}>Volver a intentar</Button>}>
+                            No se pudieron leer los precios. Sin ellos no se pueden agregar productos.
+                        </Notice>
+                    )}
 
                     {items.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-10 gap-3 text-content-3">
@@ -578,7 +597,8 @@ export default function CotizacionesView() {
                         <div className="space-y-2">
                             {items.map((item, idx) => (
                                 <ItemCard key={item._id} item={item} idx={idx} isCCF={isCCFMode}
-                                    pricesMap={pricesMap} removeItem={removeItem} updateItem={updateItem} allowedPriceCols={allowedPriceCols} />
+                                    pricesMap={pricesMap} removeItem={removeItem} updateItem={updateItem} allowedPriceCols={allowedPriceCols}
+                                    sinPrecios={precios !== 'listos'} />
                             ))}
                         </div>
                     )}

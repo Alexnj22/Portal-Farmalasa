@@ -71,7 +71,9 @@ function Eleccion({ rotulo, valor, opciones, onCambiar }) {
   );
 }
 
-function Renglon({ item, idx, presentaciones, niveles, esCCF, onCambiar, onQuitar }) {
+// `presentaciones` en null: sus precios no se pudieron leer (no es «no tiene»).
+function Renglon({ item, idx, presentaciones: leidas, niveles, esCCF, onCambiar, onQuitar, onReleer }) {
+  const presentaciones = leidas || [];
   const pres = presentaciones.find((p) => String(p.presentacion_id) === String(item.presentacionId));
   const opcionesPres = presentaciones.map((p) => ({ value: String(p.presentacion_id), label: p.desc }));
   const opcionesNivel = niveles.filter((n) => pres && parseFloat(pres[n.key] || 0) > 0)
@@ -84,6 +86,11 @@ function Renglon({ item, idx, presentaciones, niveles, esCCF, onCambiar, onQuita
         <>
           <Eleccion rotulo="Presentación" valor={item.presentacionId} opciones={opcionesPres} onCambiar={(v) => onCambiar('presentacionId', v)} />
           <Eleccion rotulo="Precio" valor={item.priceType} opciones={opcionesNivel} onCambiar={(v) => onCambiar('priceType', v)} />
+        </>
+      ) : leidas === null ? (
+        <>
+          <Aviso tono="freno" texto="No se pudieron leer los precios de este producto." />
+          <BotonGrande texto="Volver a intentar" borde onPress={onReleer} />
         </>
       ) : <Aviso tono="cuidado" texto="Este producto no tiene precios activos. Escribe el precio." />}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -165,17 +172,19 @@ export default function NuevaCotizacion() {
   const [cargando, setCargando] = useState(edita);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
+  // Sin los productos que ya tiene no se edita: guardar los reemplaza.
+  const [sinRenglones, setSinRenglones] = useState(false);
   const repuesto = useRef(false);
 
   // Los precios de los productos que ya están en la cotización (al editar o al
   // reponer un borrador) se piden una vez cada uno.
   const asegurarPrecios = useCallback(async (ids) => {
-    const faltan = [...new Set(ids.map(String))].filter((pid) => !(pid in precios));
+    const faltan = [...new Set(ids.map(String))].filter((pid) => !precios[pid]);
     if (!faltan.length) return;
     const lotes = await Promise.all(faltan.map((pid) => fetchPreciosParaCotizar(pid)));
     const filas = lotes.flatMap((r) => r.data || []);
     const mapa = mapaDePreciosDeCotizacion(filas);
-    setPrecios((p) => { const n = { ...p }; faltan.forEach((pid) => { n[pid] = mapa[pid] || []; }); return n; });
+    setPrecios((p) => { const n = { ...p }; faltan.forEach((pid, i) => { n[pid] = lotes[i].error ? null : mapa[pid] || []; }); return n; });
   }, [precios]);
 
   // Editar: la cotización y sus renglones, de la base.
@@ -184,7 +193,7 @@ export default function NuevaCotizacion() {
     const c = cotizacionGuardada(editarId);
     (async () => {
       const { data, error: e } = await fetchCotizacionItems(editarId);
-      if (e) { setError(mensajeAmigable(e)); setCargando(false); return; }
+      if (e) { console.error('cotización: los productos no cargaron:', e.message); setSinRenglones(true); setCargando(false); return; }
       if (c) {
         setFecha(c.fecha); setDocType(c.document_type); setPaymentType(c.payment_type);
         setRetencion(!!c.applies_retention); setNotas(c.notes || '');
@@ -228,7 +237,14 @@ export default function NuevaCotizacion() {
   const sugerirRetencion = esCCF && t.base > UMBRAL_RETENCION && !retencion;
 
   const agregar = async (producto) => {
-    const { data } = await fetchPreciosParaCotizar(producto.id);
+    const { data, error: e } = await fetchPreciosParaCotizar(producto.id);
+    // Sin su precio entraría en $0.00: no se agrega.
+    if (e) {
+      Alert.alert('No se pudo agregar', `No se pudieron leer los precios de ${producto.nombre}.`, [
+        { text: 'Cancelar', style: 'cancel' }, { text: 'Volver a intentar', onPress: () => agregar(producto) },
+      ]);
+      return;
+    }
     const lista = mapaDePreciosDeCotizacion(data || [])[String(producto.id)] || [];
     setPrecios((p) => ({ ...p, [String(producto.id)]: lista }));
     setItems((prev) => [...prev, renglonNuevo(producto, lista)]);
@@ -274,6 +290,7 @@ export default function NuevaCotizacion() {
   };
 
   if (!puede) return <PantallaSinDato texto="Tu cargo no puede crear ni editar cotizaciones." />;
+  if (sinRenglones) return <PantallaSinDato texto="No se pudieron leer los productos de esta cotización. Vuelve a entrar en un momento." />;
 
   return (
     <>
@@ -320,8 +337,9 @@ export default function NuevaCotizacion() {
             </Seccion>
 
             {items.map((it, i) => (
-              <Renglon key={it._id} item={it} idx={i} presentaciones={precios[it.productId] || []} niveles={niveles} esCCF={esCCF}
-                onCambiar={(campo, valor) => cambiar(it._id, campo, valor)} onQuitar={() => quitar(it._id)} />
+              <Renglon key={it._id} item={it} idx={i} presentaciones={it.productId in precios ? precios[it.productId] : []} niveles={niveles} esCCF={esCCF}
+                onCambiar={(campo, valor) => cambiar(it._id, campo, valor)} onQuitar={() => quitar(it._id)}
+                onReleer={() => asegurarPrecios([it.productId])} />
             ))}
 
             <Seccion titulo="Agregar producto">

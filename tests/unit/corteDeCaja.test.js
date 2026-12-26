@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import { describe, it, expect } from 'vitest';
+import { ESTADO_DE_BOLSA } from '@nucleo/constants/bolsas';
 import { cuentaDeResolucion, propuestaDeResponsables } from '@nucleo/utils/diferenciasDeCaja';
-import { accionDeLaCaja, bolsasDelDia, declaradoDelCorte, embolsadoDelDia, valesDeLaSala } from '@nucleo/utils/corteDeCaja';
+import { accionDeLaCaja, BOLSA_EN_EL_CORTE, bolsasDelDia, declaradoDelCorte, embolsadoDelDia, valesDeLaSala } from '@nucleo/utils/corteDeCaja';
 
 describe('corteDeCaja', () => {
     it('Salud 5, 1-sep: el corte de la tarde declara cajón + lo embolsado (por SALDO)', () => {
@@ -14,6 +16,29 @@ describe('corteDeCaja', () => {
         expect(embolsadoDelDia(hoy)).toBeCloseTo(728.85, 2);
         expect(declaradoDelCorte('88.10', embolsadoDelDia(hoy))).toBeCloseTo(816.95, 2);
         expect(bolsasDelDia(bolsas, null)).toEqual([]);
+    });
+
+    it('cada estado de una bolsa está decidido, y sólo la anulada no cuenta', () => {
+        // Los de la base: el último CHECK de `estado` que diga la lista de una bolsa.
+        const dir = 'supabase/migrations/';
+        const listas = fs.readdirSync(dir).sort().flatMap((f) => [...fs.readFileSync(dir + f, 'utf8')
+            .matchAll(/CHECK\s*\(\s*\(*\s*estado\s+(?:IN|=\s*ANY)[^;]*?'ABIERTA'[^;]*?'ENTREGADA'[^)\]]*/gi)].map((m) => m[0]));
+        expect(listas.length).toBeGreaterThan(0);
+        const deLaBase = [...listas.at(-1).matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]).sort();
+        expect(Object.keys(BOLSA_EN_EL_CORTE).sort()).toEqual(deLaBase);
+        expect(Object.keys(ESTADO_DE_BOLSA).sort()).toEqual(deLaBase);
+
+        const dia = '2026-12-20';
+        for (const estado of deLaBase) {
+            const suma = embolsadoDelDia(bolsasDelDia([{ id: 1, estado, fecha: dia, saldo: 10 }], dia));
+            expect([estado, suma]).toEqual([estado, estado === 'ANULADA' ? 0 : 10]);
+        }
+    });
+
+    it('la misma bolsa leída dos veces, en dos estados, se suma una vez', () => {
+        const dia = '2026-12-20';
+        const dos = ['ENTREGADA', 'RECIBIDA'].map((estado) => ({ id: 7, estado, fecha: dia, saldo: 10 }));
+        expect(embolsadoDelDia(bolsasDelDia(dos, dia))).toBe(10);
     });
 
     it('vales de la sala', () => {

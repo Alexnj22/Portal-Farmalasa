@@ -114,6 +114,8 @@ export default function ReservasDeSala() {
   const caida = noCargo && !filas?.length;
   const [codigo, setCodigo] = useState('');
   const [saldosDeFuera, setSaldosDeFuera] = useState([]);
+  const [saldoSinLeer, setSaldoSinLeer] = useState(false);
+  const [otraBusqueda, setOtraBusqueda] = useState(0);
   // Saldo apartado para pagar una factura (2026-11-21): falta aplicarlo.
   const [porAplicar, setPorAplicar] = useState([]);
   const [recargando, setRecargando] = useState(false);
@@ -140,12 +142,13 @@ export default function ReservasDeSala() {
   const completo = codigoCompleto(codigo);
   useEffect(() => {
     let vivo = true;
-    if (!completo) { setSaldosDeFuera([]); return undefined; } // eslint-disable-line react-hooks/set-state-in-effect -- vaciar al borrar el código
+    setSaldoSinLeer(false); // eslint-disable-line react-hooks/set-state-in-effect -- vaciar al borrar el código
+    if (!completo) { setSaldosDeFuera([]); return undefined; }
     buscarSaldoAFavor(completo)
       .then((f) => { if (vivo) setSaldosDeFuera((f || []).filter((x) => String(x.branch_id) !== String(sala))); })
-      .catch(() => { if (vivo) setSaldosDeFuera([]); });
+      .catch((err) => { console.error('reservas: no se pudo buscar el saldo a favor', err?.message || err); if (vivo) { setSaldosDeFuera([]); setSaldoSinLeer(true); } });
     return () => { vivo = false; };
-  }, [completo, sala]);
+  }, [completo, sala, otraBusqueda]);
 
   const usarSaldo = (r) => router.push({ pathname: '/reserva-saldo', params: { id: String(r.id), codigo: r.pedido ?? codigoDeReserva(r.id), ...(sala ? { sala: String(sala) } : {}) } });
   const aplicarSaldo = (u) => router.push({ pathname: '/reserva-retirar', params: { id: String(u.id), tipo: 'saldo', sala: String(sala) } });
@@ -252,7 +255,13 @@ export default function ReservasDeSala() {
             {pedido.fiscal ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Facturar con crédito fiscal: ${pedido.fiscal.nombre} · NIT ${pedido.fiscal.nit} · NRC ${pedido.fiscal.nrc} · ${pedido.fiscal.giro} · ${pedido.fiscal.direccion}`}</Text> : null}
           </Seccion>
         ) : null}
-        {filas && buscado && !visibles.length && !saldosDeFuera.length ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
+        {saldoSinLeer ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto="No se pudo buscar si ese código tiene saldo a favor." />
+            <View style={{ flexDirection: 'row' }}><Accion texto="Volver a intentar" onPress={() => setOtraBusqueda((n) => n + 1)} /></View>
+          </View>
+        ) : null}
+        {filas && buscado && !visibles.length && !saldosDeFuera.length && !saldoSinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
         {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? (caida
           ? <Vacio titulo="No se pudieron cargar" detalle="Desliza hacia abajo para intentar de nuevo." />
           : <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." />) : null}

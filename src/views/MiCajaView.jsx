@@ -86,7 +86,7 @@ import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
-import { accionDeLaCaja, avisoSinLeerParaElCorte, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import { accionDeLaCaja, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { hora12 } from '@nucleo/utils/hora';
 import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
@@ -3314,18 +3314,18 @@ const PASOS_DEL_CIERRE = [
  * no se frena acá: el freno de verdad es el del servidor.
  */
 function usePreventasDeLaCaja(sala, activo) {
-    const [leidas, setLeidas] = useState({ sala: null, lista: VACIO });
+    const [leidas, setLeidas] = useState({ sala: null, lista: VACIO, sinLeer: false });
     useEffect(() => {
         if (!activo || !sala) return undefined;
         let vivo = true;
         preventasDeLaCaja(sala).then((r) => {
             if (!vivo) return;
             if (r.error) console.error('preventas de la caja:', r.error?.message || r.error);
-            setLeidas({ sala, lista: r.preventas || VACIO });
+            setLeidas({ sala, lista: r.preventas || VACIO, sinLeer: !!r.error });
         });
         return () => { vivo = false; };
     }, [sala, activo]);
-    return leidas.sala === sala ? leidas.lista : VACIO;
+    return leidas.sala === sala ? leidas : { lista: VACIO, sinLeer: false };
 }
 
 /** El aviso de las preventas, con cada una nombrada para poder ir a buscarla. */
@@ -3357,7 +3357,7 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
     resolviendo = false, sinResolver = VACIO, sinResolverFilas = VACIO,
     onResolver, onResolverPendiente, onClose, onCortar, onImprimir }) {
     const [efectivo, setEfectivo] = useState('');
-    const preventas = usePreventasDeLaCaja(sala, abierto && !resultado);
+    const { lista: preventas, sinLeer: preventasSinLeer } = usePreventasDeLaCaja(sala, abierto && !resultado);
     const paraCortar = useParaElCorte({ sala, dia, conCortes, activo: abierto && !resultado });
     const { yaEmbolsado, vales: pendientes } = paraCortar;
     const bolsasDeHoy = paraCortar.bolsasDeHoy.length;
@@ -3588,10 +3588,11 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
         >
             {paraCortar.falta.length > 0 && (
                 <Notice variant="danger" icon={AlertTriangle}
-                    action={<Button size="sm" variant="secondary" onClick={paraCortar.releer}>Volver a intentar</Button>}>
+                    action={<Button size="sm" variant="secondary" disabled={paraCortar.releyendo} onClick={paraCortar.releer}>{paraCortar.releyendo ? 'Leyendo…' : 'Volver a intentar'}</Button>}>
                     {avisoSinLeerParaElCorte(paraCortar.falta)}
                 </Notice>
             )}
+            {preventasSinLeer && <Notice variant="warning" icon={AlertTriangle}>{AVISO_PREVENTAS_SIN_LEER}</Notice>}
             {preventas.length > 0 && <AvisoDePreventas preventas={preventas} que="hacer el corte" />}
             {pendientes > 0 && (
                 <Notice variant="info" icon={Landmark}>
@@ -3643,7 +3644,7 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
 function DialogoCerrar({ sala, ocupado, sinCorte, sinConfirmar, sinResolver = VACIO, falta,
     onClose, onCortar, onCerrar, onRevisado, onReconocer }) {
     // Antes de cualquier `return`: es un hook. Lo monta el llamador sólo abierto.
-    const preventas = usePreventasDeLaCaja(sala, !ocupado);
+    const { lista: preventas } = usePreventasDeLaCaja(sala, !ocupado);
     /* ── NINGUNO PUEDE QUEDAR A MEDIAS (regla del usuario, 6-sep) ───────────
      *
      * Va ANTES del freno de abajo, que sólo pregunta si hay UNO confirmado.

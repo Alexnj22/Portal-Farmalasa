@@ -24,8 +24,8 @@ import { useToastStore } from '@nucleo/store/toastStore';
 import { usePaginaEnUrl } from '../plataforma/usePaginaEnUrl';
 import { irAlCampo } from '../plataforma/irAlCampo';
 import {
-    DIAS_DE_PLAZO, edadDelCredito, fetchCreditoDetalle, fetchCreditos, fetchCreditosDelCliente,
-    cerrarReposicion, fetchAbonosPorReponer, fetchHistorialDelOrigen, fetchPosProveedores, fetchUltimaLectura, leerPagoDeCredito,
+    DIAS_DE_PLAZO, edadDelCredito, fetchCreditoDetalle, fetchCreditos,
+    cerrarReposicion, fetchAbonosPorReponer, fetchHistorialDelOrigen, fetchUltimaLectura, leerPagoDeCredito,
     pagarCreditos, severidadDeDias, fetchCreditosReservados,
     refrescarCreditosDeHoy, subirComprobanteDeAbono,
     pagadoEnLaApp, nuevaClaveDeCobro, cobroSinRespuesta,
@@ -38,11 +38,12 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
  * nada, así que no arrastra el maquetador del rollo. Escribirla dos veces es
  * cómo dos pantallas terminan mostrando días distintos. */
 import { fechaCorta } from '@nucleo/utils/ticketCampos';
-import { aplicacionesDelPago, APROBACION, estadoDelCobro, FORMAS_DE_COBRO as FORMAS, FORMAS_REALES, MOTIVO_DEL_FRENO, repartoDelMasViejo, repartoDesdeElComprobante, ROTULO_DE_FORMA, sumaDeSaldos } from '@nucleo/utils/abonoDeCredito';
+import { aplicacionesDelPago, APROBACION, AVISO_SIN_LEER, estadoDelCobro, FORMAS_DE_COBRO as FORMAS, FORMAS_REALES, MOTIVO_DEL_FRENO, repartoDelMasViejo, repartoDesdeElComprobante, ROTULO_DE_FORMA, sumaDeSaldos } from '@nucleo/utils/abonoDeCredito';
 import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA as ORDEN, pagadoPct, tituloDeDias, VER_CARTERA as VER } from '@nucleo/utils/cartera';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { horaDeCandidata, rotuloDeCandidata, useVentasParaVoucher } from '@nucleo/hooks/useVentasParaVoucher';
+import useParaElAbono from '@nucleo/hooks/useParaElAbono';
 // La regla de todo campo de dinero con máximo (ver el archivo).
 import { hastaElTope } from '@nucleo/utils/hastaElTope';
 
@@ -1179,7 +1180,7 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
     const [errorLectura, setErrorLectura] = useState(null);
 
     // El reparto: `credito.id` → cuánto
-    const [hermanos, setHermanos] = useState(VACIO);
+    const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releer } = useParaElAbono(credito.id);
     /* El diálogo abre con UN crédito: el que se tocó. Antes listaba todos los
      * del cliente y el que se venía a cobrar se perdía entre ellos —lo señaló
      * el usuario mirando dos créditos de MAPFRE del mismo día—. Repartir se
@@ -1192,8 +1193,6 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
      * tenía deshacer: había que cancelar el pago entero y volver a empezar.
      * Nunca puede contener el crédito que se abrió — ése no se quita. */
     const [quitados, setQuitados] = useState(() => new Set());
-
-    const [posDisponibles, setPosDisponibles] = useState(VACIO);
 
     /* ── El cobro a medio escribir se guarda solo ───────────────────────────
      *
@@ -1255,21 +1254,6 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
     /* «Otro» no pide foto: lo que se liquida por planilla o convenio no viene
      * con un comprobante que se pueda leer. Pide DECIR con qué, que es el dato
      * que hace falta para poder confirmarlo después. */
-
-
-    useEffect(() => {
-        let vivo = true;
-        (async () => {
-            const [otros, proveedores] = await Promise.all([
-                fetchCreditosDelCliente(credito.id), fetchPosProveedores(),
-            ]);
-            if (!vivo) return;
-            setHermanos(otros);
-            setPosDisponibles(proveedores);
-        })();
-        return () => { vivo = false; };
-     
-    }, [credito.id]);
 
     /* Cambiar de forma tira el papel y lo leído. No es prolijidad: la foto de
      * una transferencia leída como cheque daría otros campos, y dejarla puesta
@@ -1362,15 +1346,16 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
      * cuadre: primero se calcula sin elegida, después con ella. */
     const previo = estadoDelCobro({
         forma, montoDoc, reparto, creditos: listaDeCreditos, lectura, hayArchivo: !!archivo, motivo,
-        deuda: debeTodo,
+        deuda: debeTodo, repartir, cuentasLeidas, posLeidos,
     });
     const voucher = useVentasParaVoucher({
         sala: credito.branch_id, sobra: previo.sobra, activo: previo.puedeOtraVenta,
         total: previo.totalPago, documento,
     });
-    const { pideAprobacion, conPapel, sumaRepartida, totalPago, bloqueado, iraAprobacion, cuadra, listo, falta, puedeOtraVenta, numeroOtraVenta, sobra } = estadoDelCobro({
+    const { pideAprobacion, conPapel, sumaRepartida, totalPago, bloqueado, iraAprobacion, cuadra, listo, falta, puedeOtraVenta, numeroOtraVenta, sobra, sinLeer } = estadoDelCobro({
         forma, montoDoc, reparto, creditos: listaDeCreditos, lectura, hayArchivo: !!archivo, motivo,
         deuda: debeTodo, otraVenta: voucher.elegida ? `${voucher.elegida.clase}:${voucher.elegida.id}` : otraVenta,
+        repartir, cuentasLeidas, posLeidos,
     });
 
     /* Contra QUÉ se topea: todo lo que el cliente debe en la sala, que es la
@@ -1509,6 +1494,16 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
                     options={FORMAS.map((f) => ({ value: f, label: ROTULO_DE_FORMA[f] || f }))}
                     clearable={false} />
 
+                {/* En efectivo se puede cobrar esta cuenta sola; se avisa que
+                    las demás no se están viendo. */}
+                {!leyendoCuentas && (!cuentasLeidas || sinLeer) && (
+                    <Notice variant={sinLeer ? 'danger' : 'warning'} icon={AlertTriangle}
+                        action={<Button size="sm" variant="secondary" onClick={releer}>Volver a intentar</Button>}>
+                        {AVISO_SIN_LEER[sinLeer || 'cuentas']}
+                        {sinLeer ? ' Sin eso no se puede cobrar así.' : ' Puede que deba más.'}
+                    </Notice>
+                )}
+
                 {/* ── El papel, ANTES de los montos ───────────────────────── */}
                 {conPapel && (
                     <div className="space-y-3">
@@ -1521,12 +1516,12 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
                             Y acepta PDF: es lo que la app del banco descarga. */}
                         {/* `data-campo`/`name`: el aviso del pie lleva hasta
                             el campo que falta (estadoDelCobro → falta.campo). */}
-                        <div data-campo="abono-comprobante">
+                        {cuentasLeidas && <div data-campo="abono-comprobante">
                             <FileField label={`Comprobante (${forma.toLowerCase()})`}
                                 accept="image/*,application/pdf" file={archivo}
                                 hint="Una foto o el PDF del banco"
                                 onChange={leer} />
-                        </div>
+                        </div>}
 
                         {leyendo && <LoadingState label="Leyendo el comprobante" />}
 
@@ -1821,7 +1816,7 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
                 )}
 
                 <div className="flex justify-end gap-2">
-                    {falta && !ocupado && <AvisoDeFalta motivo={falta.texto} onIr={falta.campo ? () => irAlCampo(falta.campo) : null} />}
+                    {falta && !ocupado && !sinLeer && <AvisoDeFalta motivo={falta.texto} onIr={falta.campo ? () => irAlCampo(falta.campo) : null} />}
                     <Button variant="ghost" onClick={onClose}>Cancelar</Button>
                     {/* El rótulo dice lo que el botón HACE. «Cobrar» sobre un
                         cobro que queda esperando firma le haría decir a quien

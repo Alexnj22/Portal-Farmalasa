@@ -734,7 +734,7 @@ export const AREAS = [
             'src/utils/cobroDeAplicacion.js', 'tests/unit/cobroDeAplicacion.test.js',
             'tests/unit/depositoDeEfectivo.test.js', 'tests/unit/corteDeCaja.test.js',
             'src/utils/corteTicket.js', 'src/utils/abonoTicket.js', 'src/utils/movimientoTicket.js',
-            'src/data/creditos.js', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
+            'src/data/creditos.js', 'src/hooks/useParaElAbono.js', 'tests/unit/abonoSinLeer.test.jsx', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
             // Reponer el abono de una corrección que no entró (2026-12-17).
             'supabase/functions/_shared/abonoRepuesto.ts', 'supabase/functions/_shared/reponerAbono.ts', 'tests/unit/abonoRepuesto.test.js',
         ],
@@ -789,7 +789,7 @@ export const AREAS = [
         rutas: ['/facturacion', '/clientes', '/cotizaciones', '/mis-puntos'],
         archivos: [
             'src/views/FacturacionView.jsx', 'src/views/ClientesView.jsx', 'src/views/clientes/',
-            'src/views/CotizacionesView.jsx',
+            'src/views/CotizacionesView.jsx', 'tests/unit/cotizacionSinLeer.test.jsx',
             'src/data/facturacion.js', 'src/data/duiVisto.js', 'src/components/clientes/', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
             'src/data/datosPedidos.js', 'src/views/dashboard/WidgetDatoPedido.jsx',
             'src/data/elSalvadorGeo.js',
@@ -928,7 +928,7 @@ export const AREAS = [
             'src/hooks/escrituraDelChat.js',
             'src/data/ofertasClientes.js',
             'src/data/reservas.js',
-            'src/views/dashboard/WidgetReservas.jsx',
+            'src/views/dashboard/WidgetReservas.jsx', 'tests/unit/saldoSinLeer.test.jsx',
             // La pantalla de Reservas del menú (Comercial, 2026-10-21): el mismo
             // widget sin la baldosa, y la fila que no pierde contenido en ningún ancho.
             'src/views/ReservasView.jsx',

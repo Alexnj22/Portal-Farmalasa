@@ -1,3 +1,4 @@
+import { pagadoSinAbonar } from "../_shared/pagadoSinAbonar.ts";
 import {
   getCorsHeaders, getErpBranchMap, permisoDeModulo, requireActiveEmployeeUser, secretoDeCircuito,
 } from "../_shared/security.ts";
@@ -1054,7 +1055,8 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
           }
         }
         const { frenados } = revisarContraElSaldoVivo(
-          renglones.map((r) => ({ credito: String(r.credito ?? ""), monto: Number(r.monto) })), vivos);
+          renglones.map((r) => ({ credito: String(r.credito ?? ""), monto: Number(r.monto) })), vivos,
+          yaAplicado ? undefined : await pagadoSinAbonar(supabase, sala, renglones.map((r) => String(r.credito ?? ""))));
         const frenadoPor = new Map(frenados.map((f) => [f.renglon.credito, f.motivo]));
         // Un crédito con un abono corregido por reponer no recibe otro (2026-12-17).
         for (const r of renglones) {
@@ -2112,9 +2114,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
 
         /* Lo que el cliente ya pagó en su reserva y entra solo en unos minutos
          * (2026-12-26): no se le cobra otra vez. */
-        const { data: adelantos, error: eAd } = await supabase.rpc("creditos_pagado_sin_abonar", { p_branch: sala, p_creditos: limpias.map((a) => a.credito) });
-        if (eAd) throw new Error(`leyendo lo pagado sin abonar: ${eAd.message}`);
-        const yaPago = new Map(((adelantos ?? []) as { credito_erp: string; pagado: number }[]).map((x) => [String(x.credito_erp), Number(x.pagado)]));
+        const yaPago = await pagadoSinAbonar(supabase, sala, limpias.map((a) => a.credito));
 
         for (const a of limpias) {
           if (yaEntraron.has(a.credito)) continue;
@@ -2647,7 +2647,15 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         ? { desde: String(enEspejo.fecha), hasta: String(enEspejo.fecha) }
         : { desde: "2020-01-01", hasta: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10) };
 
-      const filas = await creditosDeLaSala(cookie, entrada.erpId, ventana.desde, ventana.hasta);
+      /* Todavía no se mandó nada: si la caja no contesta aquí, el reclamo se
+       * suelta y se reintenta solo (2026-12-26). */
+      let filas: Awaited<ReturnType<typeof creditosDeLaSala>>;
+      try {
+        filas = await creditosDeLaSala(cookie, entrada.erpId, ventana.desde, ventana.hasta);
+      } catch (e) {
+        console.error(`[creditos-erp] anticipo: leer credito=${credito} sala=${sala}: ${(e as Error).message}`);
+        return fallar({ ok: false, error: "La caja no contestó. No se abonó nada. Vuelve a intentarlo en un momento." }, 503);
+      }
       const vivo = filas.find((c) => c.credito === credito);
       if (!vivo) return fallar({ ok: false, error: "Ese crédito no existe en esta sucursal." }, 404);
       if (monto > vivo.saldo + 0.004) {

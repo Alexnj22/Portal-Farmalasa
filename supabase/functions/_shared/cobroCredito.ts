@@ -42,6 +42,8 @@ const CENTAVO = 0.004;
  */
 export function revisarContraElSaldoVivo<T extends { credito: string; monto: number }>(
   renglones: T[], vivos: Map<string, CreditoVivo>,
+  // Lo que el cliente ya pagó en su reserva y entra solo (2026-12-26).
+  yaPago: Map<string, number> = new Map(),
 ): { aplicables: T[]; frenados: { renglon: T; motivo: string }[] } {
   const aplicables: T[] = [];
   const frenados: { renglon: T; motivo: string }[] = [];
@@ -56,6 +58,14 @@ export function revisarContraElSaldoVivo<T extends { credito: string; monto: num
         renglon: r,
         motivo: `el crédito ${r.credito} ahora debe ${Number(vivo.saldo).toFixed(2)} `
           + `y el cobro guardado es de ${Number(r.monto).toFixed(2)}`,
+      });
+      continue;
+    }
+    const pago = yaPago.get(String(r.credito)) ?? 0;
+    if (pago > 0 && Number(r.monto) > Number(vivo.saldo) - pago + CENTAVO) {
+      frenados.push({
+        renglon: r,
+        motivo: `el cliente ya pagó ${pago.toFixed(2)} del crédito ${r.credito} en su reserva y entra solo en unos minutos`,
       });
       continue;
     }

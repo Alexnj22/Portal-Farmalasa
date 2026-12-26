@@ -37,6 +37,15 @@ describe('revisarContraElSaldoVivo — aprobar un cobro guardado (HA1)', () => {
         expect(frenados[0].motivo).toMatch(/ya no aparece/);
     });
 
+    it('frena lo que el cliente ya pagó en su reserva, y deja pasar el resto', () => {
+        const yaPago = new Map([['C', 4]]);
+        const r = revisarContraElSaldoVivo([{ credito: 'C', monto: 10 }], vivos, yaPago);
+        expect(r.aplicables).toHaveLength(0);
+        expect(r.frenados[0].motivo).toMatch(/ya pagó 4\.00/);
+        expect(revisarContraElSaldoVivo([{ credito: 'C', monto: 6 }], vivos, yaPago).aplicables).toHaveLength(1);
+        expect(revisarContraElSaldoVivo([{ credito: 'A', monto: 35.57 }], vivos, yaPago).aplicables).toHaveLength(1);
+    });
+
     it('decide renglón por renglón', () => {
         const r = revisarContraElSaldoVivo(
             [{ credito: 'A', monto: 5 }, { credito: 'B', monto: 5 }, { credito: 'C', monto: 10 }], vivos);

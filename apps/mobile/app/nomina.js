@@ -376,7 +376,8 @@ export default function Nomina() {
         {/* Sólo en borrador: regenerar una aprobada cambiaba sus montos sin
             que nadie la volviera a aprobar (auditoría 2026-10-21). */}
         {/* Generar escribe `payroll_entries`: la misma llave `can_edit` que el portal. */}
-        {periodo && puedeEditar && estadoKey === 'DRAFT' && !errorFilas ? (
+        {/* Hasta terminar de leer no se sabe si ya está armada. */}
+        {periodo && puedeEditar && estadoKey === 'DRAFT' && !errorFilas && (!cargando || conRenglones || ocupado || armandose) ? (
           <View style={{ marginHorizontal: 16 }}>
             <BotonGrande texto={conRenglones ? 'Regenerar la planilla' : 'Generar la planilla'} borde color={MARCA.azulClaro} onPress={generar} deshabilitado={ocupado} />
           </View>

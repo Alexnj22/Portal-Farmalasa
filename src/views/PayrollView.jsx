@@ -486,7 +486,7 @@ const PayrollView = ({ openModal }) => {
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge variant={STATUS_META[activePeriod?.status]?.variante || 'neutral'}>{(STATUS_META[activePeriod.status]||STATUS_META.DRAFT).label}</Badge>
                                             {/* Generar escribe `payroll_entries`: la misma llave `can_edit`. */}
-                                            {isDraft && canEdit && !payrollEntriesError && (
+                                            {isDraft && canEdit && !payrollEntriesError && (!isLoadingPayroll || payrollEntries.length > 0 || generating || armandose) && (
                                                 <Button variant="secondary" icon={RotateCcw} disabled={generating} onClick={handleGenerate}>{generating ? 'Generando…' : payrollEntries.length > 0 ? 'Regenerar' : 'Generar Planilla'}</Button>
                                             )}
                                             {payrollEntries.length > 0 && canDownload && !armandose && (

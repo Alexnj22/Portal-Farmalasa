@@ -70,6 +70,15 @@ describe('generar una quincena y elegir otra', () => {
         await act(async () => { soltar(); await genera; });
         expect(await screen.findByRole('button', { name: 'CSV Banco' })).toBeTruthy();
     });
+    it('mientras lee las filas no ofrece generar, como si estuviera vacía', async () => {
+        useStaffStore.setState({ fetchPayrollEntries: async () => [] });
+        render(<MemoryRouter><PayrollView openModal={() => {}} /></MemoryRouter>);
+        fireEvent.click(await screen.findByText('Quincena A'));
+        act(() => useStaffStore.setState({ isLoadingPayroll: true, payrollEntries: [] }));
+        expect(screen.queryByRole('button', { name: 'Generar Planilla' })).toBeNull();
+        act(() => useStaffStore.setState({ isLoadingPayroll: false }));
+        expect(await screen.findByRole('button', { name: 'Generar Planilla' })).toBeTruthy();
+    });
     it('aprobar una y elegir otra no deja aprobada a la otra', async () => {
         let soltar;
         useStaffStore.setState({ updatePayrollPeriodStatus: () => new Promise((r) => { soltar = r; }) });

@@ -287,7 +287,7 @@ export function resolverAbonoEnAprobacion({ solicitud, decisiones }) {
  *  pago por nombre le abonaría a otra persona. */
 export async function fetchCreditosDelCliente(creditoId) {
     const { data, error } = await supabase.rpc('creditos_del_cliente', { p_credito_id: Number(creditoId) });
-    if (error) { console.error('creditos: creditos_del_cliente failed:', error.message); return []; }
+    if (error) { console.error('creditos: creditos_del_cliente failed:', error.message); return null; }
     return data || [];
 }
 
@@ -433,7 +433,7 @@ export function aplicarCorreccionDeAbono(solicitudId) {
 export async function fetchPosProveedores() {
     const { data, error } = await supabase.from('pos_proveedores')
         .select('codigo, nombre').eq('activo', true).order('orden');
-    if (error) { console.error('creditos: fetchPosProveedores failed:', error.message); return []; }
+    if (error) { console.error('creditos: fetchPosProveedores failed:', error.message); return null; }
     return data || [];
 }
 

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.72 — Los abonos avisan cuando no se pudo leer
+
+Al recibir un pago de un crédito, si no se podían leer las otras cuentas del cliente parecía que sólo debía ésa, y un comprobante que cubre varias sobraba. Ahora la pantalla lo dice y deja volver a intentar. En efectivo se puede cobrar esa cuenta; con un comprobante, no hasta leerlas.
+
+Con tarjeta, si no se podía leer la lista de POS, el pago podía entrar sin decir en cuál se cobró. Ahora no se cobra hasta leerla.
+
+Igual en el portal y en la app. No cambia cómo se cobra.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.71 — Corte: no se hace si falta leer algo
 
 Antes de hacer un corte, el portal y la app leen las bolsas de hoy, las salidas sin anotar y los cortes de hoy. Si algo no se pudo leer, dicen qué faltó, ofrecen «Volver a intentar» y no dejan cortar. Antes seguían como si no hubiera nada, y sin las bolsas el corte salía con un faltante que no existe. El cálculo del corte no cambia.

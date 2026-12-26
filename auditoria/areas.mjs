@@ -734,7 +734,7 @@ export const AREAS = [
             'src/utils/cobroDeAplicacion.js', 'tests/unit/cobroDeAplicacion.test.js',
             'tests/unit/depositoDeEfectivo.test.js', 'tests/unit/corteDeCaja.test.js',
             'src/utils/corteTicket.js', 'src/utils/abonoTicket.js', 'src/utils/movimientoTicket.js',
-            'src/data/creditos.js', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
+            'src/data/creditos.js', 'src/hooks/useParaElAbono.js', 'tests/unit/abonoSinLeer.test.jsx', 'src/views/CuentasPorCobrarView.jsx', 'src/components/creditos/PedirCorreccionDeAbono.jsx',
             // Reponer el abono de una corrección que no entró (2026-12-17).
             'supabase/functions/_shared/abonoRepuesto.ts', 'supabase/functions/_shared/reponerAbono.ts', 'tests/unit/abonoRepuesto.test.js',
         ],

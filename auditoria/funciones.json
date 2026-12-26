@@ -9056,6 +9056,26 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "anotar_entrada_de_administracion": {
+   "area": "acceso",
+   "por": "tablas"
+  },
+  "describir_equipo": {
+   "area": "acceso",
+   "por": "llamada"
+  },
+  "recuperar_clave_intento": {
+   "area": "acceso",
+   "por": "código"
+  },
+  "recuperar_clave_pedir": {
+   "area": "acceso",
+   "por": "código"
+  },
+  "revisar_entradas_de_administracion": {
+   "area": "acceso",
+   "por": "cron"
   }
  }
 }

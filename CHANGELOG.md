@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.40 — La base de los avisos de entrada y los códigos, archivada
+
+Las cuatro migraciones de hoy con la versión del servidor, los tipos de la base y las cinco funciones nuevas en su área.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.39 — Seguridad al entrar y códigos de WhatsApp por persona
 
 Si la base todavía no acepta el número del equipo, el portal y la app avisan que siguen abiertos sin él. Así el orden en que se publica no cierra ninguna sesión.

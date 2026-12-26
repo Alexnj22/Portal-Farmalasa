@@ -1403,6 +1403,7 @@ export type Database = {
           dispositivo_id: string
           id: string
           intentos: number
+          origen: string | null
           telefono: string | null
           usado_at: string | null
           vence_at: string
@@ -1416,6 +1417,7 @@ export type Database = {
           dispositivo_id: string
           id?: string
           intentos?: number
+          origen?: string | null
           telefono?: string | null
           usado_at?: string | null
           vence_at: string
@@ -1428,6 +1430,7 @@ export type Database = {
           dispositivo_id?: string
           id?: string
           intentos?: number
+          origen?: string | null
           telefono?: string | null
           usado_at?: string | null
           vence_at?: string
@@ -20150,6 +20153,55 @@ export type Database = {
           },
         ]
       }
+      entradas_de_administracion: {
+        Row: {
+          avisado: boolean
+          created_at: string
+          descripcion: string | null
+          employee_id: string
+          equipo: string | null
+          ip: unknown
+          resultado: string | null
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avisado?: boolean
+          created_at?: string
+          descripcion?: string | null
+          employee_id: string
+          equipo?: string | null
+          ip?: unknown
+          resultado?: string | null
+          session_id: string
+        }
+        Update: {
+          avisado?: boolean
+          created_at?: string
+          descripcion?: string | null
+          employee_id?: string
+          equipo?: string | null
+          ip?: unknown
+          resultado?: string | null
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entradas_de_administracion_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entradas_de_administracion_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       envio_linea: {
         Row: {
           aviso: string | null
@@ -20253,6 +20305,46 @@ export type Database = {
             columns: ["request_id"]
             isOneToOne: false
             referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipos_de_administracion: {
+        Row: {
+          created_at: string
+          descripcion: string | null
+          employee_id: string
+          equipo: string
+          ultima_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          descripcion?: string | null
+          employee_id: string
+          equipo: string
+          ultima_at?: string
+        }
+        Update: {
+          created_at?: string
+          descripcion?: string | null
+          employee_id?: string
+          equipo?: string
+          ultima_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipos_de_administracion_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipos_de_administracion_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
             referencedColumns: ["id"]
           },
         ]
@@ -34921,11 +35013,13 @@ export type Database = {
           canal: string
           codigo_hash: string | null
           created_at: string
-          employee_id: string
+          employee_id: string | null
           id: string
           intentos: number
           ip: string | null
+          malos: number
           usada_at: string | null
+          usuario: string | null
           vence_at: string | null
         }
         ComputedFields: never
@@ -34933,22 +35027,26 @@ export type Database = {
           canal: string
           codigo_hash?: string | null
           created_at?: string
-          employee_id: string
+          employee_id?: string | null
           id?: string
           intentos?: number
           ip?: string | null
+          malos?: number
           usada_at?: string | null
+          usuario?: string | null
           vence_at?: string | null
         }
         Update: {
           canal?: string
           codigo_hash?: string | null
           created_at?: string
-          employee_id?: string
+          employee_id?: string | null
           id?: string
           intentos?: number
           ip?: string | null
+          malos?: number
           usada_at?: string | null
+          usuario?: string | null
           vence_at?: string | null
         }
         Relationships: [
@@ -36975,6 +37073,7 @@ export type Database = {
           created_at: string
           estado: string
           key: string
+          limite: number | null
           nota: string | null
           sucursales_que_exigen: number[] | null
           updated_at: string
@@ -36985,6 +37084,7 @@ export type Database = {
           created_at?: string
           estado?: string
           key: string
+          limite?: number | null
           nota?: string | null
           sucursales_que_exigen?: number[] | null
           updated_at?: string
@@ -36994,6 +37094,7 @@ export type Database = {
           created_at?: string
           estado?: string
           key?: string
+          limite?: number | null
           nota?: string | null
           sucursales_que_exigen?: number[] | null
           updated_at?: string
@@ -40720,6 +40821,7 @@ export type Database = {
           p_dispositivo: string
           p_hash: string
           p_id: string
+          p_origen?: string
           p_telefono: string
           p_tope_del_dia?: number
         }
@@ -43434,6 +43536,7 @@ export type Database = {
         Args: { p_deshacer?: boolean; p_id: number }
         Returns: undefined
       }
+      describir_equipo: { Args: { p_agente: string }; Returns: string }
       descripcion_decidir: {
         Args: { p_estado: string; p_ids: number[]; p_texto?: string }
         Returns: Json
@@ -49757,6 +49860,21 @@ export type Database = {
         Args: { p_proveedor_id: number }
         Returns: number
       }
+      recuperar_clave_intento: {
+        Args: { p_hash: string; p_reto: string }
+        Returns: Json
+      }
+      recuperar_clave_pedir: {
+        Args: {
+          p_conexion: string
+          p_hash: string
+          p_hay_correo: boolean
+          p_minutos: number
+          p_reto: string
+          p_usuario: string
+        }
+        Returns: Json
+      }
       refresh_customer_activity: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -50603,6 +50721,10 @@ export type Database = {
       }
       retiro_soltar: { Args: { p_request_id: string }; Returns: Json }
       revisar_carga_producto: { Args: { p_product_id: number }; Returns: Json }
+      revisar_entradas_de_administracion: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       revision_de_presentaciones: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -51082,7 +51204,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
-      touch_session: { Args: { p_device_class?: string }; Returns: undefined }
+      touch_session: {
+        Args: { p_device_class?: string; p_equipo?: string }
+        Returns: undefined
+      }
       tramos_sin_personal: { Args: { p_semana: string }; Returns: Json }
       traslado_avisar_propuesta: {
         Args: { p_actor: string; p_evento: string; p_request_id: string }

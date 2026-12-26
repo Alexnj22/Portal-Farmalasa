@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { CreditCard, Receipt, Wallet } from 'lucide-react';
 import Button from '../common/Button';
+import Checkbox from '../common/Checkbox';
 import LiquidModal from '../common/LiquidModal';
 import Notice from '../common/Notice';
 import SegmentedControl from '../common/SegmentedControl';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { anotarSalida } from '@nucleo/data/bolsas';
 import { aplicarAnticipoACredito } from '@nucleo/data/creditos';
-import { entregarApartado, fetchParaRetirar } from '@nucleo/data/reservas';
+import { entregarApartado, fetchJuntosAlRetirar, fetchParaRetirar } from '@nucleo/data/reservas';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { aplicarDelRetiro, claveDeRetiro, sumaDelRetiro } from '@nucleo/utils/valeDeRetiro';
 
 /**
  * Retirar lo apartado o encargado (2026-10-20, decisión del usuario).
@@ -27,6 +29,9 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
  *
  * `referencia`: `{ reserva_id }`, `{ encargo_id }` o `{ saldo_uso_id }`.
  *
+ * Lo demás del mismo cliente listo y pagado en efectivo (2026-12-26) se puede
+ * marcar para que vaya en la misma factura: sale UN vale por la suma.
+ *
  * Un saldo a favor apartado (2026-11-21) se aplica igual: es un pago que ya
  * entró, y la compra se factura completa. No hay nada que entregar.
  */
@@ -40,6 +45,12 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
     const [facturaContado, setFacturaContado] = useState(null);
     const [buscando, setBuscando] = useState(false);
     const [ocupado, setOcupado] = useState(false);
+    // Lo demás del cliente: undefined = leyendo, null = no se pudo leer.
+    const [juntos, setJuntos] = useState(undefined);
+    const [marcados, setMarcados] = useState([]);
+    const [vuelta, setVuelta] = useState(0);
+    // La caja no contestó: el reintento es del MISMO vale, así que lo marcado ya no cambia.
+    const [sinConfirmar, setSinConfirmar] = useState(false);
     const [clave] = useState(() => `retiro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
     useEffect(() => {
@@ -50,6 +61,15 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
         return () => { vivo = false; };
     }, [sala, referencia]);
 
+    useEffect(() => {
+        let vivo = true;
+        if (referencia.saldo_uso_id) return undefined;
+        fetchJuntosAlRetirar(sala, referencia)
+            .then((x) => { if (vivo) setJuntos(x); })
+            .catch(() => { if (vivo) setJuntos(null); });
+        return () => { vivo = false; };
+    }, [sala, referencia, vuelta]);
+
     const pagado = Number(v?.pagado ?? 0);
     const esSaldo = v?.tipo === 'saldo';
     const todoEfectivo = v && Number(v.otras_formas) <= 0.004 && Number(v.en_linea) <= 0.004;
@@ -57,9 +77,12 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
     const alContado = pagado > 0 && todoEfectivo && resto === 'efectivo';
     const sinPago = v && (pagado <= 0.004 || v.prueba || v.aplicado);
     // Un saldo a favor no sabe cuánto falta: lo que falte es el resto de la compra.
-    const preguntaResto = todoEfectivo && (esSaldo || Number(v?.saldo) > 0.004);
+    // Lo marcado va en la misma factura: el vale y las cuentas son por todo.
+    const conEste = (juntos ?? []).filter((x) => marcados.includes(claveDeRetiro(x)));
+    const suma = sumaDelRetiro(v, conEste);
+    const preguntaResto = todoEfectivo && (esSaldo || suma.saldo > 0.004);
     // Bodega lo confirmó más barato de lo que dejó en efectivo (2026-11-21): se le devuelve.
-    const devolver = Number(v?.a_devolver ?? 0);
+    const devolver = suma.devolver;
 
     const terminar = (titulo, detalle, juntas) => {
         showToast(titulo, detalle, 'success');
@@ -82,12 +105,14 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
     const hacerVale = async () => {
         setOcupado(true);
         try {
-            const r = await anotarSalida({ sala, monto: Number(v.efectivo), concepto: `Aplica anticipo ${v.codigo}`,
-                tipo: 'APLICA_ANTICIPO', aplicar: referencia, clave });
+            const r = await anotarSalida({ sala, monto: suma.efectivo, concepto: `Aplica anticipo ${v.codigo}`,
+                tipo: 'APLICA_ANTICIPO', aplicar: aplicarDelRetiro(referencia, conEste), clave });
             if (r?.error || r?.ok === false) throw r.error || new Error('No se pudo hacer el vale.');
             if (r.aviso) showToast('El vale salió, con un pendiente', r.aviso, 'warning');
-            terminar(esSaldo ? 'Saldo aplicado' : 'Retirado', `Vale de ${formatMoney(Number(v.efectivo))} por el ${esSaldo ? 'saldo a favor' : 'anticipo'} de ${v.codigo}.${devolver > 0.004 ? ` Devuélvele ${formatMoney(devolver)}.` : ''}`);
+            terminar(esSaldo ? 'Saldo aplicado' : 'Retirado', `Vale de ${formatMoney(suma.efectivo)} por el ${esSaldo ? 'saldo a favor' : 'anticipo'} de ${suma.codigos}.${devolver > 0.004 ? ` Devuélvele ${formatMoney(devolver)}.` : ''}`,
+                conEste.length ? [v, ...conEste].filter((x) => x.tipo === 'reserva').map((x) => x.id) : undefined);
         } catch (e) {
+            if (e?.sinConfirmar) setSinConfirmar(true);
             showToast('No se pudo hacer el vale', mensajeAmigable(e), 'error');
         } finally {
             setOcupado(false);
@@ -180,12 +205,39 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
                                         3. Cobra lo que falte en Cuentas por cobrar, con su forma de pago.
                                     </Notice>
                                 )) : alContado ? (
+                                    <>
+                                    {juntos === null ? (
+                                        <Notice variant="warning" compact
+                                            action={<Button size="sm" variant="secondary" onClick={() => { setJuntos(undefined); setVuelta((n) => n + 1); }}>Volver a intentar</Button>}>
+                                            No se pudo ver si {v.cliente} tiene algo más listo.
+                                        </Notice>
+                                    ) : juntos?.length ? (
+                                        <fieldset className="space-y-2" disabled={ocupado || sinConfirmar}>
+                                            <legend className="text-body-sm font-semibold text-content">También tiene listo y pagado en efectivo. Marca lo que va en esta misma factura.</legend>
+                                            {juntos.map((x) => {
+                                                const k = claveDeRetiro(x);
+                                                return (
+                                                    <Checkbox key={k} name={`retirar-${k}`} className="w-full" disabled={ocupado || sinConfirmar}
+                                                        checked={marcados.includes(k)}
+                                                        onChange={(si) => setMarcados((m) => (si ? [...m, k] : m.filter((y) => y !== k)))}
+                                                        label={`${x.codigo} · ${x.producto}`}
+                                                        description={`Dejó ${formatMoney(Number(x.efectivo))} de ${formatMoney(Number(x.total))}`} />
+                                                );
+                                            })}
+                                            {conEste.length > 0 && (
+                                                <p className="text-body-sm font-semibold text-content" role="status">
+                                                    Un solo vale por {formatMoney(suma.efectivo)} · {suma.codigos}
+                                                </p>
+                                            )}
+                                        </fieldset>
+                                    ) : null}
                                     <Notice variant="info" icon={Wallet}>
-                                        1. Factura <b>al contado</b> por {formatMoney(Number(v.total))}
-                                        {Number(v.saldo) > 0.004 ? ` y cobra ${formatMoney(Number(v.saldo))} en efectivo` : ''}.<br />
-                                        2. Aprieta «Hacer el vale». Saca de la caja los {formatMoney(Number(v.efectivo))} del anticipo, porque la factura los vuelve a contar.
+                                        1. Factura <b>al contado</b> por {formatMoney(suma.total)}
+                                        {suma.saldo > 0.004 ? ` y cobra ${formatMoney(suma.saldo)} en efectivo` : ''}.<br />
+                                        2. Aprieta «Hacer el vale». Saca de la caja los {formatMoney(suma.efectivo)} del anticipo, porque la factura los vuelve a contar.
                                         {devolver > 0.004 && <><br />3. Devuélvele <b>{formatMoney(devolver)}</b> en efectivo al cliente: Bodega lo consiguió más barato.</>}
                                     </Notice>
+                                    </>
                                 ) : (
                                     <Notice variant="info" icon={CreditCard}>
                                         1. Factura <b>al crédito</b> a nombre de {v.cliente} por {formatMoney(Number(v.total))}.<br />
@@ -225,7 +277,7 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
                 {v?.listo && !(esSaldo && v.aplicado) && (sinPago ? (
                     <Button variant="primary" loading={ocupado} onClick={entregar}>Entregado</Button>
                 ) : alContado ? (
-                    <Button variant="primary" loading={ocupado} onClick={hacerVale}>Hacer el vale</Button>
+                    <Button variant="primary" loading={ocupado} disabled={!esSaldo && juntos === undefined} onClick={hacerVale}>Hacer el vale</Button>
                 ) : (
                     <Button variant="secondary" loading={buscando} disabled={ocupado} onClick={buscarCreditos}>
                         {candidatos ? 'Volver a buscar' : 'Buscar el crédito'}

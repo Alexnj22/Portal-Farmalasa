@@ -1147,6 +1147,10 @@
       "guarda": "alcance",
       "motivo": "Lo pagado de una reserva o encargo para retirarlo: la sala propia (compara contra auth_employee_branch_id) o quien edita Ofertas para clientes; service_role la usa desde operar-caja y creditos-erp."
     },
+    "apartado_juntos": {
+      "guarda": "alcance",
+      "motivo": "Lo demás del mismo cliente listo en esa sucursal, para retirarlo con un solo vale: pasa por apartado_para_retirar, que exige reserva_puede_manejar(p_branch_id)."
+    },
     "saldo_favor_por_aplicar": {
       "guarda": "alcance",
       "motivo": "Saldos a favor apartados para pagar una factura de la sala: reserva_puede_manejar(p_branch) (sala propia o quien maneja reservas)."

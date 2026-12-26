@@ -8,21 +8,25 @@
 //     CRÉDITO y el anticipo se abona a ese crédito con su comprobante. Lo que
 //     falta se cobra en Cuentas por cobrar.
 // Sin nada pagado se entrega y se factura como cualquier venta.
+// Lo demás del mismo cliente listo y pagado en efectivo (2026-12-26) se puede
+// marcar para la misma factura: sale UN vale por la suma.
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text } from 'react-native';
+import { Alert, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Indicador from '../componentes/Indicador';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { anotarSalida } from '@nucleo/data/bolsas';
 import { aplicarAnticipoACredito } from '@nucleo/data/creditos';
-import { entregarApartado, fetchParaRetirar } from '@nucleo/data/reservas';
+import { entregarApartado, fetchJuntosAlRetirar, fetchParaRetirar } from '@nucleo/data/reservas';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { aplicarDelRetiro, claveDeRetiro, sumaDelRetiro } from '@nucleo/utils/valeDeRetiro';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Dato, Seccion, exigeParametro } from '../componentes/formulario/Piezas';
+import Interruptor from '../componentes/Interruptor';
 import Segmentos from '../componentes/Segmentos';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
@@ -42,6 +46,12 @@ function RetirarApartado() {
   // La preventa ya se facturó y no al crédito (2026-11-23, R-000203): esperar no sirve.
   const [facturaContado, setFacturaContado] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  // Lo demás del cliente: undefined = leyendo, null = no se pudo leer.
+  const [juntos, setJuntos] = useState(undefined);
+  const [marcados, setMarcados] = useState([]);
+  const [vuelta, setVuelta] = useState(0);
+  // La caja no contestó: el reintento es del MISMO vale, así que lo marcado ya no cambia.
+  const [sinConfirmar, setSinConfirmar] = useState(false);
   const [clave] = useState(() => `app-retiro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   useEffect(() => {
@@ -52,13 +62,25 @@ function RetirarApartado() {
     return () => { vivo = false; };
   }, [id, tipo, sala]);
 
+  useEffect(() => {
+    let vivo = true;
+    if (tipo === 'saldo') return undefined;
+    fetchJuntosAlRetirar(sala, tipo === 'encargo' ? { encargo_id: Number(id) } : { reserva_id: Number(id) })
+      .then((x) => { if (vivo) setJuntos(x); })
+      .catch(() => { if (vivo) setJuntos(null); });
+    return () => { vivo = false; };
+  }, [id, tipo, sala, vuelta]);
+
   const pagado = Number(v?.pagado ?? 0);
   const todoEfectivo = v && Number(v.otras_formas) <= 0.004 && Number(v.en_linea) <= 0.004;
   const alContado = pagado > 0 && todoEfectivo && resto === 'efectivo';
   // Bodega lo confirmó más barato de lo que dejó en efectivo (2026-11-21): se le devuelve.
-  const devolver = Number(v?.a_devolver ?? 0);
+  // Lo marcado va en la misma factura: el vale y las cuentas son por todo.
+  const conEste = (juntos ?? []).filter((x) => marcados.includes(claveDeRetiro(x)));
+  const suma = sumaDelRetiro(v, conEste);
+  const devolver = suma.devolver;
   const sinPago = v && (pagado <= 0.004 || v.prueba || v.aplicado);
-  const preguntaResto = todoEfectivo && (esSaldo || Number(v?.saldo) > 0.004);
+  const preguntaResto = todoEfectivo && (esSaldo || suma.saldo > 0.004);
   const deQue = esSaldo ? 'saldo a favor' : 'anticipo';
 
   const correr = async (texto, fn) => {
@@ -79,15 +101,16 @@ function RetirarApartado() {
     listo('Entregado', `${v.codigo} · ${v.cliente ?? ''}`);
   });
 
-  const hacerVale = () => Alert.alert(`¿Hacer el vale de ${formatMoney(Number(v.efectivo))}?`,
-    `Primero factura al contado por el total. El vale saca de la caja el ${deQue}, que la factura vuelve a contar.`, [
+  const hacerVale = () => Alert.alert(`¿Hacer el vale de ${formatMoney(suma.efectivo)}?`,
+    `${conEste.length ? `Va por ${suma.codigos}. ` : ''}Primero factura al contado por el total. El vale saca de la caja el ${deQue}, que la factura vuelve a contar.`, [
       { text: 'Volver', style: 'cancel' },
       { text: 'Hacer el vale', onPress: () => correr('Haciendo el vale…', async () => {
-        const r = await anotarSalida({ sala, monto: Number(v.efectivo), concepto: `Aplica anticipo ${v.codigo}`,
-          tipo: 'APLICA_ANTICIPO', aplicar: referencia, clave });
+        const r = await anotarSalida({ sala, monto: suma.efectivo, concepto: `Aplica anticipo ${v.codigo}`,
+          tipo: 'APLICA_ANTICIPO', aplicar: aplicarDelRetiro(referencia, conEste), clave });
+        if (r?.error?.sinConfirmar) setSinConfirmar(true);
         if (r?.error || r?.ok === false) throw r.error || new Error('No se pudo hacer el vale.');
         if (r.aviso) fallo('El vale salió, con un pendiente', r.aviso);
-        else listo(esSaldo ? 'Saldo aplicado' : 'Retirado', `Vale de ${formatMoney(Number(v.efectivo))} por el ${deQue} de ${v.codigo}.${devolver > 0.004 ? ` Devuélvele ${formatMoney(devolver)}.` : ''}`);
+        else listo(esSaldo ? 'Saldo aplicado' : 'Retirado', `Vale de ${formatMoney(suma.efectivo)} por el ${deQue} de ${suma.codigos}.${devolver > 0.004 ? ` Devuélvele ${formatMoney(devolver)}.` : ''}`);
       }) },
     ]);
 
@@ -151,11 +174,35 @@ function RetirarApartado() {
                 ) : null}
                 {alContado ? (
                   <>
+                    {juntos === null ? (
+                      <>
+                        <Aviso tono="cuidado" texto={`No se pudo ver si ${v.cliente} tiene algo más listo.`} />
+                        <BotonGrande texto="Volver a intentar" borde onPress={() => { setJuntos(undefined); setVuelta((n) => n + 1); }} />
+                      </>
+                    ) : juntos?.length ? (
+                      <Seccion titulo="También tiene listo" pie={conEste.length
+                        ? `Un solo vale por ${formatMoney(suma.efectivo)}: ${suma.codigos}.`
+                        : 'Pagado en efectivo. Marca lo que va en esta misma factura.'}>
+                        {juntos.map((x) => {
+                          const k = claveDeRetiro(x);
+                          return (
+                            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{x.codigo} · {x.producto}</Text>
+                                <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Dejó {formatMoney(Number(x.efectivo))} de {formatMoney(Number(x.total))}</Text>
+                              </View>
+                              <Interruptor accessibilityLabel={`${x.codigo}, ${x.producto}`} value={marcados.includes(k)} disabled={ocupado || sinConfirmar}
+                                onValueChange={(si) => setMarcados((m) => (si ? [...m, k] : m.filter((y) => y !== k)))} />
+                            </View>
+                          );
+                        })}
+                      </Seccion>
+                    ) : null}
                     <Aviso texto={esSaldo
                       ? `1. Factura AL CONTADO a nombre de ${v.cliente} por el total de la compra y cobra en efectivo lo que falte.\n2. Haz el vale: saca de la caja los ${formatMoney(pagado)} del saldo, que la factura vuelve a contar.`
-                      : `1. Factura AL CONTADO por ${formatMoney(Number(v.total))}${Number(v.saldo) > 0.004 ? ` y cobra ${formatMoney(Number(v.saldo))} en efectivo` : ''}.\n2. Haz el vale: saca de la caja los ${formatMoney(Number(v.efectivo))} del anticipo, que la factura vuelve a contar.${devolver > 0.004
+                      : `1. Factura AL CONTADO por ${formatMoney(suma.total)}${suma.saldo > 0.004 ? ` y cobra ${formatMoney(suma.saldo)} en efectivo` : ''}.\n2. Haz el vale: saca de la caja los ${formatMoney(suma.efectivo)} del anticipo, que la factura vuelve a contar.${devolver > 0.004
                       ? `\n3. Devuélvele ${formatMoney(devolver)} en efectivo al cliente: Bodega lo consiguió más barato.` : ''}`} />
-                    <BotonGrande texto={ocupado ? 'Haciendo el vale…' : 'Hacer el vale'} color={MARCA.verde} deshabilitado={ocupado} onPress={hacerVale} />
+                    <BotonGrande texto={ocupado ? 'Haciendo el vale…' : 'Hacer el vale'} color={MARCA.verde} deshabilitado={ocupado || (!esSaldo && juntos === undefined)} onPress={hacerVale} />
                   </>
                 ) : (
                   <>

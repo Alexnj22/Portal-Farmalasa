@@ -306,6 +306,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "apartado_juntos": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "apartado_marcar_entregado": {
    "area": "cortes-efectivo",
    "por": "código"
@@ -325,6 +329,22 @@
   "apartado_traslados_pedidos": {
    "area": "app-clientes",
    "por": "llamada"
+  },
+  "apartado_va_por_vale": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "apartado_vale_deshacer": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "apartados_entregar_vale": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "apartados_reclamar_vale": {
+   "area": "cortes-efectivo",
+   "por": "código"
   },
   "aperturas_de_la_manana": {
    "area": "cortes-efectivo",
@@ -6560,6 +6580,10 @@
   "preventa_pedir_abono_de_anticipo": {
    "area": "app-clientes",
    "por": "llamada"
+  },
+  "preventa_pedir_vale_de_anticipos": {
+   "area": "cortes-efectivo",
+   "por": "código"
   },
   "preventa_pedir_vale_de_anticipo": {
    "area": "app-clientes",

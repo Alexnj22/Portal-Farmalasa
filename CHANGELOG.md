@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.91 — Un solo vale por los anticipos de una factura
+
+Cuando un cliente retira varios encargos o reservas que pagó en efectivo y van en la misma factura, sale un solo vale por el total.
+
+- «Retirar» muestra lo demás que ese cliente tiene listo y pagado en efectivo en la sucursal, con sus montos. Se marca lo que va en la misma factura y se ve el total. Lo que no se marca queda como estaba.
+- El vale lleva los códigos y los productos de todos, y todos quedan entregados.
+- Si el vale se anula, todo vuelve a quedar listo para retirar, con lo pagado como estaba. Antes quedaba entregado.
+- Una preventa facturada con varias reservas en efectivo pide un solo vale. Si alguien anula ese vale, no se vuelve a pedir solo.
+- Con un solo encargo todo sigue igual. Dos personas no pueden sacar dos vales de lo mismo. Igual en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.90 — Nómina no ofrece generar mientras lee
 
 Mientras la nómina se está leyendo ya no se ofrece «Generar la planilla»: parecía que la quincena no tenía planilla cuando todavía no se sabía. Igual en la app.

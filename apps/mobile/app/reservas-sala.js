@@ -140,15 +140,21 @@ export default function ReservasDeSala() {
   // Un código completo que no es de esta sala puede ser un saldo a favor de
   // otra: el saldo vale en cualquier sucursal, así que se busca en toda la red.
   const completo = codigoCompleto(codigo);
+  // Hasta que conteste ESTA búsqueda no se dice que no hay nada.
+  const estaBusqueda = `${completo}|${sala}|${otraBusqueda}`;
+  const [contestada, setContestada] = useState('');
+  const buscandoSaldo = Boolean(completo) && contestada !== estaBusqueda;
   useEffect(() => {
     let vivo = true;
-    setSaldoSinLeer(false); // eslint-disable-line react-hooks/set-state-in-effect -- vaciar al borrar el código
-    if (!completo) { setSaldosDeFuera([]); return undefined; }
+    setSaldosDeFuera([]); // eslint-disable-line react-hooks/set-state-in-effect -- lo del código anterior no es de éste
+    setSaldoSinLeer(false);
+    if (!completo) return undefined;
     buscarSaldoAFavor(completo)
       .then((f) => { if (vivo) setSaldosDeFuera((f || []).filter((x) => String(x.branch_id) !== String(sala))); })
-      .catch((err) => { console.error('reservas: no se pudo buscar el saldo a favor', err?.message || err); if (vivo) { setSaldosDeFuera([]); setSaldoSinLeer(true); } });
+      .catch((err) => { console.error('reservas: no se pudo buscar el saldo a favor', err?.message || err); if (vivo) setSaldoSinLeer(true); })
+      .finally(() => { if (vivo) setContestada(estaBusqueda); });
     return () => { vivo = false; };
-  }, [completo, sala, otraBusqueda]);
+  }, [completo, sala, otraBusqueda, estaBusqueda]);
 
   const usarSaldo = (r) => router.push({ pathname: '/reserva-saldo', params: { id: String(r.id), codigo: r.pedido ?? codigoDeReserva(r.id), ...(sala ? { sala: String(sala) } : {}) } });
   const aplicarSaldo = (u) => router.push({ pathname: '/reserva-retirar', params: { id: String(u.id), tipo: 'saldo', sala: String(sala) } });
@@ -261,7 +267,8 @@ export default function ReservasDeSala() {
             <View style={{ flexDirection: 'row' }}><Accion texto="Volver a intentar" onPress={() => setOtraBusqueda((n) => n + 1)} /></View>
           </View>
         ) : null}
-        {filas && buscado && !visibles.length && !saldosDeFuera.length && !saldoSinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
+        {filas && buscado && !visibles.length && buscandoSaldo ? <View style={{ marginHorizontal: 16 }}><Aviso texto="Buscando…" /></View> : null}
+        {filas && buscado && !visibles.length && !saldosDeFuera.length && !buscandoSaldo && !saldoSinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso texto={`No hay una reserva abierta con ese código${verTodas ? '' : ' en esta sucursal'}.`} /></View> : null}
         {filas && !abiertas.length && !saldos.length && !porAplicar.length && (sala || verTodas) && !esBodega ? (caida
           ? <Vacio titulo="No se pudieron cargar" detalle="Desliza hacia abajo para intentar de nuevo." />
           : <Vacio titulo="Sin reservas" detalle="Cuando un cliente aparte algo desde la app, aparece aquí." />) : null}

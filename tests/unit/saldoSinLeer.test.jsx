@@ -1,5 +1,6 @@
 // Si no se pudo buscar el saldo a favor de un código, se dice: antes parecía
 // que el cliente no tenía saldo en ninguna sucursal.
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -7,9 +8,10 @@ import { MemoryRouter } from 'react-router-dom';
 
 const falla = new Set();
 const respuestas = {};
+let atrasada = null;   // mientras tenga algo, la búsqueda del saldo no contesta
 const consulta = (nombre) => {
     const q = new Proxy(() => {}, { get: (_, k) => (k === 'then'
-        ? (ok, mal) => Promise.resolve(falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: respuestas[nombre] ?? [], error: null, count: 0 }).then(ok, mal)
+        ? (ok, mal) => Promise.resolve(nombre === 'saldo_favor_buscar' ? atrasada : null).then(() => (falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: respuestas[nombre] ?? [], error: null, count: 0 })).then(ok, mal)
         : () => q) });
     return q;
 };
@@ -23,7 +25,7 @@ const { useStaffStore } = await import('@nucleo/store/staffStore');
 
 beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    falla.clear();
+    falla.clear(); atrasada = null; delete respuestas.reservas_de_sucursal;
     useStaffStore.setState({ branches: [{ id: 1, name: 'La Popular', type: 'FARMACIA' }, { id: 2, name: 'Salud 1', type: 'FARMACIA' }], employees: [] });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -42,4 +44,24 @@ it('si se buscó y no hay, no aparece el aviso', async () => {
     render(<MemoryRouter><WidgetReservas completa sala={1} codigo="P-ABC123" /></MemoryRouter>);
     await screen.findByText('Sin reservas');
     expect(screen.queryByText(/No se pudo buscar/)).toBeNull();
+});
+
+it('mientras busca dice «Buscando…» y no afirma que no hay reserva', async () => {
+    // Otra reserva abierta: con la lista vacía la pantalla es otra.
+    respuestas.reservas_de_sucursal = [{ id: 7, pedido: 'P-ZZZ999', branch_id: 1, estado: 'por_preparar', producto: 'Suero', cantidad: 1, created_at: '2026-12-26T15:00:00Z' }];
+    let contesta;
+    atrasada = new Promise((ok) => { contesta = ok; });
+    render(<MemoryRouter><WidgetReservas completa sala={1} codigo="P-ABC123" /></MemoryRouter>);
+    await screen.findByText('Buscando…');
+    expect(screen.queryByText(/No hay una reserva abierta/)).toBeNull();
+    contesta();
+    await screen.findByText(/No hay una reserva abierta con ese código/);
+    expect(screen.queryByText('Buscando…')).toBeNull();
+});
+
+it('la app espera la misma respuesta antes de decir que no hay', () => {
+    const app = readFileSync('apps/mobile/app/reservas-sala.js', 'utf8');
+    const linea = app.split('\n').find((l) => l.includes('No hay una reserva abierta con ese código'));
+    expect(linea).toContain('!buscandoSaldo');
+    expect(app).toMatch(/visibles\.length && buscandoSaldo \?.*Buscando…/);
 });

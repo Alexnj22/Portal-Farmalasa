@@ -405,6 +405,11 @@ const CRONS = [
           + 'vigentes sale en la primera línea.',
   },
   {
+    job: 'purge-app-cliente-codigos', slug: null, cadencia: '58 9 * * *',
+    corridasDia: 1, sistema: 0,
+    motivo: 'Borra los códigos de WhatsApp de más de un día, con la huella de la conexión (2026-12-25). SQL puro.',
+  },
+  {
     job: 'purge-app-cliente-preregistros', slug: null, cadencia: '55 9 * * *',
     corridasDia: 1, sistema: 0,
     motivo: 'Borra los pre-registros de la app no vinculados a los 60 días (PENDIENTES 29, 2026-10-29). '

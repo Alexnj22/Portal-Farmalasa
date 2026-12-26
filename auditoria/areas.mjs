@@ -1026,7 +1026,7 @@ export const AREAS = [
                 'preventas-cerrar-facturadas',
                 // Retención de un año de los envíos de facturas por correo, y el
                 // vigilante de los diez días de los reclamos (2026-10-24).
-                'purge-app-cliente-correo-envios', 'avisar-reclamos-clientes'],
+                'purge-app-cliente-correo-envios', 'avisar-reclamos-clientes', 'purge-app-cliente-codigos'],
         docs: ['docs/APP-CLIENTES.md'],
     },
 

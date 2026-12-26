@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.33 — Los códigos de WhatsApp tienen un tope por persona, no de todos
+
+En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.
+
+Si WhatsApp tarda en contestar, el código que llegó sigue sirviendo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.32 — El conteo lee sólo lo que se movió mientras se contaba
 
 `conteo_movimientos` leía toda la historia del producto por cada uno contado. Ahora usa las fechas del conteo (migración 20261226004248, en producción). El resultado es el mismo.

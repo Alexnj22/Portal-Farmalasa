@@ -274,6 +274,22 @@ describe('el recordatorio de la entrada al vender', () => {
         expect(avisos.some((a) => a[0] === 'No se cobró')).toBe(false);
     }, 30000);
 
+    it('guardada a crédito con el copago en tarjeta: dice con qué se pagó y que no se pase otra vez', async () => {
+        caja.estado = vi.fn(async () => ({ ok: true, estado: 'guardada', guardada_con: { pago: 'credito', total: 5, copago: { monto: 2.34, forma_pago: 'TARJETA', boleta: '001234' } } }));
+        render(pantalla(ticket()));
+        await screen.findByText('$2.34 · Tarjeta · boleta 001234', {}, { timeout: 8000 });
+        expect(screen.getByText('No pases otra vez la tarjeta.')).toBeTruthy();
+        expect(await boton('Terminar con Crédito')).toBeTruthy();
+    }, 30000);
+
+    it('al tocar Cobrar resulta que la cobraron en la caja: lo dice y no imprime', async () => {
+        caja.cobrar = vi.fn(async () => ({ ok: true, ya_cobrada: true, en_la_caja: true, referencia: '12', total: 5, ticket: null, copago: null }));
+        await tocarCobrar();
+        await screen.findByText('Esta venta se cobró en la caja. No se cobró otra vez.', {}, { timeout: 8000 });
+        expect(caja.impresos).toBe(0);
+        expect(screen.queryByText('Imprimir ticket')).toBeNull();
+    }, 30000);
+
     it('al abrir una venta en duda se ve antes de pasar la tarjeta', async () => {
         caja.estado = vi.fn(async () => ({ ok: true, estado: 'no_se_sabe' }));
         render(pantalla(ticket()));

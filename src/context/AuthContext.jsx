@@ -15,6 +15,7 @@ import { cambioDeCargoOSala, debeCambiarClave, esCarneDePapel, estadoDeLaSesionG
 import { borrarTodosLosBorradores, fijarDuenoDeBorradores } from "../utils/draftUtils";
 import { soltarPushDelEquipoSiEsCompartido, soltarPushAlCerrarLaPagina } from "@plataforma/pushEquipo";
 import { programarEn } from "../utils/temporizadorLargo";
+import { equipoPropio } from "../utils/equipoPropio";
 
 const AuthContext = createContext(null);
 
@@ -634,7 +635,7 @@ export const AuthProvider = ({ children }) => {
     // Lo que NO puede hacer es romper la interacción que lo disparó.
     // Sólo con sesión: si venció, `haySesion` lo descubre y la cierra.
     haySesion()
-      .then((si) => (si ? supabase.rpc('touch_session', { p_device_class: clase }) : null))
+      .then((si) => (si ? supabase.rpc('touch_session', { p_device_class: clase, p_equipo: equipoPropio() }) : null))
       .then(() => {}, () => {});
   }, []);
 

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.36 — Aviso cuando una cuenta de administración entra desde un equipo nuevo
+
+El portal y la app dicen en qué equipo están. Si una cuenta de administración entra desde uno nuevo, le llega un aviso a esa persona y a Soporte. No frena la entrada. Empieza aprendiendo los equipos, sin avisar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.35 — Los códigos de WhatsApp tienen un tope por persona, no de todos
 
 En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.

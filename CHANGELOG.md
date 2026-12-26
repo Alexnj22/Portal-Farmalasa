@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.84 — Reservas: mientras busca, dice «Buscando…»
+
+Al buscar una reserva por su código, la pantalla decía «No hay una reserva abierta con ese código» antes de terminar de buscar si tenía saldo a favor en otra sucursal. Ahora dice «Buscando…» hasta tener la respuesta, también al volver a intentar. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.83 — Aprobar un cobro guardado y el pago mixto tampoco cobran lo ya pagado
 
 Lo que el cliente ya pagó en su reserva tampoco se abona otra vez al aprobar un cobro guardado ni con un pago mixto.

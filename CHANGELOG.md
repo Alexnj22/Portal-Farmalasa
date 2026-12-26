@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.33 — Confirmar precios por lote, en el portal y en la app
+
+Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.
+
+Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. Quien aprueba conteos puede devolver a pendiente un precio ya confirmado, con el motivo: deja de valer en todas las sucursales y queda anotado quién lo hizo. No cambia precios de venta ni existencias. En el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.32 — El conteo lee sólo lo que se movió mientras se contaba
 
 `conteo_movimientos` leía toda la historia del producto por cada uno contado. Ahora usa las fechas del conteo (migración 20261226004248, en producción). El resultado es el mismo.

@@ -132,10 +132,11 @@ export default function Conteos() {
             color={MARCA.rojo} onPress={() => alternar('SIN_AJUSTE')} />
         </FilaDeKpis>
         <FiltrosActivos grupos={grupos} />
-        {/* Las otras dos pestañas del portal. */}
+        {/* Las otras pestañas del portal. */}
         {[
           ['/consultas-existencia', 'Consultas de existencia', 'Pedir que cuenten un producto y contar lo que te preguntaron'],
           ['/conteo/estantes', 'Estantes', 'Los de la sucursal, con su etiqueta para escanear al contar'],
+          ...(puedeEditar ? [['/conteo/precios', 'Precios por lote', 'Confirma qué precio trae la caja de cada lote']] : []),
         ].map(([ruta, titulo, detalle]) => (
           <Pressable key={ruta} accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push(ruta); }}
             style={({ pressed }) => ({ marginHorizontal: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>

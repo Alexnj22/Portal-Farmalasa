@@ -21,13 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.30 — El límite de códigos, archivado con la versión del servidor
+
+La migración 20261226003604 y los tipos de la base, como quedaron en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.29 — Los códigos de WhatsApp tienen un límite que cuenta la base
 
 En la app de clientes salen como mucho 3 códigos cada 15 minutos por cliente y también por
 número. Lo cuenta la base (`app_cliente_codigo_crear`): antes, varios pedidos a la vez se
 pasaban del tope. El envío usa la versión v27.0 de Meta; la anterior se retira el 21 de enero.
 
-El cambio de la base va antes que `app-clientes`. El código sigue sin exigirse.
+Encendido en producción el 25-dic: el código se pide al crear la cuenta, al entrar desde un teléfono nuevo y al cambiar el número (migración 20261226003604).
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

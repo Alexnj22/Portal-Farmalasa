@@ -807,7 +807,6 @@
     "preventa": {
       "web": [
         "src/components/caja/BuscarFicha.jsx",
-        "src/components/caja/anotarCopagoMapfre.js",
         "src/components/caja/DeOtraSala.jsx",
         "src/components/caja/DialogoApartar.jsx",
         "src/components/caja/FormaDePago.jsx",
@@ -823,6 +822,8 @@
         "src/components/timeclock/tramites.js",
         "src/components/timeclock/useKioscoDeCaja.js",
         "src/views/KioscoEnPortalView.jsx",
+        "src/components/caja/CobroEnDuda.jsx",
+        "src/components/caja/useCobroEnDuda.js",
         "src/components/caja/VoucherDeTarjeta.jsx",
         "src/views/PreventaView.jsx",
         "src/views/chat-clientes/ClienteAvatar.jsx",

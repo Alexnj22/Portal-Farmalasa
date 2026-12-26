@@ -55,6 +55,9 @@ const cobradas = new Set();
 export const marcarCobrada = (id) => { cobradas.add(Number(id)); };
 export const sinCobradas = (cola) => (cola ?? []).filter((p) => !cobradas.has(Number(p.id)));
 
+/** Una reserva puede traer un anticipo ya pagado: se ve en la cola y se cobra en la caja (2026-12-24). */
+export const esReserva = (p) => p?.origen != null && p.origen !== 'directa';
+
 /**
  * El ticket que se está cobrando. Mientras se cobra, y hasta que la persona
  * sigue, manda el `fijo`: al cobrarse sale de la cola y con él se cerraban el
@@ -62,7 +65,7 @@ export const sinCobradas = (cola) => (cola ?? []).filter((p) => !cobradas.has(Nu
  */
 export function ticketAbierto({ elegida, cola, fijo }) {
     if (elegida == null) return null;
-    return (fijo?.id === elegida ? fijo : null) ?? cola?.find((p) => p.id === elegida) ?? null;
+    return (fijo?.id === elegida ? fijo : null) ?? cola?.find((p) => p.id === elegida && !esReserva(p)) ?? null;
 }
 
 async function colaDeSala(sala) {
@@ -239,7 +242,7 @@ const ESPERA_LARGA_MIN = 10;
  */
 export function queToca({ estado, cola, ahora }) {
     const out = [];
-    const vivas = (cola ?? []).filter((p) => p.estado !== 'enviando');
+    const vivas = (cola ?? []).filter((p) => p.estado !== 'enviando' && !esReserva(p));
     const masVieja = vivas[0] ?? null;
     const espera = masVieja ? (minutosDesde(masVieja.enviada_at, ahora) ?? 0) : 0;
 

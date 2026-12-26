@@ -757,7 +757,8 @@ export const AREAS = [
                  'bolsas', 'bancos', 'bolsas_conteos', 'bolsas_entidades', 'bolsas_entregas',
                  'bolsas_eventos', 'bolsas_movimientos',
                  'bolsas_operaciones', 'bolsas_tipos_salida', 'depositos_bancarios', 'cobro_caja_ensayos',
-                 'cobro_kiosco_sucursales', 'cobro_kiosco_cobros'],
+                 'cobro_kiosco_sucursales', 'cobro_kiosco_cobros',
+                 'cobro_kiosco_intentos'],
         // `creditos-erp` va acá y no en Facturación: abonar a un crédito mete
         // EFECTIVO al cajón, y ese dinero cuenta para el corte del mismo día.
         edge: ['sync-cortes-caja', 'sync-aperturas-caja', 'anotar-vales-caja', 'hacer-corte-caja', 'operar-caja',

@@ -57,6 +57,10 @@ const sinSaberSiLlego = (error) => error?.name === 'FunctionsFetchError'
     || error?.name === 'TypeError'
     || [502, 504].includes(error?.context?.status);
 
+// El número de un toque de «Cobrar». La app no siempre trae `randomUUID`.
+const nuevoIntento = () => globalThis.crypto?.randomUUID?.()
+    ?? 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+
 // El motivo real viaja en el CUERPO de la respuesta de la función.
 async function invocar(body) {
     try {
@@ -72,7 +76,10 @@ async function invocar(body) {
                 // La caja tiene otra versión de la venta: dice qué cambia.
                 ...(cuerpo?.caja_distinta ? { caja_distinta: String(cuerpo.caja_distinta) } : {}),
                 ...(cuerpo?.total_cambio ? { total_cambio: true, totales: cuerpo.totales } : {}),
-                ...(sinSaberSiLlego(error) ? { sinSaber: true } : {}),
+                // En qué quedó la venta, dicho por el servidor (2026-12-24). Con él ya no se adivina.
+                ...(cuerpo?.codigo ? { codigo: String(cuerpo.codigo) } : {}),
+                ...(cuerpo?.guardada_con ? { guardada_con: cuerpo.guardada_con } : {}),
+                ...((cuerpo?.codigo ? cuerpo.codigo === 'NO_SE_SABE' : sinSaberSiLlego(error)) ? { sinSaber: true } : {}),
             };
         }
         return data ?? { ok: false, error: 'No se pudo.' };
@@ -135,12 +142,31 @@ export const ensayarCobro = (preventaId, efectivo) =>
  * sucursal tiene el cobro encendido. Devuelve `{ ok, total, efectivo, vuelto,
  * numero, documento, cliente, mh }` o `{ ok: false, error }`. Nunca lanza.
  * `visto` y `totalVisto`: lo que muestra la pantalla; si no es lo guardado, no cobra.
+ * `copago`: lo que pagó el asegurado de Mapfre (`{ asegurado_id, monto, foto_url,
+ * ...datosDeFormaDePago }`); lo anota el servidor. `conLaGuardada`: terminar con la
+ * forma de pago con que ya quedó guardada.
+ * Un «no» trae siempre `codigo` (sólo `NO_SE_COBRO` asegura que no se cobró) y todo
+ * trae `intento`, que es lo que pide `estadoDelCobro`.
  */
-export const cobrarPreventa = (preventaId, efectivo, pago = 'contado', detalle = {}, { visto = null, totalVisto = null } = {}) =>
-    invocar({
+export const cobrarPreventa = async (preventaId, efectivo, pago = 'contado', detalle = {}, { visto = null, totalVisto = null, copago = null, conLaGuardada = false } = {}) => {
+    const intento = nuevoIntento();
+    const r = await invocar({
         accion: 'cobrar', preventa_id: Number(preventaId), efectivo: Number(efectivo) || 0, pago, detalle,
         ...(visto ? { visto } : {}), ...(totalVisto != null ? { total_visto: totalVisto } : {}),
+        ...(copago ? { copago } : {}), ...(conLaGuardada ? { con_la_guardada: true } : {}), intento,
     });
+    if (r.ok) return { ...r, intento };
+    return { ...r, intento, codigo: r.codigo ?? 'NO_SE_SABE' };
+};
+
+/**
+ * ¿Se cobró? Lee la base: no entra a la caja ni vuelve a cobrar. `{ ok, estado }`:
+ * `cobrada` (con lo mismo que un cobro bueno), `sin_cobro`, `guardada` (con
+ * `guardada_con`), `en_curso` o `no_se_sabe`. Con el `intento` de `cobrarPreventa`,
+ * `sin_cobro` es definitivo: si ese toque no llegó, queda anulado. Nunca lanza.
+ */
+export const estadoDelCobro = (preventaId, { intento = null } = {}) =>
+    invocar({ accion: 'estado_cobro', preventa_id: Number(preventaId), ...(intento ? { intento } : {}) });
 
 /** El ticket de una venta, el mismo que da la caja. `{ ok, ticket, pago, venta }` o `{ ok: false, error }`. */
 export const reimprimirVenta = (invoiceId) => invocar({ accion: 'reimprimir', invoice_id: Number(invoiceId) });

@@ -7914,6 +7914,11 @@ export type Database = {
       cobro_kiosco_cobros: {
         Row: {
           branch_id: number
+          copago: Json | null
+          copago_at: string | null
+          copago_aviso: string | null
+          copago_estado: string | null
+          copago_movimiento_id: number | null
           created_at: string
           detalle: NonNullable<Json>
           efectivo: number | null
@@ -7933,6 +7938,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           branch_id: number
+          copago?: Json | null
+          copago_at?: string | null
+          copago_aviso?: string | null
+          copago_estado?: string | null
+          copago_movimiento_id?: number | null
           created_at?: string
           detalle?: NonNullable<Json>
           efectivo?: number | null
@@ -7951,6 +7961,11 @@ export type Database = {
         }
         Update: {
           branch_id?: number
+          copago?: Json | null
+          copago_at?: string | null
+          copago_aviso?: string | null
+          copago_estado?: string | null
+          copago_movimiento_id?: number | null
           created_at?: string
           detalle?: NonNullable<Json>
           efectivo?: number | null
@@ -7993,6 +8008,42 @@ export type Database = {
             foreignKeyName: "cobro_kiosco_cobros_preventa_id_fkey"
             columns: ["preventa_id"]
             isOneToOne: true
+            referencedRelation: "preventas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cobro_kiosco_intentos: {
+        Row: {
+          anulado_at: string | null
+          created_at: string
+          empleado_id: string | null
+          id: string
+          preventa_id: number
+          terminado_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anulado_at?: string | null
+          created_at?: string
+          empleado_id?: string | null
+          id: string
+          preventa_id: number
+          terminado_at?: string | null
+        }
+        Update: {
+          anulado_at?: string | null
+          created_at?: string
+          empleado_id?: string | null
+          id?: string
+          preventa_id?: number
+          terminado_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cobro_kiosco_intentos_preventa_id_fkey"
+            columns: ["preventa_id"]
+            isOneToOne: false
             referencedRelation: "preventas"
             referencedColumns: ["id"]
           },
@@ -42064,6 +42115,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      cobro_intento_empezar: {
+        Args: { p_empleado: string; p_intento: string; p_preventa: number }
+        Returns: Json
+      }
+      cobro_intento_revisar: {
+        Args: { p_intento: string; p_preventa: number }
+        Returns: boolean
+      }
+      cobro_intento_terminar: {
+        Args: { p_intento: string }
+        Returns: undefined
+      }
       cobros_portal_en_efectivo: {
         Args: { p_branch: number; p_fecha: string; p_hasta: string }
         Returns: number
@@ -42858,6 +42921,15 @@ export type Database = {
         Args: { p_branch: number; p_convenio: number; p_titular: number }
         Returns: Json
       }
+      copago_mapfre_cerrar: {
+        Args: { p_aviso?: string; p_preventa: number }
+        Returns: string
+      }
+      copago_mapfre_por_anotar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      copago_mapfre_tomar: { Args: { p_preventa: number }; Returns: Json }
       correccion_de_factor_despues: {
         Args: { p_desde: string; p_producto: number; p_sucursal: number }
         Returns: Json

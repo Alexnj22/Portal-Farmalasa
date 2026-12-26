@@ -32,6 +32,7 @@ import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import { MARCA } from '../componentes/inicio/marca';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 const SALAS = ERP_ORDEN.filter((id) => id !== ERP_BODEGA);
 const fecha = (d) => (d ? fechaTexto(d, { day: '2-digit', month: 'short', year: '2-digit' }) : '—');
 
@@ -50,7 +51,7 @@ const Fila = memo(function Fila({ f, diasFoto, columnas }) {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text style={{ color: colorSistema.texto, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{f.dias_sin}</Text>
-            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`de ${diasFoto} días sin existencia`}</Text>
+            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`de ${plural(diasFoto, 'día', 'días')} sin existencia`}</Text>
           </View>
           <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
             {[`Última venta ${fecha(f.ultima_venta)}`, f.max_units > 0 ? `Mín/Máx ${formatQty(f.min_units)} · ${formatQty(f.max_units)}` : 'sin Mín/Máx asignado'].join(' · ')}

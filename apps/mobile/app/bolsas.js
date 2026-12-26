@@ -73,7 +73,7 @@ import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Vidrio from '../componentes/Vidrio';
-import { MARCA } from '../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { useBotonFlotante } from '../componentes/chat/acompanante';
 import CalculadoraDeBilletes from '../componentes/caja/CalculadoraDeBilletes';
@@ -576,7 +576,7 @@ export default function Bolsas() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       {etapa === 'camino' && puedeContar ? (
                         <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: elegida ? MARCA.azulClaro : colorSistema.texto2, backgroundColor: elegida ? MARCA.azulClaro : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-                          {elegida ? <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>✓</Text> : null}
+                          {elegida ? <Text style={{ color: tintaSobre(MARCA.azulClaro), fontSize: 14, fontWeight: '800' }}>✓</Text> : null}
                         </View>
                       ) : null}
                       <View style={{ flex: 1 }}>

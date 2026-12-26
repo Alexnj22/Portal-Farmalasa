@@ -23,6 +23,7 @@ import { usuarioDeLaSesion } from '@nucleo/data/auth';
 import { SECCIONES_CONFIG_MINMAX, cambiaElCatalogo, payloadDeConfigMinMax, validarConfigMinMax } from '@nucleo/utils/configMinMax';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Seccion, Cargando } from '../componentes/formulario/Piezas';
@@ -139,7 +140,7 @@ function Laboratorios({ puede }) {
           <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: l.ocultar_en_minmax ? colorSistema.texto2 : colorSistema.texto, fontSize: 15 }}>{l.nombre}</Text>
-              <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`${cuentas[l.id] ?? 0} productos activos${l.ocultar_en_minmax ? ' · oculto' : ''}`}</Text>
+              <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`${plural(cuentas[l.id] ?? 0, 'producto activo', 'productos activos')}${l.ocultar_en_minmax ? ' · oculto' : ''}`}</Text>
             </View>
             <Interruptor value={!l.ocultar_en_minmax} disabled={!puede || ocupado === l.id} onValueChange={() => alternar(l)} />
           </View>

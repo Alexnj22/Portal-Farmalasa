@@ -12,6 +12,7 @@ import {
     tiposCostoGasto, clasificacionLabel, sectorLabel, tipoCostoGastoLabel, fmtMoneda,
 } from '@nucleo/utils/f07Catalogos';
 import { agruparPorRegla } from '@nucleo/utils/deducibilidadPorRegla';
+import { plural } from '@nucleo/utils/plural';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 /**
@@ -311,12 +312,12 @@ function BloqueSinGiro({ grupo, decisiones, onAbrirFicha }) {
             <div className="flex items-baseline gap-3 flex-wrap">
                 <h4 className="text-body font-black text-content-2">Sin giro registrado</h4>
                 <span className="ml-auto text-body-sm text-content-3 tabular-nums">
-                    {grupo.rows.length} proveedores · {grupo.ccf} {grupo.ccf === 1 ? 'crédito fiscal' : 'créditos fiscales'} · {fmtMoneda(grupo.credito)}
+                    {plural(grupo.rows.length, 'proveedor', 'proveedores')} · {grupo.ccf} {grupo.ccf === 1 ? 'crédito fiscal' : 'créditos fiscales'} · {fmtMoneda(grupo.credito)}
                 </span>
             </div>
             <p className="text-body-sm text-content-3 max-w-[68ch]">
                 Ninguna factura suya trae el giro.
-                No entran en las {decisiones} decisiones.
+                {Number(decisiones) === 1 ? 'No entran en la decisión de arriba.' : `No entran en las ${decisiones} decisiones.`}
             </p>
             <Button size="sm" variant="ghost" aria-expanded={abierto} onClick={() => setAbierto(a => !a)}>
                 {abierto ? 'Ocultar' : `Ver los ${grupo.rows.length}`}
@@ -367,7 +368,7 @@ export default function PanelDeducibilidad({ rows, loading, canEdit, busy, onCon
                     {fmtMoneda(totales.credito)}
                 </span>
                 <p className="text-body-sm text-content-2 max-w-[46ch]">
-                    de crédito fiscal esperando una decisión, en <span className="font-black text-content">{totales.decisiones} decisiones</span>.
+                    de crédito fiscal esperando una decisión, en <span className="font-black text-content">{plural(totales.decisiones, 'decisión', 'decisiones')}</span>.
                     El libro de compras sólo usa las confirmadas.
                 </p>
             </div>
@@ -377,7 +378,7 @@ export default function PanelDeducibilidad({ rows, loading, canEdit, busy, onCon
                     <header className="flex items-baseline gap-3 flex-wrap pb-2 border-b border-divider">
                         <TituloDeSeccion nivel="seccion">Propuestas</TituloDeSeccion>
                         <span className="ml-auto text-body-sm text-content-3 tabular-nums">
-                            <b className="text-content-2">{totales.prop.provs}</b> proveedores · <b className="text-content-2">{fmtMoneda(totales.prop.credito)}</b>
+                            <b className="text-content-2">{totales.prop.provs}</b> {totales.prop.provs === 1 ? 'proveedor' : 'proveedores'} · <b className="text-content-2">{fmtMoneda(totales.prop.credito)}</b>
                         </span>
                     </header>
                     <div className="space-y-2.5">{propuestas.map(tarjeta)}</div>
@@ -389,7 +390,7 @@ export default function PanelDeducibilidad({ rows, loading, canEdit, busy, onCon
                     <header className="flex items-baseline gap-3 flex-wrap pb-2 border-b border-divider">
                         <TituloDeSeccion nivel="seccion">Las que la ley condiciona</TituloDeSeccion>
                         <span className="ml-auto text-body-sm text-content-3 tabular-nums">
-                            <b className="text-content-2">{totales.cond.provs}</b> proveedores · <b className="text-content-2">{fmtMoneda(totales.cond.credito)}</b>
+                            <b className="text-content-2">{totales.cond.provs}</b> {totales.cond.provs === 1 ? 'proveedor' : 'proveedores'} · <b className="text-content-2">{fmtMoneda(totales.cond.credito)}</b>
                         </span>
                     </header>
                     <div className="space-y-2.5">{condicionadas.map(tarjeta)}</div>

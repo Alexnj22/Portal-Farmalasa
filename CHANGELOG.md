@@ -21,6 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.50 — Pantallas que se quedaban cargando y textos mal escritos en la app
+
+- App: Cierre de mes y Configuración de Bitácoras, abiertas sin sucursal, se quedaban cargando. Ahora dicen qué hacer.
+- App, Android en oscuro: «Confirmar los 14» de Deducibilidad y otros botones y etiquetas podían llevar letra blanca sobre un color claro. Ahora la letra es oscura.
+- App: Presentaciones no dice «0 presentaciones» mientras carga.
+- Portal y app: el singular («1 factura», «1 decisión») y las horas sin dos puntos seguidos («6:00 p. m.»).
+- Una prueba revisa que la app no importe archivos que no existen: con uno solo, no abre ninguna pantalla.
+
+Gemelo: minmax — sólo textos y colores de la app
+Gemelo: bolsas — sólo textos y colores de la app
+Gemelo: corte_z — sólo textos y colores de la app
+Gemelo: payroll — sólo textos y colores de la app
+Gemelo: staff_list — sólo textos y colores de la app
+Gemelo: traslados — sólo textos y colores de la app
+Gemelo: facturas_compra — sólo textos y colores de la app
+Gemelo: gestion_stock — sólo textos y colores de la app
+Gemelo: notificaciones — sólo textos y colores de la app
+Gemelo: requests — sólo textos y colores de la app
+Gemelo: pedidos — sólo textos y colores de la app
+Gemelo: productos — sólo textos y colores de la app
+Gemelo: distribucion — sólo textos y colores de la app
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.49 — El saldo a favor se lee entero desde $1,000
 
 Al cobrar, un saldo a favor de $1,000 o más se lee entero aunque lleve coma. Sin esto, la venta se podía bajar por debajo del saldo del cliente.

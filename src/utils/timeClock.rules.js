@@ -275,7 +275,7 @@ case 'OUT': {
       } else {
         presentation.message = rawType === 'OUT_LATE' ? 'Horas extra autorizadas' : 'Salida registrada';
         presentation.subtext = presentation.metadata?.adjustedTimestamp
-          ? `Hora planilla: ${hora12(presentation.metadata.adjustedTimestamp)}. Nos vemos ${nextDayText}`
+          ? `Hora planilla: ${hora12(presentation.metadata.adjustedTimestamp)} Nos vemos ${nextDayText}`
           : `Buen descanso, nos vemos ${nextDayText}`;
         presentation.color = rawType === 'OUT_LATE' ? 'purple' : 'slate';
         presentation.iconKey = 'logout';

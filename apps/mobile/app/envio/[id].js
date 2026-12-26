@@ -36,7 +36,7 @@ import { Pildora, Ruta } from '../../componentes/traslados/Tarjeta';
 import Evidencia from '../../componentes/traslados/Evidencia';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
-import { MARCA, FONDO_CONTROL } from '../../componentes/inicio/marca';
+import { MARCA, FONDO_CONTROL, tintaSobre } from '../../componentes/inicio/marca';
 import { avisar, fallo, listo, trabajando } from '../../componentes/Progreso';
 import { usePorDecidir } from '../../componentes/porDecidir';
 import { BotonGrande, Campo, PantallaSinDato } from '../../componentes/formulario/Piezas';
@@ -272,7 +272,7 @@ export default function Envio() {
                           <Pressable key={o.id} onPress={() => elegir(l.posicion, { decision: o.id })} style={{ flex: 1 }}>
                             <View style={{ minHeight: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
                               backgroundColor: esta ? o.color : `${o.color}22`, borderWidth: esta ? 0 : 1, borderColor: `${o.color}66` }}>
-                              <Text style={{ color: esta ? '#fff' : o.color, fontSize: 14, fontWeight: '700' }}>{o.texto}</Text>
+                              <Text style={{ color: esta ? tintaSobre(o.color) : o.color, fontSize: 14, fontWeight: '700' }}>{o.texto}</Text>
                             </View>
                           </Pressable>
                         );

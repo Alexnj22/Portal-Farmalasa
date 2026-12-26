@@ -39,7 +39,7 @@ import { Chip } from '../../componentes/inicio/Widget';
 import Vidrio from '../../componentes/Vidrio';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
-import { MARCA } from '../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 
 const TONO = { peligro: MARCA.rojo, aviso: MARCA.ambar, dano: MARCA.rosa, interno: MARCA.violeta, exito: MARCA.verde, get marca() { return MARCA.azul; } };
@@ -62,7 +62,7 @@ function Pastilla({ texto, activa, onPress }) {
   return (
     <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); onPress(); }}>
       <View style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: activa ? MARCA.azulClaro : 'rgba(127,127,127,0.2)' }}>
-        <Text style={{ color: activa ? '#fff' : colorSistema.texto, fontSize: 14, fontWeight: '600' }}>{texto}</Text>
+        <Text style={{ color: activa ? tintaSobre(MARCA.azulClaro) : colorSistema.texto, fontSize: 14, fontWeight: '600' }}>{texto}</Text>
       </View>
     </Pressable>
   );

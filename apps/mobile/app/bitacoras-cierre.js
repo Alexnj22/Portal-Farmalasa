@@ -24,7 +24,7 @@ import { fechaHora12 } from '@nucleo/utils/hora';
 import { cumplimiento, nombreDelPeriodo, puedeFirmarElCierre, rotularCumplimiento, tonoDelCumplimiento } from '@nucleo/utils/cierreDeBitacoras';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, BotonGrande, Campo, Seccion, Cargando } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Seccion, Cargando, PantallaSinDato } from '../componentes/formulario/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import { Pildora } from '../componentes/avisos/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
@@ -141,6 +141,9 @@ export default function CierreDeBitacoras() {
       if (salio) registrarEgreso('bitacoras', { formato: 'pdf', filas: mes?.areas?.length ?? null, detalle: { periodo, branch_id: sala, sucursal: mes?.sucursal ?? null, via: 'app' } });
     } catch (e) { fallo('No se imprimió', mensajeSiHay(e, '')); }
   };
+
+  // Sin sucursal no hay qué leer: se quedaba cargando para siempre.
+  if (!sala) return <PantallaSinDato titulo="Cierre de mes" texto="Vuelve a Bitácoras y elige la sucursal." />;
 
   return (
     <>

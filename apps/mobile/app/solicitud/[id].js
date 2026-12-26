@@ -53,7 +53,7 @@ import ExtrasDelDetalle, { QueSignificaDecidir } from '../../componentes/solicit
 import QueEntra from '../../componentes/solicitudes/QueEntra';
 import { cancelarPropia, decidirConAjustes } from '../../componentes/solicitudes/decidir';
 import { ICONO } from '../../componentes/solicitudes/iconos';
-import { MARCA } from '../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../componentes/inicio/marca';
 import { iconoDe } from '../../tema/iconos';
 import IconoFijo from '../../componentes/IconoFijo';
 import { MAYUSCULAS } from '../../tema/mayusculas';
@@ -67,8 +67,8 @@ function Boton({ texto, color, relleno, onPress, deshabilitado, icono }) {
       style={({ pressed }) => ({ flex: 1, minHeight: 50, borderRadius: 25, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14,
         backgroundColor: relleno ? color : 'transparent', borderWidth: relleno ? 0 : 1.5, borderColor: color,
         opacity: deshabilitado ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-      {icono ? <IconoFijo name={icono} size={16} color={relleno ? '#fff' : color} /> : null}
-      <Text style={{ color: relleno ? '#fff' : color, fontSize: 17, fontWeight: '700' }}>{texto}</Text>
+      {icono ? <IconoFijo name={icono} size={16} color={relleno ? tintaSobre(color) : color} /> : null}
+      <Text style={{ color: relleno ? tintaSobre(color) : color, fontSize: 17, fontWeight: '700' }}>{texto}</Text>
     </Pressable>
   );
 }

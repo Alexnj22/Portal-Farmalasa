@@ -29,6 +29,7 @@ import { dteTypeLabel } from '@nucleo/utils/dteTypes';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto, mesSV, rangoDelMes } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { useMasAlFinal } from '../componentes/ListaPaginada';
 import { colorSistema } from '../componentes/Formulario';
@@ -137,7 +138,7 @@ export default function FacturasCompra() {
         {filas && verMontos ? (
           <>
             <FilaDeKpis fallo={error && !filas?.length}>
-              <Kpi icono="FileText" rotulo="Total compras" valor={formatMoney(t.totalCompras)} color={MARCA.azul} apoyo={`${(filas || []).length.toLocaleString('es-SV')} facturas`} />
+              <Kpi icono="FileText" rotulo="Total compras" valor={formatMoney(t.totalCompras)} color={MARCA.azul} apoyo={plural((filas || []).length.toLocaleString('es-SV'), 'factura', 'facturas')} />
               <Kpi icono="Receipt" rotulo="Crédito IVA" valor={formatMoney(t.creditoFiscal)} color={MARCA.verde} apoyo="excluye invalidados" />
             </FilaDeKpis>
             <FilaDeKpis fallo={error && !filas?.length}>

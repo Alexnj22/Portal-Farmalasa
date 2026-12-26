@@ -220,7 +220,7 @@ export default function Liquidacion({ fecha, onFecha, vendedor, onVendedor, pued
                   <Dato rotulo="Contado" valor={formatMoney(Number(c.contado))} />
                   <Dato rotulo="Diferencia" valor={rotuloDiferencia(c.diferencia, formatMoney)} fuerte />
                   {c.nota ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Motivo: ${c.nota}`}</Text> : null}
-                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Cerró ${shortEmployeeName(c.cerrada_por)} a las ${hora12(c.cerrada_at)}.`}</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Cerró ${shortEmployeeName(c.cerrada_por)} a las ${hora12(c.cerrada_at)}`}</Text>
                   {c.cambio_despues ? <Aviso tono="cuidado" texto={`Hubo ventas o cobros después del cierre. El efectivo a entregar ahora es ${formatMoney(esperado)}. Reábrela para volver a contar.`} /> : null}
                   {liq.puede_cerrar && ACCIONES_DE_DINERO ? (reabriendo ? (
                     <View style={{ gap: 8 }}>

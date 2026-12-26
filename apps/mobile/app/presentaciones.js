@@ -16,6 +16,7 @@ import { fetchPresentacionesMaestro, fetchProductosPorPresentacion } from '@nucl
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, Campo } from '../componentes/formulario/Piezas';
@@ -86,7 +87,8 @@ export default function Presentaciones() {
       <ScrollView style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8, paddingBottom: 48, gap: 10 }} keyboardShouldPersistTaps="handled">
         <FiltrosActivos grupos={grupos} />
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
-        <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${resumen.total} presentaciones · ${resumen.repetidas} repetidas · ${resumen.vario} con factor variable`}</Text>
+        {/* Mientras carga no hay cuenta: «0 presentaciones» se leía como dato. */}
+        {filas ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${plural(resumen.total, 'presentación', 'presentaciones')} · ${plural(resumen.repetidas, 'repetida', 'repetidas')} · ${resumen.vario} con factor variable`}</Text> : null}
         {filas == null ? <Indicador /> : visibles.map((r) => (
           <View key={r.tipo} style={{ marginHorizontal: 16 }}>
             <Vidrio radio={20} interactivo>
@@ -97,7 +99,7 @@ export default function Presentaciones() {
                   {(r.factores ?? 1) > 1 ? <Pildora texto="factor variable" color={MARCA.ambar} /> : null}
                 </View>
                 <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
-                  {[`${formatQty(r.productos)} productos`, `${formatQty(r.activos)} activos`, `factor ${formatQty(r.factor)}${(r.factores ?? 1) > 1 ? ` (${formatQty(r.factor_min)}–${formatQty(r.factor_max)})` : ''}`].join(' · ')}
+                  {[plural(formatQty(r.productos), 'producto', 'productos'), plural(formatQty(r.activos), 'activo', 'activos'), `factor ${formatQty(r.factor)}${(r.factores ?? 1) > 1 ? ` (${formatQty(r.factor_min)}–${formatQty(r.factor_max)})` : ''}`].join(' · ')}
                 </Text>
                 {abierta === r.tipo ? <Productos tipo={r.tipo} /> : null}
               </Pressable>

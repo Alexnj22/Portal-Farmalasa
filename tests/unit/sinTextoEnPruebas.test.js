@@ -76,4 +76,10 @@ describe('repararSinTexto', () => {
         const n = mundo({ vacias: [{ v: '20260813000009', name: 'x', sql: null }], antes: igual }); await n.corre();
         expect(n.io.avisar.mock.calls[0][0]).toContain('20260813000009');
     });
+    it('si falla una lectura avisa en rojo y no lanza', async () => {
+        const m = mundo({ vacias, antes: igual });
+        m.io.sql.mockRejectedValueOnce(new Error('timeout de secreto'));
+        await expect(m.corre()).resolves.toMatchObject({ repuestas: [] });
+        expect(m.io.avisar.mock.calls[0][0]).not.toContain('secreto');
+    });
 });

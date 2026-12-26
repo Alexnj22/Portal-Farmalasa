@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.43 — Un fallo al rehacer pruebas no deja sin montar lo que había
+
+- Si falla la comprobación de lo que producción tiene sin su SQL, sale en rojo y lo montado vuelve igual. Lo mismo si falla el aviso a Vercel o la espera de las migraciones.
+- El registro de producción se lee antes de borrar la base: si no se puede leer, no se borra nada.
+- Cuando la base de pruebas no existía, las tareas que llaman a producción se apagan antes y después de esperar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.41 — Pruebas usa el archivo cuando producción no guardó el SQL
 
 Doce migraciones están anotadas en producción sin su SQL (o con uno que no hace nada). El entorno de pruebas se arma con esa anotación, así que le faltaban una columna y una función, y otras dos quedaban viejas.

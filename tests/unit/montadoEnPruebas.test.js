@@ -239,6 +239,29 @@ describe('la salida de la tarea no dice qué hay montado', () => {
         expect(codigo).toBe(1);
         expect(salida.match(/SQL pru nuevo insert into montado_a_mano\.piezas \(id,/g)).toHaveLength(4);
     });
+    it('si no se puede leer lo que falta en producción, lo montado vuelve igual', () => {
+        const { salida, codigo } = correrTarea({ faltan: [rota], falla: '^create table rota', aviso: true, fallaProd: '^select version as v' }, ['--aplicar'], { VER_SQL: '1' });
+        expect(codigo).toBe(1);
+        expect(salida).toContain('No se pudo comprobar lo que producción tiene sin su SQL');
+        expect(salida).toContain('Montado otra vez: pieza 12');
+        expect(salida).toContain('Montado otra vez: pieza 13');
+    });
+    it('si no se puede leer el registro de producción, no se borra la base', () => {
+        const { salida, codigo } = correrTarea({ faltan: [rota], falla: '^create table rota', aviso: true, fallaProd: '^select name, array_to_string' }, ['--aplicar'], { VER_SQL: '1' });
+        expect(codigo).toBe(1);
+        expect(salida).not.toMatch(/SQL pru nuevo/);
+        expect(salida).not.toContain('rehaciendo el branch');
+    });
+    it('sin branch: apaga las tareas programadas antes y después de esperar', () => {
+        const { salida } = correrTarea({ sinBranch: true, lista: [] }, ['--aplicar'], { VER_SQL: '1' });
+        const lineas = salida.split('\n').filter((l) => /^SQL/.test(l));
+        const apaga = lineas.flatMap((l, i) => (/pru nuevo select cron.alter_job/.test(l) ? [i] : []));
+        const espera = lineas.findIndex((l) => /select version from supabase_migrations/.test(l));
+        const repara = lineas.findIndex((l) => /prod nuevo select version as v/.test(l));
+        expect(espera).toBeGreaterThan(-1);
+        expect(apaga[0]).toBeLessThan(espera);
+        expect(apaga.some((i) => i > espera && i < repara)).toBe(true);
+    });
     it('un error enseña sólo el código', () => {
         const de = (m, o) => errorPublico(Object.assign(new Error(m), o));
         expect(de('POST /projects/x/database/query → 400: {"message":"ERROR:  42601: syntax error at zorro"}')).toBe('POST /projects/x/database/query → 400, error 42601');

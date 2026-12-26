@@ -387,8 +387,16 @@ async function lasQueFaltan(prod, br) {
     return conSuTexto(raiz, filas.map((f) => ({ ...f, sql: f.sql ?? '' })));
 }
 
+/** Un paso que, si falla, sale en rojo pero no impide volver a montar lo que había. */
+async function sinCortar(que, paso) {
+    try { return await paso(); } catch (e) { avisarEnRojo(`${que} (${errorPublico(e)}).`, e.message); return null; }
+}
+
 /** Rehace el branch con lo montado: la lista se guarda antes de borrar y se vuelve a montar. */
 async function rehacerConLoMontado(b, lista) {
+    // Se lee antes de borrar: si falla, no se perdió nada.
+    const enProduccion = await sql(PROD, `select name, array_to_string(statements, E';\n') as sql from supabase_migrations.schema_migrations
+        where version >= '20261201000000'`);
     // Entre borrar y guardar, la lista sólo está en memoria: se guarda apenas
     // existe la base nueva, aunque haya nacido con error.
     const nuevo = await rehacer(b, async (ref) => {
@@ -396,13 +404,11 @@ async function rehacerConLoMontado(b, lista) {
         await guardarLista({ io, ref, lista });
     });
     await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
-    await avisarAVercel(nuevo.project_ref);
-    const c = await esperarMigraciones(nuevo.project_ref);
+    await sinCortar('No se pudo avisar a Vercel', () => avisarAVercel(nuevo.project_ref));
+    const c = await sinCortar('No se pudo comprobar si llegaron todas las migraciones', () => esperarMigraciones(nuevo.project_ref));
     await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
-    if (!c.igual) avisarEnRojo(`Rehecho, pero sigue distinto: faltan ${c.faltan}, huérfanas ${c.huerfanas.length}.`);
+    if (c && !c.igual) avisarEnRojo(`Rehecho, pero sigue distinto: faltan ${c.faltan}, huérfanas ${c.huerfanas.length}.`);
     await repararSinTexto({ io, raiz, prodRef: PROD, ref: nuevo.project_ref });
-    const enProduccion = await sql(PROD, `select name, array_to_string(statements, E';\n') as sql from supabase_migrations.schema_migrations
-        where version >= '20261201000000'`);
     const de = { io, ref: nuevo.project_ref, lista, enProduccion };
     await volverAMontar({ ...de, tipos: ['sql'] });
     await herramientas(nuevo.project_ref);   // siembra: necesita el esquema de lo montado
@@ -565,7 +571,10 @@ async function escribirEnv(ref) {
         avisarEnRojo('El branch de pruebas no existía: se creó de nuevo. Si había cosas montadas a mano, vuelve a montarlas en la Mac con «npm run pruebas:montar -- desde-copia».');
         b = await rehacer(null);
         refTocado = b.project_ref;
-        await esperarMigraciones(b.project_ref);
+        await apagarCronsQueLlamanAProduccion(b.project_ref);
+        await sinCortar('No se pudo comprobar si llegaron todas las migraciones', () => esperarMigraciones(b.project_ref));
+        // Otra vez: las últimas migraciones pueden haber programado crons nuevos.
+        await apagarCronsQueLlamanAProduccion(b.project_ref);
         await repararSinTexto({ io, raiz, prodRef: PROD, ref: b.project_ref });
         await herramientas(b.project_ref);
         await avisarAVercel(b.project_ref);

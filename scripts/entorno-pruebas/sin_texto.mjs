@@ -58,9 +58,17 @@ const enMapa = (filas) => new Map((filas ?? []).map((f) => [f.objeto, f.huella])
  * migraciones. Sólo si quedó distinto. Las funciones se copian VIVAS de
  * producción, con sus permisos: el archivo es viejo y otra migración pudo
  * cambiarlas después. El archivo corre sólo si lo distinto está en una tabla.
- * Al final vuelve a comparar.
+ * Al final vuelve a comparar. Nunca lanza: después va lo montado, y si esto
+ * cortara la corrida la base quedaría sin nada de eso y diciendo que lo tiene.
  */
-export async function repararSinTexto({ io, raiz, prodRef, ref }) {
+export async function repararSinTexto(o) {
+    try { return await reparar(o); } catch (e) {
+        o.io.avisar(`No se pudo comprobar lo que producción tiene sin su SQL (${errorPublico(e)}).`, e.message);
+        return { vacias: null, repuestas: [] };
+    }
+}
+
+async function reparar({ io, raiz, prodRef, ref }) {
     const vacias = (await io.sql(prodRef, CONSULTA_SIN_TEXTO)).map((m) => ({ version: m.v, name: m.name, sql: m.sql ?? '' })).filter((m) => sinEfecto(m.sql));
     const conArchivo = [];
     for (const m of vacias) {

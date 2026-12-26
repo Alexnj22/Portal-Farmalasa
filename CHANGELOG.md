@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.62 — La lupa se ve al pasar a oscuro en la app
+
+En Android, al pasar de claro a oscuro con la app abierta, la lupa de Buscar, Menú y Solicitudes quedaba negra sobre negro. Ahora cambia de color, sin cerrar la app.
+
+Sale por aire: no toca nada nativo.
+
 ## v2.1670.61 — El plural de «loción» va sin tilde
 
 En Traslados y en las solicitudes, «2 lociones» va sin tilde. También se corrige la pregunta de cuántas llegaron de más.

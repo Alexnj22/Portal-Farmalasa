@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.81 — Un corte a la vez por sucursal, también en el servidor (observando)
+
+Si dos equipos cortan la misma sucursal a la vez, el servidor lo reconoce.
+
+- Empieza en modo «observar»: anota lo que habría hecho y no frena ningún corte ni lo hace esperar.
+- Se enciende o se apaga con la fila `corte_uno_a_la_vez` de `security_config`, sin otra migración.
+- Lo anotado queda en `caja_corte_freno_log`, 90 días.
+
+Migración `corte_uno_a_la_vez`, ya en producción, con las funciones `hacer-corte-caja` y `cierre-automatico-caja`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.80 — La base de los conteos entre varios y de las diferencias de caja, archivada
 
 Los archivos de dos migraciones que ya están en producción, con sus tipos:

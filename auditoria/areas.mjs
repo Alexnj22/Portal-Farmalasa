@@ -745,7 +745,7 @@ export const AREAS = [
                  'cortes_caja_diferencia_abonos',
                  'cortes_caja_eventos', 'cortes_caja_movimientos',
                  'cortes_caja_movimientos_historial', 'cortes_caja_aperturas',
-                 'caja_cierres_automaticos',
+                 'caja_cierres_automaticos', 'caja_corte_en_curso', 'caja_corte_freno_log',
                  // Cerrar el día con la diferencia reconocida, siempre con un
                  // motivo de la lista fija (2026-10-17).
                  'caja_motivos_cierre_con_diferencia', 'caja_cierres_con_diferencia',

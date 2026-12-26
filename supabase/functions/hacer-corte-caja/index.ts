@@ -6,6 +6,9 @@ import { leerReferencias, leerReferenciasDePagina } from "../_shared/preventaCaj
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
 import { conReporte } from "../_shared/errores.ts";
 import { diaDeCaja, fechaDelPanel } from "../_shared/diaDeCaja.ts";
+import {
+  anotarEnvio, conexionSinReuso, type Freno, modoDelFreno, NO_REPITAS, observarElCorte, terminarElCorte, tomarElCorte,
+} from "../_shared/corteUnoALaVez.ts";
 import { avisoSinCaja, type PendienteDeCaja } from "../_shared/avisoSinCaja.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -561,6 +564,14 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
     status, headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
+  // El corte que esta petición tomó, para soltarlo salga por donde salga.
+  let freno: Freno | null = null;
+  // deno-lint-ignore no-explicit-any
+  let soltar: { supabase: any; sala: number } | null = null;
+  // En modo «observar»: anota lo que el freno habría hecho, sin tocar el corte.
+  let observa: ReturnType<typeof observarElCorte> | null = null;
+  const visto = { mandado: false, seSabe: false, idCorte: null as number | null };
+
   try {
     const body = await req.json().catch(() => ({}));
     const simular = body.simular === true;
@@ -668,6 +679,55 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       return json({ ok: true, revisado: rev !== null, marcadas: rev?.marcadas ?? [], falta });
     }
 
+    const listarCortes = async (desde: string, hasta: string) =>
+      await (await fetch(CORTE_URL, {
+        method: "POST",
+        headers: {
+          Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        body: new URLSearchParams({ process: "ok", fecha1: desde, fecha2: hasta }).toString(),
+        signal: AbortSignal.timeout(45_000),
+      })).text();
+
+    // Pide que los cortes de ESTA sala entren al portal ya, sin esperar el
+    // barrido de cada 30 s. El porqué, donde se avisa del corte recién hecho.
+    const traerCortes = (desde: string) => {
+      const disparar = async () => {
+        const secreto = secretoDeCircuito("sync");
+        if (!secreto) { console.error("hacer-corte-caja: sin SYNC_INVOKE_SECRET, no se avisó al sync"); return; }
+        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sync-cortes-caja`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${secreto}` },
+          body: JSON.stringify({ branchId: sala, desde }),
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!r.ok) console.error(`hacer-corte-caja: el sync contestó ${r.status}`);
+      };
+      // @ts-ignore — EdgeRuntime es global del runtime de Supabase
+      EdgeRuntime.waitUntil(disparar().catch((e: unknown) => {
+        // Nadie a quien contarle: la respuesta ya salió. Que quede en el log,
+        // o el aviso al sync falla en silencio.
+        console.error("hacer-corte-caja: no se pudo avisar al sync:", (e as Error)?.message ?? e);
+      }));
+    };
+
+    /* ── UN CORTE A LA VEZ (2026-12-26) ────────────────────────────────────
+     *
+     * ANTES de los frenos de abajo, y ese orden es el arreglo: dos peticiones a
+     * la vez pasaban las dos por «¿ya hay Z?» y por «¿hay uno sin resolver?»,
+     * porque ninguna había cortado todavía. Tomándolo primero, la segunda no
+     * mira nada hasta que el corte de la primera ya se ve. */
+    const modo = simular ? "apagado" : await modoDelFreno(supabase);
+    const pedido = { supabase, sala, tipo, por: quien?.id ?? null, automatico, listar: listarCortes } as const;
+    if (modo === "observar") observa = observarElCorte(pedido);
+    if (modo === "exigir") {
+      const t = await tomarElCorte({ ...pedido, traer: traerCortes });
+      if ("rechazo" in t) return json(t.rechazo.cuerpo, t.rechazo.status);
+      freno = t.freno;
+      soltar = { supabase, sala };
+    }
+
     /* ── UN DÍA TIENE UN SOLO Z, y hay que frenarlo ANTES de emitirlo ───────
      *
      * Lo pide el arreglo mismo: desde que el cierre del día se PARA cuando el
@@ -699,15 +759,7 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       const dia = new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
       let yaHayZ: boolean | null = null;
       try {
-        const listado = await (await fetch(CORTE_URL, {
-          method: "POST",
-          headers: {
-            Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            "X-Requested-With": "XMLHttpRequest",
-          },
-          body: new URLSearchParams({ process: "ok", fecha1: dia, fecha2: dia }).toString(),
-          signal: AbortSignal.timeout(45_000),
-        })).text();
+        const listado = await listarCortes(dia, dia);
         yaHayZ = [...listado.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].some(([, tr]) => {
           const tds = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)]
             .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
@@ -1622,6 +1674,18 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
     const cuerpo = new URLSearchParams();
     for (const [k, v] of campos) cuerpo.set(k, v);
 
+    // Si otra petición lo tomó mientras tanto, ésta ya no puede cortar.
+    if (freno && !(await anotarEnvio(supabase, sala, freno))) {
+      freno = null;
+      return json({
+        ok: false, corte_en_curso: true, motivo: "en_curso",
+        error: "Este corte tardó demasiado y no se hizo. Vuelve a intentarlo.",
+      }, 409);
+    }
+
+    visto.mandado = true;
+    observa?.enviar();
+
     // A `corte_caja_diario.php`, que es a donde lo manda `corte()` en la pantalla
     // del origen. Ver el bloque de la constante: mandarlo a `cierre_turno.php`
     // creaba el corte igual y ADEMÁS cerraba el turno.
@@ -1633,12 +1697,34 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
       },
       body: cuerpo.toString(),
       signal: AbortSignal.timeout(60_000),
+      ...(freno ? conexionSinReuso() : {}),
     })).text();
 
     let datos: Record<string, unknown> | null = null;
     try { datos = JSON.parse(respCorte); } catch { datos = null; }
     const ok = String(datos?.typeinfo ?? "").toLowerCase() === "success";
     const idCorte = datos?.id_corte ?? null;
+
+    const numero = Number(idCorte);
+    const salio = ok && numero > 0;
+    const rechazado = !ok && !idCorte && Boolean(datos?.typeinfo);
+    visto.seSabe = salio || rechazado;
+    visto.idCorte = salio ? numero : null;
+
+    // Salió, o la caja contestó que no. Una respuesta que no se entiende no es
+    // un «no»: queda tomado y el próximo intento lee la lista de la caja.
+    if (freno) {
+      if (visto.seSabe) await terminarElCorte(supabase, sala, freno, visto.idCorte);
+      if (freno.token && !visto.seSabe) {
+        console.error(`[hacer-corte-caja] sala=${sala}: respuesta ilegible: ${respCorte.slice(0, 200)}`);
+        freno = null;
+        return json({
+          ok: false, corte_en_curso: true, motivo: "sin_verificar",
+          error: `La caja no confirmó el corte. ${NO_REPITAS}`,
+        }, 504);
+      }
+      freno = null;
+    }
 
     // El tiquete manda sobre la cuenta del portal. Si no se pudo leer, se avisa
     // en vez de caer en silencio a un número que ya sabemos que puede estar mal.
@@ -1867,26 +1953,7 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
      * prueba que existe de que sí había trabajo. Sin esto, un corte de las
      * 23:10 esperaría hasta las 7 de la mañana. */
     if (ok && idCorte && !simular) {
-      const disparar = async () => {
-        const secreto = secretoDeCircuito("sync");
-        if (!secreto) { console.error("hacer-corte-caja: sin SYNC_INVOKE_SECRET, no se avisó al sync"); return; }
-        const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/sync-cortes-caja`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${secreto}` },
-          body: JSON.stringify({
-            branchId: sala,
-            desde: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10),
-          }),
-          signal: AbortSignal.timeout(60_000),
-        });
-        if (!r.ok) console.error(`hacer-corte-caja: el sync contestó ${r.status}`);
-      };
-      // @ts-ignore — EdgeRuntime es global del runtime de Supabase
-      EdgeRuntime.waitUntil(disparar().catch((e: unknown) => {
-        // Nadie a quien contarle: la respuesta ya salió. Que quede en el log,
-        // o el aviso al sync falla en silencio.
-        console.error("hacer-corte-caja: no se pudo avisar al sync:", (e as Error)?.message ?? e);
-      }));
+      traerCortes(new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10));
     }
 
     return json({
@@ -1931,8 +1998,20 @@ Deno.serve(conReporte("hacer-corte-caja", async (req) => {
     });
   } catch (e) {
     console.error("hacer-corte-caja:", e);
+    // Mandado y sin respuesta: puede que haya salido.
+    if (freno?.enviado) {
+      return json({
+        ok: false, corte_en_curso: true, motivo: "sin_verificar",
+        error: `La caja no contestó y no se sabe si el corte salió. ${NO_REPITAS}`,
+      }, 504);
+    }
     return new Response(JSON.stringify({ ok: false, error: (e as Error)?.message ?? String(e) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+  } finally {
+    // Lo que no llegó a mandarse se suelta en el momento.
+    if (freno && !freno.enviado && soltar) await terminarElCorte(soltar.supabase, soltar.sala, freno, null);
+    // @ts-ignore — EdgeRuntime es global del runtime de Supabase
+    if (observa) EdgeRuntime.waitUntil(observa.terminar(visto));
   }
 }));

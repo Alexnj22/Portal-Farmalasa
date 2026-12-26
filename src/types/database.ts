@@ -6527,6 +6527,122 @@ export type Database = {
         }
         Relationships: []
       }
+      caja_corte_en_curso: {
+        Row: {
+          automatico: boolean
+          branch_id: number
+          created_at: string
+          enviado_at: string | null
+          erp_corte_id: number | null
+          estado: string
+          pedido_por: string | null
+          tipo: string | null
+          token: string
+          tomado_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          automatico?: boolean
+          branch_id: number
+          created_at?: string
+          enviado_at?: string | null
+          erp_corte_id?: number | null
+          estado?: string
+          pedido_por?: string | null
+          tipo?: string | null
+          token?: string
+          tomado_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          automatico?: boolean
+          branch_id?: number
+          created_at?: string
+          enviado_at?: string | null
+          erp_corte_id?: number | null
+          estado?: string
+          pedido_por?: string | null
+          tipo?: string | null
+          token?: string
+          tomado_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "caja_corte_en_curso_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: true
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "caja_corte_en_curso_pedido_por_fkey"
+            columns: ["pedido_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "caja_corte_en_curso_pedido_por_fkey"
+            columns: ["pedido_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      caja_corte_freno_log: {
+        Row: {
+          branch_id: number
+          created_at: string
+          detalle: string | null
+          erp_corte_id: number | null
+          id: number
+          lista_cortes: number | null
+          lista_leida: boolean | null
+          lista_tiene_el_corte: boolean | null
+          modo: string
+          resultado: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          created_at?: string
+          detalle?: string | null
+          erp_corte_id?: number | null
+          id?: never
+          lista_cortes?: number | null
+          lista_leida?: boolean | null
+          lista_tiene_el_corte?: boolean | null
+          modo: string
+          resultado: string
+          tipo: string
+        }
+        Update: {
+          branch_id?: number
+          created_at?: string
+          detalle?: string | null
+          erp_corte_id?: number | null
+          id?: never
+          lista_cortes?: number | null
+          lista_leida?: boolean | null
+          lista_tiene_el_corte?: boolean | null
+          modo?: string
+          resultado?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "caja_corte_freno_log_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       caja_cortes_del_portal: {
         Row: {
           branch_id: number
@@ -41805,6 +41921,38 @@ export type Database = {
       }
       caja_cierre_automatico_salas: {
         Args: { p_momento?: string }
+        Returns: Json
+      }
+      caja_corte_enviar: {
+        Args: { p_branch_id: number; p_token: string }
+        Returns: boolean
+      }
+      caja_corte_freno_anotar: {
+        Args: {
+          p_branch_id: number
+          p_detalle: string
+          p_erp_corte_id: number
+          p_lista_cortes: number
+          p_lista_leida: boolean
+          p_lista_tiene: boolean
+          p_modo: string
+          p_resultado: string
+          p_tipo: string
+        }
+        Returns: undefined
+      }
+      caja_corte_modo: { Args: Record<PropertyKey, never>; Returns: string }
+      caja_corte_terminar: {
+        Args: { p_branch_id: number; p_erp_corte_id: number; p_token: string }
+        Returns: boolean
+      }
+      caja_corte_tomar: {
+        Args: {
+          p_automatico: boolean
+          p_branch_id: number
+          p_por: string
+          p_tipo: string
+        }
         Returns: Json
       }
       caja_dinero_sin_confirmar: {

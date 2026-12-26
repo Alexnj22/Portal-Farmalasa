@@ -1370,6 +1370,26 @@
    "area": "cortes-efectivo",
    "por": "código"
   },
+  "caja_corte_modo": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_corte_freno_anotar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_corte_tomar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_corte_enviar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
+  "caja_corte_terminar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "caja_cierre_automatico_decidir": {
    "area": "cortes-efectivo",
    "por": "código"

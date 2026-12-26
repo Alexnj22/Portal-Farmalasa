@@ -107,6 +107,13 @@
     "caja_conceptos_de_otro_lado": [
       "activo"
     ],
+    "caja_corte_en_curso": [
+      "automatico"
+    ],
+    "caja_corte_freno_log": [
+      "lista_leida",
+      "lista_tiene_el_corte"
+    ],
     "caja_tipos_movimiento": [
       "activo",
       "identifica_receptor",

@@ -71,6 +71,7 @@ export default function Nomina() {
   const cargando = useStaffStore((s) => s.isLoadingPayroll);
   const errorPeriodos = useStaffStore((s) => s.payrollError);
   const errorFilas = useStaffStore((s) => s.payrollEntriesError);
+  const generandoDe = useStaffStore((s) => s.generandoPlanillaDe);
   const fetchPayrollPeriods = useStaffStore((s) => s.fetchPayrollPeriods);
   const fetchPayrollEntries = useStaffStore((s) => s.fetchPayrollEntries);
   const updatePayrollPeriodStatus = useStaffStore((s) => s.updatePayrollPeriodStatus);
@@ -152,6 +153,8 @@ export default function Nomina() {
   const estadoKey = periodo?.status || 'DRAFT';
   const estado = ESTADO_PLANILLA[estadoKey] ?? null;
   const conRenglones = (entradas || []).length > 0;
+  // Mientras se genera, sus filas están a medias: ni papeles ni aprobar.
+  const armandose = generandoDe != null && generandoDe === periodo?.id;
 
   const recargar = useCallback(async () => {
     setRecargando(true);
@@ -289,7 +292,7 @@ export default function Nomina() {
           onChangeText: (e) => setTexto(e.nativeEvent.text), onCancelButtonPress: () => setTexto(''),
         },
       }} />
-      <MenuDeFiltros grupos={grupos} extra={puedeDescargar && conRenglones ? { icono: 'printer', etiqueta: 'Boletas y banco', onPress: papeles }
+      <MenuDeFiltros grupos={grupos} extra={puedeDescargar && conRenglones && !armandose ? { icono: 'printer', etiqueta: 'Boletas y banco', onPress: papeles }
         : puedeEditar ? { icono: 'plus', etiqueta: 'Nueva quincena', onPress: () => router.push('/nomina/periodo') } : null} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
@@ -379,7 +382,7 @@ export default function Nomina() {
           </View>
         ) : null}
 
-        {periodo && conRenglones && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
+        {periodo && conRenglones && !armandose && ((estadoKey === 'DRAFT' && puedeVerCuentas) || (estadoKey === 'APPROVED' && puedeDecidir)) ? (
           <View style={{ marginHorizontal: 16 }}>
             {estadoKey === 'DRAFT'
               ? <BotonGrande texto="Aprobar planilla" color={MARCA.verde} onPress={() => cambiarEstado('APPROVED')} deshabilitado={ocupado} />
@@ -393,7 +396,7 @@ export default function Nomina() {
               <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4 }}>
                 {`${nombreSala(k)} · ${formatMoney(l.reduce((s, e) => s + Number(e.net_pay || 0), 0))}`}
               </Text>
-              {puedeDescargar ? (
+              {puedeDescargar && !armandose ? (
                 <Pressable hitSlop={8} onPress={() => papelesDeSala(k, l)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
                   <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '700' }}>Papeles</Text>
                 </Pressable>

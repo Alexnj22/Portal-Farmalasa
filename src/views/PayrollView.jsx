@@ -246,6 +246,7 @@ const PayrollView = ({ openModal }) => {
     const isLoadingPayroll       = useStaffStore(s => s.isLoadingPayroll);
     const payrollError           = useStaffStore(s => s.payrollError);
     const payrollEntriesError    = useStaffStore(s => s.payrollEntriesError);
+    const generandoDe            = useStaffStore(s => s.generandoPlanillaDe);
     const fetchPayrollPeriods    = useStaffStore(s => s.fetchPayrollPeriods);
     const updatePayrollPeriodStatus = useStaffStore(s => s.updatePayrollPeriodStatus);
     const fetchPayrollEntries    = useStaffStore(s => s.fetchPayrollEntries);
@@ -253,6 +254,8 @@ const PayrollView = ({ openModal }) => {
 
     const [activePeriod, setActivePeriod] = useState(null);
     // Manda la quincena que trae cada fila, no la elegida en pantalla.
+    // Mientras se genera, sus filas están a medias: ni papeles ni aprobar.
+    const armandose = generandoDe != null && generandoDe === activePeriod?.id;
     const payrollEntries = useMemo(() => filasDeLaQuincena(filasLeidas, activePeriod?.id), [filasLeidas, activePeriod?.id]);
     const [filterBranch, setFilterBranch] = useState(
         getScope('payroll') !== 'ALL' ? String(user?.branchId || '') : ''
@@ -486,7 +489,7 @@ const PayrollView = ({ openModal }) => {
                                             {isDraft && canEdit && !payrollEntriesError && (
                                                 <Button variant="secondary" icon={RotateCcw} disabled={generating} onClick={handleGenerate}>{generating ? 'Generando…' : payrollEntries.length > 0 ? 'Regenerar' : 'Generar Planilla'}</Button>
                                             )}
-                                            {payrollEntries.length > 0 && canDownload && (
+                                            {payrollEntries.length > 0 && canDownload && !armandose && (
                                                 <>
                                                     {/* Print ALL boletas in batch */}
                                                     <Button variant="secondary" icon={Printer} onClick={() => printBoletasBatch(filteredEntries, activePeriod, branches)}>Todas las Boletas</Button>
@@ -497,7 +500,7 @@ const PayrollView = ({ openModal }) => {
                                                     <Button variant="secondary" icon={Download} onClick={downloadCSV}>CSV Banco</Button>
                                                 </>
                                             )}
-                                            {isDraft && canApprove && payrollEntries.length > 0 && (
+                                            {isDraft && canApprove && payrollEntries.length > 0 && !armandose && (
                                                 <Button tone="success" icon={CheckCircle2} onClick={() => setConfirming({ action:'APPROVED', label:'aprobar' })}>Aprobar</Button>
                                             )}
                                             {isApproved && !payrollEntriesError && (
@@ -585,7 +588,7 @@ const PayrollView = ({ openModal }) => {
                                         period={activePeriod}
                                         onPrint={(e) => printBoleta(e, activePeriod, branches)}
                                         onEdit={(e) => openModal?.('editPayrollEntry', e)}
-                                        canDownload={canDownload}
+                                        canDownload={canDownload && !armandose}
                                     />
                                     </>
                                 )}

@@ -191,6 +191,7 @@ export const createPayrollSlice = (set, get) => ({
     payrollPeriods: [],
     activePayrollPeriod: null,
     payrollEntries: [],
+    generandoPlanillaDe: null, // mientras se genera, sus filas están a medias
     payrollEntriesPeriodId: null, // la quincena que la pantalla tiene elegida
     isLoadingPayroll: false,
 
@@ -308,7 +309,7 @@ export const createPayrollSlice = (set, get) => ({
     },
 
     generatePayrollEntries: async (periodId, branchId = null) => {
-        set({ isLoadingPayroll: true });
+        set({ isLoadingPayroll: true, generandoPlanillaDe: periodId });
         try {
             const period = get().payrollPeriods.find(p => p.id === periodId);
             if (!period) throw new Error('Período no encontrado');
@@ -701,6 +702,8 @@ export const createPayrollSlice = (set, get) => ({
             console.error('Error generating payroll:', err);
             set({ isLoadingPayroll: false });
             throw err;
+        } finally {
+            set({ generandoPlanillaDe: null });
         }
     },
 

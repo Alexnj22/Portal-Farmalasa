@@ -57,6 +57,19 @@ describe('generar una quincena y elegir otra', () => {
         act(() => useStaffStore.setState({ payrollEntries: [{ id: 'f-A', period_id: 'A', employee_id: 'e1', net_pay: 200, employee: { name: 'ANA' } }] }));
         for (const name of ['CSV Banco', 'Todas las Boletas', 'Planilla Global', 'Aprobar']) expect(screen.queryByRole('button', { name })).toBeNull();
     });
+    it('volver a la que se está generando no ofrece papeles ni aprobar a medias', async () => {
+        render(<MemoryRouter><PayrollView openModal={() => {}} /></MemoryRouter>);
+        fireEvent.click(await screen.findByText('Quincena A'));
+        await screen.findByRole('button', { name: 'CSV Banco' });
+        let soltar; retener = new Promise((r) => { soltar = r; });
+        let genera; act(() => { genera = useStaffStore.getState().generatePayrollEntries('A'); });
+        fireEvent.click(screen.getByText('Quincena B'));
+        fireEvent.click(screen.getByText('Quincena A'));
+        await act(async () => { await useStaffStore.getState().fetchPayrollEntries('A'); });
+        for (const name of ['CSV Banco', 'Todas las Boletas', 'Planilla Global', 'Aprobar']) expect(screen.queryByRole('button', { name })).toBeNull();
+        await act(async () => { soltar(); await genera; });
+        expect(await screen.findByRole('button', { name: 'CSV Banco' })).toBeTruthy();
+    });
     it('aprobar una y elegir otra no deja aprobada a la otra', async () => {
         let soltar;
         useStaffStore.setState({ updatePayrollPeriodStatus: () => new Promise((r) => { soltar = r; }) });

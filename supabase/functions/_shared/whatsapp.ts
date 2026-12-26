@@ -15,7 +15,9 @@
 //   WHATSAPP_PLANTILLA  el nombre de la plantilla de autenticación aprobada
 //                       (idioma `es`, con botón de copiar código).
 
-const VERSION_API = "v21.0";
+// v21.0 se retira el 21 de enero de 2027. v27.0 es del 4 de noviembre de 2026 y
+// manda el código igual. Meta retira cada versión unos dos años después.
+const VERSION_API = "v27.0";
 
 export const whatsappListo = () =>
   !!(Deno.env.get("WHATSAPP_TOKEN") && Deno.env.get("WHATSAPP_PHONE_ID") && Deno.env.get("WHATSAPP_PLANTILLA"));

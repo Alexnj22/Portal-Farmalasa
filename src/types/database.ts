@@ -1403,6 +1403,7 @@ export type Database = {
           dispositivo_id: string
           id: string
           intentos: number
+          telefono: string | null
           usado_at: string | null
           vence_at: string
         }
@@ -1415,6 +1416,7 @@ export type Database = {
           dispositivo_id: string
           id?: string
           intentos?: number
+          telefono?: string | null
           usado_at?: string | null
           vence_at: string
         }
@@ -1426,6 +1428,7 @@ export type Database = {
           dispositivo_id?: string
           id?: string
           intentos?: number
+          telefono?: string | null
           usado_at?: string | null
           vence_at?: string
         }
@@ -40547,6 +40550,18 @@ export type Database = {
         Returns: string
       }
       app_cliente_buscar_productos: { Args: { p_q: string }; Returns: Json }
+      app_cliente_codigo_crear: {
+        Args: {
+          p_al_verificar?: Json
+          p_customer: number
+          p_dispositivo: string
+          p_hash: string
+          p_id: string
+          p_telefono: string
+          p_tope_del_dia?: number
+        }
+        Returns: string
+      }
       app_cliente_codigo_intento: {
         Args: { p_dispositivo: string; p_id: string }
         Returns: {

@@ -133,21 +133,27 @@ const regla = {
 
 /* Las apps también (2026-12-23): «Quincena» de la app del personal leía `vueltas`
  * tres líneas antes de su `useState` y este gate, que sólo miraba `src/`, dio
- * verde. Ahí bloquean las inmediatas; las diferidas no entran en el baseline. */
-const CARPETAS = ['src', 'apps/mobile/app', 'apps/mobile/componentes', 'apps/clientes/app', 'apps/clientes/componentes']
+ * verde. Ahí bloquean las inmediatas; las diferidas no entran en el baseline.
+ * Enteras y no sólo `app/` y `componentes/`: `lib/` y `plataforma/` corren al
+ * abrir la app, y un error ahí no la deja ni arrancar. */
+const CARPETAS = ['src', 'apps/mobile', 'apps/clientes']
   .filter((c) => existsSync(join(RAIZ, c)));
+
+const ES_CODIGO = /\.(js|jsx|mjs|cjs)$/;
 
 // ── Qué se mira ────────────────────────────────────────────────────────────
 let archivos;
 let leer;
 if (soloIndexado) {
-  archivos = [...archivosIndexados(RAIZ, CARPETAS)].filter(f => /\.(js|jsx)$/.test(f));
+  archivos = [...archivosIndexados(RAIZ, CARPETAS)].filter(f => ES_CODIGO.test(f));
   const contenido = leerDelIndice(RAIZ, archivos);
   leer = (f) => contenido.get(f) ?? '';
 } else {
-  archivos = execSync(`find ${CARPETAS.join(' ')} -name node_modules -prune -o -type f \\( -name '*.js' -o -name '*.jsx' \\) -print`,
+  // De git y no de `find`: así no entran `node_modules`, `ios/`, `android/` ni
+  // lo compilado. Con los sin seguimiento: un archivo recién escrito cuenta.
+  archivos = execSync(`git ls-files --cached --others --exclude-standard -- ${CARPETAS.join(' ')}`,
     { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    .trim().split('\n').filter(Boolean);
+    .trim().split('\n').filter(f => ES_CODIGO.test(f) && existsSync(join(RAIZ, f)));
   leer = (f) => readFileSync(join(RAIZ, f), 'utf8');
 }
 
@@ -159,7 +165,7 @@ if (!archivos.length) {
 
 const linter = new Linter();
 const config = [{
-  files: ['**/*.{js,jsx}'],
+  files: ['**/*.{js,jsx,mjs,cjs}'],
   languageOptions: {
     ecmaVersion: 'latest', sourceType: 'module',
     parserOptions: { ecmaFeatures: { jsx: true } },

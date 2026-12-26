@@ -21,12 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.30 — Cobro: el voucher del copago y la venta que ya no está en la caja
+## v2.1670.31 — Cobro: el voucher del copago y la venta que ya no está en la caja
 
 - Venta a crédito con el copago en tarjeta: si no se cobró y ya hay foto o boleta del copago, avisa que no se pase otra vez la tarjeta.
 - Si la venta ya no está en la caja, el aviso dice «Ya no está en la caja» y qué revisar. Antes decía «No se cobró».
 
 Gemelo: preventa — la app del personal no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.30 — Una venta anulada en la caja no sale como cobrada
+
+Al cobrar, sólo cuenta como cobrada en la caja la factura que vale como venta. Una nula o invalidada
+en el Ministerio de Hacienda no.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.29 — El copago dice con qué se pagó

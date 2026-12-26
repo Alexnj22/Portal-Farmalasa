@@ -13,14 +13,18 @@ export type ComoVa = {
   enLaCaja: Fila | null;
 };
 
-/** ¿La caja ya facturó esta preventa? Es la misma venta: la factura llega con el número de la preventa. */
-export async function facturaDeLaCaja(admin: any, pv: Fila): Promise<{ factura: Fila | null; error: string | null }> {
-  if (!pv.externo_id) return { factura: null, error: null };
+/**
+ * ¿La caja ya facturó esta preventa? Es la misma venta: la factura llega con el
+ * número de la preventa. Sólo cuenta la que vale como venta, igual que
+ * `venta_valida` en la base; `anulada` = se leyó y ninguna vale.
+ */
+export async function facturaDeLaCaja(admin: any, pv: Fila): Promise<{ factura: Fila | null; anulada: boolean; error: string | null }> {
+  if (!pv.externo_id) return { factura: null, anulada: false, error: null };
   const { data, error } = await admin.from("sales_invoices").select("id, estado, total")
-    .eq("erp_invoice_id", String(pv.externo_id)).eq("branch_id", Number(pv.branch_id)).limit(1);
-  if (error) return { factura: null, error: "No se pudo revisar si se facturó en la caja." };
-  const f = (data ?? [])[0] ?? null;
-  return { factura: f && String(f.estado ?? "").toUpperCase() !== "ANULADA" ? f : null, error: null };
+    .eq("erp_invoice_id", String(pv.externo_id)).eq("branch_id", Number(pv.branch_id)).limit(5);
+  if (error) return { factura: null, anulada: false, error: "No se pudo revisar si se facturó en la caja." };
+  const factura = (data ?? []).find((f: Fila) => f.estado === "FINALIZADA") ?? null;
+  return { factura, anulada: !factura && (data ?? []).length > 0, error: null };
 }
 
 export async function comoVaElCobro(admin: any, id: number): Promise<ComoVa> {
@@ -32,8 +36,8 @@ export async function comoVaElCobro(admin: any, id: number): Promise<ComoVa> {
   if (ePv) return { ...nada, fila, error: "No se pudo leer la preventa." };
   if (fila) return { ...nada, codigo: fila.estado === "guardada" ? "GUARDADA" : "NO_SE_SABE", pv, fila };
   if (!pv) return { ...nada, codigo: "NO_SE_COBRO" };
-  const { factura, error } = await facturaDeLaCaja(admin, pv);
-  if (pv.estado === "facturada" || factura) return { ...nada, pv, enLaCaja: cobradaEnLaCaja(pv, factura) };
+  const { factura, anulada, error } = await facturaDeLaCaja(admin, pv);
+  if (factura || (pv.estado === "facturada" && !anulada)) return { ...nada, pv, enLaCaja: cobradaEnLaCaja(pv, factura) };
   if (error) return { ...nada, pv, error };
   return { ...nada, codigo: "NO_SE_COBRO", pv };
 }

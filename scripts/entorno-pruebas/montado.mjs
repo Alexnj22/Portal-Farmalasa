@@ -54,16 +54,18 @@ export const pareceClave = (texto) => /\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.|\bsb(?:p
 
 /**
  * Un error, sin lo que pueda traer del SQL o del código montado: de la base, el
- * código; de una llamada, la ruta y el estado; del resto, lo que va antes de los dos puntos.
+ * código; de una llamada, la ruta y el estado. De uno que no conoce no sale nada de
+ * su texto: el que quiera decir algo lleva su propio `publico` (`errorPropio`).
  */
+export const errorPropio = (publico, detalle = '') => Object.assign(new Error(detalle ? `${publico}: ${detalle}` : publico), { publico });
 export function errorPublico(e) {
     if (e?.publico) return e.publico;
     const m = String(e?.message ?? '');
     const llamada = m.match(/^(?:Vercel )?[A-Z]+ \S+ → \d+/)?.[0];
     const codigo = m.match(/\bERROR:\s+([0-9A-Z]{5}):/)?.[1];
     if (llamada || codigo) return [llamada, codigo && `error ${codigo}`].filter(Boolean).join(', ');
-    if (e?.name !== 'Error' || e?.code) return `error ${e?.code ?? e?.name ?? 'desconocido'}`;
-    return m.split(/[:\n]/)[0].slice(0, 160);
+    const cual = e?.code ?? (e?.name === 'Error' ? null : e?.name);
+    return cual ? `error ${cual}` : 'error sin código';
 }
 const numeros = (piezas) => (piezas.length === 1 ? `la pieza ${piezas[0].id}` : `las piezas ${piezas.map((p) => p.id).join(', ')}`);
 

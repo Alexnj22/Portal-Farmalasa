@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.36 — Un error de la tarea de pruebas sale sólo con su código
+
+Si falla subir una función montada a mano, el registro público dice cómo terminó, no cuál era.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.35 — La base de pruebas no pierde lo que se montó a mano
 
 La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir

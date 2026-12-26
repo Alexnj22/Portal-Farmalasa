@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    anotarPieza, archivosDeFuncion, consultaDeObjetos, decidir, errorPublico, faltanDeLaCopia, huellaDeArchivos, leerLista, literal, normalizar, objetosDe, pareceClave, ponerAlDiaConLoMontado,
+    anotarPieza, archivosDeFuncion, consultaDeObjetos, decidir, errorPropio, errorPublico, faltanDeLaCopia, huellaDeArchivos, leerLista, literal, normalizar, objetosDe, pareceClave, ponerAlDiaConLoMontado,
     volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso,
 } from '../../scripts/entorno-pruebas/montado.mjs';
 
@@ -218,6 +218,19 @@ describe('la salida de la tarea no dice qué hay montado', () => {
         expect(salida).toContain(esperado);
         expect(salida).not.toContain(SECRETO);
     });
+    it('el CLI falla escribiendo el nombre: sale sólo cómo terminó', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'supabase'), `#!/bin/sh\ntouch "${dir}/corrio"\necho "Uploading asset ($3): supabase/functions/$3/index.ts" >&2\necho "$3 fallo"\nexit 3\n`, { mode: 0o755 });
+            const conRuta = lista.map((p) => (p.id === 14 ? { ...p, contenido: { archivos: { [`supabase/functions/${SECRETO}-fn/index.ts`]: SECRETO }, verify_jwt: true } } : p));
+            const env = { PATH: `${dir}:${process.env.PATH}` };
+            const { salida } = correrTarea({ faltan: [ajena], lista: conRuta }, ['--aplicar'], env);
+            expect(fs.existsSync(path.join(dir, 'corrio'))).toBe(true);
+            expect(salida).toContain('la función de la pieza 14 (el CLI terminó en 3)');
+            expect(salida).not.toContain(SECRETO);
+            expect(correrTarea({ faltan: [ajena], lista: conRuta }, ['--aplicar'], { ...env, GITHUB_ACTIONS: '' }).salida).toContain(`Uploading asset (${SECRETO}-fn)`);
+        } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    });
     it('en la Mac sí se ve el nombre', () => {
         expect(correrTarea({ faltan: [ajena] }, [], { GITHUB_ACTIONS: '' }).salida).toContain(SECRETO);
     });
@@ -229,7 +242,9 @@ describe('la salida de la tarea no dice qué hay montado', () => {
     it('un error enseña sólo el código', () => {
         const de = (m, o) => errorPublico(Object.assign(new Error(m), o));
         expect(de('POST /projects/x/database/query → 400: {"message":"ERROR:  42601: syntax error at zorro"}')).toBe('POST /projects/x/database/query → 400, error 42601');
-        expect(de('Ruta inválida: zorro')).toBe('Ruta inválida');
+        expect(de('zorro no se pudo')).toBe('error sin código');
+        expect(de('ing asset (zorro-fn): supabase/x')).toBe('error sin código');
+        expect(errorPublico(errorPropio('El CLI terminó en 1', 'zorro'))).toBe('El CLI terminó en 1');
         expect(de('zorro', { code: 'ENOENT' })).toBe('error ENOENT');
         expect(errorPublico(new TypeError('zorro no es'))).toBe('error TypeError');
     });

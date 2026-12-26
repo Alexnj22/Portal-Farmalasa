@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { errorPropio } from './montado.mjs';
 import { fileURLToPath } from 'node:url';
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
@@ -50,7 +51,7 @@ export async function reponerDistribucion(sql, ref, { forzar = false, log = cons
     if (!fila?.existe) {
         // El esquema viene de las migraciones de producción: si falta, el
         // branch está viejo y lo que corresponde es rehacerlo, no parcharlo.
-        throw new Error('El branch no tiene el esquema de la distribuidora: está atrasado respecto de producción (rehacerlo).');
+        throw errorPropio('El branch no tiene el esquema de la distribuidora: está atrasado respecto de producción (rehacerlo).');
     }
     const [datos] = await sql(ref, CONSULTA_DATOS);
     if (datos?.hay && !forzar) {
@@ -83,7 +84,7 @@ export function desplegarFunciones(ref, { log = console.log } = {}) {
         for (const fn of FUNCIONES) {
             // `distribucion-dte` la llama el navegador con sesión: JWT encendido (no lleva --no-verify-jwt).
             const r = spawnSync('supabase', ['functions', 'deploy', fn, '--project-ref', ref, '--use-api'], { cwd: raiz, encoding: 'utf8' });
-            if (r.status !== 0) throw new Error(`No se pudo desplegar ${fn}: ${(r.stderr || r.stdout).slice(-400)}`);
+            if (r.status !== 0) throw errorPropio(`No se pudo desplegar ${fn}`, (r.stderr || r.stdout).slice(-400));
             log(`  · función ${fn}`);
         }
         // El correo al cliente, simulado: en pruebas no se le manda nada a nadie (0019).

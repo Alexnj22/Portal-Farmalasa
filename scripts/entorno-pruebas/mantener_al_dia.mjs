@@ -70,7 +70,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reponerDistribucion } from './distribucion.mjs';
 import { desplegarPieza } from './desplegar_pieza.mjs';
-import { errorPublico, guardarDetalle, guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
+import { errorPropio, errorPublico, guardarDetalle, guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
 
 const PROD = 'sacecdkdmsdvgqnrsett';
 const NOMBRE = 'staging';
@@ -101,7 +101,7 @@ async function api(metodo, ruta, cuerpo) {
 }
 
 async function sql(ref, query, { escribe = false } = {}) {
-    if (escribe && ref === PROD) throw new Error('Negado: este script no escribe en producción.');
+    if (escribe && ref === PROD) throw errorPropio('Negado: este script no escribe en producción.');
     return api('POST', `/projects/${ref}/database/query`, { query });
 }
 
@@ -120,7 +120,7 @@ async function esperar(nombre) {
         const estado = b?.status;
         if (estado === 'FUNCTIONS_DEPLOYED' || estado === 'MIGRATIONS_PASSED') return b;
         if (estado === 'MIGRATIONS_FAILED' || estado === 'FUNCTIONS_FAILED') return b;
-        if (Date.now() > hasta) throw new Error(`Pasaron 40 minutos y «${nombre}» sigue en ${estado}.`);
+        if (Date.now() > hasta) throw errorPropio(`Pasaron 40 minutos y «${nombre}» sigue en ${estado}.`);
     }
 }
 
@@ -274,7 +274,7 @@ async function apagarCronsQueLlamanAProduccion(ref) {
  * diferencia al comparar las dos bases. En el branch no hay teléfonos
  * registrados ni claves de envío, así que no le suena a nadie; no cargarlas. */
 async function avisosAlPropioEntorno(ref) {
-    if (!/^[a-z]{20}$/.test(ref) || ref === PROD) throw new Error('avisos: el ref no es el del entorno de pruebas');
+    if (!/^[a-z]{20}$/.test(ref) || ref === PROD) throw errorPropio('avisos: el ref no es el del entorno de pruebas');
     await sql(ref, `create or replace function public.push_function_url() returns text
         language sql immutable set search_path to 'public', 'extensions'
         as $f$ select 'https://${ref}.supabase.co/functions/v1/send-push-notification'::text $f$`, { escribe: true });
@@ -361,7 +361,7 @@ function avisarEnRojo(texto, detalle) {
 
 const io = {
     sql: (ref, q, o = {}) => {
-        if (o.escribe && !aplicar) throw new Error('Negado: sin --aplicar no se escribe nada.');
+        if (o.escribe && !aplicar) throw errorPropio('Negado: sin --aplicar no se escribe nada.');
         return sql(ref, q, o);
     },
     decir: (t, detalle) => console.log(conDetalle(t, detalle)),
@@ -438,11 +438,11 @@ async function rehacer(viejo, alNacer = null) {
     if (alNacer) {
         try { await alNacer(b.project_ref); } catch (e) {
             const publico = `El branch nuevo terminó en ${b.status} y la lista de lo montado NO se guardó (${errorPublico(e)}). Móntala en la Mac con «npm run pruebas:montar -- desde-copia».`;
-            throw Object.assign(new Error(`${publico} ${e.message}`), { publico });
+            throw errorPropio(publico, e.message);
         }
     }
     if (b.status !== 'FUNCTIONS_DEPLOYED' && b.status !== 'MIGRATIONS_PASSED') {
-        throw new Error(`El branch nuevo terminó en ${b.status}.${alNacer ? ' La lista de lo montado quedó guardada, pero sin montar.' : ''}`);
+        throw errorPropio(`El branch nuevo terminó en ${b.status}.${alNacer ? ' La lista de lo montado quedó guardada, pero sin montar.' : ''}`);
     }
     console.log(`  nuevo ref: ${b.project_ref} — correr «--env» para actualizar .env.staging`);
     return b;
@@ -477,12 +477,12 @@ async function avisarAVercel(ref) {
     }
     const claves = await api('GET', `/projects/${ref}/api-keys`);
     const anon = claves.find((k) => k.name === 'anon' && !k.disabled)?.api_key;
-    if (!anon) throw new Error('El branch no devolvió la clave anónima.');
+    if (!anon) throw errorPropio('El branch no devolvió la clave anónima.');
     const valores = { VITE_SUPABASE_URL: `https://${ref}.supabase.co`, VITE_SUPABASE_ANON_KEY: anon };
     const { envs } = await vercel('GET', `/v9/projects/${VERCEL_PROJECT_ID}/env`);
     for (const [clave, valor] of Object.entries(valores)) {
         const vars = envs.filter((e) => e.key === clave && e.target?.includes('preview') && !e.target?.includes('production'));
-        if (!vars.length) throw new Error(`Vercel no tiene ${clave} en Preview.`);
+        if (!vars.length) throw errorPropio(`Vercel no tiene ${clave} en Preview.`);
         for (const e of vars) await vercel('PATCH', `/v9/projects/${VERCEL_PROJECT_ID}/env/${e.id}`, { value: valor });
     }
     console.log(`✓ Vercel: las variables Preview apuntan a ${ref}`);
@@ -497,15 +497,15 @@ async function avisarAVercel(ref) {
 
 async function exportarAGithub(b) {
     const destino = process.env.GITHUB_ENV;
-    if (!destino) throw new Error('--github-env sólo corre en GitHub Actions (falta GITHUB_ENV).');
+    if (!destino) throw errorPropio('--github-env sólo corre en GitHub Actions (falta GITHUB_ENV).');
     // Un branch a medio rehacer contesta, pero sin esquema: la prueba fallaría
     // por eso y se leería como un defecto del portal.
     if (b.preview_project_status && b.preview_project_status !== 'ACTIVE_HEALTHY') {
-        throw new Error(`El branch «${NOMBRE}» no está listo (${b.preview_project_status}).`);
+        throw errorPropio(`El branch «${NOMBRE}» no está listo (${b.preview_project_status}).`);
     }
     const claves = await api('GET', `/projects/${b.project_ref}/api-keys`);
     const anon = claves.find((k) => k.name === 'anon' && !k.disabled)?.api_key;
-    if (!anon) throw new Error('El branch no devolvió la clave anónima.');
+    if (!anon) throw errorPropio('El branch no devolvió la clave anónima.');
     fs.appendFileSync(destino, [
         `VITE_SUPABASE_URL=https://${b.project_ref}.supabase.co`,
         `VITE_SUPABASE_ANON_KEY=${anon}`,
@@ -517,7 +517,7 @@ async function exportarAGithub(b) {
 async function escribirEnv(ref) {
     const claves = await api('GET', `/projects/${ref}/api-keys`);
     const anon = claves.find((k) => k.name === 'anon' && !k.disabled)?.api_key;
-    if (!anon) throw new Error('El branch no devolvió la clave anónima.');
+    if (!anon) throw errorPropio('El branch no devolvió la clave anónima.');
     const env = fs.readFileSync(path.join(raiz, '.env'), 'utf8');
     const copiar = (k) => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1] ?? '';
     const archivo = path.join(raiz, '.env.staging');
@@ -539,20 +539,20 @@ async function escribirEnv(ref) {
     let b = await buscarBranch();
 
     if (soloVercel) {
-        if (!b) throw new Error(`No existe el branch «${NOMBRE}».`);
+        if (!b) throw errorPropio(`No existe el branch «${NOMBRE}».`);
         await avisarAVercel(b.project_ref);
         if (vercelPendiente) process.exitCode = 1;
         return;
     }
 
     if (soloGithubEnv) {
-        if (!b) throw new Error(`No existe el branch «${NOMBRE}».`);
+        if (!b) throw errorPropio(`No existe el branch «${NOMBRE}».`);
         await exportarAGithub(b);
         return;
     }
 
     if (soloEnv) {
-        if (!b) throw new Error(`No existe el branch «${NOMBRE}».`);
+        if (!b) throw errorPropio(`No existe el branch «${NOMBRE}».`);
         await escribirEnv(b.project_ref);
         return;
     }

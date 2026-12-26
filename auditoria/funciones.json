@@ -8985,6 +8985,31 @@
    "por": "manual",
    "manual": true
   },
+  "conteo_en_vivo_puede": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_ya_contado": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_repetidos": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "conteo_confirmar_repetido": {
+   "area": "inventario",
+   "por": "manual",
+   "manual": true
+  },
+  "inventario_inicial_confirmar_repetido": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "conteo_anotar": {
    "area": "inventario",
    "por": "manual",

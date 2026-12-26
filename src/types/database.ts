@@ -10352,6 +10352,7 @@ export type Database = {
           anulada_por: string | null
           cantidad: number
           clave: string
+          confirmado: boolean | null
           contado_el: string
           contado_por: string | null
           conteo_id: string
@@ -10371,6 +10372,7 @@ export type Database = {
           anulada_por?: string | null
           cantidad: number
           clave: string
+          confirmado?: boolean | null
           contado_el: string
           contado_por?: string | null
           conteo_id: string
@@ -10389,6 +10391,7 @@ export type Database = {
           anulada_por?: string | null
           cantidad?: number
           clave?: string
+          confirmado?: boolean | null
           contado_el?: string
           contado_por?: string | null
           conteo_id?: string
@@ -21911,6 +21914,7 @@ export type Database = {
           cantidad: number
           clave: string
           codigo: string | null
+          confirmado: boolean | null
           contado_por: string | null
           created_at: string
           descripcion: string | null
@@ -21938,6 +21942,7 @@ export type Database = {
           cantidad: number
           clave: string
           codigo?: string | null
+          confirmado?: boolean | null
           contado_por?: string | null
           created_at?: string
           descripcion?: string | null
@@ -21964,6 +21969,7 @@ export type Database = {
           cantidad?: number
           clave?: string
           codigo?: string | null
+          confirmado?: boolean | null
           contado_por?: string | null
           created_at?: string
           descripcion?: string | null
@@ -42730,6 +42736,7 @@ export type Database = {
         Args: {
           p_cantidad: number
           p_clave: string
+          p_confirmado?: boolean
           p_contado_el: string
           p_conteo_id: string
           p_item_id?: string
@@ -42954,6 +42961,10 @@ export type Database = {
           valor_reacomodado: number
         }[]
       }
+      conteo_confirmar_repetido: {
+        Args: { p_conteo_id: string; p_ids: number[] }
+        Returns: number
+      }
       conteo_conto: {
         Args: {
           p_con_recuento?: boolean
@@ -42979,6 +42990,7 @@ export type Database = {
           unidades: number
         }[]
       }
+      conteo_en_vivo_puede: { Args: { p_tema: string }; Returns: boolean }
       conteo_grupo_key: {
         Args: { p_presentacion: string; p_product_id: number }
         Returns: string
@@ -43074,6 +43086,7 @@ export type Database = {
         Args: { p_item: string; p_leer?: boolean }
         Returns: undefined
       }
+      conteo_repetidos: { Args: { p_conteo_id: string }; Returns: Json }
       conteo_reporte: { Args: { p_conteo_id: string }; Returns: Json }
       conteo_revision: { Args: { p_conteo_id: string }; Returns: Json }
       conteo_sin_motivo: {
@@ -43106,6 +43119,10 @@ export type Database = {
       }
       conteo_vencidos_por_apartar: {
         Args: { p_conteo_id: string }
+        Returns: Json
+      }
+      conteo_ya_contado: {
+        Args: { p_conteo_id: string; p_producto: number }
         Returns: Json
       }
       conteo_zona_terminar: { Args: { p_zona_id: number }; Returns: Json }
@@ -47013,10 +47030,12 @@ export type Database = {
       }
       guardar_conteo_item: {
         Args: {
+          p_compara?: boolean
           p_estado_item?: string
           p_fisico_cantidad: number
           p_item_id: string
           p_nota?: string
+          p_sumar_a?: string
         }
         Returns: Json
       }
@@ -47228,6 +47247,7 @@ export type Database = {
           p_cantidad: number
           p_clave: string
           p_codigo: string
+          p_confirmado?: boolean
           p_descripcion: string
           p_factor: number
           p_id: number
@@ -47251,6 +47271,10 @@ export type Database = {
       inventario_inicial_cerrar: { Args: { p_id: number }; Returns: Json }
       inventario_inicial_codigo: { Args: { p_codigo: string }; Returns: Json }
       inventario_inicial_comparar: { Args: { p_id: number }; Returns: Json }
+      inventario_inicial_confirmar_repetido: {
+        Args: { p_id: number; p_lineas: number[] }
+        Returns: number
+      }
       inventario_inicial_dirige: {
         Args: Record<PropertyKey, never>
         Returns: boolean

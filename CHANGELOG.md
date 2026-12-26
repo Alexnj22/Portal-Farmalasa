@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.80 — La base de los conteos entre varios y de las diferencias de caja, archivada
+
+Los archivos de dos migraciones que ya están en producción, con sus tipos:
+
+- `conteo_en_vivo`: lo que necesita la v2.1670.79.
+- `asentar_aparta_las_filas`: si dos personas anotan la misma diferencia de caja a la vez, entra la primera y a la segunda se le avisa.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.79 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):

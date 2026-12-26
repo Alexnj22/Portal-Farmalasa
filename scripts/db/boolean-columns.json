@@ -122,6 +122,7 @@
       "otorgado"
     ],
     "conteo_anotaciones": [
+      "confirmado",
       "recuento",
       "vencido"
     ],
@@ -268,6 +269,9 @@
     ],
     "intentos_identidad": [
       "exito"
+    ],
+    "inventario_inicial_lineas": [
+      "confirmado"
     ],
     "inventory": [
       "is_vencidos"

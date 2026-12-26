@@ -21,7 +21,7 @@ import { fechaTexto } from '../../utils/fecha';
 import {
     FECHA_DEL_ARCHIVO_LEGAL, FECHA_DEL_ARCHIVO_DE_ENFERMERA, FECHA_DEL_CONTRATO, fechaLeidaQueSeAplica,
     lecturaDelPapel, numeroLeidoQueSeAplica,
-} from '../../utils/expedienteDeSucursal';
+} from '../../utils/papelesDeSucursal';
 import { createBranchArranque, persistBranches } from './branchArranque';
 
 // Un archivo por subir: el `File` del navegador, o el de la app — que no

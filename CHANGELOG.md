@@ -21,9 +21,35 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.55 — El arranque liviano, al día con lo último
+## v2.1670.56 — Aprobar una solicitud no queda a medias si falla una descarga
 
-Une el arranque más liviano con «Antes de cerrar» del inventario inicial. No cambia nada más.
+Al aprobar una solicitud de personal, el portal se asegura primero de poder anotarla en el expediente. Si falla la descarga, la solicitud sigue pendiente y sale un aviso.
+
+- En Avisos, si se edita otro aviso con uno nuevo a medio escribir, al salir vuelve lo que se estaba escribiendo.
+- La ficha de una sucursal, Efectivo y los formularios abren con menos descarga: 77 a 31 kB, 133 a 131 kB y 23 a 21 kB.
+- Si el portal no terminó de cargar por un corte de internet, pide actualizar la página en vez de repetir que no hay conexión.
+
+Gemelo: branches — la descarga por partes es del portal en computadora; la app ya trae todo instalado.
+Gemelo: announcements — el aviso a medio escribir es del portal en computadora.
+Gemelo: cortes_caja — la descarga por partes es del portal en computadora.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.55 — El portal abre más liviano y avisa si algo no se pudo guardar
+
+El portal abre más liviano: baja 282 kB en vez de 313 al entrar. Lo que sirve para guardar fichas, sucursales, avisos y turnos se baja solo unos segundos después de abrir.
+
+- Si falta internet al guardar, el portal lo dice, deja lo escrito y se puede volver a intentar.
+- Si la pestaña quedó abierta desde antes de una publicación, avisa que hay una versión nueva.
+- Un aviso a medio escribir se guarda solo y vuelve al actualizar la página.
+- En Avisos, el mensaje de error sale junto al botón de publicar.
+- Editar el contacto y subir un documento ya no se quedan cargando si algo falla.
+- La suite de GitHub comprueba que la app del personal se puede empaquetar para iPhone y Android.
+
+Gemelo: announcements — el borrador, el lugar del mensaje y la descarga por partes son del portal en computadora.
+Gemelo: requests — la app ya avisa cuando no se pudo subir el documento; aquí se quedaba cargando.
+Gemelo: schedules — sólo cambia el texto del error al archivar un turno.
+Gemelo: staff_list — sólo cambia el texto del error al subir una hoja o guardar el contacto.
+Gemelo: branches — sólo cambia el texto del error de dispositivos.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
@@ -67,30 +93,6 @@ Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de 
 La página web sale de la rama `sesion/inicial-web-aviso` y va compilada en `public/inventario-inicial`.
 
 Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.52 — La suite comprueba que la app se puede empaquetar
-
-La suite de GitHub comprueba que la app del personal se puede empaquetar para iPhone y Android. No cambia nada de lo que se ve.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.51 — El portal abre más liviano y avisa si algo no se pudo guardar
-
-El portal abre más liviano: baja 282 kB en vez de 313 al entrar. Lo que sirve para guardar fichas, sucursales, avisos y turnos se baja solo unos segundos después de abrir.
-
-- Si falta internet al guardar, el portal lo dice, deja lo escrito y se puede volver a intentar.
-- Si la pestaña quedó abierta desde antes de una publicación, avisa que hay una versión nueva.
-- Un aviso a medio escribir se guarda solo y vuelve al actualizar la página.
-- En Avisos, el mensaje de error sale junto al botón de publicar.
-- Editar el contacto y subir un documento ya no se quedan cargando si algo falla.
-
-Gemelo: announcements — el borrador, el lugar del mensaje y la descarga por partes son del portal en computadora.
-Gemelo: requests — la app ya avisa cuando no se pudo subir el documento; aquí se quedaba cargando.
-Gemelo: schedules — sólo cambia el texto del error al archivar un turno.
-Gemelo: staff_list — sólo cambia el texto del error al subir una hoja o guardar el contacto.
-Gemelo: branches — sólo cambia el texto del error de dispositivos.
-
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.50 — Pantallas que se quedaban cargando y textos mal escritos en la app

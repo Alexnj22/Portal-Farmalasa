@@ -42,7 +42,9 @@ export function porcionDiferida(cargar, estado, acciones, internas = [], opcione
     if (opciones.deUnaVez) deUnaVez.push(obtener);
     const porcion = { ...estado };
     for (const nombre of acciones) {
-      porcion[nombre] = async (...args) => (await obtener())[nombre](...args);
+      // `bajar`: para quien escribe algo ANTES de llamarla y no puede quedarse a
+      // medias si la descarga falla (aprobar una solicitud y anotar el evento).
+      porcion[nombre] = Object.assign(async (...args) => (await obtener())[nombre](...args), { bajar: obtener });
     }
     return porcion;
   };

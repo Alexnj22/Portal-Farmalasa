@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback, memo } from 'react';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import useBorrador from '@nucleo/hooks/useBorrador';
+import { loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import SegmentedControl from '../components/common/SegmentedControl';
 import Notice from '../components/common/Notice';
 import Button from '../components/common/Button';
@@ -231,16 +232,18 @@ const AnnouncementsView = ({ openModal }) => {
   // se cierra, vuelve entero, también a quién va dirigido.
   const loEscrito = useMemo(() => ({ title, message, targetType, targetValue, selectedEmployees, priority, fijo, fotos, documentos, publishImmediately, scheduledDate }),
     [title, message, targetType, targetValue, selectedEmployees, priority, fijo, fotos, documentos, publishImmediately, scheduledDate]);
-  const { recuperado, descartar: descartarBorrador } = useBorrador(!editingAnnId && user?.id ? `aviso-nuevo-${user.id}` : null, loEscrito, { vale: SIEMPRE });
+  const claveDelNuevo = user?.id ? `aviso-nuevo-${user.id}` : null;
+  const { recuperado, descartar: descartarBorrador } = useBorrador(editingAnnId ? null : claveDelNuevo, loEscrito, { vale: SIEMPRE });
+  const reponer = useCallback((b) => {
+    setTitle(b.title); setMessage(b.message);
+    if (!isBranchScoped) { setTargetType(b.targetType); setTargetValue(b.targetValue); setSelectedEmployees(b.selectedEmployees); }
+    setPriority(b.priority); setFijo(b.fijo); setFotos(b.fotos); setDocumentos(b.documentos);
+    setPublishImmediately(b.publishImmediately); setScheduledDate(b.scheduledDate);
+  }, [isBranchScoped]);
   const [repuesto, setRepuesto] = useState(false);
   if (!repuesto) {
     setRepuesto(true);
-    if (recuperado?.title || recuperado?.message) {
-      setTitle(recuperado.title); setMessage(recuperado.message);
-      if (!isBranchScoped) { setTargetType(recuperado.targetType); setTargetValue(recuperado.targetValue); setSelectedEmployees(recuperado.selectedEmployees); }
-      setPriority(recuperado.priority); setFijo(recuperado.fijo); setFotos(recuperado.fotos); setDocumentos(recuperado.documentos);
-      setPublishImmediately(recuperado.publishImmediately); setScheduledDate(recuperado.scheduledDate);
-    }
+    if (recuperado?.title || recuperado?.message) reponer(recuperado);
   }
 
   // Tras crear, editar, archivar o borrar un aviso, el store emite
@@ -276,7 +279,10 @@ const AnnouncementsView = ({ openModal }) => {
     setDocumentos([]);
     setPublishImmediately(true);
     setScheduledDate('');
-  }, [isBranchScoped, user?.branchId]);
+    // Al salir de editar otro aviso vuelve el nuevo que estaba a medio escribir.
+    const nuevo = claveDelNuevo ? loadDraft(claveDelNuevo) : null;
+    if (nuevo?.title || nuevo?.message) reponer(nuevo);
+  }, [isBranchScoped, user?.branchId, claveDelNuevo, reponer]);
 
   // Contrato estándar de todo buscador toggleable (DESIGN.md §24): Escape
   // cierra Y limpia; click afuera cierra SOLO si está vacío.
@@ -324,6 +330,7 @@ const AnnouncementsView = ({ openModal }) => {
       return;
     }
 
+    if (!editingAnnId && claveDelNuevo) saveDraft(claveDelNuevo, loEscrito);
     setEditingAnnId(ann.id);
     setTitle(ann.title);
     // Con formato se abre en el editor nuevo: sus marcas, no el texto plano
@@ -354,7 +361,7 @@ const AnnouncementsView = ({ openModal }) => {
 
     setListTab(ann.scheduledFor && new Date(ann.scheduledFor) > new Date() ? 'SCHEDULED' : 'ACTIVE');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [setListTab]);
+  }, [setListTab, editingAnnId, claveDelNuevo, loEscrito]);
 
   // Lo que se va a guardar y lo que pinta la vista previa salen de lo mismo.
   const contenido = useMemo(() => bloquesDe(message, fotos, documentos), [message, fotos, documentos]);

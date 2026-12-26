@@ -10,10 +10,7 @@ import { formatTime12h } from '@nucleo/utils/helpers';
 import { WEEK_DAYS } from '../components/common/catalogos/constantes';
 
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import TabHistory from './branch-tabs/TabHistory';
-import TabExpediente from './branch-tabs/TabExpediente';
-import TabExpenses from './branch-tabs/TabExpenses';
-import TabStaff from './branch-tabs/TabStaff';
+import PestanaDiferida from '../components/common/PestanaDiferida';
 import TabResumen from './branch-tabs/TabResumen';
 import HorarioDeLosProximosDias from './branch-tabs/HorarioDeLosProximosDias';
 
@@ -22,6 +19,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useHorarioDeHoy } from '@nucleo/hooks/useHorarioDeHoy';
 import { horarioDeHoy } from '@nucleo/utils/sucursales';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
+import { traerDeFondo } from '../plataforma/piezaDiferida';
 import { soloPersonalEnPlanilla } from '@nucleo/utils/tipoDeFicha';
 import { fechaTexto, relojSV } from '@nucleo/utils/fecha';
 import { jefaturaDeSucursal } from '@nucleo/utils/edicionDeSucursal';
@@ -31,6 +29,15 @@ import { esInmuebleAlquilado } from '@nucleo/utils/gastosDeSucursal';
 
 import IconoEnCaja from '../components/common/IconoEnCaja';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
+
+// Se entra por Resumen. Las otras pestañas se bajan solas un momento después, para
+// que abrirlas no dependa de tener señal justo entonces.
+const traerTabHistory = () => import('./branch-tabs/TabHistory');
+const traerTabExpediente = () => import('./branch-tabs/TabExpediente');
+const traerTabExpenses = () => import('./branch-tabs/TabExpenses');
+const traerTabStaff = () => import('./branch-tabs/TabStaff');
+const PESTANAS = [traerTabHistory, traerTabExpediente, traerTabExpenses, traerTabStaff];
+
 // ============================================================================
 // 🚀 COMPONENTE PRINCIPAL
 // ============================================================================
@@ -41,6 +48,11 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
     const employees = useStaff(s => s.employees);
     const branches = useStaff(s => s.branches);
     const getBranchHistory = useStaff(s => s.getBranchHistory);
+
+    useEffect(() => {
+        const t = setTimeout(() => PESTANAS.forEach(traerDeFondo), 1500);
+        return () => clearTimeout(t);
+    }, []);
 
     const [history, setHistory] = useState([]);
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
@@ -414,11 +426,11 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
                         )}
 
                         {activeTab === 'history' && (
-                            <TabHistory liveBranch={liveBranch} history={history} isLoadingHistory={isLoadingHistory} historyError={historyError} employees={employees} openModal={openModal} />
+                            <PestanaDiferida key="TabHistory" traer={traerTabHistory} liveBranch={liveBranch} history={history} isLoadingHistory={isLoadingHistory} historyError={historyError} employees={employees} openModal={openModal} />
                         )}
 
                         {activeTab === 'staff' && (
-                            <TabStaff liveBranch={liveBranch} currentStaff={currentStaff} employees={employees} goToProfile={goToProfile} openModal={openModal} />
+                            <PestanaDiferida key="TabStaff" traer={traerTabStaff} liveBranch={liveBranch} currentStaff={currentStaff} employees={employees} goToProfile={goToProfile} openModal={openModal} />
                         )}
 
                         {/* `canEdit` baja al expediente, que hasta el 2026-09-03 no lo
@@ -426,10 +438,10 @@ const BranchDetailView = ({ branch, setActiveEmployee, openModal }) => {
                             encendidos aunque la cabecera de acá arriba ya los escondía
                             sin `branches.can_edit`. Ver el comentario de `TabExpediente`. */}
                         {activeTab === 'dossier' && (
-                            <TabExpediente liveBranch={liveBranch} openModal={openModal} puedeEditar={canEdit} />
+                            <PestanaDiferida key="TabExpediente" traer={traerTabExpediente} liveBranch={liveBranch} openModal={openModal} puedeEditar={canEdit} />
                         )}
                         {activeTab === 'expenses' && (
-                            <TabExpenses liveBranch={liveBranch} openModal={openModal} branchType={branchType} />
+                            <PestanaDiferida key="TabExpenses" traer={traerTabExpenses} liveBranch={liveBranch} openModal={openModal} branchType={branchType} />
                         )}
                         </div>
                     </div>

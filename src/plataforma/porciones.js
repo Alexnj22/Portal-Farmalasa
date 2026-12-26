@@ -10,6 +10,11 @@ import { direccionDeReintento, marcarAtendido } from './piezaDiferida';
  */
 const VERSION_NUEVA = 'El portal tiene una versión nueva. Actualiza la página e intenta de nuevo.';
 
+// Con señal y aun así la segunda vez tampoco llega: falló un archivo del que ésta
+// depende, y ése el navegador no lo vuelve a pedir hasta actualizar la página.
+const HAY_QUE_ACTUALIZAR = 'El portal no terminó de cargar. Actualiza la página e intenta de nuevo.';
+const paraLaPersona = (texto) => Object.assign(new Error(texto), { userFacing: true });
+
 const buscar = (m, nombre) => m[nombre]
     ?? Object.values(m).find((v) => v?.[Symbol.toStringTag] === 'Module' && v[nombre])?.[nombre];
 
@@ -17,8 +22,8 @@ export function bajarPorcion(importar, nombre, { otraVez = (url) => import(/* @v
     let fallo = null;
     let intento = 0;
     return async () => {
+        const url = fallo && direccionDeReintento(fallo, ++intento);
         try {
-            const url = fallo && direccionDeReintento(fallo, ++intento);
             const crear = buscar(await (url ? otraVez(url) : importar()), nombre);
             if (!crear) throw new Error(`falta ${nombre}`);
             fallo = null;
@@ -26,8 +31,9 @@ export function bajarPorcion(importar, nombre, { otraVez = (url) => import(/* @v
         } catch (error) {
             fallo = fallo ?? error;
             marcarAtendido(error);
-            await revisarVersion({ forzar: true }).catch(() => null);
-            if (leerEstadoVersion().hay) throw Object.assign(new Error(VERSION_NUEVA), { userFacing: true });
+            const publicada = await revisarVersion({ forzar: true }).catch(() => null);
+            if (leerEstadoVersion().hay) throw paraLaPersona(VERSION_NUEVA);
+            if (url && publicada) throw paraLaPersona(HAY_QUE_ACTUALIZAR);
             throw error;
         }
     };

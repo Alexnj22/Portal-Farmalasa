@@ -1,6 +1,6 @@
 // Las listas de `porcionesDiferidas.js` tienen que coincidir con la porción
 // real: una acción que falte allá quedaría `undefined` en el store.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { SOLICITUDES, PLANILLA, PLAN_VACACIONES, CONTEO_INVENTARIO, PRACTICANTES, PERSONAL, SUCURSALES, SISTEMA, porcionDiferida, precargarPorciones } from '@nucleo/store/porcionesDiferidas';
 import { createPayrollSlice } from '@nucleo/store/slices/payrollSlice';
 import { createVacationPlanSlice } from '@nucleo/store/slices/vacationPlanSlice';
@@ -102,5 +102,15 @@ describe('lo de guardar', () => {
     expect(esFalloDeFondo(error)).toBe(true);
     expect((await bajar())()).toBe(7);
     expect(pedidas).toEqual([`${location.origin}/assets/employeeSlice-abc.js?r=1`]);
+  });
+  it('con señal y sin llegar la segunda vez: dice que actualice, no que falta internet', async () => {
+    const marca = document.head.appendChild(document.createElement('meta'));
+    marca.name = 'portal-build'; marca.content = 'esta';
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ v: '1', e: 'esta' }) }));
+    const cae = async () => { throw new TypeError(`Failed to fetch dynamically imported module: ${location.origin}/assets/x.js`); };
+    const bajar = bajarPorcion(cae, 'crear', { otraVez: cae });
+    await expect(bajar()).rejects.toThrow('Failed to fetch');
+    await expect(bajar()).rejects.toMatchObject({ userFacing: true, message: 'El portal no terminó de cargar. Actualiza la página e intenta de nuevo.' });
+    vi.unstubAllGlobals(); marca.remove();
   });
 });

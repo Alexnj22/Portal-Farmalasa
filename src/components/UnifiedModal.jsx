@@ -25,7 +25,7 @@ import { SENSITIVE_FIELDS } from '@nucleo/store/utils';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import { analizarDocumento } from '@nucleo/data/ia';
 import { problemaDelPago, registroDelPago } from '@nucleo/utils/pagoDeSucursal';
-import { ajustesConDocumentoPropio, documentoPropio, fechaLeidaQueSeAplica, problemaDelDocumentoPropio, rutaDelDocumentoPropio } from '@nucleo/utils/expedienteDeSucursal';
+import { ajustesConDocumentoPropio, documentoPropio, fechaLeidaQueSeAplica, problemaDelDocumentoPropio, rutaDelDocumentoPropio } from '@nucleo/utils/papelesDeSucursal';
 import { faltaParaRecontratar, datosDeRecontratacion, ingresoCompleto, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
 
 // -------------------------

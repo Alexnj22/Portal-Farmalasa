@@ -1412,6 +1412,16 @@ export const createRequestsSlice = (set, get) => ({
             if (INGRESO_AUTORIZACION_TYPES.has(req.type))
                 return await get()._decidirIngreso(requestId, req, approverId, approverNote, true);
 
+            /* Al aprobar se anota el evento en el expediente, y esa acción se baja
+             * aparte. Se asegura ANTES de escribir nada: si no baja, la solicitud
+             * sigue pendiente. Aprobada sin evento, nadie se enteraba. */
+            try {
+                await get().registerEmployeeEvent?.bajar?.();
+            } catch (err) {
+                useToastStore.getState().showToast('No se pudo aprobar', mensajeAmigable(err), 'error');
+                return YA_AVISADO;
+            }
+
             const currentLevel = req.current_level || 1;
             const nextLevel = currentLevel + 1;
             const newApprovals = [...(Array.isArray(req.approvals) ? req.approvals : []), {

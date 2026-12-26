@@ -42,7 +42,7 @@ import {
     subirComprobanteOEncolar, boletaYaEnCaja, posDeLaLectura, fetchFacturasMapfre,
 } from '@nucleo/data/bolsas';
 import EntregaDelTurno from '../components/cortes/EntregaDelTurno';
-import MetaDelDia from '../components/cortes/MetaDelDia';
+import MetaDelDia from '../components/cortes/MetaDelDiaDiferida';
 import { fetchCortes, fetchPersonas, fetchVentasPorPago } from '@nucleo/data/cortes';
 /* Los cobros de crédito son la TERCERA fuente de efectivo del día, junto con
  * el cajón y las bolsas. Viven en `creditos` porque el cobro se decide allá;

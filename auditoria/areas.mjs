@@ -725,7 +725,7 @@ export const AREAS = [
             'src/components/cortes/', 'src/components/bolsas/', 'src/components/caja/',
             'src/data/cortes.js', 'src/data/bolsas.js', 'src/data/pendientesDeCaja.js', 'src/utils/pendientesDeCaja.js',
             'src/hooks/usePendientesDeCaja.js', 'src/hooks/useResolverPendiente.js',
-            'src/hooks/useCerrarBolsa.js', 'src/hooks/useResolverCorte.js', 'src/hooks/useCortesDeAvisos.js',
+            'src/hooks/useCerrarBolsa.js', 'src/hooks/useResolverCorte.js', 'src/hooks/useCortesDeAvisos.js', 'src/hooks/useParaElCorte.js', 'tests/unit/corteSinLeer.test.jsx',
             'src/hooks/useDiasConDiferencia.js', 'src/utils/diferenciasDeCaja.js',
             'src/utils/bolsaComprobante.js', 'src/utils/bolsasReparto.js', 'src/utils/corteComprobante.js',
             'src/utils/cortesDiagnostico.js', 'src/utils/repartoDeSalida.js', 'src/utils/cajasEspeciales.js',

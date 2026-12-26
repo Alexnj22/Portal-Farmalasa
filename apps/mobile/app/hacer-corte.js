@@ -28,10 +28,11 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { estadoDeCaja, fetchBolsas, fetchSaldos, fetchValesPendientes, hacerCorte, preventasDeLaCaja } from '@nucleo/data/bolsas';
+import { estadoDeCaja, hacerCorte, preventasDeLaCaja } from '@nucleo/data/bolsas';
 import { fetchCortes } from '@nucleo/data/cortes';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte } from '@nucleo/utils/cortesDiagnostico';
-import { bolsasDelDia, declaradoDelCorte, embolsadoDelDia, valesDeLaSala } from '@nucleo/utils/corteDeCaja';
+import { avisoSinLeerParaElCorte, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { construirComprobanteDeCorte } from '@nucleo/utils/corteTicket';
 import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
 import { hora12 } from '@nucleo/utils/hora';
@@ -53,9 +54,6 @@ export default function HacerCorte() {
   const sucursales = useStaffStore((s) => s.branches);
   const nombreSala = (sucursales || []).find((b) => String(b.id) === String(sala))?.name ?? '';
   const [estado, setEstado] = useState(undefined);
-  const [bolsasDeHoy, setBolsasDeHoy] = useState([]);
-  const [vales, setVales] = useState(0);
-  const [cortesDelDia, setCortesDelDia] = useState([]);
   const [efectivo, setEfectivo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [resultado, setResultado] = useState(null);
@@ -63,23 +61,16 @@ export default function HacerCorte() {
 
   const cargar = useCallback(async () => {
     const e = await estadoDeCaja(sala);
-    const dia = e?.dia || hoySV();
-    const [abiertas, v, delDia] = await Promise.all([
-      fetchBolsas({ estados: ['ABIERTA', 'ENTREGADA', 'CONTADA'] }),
-      fetchValesPendientes(),
-      puedeVerCortes ? fetchCortes({ desde: dia, hasta: dia }).then((f) => (f || []).filter((c) => String(c.branch_id) === String(sala))) : Promise.resolve([]),
-    ]).catch(() => [[], { filas: [] }, []]);
-    const mias = (abiertas || []).filter((b) => String(b.branch_id) === String(sala));
-    const saldos = await fetchSaldos(mias.map((b) => b.id)).catch(() => new Map());
-    setBolsasDeHoy(bolsasDelDia(mias.map((b) => ({ ...b, ...(saldos?.get(b.id) || {}) })), dia));
-    setVales(valesDeLaSala(v?.filas, sala).length);
-    setCortesDelDia(delDia || []);
     setEstado(e?.error ? { error: mensajeAmigable(e.error) } : e);
-  }, [sala, puedeVerCortes]);
+  }, [sala]);
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial de datos
 
   // Igual que `usePreventasDeLaCaja` del portal: se leen mientras no hay resultado.
   const hayResultado = !!resultado;
+  const paraCortar = useParaElCorte({
+    sala, dia: estado && !estado.error ? estado.dia || hoySV() : null, conCortes: puedeVerCortes, activo: !hayResultado,
+  });
+  const { bolsasDeHoy, yaEmbolsado, vales } = paraCortar;
   useEffect(() => {
     if (hayResultado || !sala || !puedeOperar) return undefined;
     let vivo = true;
@@ -91,7 +82,6 @@ export default function HacerCorte() {
     return () => { vivo = false; };
   }, [sala, hayResultado, puedeOperar]);
 
-  const yaEmbolsado = embolsadoDelDia(bolsasDeHoy);
   const declarado = declaradoDelCorte(efectivo, yaEmbolsado);
   const valido = efectivo !== '' && Number(efectivo.replace(',', '.')) >= 0;
   const sinResolver = (estado?.cortes || []).filter((c) => c.tipo === 'C' && c.estado === 'PENDIENTE');
@@ -113,7 +103,7 @@ export default function HacerCorte() {
             if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala, pendientes: '1' } });
             return;
           }
-          const base = cortesDelDia.length ? cortesDelDia : (estado?.cortes || []);
+          const base = paraCortar.cortes.length ? paraCortar.cortes : (estado?.cortes || []);
           setResultado(conTramoDelCorte(conLaCuentaBuena(bruto), acumuladoAntesDe(base)));
           listo('Corte hecho', 'Falta confirmarlo o descartarlo.');
         } },
@@ -198,6 +188,12 @@ export default function HacerCorte() {
     cuerpo = (
       <>
         <Text style={{ color: colorSistema.texto2, fontSize: 15, marginHorizontal: 4 }}>Cuenta solo el efectivo que hay en la caja ahora. Lo de las bolsas de hoy lo suma el portal.</Text>
+        {paraCortar.falta.length ? (
+          <>
+            <Aviso tono="freno" texto={avisoSinLeerParaElCorte(paraCortar.falta)} />
+            <BotonGrande texto="Volver a intentar" borde onPress={paraCortar.releer} />
+          </>
+        ) : null}
         {preventas.length ? (
           <>
             <Aviso tono="freno" texto={`${preventas.length === 1 ? 'Hay una preventa guardada sin finalizar' : `Hay ${preventas.length} preventas guardadas sin finalizar`}. Puede ser dinero que ya está en la caja y todavía no es venta. Finalízala o elimínala en la caja antes de hacer el corte.`} />
@@ -219,7 +215,7 @@ export default function HacerCorte() {
             </>
           ) : null}
         </Seccion>
-        <BotonGrande texto={ocupado ? 'Haciendo el corte…' : 'Hacer el corte'} color={MARCA.azul} deshabilitado={ocupado || !valido || preventas.length > 0} onPress={cortar} />
+        <BotonGrande texto={ocupado ? 'Haciendo el corte…' : 'Hacer el corte'} color={MARCA.azul} deshabilitado={ocupado || !valido || !paraCortar.listo || preventas.length > 0} onPress={cortar} />
       </>
     );
   }

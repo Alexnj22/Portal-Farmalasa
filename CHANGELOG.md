@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.68 — Corte: no se hace si falta leer algo
+
+Antes de hacer un corte, el portal y la app leen las bolsas de hoy, las salidas sin anotar y los cortes de hoy. Si algo no se pudo leer, dicen qué faltó, ofrecen «Volver a intentar» y no dejan cortar. Antes seguían como si no hubiera nada, y sin las bolsas el corte salía con un faltante que no existe. El cálculo del corte no cambia.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.67 — Kiosco: avisa si no pudo comprobar el cobro
 
 Si no se puede comprobar si la sucursal cobra en el kiosco, la pantalla lo dice y ofrece «Volver a intentar». Antes se veía como si el cobro estuviera apagado. Mientras no se sepa, no se puede cobrar ahí, y la venta se puede enviar a la caja. Las sucursales con el cobro apagado quedan igual.

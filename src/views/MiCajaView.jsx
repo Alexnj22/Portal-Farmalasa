@@ -36,7 +36,7 @@ import {
     abrirCaja, anotarIngreso, anotarSalida, cerrarElDia, estadoDeCaja, iniciarTurno,
     estadoDeCajaEnElOrigen, fetchBolsas,
     fetchMovimientosDelPortal, fetchSaldos, fetchSalasConCaja, fetchSalidasDeSalaDelDia,
-    anotarAbono, fetchConceptosDeOtroLado, fetchTiposDeMovimiento, fetchUsoDeTipos, fetchTiposDeSalida, fetchValesPendientes, hacerCorte,
+    anotarAbono, fetchConceptosDeOtroLado, fetchTiposDeMovimiento, fetchUsoDeTipos, fetchTiposDeSalida, hacerCorte,
     fetchMotivosCierreConDiferencia, revisarVentasDeLaCaja, preventasDeLaCaja,
     fetchCorreccionesDeCaja, fetchSalidasSinConfirmar, leerBoleta, pedirCorreccion, mandarALaCaja,
     subirComprobanteOEncolar, boletaYaEnCaja, posDeLaLectura, fetchFacturasMapfre,
@@ -86,7 +86,8 @@ import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
-import { accionDeLaCaja, bolsasDelDia, declaradoDelCorte, embolsadoDelDia } from '@nucleo/utils/corteDeCaja';
+import { accionDeLaCaja, avisoSinLeerParaElCorte, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { hora12 } from '@nucleo/utils/hora';
 import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { avisoDeCortesSinResolver, avisoDeError, avisoDeFaltaPorContar, avisoDeRevision, revisarMovimientos, salyAyudaParaMi } from '@nucleo/utils/salyAyuda';
@@ -239,7 +240,6 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
      * `null` se pintaba como cerrada. El aviso de abrir además invita a abrir
      * una caja que ya está abierta. */
     const [noSePudo, setNoSePudo] = useState(null);
-    const [pendientes, setPendientes] = useState([]);
     const [cargando, setCargando] = useState(true);
     /* Qué carga es la vigente. Va acá arriba —y no junto a `cargar`— porque
      * `cargar` lo lee: un `useRef` declarado después se leería antes de existir,
@@ -464,8 +464,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         const vivo = e.error ? null : e;
         setNoSePudo(e.error ? mensajeAmigable(e.error) : null);
         const dia = vivo?.dia || hoySV();
-        const [v, abiertas, movs, porPago, salidas, cobrados, delDia] = await Promise.all([
-            fetchValesPendientes(),
+        const [abiertas, movs, porPago, salidas, cobrados, delDia] = await Promise.all([
             fetchBolsas({ estados: ['ABIERTA', 'ENTREGADA', 'CONTADA'] }),
             fetchMovimientosDelPortal(sala, dia),
             fetchVentasPorPago({ desde: dia, hasta: dia }),
@@ -496,7 +495,6 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         setCobros(cobrados || VACIO);
         setVentas((porPago || []).filter((p) => String(p.branch_id) === String(sala)));
         setEstado(vivo);
-        setPendientes((v.filas || []).filter((p) => String(p.branch_id) === String(sala)));
         setCortesDelDia(delDia || VACIO);
         const mias = (abiertas || []).filter((b) => String(b.branch_id) === String(sala));
 
@@ -696,7 +694,9 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
      *
      * Las entregadas también cuentan: el dinero salió de la sala pero el día
      * del sistema de la caja lo sigue contando —entregar no es un vale—, y el
-     * corte tiene que declarar lo que ese día vendió. */
+     * corte tiene que declarar lo que ese día vendió.
+     *
+     * Lo lee `useParaElCorte` al abrir el diálogo: aquí sólo se sabe el día. */
     // El día se saca a una constante antes del `useMemo`: leer `estado?.dia`
     // adentro hace que el compilador infiera `estado` entero como dependencia y
     // no pueda conservar la memoización.
@@ -708,8 +708,6 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
         [ventas],
     );
 
-    const bolsasDeHoy = useMemo(() => bolsasDelDia(bolsas, diaAbierto), [bolsas, diaAbierto]);
-    const yaEmbolsado = useMemo(() => embolsadoDelDia(bolsasDeHoy), [bolsasDeHoy]);
 
     // El día de la caja abierta, para cada envío (`dia_caja`). En una ref: si no,
     // `anotarSalidaDelCajon` se reharía con cada lectura del estado.
@@ -1561,8 +1559,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                 }} />
 
             <DialogoCorte sala={sala} abierto={dialogo === 'corte'} ocupado={ocupado} resultado={resultado}
-                pendientes={pendientes.length} onImprimir={imprimirCorte}
-                yaEmbolsado={yaEmbolsado} bolsasDeHoy={bolsasDeHoy.length}
+                dia={diaAbierto ?? hoySV()} conCortes={puedeVerCortes} onImprimir={imprimirCorte}
                 resolviendo={ocupadoId != null}
                 /* Los que quedaron a medias. Con uno solo, el diálogo no pide
                    un número: pide resolver aquél. Van los DOS —la cuenta que
@@ -1662,7 +1659,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     }
                     setDialogo(null); setResultado(null);
                 }}
-                onCortar={async (efectivo) => {
+                onCortar={async (efectivo, cortesLeidos) => {
                     setOcupado(true);
                     const bruto = await hacerCorte({ sala, efectivo });
                     setOcupado(false);
@@ -1674,7 +1671,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                      * que desde 2026-10-24 trae las piezas del tiquete: sin
                      * ellas el juez caía a `diferencia_erp`, la cifra cruda del
                      * origen (corte 161: −$970.39 donde cuadró +$0.01). */
-                    const base = cortesDelDia.length ? cortesDelDia : (estado?.cortes || []);
+                    const base = cortesLeidos.length ? cortesLeidos : (estado?.cortes || []);
                     const r = conTramoDelCorte(conLaCuentaBuena(bruto), acumuladoAntesDe(base));
                     setResultado(r);
                     cargar();
@@ -3344,14 +3341,17 @@ function AvisoDePreventas({ preventas, que }) {
     );
 }
 
-function DialogoCorte({ sala, abierto, ocupado, resultado, pendientes, yaEmbolsado = 0, bolsasDeHoy = 0,
+function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
     resolviendo = false, sinResolver = VACIO, sinResolverFilas = VACIO,
     onResolver, onResolverPendiente, onClose, onCortar, onImprimir }) {
     const [efectivo, setEfectivo] = useState('');
     const preventas = usePreventasDeLaCaja(sala, abierto && !resultado);
+    const paraCortar = useParaElCorte({ sala, dia, conCortes, activo: abierto && !resultado });
+    const { yaEmbolsado, vales: pendientes } = paraCortar;
+    const bolsasDeHoy = paraCortar.bolsasDeHoy.length;
     const valido = efectivo !== '' && Number(efectivo) >= 0;
     /* Lo que se declara es el ACUMULADO del día; lo que se cuenta, sólo el
-     * cajón. La suma la hace el portal — ver `yaEmbolsado` en la vista. */
+     * cajón. La suma la hace el portal — ver `useParaElCorte`. */
     const declarado = declaradoDelCorte(efectivo, yaEmbolsado);
 
     /* ── UN CORTE A MEDIAS NO DEJA HACER OTRO ──────────────────────────────
@@ -3570,10 +3570,16 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, pendientes, yaEmbolsa
             bajada="Cuenta solo el efectivo que hay en la caja ahora. Lo de las bolsas de hoy lo suma el portal."
             pie={<>
                 <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-                <Button variant="primary" disabled={ocupado || !valido || preventas.length > 0}
-                    onClick={() => onCortar(declarado)}>Hacer el corte</Button>
+                <Button variant="primary" disabled={ocupado || !valido || !paraCortar.listo || preventas.length > 0}
+                    onClick={() => onCortar(declarado, paraCortar.cortes)}>Hacer el corte</Button>
             </>}
         >
+            {paraCortar.falta.length > 0 && (
+                <Notice variant="danger" icon={AlertTriangle}
+                    action={<Button size="sm" variant="secondary" onClick={paraCortar.releer}>Volver a intentar</Button>}>
+                    {avisoSinLeerParaElCorte(paraCortar.falta)}
+                </Notice>
+            )}
             {preventas.length > 0 && <AvisoDePreventas preventas={preventas} que="hacer el corte" />}
             {pendientes > 0 && (
                 <Notice variant="info" icon={Landmark}>

@@ -266,3 +266,26 @@ tarea. Para saber qué haría sin tocar nada: «Run workflow» con `solo_mirar`.
 
 La comparación ve las funciones, tablas y reglas de acceso que el SQL nombra. No
 ve lo que arma un `EXECUTE`, los permisos ni los datos.
+
+## Migraciones que producción tiene anotadas sin su SQL (2026-12-25)
+
+El branch se arma con el texto que guarda `schema_migrations`. Nueve migraciones
+del 2026-08-13 lo tienen vacío: el branch las daba por hechas y le faltaban la
+columna `sales_invoice_items.costo_origen`, una función, y otras dos quedaban viejas. Sus archivos sí
+están en el repositorio. Otras tres (21 y 22-oct) traen sólo `SELECT 1` o un
+comentario, y su archivo tampoco hace nada.
+
+`scripts/entorno-pruebas/sin_texto.mjs` lo resuelve sin escribir en producción:
+
+- **Cuenta como vacía la que no hace nada** (comentarios, `SET`, `SELECT 1`), no
+  la que es corta.
+- **En la pasada diaria** se aplica el archivo del repositorio, y ése es el texto
+  que queda anotado en el branch. Sin archivo, la corrida sale en rojo.
+- **Al rehacer el branch** se comparan las funciones y tablas que tocan. Lo
+  distinto se repone: las funciones se copian vivas de producción con sus
+  permisos, y el archivo corre sólo si falta algo en una tabla. Correrlo siempre
+  no sirve: es viejo y choca con lo que cambió después (comprobado).
+- También repone `puntos_encender`, que se salta sola porque aquí no hay secretos.
+
+No ve crons, datos ni triggers: sólo funciones y tablas con sus columnas,
+restricciones y policies.

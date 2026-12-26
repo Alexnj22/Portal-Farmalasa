@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.41 — Pruebas usa el archivo cuando producción no guardó el SQL
+
+Doce migraciones están anotadas en producción sin su SQL (o con uno que no hace nada). El entorno de pruebas se arma con esa anotación, así que le faltaban una columna y una función, y otras dos quedaban viejas.
+
+- La pasada diaria usa el archivo del repositorio. Si tampoco hay archivo, sale en rojo.
+- Al rehacer la base se compara lo que tocan esas migraciones y se repone sólo lo distinto.
+- En producción sólo se lee.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.40 — La base de los avisos de entrada y los códigos, archivada
 
 Las cuatro migraciones de hoy con la versión del servidor, los tipos de la base y las cinco funciones nuevas en su área.

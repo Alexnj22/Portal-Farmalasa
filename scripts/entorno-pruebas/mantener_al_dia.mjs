@@ -71,6 +71,7 @@ import { fileURLToPath } from 'node:url';
 import { reponerDistribucion } from './distribucion.mjs';
 import { desplegarPieza } from './desplegar_pieza.mjs';
 import { errorPropio, errorPublico, guardarDetalle, guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
+import { conSuTexto, repararSinTexto } from './sin_texto.mjs';
 
 const PROD = 'sacecdkdmsdvgqnrsett';
 const NOMBRE = 'staging';
@@ -383,7 +384,7 @@ async function lasQueFaltan(prod, br) {
     if (!faltan.length) return [];
     const filas = await sql(PROD, `select version, name, array_to_string(statements, E';\n') as sql
         from supabase_migrations.schema_migrations where version in (${faltan.map((v) => `'${v.replace(/\D/g, '')}'`).join(',')}) order by version`);
-    return filas.map((f) => ({ ...f, sql: f.sql ?? '' }));
+    return conSuTexto(raiz, filas.map((f) => ({ ...f, sql: f.sql ?? '' })));
 }
 
 /** Rehace el branch con lo montado: la lista se guarda antes de borrar y se vuelve a montar. */
@@ -399,6 +400,7 @@ async function rehacerConLoMontado(b, lista) {
     const c = await esperarMigraciones(nuevo.project_ref);
     await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
     if (!c.igual) avisarEnRojo(`Rehecho, pero sigue distinto: faltan ${c.faltan}, huérfanas ${c.huerfanas.length}.`);
+    await repararSinTexto({ io, raiz, prodRef: PROD, ref: nuevo.project_ref });
     const enProduccion = await sql(PROD, `select name, array_to_string(statements, E';\n') as sql from supabase_migrations.schema_migrations
         where version >= '20261201000000'`);
     const de = { io, ref: nuevo.project_ref, lista, enProduccion };
@@ -563,6 +565,8 @@ async function escribirEnv(ref) {
         avisarEnRojo('El branch de pruebas no existía: se creó de nuevo. Si había cosas montadas a mano, vuelve a montarlas en la Mac con «npm run pruebas:montar -- desde-copia».');
         b = await rehacer(null);
         refTocado = b.project_ref;
+        await esperarMigraciones(b.project_ref);
+        await repararSinTexto({ io, raiz, prodRef: PROD, ref: b.project_ref });
         await herramientas(b.project_ref);
         await avisarAVercel(b.project_ref);
         await sinLlavesDeProduccion(b.project_ref);
@@ -585,7 +589,14 @@ async function escribirEnv(ref) {
             console.log('(sólo mirando — con --aplicar lo pone al día)');
             process.exit(2);
         }
-        if (c.huerfanas.length === 0) {
+        const faltan = c.huerfanas.length ? [] : await lasQueFaltan(prod, br);
+        let rehecho = false;
+        if (faltan.some((m) => m.delArchivo)) {
+            // El push las daría por hechas sin correr nada: se aplican una por una.
+            refTocado = b.project_ref;
+            await ponerAlDiaConLoMontado({ io, prodRef: PROD, ref: b.project_ref, faltan, huerfanas: [], lista: [], aplicar });
+            c = comparar(await versiones(PROD), await versiones(b.project_ref));
+        } else if (c.huerfanas.length === 0) {
             console.log('→ push…');
             refTocado = b.project_ref;
             await api('POST', `/branches/${b.id}/push`);
@@ -596,6 +607,7 @@ async function escribirEnv(ref) {
         }
         if (!c.igual) {
             b = await rehacer(b);
+            rehecho = true;
             refTocado = b.project_ref;
             await apagarCronsQueLlamanAProduccion(b.project_ref);
             await avisarAVercel(b.project_ref);
@@ -608,6 +620,7 @@ async function escribirEnv(ref) {
             console.error(`✗ Sigue distinto: faltan ${c.faltan}, huérfanas ${c.huerfanas.length}.`);
             process.exit(1);
         }
+        if (rehecho) await repararSinTexto({ io, raiz, prodRef: PROD, ref: b.project_ref });
     } else {
         console.log('✓ Igual a producción.');
     }

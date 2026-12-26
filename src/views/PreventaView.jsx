@@ -584,14 +584,26 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const faltaEfectivo = enEfectivo && recibidoNum < aCobrar;
     // El cobro de verdad (etapa 2, 2026-11-18) se enciende por sucursal con una
     // fila de `cobro_kiosco_sucursales`; apagado, el kiosco sólo puede revisarlo.
-    const [encendido, setEncendido] = useState(false);
+    // `undefined` mientras se lee y `null` si no se pudo: no es «apagado».
+    const [cobroLeido, setCobroLeido] = useState({ sala: null, valor: undefined });
+    const [vueltaCobro, setVueltaCobro] = useState(0);
+    const releerCobro = () => { setCobroLeido({ sala: null, valor: undefined }); setVueltaCobro((n) => n + 1); };
     useEffect(() => {
         if ((!cobrando && !(enKiosco && onCobrarYa)) || !sala || esDemo()) return undefined;
         let vivo = true;
-        cobroEncendido(sala).then((v) => { if (vivo) setEncendido(v); });
+        cobroEncendido(sala).catch(() => null).then((valor) => { if (vivo) setCobroLeido({ sala, valor }); });
         return () => { vivo = false; };
-    }, [cobrando, sala, enKiosco, onCobrarYa]);
+    }, [cobrando, sala, enKiosco, onCobrarYa, vueltaCobro]);
+    const valorDelCobro = cobroLeido.sala === sala ? cobroLeido.valor : undefined;
+    const encendido = valorDelCobro === true;
+    const cobroSinLeer = !esDemo() && valorDelCobro === null;
+    const cobroApagado = !esDemo() && valorDelCobro === false;
     const cobroConectado = esDemo() || encendido;
+    const avisoCobroSinLeer = (
+        <Notice variant="danger" compact action={<Button size="xs" variant="secondary" onClick={releerCobro}>Volver a intentar</Button>}>
+            No se pudo comprobar si esta sucursal cobra aquí.
+        </Notice>
+    );
     // Venta rápida (2026-12-11, usuario): en el kiosco, quien cobra arma la
     // venta y la cobra sin pasar por la cola. Sólo con el cobro encendido.
     const ventaRapida = enKiosco && !cobrando && Boolean(onCobrarYa) && encendido
@@ -1345,6 +1357,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                         {!problemas.length && !noSeGuarda && !faltaEfectivo && !cobrandoAhora && faltaEnElBoton(faltaDelPago).explica && (
                                             <p className="text-body-sm font-semibold text-warning-text" role="status" data-campo="falta-del-pago">{faltaDelPago}</p>
                                         )}
+                                        {cobroSinLeer && avisoCobroSinLeer}
                                         <Button className="w-full" size="lg" icon={Wallet} loading={cobrandoAhora} disabled={bloqueada || faltaEfectivo || !cobroConectado || Boolean(faltaDelPago)}
                                             onClick={cobrarEnKiosco} data-accion-enviar>
                                             {pasoDelCobro === 'guardando' ? 'Guardando el cambio…' : pasoDelCobro === 'revisando' ? 'Revisando el total…'
@@ -1357,7 +1370,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                                 Anular la preventa
                                             </Button>
                                         )}
-                                        {!cobroConectado && (
+                                        {cobroApagado && (
                                             <>
                                                 <p className="text-micro text-content-3">El cobro todavía no está conectado.</p>
                                                 <Button className="w-full" variant="secondary" size="sm" loading={revision?.cargando} onClick={revisarCobro}>Revisar cobro en la caja</Button>
@@ -1383,6 +1396,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
                                     </>
                                 ) : (<>
 
+                                {cobroSinLeer && enKiosco && hasPermission('caja_vales', 'can_edit') && avisoCobroSinLeer}
                                 {ventaRapida && (
                                     <Button className="w-full" size="lg" icon={Wallet} loading={enviando}
                                         disabled={!puedeVender || bloqueada || frenaEntrada} onClick={() => enviar({ yCobrar: true })} data-accion-enviar>

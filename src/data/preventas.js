@@ -186,12 +186,12 @@ export async function fetchRecordatorioDeEntrada() {
     }
 }
 
-/** ¿La sucursal tiene encendido el cobro desde el kiosco? Si no se puede leer, no. */
+/** ¿La sucursal tiene encendido el cobro desde el kiosco? `null` si no se pudo leer. */
 export async function cobroEncendido(branchId) {
     if (!branchId) return false;
     const { data, error } = await supabase.from('cobro_kiosco_sucursales')
         .select('encendido').eq('branch_id', Number(branchId)).maybeSingle();
-    if (error) return false;
+    if (error) { console.error('preventas: cobroEncendido failed:', error.message); return null; }
     return data?.encendido === true;
 }
 

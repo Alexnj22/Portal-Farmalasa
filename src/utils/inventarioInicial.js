@@ -366,6 +366,13 @@ export function nombreDePresentacion(tipo, descripcion, factor) {
     return Number(factor) > 1 ? `${frase(t)} × ${Number(factor)}` : frase(t);
 }
 
+/** El aviso del servidor, con el nombre de la presentación en vez de «1x1». */
+export function textoDeHallazgo(h, presentaciones, nombreDe) {
+    const p = (presentaciones ?? []).find((x) => x.id_presentacion === h?.id_presentacion);
+    const m = String(h?.mensaje ?? '');
+    return p && m.startsWith(p.descripcion) ? `${nombreDe(p)}${m.slice(p.descripcion.length)}` : m;
+}
+
 /** Qué pasa con una lista que se deja sin %. `enCero`: hoy no tiene precio. */
 export const textoSinPorcentaje = (enCero) =>
     `Vacío: el % del laboratorio o, si no tiene, ${enCero ? 'igual al Regular' : 'el precio de hoy'}.`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion } from '@nucleo/utils/inventarioInicial';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -154,5 +154,13 @@ describe('antes de cerrar: sin costo o sin descuentos', () => {
         const pres = [{ id_presentacion: 1, precios: { vineta: 0, vip: 0 } }, { id_presentacion: 2, precios: { vineta: 5, descuento_1: 5, vip: 5, clinica: 5, mayoreo: 5 } }];
         expect(cambiosAlCompletar(pres, { 1: 10 }, { descuento_1: '10' }, { vip: 5 })).toEqual([{ id_presentacion: 1, regular: 10, manuales: { clinica: 10, mayoreo: 10 } }]);
         expect(cambiosAlCompletar(pres, {}, { descuento_1: '10' })).toEqual([]);
+    });
+});
+
+describe('textoDeHallazgo', () => {
+    const pres = [{ id_presentacion: 7, descripcion: '1x1' }];
+    it('dice la presentación por su nombre, no «1x1»', () => {
+        expect(textoDeHallazgo({ id_presentacion: 7, mensaje: '1x1: Preferente ($8.55) queda debajo del costo ($10.00).' }, pres, () => 'Caja')).toBe('Caja: Preferente ($8.55) queda debajo del costo ($10.00).');
+        expect(textoDeHallazgo({ id_presentacion: 9, mensaje: 'Otro aviso.' }, pres, () => 'Caja')).toBe('Otro aviso.');
     });
 });

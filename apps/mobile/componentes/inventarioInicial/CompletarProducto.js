@@ -8,7 +8,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { ponerCostoDeInventarioInicial } from '@nucleo/data/inventarioInicial';
 import { guardarPrecios, verPrecios } from '@nucleo/data/precios';
 import { LISTAS_PCT, numeroDeFicha, precioDeLista } from '@nucleo/utils/fichaDeProducto';
-import { cambiosAlCompletar, textoSinPorcentaje } from '@nucleo/utils/inventarioInicial';
+import { cambiosAlCompletar, textoDeHallazgo, textoSinPorcentaje } from '@nucleo/utils/inventarioInicial';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import ConAurora from './piel/ConAurora';
 import EncabezadoDeHoja from './piel/EncabezadoDeHoja';
@@ -86,7 +86,8 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
       const r = await guardarPrecios(producto.id, cambiosAlCompletar(presentaciones, escritos, nueva, delLab), nueva, c);
       if (r.error) {
         setGuardando(false);
-        const porque = (r.data?.hallazgos ?? []).find((h) => h.nivel === 'bloquea')?.mensaje ?? r.error;
+        const frena = (r.data?.hallazgos ?? []).find((h) => h.nivel === 'bloquea');
+        const porque = frena ? textoDeHallazgo(frena, presentaciones, nombreDe) : r.error;
         setError(costoGuardado.current ? `El costo se guardó. Los precios no: ${porque}` : porque);
         return;
       }

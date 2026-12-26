@@ -67,6 +67,8 @@ export default function MeterDinero() {
   const nombreSala = (sucursales || []).find((b) => String(b.id) === String(sala))?.name ?? '';
 
   const [tipos, setTipos] = useState([]);
+  const [tiposSinLeer, setTiposSinLeer] = useState(false);
+  const [intento, setIntento] = useState(0);
   const [codigo, setCodigo] = useState(null);
   const [monto, setMonto] = useState('');
   const [boleta, setBoleta] = useState('');
@@ -107,10 +109,10 @@ export default function MeterDinero() {
     let vivo = true;
     // Lo que más anota esta sala va primero (`ordenarTiposPorUso`).
     Promise.all([fetchTiposDeMovimiento(), fetchUsoDeTipos(sala)])
-      .then(([t, uso]) => vivo && setTipos(ordenarTiposPorUso((t || []).filter((x) => x.sentido === 'ENTRADA'), uso)));
+      .then(([t, uso]) => { if (!vivo) return; setTiposSinLeer(!t); setTipos(ordenarTiposPorUso((t || []).filter((x) => x.sentido === 'ENTRADA'), uso)); });
     fetchConceptosDeOtroLado().then((l) => vivo && setConceptos(l));
     return () => { vivo = false; };
-  }, [sala]);
+  }, [sala, intento]);
 
   const tipo = tipos.find((t) => t.codigo === codigo) || null;
   const n = String(monto).trim() === '' ? NaN : Number(String(monto).replace(',', '.'));
@@ -254,6 +256,12 @@ export default function MeterDinero() {
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
           {nombreSala ? <Text style={{ color: colorSistema.texto2, fontSize: 15, marginHorizontal: 4 }}>{`Entra a la caja de ${nombreSala}`}</Text> : null}
 
+          {tiposSinLeer ? (
+            <>
+              <Aviso tono="freno" texto="No se pudieron leer los motivos." />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => setIntento((x) => x + 1)} />
+            </>
+          ) : null}
           <Motivos valor={codigo} onCambiar={elegir}
             opciones={tipos.map((x) => ({ id: x.codigo, label: x.etiqueta, detalle: x.leyenda || null,
               icono: ASPECTO[x.codigo]?.icono ?? (x.codigo.startsWith('OTRO') ? 'MasOpciones' : 'Banknote'),

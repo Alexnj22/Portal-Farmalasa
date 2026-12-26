@@ -33,8 +33,10 @@ export async function etiquetaDeLaBolsa(corteId, branchId, sala, cerradaPor) {
     const { bolsa, error } = await fetchBolsaDeCorte(corteId);
     if (error) return { ok: false, detalle: 'No se pudo leer la bolsa de este corte.' };
     if (!bolsa) return { ok: true, sinBolsa: true };
+    const cheques = await fetchChequesDeBolsa(bolsa.id);
+    if (!cheques) return { ok: false, detalle: 'No se pudo leer si la bolsa lleva cheques.', folio: bolsa.folio };
     const r = await imprimirEnLaSala(construirEtiquetaDeBolsa({
-      bolsa, sala, salidas: [], cheques: await fetchChequesDeBolsa(bolsa.id), cerradaPor,
+      bolsa, sala, salidas: [], cheques, cerradaPor,
       version: (bolsa.etiqueta_version || 0) + 1, impresaAt: new Date().toISOString(),
     }), branchId);
     if (r.ok) await marcarEtiquetaImpresa(bolsa.id);
@@ -50,8 +52,11 @@ export async function etiquetaDeLaBolsa(corteId, branchId, sala, cerradaPor) {
 // así la reimpresión se distingue de la primera.
 export async function reimprimirEtiqueta(bolsa, sala, cerradaPor) {
   try {
-    const salidas = Number(bolsa.salidas) === 0 && bolsa.salidas != null ? [] : salidasParaEtiqueta(await fetchSalidasDeBolsa(bolsa.id));
+    const leidas = Number(bolsa.salidas) === 0 && bolsa.salidas != null ? [] : await fetchSalidasDeBolsa(bolsa.id);
     const cheques = await fetchChequesDeBolsa(bolsa.id);
+    // Una etiqueta sin sus salidas o sin su cheque dice un monto que no es.
+    if (!leidas || !cheques) return { ok: false, detalle: 'No se pudo leer lo que hay en la bolsa. Vuelve a intentar.' };
+    const salidas = salidasParaEtiqueta(leidas);
     const { data: version, error } = await marcarEtiquetaImpresa(bolsa.id);
     if (error) return { ok: false, detalle: mensajeAmigable(error) };
     return await imprimirEnLaSala(construirEtiquetaDeBolsa({

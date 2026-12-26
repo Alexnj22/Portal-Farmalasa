@@ -218,7 +218,7 @@ export async function fetchBolsaDeCorte(corteId) {
  */
 export async function fetchChequesDeBolsa(bolsaId) {
     const { data, error } = await supabase.rpc('get_cheques_de_bolsa', { p_bolsa_id: bolsaId });
-    if (error) { console.error('bolsas: fetchChequesDeBolsa failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchChequesDeBolsa failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -365,7 +365,7 @@ export function confirmarConteo(ids) {
  */
 export async function fetchBolsasConDiferencia() {
     const { data, error } = await supabase.rpc('get_bolsas_con_diferencia');
-    if (error) { console.error('bolsas: fetchBolsasConDiferencia failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchBolsasConDiferencia failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -382,7 +382,7 @@ export async function fetchBolsasConDiferencia() {
 /** Lo contado y todavía sin llevar al banco. */
 export async function fetchPorDepositar() {
     const { data, error } = await supabase.rpc('get_por_depositar');
-    if (error) { console.error('bolsas: fetchPorDepositar failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchPorDepositar failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -402,7 +402,7 @@ export async function fetchBancos() {
         .select('id, nombre')
         .eq('activo', true)
         .order('orden');
-    if (error) { console.error('bolsas: fetchBancos failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchBancos failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -456,7 +456,7 @@ export function registrarDeposito({
  */
 export async function fetchPersonasDeAdministracion() {
     const { data, error } = await supabase.rpc('get_personas_de_administracion');
-    if (error) { console.error('bolsas: fetchPersonasDeAdministracion failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchPersonasDeAdministracion failed:', error.message); return null; } // no se pudo leer
     await signPhotosDeep(data || []);
     return data || [];
 }
@@ -586,7 +586,7 @@ export async function fetchTiposDeMovimiento() {
         .select('codigo, etiqueta, sentido, pide_boleta, pide_persona, identifica_receptor, foto, lleva_comprobante, leyenda, sin_comprobante_autoriza, monto_fijo, sucursales, liga_traslados')
         .eq('activo', true)
         .order('orden');
-    if (error) { console.error('caja: fetchTiposDeMovimiento failed:', error.message); return []; }
+    if (error) { console.error('caja: fetchTiposDeMovimiento failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -682,7 +682,7 @@ export function fetchTiposDeSalida() {
                 .select('codigo, etiqueta, prefijo, signo, etiqueta_entidad, pide_boleta, foto, '
                       + 'pide_receptor, multiplo, leyenda, caja_tipo, entidad_la_dice_el_papel, activo')
                 .order('orden');
-            if (error) { console.error('bolsas: fetchTiposDeSalida failed:', error.message); return []; }
+            if (error) { console.error('bolsas: fetchTiposDeSalida failed:', error.message); return null; } // no se pudo leer
             return data || [];
         })().finally(() => { tiposDeSalidaEnCamino = null; });
     }
@@ -707,7 +707,7 @@ export async function fetchEntidadesDeSalida() {
         .select('tipo, nombre')
         .eq('activo', true)
         .order('orden');
-    if (error) { console.error('bolsas: fetchEntidadesDeSalida failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchEntidadesDeSalida failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -1021,7 +1021,7 @@ export async function fetchSaldos(ids) {
 /** Lo que salió de una bolsa, con su operación: para el detalle y la etiqueta. */
 export async function fetchSalidasDeBolsa(bolsaId) {
     const { data, error } = await supabase.rpc('get_salidas_de_bolsa', { p_bolsa_id: bolsaId });
-    if (error) { console.error('bolsas: fetchSalidasDeBolsa failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchSalidasDeBolsa failed:', error.message); return null; } // no se pudo leer
     return data || [];
 }
 
@@ -1051,7 +1051,7 @@ export function marcarValeImpreso(movimientoId) {
 /** La bitácora de una bolsa: cada firma, con quién y cuándo. */
 export async function fetchEventosDeBolsa(id) {
     const { data, error } = await supabase.rpc('get_bolsa_eventos', { p_bolsa_id: id });
-    if (error) { console.error('bolsas: fetchEventosDeBolsa failed:', error.message); return []; }
+    if (error) { console.error('bolsas: fetchEventosDeBolsa failed:', error.message); return null; } // no se pudo leer
     await signPhotosDeep(data || []);
     return data || [];
 }
@@ -1736,7 +1736,7 @@ export async function fetchMovimientosDelPortal(sala, dia = null) {
               + ' pos_de_otra_sala')
         .eq('branch_id', sala).eq('fecha', cual)
         .order('registrado_at', { ascending: false });
-    if (error) { console.error('caja: movimientos del portal:', error.message); return []; }
+    if (error) { console.error('caja: movimientos del portal:', error.message); return null; }
     return data || [];
 }
 
@@ -1786,7 +1786,7 @@ export async function fetchSalidasDeSalaDelDia({ sala, dia }) {
         .gte('registrado_at', `${dia}T00:00:00-06:00`)
         .lt('registrado_at', finDelDia.toISOString())
         .order('registrado_at', { ascending: false });
-    if (error) { console.error('caja: salidas de bolsa del día:', error.message); return []; }
+    if (error) { console.error('caja: salidas de bolsa del día:', error.message); return null; }
     return (data || []).map((o) => {
         const lineas = o.bolsas_movimientos || [];
         return {

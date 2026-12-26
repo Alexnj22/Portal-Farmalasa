@@ -158,12 +158,14 @@ export default function Efectivo() {
       puedeVerBolsas ? fetchSalidasDeSalaDelDia({ sala, dia: delDia }) : Promise.resolve(VACIO),
       fetchCobrosDelPortal({ desde: delDia, hasta: delDia, branchId: sala }),
       fetchVentasPorPago({ desde: delDia, hasta: delDia }),
-      puedeVerCortes ? fetchCortes({ desde: delDia, hasta: delDia }).then((f) => (f || []).filter((c) => String(c.branch_id) === String(sala))) : Promise.resolve(VACIO),
-    ]).catch(() => [VACIO, VACIO, VACIO, VACIO, VACIO]);
+      puedeVerCortes ? fetchCortes({ desde: delDia, hasta: delDia }).then((f) => f && f.filter((c) => String(c.branch_id) === String(sala))) : Promise.resolve(VACIO),
+    ]).catch(() => [null, null, null, null, null]);
     if (mia !== carga.current) return;
     setEstado(e?.error ? { error: mensajeAmigable(e.error) } : e);
     setDia({
-      sala, movimientos: movimientos || VACIO, deBolsas: deBolsas || VACIO, cobros: cobros || VACIO,
+      sala, faltan: [movimientos, deBolsas, cobros, porPago, cortes].includes(null),
+      sinVentas: porPago === null, sinMovimientos: [movimientos, deBolsas, cobros].includes(null),
+      movimientos: movimientos || VACIO, deBolsas: deBolsas || VACIO, cobros: cobros || VACIO,
       ventas: (porPago || []).filter((p) => String(p.branch_id) === String(sala)), cortes: cortes || VACIO,
     });
 
@@ -388,7 +390,7 @@ export default function Efectivo() {
             <FilaDeKpis>
               <Kpi icono="Landmark" color={MARCA.verde}
                 rotulo={veLosMontos ? 'En la caja' : 'Ventas de hoy'}
-                valor={cargando || noSePudo ? '—' : veLosMontos ? (estado?.efectivo != null ? formatMoney(estado.efectivo) : '—') : String(ventasDelDia)}
+                valor={cargando || noSePudo ? '—' : veLosMontos ? (estado?.efectivo != null ? formatMoney(estado.efectivo) : '—') : delDia.sinVentas ? '—' : String(ventasDelDia)}
                 apoyo={veLosMontos ? 'lo que debería haber' : 'se cuenta al cortar'} />
               <Kpi icono={abierta ? 'Check' : noSePudo ? 'AlertTriangle' : 'Lock'} color={abierta ? MARCA.verde : MARCA.ambar} pide={!abierta && !cargando}
                 rotulo={cargando ? 'La caja' : noSePudo ? 'Sin respuesta' : turnoParado ? 'Turno cerrado' : estado?.abierta ? 'Abierta' : diaCerrado ? 'Día cerrado' : 'Cerrada'}
@@ -426,10 +428,17 @@ export default function Efectivo() {
             </Vidrio>
           ) : null}
 
+          {sala && !cargando && !noSePudo && delDia.faltan ? (
+            <>
+              <Aviso tono="freno" texto="No se pudo leer todo lo de este día. Si falta un movimiento, no lo anotes otra vez." />
+              <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+            </>
+          ) : null}
+
           {sala && !cargando && !noSePudo ? (
             <>
               <PendientesDeCaja sala={sala} recarga={delDia.movimientos} llevar={!!verPendientes} onLlegado={alLlegarAPendientes} />
-              <PanelDelDia estado={estado} ventas={delDia.ventas} veLosMontos={veLosMontos} entregas={entregas} personas={personas} />
+              <PanelDelDia estado={estado} ventas={delDia.ventas} sinLeer={!!delDia.sinVentas} veLosMontos={veLosMontos} entregas={entregas} personas={personas} />
               <BonosPorPagar sala={sala} cajaAbierta={estado?.abierta === true} recarga={recarga} puedeOperar={puedeOperar} />
             </>
           ) : null}
@@ -456,7 +465,7 @@ export default function Efectivo() {
           ) : null}
 
           {sala && !cargando && !noSePudo ? (
-            <MovimientosDelDia movimientos={delDia.movimientos} deBolsas={delDia.deBolsas} cobros={delDia.cobros}
+            <MovimientosDelDia sinLeer={!!delDia.sinMovimientos} movimientos={delDia.movimientos} deBolsas={delDia.deBolsas} cobros={delDia.cobros}
               dia={estado?.dia} etiquetaDe={etiquetaDe} correcciones={correcciones} cortes={delDia.cortes}
               anotaron={personas} puedeVerBolsas={puedeVerBolsas} puedeOperar={puedeOperar} sala={sala} onRecargar={cargar}
               onCorregir={(m) => router.push({ pathname: '/corregir-movimiento', params: { sala, id: String(m.id), concepto: m.concepto || '', monto: String(m.monto ?? '') } })} />

@@ -415,6 +415,7 @@ const CortesView = () => {
      * cuánto se vendió— y porque su fuente es otra: la cuenta la hace la base
      * con el mismo canónico que usa Mi caja. */
     const [piezasDelCajon, setPiezasDelCajon] = useState(VACIO);
+    const [cajasSinLeer, setCajasSinLeer] = useState(false);
     const [entradas, setEntradas] = useState(VACIO);
     const [pudeAsistencia, setPudeAsistencia] = useState(true);
     const [cargandoAper, setCargandoAper] = useState(false);
@@ -504,6 +505,7 @@ const CortesView = () => {
             // vendido en efectivo: le faltan los ingresos y le sobran los vales.
             fetchPiezasDelCajon({ desde, hasta, branchId: sala || null }),
         ]);
+        setCajasSinLeer([filas, porPago, piezas].includes(null));
         setAperturas(filas || VACIO);
         setEntradas(asistencia.filas || VACIO);
         setPudeAsistencia(asistencia.pude);
@@ -1012,6 +1014,11 @@ const CortesView = () => {
                 {/* Las fichas de caja van ARRIBA de los cortes y debajo de la
                     píldora: contestan «¿de quién es este corte?», que es la
                     pregunta que se hace al leer la lista de abajo. */}
+                {enCortes && !cargandoAper && cajasSinLeer && (
+                    <Notice variant="danger" action={<Button variant="secondary" size="sm" onClick={cargarAper}>Volver a intentar</Button>}>
+                        No se pudo leer todo lo de las cajas de estos días.
+                    </Notice>
+                )}
                 {enCortes && (
                     <FichasDeCaja
                         aperturas={aperturas}

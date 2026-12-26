@@ -116,6 +116,8 @@ export default function CorteDetalleModal({
     const [recarga, setRecarga] = useState(0);
     const [reabriendo, setReabriendo] = useState(false);
     const [ventas, setVentas] = useState(null);
+    const [ventasSinLeer, setVentasSinLeer] = useState(false);
+    const [intentoVentas, setIntentoVentas] = useState(0);
     // `null` mientras no se pidió; después `{ filas, pude }`. Los tres estados
     // son distintos y la pantalla los dice distinto: sin pedir, sin permiso, y
     // sin cobros ese día.
@@ -172,10 +174,12 @@ export default function CorteDetalleModal({
         if (!abierto || branchId == null || !fecha) return;
         let vivo = true;
         fetchVentasPorPago({ desde: fecha, hasta: fecha }).then((filas) => {
-            if (vivo) setVentas((filas || []).filter((v) => String(v.branch_id) === String(branchId)));
+            if (!vivo) return;
+            setVentasSinLeer(filas === null);
+            setVentas((filas || []).filter((v) => String(v.branch_id) === String(branchId)));
         });
         return () => { vivo = false; };
-    }, [abierto, branchId, fecha]);
+    }, [abierto, branchId, fecha, intentoVentas]);
 
     // Los movimientos del día: sólo hacen falta para explicar una diferencia,
     // así que se piden al abrir un corte y no junto con la lista.
@@ -401,6 +405,11 @@ export default function CorteDetalleModal({
                             aparece el formulario arriba y él no lo ve. */}
                         <span ref={tope} aria-hidden="true" className="block h-0" />
 
+                        {ventasSinLeer && !esX && (
+                            <Notice variant="danger" action={<Button variant="secondary" size="sm" onClick={() => setIntentoVentas((n) => n + 1)}>Volver a intentar</Button>}>
+                                {esZ ? 'No se pudo leer lo vendido por forma de pago. El efectivo puede salir de más.' : 'No se pudo leer lo vendido por forma de pago. Puede faltar una transferencia o un cheque.'}
+                            </Notice>
+                        )}
                         {/* ── El cierre del día NO es un conteo de caja ────────
                             Su monto es todo lo VENDIDO, con la tarjeta y el
                             crédito adentro. Mostrarlo con los rótulos del corte

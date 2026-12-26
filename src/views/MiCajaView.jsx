@@ -263,6 +263,9 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
      * entrada de efectivo más grande del día no es una lista de movimientos. */
     const [cobros, setCobros] = useState(VACIO);
     const [ventas, setVentas] = useState(VACIO);
+    /* Lo del día que no se pudo leer. Una lista vacía por un fallo se lee como
+     * «no hubo nada», y quien la lee vuelve a anotar lo que ya estaba. */
+    const [sinLeer, setSinLeer] = useState(null); // { ventas, movimientos }
     const [tipos, setTipos] = useState(VACIO);
     // Lo que puede entrar y salir del CAJÓN. Otro catálogo que el de arriba:
     // aquél nombra de dónde sale el dinero de una BOLSA.
@@ -486,13 +489,15 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
              * así que «no hubo ningún corte» y «no los puedo ver» se leerían
              * igual. Preguntar antes es lo que los separa. */
             puedeVerCortes
-                ? fetchCortes({ desde: dia, hasta: dia }).then((f) => (f || [])
+                ? fetchCortes({ desde: dia, hasta: dia }).then((f) => f && f
                     .filter((c) => String(c.branch_id) === String(sala)))
                 : Promise.resolve(VACIO),
         ]);
         if (token !== cargaRef.current) return;
-        setMovimientos(movs);
-        setDeBolsas(salidas);
+        setSinLeer([abiertas, movs, porPago, salidas, cobrados, delDia].includes(null)
+            ? { ventas: porPago === null, movimientos: [movs, salidas, cobrados].includes(null) } : null);
+        setMovimientos(movs || VACIO);
+        setDeBolsas(salidas || VACIO);
         setCobros(cobrados || VACIO);
         setVentas((porPago || []).filter((p) => String(p.branch_id) === String(sala)));
         setEstado(vivo);
@@ -1134,7 +1139,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                             value={!sala || noSePudo ? '—'
                                 : veLosMontos
                                     ? (estado?.efectivo != null ? formatMoney(estado.efectivo) : '—')
-                                    : ventasDelDia}
+                                    : sinLeer?.ventas ? '—' : ventasDelDia}
                             sub={veLosMontos ? undefined : 'se cuenta al cortar'}
                             iconBg="bg-brand/10" iconCls="text-brand-text"
                             loading={cargando} />
@@ -1290,6 +1295,13 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                     </Notice>
                 )}
 
+                {sala && !cargando && !noSePudo && sinLeer && (
+                    <Notice variant="danger" icon={AlertTriangle}
+                        action={<Button variant="secondary" size="sm" onClick={cargar}>Volver a intentar</Button>}>
+                        No se pudo leer todo lo de este día. Si falta un movimiento, no lo anotes otra vez.
+                    </Notice>
+                )}
+
                 {sala && !cargando && !noSePudo && (
                     <>
                         {/* ── LO QUE LA CAJA TODAVÍA CUENTA NO SE AVISA ACÁ ────
@@ -1327,7 +1339,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                         <PendientesDeCaja sala={sala} recarga={movimientos} llevar={params.has('pendientes')}
                             onLlegado={alLlegarAPendientes} onResuelto={cargar} />
 
-                        <PanelDelDia estado={estado} ventas={ventas} veLosMontos={veLosMontos}
+                        <PanelDelDia estado={estado} ventas={ventas} sinLeer={!!sinLeer?.ventas} veLosMontos={veLosMontos}
                             entregas={entregasDelDia} personas={firmantes} />
 
                         {/* Los bonos de promoción que esta sala paga (vendedores; y
@@ -1337,7 +1349,7 @@ export default function MiCajaView({ comoPestana = false, abrirAlEntrar = null, 
                         <BonosPorPagar sala={sala} cajaAbierta={estado?.abierta === true}
                             puedeOperar={puedeOperar} onSalida={anotarSalidaDelCajon} />
 
-                        <MovimientosDelDia movimientos={movimientos} deBolsas={deBolsas} revisionSaly={revision.motivos}
+                        <MovimientosDelDia sinLeer={!!sinLeer?.movimientos} movimientos={movimientos} deBolsas={deBolsas} revisionSaly={revision.motivos}
                             cobros={cobros}
                             dia={estado?.dia} tipos={tipos} puedeOperar={puedeOperar}
                             puedeVerBolsas={puedeVerBolsas} onCorregir={setCorrigiendo}
@@ -1839,7 +1851,7 @@ function Renglon({ rotulo, monto, fuerte = false, apagado = false }) {
  * antes de contar. No abre nada nuevo — «de lo vendido, en efectivo» ya era
  * casi el mismo número y vivía detrás de la misma puerta.
  */
-function PanelDelDia({ estado, ventas, veLosMontos = true, entregas, personas }) {
+function PanelDelDia({ estado, ventas, sinLeer = false, veLosMontos = true, entregas, personas }) {
     /* La caja CERRADA no borra la entrega. El panel existía sólo mientras
      * hubiera turno abierto —sin turno no hay ventas que desglosar—, y colgarle
      * la cadena de manos con esa misma guarda la habría hecho desaparecer justo
@@ -1878,7 +1890,7 @@ function PanelDelDia({ estado, ventas, veLosMontos = true, entregas, personas })
                         Vendido hoy
                     </TituloDeSeccion>
                     <p className="text-body-sm text-content-3">
-                        Todavía no hay ninguna venta registrada en este día.
+                        {sinLeer ? 'No se pudo leer lo vendido.' : 'Todavía no hay ninguna venta registrada en este día.'}
                     </p>
                 </div>
             ) : (
@@ -2388,7 +2400,7 @@ function Marca({ tono, children }) {
     );
 }
 
-function MovimientosDelDia({ movimientos, deBolsas, revisionSaly, cobros, dia, tipos, puedeOperar, puedeVerBolsas,
+function MovimientosDelDia({ sinLeer = false, movimientos, deBolsas, revisionSaly, cobros, dia, tipos, puedeOperar, puedeVerBolsas,
     onCorregir, onReenviar, onMandar, ocupado, anotaron, cortes, correcciones }) {
     const etiquetaDe = useCallback((codigo) =>
         tipos?.find((t) => t.codigo === codigo)?.etiqueta || conMayuscula(codigo), [tipos]);
@@ -2487,7 +2499,7 @@ function MovimientosDelDia({ movimientos, deBolsas, revisionSaly, cobros, dia, t
                 </Notice>
             )}
 
-            {lineas.length === 0 && (
+            {lineas.length === 0 && !sinLeer && (
                 <p className="text-body-sm text-content-3">Todavía no se ha movido efectivo en este día.</p>
             )}
 

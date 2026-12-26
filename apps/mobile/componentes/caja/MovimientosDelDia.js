@@ -224,7 +224,7 @@ function Movimiento({ l, corte, quien, puedeOperar, onCorregir, sala, onRecargar
   );
 }
 
-export default function MovimientosDelDia({ movimientos, deBolsas, cobros, dia, etiquetaDe, correcciones, cortes, anotaron, puedeVerBolsas, puedeOperar = false, onCorregir, sala = null, onRecargar }) {
+export default function MovimientosDelDia({ sinLeer = false, movimientos, deBolsas, cobros, dia, etiquetaDe, correcciones, cortes, anotaron, puedeVerBolsas, puedeOperar = false, onCorregir, sala = null, onRecargar }) {
   const lineas = lineasDelDia({ movimientos, deBolsas, cobros, etiquetaDe, correcciones });
   if (!lineas.length && puedeVerBolsas) return null;
   const grupos = repartirPorCorte(lineas, cortes);
@@ -235,7 +235,7 @@ export default function MovimientosDelDia({ movimientos, deBolsas, cobros, dia, 
         {`Movimientos de este día${dia ? ` · ${fechaTexto(dia, { day: 'numeric', month: 'long' })}` : ''}`}
       </Text>
       {!puedeVerBolsas ? <Aviso texto="Aquí solo ves lo que entró y salió de la caja. Para ver las salidas pagadas con una bolsa necesitas el permiso de Bolsas." /> : null}
-      {!lineas.length ? <Vacio enSeccion>Todavía no se ha movido efectivo en este día.</Vacio> : null}
+      {!lineas.length && !sinLeer ? <Vacio enSeccion>Todavía no se ha movido efectivo en este día.</Vacio> : null}
       {grupos.filter((g) => g.lineas.length || (!g.corte && lineas.length)).map((g) => (
         <View key={g.corte?.id ?? 'sin-cortar'} style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginHorizontal: 4, marginTop: 4 }}>

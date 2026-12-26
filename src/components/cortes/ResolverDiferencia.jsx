@@ -322,6 +322,8 @@ export default function ResolverDiferencia({
     // vuelta pisaba lo que la persona había desmarcado: Salud 2 del 24-sep se
     // guardó con las cinco que vendieron sobre tres elegidas, sin aviso.
     const preseleccionDe = useRef(null);
+    const [turnoSinLeer, setTurnoSinLeer] = useState(false);
+    const [intentoTurno, setIntentoTurno] = useState(0);
     const userId = user?.id ?? null;
     useEffect(() => {
         if (!abriendo) { preseleccionDe.current = null; return; }
@@ -329,6 +331,8 @@ export default function ResolverDiferencia({
         let vivo = true;
         fetchTurnoDelCorte(corteId).then((filas) => {
             if (!vivo) return;
+            setTurnoSinLeer(filas === null);
+            if (filas === null) return;
             setCandidatos(filas);
             if (preseleccionDe.current === corteId) return;
             preseleccionDe.current = corteId;
@@ -339,7 +343,7 @@ export default function ResolverDiferencia({
             setMarcadas(new Set(propuestaDeResponsables(filas, userId)));
         });
         return () => { vivo = false; };
-    }, [abriendo, corteId, via, userId]);
+    }, [abriendo, corteId, via, userId, intentoTurno]);
 
     // El reparto se rehace al cambiar quiénes aportan o lo que queda por
     // cubrir. Va en render y no en un efecto —el proyecto prohíbe `setState`
@@ -694,7 +698,12 @@ export default function ResolverDiferencia({
                             </span>
                         </div>
 
-                        {!candidatos.length && (
+                        {turnoSinLeer && (
+                            <Notice variant="danger" action={<Button variant="secondary" size="sm" onClick={() => setIntentoTurno((n) => n + 1)}>Volver a intentar</Button>}>
+                                No se pudo leer quién estaba en el turno.
+                            </Notice>
+                        )}
+                        {!candidatos.length && !turnoSinLeer && (
                             <div className="text-caption text-content-3">Cargando la sucursal…</div>
                         )}
 

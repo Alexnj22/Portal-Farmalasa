@@ -76,6 +76,8 @@ export default function Corte() {
   const [ocupado, setOcupado] = useState(false);
   const [recargando, setRecargando] = useState(false);
   const [ventas, setVentas] = useState(null);
+  const [ventasSinLeer, setVentasSinLeer] = useState(false);
+  const [intentoVentas, setIntentoVentas] = useState(0);
   const [abonos, setAbonos] = useState(null);
   const [movs, setMovs] = useState([]);
   const [firmo, setFirmo] = useState(null);
@@ -105,12 +107,13 @@ export default function Corte() {
       Promise.resolve(fetchMovimientos({ branchId, fecha: fechaCorte })).catch(() => []),
     ]).then(([v, a, m]) => {
       if (!vivo) return;
+      setVentasSinLeer(v === null);
       setVentas((v || []).filter((x) => String(x.branch_id) === String(branchId)));
       setAbonos(a);
       setMovs(m || []);
     });
     return () => { vivo = false; };
-  }, [branchId, fechaCorte]);
+  }, [branchId, fechaCorte, intentoVentas]);
   useEffect(() => {
     if (!resueltoPor) { setFirmo(null); return undefined; }
     let vivo = true;
@@ -266,6 +269,13 @@ export default function Corte() {
           </Vidrio>
 
           {descartado ? <Aviso tono="nota" texto="Este conteo se descartó. No cuenta para el día ni para los cortes que siguen." /> : null}
+
+          {ventasSinLeer && !esX ? (
+            <View style={{ gap: 8 }}>
+              <Aviso tono="freno" texto={esZ ? 'No se pudo leer lo vendido por forma de pago. El efectivo puede salir de más.' : 'No se pudo leer lo vendido por forma de pago. Puede faltar una transferencia o un cheque.'} />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => setIntentoVentas((n) => n + 1)} />
+            </View>
+          ) : null}
 
           {/* El cierre NO es un conteo de caja: su monto es todo lo vendido, con
               la tarjeta y el crédito adentro. Las formas se pintan como vengan. */}

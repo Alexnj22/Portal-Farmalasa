@@ -642,7 +642,7 @@ export function explicarConDocumentos(corteId, { montoVisto, documentos, causa =
 
 export async function fetchTurnoDelCorte(corteId) {
     const { data, error } = await supabase.rpc('get_corte_turno', { p_corte_id: corteId });
-    if (error) { console.error('cortes: fetchTurnoDelCorte failed:', error.message); return []; }
+    if (error) { console.error('cortes: fetchTurnoDelCorte failed:', error.message); return null; } // no se pudo leer
     await signPhotosDeep(data || []);
     return data || [];
 }
@@ -709,7 +709,8 @@ async function porTramosDeFechas({ desde, hasta }, llamar, dias = 14) {
         tramos.push([d, fin < hasta ? fin : hasta]);
     }
     const partes = await Promise.all(tramos.map(([d, h]) => llamar(d, h)));
-    return partes.flat();
+    // Un tramo caído es una cuenta a medias: `null` = no se pudo leer.
+    return partes.includes(null) ? null : partes.flat();
 }
 
 /**
@@ -724,7 +725,7 @@ export async function fetchVentasPorPago({ desde, hasta }) {
         const { data, error } = await supabase.rpc('get_ventas_por_forma_de_pago', {
             p_desde: d, p_hasta: h,
         });
-        if (error) { console.error('cortes: fetchVentasPorPago failed:', error.message); return []; }
+        if (error) { console.error('cortes: fetchVentasPorPago failed:', error.message); return null; }
         return data || [];
     });
 }
@@ -751,7 +752,7 @@ export async function fetchPiezasDelCajon({ desde, hasta, branchId = null }) {
         const { data, error } = await supabase.rpc('get_caja_piezas_del_rango', {
             p_desde: d, p_hasta: h, p_branch: branchId ? Number(branchId) : null,
         });
-        if (error) { console.error('cortes: fetchPiezasDelCajon failed:', error.message); return []; }
+        if (error) { console.error('cortes: fetchPiezasDelCajon failed:', error.message); return null; }
         return data || [];
     });
 }

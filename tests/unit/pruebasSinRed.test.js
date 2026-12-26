@@ -10,4 +10,13 @@ describe('las pruebas no salen a la red', () => {
         expect(SUPABASE_ANON_KEY).toBe('llave-de-mentira');
         expect(supabase.supabaseUrl).toBe('https://pruebas.invalid');
     });
+
+    it('lo que se le pide a la base se contesta aquí, sin error ni reintentos', async () => {
+        expect(await supabase.rpc('get_estados_de_personas', { p_ids: ['1'] })).toMatchObject({ data: null, error: null });
+        expect(await supabase.from('products').select('id').limit(1)).toMatchObject({ data: null, error: null });
+    });
+
+    it('cualquier otra dirección falla sin intentarlo', async () => {
+        await expect(fetch('http://localhost/impresion_dte/printik_pista.php')).rejects.toThrow('no salen a la red');
+    });
 });

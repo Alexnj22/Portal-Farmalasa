@@ -3,7 +3,7 @@
 // sucursal. Lo decide la base (`clientes_seguimiento`): con alcance de una
 // sucursal sólo sale la propia y los montos sólo con `clientes_ver_montos`.
 // Tocar la tarjeta abre los datos del cliente; «Llamar» abre el teléfono.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -42,8 +42,11 @@ export default function Seguimiento({ lista }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
 
+  const vuelta = useRef(0);   // la respuesta de la sucursal anterior no pisa a la nueva
   const cargar = useCallback(async () => {
+    const mia = ++vuelta.current;
     const { data, error: e } = await fetchSeguimientoDeClientes(lista, sala);
+    if (mia !== vuelta.current) return;
     if (e) setError(mensajeAmigable(e)); else { setError(null); setDatos(data); }
   }, [lista, sala]);
   useEffect(() => { cargar(); }, [cargar]);

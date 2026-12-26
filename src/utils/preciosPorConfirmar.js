@@ -13,6 +13,12 @@ export function filtrarPorConfirmar(lista, texto) {
     return porCodigo.length ? porCodigo : filtrar(q, todos, (x) => [x.producto, x.lote]).resultados;
 }
 
+/** El motivo para devolver un precio confirmado: `{ motivo }` o `{ error }`. */
+export function motivoDeDevolver(texto) {
+    const motivo = String(texto ?? '').trim();
+    return motivo.length < 3 ? { error: 'Escribe el motivo.' } : { motivo };
+}
+
 /** Lo escrito en «Otro»: `{ precio, nota }` o `{ error }`. */
 export function otroPrecio({ precio, nota }) {
     const p = String(precio ?? '').trim().replace(',', '.');

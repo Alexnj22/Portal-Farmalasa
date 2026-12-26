@@ -21,12 +21,47 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.22 — Precios impresos por lote: aparecen al contar y se confirman en una lista corta
+## v2.1670.28 — Precios impresos por lote: aparecen al contar y se confirman en una lista corta
 
 Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.
 
-Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. No cambia precios de venta ni existencias. En el portal y en la app.
+Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. Quien aprueba conteos puede devolver a pendiente un precio ya confirmado, con el motivo: deja de valer en todas las sucursales y queda anotado quién lo hizo. No cambia precios de venta ni existencias. En el portal y en la app.
 
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.27 — Consultas de existencia lee menos de la base
+
+Un índice parcial en las solicitudes: la pantalla «Consultas de existencia» recorría todas para encontrar las pocas que corrigen un factor. Instalado en producción el 24-dic (migración 20261224174326).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.26 — El control de variables sin declarar mira las dos apps
+
+
+
+## v2.1670.25 — Las pruebas de pantalla no dejan peticiones en el aire
+
+
+
+## v2.1670.24 — Las pruebas automáticas gastan menos minutos
+
+
+
+## v2.1670.23 — Avisos de lint del portal corregidos
+
+Quedan en cero los 19 errores que hacían fallar el control de GitHub. No cambia lo que se ve. En Seguimiento de clientes y en Reservas terminadas, al cambiar de sucursal ya no puede quedar la lista de la anterior.
+
+Gemelo: overview — sólo se quitó código que no se usaba
+Gemelo: staff_list — sólo se quitó código que no se usaba
+Gemelo: traslados — limpieza de código, sin cambio en pantalla
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.22 — El botón de cobrar dice corto lo que falta
+
+Cuando falta algo del pago, el botón de cobrar ponía la frase entera y se cortaba por los dos lados.
+Ahora dice algo corto («Elige un cliente», «Revisa el pago») y la explicación completa sale encima.
+
+Gemelo: preventa — la app no cobra.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.21 — La base del conteo por zonas quedó instalada

@@ -60,14 +60,24 @@ export default function TabSeguimiento({ lista, openModal }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
-    const cargar = useCallback(async () => {
-        setLoading(true); setError('');
-        const { data, error: e } = await fetchSeguimientoDeClientes(lista, sala);
+    const clave = `${lista}|${sala}`;
+    const [claveVista, setClaveVista] = useState(clave);
+    if (clave !== claveVista) { setClaveVista(clave); setLoading(true); setError(''); }
+
+    const recibir = useCallback(({ data, error: e }) => {
         if (e) setError(mensajeAmigable(e)); else setDatos(data);
         setLoading(false);
-    }, [lista, sala]);
+    }, []);
+    const cargar = useCallback(async () => {
+        setLoading(true); setError('');
+        recibir(await fetchSeguimientoDeClientes(lista, sala));
+    }, [lista, sala, recibir]);
 
-    useEffect(() => { cargar(); }, [cargar]);
+    useEffect(() => {
+        let vivo = true;
+        fetchSeguimientoDeClientes(lista, sala).then((r) => { if (vivo) recibir(r); });
+        return () => { vivo = false; };
+    }, [lista, sala, recibir]);
 
     const filas = useMemo(() => datos?.filas ?? [], [datos]);
     const hoy = datos?.hoy;

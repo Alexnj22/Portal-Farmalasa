@@ -1,6 +1,6 @@
 // Conteo de inventario → Precios por lote: los lotes de productos con dos
 // precios, para decir cuál trae impreso la caja. Un botón por precio; «Otro» lo
-// decide quien aprueba conteos. Se puede hacer entero con el teclado: al
+// decide quien aprueba conteos, que también puede devolver uno ya confirmado. Se puede hacer entero con el teclado: al
 // contestar, el foco pasa al siguiente.
 import React, { useMemo, useRef, useState } from 'react';
 import { Building2, CheckCircle2, ScanBarcode } from 'lucide-react';
@@ -15,7 +15,8 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { usePreciosPorConfirmar, useSucursalesConLotes } from '@nucleo/hooks/usePreciosPorConfirmar';
-import { otroPrecio } from '@nucleo/utils/preciosPorConfirmar';
+import { motivoDeDevolver, otroPrecio } from '@nucleo/utils/preciosPorConfirmar';
+import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 
@@ -44,6 +45,50 @@ function Otro({ x, ocupado, conNota = true, boton, onEnviar, onCerrar }) {
     );
 }
 
+function Quien({ persona, texto }) {
+    return (
+        <div className="flex items-center gap-2 mt-1 text-label text-content-2">
+            {persona && <AvatarConEstado emp={{ id: persona.id, name: persona.nombre, photo: persona.photo_url }} px={24} mostrarChip={false} pendientes={false} />}
+            <span>{[persona && shortEmployeeName({ name: persona.nombre }), texto].filter(Boolean).join(': ')}</span>
+        </div>
+    );
+}
+
+function Confirmado({ x, ocupado, bloqueado, onDevolver }) {
+    const [abierto, setAbierto] = useState(false);
+    const [motivo, setMotivo] = useState('');
+    const [error, setError] = useState('');
+    const enviar = () => {
+        const r = motivoDeDevolver(motivo);
+        if (r.error) { setError(r.error); return; }
+        onDevolver(x, r.motivo);
+    };
+    const tecla = (e) => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } else if (e.key === 'Escape') { e.stopPropagation(); setAbierto(false); } };
+    return (
+        <li data-lote={x.lote_id} className="py-3 border-t border-divider first:border-t-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="flex-1 min-w-56">
+                    <p className="text-body font-bold text-content">{x.producto}</p>
+                    <p className="text-label text-content-3 tabular-nums">{detalle(x)}</p>
+                    <Quien persona={x.contestado_por} texto={formatMoney(x.precio)} />
+                </div>
+                {!abierto && <Button variant="ghost" disabled={bloqueado} onClick={() => setAbierto(true)}>Devolver a pendiente</Button>}
+            </div>
+            {abierto && (
+                <div className="space-y-2 pt-1">
+                    <p className="text-label text-content-2">{`${formatMoney(x.precio)} deja de valer en todas las sucursales y ${x.sucursal} lo revisa otra vez. Lo que ya se contó en un conteo no cambia.`}</p>
+                    <div className="flex flex-wrap items-end gap-2">
+                        <PortalInput autoFocus className="flex-1 min-w-40" name={`motivo-${x.lote_id}`} label="Motivo" placeholder="Se tocó el precio equivocado" maxLength={200} autoComplete="off" value={motivo} onChange={(e) => { setMotivo(e.target.value); setError(''); }} onKeyDown={tecla} />
+                        <Button loading={ocupado} disabled={ocupado} onClick={enviar}>Devolver</Button>
+                        <Button variant="ghost" disabled={ocupado} onClick={() => setAbierto(false)}>Cancelar</Button>
+                    </div>
+                    {error && <Notice variant="danger">{error}</Notice>}
+                </div>
+            )}
+        </li>
+    );
+}
+
 function Fila({ x, revision = false, ocupado, bloqueado, onPrecio, onDevolver }) {
     const [otro, setOtro] = useState(false);
     const precios = revision ? (x.precio ? [Number(x.precio)] : []) : x.precios;
@@ -53,12 +98,8 @@ function Fila({ x, revision = false, ocupado, bloqueado, onPrecio, onDevolver })
                 <div className="flex-1 min-w-56">
                     <p className="text-body font-bold text-content">{x.producto}</p>
                     <p className="text-label text-content-3 tabular-nums">{revision ? `${x.sucursal} · ${detalle(x)}` : detalle(x)}</p>
-                    {revision && (
-                        <div className="flex items-center gap-2 mt-1 text-label text-content-2">
-                            {x.contestado_por && <AvatarConEstado emp={{ id: x.contestado_por.id, name: x.contestado_por.nombre, photo: x.contestado_por.photo_url }} px={24} mostrarChip={false} pendientes={false} />}
-                            <span>{[x.contestado_por?.nombre, x.nota].filter(Boolean).join(': ')}</span>
-                        </div>
-                    )}
+                    {revision && <Quien persona={x.contestado_por} texto={x.nota} />}
+                    {!revision && x.devuelto_motivo && <Quien persona={x.devuelto_por} texto={`Revísalo otra vez. ${x.devuelto_motivo}`} />}
                 </div>
                 {!otro && (
                     <div className="flex flex-wrap gap-2" role="group" aria-label={`Precio de ${x.producto}, lote ${x.lote}`}>
@@ -80,12 +121,15 @@ export default function TabPreciosPorLote() {
     const soloLaSuya = getScope('conteo_inventario') !== 'ALL';
     const [elegida, setElegida] = useState(user?.branchId ? String(user.branchId) : '');
     const [texto, setTexto] = useState('');
+    const [verConfirmados, setVerConfirmados] = useState(false);
+    const [textoConfirmados, setTextoConfirmados] = useState('');
     const listaRef = useRef(null);
     const salas = useSucursalesConLotes(branches, user?.branchId, soloLaSuya);
     const opciones = useMemo(() => salas.map((b) => ({ value: String(b.id), label: b.name })), [salas]);
     const sucursal = opciones.some((o) => o.value === elegida) ? elegida : '';
-    const { datos, pendientes, error, guardando, cargar, contestar, resolver } = usePreciosPorConfirmar(sucursal ? Number(sucursal) : null, texto);
+    const { datos, pendientes, confirmados, error, guardando, cargar, contestar, resolver, devolver } = usePreciosPorConfirmar(sucursal ? Number(sucursal) : null, texto, textoConfirmados);
     const revision = datos?.en_revision ?? [];
+    const totalConfirmados = datos?.confirmados?.length ?? 0;
 
     const alSiguiente = (lote) => {
         const i = pendientes.findIndex((p) => p.lote_id === lote);
@@ -103,10 +147,15 @@ export default function TabPreciosPorLote() {
         if (r.error) showToast('No se pudo guardar', r.error, 'error');
         else showToast(precio ? 'Precio confirmado' : 'Vuelve a la lista de la sucursal', `${x.producto}, lote ${x.lote}${precio ? `: ${formatMoney(precio)}` : ''}.`, 'success');
     };
+    const devolverUno = async (x, motivo) => {
+        const r = await devolver(x.lote_id, Number(x.precio), motivo);
+        if (r.error) showToast('No se pudo devolver', r.error, 'error');
+        else showToast('Vuelve a la lista de la sucursal', `${x.producto}, lote ${x.lote}.`, 'success');
+    };
 
     return (
         <div className="space-y-4">
-            {!soloLaSuya && <div className="max-w-xs"><LiquidSelect value={sucursal || null} onChange={(v) => { setElegida(v || ''); setTexto(''); }} options={opciones} placeholder="Elige la sucursal" ariaLabel="Sucursal" icon={Building2} clearable={false} /></div>}
+            {!soloLaSuya && <div className="max-w-xs"><LiquidSelect value={sucursal || null} onChange={(v) => { setElegida(v || ''); setTexto(''); setTextoConfirmados(''); }} options={opciones} placeholder="Elige la sucursal" ariaLabel="Sucursal" icon={Building2} clearable={false} /></div>}
             {!sucursal ? <EmptyState compact icon={ScanBarcode} title="Elige una sucursal" subtitle="Cada una revisa sus propios lotes." />
                 : error && !datos ? <div className="space-y-3"><Notice variant="danger">{error}</Notice><Button variant="secondary" onClick={cargar}>Intentar de nuevo</Button></div>
                     : !datos ? <LoadingState label="Cargando los lotes" /> : (<>
@@ -131,6 +180,19 @@ export default function TabPreciosPorLote() {
                                     : <EmptyState compact icon={ScanBarcode} title="No está en la lista" subtitle="Ese producto no necesita revisión." />}
                             </section>
                         ) : <EmptyState compact icon={CheckCircle2} title="Todo listo" subtitle="No hay lotes por confirmar en esta sucursal." />}
+                        {totalConfirmados > 0 && (
+                            <section data-surface="card" aria-label="Confirmados" className="p-4 md:p-5 space-y-3">
+                                <div className="flex flex-wrap items-end justify-between gap-3">
+                                    <TituloDeSeccion nivel="tarjeta">{`Confirmados (${totalConfirmados})`}</TituloDeSeccion>
+                                    <Button variant="ghost" aria-expanded={verConfirmados} onClick={() => setVerConfirmados((v) => !v)}>{verConfirmados ? 'Ocultar' : 'Ver'}</Button>
+                                </div>
+                                {verConfirmados && (<>
+                                    <PortalInput className="w-full sm:w-72" name="buscar-confirmado" label="Escanea o busca" icon={ScanBarcode} autoComplete="off" value={textoConfirmados} onChange={(e) => setTextoConfirmados(e.target.value)} />
+                                    {confirmados.length ? <ul>{confirmados.map((x) => <Confirmado key={x.lote_id} x={x} ocupado={guardando === x.lote_id} bloqueado={guardando != null} onDevolver={devolverUno} />)}</ul>
+                                        : <EmptyState compact icon={ScanBarcode} title="No está en la lista" subtitle="Ese lote no está confirmado en esta sucursal." />}
+                                </>)}
+                            </section>
+                        )}
                     </>)}
         </div>
     );

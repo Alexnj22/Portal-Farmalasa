@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtrarPorConfirmar, otroPrecio } from '@nucleo/utils/preciosPorConfirmar';
+import { filtrarPorConfirmar, motivoDeDevolver, otroPrecio } from '@nucleo/utils/preciosPorConfirmar';
 
 const lista = [{ lote_id: 1, producto: 'DUSPATALIN 200MG', lote: 'AB1', codigo: '0750123456789' }, { lote_id: 2, producto: 'SYNTHROID 50MCG', lote: 'ZZ9', codigo: null }];
 describe('confirmar precios por lote', () => {
@@ -9,6 +9,10 @@ describe('confirmar precios por lote', () => {
     expect(filtrarPorConfirmar(lista, 'zz9').map((x) => x.lote_id)).toEqual([2]);
     expect(filtrarPorConfirmar(lista, ' ')).toHaveLength(2);
     expect(filtrarPorConfirmar(null, 'a')).toEqual([]);
+  });
+  it('para devolver uno confirmado pide el motivo', () => {
+    expect(motivoDeDevolver('  Me equivoqué ')).toEqual({ motivo: 'Me equivoqué' });
+    for (const malo of ['', '  a ', null]) expect(motivoDeDevolver(malo).error).toBeTruthy();
   });
   it('en «Otro» pide un precio posible o una nota', () => {
     expect(otroPrecio({ precio: '12,5', nota: '' })).toEqual({ precio: 12.5, nota: null });

@@ -9007,6 +9007,11 @@
    "por": "manual",
    "manual": true
   },
+  "precios_lote_devolver": {
+   "area": "productos",
+   "por": "manual",
+   "manual": true
+  },
   "precios_lote_resolver": {
    "area": "productos",
    "por": "manual",

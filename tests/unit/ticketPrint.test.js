@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { seccionesParaElPrograma, construirTicketHtml, COLUMNAS_TICKET, textoParaElRollo, ticketEnBase64 }
     from '@nucleo/utils/ticketPrint';
 
+const ESC = '\x1b';
+
 // El ancla de estos tests es un ticket REAL del sistema de facturación —factura
 // 351275, capturada el 2026-08-13— del que se contaron las columnas:
 //
@@ -119,7 +121,7 @@ describe('el ticket que se manda al programa de impresión', () => {
         // entero de rollo, y lo que sigue no tiene por que salir agrandado.
         const linea = s.cuerpo.split('\n').find((l) => l.includes('EFECTIVO'));
         // (el interlineado `ESC 3 n` va al final, justo antes del salto)
-        expect(linea.replace(/\x1b3.$/, '').endsWith('\x1b!\x00')).toBe(true);
+        expect(linea.replace(new RegExp(`${ESC}3.$`), '').endsWith('\x1b!\x00')).toBe(true);
         // El renglon destacado sigue midiendo 40 columnas: el doble alto no
         // cambia el ancho, y por eso el relleno de `dosColumnas` sigue valiendo.
         // eslint-disable-next-line no-control-regex
@@ -341,6 +343,6 @@ describe('el interlineado de cada renglón', () => {
     });
 
     it('el margen de corte vuelve al interlineado de fábrica', () => {
-        expect(seccionesParaElPrograma(t()).pie).toMatch(/\x1b2\n{6}$/);
+        expect(seccionesParaElPrograma(t()).pie).toMatch(new RegExp(`${ESC}2\\n{6}$`));
     });
 });

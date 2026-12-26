@@ -66,6 +66,7 @@ const ERRORES = {
     YA_NO_HACE_FALTA: 'Ese lote ya no hace falta revisarlo.',
     YA_SE_CONTESTO: 'Otra persona ya lo contestó.',
     PRECIO_INVALIDO: 'Revisa el precio.',
+    FALTA_MOTIVO: 'Escribe el motivo.',
     FALTA_PRECIO_O_NOTA: 'Escribe el precio de la caja o una nota.',
 };
 function mensaje(error) {
@@ -188,6 +189,10 @@ export async function contestarPrecioDeLote(loteId, precio, nota = null) {
 /** Quien aprueba: con precio lo confirma; sin precio lo devuelve a la sucursal. */
 export async function resolverPrecioDeLote(loteId, precio = null) {
     return datosO(await llamar('precios_lote_resolver', { p_lote_id: loteId, p_precio: precio }));
+}
+/** Quien aprueba: un precio ya confirmado vuelve a la sucursal y deja de valer en todas. `precio` es el que se está viendo. */
+export async function devolverPrecioDeLote(loteId, precio, motivo) {
+    return datosO(await llamar('precios_lote_devolver', { p_lote_id: loteId, p_precio: precio, p_motivo: motivo }));
 }
 
 // ── La cola ─────────────────────────────────────────────────────────────────

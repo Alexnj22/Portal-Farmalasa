@@ -1307,6 +1307,9 @@
     "precios_lote_contestar": {
       "guarda": "alcance"
     },
+    "precios_lote_devolver": {
+      "guarda": "alcance"
+    },
     "precios_lote_resolver": {
       "guarda": "alcance"
     },

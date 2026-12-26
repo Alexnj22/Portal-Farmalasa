@@ -42,10 +42,10 @@ const todoElTexto = (t) => JSON.stringify(seccionesParaElPrograma({ ancho: 80, .
 // el tercero adentro y suma una columna que no existe — y desde que los códigos
 // viajan pegados al renglón que mandan (para no gastar uno en blanco cada vez),
 // ese byte de más era la diferencia entre 54 y «55, no cabe».
-// eslint-disable-next-line no-control-regex
 // `ESC 3 n` (2026-11-04) fija el avance de cada renglón: tres bytes, cero
 // columnas de papel.
-const sinCodigos = (s) => s.replace(/\x1b(?:[!aRt3J].|@)/g, '');
+const ESC = '\x1b';
+const sinCodigos = (s) => s.replace(new RegExp(`${ESC}(?:[!aRt3J].|@)`, 'g'), '');
 
 describe('el comprobante de una diferencia de caja', () => {
     it('no manda un solo caracter que el rollo no sepa imprimir', () => {

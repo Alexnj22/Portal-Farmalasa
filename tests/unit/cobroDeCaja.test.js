@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    armarFinalizado, armarGuardado, clienteDePreventa, datosExtrasDelPago, problemaDelMixto, problemaDelPago, repartirMixto, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar, totalesDeCobro,
+    armarFinalizado, armarGuardado, clienteDePreventa, datosExtrasDelPago, faltaEnElBoton, problemaDelMixto, problemaDelPago, repartirMixto, leerCajaAbierta, leerRenglonesDeLista, motivoParaNoCobrar, totalesDeCobro,
 } from '@nucleo/utils/cobroDeCaja.js';
 
 // Forma de la `lista` de `cargar_data` (Salud 4, 2026-11-17), con comillas mezcladas
@@ -70,7 +70,7 @@ describe('cobro de una preventa en la caja', () => {
         expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956', ultimos4: '4321' } })).toMatch(/autorización/);
         expect(problemaDelPago({ ...base, pago: 'tarjeta', detalle: { terminal: '60348001', boleta: '000956', ultimos4: '4321', autorizacion: '0A12B3' } })).toBeNull();
         expect(problemaDelPago({ ...base, pago: 'transferencia', detalle: { banco: 'Agricola' } })).toMatch(/referencia/);
-        expect(problemaDelPago({ ...base, pago: 'credito', clienteGenerico: true })).toMatch(/clientes varios/);
+        expect(problemaDelPago({ ...base, pago: 'credito', clienteGenerico: true })).toMatch(/cliente con nombre/);
         expect(problemaDelPago({ ...base, pago: 'bitcoin', detalle: { referencia: 'abc' } })).toBeNull();
         expect(problemaDelPago({ ...base, pago: 'otro' })).toMatch(/forma de pago/);
         expect(datosExtrasDelPago('tarjeta', { terminal: '60348001', boleta: ' 000956 ' })).toBe('TARJETA POS 60348001 BOLETA 000956');
@@ -151,5 +151,15 @@ describe('problemaDelMixto', () => {
         expect(problemaDelMixto({ partes, total: 10, clienteGenerico: true })).toMatch(/cliente con nombre/);
         expect(problemaDelMixto({ partes, total: 10, vencido: 3 })).toMatch(/vencido/);
         expect(problemaDelMixto({ partes: [{ pago: 'contado', monto: '5' }, { pago: 'tarjeta', monto: '5', detalle: {} }], total: 10 })).toMatch(/POS/);
+    });
+});
+
+describe('faltaEnElBoton', () => {
+    it('lo corto va en el botón; lo largo se explica encima', () => {
+        expect(faltaEnElBoton('Toma la foto del voucher')).toEqual({ boton: 'Toma la foto del voucher', explica: null });
+        const sinCliente = problemaDelMixto({ partes: [], total: 10, clienteGenerico: true });
+        expect(faltaEnElBoton(sinCliente)).toEqual({ boton: 'Elige un cliente', explica: sinCliente });
+        expect(faltaEnElBoton('Escribe el número de boleta del POS.')).toEqual({ boton: 'Revisa el pago', explica: 'Escribe el número de boleta del POS.' });
+        expect(faltaEnElBoton(null)).toEqual({ boton: '', explica: null });
     });
 });

@@ -1,6 +1,6 @@
 /** «Confirmar precios por lote» de una sucursal, igual en la app y en el portal. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { contestarPrecioDeLote, preciosPorConfirmar, resolverPrecioDeLote } from '../data/conteoPorZonas';
+import { contestarPrecioDeLote, devolverPrecioDeLote, preciosPorConfirmar, resolverPrecioDeLote } from '../data/conteoPorZonas';
 import { fetchBranchIdsConInventario } from '../data/conteoInventario';
 import { filtrarPorConfirmar } from '../utils/preciosPorConfirmar';
 
@@ -16,7 +16,7 @@ export function useSucursalesConLotes(branches, propia, soloLaSuya) {
     return useMemo(() => (branches ?? []).filter((b) => (soloLaSuya ? String(b.id) === String(propia) : !conInventario || conInventario.has(String(b.id)))), [branches, propia, soloLaSuya, conInventario]);
 }
 
-export function usePreciosPorConfirmar(branchId, texto = '') {
+export function usePreciosPorConfirmar(branchId, texto = '', textoDeConfirmados = '') {
     const [leido, setLeido] = useState(null);   // { branchId, datos, error }
     const [guardando, setGuardando] = useState(null);   // el lote que se está guardando
     const vigente = useRef(branchId);
@@ -42,8 +42,10 @@ export function usePreciosPorConfirmar(branchId, texto = '') {
     }, [cargar]);
     const contestar = useCallback((loteId, precio, nota = null) => guardar(loteId, () => contestarPrecioDeLote(loteId, precio, nota)), [guardar]);
     const resolver = useCallback((loteId, precio = null) => guardar(loteId, () => resolverPrecioDeLote(loteId, precio)), [guardar]);
+    const devolver = useCallback((loteId, precio, motivo) => guardar(loteId, () => devolverPrecioDeLote(loteId, precio, motivo)), [guardar]);
 
     const datos = leido?.branchId === branchId ? leido.datos : null;
     const pendientes = useMemo(() => filtrarPorConfirmar(datos?.pendientes, texto), [datos, texto]);
-    return { datos, pendientes, error: leido?.branchId === branchId ? leido.error : null, guardando, cargar, contestar, resolver };
+    const confirmados = useMemo(() => filtrarPorConfirmar(datos?.confirmados, textoDeConfirmados), [datos, textoDeConfirmados]);
+    return { datos, pendientes, confirmados, error: leido?.branchId === branchId ? leido.error : null, guardando, cargar, contestar, resolver, devolver };
 }

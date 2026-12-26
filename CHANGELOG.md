@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.29 — Los códigos de WhatsApp tienen un límite que cuenta la base
+
+En la app de clientes salen como mucho 3 códigos cada 15 minutos por cliente y también por
+número. Lo cuenta la base (`app_cliente_codigo_crear`): antes, varios pedidos a la vez se
+pasaban del tope. El envío usa la versión v27.0 de Meta; la anterior se retira el 21 de enero.
+
+El cambio de la base va antes que `app-clientes`. El código sigue sin exigirse.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.28 — El portal abre un poco más liviano
 
 El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.

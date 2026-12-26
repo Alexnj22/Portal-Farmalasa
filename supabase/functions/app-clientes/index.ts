@@ -966,15 +966,6 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     if (!recibeWhatsapp(tel)) {
       return json({ ok: false, motivo: "sin_whatsapp", mensaje: sinWhatsapp ?? "Para entrar desde un teléfono nuevo te mandamos un código por WhatsApp, y ese número no lo recibe. Pide en cualquiera de nuestras sucursales que actualicen tu teléfono." });
     }
-    const hace15 = new Date(Date.now() - 15 * 60_000).toISOString();
-    const cuenta = admin.from("app_cliente_codigos_entrada")
-      .select("id", { count: "exact", head: true }).gte("created_at", hace15);
-    const { count, error: eC } = await (customerId ? cuenta.eq("customer_id", customerId)
-      : cuenta.eq("al_verificar->registro->>telefono", tel));
-    if (eC) throw eC;
-    if ((count ?? 0) >= 3) {
-      return json({ ok: false, motivo: "muchos_intentos", mensaje: "Ya te mandamos varios códigos. Espera unos minutos." }, 429);
-    }
     // Retención: un código vive 10 minutos; lo de más de un día se borra aquí.
     const { error: eDel } = await admin.from("app_cliente_codigos_entrada").delete()
       .lt("created_at", new Date(Date.now() - 86400_000).toISOString());
@@ -982,13 +973,18 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
 
     const reto = crypto.randomUUID();
     const codigo = codigoNuevo();
-    const { error: eIns } = await admin.from("app_cliente_codigos_entrada").insert({
-      id: reto, customer_id: customerId, dispositivo_id: idDisp,
-      codigo_hash: await sha256(`${reto}:${codigo}`),
-      vence_at: new Date(Date.now() + 10 * 60_000).toISOString(),
-      al_verificar: alVerificar,
+    // Contar y guardar es UNA operación de la base, con candado: contando aquí,
+    // varios pedidos a la vez pasaban todos el tope (2026-12-23).
+    const { data: puesto, error: eIns } = await admin.rpc("app_cliente_codigo_crear", {
+      p_id: reto, p_customer: customerId, p_telefono: tel, p_dispositivo: idDisp,
+      p_hash: await sha256(`${reto}:${codigo}`), p_al_verificar: alVerificar,
+      p_tope_del_dia: alVerificar?.cambio_telefono ? CODIGOS_DE_CAMBIO_AL_DIA : null,
     });
     if (eIns) throw eIns;
+    if (puesto === "tope_del_dia") return json(DATOS_NO.muchos_codigos, 429);
+    if (puesto !== "ok") {
+      return json({ ok: false, motivo: "muchos_intentos", mensaje: "Ya te mandamos varios códigos. Espera unos minutos." }, 429);
+    }
     try {
       await enviarCodigoWhatsapp(tel, codigo);
     } catch (e) {
@@ -4438,12 +4434,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         if (!reto) {
           const rev = await cambiar(true);
           if (!rev?.ok) return no(rev);
-          // Los códigos van a un número que puede ser de otro: pocos al día.
-          const { count, error: eD } = await admin.from("app_cliente_codigos_entrada").select("id", { count: "exact", head: true })
-            .eq("customer_id", customerId).not("al_verificar->>cambio_telefono", "is", null)
-            .gte("created_at", new Date(Date.now() - 86400_000).toISOString());
-          if (eD) throw eD;
-          if ((count ?? 0) >= CODIGOS_DE_CAMBIO_AL_DIA) return json(DATOS_NO.muchos_codigos, 429);
+          // Los códigos van a un número que puede ser de otro: pocos al día (`mandarCodigo`).
           return await mandarCodigo(customerId, tel, { cambio_telefono: tel, sesion: ses.id },
             "Ese número no recibe WhatsApp y ahí te llegan los códigos. Escribe un número de celular.");
         }

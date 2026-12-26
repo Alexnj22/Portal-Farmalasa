@@ -23610,6 +23610,118 @@ export type Database = {
           },
         ]
       }
+      lote_precio_tareas: {
+        Row: {
+          branch_id: number
+          contestado_at: string | null
+          contestado_por: string | null
+          created_at: string
+          devuelto_at: string | null
+          devuelto_motivo: string | null
+          devuelto_por: string | null
+          estado: string
+          lote_id: number
+          nota: string | null
+          precio: number | null
+          resuelto_at: string | null
+          resuelto_por: string | null
+          tamano: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          contestado_at?: string | null
+          contestado_por?: string | null
+          created_at?: string
+          devuelto_at?: string | null
+          devuelto_motivo?: string | null
+          devuelto_por?: string | null
+          estado?: string
+          lote_id: number
+          nota?: string | null
+          precio?: number | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          tamano: number
+          updated_at?: string
+        }
+        Update: {
+          branch_id?: number
+          contestado_at?: string | null
+          contestado_por?: string | null
+          created_at?: string
+          devuelto_at?: string | null
+          devuelto_motivo?: string | null
+          devuelto_por?: string | null
+          estado?: string
+          lote_id?: number
+          nota?: string | null
+          precio?: number | null
+          resuelto_at?: string | null
+          resuelto_por?: string | null
+          tamano?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_precio_tareas_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_contestado_por_fkey"
+            columns: ["contestado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_contestado_por_fkey"
+            columns: ["contestado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_devuelto_por_fkey"
+            columns: ["devuelto_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_devuelto_por_fkey"
+            columns: ["devuelto_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: true
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_tareas_resuelto_por_fkey"
+            columns: ["resuelto_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lote_precios: {
         Row: {
           at: string
@@ -47429,6 +47541,24 @@ export type Database = {
         Returns: string
       }
       lote_normal: { Args: { p: string }; Returns: string }
+      lote_precio_confirmar: {
+        Args: {
+          p_lote_id: number
+          p_por: string
+          p_precio: number
+          p_tamano: number
+        }
+        Returns: undefined
+      }
+      lote_precio_dudas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          precios: number[]
+          product_id: number
+          tamano: number
+          tipo: string
+        }[]
+      }
       lote_precio_hora: {
         Args: {
           p_ocurrido: string
@@ -47437,6 +47567,10 @@ export type Database = {
           p_tipo: string
         }
         Returns: string
+      }
+      lote_precio_repartir: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       lote_precios_aplicar: { Args: { p_movs: number[] }; Returns: number }
       lote_precios_conocidos: {
@@ -48277,6 +48411,19 @@ export type Database = {
       }
       precios_config_guardar: {
         Args: { p_margen_minimo: number; p_motivo?: string }
+        Returns: Json
+      }
+      precios_lote_contestar: {
+        Args: { p_lote_id: number; p_nota?: string; p_precio?: number }
+        Returns: Json
+      }
+      precios_lote_devolver: {
+        Args: { p_lote_id: number; p_motivo: string; p_precio: number }
+        Returns: Json
+      }
+      precios_lote_lista: { Args: { p_branch_id: number }; Returns: Json }
+      precios_lote_resolver: {
+        Args: { p_lote_id: number; p_precio?: number }
         Returns: Json
       }
       precios_por_lote_pendientes: {

@@ -126,10 +126,32 @@ export const conBarra = (t) => {
 };
 export const claveDeLote = (l) => `${l.lote ?? ''}|${l.vence ?? ''}|${!!l.vencidos}`;
 
+const factorDe = (producto, presentacion) => Number((producto?.presentaciones ?? []).find((p) => p.nombre === presentacion)?.factor) || 1;
+
+/** Los precios impresos ya confirmados de ese lote, aquí o en otra sucursal, para esa presentación. */
+export function preciosDelLote(producto, lote, presentacion) {
+    const l = lotePlano(lote);
+    if (!l) return [];
+    const factor = factorDe(producto, presentacion);
+    return [...new Set((producto?.precios ?? []).filter((p) => lotePlano(p.lote) === l && Number(p.unidades) === factor && Number(p.precio) > 0).map((p) => Number(p.precio)))];
+}
+
+/**
+ * Pone el precio conocido cuando es uno solo. `precioPuesto` recuerda que no lo
+ * escribió la persona: sólo ése se cambia al elegir otro lote.
+ */
+export function conPrecioDelLote(f, producto, lote) {
+    const escrito = f.precio && f.precio !== f.precioPuesto;
+    if (escrito) return f;
+    const conocidos = preciosDelLote(producto, lote, f.presentacion);
+    const puesto = conocidos.length === 1 ? conocidos[0].toFixed(2) : '';
+    return { ...f, precio: puesto, precioPuesto: puesto };
+}
+
 /** Lo que se manda a guardar, con lo que está escrito en la hoja. */
 export function armarCaptura(f, { producto, zona, elegido = null, simple = false, venceIso = null, vencido = false, corregir = null, estante = null }) {
     const precio = Number(String(f.precio ?? '').replace(',', '.')) || null;
-    const factor = Number((producto.presentaciones ?? []).find((p) => p.nombre === f.presentacion)?.factor) || 1;
+    const factor = factorDe(producto, f.presentacion);
     return {
         item_id: elegido?.item_id ?? null, producto_id: producto.id, nombre: producto.nombre, foto: producto.foto ?? null,
         presentacion: f.presentacion, lote: simple ? null : (elegido ? elegido.lote : lotePlano(f.lote)) || null,

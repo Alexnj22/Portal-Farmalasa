@@ -21,20 +21,29 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.34 — La tarea de pruebas no dice qué hay montado
-
-La salida de la tarea diaria es pública: ahora dice sólo el número de pieza, la versión y el código del
-error. El nombre se ve en la Mac con `npm run pruebas:montar`. Aplicar una migración y anotarla va en
-una sola llamada, y `desde-copia` vuelve a montar lo que falte si la lista se pierde.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.33 — La base de pruebas no pierde lo que se montó a mano
+## v2.1670.35 — La base de pruebas no pierde lo que se montó a mano
 
 La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir
 las funciones de producción encima. Ahora lo montado con `npm run pruebas:montar` queda anotado: se
 respeta, se compara cuando llega a producción y se vuelve a montar solo. Rehacer el entorno se avisa
 un día antes, y «Run workflow» tiene «sólo mirar».
+
+La salida de la tarea es pública: dice sólo el número de pieza, la versión y el código del error. El
+nombre se ve en la Mac con `npm run pruebas:montar`, y `desde-copia` vuelve a montar lo que falte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.34 — Precios por lote, archivado con la versión del servidor
+
+Las migraciones 20261226005732 y 20261226005842, y los tipos de la base, como quedaron en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.33 — Confirmar precios por lote, en el portal y en la app
+
+Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.
+
+Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. Quien aprueba conteos puede devolver a pendiente un precio ya confirmado, con el motivo: deja de valer en todas las sucursales y queda anotado quién lo hizo. No cambia precios de venta ni existencias. En el portal y en la app.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

@@ -15,7 +15,6 @@ import {
 } from '@nucleo/utils/inventarioInicial';
 import { hoySV, mesAnioTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { Presionable as Pressable } from '../Tocable';
 import MesAnio from './piel/MesAnio';
 import FotoDeProducto from './FotoDeProducto';
 import BuscarEnSrs from './BuscarEnSrs';
@@ -26,6 +25,7 @@ import { colorSistema } from './piel/Formulario';
 import { Aviso, BotonGrande, Campo, Cargando } from './piel/Piezas';
 import { CampoDeEleccion, ElegirDeLista, Rotulo } from './piel/carga';
 import { MARCA } from './piel/marca';
+import Conocidos from './Conocidos';
 import { avisarContado, avisarEnEspera, avisarFallo } from './confirmar';
 
 // «0827» → «08/27» mientras se escribe.
@@ -38,24 +38,6 @@ const numero = (t) => Number(String(t ?? '').replace(',', '.')) || 0;
 
 function Fila({ rotulo, children, flex = 1 }) {
   return <View style={{ gap: 4, flex }}><Rotulo>{rotulo}</Rotulo>{children}</View>;
-}
-
-// Lo que ya tenemos guardado, a un toque.
-function Conocidos({ titulo, opciones, onElegir }) {
-  if (!opciones.length) return null;
-  return (
-    <View style={{ gap: 6 }}>
-      <Rotulo>{titulo}</Rotulo>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {opciones.map((o) => (
-          <Pressable key={o.k} onPress={onElegir ? () => onElegir(o.valor) : undefined} disabled={!onElegir} accessibilityRole="button"
-            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, backgroundColor: colorSistema.acentoTinte, opacity: pressed ? 0.6 : 1 })}>
-            <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{o.texto}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
 }
 
 /**

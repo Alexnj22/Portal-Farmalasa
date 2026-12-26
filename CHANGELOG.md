@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.87 — Mín/Máx dice cuando no pudo leer las ventas
+
+Al proponer un ajuste de Mín/Máx, si no se podían leer las ventas del producto, el portal decía «Última venta: Nunca». Ahora pone un guion, dice que no se pudieron leer las ventas ni la existencia, y deja volver a intentar. Se puede enviar igual: esos datos son para decidir, no para enviar. En la app salía sólo el guion, sin explicar por qué. Ahora da el mismo aviso.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.86 — App: cuatro detalles al reintentar, cotizar y hacer el corte
 
 - Recibir un pago: al volver a intentar una lectura, el aviso se queda en su sitio y dice «Leyendo…». Antes desaparecía y lo de abajo subía. Igual en el portal y en la app.

@@ -23,7 +23,7 @@ import { buscarProductosMinMax, fetchCurrentStockParams, fetchMinMaxContextoVent
 import { effectiveMinMaxPair } from '@nucleo/data/stockParams';
 import { fetchMinimoDeDespacho } from '@nucleo/data/dispatchRules';
 import { avisoDeEnvioMinMax } from '@nucleo/utils/minmaxSolicitud';
-import { ajusteSinCambio, equivalenteEnCajas, presentacionDominante, presentacionesDelProducto, fmtUltimaVenta, mensajeDeMinMax, motivosQueExigenExplicacion, parMinMaxValido, solicitudDeMinMax } from '@nucleo/utils/minmaxSolicitud';
+import { ajusteSinCambio, AVISO_VENTAS_SIN_LEER, equivalenteEnCajas, presentacionDominante, presentacionesDelProducto, fmtUltimaVenta, mensajeDeMinMax, motivosQueExigenExplicacion, parMinMaxValido, solicitudDeMinMax } from '@nucleo/utils/minmaxSolicitud';
 import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constants/erp';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
@@ -178,6 +178,12 @@ export default function MinMax() {
                   </>
                 )}
               </Seccion>
+              {!sinLeer && !cargando && ventas?.fallo ? (
+                <>
+                  <Aviso tono="freno" texto={AVISO_VENTAS_SIN_LEER} />
+                  <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+                </>
+              ) : null}
               {sinLeer ? (
                 <>
                   <Aviso tono="freno" texto="No se pudo leer el Mín/Máx de hoy." />

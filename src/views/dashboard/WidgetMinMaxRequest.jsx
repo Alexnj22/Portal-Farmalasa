@@ -16,7 +16,7 @@ import {
 import { ERP_NAMES } from '../productos/tabminmax/constants';
 import { effectiveMinMaxPair } from '@nucleo/data/stockParams';
 import { fetchMinimoDeDespacho } from '@nucleo/data/dispatchRules';
-import { parMinMaxValido, motivosQueExigenExplicacion, ajusteSinCambio, fmtUltimaVenta, solicitudDeMinMax, mensajeDeMinMax } from '@nucleo/utils/minmaxSolicitud';
+import { parMinMaxValido, motivosQueExigenExplicacion, ajusteSinCambio, AVISO_VENTAS_SIN_LEER, fmtUltimaVenta, solicitudDeMinMax, mensajeDeMinMax } from '@nucleo/utils/minmaxSolicitud';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import { presentacionDominante, equivalenteEnCajas, presentacionesDelProducto, avisoDeEnvioMinMax } from '@nucleo/utils/minmaxSolicitud';
 import FotoMiniatura from '../../components/common/FotoMiniatura';
@@ -302,11 +302,21 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
                 {ventas === null
                   ? <LoadingState variant="inline" size="sm" />
                   : <span className={`text-label font-bold text-right ${ventas.ultimaVenta ? 'text-content-2' : 'text-content-3'}`}>
-                      {fmtUltimaVenta(ventas.ultimaVenta)}
+                      {ventas.fallo ? '—' : fmtUltimaVenta(ventas.ultimaVenta)}
                     </span>}
               </div>
             )}
           </div>
+        )}
+
+        {/* Pegado a los datos que faltan: abajo quedaba fuera de la vista. */}
+        {!sinLeer && ventas?.fallo && (
+          <Notice variant="danger" bloque>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <span>{AVISO_VENTAS_SIN_LEER}</span>
+              <Button variant="secondary" size="sm" onClick={() => setVuelta(v => v + 1)}>Volver a intentar</Button>
+            </div>
+          </Notice>
         )}
 
         {/* Oculto: no hay ajuste posible, y decirlo acá evita escribir el resto

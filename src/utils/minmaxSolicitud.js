@@ -67,6 +67,9 @@ export function avisoDeEnvioMinMax(minimo, pedidoMin, pedidoMax) {
     return `Bodega envía este producto de a ${minimo.texto} (${n} ${n === 1 ? 'unidad' : 'unidades'}). Con Máx ${pedidoMax} no le llegaría a la sucursal. Sugerencia: pon Máx ${n} o más. Si ya no debe reponerse, deja Mín 0 y Máx 0.`;
 }
 
+/** No se pudieron leer las ventas ni la existencia: no es que no haya. */
+export const AVISO_VENTAS_SIN_LEER = 'No se pudieron leer las ventas ni la existencia de este producto.';
+
 /**
  * La última venta, dicha de las dos formas que hacen falta a la vez: la fecha
  * —para poder ir a buscarla— y hace cuánto —que es lo que uno decide leyendo—.

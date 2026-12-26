@@ -7,6 +7,7 @@
 import { supabase } from '../supabaseClient';
 import { fetchAllRows } from '../utils/supabaseUtils';
 import { anotar, conBitacora } from './audit';
+import { mensajeAmigable } from '../utils/errorMessages';
 import { porQueDesde } from '../utils/productosParados';
 
 export function fetchProductPreciosForMinMax(productId) {
@@ -51,16 +52,18 @@ export function fetchCurrentStockParams(erpProductId, erpSucursalId) {
  * comparar entre sí y contra lo que después se repone.
  *
  * Ante un error devuelve nulls, no ceros: un 0 se lee como «no hay» y sería
- * afirmar algo que no se sabe.
+ * afirmar algo que no se sabe. Y lo marca con `fallo`: sin eso, la fecha nula
+ * se leía «Última venta: Nunca». `mensajeAmigable` avisa a Soporte.
  */
 export async function fetchMinMaxContextoVenta(erpProductId, erpSucursalId) {
-    const vacio = { unidadesMes: null, ultimaVenta: null, existencia: null, existenciaVencida: null };
+    const vacio = { unidadesMes: null, ultimaVenta: null, existencia: null, existenciaVencida: null, fallo: false };
     const { data, error } = await supabase.rpc('get_minmax_contexto_producto', {
         p_erp_product_id:  Number(erpProductId),
         p_erp_sucursal_id: Number(erpSucursalId),
     });
-    if (error) { console.error('fetchMinMaxContextoVenta:', error.message); return vacio; }
+    if (error) { mensajeAmigable(error); return { ...vacio, fallo: true }; }
     return {
+        ...vacio,
         unidadesMes:       data?.unidades_mes ?? null,
         ultimaVenta:       data?.ultima_venta ?? null,
         existencia:        data?.existencia ?? null,

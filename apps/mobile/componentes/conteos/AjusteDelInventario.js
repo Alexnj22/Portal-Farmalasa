@@ -246,7 +246,7 @@ export default function AjusteDelInventario({ conteoId }) {
       {inicial?.confirmado_at ? (
         <Seccion titulo="Primer producto">
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <Avatar emp={{ id: inicial.confirmado_por?.id, name: inicial.confirmado_por?.nombre }} tamano={28} />
+            <Avatar empleado={{ id: inicial.confirmado_por?.id, name: inicial.confirmado_por?.nombre }} tamano={28} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{shortEmployeeName({ nombre_corto: inicial.confirmado_por?.nombre })}</Text>
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Lo confirmó · ${fechaNumerica(inicial.confirmado_at)} · ${hora12(inicial.confirmado_at)}`}</Text>
@@ -293,7 +293,7 @@ export default function AjusteDelInventario({ conteoId }) {
         <Seccion titulo="Historial">
           {resumen.historia.map((h, i) => (
             <View key={`${h.at}-${i}`} style={{ flexDirection: 'row', gap: 10, paddingTop: i ? 10 : 0, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
-              <Avatar emp={{ id: h.por?.id, name: h.por?.nombre }} tamano={28} />
+              <Avatar empleado={{ id: h.por?.id, name: h.por?.nombre }} tamano={28} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{shortEmployeeName({ nombre_corto: h.por?.nombre })}</Text>
                 <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${TIPO_DE_HISTORIA[h.tipo] ?? h.tipo} ${productos(h.productos)}. ${h.tipo === 'DESCARTAR' ? 'No entraron' : 'Entran'} ${h.entran}, ${h.tipo === 'DESCARTAR' ? 'no salieron' : 'salen'} ${h.salen}.`}</Text>

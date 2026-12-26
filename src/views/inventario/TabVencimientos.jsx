@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, CalendarClock, Download, Lock, PackageCheck, Send, Unlock } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
+import LiquidTooltip from '../../components/common/LiquidTooltip';
 import Notice from '../../components/common/Notice';
 import CarrilCards from '../../components/common/CarrilCards';
 import StatCard from '../../components/common/StatCard';
@@ -107,14 +108,14 @@ export default function TabVencimientos({ searchTerm = '' }) {
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-start gap-3 min-w-0">
                 <CarrilCards fallo={error && !filas.length} className="flex-1" ariaLabel="Resumen de vencimientos">
                     {tarjeta('enviar', Send, 'Enviar ya')}
                     {tarjeta('fuera_de_plazo', CalendarClock, 'Fuera de plazo')}
                     {tarjeta('vencido', Ban, 'Vencidos')}
                     {tarjeta('bloqueado', Lock, 'Bloqueados')}
                 </CarrilCards>
-                <div className="flex justify-end min-w-0">
+                <div className="flex min-w-0">
                     <FilterBar acciones={[{
                         key: 'descargar', icon: Download, label: 'Descargar', rotulo: 'Descarga', soloIcono: true,
                         disabled: cargando || visibles.length === 0, onClick: exportar,
@@ -167,7 +168,11 @@ export default function TabVencimientos({ searchTerm = '' }) {
                                 <DataCell hideBelow="sm"><span className="text-body-sm text-content-2">{f.sucursal}</span></DataCell>
                                 <DataCell align="right">
                                     <span className="text-body font-bold text-content-2 tabular-nums">{Number(f.existencia).toLocaleString('es-SV')}</span>
-                                    {f.calculada && <span className="block text-micro text-content-3" title="Lo que queda de este lote se calcula con las compras y los traslados. El conteo lo confirma.">aprox.</span>}
+                                    {f.calculada && (
+                                        <LiquidTooltip content="Lo que queda de este lote se calcula con las compras y los traslados. El conteo lo confirma.">
+                                            <span className="block text-micro text-content-3" tabIndex={0}>aprox.</span>
+                                        </LiquidTooltip>
+                                    )}
                                 </DataCell>
                                 <DataCell>
                                     <Badge variant={a.tono} size="sm">{a.rotulo}</Badge>

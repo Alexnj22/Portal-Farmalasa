@@ -4,6 +4,8 @@ import PortalInput from '../common/PortalInput';
 import ComoVaHoy from './ComoVaHoy';
 import Badge from '../common/Badge';
 import Button from '../common/Button';
+import IconoEnCaja from '../common/IconoEnCaja';
+import TituloDeSeccion from '../common/TituloDeSeccion';
 import Notice from '../common/Notice';
 import SegmentedControl from '../common/SegmentedControl';
 import AvatarConEstado from '../common/AvatarConEstado';
@@ -59,7 +61,7 @@ function Persona({ persona, px = 20, rotulo, className = '' }) {
 function EnLaCaja({ p, cliente, nota }) {
     return (
         <li className="rounded-[var(--radius-card-anidada)] p-2.5 flex gap-2.5 items-center">
-            <span className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-body font-bold tabular-nums bg-surface-input text-content">{p.referencia || '—'}</span>
+            <IconoEnCaja className="text-body font-bold tabular-nums">{p.referencia || '—'}</IconoEnCaja>
             <span className="min-w-0 flex-1 flex flex-col">
                 <span className="flex items-baseline justify-between gap-2">
                     <span className="text-body-sm font-semibold text-content truncate">{cliente || 'Cliente frecuente'}</span>
@@ -126,7 +128,7 @@ function ColumnaDeCola({ cola, problema, leyendo, ahora, leer, elegida, onElegir
                     cobran en la caja (el kiosco todavía no las cobra). */}
                 {enLaCaja.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-border-card flex flex-col gap-1.5">
-                        <p className="px-2 text-label font-bold text-content-3 uppercase tracking-widest">Hechas en la caja · {enLaCaja.length}</p>
+                        <TituloDeSeccion nivel="seccion" tono="tenue" className="px-2">Hechas en la caja · {enLaCaja.length}</TituloDeSeccion>
                         <ol className="flex flex-col gap-1">
                             {enLaCaja.map((p) => <EnLaCaja key={p.id} p={p} cliente={p.cliente} nota="Cóbrala en la caja." />)}
                         </ol>
@@ -146,9 +148,9 @@ function Accion({ k, a: propia = null, grande = false, compacta = false, activa 
             <Button variant={activa ? 'primary' : 'secondary'} onClick={onClick} aria-pressed={activa}
                 className="!h-full w-full min-w-0 !justify-start !text-left !whitespace-normal [&>span]:w-full [&>span]:min-w-0 !rounded-[var(--radius-card)] !gap-3 !p-4">
                 <span className="flex w-full min-w-0 items-center gap-3">
-                    <span className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-brand/10 text-brand-text">
+                    <IconoEnCaja tono="brand">
                         <Icono size={20} aria-hidden="true" />
-                    </span>
+                    </IconoEnCaja>
                     <span className="min-w-0 flex-1 flex flex-col gap-0.5">
                         <span className="text-body font-bold leading-tight">{a.label}</span>
                         <span className="text-label font-normal opacity-75 leading-snug">{a.description}</span>
@@ -197,9 +199,9 @@ function Acceso({ titulo, icono: Icono, entrando, aviso, conClave, setConClave, 
                 {conClave ? (
                     <form onSubmit={enviar} className="flex flex-col gap-3">
                         <PortalInput label="Usuario" name="usuario" autoComplete="username" value={usuario} autoFocus
-                            onChange={(e) => setUsuario(e.target.value)} disabled={entrando} />
+                            onChange={(e) => setUsuario(e.target.value)} readOnly={entrando} />
                         <PortalInput label="Contraseña" name="clave" type="password" autoComplete="current-password" value={clave}
-                            onChange={(e) => setClave(e.target.value)} disabled={entrando} />
+                            onChange={(e) => setClave(e.target.value)} readOnly={entrando} />
                         {aviso && <p className="text-body-sm text-warning-text" role="alert">{aviso}</p>}
                         <Button type="submit" size="lg" loading={entrando} disabled={!usuario.trim() || !clave}>Entrar</Button>
                         <Button variant="ghost" icon={ScanBarcode} onClick={() => setConClave(false)} disabled={entrando}>Usar mi carné</Button>
@@ -541,7 +543,7 @@ export default function CajaDelKiosco({
                                     el carné, y se abre su modal. Lo que el cargo no puede
                                     usar se dice al entrar. */}
                                 <div className="flex flex-col gap-2">
-                                    <p className="text-label font-bold text-content-3 uppercase tracking-widest">Trámites</p>
+                                    <TituloDeSeccion nivel="seccion" tono="tenue">Trámites</TituloDeSeccion>
                                     <div className="grid gap-3 grid-cols-2 lg:grid-cols-3">
                                         {tramitesDeLaSala.map((t) => (
                                             <Accion key={t.clave} a={t} compacta atajo={atajoDe(t.clave)} activa={accion === 'mas' && pendienteTramite === t.clave}

@@ -235,7 +235,7 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
     );
 
     return (
-        <LiquidModal open onClose={onCerrar} maxWidth="max-w-3xl" ariaLabel="Producto nuevo">
+        <LiquidModal open onClose={onCerrar} maxWidth="max-w-4xl" ariaLabel="Producto nuevo">
             <LiquidModal.Header titulo="Producto nuevo" subtitulo={textoDelRenglon(renglon.descripcion)} icono={PackagePlus} onClose={onCerrar} />
             <LiquidModal.Body>
                 <form id="form-producto-nuevo" onSubmit={enviar} className="flex flex-col gap-4">
@@ -326,12 +326,12 @@ function NuevoProducto({ renglon, factor, documentId, manualId = null, onCerrar,
                                 return (
                                     <div key={n.key} className="min-w-0 flex flex-col gap-1">
                                         <PortalInput label={n.label} inputMode="decimal" maskType="DECIMAL" prefix="$" compact
-                                            disabled={!niveles}
+                                            readOnly={!niveles}
                                             value={nv?.por === 'precio' ? nv.valor : (precio != null ? precio.toFixed(2) : '')}
                                             onChange={e => ponerNivel(k, e.target.value, 'precio')}
                                             hasError={!!mal} aria-describedby={mal ? `pn-err-${k}` : undefined} />
                                         <PortalInput aria-label={`% de descuento de ${n.label}`} inputMode="decimal" maskType="DECIMAL" compact
-                                            disabled={!niveles} placeholder="% menos"
+                                            readOnly={!niveles} placeholder="% menos"
                                             value={nv?.por === 'pct' ? nv.valor : (pct != null ? String(pct) : '')}
                                             onChange={e => ponerNivel(k, e.target.value, 'pct')} />
                                         {mal && <p id={`pn-err-${k}`} role="alert" className="text-caption font-bold text-danger-text">{mal}</p>}
@@ -1040,11 +1040,11 @@ export default function Propuesta({ doc, puedeEditar, estadoCarga, pista, onCerr
                                 {['completa', 'pendiente', 'ninguna'].includes(bonif.estado) && (
                                     <div className="flex flex-wrap items-end gap-3">
                                         <PortalInput compact labelDenso label="Unidades del pedido" inputMode="numeric"
-                                            value={totalDeBonificacion(p.bonificacion_sugerida, bonif)} disabled={!puedeEditar || yaMandada}
+                                            value={totalDeBonificacion(p.bonificacion_sugerida, bonif)} readOnly={!puedeEditar || yaMandada}
                                             onChange={e => ponerBonif('total', e.target.value.replace(/[^\d]/g, ''))} />
                                         {bonif.estado === 'pendiente' && (
                                             <PortalInput compact labelDenso label="Recibidas" inputMode="numeric" placeholder="0"
-                                                value={bonif.recibidas} disabled={!puedeEditar || yaMandada}
+                                                value={bonif.recibidas} readOnly={!puedeEditar || yaMandada}
                                                 onChange={e => ponerBonif('recibidas', e.target.value.replace(/[^\d]/g, ''))} />
                                         )}
                                         {recibidasBonif > 0 && (

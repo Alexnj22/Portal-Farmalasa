@@ -5,11 +5,12 @@
 import React, { useState } from 'react';
 import Button from '../common/Button';
 import Checkbox from '../common/Checkbox';
+import TituloDeSeccion from '../common/TituloDeSeccion';
 
 /** El nombre del grupo primero, y debajo qué hacer con él. */
 export const TituloDeGrupo = ({ titulo, children }) => (
     <div className="flex-1 min-w-[220px]">
-        <h3 className="text-body font-black text-content">{titulo}</h3>
+        <TituloDeSeccion nivel="tarjeta">{titulo}</TituloDeSeccion>
         <p className="text-caption text-content-2 mt-0.5">{children}</p>
     </div>
 );

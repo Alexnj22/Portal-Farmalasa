@@ -581,12 +581,12 @@ export function entraEn(sim) {
     const crea = sim.linea?.id_presentacion === 'NUEVA';
     const opciones = (e.opciones ?? []).map(o => ({
         value: String(o.id),
-        label: `${o.nombre} · ${o.precio > 0 ? `$${Number(o.precio).toFixed(2)}` : 'sin precio'}${o.queda !== 'queda' ? '' : o.unidades > 0 ? ` · quedan ${o.unidades}` : ' · todavía queda'}`,
+        label: `${o.nombre} · ${o.precio > 0 ? formatMoney(o.precio) : 'sin precio'}${o.queda !== 'queda' ? '' : o.unidades > 0 ? ` · quedan ${o.unidades}` : ' · todavía queda'}`,
     }));
     // Una oculta que se va a mostrar no viene entre las visibles.
-    if (e.como === 'muestra') opciones.push({ value: String(sim.linea.id_presentacion), label: `Mostrar la oculta · $${nueva.toFixed(2)}` });
+    if (e.como === 'muestra') opciones.push({ value: String(sim.linea.id_presentacion), label: `Mostrar la oculta · ${formatMoney(nueva)}` });
     if (crea || (nueva > 0 && !(e.opciones ?? []).some(o => Math.abs(Number(o.precio) - nueva) < 0.005))) {
-        opciones.push({ value: 'NUEVA', label: `Crear otra · $${nueva.toFixed(2)}` });
+        opciones.push({ value: 'NUEVA', label: `Crear otra · ${formatMoney(nueva)}` });
     }
     return { pregunta: pregunta ? e.pregunta : null, motivo: e.motivo, opciones, valor: pregunta ? '' : String(sim.linea?.id_presentacion ?? '') };
 }
@@ -788,15 +788,15 @@ export function avisoDeVinetas(lotes, { venta, factor, vence } = {}) {
     }
     if (!grupos.size) return null;
     const lista = [...grupos.values()].sort((a, b) => (a.vence ?? '9999').localeCompare(b.vence ?? '9999'));
-    const lineas = lista.map(g => `En existencia: ${g.unidades} u. a $${g.precio.toFixed(2)}${g.vence ? ` · vence ${mes(g.vence)}` : ''}`);
+    const lineas = lista.map(g => `En existencia: ${g.unidades} u. a ${formatMoney(g.precio)}${g.vence ? ` · vence ${mes(g.vence)}` : ''}`);
     const propio = /^\d{4}-\d{2}$/.test(vence ?? '') ? vence : null;
-    lineas.push(`Este lote: $${nueva.toFixed(2)}${propio ? ` · vence ${mes(propio)}` : ''}`);
+    lineas.push(`Este lote: ${formatMoney(nueva)}${propio ? ` · vence ${mes(propio)}` : ''}`);
     const primero = lista[0];
     let cierre = 'Primero se vende el que vence antes.';
     if (propio && primero.vence) {
         cierre = propio < primero.vence
-            ? `Primero se vende este lote de $${nueva.toFixed(2)}: vence antes.`
-            : `Primero se vende el de $${primero.precio.toFixed(2)}: vence antes.`;
+            ? `Primero se vende este lote de ${formatMoney(nueva)}: vence antes.`
+            : `Primero se vende el de ${formatMoney(primero.precio)}: vence antes.`;
     }
     return { lineas, cierre };
 }

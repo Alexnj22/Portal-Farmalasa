@@ -91,7 +91,7 @@ const ESTILO_OPERACION = {
     'PRODUCTO DAÑADO': { icon: AlertTriangle, color: 'text-chart-6-text', bg: 'bg-chart-6/10 border-chart-6/30', iconBg: 'bg-chart-6/10' },
     'CONSUMO INTERNO': { icon: Stethoscope,   color: 'text-chart-3-text', bg: 'bg-chart-3/10 border-chart-3/30', iconBg: 'bg-chart-3/10' },
     'CARGA':           { icon: PackagePlus,   color: 'text-success-text', bg: 'bg-success/10 border-success/30', iconBg: 'bg-success/10' },
-    'ENTREGA PROVEEDOR': { icon: Truck,       color: 'text-chart-2-text', bg: 'bg-chart-2/10 border-chart-2/30', iconBg: 'bg-chart-2/10' },
+    'ENTREGA PROVEEDOR': { icon: Truck,       color: 'text-chart-4-text', bg: 'bg-chart-4/10 border-chart-4/30', iconBg: 'bg-chart-4/10' },
 };
 const OPERACIONES = OPERACIONES_AJUSTE.map(o => ({ ...o, ...ESTILO_OPERACION[o.key] }));
 

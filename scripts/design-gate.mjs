@@ -94,6 +94,15 @@ const EXCEPTIONS = {
   // El canónico del dinero: es el ÚNICO que puede pegar el `$` a una cifra.
   'src/utils/formatNumber.js': ['formato-cifra'],
 
+  // El plazo del cierre de sesión envuelve a `fetch`: no es una acción de
+  // pantalla. El `finally` sólo apaga el reloj y el error sigue hacia auth-js,
+  // que es quien lo atiende.
+  'src/utils/plazoDelCierre.js': ['try-finally-mudo'],
+
+  // La hoja del informe en la vista previa: es papel, y el papel es blanco
+  // también con el tema oscuro.
+  'src/views/TrazabilidadView.jsx': ['white'],
+
   // ── El papel de un documento legal no tiene tema ────────────────────────
   // `src/generated/formularioDatos.js` es el formulario de solicitud de datos
   // convertido a una cadena para la ventana de impresión. Sus hex son los del
@@ -2902,6 +2911,7 @@ function scanFile(path) {
         }
         if (ini < 0) continue;
         if (/\}\s*catch\s*[({]/.test(antes.slice(ini))) continue;
+        if (hasException(path, 'try-finally-mudo')) continue;
         findings.push({ line: antes.split('\n').length, category: 'try-finally-mudo',
           label: 'try/finally sin catch: si falla, el usuario no se entera',
           text: sinComentarios2.slice(mf.index, mf.index + 60).replace(/\s+/g, ' ') });

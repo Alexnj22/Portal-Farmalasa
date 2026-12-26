@@ -416,7 +416,7 @@ export default function Preventa() {
   const enviar = async () => {
     if (bloqueada || enviando || !puedeVender || recordatorio?.frena) return;
     setEnviando(true);
-    const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
+    const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} ${formatMoney(saldoUsado)}: facturar total` : '';
     const r = await enviarPreventaDirecta({
       branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
       nota: [notaSaldo, venta.nota].filter(Boolean).join(' · ').slice(0, 120),

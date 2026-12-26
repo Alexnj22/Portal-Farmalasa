@@ -518,7 +518,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         const yCobrar = opciones?.yCobrar === true;
         if (bloqueada || enviando || !puedeVender || frenaEntrada) return;
         setEnviando(true);
-        const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} $${saldoUsado.toFixed(2)}: facturar total` : '';
+        const notaSaldo = venta.saldo ? `Saldo ${venta.saldo.codigo} ${formatMoney(saldoUsado)}: facturar total` : '';
         const r = await enviarPreventaDirecta({
             branchId: sala, customerId: clienteId, documento: venta.documento, pago: pagoQueViaja, puntos,
             nota: conCopago ? notaDeCopago({ gestion: venta.gestion, asegurado: venta.asegurado, nota: venta.nota })

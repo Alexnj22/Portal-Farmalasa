@@ -554,15 +554,11 @@ function RevisionDeNota({ abierta, puedeEditar, onCerrar, onHecho, onAbrirFactur
                                 <Badge size="sm" variant={TONO_DE_RENGLON[estado]}>{ESTADO_DE_RENGLON[estado]}</Badge>
                             </div>
                             {opciones.length > 0 && !hecho && (
-                                <div className="mt-2 flex items-start gap-2 flex-wrap">
-                                    {opciones.map((o) => (
-                                        <Button key={o.clave} size="xs" disabled={!puedeEditar || enviando}
-                                            variant={elegida?.clave === o.clave ? 'primary' : 'secondary'}
-                                            title={o.detalle || undefined}
-                                            onClick={() => elegir(r.item, elegida?.clave === o.clave ? null : o.clave)}>
-                                            {o.texto}{o.detalle ? ` · ${o.detalle}` : ''}
-                                        </Button>
-                                    ))}
+                                <div className="mt-2">
+                                    <LiquidSelect ariaLabel={`De dónde sale ${r.descripcion}`} placeholder="¿De dónde sale?"
+                                        disabled={!puedeEditar || enviando}
+                                        value={elegida?.clave ?? ''} onChange={(c) => elegir(r.item, c || null)}
+                                        options={opciones.map((o) => ({ value: o.clave, label: o.texto, sublabel: o.detalle || undefined }))} />
                                 </div>
                             )}
                         </div>

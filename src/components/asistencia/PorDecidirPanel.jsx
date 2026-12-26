@@ -18,9 +18,10 @@
  * Vive en Auditoría de tiempos, que es donde Talento Humano ya revisa la
  * quincena: no es un módulo nuevo. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Scale, Loader2 } from 'lucide-react';
+import { Scale } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Badge from '../common/Badge';
+import Notice from '../common/Notice';
 import Button from '../common/Button';
 import AvatarConEstado from '../common/AvatarConEstado';
 import PromptModal from '../common/PromptModal';
@@ -181,7 +182,7 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
                 <span className="text-label font-black text-warning-text uppercase tracking-widest">Por decidir</span>
                 {total > 0 && <Badge variant="warning" tone="solid" size="sm" uppercase={false}>{total}</Badge>}
             </div>
-            {error && <p className="px-5 py-3 text-label text-danger-text">{error}</p>}
+            {error && <div className="px-5 py-3"><Notice variant="danger">{error}</Notice></div>}
 
             <DiasPorDecidir dias={sinEquipo} canEdit={canEdit} userId={userId} Persona={Persona}
                 titulo="Sin equipo para marcar"
@@ -222,8 +223,8 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
                                 </div>
                                 {canEdit && (
                                     <div className="flex gap-2">
-                                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => decidirSemana(s, DECISION_DESCANSO.PIERDE)}>
-                                            {busy ? <Loader2 size={14} className="animate-spin" /> : 'Pierde el descanso'}
+                                        <Button size="sm" variant="secondary" loading={busy} onClick={() => decidirSemana(s, DECISION_DESCANSO.PIERDE)}>
+                                            Pierde el descanso
                                         </Button>
                                         <Button size="sm" variant="secondary" disabled={busy} onClick={() => decidirSemana(s, DECISION_DESCANSO.JUSTIFICADO)}>
                                             Justificar

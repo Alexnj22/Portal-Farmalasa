@@ -21,6 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.47 — Campos bloqueados de verdad y pantallas con las piezas del portal
+
+- Seis campos que se veían bloqueados y se podían escribir ya no se pueden escribir: los precios del producto nuevo mientras cargan, las unidades de una bonificación ya mandada y el usuario y la contraseña de la caja mientras entra. También la nota al rechazar un traslado.
+- En la app, el ajuste del conteo muestra la foto de quien lo hizo.
+- El cierre de una reserva y las notas de crédito usan los mismos controles que el resto del portal.
+- Vencimientos: las tarjetas se deslizan y los filtros ya no bajan de renglón.
+- Las cifras de dinero de compras, preventa y apartados se escriben igual en todos lados.
+
+Gemelo: time_audit — sólo visual
+Gemelo: overview — sólo visual
+Gemelo: requests — sólo visual
+Gemelo: reservas — sólo visual
+Gemelo: cargar_compra — el campo que no se bloqueaba es del portal
+Gemelo: traslados — el campo que no se bloqueaba es del portal
+Gemelo: inventario — sólo visual
+Gemelo: preventa — la nota del saldo cambió igual en los dos lados
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.46 — La función que pone la sucursal del inventario inicial, declarada con su guarda
 
 `gate:alcance` la pedía: es la misma guarda que abrir el inventario inicial.

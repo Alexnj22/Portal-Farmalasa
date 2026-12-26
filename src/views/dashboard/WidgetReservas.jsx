@@ -7,6 +7,7 @@ import FilaConAcciones from './FilaConAcciones';
 import SearchInput from '../../components/common/SearchInput';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import Notice from '../../components/common/Notice';
+import SegmentedControl from '../../components/common/SegmentedControl';
 import WidgetEncargos from './WidgetEncargos';
 import Encabezado from './EncabezadoDeLista';
 import TarjetaDeReserva from './TarjetaDeReserva';
@@ -1192,18 +1193,8 @@ function CerrarConVenta({ caso, ocupada, onCerrar, onDecidir }) {
                     {anticipo > 0 ? (
                         <>
                             <p className="text-body-sm text-content-2">{pregunta}</p>
-                            <div role="radiogroup" aria-label="Qué pasó en caja" className="space-y-3">
-                                {opciones.map((o) => (
-                                    <div key={String(o.k)} className="space-y-1">
-                                        <Button className="w-full" variant={eleccion === o.k ? 'primary' : 'secondary'}
-                                            role="radio" aria-checked={eleccion === o.k} disabled={ocupada}
-                                            onClick={() => setEleccion(o.k)}>
-                                            {o.titulo}
-                                        </Button>
-                                        <p className="text-micro text-content-3 leading-snug">{o.texto}</p>
-                                    </div>
-                                ))}
-                            </div>
+                            <SegmentedControl layout="block" columns={1} label="Qué pasó en caja" value={eleccion} onChange={setEleccion}
+                                disabled={ocupada} options={opciones.map((o) => ({ value: o.k, label: o.titulo, description: o.texto }))} />
                         </>
                     ) : null}
                 </div>

@@ -787,7 +787,7 @@ export function FilaSobrantePorConfirmar({ envio, onHecho, ahora = null }) {
             {rechazando && (
                 <PortalTextarea value={nota} onChange={e => setNota(e.target.value)} rows={2}
                     placeholder={`¿Qué pasó? Se lo avisamos a ${recibio}.`}
-                    aria-label="Qué pasó" disabled={enviando} />
+                    aria-label="Qué pasó" readOnly={enviando} />
             )}
             {error && <Notice variant="danger">{error}</Notice>}
             <Pie>

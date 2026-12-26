@@ -56,7 +56,7 @@ export default function TramiteAbierto({ clave, sala, todas, onCerrar }) {
         );
     }
     return (
-        <ModalConRanuras icon={t.icon} label={t.label} descripcion={t.description} maxWidth="max-w-3xl" onClose={onCerrar}>
+        <ModalConRanuras icon={t.icon} label={t.label} descripcion={t.description} maxWidth="max-w-4xl" onClose={onCerrar}>
             {() => (
                 <div className="min-h-[50vh] flex flex-col">
                     <Suspense fallback={<LoadingState className="flex-1" />}>

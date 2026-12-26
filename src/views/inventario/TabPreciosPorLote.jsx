@@ -48,7 +48,7 @@ function Otro({ x, ocupado, conNota = true, boton, onEnviar, onCerrar }) {
 function Quien({ persona, texto }) {
     return (
         <div className="flex items-center gap-2 mt-1 text-label text-content-2">
-            {persona && <AvatarConEstado emp={{ id: persona.id, name: persona.nombre, photo: persona.photo_url }} px={24} mostrarChip={false} pendientes={false} />}
+            {persona && <AvatarConEstado emp={{ id: persona.id, name: persona.nombre, photo: persona.photo_url }} px={28} mostrarChip={false} pendientes={false} />}
             <span>{[persona && shortEmployeeName({ name: persona.nombre }), texto].filter(Boolean).join(': ')}</span>
         </div>
     );
@@ -177,7 +177,7 @@ export default function TabPreciosPorLote() {
                                     <PortalInput className="w-full sm:w-72" name="buscar-lote" label="Escanea o busca" icon={ScanBarcode} autoComplete="off" value={texto} onChange={(e) => setTexto(e.target.value)} />
                                 </div>
                                 {pendientes.length ? <ul>{pendientes.map((x) => <Fila key={x.lote_id} x={x} ocupado={guardando === x.lote_id} bloqueado={guardando != null} onPrecio={responder} />)}</ul>
-                                    : <EmptyState compact icon={ScanBarcode} title="No está en la lista" subtitle="Ese producto no necesita revisión." />}
+                                    : <EmptyState compact icon={ScanBarcode} title="Sin coincidencias" subtitle="Ese producto no está en la lista: no necesita revisión." />}
                             </section>
                         ) : <EmptyState compact icon={CheckCircle2} title="Todo listo" subtitle="No hay lotes por confirmar en esta sucursal." />}
                         {totalConfirmados > 0 && (
@@ -189,7 +189,7 @@ export default function TabPreciosPorLote() {
                                 {verConfirmados && (<>
                                     <PortalInput className="w-full sm:w-72" name="buscar-confirmado" label="Escanea o busca" icon={ScanBarcode} autoComplete="off" value={textoConfirmados} onChange={(e) => setTextoConfirmados(e.target.value)} />
                                     {confirmados.length ? <ul>{confirmados.map((x) => <Confirmado key={x.lote_id} x={x} ocupado={guardando === x.lote_id} bloqueado={guardando != null} onDevolver={devolverUno} />)}</ul>
-                                        : <EmptyState compact icon={ScanBarcode} title="No está en la lista" subtitle="Ese lote no está confirmado en esta sucursal." />}
+                                        : <EmptyState compact icon={ScanBarcode} title="Sin coincidencias" subtitle="Ese lote no está confirmado en esta sucursal." />}
                                 </>)}
                             </section>
                         )}

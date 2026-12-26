@@ -14,6 +14,7 @@
 //   · 'traslado' → no hay, pero otra sala lo tiene: se pide y se aparta igual;
 //   · 'encargo'  → no hay en ninguna parte: se encarga sin cobrar.
 import { estadoDeFormaDePago } from './formaDePago';
+import { formatMoney } from './formatNumber';
 
 export const redondear = (n) => Math.round(Number(n) * 100) / 100;
 
@@ -74,12 +75,12 @@ export const clavePresentacion = (p) => (p ? `${p.tipo}|${p.factor}|${p.precio}$
  * presentaciones del mismo tipo (regla del usuario, 2026-12-22): se distinguen
  * por el precio, y si el Regular también es igual, por el Público.
  */
-export function rotuloPresentacion(p, todas = [], dinero = (n) => `$${Number(n).toFixed(2)}`) {
+export function rotuloPresentacion(p, todas = []) {
     const iguales = todas.filter((x) => x.tipo === p.tipo && x.factor === p.factor);
     if (iguales.length < 2) return p.tipo;
     const publico = p.listas?.find((l) => l.key === 'descuento_1')?.precio;
     const mismoRegular = iguales.filter((x) => x.precio === p.precio).length > 1;
-    return [p.tipo, dinero(p.precio), mismoRegular && publico ? `Público ${dinero(publico)}` : null].filter(Boolean).join(' · ');
+    return [p.tipo, formatMoney(p.precio), mismoRegular && publico ? `Público ${formatMoney(publico)}` : null].filter(Boolean).join(' · ');
 }
 
 /** Donde sólo cuenta el Regular: una por tamaño y precio. */

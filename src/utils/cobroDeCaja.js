@@ -31,6 +31,7 @@ function etiquetas(html, nombre) {
     return [...html.matchAll(re)].map((m) => ({ attrs: leerAtributos(m[1]), fin: m.index + m[0].length, inicio: m.index }));
 }
 
+import { formatMoney } from './formatNumber.js';
 import { motivoDePosEscrito } from './posDeTarjeta.js';
 
 /** `a="x" b='y' c=z d` → { a:'x', b:'y', c:'z', d:'' }. Tolera las comillas escapadas del JSON. */
@@ -201,7 +202,7 @@ export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGe
     if (!(pago in CODIGO_DE_PAGO)) return 'Elige la forma de pago.';
     if (pago === 'contado' && !(Number(efectivo) >= Number(total))) return 'El efectivo no alcanza para el total.';
     if (pago === 'tarjeta') {
-        if (Number(total) < MINIMO_TARJETA) return `Con tarjeta el mínimo es $${MINIMO_TARJETA.toFixed(2)}.`;
+        if (Number(total) < MINIMO_TARJETA) return `Con tarjeta el mínimo es ${formatMoney(MINIMO_TARJETA)}.`;
         const malEscrito = detalle.escrito ? motivoDePosEscrito(limpio(detalle.terminal), detalle.escrito) : null;
         if (malEscrito) return malEscrito;
         if (!limpio(detalle.terminal)) return 'Elige el POS con que se pagó.';

@@ -3,6 +3,7 @@ import {
     BadgePercent, CalendarClock, CalendarDays, Flame, Package, Sparkles, Lightbulb, Medal, PackageCheck, PartyPopper, Plus, Receipt, ShoppingBag, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import AvatarConEstado from '../common/AvatarConEstado';
+import Badge from '../common/Badge';
 import Notice from '../common/Notice';
 import { LoadingState } from '../common/StateViews';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -230,7 +231,7 @@ export default function ComoVaHoy({ sala, ahora, onAgregar = null }) {
                                 return (
                                     <li key={v.id} className={`flex items-center gap-3 rounded-[var(--radius-btn)] p-2 ${yo ? 'bg-brand/10' : ''}`}>
                                         <span className={`w-6 text-center text-title font-black ${i === 0 ? 'text-warning-text' : 'text-content-3'}`}>{i + 1}</span>
-                                        <AvatarConEstado emp={{ id: v.id, name: v.name, photo: v.photo_url }} px={40} mostrarChip={false} pendientes={false} />
+                                        <AvatarConEstado emp={{ id: v.id, name: v.name, photo: v.photo_url }} px={36} mostrarChip={false} pendientes={false} />
                                         <div className="min-w-0 flex-1 leading-tight">
                                             <p className="text-body font-bold text-content truncate">{shortEmployeeName(v)}{yo ? ' (tú)' : ''}</p>
                                             <p className="text-label text-content-3">{v.ventas} {v.ventas === 1 ? 'venta' : 'ventas'}</p>
@@ -266,9 +267,9 @@ export default function ComoVaHoy({ sala, ahora, onAgregar = null }) {
 
 
 const CHIP = {
-    brand: 'bg-brand/10 text-brand-text',
-    success: 'bg-success/10 text-success-text',
-    warning: 'bg-warning/10 text-warning-text',
+    brand: 'info',
+    success: 'success',
+    warning: 'warning',
 };
 
 function FotoProducto({ src }) {
@@ -301,14 +302,14 @@ function Lista({ icono: Icono, titulo, filas, vacio, nota = null, onAgregar = nu
                                 <FotoProducto src={f.foto} />
                                 {f.puesto != null && (
                                     <span className={`absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full flex items-center justify-center text-label font-black tabular-nums ${f.puesto === 1
-                                        ? 'bg-warning text-white' : 'bg-surface-card border border-border-card text-content-2'}`}>{f.puesto}</span>
+                                        ? 'bg-warning-solid text-white' : 'bg-surface-card border border-border-card text-content-2'}`}>{f.puesto}</span>
                                 )}
                             </div>
                             <div className="flex-1 min-w-0 leading-tight flex flex-col gap-1">
                                 <p className="text-body-sm font-semibold text-content line-clamp-2">{f.nombre}</p>
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                    {f.chip && <span className={`text-label font-bold rounded-full px-2 py-0.5 ${CHIP[f.chipTono] ?? CHIP.brand}`}>{f.chip}</span>}
-                                    {f.extra && <span className="text-label font-bold rounded-full px-2 py-0.5 bg-success/10 text-success-text">{f.extra}</span>}
+                                    {f.chip && <Badge variant={CHIP[f.chipTono] ?? CHIP.brand} uppercase={false}>{f.chip}</Badge>}
+                                    {f.extra && <Badge variant="success" uppercase={false}>{f.extra}</Badge>}
                                     {f.detalle && <span className="text-label text-content-3 truncate">{f.detalle}</span>}
                                 </div>
                             </div>

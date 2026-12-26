@@ -316,7 +316,7 @@ const IrAInventarioInicial = () => {
     }, [trabado]);
     if (!trabado) return <LoadingState variant="route" />;
     return (
-        <EmptyState title="No se abrió el inventario inicial" subtitle="Espera unos segundos e intenta otra vez."
+        <EmptyState title="No se pudo abrir el inventario inicial" subtitle="Espera unos segundos e intenta otra vez."
             action={<a href="/inventario-inicial" className="text-body-sm font-semibold text-brand underline">Abrir inventario inicial</a>} />
     );
 };

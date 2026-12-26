@@ -22,7 +22,7 @@ import { Alert, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { agruparMarcasPorDia, approveTimesheetsBulk, closeQuincenaTimesheets, fetchAsistenciaPorResolver, fetchPendientesDeQuincena, marcarMarcajesRevisados, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
+import { avisoAsistenciaSinLeer, agruparMarcasPorDia, approveTimesheetsBulk, closeQuincenaTimesheets, fetchAsistenciaPorResolver, fetchPendientesDeQuincena, marcarMarcajesRevisados, fetchPendingShiftExceptions, fetchQuincenaTimesheets, resolverTurnoExtra, textoDePendientes } from '@nucleo/data/attendanceAudit';
 import { fmtTimeCSTStr, getCurrentQuincenaStart, getQuincenaEnd, motivoDeAlerta, nextQuincena, prevQuincena } from '@nucleo/utils/quincena';
 import { resumenDeQuincena, RESUMEN_VACIO, ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
 import { DECISIONES_DEL_DIA, decidirDiasSinMarca, faltaDecidirElDia } from '@nucleo/data/recalculoDeHoras';
@@ -38,7 +38,7 @@ import { ordenDeSala } from '@nucleo/constants/erp';
 import { colorSistema } from '../Formulario';
 import { MARCA, FONDO_CONTROL } from '../inicio/marca';
 import Kpi, { FilaDeKpis } from '../inicio/Kpi';
-import { BotonGrande, Cargando } from '../formulario/Piezas';
+import { Aviso, BotonGrande, Cargando } from '../formulario/Piezas';
 import Avatar from '../Avatar';
 import Vidrio from '../Vidrio';
 import { fallo, listo } from '../Progreso';
@@ -92,19 +92,27 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   const ts = useMemo(() => leidas && leidas.filter((t) => t.work_date >= inicio && t.work_date <= fin), [leidas, inicio, fin]);
   const turno = useRef(0);
   const [turnosExtra, setTurnosExtra] = useState([]);
+  // Lo que no se pudo leer: `{ horas, turnos, resolver }`.
+  const [sinLeer, setSinLeer] = useState({});
+  const anotarLectura = useCallback((que, error) => {
+    if (error) mensajeAmigable(error); // avisa a Soporte
+    setSinLeer((prev) => (!!prev[que] === !!error ? prev : { ...prev, [que]: !!error }));
+  }, []);
   const [ocupado, setOcupado] = useState(null);
   const [editando, setEditando] = useState(null); // { id, inicio, fin }
 
   const cargar = useCallback(async () => {
     const este = ++turno.current;
-    const [{ data }, extra] = await Promise.all([
+    const [{ data, error }, extra] = await Promise.all([
       fetchQuincenaTimesheets(inicio, fin),
-      fetchPendingShiftExceptions().catch(() => []),
+      fetchPendingShiftExceptions().catch(() => null),
     ]);
     if (este !== turno.current) return; // ya se eligió otra
+    anotarLectura('horas', error);
+    anotarLectura('turnos', extra === null ? new Error('No se pudieron leer los turnos extra') : null);
     setTs(data || []);
     setTurnosExtra((extra || []).filter((r) => { const d = r.metadata?.date; return d && d >= inicio && d <= fin; }));
-  }, [inicio, fin]);
+  }, [inicio, fin, anotarLectura]);
   useEffect(() => { setTs(null); cargar(); }, [cargar]);
   useEffect(() => { if (onRecargar) onRecargar.current = cargar; }, [cargar, onRecargar]);
 
@@ -127,7 +135,8 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
     if (!pendientes.length) return;
     // El freno del cierre (2026-11-23): lo pendiente de Talento Humano frena
     // aprobar. La base frena igual; esto lo dice antes y en palabras.
-    const { data: pend } = await fetchPendientesDeQuincena(inicio, fin, [e.id]);
+    const { data: pend, error: pendErr } = await fetchPendientesDeQuincena(inicio, fin, [e.id]);
+    if (pendErr) { fallo('No se pudo revisar', mensajeAmigable(pendErr, 'Intenta de nuevo.')); return; }
     if (Number(pend?.total) > 0) { fallo('Falta resolver', `${shortEmployeeName(e)} tiene ${textoDePendientes(pend)}. Mira «Por revisar» aquí abajo. Lo demás se resuelve en Auditoría de tiempos del portal.`); return; }
     Alert.alert('Aprobar la quincena', `${pendientes.length} día${pendientes.length === 1 ? '' : 's'} de ${shortEmployeeName(e)} quedan aprobados.`, [
       { text: 'Cancelar', style: 'cancel' },
@@ -149,8 +158,11 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
   const rotuloQuincena = `${fechaTexto(inicio, { day: 'numeric' })} – ${fechaTexto(fin, { day: 'numeric', month: 'long' })}`;
   // Lo que falta resolver de las personas que se ven: frena el cierre.
   const [pendientesQ, setPendientesQ] = useState(null);
+  const [porResolver, setPorResolver] = useState({ marcas: [], correcciones: [] });
   const [vueltas, setVueltas] = useState(0);
   const idsVisibles = useMemo(() => [...ids], [ids]);
+  // Lo pendiente de la quincena anterior no se dice bajo la nueva.
+  useEffect(() => { setPendientesQ(null); setPorResolver({ marcas: [], correcciones: [] }); }, [inicio]);
   useEffect(() => {
     if (!idsVisibles.length) { setPendientesQ(null); return undefined; }
     let vivo = true;
@@ -158,17 +170,16 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
     return () => { vivo = false; };
   }, [inicio, fin, idsVisibles, ts, vueltas]);
   // Las marcas con alerta y las correcciones sin resolver, de las que se ven.
-  const [porResolver, setPorResolver] = useState({ marcas: [], correcciones: [] });
   useEffect(() => {
     if (!idsVisibles.length) { setPorResolver({ marcas: [], correcciones: [] }); return undefined; }
     let vivo = true;
     fetchAsistenciaPorResolver(inicio, fin, idsVisibles).then(({ data, error }) => {
       if (!vivo) return;
-      if (error) console.error('Quincena: lo pendiente de revisar falló:', error.message);
+      anotarLectura('resolver', error);
       setPorResolver(data ?? { marcas: [], correcciones: [] });
     });
     return () => { vivo = false; };
-  }, [inicio, fin, idsVisibles, ts, vueltas]);
+  }, [inicio, fin, idsVisibles, ts, vueltas, anotarLectura]);
   const porRevisar = useMemo(() => agruparMarcasPorDia(porResolver.marcas), [porResolver]);
   const revisar = async (g, e) => {
     setOcupado(g.clave);
@@ -299,7 +310,14 @@ export default function Quincena({ empleados, sucursales, puedeEditar, puedeDesc
         onAtras={() => setInicio(prevQuincena(inicio))}
         onAdelante={() => setInicio(nextQuincena(inicio))} puedeAdelante={!actual} />
 
-      {ts == null ? <Cargando /> : (
+      {ts != null && avisoAsistenciaSinLeer(sinLeer) ? (
+        <View style={{ marginHorizontal: 16, gap: 8 }}>
+          <Aviso tono="freno" texto={avisoAsistenciaSinLeer(sinLeer)} />
+          <BotonGrande texto="Volver a intentar" borde onPress={() => { setTs(null); cargar(); }} />
+        </View>
+      ) : null}
+      {/* Sin las horas no se muestran ceros: parecería una quincena sin días. */}
+      {ts == null ? <Cargando /> : sinLeer.horas ? null : (
         <>
           <FilaDeKpis>
             <Kpi icono="Users" rotulo="Empleados" valor={String((empleados || []).length)} color={MARCA.azulClaro} apoyo={`${total.approved} de ${total.total} días aprobados`} />

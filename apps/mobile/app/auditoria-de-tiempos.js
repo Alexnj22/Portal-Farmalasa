@@ -14,7 +14,7 @@
 // se dan por revisadas (`marcarMarcajesRevisados`) y se CORRIGEN agregando una
 // marca con su motivo (`componentes/personas/CorregirMarcas`, la acción del
 // portal). Cerrar la quincena está en la vista de Quincena.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
@@ -22,7 +22,7 @@ import { Stack } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { fetchHorariosDeSemanas, fetchQuincenaTimesheets, marcarMarcajesRevisados } from '@nucleo/data/attendanceAudit';
+import { avisoAsistenciaSinLeer, fetchHorariosDeSemanas, fetchQuincenaTimesheets, marcarMarcajesRevisados } from '@nucleo/data/attendanceAudit';
 import { isAutoPunch, isEditedPunch, isPendingPunch } from '@nucleo/utils/quincena';
 import { auditarDia, horarioDeLaSemana, indexarHorarios, ROTULO_MARCA } from '@nucleo/utils/auditoriaDeTiempos';
 import { fmtTimeCSTStr } from '@nucleo/utils/quincena';
@@ -45,9 +45,9 @@ import Quincena from '../componentes/personas/Quincena';
 import CorregirMarcas from '../componentes/personas/CorregirMarcas';
 import { PasoDePeriodo } from '../componentes/personas/Piezas';
 import { fallo, listo } from '../componentes/Progreso';
-import { Cargando } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Cargando } from '../componentes/formulario/Piezas';
 
-import { mensajeSiHay } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 /** Lo que hay que mirar de un día, en píldoras. */
 function senales(a) {
   const s = [];
@@ -87,15 +87,21 @@ export default function AuditoriaDeTiempos() {
   const [abierto, setAbierto] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(null); // { persona, dia, a }
+  const [sinLeer, setSinLeer] = useState({}); // `{ horas, horarios }`
+  const [vuelta, setVuelta] = useState(0);
+  const anotarLectura = useCallback((que, error) => {
+    if (error) mensajeAmigable(error); // avisa a Soporte
+    setSinLeer((prev) => (!!prev[que] === !!error ? prev : { ...prev, [que]: !!error }));
+  }, []);
   const [versionHoras, setVersionHoras] = useState(0); // sube al corregir una marca
 
   useEffect(() => { cargarAsistencia?.(35); }, [cargarAsistencia]);
   useEffect(() => {
     let vivo = true;
     setTs(null);
-    fetchQuincenaTimesheets(dia, dia).then(({ data }) => { if (vivo) setTs(data || []); });
+    fetchQuincenaTimesheets(dia, dia).then(({ data, error }) => { if (vivo) { anotarLectura('horas', error); setTs(data || []); } });
     return () => { vivo = false; };
-  }, [dia, versionHoras]);
+  }, [dia, versionHoras, vuelta, anotarLectura]);
   // El horario publicado de la semana del día elegido: un día de la semana
   // pasada se juzga con SU horario, no con el de ésta (como el portal).
   const [horarios, setHorarios] = useState(null);
@@ -103,9 +109,9 @@ export default function AuditoriaDeTiempos() {
   useEffect(() => {
     let vivo = true;
     setHorarios(null);
-    fetchHorariosDeSemanas([semana]).then(({ data, error }) => { if (vivo && !error) setHorarios(indexarHorarios(data)); });
+    fetchHorariosDeSemanas([semana]).then(({ data, error }) => { if (!vivo) return; anotarLectura('horarios', error); if (!error) setHorarios(indexarHorarios(data)); });
     return () => { vivo = false; };
-  }, [semana]);
+  }, [semana, vuelta, anotarLectura]);
 
   const shiftById = useMemo(() => new Map((turnos || []).map((t) => [String(t.id), t])), [turnos]);
   const branchNameById = useMemo(() => new Map((sucursales || []).map((b) => [String(b.id), b.name])), [sucursales]);
@@ -170,8 +176,15 @@ export default function AuditoriaDeTiempos() {
             <Fecha valor={dia} hasta={hoySV()} onCambiar={(d) => { setDia(d); setAbierto(null); setEligiendoDia(false); }} />
           </View>
         ) : null}
-        {ts ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${filas.length} personas · ${conAlgo} con algo que mirar`}</Text> : null}
-        {ts == null ? <Cargando /> : filas.map(({ e, a, s }) => {
+        {ts && !sinLeer.horas ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${filas.length} personas · ${conAlgo} con algo que mirar`}</Text> : null}
+        {ts && avisoAsistenciaSinLeer(sinLeer) ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto={avisoAsistenciaSinLeer(sinLeer)} />
+            <BotonGrande texto="Volver a intentar" borde onPress={() => setVuelta((v) => v + 1)} />
+          </View>
+        ) : null}
+        {/* Sin las horas no se muestran: a todos les saldrían faltas que no son. */}
+        {ts == null ? <Cargando /> : (sinLeer.horas ? [] : filas).map(({ e, a, s }) => {
           const abiertoEste = abierto === e.id;
           return (
             <Pressable key={e.id} onPress={() => { Haptics.selectionAsync().catch(() => {}); setAbierto(abiertoEste ? null : e.id); }}

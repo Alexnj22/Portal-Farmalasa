@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.89 — Asistencia dice qué no pudo leer
+
+En la auditoría de asistencia, si no se podían leer las horas, los horarios, los turnos o lo pendiente, la pantalla seguía como si no faltara nada: horas en cero y días «faltantes» para personas que sí marcaron. Ahora dice qué no se pudo leer, deja volver a intentar, y sin las horas no muestra cifras ni faltas ni deja cerrar la quincena. Al cambiar de quincena ya no queda a la vista lo pendiente de la anterior. Igual en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.88 — Solicitudes: el error dice qué hacer
 
 Si no se podían cargar las solicitudes, el aviso repetía dos veces lo mismo. Ahora el título dice qué falló y el texto, qué hacer: «Revisa tu conexión e intenta de nuevo.»

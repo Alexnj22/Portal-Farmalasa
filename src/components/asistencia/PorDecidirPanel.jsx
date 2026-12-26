@@ -68,7 +68,7 @@ export default function PorDecidirPanel({ desde, hasta, empleados, canEdit, enDe
             .then(([ts, dec, res]) => {
                 if (cancelado) return;
                 const fallo = ts.error || dec.error || res.error;
-                if (fallo) { setError(mensajeAmigable(fallo)); return; }
+                if (fallo) { mensajeAmigable(fallo); setError('No se pudo leer lo que falta decidir.'); return; } // avisa a Soporte
                 setError(null);
                 setDias(ts.data || []);
                 setDecisiones(dec.data || []);

@@ -6,6 +6,7 @@ import StatCard from '../components/common/StatCard';
 import Button from '../components/common/Button';
 import PromptModal from '../components/common/PromptModal';
 import Badge from '../components/common/Badge';
+import Notice from '../components/common/Notice';
 import { EmptyState } from '../components/common/StateViews';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -29,7 +30,7 @@ import { smartFilter } from '@nucleo/utils/searchUtils';
 import {
     fetchPendingShiftExceptions, fetchQuincenaTimesheets, approveTimesheetsBulk,
     closeQuincenaTimesheets, marcarMarcajesRevisados, resolverTurnoExtra, TEXTO_DE_HORAS,
-    fetchPendientesDeQuincena, textoDePendientes, fetchHorariosDeSemanas,
+    fetchPendientesDeQuincena, avisoAsistenciaSinLeer, textoDePendientes, fetchHorariosDeSemanas,
     buildCSTDate,
 } from '@nucleo/data/attendanceAudit';
 import NocturnalLegalInfo from '../components/common/NocturnalLegalInfo';
@@ -753,6 +754,13 @@ const AttendanceAuditView = () => {
    * y la misma base frena la escritura. `versionPendientes` sube cuando el
    * panel «Por decidir» guarda una decisión. */
   const [pendientesQ, setPendientesQ] = useState(null);
+  // Lo de la quincena que no se pudo leer: `{ horas, horarios, turnos }`.
+  const [sinLeerQ, setSinLeerQ] = useState({});
+  const [vueltaQ, setVueltaQ] = useState(0);
+  const anotarLectura = useCallback((que, error) => {
+    if (error) mensajeAmigable(error); // avisa a Soporte
+    setSinLeerQ(prev => (!!prev[que] === !!error ? prev : { ...prev, [que]: !!error }));
+  }, []);
   const [versionPendientes, setVersionPendientes] = useState(0);
   const refrescarPendientes = useCallback(() => setVersionPendientes(v => v + 1), []);
   const [shiftExceptions,   setShiftExceptions]   = useState([]);
@@ -780,15 +788,17 @@ const AttendanceAuditView = () => {
     fetchPendingShiftExceptions()
       .then((rows) => {
         if (cancelled) return;
-        const inQuincena = (rows || []).filter(r => {
+        if (rows === null) throw new Error('No se pudieron leer los turnos extra');
+        anotarLectura('turnos', null);
+        const inQuincena = rows.filter(r => {
           const d = r.metadata?.date;
           return d && d >= selectedQuincena && d <= qEnd;
         });
         setShiftExceptions(inQuincena);
       })
-      .catch((e) => console.error('AttendanceAuditView: excepciones de turno falló:', e?.message ?? e));
+      .catch((e) => { if (!cancelled) { setShiftExceptions([]); anotarLectura('turnos', e); } });
     return () => { cancelled = true; };
-  }, [selectedQuincena, isDemoMode]);
+  }, [selectedQuincena, isDemoMode, vueltaQ, anotarLectura]);
 
   // `versionHoras` sube al corregir una marca: las horas del día ya cambiaron.
   const [versionHoras, setVersionHoras] = useState(0);
@@ -798,9 +808,16 @@ const AttendanceAuditView = () => {
     let cancelled = false;
     const qEnd = getQuincenaEnd(selectedQuincena);
     fetchQuincenaTimesheets(selectedQuincena, qEnd)
-      .then(({ data }) => { if (!cancelled) setQuincenaTS(data || []); });
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        anotarLectura('horas', error);
+        if (!error) setQuincenaTS(data || []);
+      });
     return () => { cancelled = true; };
-  }, [selectedQuincena, isDemoMode, versionHoras]);
+  }, [selectedQuincena, isDemoMode, versionHoras, vueltaQ, anotarLectura]);
+
+  // Lo pendiente de la quincena anterior no se dice bajo la nueva.
+  useEffect(() => { setPendientesQ(null); }, [selectedQuincena]);
 
   useEffect(() => {
     if (isDemoMode) { setPendientesQ(null); return; }
@@ -831,11 +848,11 @@ const AttendanceAuditView = () => {
     lunes.push(lunesDe(getQuincenaEnd(selectedQuincena)));
     fetchHorariosDeSemanas(lunes).then(({ data, error }) => {
       if (cancelled) return;
-      if (error) console.error('AttendanceAuditView: horarios de la quincena falló:', error.message);
+      anotarLectura('horarios', error);
       setHorariosQ(error ? null : indexarHorarios(data));
     });
     return () => { cancelled = true; };
-  }, [selectedQuincena, isDemoMode]);
+  }, [selectedQuincena, isDemoMode, vueltaQ, anotarLectura]);
 
   // ── Lookup maps ─────────────────────────────────────────────────────────
   const shiftById = useMemo(() => {
@@ -891,7 +908,8 @@ const AttendanceAuditView = () => {
     if (!pending.length) return;
     const ids = pending.map(ts => ts.id);
     // Lo pendiente de ESTA persona frena su aprobación (la base frena igual).
-    const { data: pend } = await fetchPendientesDeQuincena(selectedQuincena, quincenaEnd, [emp.id]);
+    const { data: pend, error: pendErr } = await fetchPendientesDeQuincena(selectedQuincena, quincenaEnd, [emp.id]);
+    if (pendErr) { showToast('No se pudo revisar', mensajeAmigable(pendErr), 'error'); return; }
     if (Number(pend?.total) > 0) {
       showToast('Falta resolver', `${shortEmployeeName(emp)} tiene ${textoDePendientes(pend)}. Resuélvelo en «Por decidir».`, 'warning');
       irAlPanel();
@@ -1087,7 +1105,8 @@ const AttendanceAuditView = () => {
   // significa algo. El `Badge` de "Quincena cerrada" no es un botón, así que va
   // por `accionesExtra` — la escotilla para lo que no es una acción.
   const quincenaCerrada = quincenaTS.length > 0 && quincenaTS.every(ts => ts.status === 'APPROVED');
-  const hayAccionQuincena = !isDemoMode && isQuincenaPast && quincenaTS.length > 0;
+  // Sin las horas recién leídas no se cierra.
+  const hayAccionQuincena = !isDemoMode && isQuincenaPast && quincenaTS.length > 0 && !sinLeerQ.horas;
 
   const accionesAsistencia = !hayAccionQuincena ? [] : quincenaCerrada ? [{
     key: 'planilla', icon: ArrowRight, label: 'Ver planilla', tone: 'success',
@@ -1164,6 +1183,13 @@ const AttendanceAuditView = () => {
 
         {/* Barra de filtros: cuerpo, a la derecha (§17) */}
         <div className="flex justify-end">{filtrosCuerpo}</div>
+
+        {!isDemoMode && avisoAsistenciaSinLeer(sinLeerQ) && (
+          <Notice variant="danger" icon={AlertTriangle}
+            action={<Button size="sm" variant="secondary" onClick={() => { setVueltaQ(v => v + 1); refrescarPendientes(); }}>Volver a intentar</Button>}>
+            {avisoAsistenciaSinLeer(sinLeerQ)}
+          </Notice>
+        )}
 
         {/* El freno del cierre: mientras quede algo por resolver, la quincena
             no se cierra (la base también lo frena). */}
@@ -1266,24 +1292,24 @@ const AttendanceAuditView = () => {
                   tarjeta: es la regla que `StatCard` documenta y la razón por la
                   que `activeBg`/`inactiveBg` se retiraron. */}
               <CarrilCards ariaLabel="Resumen de la quincena">
-                <StatCard icon={Users} label="Empleados" value={withData}
+                <StatCard icon={Users} label="Empleados" value={sinLeerQ.horas ? '—' : withData}
                   iconBg="bg-brand/10" iconCls="text-brand-text" sub="Con marcaciones" />
-                <StatCard icon={Clock} label="Horas regulares" value={`${totReg.toFixed(1)}h`}
+                <StatCard icon={Clock} label="Horas regulares" value={sinLeerQ.horas ? '—' : `${totReg.toFixed(1)}h`}
                   sub="En la quincena" />
-                <StatCard icon={TrendingUp} label="Horas extra" value={`${totOT.toFixed(1)}h`}
+                <StatCard icon={TrendingUp} label="Horas extra" value={sinLeerQ.horas ? '—' : `${totOT.toFixed(1)}h`}
                   valueCls={totOT > 0 ? 'text-warning-text' : 'text-content-3'}
                   iconBg={totOT > 0 ? 'bg-warning/10' : undefined}
                   iconCls={totOT > 0 ? 'text-warning-text' : undefined}
                   sub="Sobre la jornada" />
-                <StatCard icon={CalendarRange} label="Ausencias" value={totAbs}
+                <StatCard icon={CalendarRange} label="Ausencias" value={sinLeerQ.horas ? '—' : totAbs}
                   valueCls={totAbs > 0 ? 'text-danger-text' : 'text-content-3'}
                   iconBg={totAbs > 0 ? 'bg-danger/10' : undefined}
                   iconCls={totAbs > 0 ? 'text-danger-text' : undefined}
                   sub="Días sin marcación" />
               </CarrilCards>
 
-              {/* Branch sections — accordion */}
-              {Array.from(employeesByBranch.entries())
+              {/* Por sucursal. Sin las horas no se muestra: a todos les saldrían faltas que no son. */}
+              {!sinLeerQ.horas && Array.from(employeesByBranch.entries())
                 .sort(([aId], [bId]) =>
                   getBranchSortKey(branchNameById.get(aId) || '', aId)
                     .localeCompare(getBranchSortKey(branchNameById.get(bId) || '', bId))

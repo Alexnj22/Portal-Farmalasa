@@ -83,6 +83,15 @@ export async function fetchQuincenaTimesheets(startDate, endDate) {
     return data == null ? { data: null, error: new Error('No se pudo leer la quincena completa') } : { data, error: null };
 }
 
+/** Lo de asistencia que no se pudo leer, en palabras. `null` si se leyó todo. */
+export const avisoAsistenciaSinLeer = (/** @type {Record<string, boolean>} */ falla) => {
+    const que = Object.entries({
+        horas: 'las horas', horarios: 'los horarios', turnos: 'los turnos extra', resolver: 'lo que falta resolver',
+    }).filter(([k]) => falla?.[k]).map(([, v]) => v);
+    if (!que.length) return null;
+    return `No se pudo leer: ${que.join(', ')}. Lo que ves aquí puede estar incompleto.`;
+};
+
 /**
  * Aprobar días de planilla en bloque.
  *

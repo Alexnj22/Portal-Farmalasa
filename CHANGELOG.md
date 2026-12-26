@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.45 — La pantalla del código de WhatsApp de la app de clientes
+
+El paso del código de WhatsApp en la app de clientes, en Entrar, Unirme y Cambiar tu número:
+
+- Seis casillas. El código se puede pegar entero, o el mensaje completo, y se comprueba solo.
+- Dice que lo manda Farmacia La Salud, a qué número, cuánto le queda al código y cuándo se puede pedir otro.
+- Los avisos dicen si el código no era, si venció o si fueron demasiados intentos.
+- Al pegar, sólo vale un código de seis números. Un DUI o un teléfono copiado ya no gasta un intento.
+- El botón queda debajo de las casillas: en Android el teclado lo tapaba.
+
+Las reglas del código no cambian.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.44 — El entorno de pruebas usa el archivo cuando falta el SQL
 
 - Si falla la comprobación de lo que producción tiene sin su SQL, sale en rojo y lo montado vuelve igual. Lo mismo si falla el aviso a Vercel o la espera de las migraciones.

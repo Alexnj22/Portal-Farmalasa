@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.70 — Kiosco: avisa si no pudo comprobar el cobro
+
+Si no se puede comprobar si la sucursal cobra en el kiosco, la pantalla lo dice y ofrece «Volver a intentar». Antes se veía como si el cobro estuviera apagado. Mientras no se sepa, no se puede cobrar ahí, y la venta se puede enviar a la caja. Las sucursales con el cobro apagado quedan igual.
+
+Gemelo: preventa — el cobro del kiosco sólo existe en el portal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.69 — Planilla: sin papeles mientras se genera
 
 Mientras se genera una quincena, no salen las boletas, la planilla ni el CSV del banco, y no se puede aprobar. Antes, si cambiabas de quincena y volvías, podían salir con sólo una parte del personal. Portal y app.

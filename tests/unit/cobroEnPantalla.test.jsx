@@ -24,7 +24,7 @@ vi.mock('@nucleo/data/preventas', async (orig) => ({
     fotosDeProductos: async () => new Map(),
     lotesDePreventa: async () => new Map(),
     terminalesDeSala: async () => ({ propias: [], otras: [] }),
-    cobroEncendido: async () => true,
+    cobroEncendido: async () => (typeof caja.encendido === 'function' ? caja.encendido() : caja.encendido),
     fetchRecordatorioDeEntrada: async () => caja.entrada,
     ensayarCobro: async () => ({ ok: true, totales: { total: total(caja.p.venta), gravado: total(caja.p.venta), iva: 0, exento: 0, descuento: 0, retencion: 0 } }),
     enviarPreventaDirecta: (...a) => caja.enviar(...a),
@@ -50,7 +50,7 @@ beforeEach(() => {
     localStorage.clear();
     avisos.length = 0;
     useToastStore.setState({ showToast: (...a) => avisos.push(a) });
-    Object.assign(caja, { impresos: 0, permiso: () => true, ventas: [], entrada: null, tarda: 0, p: { id: 117, estado: 'viva', externo_ref: '12', customer_id: null, cobrada_at: null, venta: armar([{ producto_id: 1, cantidad: 2 }]) } });
+    Object.assign(caja, { encendido: true, impresos: 0, permiso: () => true, ventas: [], entrada: null, tarda: 0, p: { id: 117, estado: 'viva', externo_ref: '12', customer_id: null, cobrada_at: null, venta: armar([{ producto_id: 1, cantidad: 2 }]) } });
     caja.estado = vi.fn(async () => ({ ok: true, estado: 'sin_cobro' }));
     caja.enviar = vi.fn(async (x) => { await espera(caja.tarda); caja.p.venta = armar(x.lineas); return { ok: true }; });
     caja.cobrar = vi.fn(async (_id, efectivo) => { await espera(caja.tarda); caja.ventas.push(structuredClone(caja.p.venta)); const t = total(caja.p.venta); return { ok: true, total: t, efectivo, vuelto: efectivo - t, pago: 'contado' }; });
@@ -144,6 +144,57 @@ describe('cobrar en la pantalla', () => {
         await waitFor(() => expect(document.querySelector('[data-accion-enviar]').disabled).toBe(false), { timeout: 8000 });
         F2();
         await waitFor(() => expect(caja.ventas).toHaveLength(1), { timeout: 8000 });
+    }, 30000);
+});
+
+describe('si no se sabe si la sucursal cobra aquí', () => {
+    const cobrar = () => document.querySelector('[data-accion-enviar]');
+    const SIN_LEER = 'No se pudo comprobar si esta sucursal cobra aquí.';
+    const APAGADO = 'El cobro todavía no está conectado.';
+
+    it('cobrando: no cobra, no dice que está apagado, y al reintentar sigue', async () => {
+        caja.encendido = null;
+        render(pantalla(ticket()));
+        expect(await screen.findByText(SIN_LEER, {}, { timeout: 8000 })).toBeTruthy();
+        await listo('Escribe lo recibido');
+        recibido('20');
+        await act(() => espera(300));
+        expect(cobrar().disabled).toBe(true);
+        F2();
+        expect(caja.cobrar).not.toHaveBeenCalled();
+        expect(screen.queryByText(APAGADO)).toBeNull();
+        expect(screen.queryByText('Revisar cobro en la caja')).toBeNull();
+        caja.encendido = true;
+        fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
+        await waitFor(() => expect(cobrar().disabled).toBe(false), { timeout: 8000 });
+        expect(screen.queryByText(SIN_LEER)).toBeNull();
+    }, 30000);
+
+    it('mientras se lee no dice que está apagado', async () => {
+        caja.encendido = () => new Promise(() => {});
+        render(pantalla(ticket()));
+        await listo('Escribe lo recibido');
+        expect(screen.queryByText(APAGADO)).toBeNull();
+        expect(screen.queryByText(SIN_LEER)).toBeNull();
+        expect(cobrar().disabled).toBe(true);
+    }, 30000);
+
+    it('apagado de verdad: igual que siempre', async () => {
+        caja.encendido = false;
+        render(pantalla(ticket()));
+        expect(await screen.findByText(APAGADO, {}, { timeout: 8000 })).toBeTruthy();
+        expect(screen.getByText('Revisar cobro en la caja')).toBeTruthy();
+        expect(screen.queryByText(SIN_LEER)).toBeNull();
+    }, 30000);
+
+    it('venta rápida: lo avisa y deja mandarla a la caja', async () => {
+        caja.encendido = null;
+        render(<MemoryRouter><PreventaView enKiosco onCobrarYa={() => {}} /></MemoryRouter>);
+        expect(await screen.findByText(SIN_LEER, {}, { timeout: 8000 })).toBeTruthy();
+        expect(screen.queryByText('Mandarla a la cola')).toBeNull();
+        caja.encendido = true;
+        fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
+        expect(await screen.findByText('Mandarla a la cola')).toBeTruthy();
     }, 30000);
 });
 

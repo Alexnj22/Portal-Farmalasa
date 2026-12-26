@@ -124,6 +124,8 @@ const ReclamosClientesView = lazy(IMPORTADORES.ReclamosClientesView);
 const PuntosView = lazy(IMPORTADORES.PuntosView);
 const InyeccionesView = lazy(IMPORTADORES.InyeccionesView);
 const ConteoDetailView = lazy(IMPORTADORES.ConteoDetailView);
+const ConteoPorZonasView = lazy(IMPORTADORES.ConteoPorZonasView);
+const RevisionDeConteoView = lazy(IMPORTADORES.RevisionDeConteoView);
 const FacturacionView = lazy(IMPORTADORES.FacturacionView);
 const CotizacionesView = lazy(IMPORTADORES.CotizacionesView);
 const DistribucionView = lazy(IMPORTADORES.DistribucionView);
@@ -298,19 +300,20 @@ const IrAEfectivo = () => {
  *  si ella no reconoce la sesión: en vez de insistir, se ofrece el enlace. */
 const MARCA_INVENTARIO = 'inventario_inicial_abierto_en';
 let yendoAlInventario = false;
+const seAbrioHacePoco = () => {
+    if (yendoAlInventario) return false;
+    try { return Date.now() - Number(sessionStorage.getItem(MARCA_INVENTARIO) || 0) < 4000; } catch { return false; /* sin almacén: se abre */ }
+};
 const IrAInventarioInicial = () => {
-    const [trabado, setTrabado] = useState(false);
+    const [trabado] = useState(seAbrioHacePoco);
     useEffect(() => {
-        if (yendoAlInventario) return;
-        let hace = Infinity;
-        try { hace = Date.now() - Number(sessionStorage.getItem(MARCA_INVENTARIO) || 0); } catch { /* sin almacén: se abre */ }
-        if (hace < 4000) { setTrabado(true); return; }
-        try { sessionStorage.setItem(MARCA_INVENTARIO, String(Date.now())); } catch { /* ídem */ }
+        if (trabado || yendoAlInventario) return;
+        try { sessionStorage.setItem(MARCA_INVENTARIO, String(Date.now())); } catch { /* sin almacén */ }
         yendoAlInventario = true;
         // Con `?desde`: reemplazar por la MISMA dirección es una recarga para el
         // navegador, y «atrás» cambiaba la dirección sin cambiar la pantalla.
         window.location.replace('/inventario-inicial?desde=portal');
-    }, []);
+    }, [trabado]);
     if (!trabado) return <LoadingState variant="route" />;
     return (
         <EmptyState title="No se abrió el inventario inicial" subtitle="Espera unos segundos e intenta otra vez."
@@ -1095,6 +1098,8 @@ function MainApp() {
                                     <Route path="inyecciones" element={<PermissionGuard moduleKey="inyecciones"><InyeccionesView /></PermissionGuard>} />
                                     <Route path="inventario-inicial" element={<IrAInventarioInicial />} />
                                     <Route path="conteo-inventario/:id" element={<PermissionGuard moduleKey="conteo_inventario"><ConteoDetailView /></PermissionGuard>} />
+                                    <Route path="conteo-inventario/:id/zonas" element={<PermissionGuard moduleKey="conteo_inventario"><ConteoPorZonasView /></PermissionGuard>} />
+                                    <Route path="conteo-inventario/:id/revision" element={<PermissionGuard moduleKey="conteo_inventario"><RevisionDeConteoView /></PermissionGuard>} />
                                     <Route path="encuesta" element={<PermissionGuard moduleKey="encuesta"><EncuestaView /></PermissionGuard>} />
                                     <Route path="encuesta-admin" element={<PermissionGuard moduleKey="encuesta_admin"><EncuestaAdminView /></PermissionGuard>} />
 

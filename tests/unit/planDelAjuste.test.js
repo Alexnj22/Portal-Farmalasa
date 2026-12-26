@@ -102,7 +102,7 @@ describe('reemplazo de fechas (perecedero sin lote)', () => {
     it('lo vendido desde el conteo no se deshace: sale de la fecha más próxima', () => {
         // Contó 10 @2027-11 (el sistema decía 10 @2026-05); se vendieron 2 → la caja tiene 8 @2026-05.
         const r = fechasDelReemplazo({ '2026-05-01': 8 }, cambio);
-        expect(r).toEqual({ ok: true, sacar: 8, destino: { '2027-11-01': 8 } });
+        expect(r).toEqual({ ok: true, sacar: 8, destino: { '2027-11-01': 8 }, absorbido: 2 });
     });
     it('respeta las fechas que el conteo no tocó', () => {
         const r = fechasDelReemplazo({ '2026-05-01': 10, '2028-01-01': 4 }, cambio);
@@ -115,7 +115,7 @@ describe('reemplazo de fechas (perecedero sin lote)', () => {
             { vence: '2027-01-01', unidades: 3 },
             { vence: '2028-01-01', unidades: 5 },
         ]);
-        expect(r).toEqual({ ok: true, sacar: 6, destino: { '2027-01-01': 1, '2028-01-01': 5 } });
+        expect(r).toEqual({ ok: true, sacar: 6, destino: { '2027-01-01': 1, '2028-01-01': 5 }, absorbido: 2 });
     });
     it('no reemplaza si quedarían unidades sin vencimiento', () => {
         const r = fechasDelReemplazo({ '': 3, '2026-05-01': 10 }, cambio);
@@ -207,5 +207,25 @@ describe('descontarLoQueYaSalio', () => {
         const r = descontarLoQueYaSalio(p, { V: 4 });
         expect(r.ok && r.plan.descargos.reduce((n, d) => n + d.unidades, 0)).toBe(4);
         expect(r.ok && r.plan.cargas[0].unidades).toBe(4);
+    });
+});
+
+import { faltaParaRevertir } from '../../supabase/functions/_shared/erp-ajuste-conteo.ts';
+
+describe('revertir un ajuste', () => {
+    const plan = planDelAjuste([
+        { lote: 'L1', vence: '2028-01-01', unidades: -4 },
+        { lote: 'L2', vence: '2028-01-01', unidades: 2 },
+    ], true);
+    it('alcanza si el lote tiene lo que hay que sacar', () => {
+        expect(faltaParaRevertir(plan, { porLote: { L1: 4 }, total: 4 }, true)).toBeNull();
+    });
+    it('no se completa con otro lote', () => {
+        expect(faltaParaRevertir(plan, { porLote: { L1: 3, L2: 50 }, total: 53 }, true)).toBe('lote L1: hay 3 y hay que sacar 4');
+    });
+    it('sin control de lote cuenta el total', () => {
+        const p = planDelAjuste([{ lote: 'GENERICO', vence: null, unidades: -5 }], false);
+        expect(faltaParaRevertir(p, { porLote: {}, total: 5 }, false)).toBeNull();
+        expect(faltaParaRevertir(p, { porLote: {}, total: 4 }, false)).toBe('hay 4 y hay que sacar 5');
     });
 });

@@ -96,6 +96,8 @@ export interface LineaDeAjuste {
    */
   fecha_confirmada?: boolean;
   hecho?: boolean;
+  /** Lo que de verdad se movió, con signo. Sin esto no se puede revertir solo. */
+  movido?: number;
   incierto?: boolean;
   error?: string | null;
 }
@@ -277,7 +279,7 @@ export function vaPorReemplazoDeFechas(lineas: LineaDeAjuste[], regulado: boolea
  * `ahora`: la existencia por fecha leída de la caja ('' = sin fecha).
  */
 export function fechasDelReemplazo(ahora: PorFecha, lineas: LineaDeAjuste[]):
-  { ok: true; sacar: number; destino: PorFecha } | { ok: false; error: string } {
+  { ok: true; sacar: number; destino: PorFecha; absorbido?: number } | { ok: false; error: string } {
   const destino: PorFecha = {};
   for (const [f, n] of Object.entries(ahora)) if (Number(n)) destino[dia(f)] = (destino[dia(f)] ?? 0) + Number(n);
   const sacar = Object.values(destino).reduce((a, n) => a + n, 0);
@@ -293,6 +295,7 @@ export function fechasDelReemplazo(ahora: PorFecha, lineas: LineaDeAjuste[]):
   // Lo vendido de una fecha que no estaba: de las más próximas (lo sin fecha, al final).
   let deuda = 0;
   for (const f of Object.keys(destino)) if (destino[f] < 0) { deuda += -destino[f]; destino[f] = 0; }
+  const absorbido = deuda;
   const orden = Object.keys(destino).sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
   for (const f of orden) {
     if (!deuda) break;
@@ -303,7 +306,8 @@ export function fechasDelReemplazo(ahora: PorFecha, lineas: LineaDeAjuste[]):
   if (deuda > 0) return { ok: false, error: `Desde el conteo salieron ${deuda} unidades más de las contadas: vuelve a contarlo.` };
   for (const f of Object.keys(destino)) if (!destino[f]) delete destino[f];
   if (destino[""]) return { ok: false, error: `Quedarían ${destino[""]} unidades sin vencimiento: no se pueden cargar.` };
-  return { ok: true, sacar, destino };
+  // Sólo si pasó: vendido de una fecha que no estaba, descontado de otra.
+  return { ok: true, sacar, destino, ...(absorbido ? { absorbido } : {}) };
 }
 
 const mesAnio = (d: string) => (d ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : "sin vencimiento");
@@ -319,6 +323,7 @@ async function reemplazarFechas(
   const calc = fechasDelReemplazo(ahora, lineas);
   // Sin un destino sano no se reemplaza: sigue la suma de siempre y queda anotado.
   if (!calc.ok) return null;
+  if (m.sentido === "REVERSO" && calc.absorbido) return { estado: "ERROR", lineas, error: yaNoAlcanza(nombre), resultado: { at, sin_mover: true } };
   // Las cargas por fecha van en la presentación de una unidad. Sin ella no se
   // reemplaza: sigue la suma de siempre.
   const base = await resolverPresentacion(cookie, f, "UNIDAD", 1, { porFactor: true });
@@ -381,11 +386,32 @@ async function reemplazarFechas(
         : `No se pudo releer ${nombre} después de cargar: revisa que tenga ${queCargar(porCargar)}.` };
   }
   todas({ hecho: true });
+  // Si una venta se absorbió en otra fecha, no se sabe cuánto fue de cada línea.
+  if (!calc.absorbido) for (const l of lineas) l.movido = Number(l.unidades) || 0;
   return { estado: "HECHO", lineas, error: null, resultado };
+}
+
+const yaNoAlcanza = (nombre: string) => `Ya no hay existencia suficiente de ${nombre} para revertirlo. No se movió nada.`;
+
+/**
+ * Un reverso saca exactamente lo que se cargó o no saca nada: nunca se
+ * completa con otro lote. Puro. Devuelve qué falta, o null si alcanza.
+ */
+export function faltaParaRevertir(plan: Plan, hoy: { porLote: Record<string, number>; total: number }, regulado: boolean): string | null {
+  const pide: Record<string, number> = {};
+  for (const d of plan.descargos) {
+    const k = !regulado ? "" : esLoteGenerico(d.lote) ? "GENERICO" : norm(d.lote);
+    pide[k] = (pide[k] ?? 0) + d.unidades;
+  }
+  const falta = Object.entries(pide).filter(([k, n]) => (regulado ? hoy.porLote[k] ?? 0 : hoy.total) < n)
+    .map(([k, n]) => `${k ? `lote ${k}: ` : ""}hay ${Math.max(0, regulado ? hoy.porLote[k] ?? 0 : hoy.total)} y hay que sacar ${n}`);
+  return falta.length ? falta.join(" · ") : null;
 }
 
 export interface Movimiento {
   id: string;
+  /** REVERSO: deshace lo que este conteo movió. */
+  sentido?: "AJUSTE" | "REVERSO";
   conteo_id: string;
   erp_product_id: number;
   is_vencidos: boolean;
@@ -418,7 +444,8 @@ export async function aplicarAjusteDeConteo(
   const ubic = (m.ubicaciones ?? []).find((u) => Boolean(u.isVencidos) === Boolean(m.is_vencidos))?.id;
   if (!m.erp_sucursal_id || !ubic) return fallo("La sucursal no tiene ubicación para este producto.");
 
-  const concepto = `CONTEO ${m.conteo_id.slice(0, 8).toUpperCase()} ${norm(m.sala ?? "")}`.slice(0, 120);
+  const reverso = m.sentido === "REVERSO";
+  const concepto = `${reverso ? "REVERSO " : ""}CONTEO ${m.conteo_id.slice(0, 8).toUpperCase()} ${norm(m.sala ?? "")}`.slice(0, 120);
   let f: Fila;
   try { f = await traerFila(cookie, m.erp_product_id, ubic); }
   catch (e) { return fallo(`No se pudo leer ${nombre}: ${(e as Error).message}`); }
@@ -439,8 +466,10 @@ export async function aplicarAjusteDeConteo(
 
   let plan = planDelAjuste(lineas, f.regulado, Boolean(m.perecedero));
   for (const r of plan.rechazos) lineas[r.i].error = r.error;
-  for (const i of plan.saldadas) lineas[i].hecho = true;
+  for (const i of plan.saldadas) Object.assign(lineas[i], { hecho: true, movido: 0 });
   const marcar = (is: number[], cambio: Partial<LineaDeAjuste>) => { for (const i of is) Object.assign(lineas[i], cambio); };
+  // Sin lote, varias líneas se saldan con un movimiento: va anotado en una sola.
+  const hecha = (is: number[], n: number) => is.forEach((i, k) => Object.assign(lineas[i], { hecho: true, movido: k ? 0 : n }));
   const resultado: Record<string, unknown> = { at: new Date().toISOString(), concepto, regulado: f.regulado };
 
   // Con lote: lo que salió después del conteo se descuenta antes de mover nada.
@@ -449,7 +478,20 @@ export async function aplicarAjusteDeConteo(
   // tiene que volver a calcularlas con la existencia de ese momento (marcadas
   // antes, la carga absorbida se perdía o se descontaba dos veces).
   let saldadasPorSalida: number[] = [];
-  if (f.regulado && plan.descargos.length) {
+  if (reverso) {
+    let total = 0;
+    if (!f.regulado && plan.descargos.length) {
+      // `f.existencia` es sólo la del primer renglón: sin lote se suma por fecha.
+      try { total = Object.values(await leerPorFecha(cookie, m.erp_sucursal_id, ubic, m.erp_product_id)).reduce((a, n) => a + Number(n || 0), 0); }
+      catch (e) { return fallo(`No se pudo leer la existencia de ${nombre}: ${(e as Error).message}`); }
+    }
+    const falta = faltaParaRevertir(plan, { porLote: stockPorLote(f.lotes), total }, f.regulado);
+    if (falta) {
+      const e = `${yaNoAlcanza(nombre)} (${falta})`;
+      for (const l of lineas) if (Number(l.unidades) && !l.hecho) l.error = e;
+      return { estado: "ERROR", lineas, error: e, resultado: { ...resultado, sin_mover: true } };
+    }
+  } else if (f.regulado && plan.descargos.length) {
     const aj = descontarLoQueYaSalio(plan, stockPorLote(f.lotes));
     if (!aj.ok) {
       for (const l of lineas) if (Number(l.unidades) && !l.hecho) l.error = aj.error;
@@ -550,7 +592,7 @@ export async function aplicarAjusteDeConteo(
         validas.forEach((c, k) => {
           if (!despues) { marcar(c.is, { incierto: true, error: "No se pudo releer la existencia: revisar." }); return; }
           const subio = previo(c, despues) - antes[k];
-          if (subio >= c.unidades) { marcar(c.is, { hecho: true }); return; }
+          if (subio >= c.unidades) { hecha(c.is, c.unidades); return; }
           if (subio > 0) {
             marcar(c.is, { incierto: true, error: `La carga del lote ${c.lote || "—"} no se pudo comprobar completa (subió ${subio} de ${c.unidades}).` });
             return;
@@ -563,7 +605,7 @@ export async function aplicarAjusteDeConteo(
     }
   }
 
-  if (cargasCompletas) for (const i of saldadasPorSalida) lineas[i].hecho = true;
+  if (cargasCompletas) for (const i of saldadasPorSalida) Object.assign(lineas[i], { hecho: true, movido: 0 });
 
   // ── 2. Descargos, de a un lote ─────────────────────────────────────────
   const descargos: unknown[] = [];
@@ -576,7 +618,7 @@ export async function aplicarAjusteDeConteo(
     const r = await descartarUnaLinea({
       erpSucursal: m.erp_sucursal_id, erpUbicacion: ubic, linea: lineaDeDescargo(d), concepto, iden: "DESCARTE",
     });
-    if (r.ok) { marcar(d.is, { hecho: true }); descargos.push(r.aplicado); continue; }
+    if (r.ok) { hecha(d.is, -d.unidades); descargos.push(r.aplicado); continue; }
     marcar(d.is, { error: r.error, ...(r.codigo === "INCIERTO" ? { incierto: true } : {}) });
   }
   if (descargos.length) resultado.descargos = descargos;

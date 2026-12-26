@@ -15,7 +15,7 @@ import { test, expect, devices } from '@playwright/test';
  *
  * Sólo LEE. No marca leído, no borra, no decide nada.
  *
- *   E2E_BASE_URL=http://localhost:4174 npx playwright test --project=webkit-movil -g campana
+ *   E2E_BASE_URL=http://localhost:4173 npx playwright test --project=webkit-movil -g campana
  */
 const E2E_USER = process.env.E2E_USER;
 const E2E_PASSWORD = process.env.E2E_PASSWORD;

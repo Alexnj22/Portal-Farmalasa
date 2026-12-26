@@ -213,8 +213,20 @@ export function problemaDelPago({ pago, detalle = {}, total, efectivo, clienteGe
     if (pago === 'transferencia' && (!limpio(detalle.banco) || !limpio(detalle.referencia))) return 'Escribe el banco y la referencia de la transferencia.';
     if (pago === 'cheque' && (!limpio(detalle.banco) || !limpio(detalle.numero))) return 'Escribe el banco y el número del cheque.';
     if (pago === 'bitcoin' && !limpio(detalle.referencia)) return 'Escribe la referencia del pago.';
-    if (pago === 'credito' && clienteGenerico) return 'El crédito se le da a un cliente con nombre, no a clientes varios.';
+    if (pago === 'credito' && clienteGenerico) return 'Para dar crédito, elige un cliente con nombre.';
     return null;
+}
+
+/**
+ * Lo que falta, para el botón de cobrar: ahí caben unas 26 letras. Una frase más
+ * larga se corta por los dos lados, así que el botón lleva un texto corto y la
+ * frase entera (`explica`) va encima.
+ */
+export function faltaEnElBoton(falta) {
+    const texto = limpio(falta);
+    if (!texto) return { boton: '', explica: null };
+    if (texto.length <= 26) return { boton: texto.replace(/\.$/, ''), explica: null };
+    return { boton: /elige un cliente/i.test(texto) ? 'Elige un cliente' : 'Revisa el pago', explica: texto };
 }
 
 const centavos = (v) => Math.round((Number(v) || 0) * 100);
@@ -253,7 +265,7 @@ export function repartirMixto(partes = [], total) {
  *   clienteGenerico?: boolean, vencido?: number }} cobro
  */
 export function problemaDelMixto({ partes = [], total, clienteGenerico, vencido = 0 }) {
-    if (clienteGenerico) return 'El pago mixto se le da a un cliente con nombre, no a clientes varios.';
+    if (clienteGenerico) return 'Para el pago mixto, elige un cliente con nombre.';
     if (Number(vencido) > 0) return 'El cliente tiene crédito vencido: cóbralo con una sola forma.';
     const creditos = partes.filter((x) => x.pago === 'credito');
     if (creditos.length > 1) return 'Deja un solo renglón de crédito.';

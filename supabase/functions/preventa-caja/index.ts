@@ -13,7 +13,8 @@ import { posAceptado } from "../../../src/utils/posDeTarjeta.js";
 import { datosDelVoucher, sinNumeroDeTarjeta, veredictoDelPos } from "../../../src/utils/voucherDeTarjeta.js";
 import { verificarLectura } from "../_shared/cobroCredito.ts";
 import { abonarVentaACredito, abonosDelCobro, type Abono } from "../_shared/abonoDeVenta.ts";
-import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, guardadaCon } from "../_shared/cobroGuardado.ts";
+import { cobradaEnLaCaja, comoVaElCobro, facturaDeLaCaja } from "../_shared/comoVaElCobro.ts";
+import { type CodigoDeCobro, copagoDelCobro, copagoEnRespuesta, esOtraForma, esOtroCopago, guardadaCon } from "../_shared/cobroGuardado.ts";
 import { armarVenta, recetaAlCorregir } from "../../../src/utils/preventa.js";
 import { contenidoGuardado, mismoContenido } from "../../../src/utils/cobrarLoQueSeVe.js";
 import { enviarDteAlMH, login as entrarAlSistema } from "../_shared/erp-dte.ts";
@@ -551,12 +552,26 @@ async function cobrarLaVenta(
   contestar: (b: unknown, s?: number) => Response, otroIntento: boolean,
 ) {
   const ensayo = body.ensayo === true;
-  let codigo: CodigoDeCobro = "NO_SE_COBRO";
+  // «No se sabe» hasta leer en qué va: un toque anterior pudo cobrarla.
+  let codigo: CodigoDeCobro = "NO_SE_SABE";
   const responder = (b: Record<string, unknown>, s = 200) => contestar(b.ok === false && !ensayo ? { codigo, ...b } : b, s);
 
   const id = Number(body.preventa_id);
   let efectivo = Number(body.efectivo);
   if (!Number.isInteger(id) || id <= 0) return responder({ ok: false, error: "No se dijo qué preventa." }, 400);
+  const va = await comoVaElCobro(admin, id);
+  codigo = va.codigo;
+  const { pv } = va;
+  // El ensayo no cobra: le basta la preventa.
+  if (va.error && !(ensayo && pv)) return responder({ ok: false, error: va.error }, 503);
+  if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
+  if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
+    return responder({ ok: false, error: "No puedes cobrar en esa sucursal." }, 403);
+  }
+  // Lo ya cobrado se dice antes de mirar nada más: ni la forma de pago que venga
+  // ni el cobro apagado cambian que se cobró.
+  if (!ensayo && va.fila?.estado === "finalizada") return responder({ ok: true, ya_cobrada: true, ...resumenDeCobro(va.fila, pv) });
+  if (!ensayo && va.enLaCaja) return responder({ ok: true, ...va.enLaCaja });
   if (!Number.isFinite(efectivo) || efectivo < 0) return responder({ ok: false, error: "Falta el efectivo recibido." }, 400);
   // La forma de pago y sus datos (POS y boleta, banco y referencia…). Sólo las
   // claves conocidas y cortas: van a la caja como texto.
@@ -610,14 +625,6 @@ async function cobrarLaVenta(
     }
   }
 
-  const { data: pv, error: ePv } = await admin.from("preventas")
-    .select("id, branch_id, estado, sistema, origen, externo_id, externo_ref, total, customer_id, venta, destino, updated_at").eq("id", id).maybeSingle();
-  if (ePv) return responder({ ok: false, error: "No se pudo leer la preventa." }, 503);
-  if (!pv || pv.sistema !== "caja") return responder({ ok: false, error: "Esa preventa no existe." }, 404);
-  if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== Number(pv.branch_id)) {
-    return responder({ ok: false, error: "No puedes cobrar en esa sucursal." }, 403);
-  }
-
   // Un cobro que ya empezó manda sobre el estado de la preventa: una vez
   // finalizada, la preventa deja de estar «viva» y aun así hay que contestar.
   let previo: Record<string, any> | null = null;
@@ -626,19 +633,15 @@ async function cobrarLaVenta(
       .select("encendido").eq("branch_id", pv.branch_id).maybeSingle();
     if (eSw) return responder({ ok: false, error: "No se pudo saber si el cobro está encendido." }, 503);
     if (!sw?.encendido) return responder({ ok: false, error: "El cobro desde el kiosco no está encendido en esta sucursal." }, 409);
-    const { data: c, error: eC } = await admin.from("cobro_kiosco_cobros").select("*").eq("preventa_id", id).maybeSingle();
-    if (eC) return responder({ ok: false, codigo: "NO_SE_SABE", error: "No se pudo leer el cobro." }, 503);
-    previo = c;
-    if (previo?.estado === "finalizada") return responder({ ok: true, ya_cobrada: true, ...resumenDeCobro(previo, pv) });
+    previo = va.fila;
     if (previo && previo.estado !== "guardada") {
       if (otroIntento) return responder({ ok: false, codigo: "EN_CURSO", error: "Esa preventa ya se está cobrando." }, 409);
       return responder({ ok: false, codigo: "NO_SE_SABE", error: `La preventa #${pv.externo_ref ?? id} ya se empezó a cobrar y no se sabe si la caja la guardó. Revísala en la caja antes de volver a cobrar.` }, 409);
     }
     if (previo) {
-      codigo = "GUARDADA";
       // La caja ya la guardó con una forma de pago: terminarla con otra dejaría la
       // factura diciendo algo distinto de lo que se cobró (2026-12-24).
-      if (!conLaGuardada && esOtraForma(previo, { pago: pago ?? "contado", detalle, mixto: esMixto ? mixto : null })) {
+      if (!conLaGuardada && (esOtraForma(previo, { pago: pago ?? "contado", detalle, mixto: esMixto ? mixto : null }) || esOtroCopago(previo, body.copago))) {
         return responder({ ok: false, codigo: "GUARDADA_CON_OTRA_FORMA", guardada_con: guardadaCon(previo),
           error: "La venta ya quedó guardada con otra forma de pago. No se terminó de cobrar." }, 409);
       }
@@ -695,7 +698,13 @@ async function cobrarLaVenta(
       // pantalla ofrece volver a enviarla (2026-12-17).
       let noEnCaja = false;
       try { noEnCaja = !(await listaDeLaCaja(http)).some((p) => p.id === externo); } catch { noEnCaja = false; }
-      return responder({ ok: false, error: noEnCaja ? "Esa preventa ya no está en la caja: la borraron allá." : (e as Error).message,
+      // Salió de la lista: o la borraron, o la acaban de cobrar allá. Se mira la factura.
+      if (noEnCaja && !ensayo) {
+        const { factura, error: eFac } = await facturaDeLaCaja(admin, pv);
+        if (factura) return responder({ ok: true, ...cobradaEnLaCaja(pv, factura) });
+        if (eFac) return responder({ ok: false, codigo: "NO_SE_SABE", error: `Esa preventa ya no está en la caja. ${eFac}`, no_en_caja: true }, 503);
+      }
+      return responder({ ok: false, error: noEnCaja ? "Esa preventa ya no está en la caja. Revisa allá si la cobraron o la borraron." : (e as Error).message,
         ...(noEnCaja ? { no_en_caja: true } : {}) }, noEnCaja ? 409 : 502);
     }
     // Pago mixto: la misma regla que la pantalla (`problemaDelMixto`), contra
@@ -944,13 +953,14 @@ async function estadoDelCobro(req: Request, body: Record<string, unknown>, respo
   const { data: vivo, error: eVivo } = await admin.rpc("cobro_intento_revisar", { p_intento: esUuid(body.intento) ? String(body.intento) : null, p_preventa: id });
   if (eVivo) return responder({ ok: false, error: "No se pudo revisar el cobro." }, 503);
   if (vivo === true) return responder({ ok: true, estado: "en_curso" });
-  const { data: c, error: eC } = await admin.from("cobro_kiosco_cobros").select("*").eq("preventa_id", id).maybeSingle();
-  if (eC) return responder({ ok: false, error: "No se pudo leer el cobro." }, 503);
+  const va = await comoVaElCobro(admin, id);
+  if (va.error) return responder({ ok: false, error: va.error }, 503);
+  const c = va.fila;
   if (c?.estado === "finalizada") return responder({ ok: true, estado: "cobrada", ya_cobrada: true, ...resumenDeCobro(c, pv) });
   if (c?.estado === "guardada") return responder({ ok: true, estado: "guardada", guardada_con: guardadaCon(c) });
   if (c) return responder({ ok: true, estado: "no_se_sabe" });
   // Sin cobro del portal, pero la cobraron en la caja.
-  if (pv.estado === "facturada") return responder({ ok: true, estado: "cobrada", ya_cobrada: true, en_la_caja: true, referencia: pv.externo_ref ?? null, total: Number(pv.total ?? 0), ticket: null, copago: null });
+  if (va.enLaCaja) return responder({ ok: true, estado: "cobrada", ...va.enLaCaja });
   return responder({ ok: true, estado: "sin_cobro" });
 }
 

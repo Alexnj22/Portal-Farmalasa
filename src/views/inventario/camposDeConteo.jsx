@@ -62,7 +62,7 @@ export function SugerenciaDeLote({ valor, conocidos, parecido, onUsar }) {
                     <span className="text-micro text-content-3">Lotes de este producto:</span>
                     {otros.slice(0, 6).map((c) => (
                         <button key={c} type="button" onClick={() => onUsar(c)} data-interactive
-                            className="text-label font-bold text-content rounded-full border border-line bg-surface-2 px-2.5 py-1 active:scale-[0.97]">
+                            className="text-label font-bold text-content rounded-full border border-border-card bg-surface-2 px-2.5 py-1 active:scale-[0.97]">
                             {c}
                         </button>
                     ))}

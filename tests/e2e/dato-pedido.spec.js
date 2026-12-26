@@ -20,13 +20,13 @@ import { test, expect } from '@playwright/test';
 // escritura: navegador → función → sesión → sala → validación → error de vuelta
 // en la pantalla. Un correo sin forma se rechaza ANTES de tocar nada.
 //
-// ⚠️ CORRE EN EL PUERTO 4173, NO en el 4174 por defecto de Playwright.
+// ⚠️ CORRE EN EL PUERTO 4173 (el de Playwright por defecto), nunca en otro.
 //
 //     OUT_DIR=dist-<nombre> npm run preview      # levanta el 4173
 //     E2E_BASE_URL=http://localhost:4173 npx playwright test tests/e2e/dato-pedido.spec.js
 //
 // Las edge functions sólo aceptan CORS de `PORTAL_ORIGIN`, `localhost:5173` y
-// `localhost:4173` (`ALLOWED_ORIGINS` en `_shared/security.ts`). Desde el 4174 el
+// `localhost:4173` (`ALLOWED_ORIGINS` en `_shared/security.ts`). Desde otro puerto el
 // navegador bloquea la llamada en el preflight y **la pantalla no muestra ningún
 // error**: el toast nunca aparece porque la respuesta nunca llega. Se ve igual
 // que un fallo del formulario, y costó dos corridas darse cuenta.

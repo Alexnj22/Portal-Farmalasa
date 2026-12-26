@@ -5,9 +5,10 @@
 // letra, no los números. Papel: sólo negro, sin fondos.
 import { fechaTexto } from './fecha';
 import { formatMoney } from './formatNumber';
+import { loteDelRenglon } from './revisionConteo';
 import { cifrasDelConteo, textoDeMontos } from './conteoDeInventario';
 import {
-    FUENTE_LABEL, SCOPE_LABEL, avisoDeConteoParcial, esAjuste, esSimple, ordenarParaDigitar, ordenarRenglonesDeConteo,
+    FUENTE_LABEL, SCOPE_LABEL, avisoDeConteoParcial, esAjuste, esSimple, firmasDelReporte, ordenarParaDigitar, ordenarRenglonesDeConteo, reporteEnOrden,
     totalesDelConteo, valorAjuste,
 } from './conteoPapel';
 
@@ -124,4 +125,24 @@ ${simple ? '' : `<td>${esc(i.lote || '—')}</td><td>${vence(i)}</td>`}<td class
         : '<p class="nota">Este conteo no arrojó diferencias: no hay ajuste que aplicar.</p>';
     return `<!doctype html><html><head><meta charset="utf-8"/>${ESTILO}</head><body><div class="cab"><div><h1>AJUSTE DE INVENTARIO</h1><div>Para aplicar en la caja. El portal no cambia las existencias.</div></div>
 <div class="der"><b>${esc(conteo?.branches?.name || 'Sucursal')}</b></div></div>${cuerpo}<div class="pie"><div>Aplicó</div><div>Revisó</div></div></body></html>`;
+}
+
+/** El reporte completo: quién contó, zonas, precios y motivos. El mismo del PDF del portal. */
+export function reporteDeConteoHtml(r) {
+    const { conDiferencia, iguales } = reporteEnOrden(r);
+    const c = r.conteo;
+    const conValor = c.faltante != null;
+    // Un conteo hecho en la lista no tiene zonas: la columna saldría vacía.
+    const conZona = (r.productos ?? []).some((p) => p.zonas);
+    const tabla = (filas, conMotivo) => `<table><thead><tr><th>Producto</th>${conZona ? '<th>Zona</th>' : ''}<th>Sistema</th><th>Físico</th><th>Dif.</th>${conMotivo ? `${conValor ? '<th>Valor</th>' : ''}<th>Motivo</th>` : ''}<th>Contó</th></tr></thead><tbody>
+${filas.map((p) => `<tr><td><b>${esc(p.producto)}</b><br/>${esc([loteDelRenglon(p), p.vencidos ? 'Área de vencidos' : null, p.precios].filter(Boolean).join(' · '))}</td>${conZona ? `<td>${esc(p.zonas)}</td>` : ''}
+<td class="n">${n(p.existencia)}</td><td class="n">${n(p.contado)}</td><td class="n"><b>${n(p.diferencia)}</b></td>${conMotivo ? `${conValor ? `<td class="n">${p.valor != null ? esc(formatMoney(p.valor)) : ''}</td>` : ''}<td>${esc([p.motivo, p.motivo_nota].filter(Boolean).join('. '))}</td>` : ''}
+<td>${esc([p.conto, p.reconto ? `Recontó ${p.reconto}` : null].filter(Boolean).join('. '))}</td></tr>`).join('')}</tbody></table>`;
+    const estilo = ESTILO.replace('@page { margin: 24pt; }', '@page { size: letter landscape; margin: 24pt; } tr { page-break-inside: avoid; } h2 { page-break-after: avoid; }');
+    const dato = (k, v) => `<div><b>${esc(k)}:</b> ${esc(v)}</div>`;
+    return `<!doctype html><html><head><meta charset="utf-8"/>${estilo}</head><body><h1>Reporte del conteo</h1><div>${esc(c.sucursal)}</div><br/>
+${firmasDelReporte(r).map(([k, v]) => dato(k, v)).join('')}${c.nota ? dato('Nota', c.nota) : ''}${conValor ? dato('Faltante', formatMoney(c.faltante)) + dato('Sobrante', formatMoney(c.sobrante)) : ''}
+${(r.zonas ?? []).length ? `<h2>Zonas</h2>${r.zonas.map((z) => dato(z.nombre, z.personas || 'Sin personas')).join('')}` : ''}
+<h2>Con diferencia: ${conDiferencia.length}</h2>${conDiferencia.length ? tabla(conDiferencia, true) : ''}<h2>Cuadraron: ${iguales.length}</h2>${iguales.length ? tabla(iguales, false) : ''}
+<div class="pie"><div>Contado por</div><div>Aprobado por</div></div></body></html>`;
 }

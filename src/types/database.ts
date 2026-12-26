@@ -10286,8 +10286,180 @@ export type Database = {
         }
         Relationships: []
       }
+      conteo_anotaciones: {
+        Row: {
+          anulada_at: string | null
+          anulada_por: string | null
+          cantidad: number
+          clave: string
+          contado_el: string
+          contado_por: string | null
+          conteo_id: string
+          created_at: string
+          id: number
+          item_id: string
+          precio_impreso: number | null
+          precio_unidades: number | null
+          recuento: boolean
+          ubicacion_id: number | null
+          vencido: boolean
+          zona_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          cantidad: number
+          clave: string
+          contado_el: string
+          contado_por?: string | null
+          conteo_id: string
+          created_at?: string
+          id?: never
+          item_id: string
+          precio_impreso?: number | null
+          precio_unidades?: number | null
+          recuento?: boolean
+          ubicacion_id?: number | null
+          vencido?: boolean
+          zona_id?: number | null
+        }
+        Update: {
+          anulada_at?: string | null
+          anulada_por?: string | null
+          cantidad?: number
+          clave?: string
+          contado_el?: string
+          contado_por?: string | null
+          conteo_id?: string
+          created_at?: string
+          id?: never
+          item_id?: string
+          precio_impreso?: number | null
+          precio_unidades?: number | null
+          recuento?: boolean
+          ubicacion_id?: number | null
+          vencido?: boolean
+          zona_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteo_anotaciones_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: false
+            referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_anotaciones_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "conteo_inventario_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_anotaciones_ubicacion_id_fkey"
+            columns: ["ubicacion_id"]
+            isOneToOne: false
+            referencedRelation: "sucursal_ubicaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_anotaciones_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "conteo_zonas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conteo_caja_autorizaciones: {
+        Row: {
+          aunque_abierta: boolean
+          conteo_id: string
+          created_at: string
+          entran: number
+          id: number
+          motivo: string | null
+          por: string
+          productos: number
+          salen: number
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          aunque_abierta?: boolean
+          conteo_id: string
+          created_at?: string
+          entran: number
+          id?: never
+          motivo?: string | null
+          por: string
+          productos: number
+          salen: number
+          tipo: string
+        }
+        Update: {
+          aunque_abierta?: boolean
+          conteo_id?: string
+          created_at?: string
+          entran?: number
+          id?: never
+          motivo?: string | null
+          por?: string
+          productos?: number
+          salen?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteo_caja_autorizaciones_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: false
+            referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_caja_autorizaciones_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_caja_autorizaciones_por_fkey"
+            columns: ["por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conteo_caja_config: {
+        Row: {
+          created_at: string
+          id: boolean
+          maximo_abierta: number
+          por_minuto: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: boolean
+          maximo_abierta?: number
+          por_minuto?: number
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          maximo_abierta?: number
+          por_minuto?: number
+        }
+        Relationships: []
+      }
       conteo_caja_movimiento: {
         Row: {
+          autorizacion_id: number | null
           conteo_id: string
           created_at: string
           erp_product_id: number
@@ -10298,11 +10470,13 @@ export type Database = {
           is_vencidos: boolean
           lineas: NonNullable<Json>
           resultado: Json | null
+          sentido: string
           tomado_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          autorizacion_id?: number | null
           conteo_id: string
           created_at?: string
           erp_product_id: number
@@ -10313,10 +10487,12 @@ export type Database = {
           is_vencidos?: boolean
           lineas: NonNullable<Json>
           resultado?: Json | null
+          sentido?: string
           tomado_at?: string | null
           updated_at?: string
         }
         Update: {
+          autorizacion_id?: number | null
           conteo_id?: string
           created_at?: string
           erp_product_id?: number
@@ -10327,10 +10503,18 @@ export type Database = {
           is_vencidos?: boolean
           lineas?: NonNullable<Json>
           resultado?: Json | null
+          sentido?: string
           tomado_at?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "conteo_caja_movimiento_autorizacion_id_fkey"
+            columns: ["autorizacion_id"]
+            isOneToOne: false
+            referencedRelation: "conteo_caja_autorizaciones"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "conteo_caja_movimiento_conteo_id_fkey"
             columns: ["conteo_id"]
@@ -10431,6 +10615,7 @@ export type Database = {
       }
       conteo_inventario_items: {
         Row: {
+          asentado_at: string | null
           contado_at: string | null
           contado_por: string | null
           conteo_id: string
@@ -10441,6 +10626,8 @@ export type Database = {
           es_agregado_manual: boolean
           estado_item: string
           etiqueta_corregida: boolean
+          existencia_al: string | null
+          existencia_base: number | null
           fecha_vencimiento: string | null
           fisico_cantidad: number | null
           fisico_primer_conteo: number | null
@@ -10449,7 +10636,12 @@ export type Database = {
           is_vencidos: boolean
           lote: string | null
           lote_sistema: string | null
+          motivo: string | null
+          motivo_at: string | null
+          motivo_nota: string | null
+          motivo_por: string | null
           nota: string | null
+          por_recontar: string | null
           presentacion: string | null
           recontado_at: string | null
           recontado_por: string | null
@@ -10461,6 +10653,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          asentado_at?: string | null
           contado_at?: string | null
           contado_por?: string | null
           conteo_id: string
@@ -10471,6 +10664,8 @@ export type Database = {
           es_agregado_manual?: boolean
           estado_item?: string
           etiqueta_corregida?: boolean
+          existencia_al?: string | null
+          existencia_base?: number | null
           fecha_vencimiento?: string | null
           fisico_cantidad?: number | null
           fisico_primer_conteo?: number | null
@@ -10479,7 +10674,12 @@ export type Database = {
           is_vencidos?: boolean
           lote?: string | null
           lote_sistema?: string | null
+          motivo?: string | null
+          motivo_at?: string | null
+          motivo_nota?: string | null
+          motivo_por?: string | null
           nota?: string | null
+          por_recontar?: string | null
           presentacion?: string | null
           recontado_at?: string | null
           recontado_por?: string | null
@@ -10490,6 +10690,7 @@ export type Database = {
           vence_sistema?: string | null
         }
         Update: {
+          asentado_at?: string | null
           contado_at?: string | null
           contado_por?: string | null
           conteo_id?: string
@@ -10500,6 +10701,8 @@ export type Database = {
           es_agregado_manual?: boolean
           estado_item?: string
           etiqueta_corregida?: boolean
+          existencia_al?: string | null
+          existencia_base?: number | null
           fecha_vencimiento?: string | null
           fisico_cantidad?: number | null
           fisico_primer_conteo?: number | null
@@ -10508,7 +10711,12 @@ export type Database = {
           is_vencidos?: boolean
           lote?: string | null
           lote_sistema?: string | null
+          motivo?: string | null
+          motivo_at?: string | null
+          motivo_nota?: string | null
+          motivo_por?: string | null
           nota?: string | null
+          por_recontar?: string | null
           presentacion?: string | null
           recontado_at?: string | null
           recontado_por?: string | null
@@ -10541,6 +10749,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "conteo_inventario_items_motivo_fkey"
+            columns: ["motivo"]
+            isOneToOne: false
+            referencedRelation: "conteo_motivos"
+            referencedColumns: ["clave"]
+          },
+          {
             foreignKeyName: "conteo_items_recontado_por_fkey"
             columns: ["recontado_por"]
             isOneToOne: false
@@ -10552,6 +10767,120 @@ export type Database = {
             columns: ["recontado_por"]
             isOneToOne: false
             referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conteo_motivos: {
+        Row: {
+          activo: boolean
+          clave: string
+          created_at: string
+          nombre: string
+          orden: number
+          para: string
+          pide_nota: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          clave: string
+          created_at?: string
+          nombre: string
+          orden?: number
+          para?: string
+          pide_nota?: boolean
+        }
+        Update: {
+          activo?: boolean
+          clave?: string
+          created_at?: string
+          nombre?: string
+          orden?: number
+          para?: string
+          pide_nota?: boolean
+        }
+        Relationships: []
+      }
+      conteo_zona_personas: {
+        Row: {
+          created_at: string
+          employee_id: string
+          zona_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          zona_id: number
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          zona_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteo_zona_personas_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_zona_personas_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_zona_personas_zona_id_fkey"
+            columns: ["zona_id"]
+            isOneToOne: false
+            referencedRelation: "conteo_zonas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conteo_zonas: {
+        Row: {
+          conteo_id: string
+          created_at: string
+          estado: string
+          id: number
+          nombre: string
+          orden: number
+          terminada_at: string | null
+          terminada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          conteo_id: string
+          created_at?: string
+          estado?: string
+          id?: never
+          nombre: string
+          orden?: number
+          terminada_at?: string | null
+          terminada_por?: string | null
+        }
+        Update: {
+          conteo_id?: string
+          created_at?: string
+          estado?: string
+          id?: never
+          nombre?: string
+          orden?: number
+          terminada_at?: string | null
+          terminada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteo_zonas_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: false
+            referencedRelation: "conteos_inventario"
             referencedColumns: ["id"]
           },
         ]
@@ -10592,8 +10921,9 @@ export type Database = {
           valor_faltante: number | null
           valor_reacomodado: number | null
           valor_sobrante: number | null
+          conteo_puede_dirigir: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "conteo_puede_dirigir"
         Insert: {
           ajuste_erp_aplicado?: boolean
           ajuste_erp_at?: string | null
@@ -23152,6 +23482,188 @@ export type Database = {
           },
         ]
       }
+      lote_precio_conteos: {
+        Row: {
+          contado_at: string
+          created_at: string
+          erp_sucursal_id: number
+          lote_id: number
+          origen: string
+          origen_id: string
+          vencidos: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          contado_at: string
+          created_at?: string
+          erp_sucursal_id: number
+          lote_id: number
+          origen: string
+          origen_id: string
+          vencidos?: boolean
+        }
+        Update: {
+          contado_at?: string
+          created_at?: string
+          erp_sucursal_id?: number
+          lote_id?: number
+          origen?: string
+          origen_id?: string
+          vencidos?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_precio_conteos_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lote_precio_estado: {
+        Row: {
+          created_at: string
+          id: boolean
+          ultimo_mov_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: boolean
+          ultimo_mov_id?: number
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          ultimo_mov_id?: number
+        }
+        Relationships: []
+      }
+      lote_precio_fallas: {
+        Row: {
+          created_at: string
+          error: string
+          mov_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          error: string
+          mov_id: number
+        }
+        Update: {
+          created_at?: string
+          error?: string
+          mov_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_precio_fallas_mov_id_fkey"
+            columns: ["mov_id"]
+            isOneToOne: true
+            referencedRelation: "inv_movimientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lote_precio_movimientos: {
+        Row: {
+          created_at: string
+          id: number
+          lote_precio_id: number
+          mov_id: number
+          unidades: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          lote_precio_id: number
+          mov_id: number
+          unidades: number
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          lote_precio_id?: number
+          mov_id?: number
+          unidades?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_precio_movimientos_lote_precio_id_fkey"
+            columns: ["lote_precio_id"]
+            isOneToOne: false
+            referencedRelation: "lote_precios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lote_precio_movimientos_mov_id_fkey"
+            columns: ["mov_id"]
+            isOneToOne: false
+            referencedRelation: "inv_movimientos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lote_precios: {
+        Row: {
+          at: string
+          confirmado: boolean
+          created_at: string
+          erp_sucursal_id: number
+          id: number
+          lote_id: number
+          origen: string
+          por: string | null
+          unidades: number
+          updated_at: string
+          vencidos: boolean
+          vineta: number
+          vineta_unidades: number
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          confirmado?: boolean
+          created_at?: string
+          erp_sucursal_id: number
+          id?: never
+          lote_id: number
+          origen: string
+          por?: string | null
+          unidades?: number
+          updated_at?: string
+          vencidos?: boolean
+          vineta: number
+          vineta_unidades?: number
+        }
+        Update: {
+          at?: string
+          confirmado?: boolean
+          created_at?: string
+          erp_sucursal_id?: number
+          id?: never
+          lote_id?: number
+          origen?: string
+          por?: string | null
+          unidades?: number
+          updated_at?: string
+          vencidos?: boolean
+          vineta?: number
+          vineta_unidades?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lote_precios_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lote_traslados: {
         Row: {
           asignacion: string
@@ -29672,6 +30184,60 @@ export type Database = {
             columns: ["confirmado_por"]
             isOneToOne: false
             referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producto_ubicaciones: {
+        Row: {
+          branch_id: number
+          created_at: string
+          product_id: number
+          ubicacion_id: number
+          visto_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: number
+          created_at?: string
+          product_id: number
+          ubicacion_id: number
+          visto_at: string
+        }
+        Update: {
+          branch_id?: number
+          created_at?: string
+          product_id?: number
+          ubicacion_id?: number
+          visto_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producto_ubicaciones_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ubicaciones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ubicaciones_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products_with_lab"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producto_ubicaciones_ubicacion_id_fkey"
+            columns: ["ubicacion_id"]
+            isOneToOne: false
+            referencedRelation: "sucursal_ubicaciones"
             referencedColumns: ["id"]
           },
         ]
@@ -37366,6 +37932,48 @@ export type Database = {
           },
         ]
       }
+      sucursal_ubicaciones: {
+        Row: {
+          activa: boolean
+          branch_id: number
+          created_at: string
+          created_by: string | null
+          id: number
+          nombre: string
+          orden: number
+          zona: string
+        }
+        ComputedFields: never
+        Insert: {
+          activa?: boolean
+          branch_id: number
+          created_at?: string
+          created_by?: string | null
+          id?: never
+          nombre: string
+          orden?: number
+          zona: string
+        }
+        Update: {
+          activa?: boolean
+          branch_id?: number
+          created_at?: string
+          created_by?: string | null
+          id?: never
+          nombre?: string
+          orden?: number
+          zona?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sucursal_ubicaciones_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           created_at: string | null
@@ -40363,6 +40971,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      avisar_conteos_sin_aprobar: {
+        Args: { p_ahora?: string }
+        Returns: number
+      }
       avisar_cortes_pendientes: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -41698,11 +42310,114 @@ export type Database = {
         }
         Returns: Json
       }
+      conteo_a_medias: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          item_id: string
+        }[]
+      }
+      conteo_abrir_puerta: {
+        Args: { p_accion: string; p_conteo_id: string }
+        Returns: {
+          ajuste_erp_aplicado: boolean
+          ajuste_erp_at: string | null
+          ajuste_erp_nota: string | null
+          ajuste_erp_por: string | null
+          aplica_en_caja: boolean
+          aprobado_at: string | null
+          aprobado_por: string | null
+          branch_id: number
+          caja_estado: string | null
+          caja_terminado_at: string | null
+          created_at: string
+          created_by: string | null
+          finalizado_at: string | null
+          finalizado_por: string | null
+          fuente_sistema: string
+          id: string
+          incluye_vencidos: boolean
+          modo: string
+          nota_aprobacion: string | null
+          notas: string | null
+          pendientes_como_cero: boolean | null
+          productos_con_diferencia: number | null
+          renglones_reacomodo: number | null
+          scope_filter: Json | null
+          scope_type: string
+          status: string
+          total_contados: number | null
+          total_diferencias: number | null
+          total_items: number | null
+          total_pendientes: number | null
+          total_recontados: number | null
+          valor_faltante: number | null
+          valor_reacomodado: number | null
+          valor_sobrante: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "conteos_inventario"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      conteo_anotaciones_ver: {
+        Args: { p_conteo_id: string; p_limite?: number; p_zona_id?: number }
+        Returns: Json
+      }
+      conteo_anotar: {
+        Args: {
+          p_cantidad: number
+          p_clave: string
+          p_contado_el: string
+          p_conteo_id: string
+          p_item_id?: string
+          p_lote?: string
+          p_precio?: number
+          p_precio_unidades?: number
+          p_presentacion?: string
+          p_producto?: number
+          p_reemplaza?: Json
+          p_reloj?: string
+          p_ubicacion_id?: number
+          p_vence?: string
+          p_vencidos?: boolean
+          p_zona_id?: number
+        }
+        Returns: Json
+      }
+      conteo_anular_anotacion: { Args: { p_id: number }; Returns: Json }
+      conteo_asentar: {
+        Args: { p_conteo_id: string; p_max?: number }
+        Returns: Json
+      }
       conteo_busqueda_aproximada: {
         Args: { p_conteo_id: string; p_search: string }
         Returns: number[]
       }
+      conteo_caja_autorizar: {
+        Args: {
+          p_aunque_abierta?: boolean
+          p_conteo_id: string
+          p_entran: number
+          p_productos: number
+          p_salen: number
+        }
+        Returns: Json
+      }
+      conteo_caja_descartar: {
+        Args: { p_conteo_id: string; p_motivo: string; p_productos?: number[] }
+        Returns: Json
+      }
       conteo_caja_encolar: { Args: { p_conteo_id: string }; Returns: number }
+      conteo_caja_medidos_despues: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          producto_id: number
+          vencidos: boolean
+        }[]
+      }
+      conteo_caja_movio_algo: { Args: { p_lineas: Json }; Returns: boolean }
       conteo_caja_plan: {
         Args: { p_conteo_id: string }
         Returns: {
@@ -41712,6 +42427,16 @@ export type Database = {
           erp_product_id: number
           is_vencidos: boolean
           lineas: Json
+        }[]
+      }
+      conteo_caja_plan_reverso: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          lineas: Json
+          porque: string
+          producto_id: number
+          puede: boolean
+          vencidos: boolean
         }[]
       }
       conteo_caja_problemas_de: {
@@ -41724,12 +42449,95 @@ export type Database = {
           tipo: string
         }[]
       }
+      conteo_caja_puerta: {
+        Args: { p_accion: string; p_conteo_id: string }
+        Returns: {
+          ajuste_erp_aplicado: boolean
+          ajuste_erp_at: string | null
+          ajuste_erp_nota: string | null
+          ajuste_erp_por: string | null
+          aplica_en_caja: boolean
+          aprobado_at: string | null
+          aprobado_por: string | null
+          branch_id: number
+          caja_estado: string | null
+          caja_terminado_at: string | null
+          created_at: string
+          created_by: string | null
+          finalizado_at: string | null
+          finalizado_por: string | null
+          fuente_sistema: string
+          id: string
+          incluye_vencidos: boolean
+          modo: string
+          nota_aprobacion: string | null
+          notas: string | null
+          pendientes_como_cero: boolean | null
+          productos_con_diferencia: number | null
+          renglones_reacomodo: number | null
+          scope_filter: Json | null
+          scope_type: string
+          status: string
+          total_contados: number | null
+          total_diferencias: number | null
+          total_items: number | null
+          total_pendientes: number | null
+          total_recontados: number | null
+          valor_faltante: number | null
+          valor_reacomodado: number | null
+          valor_sobrante: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "conteos_inventario"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       conteo_caja_recalcular: { Args: { p_conteo_id: string }; Returns: string }
       conteo_caja_reintentar: {
-        Args: { p_movimiento_id: string }
+        Args: { p_movimiento_id: string; p_revisado?: boolean }
         Returns: Json
       }
+      conteo_caja_resumen: { Args: { p_conteo_id: string }; Returns: Json }
+      conteo_caja_revertir: {
+        Args: {
+          p_aunque_abierta?: boolean
+          p_conteo_id: string
+          p_motivo?: string
+          p_productos?: number[]
+          p_solo_ver?: boolean
+        }
+        Returns: Json
+      }
+      conteo_caja_se_puede: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          conteo_id: string
+          movimiento_id: string
+        }[]
+      }
+      conteo_caja_sucursal_cerrada: {
+        Args: { p_ahora?: string; p_branch: number }
+        Returns: boolean
+      }
       conteo_caja_tomar: { Args: Record<PropertyKey, never>; Returns: Json }
+      conteo_caja_totales: {
+        Args: { p_conteo_id: string; p_estado: string }
+        Returns: Record<string, unknown>
+      }
+      conteo_caja_valores: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          producto_id: number
+          valores: Json
+          vencidos: boolean
+        }[]
+      }
+      conteo_cantidad_posible: {
+        Args: { p_cantidad: number; p_es_total?: boolean; p_sistema: number }
+        Returns: undefined
+      }
       conteo_cifras_por_producto: {
         Args: { p_conteo_id: string }
         Returns: {
@@ -41740,10 +42548,24 @@ export type Database = {
           valor_reacomodado: number
         }[]
       }
+      conteo_conto: {
+        Args: {
+          p_con_recuento?: boolean
+          p_conteo: string
+          p_item?: string
+          p_quien: string
+        }
+        Returns: boolean
+      }
+      conteo_corto_sugerir: {
+        Args: { p_branch_id: number; p_cuantos?: number }
+        Returns: Json
+      }
       conteo_costo_unitario: {
         Args: { p_presentacion: string; p_product_id: number }
         Returns: number
       }
+      conteo_descarga: { Args: { p_conteo_id: string }; Returns: Json }
       conteo_diferencia_por_producto: {
         Args: { p_conteo: string }
         Returns: {
@@ -41754,6 +42576,18 @@ export type Database = {
       conteo_grupo_key: {
         Args: { p_presentacion: string; p_product_id: number }
         Returns: string
+      }
+      conteo_guardar_lo_aprendido: {
+        Args: { p_conteo_id: string }
+        Returns: Json
+      }
+      conteo_leido_hasta: {
+        Args: { p_branch: number }
+        Returns: Record<string, unknown>
+      }
+      conteo_lineas_con_valor: {
+        Args: { p_lineas: Json; p_valores: Json }
+        Returns: Json
       }
       conteo_lineas_netas: {
         Args: { p_conteo_id: string }
@@ -41772,15 +42606,109 @@ export type Database = {
         Returns: boolean
       }
       conteo_lote_es_generico: { Args: { p_lote: string }; Returns: boolean }
+      conteo_movimientos: {
+        Args: {
+          p_branch: number
+          p_desde: string
+          p_hasta: string
+          p_lote: string
+          p_producto: number
+        }
+        Returns: {
+          cuando: string
+          es_venta: boolean
+          unidades: number
+        }[]
+      }
+      conteo_partes_de_precio: { Args: { p_conteo_id: string }; Returns: Json }
+      conteo_pendiente_para_aprobar: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          clave: string
+          cuantos: number
+        }[]
+      }
+      conteo_poner_motivo: {
+        Args: {
+          p_conteo_id: string
+          p_items: string[]
+          p_motivo: string
+          p_nota?: string
+        }
+        Returns: Json
+      }
+      conteo_puede_dirigir: {
+        Args: {
+          p_c: Omit<
+            Database["public"]["Tables"]["conteos_inventario"]["Row"],
+            Database["public"]["Tables"]["conteos_inventario"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       conteo_puede_ver_sistema: {
         Args: { p_conteo_id: string }
         Returns: boolean
+      }
+      conteo_recontar: {
+        Args: {
+          p_contado_el?: string
+          p_item_id: string
+          p_nota?: string
+          p_partes: Json
+          p_reloj?: string
+        }
+        Returns: Json
       }
       conteo_recuento_lotes_nuevos: {
         Args: { p_conteo_id: string; p_erp_product_id?: number }
         Returns: Json
       }
+      conteo_rehacer_item: {
+        Args: { p_item: string; p_leer?: boolean }
+        Returns: undefined
+      }
+      conteo_reporte: { Args: { p_conteo_id: string }; Returns: Json }
+      conteo_revision: { Args: { p_conteo_id: string }; Returns: Json }
+      conteo_sin_motivo: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          item_id: string
+        }[]
+      }
       conteo_sistema_del_item: { Args: { p_item_id: string }; Returns: number }
+      conteo_traslados_por_leer: {
+        Args: {
+          p_branch: number
+          p_desde: string
+          p_hasta: string
+          p_productos: number[]
+        }
+        Returns: number[]
+      }
+      conteo_vencido_contado: {
+        Args: { p_conteo_id: string }
+        Returns: {
+          contado: number
+          factor: number
+          item_id: string
+          lote: string
+          no_entran: number
+          pid: number
+          vence: string
+        }[]
+      }
+      conteo_vencidos_por_apartar: {
+        Args: { p_conteo_id: string }
+        Returns: Json
+      }
+      conteo_zona_terminar: { Args: { p_zona_id: number }; Returns: Json }
+      conteo_zona_tomar: { Args: { p_zona_id: number }; Returns: Json }
+      conteo_zonas_guardar: {
+        Args: { p_conteo_id: string; p_zonas: Json }
+        Returns: Json
+      }
+      conteo_zonas_ver: { Args: { p_conteo_id: string }; Returns: Json }
       contexto_de_solicitud_minmax: {
         Args: { p_erp_product_id: number; p_erp_sucursal_id: number }
         Returns: Json
@@ -45900,6 +46828,10 @@ export type Database = {
         Args: { p_linea: number }
         Returns: undefined
       }
+      inventario_inicial_aprobar: {
+        Args: { p_id: number; p_nota?: string }
+        Returns: Json
+      }
       inventario_inicial_cerrar: { Args: { p_id: number }; Returns: Json }
       inventario_inicial_codigo: { Args: { p_codigo: string }; Returns: Json }
       inventario_inicial_comparar: { Args: { p_id: number }; Returns: Json }
@@ -46477,7 +47409,34 @@ export type Database = {
         Args: { p_bloquear: boolean; p_lote_id: number; p_motivo?: string }
         Returns: Json
       }
+      lote_frenado_por_conteo: {
+        Args: { p_branch_id: number; p_product_id: number }
+        Returns: string
+      }
       lote_normal: { Args: { p: string }; Returns: string }
+      lote_precio_hora: {
+        Args: {
+          p_ocurrido: string
+          p_ref_id: string
+          p_ref_tabla: string
+          p_tipo: string
+        }
+        Returns: string
+      }
+      lote_precios_aplicar: { Args: { p_movs: number[] }; Returns: number }
+      lote_precios_conocidos: {
+        Args: { p_lote: string; p_producto: number; p_sucursal: number }
+        Returns: Json
+      }
+      lote_precios_fijar_por_conteo: {
+        Args: {
+          p_filas: Json
+          p_origen: string
+          p_origen_id: string
+          p_sucursal: number
+        }
+        Returns: Json
+      }
       lote_rastreo_json: { Args: { p_lote_id: number }; Returns: Json }
       lotes_al_dia: { Args: Record<PropertyKey, never>; Returns: Json }
       lotes_buscar_json: { Args: { p_q: string }; Returns: Json }
@@ -49960,6 +50919,11 @@ export type Database = {
         Returns: Json
       }
       turno_del_dia: { Args: { p_dia: Json; p_turno?: Json }; Returns: Json }
+      ubicaciones_guardar: {
+        Args: { p_branch_id: number; p_estantes: Json }
+        Returns: Json
+      }
+      ubicaciones_ver: { Args: { p_branch_id: number }; Returns: Json }
       unblock_employee: { Args: { p_employee_id: string }; Returns: boolean }
       unidad_de_despacho: {
         Args: { p_ids: number[] }

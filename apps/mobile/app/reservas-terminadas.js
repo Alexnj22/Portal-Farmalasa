@@ -5,7 +5,7 @@
 // cerró. Sólo para mirar; se busca por el código R-… o P-…. Qué cuenta como
 // terminada y cómo se dice lo decide el núcleo (`reservasTerminadas`,
 // `estadoDeTerminada`), lo mismo que el portal.
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Refrescar from '../componentes/Refrescar';
@@ -36,11 +36,15 @@ export default function ReservasTerminadas() {
   const [codigo, setCodigo] = useState('');
   const [recargando, setRecargando] = useState(false);
 
+  const vuelta = useRef(0);   // la respuesta de la sucursal anterior no pisa a la nueva
   const cargar = useCallback(async () => {
+    const mia = ++vuelta.current;
     if (!sala && !verTodas) { setFilas([]); return; }
     try {
-      setFilas(await fetchReservasDeSucursal(sala, false)); setError('');
-    } catch (e) { setError(mensajeAmigable(e, 'Intenta de nuevo.')); setFilas((f) => f ?? []); }
+      const f = await fetchReservasDeSucursal(sala, false);
+      if (mia !== vuelta.current) return;
+      setFilas(f); setError('');
+    } catch (e) { if (mia !== vuelta.current) return; setError(mensajeAmigable(e, 'Intenta de nuevo.')); setFilas((f) => f ?? []); }
   }, [sala, verTodas]);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 

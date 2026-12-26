@@ -1,7 +1,7 @@
 // Lo que decide el cobro del mostrador sobre lo que quedó guardado (2026-12-24):
 // el reintento con otra forma de pago y el copago de Mapfre que viaja con el cobro.
 import { describe, it, expect } from 'vitest';
-import { copagoDelCobro, copagoEnRespuesta, esOtraForma, guardadaCon, ingresoDelCopago } from '../../supabase/functions/_shared/cobroGuardado.ts';
+import { copagoDelCobro, copagoEnRespuesta, esOtraForma, esOtroCopago, guardadaCon, ingresoDelCopago } from '../../supabase/functions/_shared/cobroGuardado.ts';
 
 const BASE = 'https://x.supabase.co/storage/v1/object/public/payment-proofs/bolsas/4/';
 const tarjeta = (d = {}) => ({ terminal: 'T1', boleta: '018', ...d });
@@ -38,6 +38,27 @@ describe('esOtraForma: terminar un cobro guardado con lo que de verdad quedó', 
         expect(guardadaCon(fila('tarjeta', tarjeta({ voucher: { foto: 'x' }, ultimos4: '1234' })))).toEqual({ pago: 'tarjeta', total: 12.5, terminal: 'T1', boleta: '018' });
         expect(guardadaCon(fila('credito', { mixto: mixto(2.5, 10) }))).toEqual({ pago: 'mixto', total: 12.5,
             mixto: [{ pago: 'contado', monto: 2.5 }, { pago: 'tarjeta', monto: 10, terminal: 'T1', boleta: '018' }] });
+    });
+});
+
+describe('esOtroCopago: al terminar vale el copago guardado', () => {
+    const conCopago = (c) => fila('credito', {}, { copago: { asegurado_id: 77, monto: 2.5, ...c } });
+    const pide2 = (formaPago, otros = {}) => ({ monto: 2.5, formaPago, ...otros });
+    it('de efectivo a tarjeta, otra boleta u otro monto sí es otro', () => {
+        expect(esOtroCopago(conCopago({ forma_pago: 'EFECTIVO' }), pide2('TARJETA', { boleta: '018' }))).toBe(true);
+        expect(esOtroCopago(conCopago({ forma_pago: 'TARJETA', boleta: '018' }), pide2('TARJETA', { boleta: '019' }))).toBe(true);
+        expect(esOtroCopago(conCopago({ forma_pago: 'EFECTIVO' }), pide2('EFECTIVO', { monto: 3 }))).toBe(true);
+        expect(esOtroCopago(fila('credito'), pide2('EFECTIVO'))).toBe(true);
+    });
+    it('el mismo no, y sin copago en el pedido no se juzga', () => {
+        expect(esOtroCopago(conCopago({ forma_pago: 'EFECTIVO' }), pide2('EFECTIVO', { boleta: null }))).toBe(false);
+        expect(esOtroCopago(conCopago({ forma_pago: 'TARJETA', boleta: '018' }), pide2('TARJETA', { boleta: ' 018 ' }))).toBe(false);
+        expect(esOtroCopago(conCopago({ forma_pago: 'EFECTIVO' }), undefined)).toBe(false);
+    });
+    it('lo guardado dice el copago y su forma, sin la foto', () => {
+        expect(guardadaCon(conCopago({ forma_pago: 'TARJETA', boleta: '018', foto_url: 'x', lectura: { a: 1 } })))
+            .toEqual({ pago: 'credito', total: 12.5, copago: { monto: 2.5, forma_pago: 'TARJETA', boleta: '018' } });
+        expect(guardadaCon(fila('contado'))).not.toHaveProperty('copago');
     });
 });
 

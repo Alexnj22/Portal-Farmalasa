@@ -21,7 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.21 — El cobro del kiosco no dice «No se cobró» si no es seguro
+## v2.1670.28 — El cobro no dice «No se cobró» mientras no lo haya leído
+
+- Cobrar empieza en «no se sabe» y sólo dice «No se cobró» después de leer que no hay cobro. Antes,
+  un fallo al leer la preventa, o el cobro apagado, lo decía aunque un toque anterior sí cobró.
+- Una venta que ya se cobró en la caja sale como cobrada, también si su factura llegó y la
+  preventa todavía no estaba marcada.
+- El copago espera el renglón del copago si la factura llega a medias, y de un día anterior ya no
+  dice que se anota solo.
+- Al terminar una venta guardada se dice con qué quedó el copago, y si el reintento lo trae de otra
+  forma, avisa.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### El cobro del kiosco no dice «No se cobró» si no es seguro
 
 En el kiosco, «No se cobró» sale sólo cuando es seguro. Si la venta pudo quedar cobrada, en lugar del cobro aparece «No se sabe si se cobró»: no deja cobrarla otra vez (F2 tampoco), dice que no se pase otra vez la tarjeta y tiene «Revisar si se cobró», que también corre solo cada 15 segundos. Un código desconocido cuenta como «no se sabe».
 
@@ -36,7 +50,7 @@ Va después de la función `preventa-caja` de esta misma entrega: con la anterio
 Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.20 — El copago de Mapfre se anota solo y el cobro dice en qué quedó
+### El copago de Mapfre se anota solo y el cobro dice en qué quedó
 
 El copago del asegurado de Mapfre lo anotaba la pantalla después de cobrar: si la persona salía, se
 perdía sin aviso y el corte daba sobrante. Ahora viaja con el cobro, se guarda en su misma fila y lo
@@ -55,6 +69,171 @@ Necesita antes el SQL `cobro_copago`. Orden: SQL, las tres funciones, la pantall
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
+## v2.1670.27 — Consultas de existencia lee menos de la base
+
+Un índice parcial en las solicitudes: la pantalla «Consultas de existencia» recorría todas para encontrar las pocas que corrigen un factor. Instalado en producción el 24-dic (migración 20261224174326).
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.26 — El control de variables sin declarar mira las dos apps
+
+
+
+## v2.1670.25 — Las pruebas de pantalla no dejan peticiones en el aire
+
+
+
+## v2.1670.24 — Las pruebas automáticas gastan menos minutos
+
+
+
+## v2.1670.23 — Avisos de lint del portal corregidos
+
+Quedan en cero los 19 errores que hacían fallar el control de GitHub. No cambia lo que se ve. En Seguimiento de clientes y en Reservas terminadas, al cambiar de sucursal ya no puede quedar la lista de la anterior.
+
+Gemelo: overview — sólo se quitó código que no se usaba
+Gemelo: staff_list — sólo se quitó código que no se usaba
+Gemelo: traslados — limpieza de código, sin cambio en pantalla
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.22 — El botón de cobrar dice corto lo que falta
+
+Cuando falta algo del pago, el botón de cobrar ponía la frase entera y se cortaba por los dos lados.
+Ahora dice algo corto («Elige un cliente», «Revisa el pago») y la explicación completa sale encima.
+
+Gemelo: preventa — la app no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.21 — La base del conteo por zonas quedó instalada
+
+Archiva las 13 migraciones con la versión del servidor, los tipos de la base y
+los permisos de cargos. Declara la guarda de `cambiar_feriado`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.20 — Conteo de inventario por zonas, con revisión y ajuste autorizado
+
+Todo lo del conteo, con los precios por lote. La base se instaló el 24-dic-2026
+(13 migraciones, `20261224170421` a `20261224171447`) y se comprobó función por
+función contra lo probado.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Estantes de la sucursal con etiqueta para escanear al contar
+
+Conteo de inventario tiene la pestaña «Estantes», en el portal y en la app. Cada sucursal agrega los suyos por zona, los cambia o deja de usarlos, e imprime su etiqueta en la caja.
+
+Al contar por zonas se escanea la etiqueta del estante, o se elige de la lista, y lo contado queda en ese estante. Si la etiqueta es de otra zona del conteo, avisa y no la usa; si el estante se agregó con el conteo abierto, dice que hay que salir y volver a entrar. El mismo producto en dos estantes ya no se toma como repetido.
+
+Si una zona tiene más de 30 estantes, sus etiquetas salen por partes: el botón dice cuántas faltan y sigue con ésas, sin repetir las que ya salieron. Al terminar vuelve a ofrecerlas todas.
+
+### Escanear otra caja no se guarda como cantidad
+
+Al aprobar y al autorizar un conteo, el dinero que entra y que sale va en grande junto a las unidades. El aviso de vencidos queda arriba, y en la revisión cada lote vencido se marca «Vencido», en el portal y en la app. El recuadro «Regulados sin lote» ya no tiene borde negro.
+
+Con un producto abierto, escanear otra caja ya no deja su código como cantidad. Lo escrito queda como estaba y la pantalla avisa. En el portal y en la app, al contar por zonas no se guarda una cantidad de más de 999, ni un precio tan grande como un código. La pantalla lo dice antes de guardar, también sin internet.
+
+Si al guardar un recuento el lote se volvió a mover, la cantidad queda en blanco: hay que contarlo otra vez. Y si no se pudo leer el conteo, no se puede aprobar y sale «Intentar de nuevo».
+
+### Al aprobar un conteo se ve el dinero y lo vencido
+
+Al aprobar un conteo se ve cuánto vale lo que entra y lo que sale, por producto y en total; un lote sin costo dice «Sin valor» y no se suma. Un lote vencido se marca «Vencido», y si sobra se avisa que no entra a la venta y hay que apartarlo. Igual en el portal y en la app.
+
+### Revertir sólo se ofrece cuando se sabe cuánto se movió
+
+- En el ajuste en la caja de un conteo, «Revertir» ya no sale en un producto del que no se sabe con exactitud cuánto se movió. La pantalla dice por qué.
+- Las casillas de esos diálogos se ven también en el tema oscuro.
+
+Gemelo: conteo_inventario — el cambio de la app sale de la misma regla (`src/utils/ajusteEnCaja.js`); la casilla es sólo del portal.
+
+### El ajuste en la caja del conteo se autoriza, se sigue y se revierte
+
+Un conteo aprobado ya se puede llevar a la caja desde el portal y desde la app.
+
+- Aprobar y corregir la caja son dos pasos, y la pantalla lo dice. Aprobar no cambia la caja.
+- Se autoriza con el total de productos y de unidades a la vista. Si cambian, se vuelve a preguntar con los nuevos.
+- Se ve el avance, y cada producto se puede reintentar, cerrar sin aplicar o revertir. También todo el conteo.
+- Cerrar y revertir piden motivo. Un producto que quizá se aplicó en parte pide confirmar que ya se revisó.
+- Lo que un conteo más nuevo ya midió se cierra de un toque para poder autorizar el resto.
+
+### La revisión de un conteo empieza por lo que falta
+
+La revisión de un conteo empieza por lo que falta para poder aprobarlo. Un conteo cerrado ya no dice «En vivo». Un producto vencido dice si sólo se aparta o cuántas unidades hay que retirar. Y siempre se escribe «blíster».
+
+### Revisar y aprobar un conteo desde la app
+
+La app también revisa y aprueba un conteo: recuenta, pone el motivo a una o varias diferencias y pasa solo a la siguiente. El reporte completo sale en PDF y en CSV.
+
+Al contar, un lote nuevo de un producto con lote o perecedero pide el vencimiento antes de guardarse. Sin internet quedaba en espera y después se rechazaba.
+
+### Revisar y aprobar un conteo, con su reporte completo
+
+Un conteo finalizado se revisa en su propia pantalla, con el teclado: primero se recuenta lo que se movió, después se pone el motivo de cada diferencia y al final se aprueba. Dice en todo momento qué falta. Se eligen varias diferencias para el mismo motivo, y un producto recontado a medias se puede cerrar dejando el resto en 0.
+
+Reporte completo del conteo en PDF y en planilla: quién contó y recontó, zonas, precios impresos y motivos.
+
+### Conteo por zonas: las pantallas con lo último del servidor
+
+Unión de las pantallas de contar por zonas con lo nuevo del servidor: revisar, recontar, motivos, estantes, reporte e inventario inicial. Preparado, sin poner en producción.
+
+### Contar el inventario por zonas, en la app y en el portal
+
+Preparado, sin poner en producción. En la app y en el portal se cuenta por
+lugares: se escanea o se busca, se elige el lote o el vencimiento que trae la
+caja, se escribe cuántos hay y se sigue. La zona y el avance quedan a la vista.
+En el portal todo se hace con el teclado. Avisa si algo ya estaba contado en esa
+zona y deja sumar o corregir. Sin internet se sigue contando.
+
+### Conteo: sin sesión en la caja se reintenta, no se revisa
+
+Si no se pudo entrar a la caja, el producto queda con error y no «por revisar»: no se movió nada.
+Todavía sin desplegar.
+
+### Corregir un lote espera al conteo
+
+Mientras un producto tiene un conteo por aprobar, o un ajuste sin terminar en la caja, no se corrige su lote. El conteo ya guardó la diferencia y se movería dos veces. `corregir-lote-inventario` pregunta a `lote_frenado_por_conteo`: esa migración va antes de desplegarla.
+
+### El freno de la caja respeta feriados y horarios especiales
+
+El ajuste del conteo en la caja sólo sale con la sucursal cerrada, y ahora ese
+dato mira el horario especial del día, el feriado y el semanal. Sin horario, o con
+horas que no cuadran, la trata como abierta.
+
+### El ajuste del conteo en la caja necesita su propia autorización
+
+Aprobar un conteo que corrige la caja escribía en la caja en cerca de un minuto,
+sin otro paso. Ahora los productos quedan por autorizar y la base no admite en la
+cola nada sin autorización.
+
+- **Autorizar:** se confirman productos y unidades; si cambiaron, no pasa.
+- **Ritmo:** 20 productos por minuto y sólo con la sucursal cerrada. Con la
+  sucursal abierta, hasta 5 si se pide.
+- **Descartar y revertir:** con motivo, con quién lo pidió y una sola vez. El
+  reverso saca lo que de verdad se movió y se niega si la existencia ya no alcanza.
+- `aplicar-conteo-caja` anota cuánto movió cada línea; lo aplicado antes de esto
+  se revierte a mano.
+
+La función se despliega antes que la migración.
+
+### Conteo: un producto recontado a medias no se aprueba
+
+Preparado, sin poner en producción. Si se recuenta un lote y faltan otros del
+mismo producto, el conteo no se aprueba hasta recontarlos o cerrar el producto.
+Antes, los otros quedaban en 0 al aprobar.
+
+### Conteo: revisar, recontar con precio, motivos, estantes y reporte
+
+Las llamadas del conteo por zonas para revisar y aprobar: recuento con precio,
+motivo de cada diferencia, vencidos por apartar, conteo corto sugerido, estantes
+con código y reporte. También aprobar el inventario inicial de una sucursal.
+
+### Conteo por zonas: corregir en una sola operación y contar sin señal desde el inicio
+
+Preparado, sin poner en producción. Al corregir algo contado, lo anterior y lo nuevo cambian juntos, aunque lo anterior todavía no se hubiera enviado. Sin señal se puede abrir el conteo con las últimas zonas vistas.
+
+### Conteo: varias personas cuentan por zonas, también sin señal (en preparación)
+
+Preparado, sin poner en producción. Lo contado se guarda primero en el equipo y sale solo cuando vuelve la señal, sin contarse dos veces. Lo que no se pudo guardar se queda con su motivo hasta que la persona decida.
 
 ## v2.1670.19 — El POS Promerica se registra solo desde el voucher
 

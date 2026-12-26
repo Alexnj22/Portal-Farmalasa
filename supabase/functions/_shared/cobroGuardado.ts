@@ -29,8 +29,28 @@ export function esOtraForma(fila: Fila, pedido: { pago: string; detalle: Datos; 
   return huellaDe(String(fila.pago ?? "contado"), fila.detalle, guardado) !== huellaDe(pedido.pago, pedido.detalle, pedido.mixto);
 }
 
+/**
+ * ¿El reintento trae el copago del asegurado de otra forma que el guardado? Al
+ * terminar vale el guardado, así que se avisa. Una pantalla vieja no lo manda:
+ * no se juzga.
+ */
+export function esOtroCopago(fila: Fila, pedido: unknown) {
+  if (!pedido || typeof pedido !== "object") return false;
+  const p = pedido as Datos, g = (fila.copago ?? {}) as Datos;
+  const de = (forma: unknown, monto: unknown, boleta: unknown) =>
+    [texto(forma), Math.round(Number(monto ?? 0) * 100), texto(forma) === "EFECTIVO" ? "" : texto(boleta)].join("|");
+  return de(g.forma_pago, g.monto, g.boleta) !== de(p.formaPago, p.monto, p.boleta);
+}
+
 /** Con qué quedó guardada, para decirlo en pantalla. Sin foto ni lectura del voucher. */
 export function guardadaCon(fila: Fila) {
+  const c = fila.copago as Datos | null | undefined;
+  const copago = c && Number(c.monto) > 0
+    ? { copago: { monto: Number(c.monto), forma_pago: c.forma_pago ?? null, ...(texto(c.boleta) ? { boleta: String(c.boleta) } : {}) } } : {};
+  return { ...formaGuardada(fila), ...copago };
+}
+
+function formaGuardada(fila: Fila) {
   const datos = (d: Datos | undefined) => Object.fromEntries(["terminal", "boleta", "banco", "referencia", "numero"]
     .filter((k) => texto(d?.[k])).map((k) => [k, String(d![k])]));
   const total = Number(fila.total ?? 0);

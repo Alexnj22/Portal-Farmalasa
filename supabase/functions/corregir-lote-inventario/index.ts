@@ -91,6 +91,11 @@ Deno.serve(async (req) => {
       return json({ ok: false, codigo: "EN_CONTEO", error: `Hay un conteo abierto en ${mapa.nombre}: ciérralo antes.` }, 409);
     if (Array.isArray(conteo?.productos) && conteo.productos.map(Number).includes(pid))
       return json({ ok: false, codigo: "EN_CONTEO", error: "Ese producto se está contando: corrígelo cuando se cierre el conteo." }, 409);
+    // Contado y sin ajustar en la caja: el conteo ya guardó la diferencia por
+    // lote, y moverla aquí la repetiría. ORDEN: `lote_frenado_por_conteo` va antes.
+    const { data: freno, error: frenoErr } = await admin.rpc("lote_frenado_por_conteo", { p_branch_id: branch, p_product_id: pid });
+    if (frenoErr) throw frenoErr;
+    if (freno) return json({ ok: false, codigo: "EN_CONTEO", error: String(freno) }, 409);
 
     const { data: prod, error: prodErr } = await admin.from("products")
       .select("id, nombre, perecedero").eq("id", pid).maybeSingle();

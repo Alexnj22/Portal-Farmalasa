@@ -27,7 +27,9 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import {
     printHojaConteo, printResultadosConteo, printAjustesConteo, exportAjustesConteo,
+    exportReporteDeConteo, printReporteDeConteo,
 } from '@nucleo/utils/conteoInventarioPrint';
+import { reporteDelConteo } from '@nucleo/data/conteoPorZonas';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import PortalInput from '../../components/common/PortalInput';
 import Switch from '../../components/common/Switch';
@@ -54,7 +56,6 @@ import { unidadDeConteo, esLoteGenerico, rotuloDeLoQuePide, reglaDeLoteYVence, p
 // «GENERICO» es como la caja guarda lo que no tiene lote; quien cuenta lee
 // «Sin lote».
 const nombreDelLote = (lote) => (esLoteGenerico(lote) ? 'Sin lote' : lote);
-const AjusteAntesDeAprobar = lazy(() => import('./AjusteAntesDeAprobar'));
 const ProblemasDelAjuste = lazy(() => import('./AjusteAntesDeAprobar').then((m) => ({ default: m.ProblemasDelAjuste })));
 import AvanceSinLote from './AvanceSinLote';
 import LotesEnLinea from './LotesEnLinea';
@@ -108,7 +109,7 @@ function BotonReabrirProducto({ product, lines }) {
     return (
         <Button variant="ghost" size="xs" icon={RotateCcw} loading={abriendo} disabled={abriendo} className="self-start"
             title="Vuelve a abrir el producto para recontarlo"
-            onClick={async () => { setAbriendo(true); try { await reabrir(product, lines); } finally { setAbriendo(false); } }}>
+            onClick={async () => { setAbriendo(true); await reabrir(product, lines); setAbriendo(false); }}>
             Reabrir producto
         </Button>
     );
@@ -125,7 +126,7 @@ function BotonCerrarProducto({ product, lines }) {
     return (
         <Button variant="ghost" size="xs" icon={CheckCircle2} loading={cerrando} disabled={cerrando} className="self-start"
             title="Los lotes vacíos de este producto quedan en 0"
-            onClick={async () => { setCerrando(true); try { await cerrar(product, lines); } finally { setCerrando(false); } }}>
+            onClick={async () => { setCerrando(true); await cerrar(product, lines); setCerrando(false); }}>
             Cerrar producto
         </Button>
     );
@@ -1851,7 +1852,6 @@ export default function ConteoDetailView() {
     const agregarProductoManualConteo = useStaffStore((s) => s.agregarProductoManualConteo);
     const fetchConteoProductItems = useStaffStore((s) => s.fetchConteoProductItems);
     const finalizarConteoInventario = useStaffStore((s) => s.finalizarConteoInventario);
-    const aprobarConteoInventario = useStaffStore((s) => s.aprobarConteoInventario);
     const fetchTodosLosItemsConteo = useStaffStore((s) => s.fetchTodosLosItemsConteo);
     const fetchConteoPendientesAlFinalizar = useStaffStore((s) => s.fetchConteoPendientesAlFinalizar);
     const marcarAjusteErp = useStaffStore((s) => s.marcarAjusteErp);
@@ -1951,13 +1951,11 @@ export default function ConteoDetailView() {
     const [itemsByProduct, setItemsByProduct] = useState({});
     const [confirmFinalizarOpen, setConfirmFinalizarOpen] = useState(false);
     const [pendientesAlFinalizar, setPendientesAlFinalizar] = useState({ sinContar: 0, vaciosDeContados: 0 });
-    const [promptAprobarOpen, setPromptAprobarOpen] = useState(false);
     // El conteo que ajusta el inventario: qué frena el finalizar y qué se
     // aplica al aprobar (2026-11-06).
     const [problemasAjuste, setProblemasAjuste] = useState(null);
     // «Revisar antes de aprobar» (2026-11-28): la lista entera, avisos incluidos.
     const [revisarAntes, setRevisarAntes] = useState(null);
-    const [vistaAjusteOpen, setVistaAjusteOpen] = useState(false);
     const fetchConteoCajaPlan = useStaffStore((s) => s.fetchConteoCajaPlan);
     const [promptAjusteOpen, setPromptAjusteOpen] = useState(false);
     const [confirmEliminarOpen, setConfirmEliminarOpen] = useState(false);
@@ -2238,10 +2236,6 @@ export default function ConteoDetailView() {
     // —que también es NULL en un renglón por lote al que le falta la etiqueta—.
     const simple = conteo?.modo === 'SIMPLE';
     const canFinalize = editable && canEdit;
-    // Quien finalizó no puede aprobar (la base lo rechaza). Antes el botón le
-    // salía igual y se enteraba al abrir el diálogo.
-    const loFinalizoYo = !!conteo?.finalizado_por && String(conteo.finalizado_por) === String(user?.id);
-    const canApproveNow = conteo?.status === 'FINALIZADO' && canApprove && !loFinalizoYo;
     const puedeRecontar = conteo?.status === 'FINALIZADO' && canRecontar;
     const puedePedirConteo = canEdit && ['FINALIZADO', 'CERRADO'].includes(conteo?.status);
     const hasResults = conteo && ['FINALIZADO', 'CERRADO'].includes(conteo.status);
@@ -2520,24 +2514,6 @@ export default function ConteoDetailView() {
         }
     };
 
-    // El que ajusta se aprueba mirando lo que va a mover; el resto, con la nota.
-    const handleAprobar = () => (conteo?.aplica_en_caja ? setVistaAjusteOpen(true) : setPromptAprobarOpen(true));
-
-    const confirmAprobar = async (nota) => {
-        setBusy(true);
-        try {
-            await aprobarConteoInventario(id, nota);
-            showToast('Conteo aprobado', 'Queda cerrado y firmado', 'success');
-            await load();
-        } catch (err) {
-            showToast('No se aprobó', mensajeAmigable(err), 'error');
-        } finally {
-            setBusy(false);
-            setPromptAprobarOpen(false);
-            setVistaAjusteOpen(false);
-        }
-    };
-
     const handlePrint = async (kind) => {
         setPrintChooserOpen(false);
         setPrinting(true);
@@ -2546,6 +2522,13 @@ export default function ConteoDetailView() {
         // vuelve a apretar. El toast se muestra ANTES de empezar, no después.
         showToast('Preparando el documento', 'Puede tardar unos segundos con un conteo grande…', 'info');
         try {
+            if (kind.startsWith('completo')) {
+                const r = await reporteDelConteo(id);
+                if (r.error) throw new Error(r.error);
+                if (kind === 'completo-csv') exportReporteDeConteo(r.datos); else await printReporteDeConteo(r.datos);
+                showToast('Documento listo', 'Se descargó el archivo', 'success');
+                return;
+            }
             const allItems = await fetchTodosLosItemsConteo(id);
             // Los `await` no son decorativos: sin ellos `finally` apagaba el
             // spinner en cuanto LLEGABAN los datos, o sea justo antes de la parte
@@ -2611,6 +2594,8 @@ export default function ConteoDetailView() {
             { kind: 'resultados', icon: FileSpreadsheet, label: 'Resultados', detalle: 'Sistema, físico, diferencia y valor de cada producto.' },
             { kind: 'ajuste', icon: FileSpreadsheet, label: 'Ajuste para aplicar', detalle: 'Separado en faltantes (salida) y sobrantes (entrada), listo para digitar.' },
             { kind: 'ajuste-csv', icon: Download, label: 'Ajuste en planilla', detalle: 'Lo mismo en planilla, para filtrar o cargar en lote.' },
+            { kind: 'completo', icon: FileSpreadsheet, label: 'Reporte completo', detalle: 'Quién contó y recontó, zonas, precios impresos y el motivo de cada diferencia.' },
+            { kind: 'completo-csv', icon: Download, label: 'Reporte completo en planilla', detalle: 'Lo mismo en planilla, con todos los productos.' },
         ] : []),
     ];
 
@@ -2818,13 +2803,16 @@ export default function ConteoDetailView() {
                                             decide si una venta hecha mientras se cuenta sale
                                             como diferencia, así que no puede vivir solo en el
                                             modal de creación. */}
-                                        <Badge
-                                            variant={conteo.fuente_sistema === 'VIVO' ? 'warning' : 'neutral'}
-                                            size="sm" uppercase={false}
-                                            icon={conteo.fuente_sistema === 'VIVO' ? Radio : Printer}
-                                        >
-                                            {conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'}
-                                        </Badge>
+                                        {/* Cerrado ya no se compara con nada: «En vivo» sobraba. */}
+                                        {!(conteo.fuente_sistema === 'VIVO' && conteo.status === 'CERRADO') && (
+                                            <Badge
+                                                variant={conteo.fuente_sistema === 'VIVO' ? 'warning' : 'neutral'}
+                                                size="sm" uppercase={false}
+                                                icon={conteo.fuente_sistema === 'VIVO' ? Radio : Printer}
+                                            >
+                                                {conteo.fuente_sistema === 'VIVO' ? 'En vivo' : 'Según la hoja'}
+                                            </Badge>
+                                        )}
                                         {conteo.aplica_en_caja && (
                                             <Badge variant="info" size="sm" uppercase={false}>Ajusta el inventario</Badge>
                                         )}
@@ -2846,14 +2834,16 @@ export default function ConteoDetailView() {
                                 >
                                     Imprimir
                                 </Button>
+                                {editable && (
+                                    <Button variant="secondary" icon={ScanSearch} onClick={() => navigate(`/conteo-inventario/${conteo.id}/zonas`)}>Contar por zonas</Button>
+                                )}
                                 {canFinalize && (
                                     <Button icon={CheckCircle2} disabled={busy} loading={busy} onClick={handleFinalizar}>Finalizar</Button>
                                 )}
-                                {canApproveNow && (
-                                    <Button tone="success" icon={ShieldCheck} disabled={busy} loading={busy} onClick={handleAprobar}>Aprobar</Button>
-                                )}
-                                {conteo?.status === 'FINALIZADO' && canApprove && loFinalizoYo && (
-                                    <span className="text-caption text-content-3">Lo finalizaste tú. Lo aprueba otra persona.</span>
+                                {/* Aprobar vive en la revisión: antes hay que recontar lo que
+                                    se movió y poner el motivo de cada diferencia. */}
+                                {puedeRecontar && (
+                                    <Button icon={ShieldCheck} disabled={busy} onClick={() => navigate(`/conteo-inventario/${conteo.id}/revision`)}>{canApprove ? 'Revisar y aprobar' : 'Revisar'}</Button>
                                 )}
                                 {/* Eliminar va acá y no en la lista: es destructivo y sin
                                     vuelta atrás, así que la única puerta es la pantalla
@@ -2887,7 +2877,7 @@ export default function ConteoDetailView() {
                         {conteo.aplica_en_caja && conteo.status === 'FINALIZADO' && (
                             <div className="mt-4">
                                 <Notice variant="warning">
-                                    Al aprobarlo, la existencia queda como se contó, lote por lote. Antes de firmar verás qué entra y qué sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
+                                    Aprobar no cambia la caja. Primero apruebas el conteo y después autorizas lo que entra y sale. Lo que no se contó no cambia. Si quieres revisar algo, recuéntalo ahora.
                                 </Notice>
                             </div>
                         )}
@@ -3203,17 +3193,6 @@ export default function ConteoDetailView() {
                 isProcessing={busy}
             />
 
-            {vistaAjusteOpen && (
-                <Suspense fallback={null}>
-                    <AjusteAntesDeAprobar
-                        open
-                        conteoId={id}
-                        busy={busy}
-                        onClose={() => setVistaAjusteOpen(false)}
-                        onConfirm={confirmAprobar}
-                    />
-                </Suspense>
-            )}
             {revisarAntes && (
                 <Suspense fallback={null}>
                     <ProblemasDelAjuste
@@ -3236,18 +3215,6 @@ export default function ConteoDetailView() {
                     />
                 </Suspense>
             )}
-
-            <PromptModal
-                isOpen={promptAprobarOpen}
-                onClose={() => setPromptAprobarOpen(false)}
-                onConfirm={confirmAprobar}
-                title="Aprobar conteo"
-                message="Queda cerrado y firmado. No puedes aprobar un conteo que finalizaste tú."
-                placeholder="Nota de aprobación (opcional)"
-                confirmText="Aprobar"
-                cancelText="Cancelar"
-                isProcessing={busy}
-            />
 
             <PromptModal
                 isOpen={promptAjusteOpen}

@@ -60,10 +60,10 @@ const pie = (t) => seccionesParaElPrograma({ ancho: 80, ...t }).pie;
 // impresora, y quitarlos es justamente lo que hay que hacer para contar
 // columnas. Van ENTEROS: `ESC a n` mide tres bytes y sacarle dos deja el tercero
 // contando como una columna que en el papel no existe.
-// eslint-disable-next-line no-control-regex
 // `ESC 3 n` (2026-11-04) fija el avance de cada renglón: tres bytes, cero
 // columnas de papel.
-const sinCodigos = (s) => s.replace(/\x1b(?:[!aRt3J].|@)/g, '');
+const ESC = '\x1b';
+const sinCodigos = (s) => s.replace(new RegExp(`${ESC}(?:[!aRt3J].|@)`, 'g'), '');
 const renglones = (t) => cuerpo(t).split('\n').map(sinCodigos);
 
 // El vale de una salida que tomo cuatro bolsas. Va a las reglas del rollo

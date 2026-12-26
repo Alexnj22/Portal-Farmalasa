@@ -41,3 +41,22 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
         disconnect() {}
     };
 }
+
+// Nada de lo que pide una pantalla sale de aquí (2026-12-24). La dirección ya
+// era de mentira, pero la petición se intentaba: fallaba unos milisegundos
+// después, o al tercer reintento, con la prueba ya cerrada, y el aviso que la
+// app escribe en la consola llegaba a un proceso que se estaba apagando
+// («Closing rpc while "onUserConsoleLog" was pending»). Toda la suite salía en
+// rojo con todas las pruebas pasadas, y sólo a veces: quien monta un avatar pide
+// su estado, y son once archivos.
+//
+// La base de mentira contesta enseguida «no hay nada». Cualquier otra dirección
+// falla enseguida, como sin conexión. La prueba que necesita una respuesta la
+// pone con `vi.mock` o `vi.stubGlobal('fetch', …)`, que mandan sobre esto.
+globalThis.fetch = async (pedido) => {
+    const url = String(pedido?.url ?? pedido);
+    if (url.startsWith('https://pruebas.invalid/')) {
+        return new Response('null', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    throw new TypeError(`Las pruebas no salen a la red: ${url}`);
+};

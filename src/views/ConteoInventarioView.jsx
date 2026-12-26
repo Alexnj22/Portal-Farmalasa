@@ -3,7 +3,7 @@ import Notice from '../components/common/Notice';
 import Badge from '../components/common/Badge';
 import ViewTabBar from '../components/common/ViewTabBar';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardCheck, ScanSearch, Plus, ChevronRight, AlertTriangle, CheckCircle2, Clock, FileCheck2, Search, FileSpreadsheet, Building2, Trash2, Tags } from 'lucide-react';
+import { ClipboardCheck, ScanSearch, Plus, ChevronRight, AlertTriangle, CheckCircle2, Clock, FileCheck2, Search, FileSpreadsheet, Building2, Trash2, Tags, LayoutGrid } from 'lucide-react';
 import LiquidSelect from '../components/common/LiquidSelect';
 import GlassViewLayout from '../components/GlassViewLayout';
 import { DataTable, DataRow, DataCell } from '../components/common/DataTable';
@@ -31,6 +31,7 @@ import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 // conteo sólo se dibujan al abrirlos, y viajaban en el trozo de la lista —
 // medido, la vista había pasado de su techo de 50 kB a 70—.
 const TabConsultasExistencia = lazy(() => import('./inventario/TabConsultasExistencia'));
+const TabEstantes = lazy(() => import('./inventario/TabEstantes'));
 const NuevoConteoModal = lazy(() => import('../components/inventario/NuevoConteoModal'));
 
 // 'APROBADO' no está porque nunca existió: aprobar_conteo_inventario escribe
@@ -48,6 +49,7 @@ const ESTADO_CFG = {
 const PESTANAS = [
     { key: 'conteos',   label: 'Conteos',   icon: ClipboardCheck },
     { key: 'consultas', label: 'Consultas de existencia', icon: ScanSearch },
+    { key: 'estantes',  label: 'Estantes', icon: LayoutGrid },
 ];
 
 // Los alcances viven en el núcleo (`utils/conteoDeInventario`).
@@ -280,10 +282,10 @@ export default function ConteoInventarioView() {
                 contra los 32 de Personal. Y `space-y-6` reemplaza los `mb-*` sueltos
                 que traía cada bloque — el ritmo entre bloques es del contenedor, y
                 repartido en cada hijo se desincroniza en cuanto uno se esconde. */}
-            {pestana === 'consultas' ? (
+            {pestana === 'consultas' || pestana === 'estantes' ? (
                 <div className="p-4 md:p-6 lg:p-8 animate-in fade-in duration-[var(--dur-lento)]">
                     <Suspense fallback={<SkeletonText lines={4} className="w-full" />}>
-                        <TabConsultasExistencia />
+                        {pestana === 'estantes' ? <TabEstantes /> : <TabConsultasExistencia />}
                     </Suspense>
                 </div>
             ) : (

@@ -65,5 +65,31 @@ BEGIN
     IF n <> 0 THEN RAISE EXCEPTION 'FALLA: % ya anotado sigue frenando', caso; END IF;
     IF copago_mapfre_por_anotar()::text LIKE '%"preventa_id" : ' || pv || ',%' THEN RAISE EXCEPTION 'FALLA: % se volvería a anotar', caso; END IF;
   END LOOP;
-  RAISE EXCEPTION 'BIEN: un solo ingreso en los cuatro casos';
+
+  -- La factura llega a medias (sin el renglón del copago): sigue pendiente y se
+  -- anota cuando llega completa.
+  INSERT INTO preventas(branch_id, enviada_por, origen, estado, externo_id, total, reservas_ids)
+    VALUES (b, e, 'directa', 'viva', 'QA-medias', 10, '{}') RETURNING id INTO pv;
+  INSERT INTO cobro_kiosco_cobros(preventa_id, branch_id, externo_id, empleado_id, estado, total, efectivo, pago, copago, copago_estado, copago_at)
+    VALUES (pv, b, 'QA-medias', e, 'finalizada', 10, 10, 'credito', jsonb_build_object('asegurado_id', cli, 'monto', 3.75, 'forma_pago', 'EFECTIVO'), 'pendiente', now());
+  INSERT INTO sales_invoices(erp_invoice_id, branch_id, customer_id, fecha, hora, estado, total, tipo_documento, correlativo)
+    VALUES ('QA-medias', b, mf, hoy, '10:00', 'FINALIZADA', 10, 'COF', 'QA' || pv) RETURNING id INTO inv;
+  INSERT INTO sales_invoice_items(invoice_id, erp_product_id, total_linea, cantidad, descripcion, linea_num)
+    VALUES (inv, (SELECT id FROM products LIMIT 1), 13.75, 1, 'PRODUCTO', 1);
+  IF copago_mapfre_por_anotar()::text LIKE '%"preventa_id" : ' || pv || ',%' THEN RAISE EXCEPTION 'FALLA: a medias se intenta anotar'; END IF;
+  r := copago_mapfre_tomar(pv);
+  SELECT copago_estado INTO q FROM cobro_kiosco_cobros WHERE preventa_id = pv;
+  IF (r->>'ok')::boolean OR q <> 'pendiente' THEN RAISE EXCEPTION 'FALLA: la factura a medias dejó el copago en %', q; END IF;
+  INSERT INTO sales_invoice_items(invoice_id, erp_product_id, total_linea, cantidad, descripcion, linea_num)
+    VALUES (inv, 0, 3.75, 1, 'DESCUENTO', 2);
+  IF copago_mapfre_por_anotar()::text NOT LIKE '%"preventa_id" : ' || pv || ',%' THEN RAISE EXCEPTION 'FALLA: completa no se intenta anotar'; END IF;
+
+  -- De un día anterior: ya no promete anotarse solo.
+  UPDATE cobro_kiosco_cobros SET created_at = now() - interval '1 day' WHERE preventa_id = pv;
+  DELETE FROM cortes_caja WHERE branch_id = b AND tipo = 'Z' AND fecha = hoy - 1;
+  SELECT x->>'aviso' INTO q FROM json_array_elements(caja_dinero_sin_confirmar(b, NULL, hoy - 1, true)) x
+   WHERE x->>'clase' = 'copago_mapfre' AND x->>'id' = (SELECT id::text FROM cobro_kiosco_cobros WHERE preventa_id = pv);
+  IF q IS NULL OR q LIKE '%Se anota solo%' OR q NOT LIKE '%Pago de Mapfre%' THEN RAISE EXCEPTION 'FALLA: el aviso de ayer dice «%»', q; END IF;
+
+  RAISE EXCEPTION 'BIEN: un solo ingreso en los cuatro casos, la factura a medias espera y el de ayer no promete';
 END $$;

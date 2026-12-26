@@ -9,6 +9,7 @@ import { formatMoney } from '../../utils/formatNumber';
 
 // Las RPCs del módulo levantan códigos, no frases. Sin esta traducción el
 // usuario veía el identificador crudo de Postgres en el toast.
+const CANTIDAD_IMPOSIBLE = 'Esa cantidad es demasiado grande. Revisa que no sea un código escaneado. Si de verdad hay más de 999, avisa a quien dirige el conteo.';
 const ERRORES = {
     // Los que EMPIEZAN por un código más corto van ANTES que él: el traductor
     // busca por substring, así que con `SIN_PERMISO` primero un
@@ -35,6 +36,9 @@ const ERRORES = {
     CONTEO_NO_ENCONTRADO_O_NO_FINALIZADO: 'El conteo no está finalizado todavía.',
     CONTEO_NO_ENCONTRADO: 'No se encontró el conteo.',
     APROBADOR_ES_QUIEN_FINALIZO: 'No puedes aprobar un conteo que finalizaste tú mismo: debe firmarlo otra persona.',
+    CANTIDAD_IMPOSIBLE,
+    // Un código de 12 o 13 dígitos ni siquiera cabe en el número: la base lo dice con otro error.
+    'out of range for type integer': CANTIDAD_IMPOSIBLE,
     ITEM_NO_ENCONTRADO: 'No se encontró el producto.',
     ESTADO_INVALIDO: 'Estado de producto inválido.',
     PRESENTACION_Y_LOTE_REQUERIDOS: 'Elige presentación y lote antes de agregar.',
@@ -65,6 +69,24 @@ const ERRORES = {
     LOTE_REQUERIDO: 'Este producto lleva lote: elige o escribe el lote.',
     VENCE_REQUERIDO: 'Este producto necesita la fecha de vencimiento.',
     VENCE_FUERA_DE_RANGO: 'Esa fecha de vencimiento no parece correcta. Revísala.',
+    // Conteo por zonas (2026-12-22).
+    CONTADO_POR_ZONAS: 'Este producto se contó por zonas. Corrígelo en la zona o con un recuento.',
+    ZONAS_SIN_TERMINAR: 'Hay zonas sin terminar. Termínalas antes de cerrar el conteo.',
+    FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
+    RECUENTO_A_MEDIAS: 'Recontaste un lote y faltan otros del mismo producto. Recuéntalos o cierra el producto.',
+    CONTEO_NO_VA_A_LA_CAJA: 'Este conteo no corrige la caja o todavía no está aprobado.',
+    NADA_POR_APLICAR: 'No queda nada por aplicar en la caja.',
+    TOTAL_CAMBIO: 'Los totales cambiaron. Revísalos y confirma de nuevo.',
+    DEMASIADOS_CON_LA_SUCURSAL_ABIERTA: 'Son demasiados productos para aplicarlos con la sucursal abierta. Se aplican al cerrar.',
+    HAY_UN_CONTEO_MAS_NUEVO: 'Otro conteo más nuevo ya midió alguno de estos productos. Ciérralo sin aplicar y sigue con el resto.',
+    REVISA_ANTES_DE_REINTENTAR: 'Puede haberse aplicado una parte. Revisa los movimientos del producto y confírmalo antes de reintentar.',
+    YA_SE_REVIRTIO: 'Este producto ya se revirtió. No se puede reintentar.',
+    SE_ESTA_APLICANDO: 'Todavía se está aplicando en la caja. Intenta cuando termine.',
+    MOTIVO_MUY_CORTO: 'Escribe el motivo, con 5 letras o más.',
+    NADA_POR_REVERTIR: 'No hay nada que se pueda revertir.',
+    POR_RECONTAR: 'Hay productos que se movieron mientras se contaban. Recuéntalos antes de aprobar.',
+    FALTA_MOTIVO: 'Hay diferencias sin motivo. Elige el motivo de cada una antes de aprobar.',
+    APROBADOR_CONTO: 'Contaste en este conteo: lo aprueba otra persona.',
     NO_SE_PUEDE_REINTENTAR: 'Ese producto ya no tiene nada pendiente que reintentar.',
 };
 
@@ -111,8 +133,8 @@ export const createConteoInventarioSlice = (set, get) => ({
     // `fuenteSistema` contra qué se compara ('HOJA' contra el snapshot impreso,
     // 'VIVO' contra la existencia del momento). Cada default es explícito para
     // que un llamador que no los piense obtenga algo definido.
-    // `aplicaEnCaja` (2026-11-05): al aprobarlo, las diferencias se aplican en
-    // la caja, lote por lote. Exige por lote y en vivo.
+    // `aplicaEnCaja` (2026-11-05): al aprobarlo, las diferencias quedan por
+    // autorizar para la caja, lote por lote (`autorizarConteoCaja`). Exige por lote y en vivo.
     crearConteoInventario: async ({ branchId, scopeType, scopeFilter, erpProductIds, modo = 'LOTE', fuenteSistema = 'HOJA', aplicaEnCaja = false }) => {
         const { data, error } = await supabase.rpc('crear_conteo_inventario', {
             p_branch_id: branchId,
@@ -627,6 +649,38 @@ export const createConteoInventarioSlice = (set, get) => ({
         return data;
     },
 
+    // Aprobar no escribe en la caja (2026-12-22): cada conteo se autoriza con
+    // sus totales a la vista. La base lo exige y deja el registro.
+    fetchConteoCajaResumen: async (conteoId) => {
+        const { data, error } = await supabase.rpc('conteo_caja_resumen', { p_conteo_id: conteoId });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    autorizarConteoCaja: async (conteoId, { productos, entran, salen }, aunqueAbierta = false) => {
+        const { data, error } = await supabase.rpc('conteo_caja_autorizar', {
+            p_conteo_id: conteoId, p_productos: productos, p_entran: entran, p_salen: salen, p_aunque_abierta: aunqueAbierta,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    // Sin `productos`: sólo lo que falta. Con lista: también los que fallaron o
+    // quedaron por revisar.
+    descartarConteoCaja: async (conteoId, motivo, productos = null) => {
+        const { data, error } = await supabase.rpc('conteo_caja_descartar', {
+            p_conteo_id: conteoId, p_motivo: motivo, ...(productos ? { p_productos: productos } : null),
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    // Sin `motivo` sólo muestra qué se puede revertir y qué no.
+    revertirConteoCaja: async (conteoId, { motivo = null, productos = null, aunqueAbierta = false } = {}) => {
+        const { data, error } = await supabase.rpc('conteo_caja_revertir', {
+            p_conteo_id: conteoId, p_motivo: motivo, p_productos: productos, p_solo_ver: motivo == null, p_aunque_abierta: aunqueAbierta,
+        });
+        if (error) throw traducirError(error);
+        return data;
+    },
+
     // Qué se va a aplicar y qué lo impide (2026-11-06). Antes de finalizar trae
     // sólo los problemas; ya finalizado, el plan completo.
     fetchConteoCajaPlan: async (conteoId) => {
@@ -643,13 +697,17 @@ export const createConteoInventarioSlice = (set, get) => ({
         return data;
     },
 
-    reintentarConteoCaja: async (movimientoId) => {
-        const { error } = await supabase.rpc('conteo_caja_reintentar', { p_movimiento_id: movimientoId });
+    // `revisado`: la persona confirmó que miró los movimientos del producto.
+    reintentarConteoCaja: async (movimientoId, revisado = false) => {
+        const { data, error } = await supabase.rpc('conteo_caja_reintentar', {
+            p_movimiento_id: movimientoId, ...(revisado ? { p_revisado: true } : null),
+        });
         if (error) throw traducirError(error);
         await get().appendAuditLog('CONTEO_CAJA_REINTENTO', movimientoId, {
             timeline_title: 'Se reintentó ajustar el inventario de un producto del conteo',
             dimension: 'OPERATIVE',
         });
+        return data;
     },
 
     marcarAjusteErp: async (conteoId, nota) => {

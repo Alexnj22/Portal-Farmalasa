@@ -757,7 +757,8 @@ export const AREAS = [
                  'bolsas', 'bancos', 'bolsas_conteos', 'bolsas_entidades', 'bolsas_entregas',
                  'bolsas_eventos', 'bolsas_movimientos',
                  'bolsas_operaciones', 'bolsas_tipos_salida', 'depositos_bancarios', 'cobro_caja_ensayos',
-                 'cobro_kiosco_sucursales', 'cobro_kiosco_cobros'],
+                 'cobro_kiosco_sucursales', 'cobro_kiosco_cobros',
+                 'cobro_kiosco_intentos'],
         // `creditos-erp` va acá y no en Facturación: abonar a un crédito mete
         // EFECTIVO al cajón, y ese dinero cuenta para el corte del mismo día.
         edge: ['sync-cortes-caja', 'sync-aperturas-caja', 'anotar-vales-caja', 'hacer-corte-caja', 'operar-caja',
@@ -1096,6 +1097,8 @@ export const AREAS = [
                  'presentacion_tipos', 'presentacion_tipo_erp', 'producto_presentaciones',
                  'lotes', 'lote_existencias', 'lote_kardex', 'lote_traslados', 'lote_existencias_calculadas', 'lote_bloqueos',
                  'inv_estado', 'inv_movimientos', 'inv_saldos', 'inv_diferencias', 'inv_cuadre',
+                 // Precios impresos por lote (2026-12-25).
+                 'lote_precios', 'lote_precio_conteos', 'lote_precio_movimientos', 'lote_precio_estado', 'lote_precio_fallas',
                  'inventario_inicial', 'inventario_inicial_equipo', 'inventario_inicial_lineas', 'inventario_inicial_costos', 'inventario_inicial_productos_nuevos',
                  'lector_remoto', 'lector_remoto_lecturas',
                  // Familias de productos, etapa A (2026-12-19): medicamento → familia → variante → empaque.
@@ -1120,7 +1123,7 @@ export const AREAS = [
         modulos: ['inventario', 'gestion_stock', 'conteo_inventario', 'conteo_ver_sistema',
                   'conteo_inventario_descargar', 'conteo_inventario_ver_montos', 'conteo_inventario_eliminar', 'conteo_inventario_recontar',
                   'ventas_perdidas', 'ventas_perdidas_descargar'],
-        rutas: ['/inventario', '/gestion-stock', '/conteo-inventario', '/conteo-inventario/:id',
+        rutas: ['/inventario', '/gestion-stock', '/conteo-inventario', '/conteo-inventario/:id', '/conteo-inventario/:id/revision',
                 '/ventas-perdidas'],
         archivos: [
             'src/views/InventarioView.jsx', 'src/views/GestionStockView.jsx',
@@ -1132,15 +1135,16 @@ export const AREAS = [
             // la devolución de un pedido y el envío por avería. Va acá porque el
             // depósito es `inventario-evidencia` y de acá salieron sus reglas.
             'src/data/evidencia.js',
-            'src/data/conteoInventario.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
+            'src/data/conteoInventario.js', 'src/data/conteoPorZonas.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
             'src/store/slices/conteoInventarioSlice.js',
-            'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js',
+            'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js', 'src/utils/revisionConteo.js',
+            'src/hooks/useRevisionDeConteo.js',
         ],
         tablas: [
                  // Sin área hasta el 2026-10-21: la foto de producción tenía 57 días y no las veía.
                  'conteo_inventario_costos',
                  'inventory', 'inventory_sync_huella', 'inventory_sync_log',
-                 'conteos_inventario', 'conteo_inventario_items', 'conteo_inventario_item_history',
+                 'conteos_inventario', 'conteo_inventario_items', 'conteo_zonas', 'conteo_zona_personas', 'conteo_anotaciones', 'conteo_motivos', 'producto_ubicaciones', 'sucursal_ubicaciones', 'conteo_inventario_item_history',
                  'ventas_perdidas', 'traslados_erp_linea', 'productos_sin_venta_avisados',
                  // Consultas de existencia (2026-10-29): una sala cuenta un producto a ciegas.
                  'consultas_existencia', 'consultas_existencia_salas',
@@ -1148,13 +1152,15 @@ export const AREAS = [
                  'consultas_existencia_grupos',
                  // El conteo que corrige la caja (2026-11-05): la cola de lo que se aplica.
                  'conteo_caja_movimiento',
+                 // Quién mandó cada conteo a la caja, y el tope por minuto (2026-12-22).
+                 'conteo_caja_autorizaciones', 'conteo_caja_config',
                  // Foto de la existencia lote por lote antes de aplicar un conteo (2026-12-01).
                  'respaldo_existencia'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',
                // La sala corrige lote/vencimiento directo (2026-11-16).
                'corregir-lote-inventario'],
         crons: ['refresh-inv-mv-2min', 'crear-conteos-ciclicos-mensual', 'vacuum-inventory-hourly',
-                'leer-traslados-erp', 'conteo-caja-cada-minuto'],
+                'leer-traslados-erp', 'conteo-caja-cada-minuto', 'avisar-conteos-sin-aprobar'],
         docs: ['docs/planes-cerrados/RETOMAR-AJUSTE-INVENTARIO-2026-08-06.md',
                'docs/FALTANTES-DE-CAJA-Y-DE-INVENTARIO-2026-08-27.md'],
     },

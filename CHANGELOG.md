@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.60 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+
+En los conteos (inventario inicial, por zonas y la lista de siempre):
+
+- Se ve quién más está contando y qué producto tiene abierto.
+- Al elegir un producto se dice si otra persona lo está contando o ya lo contó. A ciegas, sin la cantidad.
+- Al guardar lo mismo que otra persona se pregunta: sumar, corregir o no contarlo. Nadie borra lo de otra persona sin saberlo.
+- Si se cae el internet al sumar, volver a guardar no suma dos veces ni borra lo anterior.
+- Lo que contaron varias personas sin confirmar se revisa antes de cerrar.
+
+Necesita antes el SQL `conteo_en_vivo`.
+
+Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.59 — Cantidades en plural y la caja con su nombre
 
 En Traslados y en los avisos de solicitudes, la cantidad concuerda con su presentación: «5 cajas» y no «5 caja».

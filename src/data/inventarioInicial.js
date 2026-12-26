@@ -188,6 +188,7 @@ export async function anotarEnInventarioInicial(inventarioId, l) {
         ...(Number(l.vineta) > 0 ? { p_vineta: Number(l.vineta) } : {}),
         // Un registro mal armado haría rechazar el conteo entero: se queda fuera.
         ...(srsValido(l.srs) ? { p_srs: l.srs } : {}),
+        ...(typeof l.confirmado === 'boolean' ? { p_confirmado: l.confirmado } : {}),
     });
     // `deRed`: no llegó al servidor (sin señal). Lo distingue la cola del teléfono.
     return { id: data ?? null, error: fallo(error), deRed: esFallaDeRed(error) };
@@ -200,7 +201,7 @@ export async function anularEnInventarioInicial(lineaId) {
     return { error: fallo(error), deRed: esFallaDeRed(error), yaNoEsta: String(error?.message ?? '').includes('LINEA_NO_SE_PUEDE_ANULAR') };
 }
 
-const columnasDeLinea = ({ conVineta, conSrs }) => `${conVineta ? 'vineta, ' : ''}${conSrs ? 'srs_resultado, srs_registro, srs_nombre, srs_consultado_at, ' : ''}id, codigo, product_id, descripcion, presentacion, factor, lote, vence, cantidad, contado_por, created_at, products(nombre, codigo_barras, regulado, perecedero, foto_url, laboratorios(nombre))`;
+const columnasDeLinea = ({ conVineta, conSrs }) => `${conVineta ? 'vineta, ' : ''}${conSrs ? 'srs_resultado, srs_registro, srs_nombre, srs_consultado_at, ' : ''}id, codigo, product_id, descripcion, presentacion, factor, lote, vence, cantidad, confirmado, contado_por, created_at, products(nombre, codigo_barras, regulado, perecedero, foto_url, laboratorios(nombre))`;
 const contadas = (inventarioId, guarda) => /** @type {any} */ (supabase).from('inventario_inicial_lineas')
     .select(columnasDeLinea(guarda)).eq('inventario_id', inventarioId).is('anulada_at', null).order('id', { ascending: false });
 

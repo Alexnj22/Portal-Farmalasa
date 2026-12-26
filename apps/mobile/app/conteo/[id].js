@@ -24,7 +24,7 @@ import { Presionable as Pressable } from '../../componentes/Tocable';
 import { useBotonFlotante } from '../../componentes/chat/acompanante';
 import ElegirLaboratorio from '../../componentes/conteos/ElegirLaboratorio';
 import Indicador from '../../componentes/Indicador';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { FiltrosActivos, MenuDeFiltros } from '../../componentes/Filtros';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -51,6 +51,10 @@ import { csvDeAjustesConteo, csvDeReporteDeConteo } from '@nucleo/utils/conteoPa
 import { reporteDelConteo } from '@nucleo/data/conteoPorZonas';
 import { ajusteDeConteoHtml, hojaDeConteoHtml, reporteDeConteoHtml, resultadosDeConteoHtml } from '@nucleo/utils/conteoPapelHtml';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { preguntaDeLaLista, textoDeSumaAnterior } from '@nucleo/utils/conteoEnVivo';
+import { repetidosDelConteo } from '@nucleo/data/conteoEnVivo';
+import { textoDeProductoEnVivo, useConteoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
+import EnVivo, { preguntarRepetido } from '../../componentes/conteos/EnVivo';
 import Resumen from '../../componentes/conteos/Resumen';
 import Historial from '../../componentes/conteos/Historial';
 import AgregarRenglon from '../../componentes/conteos/AgregarRenglon';
@@ -75,7 +79,7 @@ const TONO = { ok: () => MARCA.verde, sobra: () => MARCA.ambar, falta: () => MAR
 const renglonesPorGuardar = new Set();
 const guardarRenglonesPendientes = () => { renglonesPorGuardar.forEach((fn) => fn()); };
 
-function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacioEsCero = false, cerrado = false, onGuardado, onHistorial, onLote, onLoteReal, onRecontar, registrar, onSiguiente, onEnfocar, onEnCurso }) {
+function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacioEsCero = false, cerrado = false, onGuardado, onHistorial, onLote, onLoteReal, onRecontar, registrar, onSiguiente, onEnfocar, onEnCurso, onReleer }) {
   const guardarConteoItem = useStaffStore((s) => s.guardarConteoItem);
   const [valor, setValor] = useState(it.fisico_cantidad ?? '');
   const [abierto, setAbierto] = useState(it.estado_item === 'PENDIENTE');
@@ -86,6 +90,14 @@ function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacio
   const enviando = useRef(null);
   const campo = useRef(null);
   const contado = it.estado_item !== 'PENDIENTE';
+  // Se releyó y otra persona ya lo había contado: vale lo suyo, salvo que aquí
+  // haya algo escrito sin guardar.
+  useEffect(() => {
+    if (String(valor) !== String(ultimo.current) || String(it.fisico_cantidad ?? '') === String(ultimo.current)) return;
+    ultimo.current = it.fisico_cantidad ?? '';
+    setValor(it.fisico_cantidad ?? '');
+    setAbierto(it.estado_item === 'PENDIENTE');
+  }, [it.fisico_cantidad, it.estado_item]); // eslint-disable-line react-hooks/exhaustive-deps
   const puedeEscribir = editable && abierto;
 
   // El campo se anota en la cadena de «Siguiente» mientras se puede escribir.
@@ -98,19 +110,34 @@ function Renglon({ it, producto, editable, aCiegas = false, ajusta = true, vacio
   const guardar = (payload) => {
     // En Android «Siguiente» guarda y, al pasar el foco, `onEndEditing` volvía a
     // guardar lo mismo: dos llamadas y dos entradas en el historial.
-    const firma = `${payload.fisicoCantidad ?? ''}|${payload.estadoItem}`;
+    const firma = `${payload.fisicoCantidad ?? ''}|${payload.estadoItem}|${payload.compara ?? ''}`;
     if (enviando.current === firma) return undefined;
     enviando.current = firma;
     setGuardando(true);
     const promesa = (async () => {
       try {
-        const r = await guardarConteoItem(it.id, payload);
-        ultimo.current = payload.fisicoCantidad ?? '';
+        const r = await guardarConteoItem(it.id, { compara: payload.fisicoCantidad != null, ...payload });
+        ultimo.current = r?.fisico ?? payload.fisicoCantidad ?? '';
+        setValor(ultimo.current);
         setNoSeGuardo(false);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        setAbierto(payload.estadoItem === 'PENDIENTE');
-        onGuardado(it.id, { ...payload, sistema: r?.sistema_cantidad, diferencia: r?.diferencia });
+        const estadoItem = r?.sumaAnterior != null ? 'CONTADO' : payload.estadoItem;
+        if (r?.sumaAnterior != null) Alert.alert('Revisa la cantidad', `${it.product_nombre ?? 'Este producto'}. ${textoDeSumaAnterior(r)}`);
+        setAbierto(estadoItem === 'PENDIENTE');
+        onGuardado(it.id, { ...payload, estadoItem, fisicoCantidad: r?.fisico ?? payload.fisicoCantidad, sistema: r?.sistema_cantidad, diferencia: r?.diferencia });
       } catch (e) {
+        if (e?.codigo === 'YA_LO_CONTO_OTRA_PERSONA' && e.detalle) {
+          const quien = (useStaffStore.getState().employees ?? []).find((x) => x.id === e.detalle.quien);
+          const q = preguntaDeLaLista({ ...e.detalle, nombre: quien }, payload.fisicoCantidad);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+          setNoSeGuardo(true);   // hasta que conteste
+          preguntarRepetido(q.titulo, `${it.product_nombre ?? 'Este producto'}. ${q.detalle}`, {
+            sumar: payload.fisicoCantidad > 0 && { text: q.sumar, onPress: () => guardar({ ...payload, compara: false, sumarA: e.detalle.cuando }) },
+            corregir: { text: q.corregir, onPress: () => guardar({ ...payload, compara: false }) },
+            no: { text: 'No contarlo', onPress: () => { ultimo.current = it.fisico_cantidad ?? ''; setValor(ultimo.current); setNoSeGuardo(false); onReleer?.(); } },
+          });
+          return;
+        }
         // Lo escrito se queda y la fila lo dice: con mala señal, devolver el
         // campo al valor anterior era perder la cantidad sin rastro.
         setNoSeGuardo(true);
@@ -412,6 +439,14 @@ export default function Conteo() {
 
   const puedeEditar = hasPermission('conteo_inventario', 'can_edit');
   const editable = conteoEditable(conteo) && puedeEditar;
+  const enfocada = useIsFocused();
+  const vivo = useConteoEnVivo({ tipo: 'n', id, yo: user?.id, activo: editable && enfocada });
+  const personas = useStaffStore((s) => s.employees);
+  const abrirProducto = (erp) => {
+    vivo.abrir(erp);
+    // Otra persona lo contó desde que se leyó la lista: se lee ése, una vez.
+    if (vivo.recien[erp]) { vivo.visto(erp); refrescarProducto(erp); }
+  };
   // Mismas condiciones que el portal: aprobar pide can_approve; recontar, eso o
   // el permiso propio `conteo_inventario_recontar` (revisa sin poder firmar).
   const puedeAprobar = conteo?.status === 'FINALIZADO' && hasPermission('conteo_inventario', 'can_approve');
@@ -564,6 +599,8 @@ export default function Conteo() {
       ? { ...it, fisico_cantidad: cambio.fisicoCantidad, estado_item: cambio.estadoItem, sistema_cantidad: cambio.sistema ?? it.sistema_cantidad,
         diferencia: cambio.diferencia !== undefined ? cambio.diferencia : it.diferencia }
       : it)) }));
+    vivo.conto(erp);
+    vivo.visto(erp);
     refrescarCabecera();
   };
   // La píldora del producto (faltan / cuadra / diferencia), sin recargar.
@@ -727,6 +764,18 @@ export default function Conteo() {
         }
       } catch (e) { fallo('No se pudo revisar el conteo', mensajeAmigable(e)); return; }
     }
+    // Lo que contaron dos personas por zonas y nadie confirmó: se ofrece verlo antes.
+    const rep = await repetidosDelConteo(id);
+    const dobles = rep.repetidos.length;
+    if (rep.error && !(await new Promise((ok) => {
+      Alert.alert('No se pudo revisar todo', rep.error, [{ text: 'Finalizar así', onPress: () => ok(true) }, { text: 'Cancelar', style: 'cancel', onPress: () => ok(false) }]);
+    }))) return;
+    if (dobles && !(await new Promise((ok) => {
+      Alert.alert(dobles === 1 ? 'Un producto lo contaron varias personas' : `${dobles} productos los contaron varias personas`, 'Revisa si es otro estante o si se contó dos veces lo mismo.', [
+        { text: 'Finalizar así', onPress: () => ok(true) },
+        { text: 'Revisar', style: 'cancel', onPress: () => { ok(false); router.push({ pathname: '/conteo/por-zonas', params: { id: String(id) } }); } },
+      ]);
+    }))) return;
     // Cuánto falta, preguntado a la base en este momento y con la MISMA
     // función que la web (`fetchConteoPendientesAlFinalizar`). Si no se puede saber,
     // no se pregunta ni se finaliza: adivinarlo con la pantalla podía cerrar
@@ -795,8 +844,8 @@ export default function Conteo() {
                   <View style={{ height: 7, borderRadius: 4, backgroundColor: colorSistema.separador, overflow: 'hidden' }}>
                     <View style={{ width: `${total ? Math.round((contados / total) * 100) : 0}%`, height: 7, backgroundColor: MARCA.verde }} />
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{`${contados.toLocaleString('es-SV')} de ${total.toLocaleString('es-SV')} contados`}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <Text style={{ flexGrow: 1, color: colorSistema.texto2, fontSize: 13 }} numberOfLines={1}>{`${contados.toLocaleString('es-SV')} de ${total.toLocaleString('es-SV')} contados`}</Text>
                     {/* Finalizar vive con el avance, que es lo que dice si ya toca. */}
                     {editable ? <Pastilla texto="Contar por zonas" color={MARCA.azul} lleno onPress={() => router.push({ pathname: '/conteo/por-zonas', params: { id: String(id) } })} /> : null}
                     {editable ? <Pastilla texto="Finalizar" color={MARCA.verde} lleno={total > 0 && contados >= total} onPress={finalizar} /> : null}
@@ -882,6 +931,7 @@ export default function Conteo() {
               ) : <Aviso tono="nota" texto="No hay diferencias. No hay nada que ajustar." />}
             </View>
           ) : null}
+          {vivo.otros.length ? <View style={{ marginHorizontal: 16 }}><EnVivo vivo={vivo} conocido={(x) => productos.filas.find((f) => Number(f.erp_product_id) === x)?.product_nombre} /></View> : null}
           {hayVencidos ? (
             <Subfiltro activa={area} onCambiar={setArea} opciones={[
               { id: 'NORMAL', label: 'Inventario' },
@@ -929,6 +979,7 @@ export default function Conteo() {
             // «3/3» era renglones contados de renglones: no decía si cuadraba.
             const estado = estadoDelProducto(p);
             const pide = rotuloDeLoQuePide(p);
+            const ahora = editable ? textoDeProductoEnVivo(vivo, p.erp_product_id, personas) : null;
             return (
               <View key={p.erp_product_id} style={{ marginHorizontal: 16 }}>
                 <Vidrio radio={20}>
@@ -938,6 +989,7 @@ export default function Conteo() {
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>{p.product_nombre}</Text>
                       <Text style={{ color: colorSistema.texto2, fontSize: 13 }} numberOfLines={1}>{p.laboratorio_nombre}</Text>
+                      {ahora ? <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>{ahora}</Text> : null}
                       {pide && !simple ? <Text style={{ color: MARCA.azulClaro, fontSize: 12, fontWeight: '700' }}>{pide}</Text> : null}
                       {editable && p.contados_count > 0 && p.contados_count < p.item_count ? (
                         <Pressable hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.5 : 1 })}
@@ -972,7 +1024,7 @@ export default function Conteo() {
                     {!items[p.erp_product_id] ? <Indicador style={{ marginVertical: 10 }} />
                       : !items[p.erp_product_id].length ? <Text style={{ color: colorSistema.texto2, fontSize: 13, paddingVertical: 10 }}>Sin lotes en este estante.</Text>
                       : partirFilasVacias(items[p.erp_product_id], recuento, vaciasAbiertas[p.erp_product_id]).ver.map((it) => <Renglon key={it.id} it={it} producto={simple ? null : p} editable={editable} aCiegas={recuento} onGuardado={alGuardar(p.erp_product_id)} onHistorial={setHistorial}
-                        registrar={registrar} onEnCurso={anotarEnCurso} onSiguiente={siguienteCampo} onEnfocar={enfocar}
+                        registrar={registrar} onEnCurso={anotarEnCurso} onSiguiente={siguienteCampo} onEnfocar={(ref) => { abrirProducto(p.erp_product_id); enfocar(ref); }} onReleer={() => refrescarProducto(p.erp_product_id)}
                         // En un conteo que ajusta, el lote de un renglón del sistema no se
                         // corrige (la base lo rechaza): se agrega el lote real y aquí se cuenta 0.
                         onLote={(editable || recuento) && !simple && (!conteo?.aplica_en_caja || it.es_agregado_manual) ? (x) => setAccion({ item: x, modo: 'lote' }) : null}
@@ -1036,7 +1088,7 @@ export default function Conteo() {
       <LoteReal conteoId={id} item={loteReal} recuento={recuento}
         hermanos={loteReal ? (items[loteReal.erp_product_id] || []).filter((h) => String(h.presentacion ?? '').trim().toUpperCase() === String(loteReal.presentacion ?? '').trim().toUpperCase()) : []}
         onCerrar={() => setLoteReal(null)}
-        onListo={() => { if (loteReal) refrescarProducto(loteReal.erp_product_id); }} />
+        onListo={() => { if (loteReal) { vivo.conto(loteReal.erp_product_id); refrescarProducto(loteReal.erp_product_id); } }} />
       <AccionDeRenglon item={accion?.item ?? null} modo={accion?.modo} aCiegas={recuento}
         producto={accion ? productos.filas.find((f) => f.erp_product_id === accion.item.erp_product_id) : null}
         hermanos={accion ? (items[accion.item.erp_product_id] || []) : []} onCerrar={() => setAccion(null)} onHecho={alAccion} />

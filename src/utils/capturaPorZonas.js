@@ -63,6 +63,10 @@ export function yaContado(capturas, linea) {
         && (Number(c.precio) || 0) === (Number(linea.precio) || 0));
 }
 
+/** Lo de otras personas, como lo lee `repetidoAlGuardar`. */
+export const comoContado = (capturas) => (capturas ?? []).filter((c) => c.contado_por?.id)
+    .map((c) => ({ id: c.id ?? null, clave: c.clave ?? null, quien: c.contado_por.id, nombre: c.contado_por.nombre, cantidad: c.cantidad, cuando: c.contado_el }));
+
 export const sumaDeCapturas = (capturas) => (capturas ?? []).reduce((s, c) => s + (Number(c.cantidad) || 0), 0);
 
 /** «38 de 120» si se sabe cuánto toca; si no, «38 contados». */

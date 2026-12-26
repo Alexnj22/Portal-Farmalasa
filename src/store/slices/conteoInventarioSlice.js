@@ -4,6 +4,7 @@ import {
     fetchReglaDeLoteDelProducto,
 } from '../../data/conteoInventario';
 import { esLoteGenerico, planDeLotesReales, reglaDeLoteYVence, textoDeDiferencias, textoDeMontos } from '../../utils/conteoDeInventario';
+import { guardarConSumaPendiente } from '../../utils/conteoEnVivo';
 import { signPhotosDeep } from '../../utils/storageFiles';
 import { formatMoney } from '../../utils/formatNumber';
 
@@ -70,6 +71,7 @@ const ERRORES = {
     VENCE_REQUERIDO: 'Este producto necesita la fecha de vencimiento.',
     VENCE_FUERA_DE_RANGO: 'Esa fecha de vencimiento no parece correcta. Revísala.',
     // Conteo por zonas (2026-12-22).
+    YA_LO_CONTO_OTRA_PERSONA: 'Otra persona contó este producto mientras lo tenías abierto. Vuelve a abrirlo y revisa lo contado.',
     CONTADO_POR_ZONAS: 'Este producto se contó por zonas. Corrígelo en la zona o con un recuento.',
     ZONAS_SIN_TERMINAR: 'Hay zonas sin terminar. Termínalas antes de cerrar el conteo.',
     FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
@@ -112,13 +114,17 @@ function traducirError(err) {
         if (err.message?.includes(code)) {
             // El código viaja con el error: la pantalla decide qué mostrar por
             // él (la lista de productos por resolver), no por el texto.
-            const e = /** @type {Error & { codigo?: string }} */ (new Error(msg));
+            const e = /** @type {Error & { codigo?: string, detalle?: any }} */ (new Error(msg));
             e.codigo = code;
+            try { e.detalle = JSON.parse(err.details); } catch { /* sin detalle */ }
             return e;
         }
     }
     return err;
 }
+
+// Sumas a lo de otra persona cuya respuesta no llegó (`guardarConSumaPendiente`).
+const sumasSinRespuesta = new Map();
 
 export const createConteoInventarioSlice = (set, get) => ({
     conteosInventario: [],
@@ -467,16 +473,19 @@ export const createConteoInventarioSlice = (set, get) => ({
     // inmodificable (quién, cuándo, sistema, físico, nota, incluidas las
     // ediciones). Un conteo total son ~4,800 renglones: duplicarlos en
     // audit_logs no agregaría trazabilidad, solo volumen.
-    guardarConteoItem: async (itemId, { fisicoCantidad, nota, estadoItem }) => {
+    // `compara`: si otra persona ya lo contó, no lo pisa y lo dice (`codigo`
+    // YA_LO_CONTO_OTRA_PERSONA con `detalle`). `sumarA`: suma a lo de esa hora.
+    guardarConteoItem: (id, payload) => guardarConSumaPendiente(sumasSinRespuesta, id, payload, async (itemId, { fisicoCantidad, nota, estadoItem, compara = false, sumarA = null }) => {
         const { data, error } = await supabase.rpc('guardar_conteo_item', {
             p_item_id: itemId,
             p_fisico_cantidad: fisicoCantidad,
             p_nota: nota ?? null,
             p_estado_item: estadoItem,
+            ...(compara ? { p_compara: true } : {}), ...(sumarA ? { p_sumar_a: sumarA } : {}),
         });
         if (error) throw traducirError(error);
         return data;
-    },
+    }),
 
     // Recuento de supervisor, entre finalizar y aprobar. La RPC exige
     // can_approve y rechaza que lo haga quien contó esa misma línea. No lleva
@@ -528,7 +537,18 @@ export const createConteoInventarioSlice = (set, get) => ({
     //
     // `recuento`: con el conteo finalizado, desde el modo recuento (2026-11-27).
     // Cada cantidad entra como recuento, con su autor y su hora en la bitácora.
-    anotarLotesRealesConteo: async (conteoId, item, plan, { recuento = false } = {}) => {
+    anotarLotesRealesConteo: async (conteoId, item, plan, { recuento = false, hermanos = [], yo = null } = {}) => {
+        // Lo que otra persona guardó con esta ventana abierta no se pisa: se avisa
+        // antes de escribir nada, y al abrirla de nuevo ya sale lo suyo.
+        if (!recuento && yo) {
+            const vistos = new Map([item, ...hermanos].map((x) => [x.id, x.contado_at ?? null]));
+            const ids = [...plan.aHermanos.map((h) => h.id), ...(plan.original != null ? [item.id] : [])].filter(Boolean);
+            const { data: ahora, error } = await supabase.from('conteo_inventario_items').select('id, contado_por, contado_at').in('id', ids);
+            if (error) throw error;
+            if ((ahora ?? []).some((x) => x.contado_at && x.contado_por !== yo && x.contado_at !== vistos.get(x.id))) {
+                throw traducirError({ message: 'YA_LO_CONTO_OTRA_PERSONA' });
+            }
+        }
         const guardar = recuento
             ? (id, { fisicoCantidad, nota }) => get().recontarConteoItem(id, { fisicoCantidad, nota })
             : get().guardarConteoItem;

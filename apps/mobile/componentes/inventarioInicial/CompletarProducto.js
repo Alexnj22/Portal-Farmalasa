@@ -88,7 +88,7 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
         setGuardando(false);
         const frena = (r.data?.hallazgos ?? []).find((h) => h.nivel === 'bloquea');
         const porque = frena ? textoDeHallazgo(frena, presentaciones, nombreDe) : r.error;
-        setError(costoGuardado.current ? `El costo se guardó. Los precios no: ${porque}` : porque);
+        setError(costoGuardado.current ? `El costo se guardó, los precios no. ${porque}` : porque);
         return;
       }
       auditar('PRECIOS_CAMBIO', String(producto.id), { nombre: producto.nombre, precios: r.data?.diferencias?.length ?? 0, regla: cambiaRegla ? nueva : undefined, desde: 'app' });

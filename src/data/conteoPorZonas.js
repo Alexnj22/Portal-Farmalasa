@@ -231,6 +231,8 @@ async function mandar(e) {
         p_precio: e.precio ?? null, p_precio_unidades: e.precio ? (e.precio_unidades ?? null) : null,
         // La corrección entra junto con lo nuevo, o no entra nada.
         p_reemplaza: (e.reemplaza ?? []).map(({ id, clave }) => ({ id: id ?? null, clave: clave ?? null })),
+        // Si se sabía que otra persona ya lo contó y dijo que es otro estante.
+        ...(typeof e.confirmado === 'boolean' ? { p_confirmado: e.confirmado } : {}),
     });
     if (r.reintentar) return { enEspera: true };
     if (r.error) {

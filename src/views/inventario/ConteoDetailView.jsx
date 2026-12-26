@@ -96,6 +96,12 @@ const ReglaDelProducto = createContext(() => null);
 const reglaConocida = (p) => (p && (p.regulado != null || p.perecedero != null) ? reglaDeLoteYVence(p) : null);
 // «Reabrir producto» (2026-11-28): en el recuento, lo recontado queda cerrado.
 const ReabrirProductoCtx = createContext(null);
+// Contar entre varios (2026-12-26): `{ textoDe(id), abrir(id) }`.
+const EnVivoCtx = createContext(null);
+function QuienLoTiene({ product }) {
+    const texto = useContext(EnVivoCtx)?.textoDe(product.erp_product_id);
+    return texto ? <span className="text-caption font-semibold text-warning-text">{texto}</span> : null;
+}
 
 // En el recuento, un producto está CERRADO cuando todos sus lotes se recontaron
 // (a mano o con «Cerrar producto»): ahí se bloquea y se reabre.
@@ -149,6 +155,11 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
 import { hora12, fechaHora12 } from '@nucleo/utils/hora';
 import { fechaNumerica, venceDelMes } from '@nucleo/utils/fecha';
+import { preguntaDeLaLista, textoDeSumaAnterior } from '@nucleo/utils/conteoEnVivo';
+import { repetidosDelConteo } from '@nucleo/data/conteoEnVivo';
+import { textoDeProductoEnVivo, useConteoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
+import ContandoAhora from './ContandoAhora';
+import PieDeModal from '../../components/common/PieDeModal';
 import { cantidadValida, conteoEditable, EVENTO_DE_CONTEO, FILTROS_CONTEO, guardadoDelRenglon, noUbicado } from '@nucleo/utils/conteoDeInventario';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
@@ -526,6 +537,7 @@ function ItemRow({
     // «Solo cantidad»: no hay lote ni vence que corregir, el lápiz no sale.
     const reglaP = useContext(ReglaDelProducto)(item.erp_product_id);
     const soloCantidad = !!reglaP && !reglaP.pideLote && !reglaP.pideVence;
+    const enVivoCtx = useContext(EnVivoCtx);
     const unidad = unidadDeConteo(item);
     const verSistema = !!item.ver_sistema;
     // En recuento el campo arranca VACÍO: precargarlo con el primer conteo
@@ -653,10 +665,12 @@ function ItemRow({
                 nota: nextNota,
                 estadoItem: nextEstado,
             });
-            lastSaved.current = { fisico: nextFisico, nota: nextNota, estado: nextEstado };
+            const quedo = result.sumaAnterior != null ? 'CONTADO' : nextEstado;
+            lastSaved.current = { fisico: result.fisico ?? nextFisico, nota: nextNota, estado: quedo };
+            if (result.fisico != null) setFisico(result.fisico);
             setNoSeGuardo(false);
             setSistema(result.sistema_cantidad);
-            setEstadoItem(nextEstado);
+            setEstadoItem(quedo);
             // SIN_CAMBIO: la RPC no tocó la fila (ni el sistema, ni la autoría).
             // Reflejarlo acá como si alguien hubiera contado sería mentir sobre
             // quién y cuándo — y es justo el caso de abrir el lápiz y salir.
@@ -671,6 +685,7 @@ function ItemRow({
             if (nextFisico !== null) onUnlock(item.id, false);
         } catch (err) {
             revertToLastSaved();
+            if (err?.codigo === 'NO_CONTARLO') return;
             setNoSeGuardo(true);
             showToast('No se guardó el conteo', `${item.product_nombre || 'Este producto'}: ${mensajeAmigable(err)}`, 'error');
         } finally {
@@ -687,10 +702,11 @@ function ItemRow({
         setSaving(true);
         try {
             const result = await onSave(item.id, noUbicado(nota));
-            lastSaved.current = { fisico: 0, nota: nota.trim() || null, estado: 'SIN_UBICAR' };
-            setFisico(0);
+            const quedo = result.sumaAnterior != null ? 'CONTADO' : 'SIN_UBICAR';
+            lastSaved.current = { fisico: result.fisico ?? 0, nota: nota.trim() || null, estado: quedo };
+            setFisico(result.fisico ?? 0);
             setSistema(result.sistema_cantidad);
-            setEstadoItem('SIN_UBICAR');
+            setEstadoItem(quedo);
             if (result.evento !== 'SIN_CAMBIO') {
                 setContadoPorNombre(currentUser ? shortEmployeeName(currentUser) : contadoPorNombre);
                 setContadoPorFoto(currentUser?.photo ?? contadoPorFoto);
@@ -698,6 +714,7 @@ function ItemRow({
             }
             onUnlock(item.id, false);
         } catch (err) {
+            if (err?.codigo === 'NO_CONTARLO') return;
             showToast('No se pudo marcar', mensajeAmigable(err), 'error');
         } finally {
             setSaving(false);
@@ -721,6 +738,7 @@ function ItemRow({
                         <span className="text-micro text-content-3 truncate">{producto.laboratorio_nombre || 'Sin laboratorio'}</span>
                         {rotuloDeLoQuePide(producto) && <span className="text-micro font-semibold text-primary truncate">{rotuloDeLoQuePide(producto)}</span>}
                         <BotonPedirConteo product={producto} />
+                        <QuienLoTiene product={producto} />
                         <BotonCerrarProducto product={producto} lines={[item]} />
                         <BotonReabrirProducto product={producto} lines={[item]} />
                     </div>
@@ -839,6 +857,7 @@ function ItemRow({
                                     onKeyDown={alTeclearEnCaptura}
                                     enterKeyHint="next"
                                     onBlur={commit}
+                                    onFocus={() => puedeEscribir && !recuento && enVivoCtx?.abrir(item.erp_product_id)}
                                     readOnly={!puedeEscribir}
                                     compact
                                     data-fisico-input="true"
@@ -952,6 +971,7 @@ function ProductGroupRow({ product, lines = null, index, verSistema, simple = fa
                     {/* Qué pide el producto (regulado → lote y vence; perecedero → vence). */}
                     {rotuloDeLoQuePide(product) && <span className="text-micro font-semibold text-primary truncate">{rotuloDeLoQuePide(product)}</span>}
                     <BotonPedirConteo product={product} />
+                    <QuienLoTiene product={product} />
                     <BotonCerrarProducto product={product} lines={lines} />
                     <BotonReabrirProducto product={product} lines={lines} />
                 </div>
@@ -1010,6 +1030,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
     const ajusta = useContext(AjustaElInventario);
     const reglaP = useContext(ReglaDelProducto)(item.erp_product_id);
     const soloCantidad = !!reglaP && !reglaP.pideLote && !reglaP.pideVence;
+    const enVivoCtx = useContext(EnVivoCtx);
     const unidad = unidadDeConteo(item);
     const { showToast } = useToastStore();
     // La existencia del sistema la decide la RPC renglón por renglón, igual que
@@ -1076,12 +1097,13 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
             const res = recuento
                 ? await onRecount(item.id, { fisicoCantidad: valor, nota: null })
                 : await onSave(item.id, { fisicoCantidad: valor, nota: item.nota ?? null, estadoItem: estado });
-            guardado.current = valor;
+            guardado.current = res.fisico ?? valor;
+            if (!recuento && res.fisico != null) setFisico(res.fisico);
             setNoSeGuardo(false);
             // La RPC devuelve la existencia leída en el instante del guardado —
             // sin esto la diferencia de la tarjeta se queda con la del snapshot.
             setSistema(res.sistema_cantidad);
-            setEstadoItem(recuento ? (valor === 0 && res.sistema_cantidad > 0 ? 'SIN_UBICAR' : 'CONTADO') : estado);
+            setEstadoItem(recuento ? (valor === 0 && res.sistema_cantidad > 0 ? 'SIN_UBICAR' : 'CONTADO') : res.sumaAnterior != null ? 'CONTADO' : estado);
             if (recuento) setRevelado(true);
             if (res.evento !== 'SIN_CAMBIO') {
                 setAutor((a) => ({
@@ -1098,6 +1120,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
             if (valor !== null) onUnlock(item.id, false);
         } catch (err) {
             setFisico(guardado.current ?? '');
+            if (err?.codigo === 'NO_CONTARLO') return;
             setNoSeGuardo(true);
             showToast('No se guardó el conteo', `${item.product_nombre || 'Este producto'}: ${mensajeAmigable(err)}`, 'error');
         } finally {
@@ -1174,6 +1197,7 @@ function LoteMovil({ item, editable, recuento, desbloqueada, onUnlock, onSave, o
                             value={fisico}
                             onChange={(e) => setFisico(e.target.value)}
                             onBlur={onBlur}
+                            onFocus={() => editable && !recuento && enVivoCtx?.abrir(item.erp_product_id)}
                             onKeyDown={alTeclearEnCaptura}
                             // La tecla del teclado del teléfono dice «siguiente»
                             // y hace lo que dice: salta al próximo renglón sin
@@ -1387,6 +1411,7 @@ function ProductCardMovil({ product, lines, desbloqueadas, verSistema, ...rest }
                 </span>
             </div>
             {product.es_antibiotico && <Badge variant="danger" size="sm" className="mt-1">Bajo Receta</Badge>}
+            <QuienLoTiene product={product} />
             <BotonPedirConteo product={product} />
             <BotonCerrarProducto product={product} lines={lines} />
             <BotonReabrirProducto product={product} lines={lines} />
@@ -1750,7 +1775,22 @@ const TRATO_PENDIENTES = [
     { value: 'CERO', label: 'Darlos por no ubicados (físico 0)' },
 ];
 
-function FinalizarConteoModal({ open, pendientes: cuantos, busy, onClose, onConfirm }) {
+function YaLoContoOtraPersona({ pregunta }) {
+    return (
+        <LiquidModal open onClose={() => pregunta.contesta(null)} maxWidth="max-w-md" ariaLabel="Ya lo contó otra persona">
+            <div className="px-6 py-5 flex flex-col gap-2 relative z-base">
+                <TituloDeSeccion nivel="tarjeta">{pregunta.titulo}</TituloDeSeccion>
+                <p className="text-label text-content-2">{pregunta.detalle}</p>
+            </div>
+            <PieDeModal izquierda={<Button variant="ghost" onClick={() => pregunta.contesta(null)}>No contarlo</Button>}>
+                <Button variant="secondary" onClick={() => pregunta.contesta('corregir')}>{pregunta.corregir}</Button>
+                {pregunta.suma && <Button autoFocus onClick={() => pregunta.contesta('sumar')}>{pregunta.sumar}</Button>}
+            </PieDeModal>
+        </LiquidModal>
+    );
+}
+
+function FinalizarConteoModal({ open, pendientes: cuantos, busy, repetidos = 0, onRevisar, onClose, onConfirm }) {
     const [trato, setTrato] = useState('EXCLUIR');
 
     // El default se restablece al salir, no con un efecto sobre `open`:
@@ -1779,6 +1819,12 @@ function FinalizarConteoModal({ open, pendientes: cuantos, busy, onClose, onConf
                     Después de finalizar ya no se pueden cambiar cantidades. Otra persona tiene que aprobar el conteo.
                 </p>
 
+                {cuantos?.sinRevisar && <Notice variant="warning">No se pudo revisar si varias personas contaron lo mismo.</Notice>}
+                {repetidos > 0 && (
+                    <Notice variant="warning" action={<Button size="sm" variant="secondary" onClick={onRevisar}>Revisar</Button>}>
+                        {repetidos === 1 ? 'Un producto lo contaron' : `${repetidos} productos los contaron`} varias personas. Revisa si se contó dos veces lo mismo.
+                    </Notice>
+                )}
                 {vacios > 0 && (
                     <Notice variant="info">
                         <strong className="tabular-nums">{vacios}</strong> {vacios === 1 ? 'lote vacío' : 'lotes vacíos'} de productos que sí contaste {vacios === 1 ? 'queda' : 'quedan'} en 0. Vacío = 0.
@@ -2230,6 +2276,9 @@ export default function ConteoDetailView() {
     )); };
 
     const editable = conteoEditable(conteo);
+    const vivo = useConteoEnVivo({ tipo: 'n', id, yo: user?.id, activo: editable && canEdit });
+    const personas = useStaffStore((s) => s.employees);
+    const [preguntaRepetido, setPreguntaRepetido] = useState(null);
     // Conteo sencillo: un renglón por producto y presentación, sin lote ni
     // vencimiento. Lo decide la cabecera al crearse y ya no cambia, así que toda
     // la vista lee este único booleano en vez de adivinarlo por `item.lote`
@@ -2281,15 +2330,54 @@ export default function ConteoDetailView() {
     // cambia es en qué lista viven sus renglones. Se arma con una fábrica y no
     // con dos copias: un guardado que actualiza la lista equivocada no falla,
     // sólo deja el número viejo en pantalla hasta refrescar.
+    // Relee un producto (las dos áreas comparten el camino).
+    const releerProducto = async (pid, vencidos) => {
+        const filas = conNetoDelGrupo((await fetchConteoProductItems(id, pid)).filter((f) => !!f.is_vencidos === vencidos));
+        if (vencidos) { setVencidosItems((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setVencidos); }
+        else { setItemsByProduct((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setProducts); }
+    };
+    const releerDeOtraPersona = (pid) => {
+        vivo.visto(pid);
+        [false, true].filter((v) => (v ? vencidos : products).some((p) => p.erp_product_id === pid))
+            .forEach((v) => releerProducto(pid, v).catch((err) => console.error('releer el producto del conteo:', err?.message)));
+    };
+    // Si otra persona guardó primero ese renglón, se pregunta y no se pisa.
+    const guardarSinPisar = async (itemId, payload, erpProductId) => {
+        let result;
+        try {
+            result = await guardarConteoItem(itemId, { ...payload, compara: payload.fisicoCantidad != null });
+        } catch (err) {
+            if (err?.codigo !== 'YA_LO_CONTO_OTRA_PERSONA' || !err.detalle) throw err;
+            const quien = (personas ?? []).find((x) => x.id === err.detalle.quien);
+            const que = await new Promise((contesta) => setPreguntaRepetido({
+                ...preguntaDeLaLista({ ...err.detalle, nombre: quien }, payload.fisicoCantidad), suma: payload.fisicoCantidad > 0, contesta }));
+            setPreguntaRepetido(null);
+            if (!que) {
+                releerDeOtraPersona(erpProductId);
+                throw Object.assign(new Error('No se contó'), { codigo: 'NO_CONTARLO' });
+            }
+            result = await guardarConteoItem(itemId, { ...payload, sumarA: que === 'sumar' ? err.detalle.cuando : null });
+        }
+        vivo.conto(erpProductId);
+        vivo.visto(erpProductId);
+        if (result.sumaAnterior != null) showToast('Revisa la cantidad', textoDeSumaAnterior(result), 'warning');
+        return result;
+    };
+    const enVivoCtx = {
+        textoDe: (pid) => (editable ? textoDeProductoEnVivo(vivo, pid, personas) : null),
+        // Lo contó otra persona desde que se leyó la lista: se lee ése, una vez.
+        abrir: (pid) => { vivo.abrir(pid); if (vivo.recien[pid]) releerDeOtraPersona(pid); },
+    };
+
     const hacerHandlers = (setItems, setLista) => ({
         guardar: async (itemId, payload, erpProductId) => {
-            const result = await guardarConteoItem(itemId, payload);
+            const result = await guardarSinPisar(itemId, payload, erpProductId);
             setItems((prev) => {
                 const lines = conNetoDelGrupo((prev[erpProductId] || []).map((it) => (it.id === itemId ? {
                     ...it,
-                    fisico_cantidad: payload.fisicoCantidad,
+                    fisico_cantidad: result.fisico ?? payload.fisicoCantidad,
                     nota: payload.nota,
-                    estado_item: payload.estadoItem,
+                    estado_item: result.sumaAnterior != null ? 'CONTADO' : payload.estadoItem,
                     sistema_cantidad: result.sistema_cantidad,
                     diferencia: result.diferencia,
                     contado_por_nombre: (user ? shortEmployeeName(user) : null) || it.contado_por_nombre,
@@ -2387,12 +2475,6 @@ export default function ConteoDetailView() {
             showToast('No se cerró el producto', mensajeAmigable(err), 'error');
         }
     };
-    // Relee un producto (las dos áreas comparten el camino).
-    const releerProducto = async (pid, vencidos) => {
-        const filas = conNetoDelGrupo((await fetchConteoProductItems(id, pid)).filter((f) => !!f.is_vencidos === vencidos));
-        if (vencidos) { setVencidosItems((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setVencidos); }
-        else { setItemsByProduct((prev) => ({ ...prev, [pid]: filas })); recomputeProductTotals(pid, filas, setProducts); }
-    };
     const reabrirProductoRecuento = useStaffStore((s) => s.reabrirProductoRecuento);
     const cerrarProductoRecuento = useStaffStore((s) => s.cerrarProductoRecuento);
     const cerrarProductoEnRecuento = async (product, lines) => {
@@ -2476,7 +2558,8 @@ export default function ConteoDetailView() {
         // Si no se puede saber cuánto falta, no se abre: con 0 el diálogo decía
         // «Todo tiene cantidad contada» y se finalizaba a medias sin decidirlo.
         try {
-            setPendientesAlFinalizar(await fetchConteoPendientesAlFinalizar(id));
+            const [pendientes, dobles] = await Promise.all([fetchConteoPendientesAlFinalizar(id), repetidosDelConteo(id)]);
+            setPendientesAlFinalizar({ ...pendientes, repetidos: dobles.repetidos.length, sinRevisar: !!dobles.error });
         } catch (err) {
             showToast('No se pudo revisar el conteo', mensajeAmigable(err), 'error');
             return;
@@ -2744,6 +2827,7 @@ export default function ConteoDetailView() {
         <CerrarProductoCtx.Provider value={editable && canEdit ? { modo: 'conteo', fn: cerrarProducto }
             : (recuento && puedeRecontar ? { modo: 'recuento', fn: cerrarProductoEnRecuento } : null)}>
         <ReabrirProductoCtx.Provider value={recuento && puedeRecontar ? reabrirProducto : null}>
+        <EnVivoCtx.Provider value={enVivoCtx}>
         <GlassViewLayout icon={ClipboardCheck} title="Conteo de inventario" filtersContent={filtersContent}>
             <div className="px-2 py-4 pb-28 md:p-6 md:pb-6 lg:p-8 space-y-6">
                 {/* ── Con el teléfono acostado, el encabezado se pliega ──────
@@ -3018,6 +3102,7 @@ export default function ConteoDetailView() {
                     verlos juntos invita a teclear el número de uno en la fila del
                     otro — que es el error que no deja rastro, porque las dos
                     filas existen y las dos aceptan un número. */}
+                {editable && <ContandoAhora vivo={vivo} conocido={(x) => products.find((p) => Number(p.erp_product_id) === x)?.product_nombre} />}
                 {!enVencidos && (
                     <>
                         {sonParecidos && !loading && products.length > 0 && <AvisoParecidos texto={searchDiferido} />}
@@ -3161,11 +3246,13 @@ export default function ConteoDetailView() {
                         onClose={() => setLoteRealItem(null)}
                         // Relee SÓLO ese producto: recargar la página la desmontaba y
                         // devolvía al inicio de la lista (Bodega, 2026-11-28).
-                        onListo={() => { releerProducto(loteRealItem.erp_product_id, !!loteRealItem.is_vencidos).catch(() => load()); refrescarResumen(); }} />
+                        onListo={() => { vivo.conto(loteRealItem.erp_product_id); vivo.visto(loteRealItem.erp_product_id); releerProducto(loteRealItem.erp_product_id, !!loteRealItem.is_vencidos).catch(() => load()); refrescarResumen(); }} />
                 </Suspense>
             )}
 
+            {preguntaRepetido && <YaLoContoOtraPersona pregunta={preguntaRepetido} />}
             <FinalizarConteoModal
+                repetidos={pendientesAlFinalizar?.repetidos ?? 0} onRevisar={() => navigate(`/conteo-inventario/${id}/zonas`)}
                 open={confirmFinalizarOpen}
                 pendientes={pendientesAlFinalizar}
                 busy={busy}
@@ -3238,6 +3325,7 @@ export default function ConteoDetailView() {
                 </Suspense>
             )}
         </GlassViewLayout>
+        </EnVivoCtx.Provider>
         </ReabrirProductoCtx.Provider>
         </CerrarProductoCtx.Provider>
         </PedirConteoASucursales.Provider>

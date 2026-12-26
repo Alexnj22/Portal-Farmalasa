@@ -13,7 +13,7 @@
 // Quien dirige también abre el inventario y arma el equipo desde aquí.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, Text, useColorScheme, View } from 'react-native';
-import { Stack, useFocusEffect } from 'expo-router';
+import { Stack, useFocusEffect, useIsFocused } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { escuchar } from '@plataforma/eventos';
@@ -41,6 +41,9 @@ import Kpi, { FilaDeKpis } from '../componentes/inventarioInicial/piel/Kpi';
 import Subfiltro from '../componentes/inventarioInicial/piel/Subfiltro';
 import Escaner from '../componentes/Escaner';
 import { papel } from '../componentes/inventarioInicial/piel/papel';
+import EnVivo from '../componentes/conteos/EnVivo';
+import { repetidosPorRevisar } from '@nucleo/utils/conteoEnVivo';
+import { useConteoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
 import BuscadorConFoto from '../componentes/inventarioInicial/BuscadorConFoto';
 import AntesDeCerrar from '../componentes/inventarioInicial/AntesDeCerrar';
 import EquipoDeConteo from '../componentes/inventarioInicial/EquipoDeConteo';
@@ -138,6 +141,8 @@ export default function InventarioInicial() {
   const guardaSrs = !!permisos?.guarda_srs;
   const enRevisar = seccion === 'contado';
   const abierto = inventario?.estado === 'ABIERTO';
+  const enfocada = useIsFocused();
+  const vivo = useConteoEnVivo({ tipo: 'i', id, yo: user?.id, activo: abierto && enfocada && !!permisos && (permisos.puede_contar || permisos.puede_resolver) });
   const todasLasSucursales = useStaffStore((s) => s.branches);
   // Sólo quien dirige la elige, y sólo hasta que se aprueba.
   const eligeSucursal = !!permisos?.puede_cerrar && inventario?.estado !== 'APROBADO';
@@ -235,7 +240,7 @@ export default function InventarioInicial() {
     const h = hoja;
     recientes.current = [{ ...h, enEspera, en: Date.now() }, ...recientes.current].slice(0, 8);
     setHoja(null); setVuelta((v) => v + 1);
-    if (!enEspera) cargarLineas();
+    if (!enEspera) { if (h?.producto?.id) vivo.conto(h.producto.id); cargarLineas(); }
     // Lo que se recuenta desde «Lo contado» vuelve ahí; lo escrito a mano, al
     // campo para escribir el siguiente; lo escaneado, a la cámara.
     if (h?.recontar) return;
@@ -496,6 +501,7 @@ export default function InventarioInicial() {
             {estado ? <Pildora texto={estado} color={colorEstado()} /> : null}
           </View>
         ) : null}
+        {seccion === 'contar' && escrito.trim().length < 2 ? <EnVivo vivo={vivo} /> : null}
         {cuerpo}
         {inventario && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
       </ScrollView>
@@ -511,10 +517,10 @@ export default function InventarioInicial() {
         onCodigo={leido} onCerrar={() => setEscaneando(false)} />
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
-          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} onCerrar={() => setHoja(null)} onGuardado={guardado} />
+          puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} />
       ) : null}
       {cerrando && id ? (
-        <AntesDeCerrar inventarioId={id} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
+        <AntesDeCerrar inventarioId={id} repetidos={repetidosPorRevisar(lineas).length} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
       ) : null}
       {equipo && id ? (
         <EquipoDeConteo inventarioId={id} onCerrar={() => setEquipo(false)}

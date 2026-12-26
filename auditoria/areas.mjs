@@ -1136,7 +1136,7 @@ export const AREAS = [
             // la devolución de un pedido y el envío por avería. Va acá porque el
             // depósito es `inventario-evidencia` y de acá salieron sus reglas.
             'src/data/evidencia.js',
-            'src/data/conteoInventario.js', 'src/data/conteoPorZonas.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
+            'src/data/conteoInventario.js', 'src/data/conteoPorZonas.js', 'src/data/conteoEnVivo.js', 'src/data/consultasExistencia.js', 'src/data/ventasPerdidas.js',
             'src/store/slices/conteoInventarioSlice.js',
             'src/utils/conteoInventarioPrint.js', 'src/utils/conteoPapel.js', 'src/utils/conteoPapelHtml.js', 'src/utils/revisionConteo.js',
             'src/hooks/useRevisionDeConteo.js',

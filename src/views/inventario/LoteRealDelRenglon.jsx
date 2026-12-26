@@ -7,6 +7,7 @@ import { irAlCampo } from '../../plataforma/irAlCampo';
 import LiquidModal from '../../components/common/LiquidModal';
 import CampoMesAnio from '../../components/common/CampoMesAnio';
 import PortalInput from '../../components/common/PortalInput';
+import { useAuth } from '@nucleo/context/AuthContext';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -44,6 +45,7 @@ const loteVacio = () => ({ lote: '', vence: '', cantidad: '' });
 export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = [], recuento = false, onClose, onListo }) {
     const { showToast } = useToastStore();
     const anotar = useStaffStore((s) => s.anotarLotesRealesConteo);
+    const { user } = useAuth();
     const [regla, setRegla] = useState({ pideLote: true, pideVence: true });
     const [lotes, setLotes] = useState([loteVacio()]);
     const [sinLoteEscrito, setSinLoteEscrito] = useState(null);
@@ -97,7 +99,7 @@ export default function LoteRealDelRenglon({ open, conteoId, item, hermanos = []
         if (plan.error) { showToast('Falta un dato', plan.error, 'error'); return; }
         setSaving(true);
         try {
-            await anotar(conteoId, item, plan, { recuento });
+            await anotar(conteoId, item, plan, { recuento, hermanos, yo: user?.id });
             const n = plan.nuevos.length + plan.aHermanos.length;
             showToast(n ? 'Lotes anotados' : 'Lote confirmado',
                 n ? `${n} ${n === 1 ? 'lote' : 'lotes'}${sinLote ? `; sin lote impreso: ${plan.original}` : ''}.` : `${plan.original} ${unidad.nombre} en el lote ${item.lote}.`,

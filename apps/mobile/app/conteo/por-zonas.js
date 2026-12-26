@@ -8,13 +8,14 @@
 // detiene nadie. A ciegas: aquí nunca se dice cuánto espera el sistema.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Platform, ScrollView, Text, View } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { anularCaptura, buscarEnConteo, quitarDeLaColaDelConteo, reintentarDelConteo, terminarZona } from '@nucleo/data/conteoPorZonas';
 import { loteDeCaptura } from '@nucleo/utils/capturaPorZonas';
 import { numeroDeEstante } from '@nucleo/utils/estantes';
 import { useConteoPorZonas } from '@nucleo/hooks/useConteoPorZonas';
+import { useConteoEnVivo, useRepetidosDelConteo } from '@nucleo/hooks/useConteoEnVivo';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mesAnioTexto } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
@@ -33,6 +34,8 @@ import { avisarContado, avisarFallo } from '../../componentes/inventarioInicial/
 import { MARCA } from '../../componentes/inventarioInicial/piel/marca';
 import FotoDeProducto from '../../componentes/inventarioInicial/FotoDeProducto';
 import HojaDeCaptura from '../../componentes/conteos/porZonas/HojaDeCaptura';
+import Repetidos from '../../componentes/conteos/Repetidos';
+import EnVivo from '../../componentes/conteos/EnVivo';
 import { BarraDeAvance, EditarZonas, TarjetaDeZona } from '../../componentes/conteos/porZonas/Zonas';
 import { fallo, listo } from '../../componentes/Progreso';
 
@@ -76,6 +79,10 @@ export default function ConteoPorZonas() {
     estantes, estante, estantesDeAqui, ponerEstante,
     cargar, bajar, recargar, enviar: enviarCola, abrirZona: tomar, salir,
   } = useConteoPorZonas(conteoId);
+  const enfocada = useIsFocused();
+  const vivo = useConteoEnVivo({ tipo: 'n', id: conteoId, yo: user?.id, activo: abierto && enfocada });
+  // Quien dirige ve, al entrar o salir de una zona, lo que contaron dos personas.
+  const { repetidos, releer: leerRepetidos } = useRepetidosDelConteo(conteoId, dirige && abierto && !zona);
   const [recargando, setRecargando] = useState(false);
   const [escaneando, setEscaneando] = useState(false);
   const [buscando, setBuscando] = useState(false);
@@ -149,7 +156,7 @@ export default function ConteoPorZonas() {
   const guardado = ({ enEspera }) => {
     const h = hoja;
     setHoja(null);
-    if (!enEspera) recargar();
+    if (!enEspera) { vivo.conto(h.producto.id); recargar(); }
     setTexto(''); setDesconocido(null);
     if (h.corregir) return;
     if (h.aMano) { setBuscando(true); return; }
@@ -182,6 +189,7 @@ export default function ConteoPorZonas() {
     cuerpo = (<>
       {!abierto ? <Aviso tono="cuidado" texto="Este conteo ya no está abierto." /> : null}
       {error ? <Aviso tono="freno" texto={error} /> : null}
+      {abierto ? <Repetidos tipo="n" id={conteoId} repetidos={repetidos} onCambio={() => { leerRepetidos(); cargar(); }} /> : null}
       {datos.zonas.map((z) => (
         <TarjetaDeZona key={z.id} zona={z} ocupada={tomando === z.id} enEspera={cola.filter((c) => c.zona_id === z.id).length} onPress={abierto && !tomando ? () => abrirZona(z) : undefined} />
       ))}
@@ -247,6 +255,7 @@ export default function ConteoPorZonas() {
               ) : null}
             </View>
             <BarraDeAvance pct={avance.pct} />
+            <EnVivo vivo={vivo} conocido={(p) => buscarEnConteo(conteoId, null, p).porId?.nombre} />
             {cola.length ? (
               <Pressable onPress={() => enviar(true)} accessibilityRole="button" accessibilityLabel={`${cola.length} por enviar. Enviar ahora`} style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Text style={{ color: MARCA.ambar, fontSize: 15, fontWeight: '600' }}>{esperan ? `${esperan} por enviar · Enviar ahora` : `${cola.length} sin guardar: revísalos abajo`}</Text>
@@ -257,7 +266,7 @@ export default function ConteoPorZonas() {
       ) : null}
       <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
-        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await Promise.all([recargar(), bajar(), enviar()]); setRecargando(false); }} />}>
+        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await Promise.all([recargar(), bajar(), enviar(), leerRepetidos()]); setRecargando(false); }} />}>
         {cuerpo}
       </ScrollView>
       {zona && abierto ? (
@@ -275,7 +284,7 @@ export default function ConteoPorZonas() {
         onElegir={(v) => ponerEstante(Number(v) || null)} onCerrar={() => setEligiendoEstante(false)} />
       {hoja && zona ? (
         <HojaDeCaptura conteoId={conteoId} zona={zona} estante={estante} producto={hoja.producto} simple={!!bajado?.simple} capturas={lista} corregir={hoja.corregir} aMano={!!hoja.aMano}
-          puedeDirigir={dirige} userId={user?.id} onCerrar={() => setHoja(null)} onGuardado={guardado} />
+          puedeDirigir={dirige} userId={user?.id} vivo={vivo} onCerrar={() => setHoja(null)} onGuardado={guardado} />
       ) : null}
       {editando ? (
         <EditarZonas conteoId={conteoId} zonas={datos.zonas} onCerrar={() => setEditando(false)} onGuardado={(r) => { setEditando(false); setDatos(r); listo('Zonas guardadas'); }} />

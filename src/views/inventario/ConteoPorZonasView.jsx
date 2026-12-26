@@ -17,9 +17,12 @@ import { EmptyState, LoadingState } from '../../components/common/StateViews';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import LiquidSelect from '../../components/common/LiquidSelect';
 import CapturaDeConteo from './CapturaDeConteo';
+import ContadoDosVeces from './ContadoDosVeces';
+import ContandoAhora from './ContandoAhora';
 import { BarraDeAvance, EditarZonas, ListaDeZonas } from './ZonasDeConteo';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useConteoPorZonas } from '@nucleo/hooks/useConteoPorZonas';
+import { useConteoEnVivo, useRepetidosDelConteo } from '@nucleo/hooks/useConteoEnVivo';
 import { anularCaptura, buscarEnConteo, quitarDeLaColaDelConteo, reintentarDelConteo, terminarZona } from '@nucleo/data/conteoPorZonas';
 import { loteDeCaptura } from '@nucleo/utils/capturaPorZonas';
 import { numeroDeEstante } from '@nucleo/utils/estantes';
@@ -70,6 +73,9 @@ export default function ConteoPorZonasView() {
         estantes, estante, estantesDeAqui, ponerEstante,
         cargar, bajar, recargar, enviar, abrirZona, salir,
     } = useConteoPorZonas(conteoId);
+    const vivo = useConteoEnVivo({ tipo: 'n', id: conteoId, yo: user?.id, activo: abierto });
+    // Quien dirige ve, al entrar o salir de una zona, lo que contaron dos personas.
+    const { repetidos, releer: leerRepetidos } = useRepetidosDelConteo(conteoId, dirige && abierto && !zona);
     const [texto, setTexto] = useState('');
     const [marcado, setMarcado] = useState(0);
     const [aviso, setAviso] = useState('');
@@ -161,7 +167,7 @@ export default function ConteoPorZonasView() {
     };
     const guardado = ({ enEspera, linea }) => {
         setCaptura(null);
-        if (!enEspera) recargar();
+        if (!enEspera) { vivo.conto(linea.producto_id); recargar(); }
         showToast(enEspera ? 'Guardado, por enviar' : 'Guardado', `${linea.nombre}: ${formatQty(linea.cantidad)}`, 'success');
     };
     const confirmar = async () => {
@@ -182,14 +188,17 @@ export default function ConteoPorZonasView() {
         centro = <EditarZonas conteoId={conteoId} zonas={datos.zonas} onCerrar={() => setEditando(false)} onGuardado={(r) => { setDatos(r); setEditando(false); }} />;
     } else if (!zona) {
         centro = datos.zonas.length
-            ? <EmptyState compact icon={MapPin} title="Elige una zona" subtitle="Es el lugar donde vas a contar." />
+            ? (<>
+                {abierto && <ContadoDosVeces tipo="n" id={conteoId} repetidos={repetidos} quitar={anularCaptura} onCambio={() => { leerRepetidos(); cargar(); }} />}
+                <EmptyState compact icon={MapPin} title="Elige una zona" subtitle="Es el lugar donde vas a contar." />
+            </>)
             : <EmptyState compact icon={MapPin} title="Sin zonas" subtitle={dirige ? 'Agrega los lugares donde se va a contar.' : 'Quien dirige el conteo todavía no las agrega.'}
                 action={dirige && abierto ? <Button onClick={() => setEditando(true)}>Agregar zonas</Button> : null} />;
     } else {
         centro = (<>
             {captura ? (
                 <CapturaDeConteo key={`${captura.producto.id}-${captura.corregir?.id ?? captura.corregir?.clave ?? ''}`} conteoId={conteoId} zona={zona} producto={captura.producto} corregir={captura.corregir}
-                    estante={estante} simple={!!bajado?.simple} capturas={lista} dirige={dirige} userId={user?.id} onCerrar={() => setCaptura(null)} onGuardado={guardado} />
+                    estante={estante} simple={!!bajado?.simple} capturas={lista} dirige={dirige} userId={user?.id} vivo={vivo} onCerrar={() => setCaptura(null)} onGuardado={guardado} />
             ) : (
                 <section data-surface="card" className="p-4 md:p-5 space-y-3" aria-label="Buscar producto">
                     <div ref={campoRef}>
@@ -251,6 +260,7 @@ export default function ConteoPorZonasView() {
                             {zona && abierto && <Button icon={CheckCircle2} disabled={enEsta > 0} title={enEsta > 0 ? `Falta enviar ${enEsta} para terminar` : undefined} onClick={terminar}>Terminar zona</Button>}
                         </div>
                         <BarraDeAvance avance={avance} etiqueta="Avance" />
+                        <ContandoAhora vivo={vivo} conocido={(p) => buscarEnConteo(conteoId, null, p).porId?.nombre} />
                     </header>
                     {!abierto && <Notice variant="warning">Este conteo ya no está abierto.</Notice>}
                     {error && <Notice variant="danger">{error}</Notice>}

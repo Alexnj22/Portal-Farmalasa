@@ -13,20 +13,23 @@ import PortalInput from '../../components/common/PortalInput';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 import { anotarEnConteo } from '@nucleo/data/conteoPorZonas';
-import { armarCaptura, capturaInicial, claveDeLote, conBarra, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, yaContado } from '@nucleo/utils/capturaPorZonas';
+import { armarCaptura, capturaInicial, claveDeLote, conBarra, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, comoContado, yaContado } from '@nucleo/utils/capturaPorZonas';
 import { avisoDeVence, venceDeCaja, venceEnCaja } from '@nucleo/utils/inventarioInicial';
-import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { repetidoAlGuardar } from '@nucleo/utils/conteoEnVivo';
+import { useProductoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
 import useRafagaDelLector from '@plataforma/useRafagaDelLector';
 import { hoySV } from '@nucleo/utils/fecha';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 
-export default function CapturaDeConteo({ conteoId, zona, estante = null, producto, simple, capturas, corregir = null, dirige, userId, onCerrar, onGuardado }) {
+export default function CapturaDeConteo({ conteoId, zona, estante = null, producto, simple, capturas, corregir = null, dirige, userId, vivo = null, onCerrar, onGuardado }) {
     const presentaciones = producto.presentaciones ?? [];
     const [f, setF] = useState(() => capturaInicial(producto, corregir, corregir?.vence ? venceEnCaja(corregir.vence) : ''));
     const [marcado, setMarcado] = useState(0);        // el lote bajo las flechas
     const [error, setError] = useState('');
     const [guardando, setGuardando] = useState(false);
-    const [repetida, setRepetida] = useState(null);   // { linea, antes, total, de, puede }
+    const [pregunta, setPregunta] = useState(null);   // { f, linea, antes, titulo, detalle, sumar, puede, ajena }
+    const repetida = pregunta?.f === f ? pregunta : null;    // cambiar algo la quita
+    const enVivo = useProductoEnVivo(vivo, producto.id);
     const listaRef = useRef(null);
     const cajaRef = useRef(null);
     const campo = (k) => cajaRef.current?.querySelector(`[data-campo="${k}"]`);
@@ -68,7 +71,7 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
     };
 
     const enviar = async (linea) => {
-        setRepetida(null);
+        setPregunta(null);
         setGuardando(true);
         const r = await anotarEnConteo(conteoId, linea);
         setGuardando(false);
@@ -81,9 +84,12 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
         if (falta) { setError(falta.texto); enfocar(falta.campo === 'lote' && !otro ? 'elegir' : falta.campo); return; }
         const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir, estante });
         const antes = yaContado(capturas, linea).filter((c) => c !== corregir);
+        const { confirmado, pregunta: ya } = repetidoAlGuardar({ lineas: enVivo.lineas, aqui: comoContado(antes), linea, yo: userId, corregir, dirige, donde: zona.nombre });
+        linea.confirmado = confirmado;
+        if (ya) { setPregunta({ f, linea, ...ya, sumar: 'Es otro estante, sumar', puede: ya.puedeCorregir, ajena: true }); return; }
         if (!antes.length) { enviar(linea); return; }
-        const ajena = antes.find((c) => c.contado_por?.id && c.contado_por.id !== userId);
-        setRepetida({ linea, antes, total: sumaDeCapturas(antes), de: ajena?.contado_por?.nombre, puede: !ajena || dirige });
+        const total = sumaDeCapturas(antes);
+        setPregunta({ f, linea, antes, titulo: `Ya contaste ${formatQty(total)}`, detalle: `Es el mismo producto y lote en ${zona.nombre}.`, sumar: `Sumar: quedan ${formatQty(total + linea.cantidad)}`, puede: true });
     };
     const orden = ['lote', 'vence', 'precio', 'cantidad'];
     const enter = (k) => (e) => {
@@ -92,7 +98,7 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
         const sigue = orden[orden.indexOf(k) + 1];
         if (sigue) enfocar(sigue); else guardar();
     };
-    const escape = (e) => { if (e.key === 'Escape' && !guardando) { e.stopPropagation(); if (repetida) { setRepetida(null); enfocar('cantidad'); } else onCerrar(); } };
+    const escape = (e) => { if (e.key === 'Escape' && !guardando) { e.stopPropagation(); if (repetida) { setPregunta(null); enfocar('cantidad'); } else onCerrar(); } };
 
     return (
         <section ref={cajaRef} data-surface="card" aria-label={`Contar ${producto.nombre}`} onKeyDown={escape} className="p-4 md:p-5 space-y-4">
@@ -106,6 +112,8 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
                 </div>
                 <Button variant="ghost" icon={X} iconOnly aria-label="Cancelar" disabled={guardando} onClick={onCerrar} />
             </div>
+            {enVivo.abierto && <Notice variant="warning">{enVivo.abierto}</Notice>}
+            {!repetida && enVivo.textos.length > 0 && <Notice variant="info">{enVivo.textos.slice(0, 4).map((t) => <span key={t} className="block">{t}</span>)}</Notice>}
             {presentaciones.length > 1 && (
                 <SegmentedControl label="Se cuenta por" value={f.presentacion} onChange={(v) => { setF((x) => conPrecioDelLote({ ...x, presentacion: v, elegido: otro ? 'otro' : null }, producto, otro ? x.lote : null)); setError(''); }}
                     options={presentaciones.map((p) => ({ value: p.nombre, label: p.nombre }))} />
@@ -152,11 +160,13 @@ export default function CapturaDeConteo({ conteoId, zona, estante = null, produc
             {error && <Notice variant="danger">{error}</Notice>}
             {repetida ? (
                 <div role="alertdialog" aria-label="Ya estaba contado" className="space-y-3">
-                    <Notice variant="warning">{`${repetida.de ? `${shortEmployeeName(repetida.de)} ya contó` : 'Ya contaste'} ${formatQty(repetida.total)} de este producto y lote en ${zona.nombre}.`}</Notice>
+                    <Notice variant="warning"><strong>{repetida.titulo}.</strong> {repetida.detalle}</Notice>
                     <div className="flex flex-wrap gap-2">
-                        <Button autoFocus onClick={() => enviar(repetida.linea)}>{`Sumar: quedan ${formatQty(repetida.total + repetida.linea.cantidad)}`}</Button>
+                        <Button autoFocus onClick={() => enviar(repetida.linea)}>{repetida.sumar}</Button>
                         {repetida.puede && <Button variant="secondary" onClick={() => enviar({ ...repetida.linea, reemplaza: [...repetida.linea.reemplaza, ...repetida.antes] })}>{`Corregir: quedan ${formatQty(repetida.linea.cantidad)}`}</Button>}
-                        <Button variant="ghost" onClick={() => { setRepetida(null); enfocar('cantidad'); }}>Cancelar</Button>
+                        {repetida.ajena
+                            ? <Button variant="ghost" onClick={onCerrar}>No contarlo</Button>
+                            : <Button variant="ghost" onClick={() => { setPregunta(null); enfocar('cantidad'); }}>Cancelar</Button>}
                     </div>
                 </div>
             ) : (

@@ -18,7 +18,7 @@ import { Aviso, BotonGrande, Campo, Cargando, Vacio } from './piel/Piezas';
 import { Pildora } from './piel/PiezasDeAviso';
 import { MARCA } from './piel/marca';
 
-export default function AntesDeCerrar({ inventarioId, puedeCambiarPrecio, onCerrar, onCerrarInventario }) {
+export default function AntesDeCerrar({ inventarioId, repetidos = 0, puedeCambiarPrecio, onCerrar, onCerrarInventario }) {
   const [productos, setProductos] = useState(null);
   const [error, setError] = useState(null);
   const [texto, setTexto] = useState('');
@@ -46,13 +46,14 @@ export default function AntesDeCerrar({ inventarioId, puedeCambiarPrecio, onCerr
                 <View style={{ gap: 12, paddingTop: 12, paddingBottom: 10 }}>
                   {error ? <Aviso tono="cuidado" texto={`No se pudo revisar si falta algo. ${error}`} /> : null}
                   {error ? <BotonGrande texto="Intentar de nuevo" borde onPress={leer} /> : null}
+                  {repetidos ? <Aviso tono="cuidado" texto={`${repetidos === 1 ? 'Un producto lo contaron' : `${repetidos} productos los contaron`} varias personas. Revísalo en «Revisar» antes de cerrar.`} /> : null}
                   {productos.length ? <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '600' }}>{cuentaPorCompletar(productos)}</Text> : null}
                   {productos.length ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>Toca un producto para completarlo. También puedes cerrar así.</Text> : null}
                   {productos.length > 8 ? <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder="Buscar producto" autoCorrect={false} clearButtonMode="while-editing" /> : null}
                 </View>
               )}
               ListEmptyComponent={error ? null : texto.trim() ? <Vacio enSeccion titulo="Nada coincide con la búsqueda." />
-                : <Vacio tono="bien" titulo="Todo está completo" detalle="Lo contado tiene costo y descuentos." />}
+                : repetidos ? null : <Vacio tono="bien" titulo="Todo está completo" detalle="Lo contado tiene costo y descuentos." />}
               renderItem={({ item: p, index }) => (
                 <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setElegido(p); setTexto(''); }} accessibilityRole="button"
                   accessibilityLabel={`${p.nombre}. ${textoDeLoQueFalta(p).join('. ')}`} accessibilityHint="Completar"
@@ -69,7 +70,7 @@ export default function AntesDeCerrar({ inventarioId, puedeCambiarPrecio, onCerr
               )} />
             <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 34, gap: 8, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>
               <Text style={{ color: colorSistema.texto2, fontSize: 14, textAlign: 'center' }}>Al cerrar ya no se podrá contar. Se puede volver a abrir.</Text>
-              <BotonGrande texto={productos.length ? 'Cerrar así' : 'Cerrar inventario'} onPress={onCerrarInventario} />
+              <BotonGrande texto={productos.length || repetidos ? 'Cerrar así' : 'Cerrar inventario'} onPress={onCerrarInventario} />
             </View>
           </>
         )}

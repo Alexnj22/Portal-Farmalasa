@@ -13,6 +13,7 @@ import { sacarDeLaCola } from '@nucleo/data/inventarioInicialCola';
 import {
   MARCAS_DE_REVISAR, SIN_FILTROS, TEXTO_DE_FALTANTE, faltanteDeLinea, lineaVencida, nombreDeDescripcion, porProducto, revisarContado, srsDeLinea, textoDeSrsGuardado, venceEnCaja,
 } from '@nucleo/utils/inventarioInicial';
+import { repetidosPorRevisar } from '@nucleo/utils/conteoEnVivo';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -23,6 +24,7 @@ import Avatar from '../Avatar';
 import ConAurora from './piel/ConAurora';
 import EncabezadoDeHoja from './piel/EncabezadoDeHoja';
 import { CampoDeEleccion, ElegirDeLista } from './piel/carga';
+import Repetidos from '../conteos/Repetidos';
 import Ficha from './Ficha';
 import { colorSistema } from './piel/Formulario';
 import { Aviso, BotonGrande, Campo, Opciones, Seccion, Vacio } from './piel/Piezas';
@@ -191,6 +193,7 @@ export default function LoContado({ inventarioId, lineas, nuevos, cola, permisos
   // Primero lo que frena el cierre.
   const filas = useMemo(() => [...ver.filas.filter(faltanteDeLinea), ...ver.filas.filter((l) => !faltanteDeLinea(l))], [ver]);
   const soloNuevos = filtros.marcas.includes('nuevo');
+  const repetidos = useMemo(() => (abierto ? repetidosPorRevisar(lineas) : []), [lineas, abierto]);
   const listas = {
     laboratorio: { titulo: 'Laboratorio', opciones: ver.laboratorios.map(([l, n]) => ({ id: l, label: l, detalle: `${formatQty(n)} contados` })) },
     quien: { titulo: 'Quién contó', opciones: ver.personas.map(([id, n]) => ({ id, label: nombre(id), detalle: `${formatQty(n)} contados` })) },
@@ -207,6 +210,7 @@ export default function LoContado({ inventarioId, lineas, nuevos, cola, permisos
           ))}
         </Seccion>
       ) : null}
+      {filtra ? null : <Repetidos tipo="i" id={inventarioId} repetidos={repetidos} puede={!!permisos.puede_resolver} onCambio={onRecargar} />}
       {lineas.length ? (
         <View style={{ gap: 10 }}>
           <Campo multiline={false} value={texto} onChangeText={(v) => { setTexto(v); setCuantas(POR_TANDA); }} placeholder="Buscar producto, código o lote" clearButtonMode="while-editing" autoCorrect={false} />

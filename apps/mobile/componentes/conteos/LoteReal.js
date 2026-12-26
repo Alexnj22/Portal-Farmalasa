@@ -8,6 +8,7 @@
 // La regla vive en `planDeLotesReales`; los pasos, en `anotarLotesRealesConteo`.
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, ScrollView, Text, View } from 'react-native';
+import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { esLoteGenerico, planDeLotesReales, reglaDeLoteYVence, unidadDeConteo, lotesDelSistema } from '@nucleo/utils/conteoDeInventario';
 import SugerenciaDeLote from './SugerenciaDeLote';
@@ -28,6 +29,7 @@ const loteVacio = () => ({ lote: '', vence: '', cantidad: '' });
 
 export default function LoteReal({ conteoId, item, hermanos = [], recuento = false, onCerrar, onListo }) {
   const anotar = useStaffStore((s) => s.anotarLotesRealesConteo);
+  const { user } = useAuth();
   const [regla, setRegla] = useState({ pideLote: true, pideVence: true });
   const [lotes, setLotes] = useState([loteVacio()]);
   const [sinLoteEscrito, setSinLoteEscrito] = useState(null);
@@ -74,7 +76,7 @@ export default function LoteReal({ conteoId, item, hermanos = [], recuento = fal
     if (plan.error || guardando) return;
     setGuardando(true);
     try {
-      await anotar(conteoId, item, plan, { recuento });
+      await anotar(conteoId, item, plan, { recuento, hermanos, yo: user?.id });
       const n = plan.nuevos.length + plan.aHermanos.length;
       listo(n ? 'Lotes anotados' : 'Lote confirmado',
         n ? `${n} ${n === 1 ? 'lote' : 'lotes'}${sinLote ? `. Sin lote impreso: ${plan.original}` : ''}.` : `${plan.original} ${unidad.nombre} en el lote ${item.lote}.`);

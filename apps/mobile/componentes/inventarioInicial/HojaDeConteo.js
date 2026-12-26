@@ -15,6 +15,9 @@ import {
 } from '@nucleo/utils/inventarioInicial';
 import { hoySV, mesAnioTexto } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
+import { repetidoAlGuardar } from '@nucleo/utils/conteoEnVivo';
+import { useProductoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
+import { preguntarRepetido } from '../conteos/EnVivo';
 import MesAnio from './piel/MesAnio';
 import FotoDeProducto from './FotoDeProducto';
 import BuscarEnSrs from './BuscarEnSrs';
@@ -46,7 +49,7 @@ function Fila({ rotulo, children, flex = 1 }) {
  * `aMano`: se escribió, no se escaneó (al guardar no vuelve a la cámara).
  * `onGuardado({ enEspera })` al terminar.
  */
-export default function HojaDeConteo({ inventarioId, producto, codigo, descripcion = '', srs: srsInicial = null, recontar = null, aMano = false, puedeVerCostos, guardaVineta = false, guardaSrs = false, onCerrar, onGuardado }) {
+export default function HojaDeConteo({ inventarioId, producto, codigo, descripcion = '', srs: srsInicial = null, recontar = null, aMano = false, puedeVerCostos, guardaVineta = false, guardaSrs = false, vivo = null, onCerrar, onGuardado }) {
   const sinProducto = !producto;
   const [pres, setPres] = useState(sinProducto ? [] : null);
   const [f, setF] = useState({
@@ -58,6 +61,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [eligiendo, setEligiendo] = useState(false);
+  const enVivo = useProductoEnVivo(vivo, producto?.id ?? null);
   const clave = useRef(nuevaClaveDeLinea());
   const campos = useRef({});
 
@@ -111,7 +115,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     if (otro) campos.current[otro]?.focus(); else guardar();
   };
 
-  const guardar = async () => {
+  const guardar = () => {
     const cantidad = Number(String(f.cantidad).replace(',', '.'));
     const venceIso = f.vence.trim() ? venceDeCaja(f.vence) : null;
     if (sinProducto && !f.descripcion.trim()) { setError('Escribe lo que dice la caja.'); return; }
@@ -120,8 +124,7 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
     if (f.vence.trim() && !venceIso) { setError('Revisa el vencimiento: escríbelo como mes y año, 08/27.'); campos.current.vence?.focus(); return; }
     if (vence && !venceIso) { setError('Este producto vence: escribe la fecha.'); campos.current.vence?.focus(); return; }
     if (!(cantidad > 0)) { setError('Escribe cuántos hay.'); campos.current.cantidad?.focus(); return; }
-    setGuardando(true);
-    const r = await anotarConCola(inventarioId, {
+    const linea = {
       clave: clave.current, codigo: codigo || producto?.codigo_barras || null, productId: producto?.id ?? null,
       nombre: producto?.nombre ?? f.descripcion.trim(), descripcion: sinProducto ? f.descripcion.trim() : null,
       presentacion: elegida?.label ?? null, factor: elegida?.factor ?? 1,
@@ -129,7 +132,19 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
       // Van con el conteo también sin señal.
       costo: puedeVerCostos ? numero(f.costo) / (elegida?.factor || 1) : 0, costoNuestro: pideNuestro ? numero(f.nuestro) / (elegida?.factor || 1) : 0,
       reemplaza: recontar?.id ?? null, srs: guardaSrs ? srsValido(srs) : null,
+    };
+    if (sinProducto) { enviar(linea); return; }
+    const { confirmado, pregunta } = repetidoAlGuardar({ lineas: enVivo.lineas, linea, yo: vivo?.yo, corregir: recontar });
+    linea.confirmado = confirmado;
+    if (!pregunta) { enviar(linea); return; }
+    preguntarRepetido(pregunta.titulo, pregunta.detalle, {
+      sumar: { text: 'Es otro estante, sumar', onPress: () => enviar(linea) },
+      no: { text: 'No contarlo', onPress: onCerrar },
     });
+  };
+  const enviar = async (linea) => {
+    setGuardando(true);
+    const r = await anotarConCola(inventarioId, linea);
     if (r.error) { setGuardando(false); avisarFallo(); setError(r.error); return; }
     if (r.aviso) Alert.alert('Se contó', r.aviso);
     setGuardando(false);
@@ -150,6 +165,8 @@ export default function HojaDeConteo({ inventarioId, producto, codigo, descripci
           {pres == null ? <Cargando /> : (
             <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
               {producto?.foto_url ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto_url} lado={96} /></View> : null}
+              {enVivo.abierto ? <Aviso tono="cuidado" texto={enVivo.abierto} /> : null}
+              {!recontar && enVivo.textos.length ? <Aviso tono="cuidado" texto={enVivo.textos.slice(0, 4).join('\n')} /> : null}
               {sinProducto ? (
                 <Fila rotulo="Qué dice la caja">
                   <Campo multiline={false} ref={(r) => { campos.current.descripcion = r; }} autoFocus value={f.descripcion}

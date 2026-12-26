@@ -6,11 +6,13 @@
 // Se guarda por la cola del teléfono (`anotarEnConteo`): sin internet no se
 // pierde nada. A ciegas: aquí nunca se dice cuánto espera el sistema.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, View } from 'react-native';
 import { anotarEnConteo } from '@nucleo/data/conteoPorZonas';
 import { avisoDeVence, venceDeCaja, venceEnCaja } from '@nucleo/utils/inventarioInicial';
-import { armarCaptura, capturaInicial, claveDeLote, conBarra, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, yaContado } from '@nucleo/utils/capturaPorZonas';
-import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { armarCaptura, capturaInicial, claveDeLote, conBarra, conPrecioDelLote, faltaEnCaptura, lotesParaCapturar, preciosDelLote, preguntaDeLote, rotuloDeOpcion, sumaDeCapturas, comoContado, yaContado } from '@nucleo/utils/capturaPorZonas';
+import { repetidoAlGuardar } from '@nucleo/utils/conteoEnVivo';
+import { useProductoEnVivo } from '@nucleo/hooks/useConteoEnVivo';
+import { preguntarRepetido } from '../EnVivo';
 import { hoySV } from '@nucleo/utils/fecha';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
 import { Presionable as Pressable } from '../../Tocable';
@@ -40,14 +42,16 @@ function Lote({ texto, detalle, activo, color, onPress }) {
 /**
  * `producto`: el de `conteo_descarga`. `capturas`: lo ya contado en el conteo,
  * con lo que espera señal. `corregir`: la captura que se reemplaza.
+ * `vivo`: el canal del conteo (`useConteoEnVivo`).
  * `onGuardado({ enEspera, linea })`.
  */
-export default function HojaDeCaptura({ conteoId, zona, estante = null, producto, simple = false, capturas = [], corregir = null, aMano = false, puedeDirigir = false, userId, onCerrar, onGuardado }) {
+export default function HojaDeCaptura({ conteoId, zona, estante = null, producto, simple = false, capturas = [], corregir = null, aMano = false, puedeDirigir = false, userId, vivo = null, onCerrar, onGuardado }) {
   const presentaciones = producto.presentaciones ?? [];
   const [f, setF] = useState(() => capturaInicial(producto, corregir, corregir?.vence ? venceEnCaja(corregir.vence) : ''));
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [eligiendo, setEligiendo] = useState(false);
+  const enVivo = useProductoEnVivo(vivo, producto.id);
   const campos = useRef({});
   const hoja = useRef(null);
   // Al salir el teclado, la hoja baja hasta la cantidad y el precio.
@@ -92,17 +96,24 @@ export default function HojaDeCaptura({ conteoId, zona, estante = null, producto
     if (falta) { setError(falta.texto); campos.current[falta.campo]?.focus(); return; }
     const linea = armarCaptura(f, { producto, zona, elegido, simple, venceIso, vencido: aviso?.vencido, corregir, estante });
     const antes = yaContado(capturas, linea).filter((c) => c !== corregir);
-    if (!antes.length) { enviar(linea); return; }
     // Contado dos veces o de verdad hay más: sólo lo sabe quien está en el estante.
-    const otra = antes.find((c) => c.contado_por?.id && c.contado_por.id !== userId);
-    const puedeCorregir = !otra || puedeDirigir;
+    const { confirmado, pregunta } = repetidoAlGuardar({ lineas: enVivo.lineas, aqui: comoContado(antes), linea, yo: userId, corregir, dirige: puedeDirigir, donde: zona.nombre });
+    linea.confirmado = confirmado;
+    if (pregunta) {
+      preguntarRepetido(pregunta.titulo, pregunta.detalle, {
+        sumar: { text: 'Es otro estante, sumar', onPress: () => enviar(linea) },
+        corregir: pregunta.puedeCorregir && { text: `Corregir: quedan ${formatQty(linea.cantidad)}`, onPress: () => enviar({ ...linea, reemplaza: [...linea.reemplaza, ...pregunta.antes] }) },
+        no: { text: 'No contarlo', onPress: onCerrar },
+      });
+      return;
+    }
+    if (!antes.length) { enviar(linea); return; }
     const total = sumaDeCapturas(antes);
-    Alert.alert(otra ? `${shortEmployeeName(otra.contado_por.nombre)} ya contó ${formatQty(total)}` : `Ya contaste ${formatQty(total)}`,
-      `Es el mismo producto y lote en ${zona.nombre}.`, [
-        { text: 'Cancelar', style: 'cancel' },
-        ...(puedeCorregir ? [{ text: `Corregir: quedan ${formatQty(linea.cantidad)}`, onPress: () => enviar({ ...linea, reemplaza: [...linea.reemplaza, ...antes] }) }] : []),
-        { text: `Sumar: quedan ${formatQty(total + linea.cantidad)}`, onPress: () => enviar(linea) },
-      ]);
+    preguntarRepetido(`Ya contaste ${formatQty(total)}`, `Es el mismo producto y lote en ${zona.nombre}.`, {
+      sumar: { text: `Sumar: quedan ${formatQty(total + linea.cantidad)}`, onPress: () => enviar(linea) },
+      corregir: { text: `Corregir: quedan ${formatQty(linea.cantidad)}`, onPress: () => enviar({ ...linea, reemplaza: [...linea.reemplaza, ...antes] }) },
+      no: { text: 'Cancelar' },
+    });
   };
 
   const otro = f.elegido === 'otro';
@@ -114,6 +125,8 @@ export default function HojaDeCaptura({ conteoId, zona, estante = null, producto
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <ScrollView ref={hoja} contentContainerStyle={{ padding: 20, gap: 18 }} keyboardShouldPersistTaps="handled">
             {producto.foto ? <View style={{ alignItems: 'center' }}><FotoDeProducto uri={producto.foto} lado={96} /></View> : null}
+            {enVivo.abierto ? <Aviso tono="cuidado" texto={enVivo.abierto} /> : null}
+            {enVivo.textos.length ? <Aviso tono="cuidado" texto={enVivo.textos.slice(0, 4).join('\n')} /> : null}
             {presentaciones.length === 0 ? <Aviso tono="freno" texto="Este producto no tiene presentaciones activas." /> : (
               <View style={{ gap: 6 }}>
                 <Rotulo>Se cuenta por</Rotulo>

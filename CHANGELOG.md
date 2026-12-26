@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.40 — App de clientes: pegar sólo un código y el botón a la vista
+
+Ajustes al paso del código de WhatsApp en la app de clientes:
+
+- Al pegar, sólo vale un código de seis números. Un DUI o un teléfono copiado ya no gasta un intento.
+- El botón queda debajo de las casillas: en Android el teclado lo tapaba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.39 — App de clientes: el código de WhatsApp se ve y se escribe mejor
 
 El paso del código de WhatsApp en la app de clientes, en Entrar, Unirme y Cambiar tu número:

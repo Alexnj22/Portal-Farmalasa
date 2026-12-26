@@ -5,15 +5,25 @@
 export const DURA_SEGUNDOS = 600;
 const INTENTOS = 5;
 
+// Un grupo de seis que no sea parte de otro número: «123456», «123 456»,
+// «123-456». Un DUI, un teléfono o un NIT no tienen ninguno.
+const GRUPO = /(?:^|[^\d-])(\d{3})[\s-]?(\d{3})(?!\d|-\d)/;
+
+/** El código dentro de lo que se pegó (vale el mensaje entero), o `null` si no hay ninguno. */
+export function codigoPegado(texto) {
+  const m = String(texto ?? '').match(GRUPO);
+  return m ? m[1] + m[2] : null;
+}
+
 /**
- * Los seis números de lo que se escribió o se pegó. Un mensaje entero también
- * sirve: se toma el grupo de seis («123456», «123 456», «123-456») y no los
- * otros números que traiga.
+ * Qué queda en las casillas cuando el campo pasa de `antes` a `texto`. De uno en
+ * uno es escribir. Si entra de golpe es pegar o la sugerencia del teléfono, y ahí
+ * sólo vale un código: `null` si no lo hay, para no gastar un intento con un DUI.
  */
-export function soloElCodigo(texto) {
+export function leerCampo(texto, antes = '') {
   const v = String(texto ?? '');
-  const junto = v.match(/(?:^|\D)(\d{3})[\s-]?(\d{3})(?!\d)/);
-  return junto ? junto[1] + junto[2] : v.replace(/\D/g, '').slice(0, 6);
+  if (v.length - antes.length <= 1 || /^\d{0,5}$/.test(v)) return v.replace(/\D/g, '').slice(0, 6);
+  return codigoPegado(v.startsWith(antes) ? v.slice(antes.length) : v) ?? codigoPegado(v);
 }
 
 /** «0:42», «9:05». */

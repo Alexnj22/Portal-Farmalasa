@@ -1,18 +1,34 @@
 // El paso del código en la app de clientes (2026-12-25).
 import { describe, expect, it } from 'vitest';
-import { enMinutos, queTieneElCodigo, soloElCodigo } from '../../apps/clientes/lib/codigoEscrito';
+import { codigoPegado, enMinutos, leerCampo, queTieneElCodigo } from '../../apps/clientes/lib/codigoEscrito';
+
+const AJENOS = ['01234567-8', '012345678', '2301-0013', '23010013', '+503 7959-0021', '0614-290388-101-3', 'hola', '', null];
 
 describe('leer el código', () => {
-  it('escrito, separado o dentro del mensaje entero', () => {
+  it('pegado: separado o dentro del mensaje entero', () => {
     for (const v of ['482913', '482 913', '482-913', ' 482913 ', '482913 es tu código. Vence en 10 minutos.', 'Farmacia La Salud: tu código es 482913. No lo compartas.', 'Llama al 2301-0013. Código 482913']) {
-      expect(soloElCodigo(v), v).toBe('482913');
+      expect(codigoPegado(v), v).toBe('482913');
+      expect(leerCampo(v), v).toBe('482913');
     }
   });
-  it('a medias se queda con lo que va, y nunca pasa de seis', () => {
-    expect(soloElCodigo('48a2')).toBe('482');
-    expect(soloElCodigo('4829137')).toBe('482913');
-    expect(soloElCodigo('hola')).toBe('');
-    expect(soloElCodigo(null)).toBe('');
+  it('pegado un DUI, un teléfono o cualquier otra cosa: no es un código', () => {
+    for (const v of AJENOS) expect(codigoPegado(v), String(v)).toBe(null);
+    for (const v of AJENOS.slice(0, 7)) {
+      expect(leerCampo(v), v).toBe(null);
+      expect(leerCampo('48' + v, '48'), v).toBe(null);
+    }
+  });
+  it('pegado encima de lo que ya se escribió', () => {
+    expect(leerCampo('48482913', '48')).toBe('482913');
+  });
+  it('escrito a mano: número por número, y nunca pasa de seis', () => {
+    expect(leerCampo('482', '48')).toBe('482');
+    expect(leerCampo('48a', '48')).toBe('48');
+    expect(leerCampo('4', '48')).toBe('4');
+    expect(leerCampo('4829137', '482913')).toBe('482913');
+    // Rápido en un teclado físico pueden llegar dos juntos.
+    expect(leerCampo('4829', '48')).toBe('4829');
+    expect(leerCampo('482913', '4829')).toBe('482913');
   });
 });
 

@@ -21,17 +21,17 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 import * as Clipboard from 'expo-clipboard';
 import * as Device from 'expo-device';
 import * as Haptics from 'expo-haptics';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonSistema, colorSistema, Formulario } from './sistema';
 import IconoWhatsapp from './IconoWhatsapp';
 import Presionable from './Presionable';
 import { llamar } from '../lib/api';
-import { DURA_SEGUNDOS, enMinutos, queTieneElCodigo, soloElCodigo } from '../lib/codigoEscrito';
+import { codigoPegado, DURA_SEGUNDOS, enMinutos, leerCampo, queTieneElCodigo } from '../lib/codigoEscrito';
 import { plataforma } from '../lib/sesion';
 import { idDispositivo } from '../lib/dispositivo';
 import { useTema } from '../tema/tema';
 
 const LUGARES = [0, 1, 2, 3, 4, 5];
+const SIN_CODIGO = { texto: 'No hay un código copiado. Cópialo del mensaje de WhatsApp.', otro: false, malo: false };
 
 /** Un enlace de texto con blanco de dedo de 44. */
 function Enlace({ children, alTocar, deshabilitado = false }) {
@@ -70,7 +70,6 @@ function Casillas({ codigo, enfocado, malo, apagadas }) {
 export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extra = null, alVerificado, alReenviar, alVolver, comprobar, alSoporte = null,
   titulo = 'Confirma que eres tú', motivo = 'Es tu primera vez en este teléfono.', boton = 'Entrar', volver = 'Cambiar número' }) {
   const t = useTema();
-  const ins = useSafeAreaInsets();
   const quieto = useReducedMotion();
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState(null); // { texto, otro, malo }
@@ -139,7 +138,8 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
 
   function escribir(v) {
     if (enCurso.current || otro) return;
-    const limpio = soloElCodigo(v);
+    const limpio = leerCampo(v, codigo);
+    if (limpio === null) { setError(SIN_CODIGO); return; }
     setCodigo(limpio);
     if (limpio) setError(null);
     // Pegado o escrito entero: se comprueba solo.
@@ -147,24 +147,18 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
   }
 
   async function pegar() {
-    const limpio = soloElCodigo(await Clipboard.getStringAsync().catch(() => ''));
+    const limpio = codigoPegado(await Clipboard.getStringAsync().catch(() => ''));
     campo.current?.focus();
-    if (limpio.length === 6) escribir(limpio);
-    else setError({ texto: 'No hay un código copiado. Cópialo del mensaje de WhatsApp.', otro: false, malo: false });
+    if (enCurso.current || otro) return;
+    if (!limpio) { setError(SIN_CODIGO); return; }
+    setCodigo(limpio); setError(null);
+    verificar(limpio);
   }
 
   // El servidor no manda otro antes del minuto, tampoco si éste ya no sirve.
   const frenado = espera > 0;
-  // Se comprueba solo al completar los seis; el botón queda para repetir sin señal.
-  const pie = otro ? null : (
-    <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', paddingTop: 8, paddingBottom: Math.max(ins.bottom, 12) }}>
-      <BotonSistema etiqueta={ocupado === 'comprobando' ? 'Comprobando…' : boton} alTocar={() => verificar()}
-        deshabilitado={codigo.length !== 6 || Boolean(ocupado)} color={t.color.magenta} />
-    </View>
-  );
-
   return (
-    <Formulario pie={pie} contentContainerStyle={{ maxWidth: 440, paddingHorizontal: 16, paddingTop: 6, gap: 10 }}>
+    <Formulario contentContainerStyle={{ maxWidth: 440, paddingHorizontal: 16, paddingTop: 6, gap: 10 }}>
       <Image source={require('../assets/logo-farmacias.png')} resizeMode="contain" accessibilityLabel="Farmacias La Popular y La Salud"
         style={{ width: 207, height: 28, alignSelf: 'center', ...(t.oscuro ? { tintColor: '#FFFFFF' } : null) }} />
       <View style={{ alignItems: 'center' }}>
@@ -223,6 +217,14 @@ export default function PasoCodigoWhatsapp({ reto, telefono, segundos = 60, extr
             <Enlace alTocar={reenviar} deshabilitado={frenado || Boolean(ocupado)}>
               {ocupado === 'reenviando' ? 'Mandando…' : frenado ? `Mandar otro en ${enMinutos(espera)}` : 'Mandar otro código'}
             </Enlace>
+          </View>
+        )}
+        {/* Aquí y no al pie: con el teclado ya abierto, en Android quedaba tapado.
+            Se comprueba solo al completar los seis; el botón es para repetir sin señal. */}
+        {otro ? null : (
+          <View style={{ marginTop: 6, marginHorizontal: -16 }}>
+            <BotonSistema etiqueta={ocupado === 'comprobando' ? 'Comprobando…' : boton} alTocar={() => verificar()}
+              deshabilitado={codigo.length !== 6 || Boolean(ocupado)} color={t.color.magenta} />
           </View>
         )}
       </View>

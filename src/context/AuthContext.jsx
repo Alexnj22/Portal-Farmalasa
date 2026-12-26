@@ -10,11 +10,12 @@ import { getSignedFileUrl, clearSignedUrlCache } from "../utils/storageFiles";
 import { anotar } from '@plataforma/cajaNegra';
 import { fetchRolePermissionsForRoles, fetchRolePriceLevelAndSU, fetchPermisosHeredados } from "../data/permissions";
 import { fetchModuleLocks } from "../data/moduleLocks";
-import { haySesion, leerMiPerfil, motivoDeLoginFallido, cambiarMiContrasenaInicial, leerCargoYSalaPropios, elegirSalaActiva } from "../data/auth";
+import { haySesion, latirEnElServidor, leerMiPerfil, motivoDeLoginFallido, cambiarMiContrasenaInicial, leerCargoYSalaPropios, elegirSalaActiva } from "../data/auth";
 import { cambioDeCargoOSala, debeCambiarClave, esCarneDePapel, estadoDeLaSesionGuardada, mismoPerfil, mismosPermisos } from "../utils/sesionDelNavegador";
 import { borrarTodosLosBorradores, fijarDuenoDeBorradores } from "../utils/draftUtils";
 import { soltarPushDelEquipoSiEsCompartido, soltarPushAlCerrarLaPagina } from "@plataforma/pushEquipo";
 import { programarEn } from "../utils/temporizadorLargo";
+import { equipoPropio } from "../utils/equipoPropio";
 
 const AuthContext = createContext(null);
 
@@ -634,7 +635,7 @@ export const AuthProvider = ({ children }) => {
     // Lo que NO puede hacer es romper la interacción que lo disparó.
     // Sólo con sesión: si venció, `haySesion` lo descubre y la cierra.
     haySesion()
-      .then((si) => (si ? supabase.rpc('touch_session', { p_device_class: clase }) : null))
+      .then((si) => (si ? latirEnElServidor(clase, equipoPropio()) : null))
       .then(() => {}, () => {});
   }, []);
 

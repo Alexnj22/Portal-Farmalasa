@@ -200,13 +200,24 @@ export async function leerSalasQueCubro(employeeId) {
 }
 
 /**
+ * El latido de la sesión, con el número de este equipo. Si la base todavía no
+ * conoce `p_equipo` (PGRST202), se repite sin él: sin latido, la sesión se
+ * cierra sola. Cualquier otro error no se repite; el próximo latido lo cubre.
+ */
+export async function latirEnElServidor(clase, equipo) {
+    const r = await supabase.rpc('touch_session', { p_device_class: clase, p_equipo: equipo });
+    if (r.error?.code !== 'PGRST202') return r;
+    return supabase.rpc('touch_session', { p_device_class: clase });
+}
+
+/**
  * «¿Olvidaste tu contraseña?» (2026-11-17), por `recuperar-contrasena`, que
  * va SIN sesión. Nunca lanzan: devuelven `{ ok, mensaje, … }` con el texto
  * para la persona.
  *
  * `pedirCodigoDeClave(usuario)` → `{ ok, canal: 'correo', reto, correo, minutos }`
- *   (el código va al correo de la ficha) o `{ ok, canal: 'aviso' }` (sin
- *   correo: se avisó a quien restablece contraseñas).
+ *   siempre, exista o no el usuario: el código va al correo de la ficha y, sin
+ *   correo, se avisa a quien restablece contraseñas.
  * `cambiarClaveConCodigo(reto, codigo, nueva)` → `{ ok }` o `{ ok: false,
  *   mensaje, vencido }`; con `vencido`, hay que pedir otro código.
  */

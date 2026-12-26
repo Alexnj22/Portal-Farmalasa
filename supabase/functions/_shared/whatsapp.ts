@@ -26,36 +26,48 @@ export const whatsappListo = () =>
  *  2) no: no se intenta mandar a un número que nunca lo va a recibir. */
 export const recibeWhatsapp = (tel8: string) => /^[67]\d{7}$/.test(tel8);
 
-/** Manda el código. Lanza si Meta no lo acepta: quien llama decide qué decirle
- *  al cliente, y un envío fallido nunca se da por hecho. */
-export async function enviarCodigoWhatsapp(tel8: string, codigo: string): Promise<void> {
+/** Manda el código. Lanza sólo si es seguro que no salió: faltan las llaves o
+ *  Meta lo rechazó. `dudoso` = Meta no contestó a tiempo o falló de su lado: el
+ *  mensaje puede llegar después, y se paga. El código tiene que seguir
+ *  sirviendo y contar para los topes (2026-12-25). */
+export async function enviarCodigoWhatsapp(tel8: string, codigo: string): Promise<"enviado" | "dudoso"> {
   const token = Deno.env.get("WHATSAPP_TOKEN");
   const phoneId = Deno.env.get("WHATSAPP_PHONE_ID");
   const plantilla = Deno.env.get("WHATSAPP_PLANTILLA");
   if (!token || !phoneId || !plantilla) throw new Error("whatsapp: faltan secretos");
-  const r = await fetch(`https://graph.facebook.com/${VERSION_API}/${phoneId}/messages`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: `503${tel8}`,
-      type: "template",
-      template: {
-        name: plantilla,
-        language: { code: "es" },
-        components: [
-          { type: "body", parameters: [{ type: "text", text: codigo }] },
-          { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: codigo }] },
-        ],
-      },
-    }),
-    // Meta lento no puede dejar al cliente esperando en la pantalla de entrar.
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!r.ok) {
-    const texto = await r.text().catch(() => "");
-    throw new Error(`whatsapp ${r.status}: ${texto.slice(0, 300)}`);
+  let r: Response;
+  try {
+    r = await fetch(`https://graph.facebook.com/${VERSION_API}/${phoneId}/messages`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: `503${tel8}`,
+        type: "template",
+        template: {
+          name: plantilla,
+          language: { code: "es" },
+          components: [
+            { type: "body", parameters: [{ type: "text", text: codigo }] },
+            { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: codigo }] },
+          ],
+        },
+      }),
+      // Meta lento no puede dejar al cliente esperando en la pantalla de entrar.
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (e) {
+    console.error("codigo-whatsapp: Meta no contestó, el código sigue sirviendo:", (e as Error).message);
+    return "dudoso";
   }
+  if (r.ok) return "enviado";
+  const texto = await r.text().catch(() => "");
+  const falla = `whatsapp ${r.status}: ${texto.slice(0, 300)}`;
+  if (r.status >= 500 || r.status === 408) {
+    console.error("codigo-whatsapp: Meta falló, el código sigue sirviendo:", falla);
+    return "dudoso";
+  }
+  throw new Error(falla);
 }
 
 /** Seis dígitos al azar, con el generador criptográfico (nunca Math.random). */

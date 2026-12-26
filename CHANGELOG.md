@@ -21,24 +21,53 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.40 — App de clientes: pegar sólo un código y el botón a la vista
-
-Ajustes al paso del código de WhatsApp en la app de clientes:
-
-- Al pegar, sólo vale un código de seis números. Un DUI o un teléfono copiado ya no gasta un intento.
-- El botón queda debajo de las casillas: en Android el teclado lo tapaba.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.39 — App de clientes: el código de WhatsApp se ve y se escribe mejor
+## v2.1670.41 — App de clientes: el código de WhatsApp se ve y se escribe mejor
 
 El paso del código de WhatsApp en la app de clientes, en Entrar, Unirme y Cambiar tu número:
 
 - Seis casillas. El código se puede pegar entero, o el mensaje completo, y se comprueba solo.
 - Dice que lo manda Farmacia La Salud, a qué número, cuánto le queda al código y cuándo se puede pedir otro.
 - Los avisos dicen si el código no era, si venció o si fueron demasiados intentos.
+- Al pegar, sólo vale un código de seis números. Un DUI o un teléfono copiado ya no gasta un intento.
+- El botón queda debajo de las casillas: en Android el teclado lo tapaba.
 
 Las reglas del código no cambian.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.40 — La base de los avisos de entrada y los códigos, archivada
+
+Las cuatro migraciones de hoy con la versión del servidor, los tipos de la base y las cinco funciones nuevas en su área.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.39 — Seguridad al entrar y códigos de WhatsApp por persona
+
+Si la base todavía no acepta el número del equipo, el portal y la app avisan que siguen abiertos sin él. Así el orden en que se publica no cierra ninguna sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La recuperación de contraseña contesta igual a todos
+
+«¿Olvidaste tu contraseña?» contesta lo mismo a todos. La pantalla repite el usuario escrito y dice qué pasa si el código no llega. Los pedidos se cuentan por conexión, y 10 códigos equivocados al día cierran sólo la recuperación por correo y avisan. La contraseña de siempre sigue entrando.
+
+Gemelo: login — la recuperación sólo existe en la app; en el portal se restablece desde Personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Aviso cuando una cuenta de administración entra desde un equipo nuevo
+
+El portal y la app dicen en qué equipo están. Si una cuenta de administración entra desde uno nuevo, le llega un aviso a esa persona y a Soporte. No frena la entrada. Empieza aprendiendo los equipos, sin avisar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Los códigos de WhatsApp tienen un tope por persona, no de todos
+
+En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.
+
+Si WhatsApp tarda en contestar, el código que llegó sigue sirviendo.
+
+El tope de intentos por conexión de «¿Olvidaste tu contraseña?» se lleva en la base, igual que el de la entrada con carné: 15 cada 10 minutos.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

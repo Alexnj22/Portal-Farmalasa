@@ -42,6 +42,7 @@ import Subfiltro from '../componentes/inventarioInicial/piel/Subfiltro';
 import Escaner from '../componentes/Escaner';
 import { papel } from '../componentes/inventarioInicial/piel/papel';
 import BuscadorConFoto from '../componentes/inventarioInicial/BuscadorConFoto';
+import AntesDeCerrar from '../componentes/inventarioInicial/AntesDeCerrar';
 import EquipoDeConteo from '../componentes/inventarioInicial/EquipoDeConteo';
 import ProductoNuevo from '../componentes/producto/ProductoNuevo';
 import HojaDeConteo from '../componentes/inventarioInicial/HojaDeConteo';
@@ -119,6 +120,7 @@ export default function InventarioInicial() {
   const [campo, setCampo] = useState({ n: 0, foco: false });
   const [creando, setCreando] = useState(null);      // { barcode, nombre }
   const [equipo, setEquipo] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
   const [nombreNuevo, setNombreNuevo] = useState('');
   const [sucursalNueva, setSucursalNueva] = useState(null);
   const [sucursales, setSucursales] = useState(null);   // { de: id del inventario, lista, error }
@@ -281,17 +283,16 @@ export default function InventarioInicial() {
   const nombreDeSucursal = (b) => (b == null ? null : (sucursalesDeEste?.find((x) => Number(x.id) === Number(b))?.nombre
     ?? todasLasSucursales?.find((x) => Number(x.id) === Number(b))?.name ?? null));
   const faltaSucursal = faltaEnSucursalInicial(inventario, sucursalesDeEste);
-  const cerrar = () => Alert.alert('¿Cerrar el inventario?', 'Ya no se podrá contar. Se puede volver a abrir.', [
-    { text: 'Cancelar', style: 'cancel' },
-    { text: 'Cerrar', onPress: async () => {
-      trabajando('Cerrando…');
-      const r = await cerrarInventarioInicial(id);
-      if (r.error) { fallo('No se pudo cerrar', r.error); return; }
-      if (!r.ok) { fallo('Falta arreglar', 'Arregla lo que falta para poder cerrar.'); setSeccion('contado'); cargarLineas(); return; }
-      listo('Inventario cerrado', 'Ya no se puede contar.');
-      cargarLista();
-    } },
-  ]);
+  // La hoja «Antes de cerrar» muestra lo que quedó sin costo o sin descuentos y confirma ahí mismo.
+  const cerrar = async () => {
+    setCerrando(false);
+    trabajando('Cerrando…');
+    const r = await cerrarInventarioInicial(id);
+    if (r.error) { fallo('No se pudo cerrar', r.error); return; }
+    if (!r.ok) { fallo('Falta arreglar', 'Arregla lo que falta para poder cerrar.'); setSeccion('contado'); cargarLineas(); return; }
+    listo('Inventario cerrado', 'Ya no se puede contar.');
+    cargarLista();
+  };
   // Lo aprueba quien no contó ni lo cerró: la base lo decide, y contesta por qué no.
   const conteYo = (lineas ?? []).some((l) => l.contado_por === user?.id);
   const aprobar = () => Alert.alert('¿Aprobar el inventario?', `Son ${formatQty(resumen.productos)} ${resumen.productos === 1 ? 'producto' : 'productos'} y ${formatQty(resumen.unidades)} unidades en ${nombreDeSucursal(inventario.branch_id) ?? inventario.nombre}. No se puede deshacer. Después se autoriza en Conteos para que entre a la existencia.`, [
@@ -367,7 +368,7 @@ export default function InventarioInicial() {
         ) : null}
         {permisos.puede_cerrar && abierto && lineas ? (
           <BotonGrande texto={resumen?.pendientes ? `Falta arreglar ${resumen.pendientes} para cerrar` : 'Cerrar inventario'}
-            deshabilitado={!!resumen?.pendientes || cola.length > 0} onPress={cerrar} borde />
+            deshabilitado={!!resumen?.pendientes || cola.length > 0} onPress={() => setCerrando(true)} borde />
         ) : null}
         {permisos.puede_aprobar && inventario.estado === 'CERRADO' && resumen?.lineas ? (conteYo
           ? <Aviso texto="Contaste en este inventario: lo aprueba otra persona." />
@@ -511,6 +512,9 @@ export default function InventarioInicial() {
       {hoja ? (
         <HojaDeConteo inventarioId={id} producto={hoja.producto} codigo={hoja.codigo} descripcion={hoja.descripcion} srs={hoja.srs} recontar={hoja.recontar} aMano={!!hoja.aMano}
           puedeVerCostos={!!permisos?.puede_ver_costos} guardaVineta={guardaVineta} guardaSrs={guardaSrs} onCerrar={() => setHoja(null)} onGuardado={guardado} />
+      ) : null}
+      {cerrando && id ? (
+        <AntesDeCerrar inventarioId={id} puedeCambiarPrecio={!!permisos?.puede_cambiar_precio} onCerrar={() => setCerrando(false)} onCerrarInventario={cerrar} />
       ) : null}
       {equipo && id ? (
         <EquipoDeConteo inventarioId={id} onCerrar={() => setEquipo(false)}

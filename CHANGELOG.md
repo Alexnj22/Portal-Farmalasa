@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.50 — Antes de cerrar el inventario inicial, lo que quedó sin costo o sin descuentos
+
+Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de lo contado sin costo o sin descuentos. Cada producto se abre desde ahí para completarlo y se sigue con el cierre. Avisa, pero no impide cerrar.
+
+- Sin costo: ni en el producto ni anotado en ese inventario. Sin descuentos: todas las listas quedan al precio Regular.
+- El costo lo ve y lo escribe sólo quien ya podía. Los descuentos, sólo quien puede cambiar precios.
+- Si no se puede leer la lista, lo dice y deja cerrar.
+
+La página web sale de la rama `sesion/inicial-web-aviso` y va compilada en `public/inventario-inicial`.
+
+Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.49 — El saldo a favor se lee entero desde $1,000
 
 Al cobrar, un saldo a favor de $1,000 o más se lee entero aunque lleve coma. Sin esto, la venta se podía bajar por debajo del saldo del cliente.

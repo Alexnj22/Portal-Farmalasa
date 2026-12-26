@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto } from '@nucleo/utils/inventarioInicial';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -112,5 +112,36 @@ describe('presentacionesParaContar', () => {
     });
     it('el mismo nombre con otra cantidad sigue aparte, y una sin cantidad no sale', () => {
         expect(presentacionesParaContar([fila(1, 'CAJA', 30), fila(2, 'CAJA', 10), fila(3, 'CAJA', 0)]).map((p) => p.factor)).toEqual([10, 30]);
+    });
+});
+
+describe('antes de cerrar: sin costo o sin descuentos', () => {
+    const fila = (id, x = {}) => ({ product_id: id, nombre: `P${id}`, unidades: 4, costo_ellos: null, costo_nuestro: null, ...x });
+    const igual = { vineta: 10, descuento_1: 10, vip: 10, clinica: 10, mayoreo: 10 };
+    it('sin costo es ni el nuestro ni el anotado', () => {
+        const precios = [1, 2, 3].map((id) => ({ product_id: id, ...igual, vip: 9 }));
+        const r = productosPorCompletar([fila(1), fila(2, { costo_ellos: '3.5' }), fila(3, { costo_nuestro: 2 })], precios);
+        expect(r.map((x) => x.id)).toEqual([1]);
+        expect(textoDeLoQueFalta(r[0])).toEqual(['Sin costo']);
+    });
+    it('sin descuentos es que ninguna lista baja del Regular, en ninguna presentación', () => {
+        const con = { costo_nuestro: 1 };
+        const r = productosPorCompletar([fila(1, con), fila(2, con), fila(3, con), fila(4, con)], [
+            { product_id: 1, ...igual }, { product_id: 1, ...igual, mayoreo: 8 },
+            { product_id: 2, ...igual, vip: 0, clinica: null },
+            { product_id: 3, ...igual, descuento_1: 12 },
+        ]);
+        expect(r.map((x) => x.id)).toEqual([2, 3, 4]);
+        expect(textoDeLoQueFalta(r[2])).toEqual(['Sin precio']);
+        expect(cuentaPorCompletar(r)).toBe('3 sin descuentos');
+    });
+    it('nada que avisar', () => {
+        expect(productosPorCompletar([], [])).toEqual([]);
+        expect(cuentaPorCompletar([{ sin_costo: true, sin_descuentos: true }])).toBe('1 sin costo y 1 sin descuentos');
+    });
+    it('al completar, la lista en cero y sin % queda igual al Regular', () => {
+        const pres = [{ id_presentacion: 1, precios: { vineta: 0, vip: 0 } }, { id_presentacion: 2, precios: { vineta: 5, descuento_1: 5, vip: 5, clinica: 5, mayoreo: 5 } }];
+        expect(cambiosAlCompletar(pres, { 1: 10 }, { descuento_1: '10' }, { vip: 5 })).toEqual([{ id_presentacion: 1, regular: 10, manuales: { clinica: 10, mayoreo: 10 } }]);
+        expect(cambiosAlCompletar(pres, {}, { descuento_1: '10' })).toEqual([]);
     });
 });

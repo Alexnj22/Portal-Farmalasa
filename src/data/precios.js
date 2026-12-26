@@ -19,13 +19,17 @@ async function llamar(cuerpo) {
 /** Presentaciones, reglas, lo que falta escribir y los avisos de un producto. */
 export const verPrecios = (productId) => llamar({ accion: 'ver', product_id: productId });
 
-/** Cómo quedarían los precios, sin guardar. `cambios: [{ id_presentacion, regular, manuales }]`. */
-export const vistaPreviaPrecios = (productId, cambios) =>
-    llamar({ accion: 'vista_previa', product_id: productId, cambios });
+/**
+ * Cómo quedarían los precios, sin guardar. `cambios: [{ id_presentacion, regular }]`;
+ * `reglaProducto` (opcional): el % de descuento sobre el Regular de cada lista
+ * para este producto (`{ descuento_1: 10, vip: '', … }`, vacío = sin regla).
+ */
+export const vistaPreviaPrecios = (productId, cambios, reglaProducto) =>
+    llamar({ accion: 'vista_previa', product_id: productId, cambios, ...(reglaProducto ? { regla_producto: reglaProducto } : {}) });
 
-/** Guarda los precios. Si alguno deja pérdida, no guarda y lo dice. */
-export const guardarPrecios = (productId, cambios) =>
-    llamar({ accion: 'guardar', product_id: productId, cambios });
+/** Guarda los precios y la regla del producto. Si alguno deja pérdida, no guarda y lo dice. */
+export const guardarPrecios = (productId, cambios, reglaProducto) =>
+    llamar({ accion: 'guardar', product_id: productId, cambios, ...(reglaProducto ? { regla_producto: reglaProducto } : {}) });
 
 /**
  * La regla de un laboratorio o de un producto: `{ laboratorio_id }` o

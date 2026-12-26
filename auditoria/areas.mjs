@@ -1062,7 +1062,7 @@ export const AREAS = [
             'src/data/inventarioInicial.js', 'src/data/inventarioInicialCola.js', 'src/data/inventarioInicialSrs.js',
             'src/utils/inventarioInicial.js', 'src/hooks/useSrsDeInventario.js', 'src/hooks/useProductosDeInventarioInicial.js',
             'tests/unit/inventarioInicial.test.js', 'tests/unit/inventarioInicialCola.test.js', 'tests/unit/inventarioInicialSrs.test.js',
-            'apps/mobile/app/inventario-inicial.js', 'apps/mobile/componentes/producto/ProductoNuevo.js',
+            'apps/mobile/app/inventario-inicial.js', 'apps/mobile/componentes/inventarioInicial/AntesDeCerrar.js', 'apps/mobile/componentes/inventarioInicial/CompletarProducto.js', 'apps/mobile/componentes/producto/ProductoNuevo.js',
             'supabase/functions/_shared/precios.ts', 'tests/unit/preciosReglas.test.js',
             // Revisión de factor (2026-10-15): lo que no cuadra en el tamaño de
             // una presentación y la existencia que dejó un cambio.

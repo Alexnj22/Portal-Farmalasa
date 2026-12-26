@@ -38,6 +38,9 @@
  *                   recepción del 2026-08-14: RLS frenó cada escritura y la
  *                   pantalla dio la llegada por confirmada igual.
  *
+ *   lectura-callada / error-perdido  una lectura que falla y se ve igual que
+ *                   «no hay nada». Ver scripts/lecturas-calladas.mjs.
+ *
  * Ratchet, igual que design-gate: falla si una categoría SUBE respecto a
  * scripts/data-gate-baseline.json. Cuando una llega a 0 queda bloqueante para
  * siempre (una categoría ausente del JSON arranca en 0).
@@ -80,6 +83,7 @@
  *
  * El tope sólo baja.
  */
+import { erroresPerdidos, lecturasCalladas } from './lecturas-calladas.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -316,7 +320,7 @@ const leerFuente = (archivo) => (soloIndexado
   ? (desdeIndice.get(archivo) ?? '')
   : readFileSync(join(RAIZ, archivo), 'utf8'));
 
-const hallazgos = { 'tipo-booleano': [], 'cap-1000': [], 'sin-paginar': [], 'in-columna-repetida': [], 'error-ignorado': [], 'escritura-a-ciegas': [], 'tipo-sin-rotulo': [], 'alcance-contra-branch': [], 'columna-retirada': [] };
+const hallazgos = { 'tipo-booleano': [], 'cap-1000': [], 'sin-paginar': [], 'in-columna-repetida': [], 'error-ignorado': [], 'escritura-a-ciegas': [], 'tipo-sin-rotulo': [], 'alcance-contra-branch': [], 'columna-retirada': [], 'lectura-callada': [], 'error-perdido': [] };
 
 /**
  * Columnas que ya NO existen, con el motivo y a dónde se fue el dato.
@@ -1005,6 +1009,17 @@ if (process.argv.includes('--remote')) {
   } finally {
     canal?.cerrar();
   }
+}
+
+// Las pantallas de la app se leen sólo aquí: el resto del gate mira src/ y las funciones.
+const enElGate = new Set(archivos);
+const PANTALLAS_APP = /^apps\/mobile\/(app|componentes|hooks)\/.*\.jsx?$/;
+const deLaApp = execSync('git ls-files -- apps/mobile/app apps/mobile/componentes apps/mobile/hooks', { cwd: RAIZ, encoding: 'utf8' })
+  .trim().split('\n').filter((f) => PANTALLAS_APP.test(f) && !enElGate.has(f) && (soloIndexado || existsSync(join(RAIZ, f))));
+if (soloIndexado) for (const [ruta, texto] of leerDelIndice(deLaApp)) desdeIndice.set(ruta, texto);
+for (const f of [...archivos, ...deLaApp]) {
+  if (/^src\/(data|store)\/.*\.js$/.test(f)) for (const h of lecturasCalladas(f, leerFuente(f))) hallazgos['lectura-callada'].push({ archivo: f, ...h });
+  else if (/^src\/(views|components|hooks)\//.test(f) || PANTALLAS_APP.test(f)) for (const h of erroresPerdidos(f, leerFuente(f))) hallazgos['error-perdido'].push({ archivo: f, ...h });
 }
 
 // ── reporte + ratchet ──────────────────────────────────────────────────────

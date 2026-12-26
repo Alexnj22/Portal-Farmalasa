@@ -125,7 +125,7 @@ fi
 # puede commitear hasta que otra termine, y el mensaje culpa a un archivo que
 # quien commitea nunca tocó. La intención estaba escrita y no implementada; el
 # flag la implementa.
-if git diff --cached --name-only | grep -qE '^(src/|supabase/functions/)'; then
+if git diff --cached --name-only | grep -qE '^(src/|supabase/functions/|apps/mobile/|scripts/(data-gate|lecturas-calladas))'; then
   node scripts/data-gate.mjs --hook || exit 1
 fi
 

@@ -8,6 +8,7 @@
 import { severidadDeDias } from '../data/creditos';
 import { tokenMatch } from './searchUtils';
 import { diaSV } from './fecha';
+import { formatMoney } from './formatNumber';
 
 /** Lo que se puede ver: con saldo (el arranque), los que vencen esta semana,
  *  pasados del plazo, o todos. «Por vencer» es el que sirve para llamar ANTES:
@@ -71,13 +72,25 @@ export function carteraFiltrada(conEdad, {
 } = {}) {
     return (conEdad || []).filter((c) => {
         const debe = c.saldo > 0.004;
-        if (ver === 'DEBEN' && !debe) return false;
+        // Lo que ya pagó y está por entrar se sigue viendo: así nadie se lo cobra.
+        if (ver === 'DEBEN' && !debe && !(c.ya_pagado > 0.004)) return false;
         if (ver === 'VENCIDOS' && (!debe || !c.vencido)) return false;
         if (ver === 'POR_VENCER' && !severidadDeDias(c.dias, c.saldo).porVencer) return false;
         if (vendedor && String(c.vendedor_id ?? '') !== String(vendedor)) return false;
         return tokenMatch(busqueda, c.cliente, c.documento, nombreDeSala.get(c.branch_id), String(c.saldo));
     }).sort(COMPARAR[orden] || COMPARAR.ANTIGUOS);
 }
+
+/** Lo que el cliente ya pagó en su reserva y entra solo a la factura, o `null`. */
+export const avisoDeYaPagado = (c) => (Number(c?.ya_pagado) > 0.004
+    ? `Ya pagó ${formatMoney(Number(c.ya_pagado))} en su reserva. Se abona solo en unos minutos.${Number(c.saldo) > 0.004 ? '' : ' No le cobres.'}`
+    : null);
+
+export const AVISO_PAGADO_SIN_LEER = 'No se pudo comprobar qué ya se pagó en una reserva. Vuelve a cargar antes de cobrar.';
+
+/** El código de la reserva cuyo pago se abonó (va con la forma «Recibo»), o `null`. */
+export const reservaDelAbono = (a) =>
+    (String(a?.forma ?? '').toLowerCase() === 'recibo' && /^[PR]-/.test(String(a?.documento ?? '')) ? a.documento : null);
 
 /**
  * La historia de abonos de un crédito. La caja es la fuente de verdad (ahí
@@ -89,7 +102,11 @@ export function abonosDelCredito(delOrigen, delPortal = []) {
     if (!delOrigen) return delPortal.map((a) => ({ ...a, origen: 'portal' }));
     const libres = [...delPortal];
     return delOrigen.map((o) => {
-        const i = libres.findIndex((p) => Math.abs(Number(p.monto) - Number(o.monto)) < 0.005
+        // Por su número en la caja; sólo los viejos, sin número, por monto y día:
+        // dos abonos iguales el mismo día se cruzaban.
+        const porNumero = o.erp_id ? libres.findIndex((p) => String(p.erp_abono_id ?? '') === String(o.erp_id)) : -1;
+        const i = porNumero >= 0 ? porNumero : libres.findIndex((p) => !(p.erp_abono_id && o.erp_id)
+            && Math.abs(Number(p.monto) - Number(o.monto)) < 0.005
             && String(p.created_at).slice(0, 10) === o.fecha);
         const par = i >= 0 ? libres.splice(i, 1)[0] : null;
         return {
@@ -100,6 +117,7 @@ export function abonosDelCredito(delOrigen, delPortal = []) {
             abonado_por: par?.abonado_por ?? null,
             cobrado_por: par?.cobrado_por ?? null,
             saldo_despues: par?.saldo_despues ?? null,
+            detalle: par?.detalle ?? null,
             origen: par ? 'portal' : 'caja',
         };
     });

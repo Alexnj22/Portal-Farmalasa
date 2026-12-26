@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, pagadoPct } from '@nucleo/utils/cartera';
+import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, pagadoPct, reservaDelAbono } from '@nucleo/utils/cartera';
 
 describe('cartera', () => {
     it('pagado en %, acotado', () => {
@@ -96,5 +96,25 @@ describe('avisoDeReposicion', () => {
     });
     it('mientras reintenta, no se cierra', () => {
         expect(avisoDeReposicion({ created_at: viejo }, true, ahora)).toEqual({ texto: 'El portal lo reintenta solo. No lo abones a mano.', cerrable: false });
+    });
+});
+
+describe('dos abonos iguales el mismo día', () => {
+    it('cada uno conserva su documento, su saldo y sus productos', () => {
+        const caja = [
+            { erp_id: '3682', monto: 2.1, forma: 'Recibo', documento: 'R-000223', fecha: '2026-12-26' },
+            { erp_id: '3681', monto: 2.1, forma: 'Recibo', documento: 'R-000221', fecha: '2026-12-26' },
+        ];
+        const portal = [
+            { id: 1, erp_abono_id: '3681', monto: 2.1, created_at: '2026-12-26T14:09:05Z', saldo_despues: 5.2, detalle: '3 A' },
+            { id: 2, erp_abono_id: '3682', monto: 2.1, created_at: '2026-12-26T14:09:06Z', saldo_despues: 3.1, detalle: '1 B' },
+        ];
+        expect(abonosDelCredito(caja, portal).map((a) => [a.documento, a.saldo_despues, a.detalle]))
+            .toEqual([['R-000223', 3.1, '1 B'], ['R-000221', 5.2, '3 A']]);
+    });
+    it('sólo el pago de una reserva dice su código', () => {
+        expect(reservaDelAbono({ forma: 'Recibo', documento: 'P-AZ89RK' })).toBe('P-AZ89RK');
+        expect(reservaDelAbono({ forma: 'Tarjeta', documento: 'R-1' })).toBeNull();
+        expect(reservaDelAbono({ forma: 'Recibo', documento: '4471' })).toBeNull();
     });
 });

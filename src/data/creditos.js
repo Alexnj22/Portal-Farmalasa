@@ -96,6 +96,22 @@ async function pedir(body) {
 }
 
 /**
+ * Resta lo que el cliente ya pagó en su reserva y todavía no entra a la factura
+ * (2026-12-26): `saldo` queda en lo que falta de verdad y `ya_pagado` lo dice.
+ * El servidor hace la misma cuenta antes de cobrar. `null` = no se pudo leer.
+ */
+async function restarLoPagado(filas) {
+    if (!filas.some((c) => Number(c?.saldo) > 0.004)) return filas;
+    const { data, error } = await supabase.rpc('creditos_pagado_por_entrar');
+    if (error) { console.error('creditos: creditos_pagado_por_entrar failed:', error.message); return null; }
+    const pagos = new Map((data || []).map((x) => [String(x.id), Number(x.pagado)]));
+    return filas.map((c) => {
+        const pago = Number(c?.saldo) > 0.004 ? pagos.get(String(c.id)) : 0;
+        return pago > 0.004 ? { ...c, ya_pagado: pago, saldo: Math.max(0, Math.round((Number(c.saldo) - pago) * 100) / 100) } : c;
+    });
+}
+
+/**
  * La cartera, del ESPEJO del portal.
  *
  * Se lee de `creditos_de_clientes` —que un cron refresca cada 10 minutos— y no del
@@ -158,7 +174,8 @@ export async function fetchCreditos({ sala = null, soloConSaldo = true } = {}) {
      * fallo de red pintaba «no hay créditos» sin aviso (2026-10-21). */
     const creditos = await fetchAllRows(armar, { completo: true });
     if (creditos === null) return { ok: false, creditos: [], error: new Error('No se pudo leer la cartera.') };
-    return { ok: true, creditos };
+    const netos = await restarLoPagado(creditos);
+    return { ok: true, creditos: netos ?? creditos, pagadoSinLeer: netos === null };
 }
 
 /** Cuándo se leyó la cartera por última vez. Una pantalla congelada se ve igual
@@ -288,7 +305,9 @@ export function resolverAbonoEnAprobacion({ solicitud, decisiones }) {
 export async function fetchCreditosDelCliente(creditoId) {
     const { data, error } = await supabase.rpc('creditos_del_cliente', { p_credito_id: Number(creditoId) });
     if (error) { console.error('creditos: creditos_del_cliente failed:', error.message); return null; }
-    return data || [];
+    // Sin saber lo ya pagado no se reparte un cobro.
+    const netos = await restarLoPagado(data || []);
+    return netos && netos.filter((c) => !(c.ya_pagado > 0.004) || c.saldo > 0.004);
 }
 
 /**
@@ -448,7 +467,9 @@ export async function fetchPosProveedores() {
 export async function fetchCreditoDetalle(id) {
     const { data, error } = await supabase.rpc('credito_detalle', { p_id: Number(id) });
     if (error) { console.error('creditos: credito_detalle failed:', error.message); return { error }; }
-    return data || null;
+    if (!data?.credito) return data || null;
+    const [neto] = (await restarLoPagado([{ ...data.credito, id: Number(id) }])) ?? [null];
+    return neto ? { ...data, credito: neto } : { ...data, pagadoSinLeer: true };
 }
 
 /**
@@ -481,7 +502,7 @@ export function fetchCobrosDelPortal({ desde, hasta, branchId = null }) {
         let q = supabase.from('creditos_abonos_portal')
             .select(`id, branch_id, credito_erp, factura_erp, cliente, monto, forma,
                      documento, saldo_antes, saldo_despues, abonado_por, comprobante_url,
-                     erp_abono_id, anulado_at, created_at, origen, app_pago_id`)
+                     erp_abono_id, anulado_at, created_at, origen, app_pago_id, detalle`)
             .order('created_at', { ascending: false });
         if (branchId) q = q.eq('branch_id', branchId);
         if (desde) q = q.gte('created_at', `${desde}T00:00:00-06:00`);

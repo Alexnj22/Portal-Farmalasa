@@ -39,7 +39,7 @@ import { formatMoney } from '@nucleo/utils/formatNumber';
  * cómo dos pantallas terminan mostrando días distintos. */
 import { fechaCorta } from '@nucleo/utils/ticketCampos';
 import { aplicacionesDelPago, APROBACION, AVISO_SIN_LEER, estadoDelCobro, FORMAS_DE_COBRO as FORMAS, FORMAS_REALES, MOTIVO_DEL_FRENO, repartoDelMasViejo, repartoDesdeElComprobante, ROTULO_DE_FORMA, sumaDeSaldos } from '@nucleo/utils/abonoDeCredito';
-import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA as ORDEN, pagadoPct, tituloDeDias, VER_CARTERA as VER } from '@nucleo/utils/cartera';
+import { abonosDelCredito, AVISO_PAGADO_SIN_LEER, avisoDeReposicion, avisoDeYaPagado, candidatosDeReposicion, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA as ORDEN, pagadoPct, tituloDeDias, VER_CARTERA as VER } from '@nucleo/utils/cartera';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { horaDeCandidata, rotuloDeCandidata, useVentasParaVoucher } from '@nucleo/hooks/useVentasParaVoucher';
@@ -202,6 +202,7 @@ export default function CuentasPorCobrarView() {
      *
      * El cobro sigue releyendo el origen: la lista se mira acá, el cobro se
      * decide allá. */
+    const [pagadoSinLeer, setPagadoSinLeer] = useState(false);
     const cargar = useCallback(async (opciones) => {
         /* `silencioso` es la recarga que dispara la relectura de la caja: la
          * lista ya está pintada y un esqueleto cada minuto sería parpadeo. */
@@ -225,6 +226,7 @@ export default function CuentasPorCobrarView() {
         } else {
             setCreditos(r?.creditos || VACIO);
         }
+        setPagadoSinLeer(!!r?.pagadoSinLeer);
         /* Un fallo NO se lee como «no hay reservas»: eso dejaría cobrar dos veces
          * justo el día que la consulta falla, y sin nada visible. Se avisa y los
          * botones de cobrar se apagan hasta que se pueda comprobar. */
@@ -502,6 +504,12 @@ export default function CuentasPorCobrarView() {
                     </FilterBar>
                 </div>
 
+                {pagadoSinLeer && !cargando && (
+                    <Notice variant="warning" icon={AlertTriangle}
+                        action={<Button variant="secondary" size="sm" onClick={() => cargar()}>Volver a intentar</Button>}>
+                        {AVISO_PAGADO_SIN_LEER}
+                    </Notice>
+                )}
                 {cargando ? (
                     <LoadingState label="Leyendo la cartera de las sucursales" />
                 ) : !filtrados.length ? (
@@ -622,6 +630,10 @@ export default function CuentasPorCobrarView() {
                                             </div>
                                         )}
                                     </div>
+
+                                    {avisoDeYaPagado(c) && (
+                                        <p className="text-caption font-semibold text-success-text">{avisoDeYaPagado(c)}</p>
+                                    )}
 
                                     {/* 3 · QUIÉN VENDIÓ y CUÁNDO, en un renglón.
                                         Antes eran tres renglones —fecha, «sin
@@ -854,6 +866,13 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, puedeCerrarReposicion
                                 )}
                             </div>
                         ))}
+                        {datos?.pagadoSinLeer && (
+                            <Notice variant="warning" icon={AlertTriangle}
+                                action={<Button variant="secondary" size="sm" onClick={cargar}>Volver a intentar</Button>}>
+                                {AVISO_PAGADO_SIN_LEER}
+                            </Notice>
+                        )}
+                        {avisoDeYaPagado(c || credito) && <Notice variant="success">{avisoDeYaPagado(c || credito)}</Notice>}
                         {/* El dinero, como una sola idea y no como tres cajas.
                             Lo que se pregunta al abrir esto es «¿cuánto falta?»,
                             y en segundo lugar «¿cuánto lleva?» — la barra
@@ -871,7 +890,7 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, puedeCerrarReposicion
                                 </span>
                                 <span className="text-body-sm text-content-2 tabular-nums">
                                     <span className="text-success-text font-bold">
-                                        {formatMoney(c?.abonado ?? 0)}
+                                        {formatMoney((Number(c?.abonado) || 0) + (Number(c?.ya_pagado) || 0))}
                                     </span>
                                     {' '}pagados de {formatMoney(c?.total ?? credito.total)}
                                 </span>
@@ -1010,6 +1029,7 @@ function FichaDelCredito({ credito, vendedor, puedeAbonar, puedeCerrarReposicion
                                                             verdad; poner un nombre, no. */}
                                                         {pagadoEnLaApp(a) ? 'pagado por el cliente en la app' : (a.cobrado_por || 'cobrado en la caja')}
                                                     </span>
+                                                    {a.detalle ? <span className="block text-micro text-content-3">{a.detalle}</span> : null}
                                                     {pagadoEnLaApp(a) && (
                                                         <Badge variant="info" size="sm" icon={Smartphone} className="mt-1">Pagado en la app</Badge>
                                                     )}

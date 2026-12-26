@@ -211,7 +211,9 @@ export function useAccionesDeReserva({ sala, nombreSala = '', verTodas = false, 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       listo('Reserva cerrada', res?.saldo_favor
         ? `Quedó entregada con esa venta. ${formatMoney(Number(res.saldo_favor))} quedan a favor del cliente.`
-        : 'Quedó entregada con esa venta. No queda saldo a favor.');
+        : res?.por_abonar
+          ? `Quedó entregada con esa venta. Los ${formatMoney(Number(res.por_abonar))} que pagó se abonan solos a la factura en unos minutos.`
+          : 'Quedó entregada con esa venta. No queda saldo a favor.');
     } catch (e) {
       fallo('No se pudo cerrar', mensajeAmigable(e, 'Intenta de nuevo.'));
     } finally { setOcupada(null); releer(); }

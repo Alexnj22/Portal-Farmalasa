@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.30 — Cobro: el voucher del copago y la venta que ya no está en la caja
+
+- Venta a crédito con el copago en tarjeta: si no se cobró y ya hay foto o boleta del copago, avisa que no se pase otra vez la tarjeta.
+- Si la venta ya no está en la caja, el aviso dice «Ya no está en la caja» y qué revisar. Antes decía «No se cobró».
+
+Gemelo: preventa — la app del personal no cobra.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.29 — El copago dice con qué se pagó
 
 La venta que falta terminar dice también el copago del asegurado y con qué se pagó («$2.34 · Tarjeta · boleta 001234»). Si fue con tarjeta, avisa que no se pase otra vez. Al terminar el cobro se dice lo mismo.

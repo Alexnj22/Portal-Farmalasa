@@ -243,6 +243,13 @@ describe('el recordatorio de la entrada al vender', () => {
         await listo('Cobrar $5.00');
     }, 30000);
 
+    it('ya no está en la caja: no dice que no se cobró', async () => {
+        caja.cobrar = vi.fn(async () => ({ ok: false, codigo: 'NO_SE_COBRO', no_en_caja: true, error: 'Esa preventa ya no está en la caja.' }));
+        await tocarCobrar();
+        await waitFor(() => expect(avisos).toHaveLength(1), { timeout: 8000 });
+        expect(avisos[0].slice(0, 2)).toEqual(['Ya no está en la caja', 'Revisa allá si la cobraron o la borraron. No hagas otra venta igual hasta saberlo.']);
+    }, 30000);
+
     it('guardada con tarjeta: se termina con tarjeta y no con el efectivo escrito', async () => {
         const guardada_con = { pago: 'tarjeta', total: 5, terminal: 'Promerica', boleta: '001234' };
         caja.cobrar = vi.fn(async (_i, _e, _p, _d, o) => (o.conLaGuardada ? { ok: true, total: 5, efectivo: 5, vuelto: 0, pago: 'tarjeta' }

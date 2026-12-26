@@ -52,6 +52,12 @@ export function copagoEnTexto(c) {
 /** ¿Ese pago lleva una tarjeta que ya se pudo pasar? */
 export const llevaTarjeta = (pago, partes) => pago === 'tarjeta' || (pago === 'mixto' && (partes ?? []).some((x) => x.pago === 'tarjeta'));
 
+/** ¿Ya hay voucher de una tarjeta de esta venta? Vale el del pago o el del copago, que guarda su número en `numero`. */
+export function hayVoucher({ pago, detalle = null, partes = null, copago = null }) {
+    const tarjetas = pago === 'tarjeta' ? [detalle] : pago === 'mixto' ? (partes ?? []).filter((x) => x.pago === 'tarjeta').map((x) => x.detalle) : [];
+    return tarjetas.some((d) => Boolean(d?.foto || d?.boleta)) || (copago?.forma === 'TARJETA' && Boolean(copago.foto || copago.numero));
+}
+
 export const TITULO_DEL_CASO = {
     no_se_sabe: 'No se sabe si se cobró', en_curso: 'Se está cobrando', guardada: 'Falta terminar el cobro',
 };

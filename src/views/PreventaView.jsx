@@ -65,7 +65,7 @@ import { datosDeLoBuscado, esContribuyente } from '@nucleo/utils/clienteValidaci
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { casoDelCobro, copagoEnTexto, llevaTarjeta } from '@nucleo/utils/enQueQuedoElCobro';
+import { casoDelCobro, copagoEnTexto, hayVoucher, llevaTarjeta } from '@nucleo/utils/enQueQuedoElCobro';
 import { avisosDeAbonos } from '@nucleo/utils/abonosDelCobro';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { esDemo, marcarCobradaEnMuestra } from '../components/timeclock/demoDelKiosco';
@@ -688,7 +688,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     // ── En qué quedó el cobro ─────────────────────────────────────────────
     const tarjetaEnPantalla = llevaTarjeta(venta.pago, partesMixto) || (copagoEnCobro && pagoCopago.forma === 'TARJETA');
     // Un «no se cobró» con el voucher ya tomado: el banco sí pudo cobrar esa tarjeta.
-    const elVoucherSirve = [detallePago, ...(esMixto ? partesMixto.map((x) => x.detalle) : [])].some((d) => d?.foto || d?.boleta) && llevaTarjeta(venta.pago, partesMixto)
+    const elVoucherSirve = hayVoucher({ pago: venta.pago, detalle: detallePago, partes: partesMixto, copago: copagoEnCobro ? pagoCopago : null })
         ? ' No pases otra vez la tarjeta: sirve el mismo voucher.' : '';
     const imprimirCobro = (r, hecho = new Date().toISOString()) => {
         const renglones = venta.lineas.map((l) => {
@@ -741,6 +741,11 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
         onCobro?.(caso === 'cobrada' ? 'cobrada' : caso === 'sin_cobro' ? 'no' : 'duda');
         // La cobraron en la caja: no es un cobro de aquí, ni su ticket.
         if (caso === 'cobrada') { mostrarCobrada(r, { propia: !r.en_la_caja }); return; }
+        // Salió de la caja sin factura a la vista: decir «No se cobró» sería adivinar.
+        if (caso === 'sin_cobro' && r?.no_en_caja) {
+            showToast('Ya no está en la caja', 'Revisa allá si la cobraron o la borraron. No hagas otra venta igual hasta saberlo.', 'error');
+            return;
+        }
         if (caso === 'sin_cobro') {
             showToast('No se cobró', `${r?.error ?? 'Revisa la venta e intenta otra vez.'}${elVoucherSirve}`, 'error');
             setFoco({ cobro: true });

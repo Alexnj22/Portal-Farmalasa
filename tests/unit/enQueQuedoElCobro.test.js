@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casoDelCobro, casoDelEstado, copagoEnTexto, llevaTarjeta, queHacer, renglonesDeLoGuardado } from '@nucleo/utils/enQueQuedoElCobro';
+import { casoDelCobro, casoDelEstado, copagoEnTexto, hayVoucher, llevaTarjeta, queHacer, renglonesDeLoGuardado } from '@nucleo/utils/enQueQuedoElCobro';
 import { ayudaDe, dondeSeResuelve, opcionesDe, textoDeLoResuelto } from '@nucleo/utils/pendientesDeCaja';
 import { esReserva, queToca, ticketAbierto } from '../../src/components/timeclock/datosDeLaCola';
 
@@ -58,5 +58,21 @@ describe('una reserva en la cola', () => {
         expect(esReserva({ id: 3 })).toBe(false);
         expect(ticketAbierto({ elegida: 1, cola, fijo: null })).toBeNull();
         expect(queToca({ estado: { abierta: true, turno_corriendo: true }, cola, ahora: 1e6 })[0].ir.ticket).toBe(2);
+    });
+});
+
+describe('el voucher que ya se tomó', () => {
+    const copago = { forma: 'TARJETA', foto: null, numero: '' };
+    it('a crédito con el copago en tarjeta: vale su foto o su boleta', () => {
+        expect(hayVoucher({ pago: 'credito', copago: { ...copago, numero: '001234' } })).toBe(true);
+        expect(hayVoucher({ pago: 'credito', copago: { ...copago, foto: {} } })).toBe(true);
+        expect(hayVoucher({ pago: 'credito', copago })).toBe(false);
+        expect(hayVoucher({ pago: 'credito', copago: { ...copago, forma: 'TRANSFERENCIA', numero: '99' } })).toBe(false);
+        expect(hayVoucher({ pago: 'credito', copago: null })).toBe(false);
+    });
+    it('el del pago principal, solo o en mixto, sigue valiendo', () => {
+        expect(hayVoucher({ pago: 'tarjeta', detalle: { boleta: '1' } })).toBe(true);
+        expect(hayVoucher({ pago: 'mixto', partes: [{ pago: 'contado' }, { pago: 'tarjeta', detalle: { foto: 'u' } }] })).toBe(true);
+        expect(hayVoucher({ pago: 'contado', detalle: { boleta: '1' } })).toBe(false);
     });
 });

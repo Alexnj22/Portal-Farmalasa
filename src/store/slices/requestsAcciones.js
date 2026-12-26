@@ -646,7 +646,8 @@ export const createRequestsSlice = (set, get) => ({
             // lista vacía por error se ve idéntica a «no hay solicitudes», que
             // es justo el fallo mudo que se acaba de corregir.
             const requests = await fetchApprovalRequestsList({ employeeId, branchId, branchEmpIds, soloMiasId, ventana });
-            if (requests === null) throw new Error('No se pudieron cargar las solicitudes.');
+            // El portal y la app ya dicen «No se pudieron cargar las solicitudes»: esto es el detalle.
+            if (requests === null) throw new Error('Revisa tu conexión e intenta de nuevo.');
 
             // 2. IDs únicos de empleados y aprobadores
             const empIds = [...new Set([

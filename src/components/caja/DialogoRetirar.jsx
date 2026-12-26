@@ -61,10 +61,10 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
     // Bodega lo confirmó más barato de lo que dejó en efectivo (2026-11-21): se le devuelve.
     const devolver = Number(v?.a_devolver ?? 0);
 
-    const terminar = (titulo, detalle) => {
+    const terminar = (titulo, detalle, juntas) => {
         showToast(titulo, detalle, 'success');
         // Quien llama decide si se cierra o sigue con el próximo renglón.
-        if (onListo) onListo(); else onClose();
+        if (onListo) onListo(juntas); else onClose();
     };
 
     const entregar = async () => {
@@ -115,8 +115,8 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
             if (r?.error || r?.ok === false) throw r.error || new Error('No se pudo abonar.');
             if (r.aviso) showToast('Abonado, con un pendiente', r.aviso, 'warning');
             const queda = Number(r.saldo_despues ?? 0);
-            terminar(esSaldo ? 'Saldo aplicado' : 'Retirado', `${formatMoney(pagado)} del ${esSaldo ? 'saldo a favor' : 'anticipo'} abonado al crédito.${queda > 0.004
-                ? ` Quedan ${formatMoney(queda)} por cobrar en Cuentas por cobrar.` : ''}`);
+            terminar(esSaldo ? 'Saldo aplicado' : 'Retirado', `${formatMoney(Number(r.abonado ?? pagado))} del ${esSaldo ? 'saldo a favor' : 'anticipo'} abonado al crédito.${queda > 0.004
+                ? ` Quedan ${formatMoney(queda)} por cobrar en Cuentas por cobrar.` : ''}`, r.reservas);
         } catch (e) {
             showToast('No se pudo abonar', mensajeAmigable(e), 'error');
         } finally {
@@ -189,7 +189,7 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
                                 ) : (
                                     <Notice variant="info" icon={CreditCard}>
                                         1. Factura <b>al crédito</b> a nombre de {v.cliente} por {formatMoney(Number(v.total))}.<br />
-                                        2. Busca el crédito y abónale los {formatMoney(pagado)} ya pagados (comprobante {v.codigo}).<br />
+                                        2. Busca el crédito y abónale lo que ya pagó. Si van varias reservas en esa factura, se abonan juntas.<br />
                                         {Number(v.saldo) > 0.004 && <>3. Cobra los {formatMoney(Number(v.saldo))} que faltan en Cuentas por cobrar, con su forma de pago.</>}
                                     </Notice>
                                 )}
@@ -199,8 +199,9 @@ export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
                                             <li key={c.credito_erp} className="flex items-center justify-between gap-2">
                                                 <span className="text-body-sm text-content">
                                                     Factura {c.numero_doc || c.factura_erp} · {fechaNumerica(c.fecha, { anio: false })} · debe {formatMoney(Number(c.saldo))}
+                                                    {c.productos ? <span className="block text-caption text-content-3">{c.productos}</span> : null}
                                                 </span>
-                                                <Button size="sm" variant="primary" loading={ocupado} onClick={() => abonar(c)}>Abonar {formatMoney(pagado)}</Button>
+                                                <Button size="sm" variant="primary" loading={ocupado} onClick={() => abonar(c)}>Abonar {formatMoney(Number(c.abona ?? pagado))}</Button>
                                             </li>
                                         ))}
                                     </ul>

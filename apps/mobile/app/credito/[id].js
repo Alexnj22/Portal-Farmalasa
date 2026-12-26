@@ -20,7 +20,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { cerrarReposicion, fetchAbonosPorReponer, fetchCreditoDetalle, fetchHistorialDelOrigen, pagadoEnLaApp } from '@nucleo/data/creditos';
-import { abonosDelCredito, avisoDeReposicion, candidatosDeReposicion, pagadoPct, tituloDeDias } from '@nucleo/utils/cartera';
+import { abonosDelCredito, avisoDeReposicion, avisoDeYaPagado, candidatosDeReposicion, pagadoPct, tituloDeDias } from '@nucleo/utils/cartera';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -134,6 +134,7 @@ export default function Credito() {
               <View style={{ width: `${pagadoPct({ saldo, total })}%`, height: 6, backgroundColor: MARCA.verde }} />
             </View>
             <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${formatMoney(Math.max(0, total - saldo))} pagados de ${formatMoney(total)}`}</Text>
+            {avisoDeYaPagado(c) ? <Text style={{ color: MARCA.verde, fontSize: 14, fontWeight: '600' }}>{avisoDeYaPagado(c)}</Text> : null}
             {saldo > 0.004 && dias != null ? (
               <View style={{ flexDirection: 'row' }}>
                 <Pildora texto={`${dias} día${dias === 1 ? '' : 's'} · ${tituloDeDias(dias, saldo)}`} color={colorDeEdad(dias, saldo)} />
@@ -188,8 +189,9 @@ export default function Credito() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(a.monto)}</Text>
                   <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
-                    {[`${fecha(a.fecha)}${a.hora ? `, ${hora12(a.hora) || a.hora}` : ''}`, pagadoEnLaApp(a) ? 'pagado por el cliente en la app' : (a.cobrado_por || 'cobrado en la caja'), a.forma].filter(Boolean).join(' · ')}
+                    {[`${fecha(a.fecha)}${a.hora ? `, ${hora12(a.hora) || a.hora}` : ''}`, pagadoEnLaApp(a) ? 'pagado por el cliente en la app' : (a.cobrado_por || 'cobrado en la caja'), a.forma, a.documento].filter(Boolean).join(' · ')}
                   </Text>
+                  {a.detalle ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{a.detalle}</Text> : null}
                   {pagadoEnLaApp(a) ? <View style={{ flexDirection: 'row', marginTop: 3 }}><Pildora texto="Pagado en la app" color={MARCA.azulClaro} /></View> : null}
                   {a.saldo_despues != null ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{`quedó ${formatMoney(a.saldo_despues)}`}</Text> : null}
                 </View>

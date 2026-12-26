@@ -105,8 +105,8 @@ function RetirarApartado() {
     }
   };
 
-  const abonar = (c) => Alert.alert(`¿Abonar ${formatMoney(pagado)}?`,
-    `Al crédito de la factura ${c.numero_doc || c.factura_erp}, con el comprobante ${v.codigo}.`, [
+  const abonar = (c) => Alert.alert(`¿Abonar ${formatMoney(Number(c.abona ?? pagado))}?`,
+    `Al crédito de la factura ${c.numero_doc || c.factura_erp}.${c.productos ? `\n${c.productos}` : ''}`, [
       { text: 'Volver', style: 'cancel' },
       { text: 'Abonar', onPress: () => correr(`Abonando el ${deQue}…`, async () => {
         const r = await aplicarAnticipoACredito({ sala, apartado: referencia, credito: c.credito_erp });
@@ -161,7 +161,7 @@ function RetirarApartado() {
                   <>
                     <Aviso texto={esSaldo
                       ? `1. Factura AL CRÉDITO a nombre de ${v.cliente} por el total de la compra.\n2. Busca el crédito y abónale los ${formatMoney(pagado)} del saldo (comprobante ${v.codigo}).\n3. Cobra lo que falte en Cuentas por cobrar.`
-                      : `1. Factura AL CRÉDITO a nombre de ${v.cliente} por ${formatMoney(Number(v.total))}.\n2. Busca el crédito y abónale los ${formatMoney(pagado)} ya pagados (comprobante ${v.codigo}).${Number(v.saldo) > 0.004 ? `\n3. Cobra los ${formatMoney(Number(v.saldo))} que faltan en Cuentas por cobrar.` : ''}`} />
+                      : `1. Factura AL CRÉDITO a nombre de ${v.cliente} por ${formatMoney(Number(v.total))}.\n2. Busca el crédito y abónale lo que ya pagó. Si van varias reservas en esa factura, se abonan juntas.${Number(v.saldo) > 0.004 ? `\n3. Cobra los ${formatMoney(Number(v.saldo))} que faltan en Cuentas por cobrar.` : ''}`} />
                     {candidatos ? (candidatos.length ? (
                       <Seccion titulo="Sus créditos de estos días">
                         {candidatos.map((c) => (

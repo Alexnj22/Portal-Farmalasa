@@ -52,6 +52,16 @@ describe('lineasDelDia', () => {
     it('la bolsa lleva su etiqueta del catálogo', () => {
         expect(lineas.find((l) => l.clave === 'bolsa-2').titulo).toBe('Remesa');
     });
+    it('el pago de una reserva dice cuál es y qué productos cubre', () => {
+        const [l] = lineasDelDia({
+            movimientos: [], deBolsas: [], etiquetaDe: (c) => c,
+            cobros: [{ id: 5, monto: 7.3, forma: 'Recibo', documento: 'P-AZ89RK', detalle: '1 A · 1 B', created_at: '2026-12-26T14:09:00Z', cliente: 'Ana', credito_erp: 9, saldo_antes: 7.3, saldo_despues: 0 }],
+        });
+        expect(l.sinEfectivo).toBe(true);
+        expect(l.detalle).toContain('reserva P-AZ89RK');
+        expect(l.datos).toContainEqual(['Reserva', 'P-AZ89RK']);
+        expect(l.datos).toContainEqual(['Productos', '1 A · 1 B']);
+    });
 });
 
 describe('tituloDeCorreccion y conMayuscula', () => {

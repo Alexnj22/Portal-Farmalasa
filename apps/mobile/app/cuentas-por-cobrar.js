@@ -25,7 +25,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { edadDelCredito, fetchCreditos, fetchCreditosReservados, fetchUltimaLectura, refrescarCreditosDeHoy } from '@nucleo/data/creditos';
-import { carteraFiltrada, desdeLaLectura, ORDEN_CARTERA, pagadoPct, VER_CARTERA } from '@nucleo/utils/cartera';
+import { AVISO_PAGADO_SIN_LEER, avisoDeYaPagado, carteraFiltrada, desdeLaLectura, ORDEN_CARTERA, pagadoPct, VER_CARTERA } from '@nucleo/utils/cartera';
 import { BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { colorDeEdad } from '../componentes/creditos/edad';
 import { formatMoney } from '@nucleo/utils/formatNumber';
@@ -80,6 +80,7 @@ function Tarjeta({ c, sala, vendedor, enAprobacion }) {
               <View style={{ width: `${pagadoPct(c)}%`, height: 5, backgroundColor: MARCA.verde }} />
             </View>
           ) : null}
+          {avisoDeYaPagado(c) ? <Text style={{ color: MARCA.verde, fontSize: 13, fontWeight: '600' }}>{avisoDeYaPagado(c)}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {c.vendedor?.name ? <Avatar empleado={vendedor ?? { name: c.vendedor.name }} tamano={20} /> : null}
             <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>
@@ -112,6 +113,7 @@ export default function CuentasPorCobrar() {
   const [reservados, setReservados] = useState(new Map());
   const [lectura, setLectura] = useState(null);
   const [error, setError] = useState(null);
+  const [pagadoSinLeer, setPagadoSinLeer] = useState(false);
   const [recargando, setRecargando] = useState(false);
 
   const sala = todas ? (salaElegida === 'todas' ? null : salaElegida) : miSala;
@@ -123,6 +125,7 @@ export default function CuentasPorCobrar() {
     ]);
     setError(r?.error ? 'No se pudo leer la cartera.' : null);
     setCreditos(r?.creditos ?? []);
+    setPagadoSinLeer(!!r?.pagadoSinLeer);
     setReservados(res?.porCredito ?? new Map());
     setLectura(l);
   }, [sala, ver]);
@@ -220,6 +223,12 @@ export default function CuentasPorCobrar() {
         ) : null}
         {creditos ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${visibles.length} crédito${visibles.length === 1 ? '' : 's'} · ${formatMoney(debido)}`}</Text> : null}
         {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={error} /></View> : null}
+        {pagadoSinLeer ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="cuidado" texto={AVISO_PAGADO_SIN_LEER} />
+            <BotonGrande borde texto="Volver a intentar" onPress={cargar} />
+          </View>
+        ) : null}
         {creditos == null ? <Cargando /> : visibles.slice(0, cuantos).map((c) => (
           <Tarjeta key={`${c.branch_id}-${c.credito}`} c={c} sala={sala ? null : nombreDeSala.get(c.branch_id)}
             vendedor={porId.get(String(c.vendedor_id))} enAprobacion={reservados.has(`${c.branch_id}:${c.credito}`)} />

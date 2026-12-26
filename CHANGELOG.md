@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.85 — Abonos de reservas: el código del pedido, sus productos y lo ya pagado
+
+- Cuentas por cobrar muestra lo que el cliente ya pagó en su reserva y todavía no entra a la factura: «Ya pagó $7.30 en su reserva. Se abona solo en unos minutos. No le cobres.» Se resta de lo que debe, y si está todo pagado no se puede cobrar.
+- Cada abono de una reserva dice el código del pedido y sus productos, en el crédito y en los movimientos de caja.
+- Al retirar un pedido con varias reservas en la misma factura, se abonan juntas y no se vuelven a pedir.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.84 — Reservas: mientras busca, dice «Buscando…»
 
 Al buscar una reserva por su código, la pantalla decía «No hay una reserva abierta con ese código» antes de terminar de buscar si tenía saldo a favor en otra sucursal. Ahora dice «Buscando…» hasta tener la respuesta, también al volver a intentar. Igual en el portal y en la app.

@@ -19,13 +19,19 @@ async function llamar(cuerpo) {
 /** Presentaciones, reglas, lo que falta escribir y los avisos de un producto. */
 export const verPrecios = (productId) => llamar({ accion: 'ver', product_id: productId });
 
-/** Cómo quedarían los precios, sin guardar. `cambios: [{ id_presentacion, regular, manuales }]`. */
-export const vistaPreviaPrecios = (productId, cambios) =>
-    llamar({ accion: 'vista_previa', product_id: productId, cambios });
+/**
+ * Cómo quedarían los precios, sin guardar. `cambios: [{ id_presentacion, regular }]`;
+ * `reglaProducto` (opcional): el % de descuento sobre el Regular de cada lista
+ * para este producto (`{ descuento_1: 10, vip: '', … }`, vacío = sin regla).
+ * `costoUnidad` (opcional): el costo que se está escribiendo, para que el
+ * servidor compare contra él si el producto no lo tiene en el catálogo.
+ */
+export const vistaPreviaPrecios = (productId, cambios, reglaProducto, costoUnidad) =>
+    llamar({ accion: 'vista_previa', product_id: productId, cambios, ...(reglaProducto ? { regla_producto: reglaProducto } : {}), ...(costoUnidad > 0 ? { costo_unidad: costoUnidad } : {}) });
 
-/** Guarda los precios. Si alguno deja pérdida, no guarda y lo dice. */
-export const guardarPrecios = (productId, cambios) =>
-    llamar({ accion: 'guardar', product_id: productId, cambios });
+/** Guarda los precios y la regla del producto. Si alguno deja pérdida, no guarda y lo dice. */
+export const guardarPrecios = (productId, cambios, reglaProducto, costoUnidad) =>
+    llamar({ accion: 'guardar', product_id: productId, cambios, ...(reglaProducto ? { regla_producto: reglaProducto } : {}), ...(costoUnidad > 0 ? { costo_unidad: costoUnidad } : {}) });
 
 /**
  * La regla de un laboratorio o de un producto: `{ laboratorio_id }` o

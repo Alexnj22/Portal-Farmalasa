@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto } from '@nucleo/utils/inventarioInicial';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion, textoDeHallazgo } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -112,5 +112,55 @@ describe('presentacionesParaContar', () => {
     });
     it('el mismo nombre con otra cantidad sigue aparte, y una sin cantidad no sale', () => {
         expect(presentacionesParaContar([fila(1, 'CAJA', 30), fila(2, 'CAJA', 10), fila(3, 'CAJA', 0)]).map((p) => p.factor)).toEqual([10, 30]);
+    });
+});
+
+describe('antes de cerrar: sin costo o sin descuentos', () => {
+    const fila = (id, x = {}) => ({ product_id: id, nombre: `P${id}`, unidades: 4, costo_ellos: null, costo_nuestro: null, ...x });
+    const igual = { vineta: 10, descuento_1: 10, vip: 10, clinica: 10, mayoreo: 10 };
+    it('sin costo es ni el nuestro ni el anotado', () => {
+        const precios = [1, 2, 3].map((id) => ({ product_id: id, ...igual, vip: 9 }));
+        const r = productosPorCompletar([fila(1), fila(2, { costo_ellos: '3.5' }), fila(3, { costo_nuestro: 2 })], precios);
+        expect(r.map((x) => x.id)).toEqual([1]);
+        expect(textoDeLoQueFalta(r[0])).toEqual(['Sin costo']);
+    });
+    it('sin descuentos es que ninguna lista baja del Regular, en ninguna presentación', () => {
+        const con = { costo_nuestro: 1 };
+        const r = productosPorCompletar([fila(1, con), fila(2, con), fila(3, con), fila(4, con)], [
+            { product_id: 1, ...igual }, { product_id: 1, ...igual, mayoreo: 8 },
+            { product_id: 2, ...igual, vip: 0, clinica: null },
+            { product_id: 3, ...igual, descuento_1: 12 },
+        ]);
+        expect(r.map((x) => x.id)).toEqual([2, 3, 4]);
+        expect(textoDeLoQueFalta(r[2])).toEqual(['Sin precio']);
+        expect(cuentaPorCompletar(r)).toBe('2 sin descuentos y 1 sin precio');
+    });
+    it('nada que avisar', () => {
+        expect(productosPorCompletar([], [])).toEqual([]);
+        expect(cuentaPorCompletar([{ sin_costo: true, sin_descuentos: true }])).toBe('1 sin costo y 1 sin descuentos');
+    });
+    it('la cuenta dice lo mismo que las etiquetas: sin precio va aparte', () => {
+        const l = [{ sin_costo: true }, { sin_costo: true, sin_descuentos: true }, { sin_descuentos: true }, { sin_descuentos: true, sin_precio: true }];
+        expect(cuentaPorCompletar(l)).toBe('2 sin costo, 2 sin descuentos y 1 sin precio');
+    });
+    it('la presentación se nombra por su tipo', () => {
+        expect(nombreDePresentacion('CAJA', '1x1', 1)).toBe('Caja');
+        expect(nombreDePresentacion('CAJA', '1x30', 30)).toBe('Caja 1x30');
+        expect(nombreDePresentacion('BLISTERX10', '1x10', 10)).toBe('Blíster × 10');
+        expect(nombreDePresentacion('UNIDAD', '1x1', 12)).toBe('Unidad × 12');
+        expect(nombreDePresentacion(null, '1x1', 1)).toBe('1x1');
+    });
+    it('al completar, la lista en cero y sin % queda igual al Regular', () => {
+        const pres = [{ id_presentacion: 1, precios: { vineta: 0, vip: 0 } }, { id_presentacion: 2, precios: { vineta: 5, descuento_1: 5, vip: 5, clinica: 5, mayoreo: 5 } }];
+        expect(cambiosAlCompletar(pres, { 1: 10 }, { descuento_1: '10' }, { vip: 5 })).toEqual([{ id_presentacion: 1, regular: 10, manuales: { clinica: 10, mayoreo: 10 } }]);
+        expect(cambiosAlCompletar(pres, {}, { descuento_1: '10' })).toEqual([]);
+    });
+});
+
+describe('textoDeHallazgo', () => {
+    const pres = [{ id_presentacion: 7, descripcion: '1x1' }];
+    it('dice la presentación por su nombre, no «1x1»', () => {
+        expect(textoDeHallazgo({ id_presentacion: 7, mensaje: '1x1: Preferente ($8.55) queda debajo del costo ($10.00).' }, pres, () => 'Caja')).toBe('Caja: Preferente ($8.55) queda debajo del costo ($10.00).');
+        expect(textoDeHallazgo({ id_presentacion: 9, mensaje: 'Otro aviso.' }, pres, () => 'Caja')).toBe('Otro aviso.');
     });
 });

@@ -309,3 +309,87 @@ export const lineaParaAnotar = (l) => ({
     presentacion: l.presentacion ?? null, factor: l.factor ?? 1, lote: l.lote ?? null, vence: l.vence ?? null,
     cantidad: l.cantidad, vineta: l.vineta ?? null, srs: srsDeLinea(l),
 });
+
+// ── Antes de cerrar (2026-12-25) ────────────────────────────────────────────
+
+const LISTAS_CON_DESCUENTO = ['descuento_1', 'vip', 'clinica', 'mayoreo'];
+
+/**
+ * Lo contado que quedó sin costo o sin descuentos. Es un aviso: no frena el cierre.
+ * - Sin costo: ni en el producto ni anotado en este inventario.
+ * - Sin descuentos: en ninguna presentación hay una lista por debajo del Regular
+ *   (una lista vacía se vende al Regular). `sin_precio`: tampoco tiene Regular.
+ * `filas`: las de `inventario_inicial_comparar`; `precios`: las presentaciones activas.
+ */
+export function productosPorCompletar(filas, precios) {
+    const de = new Map();
+    for (const p of precios ?? []) {
+        const id = Number(p.product_id), regular = Number(p.vineta) || 0;
+        const x = de.get(id) ?? { regular: false, descuento: false, nombres: {} };
+        x.nombres[p.id_presentacion] = nombreDePresentacion(p.presentaciones?.tipo, p.descripcion, p.factor);
+        x.regular ||= regular > 0;
+        x.descuento ||= LISTAS_CON_DESCUENTO.some((k) => Number(p[k]) > 0 && Number(p[k]) < regular);
+        de.set(id, x);
+    }
+    return (filas ?? []).map((f) => {
+        const p = de.get(Number(f.product_id));
+        return {
+            id: Number(f.product_id), nombre: f.nombre, unidades: Number(f.unidades) || 0,
+            sin_costo: !(Number(f.costo_nuestro) > 0) && !(Number(f.costo_ellos) > 0),
+            sin_precio: !p?.regular, sin_descuentos: !p?.descuento, presentaciones: p?.nombres ?? {},
+        };
+    }).filter((x) => x.sin_costo || x.sin_descuentos);
+}
+
+/** Lo que le falta a uno, en palabras. */
+export const textoDeLoQueFalta = (x) => [x.sin_costo && 'Sin costo', x.sin_precio ? 'Sin precio' : x.sin_descuentos && 'Sin descuentos'].filter(Boolean);
+
+/** «3 sin costo y 5 sin descuentos». */
+export function cuentaPorCompletar(lista) {
+    const c = lista.filter((x) => x.sin_costo).length, p = lista.filter((x) => x.sin_precio).length;
+    const d = lista.filter((x) => x.sin_descuentos && !x.sin_precio).length;
+    const partes = [c && `${c} sin costo`, d && `${d} sin descuentos`, p && `${p} sin precio`].filter(Boolean);
+    return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes.join('');
+}
+
+/**
+ * Una presentación, en palabras: «Caja», «Caja 1x30», «Blíster × 10». La
+ * descripción sola no alcanza: casi siempre dice «1x1».
+ */
+export function nombreDePresentacion(tipo, descripcion, factor) {
+    const t = String(tipo ?? '').trim(), d = String(descripcion ?? '').trim();
+    const frase = (x) => (x.charAt(0) + x.slice(1).toLowerCase()).replace(/^Blister/, 'Blíster');
+    if (!t) return d || 'Presentación';
+    const conMedida = t.match(/^([A-ZÁÉÍÓÚÑ]{2,})X(\d.*)$/i);
+    if (conMedida) return `${frase(conMedida[1])} × ${conMedida[2].toLowerCase()}`;
+    if (d && !/^1\s*x\s*1$/i.test(d)) return `${frase(t)} ${d}`;
+    return Number(factor) > 1 ? `${frase(t)} × ${Number(factor)}` : frase(t);
+}
+
+/** El aviso del servidor, con el nombre de la presentación en vez de «1x1». */
+export function textoDeHallazgo(h, presentaciones, nombreDe) {
+    const p = (presentaciones ?? []).find((x) => x.id_presentacion === h?.id_presentacion);
+    const m = String(h?.mensaje ?? '');
+    return p && m.startsWith(p.descripcion) ? `${nombreDe(p)}${m.slice(p.descripcion.length)}` : m;
+}
+
+/** Qué pasa con una lista que se deja sin %. `enCero`: hoy no tiene precio. */
+export const textoSinPorcentaje = (enCero) =>
+    `Vacío: el % del laboratorio o, si no tiene, ${enCero ? 'igual al Regular' : 'el precio de hoy'}.`;
+
+/**
+ * Los cambios para `guardarPrecios` al completar un producto. Una lista sin %
+ * (ni del producto ni del laboratorio) que está en cero queda igual al Regular:
+ * el servidor no la adivina y frena el precio en cero.
+ * `regulares`: `{ id_presentacion: número }`, sólo los que se escribieron.
+ */
+export function cambiosAlCompletar(presentaciones, regulares, regla, delLaboratorio = {}) {
+    const libres = LISTAS_CON_DESCUENTO.filter((k) => !String(regla?.[k] ?? '').trim() && delLaboratorio?.[k] == null);
+    return (presentaciones ?? []).flatMap((p) => {
+        const escrito = Number(regulares?.[p.id_presentacion]) || 0;
+        const regular = escrito || Number(p.precios?.vineta) || 0;
+        const enCero = libres.filter((k) => !(Number(p.precios?.[k]) > 0));
+        if (!(regular > 0) || (!escrito && !enCero.length)) return [];
+        return [{ id_presentacion: p.id_presentacion, regular, ...(enCero.length ? { manuales: Object.fromEntries(enCero.map((k) => [k, regular])) } : {}) }];
+    });
+}

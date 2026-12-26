@@ -4,7 +4,7 @@ import { fetchAllRows } from '../utils/supabaseUtils';
 import { buscarProductos } from './busquedaProductos';
 import { fetchProductPresentacionesForConteo } from './conteoInventario';
 import { esErrorDeRed } from './distribucionSinSenal';
-import { presentacionesParaContar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
+import { presentacionesParaContar, productosPorCompletar, srsValido, ultimasSinRepetir } from '../utils/inventarioInicial';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // El inventario inicial de una sucursal (2026-12-15). Se cuenta en el portal,
@@ -279,6 +279,22 @@ export async function ponerCostoDeInventarioInicial(inventarioId, productId, cos
 export async function compararCostosDeInventarioInicial(inventarioId) {
     const { data, error } = await supabase.rpc('inventario_inicial_comparar', { p_id: inventarioId });
     return { filas: data ?? [], error: fallo(error) };
+}
+
+/**
+ * Lo contado sin costo o sin descuentos, para avisar antes de cerrar. Sólo lee.
+ * `{ productos, error }`: con error no se sabe, y no es lo mismo que «nada».
+ */
+export async function porCompletarEnInventarioInicial(inventarioId) {
+    const { filas, error } = await compararCostosDeInventarioInicial(inventarioId);
+    if (error) return { productos: [], error };
+    const ids = /** @type {any[]} */ (filas).map((f) => f.product_id), tandas = [];
+    // De a 200: los ids viajan en la dirección. Cada tanda se pagina.
+    for (let i = 0; i < ids.length; i += 200) tandas.push(ids.slice(i, i + 200));
+    const precios = await Promise.all(tandas.map((t) => fetchAllRows(() => supabase.from('product_precios')
+        .select('id, product_id, id_presentacion, descripcion, factor, vineta, descuento_1, vip, clinica, mayoreo, presentaciones(tipo)').eq('activo', true).in('product_id', t).order('id'), { completo: true })));
+    if (precios.some((p) => p == null)) return { productos: [], error: 'No se pudieron leer los precios.' };
+    return { productos: productosPorCompletar(filas, precios.flat()), error: null };
 }
 
 /**

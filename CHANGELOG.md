@@ -21,6 +21,54 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.55 — El arranque liviano, al día con lo último
+
+Une el arranque más liviano con «Antes de cerrar» del inventario inicial. No cambia nada más.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.54 — El motivo que frena los precios, junto al botón
+
+En «Completar», el motivo por el que no se puede guardar va junto al botón y nombra la presentación: «Caja: Preferente ($8.55) queda debajo del costo ($10.00).» Lo que no tenía precio ya no muestra «$0.00».
+
+Gemelo: inventario_inicial — el mismo texto en la app y en la página
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.53 — Ningún precio queda debajo del costo que se está escribiendo
+
+Un producto sin costo en el catálogo dejaba guardar un precio con pérdida. Ahora el servidor compara también contra el costo que se está escribiendo, el anotado al contar el inventario inicial o el de otra presentación del mismo producto. Vale al completar un producto, al cambiar precios, al crear uno nuevo y al agregarle una presentación.
+
+En «Antes de cerrar»:
+
+- El resumen cuenta aparte lo que no tiene precio, igual que las etiquetas.
+- Las presentaciones van por su nombre (Caja, Frasco). Si el catálogo trae la misma dos veces, en la app es un solo campo.
+- El nombre del producto se lee entero y el aviso de pérdida sale arriba, donde el teclado no lo tapa.
+- Una lista vacía sigue el % del laboratorio o, si no tiene, el precio de hoy. Lo mismo en la app y en la computadora.
+
+Cambian las funciones `precios-catalogo` y `ficha-producto`.
+
+Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.52 — Tipo de la lista por completar
+
+Un aviso de tipos en la lectura de la lista «Antes de cerrar». No cambia nada en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.51 — Antes de cerrar el inventario inicial, lo que quedó sin costo o sin descuentos
+
+Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de lo contado sin costo o sin descuentos. Cada producto se abre desde ahí para completarlo y se sigue con el cierre. Avisa, pero no impide cerrar.
+
+- Sin costo: ni en el producto ni anotado en ese inventario. Sin descuentos: todas las listas quedan al precio Regular.
+- El costo lo ve y lo escribe sólo quien ya podía. Los descuentos, sólo quien puede cambiar precios.
+- Si no se puede leer la lista, lo dice y deja cerrar.
+
+La página web sale de la rama `sesion/inicial-web-aviso` y va compilada en `public/inventario-inicial`.
+
+Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.52 — La suite comprueba que la app se puede empaquetar
 
 La suite de GitHub comprueba que la app del personal se puede empaquetar para iPhone y Android. No cambia nada de lo que se ve.

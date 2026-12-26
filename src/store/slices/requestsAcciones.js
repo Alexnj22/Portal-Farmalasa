@@ -631,7 +631,8 @@ export const createRequestsSlice = (set, get) => ({
             let branchEmpIds = null;
             if (branchId) {
                 const { data: branchEmps, error: branchEmpsErr } = await fetchBranchActiveEmployeeIds(branchId);
-                if (branchEmpsErr) console.error('fetchRequests: fetch branch employees failed:', branchEmpsErr.message);
+                // Sin las personas de la sucursal la lista saldría vacía, como si no hubiera nada.
+                if (branchEmpsErr) throw branchEmpsErr;
                 branchEmpIds = (branchEmps || []).map(e => e.id);
             }
 
@@ -716,11 +717,11 @@ export const createRequestsSlice = (set, get) => ({
                 approver: empMap[r.approver_id] || null,
             }));
 
-            set({ requests: enriched, isLoadingRequests: false });
+            set({ requests: enriched, requestsError: null, isLoadingRequests: false });
             return enriched;
         } catch (err) {
             console.error('Error cargando solicitudes:', err);
-            set({ isLoadingRequests: false });
+            set({ requestsError: err, isLoadingRequests: false });
             return [];
         }
     },

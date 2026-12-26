@@ -41,7 +41,7 @@ import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
-import { mensajeSiHay } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 const COLOR_PLAN = { get DRAFT() { return colorSistema.texto2; }, get PRE_APPROVED() { return MARCA.azulClaro; }, CHANGE_REQUESTED: MARCA.ambar, APPROVED: MARCA.verde,
   get PLANNED() { return MARCA.azulClaro; }, CONFIRMED: MARCA.verde, get TAKEN() { return colorSistema.texto2; }, CANCELLED: MARCA.rojo };
 const corta = (f) => fechaTexto(f, { day: 'numeric', month: 'short' });
@@ -50,6 +50,8 @@ export default function Vacaciones() {
   const { user, getScope, hasPermission } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
   const planes = useStaffStore((s) => s.vacationPlans);
+  const errorPlanes = useStaffStore((s) => s.vacationError || s.vacationHeadersError);
+  const errorCambios = useStaffStore((s) => s.vacationChangesError);
   const cargandoPlanes = useStaffStore((s) => s.isLoadingVacationPlans);
   const cambios = useStaffStore((s) => s.vacationChangeRequests);
   const fetchVacationPlans = useStaffStore((s) => s.fetchVacationPlans);
@@ -73,10 +75,9 @@ export default function Vacaciones() {
   const sala = todas ? salaElegida : String(user?.branchId || '');
 
   const cargar = useCallback(async () => {
-    await Promise.all([fetchVacationPlans(anio, sala === 'ALL' ? null : sala), fetchVacationChangeRequests(anio)]);
-  }, [anio, sala, fetchVacationPlans, fetchVacationChangeRequests]);
+    await Promise.all([fetchVacationHeaders(), fetchVacationPlans(anio, sala === 'ALL' ? null : sala), fetchVacationChangeRequests(anio)]);
+  }, [anio, sala, fetchVacationHeaders, fetchVacationPlans, fetchVacationChangeRequests]);
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => { Promise.resolve(fetchVacationHeaders?.()).catch(() => {}); }, [fetchVacationHeaders]);
 
   const delAnio = useMemo(() => (planes || []).filter((p) => p.year === anio), [planes, anio]);
   const usados = useMemo(() => diasUsadosPorPersona(delAnio, anio), [delAnio, anio]);
@@ -167,11 +168,21 @@ export default function Vacaciones() {
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
         <FiltrosActivos grupos={grupos} />
+        {errorPlanes ? (
+          <Vacio icono="AlertTriangle" titulo="No se pudo cargar el plan de vacaciones" detalle={mensajeAmigable(errorPlanes)}
+            accion={{ texto: 'Volver a intentar', onPress: cargar }} />
+        ) : errorCambios ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto="No se pudieron cargar los cambios de vacaciones que pidió el personal." />
+            <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+          </View>
+        ) : null}
+        {errorPlanes ? null : <>
         <FilaDeKpis>
           <Kpi icono="Palmtree" rotulo={`Planes ${anio}`} valor={String(delAnio.filter((p) => p.status !== 'CANCELLED').length)} color={MARCA.verde}
             apoyo={anio === anioActual ? `${fuera} de vacaciones hoy` : null} />
-          <Kpi icono="RefreshCw" rotulo="Cambios pedidos" valor={String(cambiosPendientes)} color={cambiosPendientes ? MARCA.ambar : MARCA.azul}
-            apoyo={cambiosPendientes ? 'esperan respuesta' : 'ninguno pendiente'} />
+          <Kpi icono="RefreshCw" rotulo="Cambios pedidos" valor={errorCambios ? '—' : String(cambiosPendientes)} color={cambiosPendientes ? MARCA.ambar : MARCA.azul}
+            apoyo={errorCambios ? 'no se pudo leer' : cambiosPendientes ? 'esperan respuesta' : 'ninguno pendiente'} />
         </FilaDeKpis>
         {puedeEditar ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>
@@ -238,6 +249,7 @@ export default function Vacaciones() {
             <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>Mantén presionado un plan para editarlo, confirmarlo o cancelarlo.</Text>
           </View>
         ) : null}
+        </>}
       </ScrollView>
     </>
   );

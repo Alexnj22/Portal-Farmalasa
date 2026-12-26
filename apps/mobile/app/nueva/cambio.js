@@ -58,6 +58,7 @@ export default function Cambio() {
   const [cliente, setCliente] = useState(null);
   const [texto, setTexto, aplicado] = useBusqueda();
   const [clientes, setClientes] = useState([]);
+  const [busquedaFallo, setBusquedaFallo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [fotos, setFotos] = useState([]);
   // Se dice ANTES de enviar si la anulación se aplica de una vez (lo decide la base).
@@ -70,9 +71,14 @@ export default function Cambio() {
   }, [accion, inv?.id]);
 
   useEffect(() => {
-    if (accion !== 'cliente' || aplicado.trim().length < 2) { setClientes([]); return; }
+    if (accion !== 'cliente' || aplicado.trim().length < 2) { setClientes([]); setBusquedaFallo(false); return; }
     let vivo = true;
-    buscarClientes(aplicado).then((r) => { if (vivo) setClientes(r.data || []); });
+    buscarClientes(aplicado).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) mensajeAmigable(error); // avisa a Soporte
+      setBusquedaFallo(!!error);
+      setClientes(data || []);
+    });
     return () => { vivo = false; };
   }, [accion, aplicado]);
 
@@ -217,6 +223,7 @@ export default function Cambio() {
           {accion === 'cliente' ? (
             <Seccion titulo="¿A nombre de quién?">
               <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder="Nombre, NIT o DUI" autoCorrect={false} />
+              {busquedaFallo ? <Aviso tono="freno" texto="No se pudo buscar. Escribe de nuevo para intentar otra vez." /> : null}
               {clientes.map((c) => (
                 <Pressable key={c.id} onPress={() => setCliente(c)}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 9, borderTopWidth: 0.5, borderTopColor: colorSistema.separador }}>

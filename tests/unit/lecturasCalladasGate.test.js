@@ -18,6 +18,7 @@ describe('lectura-callada', () => {
         ['null es una señal', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) return null; return data; }`],
         ['lanza', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) throw error; return data; }`],
         ['lo guarda en el store', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) { set({ xs: [], xError: error }); return []; } return data; }`],
+        ['lo guarda desde un catch', `export async function fetchX() { try { return await supabase.rpc('x'); } catch (err) { set({ xs: [], xError: err }); return []; } }`],
         ['escribe', `export async function getX() { const { error } = await supabase.from('t').insert({}); if (error) return []; return [1]; }`],
     ])('deja pasar: %s', (_, t) => expect(datos(t)).toBe(0));
 });

@@ -23,8 +23,8 @@ export const createVacationPlanSlice = (set, get) => ({
 
     fetchVacationHeaders: async () => {
         const { data, error } = await fetchVacationHeadersData();
-        if (error) { console.error('fetchVacationHeaders:', error); return []; }
-        set({ vacationHeaders: data || [] });
+        if (error) { console.error('fetchVacationHeaders:', error); set({ vacationHeadersError: error }); return []; }
+        set({ vacationHeaders: data || [], vacationHeadersError: null });
         return data || [];
     },
 
@@ -95,7 +95,12 @@ export const createVacationPlanSlice = (set, get) => ({
         // Devuelve el ARRAY —ya paginado—, y `null` si falló la primera página
         // (el motivo ya quedó en consola).
         const data = await fetchVacationChangeRequestsData();
-        if (data === null) { console.error('fetchVacationChangeRequests: no se pudo cargar'); return []; }
+        if (data === null) {
+            const error = new Error('No se pudieron leer los cambios de vacaciones');
+            console.error('fetchVacationChangeRequests: no se pudo cargar');
+            set({ vacationChangeRequests: [], vacationChangesError: error });
+            return [];
+        }
         const employees = get().employees || [];
         const enriched = (data || [])
             .filter(r => r.metadata?.year === year)
@@ -103,7 +108,7 @@ export const createVacationPlanSlice = (set, get) => ({
                 ...r,
                 employee: employees.find(e => String(e.id) === String(r.employee_id)) || null,
             }));
-        set({ vacationChangeRequests: enriched });
+        set({ vacationChangeRequests: enriched, vacationChangesError: null });
         return enriched;
     },
 
@@ -201,11 +206,12 @@ export const createVacationPlanSlice = (set, get) => ({
                 employee: employees.find(e => String(e.id) === String(vp.employee_id)) || null,
                 branch:   branches.find(b  => String(b.id) === String(vp.branch_id))  || null,
             }));
-            set({ vacationPlans: enriched, isLoadingVacationPlans: false });
+            set({ vacationPlans: enriched, vacationError: null, isLoadingVacationPlans: false });
             return enriched;
         } catch (err) {
             console.error('Error fetching vacation plans:', err);
-            set({ isLoadingVacationPlans: false });
+            // Se vacía: si no, quedaban los planes del año o la sucursal anterior.
+            set({ vacationPlans: [], vacationError: err, isLoadingVacationPlans: false });
             return [];
         }
     },

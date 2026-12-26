@@ -4,6 +4,7 @@ import Button from '../../components/common/Button';
 import { SkeletonText, LoadingState } from '../../components/common/StateViews';
 import { ArrowLeft, CheckCircle2, Package, TrendingUp, Building2, CircleSlash, EyeOff, CalendarClock, Boxes } from 'lucide-react';
 import Notice from '../../components/common/Notice';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import BuscadorDeProducto from '../../components/common/BuscadorDeProducto';
 import PortalInput from '../../components/common/PortalInput';
 import { HerramientasModal, PieModal } from './LanzadorSolicitud';
@@ -28,6 +29,8 @@ const fmtEquiv = equivalenteEnCajas;
 function RequestForm({ product, erp, user, onBack, onSuccess }) {
   const [current, setCurrent]   = useState(null);   // { min, max } actuales
   const [loadingCur, setLoadingCur] = useState(false);
+  const [sinLeer, setSinLeer] = useState(false);   // no se pudo leer lo que hay hoy
+  const [vuelta, setVuelta] = useState(0);
   const [mn, setMn]             = useState('');
   const [mx, setMx]             = useState('');
   const [reason, setReason]     = useState('');
@@ -68,9 +71,15 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
     let cancelled = false;
     setLoadingCur(true);
     setVentas(null);
+    setSinLeer(false);
     fetchCurrentStockParams(product.id, erp)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
+        if (error) {
+          mensajeAmigable(error); // avisa a Soporte
+          setCurrent(null); setSinLeer(true); setLoadingCur(false);
+          return;
+        }
         const ef = effectiveMinMaxPair(data);
         setCurrent({
           min: ef.min,
@@ -86,7 +95,7 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
     fetchMinMaxContextoVenta(product.id, erp)
       .then(ctx => { if (!cancelled) setVentas(ctx); });
     return () => { cancelled = true; };
-  }, [erp, product.id]);
+  }, [erp, product.id, vuelta]);
 
   // Lo propuesto, ya en números. `null` = el campo está vacío.
   const nMin = mn.trim() === '' ? null : Number.parseInt(mn, 10);
@@ -98,8 +107,8 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
   // «no tiene parámetros» se dispararía sola y diría una falsedad por medio
   // segundo. La del envío NO se calla — ver `submit`.
   const motivosVisibles = useMemo(
-    () => (!erp || loadingCur || esCero ? [] : motivosQueExigenExplicacion(current, nMin, nMax)),
-    [erp, loadingCur, esCero, current, nMin, nMax]);
+    () => (!erp || loadingCur || sinLeer || esCero ? [] : motivosQueExigenExplicacion(current, nMin, nMax)),
+    [erp, loadingCur, sinLeer, esCero, current, nMin, nMax]);
   // El 0 · 0 exige motivo igual, pero lo explica su propio aviso —con la
   // consecuencia adentro—, no una viñeta que repita la misma frase.
   const motivoObligatorio = esCero || motivosVisibles.length > 0;
@@ -120,10 +129,10 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
   // un motivo entero para que después te digan que no servía es peor que no
   // poder empezar.
   const productoOculto = !!current?.oculto;
-  const sinCambio      = !loadingCur && !productoOculto && ajusteSinCambio(current, nMin, nMax);
+  const sinCambio      = !loadingCur && !sinLeer && !productoOculto && ajusteSinCambio(current, nMin, nMax);
   const avisoEnvio     = avisoDeEnvioMinMax(envio?.minimo, nMin, nMax);
   const envioSinLeer   = envio === undefined || !!envio?.fallo;
-  const bloqueado      = productoOculto || sinCambio || !!avisoEnvio || envioSinLeer;
+  const bloqueado      = sinLeer || productoOculto || sinCambio || !!avisoEnvio || envioSinLeer;
 
   const submit = async () => {
     setErr('');
@@ -356,6 +365,14 @@ function RequestForm({ product, erp, user, onBack, onSuccess }) {
           </Notice>
         )}
 
+        {sinLeer && (
+          <Notice variant="danger" bloque>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <span>No se pudo leer el Mín/Máx de hoy.</span>
+              <Button variant="secondary" size="sm" onClick={() => setVuelta(v => v + 1)}>Volver a intentar</Button>
+            </div>
+          </Notice>
+        )}
         {avisoEnvio && <Notice variant="danger" icon={Package}>{avisoEnvio}</Notice>}
         {envio?.fallo && <Notice variant="danger">No se pudo comprobar cómo envía Bodega este producto. Vuelve a abrirlo para reintentar.</Notice>}
 

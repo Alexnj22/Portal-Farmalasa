@@ -158,14 +158,22 @@ function InvoiceDetail({ inv, onBack, onModify, employees, cajaAbierta }) {
   const seAnula    = estadoCaja === 'abierta';
   const [items,   setItems]   = useState([]);
   const [loading, setLoading] = useState(true);
+  const [sinLeer, setSinLeer] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const vendor = employees.find(e => String(e.code) === String(inv.cod_vendedor));
 
   useEffect(() => {
     let cancelled = false;
     fetchInvoiceItemsForInvoice(inv.id)
-      .then(({ data }) => { if (!cancelled) { setItems(data || []); setLoading(false); } });
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) mensajeAmigable(error); // avisa a Soporte
+        setSinLeer(!!error);
+        setItems(data || []);
+        setLoading(false);
+      });
     return () => { cancelled = true; };
-  }, [inv.id]);
+  }, [inv.id, vuelta]);
 
   return (
     <div className="flex flex-col gap-2 h-full animate-in slide-in-from-right-3 duration-[var(--dur-base)]">
@@ -212,10 +220,17 @@ function InvoiceDetail({ inv, onBack, onModify, employees, cajaAbierta }) {
         {/* Productos */}
         <div className="shrink-0">
           <p className="text-micro font-black text-content-2 uppercase tracking-widest px-1 mb-1">
-            Productos ({items.length})
+            Productos{sinLeer ? '' : ` (${items.length})`}
           </p>
           {loading ? (
             <div className="flex justify-center py-3"><SkeletonText lines={4} className="w-full max-w-md" /></div>
+          ) : sinLeer ? (
+            <Notice variant="danger" bloque>
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <span>No se pudieron cargar los productos de esta venta.</span>
+                <Button variant="secondary" size="sm" onClick={() => setVuelta(v => v + 1)}>Volver a intentar</Button>
+              </div>
+            </Notice>
           ) : items.length === 0 ? (
             <p className="text-label text-content-3 text-center py-2">Sin detalle</p>
           ) : (
@@ -695,6 +710,7 @@ function ClientChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeBr
   const [results,     setResults]     = useState([]);
   const [clientesParecidos, setClientesParecidos] = useState(false);
   const [searching,   setSearching]   = useState(false);
+  const [busquedaFallo, setBusquedaFallo] = useState(false);
   const [newClient,   setNewClient]   = useState(null);
   const [comment,     setComment]     = useState('');
   const [submitting,  setSubmitting]  = useState(false);
@@ -713,10 +729,12 @@ function ClientChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeBr
     setSearching(true);
     const t = setTimeout(async () => {
       try {
-        const { data, aproximado } = await buscarClientes(q);
+        const { data, error, aproximado } = await buscarClientes(q);
+        if (error) throw error;
         setResults(data || []);
+        setBusquedaFallo(false);
         setClientesParecidos(!!aproximado);
-      } catch { setResults([]); }
+      } catch (e) { mensajeAmigable(e); setBusquedaFallo(true); setResults([]); }
       setSearching(false);
     }, 300);
     return () => clearTimeout(t);
@@ -804,7 +822,9 @@ function ClientChangeForm({ inv, onBack, onSuccess, user, activeBranch, activeBr
 
           {/* Resultados */}
           {!newClient && query.trim().length >= 2 && !searching && results.length === 0 && (
-            <p className="text-label text-content-3 text-center py-2">No hay clientes con ese dato</p>
+            <p className={`text-label text-center py-2 ${busquedaFallo ? 'font-bold text-danger-text' : 'text-content-3'}`}>
+              {busquedaFallo ? 'No se pudo buscar. Escribe de nuevo para intentar otra vez.' : 'No hay clientes con ese dato'}
+            </p>
           )}
           {!newClient && results.length > 0 && clientesParecidos && <AvisoParecidos texto={query} />}
           {!newClient && results.length > 0 && (

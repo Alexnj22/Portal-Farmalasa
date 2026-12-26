@@ -8,7 +8,7 @@
   "tipo-sin-rotulo": 0,
   "alcance-contra-branch": 0,
   "columna-retirada": 0,
-  "lectura-callada": 53,
-  "error-perdido": 137,
+  "lectura-callada": 47,
+  "error-perdido": 126,
   "_2026_10_29_a_cero": "error-ignorado 26→0 y escritura-a-ciegas 35→0 (PENDIENTES 32). Las bitácoras y las liberaciones de candado ahora anotan su error en el log; donde un error leído como dato llevaba a una decisión equivocada, se corta o se contesta 503: la baja de un empleado que no bloqueaba si fallaba la lectura de su cuenta, la lista de facturas excluidas de Hacienda que se perdía y las mandaba, la re-lectura que daba una anulada por «ya resuelta», el apartado de un traslado que contestaba «otro lo está despachando», y las lecturas de permiso que contestaban 403. Cuatro sitios ya capturaban el error con `.then(({ error }) => …)`: el detector ahora lo reconoce. Desde hoy las dos categorías son bloqueantes en cero."
 }

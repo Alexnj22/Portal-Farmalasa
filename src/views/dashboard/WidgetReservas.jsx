@@ -427,7 +427,9 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
             setAmarrando(null);
             showToast('Reserva cerrada', res?.saldo_favor
                 ? `Quedó entregada con esa venta. ${formatMoney(Number(res.saldo_favor))} quedan a favor del cliente.`
-                : 'Quedó entregada con esa venta. No queda saldo a favor.', 'success');
+                : res?.por_abonar
+                    ? `Quedó entregada con esa venta. Los ${formatMoney(Number(res.por_abonar))} que pagó se abonan solos a la factura en unos minutos.`
+                    : 'Quedó entregada con esa venta. No queda saldo a favor.', 'success');
         } catch (err) {
             showToast('No se pudo cerrar', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
         } finally {
@@ -496,7 +498,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
         <Suspense fallback={null}>
             <DialogoRetirar key={retirando[0].id} sala={retirando[0].sala} referencia={{ reserva_id: retirando[0].id }}
                 onClose={() => setRetirando([])}
-                onListo={() => { setRetirando((q) => q.slice(1)); cargar(); }} />
+                onListo={(juntas) => { setRetirando((q) => q.slice(1).filter((x) => !juntas?.includes(x.id))); cargar(); }} />
         </Suspense>
     ) : aplicando ? (
         <Suspense fallback={null}>

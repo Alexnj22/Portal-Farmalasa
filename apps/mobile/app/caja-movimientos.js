@@ -29,6 +29,7 @@ import RangoDeFechas from '../componentes/formulario/RangoDeFechas';
 import { filtrarMovimientos, fueEditado, historiaPorMovimiento, renglonesDeMovimientos } from '@nucleo/utils/movimientosDeCaja';
 import { fechaTexto, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { formatMoney } from '@nucleo/utils/formatNumber';
+import { reservaDelAbono } from '@nucleo/utils/cartera';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ordenDeSala } from '@nucleo/constants/erp';
@@ -194,7 +195,7 @@ export default function CajaMovimientos() {
             return (
               <Renglon key={it.clave} entra tachado={!!c.anulado_at} sala={salaTxt} monto={c.monto}
                 titulo={`Cobro de crédito · ${c.cliente || 'Sin nombre'}`}
-                detalle={[`crédito ${c.credito_erp}`, app ? 'pagado con tarjeta en la app' : String(c.forma || '').toLowerCase(), horaDeIso(c.created_at),
+                detalle={[`crédito ${c.credito_erp}`, reservaDelAbono(c) ? `reserva ${c.documento}` : null, app ? 'pagado con tarjeta en la app' : String(c.forma || '').toLowerCase(), horaDeIso(c.created_at),
                   Number(c.saldo_despues) > 0.004 ? `queda ${formatMoney(c.saldo_despues)}` : 'saldado'].filter(Boolean).join(' · ')}
                 pildoras={[app ? ['Pagado en la app', MARCA.azulClaro] : ['Del portal', MARCA.azulClaro], ...(c.anulado_at ? [['Anulado', MARCA.rojo]] : [])]}
                 quien={app ? null : personas.get(c.abonado_por)} />

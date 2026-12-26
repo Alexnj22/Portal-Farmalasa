@@ -7,6 +7,7 @@
 // siguen junto a cada pantalla, que es donde se leen.
 import { formatMoney } from './formatNumber';
 import { entroEnEfectivo } from './cortesDiagnostico';
+import { reservaDelAbono } from './cartera';
 import { hoySV } from './fecha';
 
 /** Una salida de hoy que se mandó y la caja no contestó: el servidor la confirma
@@ -181,7 +182,7 @@ export function lineasDelDia({ movimientos, deBolsas, cobros, etiquetaDe = conMa
             detalle: [
                 `crédito ${c.credito_erp}`,
                 efvo ? 'en efectivo' : `${String(c.forma || 'otra forma').toLowerCase()} · no entra a la caja`,
-                c.documento ? `documento ${c.documento}` : null,
+                reservaDelAbono(c) ? `reserva ${c.documento}` : c.documento ? `documento ${c.documento}` : null,
                 Number(c.saldo_despues) > 0.004
                     ? `queda debiendo ${formatMoney(c.saldo_despues)}`
                     : 'crédito saldado',
@@ -197,7 +198,8 @@ export function lineasDelDia({ movimientos, deBolsas, cobros, etiquetaDe = conMa
                 ['Factura', c.factura_erp || null],
                 ['Forma de pago', conMayuscula(c.forma || 'otra forma')],
                 ['A la caja', efvo ? 'sí, en efectivo' : 'no entra a la caja', !efvo],
-                ['Documento', c.documento || null],
+                [reservaDelAbono(c) ? 'Reserva' : 'Documento', c.documento || null],
+                ['Productos', c.detalle || null],
                 ['Debía', c.saldo_antes != null ? formatMoney(c.saldo_antes) : null],
                 ['Queda debiendo', Number(c.saldo_despues) > 0.004
                     ? formatMoney(c.saldo_despues) : 'nada · crédito saldado'],

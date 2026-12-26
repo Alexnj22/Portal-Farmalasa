@@ -9206,6 +9206,10 @@
    "area": "app-clientes",
    "por": "código"
   },
+  "creditos_pagado_por_entrar": {
+   "area": "cortes-efectivo",
+   "por": "código"
+  },
   "creditos_pagado_sin_abonar": {
    "area": "app-clientes",
    "por": "código"

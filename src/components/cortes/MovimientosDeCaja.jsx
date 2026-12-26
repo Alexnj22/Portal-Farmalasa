@@ -11,6 +11,7 @@ import AvatarConEstado from '../common/AvatarConEstado';
 import PhotoLightbox from '../common/PhotoLightbox';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
 import { formatMoney } from '@nucleo/utils/formatNumber';
+import { reservaDelAbono } from '@nucleo/utils/cartera';
 import { usePaginaEnUrl } from '../../plataforma/usePaginaEnUrl';
 import { filtrarMovimientos, nombreDeForma, fueEditado as fueEditadoMov, historiaDe as historiaDeMov, historiaPorMovimiento, renglonesDeMovimientos } from '@nucleo/utils/movimientosDeCaja';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -528,8 +529,8 @@ function fichaDe(it, { personas, etiquetaDeSalida, minuto, editado, edicion }) {
             clave: it.clave, branchId: cb.branch_id, fecha: it.fecha,
             Icono: app ? Smartphone : HandCoins, tono: anulado ? 'ido' : entra ? 'cobro' : 'neutro',
             tipo: 'Cobro de crédito',
-            principal: 'Cobro de crédito', resto: cb.cliente || 'Sin nombre',
-            concepto: `Cobro de crédito · ${cb.cliente || 'Sin nombre'}`,
+            principal: 'Cobro de crédito', resto: [cb.cliente || 'Sin nombre', reservaDelAbono(cb)].filter(Boolean).join(' · '),
+            concepto: ['Cobro de crédito', cb.cliente || 'Sin nombre', reservaDelAbono(cb)].filter(Boolean).join(' · '),
             hora: horaDe(cb.created_at), horaExacta: true,
             monto: cb.monto, entra: true, montoNota: Number(cb.saldo_despues) > 0.004
                 ? `queda ${formatMoney(cb.saldo_despues)}` : 'saldado',
@@ -671,7 +672,8 @@ function datosDelCobro(cb) {
         ['Crédito', cb.credito_erp ? `n.º ${cb.credito_erp}` : null],
         ['Factura', cb.factura_erp],
         ['Forma de pago', cb.forma ? String(cb.forma).charAt(0).toUpperCase() + String(cb.forma).slice(1).toLowerCase() : null],
-        ['Documento', cb.documento],
+        [reservaDelAbono(cb) ? 'Reserva' : 'Documento', cb.documento],
+        ['Productos', cb.detalle],
         ['Debía', cb.saldo_antes != null ? formatMoney(cb.saldo_antes) : null],
         ['Queda debiendo', Number(cb.saldo_despues) > 0.004 ? formatMoney(cb.saldo_despues) : 'Nada · crédito saldado'],
     ];

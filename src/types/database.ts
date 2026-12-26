@@ -43679,6 +43679,10 @@ export type Database = {
           total: number
         }[]
       }
+      creditos_pagado_por_entrar: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       creditos_pagado_sin_abonar: {
         Args: { p_branch?: number; p_creditos?: string[]; p_customer?: number }
         Returns: {

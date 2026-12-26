@@ -288,7 +288,7 @@ export async function compararCostosDeInventarioInicial(inventarioId) {
 export async function porCompletarEnInventarioInicial(inventarioId) {
     const { filas, error } = await compararCostosDeInventarioInicial(inventarioId);
     if (error) return { productos: [], error };
-    const ids = filas.map((f) => f.product_id), tandas = [];
+    const ids = /** @type {any[]} */ (filas).map((f) => f.product_id), tandas = [];
     // De a 200: los ids viajan en la dirección. Cada tanda se pagina.
     for (let i = 0; i < ids.length; i += 200) tandas.push(ids.slice(i, i + 200));
     const precios = await Promise.all(tandas.map((t) => fetchAllRows(() => supabase.from('product_precios')

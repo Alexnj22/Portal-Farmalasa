@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.51 — Tipo de la lista por completar
+
+Un aviso de tipos en la lectura de la lista «Antes de cerrar». No cambia nada en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.50 — Antes de cerrar el inventario inicial, lo que quedó sin costo o sin descuentos
 
 Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de lo contado sin costo o sin descuentos. Cada producto se abre desde ahí para completarlo y se sigue con el cierre. Avisa, pero no impide cerrar.

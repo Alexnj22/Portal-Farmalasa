@@ -3,7 +3,7 @@
 import React from 'react';
 import fs from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const falla = new Set();
@@ -131,6 +131,16 @@ it('mientras revisa no se puede cambiar el efectivo contado', async () => {
     expect(cortes()[0].efectivo).toBeCloseTo(816.95, 2);
 }, 20000);
 
+it('dos toques en el mismo instante hacen un solo corte', async () => {
+    const boton = await abrir();
+    await waitFor(() => expect(boton().disabled).toBe(false));
+    const b = boton();
+    act(() => { b.click(); b.click(); b.click(); });
+    await waitFor(() => expect(cortes().length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(cortes()).toHaveLength(1);
+}, 20000);
+
 it('la app usa la misma lectura y apaga el botón hasta tenerla', () => {
     const app = fs.readFileSync('apps/mobile/app/hacer-corte.js', 'utf8');
     expect(app).toContain('useParaElCorte({');
@@ -138,6 +148,8 @@ it('la app usa la misma lectura y apaga el botón hasta tenerla', () => {
     expect(app).toContain('avisoSinLeerParaElCorte(paraCortar.falta)');
     // Y relee antes de cortar.
     expect(app).toContain('value={efectivo} editable={!ocupado}');
-    expect(app.indexOf('await paraCortar.comprobar()')).toBeGreaterThan(0);
-    expect(app.indexOf('await paraCortar.comprobar()')).toBeLessThan(app.indexOf('await hacerCorte('));
+    // Un solo corte aunque se confirme dos veces.
+    expect(app).toMatch(/if \(cortando\.current\) return;\s+cortando\.current = true;/);
+    expect(app.indexOf('paraCortar.comprobar()')).toBeGreaterThan(0);
+    expect(app.indexOf('paraCortar.comprobar()')).toBeLessThan(app.indexOf('await hacerCorte('));
 });

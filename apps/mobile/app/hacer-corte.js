@@ -23,7 +23,7 @@
 // no un sondeo) y se nombra cada una ANTES de contar, con el botón apagado. Si
 // no se pudieron leer no se frena aquí: el freno de verdad es el del servidor.
 import usePantallaDespierta from '../componentes/usePantallaDespierta';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -87,6 +87,10 @@ export default function HacerCorte() {
   const valido = efectivo !== '' && Number(efectivo.replace(',', '.')) >= 0;
   const sinResolver = (estado?.cortes || []).filter((c) => c.tipo === 'C' && c.estado === 'PENDIENTE');
 
+  // Dos preguntas abiertas a la vez, o dos toques en «Hacer el corte»: vale uno.
+  // Con un corte ya hecho, la segunda pregunta tampoco hace otro.
+  const cortando = useRef(false);
+  useEffect(() => { if (!hayResultado) cortando.current = false; }, [hayResultado]);
   const cortar = () => {
     const contado = Number(efectivo.replace(',', '.')) || 0;
     const total = declaradoDelCorte(contado, yaEmbolsado);
@@ -94,10 +98,13 @@ export default function HacerCorte() {
       `${formatMoney(contado)} en la caja${yaEmbolsado > 0 ? ` + ${formatMoney(yaEmbolsado)} ya embolsado = ${formatMoney(total)} declarado` : ''}.\n\nDespués hay que confirmar o descartar el corte.`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Hacer el corte', onPress: async () => {
+          if (cortando.current) return;
+          cortando.current = true;
           setOcupado(true);
           trabajando('Haciendo el corte…');
           const r = await paraCortar.comprobar();
           if (!r.datos) {
+            cortando.current = false;
             setOcupado(false);
             fallo('No se hizo el corte', r.cambio ? avisoCambioDeBolsas(r.cambio) : r.sinLeer ? 'No se pudo volver a leer lo de hoy. Vuelve a intentar.' : 'Se cerró la pantalla antes de terminar.');
             return;
@@ -105,6 +112,7 @@ export default function HacerCorte() {
           const bruto = await hacerCorte({ sala, efectivo: total }).catch((e) => ({ error: e }));
           setOcupado(false);
           if (bruto?.error) {
+            cortando.current = false;
             fallo('No se pudo hacer el corte', mensajeAmigable(bruto.error));
             // Lo frena dinero sin confirmar: la lista está en Efectivo.
             if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala, pendientes: '1' } });

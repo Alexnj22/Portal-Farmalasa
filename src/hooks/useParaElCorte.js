@@ -45,6 +45,7 @@ export default function useParaElCorte({ sala, dia, conCortes, activo = true }) 
     /* Un número por apertura. Sube al abrir, al cerrar y al cambiar de sucursal o
      * de día: la respuesta de una apertura anterior no puede cortar en la nueva. */
     const apertura = useRef(0);
+    const revisando = useRef(0); // la apertura que ya está comprobando
     const [cambio, setCambio] = useState(/** @type {{ antes: number, ahora: number } | null} */ (null));
     const [comprobando, setComprobando] = useState(false);
     useEffect(() => {
@@ -65,8 +66,12 @@ export default function useParaElCorte({ sala, dia, conCortes, activo = true }) 
      * hay que confirmar otra vez. */
     const comprobar = async () => {
         const mia = apertura.current;
+        // Dos toques seguidos, antes de que el botón se apague: vale el primero.
+        if (revisando.current === mia) return { repetido: true };
+        revisando.current = mia;
         setComprobando(true);
         const frescos = await leerParaElCorte({ sala, dia, conCortes });
+        if (revisando.current === mia) revisando.current = 0;
         if (mia !== apertura.current) return { cerrado: true };
         setComprobando(false);
         setLeido({ de, datos: frescos });

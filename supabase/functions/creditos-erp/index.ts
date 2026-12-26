@@ -2110,9 +2110,24 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         }
         const planListo: PlanDelEnvio = plan;
 
+        /* Lo que el cliente ya pagó en su reserva y entra solo en unos minutos
+         * (2026-12-26): no se le cobra otra vez. */
+        const { data: adelantos, error: eAd } = await supabase.rpc("creditos_pagado_sin_abonar", { p_branch: sala, p_creditos: limpias.map((a) => a.credito) });
+        if (eAd) throw new Error(`leyendo lo pagado sin abonar: ${eAd.message}`);
+        const yaPago = new Map(((adelantos ?? []) as { credito_erp: string; pagado: number }[]).map((x) => [String(x.credito_erp), Number(x.pagado)]));
+
         for (const a of limpias) {
           if (yaEntraron.has(a.credito)) continue;
           const vivo = vivos.get(a.credito);
+          const pago = yaPago.get(a.credito) ?? 0;
+          if (vivo && pago > 0 && a.monto > vivo.saldo - pago + 0.004) {
+            await soltar();
+            const queda = Math.max(0, vivo.saldo - pago);
+            return responder({ ok: false, codigo: "ya_pagado",
+              error: `${vivo.cliente} ya pagó $${pago.toFixed(2)} de esa factura en su reserva. Entra solo en unos minutos. `
+                + (queda > 0.004 ? `Cobra sólo $${queda.toFixed(2)}.` : "No le cobres nada."),
+            }, 409);
+          }
           if (!vivo) {
             await soltar();
             return responder({ ok: false, error: `El crédito ${a.credito} no existe en esta sucursal.` }, 404);

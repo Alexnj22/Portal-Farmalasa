@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.46 — La función que pone la sucursal del inventario inicial, declarada con su guarda
+
+`gate:alcance` la pedía: es la misma guarda que abrir el inventario inicial.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.45 — La pantalla del código de WhatsApp de la app de clientes
 
 El paso del código de WhatsApp en la app de clientes, en Entrar, Unirme y Cambiar tu número:

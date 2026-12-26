@@ -1257,6 +1257,14 @@
       ],
       "motivo": "La sucursal es la que se va a abrir, no un alcance: sólo quien dirige (productos_editar_datos, cargos de red) abre el inventario inicial."
     },
+    "inventario_inicial_poner_sucursal": {
+      "guarda": "modulo-de-red",
+      "delega": "inventario_inicial_dirige",
+      "modulos": [
+        "productos_editar_datos"
+      ],
+      "motivo": "Dice de qué sucursal es un inventario inicial, no un alcance: sólo quien dirige (productos_editar_datos, cargos de red) la pone o la cambia, y nunca con el inventario ya aprobado."
+    },
     "inv_existencia": {
       "guarda": "modulo-de-red",
       "modulos": [

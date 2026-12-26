@@ -789,7 +789,7 @@ export const AREAS = [
         rutas: ['/facturacion', '/clientes', '/cotizaciones', '/mis-puntos'],
         archivos: [
             'src/views/FacturacionView.jsx', 'src/views/ClientesView.jsx', 'src/views/clientes/',
-            'src/views/CotizacionesView.jsx',
+            'src/views/CotizacionesView.jsx', 'tests/unit/cotizacionSinLeer.test.jsx',
             'src/data/facturacion.js', 'src/data/duiVisto.js', 'src/components/clientes/', 'src/data/customers.js', 'src/data/clientesSeguimiento.js', 'src/data/cotizaciones.js',
             'src/data/datosPedidos.js', 'src/views/dashboard/WidgetDatoPedido.jsx',
             'src/data/elSalvadorGeo.js',

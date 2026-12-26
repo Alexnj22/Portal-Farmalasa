@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.73 — Una cotización no lleva productos en $0.00 si fallan los precios
+
+Si no se podían leer los precios, un producto entraba a la cotización en $0.00 y sin presentación. Ahora la pantalla lo dice, no deja agregarlo y permite volver a intentar.
+
+Al editar una cotización, si no se podían leer los productos que ya tenía, se abría vacía y guardarla los reemplazaba. Ahora no se abre hasta leerlos.
+
+Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.72 — Los abonos avisan cuando no se pudo leer
 
 Al recibir un pago de un crédito, si no se podían leer las otras cuentas del cliente parecía que sólo debía ésa, y un comprobante que cubre varias sobraba. Ahora la pantalla lo dice y deja volver a intentar. En efectivo se puede cobrar esa cuenta; con un comprobante, no hasta leerlas.

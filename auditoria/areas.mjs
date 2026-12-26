@@ -129,7 +129,7 @@ export const AREAS = [
             'src/components/forms/FormSetPassword.jsx',
             'src/components/forms/FormDispositivos.jsx',
             'src/utils/kioscos.js', 'src/utils/ticketDeVinculacion.js', 'src/utils/pagoDeSucursal.js',
-            'src/utils/attendanceQueue.js', 'src/utils/equipoPropio.js', 'tests/unit/equipoPropio.test.js',
+            'src/utils/attendanceQueue.js', 'src/utils/equipoPropio.js', 'tests/unit/equipoPropio.test.js', 'tests/unit/latidoConEquipo.test.js',
         ],
         tablas: ['kiosk_credentials', 'kiosk_devices', 'kiosco_tickets_vinculacion', 'kiosk_pin_attempts', 'carnes_temporales',
                  'login_rate_limit', 'session_activity', 'session_last_seen', 'employee_auth_accounts',

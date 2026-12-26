@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.38 — La sesión no se cierra si la base todavía no conoce el equipo
+
+Si la base todavía no acepta el número del equipo, el portal y la app avisan que siguen abiertos sin él. Así el orden en que se publica no cierra ninguna sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.37 — La recuperación de contraseña contesta igual a todos
 
 «¿Olvidaste tu contraseña?» contesta lo mismo a todos. La pantalla repite el usuario escrito y dice qué pasa si el código no llega. Los pedidos se cuentan por conexión, y 10 códigos equivocados al día cierran sólo la recuperación por correo y avisan. La contraseña de siempre sigue entrando.

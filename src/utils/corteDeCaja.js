@@ -1,6 +1,7 @@
 // Lo que necesita «Hacer corte» y qué acción ofrece la caja, para el portal
 // (`MiCajaView`) y la app (`hacer-corte`, `efectivo`). Vivía dentro de la vista.
 import { saldoDeBolsa } from './bolsasReparto';
+import { formatMoney } from './formatNumber';
 
 /**
  * Qué hace el corte con una bolsa de hoy, estado por estado. Su dinero salió de
@@ -48,6 +49,10 @@ export const faltaLeerParaElCorte = ({ bolsas, vales, cortes }) => [
 
 /** Si no se leyeron las preventas: no frena aquí, el servidor las relee antes de cortar. */
 export const AVISO_PREVENTAS_SIN_LEER = 'No se pudo revisar si hay preventas sin finalizar. Se revisa otra vez al hacer el corte.';
+
+/** Lo embolsado cambió mientras la pantalla estaba abierta: no se corta con lo viejo. */
+export const avisoCambioDeBolsas = ({ antes, ahora }) =>
+    `Lo embolsado hoy cambió de ${formatMoney(antes)} a ${formatMoney(ahora)}. No se hizo el corte. Revisa el total y confirma otra vez.`;
 
 /** El aviso de lo que falta: el mismo texto en el portal y en la app. */
 export const avisoSinLeerParaElCorte = (falta) =>

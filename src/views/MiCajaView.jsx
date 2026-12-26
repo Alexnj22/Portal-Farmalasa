@@ -86,7 +86,7 @@ import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
 import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
-import { accionDeLaCaja, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import { accionDeLaCaja, avisoCambioDeBolsas, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { hora12 } from '@nucleo/utils/hora';
 import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
@@ -3583,7 +3583,10 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
             pie={<>
                 <Button variant="ghost" onClick={onClose}>Cancelar</Button>
                 <Button variant="primary" disabled={ocupado || !valido || !paraCortar.listo || preventas.length > 0}
-                    onClick={() => onCortar(declarado, paraCortar.cortes)}>Hacer el corte</Button>
+                    onClick={async () => {
+                        const r = await paraCortar.comprobar();
+                        if (r.datos) onCortar(declarado, r.datos.cortes);
+                    }}>{paraCortar.comprobando ? 'Revisando…' : 'Hacer el corte'}</Button>
             </>}
         >
             {paraCortar.falta.length > 0 && (
@@ -3592,6 +3595,7 @@ function DialogoCorte({ sala, abierto, ocupado, resultado, dia, conCortes,
                     {avisoSinLeerParaElCorte(paraCortar.falta)}
                 </Notice>
             )}
+            {paraCortar.cambio && <Notice variant="danger" icon={AlertTriangle}>{avisoCambioDeBolsas(paraCortar.cambio)}</Notice>}
             {preventasSinLeer && <Notice variant="warning" icon={AlertTriangle}>{AVISO_PREVENTAS_SIN_LEER}</Notice>}
             {preventas.length > 0 && <AvisoDePreventas preventas={preventas} que="hacer el corte" />}
             {pendientes > 0 && (

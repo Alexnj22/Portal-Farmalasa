@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { estadoDeCaja, hacerCorte, preventasDeLaCaja } from '@nucleo/data/bolsas';
 import { fetchCortes } from '@nucleo/data/cortes';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte } from '@nucleo/utils/cortesDiagnostico';
-import { avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import { avisoCambioDeBolsas, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { construirComprobanteDeCorte } from '@nucleo/utils/corteTicket';
 import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
@@ -96,6 +96,12 @@ export default function HacerCorte() {
         { text: 'Hacer el corte', onPress: async () => {
           setOcupado(true);
           trabajando('Haciendo el corte…');
+          const r = await paraCortar.comprobar();
+          if (!r.datos) {
+            setOcupado(false);
+            fallo('No se hizo el corte', r.cambio ? avisoCambioDeBolsas(r.cambio) : r.sinLeer ? 'No se pudo volver a leer lo de hoy. Vuelve a intentar.' : 'Se cerró la pantalla antes de terminar.');
+            return;
+          }
           const bruto = await hacerCorte({ sala, efectivo: total }).catch((e) => ({ error: e }));
           setOcupado(false);
           if (bruto?.error) {
@@ -104,7 +110,7 @@ export default function HacerCorte() {
             if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala, pendientes: '1' } });
             return;
           }
-          const base = paraCortar.cortes.length ? paraCortar.cortes : (estado?.cortes || []);
+          const base = r.datos.cortes.length ? r.datos.cortes : (estado?.cortes || []);
           setResultado(conTramoDelCorte(conLaCuentaBuena(bruto), acumuladoAntesDe(base)));
           listo('Corte hecho', 'Falta confirmarlo o descartarlo.');
         } },
@@ -195,6 +201,7 @@ export default function HacerCorte() {
             <BotonGrande texto={paraCortar.releyendo ? 'Leyendo…' : 'Volver a intentar'} borde deshabilitado={paraCortar.releyendo} onPress={paraCortar.releer} />
           </>
         ) : null}
+        {paraCortar.cambio ? <Aviso tono="freno" texto={avisoCambioDeBolsas(paraCortar.cambio)} /> : null}
         {preventasSinLeer ? <Aviso tono="cuidado" texto={AVISO_PREVENTAS_SIN_LEER} /> : null}
         {preventas.length ? (
           <>

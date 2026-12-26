@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.77 — El corte vuelve a leer las bolsas al confirmar
+
+Al tocar «Hacer el corte» se vuelven a leer las bolsas de hoy. Si alguien guardó, anuló o abrió una mientras la pantalla estaba abierta, no se corta con el dato viejo: muestra cuánto cambió y pide confirmar otra vez. Si no se puede leer, tampoco se corta.
+
+Igual en el portal y en la app. No cambia cómo se calcula el corte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.76 — Hacer corte avisa si no se pudieron revisar las preventas
 
 En «Hacer corte», si no se podía revisar si hay preventas sin finalizar, la pantalla no decía nada. Ahora lo dice. El corte se vuelve a revisar antes de hacerse, como siempre.

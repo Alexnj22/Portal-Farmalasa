@@ -2,7 +2,7 @@
 // la app (`hacer-corte`): lo embolsado hoy, las salidas sin anotar y los cortes
 // del día. Se lee al abrir. Si algo no se pudo leer, no se corta: sin las
 // bolsas, lo declarado sale corto y el corte da un faltante que no existe.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchBolsas, fetchSaldos, fetchValesPendientes } from '../data/bolsas';
 import { fetchCortes } from '../data/cortes';
 import { bolsasDelDia, embolsadoDelDia, faltaLeerParaElCorte, valesDeLaSala } from '../utils/corteDeCaja';
@@ -42,16 +42,41 @@ export default function useParaElCorte({ sala, dia, conCortes, activo = true }) 
         return () => { vivo = false; };
     }, [activo, sala, dia, conCortes, de]);
     // Al cerrar se olvida: al volver a abrir se lee otra vez.
-    useEffect(() => (activo ? () => setLeido({ de: null, datos: null }) : undefined), [activo, cual]);
+    const abierto = useRef(false);
+    const [cambio, setCambio] = useState(/** @type {{ antes: number, ahora: number } | null} */ (null));
+    const [comprobando, setComprobando] = useState(false);
+    useEffect(() => {
+        if (!activo) return undefined;
+        abierto.current = true;
+        return () => { abierto.current = false; setLeido({ de: null, datos: null }); setCambio(null); setComprobando(false); };
+    }, [activo, cual]);
     const releer = useCallback(() => setVuelta((n) => n + 1), []);
     const datos = leido.de === de ? leido.datos : null;
     /* Mientras se vuelve a intentar, el aviso se queda donde está: si se quita,
      * lo de abajo sube y el segundo toque cae en el campo del efectivo. */
     const anterior = leido.de?.startsWith(`${cual}|`) ? leido.datos : null;
     const falta = datos || anterior ? faltaLeerParaElCorte(datos || anterior) : VACIO;
+    const yaEmbolsado = embolsadoDelDia(datos?.bolsas);
+    /* Justo antes de cortar se vuelve a leer: entre que se abrió y ahora alguien
+     * pudo guardar, anular o abrir una bolsa. Contesta `{ datos }` sólo si lo
+     * embolsado es lo mismo que se mostró; si no, deja lo nuevo en pantalla y
+     * hay que confirmar otra vez. */
+    const comprobar = async () => {
+        setComprobando(true);
+        const frescos = await leerParaElCorte({ sala, dia, conCortes });
+        if (!abierto.current) return { cerrado: true };
+        setComprobando(false);
+        setLeido({ de, datos: frescos });
+        if (faltaLeerParaElCorte(frescos).length) { setCambio(null); return { sinLeer: true }; }
+        const ahora = embolsadoDelDia(frescos.bolsas);
+        const otro = Math.abs(ahora - yaEmbolsado) >= 0.005 ? { antes: yaEmbolsado, ahora } : null;
+        setCambio(otro);
+        return otro ? { cambio: otro } : { datos: frescos };
+    };
     return {
-        listo: !!datos && falta.length === 0, falta, releer, releyendo: !datos && falta.length > 0,
-        bolsasDeHoy: datos?.bolsas ?? VACIO, yaEmbolsado: embolsadoDelDia(datos?.bolsas),
+        comprobar, comprobando, cambio,
+        listo: !comprobando && !!datos && falta.length === 0, falta, releer, releyendo: !datos && falta.length > 0,
+        bolsasDeHoy: datos?.bolsas ?? VACIO, yaEmbolsado,
         vales: datos?.vales?.length ?? 0, cortes: datos?.cortes ?? VACIO,
     };
 }

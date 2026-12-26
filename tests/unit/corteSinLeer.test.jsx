@@ -71,9 +71,44 @@ it('si no se pudieron revisar las preventas lo dice, sin apagar el botón', asyn
     await waitFor(() => expect(boton().disabled).toBe(false));
 }, 20000);
 
+const cortes = () => invocadas.filter((x) => x.f === 'hacer-corte-caja' && x.efectivo != null);
+it('si lo embolsado cambió con la pantalla abierta, no corta: lo muestra y pide confirmar otra vez', async () => {
+    const boton = await abrir();
+    await waitFor(() => expect(boton().disabled).toBe(false));
+    respuestas.get_bolsas_saldos = [{ bolsa_id: 7, saldo: 388.63, salidas: 1, vales: 100 }];
+    fireEvent.click(boton());
+    await screen.findByText(/Lo embolsado hoy cambió de \$488\.63 a \$388\.63/);
+    expect(cortes()).toEqual([]);
+    fireEvent.click(boton());
+    await waitFor(() => expect(cortes()).toHaveLength(1));
+    expect(cortes()[0].efectivo).toBeCloseTo(716.95, 2);
+}, 20000);
+
+it('si al confirmar ya no se puede leer, no corta y dice cuál faltó', async () => {
+    const boton = await abrir();
+    await waitFor(() => expect(boton().disabled).toBe(false));
+    falla.add('bolsas');
+    fireEvent.click(boton());
+    await screen.findByText(/No se pudo leer: las bolsas de hoy/);
+    expect(cortes()).toEqual([]);
+    expect(boton().disabled).toBe(true);
+}, 20000);
+
+it('si se cierra mientras revisa, no corta', async () => {
+    const boton = await abrir();
+    await waitFor(() => expect(boton().disabled).toBe(false));
+    fireEvent.click(boton());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(cortes()).toEqual([]);
+}, 20000);
+
 it('la app usa la misma lectura y apaga el botón hasta tenerla', () => {
     const app = fs.readFileSync('apps/mobile/app/hacer-corte.js', 'utf8');
     expect(app).toContain('useParaElCorte({');
     expect(app).toMatch(/deshabilitado=\{ocupado \|\| !valido \|\| !paraCortar\.listo/);
     expect(app).toContain('avisoSinLeerParaElCorte(paraCortar.falta)');
+    // Y relee antes de cortar.
+    expect(app.indexOf('await paraCortar.comprobar()')).toBeGreaterThan(0);
+    expect(app.indexOf('await paraCortar.comprobar()')).toBeLessThan(app.indexOf('await hacerCorte('));
 });

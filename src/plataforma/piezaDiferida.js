@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { marcarVersionNueva } from '@nucleo/utils/versionNueva';
 
 /*
  * Piezas de pantalla que se bajan cuando hacen falta y no al entrar (2026-12-24).
@@ -62,8 +63,10 @@ export function usePiezaDiferida(importar) {
             console.error('No se pudo traer una pieza', error);
             ultimo.current = error;
             // El primer fallo se resuelve ahí mismo, con «Reintentar». Si se repite,
-            // puede que la pieza ya no exista: sigue el aviso de versión nueva.
-            if (!intento && error && typeof error === 'object') deFondo.add(error);
+            // puede que la pieza ya no exista: sale el de versión nueva. Se marca
+            // aquí porque el `?r=` lo pide el navegador y Vite no se entera del fallo.
+            if (intento) marcarVersionNueva({ bloqueado: true });
+            else if (error && typeof error === 'object') deFondo.add(error);
             if (vivo) setEstado({ Pieza: null, fallo: true });
         });
         return () => { vivo = false; };

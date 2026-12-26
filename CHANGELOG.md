@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.31 — Si una pantalla no carga dos veces, avisa que hay versión nueva
+
+El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.
+
+«Reintentar» en la foto de un producto o laboratorio trae la pieza de verdad: Chrome guarda el fallo de un archivo y no lo vuelve a pedir con la misma dirección. El primer fallo se resuelve ahí mismo; si se repite, sale el aviso de versión nueva.
+
+Si la foto falla también al reintentar, sale el aviso de versión nueva.
+
+Gemelo: productos — sólo cómo se baja la pieza en el portal
+Gemelo: laboratorios — sólo cómo se baja la pieza en el portal
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.30 — El límite de códigos, archivado con la versión del servidor
 
 La migración 20261226003604 y los tipos de la base, como quedaron en producción.

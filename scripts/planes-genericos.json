@@ -1,6 +1,6 @@
 {
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
- "actualizado": "2026-12-24",
+ "actualizado": "2026-12-25",
  "medidas": 69,
  "sin_medir": 38,
  "funciones": {
@@ -125,10 +125,10 @@
    "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
   "conteo_leido_hasta": {
-   "ms": "260.0",
-   "casos": "producción, 2026-12-24, una llamada",
+   "ms": "9.3",
+   "casos": "producción, 2026-12-25, en caliente",
    "divergencia": null,
-   "nota": "1,941 bloques en la primera llamada, que fue en frío. Recibe sólo la sucursal. Se llama una vez por producto contado: volver a medirla en caliente."
+   "nota": "2,292 bloques; 73 a 260 ms en frío. Recibe sólo la sucursal. Se llama una vez por producto contado."
   },
   "conteo_lineas_con_valor": {
    "ms": "1.2",
@@ -149,10 +149,10 @@
    "nota": "948 bloques con el conteo más grande. Filtra por un solo conteo."
   },
   "conteo_traslados_por_leer": {
-   "ms": "123.0",
-   "casos": "producción, 2026-12-24, una llamada",
-   "divergencia": null,
-   "nota": "3,832 bloques con 300 productos. Sólo mira lo cambiado en las últimas 3 horas. Falta comparar los dos planes."
+   "ms": "6.5",
+   "casos": "producción, 2026-12-25, con 1 y con 300 productos",
+   "divergencia": "1.0 en bloques",
+   "nota": "1,408 bloques con el plan genérico y con el personalizado. Sólo mira lo cambiado en las últimas 3 horas."
   },
   "creditos_del_cliente": {
    "ms": "3.0",

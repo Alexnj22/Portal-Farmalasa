@@ -20,11 +20,12 @@
 //      - Comprueba el código y pone la contraseña nueva. La app entra después
 //        con ella como con cualquier otra.
 //
-// Frenos: por IP en memoria (barato, no exacto), 3 pedidos por persona cada
+// Frenos: 15 llamadas por conexión cada 10 minutos en la base, 3 pedidos por persona cada
 // 15 minutos en la base, 5 intentos por código y un aviso por persona por hora.
 // Retención: cada pedido borra lo de más de 30 días.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/security.ts";
+import { conexionDe } from "../_shared/origen.ts";
 
 const MINUTOS_VIGENCIA = 15;
 const MAX_INTENTOS = 5;
@@ -34,8 +35,6 @@ const MAX_PEDIDOS_15MIN = 3;
 // decisión del usuario (2026-11-17).
 const CARGOS_QUE_AVISAN = [3, 11, 13];
 const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-
-const topePorIp = new Map<string, { n: number; desde: number }>();
 
 async function sha256(texto: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
@@ -91,18 +90,17 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, mensaje: "Método no permitido." }, 405);
 
   const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sin-ip";
-
-  // Freno por IP: 15 llamadas cada 15 minutos por instancia.
+  const ip = conexionDe(req.headers) ?? "sin-ip";
   const ahora = Date.now();
-  const t = topePorIp.get(ip);
-  if (t && ahora - t.desde < 15 * 60_000) {
-    if (t.n >= 15) return json({ ok: false, mensaje: "Demasiados intentos. Espera unos minutos." }, 429);
-    t.n++;
-  } else {
-    if (topePorIp.size > 5000) topePorIp.clear();
-    topePorIp.set(ip, { n: 1, desde: ahora });
+
+  // El tope por conexión se lleva en la base, en una sola llamada: el mismo de
+  // la entrada con carné, con su propia cuenta. Si no contesta, no se sigue.
+  const { data: lugar, error: eTope } = await admin.rpc("login_intento_reservar", { p_ip: `recuperar:${ip}`, p_tope_red: false });
+  if (eTope) {
+    console.error("recuperar: el tope no respondió:", eTope.message);
+    return json({ ok: false, mensaje: "No se pudo ahora. Intenta en un momento." }, 503);
   }
+  if (lugar == null) return json({ ok: false, mensaje: "Demasiados intentos. Espera unos minutos." }, 429);
 
   try {
     const body = await req.json().catch(() => ({}));

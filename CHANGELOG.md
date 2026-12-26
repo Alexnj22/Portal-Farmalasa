@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.34 — La recuperación de contraseña cuenta los intentos en la base
+
+El tope de intentos por conexión de «¿Olvidaste tu contraseña?» se lleva en la base, igual que el de la entrada con carné: 15 cada 10 minutos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.33 — Los códigos de WhatsApp tienen un tope por persona, no de todos
 
 En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.

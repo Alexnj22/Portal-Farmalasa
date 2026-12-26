@@ -21,14 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.61 — Conteos: fotos sin el aviso del expediente
-
-En los conteos, la foto de quien cuenta ya no lleva el «!» del expediente, y en la app los botones «Contar por zonas» y «Finalizar» van en su propia fila.
-
-Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.60 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+## v2.1670.64 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):
 
@@ -36,11 +29,49 @@ En los conteos (inventario inicial, por zonas y la lista de siempre):
 - Al elegir un producto se dice si otra persona lo está contando o ya lo contó. A ciegas, sin la cantidad.
 - Al guardar lo mismo que otra persona se pregunta: sumar, corregir o no contarlo. Nadie borra lo de otra persona sin saberlo.
 - Si se cae el internet al sumar, volver a guardar no suma dos veces ni borra lo anterior.
+- Quien entra después en el mismo equipo no hereda una suma que quedó sin respuesta.
 - Lo que contaron varias personas sin confirmar se revisa antes de cerrar.
 
 Necesita antes el SQL `conteo_en_vivo`.
 
 Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.63 — Planilla: avisa cuando no se pudo leer
+
+Si no cargan las quincenas o las filas de una quincena, la planilla lo dice y ofrece «Volver a intentar». Mientras tanto no deja generar, aprobar, imprimir ni sacar el CSV del banco. Portal y app.
+
+- Al cambiar de quincena se quitan las filas de la anterior. Si la lectura fallaba, se quedaban en pantalla bajo la quincena nueva.
+- Avisa si no se pudo revisar si quedan horas sin aprobar. Antes no decía nada, como si no quedara ninguna.
+- Al editar un pago avisa si no se leyó el banco de horas extra. Antes parecía que la persona no tenía horas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.62 — Las pantallas avisan si no terminaron de cargar
+
+Si falla la descarga de una parte del portal, la pantalla lo dice y deja volver a intentar.
+
+- Horarios ya no se queda cargando.
+- Solicitudes, Planilla, Vacaciones, Conteo de inventario y Practicantes ya no dicen que no hay nada cuando en realidad no cargaron.
+- El ticket de un documento de la distribuidora avisa si no se pudo armar.
+
+Gemelo: schedules — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: requests — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: payroll — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: vacation_plan — la app ya trae todo instalado y no descarga pantallas por partes.
+Gemelo: distribucion — la app ya trae todo instalado y no descarga pantallas por partes.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.61 — El plural de «loción» va sin tilde
+
+En Traslados y en las solicitudes, «2 lociones» va sin tilde. También se corrige la pregunta de cuántas llegaron de más.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.60 — «Cuántas unidades», bien dicho al recibir de más
+
+Al recibir un envío con producto de más, la pregunta dice «cuántas unidades» o «cuántas gotas». Antes decía «cuántos».
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.59 — Cantidades en plural y la caja con su nombre

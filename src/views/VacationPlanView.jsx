@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useMemo, useEffect, useRef } from 'react';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import Notice from '../components/common/Notice';
 import Button from '../components/common/Button';
@@ -6,7 +6,7 @@ import Badge from '../components/common/Badge';
 import { EmptyState, LoadingState } from '../components/common/StateViews';
 import { DataTable, DataRow, DataCell } from '../components/common/DataTable';
 import useMediaQuery from '../plataforma/useMediaQuery';
-import {
+import { AlertTriangle,
     Palmtree, Plus, Check, X, User, Calendar, AlertCircle, Search,
     ChevronLeft, ChevronRight, CheckCircle2, Clock, Ban, Pencil,
     Building2, ListFilter, Trash2, Sparkles, ShieldCheck, ArrowRight,
@@ -350,6 +350,7 @@ const VacationPlanView = () => {
     const holidays                   = useStaffStore(s => s.holidays);
     const vacationPlans              = useStaffStore(s => s.vacationPlans);
     const isLoadingVacationPlans     = useStaffStore(s => s.isLoadingVacationPlans);
+    const vacationError              = useStaffStore(s => s.vacationError);
     const vacationHeaders            = useStaffStore(s => s.vacationHeaders);
     const isGeneratingPlan           = useStaffStore(s => s.isGeneratingPlan);
     const vacationChangeRequests     = useStaffStore(s => s.vacationChangeRequests);
@@ -418,10 +419,11 @@ const VacationPlanView = () => {
         fetchVacationHeaders();
     }, [fetchVacationHeaders]);
 
-    useEffect(() => {
+    const leerPlanes = useCallback(() => {
         fetchVacationPlans(year, branchFilter === 'ALL' ? null : branchFilter);
         fetchVacationChangeRequests(year);
     }, [year, branchFilter, fetchVacationPlans, fetchVacationChangeRequests]);
+    useEffect(() => { leerPlanes(); }, [leerPlanes]);
 
     const assignedEmployeeIds = useMemo(() => {
         return new Set(
@@ -932,6 +934,12 @@ const VacationPlanView = () => {
                         fila (13 elementos, medidos). El panel de la izquierda no
                         lo sufría porque ya declaraba `w-full`. */}
                     <div className="w-full flex-1 min-w-0 lg:h-full lg:overflow-y-auto scrollbar-hide pb-8 space-y-5">
+                        {vacationError ? (
+                            <EmptyState icon={AlertTriangle} iconClass="text-danger" glowClass="bg-danger/30"
+                                title="No se pudo cargar el plan de vacaciones"
+                                subtitle={mensajeAmigable(vacationError)}
+                                action={<Button icon={RefreshCw} onClick={() => { fetchVacationHeaders(); leerPlanes(); }}>Volver a intentar</Button>} />
+                        ) : (<>
 
                         {/* Plan header status card */}
                         <div data-surface="card" className="p-5">
@@ -1144,6 +1152,7 @@ const VacationPlanView = () => {
                                 </div>
                             </div>
                         )}
+                        </>)}
                     </div>
                 </div>
             </GlassViewLayout>

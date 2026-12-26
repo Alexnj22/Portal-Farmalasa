@@ -125,6 +125,17 @@ function traducirError(err) {
 
 // Sumas a lo de otra persona cuya respuesta no llegó (`guardarConSumaPendiente`).
 const sumasSinRespuesta = new Map();
+const mandarConteoItem = async (itemId, { fisicoCantidad, nota, estadoItem, compara = false, sumarA = null }) => {
+    const { data, error } = await supabase.rpc('guardar_conteo_item', {
+        p_item_id: itemId,
+        p_fisico_cantidad: fisicoCantidad,
+        p_nota: nota ?? null,
+        p_estado_item: estadoItem,
+        ...(compara ? { p_compara: true } : {}), ...(sumarA ? { p_sumar_a: sumarA } : {}),
+    });
+    if (error) throw traducirError(error);
+    return data;
+};
 
 export const createConteoInventarioSlice = (set, get) => ({
     conteosInventario: [],
@@ -475,17 +486,11 @@ export const createConteoInventarioSlice = (set, get) => ({
     // audit_logs no agregaría trazabilidad, solo volumen.
     // `compara`: si otra persona ya lo contó, no lo pisa y lo dice (`codigo`
     // YA_LO_CONTO_OTRA_PERSONA con `detalle`). `sumarA`: suma a lo de esa hora.
-    guardarConteoItem: (id, payload) => guardarConSumaPendiente(sumasSinRespuesta, id, payload, async (itemId, { fisicoCantidad, nota, estadoItem, compara = false, sumarA = null }) => {
-        const { data, error } = await supabase.rpc('guardar_conteo_item', {
-            p_item_id: itemId,
-            p_fisico_cantidad: fisicoCantidad,
-            p_nota: nota ?? null,
-            p_estado_item: estadoItem,
-            ...(compara ? { p_compara: true } : {}), ...(sumarA ? { p_sumar_a: sumarA } : {}),
-        });
-        if (error) throw traducirError(error);
-        return data;
-    }),
+    guardarConteoItem: async (itemId, payload) => {
+        // Con quién la hizo: si otra persona entra en el mismo equipo, no la hereda.
+        const quien = await supabase.auth.getSession().then((r) => r.data?.session?.user?.id ?? '', () => '');
+        return guardarConSumaPendiente(sumasSinRespuesta, `${quien}|${itemId}`, payload, (_, p) => mandarConteoItem(itemId, p));
+    },
 
     // Recuento de supervisor, entre finalizar y aprobar. La RPC exige
     // can_approve y rechaza que lo haga quien contó esa misma línea. No lleva

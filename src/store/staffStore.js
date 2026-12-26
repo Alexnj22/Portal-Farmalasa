@@ -20,16 +20,16 @@ export const useStaffStore = create((...args) => ({
   ...createSystemArranque(...args),
   ...porcionDiferida(bajarPorcion(() => import('./slices/systemSlice'), 'createSystemSlice'), SISTEMA.estado, SISTEMA.acciones, [], { deUnaVez: true })(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
-  ...porcionDiferida(() => import('./slices/requestsAcciones').then((m) => m.createRequestsSlice), SOLICITUDES.estado, SOLICITUDES.acciones, SOLICITUDES.internas)(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/requestsAcciones'), 'createRequestsSlice'), SOLICITUDES.estado, SOLICITUDES.acciones, SOLICITUDES.internas, { lecturas: SOLICITUDES.lecturas })(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
-  ...porcionDiferida(() => import('./slices/vacationPlanSlice').then((m) => m.createVacationPlanSlice), PLAN_VACACIONES.estado, PLAN_VACACIONES.acciones)(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/vacationPlanSlice'), 'createVacationPlanSlice'), PLAN_VACACIONES.estado, PLAN_VACACIONES.acciones, [], { lecturas: PLAN_VACACIONES.lecturas })(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
-  ...porcionDiferida(() => import('./slices/payrollSlice').then((m) => m.createPayrollSlice), PLANILLA.estado, PLANILLA.acciones)(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/payrollSlice'), 'createPayrollSlice'), PLANILLA.estado, PLANILLA.acciones, [], { lecturas: PLANILLA.lecturas })(...args),
   ...createNotificationsSlice(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
-  ...porcionDiferida(() => import('./slices/practicantesSlice').then((m) => m.createPracticantesSlice), PRACTICANTES.estado, PRACTICANTES.acciones)(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/practicantesSlice'), 'createPracticantesSlice'), PRACTICANTES.estado, PRACTICANTES.acciones, [], { lecturas: PRACTICANTES.lecturas })(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
-  ...porcionDiferida(() => import('./slices/conteoInventarioSlice').then((m) => m.createConteoInventarioSlice), CONTEO_INVENTARIO.estado, CONTEO_INVENTARIO.acciones)(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/conteoInventarioSlice'), 'createConteoInventarioSlice'), CONTEO_INVENTARIO.estado, CONTEO_INVENTARIO.acciones, [], { lecturas: CONTEO_INVENTARIO.lecturas })(...args),
 }));
 
 // El nombre que cada persona eligió para el portal se registra en cuanto cambia

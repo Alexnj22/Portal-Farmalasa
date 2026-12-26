@@ -150,3 +150,25 @@ it('por zonas no ofrece «Corregir» lo que se contó en la lista de siempre', (
     expect(de({ id: null, clave: null })).toBe(false);
     expect(de({ id: 7 })).toBe(true);
 });
+
+describe('guardarConteoItem recuerda la suma por persona', () => {
+    it('quien entra después en el mismo equipo no hereda la suma de la otra', async () => {
+        const { supabase } = await import('@nucleo/supabaseClient');
+        const { createConteoInventarioSlice } = await import('@nucleo/store/slices/conteoInventarioSlice');
+        const { vi } = await import('vitest');
+        let quien = 'carlos';
+        const sesion = vi.spyOn(supabase.auth, 'getSession').mockImplementation(async () => ({ data: { session: { user: { id: quien } } } }));
+        const rpc = vi.spyOn(supabase, 'rpc').mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } }).mockResolvedValue({ data: { fisico: 15 }, error: null });
+        const estado = {}; Object.assign(estado, createConteoInventarioSlice(() => {}, () => estado));
+        const auto = { fisicoCantidad: 5, nota: null, estadoItem: 'CONTADO', compara: true };
+        await estado.guardarConteoItem('x', { ...auto, compara: false, sumarA: 'h1' }).catch(() => {});
+        quien = 'rosa';
+        await estado.guardarConteoItem('x', auto);
+        expect(rpc.mock.calls[1][1]).toMatchObject({ p_item_id: 'x', p_compara: true });
+        expect(rpc.mock.calls[1][1].p_sumar_a).toBeUndefined();
+        quien = 'carlos';
+        await estado.guardarConteoItem('x', auto);
+        expect(rpc.mock.calls[2][1]).toMatchObject({ p_item_id: 'x', p_sumar_a: 'h1', p_fisico_cantidad: 5 });
+        sesion.mockRestore(); rpc.mockRestore();
+    });
+});

@@ -141,6 +141,7 @@ function VistaDetalle({ dte, pagos }) {
 function VistaTicket({ dte, pagos }) {
     const marco = useRef(null);
     const [html, setHtml] = useState('');
+    const [fallo, setFallo] = useState(false);
     const [alto, setAlto] = useState(600);
     // La ticketera se carga al abrir la vista del ticket, no con el modal (R21).
     const ticketera = useRef(null);
@@ -149,9 +150,10 @@ function VistaTicket({ dte, pagos }) {
         import('@nucleo/utils/ticketPrint')
             .then(m => { ticketera.current = m; return m.conCodigosDibujados(ticketDeVenta(dte, MARCA_PAPEL, { pagos })); })
             .then(t => { if (vivo) setHtml(ticketera.current.construirTicketHtml(t)); })
-            .catch(e => console.error('VistaTicket', e));
+            .catch(e => { console.error('VistaTicket', e); if (vivo) setFallo(true); });
         return () => { vivo = false; };
     }, [dte, pagos]);
+    if (fallo && !html) return <p role="alert" className="text-caption text-danger">No se pudo armar el ticket. Actualiza la página e intenta de nuevo.</p>;
     if (!html) return <p className="text-caption text-content-3">Armando el ticket…</p>;
     return (
         <div className="flex justify-center overflow-auto max-h-[60vh]">

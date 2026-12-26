@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.37 — La recuperación de contraseña contesta igual a todos
+
+«¿Olvidaste tu contraseña?» contesta lo mismo a todos. La pantalla repite el usuario escrito y dice qué pasa si el código no llega. Los pedidos se cuentan por conexión, y 10 códigos equivocados al día cierran sólo la recuperación por correo y avisan. La contraseña de siempre sigue entrando.
+
+Gemelo: login — la recuperación sólo existe en la app; en el portal se restablece desde Personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.36 — Aviso cuando una cuenta de administración entra desde un equipo nuevo
 
 El portal y la app dicen en qué equipo están. Si una cuenta de administración entra desde uno nuevo, le llega un aviso a esa persona y a Soporte. No frena la entrada. Empieza aprendiendo los equipos, sin avisar.

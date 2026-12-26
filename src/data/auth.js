@@ -205,8 +205,8 @@ export async function leerSalasQueCubro(employeeId) {
  * para la persona.
  *
  * `pedirCodigoDeClave(usuario)` → `{ ok, canal: 'correo', reto, correo, minutos }`
- *   (el código va al correo de la ficha) o `{ ok, canal: 'aviso' }` (sin
- *   correo: se avisó a quien restablece contraseñas).
+ *   siempre, exista o no el usuario: el código va al correo de la ficha y, sin
+ *   correo, se avisa a quien restablece contraseñas.
  * `cambiarClaveConCodigo(reto, codigo, nueva)` → `{ ok }` o `{ ok: false,
  *   mensaje, vencido }`; con `vencido`, hay que pedir otro código.
  */

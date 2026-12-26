@@ -4,6 +4,8 @@
 //  1. El usuario.  → `recuperar-contrasena` / `pedir`.
 //  2a. Con correo en la ficha: llega un código de 6 dígitos a ese correo; aquí
 //      se escribe el código y la contraseña nueva, y se entra con ella.
+//  La respuesta es la misma exista o no el usuario (2026-12-25): por eso la
+//  pantalla repite el usuario escrito y dice qué pasa si el código no llega.
 //  2b. Sin correo: se avisó a Talento Humano, Administrador y Supervisor/a de
 //      Ventas, que le dan una contraseña temporal desde su perfil.
 //
@@ -128,7 +130,7 @@ export default function RecuperarContrasena() {
 
       {paso === 'codigo' && envio ? (
         <>
-          <Explicacion>Te mandamos un código a {envio.correo}. Vence en {envio.minutos} minutos. Si no lo ves, revisa el correo no deseado.</Explicacion>
+          <Explicacion>Si tu usuario es {usuario.toLowerCase().trim()}, te llega un código a tu correo. Vence en {envio.minutos} minutos. Revisa también el correo no deseado.</Explicacion>
           <Grupo vidrio>
             <View key={`codigo-${vuelta}`} style={{ flexDirection: 'row', alignItems: 'center' }}>
               {/* Sin `maxLength`: pegar «123 456» o la frase entera del correo
@@ -151,6 +153,11 @@ export default function RecuperarContrasena() {
             style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || ocupado ? 0.5 : 1 })}>
             <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>Mandar otro código</Text>
           </Pressable>
+          <Pressable onPress={() => { setError(''); setEnvio(null); setPaso('usuario'); }} disabled={ocupado} accessibilityRole="button"
+            style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || ocupado ? 0.5 : 1 })}>
+            <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>Cambiar el usuario</Text>
+          </Pressable>
+          <Explicacion>Si tu perfil no tiene correo, ya le avisamos a Talento Humano. Te van a dar una contraseña temporal.</Explicacion>
         </>
       ) : null}
 

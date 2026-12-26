@@ -62,6 +62,20 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('abonarVentaACredito', () => {
+    it('no abona lo que el cliente ya pagó en su reserva, y sin poder leerlo no abona', async () => {
+        const con = (data, error = null) => ({ ...adminFalso(), rpc: (f) => Promise.resolve(f === 'creditos_pagado_sin_abonar' ? { data, error } : { error: null }) });
+        const pagado = [{ credito_erp: '1912', pagado: 12 }];
+        const todo = await abonarVentaACredito(con(pagado), base(con(pagado), [{ pago: 'contado', monto: 30 }]));
+        expect(todo.abonos[0].ok).toBe(false);
+        expect(todo.abonos[0].error).toMatch(/ya pagó 12\.00/);
+        const roto = await abonarVentaACredito(con(null, { message: 'x' }), base(con(null), [{ pago: 'contado', monto: 30 }]));
+        expect(roto.abonos[0].ok).toBe(false);
+        expect(caja.abonos).toBe(0);
+        const resto = await abonarVentaACredito(con(pagado), base(con(pagado), [{ pago: 'contado', monto: 18 }]));
+        expect(resto.abonos[0].ok).toBe(true);
+        expect(caja.abonos).toBe(1);
+    });
+
     it('abona cada forma, en orden, al crédito de ESA factura y anota el saldo que dice la caja', async () => {
         const admin = adminFalso();
         const r = await abonarVentaACredito(admin, base(admin, [

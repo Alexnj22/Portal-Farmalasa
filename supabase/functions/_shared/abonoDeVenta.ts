@@ -19,6 +19,7 @@
 // primero que falla, y sin reintentar. Lo que no se abonó queda a crédito y se
 // abona desde Cuentas por cobrar.
 
+import { pagadoSinAbonar } from "./pagadoSinAbonar.ts";
 import { abonarEnOrigen, abrirSala, creditosDeLaSala, getSessionCookie } from "./creditos.ts";
 import { MENSAJE_PENDIENTE, reposicionPendiente } from "./reponerAbono.ts";
 
@@ -90,6 +91,13 @@ export async function abonarVentaACredito(admin: Db, args: {
     return { credito, abonos: pendientes(0, `${MENSAJE_PENDIENTE} O abónalo desde Cuentas por cobrar.`) };
   }
   await espejo(admin, args.sala, delDia);
+  let yaPago: number;
+  try {
+    yaPago = (await pagadoSinAbonar(admin, args.sala, [credito.id])).get(credito.id) ?? 0;
+  } catch (e) {
+    console.error(`[abonoDeVenta] ${(e as Error).message}`);
+    return { credito, abonos: pendientes(0, "No se pudo leer lo que ya pagó: abónalo desde Cuentas por cobrar.") };
+  }
 
   const resultados: ResultadoAbono[] = [];
   let saldo = vivo.saldo;
@@ -100,6 +108,10 @@ export async function abonarVentaACredito(admin: Db, args: {
     if (!forma || !(monto > 0)) { resultados.push(...pendientes(i, "Forma o monto inválido.")); break; }
     if (monto > saldo + 0.004) {
       resultados.push(...pendientes(i, `El crédito debe ${saldo.toFixed(2)}: no se abona más que eso.`));
+      break;
+    }
+    if (yaPago > 0 && monto > saldo - yaPago + 0.004) {
+      resultados.push(...pendientes(i, `El cliente ya pagó ${yaPago.toFixed(2)} en su reserva y entra solo: no se abona dos veces.`));
       break;
     }
     // La marca se anota ANTES de abonar, con el resto del progreso.

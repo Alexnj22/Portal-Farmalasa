@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.83 — Aprobar un cobro guardado y el pago mixto tampoco cobran lo ya pagado
+
+Lo que el cliente ya pagó en su reserva tampoco se abona otra vez al aprobar un cobro guardado ni con un pago mixto.
+
+- Si la caja no contesta antes de mandar el abono, se reintenta solo.
+- «Pago sin abonar» no avisa mientras se corrige ese abono.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.82 — Un abono por factura, y lo ya pagado no se cobra otra vez
 
 Lo que el cliente pagó en la app entra a su factura en un solo abono, aunque la sucursal entregue la reserva antes.

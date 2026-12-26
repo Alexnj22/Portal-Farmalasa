@@ -13,10 +13,11 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import {
-    GRUPOS, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, estadoEnCaja, grupoDe, loQueSeCierra, productos, textoDeDinero, unidades,
+    GRUPOS, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, esperaElCierre, estadoEnCaja, grupoDe, loQueSeCierra, primeroDelInicial, productos, textoDeDinero, unidades,
 } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
-import { AutorizarAjuste, CerrarSinAplicar, ReintentarProducto, ReintentarTodos, RevertirAjuste } from './DialogosDelAjuste';
+import PasosDelInicial from './PasosDelInicial';
+import { AutorizarAjuste, AutorizarPrimero, CerrarSinAplicar, ConfirmarPrimero, ReintentarProducto, ReintentarTodos, RevertirAjuste } from './DialogosDelAjuste';
 
 const cuando = (v) => `${fechaNumerica(v)} · ${hora12(v)}`;
 const TANDA = 12;
@@ -55,6 +56,9 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const fetchConteoCaja = useStaffStore((s) => s.fetchConteoCaja);
     const fetchResumen = useStaffStore((s) => s.fetchConteoCajaResumen);
     const autorizar = useStaffStore((s) => s.autorizarConteoCaja);
+    const autorizarPrimero = useStaffStore((s) => s.autorizarPrimeroDelInicial);
+    const confirmarPrimero = useStaffStore((s) => s.confirmarPrimeroDelInicial);
+    const comparar = useStaffStore((s) => s.compararInicialConCaja);
     const descartar = useStaffStore((s) => s.descartarConteoCaja);
     const reintentar = useStaffStore((s) => s.reintentarConteoCaja);
     const revertir = useStaffStore((s) => s.revertirConteoCaja);
@@ -90,7 +94,8 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const a = avanceEnCaja(movs);
     const enCola = a.cola;
     // Esperando el cierre no hay nada que mirar cada 15 s.
-    const pausa = resumen?.abierta_ahora && !movs.some((m) => m.estado === 'APLICANDO') ? 60_000 : 15_000;
+    const espera = esperaElCierre(resumen, movs.find((m) => m.estado === 'PENDIENTE'));
+    const pausa = espera && !movs.some((m) => m.estado === 'APLICANDO') ? 60_000 : 15_000;
     useEffect(() => {
         if (!enCola) return undefined;
         // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
@@ -105,6 +110,8 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     }
 
     const medidos = resumen.medidos_despues ?? [];
+    // Un inventario inicial: el resto no se autoriza hasta confirmar el primero.
+    const primero = primeroDelInicial(resumen.inicial, movs);
     const conAcciones = movs.map((m) => ({ m, acc: accionesDe(m, movs, medidos) }));
     const fallidos = conAcciones.filter(({ m, acc }) => m.estado === 'ERROR' && acc.reintentar).map(({ m }) => m);
     const porRevisar = conAcciones.filter(({ m, acc }) => m.estado === 'INCIERTO' && acc.reintentar).length;
@@ -121,12 +128,12 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
     const abrir = (d) => setDialogo(d);
     const cerrar = () => { setDialogo(null); setAvanceDeTanda(0); };
     /** Corre una acción, vuelve a leer y avisa. Con error, dice cuál y relee igual. */
-    const hacer = async (accion, titulo) => {
+    const hacer = async (accion, titulo, detalle = 'Queda en el historial del ajuste') => {
         setOcupado(true);
         try {
             const r = await accion();
             const espera = r && r.empieza_ya === false;
-            showToast(titulo, espera ? 'Empieza cuando cierre la sucursal' : 'Queda en el historial del ajuste', 'success');
+            showToast(titulo, espera ? 'Empieza cuando cierre la sucursal' : detalle, 'success');
             await cargar();
             cerrar();
         } catch (e) {
@@ -140,7 +147,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
             }
             showToast('No se hizo', mensajeAmigable(e), 'error');
             // Con lo escrito a medias (un motivo) el diálogo se queda.
-            if (['YA_SE_REVIRTIO', 'NO_SE_PUEDE_REINTENTAR', 'NADA_POR_APLICAR', 'NADA_POR_REVERTIR', 'HAY_UN_CONTEO_MAS_NUEVO'].includes(e?.codigo)) cerrar();
+            if (['YA_SE_REVIRTIO', 'NO_SE_PUEDE_REINTENTAR', 'NADA_POR_APLICAR', 'NADA_POR_REVERTIR', 'HAY_UN_CONTEO_MAS_NUEVO', 'CAMBIO_EL_PRIMER_PRODUCTO', 'YA_HAY_UN_PRIMER_PRODUCTO', 'NO_HAY_QUE_CONFIRMAR'].includes(e?.codigo)) cerrar();
         } finally { setOcupado(false); }
     };
     // De a uno: la base pide una autorización por producto. El que no se pueda
@@ -179,6 +186,11 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
                     {!puede && <span className="block">Lo autoriza quien aprueba los conteos.</span>}
                 </Notice>
             )}
+            {resumen.inicial && (
+                <PasosDelInicial inicial={resumen.inicial} primero={primero} puede={puede} ocupado={ocupado}
+                    onAutorizar={() => abrir({ tipo: 'primero', mov: primero.mov })} onConfirmar={() => abrir({ tipo: 'confirmar', mov: primero.mov })}
+                    onComparar={() => hacer(() => comparar(conteoId), 'Se comparó con la caja', 'No se corrigió nada')} />
+            )}
             {medidos.length > 0 && (
                 <Notice variant="warning" action={puede && (
                     <Button size="sm" variant="secondary" onClick={() => abrir({ tipo: 'cerrar', ids: medidos, titulo: 'Cerrar los que ya se contaron de nuevo' })}>
@@ -192,7 +204,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
                 <div className="flex flex-col gap-1.5" aria-live="polite">
                     <p className="text-body-sm text-content-2">
                         <strong className="tabular-nums text-content">{a.terminados} de {a.mandados}</strong> productos procesados.
-                        {enCola > 0 && (resumen.abierta_ahora
+                        {enCola > 0 && (espera
                             ? ' La sucursal está abierta. Lo que falta sigue cuando cierre.'
                             : ` Termina en ${cuantoTarda(enCola, resumen.por_minuto)}. Sigue solo aunque cierres esta pantalla.`)}
                         {!enCola && a.problema > 0 && ` ${productos(a.problema)} ${a.problema === 1 ? 'necesita' : 'necesitan'} que ${a.problema === 1 ? 'lo' : 'los'} revises.`}
@@ -210,7 +222,7 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
 
             {puede && movs.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                    {a.falta > 0 && (
+                    {a.falta > 0 && !primero && (
                         <Button tone="success" icon={PackageCheck} disabled={medidos.length > 0} onClick={() => abrir({ tipo: 'autorizar' })}>
                             Autorizar {productos(t.productos)}
                         </Button>
@@ -291,6 +303,14 @@ export default function AjusteEnCaja({ conteoId, puedeReintentar: puede }) {
             {dialogo?.tipo === 'autorizar' && t.productos > 0 && (
                 <AutorizarAjuste key={dialogo.cambio ?? 0} resumen={resumen} dinero={dinero} cambio={!!dialogo.cambio} ocupado={ocupado} onCerrar={cerrar}
                     onConfirmar={(tot, ahora) => hacer(() => autorizar(conteoId, tot, ahora), 'Ajuste autorizado')} />
+            )}
+            {dialogo?.tipo === 'primero' && (
+                <AutorizarPrimero mov={dialogo.mov} ocupado={ocupado} onCerrar={cerrar}
+                    onConfirmar={(id) => hacer(() => autorizarPrimero(conteoId, id), 'Primer producto autorizado')} />
+            )}
+            {dialogo?.tipo === 'confirmar' && (
+                <ConfirmarPrimero mov={dialogo.mov} ocupado={ocupado} onCerrar={cerrar}
+                    onConfirmar={(id) => hacer(() => confirmarPrimero(conteoId, id), 'Primer producto confirmado', 'Ya puedes autorizar el resto')} />
             )}
             {dialogo?.tipo === 'reintentar' && elegido && (
                 <ReintentarProducto mov={elegido} resumen={resumen} ocupado={ocupado} onCerrar={cerrar}

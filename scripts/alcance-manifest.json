@@ -473,6 +473,10 @@
       "guarda": "cron",
       "motivo": "Cruza la lista entera de fichas de la caja contra el portal y trae lo que falta. Sin sesión: exige el secreto fiscal (requireInvokeSecret) y la llaman la base o un script; las fichas son de toda la red."
     },
+    "autorizar-conteo-inicial": {
+      "guarda": "alcance",
+      "motivo": "Autoriza la carga de un inventario inicial tras leer su ubicación en la caja; no escribe en ella. Pregunta COMO la persona `conteo_caja_ubicacion_inicial` y `conteo_caja_autorizar` (o `conteo_caja_autorizar_primero`): todas pasan por `conteo_caja_puerta` (aprobar en conteos y la sucursal del conteo, salvo alcance de todas)."
+    },
     "corregir-lote-inventario": {
       "guarda": "alcance",
       "motivo": "La sala corrige el lote o el vencimiento de su existencia, directo (2026-11-16). Exige `dash_inv_movement` y la sala propia, la que cubre ahora (`salas_que_cubre_ahora`) o alcance de todas — la regla de `validar_solicitud_movimiento_inventario`."

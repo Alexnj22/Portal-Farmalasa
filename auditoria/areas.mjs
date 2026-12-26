@@ -1155,11 +1155,15 @@ export const AREAS = [
                  'conteo_caja_movimiento',
                  // Quién mandó cada conteo a la caja, y el tope por minuto (2026-12-22).
                  'conteo_caja_autorizaciones', 'conteo_caja_config',
+                 // La lectura de la caja que exige un inventario inicial (2026-12-24).
+                 'conteo_caja_ubicacion_en_cero',
                  // Foto de la existencia lote por lote antes de aplicar un conteo (2026-12-01).
                  'respaldo_existencia'],
         edge: ['aplicar-movimiento-inventario', 'analyze-history', 'leer-traslados-erp', 'aplicar-conteo-caja',
                // La sala corrige lote/vencimiento directo (2026-11-16).
-               'corregir-lote-inventario'],
+               'corregir-lote-inventario',
+               // El inventario inicial comprueba la existencia antes de cargar (2026-12-24).
+               'autorizar-conteo-inicial'],
         crons: ['refresh-inv-mv-2min', 'crear-conteos-ciclicos-mensual', 'vacuum-inventory-hourly',
                 'leer-traslados-erp', 'conteo-caja-cada-minuto', 'avisar-conteos-sin-aprobar'],
         docs: ['docs/planes-cerrados/RETOMAR-AJUSTE-INVENTARIO-2026-08-06.md',

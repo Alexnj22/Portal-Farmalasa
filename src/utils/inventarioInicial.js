@@ -51,6 +51,17 @@ export const TEXTO_DE_FALTANTE = {
     sin_vence: 'Falta el vencimiento',
 };
 
+/** Qué le falta a la sucursal para poder aprobar, en palabras; null si nada. `sucursales` null: todavía no se sabe. */
+export function faltaEnSucursalInicial(inventario, sucursales) {
+    if (!inventario?.branch_id) {
+        return sucursales && !sucursales.length
+            ? 'Ninguna sucursal lo puede recibir todavía. Avisa a Soporte.'
+            : 'Para aprobarlo falta decir de qué sucursal es.';
+    }
+    const suya = (sucursales ?? []).find((x) => Number(x.id) === Number(inventario.branch_id));
+    return suya && !suya.lista ? 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.' : null;
+}
+
 /** Las cuentas del inventario: productos distintos, unidades y faltantes. */
 export function resumenDeInventarioInicial(lineas) {
     const productos = new Set();

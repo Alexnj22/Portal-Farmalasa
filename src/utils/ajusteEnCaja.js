@@ -180,3 +180,42 @@ export function planDeReversion(lista = [], elegidos = null) {
 }
 
 export const TIPO_DE_HISTORIA = { APLICAR: 'Autorizó', DESCARTAR: 'Cerró sin aplicar', REVERTIR: 'Revirtió' };
+
+/**
+ * El primer producto de un inventario inicial (`resumen.inicial`; nulo en los
+ * demás conteos): se carga uno solo, alguien lo ve bien en la caja y recién ahí
+ * se autoriza el resto. `accion`: 'autorizar' · 'confirmar' · null.
+ */
+const PRIMERO = {
+    FALTA: { accion: 'autorizar', texto: 'Primero se carga un solo producto. El resto espera hasta que alguien lo vea bien en la caja.' },
+    EN_COLA: { accion: null, texto: 'Se está cargando el primer producto. Tarda cerca de un minuto.' },
+    CON_PROBLEMA: { accion: null, texto: 'El primer producto tuvo un problema. Revísalo en la lista. El resto sigue bloqueado.' },
+    POR_CONFIRMAR: { accion: 'confirmar', texto: 'Ya se cargó el primer producto. Míralo en la caja: existencia, lote y vencimiento. El resto sigue bloqueado hasta que lo confirmes.' },
+};
+export function primeroDelInicial(inicial, movs = []) {
+    const p = PRIMERO[inicial?.estado];
+    if (!p) return null;
+    const mov = movs.find((m) => m.id === inicial.movimiento_id) ?? null;
+    // Sin nada por cargar ni cargándose no hay primero que pedir.
+    if (inicial.estado === 'FALTA' && !mov) return null;
+    return { ...p, estado: inicial.estado, mov };
+}
+
+/** ¿Este producto espera a que cierre la sucursal? El primero de un inventario inicial, no. */
+export const esperaElCierre = (resumen, mov) => !!resumen?.abierta_ahora
+    && !(mov && mov.id === resumen.inicial?.movimiento_id && ['EN_COLA', 'CON_PROBLEMA'].includes(resumen.inicial.estado));
+
+/** Lo que dice la comparación con la caja al terminar. `null`: todavía no toca. */
+export function comparacionDelInicial(inicial) {
+    if (!inicial?.por_comparar) return null;
+    const lista = inicial.distintos ?? [];
+    if (!inicial.comparado_at) return { hecha: false, lista: [], texto: 'Falta comparar la caja con lo contado.' };
+    return {
+        hecha: true, lista,
+        texto: lista.length
+            ? `${productos(lista.length)} no ${lista.length === 1 ? 'coincide' : 'coinciden'} con la caja. Aquí no se corrige nada: revísalos.`
+            : `La caja quedó como se contó. ${productos(inicial.comparados)} ${Number(inicial.comparados) === 1 ? 'comparado' : 'comparados'}.`,
+    };
+}
+/** «Contado 7 · En la caja 14». El revertido lo dice: falta cargarlo a mano. */
+export const textoDeDistinto = (d) => `${Number(d.contado) ? `Contado ${formatQty(d.contado)}` : 'No se contó'} · En la caja ${formatQty(d.caja)}${d.revertido ? ' · Se revirtió' : ''}`;

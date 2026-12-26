@@ -21,6 +21,26 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.41 — Conteo corto sugerido, y el inventario inicial se aprueba y se carga por pasos
+
+- «Nuevo conteo» trae un conteo corto sugerido, en el portal y en la app: 10, 25 o 50 productos de la
+  sucursal, cada uno con el porqué. Se puede quitar cualquiera antes de empezar.
+- El inventario inicial de la app dice de qué sucursal es, y quien dirige aprueba el inventario
+  cerrado. Quien contó no lo aprueba. Si falta la sucursal o no se pueden leer, la pantalla lo dice.
+- Antes de cargar comprueba la existencia en la caja, una vez por tanda. Si no se puede leer, no se
+  carga nada y lo dice. Un reintento siempre lee de nuevo.
+- Carga primero un solo producto; el resto espera a que alguien confirme que lo vio bien en la caja.
+  Al terminar compara la caja con lo contado, y dice lo que se revirtió. No corrige nada.
+- En cualquier conteo, si después de cargar un producto no se puede leer cómo quedó, pasa a «por
+  revisar» y no a error: reintentarlo podía cargarlo dos veces.
+- Las listas de sucursales se leen de un solo lugar. Al crear una, el campo del nombre dice «Nombre de
+  la sucursal».
+
+La base va primero, y después `app-clientes`, `aplicar-conteo-caja` y `autorizar-conteo-inicial`.
+
+Gemelo: branches — el portal no lleva ese ejemplo
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.40 — La base de los avisos de entrada y los códigos, archivada
 
 Las cuatro migraciones de hoy con la versión del servidor, los tipos de la base y las cinco funciones nuevas en su área.

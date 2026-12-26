@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
-import { ClipboardCheck, X, Check, Building2, FlaskConical, ShieldAlert, ListChecks, Search, Repeat, Layers, Hash, Printer, Radio, Wrench, Eye } from 'lucide-react';
+import { ClipboardCheck, X, Check, Building2, FlaskConical, ShieldAlert, ListChecks, Search, Repeat, Layers, Hash, Printer, Radio, Wrench, Eye, ListTodo, Package } from 'lucide-react';
 import LiquidModal from '../common/LiquidModal';
 import PieDeModal from '../common/PieDeModal';
 import AvisoDeFalta from '../common/AvisoDeFalta';
@@ -12,6 +12,10 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { fetchLaboratoriosBasic } from '@nucleo/data/laboratorios';
 import { searchActiveProductsForConteo, fetchBranchIdsConInventario } from '@nucleo/data/conteoInventario';
+import { TAMANOS_DE_CONTEO_CORTO, useConteoCorto } from '@nucleo/hooks/useConteoCorto';
+import { formatMoney } from '@nucleo/utils/formatNumber';
+import FotoMiniatura from '../common/FotoMiniatura';
+import IconoEnCaja from '../common/IconoEnCaja';
 import SegmentedControl from '../common/SegmentedControl';
 import PortalInput from '../common/PortalInput';
 import Notice from '../common/Notice';
@@ -28,7 +32,7 @@ import { LoadingState } from '../common/StateViews';
 // uppercase con tracking-widest, que ensancha mucho: lo que en prosa parece
 // corto acá ocupa el doble. El paréntesis explicativo se movió al aviso.
 // Los ejes del conteo y su filtro: núcleo (`conteoDeInventario`), los mismos de la app.
-const ICONO_DE_ALCANCE = { CICLICO: Repeat, TOTAL: ListChecks, LABORATORIO: FlaskConical, BAJO_RECETA: ShieldAlert, MANUAL: Search };
+const ICONO_DE_ALCANCE = { CORTO: ListTodo, CICLICO: Repeat, TOTAL: ListChecks, LABORATORIO: FlaskConical, BAJO_RECETA: ShieldAlert, MANUAL: Search };
 const SCOPE_OPTIONS = ALCANCES_DE_CONTEO.map((o) => ({ ...o, icon: ICONO_DE_ALCANCE[o.value] }));
 
 // El detalle del renglón es un eje APARTE del alcance: se puede querer un
@@ -109,6 +113,8 @@ export default function NuevoConteoModal({ isOpen, onClose, onCreated }) {
     const [tamano, setTamano] = useState(String(TAMANO_DEFAULT));
     const [preview, setPreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
+    const [cuantos, setCuantos] = useState(25);
+    const corto = useConteoCorto(branchId, cuantos, isOpen && scopeType === 'CORTO');
     const [branchIdsConInv, setBranchIdsConInv] = useState(null);
 
     useEffect(() => {
@@ -179,6 +185,7 @@ export default function NuevoConteoModal({ isOpen, onClose, onCreated }) {
         : !scopeType ? { texto: 'Elige el alcance del conteo.', campo: null }
         : institucionMissing ? { texto: 'Elige el laboratorio.', campo: 'laboratorioConteo' }
         : manualMissing ? { texto: 'Agrega al menos un producto.', campo: 'productosConteo' }
+        : scopeType === 'CORTO' && !corto.productos.length ? { texto: corto.cargando ? 'Espera la lista sugerida.' : 'No hay productos sugeridos para contar.', campo: null }
         : tamanoMissing ? { texto: 'Pon cuántos productos entran en la muestra.', campo: 'tamanoConteo' }
         : null;
     const isValid = faltaConteo === null;
@@ -190,10 +197,9 @@ export default function NuevoConteoModal({ isOpen, onClose, onCreated }) {
         try {
             const conteoId = await crearConteoInventario({
                 branchId: parseInt(branchId, 10),
-                scopeType,
                 // El filtro del alcance: núcleo (`pedidoDeConteo`).
-                ...(({ scopeFilter, erpProductIds }) => ({ scopeFilter, erpProductIds }))(
-                    pedidoDeConteo({ scopeType, laboratorioId, tamano, productos: manualSelected })),
+                ...((x) => ({ scopeType: x.scopeType, scopeFilter: x.scopeFilter, erpProductIds: x.erpProductIds }))(
+                    pedidoDeConteo({ scopeType, laboratorioId, tamano, productos: scopeType === 'CORTO' ? corto.productos : manualSelected })),
                 modo,
                 fuenteSistema,
                 aplicaEnCaja,
@@ -320,6 +326,32 @@ export default function NuevoConteoModal({ isOpen, onClose, onCreated }) {
                                         )}
                                     </div>
                                 ) : null}
+                            </div>
+                        )}
+
+                        {scopeType === 'CORTO' && (
+                            <div className="mt-4 space-y-3">
+                                <SegmentedControl label="Cuántos productos" value={String(cuantos)} onChange={(v) => setCuantos(Number(v))}
+                                    options={TAMANOS_DE_CONTEO_CORTO.map((n) => ({ value: String(n), label: `${n} productos` }))} />
+                                {!branchId ? <p className="text-label text-content-3">Elige la sucursal para ver qué conviene contar.</p>
+                                    : corto.cargando ? <LoadingState variant="inline" label="Buscando qué conviene contar…" />
+                                        : corto.error ? <div className="space-y-2"><Notice variant="danger">{corto.error}</Notice><Button variant="secondary" size="sm" onClick={corto.intentar}>Intentar de nuevo</Button></div>
+                                            : !corto.productos.length ? <p className="text-label text-content-3">No hay nada pendiente de contar.</p> : (
+                                                <ul aria-label="Productos sugeridos" className="max-h-72 overflow-y-auto">
+                                                    {corto.productos.map((p) => (
+                                                        <li key={p.id} className="flex items-center gap-3 py-2 border-t border-divider first:border-t-0">
+                                                            <IconoEnCaja className="overflow-hidden">
+                                                                {p.foto ? <FotoMiniatura src={p.foto} lado={40} className="w-full h-full object-contain" /> : <Package size={18} className="text-content-3" />}
+                                                            </IconoEnCaja>
+                                                            <div className="flex-1 min-w-0">
+                                                                <p className="text-body font-bold text-content truncate">{p.nombre}</p>
+                                                                <p className="text-label text-content-3">{[p.porque, p.valor != null ? formatMoney(p.valor) : null].filter(Boolean).join(' · ')}</p>
+                                                            </div>
+                                                            <Button variant="ghost" icon={X} iconOnly aria-label={`Quitar ${p.nombre}`} title="Quitar" onClick={() => corto.quitar(p.id)} />
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
                             </div>
                         )}
 

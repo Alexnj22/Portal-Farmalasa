@@ -75,6 +75,13 @@ const ERRORES = {
     FALTAN_LECTURAS: 'Todavía se están leyendo las ventas de los minutos del conteo. Intenta de nuevo en unos minutos.',
     RECUENTO_A_MEDIAS: 'Recontaste un lote y faltan otros del mismo producto. Recuéntalos o cierra el producto.',
     CONTEO_NO_VA_A_LA_CAJA: 'Este conteo no corrige la caja o todavía no está aprobado.',
+    SUCURSAL_CON_PRODUCTO_EN_CAJA: 'Esta sucursal ya tiene producto en la caja. Avisa a Soporte.',
+    NO_SE_PUDO_LEER_LA_CAJA: 'No se pudo leer la existencia en la caja. No se cargó nada. Intenta otra vez.',
+    SUCURSAL_SIN_PREPARAR: 'No se encontró la ubicación de la sucursal en la caja. Avisa a Soporte.',
+    FALTA_EL_PRIMER_PRODUCTO: 'Primero carga un solo producto, revísalo en la caja y confírmalo.',
+    YA_HAY_UN_PRIMER_PRODUCTO: 'Ya se autorizó el primer producto. Revísalo en la caja y confírmalo.',
+    CAMBIO_EL_PRIMER_PRODUCTO: 'El primer producto cambió. Revísalo y autoriza de nuevo.',
+    NO_HAY_QUE_CONFIRMAR: 'Ese producto ya se confirmó o todavía no termina de cargarse.',
     NADA_POR_APLICAR: 'No queda nada por aplicar en la caja.',
     TOTAL_CAMBIO: 'Los totales cambiaron. Revísalos y confirma de nuevo.',
     DEMASIADOS_CON_LA_SUCURSAL_ABIERTA: 'Son demasiados productos para aplicarlos con la sucursal abierta. Se aplican al cerrar.',
@@ -89,6 +96,15 @@ const ERRORES = {
     APROBADOR_CONTO: 'Contaste en este conteo: lo aprueba otra persona.',
     NO_SE_PUEDE_REINTENTAR: 'Ese producto ya no tiene nada pendiente que reintentar.',
 };
+
+/** Lo que un inventario inicial hace leyendo antes la caja en vivo. */
+async function leyendoLaCaja(body) {
+    const { data, error } = await supabase.functions.invoke('autorizar-conteo-inicial', { body });
+    if (!error) return data;
+    // El motivo viaja en el cuerpo.
+    const cuerpo = await error.context?.json?.().catch(() => null);
+    throw traducirError(cuerpo?.error ? new Error(cuerpo.error) : error);
+}
 
 function traducirError(err) {
     if (!err) return err;
@@ -660,9 +676,24 @@ export const createConteoInventarioSlice = (set, get) => ({
         const { data, error } = await supabase.rpc('conteo_caja_autorizar', {
             p_conteo_id: conteoId, p_productos: productos, p_entran: entran, p_salen: salen, p_aunque_abierta: aunqueAbierta,
         });
+        // Un inventario inicial se autoriza por la función que antes lee la caja
+        // y comprueba la existencia; la base no lo deja pasar por aquí.
+        if (error?.message?.includes('FALTA_REVISAR_LA_CAJA')) {
+            return leyendoLaCaja({ conteo_id: conteoId, productos, entran, salen, aunque_abierta: aunqueAbierta });
+        }
         if (error) throw traducirError(error);
         return data;
     },
+    // Un inventario inicial carga primero UN producto; el resto espera a que
+    // alguien confirme que lo vio bien en la caja.
+    autorizarPrimeroDelInicial: (conteoId, movimientoId) => leyendoLaCaja({ conteo_id: conteoId, primero: movimientoId }),
+    confirmarPrimeroDelInicial: async (conteoId, movimientoId) => {
+        const { data, error } = await supabase.rpc('conteo_caja_confirmar_primero', { p_conteo_id: conteoId, p_movimiento_id: movimientoId });
+        if (error) throw traducirError(error);
+        return data;
+    },
+    // Lee la caja y anota qué no coincide con lo contado. No corrige nada.
+    compararInicialConCaja: (conteoId) => leyendoLaCaja({ conteo_id: conteoId, comparar: true }),
     // Sin `productos`: sólo lo que falta. Con lista: también los que fallaron o
     // quedaron por revisar.
     descartarConteoCaja: async (conteoId, motivo, productos = null) => {

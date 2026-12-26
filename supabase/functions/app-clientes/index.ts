@@ -46,6 +46,7 @@ import { enviarPushClientes, type MensajeExpo } from "../_shared/pushClientes.ts
 import { reconocer } from "../_shared/autoRespuesta.ts";
 import { bloqueoPorVencidas, fechaCorta } from "../_shared/reservasBloqueo.ts";
 import { ERP_RAIZ } from "../_shared/erpBase.ts";
+import { atiendeClientes, farmaciaParaCliente, farmaciasParaClientes } from "../_shared/farmacias.ts";
 import { faltaDelNombre, nombreDeRegistro, resumenSinDuiVisto, SIN_DUI_VISTO, traeUbicacion, ubicacionDeCodigos } from "../_shared/registroCliente.ts";
 
 const cors = {
@@ -395,7 +396,7 @@ let salasCache: { en: number; v: any[] } | null = null;
 // deno-lint-ignore no-explicit-any
 async function salasDeLaRed(admin: any): Promise<{ data: any[] | null; error: any }> {
   if (salasCache && Date.now() - salasCache.en < 5 * 60_000) return { data: salasCache.v, error: null };
-  const { data, error } = await admin.from("branches").select("id, name, address, type, codigo_puntos");
+  const { data, error } = await admin.from("branches").select("*");
   if (error) return { data: null, error };
   salasCache = { en: Date.now(), v: data ?? [] };
   return { data: salasCache.v, error: null };
@@ -426,7 +427,12 @@ async function existenciasNetas(admin: any, ids: number[]): Promise<{ product_id
 // deno-lint-ignore no-explicit-any
 async function unidadesPorSala(admin: any, ids: number[]): Promise<Map<number, Map<number, number>>> {
   const out = new Map<number, Map<number, number>>();
-  for (const x of await existenciasNetas(admin, ids)) {
+  const [netas, { data: salas, error }] = await Promise.all([existenciasNetas(admin, ids), salasDeLaRed(admin)]);
+  if (error) throw error;
+  // Sólo lo de las sucursales que el cliente ve.
+  const ocultas = new Set((salas ?? []).filter((b) => b.oculta === true).map((b) => Number(b.id)));
+  for (const x of netas) {
+    if (ocultas.has(x.branch_id)) continue;
     if (!out.has(x.product_id)) out.set(x.product_id, new Map());
     out.get(x.product_id)!.set(x.branch_id, x.disponibles);
   }
@@ -1607,7 +1613,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (!ids.length) return { ids, pedidos: [], datos: { existencias: [], salas: [] } };
       const [{ data, error }, { data: salas, error: eS }, rec, unidades] = await Promise.all([
         admin.rpc("app_carrito_existencias", { p_ids: ids }),
-        admin.from("branches").select("id, name, address").eq("type", "FARMACIA").order("name"),
+        farmaciasParaClientes(admin),
         // `receta_ids` (2026-10-12): los que piden foto de la receta al reservar
         // (desde el 2026-10-19, con la regla del libro).
         bajoReceta(admin, ids),
@@ -1696,7 +1702,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (!Number.isInteger(id) || id <= 0) return json({ ok: false, mensaje: "Producto no válido." });
       const [{ data, error }, { data: salas, error: eS }, cond, unidades, publicos, activa] = await Promise.all([
         admin.rpc("app_catalogo_producto", { p_id: id }),
-        salasDeLaRed(admin).then((r) => ({ ...r, data: r.data?.filter((b: any) => b.type === "FARMACIA") ?? null })),
+        salasDeLaRed(admin).then((r) => ({ ...r, data: r.data?.filter(atiendeClientes) ?? null })),
         condicionDePrecio(),
         unidadesPorSala(admin, [id]).then((m) => m.get(id) ?? new Map<number, number>()),
         sinCuenta ? preciosInvitado([id]) : Promise.resolve([]),
@@ -1748,7 +1754,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       // El horario lo decide la base (especial > feriado > semanal): los próximos
       // 7 días, uno por día de la semana.
       const [{ data, error }, { data: horarios, error: eH }] = await Promise.all([
-        admin.from("branches").select("id, name, address, phone, cell, settings").eq("type", "FARMACIA").order("name"),
+        farmaciasParaClientes(admin),
         admin.rpc("horario_de_farmacias", { p_desde: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10), p_dias: 7 }),
       ]);
       if (error || eH) throw error ?? eH;
@@ -2251,7 +2257,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
 
       if (accion === "premio_elegir_sala") {
         const branchId = Number(body?.branch_id);
-        const { data: b, error: eB } = await admin.from("branches").select("id").eq("id", branchId).eq("type", "FARMACIA").maybeSingle();
+        const { data: b, error: eB } = await farmaciaParaCliente(admin, branchId);
         if (eB) throw eB;
         if (!b) return json({ ok: false, mensaje: "Elige una sucursal." }, 400);
         // ENTREGANDO = la sala lo está entregando ahora mismo: no se mueve.
@@ -2289,7 +2295,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         hay = new Map(libres);
       }
       const necesita = pr.tipo === "producto" ? Number(pr.cantidad) * Number(pr.factor || 1) : Number(pr.cantidad);
-      const lista = ((salas ?? []) as any[]).filter((b) => b.type === "FARMACIA").map((b) => ({
+      const lista = ((salas ?? []) as any[]).filter(atiendeClientes).map((b) => ({
         branch_id: Number(b.id), sala: b.name, direccion: b.address ?? null,
         hay: (hay.get(Number(b.id)) ?? 0) >= necesita, elegida: Number(b.id) === Number(pr.branch_id),
         apartado: Number(b.id) === Number(pr.reserva_branch),
@@ -2824,7 +2830,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         const prods: any[] = (cat as any)?.productos ?? [];
         if (!prods.length) return [];
         const stock = await unidadesPorSala(admin, prods.map((p) => Number(p.id)));
-        const nombreSala = new Map((salas ?? []).filter((b: any) => b.type === "FARMACIA").map((b: any) => [Number(b.id), sucursal(b.name)]));
+        const nombreSala = new Map((salas ?? []).filter(atiendeClientes).map((b: any) => [Number(b.id), sucursal(b.name)]));
         filas.push({ texto: prods.length === 1 ? "Esto encontré:" : `Encontré ${prods.length} opciones:` });
         for (const p of prods) {
           const precio = Number(p.precio), vip = p.precio_vip != null ? Number(p.precio_vip) : null;
@@ -2840,7 +2846,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         filas[filas.length - 1].texto += `\n\n${cierre}`;
       } else {
         const [{ data: bs, error: eB }, { data: horarios, error: eH }] = await Promise.all([
-          admin.from("branches").select("id, name, address, phone, cell").eq("type", "FARMACIA").order("name"),
+          farmaciasParaClientes(admin),
           intento.tipo === "horario"
             ? admin.rpc("horario_de_farmacias", { p_desde: new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10), p_dias: 1 })
             : { data: [], error: null },
@@ -3218,7 +3224,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       // a la acción directo. Y la sala tiene que ser una farmacia.
       const [{ data: cs, error: eCs }, { data: salaR, error: eSalaR }] = await Promise.all([
         admin.from("customers").select("acepta_programa_puntos, acumula_puntos").eq("id", customerId).maybeSingle(),
-        admin.from("branches").select("id").eq("id", branchId).eq("type", "FARMACIA").maybeSingle(),
+        farmaciaParaCliente(admin, branchId),
       ]);
       if (eCs) throw eCs;
       if (eSalaR) throw eSalaR;
@@ -3404,7 +3410,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       if (!Number.isInteger(productId) || !(cantidad >= 1 && cantidad <= 20)) return json({ ok: false, mensaje: "Revisa el producto y la cantidad." });
       const [{ data: p, error: eP }, { data: sala, error: eS }, { data: oc, error: eO }] = await Promise.all([
         admin.from("products").select("id, nombre, activo, oculto_en_ventas").eq("id", productId).maybeSingle(),
-        admin.from("branches").select("id").eq("id", branchId).eq("type", "FARMACIA").maybeSingle(),
+        farmaciaParaCliente(admin, branchId),
         admin.from("app_catalogo_ocultos").select("product_id").eq("product_id", productId).maybeSingle(),
       ]);
       if (eP) throw eP; if (eS) throw eS; if (eO) throw eO;
@@ -4518,7 +4524,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         }
       }
       if (items.some((x: any) => !(x.cantidad >= 1 && x.cantidad <= TOPE_ALCANCE))) return json({ ok: false, mensaje: "Revisa las cantidades del carrito." });
-      const { data: sala, error: eSala } = await admin.from("branches").select("id").eq("id", branchId).eq("type", "FARMACIA").maybeSingle();
+      const { data: sala, error: eSala } = await farmaciaParaCliente(admin, branchId);
       if (eSala) throw eSala;
       if (!sala) return json({ ok: false, mensaje: "Elige la sucursal donde vas a retirar." });
       const ids = [...new Set<number>(items.map((x: any) => x.id))];

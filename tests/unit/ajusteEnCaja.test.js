@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accionesDe, avanceEnCaja, avisoDeVencidos, cuantoTarda, dineroDe, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, textoDeDinero, valorDelLote, totalesDe } from '@nucleo/utils/ajusteEnCaja';
+import { accionesDe, avanceEnCaja, avisoDeVencidos, comparacionDelInicial, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, loQueSeCierra, loteYaVencido, planDeReversion, primeroDelInicial, textoDeDinero, textoDeDistinto, valorDelLote, totalesDe } from '@nucleo/utils/ajusteEnCaja';
 
 const mov = (id, estado, extra = {}) => ({ id: `m${id}`, erp_product_id: id, is_vencidos: false, sentido: 'AJUSTE', estado, lineas: [{ lote: 'A', unidades: 5 }], ...extra });
 const hecha = [{ lote: 'A', unidades: 5, hecho: true, movido: 5 }];
@@ -78,5 +78,37 @@ describe('ajuste en la caja: qué se ofrece', () => {
         expect(avisoDeVencidos([{ no_entran_unidades: 20 }, { no_entran_unidades: 0 }])).toBe('Un lote vencido que sobra no entra a la venta. Apártalo.');
         expect(avisoDeVencidos([{ no_entran_unidades: 0 }])).toBe('');
         expect(avisoDeVencidos(null)).toBe('');
+    });
+});
+
+describe('inventario inicial: primero un producto', () => {
+    const movs = [mov(1, 'POR_AUTORIZAR'), mov(2, 'HECHO')];
+    it('en los demás conteos no aparece nada', () => {
+        expect(primeroDelInicial(null, movs)).toBe(null); expect(primeroDelInicial(undefined, movs)).toBe(null);
+        expect(comparacionDelInicial(null)).toBe(null);
+    });
+    it('bloquea hasta confirmar, y dice qué toca', () => {
+        expect(primeroDelInicial({ estado: 'FALTA', movimiento_id: 'm1' }, movs)).toMatchObject({ accion: 'autorizar', mov: movs[0] });
+        expect(primeroDelInicial({ estado: 'POR_CONFIRMAR', movimiento_id: 'm2' }, movs)).toMatchObject({ accion: 'confirmar', mov: movs[1] });
+        for (const estado of ['EN_COLA', 'CON_PROBLEMA']) expect(primeroDelInicial({ estado, movimiento_id: 'm2' }, movs)).toMatchObject({ accion: null });
+        expect(primeroDelInicial({ estado: 'CONFIRMADO', movimiento_id: 'm2' }, movs)).toBe(null);
+    });
+    it('sólo el primero no espera el cierre de la sucursal', () => {
+        const r = { abierta_ahora: true, inicial: { estado: 'CON_PROBLEMA', movimiento_id: 'm2' } };
+        expect(esperaElCierre(r, movs[1])).toBe(false); expect(esperaElCierre(r, movs[0])).toBe(true); expect(esperaElCierre(r)).toBe(true);
+        expect(esperaElCierre({ ...r, inicial: { ...r.inicial, estado: 'CONFIRMADO' } }, movs[1])).toBe(true);
+        expect(esperaElCierre({ abierta_ahora: true, inicial: null }, movs[1])).toBe(true);
+        expect(esperaElCierre({ abierta_ahora: false }, movs[1])).toBe(false);
+    });
+    it('sin nada por cargar no pide un primero', () => expect(primeroDelInicial({ estado: 'FALTA', movimiento_id: null }, [])).toBe(null));
+    it('la comparación dice cuántos no coinciden, y sin leer no dice que está bien', () => {
+        const hecha = { por_comparar: true, comparado_at: '2026-12-24T10:00:00Z', comparados: 3 };
+        expect(comparacionDelInicial({ por_comparar: false, comparado_at: 'x' })).toBe(null);
+        expect(comparacionDelInicial({ por_comparar: true })).toMatchObject({ hecha: false });
+        expect(comparacionDelInicial(hecha).texto).toMatch(/quedó como se contó/);
+        expect(comparacionDelInicial({ ...hecha, distintos: [{ producto_id: 1, contado: 7, caja: 14 }] }).texto).toMatch(/^1 producto no coincide/);
+        expect(textoDeDistinto({ contado: 7, caja: 14 })).toBe('Contado 7 · En la caja 14');
+        expect(textoDeDistinto({ contado: 0, caja: 5 })).toBe('No se contó · En la caja 5');
+        expect(textoDeDistinto({ contado: 7, caja: 0, revertido: true })).toBe('Contado 7 · En la caja 0 · Se revirtió');
     });
 });

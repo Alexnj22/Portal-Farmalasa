@@ -144,6 +144,8 @@ export const EVENTO_DE_CONTEO = {
 // cuánto detalle y contra qué existencia— y el filtro que viaja al servidor.
 
 export const ALCANCES_DE_CONTEO = [
+    // Lo elige el portal y se guarda como selección manual.
+    { value: 'CORTO', label: 'Corto, sugerido' },
     { value: 'CICLICO', label: 'Cíclico del mes' },
     { value: 'TOTAL', label: 'Todo el inventario' },
     { value: 'LABORATORIO', label: 'Por laboratorio' },
@@ -171,14 +173,16 @@ export const SEGMENTO_DE_MUESTRA_ORDEN = ['BAJO_RECETA', 'A', 'B', 'C'];
 export function pedidoDeConteo({ scopeType, laboratorioId, tamano, productos = [] }) {
     const tam = parseInt(tamano, 10);
     const falta = scopeType === 'LABORATORIO' && !laboratorioId ? 'Elige el laboratorio.'
+        : scopeType === 'CORTO' && !productos.length ? 'No hay productos sugeridos para contar.'
         : scopeType === 'MANUAL' && !productos.length ? 'Agrega al menos un producto.'
             : scopeType === 'CICLICO' && (!Number.isInteger(tam) || tam < 1) ? 'Indica cuántos productos.'
                 : null;
     return {
         falta,
+        scopeType: scopeType === 'CORTO' ? 'MANUAL' : scopeType,
         scopeFilter: scopeType === 'LABORATORIO' ? { laboratorio_id: parseInt(laboratorioId, 10) }
             : scopeType === 'CICLICO' ? { tamano: tam } : null,
-        erpProductIds: scopeType === 'MANUAL' ? productos.map((p) => p.id) : null,
+        erpProductIds: ['MANUAL', 'CORTO'].includes(scopeType) ? productos.map((p) => p.id) : null,
     };
 }
 

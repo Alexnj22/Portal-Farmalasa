@@ -412,6 +412,11 @@ export interface Movimiento {
   id: string;
   /** REVERSO: deshace lo que este conteo movió. */
   sentido?: "AJUSTE" | "REVERSO";
+  /** Es la carga de un inventario inicial (`_shared/existencia-en-caja.ts`). */
+  inicial?: boolean;
+  /** Y ya se cargó algo de él. */
+  inicial_empezo?: boolean;
+  intentos?: number;
   conteo_id: string;
   erp_product_id: number;
   is_vencidos: boolean;
@@ -590,7 +595,9 @@ export async function aplicarAjusteDeConteo(
         // Sin lote hay a lo sumo UNA carga (el plan las suma), así que la
         // existencia releída siempre se le puede atribuir entera.
         validas.forEach((c, k) => {
-          if (!despues) { marcar(c.is, { incierto: true, error: "No se pudo releer la existencia: revisar." }); return; }
+          // Sin fila de producto tampoco se sabe: un producto con lote que la
+          // ubicación no tiene contesta 500 y vacío (leído el 2026-12-24).
+          if (!despues?.encontrado) { marcar(c.is, { incierto: true, error: "No se pudo releer la existencia: revisar." }); return; }
           const subio = previo(c, despues) - antes[k];
           if (subio >= c.unidades) { hecha(c.is, c.unidades); return; }
           if (subio > 0) {

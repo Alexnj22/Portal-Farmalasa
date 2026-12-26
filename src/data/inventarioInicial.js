@@ -34,8 +34,12 @@ const ERRORES = {
     INVENTARIO_VACIO: 'Este inventario no tiene productos.',
     APROBADOR_ES_QUIEN_FINALIZO: 'Lo cerraste tú: lo aprueba otra persona.',
     APROBADOR_CONTO: 'Contaste en este inventario: lo aprueba otra persona.',
-    SUCURSAL_SIN_PREPARAR: 'La sucursal todavía no está lista para recibir existencia. Avisa a Soporte.',
+    SUCURSAL_SIN_PREPARAR: 'No se encontró la ubicación de la sucursal en la caja. Avisa a Soporte.',
     SUCURSAL_CON_EXISTENCIA: 'La sucursal ya tiene existencia. El inventario inicial sólo se aprueba con la sucursal en cero.',
+    SUCURSAL_NO_VALIDA: 'Esa sucursal no se puede elegir.',
+    SUCURSAL_YA_TIENE_INVENTARIO: 'Esa sucursal ya tiene otro inventario inicial.',
+    INVENTARIO_NO_EXISTE: 'No se encontró el inventario.',
+    INVENTARIO_APROBADO: 'Este inventario ya se aprobó: no se puede cambiar.',
     CONTEO_POR_APLICAR_EN_SUCURSAL: 'La sucursal tiene un conteo sin terminar. Ciérralo primero.',
     AJUSTE_CON_PRODUCTOS_POR_RESOLVER: 'Hay productos que no se podrían guardar así como están. Revísalos antes de aprobar.',
 };
@@ -59,15 +63,31 @@ const fallo = (error) => (error ? mensajeDeInventarioInicial(error) : null);
 /** Los inventarios que puedo ver (abiertos primero). `{ inventarios, error }`. */
 export async function listarInventariosIniciales() {
     const { data, error } = await supabase.from('inventario_inicial')
-        .select('id, nombre, estado, created_at, cerrado_at, aprobado_at')
+        .select('id, nombre, estado, branch_id, created_at, cerrado_at, aprobado_at')
         .order('created_at', { ascending: false });
     return { inventarios: data ?? [], error: fallo(error), deRed: esFallaDeRed(error) };
 }
 
-/** Abrir uno nuevo. `{ id, error }`. */
-export async function abrirInventarioInicial(nombre) {
-    const { data, error } = await supabase.rpc('inventario_inicial_abrir', { p_nombre: nombre });
+/** Abrir uno nuevo; la sucursal se puede poner después. `{ id, error }`. */
+export async function abrirInventarioInicial(nombre, sucursalId = null) {
+    const { data, error } = await supabase.rpc('inventario_inicial_abrir', { p_nombre: nombre, ...(sucursalId ? { p_branch_id: sucursalId } : {}) });
     return { id: data ?? null, error: fallo(error) };
+}
+
+/**
+ * Las sucursales que puede llevar: en cero y sin otro inventario inicial, más
+ * la que ya tiene éste. `lista` = false: se puede elegir, pero no aprobar aún.
+ * `{ sucursales: [{ id, nombre, lista }], error }`.
+ */
+export async function sucursalesDeInventarioInicial(inventarioId = null) {
+    const { data, error } = await supabase.rpc('inventario_inicial_sucursales', { p_id: inventarioId });
+    return { sucursales: /** @type {any} */ (data) ?? [], error: fallo(error) };
+}
+
+/** Ponerle (o cambiarle) la sucursal, abierto o cerrado. `{ error }`. */
+export async function ponerSucursalDeInventarioInicial(inventarioId, sucursalId) {
+    const { error } = await supabase.rpc('inventario_inicial_poner_sucursal', { p_id: inventarioId, p_branch_id: sucursalId });
+    return { error: fallo(error) };
 }
 
 /**

@@ -101,7 +101,8 @@
       "pagar"
     ],
     "branches": [
-      "conteo_ciclico_activo"
+      "conteo_ciclico_activo",
+      "oculta"
     ],
     "caja_conceptos_de_otro_lado": [
       "activo"

@@ -185,7 +185,7 @@ export default function EditarSucursal() {
             <>
               <Seccion titulo="Identidad">
                 <Rotulo texto="Nombre comercial" />
-                <Campo multiline={false} value={general.name} onChangeText={(v) => cambiarGeneral('name', v)} placeholder="Ej. Salud 6" />
+                <Campo multiline={false} value={general.name} onChangeText={(v) => cambiarGeneral('name', v)} placeholder="Nombre de la sucursal" />
                 <FechaFila rotulo="Abrió el" valor={general.openingDate} onCambiar={(v) => cambiarGeneral('openingDate', v)} />
               </Seccion>
               <Seccion titulo="Ubicación">

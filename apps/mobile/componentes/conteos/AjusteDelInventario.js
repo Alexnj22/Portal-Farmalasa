@@ -13,8 +13,8 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { fechaNumerica, hoySV } from '@nucleo/utils/fecha';
 import {
-  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, cuantoTarda, dineroDe, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
-  loQueSeCierra, planDeReversion, productos, textoDeDinero, totalesDe, unidades, valorDelLote,
+  MOTIVO_MINIMO, TIPO_DE_HISTORIA, accionesDe, avanceEnCaja, comparacionDelInicial, cuantoTarda, dineroDe, esperaElCierre, estadoDeLinea, estadoEnCaja, grupoDe, loteYaVencido,
+  loQueSeCierra, planDeReversion, primeroDelInicial, productos, textoDeDinero, textoDeDistinto, totalesDe, unidades, valorDelLote,
 } from '@nucleo/utils/ajusteEnCaja';
 import Avatar from '../Avatar';
 import { colorSistema } from '../Formulario';
@@ -35,12 +35,16 @@ export default function AjusteDelInventario({ conteoId }) {
   const fetchConteoCaja = useStaffStore((s) => s.fetchConteoCaja);
   const fetchResumen = useStaffStore((s) => s.fetchConteoCajaResumen);
   const autorizar = useStaffStore((s) => s.autorizarConteoCaja);
+  const autorizarPrimero = useStaffStore((s) => s.autorizarPrimeroDelInicial);
+  const confirmarPrimero = useStaffStore((s) => s.confirmarPrimeroDelInicial);
+  const comparar = useStaffStore((s) => s.compararInicialConCaja);
   const descartar = useStaffStore((s) => s.descartarConteoCaja);
   const reintentar = useStaffStore((s) => s.reintentarConteoCaja);
   const revertir = useStaffStore((s) => s.revertirConteoCaja);
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
   const [visibles, setVisibles] = useState(TANDA);
+  const [distintosVisibles, setDistintosVisibles] = useState(TANDA);
   const [ocupado, setOcupado] = useState(false);
   const vigente = useRef(0);
 
@@ -59,7 +63,8 @@ export default function AjusteDelInventario({ conteoId }) {
   const movs = datos?.movs ?? [];
   const resumen = datos?.resumen;
   const a = avanceEnCaja(movs);
-  const pausa = resumen?.abierta_ahora && !movs.some((m) => m.estado === 'APLICANDO') ? 60000 : 15000;
+  const espera = esperaElCierre(resumen, movs.find((m) => m.estado === 'PENDIENTE'));
+  const pausa = espera && !movs.some((m) => m.estado === 'APLICANDO') ? 60000 : 15000;
   useEffect(() => {
     if (!a.cola) return undefined;
     // Sólo con la app a la vista (2026-12-21).
@@ -79,17 +84,21 @@ export default function AjusteDelInventario({ conteoId }) {
   const t = resumen.por_autorizar;
   const dinero = dineroDe(movs.filter((m) => m.estado === 'POR_AUTORIZAR'));
   const medidos = resumen.medidos_despues ?? [];
+  // Un inventario inicial: el resto no se autoriza hasta confirmar el primero.
+  const inicial = resumen.inicial;
+  const primero = primeroDelInicial(inicial, movs);
+  const comparado = comparacionDelInicial(inicial);
   const conAcciones = movs.map((m) => ({ m, acc: accionesDe(m, movs, medidos) }));
   const fallidos = conAcciones.filter(({ m, acc }) => m.estado === 'ERROR' && acc.reintentar).map(({ m }) => m);
   const conFallo = movs.filter((m) => m.estado === 'ERROR' || m.estado === 'INCIERTO');
-  const cuando = (n) => (resumen.abierta_ahora ? 'La sucursal está abierta. Empieza cuando cierre.' : `Empieza en cerca de un minuto y tarda ${cuantoTarda(n, resumen.por_minuto)}.`);
+  const cuando = (n, m) => (esperaElCierre(resumen, m) ? 'La sucursal está abierta. Empieza cuando cierre.' : `Empieza en cerca de un minuto y tarda ${cuantoTarda(n, resumen.por_minuto)}.`);
 
-  const hacer = async (haciendo, accion, titulo) => {
+  const hacer = async (haciendo, accion, titulo, detalle = 'Queda en el historial del ajuste.') => {
     setOcupado(true);
     trabajando(haciendo);
     try {
       const r = await accion();
-      listo(titulo, r?.empieza_ya === false ? 'Empieza cuando cierre la sucursal.' : 'Queda en el historial del ajuste.');
+      listo(titulo, r?.empieza_ya === false ? 'Empieza cuando cierre la sucursal.' : detalle);
       await cargar();
     } catch (e) {
       const nuevo = await cargar();
@@ -113,12 +122,23 @@ export default function AjusteDelInventario({ conteoId }) {
       botonesDeCuando(r, tot.productos, 'Autorizar', (ahora) => hacer('Autorizando…', () => autorizar(conteoId, tot, ahora), 'Ajuste autorizado')));
   }
 
+  const preguntarPrimero = () => Alert.alert('Cargar el primer producto',
+    `${nombreDe(primero.mov)}\n${lineasDe(primero.mov).join('\n')}\n\nEsto sí cambia la existencia. Empieza en cerca de un minuto. Después míralo en la caja y confírmalo aquí.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cargar este producto', onPress: () => hacer('Autorizando…', () => autorizarPrimero(conteoId, primero.mov.id), 'Primer producto autorizado') },
+    ]);
+  const preguntarConfirmar = () => Alert.alert('¿Lo viste en la caja y está bien?',
+    `${nombreDe(primero.mov)}\n${lineasDe(primero.mov).join('\n')}\n\nLa existencia, el lote y el vencimiento son éstos. Si algo no es igual, no confirmes: revierte ese producto y avisa a Soporte.\n\nQueda guardado quién lo confirmó.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Lo vi y está bien', onPress: () => hacer('Confirmando…', () => confirmarPrimero(conteoId, primero.mov.id), 'Primer producto confirmado', 'Ya puedes autorizar el resto.') },
+    ]);
+
   const preguntarReintentar = (m) => {
     const porRevisar = m.estado === 'INCIERTO';
     Alert.alert(porRevisar ? '¿Ya revisaste los movimientos?' : 'Reintentar el producto',
       `${nombreDe(m)}\n${lineasDe(m, true).join('\n')}\n\n${porRevisar
         ? 'Puede haberse aplicado una parte. Si reintentas sin revisar, puede entrar o salir dos veces.'
-        : `Falta aplicar: ${deQue(totalesDe([m], { soloFalta: true }))} Lo que ya se aplicó no se repite.`}\n\n${cuando(1)}`, [
+        : `Falta aplicar: ${deQue(totalesDe([m], { soloFalta: true }))} Lo que ya se aplicó no se repite.`}\n\n${cuando(1, m)}`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: porRevisar ? 'Ya revisé y lo que falta no se aplicó' : 'Reintentar', onPress: () => hacer('Reintentando…', () => reintentar(m.id, porRevisar), 'Se reintenta') },
       ]);
@@ -178,7 +198,7 @@ export default function AjusteDelInventario({ conteoId }) {
   };
 
   const estado = a.fase === 'nada' ? 'No hay diferencias. La existencia ya estaba como se contó.'
-    : a.cola ? (resumen.abierta_ahora ? 'La sucursal está abierta. Lo que falta sigue cuando cierre.' : `Termina en ${cuantoTarda(a.cola, resumen.por_minuto)}. Sigue solo aunque cierres esta pantalla.`)
+    : a.cola ? (espera ? 'La sucursal está abierta. Lo que falta sigue cuando cierre.' : `Termina en ${cuantoTarda(a.cola, resumen.por_minuto)}. Sigue solo aunque cierres esta pantalla.`)
       : a.problema ? `${productos(a.problema)} ${a.problema === 1 ? 'necesita que lo revises' : 'necesitan que los revises'}.`
         : a.fase === 'listo' ? 'El ajuste terminó.' : null;
   const sinTerminar = loQueSeCierra(movs);
@@ -207,7 +227,12 @@ export default function AjusteDelInventario({ conteoId }) {
         {error ? <Aviso tono="cuidado" texto="No se pudo actualizar. Esto puede estar atrasado." /> : null}
         {medidos.length ? <Aviso tono="cuidado" texto={`Otro conteo más nuevo ya midió ${productos(medidos.length)}. ${medidos.length === 1 ? 'Ciérralo' : 'Ciérralos'} sin aplicar${a.falta ? ' para poder autorizar el resto' : ''}.`} /> : null}
         {puede && medidos.length ? <BotonGrande texto={`Cerrar ${productos(medidos.length)}`} borde color={MARCA.ambar} deshabilitado={ocupado} onPress={() => preguntarCerrar(medidos, 'Cerrar los que ya se contaron de nuevo')} /> : null}
-        {puede && a.falta ? <BotonGrande texto={`Autorizar ${productos(t.productos)}`} deshabilitado={ocupado || medidos.length > 0} onPress={() => preguntarAutorizar()} /> : null}
+        {primero ? <Aviso tono={primero.estado === 'CON_PROBLEMA' ? 'cuidado' : 'nota'} texto={`${primero.mov ? `${nombreDe(primero.mov)}. ` : ''}${primero.texto}`} /> : null}
+        {puede && primero?.accion && primero.mov ? (
+          <BotonGrande texto={primero.accion === 'autorizar' ? 'Cargar el primero' : 'Ya lo vi en la caja'} deshabilitado={ocupado}
+            onPress={primero.accion === 'autorizar' ? preguntarPrimero : preguntarConfirmar} />
+        ) : null}
+        {puede && a.falta && !primero ? <BotonGrande texto={`Autorizar ${productos(t.productos)}`} deshabilitado={ocupado || medidos.length > 0} onPress={() => preguntarAutorizar()} /> : null}
         {puede && movs.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {fallidos.length > 1 ? <Ficha texto="Reintentar los que fallaron" deshabilitada={ocupado} onPress={preguntarReintentarTodos} /> : null}
@@ -217,6 +242,27 @@ export default function AjusteDelInventario({ conteoId }) {
           </View>
         ) : null}
       </Seccion>
+
+      {inicial?.confirmado_at ? (
+        <Seccion titulo="Primer producto">
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <Avatar emp={{ id: inicial.confirmado_por?.id, name: inicial.confirmado_por?.nombre }} tamano={28} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{shortEmployeeName({ nombre_corto: inicial.confirmado_por?.nombre })}</Text>
+              <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Lo confirmó · ${fechaNumerica(inicial.confirmado_at)} · ${hora12(inicial.confirmado_at)}`}</Text>
+            </View>
+          </View>
+        </Seccion>
+      ) : null}
+      {comparado ? (
+        <Seccion titulo="Comparación con la caja" pie={comparado.hecha ? `${fechaNumerica(inicial.comparado_at)} · ${hora12(inicial.comparado_at)}` : undefined}>
+          <Aviso tono={comparado.hecha && !comparado.lista.length ? 'nota' : 'cuidado'} texto={comparado.texto} />
+          {comparado.lista.slice(0, distintosVisibles).map((d, i) => <Dato key={d.producto_id} primero={!i} rotulo={d.producto ?? `Producto ${d.producto_id}`} valor={textoDeDistinto(d)} />)}
+          {comparado.lista.length > distintosVisibles ? <BotonGrande texto={`Ver más (${comparado.lista.length - distintosVisibles})`} borde color={MARCA.azulClaro} onPress={() => setDistintosVisibles((v) => v + 30)} /> : null}
+          {puede ? <BotonGrande texto={comparado.hecha ? 'Comparar de nuevo' : 'Comparar ahora'} borde color={MARCA.azulClaro} deshabilitado={ocupado}
+            onPress={() => hacer('Leyendo la caja…', () => comparar(conteoId), 'Se comparó con la caja', 'No se corrigió nada.')} /> : null}
+        </Seccion>
+      ) : null}
 
       {movs.length ? (
         <Seccion titulo="Productos">

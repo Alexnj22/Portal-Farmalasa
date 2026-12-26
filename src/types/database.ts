@@ -6267,6 +6267,7 @@ export type Database = {
           id: number
           libro_receta_desde: string | null
           name: string
+          oculta: boolean
           opening_date: string | null
           phone: string | null
           sala_respaldo_id: number | null
@@ -6287,6 +6288,7 @@ export type Database = {
           id?: number
           libro_receta_desde?: string | null
           name: string
+          oculta?: boolean
           opening_date?: string | null
           phone?: string | null
           sala_respaldo_id?: number | null
@@ -6306,6 +6308,7 @@ export type Database = {
           id?: number
           libro_receta_desde?: string | null
           name?: string
+          oculta?: boolean
           opening_date?: string | null
           phone?: string | null
           sala_respaldo_id?: number | null
@@ -10577,6 +10580,72 @@ export type Database = {
             columns: ["conteo_id"]
             isOneToOne: false
             referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conteo_caja_ubicacion_en_cero: {
+        Row: {
+          comparado: Json | null
+          comparado_at: string | null
+          confirmado_at: string | null
+          confirmado_por: string | null
+          conteo_id: string
+          created_at: string
+          empezo_at: string | null
+          leida_at: string | null
+          primero_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          comparado?: Json | null
+          comparado_at?: string | null
+          confirmado_at?: string | null
+          confirmado_por?: string | null
+          conteo_id: string
+          created_at?: string
+          empezo_at?: string | null
+          leida_at?: string | null
+          primero_id?: string | null
+        }
+        Update: {
+          comparado?: Json | null
+          comparado_at?: string | null
+          confirmado_at?: string | null
+          confirmado_por?: string | null
+          conteo_id?: string
+          created_at?: string
+          empezo_at?: string | null
+          leida_at?: string | null
+          primero_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conteo_caja_ubicacion_en_cero_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_caja_ubicacion_en_cero_confirmado_por_fkey"
+            columns: ["confirmado_por"]
+            isOneToOne: false
+            referencedRelation: "employees_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_caja_ubicacion_en_cero_conteo_id_fkey"
+            columns: ["conteo_id"]
+            isOneToOne: true
+            referencedRelation: "conteos_inventario"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conteo_caja_ubicacion_en_cero_primero_id_fkey"
+            columns: ["primero_id"]
+            isOneToOne: false
+            referencedRelation: "conteo_caja_movimiento"
             referencedColumns: ["id"]
           },
         ]
@@ -42687,6 +42756,10 @@ export type Database = {
         Args: { p_conteo_id: string; p_search: string }
         Returns: number[]
       }
+      conteo_caja_anotar_lectura: {
+        Args: { p_conteo_id: string; p_unidades: number }
+        Returns: boolean
+      }
       conteo_caja_autorizar: {
         Args: {
           p_aunque_abierta?: boolean
@@ -42697,11 +42770,40 @@ export type Database = {
         }
         Returns: Json
       }
+      conteo_caja_autorizar_primero: {
+        Args: { p_conteo_id: string; p_movimiento_id: string }
+        Returns: Json
+      }
+      conteo_caja_candidato_inicial: {
+        Args: { p_conteo_id: string }
+        Returns: string
+      }
+      conteo_caja_comparar_inicial: {
+        Args: { p_caja: Json; p_conteo_id: string }
+        Returns: number
+      }
+      conteo_caja_confirmar_primero: {
+        Args: { p_conteo_id: string; p_movimiento_id: string }
+        Returns: Json
+      }
       conteo_caja_descartar: {
         Args: { p_conteo_id: string; p_motivo: string; p_productos?: number[] }
         Returns: Json
       }
+      conteo_caja_devolver_inicial: {
+        Args: { p_conteo_id: string }
+        Returns: number
+      }
+      conteo_caja_empezar_inicial: {
+        Args: { p_conteo_id: string; p_unidades: number }
+        Returns: boolean
+      }
       conteo_caja_encolar: { Args: { p_conteo_id: string }; Returns: number }
+      conteo_caja_es_inicial: {
+        Args: { p_conteo_id: string }
+        Returns: boolean
+      }
+      conteo_caja_inicial_ver: { Args: { p_conteo_id: string }; Returns: Json }
       conteo_caja_medidos_despues: {
         Args: { p_conteo_id: string }
         Returns: {
@@ -42730,6 +42832,14 @@ export type Database = {
           puede: boolean
           vencidos: boolean
         }[]
+      }
+      conteo_caja_por_comparar: {
+        Args: { p_conteo_id: string }
+        Returns: boolean
+      }
+      conteo_caja_primero_vigente: {
+        Args: { p_movimiento_id: string }
+        Returns: boolean
       }
       conteo_caja_problemas_de: {
         Args: { p_conteo_id: string }
@@ -42817,6 +42927,10 @@ export type Database = {
       conteo_caja_totales: {
         Args: { p_conteo_id: string; p_estado: string }
         Returns: Record<string, unknown>
+      }
+      conteo_caja_ubicacion_inicial: {
+        Args: { p_conteo_id: string }
+        Returns: Json
       }
       conteo_caja_valores: {
         Args: { p_conteo_id: string }
@@ -47158,6 +47272,14 @@ export type Database = {
         Args: { p_linea: number; p_srs: Json }
         Returns: number
       }
+      inventario_inicial_poner_sucursal: {
+        Args: { p_branch_id: number; p_id: number }
+        Returns: Json
+      }
+      inventario_inicial_por_que_no: {
+        Args: { p_branch_id: number; p_id?: number }
+        Returns: string
+      }
       inventario_inicial_producto_creado: {
         Args: { p_id: number; p_product_id: number }
         Returns: undefined
@@ -47176,6 +47298,7 @@ export type Database = {
       }
       inventario_inicial_resumen: { Args: { p_id: number }; Returns: Json }
       inventario_inicial_srs_leer: { Args: { p_srs: Json }; Returns: Json }
+      inventario_inicial_sucursales: { Args: { p_id?: number }; Returns: Json }
       inventory_daily_mantener_particiones: {
         Args: Record<PropertyKey, never>
         Returns: Json

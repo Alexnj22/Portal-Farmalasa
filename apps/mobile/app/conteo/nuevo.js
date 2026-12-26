@@ -22,15 +22,19 @@ import {
   TAMANO_CICLICO_DEFAULT, pedidoDeConteo,
 } from '@nucleo/utils/conteoDeInventario';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
+import { TAMANOS_DE_CONTEO_CORTO, useConteoCorto } from '@nucleo/hooks/useConteoCorto';
+import { formatMoney } from '@nucleo/utils/formatNumber';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../../componentes/PilaDePestana';
 import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Opciones, Seccion, PantallaSinDato } from '../../componentes/formulario/Piezas';
+import FotoDeProducto from '../../componentes/inventarioInicial/FotoDeProducto';
 import { MARCA } from '../../componentes/inicio/marca';
 import { fallo, listo } from '../../componentes/Progreso';
 
 const AYUDA = {
+  CORTO: 'Unos pocos productos para hoy: los que más conviene revisar.',
   CICLICO: 'Una muestra del mes. Primero lo que lleva más tiempo sin contarse y lo bajo receta.',
   TOTAL: 'Todo lo que la sucursal tiene en existencia.',
   LABORATORIO: 'Todos los productos de un laboratorio.',
@@ -63,6 +67,8 @@ export default function NuevoConteo() {
   const [textoProd, setTextoProd] = useState('');
   const terminoProd = useTextoRebotado(textoProd).trim();
   const [resProd, setResProd] = useState([]);
+  const [cuantos, setCuantos] = useState(25);
+  const corto = useConteoCorto(sala, cuantos, alcance === 'CORTO');
   const [conInventario, setConInventario] = useState(null);
   const [vista, setVista] = useState(null);
   const [cargandoVista, setCargandoVista] = useState(false);
@@ -98,8 +104,8 @@ export default function NuevoConteo() {
     .filter((b) => !conInventario || conInventario.has(String(b.id)))
     .map((b) => ({ value: String(b.id), label: b.name })), [branches, conInventario]);
   const labsVisibles = useMemo(() => (textoLab.trim() ? labs.filter((l) => tokenMatch(textoLab, l.nombre)) : labs).slice(0, 12), [labs, textoLab]);
-  const pedido = pedidoDeConteo({ scopeType: alcance, laboratorioId: lab?.id, tamano, productos });
-  const falta = !sala ? 'Elige la sucursal.' : pedido.falta;
+  const pedido = pedidoDeConteo({ scopeType: alcance, laboratorioId: lab?.id, tamano, productos: alcance === 'CORTO' ? corto.productos : productos });
+  const falta = !sala ? 'Elige la sucursal.' : alcance === 'CORTO' && corto.cargando ? 'Espera la lista sugerida.' : pedido.falta;
 
   const elegirSala = () => {
     if (soloSuSala) return;
@@ -115,7 +121,7 @@ export default function NuevoConteo() {
     setCreando(true);
     try {
       const id = await crearConteoInventario({
-        branchId: parseInt(sala, 10), scopeType: alcance, scopeFilter: pedido.scopeFilter, erpProductIds: pedido.erpProductIds, modo, fuenteSistema: fuente, aplicaEnCaja: ajusta,
+        branchId: parseInt(sala, 10), scopeType: pedido.scopeType, scopeFilter: pedido.scopeFilter, erpProductIds: pedido.erpProductIds, modo, fuenteSistema: fuente, aplicaEnCaja: ajusta,
       });
       listo('Conteo iniciado', 'Ya puedes empezar a contar.');
       router.replace({ pathname: '/conteo/[id]', params: { id: String(id) } });
@@ -162,6 +168,29 @@ export default function NuevoConteo() {
                   ) : null}
                 </View>
               ) : null}
+            </Seccion>
+          ) : null}
+
+          {alcance === 'CORTO' && sala ? (
+            <Seccion titulo="Productos sugeridos">
+              <Opciones opciones={TAMANOS_DE_CONTEO_CORTO.map((n) => ({ id: n, label: `${n} productos` }))} valor={cuantos} onCambiar={setCuantos} />
+              {corto.cargando ? <Indicador /> : corto.error ? (
+                <Pressable onPress={corto.intentar} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: MARCA.rojo, fontSize: 15 }}>{corto.error}</Text>
+                  <Text style={{ color: colorSistema.acento, fontSize: 15, fontWeight: '600' }}>Intentar de nuevo</Text>
+                </Pressable>
+              ) : corto.productos.map((p, i) => (
+                <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 6, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
+                  <FotoDeProducto uri={p.foto} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{p.nombre}</Text>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{[p.porque, p.valor != null ? formatMoney(p.valor) : null].filter(Boolean).join(' · ')}</Text>
+                  </View>
+                  <Pressable onPress={() => corto.quitar(p.id)} accessibilityRole="button" accessibilityLabel={`Quitar ${p.nombre}`} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}>
+                    <Text style={{ color: MARCA.rojo, fontSize: 14, fontWeight: '600' }}>Quitar</Text>
+                  </Pressable>
+                </View>
+              ))}
             </Seccion>
           ) : null}
 

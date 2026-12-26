@@ -9,7 +9,7 @@ import Checkbox from '../../components/common/Checkbox';
 import PortalTextarea from '../../components/common/PortalTextarea';
 import { SkeletonText } from '../../components/common/StateViews';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
-import { MOTIVO_MINIMO, cuantoTarda, planDeReversion, productos, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
+import { MOTIVO_MINIMO, cuantoTarda, esperaElCierre, planDeReversion, productos, totalesDe, unidades } from '@nucleo/utils/ajusteEnCaja';
 import LineasDelAjuste from './LineasDelAjuste';
 import Totales from './TotalesDelAjuste';
 
@@ -113,6 +113,35 @@ export function AutorizarAjuste({ resumen, dinero, cambio, ocupado, onCerrar, on
     );
 }
 
+/** El primer producto de un inventario inicial: se carga uno solo. */
+export function AutorizarPrimero({ mov, ocupado, onCerrar, onConfirmar }) {
+    const [m] = useState(mov);
+    return (
+        <Marco titulo="Cargar el primer producto" subtitulo="Esto sí cambia la existencia."
+            icono={PackageCheck} tono="brand" ocupado={ocupado} onCerrar={onCerrar} onEnviar={() => onConfirmar(m.id)}
+            pie={<Button type="submit" tone="success" icon={PackageCheck} loading={ocupado} disabled={ocupado}>Cargar este producto</Button>}>
+            <ListaCorta lista={[m]} />
+            <p className="text-body-sm text-content-2">Empieza en cerca de un minuto. Después míralo en la caja y confírmalo aquí. El resto espera.</p>
+        </Marco>
+    );
+}
+
+/** Alguien lo vio en la caja. Queda quién lo confirmó. */
+export function ConfirmarPrimero({ mov, ocupado, onCerrar, onConfirmar }) {
+    const [m] = useState(mov);
+    const [visto, setVisto] = useState(false);
+    return (
+        <Marco titulo="Confirmar el primer producto" subtitulo="Queda guardado quién lo confirmó."
+            icono={PackageCheck} tono="brand" ocupado={ocupado} onCerrar={onCerrar} onEnviar={() => { if (visto) onConfirmar(m.id); }}
+            pie={<Button type="submit" tone="success" icon={PackageCheck} loading={ocupado} disabled={ocupado || !visto}>Confirmar</Button>}>
+            <ListaCorta lista={[m]} />
+            <Checkbox className={CASILLA} checked={visto} onChange={setVisto} label="Lo vi en la caja y está bien"
+                description="La existencia, el lote y el vencimiento son éstos." />
+            <p className="text-body-sm text-content-2">Si algo no es igual, no confirmes. Revierte ese producto y avisa a Soporte.</p>
+        </Marco>
+    );
+}
+
 /** Reintentar un producto. El que quedó por revisar exige confirmar que se miró. */
 export function ReintentarProducto({ mov, resumen, ocupado, onCerrar, onConfirmar }) {
     const porRevisar = mov.estado === 'INCIERTO';
@@ -129,7 +158,7 @@ export function ReintentarProducto({ mov, resumen, ocupado, onCerrar, onConfirma
             {mov.error && <p className="text-body-sm text-content-2">{mov.error}</p>}
             <p className="text-body-sm text-content-2">
                 Falta aplicar: entran <strong className="tabular-nums">{unidades(falta.entran)}</strong> y salen <strong className="tabular-nums">{unidades(falta.salen)}</strong>.
-                {resumen.abierta_ahora ? ' Se aplica cuando cierre la sucursal.' : ' Se aplica en cerca de un minuto.'}
+                {esperaElCierre(resumen, mov) ? ' Se aplica cuando cierre la sucursal.' : ' Se aplica en cerca de un minuto.'}
             </p>
             {porRevisar && (
                 <Notice variant="warning">

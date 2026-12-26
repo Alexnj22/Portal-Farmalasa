@@ -1418,6 +1418,10 @@
    "area": "cortes-efectivo",
    "por": "tablas"
   },
+  "conteo_caja_anotar_lectura": {
+   "area": "inventario",
+   "por": "código"
+  },
   "registrar_promerica_del_voucher": {
    "area": "cortes-efectivo",
    "por": "tablas"
@@ -2256,7 +2260,31 @@
    "area": "inventario",
    "por": "código"
   },
+  "conteo_caja_autorizar_primero": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_candidato_inicial": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_comparar_inicial": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_confirmar_primero": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_descartar": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_devolver_inicial": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_empezar_inicial": {
    "area": "inventario",
    "por": "código"
   },
@@ -2269,6 +2297,14 @@
    "por": "tablas"
   },
   "conteo_caja_plan_reverso": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_por_comparar": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_primero_vigente": {
    "area": "inventario",
    "por": "código"
   },
@@ -5270,6 +5306,14 @@
    "por": "manual",
    "manual": true
   },
+  "inventario_inicial_poner_sucursal": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "inventario_inicial_por_que_no": {
+   "area": "inventario",
+   "por": "código"
+  },
   "inventario_inicial_producto_creado": {
    "area": "productos",
    "por": "manual",
@@ -5294,6 +5338,10 @@
    "area": "productos",
    "por": "manual",
    "manual": true
+  },
+  "inventario_inicial_sucursales": {
+   "area": "inventario",
+   "por": "código"
   },
   "inventory_daily_mantener_particiones": {
    "area": "minmax",
@@ -8947,6 +8995,14 @@
    "por": "manual",
    "manual": true
   },
+  "conteo_caja_es_inicial": {
+   "area": "inventario",
+   "por": "código"
+  },
+  "conteo_caja_inicial_ver": {
+   "area": "inventario",
+   "por": "código"
+  },
   "conteo_caja_medidos_despues": {
    "area": "inventario",
    "por": "manual",
@@ -8956,6 +9012,10 @@
    "area": "inventario",
    "por": "manual",
    "manual": true
+  },
+  "conteo_caja_ubicacion_inicial": {
+   "area": "inventario",
+   "por": "código"
   },
   "conteo_caja_valores": {
    "area": "inventario",

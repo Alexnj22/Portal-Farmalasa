@@ -285,21 +285,29 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
     // Un código completo (R-000123 o P-XXXXXX) que no es de esta sala puede
     // ser un saldo a favor de otra: se busca en toda la red.
     const codigoCompleto = codigoCompletoDe(codigo);
+    // Hasta que conteste ESTA búsqueda no se dice que no hay nada.
+    const estaBusqueda = `${codigoCompleto}|${miSala}|${otraBusqueda}`;
+    const [contestada, setContestada] = useState('');
+    const buscandoSaldo = Boolean(codigoCompleto) && contestada !== estaBusqueda;
     useEffect(() => {
         let vivo = true;
         setSaldoSinLeer(false);
-        if (!codigoCompleto) { setSaldosDeFuera([]); return undefined; }
+        setSaldosDeFuera([]);
+        setContestada('');
+        if (!codigoCompleto) return undefined;
         buscarSaldoAFavor(codigoCompleto)
             .then((f) => { if (vivo) setSaldosDeFuera((f || []).filter((x) => String(x.branch_id) !== String(miSala))); })
-            .catch((err) => { console.error('WidgetReservas: no se pudo buscar el saldo a favor', err); if (vivo) { setSaldosDeFuera([]); setSaldoSinLeer(true); } });
+            .catch((err) => { console.error('WidgetReservas: no se pudo buscar el saldo a favor', err); if (vivo) setSaldoSinLeer(true); })
+            .finally(() => { if (vivo) setContestada(estaBusqueda); });
         return () => { vivo = false; };
-    }, [codigoCompleto, miSala, otraBusqueda]);
+    }, [codigoCompleto, miSala, otraBusqueda, estaBusqueda]);
     const avisoSaldo = saldoSinLeer ? (
         <Notice variant="danger" icon={AlertTriangle} compact
             action={<Button variant="secondary" size="sm" onClick={() => setOtraBusqueda((n) => n + 1)}>Volver a intentar</Button>}>
             No se pudo buscar si ese código tiene saldo a favor.
         </Notice>
     ) : null;
+    const avisoBuscando = <p role="status" className="text-body-sm text-content-3">Buscando…</p>;
 
     // Una sola prórroga de 7 días (reglamento v2); un pedido se prorroga entero.
     const prorrogar = async (r) => {
@@ -591,6 +599,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                             ariaLabel="Buscar un saldo a favor por su código" />
                     )}
                     {avisoSaldo}
+                    {buscandoSaldo && avisoBuscando}
                     {botonNueva && <div className="flex justify-center">{botonNueva}</div>}
                     <WidgetEncargos branchId={salaEncargos} soloLectura={soloLectura} completa={completa}
                         puedeComprar={puedeComprar} salaDeCobro={salaDeCobro} onCobrar={cobrarEncargo} recarga={recargaEncargos} />
@@ -682,7 +691,8 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                     <p>{delPedido[0].datos_fiscales.giro} · {delPedido[0].datos_fiscales.direccion}</p>
                 </div>
             )}
-            {buscado && !visibles.length && !saldoSinLeer && <p className="text-body-sm text-content-3">No hay una reserva abierta con ese código{todas ? '' : ' en esta sucursal'}.</p>}
+            {buscado && !visibles.length && buscandoSaldo && avisoBuscando}
+            {buscado && !visibles.length && !buscandoSaldo && !saldoSinLeer && <p className="text-body-sm text-content-3">No hay una reserva abierta con ese código{todas ? '' : ' en esta sucursal'}.</p>}
             {/* En la pantalla completa la lista se parte en lo que hay que hacer
                 y lo que espera al cliente (2026-10-22, «me pierdo»). */}
             {(completa && !buscado

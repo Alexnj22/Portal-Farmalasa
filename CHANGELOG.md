@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.79 — Reservas: mientras busca, dice «Buscando…»
+
+Al buscar una reserva por su código, la pantalla decía «No hay una reserva abierta con ese código» antes de terminar de buscar si tenía saldo a favor en otra sucursal. Ahora dice «Buscando…» hasta tener la respuesta, también al volver a intentar. Igual en el portal y en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.78 — Un corte no se manda dos veces
 
 Si se toca «Hacer el corte» varias veces en el mismo instante, sale un solo corte. Antes, dos toques antes de que el botón se apagara podían mandar dos. En la app, igual.

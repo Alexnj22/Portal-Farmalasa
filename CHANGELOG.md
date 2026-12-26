@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.44 — El entorno de pruebas usa el archivo cuando falta el SQL
+
+- Si falla la comprobación de lo que producción tiene sin su SQL, sale en rojo y lo montado vuelve igual. Lo mismo si falla el aviso a Vercel o la espera de las migraciones.
+- El registro de producción se lee antes de borrar la base: si no se puede leer, no se borra nada.
+- Cuando la base de pruebas no existía, las tareas que llaman a producción se apagan antes y después de esperar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Pruebas usa el archivo cuando producción no guardó el SQL
+
+Doce migraciones están anotadas en producción sin su SQL (o con uno que no hace nada). El entorno de pruebas se arma con esa anotación, así que le faltaban una columna y una función, y otras dos quedaban viejas.
+
+- La pasada diaria usa el archivo del repositorio. Si tampoco hay archivo, sale en rojo.
+- Al rehacer la base se compara lo que tocan esas migraciones y se repone sólo lo distinto.
+- En producción sólo se lee.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.41 — Conteo corto sugerido, y el inventario inicial se aprueba y se carga por pasos
 
 - «Nuevo conteo» trae un conteo corto sugerido, en el portal y en la app: 10, 25 o 50 productos de la

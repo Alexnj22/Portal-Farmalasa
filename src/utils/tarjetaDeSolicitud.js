@@ -80,6 +80,12 @@ export function presentacionEnTexto(pres, n) {
     return t.replace(/^(\S+)/, (w) => (/s$/.test(w) ? w : /[aeiouáéó]$/.test(w) ? `${w}s` : /z$/.test(w) ? `${w.slice(0, -1)}ces` : `${w}es`));
 }
 
+/** «cuántas» cajas, unidades o gotas; «cuántos» frascos. */
+export function cuantasDe(pres) {
+    const palabra = presentacionEnTexto(pres, 2).split(/\s/)[0];
+    return /(as|dades|[cs]iones)$/.test(palabra) ? 'cuántas' : 'cuántos';
+}
+
 /** «5 cajas», «1 caja»; sin presentación, sólo la cantidad. */
 export function cantidadConUnidad(it) {
     const cuantas = it?.cantidad ?? '?';

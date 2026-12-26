@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.60 — «Cuántas unidades», bien dicho al recibir de más
+
+Al recibir un envío con producto de más, la pregunta dice «cuántas unidades» o «cuántas gotas». Antes decía «cuántos».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.59 — Cantidades en plural y la caja con su nombre
 
 En Traslados y en los avisos de solicitudes, la cantidad concuerda con su presentación: «5 cajas» y no «5 caja».

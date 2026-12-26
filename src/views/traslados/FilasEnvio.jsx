@@ -12,7 +12,7 @@ import {
     DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, confirmarSobrante, decidirEnvio, demasSospechoso,
     despacharEnvio, explicarSinVence, quitarRenglonesSinSalir, recibirDevolucion, renglonSinVence,
 } from '@nucleo/data/envios';
-import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
+import { cuantasDe, presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { imprimirTicketDeEnvio } from '@nucleo/utils/imprimirTraslado';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fmtCuando, fmtFechaLarga } from '@nucleo/utils/trasladoTexto';
@@ -423,7 +423,7 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
                                     <label className="flex items-center gap-2">
                                         {/* Fila de texto + campo, no el rótulo de un campo: la letra va en el texto. */}
                                         <span className="flex-1 text-caption text-content-2 font-semibold">
-                                            Llegaron {l.cantidad} y además ¿{/a$/i.test(String(l.presentacion_tipo ?? '').trim()) ? 'cuántas' : 'cuántos'} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?
+                                            Llegaron {l.cantidad} y además ¿{cuantasDe(l.presentacion_tipo)} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?
                                         </span>
                                         <PortalInput
                                             name={`demas-${l.posicion}`}

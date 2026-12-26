@@ -23,7 +23,7 @@ import Refrescar from '../../componentes/Refrescar';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
-import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
+import { cuantasDe, presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { cancelarEnvio, quitarRenglonesSinSalir, DECISIONES_ENVIO, decidirEnvio, despacharEnvio, explicarSinVence, MOTIVO_CANCELAR_SIN_VENCE, renglonSinVence, fetchEnviosHistorial, fetchEnviosVivos, momentoDelEnvio, MOTIVOS_RECHAZO_ENVIO, recibirDevolucion, TOPE_ENVIOS_CERRADOS, textoSobrantePorConfirmar, confirmarSobrante, demasSospechoso } from '@nucleo/data/envios';
 import { buscadorDePersonas, desdeHace } from '@nucleo/utils/movimientoTexto';
@@ -307,7 +307,7 @@ export default function Envio() {
                   {decide && d.decision === DECISIONES_ENVIO.aceptar && d.conDemas ? (
                     <View style={{ gap: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>Llegaron {l.cantidad} y además ¿{/a$/i.test(String(l.presentacion_tipo ?? '').trim()) ? 'cuántas' : 'cuántos'} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?</Text>
+                        <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>Llegaron {l.cantidad} y además ¿{cuantasDe(l.presentacion_tipo)} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?</Text>
                         <TextInput value={String(d.demas ?? '')} onChangeText={(t) => setDecision((x) => ({ ...x, [l.posicion]: { ...(x[l.posicion] || {}), demas: t.replace(/\D/g, ''), demasSeguro: false } }))}
                           keyboardType="number-pad" placeholder="0" placeholderTextColor={colorSistema.texto2}
                           accessibilityLabel={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}

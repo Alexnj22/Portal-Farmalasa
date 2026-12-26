@@ -123,7 +123,8 @@ function Renglon({ item, idx, presentaciones: leidas, niveles, esCCF, onCambiar,
 }
 
 // Buscar con resultados debajo: clientes o productos, contra el servidor.
-function Buscador({ placeholder, buscar, render, onElegir }) {
+// `aLaVista`: sube el buscador para que el teclado no lo tape, ni sus resultados.
+function Buscador({ placeholder, buscar, render, onElegir, aLaVista }) {
   const [texto, setTexto] = useState('');
   const termino = useTextoRebotado(texto).trim();
   const [res, setRes] = useState({ filas: [], cargando: false, parecidos: false });
@@ -136,9 +137,12 @@ function Buscador({ placeholder, buscar, render, onElegir }) {
       if (mia === peticion.current) setRes({ filas: data || [], cargando: false, parecidos: !!aproximado });
     });
   }, [termino, buscar]);
+  const enfocado = useRef(false);
+  useEffect(() => { if (enfocado.current && res.filas.length) aLaVista?.(); }, [res.filas, aLaVista]);
   return (
     <View style={{ gap: 6 }}>
-      <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder={placeholder} autoCorrect={false} />
+      <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder={placeholder} autoCorrect={false}
+        onFocus={() => { enfocado.current = true; aLaVista?.(); }} onBlur={() => { enfocado.current = false; }} />
       {res.cargando ? <Indicador /> : null}
       {res.parecidos && res.filas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>Sin coincidencia exacta. Se muestran los parecidos.</Text> : null}
       {res.filas.slice(0, 8).map((f, i) => (
@@ -174,7 +178,14 @@ export default function NuevaCotizacion() {
   const [error, setError] = useState(null);
   // Sin los productos que ya tiene no se edita: guardar los reemplaza.
   const [sinRenglones, setSinRenglones] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const repuesto = useRef(false);
+  const lista = useRef(null);
+  const yDeAgregar = useRef(0);
+  // Con una espera corta: primero sube el teclado y la lista se encoge.
+  const verAgregar = useCallback(() => {
+    setTimeout(() => lista.current?.scrollTo({ y: Math.max(0, yDeAgregar.current - 12), animated: true }), 300);
+  }, []);
 
   // Los precios de los productos que ya están en la cotización (al editar o al
   // reponer un borrador) se piden una vez cada uno.
@@ -205,7 +216,7 @@ export default function NuevaCotizacion() {
       await asegurarPrecios(renglones.map((r) => r.productId));
       setCargando(false);
     })();
-  }, [edita, editarId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [edita, editarId, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Crear: reponer el borrador una vez.
   useEffect(() => {
@@ -290,14 +301,19 @@ export default function NuevaCotizacion() {
   };
 
   if (!puede) return <PantallaSinDato texto="Tu cargo no puede crear ni editar cotizaciones." />;
-  if (sinRenglones) return <PantallaSinDato texto="No se pudieron leer los productos de esta cotización. Vuelve a entrar en un momento." />;
+  if (sinRenglones) {
+    return (
+      <PantallaSinDato titulo="Editar cotización" texto="No se pudieron leer los productos de esta cotización."
+        onReintentar={() => { setSinRenglones(false); setCargando(true); setVuelta((n) => n + 1); }} />
+    );
+  }
 
   return (
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: edita ? 'Editar cotización' : 'Nueva cotización', headerLargeTitle: false }} />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         {cargando ? <Cargando /> : (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
+          <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 60 }}
             contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled">
             <Seccion titulo="Datos generales">
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -342,10 +358,12 @@ export default function NuevaCotizacion() {
                 onReleer={() => asegurarPrecios([it.productId])} />
             ))}
 
+            <View onLayout={(ev) => { yDeAgregar.current = ev.nativeEvent.layout.y; }}>
             <Seccion titulo="Agregar producto">
-              <Buscador placeholder="Nombre del producto" buscar={searchProductsActive} onElegir={agregar}
+              <Buscador placeholder="Nombre del producto" buscar={searchProductsActive} onElegir={agregar} aLaVista={verAgregar}
                 render={(p) => <Text style={{ color: colorSistema.texto, fontSize: 15 }}>{p.nombre}</Text>} />
             </Seccion>
+            </View>
 
             <Seccion titulo="Notas">
               <Rotulo texto="Opcional. Aparecen en el papel." />

@@ -78,12 +78,13 @@ export function Vacio({ titulo, detalle, children, enSeccion = false, icono, ton
  *   titulo → el de la barra (lo que la pantalla diría si hubiera cargado)
  *   texto  → qué pasó
  */
-export function PantallaSinDato({ titulo = '', texto, detalle, cargando = false }) {
+export function PantallaSinDato({ titulo = '', texto, detalle, cargando = false, onReintentar }) {
   return (
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: titulo, headerLargeTitle: false }} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
         {cargando ? <Cargando /> : <Vacio titulo={texto} detalle={detalle} icono="Info" />}
+        {!cargando && onReintentar ? <View style={{ marginHorizontal: 16 }}><BotonGrande borde texto="Volver a intentar" onPress={onReintentar} /></View> : null}
       </ScrollView>
     </>
   );

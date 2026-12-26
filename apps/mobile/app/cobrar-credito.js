@@ -67,7 +67,7 @@ export default function CobrarCredito() {
   const [leyendo, setLeyendo] = useState(false);
   const [lectura, setLectura] = useState(null);
   const [errorLectura, setErrorLectura] = useState(null);
-  const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releer } = useParaElAbono(credito.id);
+  const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releyendo, releer } = useParaElAbono(credito.id);
   const [repartir, setRepartir] = useState(false);
   const [reparto, setReparto] = useState({ [credito.id]: '' });
   const [quitados, setQuitados] = useState(() => new Set());
@@ -228,10 +228,10 @@ export default function CobrarCredito() {
             <Opciones opciones={FORMAS_DE_COBRO.map((f) => ({ id: f, label: ROTULO_DE_FORMA[f] || f }))} valor={forma} onCambiar={cambiarForma} />
           </Seccion>
 
-          {!leyendoCuentas && (!cuentasLeidas || e.sinLeer) ? (
+          {(!leyendoCuentas || releyendo) && (!cuentasLeidas || e.sinLeer) ? (
             <>
               <Aviso tono={e.sinLeer ? 'freno' : 'cuidado'} texto={`${AVISO_SIN_LEER[e.sinLeer || 'cuentas']} ${e.sinLeer ? 'Sin eso no se puede cobrar así.' : 'Puede que deba más.'}`} />
-              <BotonGrande texto="Volver a intentar" borde onPress={releer} />
+              <BotonGrande texto={releyendo ? 'Leyendo…' : 'Volver a intentar'} borde deshabilitado={releyendo} onPress={releer} />
             </>
           ) : null}
           {e.conPapel && cuentasLeidas ? (

@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.86 — App: cuatro detalles al reintentar, cotizar y hacer el corte
+
+- Recibir un pago: al volver a intentar una lectura, el aviso se queda en su sitio y dice «Leyendo…». Antes desaparecía y lo de abajo subía. Igual en el portal y en la app.
+- Nueva cotización, en la app: al buscar un producto, el teclado ya no tapa el buscador ni sus resultados.
+- Editar cotización, en la app: si no se pueden leer sus productos, la pantalla lleva título y «Volver a intentar».
+- Hacer corte, en la app: mientras se revisa dice «Revisando…», y si se sale antes de terminar, el aviso no se queda en el Inicio.
+
+Gemelo: cotizaciones — sólo la app: el portal ya lo tiene
+Gemelo: cortes_caja — sólo la app: el portal ya dice «Revisando…»
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.85 — Abonos de reservas: el código del pedido, sus productos y lo ya pagado
 
 - Cuentas por cobrar muestra lo que el cliente ya pagó en su reserva y todavía no entra a la factura: «Ya pagó $7.30 en su reserva. Se abona solo en unos minutos. No le cobres.» Se resta de lo que debe, y si está todo pagado no se puede cobrar.

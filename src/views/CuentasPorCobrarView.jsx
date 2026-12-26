@@ -1200,7 +1200,7 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
     const [errorLectura, setErrorLectura] = useState(null);
 
     // El reparto: `credito.id` → cuánto
-    const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releer } = useParaElAbono(credito.id);
+    const { hermanos, posDisponibles, cuentasLeidas, posLeidos, leyendo: leyendoCuentas, releyendo, releer } = useParaElAbono(credito.id);
     /* El diálogo abre con UN crédito: el que se tocó. Antes listaba todos los
      * del cliente y el que se venía a cobrar se perdía entre ellos —lo señaló
      * el usuario mirando dos créditos de MAPFRE del mismo día—. Repartir se
@@ -1516,9 +1516,9 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
 
                 {/* En efectivo se puede cobrar esta cuenta sola; se avisa que
                     las demás no se están viendo. */}
-                {!leyendoCuentas && (!cuentasLeidas || sinLeer) && (
+                {(!leyendoCuentas || releyendo) && (!cuentasLeidas || sinLeer) && (
                     <Notice variant={sinLeer ? 'danger' : 'warning'} icon={AlertTriangle}
-                        action={<Button size="sm" variant="secondary" onClick={releer}>Volver a intentar</Button>}>
+                        action={<Button size="sm" variant="secondary" disabled={releyendo} onClick={releer}>{releyendo ? 'Leyendo…' : 'Volver a intentar'}</Button>}>
                         {AVISO_SIN_LEER[sinLeer || 'cuentas']}
                         {sinLeer ? ' Sin eso no se puede cobrar así.' : ' Puede que deba más.'}
                     </Notice>

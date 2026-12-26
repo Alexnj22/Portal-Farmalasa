@@ -2,6 +2,7 @@
 // pantalla lo dice: antes parecía que el cliente sólo debía esa cuenta, y el
 // pago con tarjeta podía entrar sin decir en qué POS se cobró.
 import React from 'react';
+import fs from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -45,6 +46,9 @@ it('sin las otras cuentas lo dice, y al volver a intentar aparecen', async () =>
     await screen.findByText(/No se pudieron leer las otras cuentas del cliente/);
     falla.clear();
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
+    // El aviso no se quita mientras lee: lo de abajo subiría y el segundo toque caería en otro botón.
+    expect(screen.getByText(/No se pudieron leer las otras cuentas del cliente/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Leyendo…' }).disabled).toBe(true);
     await waitFor(() => expect(d.textContent).toContain('Tiene 2 créditos en esta sucursal'));
     expect(screen.queryByText(/No se pudieron leer/)).toBeNull();
 });
@@ -70,4 +74,17 @@ it('sin la lista de POS no se cobra con tarjeta; con transferencia sí', () => {
     expect([e.listo, e.sinLeer]).toEqual([false, 'pos']);
     expect(estadoDelCobro({ ...papel, forma: 'Tarjeta' }).listo).toBe(true);
     expect(estadoDelCobro({ ...papel, posLeidos: false }).listo).toBe(true);
+});
+
+// La app no se monta aquí: se mira su código, como en `corteSinLeer`.
+const app = (f) => fs.readFileSync(`apps/mobile/app/${f}`, 'utf8');
+it('app: revisar no es hacer el corte, y al salir no se queda el aviso', () => {
+    const c = app('hacer-corte.js');
+    const orden = ["trabajando('Revisando…')", 'paraCortar.comprobar()', "trabajando('Haciendo el corte…')", 'await hacerCorte('].map((x) => c.indexOf(x));
+    expect(orden).toEqual([...orden].sort((x, y) => x - y));
+    expect(orden[0]).toBeGreaterThan(0);
+    expect(c).toMatch(/revisando\.current\) cerrarProgreso\(\)/);
+});
+it('app: editar una cotización sin sus productos tiene título y deja reintentar', () => {
+    expect(app('cotizacion/nueva.js')).toMatch(/PantallaSinDato titulo="Editar cotización"[\s\S]{0,120}onReintentar/);
 });

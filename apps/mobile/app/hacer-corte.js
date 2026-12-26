@@ -42,7 +42,7 @@ import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Dato, Seccion, Cargando, PantallaSinDato, Vacio } from '../componentes/formulario/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
-import { fallo, listo, trabajando } from '../componentes/Progreso';
+import { cerrarProgreso, fallo, listo, trabajando } from '../componentes/Progreso';
 import { imprimirEnLaSala } from '../componentes/imprimir';
 
 export default function HacerCorte() {
@@ -91,6 +91,9 @@ export default function HacerCorte() {
   // Con un corte ya hecho, la segunda pregunta tampoco hace otro.
   const cortando = useRef(false);
   useEffect(() => { if (!hayResultado) cortando.current = false; }, [hayResultado]);
+  // Si se sale mientras revisa, el corte no se hace: la cápsula no se queda.
+  const revisando = useRef(false);
+  useEffect(() => () => { if (revisando.current) cerrarProgreso(); }, []);
   const cortar = () => {
     const contado = Number(efectivo.replace(',', '.')) || 0;
     const total = declaradoDelCorte(contado, yaEmbolsado);
@@ -101,14 +104,17 @@ export default function HacerCorte() {
           if (cortando.current) return;
           cortando.current = true;
           setOcupado(true);
-          trabajando('Haciendo el corte…');
+          trabajando('Revisando…');
+          revisando.current = true;
           const r = await paraCortar.comprobar();
+          revisando.current = false;
           if (!r.datos) {
             cortando.current = false;
             setOcupado(false);
             fallo('No se hizo el corte', r.cambio ? avisoCambioDeBolsas(r.cambio) : r.sinLeer ? 'No se pudo volver a leer lo de hoy. Vuelve a intentar.' : 'Se cerró la pantalla antes de terminar.');
             return;
           }
+          trabajando('Haciendo el corte…');
           const bruto = await hacerCorte({ sala, efectivo: total }).catch((e) => ({ error: e }));
           setOcupado(false);
           if (bruto?.error) {
@@ -232,7 +238,7 @@ export default function HacerCorte() {
             </>
           ) : null}
         </Seccion>
-        <BotonGrande texto={ocupado ? 'Haciendo el corte…' : 'Hacer el corte'} color={MARCA.azul} deshabilitado={ocupado || !valido || !paraCortar.listo || preventas.length > 0} onPress={cortar} />
+        <BotonGrande texto={paraCortar.comprobando ? 'Revisando…' : ocupado ? 'Haciendo el corte…' : 'Hacer el corte'} color={MARCA.azul} deshabilitado={ocupado || !valido || !paraCortar.listo || preventas.length > 0} onPress={cortar} />
       </>
     );
   }

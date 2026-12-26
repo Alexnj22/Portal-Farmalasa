@@ -21,6 +21,10 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.35 — Los controles miden bien
+
+
+
 ## v2.1670.34 — Precios por lote, archivado con la versión del servidor
 
 Las migraciones 20261226005732 y 20261226005842, y los tipos de la base, como quedaron en producción.

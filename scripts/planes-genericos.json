@@ -1,7 +1,7 @@
 {
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
- "actualizado": "2026-12-22",
- "medidas": 58,
+ "actualizado": "2026-12-25",
+ "medidas": 69,
  "sin_medir": 38,
  "funciones": {
   "_bolsa_por_codigo": {
@@ -52,6 +52,12 @@
    "divergencia": null,
    "nota": "medida el 2026-09-25: 0.008 ms. No lee ninguna tabla: elige, de un arreglo de patrones, el de más caracteres literales. No tiene plan que pueda depender de los argumentos; forzar el personalizado sólo agregaría replanificar. La llaman una vez por búsqueda, nunca por fila."
   },
+  "caja_promerica_del_voucher": {
+   "ms": "37.3",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "525 bloques; números de papel inventados, sin coincidencia. Lee una tabla chica y el JSON del argumento."
+  },
   "calc_credito_declarable": {
    "ms": "0.1",
    "casos": "julio (cierre)",
@@ -82,11 +88,35 @@
    "divergencia": null,
    "nota": "medida el 2026-11-06 con literales: 0.347 ms, BitmapAnd sobre compra_carga_erp_compra_id_idx y compra_carga_una_real, Memoize sobre employees_pkey. El plan no puede depender del argumento: `= ANY(p_erp_ids)` entra como Index Cond con cualquier arreglo, así que el genérico es el mismo plan."
   },
+  "conteo_a_medias": {
+   "ms": "14.0",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "809 bloques con el conteo más grande (5,860 renglones). Filtra por un solo conteo."
+  },
+  "conteo_caja_medidos_despues": {
+   "ms": "7.2",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": "1.0 en bloques",
+   "nota": "1,195 bloques con el conteo más grande. Con el valor a la vista y sin él: 4 bloques los dos."
+  },
+  "conteo_caja_plan_reverso": {
+   "ms": "107.9",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "5,749 bloques con el conteo de 1,322 ajustes. Sólo corre al revertir un conteo."
+  },
   "conteo_cifras_por_producto": {
    "ms": null,
    "casos": null,
    "divergencia": null,
    "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
+  },
+  "conteo_costo_unitario": {
+   "ms": "7.8",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "1,065 bloques. Entra por el producto."
   },
   "conteo_diferencia_por_producto": {
    "ms": null,
@@ -94,11 +124,35 @@
    "divergencia": null,
    "nota": "SIN MEDIR — nació o cambió mientras la sección D tiraba gate:perf antes de llegar a la E (2026-11-21 → 2026-12-11). Deuda declarada el 2026-12-11, no un número inventado."
   },
+  "conteo_leido_hasta": {
+   "ms": "9.3",
+   "casos": "producción, 2026-12-25, en caliente",
+   "divergencia": null,
+   "nota": "2,292 bloques; 73 a 260 ms en frío. Recibe sólo la sucursal. Se llama una vez por producto contado."
+  },
+  "conteo_lineas_con_valor": {
+   "ms": "1.2",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "179 bloques. No lee tablas: sólo el JSON que recibe."
+  },
   "conteo_lineas_netas": {
    "ms": null,
    "casos": null,
    "divergencia": null,
    "nota": "SIN MEDIR — costo despreciable en producción (bajo 20 s acumulados en la ventana medida). Deuda declarada, no un número inventado."
+  },
+  "conteo_sin_motivo": {
+   "ms": "25.5",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "948 bloques con el conteo más grande. Filtra por un solo conteo."
+  },
+  "conteo_traslados_por_leer": {
+   "ms": "6.5",
+   "casos": "producción, 2026-12-25, con 1 y con 300 productos",
+   "divergencia": "1.0 en bloques",
+   "nota": "1,408 bloques con el plan genérico y con el personalizado. Sólo mira lo cambiado en las últimas 3 horas."
   },
   "creditos_del_cliente": {
    "ms": "3.0",
@@ -111,6 +165,12 @@
    "casos": "p_n 200 y 1",
    "divergencia": null,
    "nota": "medida el 2026-12-22: función 288-309 ms, con literales 286-301 ms. p_n sólo entra en el LIMIT de afuera, después de agrupar: el costo es `principio_clave` por producto y no cambia con el argumento. Se llama a mano, no por cron"
+  },
+  "dia_de_la_marca": {
+   "ms": "0.8",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "No lee tablas: es una cuenta con la hora que recibe."
   },
   "dosis_claves": {
    "ms": "182",
@@ -411,6 +471,12 @@
    "casos": "un equipo vigente",
    "divergencia": null,
    "nota": "medida el 2026-12-22: función 1.5 ms, con literales 1.3-1.5 ms. Compara tres fechas y lee un interruptor: no hay plan que elegir"
+  },
+  "lote_precio_hora": {
+   "ms": "3.2",
+   "casos": "producción, 2026-12-24, una llamada",
+   "divergencia": null,
+   "nota": "788 bloques en la primera llamada. Entra a una factura por su número."
   },
   "mayorista_rango": {
    "ms": "0.17",

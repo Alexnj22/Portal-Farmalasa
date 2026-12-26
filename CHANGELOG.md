@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.65 — Vacaciones: avisa cuando no se pudo leer
+
+Si no carga el plan de vacaciones, la pantalla lo dice y ofrece «Volver a intentar». Mientras tanto no ofrece generar una propuesta. Antes parecía que ese año no tenía plan. Portal y app.
+
+- Si lo que falla son los cambios que pidió el personal, avisa. Antes decía que no había ninguno.
+- Al cambiar de año o de sucursal ya no quedan los planes anteriores si la lectura falla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.64 — Planilla: cada pago sale con su quincena
 
 Si se generaba una quincena y mientras tanto se elegía otra, las boletas, la planilla y el CSV del banco salían con los pagos de la primera y el nombre de la segunda. Ahora manda la quincena que trae cada pago. Si no coinciden, el papel o el archivo no se arma. Portal y app.

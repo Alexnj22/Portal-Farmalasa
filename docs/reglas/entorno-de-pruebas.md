@@ -228,3 +228,37 @@ en el vault»): el branch quedó en 1.758 de 1.770 a las pocas horas.
   sólo cambia la receta) y correr el workflow «Entorno de pruebas al día».
   Comprobar con md5 que archivo y fila quedaron iguales.
 
+## Lo que se monta a mano (2026-12-25)
+
+Una versión que todavía no va a producción se prueba aquí con su SQL y sus
+funciones. La pasada diaria lo borraba: el 24-dic una migración instalada chocó
+con lo ya montado y el branch se rehízo desde cero; el 25-dic faltaba una sola y
+el `push` que la aplicó volvió a subir las funciones de producción encima.
+
+**Todo lo que se monte va por `npm run pruebas:montar`**, que lo pone y lo anota:
+
+```bash
+npm run pruebas:montar                                     # qué hay montado
+npm run pruebas:montar -- sql ruta.sql --nombre <nombre>   # el nombre que llevará su migración
+npm run pruebas:montar -- funcion operar-caja --arbol ../otro-arbol   # --sin-jwt si la llama un cron
+npm run pruebas:montar -- siembra ruta.sql                 # datos de muestra
+npm run pruebas:montar -- quitar <nombre>
+```
+
+- La lista vive en el branch (`montado_a_mano.piezas`), porque el repositorio es
+  público. Copia en esta máquina: `.git/montado-en-pruebas/`. Nunca claves ni
+  datos de clientes de verdad.
+- **Una siembra tiene que poder repetirse**: al rehacer el branch se corre sola.
+- Al volver a montar algo que cambió, se corre otra vez con el mismo nombre.
+
+**Paso fijo al instalar en producción algo que ya estaba montado:** instalar el
+MISMO SQL que se montó, y con el mismo nombre. La pasada compara las dos bases y,
+si coinciden, sólo anota la versión. Si no coinciden no anota, no aplica y no
+rehace: sale en rojo y dice qué es distinto. Cuando lo montado ya está en
+producción o en main, lo avisa para quitarlo de la lista.
+
+Rehacer el branch con cosas montadas se avisa un día antes, en la salida de la
+tarea. Para saber qué haría sin tocar nada: «Run workflow» con `solo_mirar`.
+
+La comparación ve las funciones, tablas y reglas de acceso que el SQL nombra. No
+ve lo que arma un `EXECUTE`, los permisos ni los datos.

@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.33 — La base de pruebas no pierde lo que se montó a mano
+
+La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir
+las funciones de producción encima. Ahora lo montado con `npm run pruebas:montar` queda anotado: se
+respeta, se compara cuando llega a producción y se vuelve a montar solo. Rehacer el entorno se avisa
+un día antes, y «Run workflow» tiene «sólo mirar».
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.32 — El conteo lee sólo lo que se movió mientras se contaba
 
 `conteo_movimientos` leía toda la historia del producto por cada uno contado. Ahora usa las fechas del conteo (migración 20261226004248, en producción). El resultado es el mismo.

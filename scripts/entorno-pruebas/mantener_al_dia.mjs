@@ -55,6 +55,12 @@
 // NO va en un secreto por lo mismo que Vercel: cambia al rehacerlo. `--github-env`
 // la averigua en cada corrida.
 
+// ── Lo montado a mano (2026-12-25) ───────────────────────────────────────────
+// Si el branch tiene una lista de cosas montadas a mano (`montado.mjs`), no se
+// usa el push para las migraciones ni se rehace de una vez: se aplican una por
+// una, se vuelven a montar sus funciones, y rehacer se avisa un día antes.
+// Sin `--aplicar` dice qué haría con cada una y no escribe nada.
+
 // ── Lo que NO hace ────────────────────────────────────────────────────────────
 // Nunca escribe en producción: a producción sólo le LEE la lista de migraciones,
 // y `sql()` se niega a correr escrituras contra ella.
@@ -63,6 +69,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reponerDistribucion } from './distribucion.mjs';
+import { desplegarPieza } from './desplegar_pieza.mjs';
+import { guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
 
 const PROD = 'sacecdkdmsdvgqnrsett';
 const NOMBRE = 'staging';
@@ -334,6 +342,76 @@ async function sinLlavesDeProduccion(ref) {
     }
 }
 
+/** En rojo: sale en el resumen de GitHub y la corrida termina en error. No le avisa a nadie más. */
+function avisarEnRojo(texto) {
+    console.error(process.env.GITHUB_ACTIONS ? `::error title=Entorno de pruebas::${texto.replace(/\r?\n/g, ' ')}` : `✗ ${texto}`);
+    process.exitCode = 1;
+}
+
+const io = {
+    sql: (ref, q, o = {}) => {
+        if (o.escribe && !aplicar) throw new Error('Negado: sin --aplicar no se escribe nada.');
+        return sql(ref, q, o);
+    },
+    decir: (t) => console.log(t),
+    avisar: avisarEnRojo,
+    enMain: (p) => yaEstaEnMain(raiz, p),
+    desplegar: (ref, p) => desplegarPieza(ref, p),
+    traerFunciones: async () => {
+        const b = await buscarBranch();
+        await api('POST', `/branches/${b.id}/push`);
+        const listo = await esperar(NOMBRE);
+        await apagarCronsQueLlamanAProduccion(listo.project_ref);
+        if (/FAILED/.test(listo.status)) avisarEnRojo(`Las funciones de producción no llegaron al branch (${listo.status}).`);
+    },
+};
+
+/** Las migraciones de producción que le faltan al branch, con su SQL y en orden. */
+async function lasQueFaltan(prod, br) {
+    const ya = new Set(br), faltan = prod.filter((v) => !ya.has(v));
+    if (!faltan.length) return [];
+    const filas = await sql(PROD, `select version, name, array_to_string(statements, E';\n') as sql
+        from supabase_migrations.schema_migrations where version in (${faltan.map((v) => `'${v.replace(/\D/g, '')}'`).join(',')}) order by version`);
+    return filas.map((f) => ({ ...f, sql: f.sql ?? '' }));
+}
+
+/** Rehace el branch con lo montado: la lista se guarda antes de borrar y se vuelve a montar. */
+async function rehacerConLoMontado(b, lista) {
+    const nuevo = await rehacer(b);
+    refTocado = nuevo.project_ref;
+    await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
+    await guardarLista({ io, ref: nuevo.project_ref, lista });
+    await avisarAVercel(nuevo.project_ref);
+    const c = await esperarMigraciones(nuevo.project_ref);
+    await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
+    if (!c.igual) avisarEnRojo(`Rehecho, pero sigue distinto: faltan ${c.faltan}, huérfanas ${c.huerfanas.length}.`);
+    const enProduccion = await sql(PROD, `select name, array_to_string(statements, E';\n') as sql from supabase_migrations.schema_migrations
+        where version >= '20261201000000'`);
+    const de = { io, ref: nuevo.project_ref, lista, enProduccion };
+    await volverAMontar({ ...de, tipos: ['sql'] });
+    await herramientas(nuevo.project_ref);   // siembra: necesita el esquema de lo montado
+    await volverAMontar({ ...de, tipos: ['siembra', 'funcion'] });
+    await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
+    return nuevo;
+}
+
+async function conLoMontado(b, lista, prod, br, c) {
+    console.log(`Hay ${lista.length} cosa(s) montada(s) a mano: ${lista.map((p) => p.nombre).join(', ')}.`);
+    let refFinal = b.project_ref, rehecho = false;
+    refTocado = aplicar ? refFinal : null;
+    const r = c.igual ? { rehacer: false }
+        : await ponerAlDiaConLoMontado({ io, prodRef: PROD, ref: refFinal, faltan: await lasQueFaltan(prod, br), huerfanas: c.huerfanas, lista, aplicar });
+    if (r.rehacer && await yaSeAviso({ io, ref: refFinal, motivo: r.motivo, aplicar })) {
+        if (!aplicar) console.log(`  haría: rehacer el branch (${r.motivo}) y volver a montar la lista`);
+        else { refFinal = (await rehacerConLoMontado(b, await leerLista(sql, refFinal))).project_ref; rehecho = true; }
+    }
+    if (aplicar && !rehecho) await herramientas(refFinal);
+    const sobran = yaInstaladas(await leerLista(sql, refFinal), io.enMain);
+    if (sobran.length) console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Entorno de pruebas::' : '⚠ '}Ya está(n) en producción o en main, quítala(s) de la lista (npm run pruebas:montar -- quitar <nombre>): ${sobran.map((p) => p.nombre).join(', ')}.`);
+    await sinLlavesDeProduccion(refFinal);
+    if (vercelPendiente) process.exitCode = 1;
+}
+
 async function rehacer(viejo) {
     console.log('→ rehaciendo el branch desde cero…');
     if (viejo) {
@@ -461,6 +539,7 @@ async function escribirEnv(ref) {
     if (!b) {
         console.log(`No existe el branch «${NOMBRE}».`);
         if (!aplicar) process.exit(2);
+        avisarEnRojo('El branch de pruebas no existía: se creó de nuevo. Si había cosas montadas a mano, vuelve a montarlas con la copia de .git/montado-en-pruebas/.');
         b = await rehacer(null);
         refTocado = b.project_ref;
         await herramientas(b.project_ref);
@@ -475,8 +554,12 @@ async function escribirEnv(ref) {
     console.log(`producción: ${prod.length} migraciones (última ${prod.at(-1)})`);
     console.log(`pruebas:    ${br.length} migraciones (última ${br.at(-1)}) · ref ${b.project_ref}`);
 
+    if (!c.igual) console.log(`Le faltan ${c.faltan}; tiene ${c.huerfanas.length} que producción no tiene.`);
+    // Si la lista no se puede leer, esto LANZA: rehacer sin saber qué hay montado lo borraría.
+    const lista = await leerLista(sql, b.project_ref);
+    if (lista.length) { await conLoMontado(b, lista, prod, br, c); return; }
+
     if (!c.igual) {
-        console.log(`Le faltan ${c.faltan}; tiene ${c.huerfanas.length} que producción no tiene.`);
         if (!aplicar) {
             console.log('(sólo mirando — con --aplicar lo pone al día)');
             process.exit(2);

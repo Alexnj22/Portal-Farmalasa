@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:staging": "vite --mode staging",
     "pruebas:al-dia": "node scripts/entorno-pruebas/mantener_al_dia.mjs",
+    "pruebas:montar": "node scripts/entorno-pruebas/montar.mjs",
     "pruebas:env": "node scripts/entorno-pruebas/mantener_al_dia.mjs --env",
     "pruebas:distribucion": "node scripts/entorno-pruebas/distribucion.mjs",
     "prebuild": "node scripts/publicar-agente.mjs && npm run legal:web && npm run legal:js && node scripts/limpiar-dist.mjs --auto && node scripts/limpiar-worktrees.mjs --auto",

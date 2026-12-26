@@ -7,6 +7,10 @@ name: Entorno de pruebas al día
 # cero. Rehacerlo cambia su dirección: en la máquina, `npm run pruebas:env`
 # reescribe .env.staging. Detalle en `scripts/entorno-pruebas/mantener_al_dia.mjs`.
 #
+# Lo montado a mano (`npm run pruebas:montar`) no se borra: se aplican las
+# migraciones una por una y se vuelven a subir sus funciones. Si hay que rehacer
+# el branch, la primera pasada sale en ROJO y lo dice; lo hace la siguiente.
+#
 # Si lo rehace, actualiza las variables Preview de Vercel y recompila dev
 # (secretos VERCEL_TOKEN, VERCEL_PROJECT_ID y VERCEL_TEAM_ID).
 #
@@ -20,6 +24,10 @@ on:
     inputs:
       solo_vercel:
         description: 'Sólo apuntar Vercel (dev) al branch actual, sin tocar el branch'
+        type: boolean
+        default: false
+      solo_mirar:
+        description: 'Decir qué haría, sin cambiar nada'
         type: boolean
         default: false
 
@@ -41,7 +49,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.98.2
-      - run: node scripts/entorno-pruebas/mantener_al_dia.mjs ${{ inputs.solo_vercel && '--vercel' || '--aplicar' }}
+      - run: node scripts/entorno-pruebas/mantener_al_dia.mjs ${{ inputs.solo_vercel && '--vercel' || inputs.solo_mirar && ' ' || '--aplicar' }}
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           # Al rehacer el branch cambia su dirección, y dev.farmasalud.lat

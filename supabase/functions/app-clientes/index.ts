@@ -981,11 +981,14 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       p_tope_del_dia: alVerificar?.cambio_telefono ? CODIGOS_DE_CAMBIO_AL_DIA : null,
     });
     if (eIns) throw eIns;
+    // El de todos los clientes juntos: lo dice `security_config` (`clientes_codigo_tope_dia`).
+    if (puesto === "tope_general") return json(DATOS_NO.tope_general, 429);
     if (puesto === "tope_del_dia") return json(DATOS_NO.muchos_codigos, 429);
     if (puesto !== "ok") {
       return json({ ok: false, motivo: "muchos_intentos", mensaje: "Ya te mandamos varios códigos. Espera unos minutos." }, 429);
     }
     try {
+      // Si Meta no contestó, el mensaje puede llegar igual: el código queda.
       await enviarCodigoWhatsapp(tel, codigo);
     } catch (e) {
       console.error("codigo-whatsapp: no salió el mensaje:", (e as Error).message);

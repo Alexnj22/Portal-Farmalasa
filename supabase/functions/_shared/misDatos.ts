@@ -26,6 +26,7 @@ export const DATOS_NO: Record<string, { ok: false; motivo: string; mensaje: stri
   sin_documento: no("limite", "Para cambiar tu número, ve a una sucursal con tu documento."),
   sin_codigo: no("no_enviado", "No pudimos mandarte el código por WhatsApp. Intenta en un rato."),
   muchos_codigos: no("muchos_intentos", "Ya te mandamos varios códigos hoy. Intenta mañana."),
+  tope_general: no("muchos_intentos", "Hoy ya no podemos mandar más códigos. Intenta mañana o escríbenos: con gusto te ayudamos."),
   codigo: no("codigo", "Ese código no es. Revisa el mensaje de WhatsApp."),
   codigo_incompleto: no("codigo", "Escribe los 6 números del mensaje."),
   codigo_vencido: no("codigo_vencido", "Ese código ya no sirve. Pide otro."),

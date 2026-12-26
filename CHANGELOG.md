@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.32 — Tope diario de códigos por WhatsApp entre todos los clientes
+
+En la app de clientes salen como mucho 100 códigos por WhatsApp al día, entre todos. Al llegar, el
+cliente ve un mensaje que le pide volver mañana o escribirnos, y Soporte recibe un aviso. El número
+se cambia en `security_config.limite` (`clientes_codigo_tope_dia`), sin migración.
+
+Si Meta no contesta a tiempo, el código sigue sirviendo y cuenta para los topes: el mensaje puede
+llegar después. Sólo se borra cuando Meta lo rechaza.
+
+El cambio de la base va antes que `app-clientes`.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.31 — Si una pantalla no carga dos veces, avisa que hay versión nueva
 
 El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.

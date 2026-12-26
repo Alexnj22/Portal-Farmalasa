@@ -53,6 +53,7 @@
 // los avisos encendidos. Con `"customer_id": N` va sólo a esa ficha y no se
 // anota (para verlo antes). Sin él se anota como tipo `oferta`, ref
 // `difusion:<ref>`: repetir la llamada con el mismo `ref` no vuelve a mandar.
+import { encargoPorAvisar } from "../_shared/encargoPorAvisar.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { checkCronSecret } from "../_shared/security.ts";
 import { mensajePush } from "../_shared/avisoPrivado.ts";
@@ -402,11 +403,12 @@ Deno.serve(async (req) => {
 
     // ── Encargos: la sucursal respondió o ya llegó (2026-10-07) ──
     const { data: encs, error: eE } = !inmediato ? { data: [], error: null } : await admin.from("app_encargos")
-      .select("id, customer_id, estado, producto_nombre, anticipo, fecha_estimada, nota_sucursal")
+      .select("id, customer_id, estado, producto_nombre, anticipo, fecha_estimada, nota_sucursal, listo_at")
       .in("customer_id", clientes).in("estado", ["confirmado", "rechazado", "listo"])
       .gte("updated_at", new Date(Date.now() - 2 * 3600_000).toISOString());
     if (eE) throw eE;
     for (const e of encs ?? []) {
+      if (!encargoPorAvisar(e, Date.now())) continue;
       const cod = `E-${String(e.id).padStart(6, "0")}`;
       const llega = `llega aprox. el ${String(e.fecha_estimada).split("-").reverse().join("/")}. Confírmalo pagando el anticipo de $${Number(e.anticipo).toFixed(2)}.`;
       // El título nunca nombra el producto; el cuerpo público, tampoco (la

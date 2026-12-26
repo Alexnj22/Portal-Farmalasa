@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.34 — Precios por lote, archivado con la versión del servidor
+
+Las migraciones 20261226005732 y 20261226005842, y los tipos de la base, como quedaron en producción.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.33 — Confirmar precios por lote, en el portal y en la app
 
 Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar } from '@nucleo/utils/inventarioInicial';
+import { avisoDeVence, loteEscrito, lotesParaElegir, nuestroCosto, vinetasConocidas, presentacionesParaContar, faltanteDeLinea, resumenDeInventarioInicial, venceDeCaja, venceEnCaja, lineaParaAnotar, revisarContado, ultimasSinRepetir, porProducto, productosPorCompletar, textoDeLoQueFalta, cuentaPorCompletar, cambiosAlCompletar, nombreDePresentacion } from '@nucleo/utils/inventarioInicial';
 
 describe('venceDeCaja', () => {
     it('lee las formas de la caja y da el último día del mes', () => {
@@ -133,11 +133,22 @@ describe('antes de cerrar: sin costo o sin descuentos', () => {
         ]);
         expect(r.map((x) => x.id)).toEqual([2, 3, 4]);
         expect(textoDeLoQueFalta(r[2])).toEqual(['Sin precio']);
-        expect(cuentaPorCompletar(r)).toBe('3 sin descuentos');
+        expect(cuentaPorCompletar(r)).toBe('2 sin descuentos y 1 sin precio');
     });
     it('nada que avisar', () => {
         expect(productosPorCompletar([], [])).toEqual([]);
         expect(cuentaPorCompletar([{ sin_costo: true, sin_descuentos: true }])).toBe('1 sin costo y 1 sin descuentos');
+    });
+    it('la cuenta dice lo mismo que las etiquetas: sin precio va aparte', () => {
+        const l = [{ sin_costo: true }, { sin_costo: true, sin_descuentos: true }, { sin_descuentos: true }, { sin_descuentos: true, sin_precio: true }];
+        expect(cuentaPorCompletar(l)).toBe('2 sin costo, 2 sin descuentos y 1 sin precio');
+    });
+    it('la presentación se nombra por su tipo', () => {
+        expect(nombreDePresentacion('CAJA', '1x1', 1)).toBe('Caja');
+        expect(nombreDePresentacion('CAJA', '1x30', 30)).toBe('Caja 1x30');
+        expect(nombreDePresentacion('BLISTERX10', '1x10', 10)).toBe('Blíster × 10');
+        expect(nombreDePresentacion('UNIDAD', '1x1', 12)).toBe('Unidad × 12');
+        expect(nombreDePresentacion(null, '1x1', 1)).toBe('1x1');
     });
     it('al completar, la lista en cero y sin % queda igual al Regular', () => {
         const pres = [{ id_presentacion: 1, precios: { vineta: 0, vip: 0 } }, { id_presentacion: 2, precios: { vineta: 5, descuento_1: 5, vip: 5, clinica: 5, mayoreo: 5 } }];

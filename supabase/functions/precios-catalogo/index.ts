@@ -24,6 +24,8 @@
 //         esa regla y `guardar` la guarda junto con los precios (2026-12-07:
 //         «lo que se pone no es el precio sino el % de descuento sobre la
 //         viñeta»).
+//       costo_unidad?: el costo por unidad que se está escribiendo, para comparar
+//         si el producto no lo tiene en el catálogo. No se guarda aquí.
 //   { accion: "regla", laboratorio_id | product_id, regla, aplicar }
 //       → sin `aplicar`, cuántos productos cambian y cuáles se saltan por
 //         pérdida; con `aplicar`, guarda la regla y los precios.
@@ -39,7 +41,7 @@ import { type ClienteAdmin, getCorsHeaders, permisoDeModulo, requireActiveEmploy
 import { login as entrarAlSistema } from "../_shared/erp-dte.ts";
 import { fijarPreciosDeProducto, leerFichaDe } from "../_shared/erp-regulado.ts";
 import {
-  bloquea, calcularPrecios, LISTAS, LISTAS_CON_REGLA, type Lista, type Precios, type Presentacion,
+  bloquea, calcularPrecios, completarCostos, LISTAS, LISTAS_CON_REGLA, type Lista, type Precios, type Presentacion,
   type Regla, reglaDesdeErp, reglaEfectiva, revisarPrecios, validarRegla,
 } from "../_shared/precios.ts";
 
@@ -69,15 +71,32 @@ const num = (x: unknown) => (x == null ? 0 : Number(x));
 const preciosDe = (r: any): Precios =>
   Object.fromEntries(LISTAS.map((l) => [l, num(r[l])])) as Precios;
 
-async function presentacionesDe(admin: Admin, productId: number): Promise<Fila[]> {
+/**
+ * El costo por unidad anotado al contar un inventario inicial (el último), para
+ * el producto que no lo tiene en el catálogo. Nuestro costo primero; si no, el
+ * de quien vende, como en `inventario_inicial_comparar`.
+ */
+async function costoAnotado(admin: Admin, productId: number): Promise<number | null> {
+  const { data, error } = await admin.from("inventario_inicial_costos").select("costo_unidad, costo_nuestro")
+    .eq("product_id", productId).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error(`leer el costo anotado: ${error.message}`);
+  return num(data?.costo_nuestro) || num(data?.costo_unidad) || null;
+}
+
+/** Las presentaciones activas, con su costo completo para comparar. `costoEscrito`: el que se está poniendo. */
+async function presentacionesDe(admin: Admin, productId: number, costoEscrito?: number | null): Promise<Fila[]> {
   const { data, error } = await admin.from("product_precios")
     .select("product_id, id_presentacion, descripcion, factor, activo, costo, vineta, descuento_1, vip, clinica, mayoreo, premium, precio_7")
     .eq("product_id", productId).eq("activo", true).order("factor").order("id_presentacion");
   if (error) throw new Error(`leer presentaciones: ${error.message}`);
-  return (data ?? []).map((r: any) => ({
+  const filas: Fila[] = (data ?? []).map((r: any) => ({
     id_presentacion: r.id_presentacion, descripcion: r.descripcion ?? `Presentación ${r.id_presentacion}`,
     factor: num(r.factor), costo: num(r.costo), precios: preciosDe(r), activo: r.activo, raw: r,
   }));
+  // `raw` conserva lo del catálogo: el costo completado sólo sirve para comparar.
+  if (filas.every((p) => p.costo > 0)) return filas;
+  if (num(costoEscrito) > 0) return completarCostos(filas, costoEscrito);
+  return completarCostos(filas, filas.some((p) => p.costo > 0) ? null : await costoAnotado(admin, productId));
 }
 
 const reglaDeFila = (r: any): Regla | null =>
@@ -481,7 +500,9 @@ Deno.serve(async (req) => {
     if (cuerpo?.accion === "vista_previa" || cuerpo?.accion === "guardar") {
       if (!Number.isInteger(productId)) throw new ErrorUsuario("Falta el producto.");
       const cambios: Cambio[] = Array.isArray(cuerpo.cambios) ? cuerpo.cambios : [];
-      const [pres, reglas] = await Promise.all([presentacionesDe(admin, productId), reglasDe(admin, productId)]);
+      const escrito = cuerpo.costo_unidad == null || cuerpo.costo_unidad === "" ? null : Number(cuerpo.costo_unidad);
+      if (escrito != null && !(escrito > 0)) throw new ErrorUsuario("El costo no es válido.");
+      const [pres, reglas] = await Promise.all([presentacionesDe(admin, productId, escrito), reglasDe(admin, productId)]);
       if (!pres.length) throw new ErrorUsuario("El producto no tiene presentaciones activas.");
       // La regla del producto que se está escribiendo, si la pantalla la manda.
       const reglaProducto = cuerpo.regla_producto !== undefined ? leerRegla(cuerpo.regla_producto) : reglas.deProducto;

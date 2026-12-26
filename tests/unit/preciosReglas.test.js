@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     reglaEfectiva, calcularPrecios, revisarPrecios, validarRegla, bloquea,
-    precioConDescuento, reglaDesdeErp,
+    precioConDescuento, reglaDesdeErp, completarCostos,
 } from '../../supabase/functions/_shared/precios.ts';
 
 // Las reglas de precio que pidió el usuario (2026-12-07): por laboratorio o por
@@ -90,5 +90,24 @@ describe('revisar precios', () => {
     });
     it('sin costo no se puede juzgar la pérdida', () => {
         expect(bloquea(revisarPrecios([pres({ mayoreo: 0.5 }, 0)]))).toBe(false);
+    });
+});
+
+// Un producto sin costo en el catálogo dejaba guardar cualquier precio
+// (Revisión, 2026-12-26): se compara contra el costo que se está escribiendo.
+describe('costo que falta en el catálogo', () => {
+    const conPrecios = (x) => ({ id_presentacion: 9, descripcion: 'CAJA', factor: 1, costo: 0, precios: calcularPrecios(11, { vip: 20 }, { ...actuales, vineta: 11, descuento_1: 11, clinica: 11, mayoreo: 11 }), ...x });
+    it('sin costo no frena nada; con el que se escribe, sí', () => {
+        expect(bloquea(revisarPrecios([conPrecios()]))).toBe(false);
+        const h = revisarPrecios(completarCostos([conPrecios()], 10));
+        expect(h.filter((x) => x.nivel === 'bloquea').map((x) => x.lista)).toEqual(['vip']);
+    });
+    it('va por el factor de cada presentación, y el costo que ya hay no se cambia', () => {
+        const r = completarCostos([conPrecios({ costo: 4 }), conPrecios({ factor: 30 })], 0.5);
+        expect(r.map((p) => p.costo)).toEqual([4, 15]);
+    });
+    it('sin costo escrito usa el de otra presentación del producto', () => {
+        expect(completarCostos([conPrecios({ factor: 10, costo: 20 }), conPrecios()]).map((p) => p.costo)).toEqual([20, 2]);
+        expect(completarCostos([conPrecios()]).map((p) => p.costo)).toEqual([0]);
     });
 });

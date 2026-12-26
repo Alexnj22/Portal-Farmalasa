@@ -117,6 +117,20 @@ export function calcularPrecios(
   return out;
 }
 
+/**
+ * El costo de cada presentación, completo para comparar. A la que no lo tiene se
+ * le pone el que se conoce: el que se está escribiendo (`costoUnidad`) o el de
+ * otra presentación del mismo producto, por su factor. Sin esto, un producto sin
+ * costo en el catálogo dejaba guardar cualquier precio (Revisión, 2026-12-26).
+ * El costo que ya tiene la presentación no se cambia.
+ */
+export function completarCostos<T extends { factor: number; costo: number }>(pres: T[], costoUnidad?: number | null): T[] {
+  const otra = pres.find((p) => p.costo > 0 && p.factor > 0);
+  const unidad = Number(costoUnidad) > 0 ? Number(costoUnidad) : otra ? otra.costo / otra.factor : 0;
+  if (!(unidad > 0)) return pres;
+  return pres.map((p) => (p.costo > 0 ? p : { ...p, costo: Math.round(unidad * (p.factor > 0 ? p.factor : 1) * 10000) / 10000 }));
+}
+
 export interface Hallazgo {
   id_presentacion: number;
   lista?: Lista;

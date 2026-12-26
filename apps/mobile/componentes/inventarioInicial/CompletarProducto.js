@@ -8,7 +8,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { ponerCostoDeInventarioInicial } from '@nucleo/data/inventarioInicial';
 import { guardarPrecios, verPrecios } from '@nucleo/data/precios';
 import { LISTAS_PCT, numeroDeFicha, precioDeLista } from '@nucleo/utils/fichaDeProducto';
-import { cambiosAlCompletar } from '@nucleo/utils/inventarioInicial';
+import { cambiosAlCompletar, textoSinPorcentaje } from '@nucleo/utils/inventarioInicial';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import ConAurora from './piel/ConAurora';
 import EncabezadoDeHoja from './piel/EncabezadoDeHoja';
@@ -31,6 +31,9 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
   const [guardando, setGuardando] = useState(false);
   const costoGuardado = useRef(false);   // si fallan los precios, el costo no se manda dos veces
   const campos = useRef({});
+  // Lo que frena va arriba: abajo lo tapa el teclado y parece que no pasó nada.
+  const hoja = useRef(null);
+  useEffect(() => { if (error) hoja.current?.scrollTo({ y: 0, animated: true }); }, [error]);
 
   useEffect(() => {
     if (!editaPrecios) return undefined;
@@ -45,9 +48,16 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
 
   const presentaciones = datos?.presentaciones ?? [];
   const sinRegular = presentaciones.filter((p) => !(p.precios?.vineta > 0));
+  const nombreDe = (p) => producto.presentaciones?.[p.id_presentacion] || p.descripcion || 'Presentación';
+  // El catálogo trae a veces la misma presentación dos veces: un solo campo
+  // para las iguales, y el precio va a todas.
+  const grupos = [...sinRegular.reduce((m, p) => {
+    const k = `${nombreDe(p)}|${p.factor}`;
+    return m.set(k, [...(m.get(k) ?? []), p]);
+  }, new Map()).values()];
   const delLab = datos?.regla?.laboratorio ?? {};
   const regularDe = (p) => (p.precios?.vineta > 0 ? p.precios.vineta : numeroDeFicha(regulares[p.id_presentacion]));
-  const orden = [producto.sin_costo ? 'costo' : null, ...sinRegular.map((p) => `r${p.id_presentacion}`), ...(regla ? LISTAS_PCT.map((l) => l.k) : [])].filter(Boolean);
+  const orden = [producto.sin_costo ? 'costo' : null, ...grupos.map(([p]) => `r${p.id_presentacion}`), ...(regla ? LISTAS_PCT.map((l) => l.k) : [])].filter(Boolean);
   const siguiente = (k) => () => { const o = orden[orden.indexOf(k) + 1]; if (o) campos.current[o]?.focus(); else guardar(); };
   const ref = (k) => (r) => { campos.current[k] = r; };
 
@@ -60,7 +70,7 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
     const escritos = Object.fromEntries(sinRegular.filter((p) => aTexto(regulares[p.id_presentacion]).trim())
       .map((p) => [p.id_presentacion, numeroDeFicha(regulares[p.id_presentacion])]));
     const malo = Object.keys(escritos).find((k) => !(escritos[k] > 0));
-    if (malo) { setError('Revisa el precio Regular.'); campos.current[`r${malo}`]?.focus(); return; }
+    if (malo) { setError('Revisa el precio Regular.'); campos.current[`r${grupos.find((g) => g.some((p) => String(p.id_presentacion) === malo))?.[0].id_presentacion}`]?.focus(); return; }
     const antes = deRegla(datos?.regla_sistema ?? datos?.regla?.producto);
     const cambiaRegla = !!regla && LISTAS_PCT.some((l) => regla[l.k].trim() !== antes[l.k]);
     const tocaPrecios = cambiaRegla || Object.keys(escritos).length > 0;
@@ -73,7 +83,7 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
     }
     if (tocaPrecios) {
       const nueva = Object.fromEntries(LISTAS_PCT.map((l) => [l.k, regla[l.k].trim().replace(',', '.')]));
-      const r = await guardarPrecios(producto.id, cambiosAlCompletar(presentaciones, escritos, nueva, delLab), nueva);
+      const r = await guardarPrecios(producto.id, cambiosAlCompletar(presentaciones, escritos, nueva, delLab), nueva, c);
       if (r.error) {
         setGuardando(false);
         const porque = (r.data?.hallazgos ?? []).find((h) => h.nivel === 'bloquea')?.mensaje ?? r.error;
@@ -93,10 +103,12 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal={!guardando} onRequestClose={salir}>
       <ConAurora>
-        <EncabezadoDeHoja titulo={producto.nombre} onCerrar={salir} ocupado={guardando}
+        <EncabezadoDeHoja titulo="Completar" onCerrar={salir} ocupado={guardando}
           accion={producto.sin_costo || editaPrecios ? { etiqueta: 'Guardar', onPress: guardar, deshabilitada: !producto.sin_costo && !regla } : undefined} />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={hoja} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+            <Text style={{ color: colorSistema.texto, fontSize: 20, fontWeight: '600' }}>{producto.nombre}</Text>
+            {error ? <Aviso tono="freno" texto={error} /> : null}
             {producto.sin_costo ? (
               <View style={{ gap: 4 }}>
                 <Rotulo>Costo por unidad $</Rotulo>
@@ -109,20 +121,20 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
             {datos?.aviso_sistema ? <Aviso tono="cuidado" texto={datos.aviso_sistema} /> : null}
             {sinRegular.length ? (
               <Seccion titulo="Precio Regular">
-                {sinRegular.map((p) => (
+                {grupos.map((g) => { const p = g[0]; return (
                   <View key={p.id_presentacion} style={{ gap: 4 }}>
-                    <Rotulo>{`${p.descripcion || 'Presentación'} $`}</Rotulo>
-                    <Campo multiline={false} ref={ref(`r${p.id_presentacion}`)} value={aTexto(regulares[p.id_presentacion])} accessibilityLabel={`Precio Regular de ${p.descripcion || 'la presentación'}`} keyboardType="decimal-pad"
-                      onChangeText={(v) => { setRegulares((x) => ({ ...x, [p.id_presentacion]: v })); setError(''); }} onSiguiente={siguiente(`r${p.id_presentacion}`)} />
+                    <Rotulo>{`${nombreDe(p)} $`}</Rotulo>
+                    <Campo multiline={false} ref={ref(`r${p.id_presentacion}`)} value={aTexto(regulares[p.id_presentacion])} accessibilityLabel={`Precio Regular de ${nombreDe(p)}`} keyboardType="decimal-pad"
+                      onChangeText={(v) => { setRegulares((x) => ({ ...x, ...Object.fromEntries(g.map((y) => [y.id_presentacion, v])) })); setError(''); }} onSiguiente={siguiente(`r${p.id_presentacion}`)} />
                   </View>
-                ))}
+                ); })}
               </Seccion>
             ) : null}
             {regla ? (
-              <Seccion titulo="Descuento sobre el Regular" pie="Vale para todas las presentaciones. Vacío = igual al Regular.">
+              <Seccion titulo="Descuento sobre el Regular" pie={`Vale para todas las presentaciones. ${textoSinPorcentaje(sinRegular.length > 0)}`}>
                 {LISTAS_PCT.map((l) => {
                   const pct = regla[l.k].trim() || aTexto(delLab[l.k]);
-                  const salen = pct ? presentaciones.filter((p) => regularDe(p) > 0).map((p) => `${p.descripcion || 'Presentación'} ${formatMoney(precioDeLista(regularDe(p), pct))}`).join(' · ') : '';
+                  const salen = pct ? [...new Set(presentaciones.filter((p) => regularDe(p) > 0).map((p) => `${nombreDe(p)} ${formatMoney(precioDeLista(regularDe(p), pct))}`))].join(' · ') : '';
                   return (
                     <View key={l.k} style={{ gap: 4 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -137,7 +149,6 @@ export default function CompletarProducto({ inventarioId, producto, puedeCambiar
                 })}
               </Seccion>
             ) : null}
-            {error ? <Aviso tono="freno" texto={error} /> : null}
           </ScrollView>
         </KeyboardAvoidingView>
       </ConAurora>

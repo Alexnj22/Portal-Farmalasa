@@ -325,7 +325,8 @@ export function productosPorCompletar(filas, precios) {
     const de = new Map();
     for (const p of precios ?? []) {
         const id = Number(p.product_id), regular = Number(p.vineta) || 0;
-        const x = de.get(id) ?? { regular: false, descuento: false };
+        const x = de.get(id) ?? { regular: false, descuento: false, nombres: {} };
+        x.nombres[p.id_presentacion] = nombreDePresentacion(p.presentaciones?.tipo, p.descripcion, p.factor);
         x.regular ||= regular > 0;
         x.descuento ||= LISTAS_CON_DESCUENTO.some((k) => Number(p[k]) > 0 && Number(p[k]) < regular);
         de.set(id, x);
@@ -335,7 +336,7 @@ export function productosPorCompletar(filas, precios) {
         return {
             id: Number(f.product_id), nombre: f.nombre, unidades: Number(f.unidades) || 0,
             sin_costo: !(Number(f.costo_nuestro) > 0) && !(Number(f.costo_ellos) > 0),
-            sin_precio: !p?.regular, sin_descuentos: !p?.descuento,
+            sin_precio: !p?.regular, sin_descuentos: !p?.descuento, presentaciones: p?.nombres ?? {},
         };
     }).filter((x) => x.sin_costo || x.sin_descuentos);
 }
@@ -345,9 +346,29 @@ export const textoDeLoQueFalta = (x) => [x.sin_costo && 'Sin costo', x.sin_preci
 
 /** «3 sin costo y 5 sin descuentos». */
 export function cuentaPorCompletar(lista) {
-    const c = lista.filter((x) => x.sin_costo).length, d = lista.filter((x) => x.sin_descuentos).length;
-    return [c && `${c} sin costo`, d && `${d} sin descuentos`].filter(Boolean).join(' y ');
+    const c = lista.filter((x) => x.sin_costo).length, p = lista.filter((x) => x.sin_precio).length;
+    const d = lista.filter((x) => x.sin_descuentos && !x.sin_precio).length;
+    const partes = [c && `${c} sin costo`, d && `${d} sin descuentos`, p && `${p} sin precio`].filter(Boolean);
+    return partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes.join('');
 }
+
+/**
+ * Una presentación, en palabras: «Caja», «Caja 1x30», «Blíster × 10». La
+ * descripción sola no alcanza: casi siempre dice «1x1».
+ */
+export function nombreDePresentacion(tipo, descripcion, factor) {
+    const t = String(tipo ?? '').trim(), d = String(descripcion ?? '').trim();
+    const frase = (x) => (x.charAt(0) + x.slice(1).toLowerCase()).replace(/^Blister/, 'Blíster');
+    if (!t) return d || 'Presentación';
+    const conMedida = t.match(/^([A-ZÁÉÍÓÚÑ]{2,})X(\d.*)$/i);
+    if (conMedida) return `${frase(conMedida[1])} × ${conMedida[2].toLowerCase()}`;
+    if (d && !/^1\s*x\s*1$/i.test(d)) return `${frase(t)} ${d}`;
+    return Number(factor) > 1 ? `${frase(t)} × ${Number(factor)}` : frase(t);
+}
+
+/** Qué pasa con una lista que se deja sin %. `enCero`: hoy no tiene precio. */
+export const textoSinPorcentaje = (enCero) =>
+    `Vacío: el % del laboratorio o, si no tiene, ${enCero ? 'igual al Regular' : 'el precio de hoy'}.`;
 
 /**
  * Los cambios para `guardarPrecios` al completar un producto. Una lista sin %

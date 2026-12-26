@@ -37,15 +37,16 @@ export default function AntesDeCerrar({ inventarioId, puedeCambiarPrecio, onCerr
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onCerrar}>
       <ConAurora>
-        <EncabezadoDeHoja titulo="Antes de cerrar" subtitulo={productos?.length ? cuentaPorCompletar(productos) : undefined} onCerrar={onCerrar} />
+        <EncabezadoDeHoja titulo="Antes de cerrar" onCerrar={onCerrar} />
         {!productos ? <Cargando /> : (
           <>
             <FlatList data={visibles} keyExtractor={(p) => String(p.id)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
               style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20 }}
               ListHeaderComponent={(
-                <View style={{ gap: 12, paddingBottom: 10 }}>
+                <View style={{ gap: 12, paddingTop: 12, paddingBottom: 10 }}>
                   {error ? <Aviso tono="cuidado" texto={`No se pudo revisar si falta algo. ${error}`} /> : null}
                   {error ? <BotonGrande texto="Intentar de nuevo" borde onPress={leer} /> : null}
+                  {productos.length ? <Text style={{ color: colorSistema.texto, fontSize: 17, fontWeight: '600' }}>{cuentaPorCompletar(productos)}</Text> : null}
                   {productos.length ? <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>Toca un producto para completarlo. También puedes cerrar así.</Text> : null}
                   {productos.length > 8 ? <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder="Buscar producto" autoCorrect={false} clearButtonMode="while-editing" /> : null}
                 </View>

@@ -34,7 +34,7 @@ import {
   ocultarPresentacion, opcionesDeFicha, type ProductoNuevo, textoSeguro,
 } from "../_shared/erp-ficha.ts";
 import { guardarCopiaDeFicha } from "../_shared/ficha-copia.ts";
-import { calcularPrecios, LISTAS, LISTAS_CON_REGLA, type Precios, type Regla, reglaDesdeErp } from "../_shared/precios.ts";
+import { calcularPrecios, completarCostos, LISTAS, LISTAS_CON_REGLA, type Precios, type Regla, reglaDesdeErp, revisarPrecios } from "../_shared/precios.ts";
 
 type Admin = ClienteAdmin;
 
@@ -178,6 +178,18 @@ function preciosNuevos(regular: number, regla: Regla): number[] {
   return LISTAS.map((l) => p[l]);
 }
 
+/**
+ * Las listas que quedan debajo del costo en presentaciones que se están creando.
+ * Es la misma regla de `precios-catalogo`: ningún precio deja pérdida.
+ */
+function listasConPerdida(pres: { descripcion: string; factor: number; costo: number; precios: number[] }[], costoUnidad?: number): string[] {
+  const conCosto = completarCostos(pres, costoUnidad).map((p, i) => ({
+    id_presentacion: i, descripcion: p.descripcion, factor: p.factor, costo: p.costo,
+    precios: Object.fromEntries(LISTAS.map((l, k) => [l, p.precios[k]])) as Precios,
+  }));
+  return revisarPrecios(conCosto).filter((h) => h.nivel === "bloquea").map((h) => h.mensaje);
+}
+
 const reglaDeFicha = (f: Ficha): Regla => {
   const r = reglaDesdeErp(f.descuentos);
   for (const l of LISTAS_CON_REGLA) if (r[l] === undefined) r[l] = null;
@@ -282,7 +294,16 @@ Deno.serve(async (req) => {
       const { ficha, idPp, idPrp, precios } = await agregarPresentacion(c, productId, {
         idPp: Number(p.id_presentacion), descripcion: String(p.descripcion ?? "").toUpperCase(),
         unidades: Number(p.unidades), costo: Number(p.costo) || 0, barcode: p.barcode ?? "",
-      }, (f) => preciosNuevos(regular, reglaDeFicha(f)), await tiposDelSistema(admin));
+      }, (f) => {
+        const precios = preciosNuevos(regular, reglaDeFicha(f));
+        // Sin costo escrito, se compara con el que ya tiene el producto.
+        const otra = f.presentaciones.find((x) => Number(x.costo) > 0 && Number(x.unidad) > 0);
+        const [perdida] = listasConPerdida([
+          { descripcion: String(p.descripcion ?? "").toUpperCase(), factor: Number(p.unidades), costo: Number(p.costo) || 0, precios },
+        ], otra ? Number(otra.costo) / Number(otra.unidad) : undefined);
+        if (perdida) throw new ErrorUsuario(perdida);
+        return precios;
+      }, await tiposDelSistema(admin));
       const f2 = await fijarPreciosDeProducto(c, productId, [{ idPp, idPrp, precios }]);
       const fin = f2 ?? ficha;
       await guardarExtra(admin, fin);
@@ -349,6 +370,7 @@ Deno.serve(async (req) => {
       }) as ProductoNuevo["presentaciones"], tipos);
       const presentaciones = numeradas.presentaciones;
       prob.push(...numeradas.problemas);
+      if (!prob.length) prob.push(...listasConPerdida(presentaciones.map((p) => ({ ...p, factor: p.unidades }))));
       if (prob.length) throw new ErrorUsuario([...new Set(prob)].join(" "));
       const dup = await duplicados(admin, null, d.nombre, [d.barcode, ...presentaciones.map((p: any) => p.barcode)]);
       if (dup.iguales.length && cuerpo?.datos?.crear_igual !== true)

@@ -292,7 +292,7 @@ export async function porCompletarEnInventarioInicial(inventarioId) {
     // De a 200: los ids viajan en la dirección. Cada tanda se pagina.
     for (let i = 0; i < ids.length; i += 200) tandas.push(ids.slice(i, i + 200));
     const precios = await Promise.all(tandas.map((t) => fetchAllRows(() => supabase.from('product_precios')
-        .select('id, product_id, vineta, descuento_1, vip, clinica, mayoreo').eq('activo', true).in('product_id', t).order('id'), { completo: true })));
+        .select('id, product_id, id_presentacion, descripcion, factor, vineta, descuento_1, vip, clinica, mayoreo, presentaciones(tipo)').eq('activo', true).in('product_id', t).order('id'), { completo: true })));
     if (precios.some((p) => p == null)) return { productos: [], error: 'No se pudieron leer los precios.' };
     return { productos: productosPorCompletar(filas, precios.flat()), error: null };
 }

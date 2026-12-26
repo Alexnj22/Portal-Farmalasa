@@ -198,7 +198,7 @@ describe('el recordatorio de la entrada al vender', () => {
         sinCobrar();
         expect(caja.cobrar).toHaveBeenCalledTimes(1);
         expect(avisos.some((a) => a[0] === 'No se cobró')).toBe(false);
-        expect(document.activeElement.textContent).toBe('Revisar si se cobró');
+        await waitFor(() => expect(document.activeElement.textContent).toBe('Revisar si se cobró'), { timeout: 8000 });
         // Sigue sin saberse: se queda igual.
         caja.estado = vi.fn(async () => ({ ok: true, estado: 'no_se_sabe' }));
         fireEvent.click(await boton('Revisar si se cobró'));

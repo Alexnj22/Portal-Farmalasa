@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.48 — La prueba del cobro espera el foco
+
+La prueba del cobro que no se sabe espera a que el foco llegue al botón. Fallaba a veces en GitHub sin que la pantalla fallara.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.47 — Campos bloqueados de verdad y pantallas con las piezas del portal
 
 - Seis campos que se veían bloqueados y se podían escribir ya no se pueden escribir: los precios del producto nuevo mientras cargan, las unidades de una bonificación ya mandada y el usuario y la contraseña de la caja mientras entra. También la nota al rechazar un traslado.

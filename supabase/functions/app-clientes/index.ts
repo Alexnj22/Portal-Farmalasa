@@ -37,6 +37,7 @@ import { duiValido, validarFiscales } from "../_shared/fiscal.ts";
 import { CODIGOS_DE_CAMBIO_AL_DIA, DATOS_NO, enmascararDoc, enmascararTel } from "../_shared/misDatos.ts";
 import { consultarOrden, crearEnlace, EN_PREPARACION, pasarelaLista } from "../_shared/n1co.ts";
 import { aceptoLasCondiciones, alRevisarElPago, conPublico, MINUTOS_ENLACE, MINUTOS_PARA_REVISAR, type PrecioInvitado, preciosDelCarrito, publicoDe, reservaParaLaApp, respuestaAlReservar, TERMINOS_RESERVA_INVITADO } from "../_shared/compraSinCuenta.ts";
+import { huellaDeConexion } from "../_shared/origen.ts";
 import { codigoNuevo, enviarCodigoWhatsapp, recibeWhatsapp, whatsappListo } from "../_shared/whatsapp.ts";
 import { creditosDeLaSala, getCortesCreds, getSessionCookie } from "../_shared/creditos.ts";
 import { getErpBranchMap } from "../_shared/security.ts";
@@ -979,13 +980,17 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       p_id: reto, p_customer: customerId, p_telefono: tel, p_dispositivo: idDisp,
       p_hash: await sha256(`${reto}:${codigo}`), p_al_verificar: alVerificar,
       p_tope_del_dia: alVerificar?.cambio_telefono ? CODIGOS_DE_CAMBIO_AL_DIA : null,
+      p_origen: await huellaDeConexion(req.headers, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""),
     });
     if (eIns) throw eIns;
+    // Los números de cada tope viven en `security_config` (`clientes_codigo_*`).
+    if (puesto === "tope_origen") return json(DATOS_NO.tope_origen, 429);
     if (puesto === "tope_del_dia") return json(DATOS_NO.muchos_codigos, 429);
     if (puesto !== "ok") {
       return json({ ok: false, motivo: "muchos_intentos", mensaje: "Ya te mandamos varios códigos. Espera unos minutos." }, 429);
     }
     try {
+      // Si Meta no contestó, el mensaje puede llegar igual: el código queda.
       await enviarCodigoWhatsapp(tel, codigo);
     } catch (e) {
       console.error("codigo-whatsapp: no salió el mensaje:", (e as Error).message);

@@ -20,22 +20,22 @@
 //      - Comprueba el código y pone la contraseña nueva. La app entra después
 //        con ella como con cualquier otra.
 //
-// Frenos: por IP en memoria (barato, no exacto), 3 pedidos por persona cada
-// 15 minutos en la base, 5 intentos por código y un aviso por persona por hora.
-// Retención: cada pedido borra lo de más de 30 días.
+// A todos se les contesta lo mismo (2026-12-25), exista o no el usuario y tenga
+// o no correo: la pantalla dice qué revisar si el código no llega.
+//
+// Frenos, todos en la base: 15 llamadas por conexión cada 10 minutos; 3 pedidos
+// por usuario y conexión cada 15 minutos; 5 intentos por código, y 10 códigos
+// malos o 20 correos al día por persona. Al llegar, el correo se cierra ese día
+// y se avisa a quien restablece. La contraseña de siempre sigue entrando.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/security.ts";
+import { conexionDe } from "../_shared/origen.ts";
 
 const MINUTOS_VIGENCIA = 15;
-const MAX_INTENTOS = 5;
-const MAX_PEDIDOS_15MIN = 3;
 // Quién recibe el aviso cuando no hay correo: Administrador (3), Talento
 // Humano (11) y Supervisor/a de Ventas (13). Gerente General (2) no, por
 // decisión del usuario (2026-11-17).
 const CARGOS_QUE_AVISAN = [3, 11, 13];
-const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-
-const topePorIp = new Map<string, { n: number; desde: number }>();
 
 async function sha256(texto: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
@@ -45,12 +45,6 @@ async function sha256(texto: string): Promise<string> {
 function codigoNuevo(): string {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
   return String(n).padStart(6, "0");
-}
-
-/** «a•••@gmail.com»: lo justo para que la persona sepa dónde mirar. */
-function correoTapado(c: string): string {
-  const [u, d] = c.split("@");
-  return `${u.slice(0, 1)}${"•".repeat(Math.max(2, Math.min(u.length - 1, 5)))}@${d}`;
 }
 
 /** Las mismas reglas que `problemaDeContrasenaNueva` del núcleo. */
@@ -83,6 +77,59 @@ function correoHtml(nombre: string, codigo: string): string {
 </td></tr></table></body></html>`;
 }
 
+// deno-lint-ignore no-explicit-any
+type Admin = any;
+
+/** Aviso con push a quien restablece contraseñas, uno por persona y hora. */
+async function avisarQueLaRestablezcan(admin: Admin, empId: string, nombre: string | null) {
+  const checkKey = `recuperar_clave:${empId}:${new Date().toISOString().slice(0, 13)}`;
+  const { data: ya, error: eYa } = await admin.from("notifications").select("id").eq("metadata->>check_key", checkKey).limit(1);
+  if (eYa) throw eYa;
+  if (ya?.length) return;
+  const { data: quienes, error: eQ } = await admin.from("employees").select("id")
+    .eq("status", "ACTIVO").in("role_id", CARGOS_QUE_AVISAN).neq("id", empId);
+  if (eQ) throw eQ;
+  const destinatarios = (quienes ?? []).map((q: { id: string }) => q.id);
+  if (!destinatarios.length) return;
+  const { error: eN } = await admin.rpc("notify_employees", {
+    p_recipients: destinatarios,
+    p_type: "RECUPERAR_CONTRASENA",
+    p_title: "Olvidó su contraseña",
+    p_body: `${nombre ?? "Alguien"} pide una contraseña nueva. Restablécela desde su perfil y entrégale la temporal.`,
+    p_link: `/personal/empleado/${empId}`,
+    p_metadata: { check_key: checkKey, employee_id: empId },
+    p_push: true,
+  });
+  if (eN) throw eN;
+}
+
+/** Manda el código. Si no sale, el código deja de servir y se avisa. */
+async function mandarCorreo(admin: Admin, p: { reto: string; codigo: string; empId: string; nombre: string | null; correo: string; llave: string; remitente: string }) {
+  const primerNombre = String(p.nombre ?? "").trim().split(/\s+/)[0] || "";
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${p.llave}`, "Content-Type": "application/json", "Idempotency-Key": `clave-${p.reto}` },
+    body: JSON.stringify({
+      from: p.remitente, to: [p.correo],
+      subject: `Tu código es ${p.codigo} — Portal Farmasalud`,
+      html: correoHtml(primerNombre, p.codigo),
+    }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch((e) => ({ ok: false, status: 0, text: () => Promise.resolve((e as Error).message) }) as unknown as Response);
+  if (r.ok) return;
+  console.error(`recuperar: el correo no salió (${r.status}): ${(await r.text()).slice(0, 300)}`);
+  const { error } = await admin.from("recuperaciones_de_clave").update({ canal: "aviso" }).eq("id", p.reto);
+  if (error) console.error("recuperar: no se cerró el código sin enviar:", error.message);
+  await avisarQueLaRestablezcan(admin, p.empId, p.nombre);
+}
+
+/** Sigue después de contestar: así la respuesta tarda lo mismo para todos. */
+function porDetras(q: Promise<void>) {
+  const seguro = q.catch((e) => console.error("recuperar: por detrás:", (e as Error)?.message ?? e));
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(seguro);
+}
+
 Deno.serve(async (req: Request) => {
   const cors = { ...getCorsHeaders(req), "Access-Control-Allow-Methods": "POST, OPTIONS" };
   const json = (body: unknown, status = 200) =>
@@ -91,18 +138,16 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, mensaje: "Método no permitido." }, 405);
 
   const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
-  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "sin-ip";
+  const ip = conexionDe(req.headers) ?? "sin-ip";
 
-  // Freno por IP: 15 llamadas cada 15 minutos por instancia.
-  const ahora = Date.now();
-  const t = topePorIp.get(ip);
-  if (t && ahora - t.desde < 15 * 60_000) {
-    if (t.n >= 15) return json({ ok: false, mensaje: "Demasiados intentos. Espera unos minutos." }, 429);
-    t.n++;
-  } else {
-    if (topePorIp.size > 5000) topePorIp.clear();
-    topePorIp.set(ip, { n: 1, desde: ahora });
+  // El tope por conexión se lleva en la base, en una sola llamada: el mismo de
+  // la entrada con carné, con su propia cuenta. Si no contesta, no se sigue.
+  const { data: lugar, error: eTope } = await admin.rpc("login_intento_reservar", { p_ip: `recuperar:${ip}`, p_tope_red: false });
+  if (eTope) {
+    console.error("recuperar: el tope no respondió:", eTope.message);
+    return json({ ok: false, mensaje: "No se pudo ahora. Intenta en un momento." }, 503);
   }
+  if (lugar == null) return json({ ok: false, mensaje: "Demasiados intentos. Espera unos minutos." }, 429);
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -113,90 +158,19 @@ Deno.serve(async (req: Request) => {
       const usuario = typeof body?.usuario === "string" ? body.usuario.toLowerCase().trim() : "";
       if (!usuario) return json({ ok: false, mensaje: "Escribe tu usuario." });
 
-      const { data: emp, error: eE } = await admin.from("employees")
-        .select("id, name, email, status, branch_id").eq("username", usuario).maybeSingle();
-      if (eE) throw eE;
-      if (!emp || emp.status !== "ACTIVO") {
-        return json({ ok: false, mensaje: "Ese usuario no existe. Revisa cómo lo escribiste." });
-      }
-
-      const { error: eDel } = await admin.from("recuperaciones_de_clave").delete()
-        .lt("created_at", new Date(ahora - 30 * 86400_000).toISOString());
-      if (eDel) console.error("recuperar: limpieza:", eDel.message);
-
-      const { count, error: eC } = await admin.from("recuperaciones_de_clave")
-        .select("id", { count: "exact", head: true }).eq("employee_id", emp.id)
-        .gte("created_at", new Date(ahora - 15 * 60_000).toISOString());
-      if (eC) throw eC;
-      if ((count ?? 0) >= MAX_PEDIDOS_15MIN) {
-        return json({ ok: false, mensaje: "Ya pediste varios códigos. Espera unos minutos." }, 429);
-      }
-
-      // La cuenta tiene que existir: sin ella no hay contraseña que cambiar.
-      const { data: cuenta, error: eA } = await admin.auth.admin.getUserById(emp.id);
-      if (eA && eA.status !== 404) throw eA;
-
-      const correo = String(emp.email ?? "").trim();
       const llave = Deno.env.get("RESEND_API_KEY");
       const remitente = Deno.env.get("CORREO_REMITENTE_CLIENTES") ?? Deno.env.get("CORREO_REMITENTE");
-
-      if (cuenta?.user && CORREO_VALIDO.test(correo) && llave && remitente) {
-        const reto = crypto.randomUUID();
-        const codigo = codigoNuevo();
-        const { error: eIns } = await admin.from("recuperaciones_de_clave").insert({
-          id: reto, employee_id: emp.id, canal: "correo", ip,
-          codigo_hash: await sha256(`${reto}:${codigo}`),
-          vence_at: new Date(ahora + MINUTOS_VIGENCIA * 60_000).toISOString(),
-        });
-        if (eIns) throw eIns;
-        const primerNombre = String(emp.name ?? "").trim().split(/\s+/)[0] || "";
-        const r = await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${llave}`, "Content-Type": "application/json", "Idempotency-Key": `clave-${reto}` },
-          body: JSON.stringify({
-            from: remitente, to: [correo],
-            subject: `Tu código es ${codigo} — Portal Farmasalud`,
-            html: correoHtml(primerNombre, codigo),
-          }),
-          signal: AbortSignal.timeout(20_000),
-        }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
-        if (r.ok) {
-          return json({ ok: true, canal: "correo", reto, correo: correoTapado(correo), minutos: MINUTOS_VIGENCIA });
-        }
-        // Un código que no salió no puede quedar vivo: se borra y se avisa.
-        console.error(`recuperar: el correo no salió (${r.status}): ${(await r.text()).slice(0, 300)}`);
-        const { error: eB } = await admin.from("recuperaciones_de_clave").delete().eq("id", reto);
-        if (eB) console.error("recuperar: no se borró el código sin enviar:", eB.message);
-        // Y cae al aviso, para que la persona no quede sin salida.
-      }
-
-      // ── Sin correo (o no salió): aviso a quien restablece contraseñas ──
-      const { error: eIns } = await admin.from("recuperaciones_de_clave").insert({ employee_id: emp.id, canal: "aviso", ip });
-      if (eIns) throw eIns;
-
-      const hora = new Date(ahora).toISOString().slice(0, 13);
-      const checkKey = `recuperar_clave:${emp.id}:${hora}`;
-      const { data: ya, error: eYa } = await admin.from("notifications").select("id").eq("metadata->>check_key", checkKey).limit(1);
-      if (eYa) throw eYa;
-      if (!ya?.length) {
-        const { data: quienes, error: eQ } = await admin.from("employees").select("id")
-          .eq("status", "ACTIVO").in("role_id", CARGOS_QUE_AVISAN).neq("id", emp.id);
-        if (eQ) throw eQ;
-        const destinatarios = (quienes ?? []).map((q) => q.id);
-        if (destinatarios.length) {
-          const { error: eN } = await admin.rpc("notify_employees", {
-            p_recipients: destinatarios,
-            p_type: "RECUPERAR_CONTRASENA",
-            p_title: "Olvidó su contraseña",
-            p_body: `${emp.name ?? "Alguien"} pide una contraseña nueva. Restablécela desde su perfil y entrégale la temporal.`,
-            p_link: `/personal/empleado/${emp.id}`,
-            p_metadata: { check_key: checkKey, employee_id: emp.id },
-            p_push: true,
-          });
-          if (eN) throw eN;
-        }
-      }
-      return json({ ok: true, canal: "aviso" });
+      const reto = crypto.randomUUID();
+      const codigo = codigoNuevo();
+      const { data: p, error: eP } = await admin.rpc("recuperar_clave_pedir", {
+        p_usuario: usuario, p_conexion: ip, p_reto: reto, p_hash: await sha256(`${reto}:${codigo}`),
+        p_minutos: MINUTOS_VIGENCIA, p_hay_correo: !!(llave && remitente),
+      });
+      if (eP) throw eP;
+      if (p?.que === "espera") return json({ ok: false, mensaje: "Ya pediste varios códigos. Espera unos minutos." }, 429);
+      if (p?.que === "correo") porDetras(mandarCorreo(admin, { reto, codigo, empId: p.employee_id, nombre: p.nombre, correo: p.correo, llave: llave!, remitente: remitente! }));
+      if (p?.que === "aviso") porDetras(avisarQueLaRestablezcan(admin, p.employee_id, p.nombre));
+      return json({ ok: true, canal: "correo", reto, correo: "tu correo", minutos: MINUTOS_VIGENCIA });
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -208,30 +182,11 @@ Deno.serve(async (req: Request) => {
       const problema = problemaDeClave(nueva);
       if (problema) return json({ ok: false, mensaje: problema });
 
-      const { data: fila, error: eF } = await admin.from("recuperaciones_de_clave")
-        .select("id, employee_id, codigo_hash, vence_at, intentos, usada_at").eq("id", reto).eq("canal", "correo").maybeSingle();
-      if (eF) throw eF;
-      const pideOtro = "Ese código ya no sirve. Pide uno nuevo.";
-      if (!fila || fila.usada_at || new Date(fila.vence_at).getTime() < ahora || fila.intentos >= MAX_INTENTOS) {
-        return json({ ok: false, mensaje: pideOtro, vencido: true });
-      }
-      // El intento se cuenta ANTES de comparar, y sólo si nadie lo contó en
-      // el medio: dos llamadas a la vez no comparten un intento.
-      const { data: contado, error: eI } = await admin.from("recuperaciones_de_clave")
-        .update({ intentos: fila.intentos + 1 }).eq("id", reto).eq("intentos", fila.intentos).is("usada_at", null).select("id");
+      const { data: i, error: eI } = await admin.rpc("recuperar_clave_intento", { p_reto: reto, p_hash: await sha256(`${reto}:${codigo}`) });
       if (eI) throw eI;
-      if (!contado?.length) return json({ ok: false, mensaje: "Intenta de nuevo." });
-
-      if ((await sha256(`${reto}:${codigo}`)) !== fila.codigo_hash) {
-        const quedan = MAX_INTENTOS - fila.intentos - 1;
-        return quedan > 0
-          ? json({ ok: false, mensaje: `El código no coincide. Te quedan ${quedan} intento${quedan === 1 ? "" : "s"}.` })
-          : json({ ok: false, mensaje: pideOtro, vencido: true });
-      }
-
-      const { data: emp, error: eE } = await admin.from("employees").select("id, name, status").eq("id", fila.employee_id).maybeSingle();
-      if (eE) throw eE;
-      if (!emp || emp.status !== "ACTIVO") return json({ ok: false, mensaje: pideOtro, vencido: true });
+      if (i?.r === "no") return json({ ok: false, mensaje: `El código no coincide. Te quedan ${i.quedan} intento${i.quedan === 1 ? "" : "s"}.` });
+      if (i?.r !== "ok") return json({ ok: false, mensaje: "Ese código ya no sirve. Pide uno nuevo.", vencido: true });
+      const emp = { id: i.employee_id as string, name: i.nombre as string | null };
 
       const { data: cuenta, error: eA } = await admin.auth.admin.getUserById(emp.id);
       if (eA) throw eA;

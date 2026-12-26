@@ -129,15 +129,16 @@ export const AREAS = [
             'src/components/forms/FormSetPassword.jsx',
             'src/components/forms/FormDispositivos.jsx',
             'src/utils/kioscos.js', 'src/utils/ticketDeVinculacion.js', 'src/utils/pagoDeSucursal.js',
-            'src/utils/attendanceQueue.js',
+            'src/utils/attendanceQueue.js', 'src/utils/equipoPropio.js', 'tests/unit/equipoPropio.test.js', 'tests/unit/latidoConEquipo.test.js',
         ],
         tablas: ['kiosk_credentials', 'kiosk_devices', 'kiosco_tickets_vinculacion', 'kiosk_pin_attempts', 'carnes_temporales',
                  'login_rate_limit', 'session_activity', 'session_last_seen', 'employee_auth_accounts',
-                 'intentos_identidad', 'identidad_vales', 'recuperaciones_de_clave'],
+                 'intentos_identidad', 'identidad_vales', 'recuperaciones_de_clave',
+                 'entradas_de_administracion', 'equipos_de_administracion'],
         edge: ['ensure_user_by_code', 'set-employee-password', 'disable-employee-auth',
                'bulk-create-employee-users', 'emitir-carne-temporal',
                'renombrar-usuario-empleado', 'recuperar-contrasena'],
-        crons: ['purgar-carnes-temporales', 'purge-sesiones-vencidas', 'purge-session-activity-daily'],
+        crons: ['avisar-equipo-nuevo-5min', 'purgar-carnes-temporales', 'purge-sesiones-vencidas', 'purge-session-activity-daily'],
         docs: ['docs/SEGURIDAD-Y-ACCESO.md',
                'docs/planes-cerrados/PLAN-SESIONES-SEGURAS-2026-08-08.md',
                'docs/planes-cerrados/SEGURIDAD-AUTORIZACION-2026-08-04.md',
@@ -1027,7 +1028,7 @@ export const AREAS = [
                 'preventas-cerrar-facturadas',
                 // Retención de un año de los envíos de facturas por correo, y el
                 // vigilante de los diez días de los reclamos (2026-10-24).
-                'purge-app-cliente-correo-envios', 'avisar-reclamos-clientes'],
+                'purge-app-cliente-correo-envios', 'avisar-reclamos-clientes', 'purge-app-cliente-codigos'],
         docs: ['docs/APP-CLIENTES.md'],
     },
 

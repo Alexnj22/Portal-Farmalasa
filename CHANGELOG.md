@@ -21,6 +21,36 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.39 — Seguridad al entrar y códigos de WhatsApp por persona
+
+Si la base todavía no acepta el número del equipo, el portal y la app avisan que siguen abiertos sin él. Así el orden en que se publica no cierra ninguna sesión.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### La recuperación de contraseña contesta igual a todos
+
+«¿Olvidaste tu contraseña?» contesta lo mismo a todos. La pantalla repite el usuario escrito y dice qué pasa si el código no llega. Los pedidos se cuentan por conexión, y 10 códigos equivocados al día cierran sólo la recuperación por correo y avisan. La contraseña de siempre sigue entrando.
+
+Gemelo: login — la recuperación sólo existe en la app; en el portal se restablece desde Personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Aviso cuando una cuenta de administración entra desde un equipo nuevo
+
+El portal y la app dicen en qué equipo están. Si una cuenta de administración entra desde uno nuevo, le llega un aviso a esa persona y a Soporte. No frena la entrada. Empieza aprendiendo los equipos, sin avisar.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+### Los códigos de WhatsApp tienen un tope por persona, no de todos
+
+En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.
+
+Si WhatsApp tarda en contestar, el código que llegó sigue sirviendo.
+
+El tope de intentos por conexión de «¿Olvidaste tu contraseña?» se lleva en la base, igual que el de la entrada con carné: 15 cada 10 minutos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.38 — La base de pruebas no pierde lo que se montó a mano
 
 La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir

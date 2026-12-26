@@ -11,7 +11,7 @@ import SegmentedControl from '../common/SegmentedControl';
 import ResolverDiferencia from './ResolverDiferencia';
 import useSobreviveAlCierre from '@nucleo/hooks/useSobreviveAlCierre';
 import {
-    fetchAbonosDelDia, fetchDiferencias, fetchMovimientos, fetchPersonas, fetchVentasPorPago,
+    fetchAbonosDelDia, leerDiferencias, fetchMovimientos, fetchPersonas, fetchVentasPorPago,
     reabrirCorte,
 } from '@nucleo/data/cortes';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -110,6 +110,9 @@ export default function CorteDetalleModal({
     const [motivo, setMotivo] = useState(MOTIVOS[0]);
     const [nota, setNota] = useState('');
     const [diferencias, setDiferencias] = useState([]);
+    // 'leyendo' | 'listo' | 'fallo'. Sin saber qué se hizo con la diferencia no
+    // se ofrece resolverla: se resolvería otra vez lo que ya está hecho.
+    const [lecturaDif, setLecturaDif] = useState('leyendo');
     const [recarga, setRecarga] = useState(0);
     const [reabriendo, setReabriendo] = useState(false);
     const [ventas, setVentas] = useState(null);
@@ -139,6 +142,7 @@ export default function CorteDetalleModal({
         setNota('');
         setMovs([]);
         setDiferencias([]);
+        setLecturaDif('leyendo');
         setVentas(null);
         setAbonos(null);
     }
@@ -150,8 +154,9 @@ export default function CorteDetalleModal({
     useEffect(() => {
         if (!abierto || !corteId || !fecha) return;
         let vivo = true;
-        fetchDiferencias({ desde: fecha, hasta: fecha }).then((filas) => {
+        leerDiferencias({ desde: fecha, hasta: fecha }).then(({ filas, error }) => {
             if (!vivo) return;
+            setLecturaDif(error ? 'fallo' : 'listo');
             // Todas las vivas: una causa puede explicar sólo una parte, y el
             // resto tener otra resolución (2026-09-29).
             setDiferencias((filas || []).filter((d) => d.corte_id === corteId && !d.anulada_at));
@@ -738,7 +743,17 @@ export default function CorteDetalleModal({
                         {/* Qué se hizo con el faltante o el sobrante. Va después
                             de la firma porque primero se decide si el corte vale
                             y recién después qué se hace con su diferencia. */}
-                        {!noEsConteo && modo !== 'reabrir' && (
+                        {!noEsConteo && modo !== 'reabrir' && lecturaDif === 'fallo' && sev !== 'ok' && (
+                            <Notice variant="danger" bloque>
+                                <div className="flex items-center justify-between gap-3 flex-wrap">
+                                    <span>No se pudo leer si esta diferencia ya se resolvió.</span>
+                                    <Button variant="secondary" size="sm" onClick={() => setRecarga((n) => n + 1)}>
+                                        Volver a intentar
+                                    </Button>
+                                </div>
+                            </Notice>
+                        )}
+                        {!noEsConteo && modo !== 'reabrir' && lecturaDif === 'listo' && (
                             <ResolverDiferencia
                                 corte={visible}
                                 nombreSala={nombreSala}

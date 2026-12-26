@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Package, Receipt, Scale, ShieldCheck } from 'lucide-react';
 import Badge from '../../components/common/Badge';
+import Button from '../../components/common/Button';
 import AvatarConEstado from '../../components/common/AvatarConEstado';
 import Notice from '../../components/common/Notice';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
@@ -87,7 +88,9 @@ export default function TodasLasBolsas({
             fetchEstadosDeDiferenciaDeCortes({ desde, hasta }),
         ]);
         if (esta !== lecturaRef.current) return;
-        setDifCortes(cortes);
+        // Sin saber cuáles ya se resolvieron, la diferencia sola se leería como
+        // pendiente: con una de las dos sin leer, no se dice ninguna.
+        setDifCortes(estados == null ? null : cortes);
         setEstCortes(estados || new Map());
         if (filas == null) { setError(true); setBolsas([]); return; }
         const saldos = await fetchSaldos(filas.map((b) => b.id));
@@ -229,13 +232,13 @@ export default function TodasLasBolsas({
         { clave: 't-cont', icon: ShieldCheck, value: formatMoney(resumen.contado),
             label: `${cuantas(resumen.contadas, 'contada', 'contadas')}`,
             onClick: resumen.contadas ? () => onFiltro?.('CONTADA') : undefined },
-        { clave: 't-difc', icon: Receipt, value: formatMoney(resumen.netoCortes), valueCls: tonoDif(resumen.netoCortes),
-            label: `Cortes · ${cuantas(resumen.cortesConDif, 'sin resolver', 'sin resolver')}`,
+        { clave: 't-difc', icon: Receipt, value: difCortes == null ? '—' : formatMoney(resumen.netoCortes), valueCls: difCortes == null ? undefined : tonoDif(resumen.netoCortes),
+            label: difCortes == null ? 'Cortes · no se pudo leer' : `Cortes · ${cuantas(resumen.cortesConDif, 'sin resolver', 'sin resolver')}`,
             onClick: resumen.cortesConDif ? () => onFiltro?.('cortesinresolver') : undefined },
         { clave: 't-dif', icon: Scale, value: formatMoney(resumen.neto), valueCls: tonoDif(resumen.neto),
             label: `Conteo · ${cuantas(resumen.conDif, 'sin resolver', 'sin resolver')}`,
             onClick: resumen.conDif ? () => onFiltro?.('dif') : undefined },
-    ] : []), [bolsas, verMontos, resumen, onFiltro]);
+    ] : []), [bolsas, verMontos, resumen, onFiltro, difCortes]);
     const sinLeer = error && !bolsas?.length;
     useEffect(() => { onMetricas?.(sinLeer ? [] : metricas); }, [metricas, onMetricas, sinLeer]);
     useEffect(() => () => { onMetricas?.([]); onOpciones?.([]); }, [onMetricas, onOpciones]);
@@ -250,6 +253,15 @@ export default function TodasLasBolsas({
         <section className="space-y-4">
             {error && (
                 <Notice variant="danger">No se pudieron cargar todas las bolsas. Recarga la página.</Notice>
+            )}
+
+            {!error && verMontos && difCortes == null && (
+                <Notice variant="danger" bloque>
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                        <span>No se pudieron leer las diferencias de los cortes.</span>
+                        <Button variant="secondary" size="sm" onClick={() => cargar({ silencioso: true })}>Volver a intentar</Button>
+                    </div>
+                </Notice>
             )}
 
             <DataTable error={error}

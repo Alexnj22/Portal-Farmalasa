@@ -681,12 +681,17 @@ export async function fetchAbonosDelDia({ branchId, fecha }) {
 }
 
 /** Las resoluciones de un rango, con sus personas y quién las firmó. */
-export async function fetchDiferencias({ desde, hasta }) {
+export async function fetchDiferencias(rango) {
+    return (await leerDiferencias(rango)).filas;
+}
+
+/** Lo mismo, diciendo si falló: una lista vacía por error no es «no queda nada». */
+export async function leerDiferencias({ desde, hasta }) {
     const { data, error } = await supabase.rpc('get_cortes_diferencias', {
         p_desde: desde, p_hasta: hasta,
     });
-    if (error) { console.error('cortes: fetchDiferencias failed:', error.message); return []; }
-    return data || [];
+    if (error) { console.error('cortes: leerDiferencias failed:', error.message); return { filas: [], error }; }
+    return { filas: data || [], error: null };
 }
 
 /* Una función que devuelve FILAS por sala × día (× forma de pago) cae bajo el

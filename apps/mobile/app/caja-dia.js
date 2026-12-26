@@ -23,7 +23,7 @@ import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
+import { BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Avatar from '../componentes/Avatar';
 import Vidrio from '../componentes/Vidrio';
@@ -38,7 +38,7 @@ export default function CajaDia() {
   const { hasPermission } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
   const nombre = (sucursales || []).find((b) => String(b.id) === String(sala))?.name ?? `Sucursal ${sala}`;
-  const { dias, cargando, error, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
+  const { dias, cargando, leido, error, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
   const [recargando, setRecargando] = useState(false);
   useFocusEffect(useCallback(() => { recargar(); }, [recargar]));
 
@@ -53,9 +53,10 @@ export default function CajaDia() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await recargar(); setRecargando(false); }} />}>
-        {error ? <Aviso tono="freno" texto="No se pudo leer el día." /> : null}
-        {cargando && !dia ? <Cargando /> : null}
-        {!cargando && !dia && !error ? <Vacio titulo="Este día ya no tiene diferencias en esta vista." /> : null}
+        {error && !cargando ? <Vacio icono="AlertTriangle" titulo="No se pudo leer el día"
+          accion={{ texto: 'Volver a intentar', onPress: recargar }} /> : null}
+        {(cargando || !leido) && !dia ? <Cargando /> : null}
+        {leido && !cargando && !dia && !error ? <Vacio titulo="Este día ya no tiene diferencias en esta vista." /> : null}
         {dia ? (
           <>
             <Vidrio radio={20}>

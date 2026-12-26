@@ -69,7 +69,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 // distintas. La marca de excluida no puede confundirlos.
 const claveFila = claveDeFilaDeAsiento;
 
-export default function AsentarDiferencias({ abierto, diferencias = [], nombreSala = {}, onClose, onHecho }) {
+export default function AsentarDiferencias({ abierto, diferencias = [], nombreSala = {}, onClose, onHecho, noSeLeyo = false }) {
     const { user } = useAuth();
     const showToast = useToastStore((s) => s.showToast);
 
@@ -356,7 +356,16 @@ export default function AsentarDiferencias({ abierto, diferencias = [], nombreSa
                     </div>
                 )}
 
-                {!grupos.length && (
+                {noSeLeyo && (
+                    <Notice variant="danger" bloque>
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <span>No se pudo leer lo que falta anotar en la caja.</span>
+                            <Button variant="secondary" size="sm" onClick={onHecho}>Volver a intentar</Button>
+                        </div>
+                    </Notice>
+                )}
+
+                {!noSeLeyo && !grupos.length && (
                     <Notice variant="success">No queda ninguna diferencia por registrar.</Notice>
                 )}
             </LiquidModal.Body>

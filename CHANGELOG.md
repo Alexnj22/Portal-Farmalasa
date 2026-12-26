@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.58 — Las diferencias de caja avisan cuando no se pudieron leer
+
+Si no se pueden leer las diferencias de caja, la pantalla lo dice y ofrece «Volver a intentar». Antes decía que no había nada pendiente, aunque la lectura hubiera fallado.
+
+- Mientras no se lean completas, no deja resolver ni anotar. Va en Efectivo, en el detalle del corte y en las cuatro pantallas de la app.
+- En Bolsas, si no se puede leer en qué quedó la diferencia de un corte, también se avisa y ya no se cuenta como pendiente.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.57 — Traslados abre con menos descarga
 
 Traslados abre con menos descarga: 47 kB en vez de 49. No cambia nada de lo que se ve.

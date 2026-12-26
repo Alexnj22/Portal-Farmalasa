@@ -11,7 +11,7 @@
 //
 // El buscador de la barra (como el portal) busca por sala, fecha, monto, quién
 // responde y la causa anotada.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
@@ -33,7 +33,7 @@ import FijoArriba from '../componentes/FijoArriba';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, Cargando, Vacio } from '../componentes/formulario/Piezas';
+import { Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
 import Avatar from '../componentes/Avatar';
@@ -52,14 +52,9 @@ export default function CajaDiferencias() {
   const [salaElegida, setSala] = useState('todas');
   const [recargando, setRecargando] = useState(false);
   const [busqueda, setBusqueda] = useState('');
-  const { dias, resoluciones, cargando, error, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
+  const { dias, resoluciones, cargando, leido, error, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
   const puedeAnotar = hasPermission?.('cortes_caja_resolver');
   useFocusEffect(useCallback(() => { recargar(); }, [recargar]));
-  // «Sin faltantes» sólo después de haber leído: antes de la primera lectura la
-  // lista vacía no dice nada.
-  const [vioCargar, setVioCargar] = useState(false);
-  useEffect(() => { if (cargando) setVioCargar(true); }, [cargando]);
-  const leyo = (vioCargar && !cargando) || dias.length > 0 || !!error;
 
   const sala = todas ? (salaElegida === 'todas' ? '' : salaElegida) : miSala;
   const nombreDeSala = useMemo(() => new Map((sucursales || []).map((b) => [String(b.id), b.name])), [sucursales]);
@@ -135,8 +130,9 @@ export default function CajaDiferencias() {
             </FilaDeKpis>
           )
         ) : null}
-        {error ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto="No se pudieron leer los días con diferencia." /></View> : null}
-        {!leyo && !dias.length ? <Cargando /> : visibles.map((d) => {
+        {error && !cargando ? <Vacio icono="AlertTriangle" titulo="No se pudo leer" detalle="No se sabe qué diferencias quedan por resolver."
+          accion={{ texto: 'Volver a intentar', onPress: recargar }} /> : null}
+        {(!leido || cargando) && !dias.length ? <Cargando /> : visibles.map((d) => {
           const [estado, color] = ESTADO_DIF[d.estadoDif] ?? ESTADO_DIF.resuelto;
           const desglose = desgloseDelDia(d, signo);
           const personas = signo === 'sobra' ? [] : responsablesDelDia(d);
@@ -171,7 +167,7 @@ export default function CajaDiferencias() {
             </Pressable>
           );
         })}
-        {leyo && !cargando && !visibles.length && !error ? (
+        {leido && !cargando && !visibles.length && !error ? (
           <Vacio titulo={signo === 'sobra' ? 'Sin sobrantes' : 'Sin faltantes pendientes'} detalle={signo === 'sobra' ? 'Ningún corte quedó arriba de lo esperado.' : 'Todos tienen su causa, o están pagados y anotados en la caja.'} tono="bien" />
         ) : null}
       </ScrollView>

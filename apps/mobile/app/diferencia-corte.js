@@ -35,7 +35,7 @@ import { clearDraft, loadDraft, saveDraft } from '@nucleo/utils/draftUtils';
 import { openStoredFile } from '@nucleo/utils/storageFiles';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, BotonGrande, Campo, Dato, Opciones, Seccion, Cargando } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Dato, Opciones, Seccion, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import Fotos, { subirFotos } from '../componentes/formulario/Fotos';
 import { Pildora } from '../componentes/avisos/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
@@ -177,7 +177,7 @@ export default function DiferenciaCorte() {
   const puedeResolver = hasPermission('cortes_caja_resolver');
   const sucursales = useStaffStore((s) => s.branches);
   const nombreSala = useMemo(() => Object.fromEntries((sucursales || []).map((b) => [b.id, b.name])), [sucursales]);
-  const { dias, cargando, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
+  const { dias, cargando, leido, error, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
   useFocusEffect(useCallback(() => { recargar(); }, [recargar]));
   const hook = useResolverDiferencia({ nombreSala, origen: 'app', avisar, imprimirTicket });
   const { resolver, explicar, ocupado } = hook;
@@ -296,7 +296,8 @@ export default function DiferenciaCorte() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-          {!corte ? (cargando ? <Cargando /> : <Aviso texto="Este corte ya no tiene diferencia en esta vista." />) : (
+          {!corte ? (cargando || !leido ? <Cargando /> : error ? <Vacio icono="AlertTriangle" titulo="No se pudo leer" detalle="No se sabe si esta diferencia ya se resolvió."
+            accion={{ texto: 'Volver a intentar', onPress: recargar }} /> : <Aviso texto="Este corte ya no tiene diferencia en esta vista." />) : (
             <>
               <View style={{ gap: 4, marginHorizontal: 4 }}>
                 <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{`${nombreSala[corte.branch_id] ?? ''} · ${fecha}${corte.empleado_texto ? ` · ${corte.empleado_texto}` : ''}`}</Text>

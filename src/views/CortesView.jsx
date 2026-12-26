@@ -53,7 +53,7 @@ import useResolverCorte from '../components/cortes/useResolverCorte';
 import useDiasConDiferencia from '@nucleo/hooks/useDiasConDiferencia';
 import { usePestanaEnUrl } from '../plataforma/usePestanaEnUrl';
 import {
-    fetchAperturas, fetchCortes, fetchDiferencias, fetchEntradasParaCruce,
+    fetchAperturas, fetchCortes, leerDiferencias, fetchEntradasParaCruce,
     fetchHistorialDeMovimientos, fetchMovimientosDeCaja, fetchPersonas,
     fetchPiezasDelCajon, fetchSalasQueTienenCaja, fetchVentasPorPago,
 } from '@nucleo/data/cortes';
@@ -323,6 +323,8 @@ const CortesView = () => {
     // pendiente que la pantalla tiene que anunciar, no algo que se descubra
     // abriendo corte por corte.
     const [difs, setDifs] = useState(VACIO);
+    // Sin esta lectura no se sabe qué falta anotar: se dice, no se calla.
+    const [difsNoCargo, setDifsNoCargo] = useState(false);
     const [asentando, setAsentando] = useState(false);
 
     // El detalle: qué corte está abierto y con qué modo. Lo que se PINTA
@@ -434,7 +436,9 @@ const CortesView = () => {
         // cortes retrasaría lo único que la pantalla tiene que hacer.
         const autores = await fetchPersonas((filas || []).map((c) => c.resuelto_por));
         setPersonas(new Map(autores.map((p) => [p.id, p])));
-        setDifs(await fetchDiferencias({ desde, hasta }) || VACIO);
+        const leidas = await leerDiferencias({ desde, hasta });
+        setDifsNoCargo(!!leidas.error);
+        setDifs(leidas.error ? VACIO : leidas.filas);
     }, [desde, hasta, enHoy, enDiferencias]);
 
     useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial + al cambiar el rango
@@ -1071,6 +1075,15 @@ const CortesView = () => {
                     </Notice>
                 )}
 
+                {enCortes && !cargando && !noCargo && difsNoCargo && puedeResolverDif && (
+                    <Notice variant="danger" bloque>
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <span>No se pudo leer lo que falta anotar en la caja.</span>
+                            <Button variant="secondary" size="sm" onClick={cargar}>Volver a intentar</Button>
+                        </div>
+                    </Notice>
+                )}
+
                 {enDiferencias && (
                     <Suspense fallback={<LoadingState />}>
                         <DiasConDiferencia
@@ -1208,6 +1221,7 @@ const CortesView = () => {
                 nombreSala={nombreSala}
                 onClose={() => setAsentando(false)}
                 onHecho={enDiferencias ? recargarDif : cargar}
+                noSeLeyo={enDiferencias ? !!errorDif : difsNoCargo}
             />
 
             <CorteDetalleModal

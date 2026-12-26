@@ -194,8 +194,11 @@ export default function DiasConDiferencia({
 
     if (error) {
         return (
-            <Notice variant="danger">
-                No se pudieron leer los días con diferencia. Vuelve a cargar la pantalla.
+            <Notice variant="danger" bloque>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <span>No se pudieron leer las diferencias. Vuelve a intentar para resolver o anotar.</span>
+                    <Button variant="secondary" size="sm" onClick={onCambio}>Volver a intentar</Button>
+                </div>
             </Notice>
         );
     }

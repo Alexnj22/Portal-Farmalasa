@@ -25,7 +25,7 @@ import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, BotonGrande, Campo, Seccion, Cargando } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Seccion, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 import { imprimirEnLaSala } from '../componentes/imprimir';
@@ -37,7 +37,7 @@ export default function AsentarDiferenciasApp() {
   const puede = hasPermission('cortes_caja_resolver');
   const sucursales = useStaffStore((s) => s.branches);
   const nombreSala = useMemo(() => Object.fromEntries((sucursales || []).map((b) => [b.id, b.name])), [sucursales]);
-  const { resoluciones, cargando, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
+  const { resoluciones, cargando, leido, error: sinLeer, recargar } = useDiasConDiferencia({ activo: true, hasta: hoySV() });
   useFocusEffect(useCallback(() => { recargar(); }, [recargar]));
   const grupos = useMemo(() => gruposParaAsentar(pendientesDeRegistrar(resoluciones)), [resoluciones]);
   const [excluidas, setExcluidas] = useState(() => new Set());
@@ -102,7 +102,9 @@ export default function AsentarDiferenciasApp() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {!puede ? <Aviso tono="freno" texto="Anotar diferencias es de quien tiene el permiso de resolver cortes." />
-            : cargando && !grupos.length ? <Cargando />
+            : (cargando || !leido) && !grupos.length ? <Cargando />
+              : sinLeer ? <Vacio icono="AlertTriangle" titulo="No se pudo leer" detalle="No se sabe qué falta anotar en la caja."
+                accion={{ texto: 'Volver a intentar', onPress: recargar }} />
               : !grupos.length ? <Aviso texto="No queda nada por anotar en la caja." /> : (
                 <>
                   <Text style={{ color: colorSistema.texto2, fontSize: 14, marginHorizontal: 4 }}>

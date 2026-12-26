@@ -297,7 +297,8 @@ export default function Bolsas() {
     if (esta !== lecturaTodasRef.current) return;
     if (saldos == null) { setFalloTodas(true); return; }
     setFalloTodas(false);
-    setDifCortes(cortes || new Map());
+    // Sin saber cuáles ya se resolvieron no se dice ninguna (`null` = no se pudo leer).
+    setDifCortes(estados == null ? null : cortes);
     setEstCortes(estados || new Map());
     setTodas((filas || []).map((b) => ({ ...b, ...(saldos?.get(b.id) || {}) })));
   }, [desdeContadas, hastaContadas]);
@@ -459,13 +460,20 @@ export default function Bolsas() {
               onPress={async () => { setRecargando(true); await (etapa === 'todas' ? cargarTodas() : cargar()); setRecargando(false); }} />
           </View>
         ) : null}
+        {etapa === 'todas' && todas && verMontos && difCortes == null ? (
+          <View style={{ marginHorizontal: 16, gap: 8 }}>
+            <Aviso tono="freno" texto="No se pudieron leer las diferencias de los cortes." />
+            <BotonGrande texto="Volver a intentar" borde deshabilitado={recargando}
+              onPress={async () => { setRecargando(true); await cargarTodas(); setRecargando(false); }} />
+          </View>
+        ) : null}
         {etapa === 'todas' && todas && verMontos ? (
           <FilaDeKpis>
             <Kpi icono="Package" rotulo="En las bolsas" color={MARCA.azulClaro} valor={formatMoney(suma(todasVivas))}
               apoyo={`${todasVivas.length} bolsa${todasVivas.length === 1 ? '' : 's'}`} />
-            <Kpi icono="Receipt" rotulo="Cortes" color={cortesPend.size ? MARCA.rojo : MARCA.verde} pide={cortesPend.size > 0}
-              valor={formatMoney([...cortesPend.values()].reduce((a, d) => a + (d || 0), 0))}
-              apoyo={`${cortesPend.size} sin resolver`} />
+            <Kpi icono="Receipt" rotulo="Cortes" color={difCortes == null ? colorSistema.texto2 : cortesPend.size ? MARCA.rojo : MARCA.verde} pide={cortesPend.size > 0}
+              valor={difCortes == null ? '—' : formatMoney([...cortesPend.values()].reduce((a, d) => a + (d || 0), 0))}
+              apoyo={difCortes == null ? 'no se pudo leer' : `${cortesPend.size} sin resolver`} />
           </FilaDeKpis>
         ) : null}
         {etapa === 'todas' && todas && verMontos ? (

@@ -9,7 +9,7 @@ import { hoySV } from '../utils/fecha';
 import { formatMoney } from '../utils/formatNumber';
 import { preguntarSiFueHoy } from '../utils/preguntaDiaDeCaja';
 import { anotar } from './audit';
-import { fetchCortesResumen, fetchCortesDelDiaDeSala, fetchDiasConDiferencia, fetchDiferencias } from './cortes';
+import { fetchCortesResumen, fetchCortesDelDiaDeSala, fetchDiasConDiferencia, leerDiferencias } from './cortes';
 import { conTramoPorSalaYDia } from '../utils/cortesDiagnostico';
 import { conEstados, resolucionesDe, unirResoluciones } from '../utils/diferenciasDeCaja';
 
@@ -2096,14 +2096,14 @@ export async function fetchDiferenciaDeUnCorte({ corteId, branchId, fecha }) {
  * @returns {Promise<Map<number, {estado: string, resoluciones: object[]}>|null>}
  */
 export async function fetchEstadosDeDiferenciaDeCortes({ desde, hasta }) {
-    const [r, resoluciones] = await Promise.all([
+    const [r, d] = await Promise.all([
         fetchDiasConDiferencia({ desde, hasta }),
-        fetchDiferencias({ desde, hasta }),
+        leerDiferencias({ desde, hasta }),
     ]);
-    if (r.error) return null;
+    if (r.error || d.error) return null;
     const m = new Map();
-    for (const d of conEstados(unirResoluciones(r.dias, resoluciones))) {
-        for (const c of d.cortes || []) {
+    for (const dia of conEstados(unirResoluciones(r.dias, d.filas))) {
+        for (const c of dia.cortes || []) {
             m.set(c.id, { estado: c.estadoDif, resoluciones: resolucionesDe(c) });
         }
     }

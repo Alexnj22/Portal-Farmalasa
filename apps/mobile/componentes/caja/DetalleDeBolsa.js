@@ -136,6 +136,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
   const [ocupado, setOcupado] = useState(false);
   const [difCorte, setDifCorte] = useState(null);
   const [corte, setCorte] = useState(null);   // { estado, resoluciones }
+  const [corteSinLeer, setCorteSinLeer] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!bolsa) return;
@@ -148,6 +149,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
     ]);
     setSalidas(s || []); setEventos(e || []);
     setDifCorte(dc); setCorte(est?.get(bolsa.corte_id) || null);
+    setCorteSinLeer(!!bolsa.corte_id && est === null);
   }, [bolsa]);
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -207,6 +209,12 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
                   vacio={bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'} estado={bolsa.dif_at ? 'resuelto' : 'sin_resolver'} />
                 {bolsa.dif_causa ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Por qué no cuadró el conteo: ${bolsa.dif_causa}`}</Text> : null}
               </Seccion>
+            ) : null}
+            {verMontos && conDifCorte && corteSinLeer ? (
+              <View style={{ gap: 8 }}>
+                <Aviso tono="freno" texto="No se pudo leer si la diferencia del corte ya se resolvió." />
+                <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+              </View>
             ) : null}
             {verMontos && conDifCorte && corte?.resoluciones?.length ? (
               <Seccion titulo="Qué pasó con el corte">

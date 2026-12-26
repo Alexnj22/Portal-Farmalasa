@@ -143,6 +143,7 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
     // que no es la del conteo. `undefined` = no se pudo leer.
     const [difCorte, setDifCorte] = useState(null);
     const [estadoCorte, setEstadoCorte] = useState(null);
+    const [estadoSinLeer, setEstadoSinLeer] = useState(false);
     const [cargando, setCargando] = useState(true);
     const [ocupado, setOcupado] = useState(null);
     // Qué se está anulando: la bolsa entera, o una salida concreta.
@@ -189,6 +190,7 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
         ]);
         setSalidas(s); setEventos(e); setDifCorte(dc);
         setEstadoCorte(est?.get(bolsa.corte_id) || null);   // { estado, resoluciones }
+        setEstadoSinLeer(!!bolsa.corte_id && est === null);
         setCargando(false);
     }, [bolsa]);
 
@@ -333,6 +335,15 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
                             vacio={bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'}
                             estado={bolsa.dif_at ? ESTADO_DIFERENCIA_ROTULO.resuelto : ESTADO_DIFERENCIA_ROTULO.sin_resolver} />
                     </div>
+
+                    {Math.abs(difCorte || 0) >= 0.01 && estadoSinLeer && (
+                        <Notice variant="danger" bloque>
+                            <div className="flex items-center justify-between gap-3 flex-wrap">
+                                <span>No se pudo leer si la diferencia del corte ya se resolvió.</span>
+                                <Button variant="secondary" size="sm" onClick={cargar} loading={cargando}>Volver a intentar</Button>
+                            </div>
+                        </Notice>
+                    )}
 
                     {/* «si está resuelto … que diga aquí qué pasó» (usuario, 2026-11-17) */}
                     {Math.abs(difCorte || 0) >= 0.01 && estadoCorte?.resoluciones?.length > 0 && (

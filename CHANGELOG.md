@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.69 — Planilla: sin papeles mientras se genera
+
+Mientras se genera una quincena, no salen las boletas, la planilla ni el CSV del banco, y no se puede aprobar. Antes, si cambiabas de quincena y volvías, podían salir con sólo una parte del personal. Portal y app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.68 — Caja y bolsas: avisa cuando no se pudo leer
 
 Si no se leen los datos de la caja o de las bolsas, la pantalla lo dice y ofrece «Volver a intentar». Antes parecía que no había nada. Portal y app.

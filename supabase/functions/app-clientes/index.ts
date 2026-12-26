@@ -636,6 +636,16 @@ function tokenNuevo(): string {
 // Hoy en El Salvador (UTC-6, sin horario de verano).
 const hoySV = () => new Date(Date.now() - 6 * 3600_000).toISOString().slice(0, 10);
 
+/** Lo que el cliente ya pagó en sus reservas y todavía no entra a su crédito
+ *  (2026-12-26): por id de crédito. No se le muestra ni se le cobra otra vez. */
+async function pagadoSinAbonar(admin: any, customerId: number): Promise<Map<number, number>> {
+  const { data, error } = await admin.rpc("creditos_pagado_sin_abonar", { p_customer: customerId });
+  if (error) throw error;
+  return new Map((data ?? []).map((x: any) => [Number(x.id), Number(x.pagado)]));
+}
+const porPagar = (c: { id: unknown; saldo: unknown }, pagado: Map<number, number>) =>
+  Math.round((Number(c.saldo) - (pagado.get(Number(c.id)) ?? 0)) * 100) / 100;
+
 // Mis créditos (2026-10-15): la política es la del portal y NO otra. El plazo
 // es un mes desde la fecha del crédito (`DIAS_DE_PLAZO` de src/data/creditos.js
 // y el `> 30` de `creditos_pasados_del_plazo`, que dispara el aviso), y «vence
@@ -3525,6 +3535,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         .eq("credito_id", c.id).eq("estado", "aprobado").in("abono_estado", ["pendiente", "aplicando", "fallo"]).limit(1);
       if (eC) throw eC;
       if (enCurso?.length) return json({ ok: false, mensaje: "Ya recibimos tu pago de este crédito; se está aplicando. En unos minutos se actualiza." });
+      if ((await pagadoSinAbonar(admin, customerId)).has(Number(c.id))) return json({ ok: false, mensaje: "Ya recibimos tu pago de este crédito; se está aplicando. En unos minutos se actualiza." });
 
       let saldo = Number(c.saldo);
       try {
@@ -3588,7 +3599,8 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
       const { data: enCurso, error: eC } = await admin.from("app_reservas_pagos").select("id")
         .in("credito_id", ids).eq("estado", "aprobado").in("abono_estado", ["pendiente", "aplicando", "fallo"]).limit(1);
       if (eC) throw eC;
-      if (enCurso?.length) return json({ ok: false, mensaje: "Ya recibimos el pago de uno de esos créditos; se está aplicando. En unos minutos se actualiza." });
+      const yaPagado = await pagadoSinAbonar(admin, customerId);
+      if (enCurso?.length || ids.some((id) => yaPagado.has(id))) return json({ ok: false, mensaje: "Ya recibimos el pago de uno de esos créditos; se está aplicando. En unos minutos se actualiza." });
 
       // El saldo de cada uno, releído en la caja (en serie: la sala vive en la
       // sesión). Si la caja no responde, el del espejo; si resultara de más,
@@ -3664,19 +3676,20 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
     // tal como lo conoce el cliente (el mismo recorte que «Mis facturas»).
     if (accion === "mis_creditos") {
       if (!customerId) return json({ ok: true, creditos: [], total: 0, vencidos: 0 });
-      const [{ data, error }, { data: salas, error: eSalas }] = await Promise.all([
+      const [{ data, error }, { data: salas, error: eSalas }, yaPagado] = await Promise.all([
         admin.from("creditos_de_clientes")
           .select("id, branch_id, numero_doc, tipo_doc, fecha, total, saldo")
           .eq("customer_id", customerId).gt("saldo", 0.004)
           .order("fecha", { ascending: true }).limit(200),
         salasDeLaRed(admin),
+        pagadoSinAbonar(admin, customerId),
       ]);
       if (error) throw error;
       if (eSalas) console.error("mis_creditos: no se pudieron leer las salas:", eSalas.message);
       const nombreSala = new Map((salas ?? []).map((b: any) => [Number(b.id), sucursal(b.name)]));
       const numero = (c: unknown) => (c == null ? null : String(c).split("_")[0].replace(/^0+(?=\d)/, ""));
       const creditos = (data ?? []).map((c: any) => {
-        const saldo = Number(c.saldo);
+        const saldo = porPagar(c, yaPagado);
         return {
           id: c.id, numero: numero(c.numero_doc),
           tipo: String(c.tipo_doc ?? "").toUpperCase() === "CCF" ? "credito_fiscal" : "consumidor_final",
@@ -3684,7 +3697,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
           sala: nombreSala.get(Number(c.branch_id)) ?? null,
           ...estadoDeCredito(c.fecha, saldo),
         };
-      });
+      }).filter((c: any) => c.saldo > 0.004);
       const centavos = creditos.reduce((s: number, c: any) => s + Math.round(c.saldo * 100), 0);
       // Los pagos hechos en la app (2026-10-20): el comprobante que el cliente
       // guarda, y el estado de lo que todavía se está abonando. Un crédito que
@@ -3706,7 +3719,7 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         sala: nombreSala.get(Number(p.credito_branch_id)) ?? null,
       }));
       const enProceso = new Set(pagosApp.filter((p: any) => p.estado === "en_proceso").map((p: any) => p.credito_id));
-      for (const c of creditos as any[]) c.pago_en_proceso = enProceso.has(c.id);
+      for (const c of creditos as any[]) c.pago_en_proceso = enProceso.has(c.id) || yaPagado.has(Number(c.id));
       return json({
         ok: true, creditos, total: centavos / 100, pagos: pagosApp, pagar_en_linea: true,
         vencidos: creditos.filter((c: any) => c.estado === "vencido").length,
@@ -5068,10 +5081,13 @@ async function atender(req: Request, traza: Traza): Promise<Response> {
         // pocas filas (los que deben son ~100 en toda la red). Si falla, el
         // Inicio sigue sin la alerta: no tumba el resumen.
         (async () => {
-          const { data, error } = await admin.from("creditos_de_clientes").select("fecha, saldo")
-            .eq("customer_id", customerId).gt("saldo", 0.004).limit(200);
-          if (error) { console.error("resumen créditos:", error.message); return null; }
-          const filas = data ?? [];
+          const [{ data, error }, yaPagado] = await Promise.all([
+            admin.from("creditos_de_clientes").select("id, fecha, saldo").eq("customer_id", customerId).gt("saldo", 0.004).limit(200),
+            pagadoSinAbonar(admin, customerId as number).catch((e) => { console.error("resumen créditos:", (e as Error).message); return null; }),
+          ]);
+          if (error) console.error("resumen créditos:", error.message);
+          if (error || !yaPagado) return null;
+          const filas = (data ?? []).filter((f: any) => porPagar(f, yaPagado) > 0.004);
           if (!filas.length) return null;
           return {
             pendientes: filas.length,

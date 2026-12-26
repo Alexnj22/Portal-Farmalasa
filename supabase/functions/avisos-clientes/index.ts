@@ -590,10 +590,14 @@ Deno.serve(async (req) => {
         .select("id, customer_id, fecha").gt("saldo", 0.004).is("anulado_el", null)
         .gte("fecha", desde).lte("fecha", hasta).not("customer_id", "is", null).limit(2000);
       if (ePr) console.error("no se pudieron leer los créditos por vencer:", ePr.message);
+      // Lo ya pagado en su reserva no vence: entra solo a la factura.
+      const { data: pagado, error: ePa } = await admin.rpc("creditos_pagado_sin_abonar");
+      if (ePa) console.error("no se pudo leer lo pagado sin abonar:", ePa.message);
+      const yaPagados = new Set(((pagado ?? []) as { id: number }[]).map((x) => Number(x.id)));
       const porCliente = new Map<number, { id: number; limite: string }[]>();
-      for (const f of (pronto ?? []) as { id: number; customer_id: number; fecha: string }[]) {
+      for (const f of (ePa ? [] : pronto ?? []) as { id: number; customer_id: number; fecha: string }[]) {
         const c = Number(f.customer_id);
-        if (!c || !tokens.has(c)) continue;
+        if (!c || !tokens.has(c) || yaPagados.has(Number(f.id))) continue;
         const limite = new Date(Date.parse(`${String(f.fecha).slice(0, 10)}T12:00:00Z`) + 30 * 86400_000).toISOString().slice(0, 10);
         porCliente.set(c, [...(porCliente.get(c) ?? []), { id: Number(f.id), limite }]);
       }

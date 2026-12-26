@@ -3,7 +3,7 @@ import {
 } from "../_shared/security.ts";
 import {
   abonosDelCredito, creditosDeLaSala, FORMAS_DEL_PORTAL as FORMAS,
-  getCortesCreds, getSessionCookie, quitarAbonoDelOrigen, abonarEnOrigen, abrirSala, ABONO_URL, type AbonoDelOrigen,
+  getCortesCreds, getSessionCookie, quitarAbonoDelOrigen, abonarEnOrigen, abrirSala, type AbonoDelOrigen,
 } from "../_shared/creditos.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
@@ -179,47 +179,39 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
      * factura, `preventas_cerrar_facturadas` pide este abono por el relevo
      * `aplicar-anticipo-facturado`. Entra con el secreto del circuito
      * fiscal, igual que el vale de efectivo en `operar-caja`, y SÓLO para una
-     * reserva cuya preventa ya está facturada AL CRÉDITO en esta sucursal.
-     * El crédito no lo elige nadie: es el de ESA factura. Firma quien envió
-     * la preventa. */
+     * factura AL CRÉDITO de esta sucursal con reservas pagadas sin abonar.
+     * El crédito no lo elige nadie: es el de ESA factura, y va UN abono por
+     * todo lo pagado de sus reservas (2026-12-26). */
     const anticipoAuto = accion === "aplicar_anticipo" && body.automatico === true;
     let quienAuto: Awaited<ReturnType<typeof requireActiveEmployeeUser>> = null;
-    let facturaAuto: string | null = null;
+    let facturaAuto: { id: number; erp: string } | null = null;
     if (anticipoAuto) {
       const secreto = secretoDeCircuito("fiscal");
       if (!secreto || req.headers.get("x-cierre-automatico") !== secreto) {
         return responder({ ok: false, error: "UNAUTHORIZED" }, 401);
       }
       const sala = Number(body.sala);
-      const reservaId = Number((body.apartado as Record<string, unknown> | undefined)?.reserva_id);
-      const preventaId = Number(body.preventa_id);
-      if (!Number.isInteger(reservaId) || !Number.isInteger(preventaId)) {
-        return responder({ ok: false, error: "Falta la reserva o la preventa." }, 400);
-      }
-      const { data: pv, error: errPv } = await supabase.from("preventas")
-        .select("estado, branch_id, enviada_por, reservas_ids, sales_invoice_id").eq("id", preventaId).maybeSingle();
-      if (errPv) return responder({ ok: false, error: errPv.message }, 503);
-      const { data: rv, error: errRv } = await supabase.from("app_reservas")
-        .select("branch_id, preventa_id").eq("id", reservaId).maybeSingle();
-      if (errRv) return responder({ ok: false, error: errRv.message }, 503);
-      if (!pv || pv.estado !== "facturada" || Number(pv.branch_id) !== sala || !rv
-          || Number(rv.preventa_id) !== preventaId || Number(rv.branch_id) !== sala
-          || !(pv.reservas_ids ?? []).map(Number).includes(reservaId) || !pv.sales_invoice_id) {
-        return responder({ ok: false, error: "Esa reserva no tiene una preventa facturada en esta sucursal." }, 409);
-      }
+      const invoiceId = Number(body.sales_invoice_id);
+      if (!Number.isInteger(invoiceId) || invoiceId <= 0) return responder({ ok: false, error: "Falta la factura." }, 400);
       const { data: si, error: errSi } = await supabase.from("sales_invoices")
-        .select("erp_invoice_id, tipo_pago, branch_id").eq("id", pv.sales_invoice_id).maybeSingle();
+        .select("id, erp_invoice_id, tipo_pago, branch_id, estado").eq("id", invoiceId).maybeSingle();
       if (errSi) return responder({ ok: false, error: errSi.message }, 503);
-      if (!si || Number(si.branch_id) !== sala || si.tipo_pago !== "credito" || !si.erp_invoice_id) {
-        return responder({ ok: false, error: "La factura de esa preventa no salió al crédito." }, 409);
+      // FINALIZADA es lo único que `venta_valida` cuenta como venta.
+      if (!si || Number(si.branch_id) !== sala || si.tipo_pago !== "credito" || si.estado !== "FINALIZADA" || !si.erp_invoice_id) {
+        return responder({ ok: false, error: "Esa factura no está al crédito en esta sucursal." }, 409);
       }
-      facturaAuto = String(si.erp_invoice_id);
+      /* Qué reservas faltan en ESA factura lo dice la base, estén listas o ya
+       * amarradas a la venta. Firma quien envió la preventa o quien la amarró. */
+      const { data: faltan, error: errF } = await supabase.rpc("anticipos_sin_abonar", { p_invoice: invoiceId });
+      if (errF) return responder({ ok: false, error: errF.message }, 503);
+      if (!faltan?.length) return responder({ ok: false, error: "Lo pagado de esa factura ya se abonó." }, 409);
+      facturaAuto = { id: Number(si.id), erp: String(si.erp_invoice_id) };
       const { data: emp, error: errEmp } = await supabase.from("employees")
-        .select("id, status, code, name").eq("id", pv.enviada_por).maybeSingle();
+        .select("id, status, code, name").in("id", faltan.map((f: { firma: string | null }) => f.firma).filter(Boolean))
+        .eq("status", "ACTIVO").limit(1).maybeSingle();
       if (errEmp) return responder({ ok: false, error: errEmp.message }, 503);
-      if (!emp || emp.status !== "ACTIVO") return responder({ ok: false, error: "Quien envió la preventa ya no está activo." }, 409);
+      if (!emp) return responder({ ok: false, error: "Quien facturó la reserva ya no está activo." }, 409);
       quienAuto = emp as NonNullable<typeof quienAuto>;
-      body.apartado = { reserva_id: reservaId };
     }
     const quien = quienAuto ?? await requireActiveEmployeeUser(req, supabase);
     if (!quien) return responder({ ok: false, error: "Sesión inválida o empleado inactivo." }, 401);
@@ -667,7 +659,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
        * las de ese monto, y el corte perdía el efectivo de las otras. Y se
        * leía después de borrar: si la función moría en medio, el reintento
        * anotaba la fila sin fecha ni cobrador. */
-      const COLS_VIEJO = "id, pago_id, factura_erp, cliente, saldo_antes, abonado_por, created_at, fecha_documento, pos_proveedor, comprobante_url";
+      const COLS_VIEJO = "id, pago_id, factura_erp, cliente, saldo_antes, abonado_por, created_at, fecha_documento, pos_proveedor, comprobante_url, detalle";
       let viejo: Record<string, unknown> | null = null;
       {
         const { data: porNumero, error: e1 } = await supabase.from("creditos_abonos_portal")
@@ -2118,9 +2110,24 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         }
         const planListo: PlanDelEnvio = plan;
 
+        /* Lo que el cliente ya pagó en su reserva y entra solo en unos minutos
+         * (2026-12-26): no se le cobra otra vez. */
+        const { data: adelantos, error: eAd } = await supabase.rpc("creditos_pagado_sin_abonar", { p_branch: sala, p_creditos: limpias.map((a) => a.credito) });
+        if (eAd) throw new Error(`leyendo lo pagado sin abonar: ${eAd.message}`);
+        const yaPago = new Map(((adelantos ?? []) as { credito_erp: string; pagado: number }[]).map((x) => [String(x.credito_erp), Number(x.pagado)]));
+
         for (const a of limpias) {
           if (yaEntraron.has(a.credito)) continue;
           const vivo = vivos.get(a.credito);
+          const pago = yaPago.get(a.credito) ?? 0;
+          if (vivo && pago > 0 && a.monto > vivo.saldo - pago + 0.004) {
+            await soltar();
+            const queda = Math.max(0, vivo.saldo - pago);
+            return responder({ ok: false, codigo: "ya_pagado",
+              error: `${vivo.cliente} ya pagó $${pago.toFixed(2)} de esa factura en su reserva. Entra solo en unos minutos. `
+                + (queda > 0.004 ? `Cobra sólo $${queda.toFixed(2)}.` : "No le cobres nada."),
+            }, 409);
+          }
           if (!vivo) {
             await soltar();
             return responder({ ok: false, error: `El crédito ${a.credito} no existe en esta sucursal.` }, 404);
@@ -2430,23 +2437,45 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
      * nunca el navegador; y el crédito tiene que ser de ESE cliente: abonar
      * el anticipo de una persona al crédito de otra no da error en el origen
      * y no se deshace. Después cae al abono de siempre. */
-    let anticipoAplicado: { apartado: { reserva_id?: number; encargo_id?: number; saldo_uso_id?: number }; codigo: string; monto: number; reclamo: number } | null = null;
+    let anticipoAplicado: { apartado: { encargo_id?: number; saldo_uso_id?: number } | null; codigo: string; monto: number; reclamos: number[]; reservas: number[]; detalle: string | null } | null = null;
     if (accion === "aplicar_anticipo") {
       const sala = Number(body.sala);
       let credito = anticipoAuto ? "" : String(body.credito ?? "").trim();
-      const ref = body.apartado && typeof body.apartado === "object" ? body.apartado as Record<string, unknown> : null;
-      if (!ref || !(ref.reserva_id || ref.encargo_id || ref.saldo_uso_id)) return responder({ ok: false, error: "Falta qué se retira." }, 400);
       if (!permiso.alcanceTodo && Number(permiso.emp?.branch_id) !== sala) {
         return responder({ ok: false, error: "Sólo puedes retirar en tu propia sucursal." }, 403);
       }
+      const ref = body.apartado && typeof body.apartado === "object" ? body.apartado as Record<string, unknown> : {};
       // Un saldo a favor apartado para pagar una factura (2026-11-21) se abona igual que un anticipo.
-      const apartado = ref.reserva_id ? { reserva_id: Number(ref.reserva_id) }
-        : ref.encargo_id ? { encargo_id: Number(ref.encargo_id) } : { saldo_uso_id: Number(ref.saldo_uso_id) };
-      const { data: v, error: errV } = await supabase.rpc("apartado_para_retirar", { p_branch_id: sala, p_apartado: apartado });
-      if (errV || !v) return responder({ ok: false, error: errV?.message || "No se pudo leer lo apartado." }, 409);
-      if (v.aplicado) return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
-      if (!v.listo) return responder({ ok: false, error: "Todavía no está listo para retirar." }, 409);
-      if (!(Number(v.pagado) > 0)) return responder({ ok: false, error: "No tiene anticipo que aplicar." }, 409);
+      const apartado: { reserva_id?: number; encargo_id?: number; saldo_uso_id?: number } = anticipoAuto ? {}
+        : ref.reserva_id ? { reserva_id: Number(ref.reserva_id) }
+        : ref.encargo_id ? { encargo_id: Number(ref.encargo_id) }
+        : ref.saldo_uso_id ? { saldo_uso_id: Number(ref.saldo_uso_id) } : {};
+      if (!anticipoAuto && !Object.keys(apartado).length) return responder({ ok: false, error: "Falta qué se retira." }, 400);
+      let v: any = null;   // lo que dice la base de lo apartado; en automático no hay uno solo
+      if (!anticipoAuto) {
+        const { data, error: errV } = await supabase.rpc("apartado_para_retirar", { p_branch_id: sala, p_apartado: apartado });
+        v = data;
+        if (errV || !v) return responder({ ok: false, error: errV?.message || "No se pudo leer lo apartado." }, 409);
+        if (v.aplicado) return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+        if (!v.listo) return responder({ ok: false, error: "Todavía no está listo para retirar." }, 409);
+        if (!(Number(v.pagado) > 0)) return responder({ ok: false, error: "No tiene anticipo que aplicar." }, 409);
+      }
+      /** Todas las reservas de la factura en una sola operación (o su vista). */
+      const deLaFactura = async (facturaErp: string | null, vista: boolean) => {
+        let invoiceId = facturaAuto?.id ?? null;
+        if (!invoiceId && facturaErp) {
+          const { data: si, error: eSi } = await supabase.from("sales_invoices")
+            .select("id").eq("branch_id", sala).eq("erp_invoice_id", facturaErp).maybeSingle();
+          if (eSi) throw new Error(`leyendo la factura ${facturaErp}: ${eSi.message}`);
+          invoiceId = si?.id ?? null;   // recién hecha: todavía no llega; va sólo la elegida
+        }
+        const { data: r, error: eR } = await supabase.rpc("anticipos_reclamar", {
+          p_branch: sala, p_invoice: invoiceId, p_credito: credito || null, p_employee: quien.id,
+          p_reserva: apartado.reserva_id ?? null, p_vista: vista,
+        });
+        if (eR) throw Object.assign(new Error(`reclamando los anticipos: ${eR.message}`), { code: eR.code });
+        return r as { ids: number[]; reservas: number[]; monto: number; codigo: string; detalle: string | null };
+      };
 
       /* Sin crédito elegido: se lee el día de HOY de la sala en el origen —la
        * factura al crédito se acaba de hacer y la pasada de diez minutos aún
@@ -2494,7 +2523,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         if (anticipoAuto) {
           // El crédito es el de la factura de la preventa, y nada más.
           const { data: delaFactura, error: errDf } = await supabase.from("creditos_de_clientes")
-            .select("credito_erp").eq("branch_id", sala).eq("factura_erp", facturaAuto).maybeSingle();
+            .select("credito_erp").eq("branch_id", sala).eq("factura_erp", facturaAuto!.erp).maybeSingle();
           if (errDf) return responder({ ok: false, error: "No se pudo leer el crédito." }, 503);
           if (!delaFactura) return responder({ ok: false, error: "El crédito de esa factura todavía no aparece." }, 404);
           credito = String(delaFactura.credito_erp);
@@ -2505,14 +2534,20 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
             .eq("branch_id", sala).eq("customer_id", Number(v.customer_id)).gte("fecha", desde)
             .gte("saldo", Number(v.pagado) - 0.004).order("fecha", { ascending: false });
           if (errC) return responder({ ok: false, error: "No se pudieron leer los créditos." }, 503);
-          return responder({ ok: true, candidatos: cands ?? [], retiro: v, factura_contado: facturaContado });
+          // Cuánto se abonaría a cada uno: van juntas las reservas de esa factura.
+          const candidatos = [];
+          for (const c of cands ?? []) {
+            const r = apartado.reserva_id ? await deLaFactura(String(c.factura_erp ?? ""), true) : null;
+            candidatos.push({ ...c, abona: r ? Number(r.monto) : Number(v.pagado), productos: r?.detalle ?? null });
+          }
+          return responder({ ok: true, candidatos, retiro: v, factura_contado: facturaContado });
         }
       }
       const { data: cred, error: errCred } = await supabase.from("creditos_de_clientes")
-        .select("customer_id, saldo").eq("branch_id", sala).eq("credito_erp", credito).maybeSingle();
+        .select("customer_id, saldo, factura_erp").eq("branch_id", sala).eq("credito_erp", credito).maybeSingle();
       if (errCred) return responder({ ok: false, error: "No se pudo leer el crédito." }, 503);
       if (!cred) return responder({ ok: false, error: "Ese crédito todavía no aparece. Espera un minuto y vuelve a intentarlo." }, 404);
-      if (Number(cred.customer_id) !== Number(v.customer_id)) {
+      if (v && Number(cred.customer_id) !== Number(v.customer_id)) {
         return responder({ ok: false, error: `Ese crédito no es de ${v.cliente}. Factura al crédito a su nombre.` }, 409);
       }
       /* El anticipo se RECLAMA antes de tocar el origen: el índice único de
@@ -2520,16 +2555,27 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
        * vez (doble toque, portal y teléfono). Un abono en el origen no se
        * deshace, así que el freno tiene que estar antes y no después. Si el
        * origen lo rechaza, se suelta. */
-      const { data: reclamo, error: errRec } = await supabase.from("apartado_aplicaciones").insert({
-        ...apartado, branch_id: sala, modo: "CREDITO", monto: Number(v.pagado), credito_erp: credito, creado_por: quien.id,
-      }).select("id").single();
-      if (errRec?.code === "23505") return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
-      if (errRec || !reclamo) return responder({ ok: false, error: "No se pudo reservar la aplicación. No se abonó nada." }, 503);
-      anticipoAplicado = { apartado, codigo: v.codigo, monto: Number(v.pagado), reclamo: reclamo.id };
+      if (anticipoAuto || apartado.reserva_id) {
+        let r: Awaited<ReturnType<typeof deLaFactura>>;
+        try { r = await deLaFactura(String(cred.factura_erp ?? ""), false); } catch (e) {
+          if ((e as { code?: string }).code === "23505") return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+          console.error(`[creditos-erp] ${(e as Error).message}`);
+          return responder({ ok: false, error: "No se pudo reservar la aplicación. No se abonó nada." }, 503);
+        }
+        if (!r?.ids?.length) return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+        anticipoAplicado = { apartado: null, codigo: r.codigo, monto: Number(r.monto), reclamos: r.ids, reservas: r.reservas, detalle: r.detalle };
+      } else {
+        const { data: reclamo, error: errRec } = await supabase.from("apartado_aplicaciones").insert({
+          ...apartado, branch_id: sala, modo: "CREDITO", monto: Number(v.pagado), credito_erp: credito, creado_por: quien.id,
+        }).select("id").single();
+        if (errRec?.code === "23505") return responder({ ok: false, error: "El anticipo de esto ya se aplicó." }, 409);
+        if (errRec || !reclamo) return responder({ ok: false, error: "No se pudo reservar la aplicación. No se abonó nada." }, 503);
+        anticipoAplicado = { apartado, codigo: String(v.codigo), monto: Number(v.pagado), reclamos: [reclamo.id], reservas: [], detalle: v.producto ?? null };
+      }
       body.credito = credito;
-      body.monto = Number(v.pagado);
+      body.monto = anticipoAplicado.monto;
       body.forma = "Recibo";
-      body.documento = String(v.codigo);
+      body.documento = anticipoAplicado.codigo;
       accion = "abonar";
     }
 
@@ -2546,9 +2592,9 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
        * reintentar. Si la petición lanza, se queda: no se sabe si el origen
        * lo aplicó, y un abono repetido no se deshace. */
       const fallar = async (b: Record<string, unknown>, st: number) => {
-        if (anticipoAplicado?.reclamo) {
-          const { error: errS } = await supabase.from("apartado_aplicaciones").delete().eq("id", anticipoAplicado.reclamo);
-          if (errS) console.error(`[creditos-erp] soltar reclamo ${anticipoAplicado.reclamo}: ${errS.message}`);
+        if (anticipoAplicado?.reclamos.length) {
+          const { error: errS } = await supabase.from("apartado_aplicaciones").delete().in("id", anticipoAplicado.reclamos);
+          if (errS) console.error(`[creditos-erp] soltar reclamos ${anticipoAplicado.reclamos.join(",")}: ${errS.message}`);
         }
         return responder(b, st);
       };
@@ -2612,31 +2658,30 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         }, 409);
       }
 
+      /* Un abono que el portal no hizo (2026-12-26): alguien pudo abonar a mano
+       * en la caja justo lo que falta. Solo, no se arriesga a abonarlo dos
+       * veces: lo mira una persona. */
+      if (anticipoAuto && vivo.abonado > 0.004) {
+        const { data: nuestros, error: eN } = await supabase.from("creditos_abonos_portal")
+          .select("monto").eq("branch_id", sala).eq("credito_erp", credito).is("anulado_at", null);
+        if (eN) return fallar({ ok: false, error: "No se pudieron leer los abonos de ese crédito." }, 503);
+        const suma = (nuestros ?? []).reduce((t, a) => t + Number(a.monto), 0);
+        if (Math.abs(suma - vivo.abonado) > 0.004) {
+          console.error(`[creditos-erp] credito=${credito} sala=${sala}: la caja tiene ${vivo.abonado} abonado y el portal ${suma.toFixed(2)}; no se abona solo`);
+          return fallar({ ok: false, error: "Ese crédito ya tiene un abono hecho en la caja. Hay que revisarlo a mano." }, 409);
+        }
+      }
+
       /* ⚠️ `id_factura` lleva el ID DEL CRÉDITO. No es un descuido de acá: es
        * el nombre que usa el formulario del origen, y su propio campo oculto
        * viaja con el número del crédito. Mandar el de la factura abonaría al
-       * crédito de otra persona sin dar error. La traducción vive en esta
-       * línea y en ninguna otra. */
-      const resp = await (await fetch(ABONO_URL, {
-        method: "POST",
-        headers: {
-          Cookie: cookie, "Content-Type": "application/x-www-form-urlencoded",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-        body: new URLSearchParams({
-          process: "abonar",
-          id_factura: credito,
-          monto: monto.toFixed(2),
-          tipo_doc: forma,
-          num_doc: documento,
-        }).toString(),
-        signal: AbortSignal.timeout(45_000),
-      })).text();
-
-      let datos: Record<string, unknown> = {};
-      try { datos = JSON.parse(resp); } catch { /* se trata como fallo abajo */ }
-      if (String(datos.typeinfo ?? "").toLowerCase() !== "success") {
-        console.error(`[creditos-erp] abonar credito=${credito} sala=${sala}: ${resp.slice(0, 1000)}`);
+       * crédito de otra persona sin dar error. La traducción vive en
+       * `abonarEnOrigen` y en ningún otro lado. */
+      /* Una respuesta que no se entiende NO es «la caja dijo que no»: pudo
+       * abonar y fallar al contestar. `abonarEnOrigen` lanza, el reclamo se
+       * queda puesto y nadie lo repite solo; a la media hora se avisa. */
+      const { ok: entro, datos } = await abonarEnOrigen(cookie, credito, monto, forma, documento);
+      if (!entro) {
         return fallar({
           ok: false,
           error: "La caja no aceptó el abono. Vuelve a intentarlo; si sigue igual, avisa a Soporte.",
@@ -2697,7 +2742,7 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
        *
        * Va DESPUÉS del abono y su fallo no lo deshace: el dinero ya entró. Se
        * anota el error y se contesta ok con aviso, que es lo honesto. */
-      const { error: errLog } = await supabase.from("creditos_abonos_portal").insert({
+      const { data: anotado, error: errLog } = await supabase.from("creditos_abonos_portal").insert({
         branch_id: sala, credito_erp: credito, factura_erp: vivo.factura_erp,
         cliente: vivo.cliente, monto: Number(monto.toFixed(2)),
         forma, documento: documento || null,
@@ -2706,20 +2751,27 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
         saldo_antes: vivo.saldo, saldo_despues: saldoFinal,
         abonado_por: quien.id,
         erp_abono_id: datos.id_abono_credito ? String(datos.id_abono_credito) : null,
-      });
+        detalle: anticipoAplicado?.detalle ?? null,
+      }).select("id").maybeSingle();
+      if (errLog) console.error(`[creditos-erp] anotar abono credito=${credito}: ${errLog.message}`);
 
       /* El anticipo queda APLICADO —una vez por reserva o encargo— y lo
        * apartado, entregado. Si esto falla, el abono ya entró: se dice. */
       let errAplicacion: string | null = null;
       if (anticipoAplicado) {
         // La aplicación ya quedó reclamada arriba; acá sólo se entrega.
-        const { error: errReg } = await supabase.rpc("apartado_marcar_entregado", {
-          p_apartado: anticipoAplicado.apartado, p_employee: quien.id,
-        });
-        if (errReg) {
-          console.error(`[creditos-erp] aplicar anticipo ${anticipoAplicado.codigo}: ${errReg.message}`);
-          errAplicacion = errReg.message;
+        if (anticipoAplicado.apartado) {
+          const { error: errReg } = await supabase.rpc("apartado_marcar_entregado", {
+            p_apartado: anticipoAplicado.apartado, p_employee: quien.id,
+          });
+          errAplicacion = errReg?.message ?? null;
+        } else {
+          const { data: mal, error: errReg } = await supabase.rpc("anticipos_abonados", {
+            p_ids: anticipoAplicado.reclamos, p_abono: anotado?.id ?? null, p_employee: quien.id,
+          });
+          errAplicacion = errReg?.message ?? (mal?.length ? mal.join(", ") : null);
         }
+        if (errAplicacion) console.error(`[creditos-erp] aplicar anticipo ${anticipoAplicado.codigo}: ${errAplicacion}`);
       }
 
       const avisos = [
@@ -2737,6 +2789,8 @@ Deno.serve(conReporte("creditos-erp", async (req) => {
       return responder({
         ok: true,
         abono: datos,
+        abonado: monto,
+        reservas: anticipoAplicado.reservas,
         saldo_despues: saldoFinal,
         confirmado,
         aviso: avisos.length ? avisos.join(" ") : undefined,

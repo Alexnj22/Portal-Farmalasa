@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.82 — Un abono por factura, y lo ya pagado no se cobra otra vez
+
+Lo que el cliente pagó en la app entra a su factura en un solo abono, aunque la sucursal entregue la reserva antes.
+
+- Una venta es un solo movimiento: el abono lleva el código del pedido y sus productos.
+- Si un pago no se abona en media hora, la sucursal recibe un aviso para no cobrarle al cliente.
+- Mientras el abono entra, la app no muestra esa deuda, y ni la app ni la sucursal dejan cobrarla otra vez.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.81 — Un corte a la vez por sucursal, también en el servidor (observando)
 
 Si dos equipos cortan la misma sucursal a la vez, el servidor lo reconoce.

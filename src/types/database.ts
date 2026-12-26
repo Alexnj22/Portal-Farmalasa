@@ -491,6 +491,7 @@ export type Database = {
       }
       apartado_aplicaciones: {
         Row: {
+          abono_id: number | null
           branch_id: number
           creado_por: string | null
           created_at: string
@@ -505,6 +506,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          abono_id?: number | null
           branch_id: number
           creado_por?: string | null
           created_at?: string
@@ -518,6 +520,7 @@ export type Database = {
           saldo_uso_id?: number | null
         }
         Update: {
+          abono_id?: number | null
           branch_id?: number
           creado_por?: string | null
           created_at?: string
@@ -531,6 +534,13 @@ export type Database = {
           saldo_uso_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "apartado_aplicaciones_abono_id_fkey"
+            columns: ["abono_id"]
+            isOneToOne: false
+            referencedRelation: "creditos_abonos_portal"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "apartado_aplicaciones_branch_id_fkey"
             columns: ["branch_id"]
@@ -12572,6 +12582,7 @@ export type Database = {
           comprobante_url: string | null
           created_at: string
           credito_erp: string
+          detalle: string | null
           documento: string | null
           erp_abono_id: string | null
           factura_erp: string | null
@@ -12598,6 +12609,7 @@ export type Database = {
           comprobante_url?: string | null
           created_at?: string
           credito_erp: string
+          detalle?: string | null
           documento?: string | null
           erp_abono_id?: string | null
           factura_erp?: string | null
@@ -12623,6 +12635,7 @@ export type Database = {
           comprobante_url?: string | null
           created_at?: string
           credito_erp?: string
+          detalle?: string | null
           documento?: string | null
           erp_abono_id?: string | null
           factura_erp?: string | null
@@ -35450,6 +35463,42 @@ export type Database = {
         }
         Relationships: []
       }
+      reserva_abonos_pendientes: {
+        Row: {
+          creado_por: string | null
+          created_at: string
+          id: number
+          monto: number
+          reserva_id: number
+          sales_invoice_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          creado_por?: string | null
+          created_at?: string
+          id?: never
+          monto: number
+          reserva_id: number
+          sales_invoice_id: number
+        }
+        Update: {
+          creado_por?: string | null
+          created_at?: string
+          id?: never
+          monto?: number
+          reserva_id?: number
+          sales_invoice_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reserva_abonos_pendientes_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: true
+            referencedRelation: "app_reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reserva_avisos_log: {
         Row: {
           branch_id: number
@@ -40567,6 +40616,36 @@ export type Database = {
         Returns: number[]
       }
       antibioticos_lote_foto: { Args: { p_fecha?: string }; Returns: Json }
+      anticipos_abonados: {
+        Args: { p_abono: number; p_employee: string; p_ids: number[] }
+        Returns: string[]
+      }
+      anticipos_pedir_abono: {
+        Args: { p_branch: number; p_invoice: number }
+        Returns: number
+      }
+      anticipos_reclamar: {
+        Args: {
+          p_branch: number
+          p_credito: string
+          p_employee: string
+          p_invoice: number
+          p_reserva?: number
+          p_vista?: boolean
+        }
+        Returns: Json
+      }
+      anticipos_sin_abonar: {
+        Args: { p_invoice?: number }
+        Returns: {
+          branch_id: number
+          desde: string
+          firma: string
+          monto: number
+          reserva_id: number
+          sales_invoice_id: number
+        }[]
+      }
       anular_abono_diferencia: {
         Args: { p_id: number; p_motivo: string }
         Returns: {
@@ -43598,6 +43677,15 @@ export type Database = {
           id: number
           saldo: number
           total: number
+        }[]
+      }
+      creditos_pagado_sin_abonar: {
+        Args: { p_branch?: number; p_creditos?: string[]; p_customer?: number }
+        Returns: {
+          branch_id: number
+          credito_erp: string
+          id: number
+          pagado: number
         }[]
       }
       creditos_pasados_del_plazo: {
@@ -50517,6 +50605,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      reserva_abono_reponer: {
+        Args: { p_id: number; p_monto: number }
+        Returns: Json
+      }
       reserva_ajustar: {
         Args: {
           p_alternativa?: Json
@@ -50692,6 +50784,16 @@ export type Database = {
       reservas_de_sucursal: {
         Args: { p_abiertas?: boolean; p_branch_id: number }
         Returns: Json
+      }
+      reservas_pagadas_sin_abono: {
+        Args: { p_dias?: number }
+        Returns: {
+          branch_id: number
+          codigo: string
+          desde: string
+          reserva_id: number
+          sales_invoice_id: number
+        }[]
       }
       reservas_v2_rige: { Args: { p_en?: string }; Returns: boolean }
       reservas_vencer: { Args: Record<PropertyKey, never>; Returns: number }

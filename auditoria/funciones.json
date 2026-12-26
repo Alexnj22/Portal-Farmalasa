@@ -9181,6 +9181,34 @@
   "revisar_entradas_de_administracion": {
    "area": "acceso",
    "por": "cron"
+  },
+  "anticipos_sin_abonar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "anticipos_reclamar": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "anticipos_abonados": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "anticipos_pedir_abono": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "reservas_pagadas_sin_abono": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "reserva_abono_reponer": {
+   "area": "app-clientes",
+   "por": "código"
+  },
+  "creditos_pagado_sin_abonar": {
+   "area": "app-clientes",
+   "por": "código"
   }
  }
 }

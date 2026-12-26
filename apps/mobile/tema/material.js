@@ -19,6 +19,7 @@ import { Appearance, useColorScheme } from 'react-native';
 import { create } from 'zustand';
 import { getMaterialColors } from '@expo/ui/jetpack-compose';
 import { paletaDelSistema } from '../modules/colores-sistema';
+import { cambioDePaleta } from './cambioDePaleta';
 import { unaVezPorPantalla } from './unaVezPorPantalla';
 
 export const SEMILLA = undefined;
@@ -44,11 +45,10 @@ export function paletaDe(oscuro) {
 
 // Relee la paleta del sistema. Devuelve true si cambió.
 export function refrescarPaleta() {
-  const antes = JSON.stringify([cache.light?.primary, cache.dark?.primary, cache.light?.surface, cache.dark?.surface]);
+  const antes = cache;
   cache = {};
   paletaDe(false); paletaDe(true);
-  const ahora = JSON.stringify([cache.light?.primary, cache.dark?.primary, cache.light?.surface, cache.dark?.surface]);
-  if (antes === ahora) return false;
+  if (!cambioDePaleta(antes, cache)) return false;
   useVersionDePaleta.setState((s) => ({ v: s.v + 1 }));
   return true;
 }

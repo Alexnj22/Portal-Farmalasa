@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.91 — La app no vuelve a montar las pantallas al regresar a ella
+
+**SIN TERMINAR: falta verlo en pantalla.** Va como la .93; se renumera al unir.
+
+- **La app del personal (Android) ya no monta de nuevo las pantallas al volver a
+  ella.** En claro, la primera vez que la app volvía al frente (o entraba por un
+  enlace), `refrescarPaleta` comparaba la paleta oscura con una que nunca se
+  había leído, creía que había cambiado y montaba todo otra vez. El buscador
+  quedaba sin filtrar y la lista volvía a cargar.
+- La comparación vive en `cambioDePaleta.js`, con su prueba. Es un defecto
+  anterior al arreglo de la lupa (v2.1670.67): sin él pasa igual.
+- Falta: confirmar el buscador por enlace con el arreglo puesto, y el regreso de
+  la cámara con algo escrito, antes y después.
+
 ## v2.1670.90 — Nómina no ofrece generar mientras lee
 
 Mientras la nómina se está leyendo ya no se ofrece «Generar la planilla»: parecía que la quincena no tenía planilla cuando todavía no se sabía. Igual en la app.

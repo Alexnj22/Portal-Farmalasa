@@ -42,7 +42,7 @@ import {
 } from '@nucleo/data/productos';
 import PortalInput from '../../components/common/PortalInput';
 import AvisoParecidos from '../../components/common/AvisoParecidos';
-import CargadorDeFoto from '../../components/common/CargadorDeFoto';
+import CargadorDeFoto from '../../components/common/CargadorDeFotoDiferido';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import {

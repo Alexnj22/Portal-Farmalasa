@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.28 — El portal abre un poco más liviano
+
+El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.
+
+«Reintentar» en la foto de un producto o laboratorio trae la pieza de verdad: Chrome guarda el fallo de un archivo y no lo vuelve a pedir con la misma dirección. El primer fallo se resuelve ahí mismo; si se repite, sale el aviso de versión nueva.
+
+Gemelo: productos — sólo cómo se baja la pieza en el portal
+Gemelo: laboratorios — sólo cómo se baja la pieza en el portal
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.27 — Consultas de existencia lee menos de la base
 
 Un índice parcial en las solicitudes: la pantalla «Consultas de existencia» recorría todas para encontrar las pocas que corrigen un factor. Instalado en producción el 24-dic (migración 20261224174326).

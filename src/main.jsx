@@ -3,6 +3,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
 import { anotar, entorno, iniciarPulso, iniciarSondaRotacion, recogerPulso } from "./plataforma/cajaNegra";
+import { esFalloDeFondo } from "./plataforma/piezaDiferida";
 import { APP_VERSION } from "./version";
 import { marcarVersionNueva } from "@nucleo/utils/versionNueva";
 import { instalarReporteDeErrores } from "@nucleo/data/reporteDeErrores";
@@ -74,8 +75,16 @@ document.addEventListener('visibilitychange', () => {
 // no registró, que es exactamente lo que el usuario reportaba como «le doy y
 // no abre».
 window.addEventListener('vite:preloadError', (event) => {
-  anotar('chunk-no-cargo', { url: String(event.payload?.url || '').slice(-120), avisado: true });
-  marcarVersionNueva({ bloqueado: true });
+  // Se espera a que quien la pidió atienda el fallo: un aviso que nadie pidió, o
+  // una pieza que ya ofrece «Reintentar» en su lugar, no piden recargar.
+  setTimeout(() => {
+    if (esFalloDeFondo(event.payload)) {
+      anotar('chunk-no-cargo', { url: String(event.payload?.message || '').slice(-120), deFondo: true });
+      return;
+    }
+    anotar('chunk-no-cargo', { url: String(event.payload?.url || '').slice(-120), avisado: true });
+    marcarVersionNueva({ bloqueado: true });
+  }, 0);
 });
 
 import App from "./App.jsx";

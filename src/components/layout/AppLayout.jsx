@@ -49,7 +49,7 @@ const HuecoDeCampana = () => <div className="w-11 h-11 shrink-0" aria-hidden="tr
 import SidebarSettingsMenu from '../common/SidebarSettingsMenu';
 import MenuSearchModal from './MenuSearchModal';
 import ElegirNombreDialog from './ElegirNombreDialog';
-import AvisoNovedades from './AvisoNovedades';
+import AvisoNovedades from './AvisoNovedadesDiferido';
 /* El selector de sala sólo lo ve quien cubre varias (regente, referente):
  * `lazy` para que su LiquidSelect no viaje en el arranque de todos (2026-11-11). */
 const SelectorDeSala = React.lazy(() => import('./SelectorDeSala'));

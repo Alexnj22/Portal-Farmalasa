@@ -21,6 +21,10 @@
 // solas en cuanto el portal terminó de abrir (`precargarPorciones`), porque si
 // la descarga falla al tocar «Guardar» —sin señal, o una pestaña de antes de
 // una publicación— la persona ya no tiene cómo guardar lo que escribió.
+//
+// `lecturas`: { acción: clave de su error }. Las que una pantalla llama al
+// abrir y no lanzan. Si la porción no se descarga, el error queda en esa clave:
+// sin eso la lista vacía decía «no hay nada» (2026-12-26).
 const deUnaVez = [];
 export const precargarPorciones = () => Promise.all(deUnaVez.map((obtener) => obtener().catch(() => null)));
 
@@ -40,17 +44,31 @@ export function porcionDiferida(cargar, estado, acciones, internas = [], opcione
       return real;
     };
     if (opciones.deUnaVez) deUnaVez.push(obtener);
-    const porcion = { ...estado };
+    const lecturas = opciones.lecturas ?? {};
+    const porcion = { ...Object.fromEntries(Object.values(lecturas).map((k) => [k, null])), ...estado };
+    const leer = (nombre, clave) => async (...args) => {
+      let bajada;
+      try { bajada = await obtener(); } catch (err) {
+        console.error(`${nombre}: no se descargó`, err);
+        set({ [clave]: err });
+        return [];
+      }
+      if (get()[clave]) set({ [clave]: null });
+      return bajada[nombre](...args);
+    };
     for (const nombre of acciones) {
       // `bajar`: para quien escribe algo ANTES de llamarla y no puede quedarse a
       // medias si la descarga falla (aprobar una solicitud y anotar el evento).
-      porcion[nombre] = Object.assign(async (...args) => (await obtener())[nombre](...args), { bajar: obtener });
+      porcion[nombre] = Object.assign(lecturas[nombre]
+        ? leer(nombre, lecturas[nombre])
+        : async (...args) => (await obtener())[nombre](...args), { bajar: obtener });
     }
     return porcion;
   };
 }
 
 export const PLANILLA = {
+  lecturas: { fetchPayrollPeriods: 'payrollError', fetchPayrollEntries: 'payrollError' },
   estado: { payrollPeriods: [], activePayrollPeriod: null, payrollEntries: [], isLoadingPayroll: false },
   acciones: [
     'fetchPayrollPeriods', 'createPayrollPeriod', 'updatePayrollPeriodStatus', 'fetchPayrollEntries',
@@ -59,6 +77,7 @@ export const PLANILLA = {
 };
 
 export const PLAN_VACACIONES = {
+  lecturas: { fetchVacationHeaders: 'vacationError', fetchVacationPlans: 'vacationError', fetchVacationChangeRequests: 'vacationError' },
   estado: { vacationPlans: [], isLoadingVacationPlans: false, vacationHeaders: [], isGeneratingPlan: false, vacationChangeRequests: [] },
   acciones: [
     'fetchVacationHeaders', 'updateHeaderStatus', 'preApprovePlan', 'generateAIPlan',
@@ -68,6 +87,7 @@ export const PLAN_VACACIONES = {
 };
 
 export const CONTEO_INVENTARIO = {
+  lecturas: { fetchConteosInventario: 'conteosInventarioError' },
   estado: { conteosInventario: [], conteosInventarioLoading: false, conteosInventarioError: null },
   acciones: [
     'fetchConteosInventario', 'crearConteoInventario', 'eliminarConteoInventario', 'previewMuestraCiclica',
@@ -82,6 +102,7 @@ export const CONTEO_INVENTARIO = {
 };
 
 export const PRACTICANTES = {
+  lecturas: { fetchPracticantes: 'practicantesError' },
   estado: { practicantes: [], practicantesLoading: false, practicantesError: null },
   acciones: [
     'fetchPracticantes', 'createPracticante', 'updatePracticante', 'guardarPasantiaDeFicha',
@@ -90,6 +111,7 @@ export const PRACTICANTES = {
 };
 
 export const SOLICITUDES = {
+  lecturas: { fetchRequests: 'requestsError' },
   estado: { requests: [], isLoadingRequests: false, personasDeSolicitudes: {} },
   acciones: [
     'resolverPersonasDeSolicitudes', 'fetchRequests', 'createRequest', '_aprobarFacturacion',

@@ -416,8 +416,10 @@ const SchedulesView = ({ openModal, setView }) => {
                     setPublishedIds(result?.publishedIds || new Set());
                     setBorradores(result?.borradores || 0);
                 }
-                if (!isSilent) setIsLoading(false);
-            });
+            }).catch((err) => {
+                // La parte que lee los horarios no se descargó.
+                if (isMounted) setFalloDeCarga(mensajeAmigable(err));
+            }).finally(() => { if (isMounted && !isSilent) setIsLoading(false); });
         };
         loadRosters(false);
         const handleRefresh = () => loadRosters(true);

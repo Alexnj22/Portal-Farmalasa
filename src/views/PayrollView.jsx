@@ -3,7 +3,7 @@ import Notice from '../components/common/Notice';
 import Button from '../components/common/Button';
 import { EmptyState } from '../components/common/StateViews';
 import Badge from '../components/common/Badge';
-import {
+import { RefreshCw,
     DollarSign, Plus, Printer, CheckCircle2, Banknote,
     Building2, Search, Pencil, RotateCcw, Download, X, ListFilter,
     AlertTriangle, LockKeyhole, ExternalLink, CalendarDays, Gift } from 'lucide-react';
@@ -239,6 +239,7 @@ const PayrollView = ({ openModal }) => {
     const payrollPeriods         = useStaffStore(s => s.payrollPeriods);
     const payrollEntries         = useStaffStore(s => s.payrollEntries);
     const isLoadingPayroll       = useStaffStore(s => s.isLoadingPayroll);
+    const payrollError           = useStaffStore(s => s.payrollError);
     const fetchPayrollPeriods    = useStaffStore(s => s.fetchPayrollPeriods);
     const updatePayrollPeriodStatus = useStaffStore(s => s.updatePayrollPeriodStatus);
     const fetchPayrollEntries    = useStaffStore(s => s.fetchPayrollEntries);
@@ -410,7 +411,11 @@ const PayrollView = ({ openModal }) => {
                                     <Button size="sm" icon={Plus} iconOnly title="Nueva quincena" onClick={() => openModal?.('newPayrollPeriod')} />
                                 )}
                             </div>
-                            {filteredPeriods.length === 0 ? (
+                            {payrollError ? (
+                                <EmptyState compact icon={AlertTriangle} iconClass="text-danger" title="No se pudo cargar la planilla"
+                                    subtitle={mensajeAmigable(payrollError)}
+                                    action={<Button size="sm" icon={RefreshCw} onClick={() => { fetchPayrollPeriods(); if (activePeriod) fetchPayrollEntries(activePeriod.id); }}>Volver a intentar</Button>} />
+                            ) : filteredPeriods.length === 0 ? (
                                 <EmptyState compact icon={CalendarDays} title="Sin períodos"
                                     subtitle={canEdit ? 'Crea el primero con el botón de arriba.' : 'Todavía no hay quincenas creadas.'} />
                             ) : (

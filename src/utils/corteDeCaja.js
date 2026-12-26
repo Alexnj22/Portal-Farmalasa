@@ -2,8 +2,28 @@
 // (`MiCajaView`) y la app (`hacer-corte`, `efectivo`). Vivía dentro de la vista.
 import { saldoDeBolsa } from './bolsasReparto';
 
-/** Las bolsas de la sala que nacieron el día de caja abierto. */
-export const bolsasDelDia = (bolsas, dia) => (bolsas || []).filter((b) => b.fecha && dia && b.fecha === dia);
+/**
+ * Qué hace el corte con una bolsa de hoy, estado por estado. Su dinero salió de
+ * esta caja, esté donde esté la bolsa; sólo la anulada volvió al cajón. Es la
+ * regla de `caja_efectivo_piezas` en la base (`estado <> 'ANULADA'`).
+ */
+export const BOLSA_EN_EL_CORTE = Object.freeze({
+    ABIERTA:   true,   // en la sucursal
+    ENTREGADA: true,   // va en camino
+    RECIBIDA:  true,   // administración la tiene y no la ha contado
+    CONTADA:   true,   // administración ya la contó
+    ANULADA:   false,  // nunca salió del cajón
+});
+
+/** Las bolsas de la sala que nacieron el día de caja abierto y cuentan para el
+ *  corte, cada una una sola vez. */
+export function bolsasDelDia(bolsas, dia) {
+    const porId = new Map();
+    (bolsas || []).forEach((b, i) => {
+        if (b.fecha && dia && b.fecha === dia && BOLSA_EN_EL_CORTE[b.estado] !== false) porId.set(b.id ?? `sin-id-${i}`, b);
+    });
+    return [...porId.values()];
+}
 
 /**
  * Lo que ya está embolsado de hoy. El sistema de la caja acumula el día entero,

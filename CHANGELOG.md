@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.75 — El corte suma las bolsas que administración ya recibió
+
+El corte suma lo que ya se guardó en bolsas ese día. Si administración ya había recibido una bolsa y todavía no la contaba, ese dinero no se sumaba y salía un faltante que no existe. Ahora cuenta toda bolsa del día que no esté anulada, una sola vez.
+
+No cambia ningún corte de los últimos 120 días.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.74 — Las reservas avisan si no se pudo buscar el saldo a favor
 
 Al buscar el código de un cliente en Reservas, si no se podía leer su saldo a favor de otra sucursal parecía que no tenía. Ahora la pantalla lo dice y deja volver a intentar. Igual en el portal y en la app.

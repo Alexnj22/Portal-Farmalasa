@@ -13,12 +13,13 @@ const oNulo = (p) => Promise.resolve(p).catch((e) => { console.error('para el co
 /** Las tres lecturas. Cada una es `null` si no se pudo. Nunca lanza. */
 export async function leerParaElCorte({ sala, dia, conCortes }) {
     const deAqui = (filas) => (filas || []).filter((f) => String(f.branch_id) === String(sala));
-    const [abiertas, vales, cortes] = await Promise.all([
-        oNulo(fetchBolsas({ estados: ['ABIERTA', 'ENTREGADA', 'CONTADA'] })),
+    const [delDia, vales, cortes] = await Promise.all([
+        // Todos los estados, en una sola lectura: cuáles cuentan lo dice `BOLSA_EN_EL_CORTE`.
+        oNulo(fetchBolsas({ desde: dia, hasta: dia, estados: [] })),
         oNulo(fetchValesPendientes()),
         conCortes ? oNulo(fetchCortes({ desde: dia, hasta: dia })) : VACIO,
     ]);
-    const deHoy = abiertas && bolsasDelDia(deAqui(abiertas), dia);
+    const deHoy = delDia && bolsasDelDia(deAqui(delDia), dia);
     // Sin su saldo una bolsa vale cero: es lo mismo que no haberla leído.
     const saldos = deHoy && await oNulo(fetchSaldos(deHoy.map((b) => b.id)));
     const completas = saldos && deHoy.every((b) => saldos.has(b.id));

@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.32 — El conteo lee sólo lo que se movió mientras se contaba
+
+`conteo_movimientos` leía toda la historia del producto por cada uno contado. Ahora usa las fechas del conteo (migración 20261226004248, en producción). El resultado es el mismo.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.31 — Si una pantalla no carga dos veces, avisa que hay versión nueva
 
 El portal abre con 11 kB menos (324 → 313): el aviso «Hay novedades» se baja después de entrar, y el cargador de fotos, al abrir un producto o un laboratorio. Si el aviso no llega, el portal sigue y nada queda como visto; si la persona ya empezó a usar el portal, sale la próxima vez. Si la foto no abre, se puede reintentar ahí mismo. El control de peso sigue en rojo: el techo es 290.

@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.77 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+## v2.1670.79 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):
 
@@ -38,6 +38,21 @@ En los conteos (inventario inicial, por zonas y la lista de siempre):
 Necesita antes el SQL `conteo_en_vivo`.
 
 Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+
+## v2.1670.78 — Un corte no se manda dos veces
+
+Si se toca «Hacer el corte» varias veces en el mismo instante, sale un solo corte. Antes, dos toques antes de que el botón se apagara podían mandar dos. En la app, igual.
+
+Gemelo: cortes_caja — el portal lo recibe por el hook que comparten
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.77 — El corte vuelve a leer las bolsas al confirmar
+
+Al tocar «Hacer el corte» se vuelven a leer las bolsas de hoy. Si alguien guardó, anuló o abrió una mientras la pantalla estaba abierta, no se corta con el dato viejo: muestra cuánto cambió y pide confirmar otra vez. Si no se puede leer, tampoco se corta. Mientras revisa no se puede cambiar el efectivo, y si se cancela, no se corta aunque se vuelva a abrir.
+
+Igual en el portal y en la app. No cambia cómo se calcula el corte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.76 — Hacer corte avisa si no se pudieron revisar las preventas
 

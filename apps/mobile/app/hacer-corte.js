@@ -23,7 +23,7 @@
 // no un sondeo) y se nombra cada una ANTES de contar, con el botón apagado. Si
 // no se pudieron leer no se frena aquí: el freno de verdad es el del servidor.
 import usePantallaDespierta from '../componentes/usePantallaDespierta';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { estadoDeCaja, hacerCorte, preventasDeLaCaja } from '@nucleo/data/bolsas';
 import { fetchCortes } from '@nucleo/data/cortes';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte } from '@nucleo/utils/cortesDiagnostico';
-import { avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import { avisoCambioDeBolsas, avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { construirComprobanteDeCorte } from '@nucleo/utils/corteTicket';
 import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
@@ -87,6 +87,10 @@ export default function HacerCorte() {
   const valido = efectivo !== '' && Number(efectivo.replace(',', '.')) >= 0;
   const sinResolver = (estado?.cortes || []).filter((c) => c.tipo === 'C' && c.estado === 'PENDIENTE');
 
+  // Dos preguntas abiertas a la vez, o dos toques en «Hacer el corte»: vale uno.
+  // Con un corte ya hecho, la segunda pregunta tampoco hace otro.
+  const cortando = useRef(false);
+  useEffect(() => { if (!hayResultado) cortando.current = false; }, [hayResultado]);
   const cortar = () => {
     const contado = Number(efectivo.replace(',', '.')) || 0;
     const total = declaradoDelCorte(contado, yaEmbolsado);
@@ -94,17 +98,27 @@ export default function HacerCorte() {
       `${formatMoney(contado)} en la caja${yaEmbolsado > 0 ? ` + ${formatMoney(yaEmbolsado)} ya embolsado = ${formatMoney(total)} declarado` : ''}.\n\nDespués hay que confirmar o descartar el corte.`, [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Hacer el corte', onPress: async () => {
+          if (cortando.current) return;
+          cortando.current = true;
           setOcupado(true);
           trabajando('Haciendo el corte…');
+          const r = await paraCortar.comprobar();
+          if (!r.datos) {
+            cortando.current = false;
+            setOcupado(false);
+            fallo('No se hizo el corte', r.cambio ? avisoCambioDeBolsas(r.cambio) : r.sinLeer ? 'No se pudo volver a leer lo de hoy. Vuelve a intentar.' : 'Se cerró la pantalla antes de terminar.');
+            return;
+          }
           const bruto = await hacerCorte({ sala, efectivo: total }).catch((e) => ({ error: e }));
           setOcupado(false);
           if (bruto?.error) {
+            cortando.current = false;
             fallo('No se pudo hacer el corte', mensajeAmigable(bruto.error));
             // Lo frena dinero sin confirmar: la lista está en Efectivo.
             if (bruto.error.ingresosSinCaja) router.dismissTo({ pathname: '/efectivo', params: { sala, pendientes: '1' } });
             return;
           }
-          const base = paraCortar.cortes.length ? paraCortar.cortes : (estado?.cortes || []);
+          const base = r.datos.cortes.length ? r.datos.cortes : (estado?.cortes || []);
           setResultado(conTramoDelCorte(conLaCuentaBuena(bruto), acumuladoAntesDe(base)));
           listo('Corte hecho', 'Falta confirmarlo o descartarlo.');
         } },
@@ -195,6 +209,7 @@ export default function HacerCorte() {
             <BotonGrande texto={paraCortar.releyendo ? 'Leyendo…' : 'Volver a intentar'} borde deshabilitado={paraCortar.releyendo} onPress={paraCortar.releer} />
           </>
         ) : null}
+        {paraCortar.cambio ? <Aviso tono="freno" texto={avisoCambioDeBolsas(paraCortar.cambio)} /> : null}
         {preventasSinLeer ? <Aviso tono="cuidado" texto={AVISO_PREVENTAS_SIN_LEER} /> : null}
         {preventas.length ? (
           <>
@@ -208,7 +223,7 @@ export default function HacerCorte() {
         ) : null}
         {vales > 0 ? <Aviso texto={`Antes del corte se anota un vale de caja con ${vales} salida${vales === 1 ? '' : 's'} del día.`} /> : null}
         <Seccion titulo="Efectivo en la caja">
-          <Campo multiline={false} value={efectivo} onChangeText={(v) => setEfectivo(v.replace(/[^\d.,]/g, ''))}
+          <Campo multiline={false} value={efectivo} editable={!ocupado} onChangeText={(v) => setEfectivo(v.replace(/[^\d.,]/g, ''))}
             keyboardType="decimal-pad" placeholder="$0.00" autoFocus style={{ fontSize: 28, fontWeight: '700', textAlign: 'center', minHeight: 60 }} />
           {yaEmbolsado > 0 ? (
             <>

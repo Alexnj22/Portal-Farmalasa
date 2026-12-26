@@ -28,7 +28,7 @@ import { hora12, rango12 } from '@nucleo/utils/hora';
 import { hoySV, fechaTexto } from '@nucleo/utils/fecha';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
-import { Aviso, BotonGrande, Campo, Seccion, Cargando } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Campo, Seccion, Cargando, PantallaSinDato } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Fecha from '../componentes/formulario/Fecha';
 import { MARCA } from '../componentes/inicio/marca';
@@ -277,6 +277,9 @@ export default function ConfiguracionDeBitacoras() {
   useEffect(() => { cargar(); }, [cargar]); // eslint-disable-line react-hooks/set-state-in-effect -- carga inicial
 
   const visibles = (areas || []).filter((a) => a.tipo !== 'refrigerador' || a.activa);
+  // Sin sucursal no hay qué leer: se quedaba cargando para siempre.
+  if (!sala) return <PantallaSinDato titulo="Configuración" texto="Vuelve a Bitácoras y elige la sucursal." />;
+
   return (
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Configuración', headerLargeTitle: true }} />

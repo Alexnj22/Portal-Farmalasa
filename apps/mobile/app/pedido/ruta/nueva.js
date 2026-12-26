@@ -37,7 +37,7 @@ import { Aviso, BotonGrande, Opciones, Seccion, Cargando, Vacio } from '../../..
 import Segmentos from '../../../componentes/Segmentos';
 import FijoArriba from '../../../componentes/FijoArriba';
 import Vidrio from '../../../componentes/Vidrio';
-import { MARCA } from '../../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../../componentes/Progreso';
 
 const INDIGO = MARCA.violetaClaro;
@@ -47,7 +47,7 @@ const coord = (p) => ({ latitude: p.lat, longitude: p.lng });
 function Pin({ texto, color, alto = 28 }) {
   return (
     <View style={{ width: alto, height: alto, borderRadius: alto / 2, backgroundColor: color, borderWidth: 2.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{texto}</Text>
+      <Text style={{ color: tintaSobre(color), fontSize: 12, fontWeight: '800' }}>{texto}</Text>
     </View>
   );
 }

@@ -46,6 +46,7 @@ import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import PorAsignar from '../componentes/puntos/PorAsignar';
@@ -114,7 +115,7 @@ function EscanearTarjeta() {
       {candidatos ? (
         <Vidrio radio={20}>
           <View style={{ padding: 12, gap: 8 }}>
-            <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${candidatos.clientes.length} clientes con ${NOMBRE_DE_ENTRADA[candidatos.modo] ?? 'ese dato'}: pregúntale su nombre.`}</Text>
+            <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${plural(candidatos.clientes.length, 'cliente', 'clientes')} con ${NOMBRE_DE_ENTRADA[candidatos.modo] ?? 'ese dato'}: pregúntale su nombre.`}</Text>
             {candidatos.clientes.map((c) => (
               <Pressable key={c.customer_id} accessibilityRole="button" onPress={() => { Haptics.selectionAsync().catch(() => {}); setCandidatos(null); abrirEscaneado(c, candidatos.modo); }}
                 style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>

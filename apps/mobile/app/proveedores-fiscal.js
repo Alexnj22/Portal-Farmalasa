@@ -22,12 +22,13 @@ import { confirmarClasificacionPropuesta, fetchClasificacionFiscalPendiente, res
 import { agruparPorRegla } from '@nucleo/utils/deducibilidadPorRegla';
 import { CLASIFICACION_OPTIONS, SECTOR_OPTIONS, clasificacionLabel, fmtMoneda, sectorLabel, tipoCostoGastoLabel, tiposCostoGasto } from '@nucleo/utils/f07Catalogos';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, Cargando, Ficha } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Vidrio from '../componentes/Vidrio';
-import { MARCA } from '../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
 
 const cuantos = (k) => (k === 1 ? 'el 1' : `los ${k}`);
@@ -37,7 +38,7 @@ function Boton({ texto, color = MARCA.azulClaro, lleno, onPress, deshabilitado }
     <Pressable disabled={deshabilitado} onPress={onPress}
       style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
         backgroundColor: lleno ? color : 'transparent', borderWidth: lleno ? 0 : 1.2, borderColor: color, opacity: deshabilitado ? 0.4 : pressed ? 0.7 : 1 })}>
-      <Text style={{ color: lleno ? '#fff' : color, fontSize: 14, fontWeight: '700' }}>{texto}</Text>
+      <Text style={{ color: lleno ? tintaSobre(color) : color, fontSize: 14, fontWeight: '700' }}>{texto}</Text>
     </Pressable>
   );
 }
@@ -162,7 +163,7 @@ function Tarjeta({ grupo, puede, onHecho }) {
               ) : null}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colorSistema.texto, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>{r.nombre}</Text>
-                <Text style={{ color: colorSistema.texto2, fontSize: 11 }} numberOfLines={1}>{[r.desc_actividad, `${r.ccf} facturas`].filter(Boolean).join(' · ')}</Text>
+                <Text style={{ color: colorSistema.texto2, fontSize: 11 }} numberOfLines={1}>{[r.desc_actividad, plural(r.ccf, 'factura', 'facturas')].filter(Boolean).join(' · ')}</Text>
               </View>
               <Text style={{ color: colorSistema.texto, fontSize: 13, fontWeight: '700' }}>{fmtMoneda(r.credito_fiscal)}</Text>
               <Pressable hitSlop={6} onPress={() => router.push({ pathname: '/proveedor/[id]', params: { id: String(r.id) } })} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -209,13 +210,13 @@ export default function DeducibilidadDeProveedores() {
           <>
             <View style={{ marginHorizontal: 20, gap: 2 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{fmtMoneda(totales.credito)}</Text>
-              <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`de crédito fiscal esperando una decisión, en ${totales.decisiones} decisiones. El libro de compras sólo usa las confirmadas.`}</Text>
+              <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`de crédito fiscal esperando una decisión, en ${plural(totales.decisiones, 'decisión', 'decisiones')}. El libro de compras sólo usa las confirmadas.`}</Text>
             </View>
             {propuestas.length ? <><Seccion titulo="PROPUESTAS" t={totales.prop} />{propuestas.map((g) => <Tarjeta key={g.key} grupo={g} puede={puede} onHecho={cargar} />)}</> : null}
             {condicionadas.length ? <><Seccion titulo="LAS QUE LA LEY CONDICIONA" t={totales.cond} />{condicionadas.map((g) => <Tarjeta key={g.key} grupo={g} puede={puede} onHecho={cargar} />)}</> : null}
             {sinGiro ? (
               <View style={{ marginHorizontal: 16 }}>
-                <Aviso texto={`Sin giro: ${sinGiro.rows.length} proveedores · ${sinGiro.ccf} facturas · ${fmtMoneda(sinGiro.credito)}. Ninguna de sus facturas trae el giro. Clasifícalos desde sus datos.`} />
+                <Aviso texto={`Sin giro: ${plural(sinGiro.rows.length, 'proveedor', 'proveedores')} · ${plural(sinGiro.ccf, 'factura', 'facturas')} · ${fmtMoneda(sinGiro.credito)}. Ninguna de sus facturas trae el giro. Clasifícalos desde sus datos.`} />
               </View>
             ) : null}
           </>

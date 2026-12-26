@@ -35,6 +35,7 @@ import { smartFilter } from '@nucleo/utils/searchUtils';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
@@ -126,7 +127,7 @@ function SinVenta({ sala, busqueda, filtro, puedeArmar, onExportar, onConMinmax,
       <FilaDeKpis fallo={error && !filas?.length}>
         <Kpi icono="Package" rotulo="Sin venta" valor={n(t.productos)} color={MARCA.ambar} apoyo="productos · 6 meses" />
         {veCostos
-          ? <Kpi icono="DollarSign" rotulo="Costo detenido" valor={formatMoney(t.costo)} color={MARCA.violeta} apoyo={`${n(t.unidades)} unidades`} />
+          ? <Kpi icono="DollarSign" rotulo="Costo detenido" valor={formatMoney(t.costo)} color={MARCA.violeta} apoyo={plural(n(t.unidades), 'unidad', 'unidades')} />
           : <Kpi icono="Boxes" rotulo="Unidades" valor={n(t.unidades)} color={MARCA.azul} apoyo="en existencia" />}
       </FilaDeKpis>
       <FilaDeKpis fallo={error && !filas?.length}>

@@ -33,6 +33,7 @@ import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
 import { fechaTexto, hoySV, mesSV } from '@nucleo/utils/fecha';
 import { salasDeBitacora } from '@nucleo/utils/rondaDeBitacora';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
+import { plural } from '@nucleo/utils/plural';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
 import { useEnTramos } from '../componentes/alFinal';
@@ -361,11 +362,11 @@ export default function AntibioticosDeBitacoras() {
               <View style={{ marginHorizontal: 16, gap: 4 }}>
                 <Aviso tono={sinConfirmar || revisar.fuera.length || libroDistinto.length ? 'cuidado' : 'nota'}
                   texto={sinConfirmar ? `${sinConfirmar} de ${todas.length} moléculas sin confirmar por el regente.` : 'Listado confirmado por el regente.'} />
-                {revisar.fuera.length ? <Aviso tono="cuidado" texto={`${revisar.fuera.length} productos del libro sin molécula (en «Por revisar»).`} /> : null}
+                {revisar.fuera.length ? <Aviso tono="cuidado" texto={`${plural(revisar.fuera.length, 'producto', 'productos')} del libro sin molécula (en «Por revisar»).`} /> : null}
                 {libroDistinto.length ? (
                   <Pressable hitSlop={6} onPress={() => setVerDistintos((v) => !v)} style={{ minHeight: 32, justifyContent: 'center' }}>
                     <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600', marginHorizontal: 4 }}>
-                      {`${libroDistinto.length} productos con la marca del libro distinta a la regla. `}
+                      {`${plural(libroDistinto.length, 'producto', 'productos')} con la marca del libro distinta a la regla. `}
                       <Text style={{ textDecorationLine: 'underline' }}>{verDistintos ? 'Ocultar' : 'Ver cuáles'}</Text>
                     </Text>
                   </Pressable>

@@ -40,6 +40,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { mensajeAmigable, mensajeSiHay } from '@nucleo/utils/errorMessages';
 import { ordenDeSala } from '@nucleo/constants/erp';
+import { plural } from '@nucleo/utils/plural';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
 import { BARRA_NATIVA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
@@ -399,7 +400,7 @@ export default function Nomina() {
                         <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{e.employee?.name ? shortEmployeeName(e.employee) : 'Sin datos'}</Text>
                         {e.employee?.role ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{e.employee.role}</Text> : null}
                         <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>
-                          {[`${e.days_worked ?? '—'} días`, extrasDeLaFila(e) ? `extras ${formatMoney(extrasDeLaFila(e))}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
+                          {[plural(e.days_worked ?? '—', 'día', 'días'), extrasDeLaFila(e) ? `extras ${formatMoney(extrasDeLaFila(e))}` : null, `desc. ${formatMoney(e.total_deductions)}`].filter(Boolean).join(' · ')}
                         </Text>
                         {e.status === 'EDITED' ? <Text style={{ color: MARCA.ambar, fontSize: 11, fontWeight: '700' }}>Editada</Text> : null}
                         {cobraPorServicios(e) ? <Text style={{ color: colorSistema.texto2, fontSize: 11, fontWeight: '700' }}>Por servicios</Text> : null}

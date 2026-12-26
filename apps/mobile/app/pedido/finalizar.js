@@ -38,7 +38,7 @@ import { colorSistema } from '../../componentes/Formulario';
 import { Aviso, BotonGrande, Campo, Seccion, Cargando, exigeParametro } from '../../componentes/formulario/Piezas';
 import Segmentos from '../../componentes/Segmentos';
 import FijoArriba from '../../componentes/FijoArriba';
-import { MARCA } from '../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import { hojasExactas } from '../../componentes/pedidos/motorPedido';
 import { ofrecerPapelesDelPedido, papelDeLaSala } from '../../componentes/pedidos/papelDelPedido';
@@ -50,7 +50,7 @@ function Chip({ texto, activo, onPress, color = MARCA.azulClaro }) {
     <Pressable onPress={onPress} hitSlop={4}
       style={({ pressed }) => ({ minWidth: 44, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10,
         backgroundColor: activo ? color : `${color}22`, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-      <Text style={{ color: activo ? '#fff' : colorSistema.texto, fontSize: 16, fontWeight: '800' }}>{texto}</Text>
+      <Text style={{ color: activo ? tintaSobre(color) : colorSistema.texto, fontSize: 16, fontWeight: '800' }}>{texto}</Text>
     </Pressable>
   );
 }

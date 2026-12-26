@@ -37,6 +37,7 @@ import PasoDeMes, { nombreDelMes } from '../componentes/PasoDeMes';
 import { MARCA } from '../componentes/inicio/marca';
 import { corteZHtml, etiquetaPeriodo } from '@nucleo/utils/corteZPrint';
 import { registrarEgreso } from '@nucleo/data/egreso';
+import { plural } from '@nucleo/utils/plural';
 import { compartirPdf } from '../componentes/pdf';
 import { fallo } from '../componentes/Progreso';
 
@@ -151,7 +152,7 @@ function Tarjeta({ f, verMontos }) {
                 <View key={d.fecha} style={{ gap: 2, borderTopWidth: 0.5, borderTopColor: colorSistema.separador, paddingTop: 6 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 14, fontWeight: '600' }}>{d.fecha}</Text>
-                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${d.documentos} facturas`}</Text>
+                    <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{plural(d.documentos, 'factura', 'facturas')}</Text>
                     <Text style={{ minWidth: 86, textAlign: 'right', color: colorSistema.texto, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(d.total)}</Text>
                   </View>
                   <Text style={{ color: colorSistema.texto2, fontSize: 12, fontFamily: 'Menlo' }}>{`${String(d.numero_control_del || '—').slice(-9)} → ${String(d.numero_control_al || '—').slice(-9)}`}</Text>

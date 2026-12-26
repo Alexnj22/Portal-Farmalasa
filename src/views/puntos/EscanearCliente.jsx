@@ -39,6 +39,7 @@ import { leerEntradaDeTarjeta, NOMBRE_DE_ENTRADA } from '@nucleo/utils/expedient
 import ExpedienteDelCliente from './ExpedienteDelCliente';
 import EntregarPremioEscaneado from './EntregarPremioEscaneado';
 import { leerCodigoDePremio } from '@nucleo/utils/codigoDePremio';
+import { plural } from '@nucleo/utils/plural';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
 const LectorDeCodigo = lazy(() => import('../../components/common/LectorDeCodigo'));
@@ -201,7 +202,7 @@ export default function EscanearCliente({ onVerPuntos, onVerFicha, puedeEditarFi
             {candidatos && (
                 <section data-surface="card" className="p-4 md:p-5 flex flex-col gap-2 min-w-0">
                     <TituloDeSeccion nivel="seccion" className="flex items-center gap-2">
-                        <Users size={14} /> {candidatos.clientes.length} clientes con {NOMBRE_DE_ENTRADA[candidatos.modo] ?? 'ese dato'}
+                        <Users size={14} /> {plural(candidatos.clientes.length, 'cliente', 'clientes')} con {NOMBRE_DE_ENTRADA[candidatos.modo] ?? 'ese dato'}
                     </TituloDeSeccion>
                     <p className="text-caption text-content-3">Pregúntale su nombre y elige el suyo.</p>
                     <div className="flex flex-col divide-y divide-divider">

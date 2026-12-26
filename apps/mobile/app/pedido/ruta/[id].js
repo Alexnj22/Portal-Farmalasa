@@ -40,7 +40,7 @@ import BolsasDeLaRuta from '../../../componentes/ruta/BolsasDeLaRuta';
 import Escaner from '../../../componentes/Escaner';
 import { fetchFirmaSalaExigida, firmarParadaConCarne } from '@nucleo/data/rutaBolsas';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { MARCA } from '../../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../../componentes/Progreso';
 
 import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
@@ -50,7 +50,7 @@ const coord = (p) => ({ latitude: p.lat, longitude: p.lng });
 function Pin({ texto, color, alto = 28 }) {
   return (
     <View style={{ width: alto, height: alto, borderRadius: alto / 2, backgroundColor: color, borderWidth: 2.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{texto}</Text>
+      <Text style={{ color: tintaSobre(color), fontSize: 12, fontWeight: '800' }}>{texto}</Text>
     </View>
   );
 }
@@ -411,7 +411,7 @@ export default function RutaDeReparto() {
                 {ruta.status === 'en_ruta' && gestiona && pendientes > 0 ? (
                   <BotonGrande texto="Cerrar ruta" borde color={MARCA.rojo} deshabilitado={!!ocupado} onPress={cerrarConPendientes} />
                 ) : null}
-                {ruta.vuelta_base_at ? <Aviso texto={`Llegó a base a las ${hora12(ruta.vuelta_base_at)}.`} /> : null}
+                {ruta.vuelta_base_at ? <Aviso texto={`Llegó a base a las ${hora12(ruta.vuelta_base_at)}`} /> : null}
               </View>
             ) : null}
           </>

@@ -31,7 +31,7 @@ import { Pildora } from '../../componentes/avisos/Piezas';
 import Segmentos from '../../componentes/Segmentos';
 import FijoArriba from '../../componentes/FijoArriba';
 import Vidrio from '../../componentes/Vidrio';
-import { MARCA } from '../../componentes/inicio/marca';
+import { MARCA, tintaSobre } from '../../componentes/inicio/marca';
 import { fallo, listo, trabajando } from '../../componentes/Progreso';
 import { PETROLEO, colorDe } from '../../componentes/torogoz/comercial/Piezas';
 import { BandaSinSenal } from '../../componentes/torogoz/venta/SinSenal';
@@ -41,7 +41,7 @@ function Boton({ texto, color, relleno, onPress, deshabilitado }) {
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button"
       style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
         backgroundColor: relleno ? color : `${color}26`, opacity: deshabilitado ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <Text style={{ color: relleno ? '#fff' : color, fontSize: 15, fontWeight: '700' }}>{texto}</Text>
+      <Text style={{ color: relleno ? tintaSobre(color) : color, fontSize: 15, fontWeight: '700' }}>{texto}</Text>
     </Pressable>
   );
 }

@@ -14,6 +14,7 @@ import {
     GRUPOS_AWARE, VENTA_ANTIBIOTICO, VIAS_ANTIBIOTICO, antibioticoAutomatico, confirmarMoleculaAware,
     devolverAlLibro, fetchAntibioticosPorRevisar, fetchListadoAntibioticos, sacarDelLibro,
 } from '@nucleo/data/bitacoras';
+import { plural } from '@nucleo/utils/plural';
 import EditarAntibioticoModal from './EditarAntibioticoModal';
 
 /*
@@ -177,11 +178,11 @@ export default function TabAntibioticos({ busqueda = '', puedeConfirmar = false,
                         ? `${sinConfirmar} de ${todas.length} moléculas sin confirmar por el regente.`
                         : 'Listado confirmado por el regente.'}</p>
                     {revisar.fuera.length > 0 && (
-                        <p>{`${revisar.fuera.length} productos del libro sin molécula (en «Por revisar»).`}</p>
+                        <p>{`${plural(revisar.fuera.length, 'producto', 'productos')} del libro sin molécula (en «Por revisar»).`}</p>
                     )}
                     {libroDistinto.length > 0 && (
                         <p>
-                            {`${libroDistinto.length} productos con la marca del libro distinta a la regla. `}
+                            {`${plural(libroDistinto.length, 'producto', 'productos')} con la marca del libro distinta a la regla. `}
                             <button type="button" className="underline font-semibold" onClick={() => setVerDistintos(v => !v)}>
                                 {verDistintos ? 'Ocultar' : 'Ver cuáles'}
                             </button>

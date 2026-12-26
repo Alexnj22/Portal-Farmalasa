@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.52 — Ningún precio queda debajo del costo que se está escribiendo
+## v2.1670.53 — Ningún precio queda debajo del costo que se está escribiendo
 
 Un producto sin costo en el catálogo dejaba guardar un precio con pérdida. Ahora el servidor compara también contra el costo que se está escribiendo, el anotado al contar el inventario inicial o el de otra presentación del mismo producto. Vale al completar un producto, al cambiar precios, al crear uno nuevo y al agregarle una presentación.
 
@@ -37,13 +37,13 @@ Cambian las funciones `precios-catalogo` y `ficha-producto`.
 Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.51 — Tipo de la lista por completar
+## v2.1670.52 — Tipo de la lista por completar
 
 Un aviso de tipos en la lectura de la lista «Antes de cerrar». No cambia nada en pantalla.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.50 — Antes de cerrar el inventario inicial, lo que quedó sin costo o sin descuentos
+## v2.1670.51 — Antes de cerrar el inventario inicial, lo que quedó sin costo o sin descuentos
 
 Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de lo contado sin costo o sin descuentos. Cada producto se abre desde ahí para completarlo y se sigue con el cierre. Avisa, pero no impide cerrar.
 
@@ -54,6 +54,29 @@ Al tocar «Cerrar inventario», en la app y en la computadora, sale la lista de 
 La página web sale de la rama `sesion/inicial-web-aviso` y va compilada en `public/inventario-inicial`.
 
 Gemelo: inventario_inicial — la página de la computadora lleva lo mismo y va compilada en public/inventario-inicial en este commit
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.50 — Pantallas que se quedaban cargando y textos mal escritos en la app
+
+- App: Cierre de mes y Configuración de Bitácoras, abiertas sin sucursal, se quedaban cargando. Ahora dicen qué hacer.
+- App, Android en oscuro: «Confirmar los 14» de Deducibilidad y otros botones y etiquetas podían llevar letra blanca sobre un color claro. Ahora la letra es oscura.
+- App: Presentaciones no dice «0 presentaciones» mientras carga.
+- Portal y app: el singular («1 factura», «1 decisión») y las horas sin dos puntos seguidos («6:00 p. m.»).
+- Una prueba revisa que la app no importe archivos que no existen: con uno solo, no abre ninguna pantalla.
+
+Gemelo: minmax — sólo textos y colores de la app
+Gemelo: bolsas — sólo textos y colores de la app
+Gemelo: corte_z — sólo textos y colores de la app
+Gemelo: payroll — sólo textos y colores de la app
+Gemelo: staff_list — sólo textos y colores de la app
+Gemelo: traslados — sólo textos y colores de la app
+Gemelo: facturas_compra — sólo textos y colores de la app
+Gemelo: gestion_stock — sólo textos y colores de la app
+Gemelo: notificaciones — sólo textos y colores de la app
+Gemelo: requests — sólo textos y colores de la app
+Gemelo: pedidos — sólo textos y colores de la app
+Gemelo: productos — sólo textos y colores de la app
+Gemelo: distribucion — sólo textos y colores de la app
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.49 — El saldo a favor se lee entero desde $1,000

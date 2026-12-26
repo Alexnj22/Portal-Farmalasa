@@ -31,6 +31,7 @@ import Avatar from '../../componentes/Avatar';
 import Vidrio from '../../componentes/Vidrio';
 
 import { mensajeSiHay } from '@nucleo/utils/errorMessages';
+import { plural } from '@nucleo/utils/plural';
 export default function Boleta() {
   const { id } = useLocalSearchParams();
   const e = useStaffStore((s) => (s.payrollEntries || []).find((x) => String(x.id) === String(id)));
@@ -86,7 +87,7 @@ export default function Boleta() {
             <Text style={{ color: colorSistema.texto, fontSize: 19, fontWeight: '800' }}>{e.employee ? shortEmployeeName(e.employee) : 'Sin datos del empleado'}</Text>
             {empleado.role ? <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600' }}>{empleado.role}</Text> : null}
             <Text style={{ color: colorSistema.texto2, fontSize: 13, textAlign: 'center' }}>
-              {[periodo ? rotuloDePeriodo(periodo.start_date, periodo.end_date) : null, `${formatQty(e.days_worked ?? 0)} días trabajados`].filter(Boolean).join(' · ')}
+              {[periodo ? rotuloDePeriodo(periodo.start_date, periodo.end_date) : null, plural(formatQty(e.days_worked ?? 0), 'día trabajado', 'días trabajados')].filter(Boolean).join(' · ')}
             </Text>
             <Text style={{ color: colorSistema.texto, fontSize: 34, fontWeight: '800', marginTop: 4 }}>{formatMoney(p.liquido)}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 12, textAlign: 'center' }}>{montoEnLetras(p.liquido)}</Text>

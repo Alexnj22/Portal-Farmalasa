@@ -68,7 +68,7 @@ export function porcionDiferida(cargar, estado, acciones, internas = [], opcione
 }
 
 export const PLANILLA = {
-  lecturas: { fetchPayrollPeriods: 'payrollError', fetchPayrollEntries: 'payrollError' },
+  lecturas: { fetchPayrollPeriods: 'payrollError', fetchPayrollEntries: 'payrollEntriesError' },
   estado: { payrollPeriods: [], activePayrollPeriod: null, payrollEntries: [], isLoadingPayroll: false },
   acciones: [
     'fetchPayrollPeriods', 'createPayrollPeriod', 'updatePayrollPeriodStatus', 'fetchPayrollEntries',

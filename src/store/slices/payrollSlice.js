@@ -185,6 +185,8 @@ export function calcPayrollEntry(emp, daysWorked, valores = {}) {
 }
 
 // ─── Slice ───────────────────────────────────────────────────────────────────
+let turnoDeFilas = 0;
+
 export const createPayrollSlice = (set, get) => ({
     payrollPeriods: [],
     activePayrollPeriod: null,
@@ -195,8 +197,8 @@ export const createPayrollSlice = (set, get) => ({
 
     fetchPayrollPeriods: async () => {
         const { data, error } = await fetchPayrollPeriodsData();
-        if (error) { console.error(error); return []; }
-        set({ payrollPeriods: data || [] });
+        if (error) { console.error(error); set({ payrollError: error }); return []; }
+        set({ payrollPeriods: data || [], payrollError: null });
         return data || [];
     },
 
@@ -285,16 +287,22 @@ export const createPayrollSlice = (set, get) => ({
     // ── Entries ───────────────────────────────────────────────────────────────
 
     fetchPayrollEntries: async (periodId) => {
-        set({ isLoadingPayroll: true });
+        const turno = ++turnoDeFilas;
+        // Las filas de otra quincena se quitan al empezar, y también si ésta
+        // falla: si no, sus boletas y su CSV del banco salían bajo la nueva.
+        const deOtra = (get().payrollEntries || []).some((e) => e.period_id !== periodId);
+        set({ isLoadingPayroll: true, ...(deOtra ? { payrollEntries: [] } : {}) });
         const { data, error } = await fetchPayrollEntriesByPeriod(periodId);
-        if (error) { console.error(error); set({ isLoadingPayroll: false }); return []; }
+        // Se eligió otra quincena mientras tanto: ésta ya no se muestra.
+        if (turno !== turnoDeFilas) return [];
+        if (error) { console.error(error); set({ payrollEntries: [], payrollEntriesError: error, isLoadingPayroll: false }); return []; }
 
         const employees = get().employees || [];
         const enriched = (data || []).map(e => ({
             ...e,
             employee: employees.find(emp => String(emp.id) === String(e.employee_id)) || null,
         }));
-        set({ payrollEntries: enriched, isLoadingPayroll: false });
+        set({ payrollEntries: enriched, payrollEntriesError: null, isLoadingPayroll: false });
         return enriched;
     },
 

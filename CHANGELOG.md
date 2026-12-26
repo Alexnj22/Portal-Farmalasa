@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.63 — Planilla: avisa cuando no se pudo leer
+
+Si no cargan las quincenas o las filas de una quincena, la planilla lo dice y ofrece «Volver a intentar». Mientras tanto no deja generar, aprobar, imprimir ni sacar el CSV del banco. Portal y app.
+
+- Al cambiar de quincena se quitan las filas de la anterior. Si la lectura fallaba, se quedaban en pantalla bajo la quincena nueva.
+- Avisa si no se pudo revisar si quedan horas sin aprobar. Antes no decía nada, como si no quedara ninguna.
+- Al editar un pago avisa si no se leyó el banco de horas extra. Antes parecía que la persona no tenía horas.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.62 — Las pantallas avisan si no terminaron de cargar
 
 Si falla la descarga de una parte del portal, la pantalla lo dice y deja volver a intentar.

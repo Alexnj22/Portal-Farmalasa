@@ -178,8 +178,9 @@ export async function anotarAbonoRepuesto(
   const viejo = (d.viejo ?? {}) as Record<string, unknown>;
   const monto = Number(p.monto);
   const saldoAntes = viejo.saldo_antes == null ? null : Number(viejo.saldo_antes);
-  const { error } = await supabase.from("creditos_abonos_portal").insert({
+  const { data: nuevo, error } = await supabase.from("creditos_abonos_portal").insert({
     pago_id: viejo.pago_id ?? null,
+    detalle: viejo.detalle ?? null,
     branch_id: p.branch_id,
     credito_erp: p.credito_erp,
     factura_erp: viejo.factura_erp ?? null,
@@ -198,7 +199,12 @@ export async function anotarAbonoRepuesto(
     pos_proveedor: (d.pos as string | null) || (viejo.pos_proveedor ?? null),
     erp_abono_id: erpAbonoId,
     repone_id: p.id ?? null,
-  });
+  }).select("id").maybeSingle();
+  // Las reservas que cubría el abono viejo pasan a éste (2026-12-26).
+  if (!error && nuevo?.id != null && viejo.id != null) {
+    const { error: eAp } = await supabase.from("apartado_aplicaciones").update({ abono_id: nuevo.id }).eq("abono_id", viejo.id);
+    if (eAp) console.error(`[reponer] reservas del abono ${viejo.id}: ${eAp.message}`);
+  }
   /* Ya estaba anotada por un intento anterior (el índice único de
    * `repone_id`): no es un error, y anotarla otra vez contaría el cobro dos
    * veces en el corte. */

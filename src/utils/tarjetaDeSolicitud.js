@@ -77,7 +77,7 @@ export function presentacionEnTexto(pres, n) {
     if (!t) return n === 1 ? 'unidad' : 'unidades';
     if (n === 1) return t;
     // La que ya viene en plural («TABLETAS») se queda.
-    return t.replace(/^(\S+)/, (w) => (/s$/.test(w) ? w : /[aeiouáéó]$/.test(w) ? `${w}s` : /z$/.test(w) ? `${w.slice(0, -1)}ces` : `${w}es`));
+    return t.replace(/^(\S+)/, (w) => (/s$/.test(w) ? w : /[aeiouáéó]$/.test(w) ? `${w}s` : /z$/.test(w) ? `${w.slice(0, -1)}ces` : /ón$/.test(w) ? `${w.slice(0, -2)}ones` : `${w}es`));
 }
 
 /** «cuántas» cajas, unidades o gotas; «cuántos» frascos. */

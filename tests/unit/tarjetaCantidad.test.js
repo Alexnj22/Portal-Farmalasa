@@ -10,6 +10,9 @@ describe('cantidad con su unidad en la tarjeta de una solicitud', () => {
         expect(cantidadConUnidad({ cantidad: 5, presentacion_tipo: 'BLISTER X 10' })).toBe('5 blísteres x 10');
         expect(cantidadConUnidad({ cantidad: 2, presentacion_tipo: 'TABLETAS' })).toBe('2 tabletas');
     });
+    it('el plural de «loción» pierde la tilde', () => {
+        expect(cantidadConUnidad({ cantidad: 2, presentacion_tipo: 'LOCIÓN' })).toBe('2 lociones');
+    });
     it('pregunta «cuántas» o «cuántos» según la presentación', () => {
         for (const p of ['CAJA', 'CAJA X 10', 'UNIDAD', 'GOTAS', 'TABLETAS', 'BOLSA', 'LOCIÓN', '']) expect(cuantasDe(p), p).toBe('cuántas');
         for (const p of ['FRASCO', 'BLISTER X 10', 'SOBRE', 'VIAL']) expect(cuantasDe(p), p).toBe('cuántos');

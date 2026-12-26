@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.61 — El plural de «loción» va sin tilde
+
+En Traslados y en las solicitudes, «2 lociones» va sin tilde. También se corrige la pregunta de cuántas llegaron de más.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.60 — «Cuántas unidades», bien dicho al recibir de más
 
 Al recibir un envío con producto de más, la pregunta dice «cuántas unidades» o «cuántas gotas». Antes decía «cuántos».

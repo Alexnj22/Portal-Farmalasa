@@ -39,7 +39,7 @@ export default function Resumen({ resumen, abierto, verMontos }) {
     <Kpi key="avance" icono="CheckCircle2" rotulo="Avance" valor={`${pct}%`} apoyo={`${formatQty(contados)} de ${formatQty(items)} contados`}
       color={pendientes === 0 ? MARCA.verde : MARCA.azulClaro} visual={<Avance parte={contados} total={items} color={pendientes === 0 ? MARCA.verde : MARCA.azulClaro} />} />,
     <Kpi key="sin" icono="Clock" rotulo="Sin contar" valor={formatQty(pendientes)} pide={pendientes > 0}
-      apoyo={contadores > 0 ? `${formatQty(contadores)} contador${contadores === 1 ? '' : 'es'}` : 'nada pendiente'} color={pendientes > 0 ? MARCA.ambar : MARCA.verde} />,
+      apoyo={contadores > 0 ? `${formatQty(contadores)} contador${contadores === 1 ? '' : 'es'}` : pendientes > 0 ? 'nadie ha contado' : 'nada pendiente'} color={pendientes > 0 ? MARCA.ambar : MARCA.verde} />,
     <Kpi key="prod" icono="Package" rotulo="Productos" valor={formatQty(productos)}
       apoyo={agregados > 0 ? `${formatQty(agregados)} agregado${agregados === 1 ? '' : 's'} a mano` : 'en este conteo'} color={MARCA.azulClaro} />,
     <Kpi key="nou" icono="PackageMinus" rotulo="No ubicados" valor={formatQty(sinUbicar)} pide={sinUbicar > 0}

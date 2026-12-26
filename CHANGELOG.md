@@ -21,7 +21,7 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.64 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
+## v2.1670.65 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):
 
@@ -30,6 +30,9 @@ En los conteos (inventario inicial, por zonas y la lista de siempre):
 - Al guardar lo mismo que otra persona se pregunta: sumar, corregir o no contarlo. Nadie borra lo de otra persona sin saberlo.
 - Si se cae el internet al sumar, volver a guardar no suma dos veces ni borra lo anterior.
 - Quien entra después en el mismo equipo no hereda una suma que quedó sin respuesta.
+- Quien corrige queda con su nombre en la fila, también en la app.
+- «Sin contar» ya no dice «nada pendiente» cuando falta todo.
+- La página del inventario inicial va compilada en el mismo cambio.
 - Lo que contaron varias personas sin confirmar se revisa antes de cerrar.
 
 Necesita antes el SQL `conteo_en_vivo`.

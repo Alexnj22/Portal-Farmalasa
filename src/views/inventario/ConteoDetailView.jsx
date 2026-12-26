@@ -1541,7 +1541,7 @@ function tarjetasResumen(resumen, abierto, canVerMontos) {
             value={formatQty(pendientes)}
             // Cuántas personas contaron: si un conteo de 2,500 renglones lo
             // hizo una sola, eso ya es un hallazgo de control interno.
-            sub={contadores > 0 ? `${formatQty(contadores)} contador(es)` : 'nada pendiente'}
+            sub={contadores > 0 ? `${formatQty(contadores)} contador(es)` : pendientes > 0 ? 'nadie ha contado' : 'nada pendiente'}
             {...TONO_STAT[pendientes > 0 ? 'warning' : 'success']}
         />,
         <StatCard

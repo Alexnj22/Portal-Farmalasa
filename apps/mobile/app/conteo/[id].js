@@ -597,7 +597,8 @@ export default function Conteo() {
     porRecalcular.current.add(erp);
     setItems((m) => ({ ...m, [erp]: (m[erp] || []).map((it) => (it.id === itemId
       ? { ...it, fisico_cantidad: cambio.fisicoCantidad, estado_item: cambio.estadoItem, sistema_cantidad: cambio.sistema ?? it.sistema_cantidad,
-        diferencia: cambio.diferencia !== undefined ? cambio.diferencia : it.diferencia }
+        diferencia: cambio.diferencia !== undefined ? cambio.diferencia : it.diferencia,
+        contado_por_nombre: user?.name || it.contado_por_nombre, contado_at: new Date().toISOString() }
       : it)) }));
     vivo.conto(erp);
     vivo.visto(erp);

@@ -1816,7 +1816,7 @@ function DialogoAbono({ credito, onClose, onCobrar }) {
                 )}
 
                 <div className="flex justify-end gap-2">
-                    {falta && !ocupado && !leyendoCuentas && <AvisoDeFalta motivo={falta.texto} onIr={falta.campo ? () => irAlCampo(falta.campo) : null} />}
+                    {falta && !ocupado && !sinLeer && <AvisoDeFalta motivo={falta.texto} onIr={falta.campo ? () => irAlCampo(falta.campo) : null} />}
                     <Button variant="ghost" onClick={onClose}>Cancelar</Button>
                     {/* El rótulo dice lo que el botón HACE. «Cobrar» sobre un
                         cobro que queda esperando firma le haría decir a quien

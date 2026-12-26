@@ -57,9 +57,18 @@ it.each([
     expect(invocadas.some((x) => x.f === 'hacer-corte-caja' && x.efectivo != null)).toBe(false);
     falla.clear();
     fireEvent.click(screen.getAllByRole('button', { name: 'Volver a intentar' }).at(-1));
+    // El aviso no se quita mientras lee: el segundo toque caería en el efectivo.
+    expect(screen.getByText(`No se pudo leer: ${nombre}. Sin eso no se puede hacer el corte.`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Leyendo…' }).disabled).toBe(true);
     await waitFor(() => expect(boton().disabled).toBe(false));
     fireEvent.click(boton());
     await waitFor(() => expect(invocadas.find((x) => x.f === 'hacer-corte-caja' && x.efectivo != null)?.efectivo).toBeCloseTo(816.95, 2));
+}, 20000);
+
+it('si no se pudieron revisar las preventas lo dice, sin apagar el botón', async () => {
+    const boton = await abrir();
+    await screen.findByText(/No se pudo revisar si hay preventas sin finalizar/);
+    await waitFor(() => expect(boton().disabled).toBe(false));
 }, 20000);
 
 it('la app usa la misma lectura y apaga el botón hasta tenerla', () => {

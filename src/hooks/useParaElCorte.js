@@ -33,19 +33,24 @@ export async function leerParaElCorte({ sala, dia, conCortes }) {
 export default function useParaElCorte({ sala, dia, conCortes, activo = true }) {
     const [vuelta, setVuelta] = useState(0);
     const [leido, setLeido] = useState(/** @type {{ de: string | null, datos: any }} */ ({ de: null, datos: null }));
-    const de = `${sala}|${dia}|${conCortes}|${vuelta}`;
+    const cual = `${sala}|${dia}|${conCortes}`;
+    const de = `${cual}|${vuelta}`;
     useEffect(() => {
         if (!activo || !sala || !dia) return undefined;
         let vivo = true;
         leerParaElCorte({ sala, dia, conCortes }).then((datos) => { if (vivo) setLeido({ de, datos }); });
-        // Al cerrar se olvida: al volver a abrir se lee otra vez.
-        return () => { vivo = false; setLeido({ de: null, datos: null }); };
+        return () => { vivo = false; };
     }, [activo, sala, dia, conCortes, de]);
+    // Al cerrar se olvida: al volver a abrir se lee otra vez.
+    useEffect(() => (activo ? () => setLeido({ de: null, datos: null }) : undefined), [activo, cual]);
     const releer = useCallback(() => setVuelta((n) => n + 1), []);
     const datos = leido.de === de ? leido.datos : null;
-    const falta = datos ? faltaLeerParaElCorte(datos) : VACIO;
+    /* Mientras se vuelve a intentar, el aviso se queda donde está: si se quita,
+     * lo de abajo sube y el segundo toque cae en el campo del efectivo. */
+    const anterior = leido.de?.startsWith(`${cual}|`) ? leido.datos : null;
+    const falta = datos || anterior ? faltaLeerParaElCorte(datos || anterior) : VACIO;
     return {
-        listo: !!datos && falta.length === 0, falta, releer,
+        listo: !!datos && falta.length === 0, falta, releer, releyendo: !datos && falta.length > 0,
         bolsasDeHoy: datos?.bolsas ?? VACIO, yaEmbolsado: embolsadoDelDia(datos?.bolsas),
         vales: datos?.vales?.length ?? 0, cortes: datos?.cortes ?? VACIO,
     };

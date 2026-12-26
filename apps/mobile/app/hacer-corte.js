@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { estadoDeCaja, hacerCorte, preventasDeLaCaja } from '@nucleo/data/bolsas';
 import { fetchCortes } from '@nucleo/data/cortes';
 import { acumuladoAntesDe, conLaCuentaBuena, conTramoDelCorte } from '@nucleo/utils/cortesDiagnostico';
-import { avisoSinLeerParaElCorte, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
+import { avisoSinLeerParaElCorte, AVISO_PREVENTAS_SIN_LEER, declaradoDelCorte } from '@nucleo/utils/corteDeCaja';
 import useParaElCorte from '@nucleo/hooks/useParaElCorte';
 import { construirComprobanteDeCorte } from '@nucleo/utils/corteTicket';
 import { conSigno, formatMoney } from '@nucleo/utils/formatNumber';
@@ -58,6 +58,7 @@ export default function HacerCorte() {
   const [ocupado, setOcupado] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [preventas, setPreventas] = useState([]);
+  const [preventasSinLeer, setPreventasSinLeer] = useState(false);
 
   const cargar = useCallback(async () => {
     const e = await estadoDeCaja(sala);
@@ -77,8 +78,8 @@ export default function HacerCorte() {
     preventasDeLaCaja(sala).then((r) => {
       if (!vivo) return;
       if (r?.error) console.error('preventas de la caja:', r.error?.message || r.error);
-      setPreventas(r?.preventas || []);
-    }).catch(() => {});
+      setPreventas(r?.preventas || []); setPreventasSinLeer(!!r?.error);
+    }).catch(() => { if (vivo) setPreventasSinLeer(true); });
     return () => { vivo = false; };
   }, [sala, hayResultado, puedeOperar]);
 
@@ -191,9 +192,10 @@ export default function HacerCorte() {
         {paraCortar.falta.length ? (
           <>
             <Aviso tono="freno" texto={avisoSinLeerParaElCorte(paraCortar.falta)} />
-            <BotonGrande texto="Volver a intentar" borde onPress={paraCortar.releer} />
+            <BotonGrande texto={paraCortar.releyendo ? 'Leyendo…' : 'Volver a intentar'} borde deshabilitado={paraCortar.releyendo} onPress={paraCortar.releer} />
           </>
         ) : null}
+        {preventasSinLeer ? <Aviso tono="cuidado" texto={AVISO_PREVENTAS_SIN_LEER} /> : null}
         {preventas.length ? (
           <>
             <Aviso tono="freno" texto={`${preventas.length === 1 ? 'Hay una preventa guardada sin finalizar' : `Hay ${preventas.length} preventas guardadas sin finalizar`}. Puede ser dinero que ya está en la caja y todavía no es venta. Finalízala o elimínala en la caja antes de hacer el corte.`} />

@@ -46,6 +46,9 @@ export const faltaLeerParaElCorte = ({ bolsas, vales, cortes }) => [
     cortes ? null : 'los cortes de hoy',
 ].filter(Boolean);
 
+/** Si no se leyeron las preventas: no frena aquí, el servidor las relee antes de cortar. */
+export const AVISO_PREVENTAS_SIN_LEER = 'No se pudo revisar si hay preventas sin finalizar. Se revisa otra vez al hacer el corte.';
+
 /** El aviso de lo que falta: el mismo texto en el portal y en la app. */
 export const avisoSinLeerParaElCorte = (falta) =>
     `No se pudo leer: ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}. Sin eso no se puede hacer el corte.`;

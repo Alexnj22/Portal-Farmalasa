@@ -21,6 +21,18 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.76 — Hacer corte avisa si no se pudieron revisar las preventas
+
+En «Hacer corte», si no se podía revisar si hay preventas sin finalizar, la pantalla no decía nada. Ahora lo dice. El corte se vuelve a revisar antes de hacerse, como siempre.
+
+Al volver a intentar una lectura, el aviso se queda en su lugar hasta que termina. Antes se quitaba y un segundo toque caía en el campo del efectivo.
+
+Al recibir un pago de un crédito, el aviso de lo que no se pudo leer sale una sola vez.
+
+Gemelo: cuentas_por_cobrar — la app ya mostraba ese aviso una sola vez
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.75 — El corte suma las bolsas que administración ya recibió
 
 El corte suma lo que ya se guardó en bolsas ese día. Si administración ya había recibido una bolsa y todavía no la contaba, ese dinero no se sumaba y salía un faltante que no existe. Ahora cuenta toda bolsa del día que no esté anulada, una sola vez.

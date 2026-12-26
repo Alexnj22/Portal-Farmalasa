@@ -29,6 +29,52 @@ env:
   VITE_SUPABASE_ANON_KEY: sin-llave
 
 jobs:
+  app:
+    name: La app del personal empaqueta
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sin-llave
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      # En `origin` (público) corre siempre. En `respaldo` (privado, gasta cupo)
+      # sólo si cambió algo que la app empaqueta. Ante la duda, corre.
+      - id: toca
+        env:
+          PRIVADO: ${{ github.event.repository.private }}
+        run: |
+          correr=si
+          if [ "$PRIVADO" = true ]; then
+            base=$(git merge-base HEAD origin/sesion/portal-2-0 || true)
+            if [ -n "$base" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
+              git diff --name-only "$base" HEAD > "$RUNNER_TEMP/cambios"
+              grep -qE '^(apps/|src/|package(-lock)?\.json$|\.github/workflows/suite\.yml$)' "$RUNNER_TEMP/cambios" || correr=no
+            fi
+          fi
+          echo "correr=$correr" >> "$GITHUB_OUTPUT"
+          echo "¿Empaquetar la app? $correr"
+      - uses: actions/setup-node@v4
+        if: steps.toca.outputs.correr == 'si'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - run: npm ci
+        if: steps.toca.outputs.correr == 'si'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        if: steps.toca.outputs.correr == 'si'
+        working-directory: apps/mobile
+      - run: npx expo export --platform ios --platform android --no-bytecode --output-dir "$RUNNER_TEMP/app"
+        if: steps.toca.outputs.correr == 'si'
+        working-directory: apps/mobile
+
   pruebas:
     name: Pruebas ${{ matrix.parte }} de 4
     runs-on: ubuntu-latest

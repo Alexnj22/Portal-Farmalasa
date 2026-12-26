@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.52 — La suite comprueba que la app se puede empaquetar
+
+La suite de GitHub comprueba que la app del personal se puede empaquetar para iPhone y Android. No cambia nada de lo que se ve.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.51 — El portal abre más liviano y avisa si algo no se pudo guardar
 
 El portal abre más liviano: baja 282 kB en vez de 313 al entrar. Lo que sirve para guardar fichas, sucursales, avisos y turnos se baja solo unos segundos después de abrir.

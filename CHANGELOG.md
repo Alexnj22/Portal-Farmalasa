@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.30 — Una venta anulada en la caja no sale como cobrada
+
+Al cobrar, sólo cuenta como cobrada en la caja la factura que vale como venta. Una nula o invalidada
+en el Ministerio de Hacienda no.
+
+Gemelo: preventa — el cobro del kiosco es sólo del portal; la app del personal no cobra
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.29 — El copago dice con qué se pagó
 
 La venta que falta terminar dice también el copago del asegurado y con qué se pagó («$2.34 · Tarjeta · boleta 001234»). Si fue con tarjeta, avisa que no se pase otra vez. Al terminar el cobro se dice lo mismo.

@@ -48,7 +48,15 @@ describe('comoVaElCobro', () => {
         const r = await comoVaElCobro(base({ preventas: da(PV), sales_invoices: da([{ id: 1, estado: 'FINALIZADA', total: 9.5 }]) }), 7);
         expect(r.enLaCaja).toMatchObject({ en_la_caja: true, total: 9.5 });
     });
-    it('una factura anulada no es un cobro', async () => {
-        expect((await facturaDeLaCaja(base({ sales_invoices: da([{ id: 1, estado: 'ANULADA' }]) }), PV)).factura).toBeNull();
+    it.each(['NULA', 'DTE INVALIDADO EN MH'])('una factura «%s» no es un cobro, tampoco con la preventa «facturada»', async (estado) => {
+        const sales_invoices = da([{ id: 1, estado, total: 10 }]);
+        expect(await facturaDeLaCaja(base({ sales_invoices }), PV)).toEqual({ factura: null, anulada: true, error: null });
+        for (const de of ['viva', 'facturada']) {
+            expect(await comoVaElCobro(base({ preventas: da({ ...PV, estado: de }), sales_invoices }), 7)).toMatchObject({ codigo: 'NO_SE_COBRO', enLaCaja: null });
+        }
+    });
+    it('una anulada y otra que vale: es cobrada', async () => {
+        const sales_invoices = da([{ id: 1, estado: 'NULA', total: 10 }, { id: 2, estado: 'FINALIZADA', total: 8 }]);
+        expect((await comoVaElCobro(base({ preventas: da(PV), sales_invoices }), 7)).enLaCaja).toMatchObject({ total: 8 });
     });
 });

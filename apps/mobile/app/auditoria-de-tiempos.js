@@ -87,7 +87,8 @@ export default function AuditoriaDeTiempos() {
   const [abierto, setAbierto] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(null); // { persona, dia, a }
-  const [sinLeer, setSinLeer] = useState({}); // `{ horas, horarios }`
+  const [sinLeer, setSinLeer] = useState({}); // `{ horas, horarios, marcas }`
+  const sinCuentas = !!(sinLeer.horas || sinLeer.marcas);
   const [vuelta, setVuelta] = useState(0);
   const anotarLectura = useCallback((que, error) => {
     if (error) mensajeAmigable(error); // avisa a Soporte
@@ -95,7 +96,12 @@ export default function AuditoriaDeTiempos() {
   }, []);
   const [versionHoras, setVersionHoras] = useState(0); // sube al corregir una marca
 
-  useEffect(() => { cargarAsistencia?.(35); }, [cargarAsistencia]);
+  useEffect(() => {
+    let vivo = true;
+    // `false` = no se pudo leer: sin las marcas, a todos les saldrían faltas.
+    Promise.resolve(cargarAsistencia?.(35)).then((ok) => { if (vivo) anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null); });
+    return () => { vivo = false; };
+  }, [cargarAsistencia, vuelta, anotarLectura]);
   useEffect(() => {
     let vivo = true;
     setTs(null);
@@ -176,7 +182,7 @@ export default function AuditoriaDeTiempos() {
             <Fecha valor={dia} hasta={hoySV()} onCambiar={(d) => { setDia(d); setAbierto(null); setEligiendoDia(false); }} />
           </View>
         ) : null}
-        {ts && !sinLeer.horas ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${filas.length} personas · ${conAlgo} con algo que mirar`}</Text> : null}
+        {ts && !sinCuentas ? <Text style={{ color: colorSistema.texto2, fontSize: 13, marginHorizontal: 20 }}>{`${filas.length} personas · ${conAlgo} con algo que mirar`}</Text> : null}
         {ts && avisoAsistenciaSinLeer(sinLeer) ? (
           <View style={{ marginHorizontal: 16, gap: 8 }}>
             <Aviso tono="freno" texto={avisoAsistenciaSinLeer(sinLeer)} />
@@ -184,7 +190,7 @@ export default function AuditoriaDeTiempos() {
           </View>
         ) : null}
         {/* Sin las horas no se muestran: a todos les saldrían faltas que no son. */}
-        {ts == null ? <Cargando /> : (sinLeer.horas ? [] : filas).map(({ e, a, s }) => {
+        {ts == null ? <Cargando /> : (sinCuentas ? [] : filas).map(({ e, a, s }) => {
           const abiertoEste = abierto === e.id;
           return (
             <Pressable key={e.id} onPress={() => { Haptics.selectionAsync().catch(() => {}); setAbierto(abiertoEste ? null : e.id); }}

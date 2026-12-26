@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.92 — Asistencia avisa si faltan las marcaciones
+
+En la auditoría de asistencia, si no se podían leer las marcaciones, el día se veía sin marcas y sin aviso. Ahora lo dice, deja volver a intentar, y sin ellas no muestra totales ni faltas ni deja cerrar la quincena. Igual en la app.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.91 — Un solo vale por los anticipos de una factura
 
 Cuando un cliente retira varios encargos o reservas que pagó en efectivo y van en la misma factura, sale un solo vale por el total.

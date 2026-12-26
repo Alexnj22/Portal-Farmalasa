@@ -754,8 +754,9 @@ const AttendanceAuditView = () => {
    * y la misma base frena la escritura. `versionPendientes` sube cuando el
    * panel «Por decidir» guarda una decisión. */
   const [pendientesQ, setPendientesQ] = useState(null);
-  // Lo de la quincena que no se pudo leer: `{ horas, horarios, turnos }`.
+  // Lo de la quincena que no se pudo leer: `{ horas, horarios, turnos, marcas }`.
   const [sinLeerQ, setSinLeerQ] = useState({});
+  const sinCuentas = !!(sinLeerQ.horas || sinLeerQ.marcas); // sin esto no hay totales ni faltas que valgan
   const [vueltaQ, setVueltaQ] = useState(0);
   const anotarLectura = useCallback((que, error) => {
     if (error) mensajeAmigable(error); // avisa a Soporte
@@ -776,8 +777,12 @@ const AttendanceAuditView = () => {
 
   // Load attendance once — 62 days covers ~4 quincenas back
   useEffect(() => {
-    if (!isDemoMode) loadAttendanceLastDays?.(62);
-  }, [isDemoMode, loadAttendanceLastDays]);
+    if (isDemoMode) return undefined;
+    let vivo = true;
+    // `false` = no se pudo leer: sin las marcas, a todos les saldrían faltas.
+    Promise.resolve(loadAttendanceLastDays?.(62)).then((ok) => { if (vivo) anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null); });
+    return () => { vivo = false; };
+  }, [isDemoMode, loadAttendanceLastDays, vueltaQ, anotarLectura]);
 
   // ── Load SHIFT_EXCEPTION requests for the quincena ──────────────────────
   useEffect(() => {
@@ -1106,7 +1111,7 @@ const AttendanceAuditView = () => {
   // por `accionesExtra` — la escotilla para lo que no es una acción.
   const quincenaCerrada = quincenaTS.length > 0 && quincenaTS.every(ts => ts.status === 'APPROVED');
   // Sin las horas recién leídas no se cierra.
-  const hayAccionQuincena = !isDemoMode && isQuincenaPast && quincenaTS.length > 0 && !sinLeerQ.horas;
+  const hayAccionQuincena = !isDemoMode && isQuincenaPast && quincenaTS.length > 0 && !sinCuentas;
 
   const accionesAsistencia = !hayAccionQuincena ? [] : quincenaCerrada ? [{
     key: 'planilla', icon: ArrowRight, label: 'Ver planilla', tone: 'success',
@@ -1292,16 +1297,16 @@ const AttendanceAuditView = () => {
                   tarjeta: es la regla que `StatCard` documenta y la razón por la
                   que `activeBg`/`inactiveBg` se retiraron. */}
               <CarrilCards ariaLabel="Resumen de la quincena">
-                <StatCard icon={Users} label="Empleados" value={sinLeerQ.horas ? '—' : withData}
+                <StatCard icon={Users} label="Empleados" value={sinCuentas ? '—' : withData}
                   iconBg="bg-brand/10" iconCls="text-brand-text" sub="Con marcaciones" />
-                <StatCard icon={Clock} label="Horas regulares" value={sinLeerQ.horas ? '—' : `${totReg.toFixed(1)}h`}
+                <StatCard icon={Clock} label="Horas regulares" value={sinCuentas ? '—' : `${totReg.toFixed(1)}h`}
                   sub="En la quincena" />
-                <StatCard icon={TrendingUp} label="Horas extra" value={sinLeerQ.horas ? '—' : `${totOT.toFixed(1)}h`}
+                <StatCard icon={TrendingUp} label="Horas extra" value={sinCuentas ? '—' : `${totOT.toFixed(1)}h`}
                   valueCls={totOT > 0 ? 'text-warning-text' : 'text-content-3'}
                   iconBg={totOT > 0 ? 'bg-warning/10' : undefined}
                   iconCls={totOT > 0 ? 'text-warning-text' : undefined}
                   sub="Sobre la jornada" />
-                <StatCard icon={CalendarRange} label="Ausencias" value={sinLeerQ.horas ? '—' : totAbs}
+                <StatCard icon={CalendarRange} label="Ausencias" value={sinCuentas ? '—' : totAbs}
                   valueCls={totAbs > 0 ? 'text-danger-text' : 'text-content-3'}
                   iconBg={totAbs > 0 ? 'bg-danger/10' : undefined}
                   iconCls={totAbs > 0 ? 'text-danger-text' : undefined}
@@ -1309,7 +1314,7 @@ const AttendanceAuditView = () => {
               </CarrilCards>
 
               {/* Por sucursal. Sin las horas no se muestra: a todos les saldrían faltas que no son. */}
-              {!sinLeerQ.horas && Array.from(employeesByBranch.entries())
+              {!sinCuentas && Array.from(employeesByBranch.entries())
                 .sort(([aId], [bId]) =>
                   getBranchSortKey(branchNameById.get(aId) || '', aId)
                     .localeCompare(getBranchSortKey(branchNameById.get(bId) || '', bId))

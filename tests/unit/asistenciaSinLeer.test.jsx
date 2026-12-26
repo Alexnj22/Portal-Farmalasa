@@ -58,6 +58,17 @@ it.each([['timesheets', 'las horas'], ['employee_rosters', 'los horarios'], ['ap
     await waitFor(() => expect(screen.queryByText(/puede estar incompleto|falta decidir\./)).toBeNull());
 });
 
+it('sin leer las marcaciones lo dice, no muestra faltas y al volver a intentar se quita', async () => {
+    let ok = false;
+    useStaffStore.setState({ loadAttendanceLastDays: async () => ok });
+    await abrir();
+    await screen.findByText(/No se pudo leer: las marcaciones\./);
+    expect(screen.queryByText(/^Ana Lopez$/i)).toBeNull();
+    ok = true;
+    await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Volver a intentar' })[0]); });
+    expect(await screen.findByText(/^Ana Lopez$/i)).toBeTruthy();
+});
+
 it('lo pendiente de una quincena no se dice bajo otra', async () => {
     respuestas.pendientes_de_quincena = { total: 39, incompletas: 39 };
     await abrir(); await anterior();

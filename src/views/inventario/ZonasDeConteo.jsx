@@ -47,7 +47,7 @@ export function ListaDeZonas({ zonas, activaId, tomando, enEspera, bloqueada, on
                                 <span className="text-label text-content-3 tabular-nums">{avance.texto}{espera ? ` · ${espera} por enviar` : ''}</span>
                                 <span className="flex -space-x-2">
                                     {(z.personas ?? []).slice(0, 3).map((p) => (
-                                        <AvatarConEstado key={p.id} emp={{ id: p.id, name: p.nombre, photo: p.photo_url }} px={20} mostrarChip={false} />
+                                        <AvatarConEstado key={p.id} emp={{ id: p.id, name: p.nombre, photo: p.photo_url }} px={20} mostrarChip={false} pendientes={false} />
                                     ))}
                                 </span>
                             </span>

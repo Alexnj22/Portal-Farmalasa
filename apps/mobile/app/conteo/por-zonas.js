@@ -59,7 +59,7 @@ function Captura({ c, estante, primero, onReintentar, onCorregir, onQuitar }) {
           : c.enEspera ? <Text style={{ color: MARCA.ambar, fontSize: 14, fontWeight: '600' }}>Por enviar</Text>
             : c.contado_por ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Avatar empleado={{ id: c.contado_por.id, name: c.contado_por.nombre, photo: c.contado_por.photo_url }} tamano={20} />
+                <Avatar empleado={{ id: c.contado_por.id, name: c.contado_por.nombre, photo: c.contado_por.photo_url }} tamano={20} pendientes={false} />
                 <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${shortEmployeeName(c.contado_por.nombre)} · ${hora12(new Date(c.contado_el))}`}</Text>
               </View>
             ) : null}

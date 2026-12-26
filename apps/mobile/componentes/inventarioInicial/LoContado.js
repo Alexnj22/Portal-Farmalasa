@@ -61,7 +61,7 @@ function Linea({ foto, cantidad, unidad, quien, hora, titulo, sub, pildora, colo
           ) : null}
           {quien ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Avatar empleado={quien} tamano={20} />
+              <Avatar empleado={quien} tamano={20} pendientes={false} />
               <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${shortEmployeeName(quien.name)} · ${hora}`}</Text>
             </View>
           ) : null}

@@ -41,7 +41,7 @@ function FilaContada({ c, yo, puede, estante, onReintentar, onCorregir, onQuitar
     const quien = c.contado_por ?? (yo && (!c.quien || c.quien === yo.id) ? comoPersona(yo) : null);
     return (
         <li className="flex items-center gap-3 py-2.5 border-t border-divider first:border-t-0">
-            <span className="w-9 h-9 shrink-0">{quien && <AvatarConEstado emp={comoEmpleado(quien)} px={36} mostrarChip={false} />}</span>
+            <span className="w-9 h-9 shrink-0">{quien && <AvatarConEstado emp={comoEmpleado(quien)} px={36} mostrarChip={false} pendientes={false} />}</span>
             <div className="flex-1 min-w-0">
                 <p className="text-body font-bold text-content truncate">{c.producto}</p>
                 <p className="text-label text-content-3 truncate">

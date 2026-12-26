@@ -20,11 +20,11 @@ export default function ContandoAhora({ vivo, conocido = null }) {
     if (n >= MUCHOS && !detalle) {
         const quienes = vivo.otros.map(({ quien, producto }) => [persona(quien) ? shortEmployeeName(persona(quien)) : 'Otra persona', producto && nombreDe(producto)].filter(Boolean).join(': '));
         return (
-            <div className="flex items-center gap-3" title={quienes.join('\n')}>
+            <div className="flex items-center gap-3">
                 <span className="flex -space-x-2">
                     {vivo.otros.slice(0, 6).map(({ quien }) => <AvatarConEstado key={quien} emp={persona(quien) ?? { id: quien, name: '' }} px={28} mostrarChip={false} pendientes={false} />)}
                 </span>
-                <Button size="sm" variant="ghost" aria-expanded={false} onClick={() => setDetalle(true)}>{`${n} más contando`}</Button>
+                <Button size="sm" variant="ghost" title={quienes.join('\n')} aria-expanded={false} onClick={() => setDetalle(true)}>{`${n} más contando`}</Button>
             </div>
         );
     }

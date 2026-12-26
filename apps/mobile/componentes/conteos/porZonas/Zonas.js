@@ -51,7 +51,7 @@ export function TarjetaDeZona({ zona, enEspera = 0, ocupada, onPress }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               {personas.map((p) => (
                 <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Avatar empleado={{ id: p.id, name: p.nombre, photo: p.photo_url }} tamano={24} />
+                  <Avatar empleado={{ id: p.id, name: p.nombre, photo: p.photo_url }} tamano={24} pendientes={false} />
                   <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{shortEmployeeName(p.nombre)}</Text>
                 </View>
               ))}

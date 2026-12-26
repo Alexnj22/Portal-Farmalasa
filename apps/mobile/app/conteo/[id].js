@@ -845,7 +845,7 @@ export default function Conteo() {
                     <View style={{ width: `${total ? Math.round((contados / total) * 100) : 0}%`, height: 7, backgroundColor: MARCA.verde }} />
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <Text style={{ flexGrow: 1, color: colorSistema.texto2, fontSize: 13 }} numberOfLines={1}>{`${contados.toLocaleString('es-SV')} de ${total.toLocaleString('es-SV')} contados`}</Text>
+                    <Text style={{ flexBasis: '100%', color: colorSistema.texto2, fontSize: 13 }}>{`${contados.toLocaleString('es-SV')} de ${total.toLocaleString('es-SV')} contados`}</Text>
                     {/* Finalizar vive con el avance, que es lo que dice si ya toca. */}
                     {editable ? <Pastilla texto="Contar por zonas" color={MARCA.azul} lleno onPress={() => router.push({ pathname: '/conteo/por-zonas', params: { id: String(id) } })} /> : null}
                     {editable ? <Pastilla texto="Finalizar" color={MARCA.verde} lleno={total > 0 && contados >= total} onPress={finalizar} /> : null}

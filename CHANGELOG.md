@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.61 — Conteos: fotos sin el aviso del expediente
+
+En los conteos, la foto de quien cuenta ya no lleva el «!» del expediente, y en la app los botones «Contar por zonas» y «Finalizar» van en su propia fila.
+
+Gemelo: inventario_inicial — la página se compila aparte, desde su propia rama
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.60 — Contar entre varios: quién cuenta qué, y aviso si ya lo contaron
 
 En los conteos (inventario inicial, por zonas y la lista de siempre):

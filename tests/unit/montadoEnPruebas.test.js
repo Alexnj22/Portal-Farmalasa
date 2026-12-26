@@ -1,10 +1,11 @@
 // La pasada diaria del entorno de pruebas no borra lo que se montó a mano (2026-12-25).
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    anotarPieza, archivosDeFuncion, consultaDeObjetos, decidir, huellaDeArchivos, leerLista, literal, normalizar, objetosDe, pareceClave, ponerAlDiaConLoMontado,
+    anotarPieza, archivosDeFuncion, consultaDeObjetos, decidir, errorPublico, faltanDeLaCopia, huellaDeArchivos, leerLista, literal, normalizar, objetosDe, pareceClave, ponerAlDiaConLoMontado,
     volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso,
 } from '../../scripts/entorno-pruebas/montado.mjs';
 
@@ -100,6 +101,12 @@ describe('la pasada con cosas montadas', () => {
         expect(m.io.traerFunciones).not.toHaveBeenCalled();
         expect(m.io.desplegar).not.toHaveBeenCalled();
     });
+    it('aplicar y anotar van en la misma llamada', async () => {
+        const m = mundo();
+        await correr(m, { faltan: [mig('77', 'x', `${F('b')} -- fin`)], lista: [fn('y')] });
+        expect(m.escrito).toHaveLength(1);
+        expect(m.escrito[0][1]).toMatch(/-- fin\n;\ninsert into supabase_migrations/);
+    });
     it('una migración ajena que falla, o una huérfana, pide rehacer pero no lo hace', async () => {
         expect(await correr(mundo({ falla: 'FUNCTION public.b' }), { faltan: [mig('1', 'x', F('b'))], lista: [fn('y')] })).toMatchObject({ rehacer: true });
         expect(await correr(mundo(), { faltan: [], huerfanas: ['9'], lista: [fn('y')] })).toMatchObject({ rehacer: true });
@@ -125,6 +132,11 @@ describe('volver a montar después de rehacer', () => {
         expect(m.escrito).toEqual([]);
         expect(m.io.avisar).toHaveBeenCalledTimes(3);
     });
+});
+
+it('desde la copia: sólo lo que falta, en orden y sin lo que ya llegó con otro nombre', () => {
+    const copia = [{ id: 1, ...fn('f') }, { id: 9, ...pieza('b', F('b')) }, { id: 4, ...pieza('a', F('a')) }, { id: 2, ...pieza('x', F('x')) }, { id: 3, ...pieza('ya', F('y')) }];
+    expect(faltanDeLaCopia({ copia, lista: [pieza('ya', '')], migraciones: [{ name: 'otro', sql: `-- nota\n${F('x')}` }] }).map((p) => p.nombre)).toEqual(['a', 'b', 'f']);
 });
 
 describe('la lista', () => {
@@ -170,5 +182,55 @@ describe('las funciones', () => {
     it('lee las funciones de verdad del repo', () => {
         const a = archivosDeFuncion(path.resolve(import.meta.dirname, '../..'), 'operar-caja');
         expect(Object.keys(a).length).toBeGreaterThan(5);
+    });
+});
+
+// El repositorio es público y su salida también. Se corre el programa entero.
+describe('la salida de la tarea no dice qué hay montado', () => {
+    const raiz = path.resolve(import.meta.dirname, '../..');
+    const SECRETO = 'zorro_azul';
+    const lista = [
+        { id: 12, ...pieza(SECRETO, F(SECRETO)) },
+        { id: 13, tipo: 'siembra', nombre: `${SECRETO}_datos`, contenido: { sql: `select '${SECRETO}'` }, instalada: null },
+        { id: 14, tipo: 'funcion', nombre: `${SECRETO}-fn`, contenido: { archivos: { [`../${SECRETO}.ts`]: SECRETO }, verify_jwt: true }, instalada: null },
+        { id: 15, ...pieza(`${SECRETO}_vieja`, 'select 1', { instalada: '1' }) },
+    ];
+    const ajena = mig('20260202000000', `${SECRETO}_m`, 'create table public.nada (id int);');
+    const rota = mig('20260202000000', 'otra', 'create table rota (id int)');
+    const correrTarea = (guion, args = [], env = {}) => {
+        const r = spawnSync(process.execPath, ['--import', path.join(raiz, 'tests/unit/ayudas/supabaseDeMentira.mjs'), path.join(raiz, 'scripts/entorno-pruebas/mantener_al_dia.mjs'), ...args],
+            { encoding: 'utf8', timeout: 30_000, env: { PATH: process.env.PATH, SUPABASE_ACCESS_TOKEN: 'x', GITHUB_ACTIONS: 'true', GUION: JSON.stringify({ faltan: [], lista, ...guion }), ...env } });
+        return { salida: r.stdout + r.stderr, codigo: r.status };
+    };
+    it.each([
+        ['sólo mirando', { faltan: [ajena] }, [], 'haría: aplicar 20260202000000'],
+        ['lo montado choca', { faltan: [mig('20260202000000', 'otra', F(SECRETO, '2'))] }, ['--aplicar'], 'toca lo mismo que la pieza 12'],
+        ['no es el mismo SQL', { faltan: [mig('20260202000000', SECRETO, F(SECRETO, '2'))] }, ['--aplicar'], 'no es el mismo SQL que la pieza 12'],
+        ['la base rechaza una y hay que rehacer', { faltan: [mig('20260202000000', 'otra', `create table ${SECRETO}_t (id int)`)], falla: `${SECRETO}_t` }, ['--aplicar'], 'error 42P07'],
+        ['aplica y no puede montar la función', { faltan: [ajena] }, ['--aplicar'], 'la función de la pieza 14'],
+        ['sobra una', {}, ['--aplicar'], '<número>): 15'],
+        ['rehace y no puede guardar la lista', { faltan: [rota], falla: 'table rota|into montado_a_mano.piezas', aviso: true }, ['--aplicar'], 'desde-copia'],
+        ['rehace y una pieza no se monta', { faltan: [rota], falla: `^create table rota|^CREATE OR REPLACE FUNCTION public.${SECRETO}`, aviso: true }, ['--aplicar'], 'No se volvió a montar la pieza 12'],
+        ['rehace y nace mal', { faltan: [rota], falla: '^create table rota', aviso: true, status: 'MIGRATIONS_FAILED' }, ['--aplicar'], 'La lista de lo montado quedó guardada'],
+        ['un error suelto con el nombre', { falla: 'correr_fechas_del_branch' }, ['--aplicar'], 'error 42P07'],
+    ])('%s', (_que, guion, args, esperado) => {
+        const { salida } = correrTarea(guion, args);
+        expect(salida).toContain(esperado);
+        expect(salida).not.toContain(SECRETO);
+    });
+    it('en la Mac sí se ve el nombre', () => {
+        expect(correrTarea({ faltan: [ajena] }, [], { GITHUB_ACTIONS: '' }).salida).toContain(SECRETO);
+    });
+    it('si la base nueva nace mal, la lista ya se guardó con sus números', () => {
+        const { salida, codigo } = correrTarea({ faltan: [rota], falla: '^create table rota', aviso: true, status: 'MIGRATIONS_FAILED' }, ['--aplicar'], { VER_SQL: '1' });
+        expect(codigo).toBe(1);
+        expect(salida.match(/SQL pru nuevo insert into montado_a_mano\.piezas \(id,/g)).toHaveLength(4);
+    });
+    it('un error enseña sólo el código', () => {
+        const de = (m, o) => errorPublico(Object.assign(new Error(m), o));
+        expect(de('POST /projects/x/database/query → 400: {"message":"ERROR:  42601: syntax error at zorro"}')).toBe('POST /projects/x/database/query → 400, error 42601');
+        expect(de('Ruta inválida: zorro')).toBe('Ruta inválida');
+        expect(de('zorro', { code: 'ENOENT' })).toBe('error ENOENT');
+        expect(errorPublico(new TypeError('zorro no es'))).toBe('error TypeError');
     });
 });

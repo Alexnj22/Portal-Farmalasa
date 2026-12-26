@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.34 — La tarea de pruebas no dice qué hay montado
+
+La salida de la tarea diaria es pública: ahora dice sólo el número de pieza, la versión y el código del
+error. El nombre se ve en la Mac con `npm run pruebas:montar`. Aplicar una migración y anotarla va en
+una sola llamada, y `desde-copia` vuelve a montar lo que falte si la lista se pierde.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.33 — La base de pruebas no pierde lo que se montó a mano
 
 La pasada diaria borraba lo que se estaba probando: rehízo el entorno el 24-dic y el 25 volvió a subir

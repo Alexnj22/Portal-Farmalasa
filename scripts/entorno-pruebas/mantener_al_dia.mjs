@@ -70,7 +70,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reponerDistribucion } from './distribucion.mjs';
 import { desplegarPieza } from './desplegar_pieza.mjs';
-import { guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
+import { errorPublico, guardarDetalle, guardarLista, leerLista, ponerAlDiaConLoMontado, volverAMontar, yaEstaEnMain, yaInstaladas, yaSeAviso } from './montado.mjs';
 
 const PROD = 'sacecdkdmsdvgqnrsett';
 const NOMBRE = 'staging';
@@ -342,9 +342,20 @@ async function sinLlavesDeProduccion(ref) {
     }
 }
 
+// La salida de GitHub la puede leer cualquiera: ahí sale sólo el texto público.
+// El detalle se ve en esta máquina, o después con `npm run pruebas:montar`.
+const enGithub = Boolean(process.env.GITHUB_ACTIONS);
+const detalles = [];
+const conDetalle = (texto, detalle) => {
+    if (detalle) detalles.push(`${texto} ${detalle}`);
+    return detalle && !enGithub ? `${texto} [${detalle}]` : texto;
+};
+const errorVisible = (e) => (enGithub ? errorPublico(e) : e.message);
+
 /** En rojo: sale en el resumen de GitHub y la corrida termina en error. No le avisa a nadie más. */
-function avisarEnRojo(texto) {
-    console.error(process.env.GITHUB_ACTIONS ? `::error title=Entorno de pruebas::${texto.replace(/\r?\n/g, ' ')}` : `✗ ${texto}`);
+function avisarEnRojo(texto, detalle) {
+    const t = conDetalle(texto, detalle);
+    console.error(enGithub ? `::error title=Entorno de pruebas::${t.replace(/\r?\n/g, ' ')}` : `✗ ${t}`);
     process.exitCode = 1;
 }
 
@@ -353,7 +364,7 @@ const io = {
         if (o.escribe && !aplicar) throw new Error('Negado: sin --aplicar no se escribe nada.');
         return sql(ref, q, o);
     },
-    decir: (t) => console.log(t),
+    decir: (t, detalle) => console.log(conDetalle(t, detalle)),
     avisar: avisarEnRojo,
     enMain: (p) => yaEstaEnMain(raiz, p),
     desplegar: (ref, p) => desplegarPieza(ref, p),
@@ -377,10 +388,13 @@ async function lasQueFaltan(prod, br) {
 
 /** Rehace el branch con lo montado: la lista se guarda antes de borrar y se vuelve a montar. */
 async function rehacerConLoMontado(b, lista) {
-    const nuevo = await rehacer(b);
-    refTocado = nuevo.project_ref;
+    // Entre borrar y guardar, la lista sólo está en memoria: se guarda apenas
+    // existe la base nueva, aunque haya nacido con error.
+    const nuevo = await rehacer(b, async (ref) => {
+        refTocado = ref;
+        await guardarLista({ io, ref, lista });
+    });
     await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
-    await guardarLista({ io, ref: nuevo.project_ref, lista });
     await avisarAVercel(nuevo.project_ref);
     const c = await esperarMigraciones(nuevo.project_ref);
     await apagarCronsQueLlamanAProduccion(nuevo.project_ref);
@@ -396,23 +410,24 @@ async function rehacerConLoMontado(b, lista) {
 }
 
 async function conLoMontado(b, lista, prod, br, c) {
-    console.log(`Hay ${lista.length} cosa(s) montada(s) a mano: ${lista.map((p) => p.nombre).join(', ')}.`);
+    console.log(`Hay ${lista.length} cosa(s) montada(s) a mano.`);
     let refFinal = b.project_ref, rehecho = false;
     refTocado = aplicar ? refFinal : null;
     const r = c.igual ? { rehacer: false }
         : await ponerAlDiaConLoMontado({ io, prodRef: PROD, ref: refFinal, faltan: await lasQueFaltan(prod, br), huerfanas: c.huerfanas, lista, aplicar });
-    if (r.rehacer && await yaSeAviso({ io, ref: refFinal, motivo: r.motivo, aplicar })) {
-        if (!aplicar) console.log(`  haría: rehacer el branch (${r.motivo}) y volver a montar la lista`);
+    if (r.rehacer && await yaSeAviso({ io, ref: refFinal, motivo: r.motivo, publico: r.publico, aplicar })) {
+        if (!aplicar) io.decir(`  haría: rehacer el branch (${r.publico}) y volver a montar la lista`, r.motivo);
         else { refFinal = (await rehacerConLoMontado(b, await leerLista(sql, refFinal))).project_ref; rehecho = true; }
     }
     if (aplicar && !rehecho) await herramientas(refFinal);
     const sobran = yaInstaladas(await leerLista(sql, refFinal), io.enMain);
-    if (sobran.length) console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Entorno de pruebas::' : '⚠ '}Ya está(n) en producción o en main, quítala(s) de la lista (npm run pruebas:montar -- quitar <nombre>): ${sobran.map((p) => p.nombre).join(', ')}.`);
+    if (sobran.length) io.decir(`${enGithub ? '::warning title=Entorno de pruebas::' : '⚠ '}Ya está(n) en producción o en main, quítala(s) de la lista (npm run pruebas:montar -- quitar <número>): ${sobran.map((p) => p.id).join(', ')}.`, sobran.map((p) => p.nombre).join(', '));
+    if (aplicar) await guardarDetalle({ io, ref: refFinal, detalle: detalles });
     await sinLlavesDeProduccion(refFinal);
     if (vercelPendiente) process.exitCode = 1;
 }
 
-async function rehacer(viejo) {
+async function rehacer(viejo, alNacer = null) {
     console.log('→ rehaciendo el branch desde cero…');
     if (viejo) {
         if (viejo.persistent) await api('PATCH', `/branches/${viejo.id}`, { persistent: false });
@@ -420,8 +435,14 @@ async function rehacer(viejo) {
     }
     await api('POST', `/projects/${PROD}/branches`, { branch_name: NOMBRE, persistent: true });
     const b = await esperar(NOMBRE);
+    if (alNacer) {
+        try { await alNacer(b.project_ref); } catch (e) {
+            const publico = `El branch nuevo terminó en ${b.status} y la lista de lo montado NO se guardó (${errorPublico(e)}). Móntala en la Mac con «npm run pruebas:montar -- desde-copia».`;
+            throw Object.assign(new Error(`${publico} ${e.message}`), { publico });
+        }
+    }
     if (b.status !== 'FUNCTIONS_DEPLOYED' && b.status !== 'MIGRATIONS_PASSED') {
-        throw new Error(`El branch nuevo terminó en ${b.status}.`);
+        throw new Error(`El branch nuevo terminó en ${b.status}.${alNacer ? ' La lista de lo montado quedó guardada, pero sin montar.' : ''}`);
     }
     console.log(`  nuevo ref: ${b.project_ref} — correr «--env» para actualizar .env.staging`);
     return b;
@@ -539,7 +560,7 @@ async function escribirEnv(ref) {
     if (!b) {
         console.log(`No existe el branch «${NOMBRE}».`);
         if (!aplicar) process.exit(2);
-        avisarEnRojo('El branch de pruebas no existía: se creó de nuevo. Si había cosas montadas a mano, vuelve a montarlas con la copia de .git/montado-en-pruebas/.');
+        avisarEnRojo('El branch de pruebas no existía: se creó de nuevo. Si había cosas montadas a mano, vuelve a montarlas en la Mac con «npm run pruebas:montar -- desde-copia».');
         b = await rehacer(null);
         refTocado = b.project_ref;
         await herramientas(b.project_ref);
@@ -598,13 +619,15 @@ async function escribirEnv(ref) {
     await sinLlavesDeProduccion(b.project_ref);
     if (vercelPendiente) process.exitCode = 1;
 })().catch(async (e) => {
-    console.error(`✗ ${e.message}`);
+    console.error(`✗ ${errorVisible(e)}`);
     if (refTocado) {
+        // Con la salida recortada, el error entero queda en la base. Sin lista no hay dónde, y da igual.
+        try { await guardarDetalle({ io, ref: refTocado, detalle: [...detalles, e.message] }); } catch { /* ya salió en rojo */ }
         try {
             await apagarCronsQueLlamanAProduccion(refTocado);
             console.error(`  (los crons del branch que llaman a producción quedaron apagados igual)`);
         } catch (e2) {
-            console.error(`✗ y NO se pudieron apagar los crons que llaman a producción: ${e2.message}`);
+            console.error(`✗ y NO se pudieron apagar los crons que llaman a producción: ${errorVisible(e2)}`);
         }
     }
     process.exit(1);

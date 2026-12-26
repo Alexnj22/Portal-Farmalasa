@@ -6,7 +6,9 @@
 //   npm run pruebas:montar -- sql ruta.sql [--nombre x]      # corre el SQL y lo anota
 //   npm run pruebas:montar -- siembra ruta.sql               # datos de muestra: van al final
 //   npm run pruebas:montar -- funcion operar-caja [--sin-jwt] # despliega la de ESTE árbol y la anota
-//   npm run pruebas:montar -- quitar <nombre>                # la saca de la lista; no deshace nada
+//   npm run pruebas:montar -- quitar <nombre o número>       # la saca de la lista; no deshace nada
+//   npm run pruebas:montar -- desde-copia                    # monta lo que falte, de la copia de esta máquina
+//   npm run pruebas:montar -- copiar                         # rehace esa copia desde la lista
 //   … --arbol ../otro   # la función sale de otro árbol de trabajo
 //   … --ya-montado   # sólo la anota: ya está puesta en el branch
 //
@@ -20,7 +22,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { desplegarPieza } from './desplegar_pieza.mjs';
-import { anotarPieza, archivosDeFuncion, CREAR_LISTA, pareceClave, leerLista, literal, TABLA } from './montado.mjs';
+import { anotarPieza, archivosDeFuncion, CREAR_LISTA, faltanDeLaCopia, pareceClave, leerLista, literal, TABLA } from './montado.mjs';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROD = 'sacecdkdmsdvgqnrsett';
@@ -61,11 +63,21 @@ async function sql(_ref, query) {
 }
 
 /** Copia en esta máquina, fuera del repo público: si el branch se borra, de aquí se vuelve a montar. */
-function copiaLocal(pieza) {
+function carpetaDeCopias() {
     const git = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: raiz, encoding: 'utf8' }).stdout.trim();
     const dir = path.join(path.resolve(raiz, git), 'montado-en-pruebas');
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, `${pieza.tipo}-${pieza.nombre}.json`), JSON.stringify(pieza, null, 1));
+    return dir;
+}
+const copiaDe = (p) => path.join(carpetaDeCopias(), `${p.tipo}-${p.nombre}.json`);
+const copiaLocal = (p) => fs.writeFileSync(copiaDe(p), JSON.stringify(p, null, 1));
+
+/** Monta y anota en una sola llamada: no queda montada sin estar en la lista. */
+async function montar(pieza, { yaPuesta = false } = {}) {
+    if (pieza.tipo === 'funcion') {
+        if (!yaPuesta) desplegarPieza(ref, pieza);
+        await sql(ref, anotarPieza(pieza));
+    } else await sql(ref, `${yaPuesta ? '' : `${pieza.contenido.sql}\n;\n`}${anotarPieza(pieza)}`);
 }
 
 try {
@@ -73,11 +85,30 @@ try {
     if (!que || que === 'lista') {
         const lista = await leerLista(sql, ref);
         console.log(lista.length ? lista.map((p) => `${String(p.id).padStart(4)}  ${p.tipo.padEnd(8)} ${p.nombre}  ${p.huella}${p.instalada ? `  ya en producción (${p.instalada})` : ''}`).join('\n') : 'No hay nada montado a mano.');
+        const [d] = lista.length ? await sql(ref, "select motivo, created_at from montado_a_mano.avisos where clave = 'detalle'") : [];
+        if (d) console.log(`\nÚltima pasada con detalle (${d.created_at}):\n${d.motivo}`);
+    } else if (que === 'copiar') {
+        const lista = await leerLista(sql, ref);
+        lista.forEach(copiaLocal);
+        console.log(`✓ ${lista.length} pieza(s) copiadas a ${carpetaDeCopias()}.`);
+    } else if (que === 'desde-copia') {
+        await sql(ref, CREAR_LISTA);
+        const copia = fs.readdirSync(carpetaDeCopias()).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(carpetaDeCopias(), f), 'utf8')));
+        const migraciones = await sql(ref, `select name, array_to_string(statements, E';\n') as sql from supabase_migrations.schema_migrations where version >= '20261201000000'`);
+        const faltan = faltanDeLaCopia({ copia, lista: await leerLista(sql, ref), migraciones });
+        // Para en la primera que falla; al repetirlo, sigue desde ahí.
+        for (const { id: _id, ...p } of faltan) {
+            try { await montar(p); } catch (e) { throw new Error(`«${p.nombre}» no se montó: ${e.message}`); }
+            console.log(`✓ ${p.tipo} «${p.nombre}» montada.`);
+        }
+        (await leerLista(sql, ref)).forEach(copiaLocal);
+        console.log(faltan.length ? `✓ ${faltan.length} pieza(s) montadas desde la copia.` : 'No falta nada de la copia.');
     } else if (que === 'quitar') {
         if (!cual) salir('¿Cuál?');
-        const q = await sql(ref, `delete from ${TABLA} where nombre = ${literal(cual)} returning tipo`);
+        const q = await sql(ref, `delete from ${TABLA} where ${/^\d+$/.test(cual) ? `id = ${cual}` : `nombre = ${literal(cual)}`} returning tipo, nombre`);
         if (!q.length) salir(`«${cual}» no está en la lista.`);
-        console.log(`✓ «${cual}» fuera de la lista. Lo montado sigue puesto en el branch.`);
+        for (const p of q) fs.rmSync(copiaDe(p), { force: true });
+        console.log(`✓ «${q[0].nombre}» fuera de la lista. Lo montado sigue puesto en el branch.`);
     } else if (['sql', 'siembra', 'funcion'].includes(que)) {
         if (!cual) salir(que === 'funcion' ? '¿Qué función?' : '¿Qué archivo?');
         const pieza = { tipo: que, nombre: valor('--nombre') ?? path.basename(cual, '.sql') };
@@ -88,11 +119,8 @@ try {
         } else pieza.contenido = { sql: fs.readFileSync(cual, 'utf8') };
         if (pareceClave(JSON.stringify(pieza.contenido))) salir('Trae algo que parece una clave. No se monta ni se anota.');
         await sql(ref, CREAR_LISTA);
-        if (!con('--ya-montado')) {
-            if (que === 'funcion') desplegarPieza(ref, pieza); else await sql(ref, pieza.contenido.sql);
-        }
-        await sql(ref, anotarPieza(pieza));
-        copiaLocal(pieza);
+        await montar(pieza, { yaPuesta: con('--ya-montado') });
+        copiaLocal((await leerLista(sql, ref)).find((p) => p.tipo === pieza.tipo && p.nombre === pieza.nombre));
         console.log(`✓ ${que} «${pieza.nombre}» ${con('--ya-montado') ? 'anotada' : 'montada y anotada'} en ${ref}.`);
     } else salir(`No conozco «${que}».`);
 } catch (e) { salir(e.message); }

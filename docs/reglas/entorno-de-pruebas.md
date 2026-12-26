@@ -242,12 +242,16 @@ npm run pruebas:montar                                     # qué hay montado
 npm run pruebas:montar -- sql ruta.sql --nombre <nombre>   # el nombre que llevará su migración
 npm run pruebas:montar -- funcion operar-caja --arbol ../otro-arbol   # --sin-jwt si la llama un cron
 npm run pruebas:montar -- siembra ruta.sql                 # datos de muestra
-npm run pruebas:montar -- quitar <nombre>
+npm run pruebas:montar -- quitar <nombre o número>
 ```
 
 - La lista vive en el branch (`montado_a_mano.piezas`), porque el repositorio es
   público. Copia en esta máquina: `.git/montado-en-pruebas/`. Nunca claves ni
   datos de clientes de verdad.
+- **La salida de la tarea también es pública**: dice sólo el número de pieza, la
+  versión y el código del error. El nombre y el detalle se ven en la Mac con
+  `npm run pruebas:montar`.
+- Si el branch se pierde con la lista: `npm run pruebas:montar -- desde-copia`.
 - **Una siembra tiene que poder repetirse**: al rehacer el branch se corre sola.
 - Al volver a montar algo que cambió, se corre otra vez con el mismo nombre.
 

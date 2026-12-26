@@ -13,6 +13,10 @@
 // prueba todavía no puede salir. `montar.mjs` deja además una copia en esta
 // máquina (`.git/montado-en-pruebas/`).
 //
+// La salida de la tarea también es pública: cada mensaje va en dos textos, el que
+// puede leer cualquiera (número de pieza, versión y código del error) y el
+// detalle, que sólo sale en esta máquina y en `montado_a_mano.avisos`.
+//
 // Aquí no se habla con Supabase: `sql`, `desplegar` y el resto se reciben. Las
 // decisiones son funciones puras, y las prueba `tests/unit/montadoEnPruebas.test.js`.
 import crypto from 'node:crypto';
@@ -47,6 +51,21 @@ export const literal = (texto) => {
 
 /** ¿Trae una clave escrita? La lista se guarda y se copia: ahí no puede ir ninguna. */
 export const pareceClave = (texto) => /\beyJ[\w-]{15,}\.eyJ[\w-]{15,}\.|\bsb(?:p|_secret|_publishable)_\w{20,}|\bsk-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(texto);
+
+/**
+ * Un error, sin lo que pueda traer del SQL o del código montado: de la base, el
+ * código; de una llamada, la ruta y el estado; del resto, lo que va antes de los dos puntos.
+ */
+export function errorPublico(e) {
+    if (e?.publico) return e.publico;
+    const m = String(e?.message ?? '');
+    const llamada = m.match(/^(?:Vercel )?[A-Z]+ \S+ → \d+/)?.[0];
+    const codigo = m.match(/\bERROR:\s+([0-9A-Z]{5}):/)?.[1];
+    if (llamada || codigo) return [llamada, codigo && `error ${codigo}`].filter(Boolean).join(', ');
+    if (e?.name !== 'Error' || e?.code) return `error ${e?.code ?? e?.name ?? 'desconocido'}`;
+    return m.split(/[:\n]/)[0].slice(0, 160);
+}
+const numeros = (piezas) => (piezas.length === 1 ? `la pieza ${piezas[0].id}` : `las piezas ${piezas.map((p) => p.id).join(', ')}`);
 
 /** El mismo SQL, sin renglones de comentario ni espacios: la migración archivada suele traer otro encabezado. */
 export const normalizar = (sql) => String(sql ?? '').split('\n').filter((l) => !/^\s*--/.test(l)).join(' ')
@@ -104,7 +123,7 @@ export function decidir({ faltan, lista, enProduccion, enPruebas }) {
         if (k < 0) {
             const choca = porInstalar.filter((p) => p.objetos.some((o) => suyos.includes(o)));
             if (choca.length) {
-                plan.push({ accion: 'parar', ...m, piezas: choca.map((p) => p.nombre),
+                plan.push({ accion: 'parar', ...m, piezas: choca.map((p) => p.nombre), publico: `toca lo mismo que ${numeros(choca)}`,
                     motivo: `toca lo mismo que «${choca.map((p) => p.nombre).join('», «')}» (${suyos.filter((o) => choca.some((p) => p.objetos.includes(o))).map((o) => o.slice(2)).join(', ')})` });
                 break;
             }
@@ -113,7 +132,7 @@ export function decidir({ faltan, lista, enProduccion, enPruebas }) {
         }
         const [p] = porInstalar.splice(k, 1);
         if (p.texto !== texto) {
-            plan.push({ accion: 'parar', ...m, piezas: [p.nombre], motivo: 'lo que se instaló en producción no es el mismo SQL que se montó en pruebas' });
+            plan.push({ accion: 'parar', ...m, piezas: [p.nombre], publico: `no es el mismo SQL que ${numeros([p])}`, motivo: 'lo que se instaló en producción no es el mismo SQL que se montó en pruebas' });
             break;
         }
         // Lo que otra pieza montada, o una migración posterior, cambia después no se compara.
@@ -121,7 +140,7 @@ export function decidir({ faltan, lista, enProduccion, enPruebas }) {
             ...faltan.slice(i + 1).flatMap((x) => objetosDe(x.sql))]);
         const distintos = p.objetos.filter((o) => !despues.has(o) && prod.get(o) !== pru.get(o));
         if (distintos.length) {
-            plan.push({ accion: 'parar', ...m, piezas: [p.nombre], motivo: `en pruebas quedó distinto: ${distintos.map((o) => o.slice(2)).join(', ')}` });
+            plan.push({ accion: 'parar', ...m, piezas: [p.nombre], publico: `en pruebas quedó distinto lo de ${numeros([p])}`, motivo: `en pruebas quedó distinto: ${distintos.map((o) => o.slice(2)).join(', ')}` });
             break;
         }
         plan.push({ accion: 'anotar', ...m, piezas: [p.nombre] });
@@ -159,11 +178,11 @@ export function yaEstaEnMain(raiz, pieza) {
 
 // ── La lista ────────────────────────────────────────────────────────────────
 
-export const anotarPieza = ({ tipo, nombre, contenido, instalada = null }) => {
+export const anotarPieza = ({ id = null, tipo, nombre, contenido, instalada = null }) => {
     const texto = tipo === 'funcion' ? huellaDeArchivos(contenido.archivos) : huellaDe(contenido.sql);
     const q = (v) => (v == null ? 'null' : literal(String(v)));
-    return `insert into ${TABLA} (tipo, nombre, huella, contenido, instalada)
-        values (${q(tipo)}, ${q(nombre)}, ${q(texto)}, ${q(JSON.stringify(contenido))}::jsonb, ${q(instalada)})
+    return `insert into ${TABLA} (${id ? 'id, ' : ''}tipo, nombre, huella, contenido, instalada)${id ? ' overriding system value' : ''}
+        values (${id ? `${Number(id)}, ` : ''}${q(tipo)}, ${q(nombre)}, ${q(texto)}, ${q(JSON.stringify(contenido))}::jsonb, ${q(instalada)})
         on conflict (tipo, nombre) do update set huella = excluded.huella, contenido = excluded.contenido, instalada = excluded.instalada;`;
 };
 
@@ -178,11 +197,14 @@ export async function leerLista(sql, ref) {
 
 /**
  * Pone al día un branch que tiene cosas montadas, sin borrarlas. Devuelve
- * `{ rehacer, motivo }` si no hay otra salida; nunca lo rehace por su cuenta.
- * `io`: sql, avisar (rojo), decir, traerFunciones (el push), desplegar.
+ * `{ rehacer, motivo, publico }` si no hay otra salida; nunca lo rehace por su cuenta.
+ * `io`: sql, avisar (rojo) y decir —`(publico, detalle)`—, traerFunciones (el push), desplegar.
  */
 export async function ponerAlDiaConLoMontado({ io, prodRef, ref, faltan, huerfanas, lista, aplicar }) {
-    if (huerfanas.length) return { rehacer: true, motivo: `el branch tiene ${huerfanas.length} migración(es) que producción no tiene` };
+    if (huerfanas.length) {
+        const motivo = `el branch tiene ${huerfanas.length} migración(es) que producción no tiene`;
+        return { rehacer: true, motivo, publico: motivo };
+    }
     const objetos = [...new Set(lista.filter((p) => p.tipo === 'sql').flatMap((p) => objetosDe(p.contenido.sql)))];
     const q = consultaDeObjetos(objetos);
     const [enProduccion, enPruebas] = objetos.length ? await Promise.all([io.sql(prodRef, q), io.sql(ref, q)]) : [[], []];
@@ -191,21 +213,21 @@ export async function ponerAlDiaConLoMontado({ io, prodRef, ref, faltan, huerfan
     for (const p of plan) {
         const quien = `${p.version}_${p.name}`;
         if (p.accion === 'parar') {
-            io.avisar(`«${quien}» no se puso en pruebas: ${p.motivo}. No se rehace nada. Vuelve a montar la pieza, o quítala de la lista.`);
+            io.avisar(`La migración ${p.version} no se puso en pruebas: ${p.publico}. No se rehace nada. Vuelve a montar la pieza, o quítala de la lista.`, `${quien}: ${p.motivo}`);
             return { rehacer: false, parado: true };
         }
-        if (!aplicar) { io.decir(`  haría: ${p.accion} ${quien}`); continue; }
+        if (!aplicar) { io.decir(`  haría: ${p.accion} ${p.version}`, quien); continue; }
         const anotar = `insert into supabase_migrations.schema_migrations (version, name, statements)
             values (${literal(p.version)}, ${literal(p.name ?? '')}, array[${literal(p.sql)}]) on conflict (version) do nothing;`;
         if (p.accion === 'anotar') {
             await io.sql(ref, `${anotar}\nupdate ${TABLA} set instalada = ${literal(p.version)} where tipo = 'sql' and nombre in (${p.piezas.map(literal).join(', ')});`, { escribe: true });
-            io.decir(`✓ «${quien}» ya estaba montada igual: queda anotada.`);
+            io.decir(`✓ ${p.version} ya estaba montada igual: queda anotada.`, quien);
         } else {
-            try { await io.sql(ref, p.sql, { escribe: true }); } catch (e) {
-                return { rehacer: true, motivo: `«${quien}» no se pudo aplicar: ${e.message}` };
+            // En una sola llamada: aplicada sin anotar, mañana chocaría con ella misma.
+            try { await io.sql(ref, `${p.sql}\n;\n${anotar}`, { escribe: true }); } catch (e) {
+                return { rehacer: true, publico: `la migración ${p.version} no se pudo aplicar (${errorPublico(e)})`, motivo: `«${quien}» no se pudo aplicar: ${e.message}` };
             }
-            await io.sql(ref, anotar, { escribe: true });
-            io.decir(`✓ «${quien}» aplicada.`);
+            io.decir(`✓ ${p.version} aplicada.`, quien);
         }
         hechas++;
     }
@@ -220,20 +242,31 @@ export async function ponerAlDiaConLoMontado({ io, prodRef, ref, faltan, huerfan
 export async function montarFunciones({ io, ref, lista }) {
     for (const p of lista.filter((x) => x.tipo === 'funcion')) {
         if (io.enMain(p)) continue;
-        try { await io.desplegar(ref, p); io.decir(`✓ Función montada otra vez: ${p.nombre}.`); } catch (e) {
-            io.avisar(`No se volvió a montar la función «${p.nombre}»: ${e.message}`);
+        try { await io.desplegar(ref, p); io.decir(`✓ Función montada otra vez: pieza ${p.id}.`, p.nombre); } catch (e) {
+            io.avisar(`No se volvió a montar la función de la pieza ${p.id} (${errorPublico(e)}).`, `${p.nombre}: ${e.message}`);
         }
     }
+}
+
+/** ¿Ese SQL ya llegó por una migración, aunque lleve otro nombre? */
+export const yaLlego = (p, migraciones) => p.tipo === 'sql' && migraciones.some((m) => m.name === p.nombre || normalizar(m.sql) === normalizar(p.contenido.sql));
+
+/** Lo de la copia local que falta montar, en orden: SQL, datos de muestra y funciones. */
+export function faltanDeLaCopia({ copia, lista, migraciones }) {
+    const orden = { sql: 0, siembra: 1, funcion: 2 };
+    const ya = new Set(lista.map((p) => `${p.tipo} ${p.nombre}`));
+    return copia.filter((p) => !p.instalada && !ya.has(`${p.tipo} ${p.nombre}`) && !yaLlego(p, migraciones))
+        .sort((a, b) => orden[a.tipo] - orden[b.tipo] || a.id - b.id);
 }
 
 /** Después de rehacer: primero se guarda la lista en el branch nuevo, y luego se monta. */
 export async function volverAMontar({ io, ref, lista, enProduccion, tipos }) {
     let sigue = true;
     for (const p of lista.filter((x) => tipos.includes(x.tipo) && x.tipo !== 'funcion')) {
-        if (p.tipo === 'sql' && (p.instalada || enProduccion.some((m) => m.name === p.nombre || normalizar(m.sql) === normalizar(p.contenido.sql)))) continue;
-        if (!sigue) { io.avisar(`Sin montar: «${p.nombre}» (va después de una que falló).`); continue; }
-        try { await io.sql(ref, p.contenido.sql, { escribe: true }); io.decir(`✓ Montado otra vez: ${p.nombre}.`); } catch (e) {
-            io.avisar(`No se volvió a montar «${p.nombre}»: ${e.message}`);
+        if (p.tipo === 'sql' && (p.instalada || yaLlego(p, enProduccion))) continue;
+        if (!sigue) { io.avisar(`Sin montar: la pieza ${p.id} (va después de una que falló).`, p.nombre); continue; }
+        try { await io.sql(ref, p.contenido.sql, { escribe: true }); io.decir(`✓ Montado otra vez: pieza ${p.id}.`, p.nombre); } catch (e) {
+            io.avisar(`No se volvió a montar la pieza ${p.id} (${errorPublico(e)}).`, `${p.nombre}: ${e.message}`);
             if (p.tipo === 'sql') sigue = false;
         }
     }
@@ -242,7 +275,16 @@ export async function volverAMontar({ io, ref, lista, enProduccion, tipos }) {
 
 export async function guardarLista({ io, ref, lista }) {
     await io.sql(ref, CREAR_LISTA, { escribe: true });
+    // Con su mismo número: es lo único que dice la salida de la tarea.
     for (const p of lista) await io.sql(ref, anotarPieza(p), { escribe: true });
+    await io.sql(ref, `select setval(pg_get_serial_sequence('${TABLA}', 'id'), greatest((select max(id) from ${TABLA}), 1))`, { escribe: true });
+}
+
+/** El detalle de la última pasada. No va a la salida de la tarea; se lee con `npm run pruebas:montar`. */
+export async function guardarDetalle({ io, ref, detalle }) {
+    if (!detalle.length) return;
+    await io.sql(ref, `insert into montado_a_mano.avisos (clave, motivo) values ('detalle', ${literal(detalle.join('\n'))})
+        on conflict (clave) do update set motivo = excluded.motivo, created_at = now()`, { escribe: true });
 }
 
 /** Lo que ya llegó a main y sobra en la lista. */
@@ -252,13 +294,13 @@ export const yaInstaladas = (lista, enMain) => lista.filter((p) => (p.tipo === '
  * Rehacer borra lo que la gente está usando para probar. La primera pasada que
  * lo necesita sólo avisa; la del día siguiente lo hace si sigue haciendo falta.
  */
-export async function yaSeAviso({ io, ref, motivo, aplicar }) {
+export async function yaSeAviso({ io, ref, motivo, publico, aplicar }) {
     const [antes] = await io.sql(ref, `select 1 as ya from montado_a_mano.avisos where clave = 'rehacer' and created_at between now() - interval '36 hours' and now() - interval '12 hours'`);
     if (antes) return true;
     if (aplicar) {
         await io.sql(ref, `insert into montado_a_mano.avisos (clave, motivo) values ('rehacer', ${literal(motivo)}) on conflict (clave) do update
             set motivo = excluded.motivo, created_at = case when avisos.created_at < now() - interval '36 hours' then now() else avisos.created_at end`, { escribe: true });
     }
-    io.avisar(`Hay que rehacer el branch de pruebas: ${motivo}. Se rehace en la pasada de MAÑANA si sigue igual: se pierden los datos de prueba, y lo de la lista se vuelve a montar solo.`);
+    io.avisar(`Hay que rehacer el branch de pruebas: ${publico}. Se rehace en la pasada de MAÑANA si sigue igual: se pierden los datos de prueba, y lo de la lista se vuelve a montar solo.`, motivo);
     return false;
 }

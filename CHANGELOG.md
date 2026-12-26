@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.49 — El saldo a favor se lee entero desde $1,000
+
+Al cobrar, un saldo a favor de $1,000 o más se lee entero aunque lleve coma. Sin esto, la venta se podía bajar por debajo del saldo del cliente.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.48 — La prueba del cobro espera el foco
 
 La prueba del cobro que no se sabe espera a que el foco llegue al botón. Fallaba a veces en GitHub sin que la pantalla fallara.

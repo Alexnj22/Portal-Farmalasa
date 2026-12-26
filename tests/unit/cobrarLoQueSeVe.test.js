@@ -204,6 +204,14 @@ describe('piezas', () => {
         expect(porQueNoSeGuarda({ ...si, total: 4.99 })).toContain('$5.00');
         expect(porQueNoSeGuarda({ ...si, guardada: guardar(UNO), total: 1 })).toBe(null);
     });
+    it('un saldo de $1,000 o más se lee entero, con coma o sin ella', () => {
+        for (const monto of ['$1,234.00', '$1234.00']) {
+            const saldo = guardar(UNO, { nota: `Saldo R-000203 ${monto}: facturar total` });
+            const si = { guardada: saldo, venta: enPantalla(saldo), puedeVender: true, puedeAutorizar: false };
+            expect(porQueNoSeGuarda({ ...si, total: 500 }), monto).toContain('$1,234.00');
+            expect(porQueNoSeGuarda({ ...si, total: 1234 }), monto).toBe(null);
+        }
+    });
     it('la forma de pago con que se guarda', () => {
         expect(pagoAlGuardar({ pago: 'mixto', guardado: 'credito', hayCliente: true })).toBe('credito');
         expect(pagoAlGuardar({ pago: 'mixto', guardado: 'credito', hayCliente: false })).toBe('contado');

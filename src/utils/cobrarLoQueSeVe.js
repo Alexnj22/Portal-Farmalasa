@@ -128,7 +128,7 @@ export function notaLibre(p) {
 /** Usa un saldo a favor apartado: es del cliente, no se le puede cambiar. */
 export const llevaSaldoAFavor = (p) => /^SALDO \S/.test(notaLibre(p));
 /** Cuánto es ese saldo apartado (0 si no usa). */
-export const saldoApartado = (p) => Number(notaLibre(p).match(/^SALDO \S+ \$([\d.]+)/)?.[1]) || 0;
+export const saldoApartado = (p) => Number(notaLibre(p).match(/^SALDO \S+ \$([\d.,]+)/)?.[1]?.replaceAll(',', '')) || 0;
 /** Convenio con 0 % de copago: a nombre del asegurado y al precio del convenio. */
 export const esConvenioSinCopago = (p) => /PRESENTE ESTA FACTURA A /.test(String(p?.venta?.nota ?? ''));
 

@@ -8,7 +8,7 @@
 // lista lo muestra por persona —ingreso, antigüedad, rango, salario y monto—
 // junto a lo que dice su boleta, y avisa si no coincide (`filaDeInspeccion`,
 // la misma pieza del portal). Se comparte con la MISMA hoja del portal.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import Refrescar from '../../componentes/Refrescar';
@@ -229,8 +229,11 @@ export default function Aguinaldo() {
   const [sinAcceso, setSinAcceso] = useState(false);
   const [recargando, setRecargando] = useState(false);
 
+  const turno = useRef(0);
   const cargar = useCallback(async () => {
+    const este = ++turno.current;
     const [b, c] = await Promise.all([leerBoletasAguinaldo(ANIO, concepto), (esQ25 ? leerQuincena25Esperada : leerAguinaldoEsperado)(ANIO)]);
+    if (este !== turno.current) return; // ya se eligió el otro pago
     setSinAcceso(Boolean(b.sinAcceso)); setError(b.sinAcceso ? null : b.error); setLista(b.data);
     setErrorEsperado(c.sinAcceso ? null : c.error); setEsperado(c.data ?? { filas: [], salieron: [] });
   }, [ANIO, concepto, esQ25]);

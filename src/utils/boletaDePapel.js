@@ -4,7 +4,7 @@
 // horas extra como si fueran dólares).
 import { formatMoney } from './formatNumber';
 import { fechaTexto } from './fecha';
-import { ajustesDeBoleta, cobraPorServicios, montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
+import { ajustesDeBoleta, cobraPorServicios, exigirMismaQuincena, montoEnLetras, partidasDeBoleta, rotuloDeOtrosDescuentos, rotuloDePeriodo, rotuloDescansoTrabajado } from './planilla';
 
 const round2 = (n) => parseFloat((n || 0).toFixed(2));
 
@@ -76,6 +76,7 @@ const retenciones = (entry, servicios) => (servicios
 `);
 
 export function buildBoletaHTML(entry, period, branches) {
+    exigirMismaQuincena([entry], period);
     const emp    = entry.employee || {};
     const branch = branches.find(b => String(b.id) === String(emp.branchId || emp.branch_id));
     // El sueldo diario y por hora salen del núcleo: la boleta de la app usa

@@ -31,7 +31,7 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchUnapprovedTimesheetsCount } from '@nucleo/data/payroll';
 import { registrarEgreso } from '@nucleo/data/egreso';
 import { leerPermisoAguinaldo } from '@nucleo/data/aguinaldo';
-import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
+import { ESTADO_PLANILLA, advertenciasDePlanilla, cobraPorServicios, csvDelBanco, extrasDeLaFila, filasDeLaQuincena, ordenDeCargo, pendienteDeTH, rotuloDePeriodo, totalesDePlanilla } from '@nucleo/utils/planilla';
 import { documentoDeBoletas } from '@nucleo/utils/boletaDePapel';
 import { documentoDePlanilla } from '@nucleo/utils/planillaDePapel';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
@@ -67,7 +67,7 @@ export default function Nomina() {
   const sucursales = useStaffStore((s) => s.branches);
   const empleados = useStaffStore((s) => s.employees);
   const periodos = useStaffStore((s) => s.payrollPeriods);
-  const entradas = useStaffStore((s) => s.payrollEntries);
+  const filasLeidas = useStaffStore((s) => s.payrollEntries);
   const cargando = useStaffStore((s) => s.isLoadingPayroll);
   const errorPeriodos = useStaffStore((s) => s.payrollError);
   const errorFilas = useStaffStore((s) => s.payrollEntriesError);
@@ -106,6 +106,8 @@ export default function Nomina() {
     .filter((p) => estadoFiltro === 'ALL' || (p.status || 'DRAFT') === estadoFiltro)
     .sort((a, b) => String(b.start_date).localeCompare(String(a.start_date))), [periodos, estadoFiltro]);
   const periodo = lista.find((p) => p.id === periodoId) ?? lista[0] ?? null;
+  // Manda la quincena que trae cada fila, no la elegida en pantalla.
+  const entradas = useMemo(() => filasDeLaQuincena(filasLeidas, periodo?.id), [filasLeidas, periodo?.id]);
   useEffect(() => { if (periodo?.id) fetchPayrollEntries(periodo.id); }, [periodo?.id, fetchPayrollEntries]);
 
   // Las horas sin aprobar del período: si las hay, la planilla se armaría
@@ -153,8 +155,8 @@ export default function Nomina() {
 
   const recargar = useCallback(async () => {
     setRecargando(true);
-    await fetchPayrollPeriods();
-    if (periodo?.id) await fetchPayrollEntries(periodo.id);
+    // Las dos a la vez: si se elige otra quincena mientras tanto, gana la otra.
+    await Promise.all([fetchPayrollPeriods(), periodo?.id ? fetchPayrollEntries(periodo.id) : null]);
     setRecargando(false);
   }, [fetchPayrollPeriods, fetchPayrollEntries, periodo?.id]);
 
@@ -220,7 +222,7 @@ export default function Nomina() {
       const f = new File(Paths.cache, nombre);
       if (f.exists) f.delete();
       f.create();
-      f.write(csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas }));
+      f.write(csvDelBanco(visibles, { cuentasVisibles: puedeVerCuentas, periodo }));
       const r = await Share.share({ url: f.uri, title: nombre });
       if (r.action === Share.sharedAction) {
         registrarEgreso('planilla_banco', { formato: 'csv', filas: visibles.length, detalle: { periodo: periodo.name || null, cuentas_visibles: puedeVerCuentas, via: 'app' } });

@@ -21,6 +21,24 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.51 — El portal abre más liviano y avisa si algo no se pudo guardar
+
+El portal abre más liviano: baja 282 kB en vez de 313 al entrar. Lo que sirve para guardar fichas, sucursales, avisos y turnos se baja solo unos segundos después de abrir.
+
+- Si falta internet al guardar, el portal lo dice, deja lo escrito y se puede volver a intentar.
+- Si la pestaña quedó abierta desde antes de una publicación, avisa que hay una versión nueva.
+- Un aviso a medio escribir se guarda solo y vuelve al actualizar la página.
+- En Avisos, el mensaje de error sale junto al botón de publicar.
+- Editar el contacto y subir un documento ya no se quedan cargando si algo falla.
+
+Gemelo: announcements — el borrador, el lugar del mensaje y la descarga por partes son del portal en computadora.
+Gemelo: requests — la app ya avisa cuando no se pudo subir el documento; aquí se quedaba cargando.
+Gemelo: schedules — sólo cambia el texto del error al archivar un turno.
+Gemelo: staff_list — sólo cambia el texto del error al subir una hoja o guardar el contacto.
+Gemelo: branches — sólo cambia el texto del error de dispositivos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.50 — Pantallas que se quedaban cargando y textos mal escritos en la app
 
 - App: Cierre de mes y Configuración de Bitácoras, abiertas sin sucursal, se quedaban cargando. Ahora dicen qué hacer.

@@ -16,7 +16,15 @@
 // `internas`: ayudantes síncronos que las acciones llaman por `get()` (no las
 // pantallas). Se instalan en el store al cargar la porción, antes de que corra
 // la primera acción que los necesita.
-export function porcionDiferida(cargar, estado, acciones, internas = []) {
+//
+// `deUnaVez`: las que sirven para GUARDAR no esperan al primer uso. Se bajan
+// solas en cuanto el portal terminó de abrir (`precargarPorciones`), porque si
+// la descarga falla al tocar «Guardar» —sin señal, o una pestaña de antes de
+// una publicación— la persona ya no tiene cómo guardar lo que escribió.
+const deUnaVez = [];
+export const precargarPorciones = () => Promise.all(deUnaVez.map((obtener) => obtener().catch(() => null)));
+
+export function porcionDiferida(cargar, estado, acciones, internas = [], opciones = {}) {
   return (set, get, api) => {
     let real = null;
     const obtener = () => {
@@ -31,6 +39,7 @@ export function porcionDiferida(cargar, estado, acciones, internas = []) {
       }
       return real;
     };
+    if (opciones.deUnaVez) deUnaVez.push(obtener);
     const porcion = { ...estado };
     for (const nombre of acciones) {
       porcion[nombre] = async (...args) => (await obtener())[nombre](...args);
@@ -87,4 +96,35 @@ export const SOLICITUDES = {
     'approvePeerRequest', 'rejectPeerRequest', 'cancelRequest',
   ],
   internas: ['_decisionesDeAbono', '_avisoDeCaja'],
+};
+
+// Personal, sucursales y sistema (2026-12-25): su estado y lo que hace falta
+// para abrir el portal van en el arranque (`*Arranque.js`); guardar una ficha,
+// una sucursal, un aviso o un turno se baja solo, ya abierto el portal.
+export const PERSONAL = {
+  estado: {},
+  acciones: [
+    'uploadEmployeeFile', 'uploadEmployeeDocuments', 'uploadFileToStorage', 'addEmployee',
+    'updateEmployee', 'rehireEmployee', 'vacationRecallEmployee', 'deleteEmployee', 'ponerMarcaAsistencia',
+    'marcarPropietario',
+  ],
+};
+
+export const SUCURSALES = {
+  estado: {},
+  acciones: [
+    'addBranch', 'updateBranch', 'asignarJefaturaDeSucursal', 'deleteBranch', 'registerKioskDevice',
+    'revokeKioskDevice', 'getBranchKiosks', 'getBranchHistory', 'registerBranchExpense',
+  ],
+};
+
+export const SISTEMA = {
+  estado: {},
+  acciones: [
+    'registerEmployeeEvent', 'cancelEmployeeEvent', 'terminarLactancia', 'editEmployeeEvent', 'addRole',
+    'updateRole', 'deleteRole', 'createAnnouncement', 'updateAnnouncement', 'deleteAnnouncement',
+    'archiveAnnouncement', 'addShift', 'deleteShift', 'updateShift', 'archiveShift', 'unarchiveShift',
+    'addHoliday', 'updateHoliday', 'deleteHoliday', 'fetchWeekRosters', 'guardarDiaDeHorario',
+    'publishWeekRosters', 'traerEventoAlHistorial', 'addDocumentToEvent',
+  ],
 };

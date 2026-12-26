@@ -833,7 +833,7 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
                 onClose();
             } catch (err) {
                 console.error("Error guardando db:", err);
-                setValidationError("No se pudo guardar el documento en la base de datos.");
+                setValidationError(mensajeAmigable(err, "No se pudo guardar el documento. Intenta de nuevo."));
             } finally {
                 setIsSaving(false);
             }

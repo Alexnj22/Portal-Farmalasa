@@ -539,8 +539,8 @@ export function useTimeClockEngine(props = {}) {
                 recargar();
             }, 1500);
 
-        } catch {
-            showToast('Error', 'Error al contactar al servidor.', 'error');
+        } catch (error) {
+            showToast('No se desvinculó', mensajeAmigable(error, 'Intenta de nuevo.'), 'error');
             setIsProcessing(false);
         }
     }, [kiosk, revokeKioskDevice, showToast]);

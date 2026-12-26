@@ -1458,7 +1458,7 @@ const EmployeeFormModal = ({ formData, setFormData, branches, roles, isEditMode 
             updateDocHoja(category, idx, { url, file_name: file.name });
         } catch (err) {
             console.error('handleDocHoja:', err);
-            useToastStore.getState().showToast('No se pudo subir', 'Intenta de nuevo con esa hoja.', 'error');
+            useToastStore.getState().showToast('No se pudo subir', mensajeAmigable(err, 'Intenta de nuevo con esa hoja.'), 'error');
         } finally {
             setAnalyzingDocs(prev => ({ ...prev, [clave]: false }));
         }

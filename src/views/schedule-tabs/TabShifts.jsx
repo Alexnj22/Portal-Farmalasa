@@ -306,12 +306,12 @@ const TabShifts = ({ branches, searchTerm = '' }) => {
 
     const handleArchiveGroup = useCallback(async (ids) => {
         try { for (const id of ids) await archiveShift(id); showToast('Archivado', 'Turno oculto del catálogo.', 'success'); }
-        catch { showToast('Error', 'No se pudo archivar.', 'error'); }
+        catch (err) { showToast('No se pudo archivar', mensajeAmigable(err, 'Intenta de nuevo.'), 'error'); }
     }, [archiveShift, showToast]);
 
     const handleUnarchiveGroup = useCallback(async (ids) => {
         try { for (const id of ids) await unarchiveShift(id); showToast('Reactivado', 'Turno disponible en catálogo.', 'success'); }
-        catch { showToast('Error', 'No se pudo reactivar.', 'error'); }
+        catch (err) { showToast('No se pudo reactivar', mensajeAmigable(err, 'Intenta de nuevo.'), 'error'); }
     }, [unarchiveShift, showToast]);
 
     const startEditing = useCallback((group) => {

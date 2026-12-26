@@ -1,18 +1,24 @@
 // src/store/staffStore.js
 import { create } from 'zustand';
 import { createAuditSlice } from './slices/auditSlice';
-import { createBranchSlice } from './slices/branchSlice';
-import { createEmployeeSlice } from './slices/employeeSlice';
-import { createSystemSlice } from './slices/systemSlice';
+import { createBranchArranque } from './slices/branchArranque';
+import { createEmployeeArranque } from './slices/employeeArranque';
+import { createSystemArranque } from './slices/systemArranque';
 import { createNotificationsSlice } from './slices/notificationsSlice';
-import { porcionDiferida, SOLICITUDES, PLANILLA, PLAN_VACACIONES, CONTEO_INVENTARIO, PRACTICANTES } from './porcionesDiferidas';
+import { porcionDiferida, SOLICITUDES, PLANILLA, PLAN_VACACIONES, CONTEO_INVENTARIO, PRACTICANTES, PERSONAL, SUCURSALES, SISTEMA, precargarPorciones } from './porcionesDiferidas';
+import { bajarPorcion } from '@plataforma/porciones';
 import { registrarNombresElegidos } from '../utils/nameUtils';
 
 export const useStaffStore = create((...args) => ({
   ...createAuditSlice(...args),
-  ...createBranchSlice(...args),
-  ...createEmployeeSlice(...args),
-  ...createSystemSlice(...args),
+  // Sucursales, personal y sistema: lo de abrir el portal va aquí; lo de guardar
+  // se baja solo después de abrir (ver porcionesDiferidas.js).
+  ...createBranchArranque(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/branchSlice'), 'createBranchSlice'), SUCURSALES.estado, SUCURSALES.acciones, [], { deUnaVez: true })(...args),
+  ...createEmployeeArranque(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/employeeSlice'), 'createEmployeeSlice'), PERSONAL.estado, PERSONAL.acciones, [], { deUnaVez: true })(...args),
+  ...createSystemArranque(...args),
+  ...porcionDiferida(bajarPorcion(() => import('./slices/systemSlice'), 'createSystemSlice'), SISTEMA.estado, SISTEMA.acciones, [], { deUnaVez: true })(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
   ...porcionDiferida(() => import('./slices/requestsAcciones').then((m) => m.createRequestsSlice), SOLICITUDES.estado, SOLICITUDES.acciones, SOLICITUDES.internas)(...args),
   // Se baja al primer uso: ver porcionesDiferidas.js.
@@ -33,4 +39,12 @@ export const useStaffStore = create((...args) => ({
 registrarNombresElegidos(useStaffStore.getState().employees);
 useStaffStore.subscribe((state, prev) => {
   if (state.employees !== prev.employees) registrarNombresElegidos(state.employees);
+});
+
+// Ya abierto, se baja lo que hace falta para guardar. Los tres segundos son para
+// no competir con lo que la primera pantalla todavía está pidiendo.
+const dejarDePrecargar = useStaffStore.subscribe((state) => {
+  if (state.bootStatus !== 'ready') return;
+  dejarDePrecargar();
+  setTimeout(precargarPorciones, 3000);
 });

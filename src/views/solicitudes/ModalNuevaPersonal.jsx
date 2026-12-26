@@ -19,6 +19,7 @@ import PortalTextarea from '../../components/common/PortalTextarea';
 import SegmentedControl from '../../components/common/SegmentedControl';
 import FileField from '../../components/common/FileField';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useToastStore } from '@nucleo/store/toastStore';
 import {
     CERT_TYPES, antiguedadDe, choqueEnDia as choqueEnDiaDe, choqueEnRango as choqueEnRangoDe,
@@ -361,7 +362,14 @@ export default function ModalNuevaPersonal({
                 // policies del bucket miran la ruta (2026-09-03) ese adjunto
                 // sólo lo podía abrir quien administra solicitudes — nunca la
                 // persona que lo subió, que es de quien es la incapacidad.
-                const url = await uploadFileToStorage(archivo, 'documents', `solicitudes/${empleadoId}`);
+                let url;
+                try {
+                    url = await uploadFileToStorage(archivo, 'documents', `solicitudes/${empleadoId}`);
+                } catch (err) {
+                    setEnviando(false);
+                    useToastStore.getState().showToast('No se subió el documento', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
+                    return;
+                }
                 if (url) final.docUrl = url;
                 final.docName = archivo.name;
             }

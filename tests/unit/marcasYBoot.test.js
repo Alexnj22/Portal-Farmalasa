@@ -19,7 +19,8 @@ vi.mock('@nucleo/data/employees', async (orig) => ({
     })),
 }));
 
-const { createEmployeeSlice, conservarMarcas } = await import('@nucleo/store/slices/employeeSlice');
+const { createEmployeeSlice } = await import('@nucleo/store/slices/employeeSlice');
+const { conservarMarcas } = await import('@nucleo/store/slices/employeeArranque');
 
 function tienda(inicial) {
     let state = {};

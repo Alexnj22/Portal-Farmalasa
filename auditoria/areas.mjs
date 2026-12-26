@@ -89,7 +89,7 @@ export const AREAS = [
             'src/constants/moduleMap.js', 'src/constants/menuGroups.js', 'src/utils/inicio.js', 'src/utils/ordenPorUso.js', 'src/routeImporters.js', 'src/constants/menuSearchKeywords.js',
             'src/constants/tipoIconos.js', 'src/constants/empresa.js', 'src/constants/erp.js',
             'src/context/', 'src/store/staffStore.js', 'src/store/porcionesDiferidas.js', 'src/store/toastStore.js', 'src/store/utils.js',
-            'src/store/slices/systemSlice.js',
+            'src/store/slices/systemSlice.js', 'src/store/slices/systemArranque.js',
             'src/hooks/', 'src/utils/',
             'src/data/constants.js', 'src/data/system.js',
             'src/data/busquedaProductos.js',   // la búsqueda de producto de TODO el portal (PLAN-BUSQUEDA-UNIFICADA)
@@ -221,7 +221,7 @@ export const AREAS = [
             'src/utils/reingresoYRecontratacion.js', 'src/utils/pinDeKiosco.js', 'src/utils/carneDePapel.js',
             'src/utils/pdfmakeAHtml.js', 'src/utils/marcaDelPapel.js', 'tests/unit/novedadDePersonal.test.js',
             'src/data/nationalities.js',
-            'src/store/slices/employeeSlice.js', 'src/store/slices/practicantesSlice.js',
+            'src/store/slices/employeeSlice.js', 'src/store/slices/employeeArranque.js', 'src/store/cupoDelCargo.js', 'src/store/slices/practicantesSlice.js',
             'src/utils/ageUtils.js', 'src/utils/nameUtils.js', 'src/utils/staffHelpers.js',
             'src/utils/economicDependents.js', 'src/utils/educationCatalogs.js',
             'src/components/forms/EmployeeFormModal.jsx', 'src/components/forms/TarjetaDeDocumento.jsx', 'src/plataforma/leerQrDeFoto.js', 'src/components/forms/FormRehireEmployee.jsx',
@@ -456,7 +456,7 @@ export const AREAS = [
         archivos: [
             'src/views/BranchesView.jsx', 'src/views/BranchDetailView.jsx', 'src/views/branch-tabs/',
             'src/data/branches.js', 'src/data/resumenSala.js', 'src/utils/regencia.js',
-            'src/store/slices/branchSlice.js',
+            'src/store/slices/branchSlice.js', 'src/store/slices/branchArranque.js',
             // Los formularios de `components/forms/` los abre UnifiedModal por
             // un `type`, así que ninguna vista los importa y un grep por nombre
             // no encuentra dueño. Se asignan a mano, uno por uno: dejarlos

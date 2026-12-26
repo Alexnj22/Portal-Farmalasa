@@ -11,6 +11,9 @@ import { marcarVersionNueva } from '@nucleo/utils/versionNueva';
 const deFondo = new WeakSet();
 const listas = new WeakMap();
 
+/** Quien pidió la pieza ya se ocupa de su fallo. */
+export const marcarAtendido = (error) => { if (error && typeof error === 'object') deFondo.add(error); };
+
 /** ¿El fallo ya está atendido? Entonces no se avisa de una versión nueva (`main.jsx`). */
 export const esFalloDeFondo = (error) => Boolean(error) && typeof error === 'object' && deFondo.has(error);
 

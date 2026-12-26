@@ -11,6 +11,7 @@ import { imprimirDocumento } from '@nucleo/utils/imprimirDiferido';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { fechaTexto } from '@nucleo/utils/fecha';
 import { kioscosActivos, cupoDeKioscos, tipoDeKiosco, rotuloDeKiosco, TIPOS_DE_KIOSCO } from '@nucleo/utils/kioscos';
 
@@ -47,8 +48,8 @@ const FormDispositivos = ({ formData }) => {
             getBranchKiosks(formData.id).then((data) => {
                 setKiosks(data || []);
                 setLoading(false);
-            }).catch(() => {
-                setErrorMsg('Error al cargar la lista de dispositivos.');
+            }).catch((err) => {
+                setErrorMsg(mensajeAmigable(err, 'No se pudo cargar la lista de dispositivos.'));
                 setLoading(false);
             });
         }
@@ -69,8 +70,8 @@ const FormDispositivos = ({ formData }) => {
             } else {
                 setErrorMsg('No se pudo desconectar el equipo.');
             }
-        } catch {
-            setErrorMsg('Ocurrió un error en el servidor.');
+        } catch (err) {
+            setErrorMsg(mensajeAmigable(err, 'No se pudo desconectar el equipo. Intenta de nuevo.'));
         } finally {
             setIsRevoking(false);
             setConfirmingId(null);

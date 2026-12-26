@@ -1,29 +1,30 @@
 import { supabase } from '../../supabaseClient';
-import { safeJsonParse, CACHE_KEYS, persistEmployees, partirPorLlave } from '../utils';
+import { persistEmployees, partirPorLlave } from '../utils';
 import { getSignedFileUrl } from '../../utils/storageFiles';
 import { OTRA_ESPECIALIDAD } from '../../utils/educationCatalogs';
-import { isDependentAgeOnly, isDependentAgeInvalid, getDependentAge, MIN_DEPENDENT_AGE, MAX_DEPENDENT_AGE } from '../../utils/economicDependents';
 import {
-    codigoDeCarneLibre, duiDisponible,
-    upsertEducationCatalogEntries, insertEmployee, updateEmployee as updateEmployeeRow, updateEmployeeReturning,
-    guardarDatosProtegidos, ponerMarcaAsistencia, marcarPropietario,
-    insertEmployeeEventRaw, insertEmployeeEventConId, fetchAttendanceSince, cuentaDeAcceso,
-    insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails, updateAttendancePunch,
+    isDependentAgeOnly, isDependentAgeInvalid, getDependentAge, MIN_DEPENDENT_AGE, MAX_DEPENDENT_AGE,
+} from '../../utils/economicDependents';
+import {
+    codigoDeCarneLibre, duiDisponible, upsertEducationCatalogEntries, insertEmployee,
+    updateEmployee as updateEmployeeRow, updateEmployeeReturning, guardarDatosProtegidos, ponerMarcaAsistencia,
+    marcarPropietario, insertEmployeeEventRaw, insertEmployeeEventConId, cuentaDeAcceso,
 } from '../../data/employees';
 import { insertEmployeeBranches, deleteEmployeeBranches, updateEmployeeEventMetadata } from '../../data/system';
 import { usuarioDesdeNombre } from '../../utils/nameUtils';
 import { aplicarPendientes } from '../../data/documentosCompartidos';
-// Un día a la vez: reescribir el roster entero pisa lo que otra sesión guardó
-// en otro día de la misma semana.
 import { guardarDiaDeHorario } from '../../data/schedules';
-import { recalcularPorMarcas } from '../../data/recalculoDeHoras';
 import { TERMINATION_REASONS, SIN_ASIGNAR } from '../../data/constants';
 import { claveDeDia } from '../../utils/scheduleHelpers';
-import * as almacen from '@plataforma/almacen';
 import { emitir } from '@plataforma/eventos';
 import { comprimirFotoDeEmpleado } from '@plataforma/imagenes';
 import { hoySV, lunesDe } from '../../utils/fecha';
 import { mensajeAmigable } from '../../utils/errorMessages';
+import { revisarNup } from '../../utils/nupAfp';
+import { contratoConPlazo } from '../../utils/contrato';
+import { contratoVencido, diasSinContrato } from '../../utils/reingresoYRecontratacion';
+import { assertHeadcountAvailable } from '../cupoDelCargo';
+import { createEmployeeArranque } from './employeeArranque';
 
 // El motivo de un paso del alta que falló, legible para quien da de alta.
 const mensajeDeFallo = (err) => mensajeAmigable(err, err?.message || 'sin motivo');
@@ -53,9 +54,6 @@ async function anotarCambiosDelDui(get, id, nombre, branchId, form) {
         console.warn('anotarCambiosDelDui:', err?.message || err);
     }
 }
-import { revisarNup } from '../../utils/nupAfp';
-import { contratoConPlazo } from '../../utils/contrato';
-import { contratoVencido, diasSinContrato } from '../../utils/reingresoYRecontratacion';
 
 // education_specialty/profession son selects de catálogo con fallback a
 // texto libre ("Otra..."). El sentinel llega si se eligió "Otra" pero no se
@@ -446,70 +444,8 @@ const validateOptionalFormats = (data, { esAlta = false } = {}) => {
     }
 };
 
-// Valida el límite de headcount (max_limit) del cargo antes de asignarlo.
-// Lanza HEADCOUNT_LIMIT si la plaza ya está ocupada. Se usa en alta, edición,
-// recontratación y acciones RRHH (PROMOTION/TRANSFER) para cerrar las vías
-// laterales que antes solo validaban en UI.
-export const assertHeadcountAvailable = (state, roleId, branchId, excludeEmployeeId = null) => {
-    if (!roleId) return;
-    const roleConfig = state.roles.find(r => String(r.id) === String(roleId));
-    if (!roleConfig || roleConfig.max_limit >= 99) return;
-
-    const occupants = state.employees.filter(e => {
-        if (e.status !== 'ACTIVO') return false;
-        if (excludeEmployeeId != null && String(e.id) === String(excludeEmployeeId)) return false;
-        if (String(e.role_id) !== String(roleId)) return false;
-        if (roleConfig.scope === 'BRANCH') {
-            return String(e.branch_id ?? e.branchId) === String(branchId);
-        }
-        return true; // GLOBAL
-    });
-
-    if (occupants.length >= roleConfig.max_limit) {
-        const names = occupants.map(o => o.name).join(', ');
-        throw new Error(
-            `HEADCOUNT_LIMIT: El cargo "${roleConfig.name}" ` +
-            `ya tiene ${roleConfig.max_limit} ocupante(s): ${names}. ` +
-            `No se puede asignar este cargo.`
-        );
-    }
-};
-
-// `fetchBoot` reemplaza el padrón entero, y cada ficha nueva llega con
-// `attendance: []`. Si la lectura de marcas terminó ANTES (la vista la pide al
-// montarse, con el padrón del caché, mientras el boot sigue en vuelo), el
-// reemplazo las borraba y `attendanceLoaded` quedaba en true con 0 marcas:
-// ninguna vista volvía a pedirlas. Medido en pruebas el 2026-11-24 en
-// Auditoría de tiempos al recargar.
-//
-// Con marcas ya cargadas, cada ficha conserva las que tenía en memoria (que
-// incluyen las que se agregaron o corrigieron después de leer) y, si no
-// estaba en el padrón anterior, toma las de la última lectura.
-export function conservarMarcas(nuevas, state) {
-    if (!state?.attendanceLoaded) return nuevas;
-    const previas = new Map((state.employees || []).map((e) => [String(e.id), e]));
-    const cargadas = state.marcasCargadas || {};
-    return nuevas.map((e) => {
-        const k = String(e.id);
-        const prev = previas.get(k);
-        const marcas = prev ? prev.attendance : cargadas[k];
-        return Array.isArray(marcas) ? { ...e, attendance: marcas } : e;
-    });
-}
-
 export const createEmployeeSlice = (set, get) => ({
-    employees: safeJsonParse(almacen.leer(CACHE_KEYS.EMPLOYEES), []) || [],
-    attendanceLoaded: false,
-    attendanceDias: 0,
-    // Las marcas de la última lectura, por empleado. Las usa `fetchBoot` para
-    // no perderlas al reemplazar el padrón (ver `conservarMarcas`).
-    marcasCargadas: {},
-
-    setEmployees: (updater) => set((state) => {
-        const next = typeof updater === 'function' ? updater(state.employees) : updater;
-        persistEmployees(next);
-        return { employees: next };
-    }),
+    ...createEmployeeArranque(set, get),
 
     // 🚨 FUNCIÓN MAESTRA DE ARCHIVOS POR EMPLEADO
     uploadEmployeeFile: async (file, employeeId, folderPath = 'foto_perfil') => {
@@ -1896,104 +1832,6 @@ export const createEmployeeSlice = (set, get) => ({
         return !!eventId;
     },
 
-    // `attendanceDias` recuerda cuántos días cubre la copia cargada. Antes
-    // bastaba `attendanceLoaded`: el Inicio cargaba 14 días y Auditoría de
-    // asistencia, que pide 62, recibía esos 14 (auditoría 2026-10-21).
-    loadAttendanceLastDays: async (days = 15) => {
-        const state = get();
-        if (state.attendanceLoaded && (state.attendanceDias || 0) >= days) return true;
-        try {
-            const sinceISO = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-            const { data: attData, error } = await fetchAttendanceSince(sinceISO);
-            if (error) return false;
-
-            const byEmp = new Map();
-            (attData || []).forEach((a) => {
-                const k = String(a.employee_id);
-                if (!byEmp.has(k)) byEmp.set(k, []);
-                byEmp.get(k).push(a);
-            });
-            byEmp.forEach((lista) => lista.sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp)));
-
-            set((state) => {
-                const next = state.employees.map((e) => ({
-                    ...e,
-                    attendance: byEmp.get(String(e.id)) || e.attendance || [],
-                }));
-                persistEmployees(next);
-                return {
-                    employees: next,
-                    attendanceLoaded: true,
-                    attendanceDias: days,
-                    marcasCargadas: Object.fromEntries(byEmp),
-                };
-            });
-            return true;
-        } catch { return false; }
-    },
-
-    // Mezcla marcajes que llegaron por la vía del kiosco (RPC validado por
-    // dispositivo, sin sesión) dentro del estado local de empleados.
-    //
-    // El kiosco no puede usar `loadAttendanceLastDays`: ése lee `attendance`
-    // directo y sin sesión la policy lo rechaza — devolvía cero filas y el
-    // motor resolvía «entrada» en cada escaneo porque creía que nadie había
-    // marcado nunca.
-    mergeKioskAttendance: (rows) => {
-        const lista = Array.isArray(rows) ? rows : [];
-        if (!lista.length) return;
-
-        const porEmpleado = new Map();
-        for (const r of lista) {
-            const k = String(r.employee_id);
-            if (!porEmpleado.has(k)) porEmpleado.set(k, []);
-            porEmpleado.get(k).push(r);
-        }
-
-        set((state) => ({
-            employees: state.employees.map((emp) => {
-                const nuevos = porEmpleado.get(String(emp.id));
-                if (!nuevos) return emp;
-
-                const porId = new Map((emp.attendance || []).map((p) => [String(p.id), p]));
-                for (const p of nuevos) porId.set(String(p.id), p);
-
-                return {
-                    ...emp,
-                    attendance: [...porId.values()].sort(
-                        (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
-                    ),
-                };
-            }),
-        }));
-    },
-
-    getAllAttendance: () => {
-        return (get().employees || []).flatMap((emp) =>
-            (emp.attendance || []).map((att) => ({ ...att, employeeId: emp.id, id: `${emp.id}-${att.timestamp}` }))
-        );
-    },
-
-    insertAttendancePunchAt: async (employeeId, timestamp, type, details = {}) => {
-        const { data: newPunch, error } = await insertAttendancePunch({ employee_id: employeeId, timestamp, type, details });
-        if (error) throw error;
-
-        set(state => ({
-            employees: state.employees.map(emp => {
-                if (String(emp.id) !== String(employeeId)) return emp;
-                const exists = (emp.attendance || []).some(p => String(p.id) === String(newPunch.id));
-                if (exists) return emp;
-                const updated = [...(emp.attendance || []), newPunch]
-                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-                return { ...emp, attendance: updated };
-            })
-        }));
-
-        // Las horas de ese día, al momento. No lanza: la marca ya quedó.
-        const horas = await recalcularPorMarcas(employeeId, timestamp);
-        return { ...newPunch, horas };
-    },
-
     /** Cambia si la persona marca asistencia (`poner_marca_asistencia`). Lanza si no se pudo. */
     ponerMarcaAsistencia: async (empleadoId, { marca, motivo, desde }) => {
         const { data, error } = await ponerMarcaAsistencia(empleadoId, { marca, motivo, desde });
@@ -2012,80 +1850,5 @@ export const createEmployeeSlice = (set, get) => ({
         const campos = { es_propietario: r.es_propietario, sale_en_planilla: r.sale_en_planilla };
         set((state) => ({ employees: state.employees.map(e => (String(e.id) === String(empleadoId) ? { ...e, ...campos } : e)) }));
         return campos;
-    },
-
-    // action: 'CONFIRM' | 'REJECT' | 'ADJUST'
-    // options: { confirmedBy, confirmedByName, adjustedTimestamp }
-    confirmAttendancePunch: async (punchId, employeeId, action, options = {}) => {
-        const { confirmedBy, confirmedByName, adjustedTimestamp } = options;
-        // De qué momento era, antes de tocarla: después ya no está.
-        const momentoDeAntes = (get().employees || []).find(e => String(e.id) === String(employeeId))
-            ?.attendance?.find(p => String(p.id) === String(punchId))?.timestamp ?? null;
-
-        try {
-            if (action === 'REJECT') {
-                const { error } = await deleteAttendancePunch(punchId);
-                if (error) throw error;
-
-                set(state => ({
-                    employees: state.employees.map(emp => {
-                        if (String(emp.id) !== String(employeeId)) return emp;
-                        return { ...emp, attendance: (emp.attendance || []).filter(p => String(p.id) !== String(punchId)) };
-                    })
-                }));
-
-            } else {
-                // CONFIRM or ADJUST — read current details first
-                const { data: row, error: fetchErr } = await fetchAttendancePunchDetails(punchId);
-                if (fetchErr) throw fetchErr;
-
-                const newDetails = {
-                    ...(row?.details || {}),
-                    pendingHRReview: false,
-                    confirmedBy: confirmedBy || null,
-                    confirmedByName: confirmedByName || null,
-                    confirmedAt: new Date().toISOString(),
-                };
-
-                const updatePayload = { details: newDetails };
-                if (action === 'ADJUST' && adjustedTimestamp) {
-                    updatePayload.timestamp = adjustedTimestamp;
-                }
-
-                const { error: updateErr } = await updateAttendancePunch(punchId, updatePayload);
-                if (updateErr) throw updateErr;
-
-                set(state => ({
-                    employees: state.employees.map(emp => {
-                        if (String(emp.id) !== String(employeeId)) return emp;
-                        return {
-                            ...emp,
-                            attendance: (emp.attendance || []).map(p => {
-                                if (String(p.id) !== String(punchId)) return p;
-                                return {
-                                    ...p,
-                                    details: newDetails,
-                                    ...(action === 'ADJUST' && adjustedTimestamp ? { timestamp: adjustedTimestamp } : {}),
-                                };
-                            })
-                        };
-                    })
-                }));
-            }
-
-            get().appendAuditLog(
-                action === 'REJECT' ? 'ATTENDANCE_PUNCH_REJECTED' : action === 'ADJUST' ? 'ATTENDANCE_PUNCH_ADJUSTED' : 'ATTENDANCE_PUNCH_CONFIRMED',
-                employeeId,
-                { punchId, action, confirmedBy, confirmedByName, adjustedTimestamp: adjustedTimestamp || null }
-            ).catch(console.error);
-
-            // Confirmar no cambia ninguna hora; ajustar toca el día de antes y el nuevo.
-            if (action === 'CONFIRM') return 'al_dia';
-            return await recalcularPorMarcas(employeeId, momentoDeAntes, action === 'ADJUST' ? adjustedTimestamp : null);
-
-        } catch (err) {
-            console.error('❌ Error al confirmar marcaje:', err);
-            throw err;
-        }
     },
 });

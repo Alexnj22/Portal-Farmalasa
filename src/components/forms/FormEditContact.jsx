@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from '../common/Button';
 import { Phone, Check } from 'lucide-react';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useToastStore } from '@nucleo/store/toastStore';
 import PortalInput from '../common/PortalInput';
 
@@ -22,8 +23,14 @@ const FormEditContact = ({ formData, onClose }) => {
 
     const save = async () => {
         setLoading(true);
-        await updateEmployee(formData.id, form);
-        setLoading(false);
+        try {
+            await updateEmployee(formData.id, form);
+        } catch (err) {
+            useToastStore.getState().showToast('No se guardó', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
+            return;
+        } finally {
+            setLoading(false);
+        }
         useToastStore.getState().showToast('Guardado', 'Perfil actualizado.', 'success');
         onClose();
     };

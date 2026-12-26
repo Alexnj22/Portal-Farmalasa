@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect, useCallback, memo } from 'react';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
+import useBorrador from '@nucleo/hooks/useBorrador';
 import SegmentedControl from '../components/common/SegmentedControl';
 import Notice from '../components/common/Notice';
 import Button from '../components/common/Button';
@@ -13,6 +14,7 @@ import {
   Archive, Eye, AlertCircle, PartyPopper, ChevronLeft, ChevronRight, Clock, Flame, Pencil, Save, CalendarClock, Power, Timer
 } from 'lucide-react';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import ConfirmModal from '../components/common/ConfirmModal';
 import { tokenMatch, smartFilter } from '@nucleo/utils/searchUtils';
 import AlertModal from '../components/common/AlertModal';
@@ -171,6 +173,8 @@ const AnnouncementCard = memo(({ ann, onArchive, onDelete, onViewDetail, onEdit,
 // ============================================================================
 const EMPTY_ANNOUNCEMENTS = [];
 
+const SIEMPRE = () => true;
+
 const AnnouncementsView = ({ openModal }) => {
   const storeAnnouncements = useStaff(state => state.announcements);
   const announcements = storeAnnouncements || EMPTY_ANNOUNCEMENTS;
@@ -222,6 +226,22 @@ const AnnouncementsView = ({ openModal }) => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
+
+  // El aviso nuevo se guarda solo: si hay que actualizar la página o la sesión
+  // se cierra, vuelve entero, también a quién va dirigido.
+  const loEscrito = useMemo(() => ({ title, message, targetType, targetValue, selectedEmployees, priority, fijo, fotos, documentos, publishImmediately, scheduledDate }),
+    [title, message, targetType, targetValue, selectedEmployees, priority, fijo, fotos, documentos, publishImmediately, scheduledDate]);
+  const { recuperado, descartar: descartarBorrador } = useBorrador(!editingAnnId && user?.id ? `aviso-nuevo-${user.id}` : null, loEscrito, { vale: SIEMPRE });
+  const [repuesto, setRepuesto] = useState(false);
+  if (!repuesto) {
+    setRepuesto(true);
+    if (recuperado?.title || recuperado?.message) {
+      setTitle(recuperado.title); setMessage(recuperado.message);
+      if (!isBranchScoped) { setTargetType(recuperado.targetType); setTargetValue(recuperado.targetValue); setSelectedEmployees(recuperado.selectedEmployees); }
+      setPriority(recuperado.priority); setFijo(recuperado.fijo); setFotos(recuperado.fotos); setDocumentos(recuperado.documentos);
+      setPublishImmediately(recuperado.publishImmediately); setScheduledDate(recuperado.scheduledDate);
+    }
+  }
 
   // Tras crear, editar, archivar o borrar un aviso, el store emite
   // «force-history-refresh»: se recargan los datos y se vuelve a Activos.
@@ -435,9 +455,10 @@ const AnnouncementsView = ({ openModal }) => {
           setListTab('ACTIVE');
         }
       }
+      descartarBorrador();
       handleCancelEdit();
-    } catch {
-      setError(`Hubo un error al ${editingAnnId ? 'actualizar' : 'publicar'} el aviso.`);
+    } catch (err) {
+      setError(mensajeAmigable(err, `No se pudo ${editingAnnId ? 'actualizar' : 'publicar'} el aviso. Intenta de nuevo.`));
     } finally {
       setIsSubmitting(false);
     }
@@ -454,8 +475,8 @@ const AnnouncementsView = ({ openModal }) => {
       await archiveAnnouncement(archiveDialog.annId);
       setArchiveDialog({ isOpen: false, annId: null });
       useToastStore.getState().showToast('Aviso archivado', 'Ya no se muestra.', 'success');
-    } catch {
-      setError('No se pudo archivar el aviso.');
+    } catch (err) {
+      useToastStore.getState().showToast('No se archivó', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
       setArchiveDialog({ isOpen: false, annId: null });
     } finally { setIsSubmitting(false); }
   };
@@ -477,8 +498,8 @@ const AnnouncementsView = ({ openModal }) => {
       if (editingAnnId === confirmDialog.annId) handleCancelEdit();
       setConfirmDialog({ isOpen: false, annId: null });
       useToastStore.getState().showToast('Aviso Eliminado', 'El aviso fue borrado permanentemente.', 'success');
-    } catch {
-      setError('No se pudo eliminar el aviso. Intenta de nuevo.');
+    } catch (err) {
+      useToastStore.getState().showToast('No se eliminó', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
       setConfirmDialog({ isOpen: false, annId: null });
     } finally { setIsSubmitting(false); }
   };
@@ -587,8 +608,6 @@ const AnnouncementsView = ({ openModal }) => {
                   <Button variant="secondary" icon={X} onClick={handleCancelEdit}>Cancelar</Button>
                 )}
               </div>
-
-              {error && <Notice variant="warning" icon={AlertCircle} className="mb-5 animate-in fade-in slide-in-from-top-2">{error}</Notice>}
 
               <form onSubmit={handlePublish} className="space-y-5 relative z-base">
                 <div>
@@ -725,6 +744,9 @@ const AnnouncementsView = ({ openModal }) => {
                       </p>
                    )}
                 </div>
+
+                {/* Junto al botón: arriba del formulario no se veía en un monitor de sucursal. */}
+                {error && <Notice variant="warning" icon={AlertCircle} className="animate-in fade-in slide-in-from-bottom-2">{error}</Notice>}
 
                 <Button
                   type="submit"

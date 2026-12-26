@@ -1,11 +1,10 @@
 import { supabase } from '../../supabaseClient';
-import { safeJsonParse, CACHE_KEYS } from '../utils';
+import { safeJsonParse } from '../utils';
 import {
     insertBranch, updateBranch, deleteBranch, insertBranchDocument, fetchBranchRow, editarSucursal,
     fetchBranchDocuments, fetchAuditLogsForBranch, fetchActiveKioskDeviceCount, insertKioskDevice,
     updateKioskDevice, fetchBranchKiosks, fetchBranchExpenseRecord, updateBranchExpense, insertBranchExpense,
 } from '../../data/branches';
-import * as almacen from '@plataforma/almacen';
 import { formatMoney } from '../../utils/formatNumber';
 import { LIMITES_DE_KIOSCO, TIPOS_DE_KIOSCO, rotuloDeKiosco } from '../../utils/kioscos';
 import { buscarCargo } from '../../utils/roles';
@@ -13,8 +12,8 @@ import { yaEstabaPagado } from '../../utils/pagoDeSucursal';
 import { SIN_ASIGNAR } from '../../data/constants';
 import { useToastStore } from '../toastStore';
 import {
-    cambiosDeSucursal, resumenDeCambios, parchesDeAjustes, columnasCambiadas,
-    documentosDeEnfermeriaQueSalen, idsDeEnfermeria,
+    cambiosDeSucursal, resumenDeCambios, parchesDeAjustes, columnasCambiadas, documentosDeEnfermeriaQueSalen,
+    idsDeEnfermeria,
 } from '../../utils/edicionDeSucursal';
 import { shortEmployeeName } from '../../utils/nameUtils';
 import { analizarDocumento } from '../../data/ia';
@@ -23,11 +22,7 @@ import {
     FECHA_DEL_ARCHIVO_LEGAL, FECHA_DEL_ARCHIVO_DE_ENFERMERA, FECHA_DEL_CONTRATO, fechaLeidaQueSeAplica,
     lecturaDelPapel, numeroLeidoQueSeAplica,
 } from '../../utils/expedienteDeSucursal';
-
-const persistBranches = (branches) => {
-    almacen.guardar(CACHE_KEYS.BRANCHES, JSON.stringify(branches));
-    return branches;
-};
+import { createBranchArranque, persistBranches } from './branchArranque';
 
 // Un archivo por subir: el `File` del navegador, o el de la app — que no
 // tiene `File` del navegador y manda `{ name, body: ArrayBuffer, contentType }`
@@ -102,15 +97,7 @@ const leerFechasDeLosPapeles = async (lecturas) => {
 };
 
 export const createBranchSlice = (set, get) => ({
-    branches: safeJsonParse(almacen.leer(CACHE_KEYS.BRANCHES), []) || [],
-    
-    // 🔴 NUEVO: ESTADO GLOBAL PARA EL HISTORIAL (Vital para que no requiera F5)
-    branchHistory: {}, 
-
-    setBranches: (updater) => set((state) => {
-        const next = typeof updater === 'function' ? updater(state.branches) : updater;
-        return { branches: persistBranches(next) };
-    }),
+    ...createBranchArranque(set),
 
     addBranch: async (data) => {
         try {
@@ -650,26 +637,6 @@ export const createBranchSlice = (set, get) => ({
             console.error("Error obteniendo Kioscos:", error);
             return [];
         }
-    },
-
-    validateKioskToken: async (deviceId, token) => {
-        // Auditoría 2026-07 (0B.8): antes hacía SELECT directo sobre kiosk_devices,
-        // que requería una policy anon SELECT true (cualquiera sin sesión leía toda
-        // la tabla). Ahora valida server-side vía RPC SECURITY DEFINER.
-        //
-        // 7B.8: distinguir "la RPC respondió que NO" (dispositivo revocado/token
-        // inválido — negativo real) de "la RPC no pudo ejecutarse" (sin conexión,
-        // timeout, etc.). useKioskDevice.js depende de esta distinción para no
-        // desvincular un kiosco solo porque se quedó sin internet un momento.
-        const { data, error } = await supabase.rpc('verify_kiosk_device', {
-            p_device_id: deviceId,
-            p_device_token: token,
-        });
-
-        if (error) {
-            return { authorized: false, networkError: true, message: error.message };
-        }
-        return { authorized: Array.isArray(data) && data.length > 0, networkError: false };
     },
 
     // Lanza si alguna de las dos lecturas falla. Antes se tragaba el error y

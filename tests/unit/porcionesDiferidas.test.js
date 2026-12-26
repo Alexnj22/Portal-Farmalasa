@@ -1,12 +1,20 @@
 // Las listas de `porcionesDiferidas.js` tienen que coincidir con la porción
 // real: una acción que falte allá quedaría `undefined` en el store.
 import { describe, it, expect } from 'vitest';
-import { SOLICITUDES, PLANILLA, PLAN_VACACIONES, CONTEO_INVENTARIO, PRACTICANTES, porcionDiferida } from '@nucleo/store/porcionesDiferidas';
+import { SOLICITUDES, PLANILLA, PLAN_VACACIONES, CONTEO_INVENTARIO, PRACTICANTES, PERSONAL, SUCURSALES, SISTEMA, porcionDiferida, precargarPorciones } from '@nucleo/store/porcionesDiferidas';
 import { createPayrollSlice } from '@nucleo/store/slices/payrollSlice';
 import { createVacationPlanSlice } from '@nucleo/store/slices/vacationPlanSlice';
 import { createConteoInventarioSlice } from '@nucleo/store/slices/conteoInventarioSlice';
 import { createPracticantesSlice } from '@nucleo/store/slices/practicantesSlice';
 import { createRequestsSlice } from '@nucleo/store/slices/requestsAcciones';
+import { createEmployeeSlice } from '@nucleo/store/slices/employeeSlice';
+import { createBranchSlice } from '@nucleo/store/slices/branchSlice';
+import { createSystemSlice } from '@nucleo/store/slices/systemSlice';
+import { createEmployeeArranque } from '@nucleo/store/slices/employeeArranque';
+import { createBranchArranque } from '@nucleo/store/slices/branchArranque';
+import { createSystemArranque } from '@nucleo/store/slices/systemArranque';
+import { bajarPorcion } from '../../src/plataforma/porciones';
+import { esFalloDeFondo } from '../../src/plataforma/piezaDiferida';
 
 const partes = (porcion) => {
   const estado = {}; const acciones = [];
@@ -57,5 +65,42 @@ describe('porcionDiferida', () => {
     }, {}, ['uno'])(() => {}, () => ({}));
     await expect(porcion.uno()).rejects.toThrow('sin red');
     expect(await porcion.uno()).toBe(1);
+  });
+});
+
+// Las tres que se parten en dos: lo de abrir el portal y lo de guardar.
+describe.each([
+  ['personal', PERSONAL, createEmployeeSlice, createEmployeeArranque],
+  ['sucursales', SUCURSALES, createBranchSlice, createBranchArranque],
+  ['sistema', SISTEMA, createSystemSlice, createSystemArranque],
+])('porción partida: %s', (_, declarada, crear, crearArranque) => {
+  const nada = [() => {}, () => ({})];
+  const arranque = crearArranque(...nada);
+  const todo = crear(...nada);
+  it('entre las dos listas están todas las acciones, sin repetir', () => {
+    expect([...Object.keys(arranque), ...declarada.acciones].sort()).toEqual(Object.keys(todo).sort());
+  });
+  it('lo que se baja aparte es async: quien lo llama no nota la espera', () => {
+    const suelta = declarada.acciones.filter((n) => todo[n].constructor.name !== 'AsyncFunction');
+    expect(suelta).toEqual([]);
+  });
+});
+
+describe('lo de guardar', () => {
+  it('se baja solo al terminar de abrir, sin que nadie toque nada, y un fallo no lanza', async () => {
+    let cargas = 0;
+    porcionDiferida(async () => { cargas += 1; return () => ({ a: async () => 1 }); }, {}, ['a'], [], { deUnaVez: true })(() => {}, () => ({}));
+    porcionDiferida(async () => { cargas += 1; throw new Error('sin red'); }, {}, ['b'], [], { deUnaVez: true })(() => {}, () => ({}));
+    await expect(precargarPorciones()).resolves.toBeTruthy();
+    expect(cargas).toBe(2);
+  });
+  it('sin señal: falla sin pedir que se actualice, y al reintentar sale a la red con otra dirección', async () => {
+    const error = new TypeError(`Failed to fetch dynamically imported module: ${location.origin}/assets/employeeSlice-abc.js`);
+    const pedidas = [];
+    const bajar = bajarPorcion(async () => { throw error; }, 'crear', { otraVez: async (u) => { pedidas.push(u); return { crear: () => 7 }; } });
+    await expect(bajar()).rejects.toThrow('Failed to fetch');
+    expect(esFalloDeFondo(error)).toBe(true);
+    expect((await bajar())()).toBe(7);
+    expect(pedidas).toEqual([`${location.origin}/assets/employeeSlice-abc.js?r=1`]);
   });
 });

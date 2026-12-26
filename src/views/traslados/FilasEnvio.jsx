@@ -12,6 +12,7 @@ import {
     DECISIONES_ENVIO, MOTIVOS_RECHAZO_ENVIO, MOTIVO_CANCELAR_SIN_VENCE, cancelarEnvio, confirmarSobrante, decidirEnvio, demasSospechoso,
     despacharEnvio, explicarSinVence, quitarRenglonesSinSalir, recibirDevolucion, renglonSinVence,
 } from '@nucleo/data/envios';
+import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { imprimirTicketDeEnvio } from '@nucleo/utils/imprimirTraslado';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { fmtCuando, fmtFechaLarga } from '@nucleo/utils/trasladoTexto';
@@ -422,7 +423,7 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
                                     <label className="flex items-center gap-2">
                                         {/* Fila de texto + campo, no el rótulo de un campo: la letra va en el texto. */}
                                         <span className="flex-1 text-caption text-content-2 font-semibold">
-                                            Llegaron {l.cantidad} y además ¿cuántos {l.presentacion_tipo ?? ''} de más?
+                                            Llegaron {l.cantidad} y además ¿{/a$/i.test(String(l.presentacion_tipo ?? '').trim()) ? 'cuántas' : 'cuántos'} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?
                                         </span>
                                         <PortalInput
                                             name={`demas-${l.posicion}`}
@@ -439,7 +440,7 @@ export function FilaEnvioPorDecidir({ envio, onHecho, ahora = null }) {
                                     </label>
                                     {Number(d.demas) > 0 && (
                                         <p className="text-caption text-content-2 tabular-nums">
-                                            Te quedas con {l.cantidad} + {Number(d.demas)} = <b className="text-content">{l.cantidad + Number(d.demas)}</b> {l.presentacion_tipo ?? ''}.
+                                            Te quedas con {l.cantidad} + {Number(d.demas)} = <b className="text-content">{l.cantidad + Number(d.demas)}</b> {presentacionEnTexto(l.presentacion_tipo, l.cantidad + Number(d.demas))}.
                                         </p>
                                     )}
                                     {demasEnDuda(l, d) && (

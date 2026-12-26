@@ -11,6 +11,7 @@ import Indicador from '../componentes/Indicador';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { usePedirTraslado } from '@nucleo/hooks/usePedirTraslado';
+import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { useBusqueda } from '@nucleo/hooks/useBusqueda';
 import { buscarInventarioGlobalV2, MAX_PRODUCTOS_BUSQUEDA } from '@nucleo/data/inventory';
 import { MIN_LETRAS_BUSQUEDA, resumirPorProducto } from '@nucleo/utils/consultaInventario';
@@ -186,7 +187,7 @@ export default function PedirTraslado() {
               {renglones.map((r, i) => (
                 <View key={`${r.clave}-${r.item.erp_product_id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                   <Text style={{ flex: 1, color: r.problema ? MARCA.rojo : colorSistema.texto, fontSize: 14 }} numberOfLines={2}>
-                    {`${r.item.descripcion} · ${r.item.cantidad} ${r.item.presentacion_tipo} · de ${r.origen.sala}`}
+                    {`${r.item.descripcion} · ${r.item.cantidad} ${presentacionEnTexto(r.item.presentacion_tipo, Number(r.item.cantidad))} · de ${r.origen.sala}`}
                   </Text>
                   <Pressable hitSlop={6} onPress={() => quitarDelStore(i)} style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: MARCA.rojo, fontSize: 14 }}>Quitar</Text>

@@ -33,6 +33,7 @@ import Refrescar from '../componentes/Refrescar';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { cantidadConUnidad } from '@nucleo/utils/tarjetaDeSolicitud';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { useComposicionTraslado } from '@nucleo/store/composicionTraslado';
 import { fetchBolsaAjena, reportarBolsaPorError } from '@nucleo/data/rutaBolsas';
@@ -87,7 +88,7 @@ function TarjetaEnvio({ envio, color, onPress }) {
             {envio.codigo_bolsa ? <Pildora texto={envio.codigo_bolsa} color={color} /> : null}
           </View>
           <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>
-            {lineas.length === 1 ? `${lineas[0].cantidad} ${lineas[0].presentacion_tipo ?? ''} · ${lineas[0].descripcion}` : `${lineas.length} productos`}
+            {lineas.length === 1 ? `${cantidadConUnidad(lineas[0])} · ${lineas[0].descripcion}` : `${lineas.length} productos`}
           </Text>
           {envio.motivo_tipo ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{envio.motivo_tipo}{envio.reason ? ` · ${envio.reason}` : ''}</Text> : null}
         </View>

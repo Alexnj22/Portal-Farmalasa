@@ -53,7 +53,7 @@ import {
 } from '@nucleo/data/bolsas';
 import { contadoDeBolsa, diferenciaDeBolsa, rotuloDeVia, saldoDeBolsa } from '@nucleo/utils/bolsasReparto';
 import { contadoDeBolsas } from '@nucleo/utils/depositoDeEfectivo';
-import { DIAS_DE_ALARMA_BOLSA, laMasVieja } from '@nucleo/utils/bolsasTexto';
+import { DIAS_DE_ALARMA_BOLSA, laMasVieja, rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { ordenDeSala } from '@nucleo/constants/erp';
 import { ESTADO_DE_BOLSA } from '@nucleo/constants/bolsas';
 import { ESTADO_DIFERENCIA_ROTULO } from '@nucleo/utils/diferenciasDeCaja';
@@ -590,7 +590,7 @@ export default function Bolsas() {
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{b.folio}</Text>
                         <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>
-                          {[`${dia(b.fecha)}${b.hora ? ` ${hora12(b.hora)}` : ''}`, b.caja ? `Caja ${b.caja}` : null, firma].filter(Boolean).join(' · ')}
+                          {[`${dia(b.fecha)}${b.hora ? ` ${hora12(b.hora)}` : ''}`, rotuloDeCaja(b.caja), firma].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
                       {verMontos ? <Text style={{ color: colorSistema.texto, fontSize: 18, fontWeight: '800' }}>{formatMoney(saldoDeBolsa(b))}</Text> : null}

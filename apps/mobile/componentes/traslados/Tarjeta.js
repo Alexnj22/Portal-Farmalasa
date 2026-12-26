@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { Presionable as Pressable } from '../Tocable';
 import * as Haptics from 'expo-haptics';
 import { metaDelEnvio, piezasDe, renglonesDe } from '@nucleo/utils/trasladoTexto';
+import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { desdeHace } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import Vidrio from '../Vidrio';
@@ -64,7 +65,7 @@ export default function TarjetaTraslado({ fila, persona, estado, alerta = false,
               {renglones.slice(0, 3).map((r) => (
                 <View key={r.idx} style={{ flexDirection: 'row', gap: 8 }}>
                   <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{r.nombre}</Text>
-                  <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{r.cantidad} {r.presentacion}</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13, fontVariant: ['tabular-nums'] }}>{r.cantidad} {presentacionEnTexto(r.presentacion, Number(r.cantidad))}</Text>
                 </View>
               ))}
               {renglones.length > 3 ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>y {renglones.length - 3} más</Text> : null}

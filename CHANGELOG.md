@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.59 — Cantidades en plural y la caja con su nombre
+
+En Traslados y en los avisos de solicitudes, la cantidad concuerda con su presentación: «5 cajas» y no «5 caja».
+
+- En Bolsas, la caja lleva la palabra «Caja» sólo si su nombre no la trae: «Caja 2», «Caja de Ana». Antes la app decía «Caja Caja 2».
+- Sólo cambia el texto en pantalla. Lo que se guarda y se manda sigue igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.58 — Las diferencias de caja avisan cuando no se pudieron leer
 
 Si no se pueden leer las diferencias de caja, la pantalla lo dice y ofrece «Volver a intentar». Antes decía que no había nada pendiente, aunque la lectura hubiera fallado.

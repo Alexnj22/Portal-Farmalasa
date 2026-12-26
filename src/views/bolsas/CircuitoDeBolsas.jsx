@@ -30,7 +30,7 @@ import { useNowTick } from '@nucleo/hooks/useNowTick';
 import { useRefrescoEnVivo } from '@nucleo/hooks/useRefrescoEnVivo';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { rangoDeDias } from './etapas';
-import { DIAS_DE_ALARMA_BOLSA, laMasVieja } from '@nucleo/utils/bolsasTexto';
+import { DIAS_DE_ALARMA_BOLSA, laMasVieja, rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { diferenciaDeBolsa, saldoDeBolsa, rotuloDeVia } from '@nucleo/utils/bolsasReparto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -351,7 +351,7 @@ function Bolsa({ bolsa, sala, rotuloMonto = 'En la bolsa', personas, seleccionad
                     <div className="text-caption text-content-3 truncate tabular-nums">
                         {sala ? `${sala} · ` : ''}
                         Corte del {fechaCorta(bolsa.fecha)} · {hora12(bolsa.hora)}
-                        {bolsa.caja ? ` · ${bolsa.caja}` : ''}
+                        {bolsa.caja ? ` · ${rotuloDeCaja(bolsa.caja)}` : ''}
                     </div>
                 </div>
                 {/* La cifra es el SALDO: lo que debe haber en billetes hoy.

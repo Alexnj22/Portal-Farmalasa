@@ -53,3 +53,10 @@ export function laMasVieja(pendientes, hoy = hoySV()) {
         (peor, b) => (peor && String(peor.fecha) <= String(b.fecha) ? peor : b), null);
     return { bolsa, dias: bolsa ? Math.max(0, diasEntre(bolsa.fecha, hoy)) : 0 };
 }
+
+/** «Caja de ANA LOPEZ»; la que ya dice «caja» («Caja 2», «MI CAJA») se queda como está. */
+export function rotuloDeCaja(caja) {
+    const t = String(caja ?? '').trim();
+    if (!t) return '';
+    return /\bcaja\b/i.test(t) ? t : `Caja de ${t}`;
+}

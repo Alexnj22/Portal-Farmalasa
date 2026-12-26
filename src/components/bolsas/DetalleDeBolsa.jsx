@@ -19,7 +19,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { hora12, fechaHora12 } from '@nucleo/utils/hora';
 import { fechaNumerica } from '@nucleo/utils/fecha';
-import { ACCION_DE_BOLSA, COMO_SE_IDENTIFICO } from '@nucleo/utils/bolsasTexto';
+import { ACCION_DE_BOLSA, COMO_SE_IDENTIFICO, rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { contadoDeBolsa } from '@nucleo/utils/bolsasReparto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ESTADO_DIFERENCIA_ROTULO, VIA_LARGO } from '@nucleo/utils/diferenciasDeCaja';
@@ -299,7 +299,7 @@ export default function DetalleDeBolsa({ bolsa, sala, cerradaPor, onClose, onCam
             <LiquidModal open={!!bolsa} onClose={onClose} maxWidth="max-w-2xl"
                 ariaLabel={`Detalle de la bolsa ${bolsa.folio}`}>
                 <LiquidModal.Header titulo={`${sala || 'Bolsa'} · ${fechaCorta(bolsa.fecha)}`} onClose={onClose}
-                    subtitulo={[`Corte de las ${hora12(bolsa.hora)}`, bolsa.caja].filter(Boolean).join(' · ')} />
+                    subtitulo={[`Corte de las ${hora12(bolsa.hora)}`, rotuloDeCaja(bolsa.caja)].filter(Boolean).join(' · ')} />
 
                 <LiquidModal.Body className="space-y-5">
                     <div className="flex items-center gap-2 flex-wrap">

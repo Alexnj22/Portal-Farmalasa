@@ -28,6 +28,7 @@ import { Presionable as Pressable } from '../componentes/Tocable';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constants/erp';
 import { buscarInventarioGlobalV2, fetchExistenciasDeProductos, fetchUnidadDeDespacho } from '@nucleo/data/inventory';
 import { fetchPresentaciones } from '@nucleo/data/inventoryMovements';
@@ -345,7 +346,7 @@ export default function EnviarProducto() {
               <View key={`${r.erp_product_id}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderTopWidth: i ? 0.5 : 0, borderTopColor: colorSistema.separador }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{r.descripcion}</Text>
-                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${r.cantidad} ${r.presentacion_tipo} · ${r.unidades} u.`}</Text>
+                  <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`${r.cantidad} ${presentacionEnTexto(r.presentacion_tipo, Number(r.cantidad))} · ${r.unidades} u.`}</Text>
                   {r.pideCaja ? (
                     <View style={{ marginTop: 6 }}>
                       <LoteDeLaCaja erpProductId={r.erp_product_id} producto={r.descripcion}

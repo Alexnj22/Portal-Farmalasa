@@ -28,7 +28,7 @@ import {
 import { diferenciaDeBolsa } from '@nucleo/utils/bolsasReparto';
 import { ESTADO_DIFERENCIA_ROTULO, VIA_LARGO } from '@nucleo/utils/diferenciasDeCaja';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
-import { ACCION_DE_BOLSA, COMO_SE_IDENTIFICO } from '@nucleo/utils/bolsasTexto';
+import { ACCION_DE_BOLSA, COMO_SE_IDENTIFICO, rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { fechaNumerica } from '@nucleo/utils/fecha';
 import { fechaHora12, hora12 } from '@nucleo/utils/hora';
@@ -192,7 +192,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
       {bolsa ? (
         <View style={{ flex: 1, backgroundColor: colorSistema.fondo }}>
           <EncabezadoDeHoja titulo={`${sala} · ${fechaNumerica(bolsa.fecha, { vacio: '' })}`}
-            subtitulo={[`Corte de las ${hora12(bolsa.hora)}`, bolsa.caja].filter(Boolean).join(' · ')} onCerrar={onCerrar} />
+            subtitulo={[`Corte de las ${hora12(bolsa.hora)}`, rotuloDeCaja(bolsa.caja)].filter(Boolean).join(' · ')} onCerrar={onCerrar} />
           <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}>
             {verMontos ? (
               <Seccion titulo="El dinero">

@@ -67,12 +67,32 @@ export function loteCortoDeRenglon(m, idx) {
     return `${textos.length === 1 ? 'Lote' : 'Lotes'} ${textos.join(', ')}`;
 }
 
+/**
+ * «5 caja» → «5 cajas»: la presentación viene en singular y en mayúsculas. Sólo
+ * cambia la primera palabra («frascos gotero»). Sin presentación, «unidades».
+ */
+export function presentacionEnTexto(pres, n) {
+    // «BLISTER» viene sin tilde.
+    const t = String(pres ?? '').trim().toLocaleLowerCase('es').replace(/^blister/, 'blíster');
+    if (!t) return n === 1 ? 'unidad' : 'unidades';
+    if (n === 1) return t;
+    // La que ya viene en plural («TABLETAS») se queda.
+    return t.replace(/^(\S+)/, (w) => (/s$/.test(w) ? w : /[aeiouáéó]$/.test(w) ? `${w}s` : /z$/.test(w) ? `${w.slice(0, -1)}ces` : `${w}es`));
+}
+
+/** «5 cajas», «1 caja»; sin presentación, sólo la cantidad. */
+export function cantidadConUnidad(it) {
+    const cuantas = it?.cantidad ?? '?';
+    if (!String(it?.presentacion_tipo ?? '').trim()) return String(cuantas);
+    return `${cuantas} ${presentacionEnTexto(it.presentacion_tipo, cuantas === '?' ? 1 : Number(cuantas))}`;
+}
+
 /** @returns {[string, string][]} */
 const renglonesDeItems = (items, m = null) => (Array.isArray(items) ? items : []).map((it, i) => {
     const lote = m ? loteCortoDeRenglon(m, i) : '';
     return [
         `${String(it?.descripcion ?? 'Producto')}${lote ? ` (${lote})` : ''}`,
-        `${it?.cantidad ?? '?'} ${String(it?.presentacion_tipo ?? '').toLowerCase()}`.trim(),
+        cantidadConUnidad(it),
     ];
 });
 

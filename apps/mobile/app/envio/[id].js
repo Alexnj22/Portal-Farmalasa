@@ -23,6 +23,7 @@ import Refrescar from '../../componentes/Refrescar';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { presentacionEnTexto } from '@nucleo/utils/tarjetaDeSolicitud';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { cancelarEnvio, quitarRenglonesSinSalir, DECISIONES_ENVIO, decidirEnvio, despacharEnvio, explicarSinVence, MOTIVO_CANCELAR_SIN_VENCE, renglonSinVence, fetchEnviosHistorial, fetchEnviosVivos, momentoDelEnvio, MOTIVOS_RECHAZO_ENVIO, recibirDevolucion, TOPE_ENVIOS_CERRADOS, textoSobrantePorConfirmar, confirmarSobrante, demasSospechoso } from '@nucleo/data/envios';
 import { buscadorDePersonas, desdeHace } from '@nucleo/utils/movimientoTexto';
@@ -260,7 +261,7 @@ export default function Envio() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '600' }}>{l.descripcion}</Text>
-                      <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{l.cantidad} {l.presentacion_tipo}{l.unidades && l.unidades !== l.cantidad ? ` · ${l.unidades} unidades` : ''}</Text>
+                      <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{l.cantidad} {presentacionEnTexto(l.presentacion_tipo, Number(l.cantidad))}{l.unidades && l.unidades !== l.cantidad ? ` · ${l.unidades} unidades` : ''}</Text>
                     </View>
                     {!decide ? <Pildora texto={et} color={col} /> : null}
                   </View>
@@ -306,7 +307,7 @@ export default function Envio() {
                   {decide && d.decision === DECISIONES_ENVIO.aceptar && d.conDemas ? (
                     <View style={{ gap: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>Llegaron {l.cantidad} y además ¿cuántos {l.presentacion_tipo ?? ''} de más?</Text>
+                        <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>Llegaron {l.cantidad} y además ¿{/a$/i.test(String(l.presentacion_tipo ?? '').trim()) ? 'cuántas' : 'cuántos'} {presentacionEnTexto(l.presentacion_tipo, 2)} de más?</Text>
                         <TextInput value={String(d.demas ?? '')} onChangeText={(t) => setDecision((x) => ({ ...x, [l.posicion]: { ...(x[l.posicion] || {}), demas: t.replace(/\D/g, ''), demasSeguro: false } }))}
                           keyboardType="number-pad" placeholder="0" placeholderTextColor={colorSistema.texto2}
                           accessibilityLabel={`Cuántos vinieron de más de ${l.descripcion ?? 'este producto'}`}
@@ -319,7 +320,7 @@ export default function Envio() {
                         </Pressable>
                       </View>
                       {Number(d.demas) > 0 ? (
-                        <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Te quedas con {l.cantidad} + {Number(d.demas)} = <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{l.cantidad + Number(d.demas)}</Text> {l.presentacion_tipo ?? ''}.</Text>
+                        <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Te quedas con {l.cantidad} + {Number(d.demas)} = <Text style={{ color: colorSistema.texto, fontWeight: '700' }}>{l.cantidad + Number(d.demas)}</Text> {presentacionEnTexto(l.presentacion_tipo, l.cantidad + Number(d.demas))}.</Text>
                       ) : null}
                       {enDuda(l, d) ? (
                         <View style={{ gap: 8 }}>

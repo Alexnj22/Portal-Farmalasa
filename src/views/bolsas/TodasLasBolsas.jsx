@@ -14,6 +14,7 @@ import { fechaTexto } from '@nucleo/utils/fecha';
 import { hora12, fechaHora12 } from '@nucleo/utils/hora';
 import { diferenciaDeBolsa, saldoDeBolsa, contadoDeBolsa } from '@nucleo/utils/bolsasReparto';
 import { fetchBolsas, fetchSaldos, fetchPersonasDeBolsas, fetchDiferenciasDeCortes, fetchEstadosDeDiferenciaDeCortes } from '@nucleo/data/bolsas';
+import { rotuloDeCaja } from '@nucleo/utils/bolsasTexto';
 import { ESTADO_DIFERENCIA_ROTULO } from '@nucleo/utils/diferenciasDeCaja';
 import { ESTADO_DE_BOLSA, FILTROS_TODAS_BOLSAS } from '@nucleo/constants/bolsas';
 
@@ -290,7 +291,7 @@ export default function TodasLasBolsas({
                             </DataCell>
                             <DataCell>
                                 <span className="text-body-sm text-content">{nombreSala[b.branch_id] || '—'}</span>
-                                {b.caja && <span className="block text-caption text-content-3 truncate">{b.caja}</span>}
+                                {b.caja && <span className="block text-caption text-content-3 truncate">{rotuloDeCaja(b.caja)}</span>}
                             </DataCell>
                             {verMontos && (
                                 <DataCell align="right">

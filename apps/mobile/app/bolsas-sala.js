@@ -100,10 +100,11 @@ export default function BolsasDeLaSala() {
     // nunca «no falta nada» ni $0.00 guardado.
     if (!abiertas) { setDatos({ error: 'No se pudieron cargar las bolsas.' }); return; }
     if (!faltan) { setDatos({ error: 'No se pudieron leer los cortes por guardar.' }); return; }
-    const saldos = await fetchSaldos([...abiertas, ...(conDif || [])].map((b) => b.id));
+    if (!conDif) { setDatos({ error: 'No se pudieron leer las bolsas con diferencia.' }); return; }
+    const saldos = await fetchSaldos([...abiertas, ...conDif].map((b) => b.id));
     if (!saldos) { setDatos({ error: 'No se pudo leer cuánto hay en cada bolsa.' }); return; }
     const conSaldo = (b) => ({ ...b, ...(saldos.get(b.id) || {}) });
-    setDatos({ bolsas: abiertas.map(conSaldo), faltan, diferencias: (conDif || []).map(conSaldo) });
+    setDatos({ bolsas: abiertas.map(conSaldo), faltan, diferencias: conDif.map(conSaldo) });
   }, []);
   useFocusEffect(useCallback(() => { cargar(); }, [cargar]));
 

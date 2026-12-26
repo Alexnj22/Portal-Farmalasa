@@ -32,7 +32,7 @@ function Fila({ rotulo, monto, fuerte = false, apagado = false }) {
   );
 }
 
-export default function PanelDelDia({ estado, ventas, veLosMontos, entregas, personas }) {
+export default function PanelDelDia({ estado, ventas, sinLeer = false, veLosMontos, entregas, personas }) {
   const hayEntrega = (entregas || []).length > 0;
   if (!estado?.abierta && !hayEntrega) return null;
   const c = cuentaDelCajon({ estado, ventas });
@@ -49,7 +49,7 @@ export default function PanelDelDia({ estado, ventas, veLosMontos, entregas, per
         {estado?.abierta ? (c.formas.length === 0 ? (
           <View style={{ gap: 4 }}>
             <Text style={titulo}>Vendido hoy</Text>
-            <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>Todavía no hay ninguna venta registrada en este día.</Text>
+            <Text style={{ color: colorSistema.texto2, fontSize: 15 }}>{sinLeer ? 'No se pudo leer lo vendido.' : 'Todavía no hay ninguna venta registrada en este día.'}</Text>
           </View>
         ) : (
           <>

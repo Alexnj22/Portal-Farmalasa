@@ -229,6 +229,8 @@ export default function useResolverCorte({ nombreSala = {}, origen = 'modulo' } 
                             import('@nucleo/utils/bolsaComprobante'),
                             import('@nucleo/data/bolsas'),
                         ]);
+                    const cheques = await fetchChequesDeBolsa(bolsa.id);
+                    if (!cheques) { avisar('No se pudo leer si lleva cheques.', bolsa.folio); return true; }
                     const r = await imprimirDocumento(construirEtiquetaDeBolsa({
                         bolsa,
                         sala,
@@ -239,7 +241,7 @@ export default function useResolverCorte({ nombreSala = {}, origen = 'modulo' } 
                         // estaba cobrado cuando el corte se confirmó, así que
                         // ésta es justamente la primera etiqueta que tiene que
                         // nombrarlo. Se pregunta.
-                        cheques: await fetchChequesDeBolsa(bolsa.id),
+                        cheques,
                         cerradaPor: user?.name || '',
                         // El número que va impreso se calcula acá y la constancia
                         // se escribe DESPUÉS de mandarlo, no antes. Al revés

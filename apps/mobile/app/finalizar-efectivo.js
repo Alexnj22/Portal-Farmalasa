@@ -58,6 +58,8 @@ export default function FinalizarEfectivo() {
   const puedeContar = hasPermission('bolsas_conteo', 'can_edit');
   const empleados = useStaffStore((s) => s.employees);
   const [bolsas, setBolsas] = useState(null);
+  const [sinLeer, setSinLeer] = useState(false);
+  const [intento, setIntento] = useState(0);
   const [bancos, setBancos] = useState([]);
   const [admins, setAdmins] = useState([]);
   const [f, setF] = useState(() => ({ ...VACIO, ...(loadDraft(BORRADOR) || {}) }));
@@ -67,10 +69,10 @@ export default function FinalizarEfectivo() {
   useEffect(() => {
     let vivo = true;
     Promise.all([fetchPorDepositar(), fetchBancos(), fetchPersonasDeAdministracion()])
-      .then(([b, k, a]) => { if (!vivo) return; setBolsas(b || []); setBancos(k || []); setAdmins(a || []); })
-      .catch(() => { if (vivo) setBolsas([]); });
+      .then(([b, k, a]) => { if (!vivo) return; setSinLeer(!b || !k || !a); setBolsas(b || []); setBancos(k || []); setAdmins(a || []); })
+      .catch(() => { if (vivo) { setSinLeer(true); setBolsas([]); } });
     return () => { vivo = false; };
-  }, []);
+  }, [intento]);
 
   const cambiar = (campo, valor, extra = {}) => setF((x) => {
     const nuevo = { ...x, [campo]: valor, ...extra };
@@ -140,7 +142,12 @@ export default function FinalizarEfectivo() {
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
-          {bolsas == null ? <Cargando /> : (
+          {bolsas == null ? <Cargando /> : sinLeer ? (
+            <>
+              <Aviso tono="freno" texto="No se pudo leer lo que hace falta para finalizar el efectivo." />
+              <BotonGrande texto="Volver a intentar" borde onPress={() => { setBolsas(null); setIntento((x) => x + 1); }} />
+            </>
+          ) : (
             <>
               <Seccion titulo="Contado y sin cerrar" pie="Lo que no salga al banco ni en mano queda como remanente del Gerente General.">
                 <Text style={{ color: colorSistema.texto, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{formatMoney(contado)}</Text>

@@ -196,6 +196,8 @@ export default function DiferenciaCorte() {
   const [evidenciaRef, setEvidenciaRef] = useState(() => borrador?.evidenciaRef || '');
   const [fotos, setFotos] = useState([]);
   const [candidatos, setCandidatos] = useState([]);
+  const [turnoSinLeer, setTurnoSinLeer] = useState(false);
+  const [intentoTurno, setIntentoTurno] = useState(0);
   const [marcadas, setMarcadas] = useState([]);
   const [montos, setMontos] = useState({});
   // Lo anotado después (2026-11-27): ligado, el dinero se queda en su bolsa.
@@ -221,14 +223,16 @@ export default function DiferenciaCorte() {
     let vivo = true;
     fetchTurnoDelCorte(corte.id).then((filas) => {
       if (!vivo) return;
-      setCandidatos(filas || []);
+      setTurnoSinLeer(filas === null);
+      if (filas === null) return;
+      setCandidatos(filas);
       const ids = propuestaDeResponsables(filas, user?.id ?? null);
       const partes = repartirEnPartes(pendiente, ids.length);
       setMarcadas(ids);
       setMontos(Object.fromEntries(ids.map((id, i) => [id, String(partes[i])])));
     });
     return () => { vivo = false; };
-  }, [abriendo, via, corte?.id, user?.id, pendiente]);
+  }, [abriendo, via, corte?.id, user?.id, pendiente, intentoTurno]);
 
   useEffect(() => {
     if (!abriendo || via !== 'JUSTIFICA' || !corte?.id) return undefined;
@@ -347,7 +351,12 @@ export default function DiferenciaCorte() {
                   ) : null}
                   {via === 'REPONE' ? (
                     <Seccion titulo="Responsables" pie={cuenta.restan === 0 ? 'Suma exacto.' : `${cuenta.restan > 0 ? 'Faltan' : 'Sobran'} ${formatMoney(Math.abs(cuenta.restan) / 100)} para llegar a ${formatMoney(pendiente)}.`}>
-                      {candidatos.length === 0 ? <Indicador /> : candidatos.map((c) => {
+                      {turnoSinLeer ? (
+                        <View style={{ gap: 8 }}>
+                          <Aviso tono="freno" texto="No se pudo leer quién estaba en el turno." />
+                          <BotonGrande texto="Volver a intentar" borde onPress={() => setIntentoTurno((n) => n + 1)} />
+                        </View>
+                      ) : candidatos.length === 0 ? <Indicador /> : candidatos.map((c) => {
                         const marcada = marcadas.includes(c.id);
                         return (
                           <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>

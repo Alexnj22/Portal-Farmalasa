@@ -168,8 +168,6 @@ export default function SacarDinero() {
 
   useEffect(() => {
     let vivo = true;
-    fetchTiposDeSalida().then((x) => vivo && setTipos(x));
-    fetchEntidadesDeSalida().then((x) => vivo && setEntidades(x));
     fetchConceptosDeOtroLado().then((x) => vivo && setConceptos(x));
     if (sala) {
       leerCaja(() => vivo);
@@ -182,17 +180,18 @@ export default function SacarDinero() {
     return () => { vivo = false; };
   }, [sala]);
 
-  /* El catálogo de la caja, con su estado. `fetchTiposDeMovimiento` devuelve
-   * `[]` si falla, y un catálogo activo vacío no existe: vacío = falló. Sin
+  /* Los catálogos, con su estado. Un catálogo activo vacío no existe: vacío = falló. Sin
    * esto, la lista de motivos quedaba vacía sin decir nada. */
   const [catalogoCaja, setCatalogoCaja] = useState('cargando');
   const [intentoCatalogo, setIntentoCatalogo] = useState(0);
   useEffect(() => {
     let vivo = true;
-    fetchTiposDeMovimiento().then((x) => {
+    Promise.all([fetchTiposDeMovimiento(), fetchTiposDeSalida(), fetchEntidadesDeSalida()]).then(([x, t, ent]) => {
       if (!vivo) return;
       setTiposCaja(x || []);
-      setCatalogoCaja(x?.length ? 'listo' : 'fallo');
+      setTipos(t || []);
+      setEntidades(ent || []);
+      setCatalogoCaja(x?.length && t?.length && ent ? 'listo' : 'fallo');
     });
     return () => { vivo = false; };
   }, [intentoCatalogo]);

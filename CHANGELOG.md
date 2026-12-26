@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.68 — Caja y bolsas: avisa cuando no se pudo leer
+
+Si no se leen los datos de la caja o de las bolsas, la pantalla lo dice y ofrece «Volver a intentar». Antes parecía que no había nada. Portal y app.
+
+- Etiqueta de la bolsa: si no se leyeron sus salidas o sus cheques, no se imprime. Antes podía salir con un monto que no era.
+- Mi caja: si no cargan los movimientos del día, avisa y pide no anotarlos otra vez.
+- Bolsas: avisa si no se leyó el efectivo por finalizar o las bolsas con diferencia. En el detalle, el saldo sale con «—» si no se leyeron las salidas.
+- Cortes: avisa si no se leyó lo vendido por forma de pago o los datos de las cajas.
+- Reponer una diferencia: si no se leyó quién estaba en el turno, avisa. Antes se quedaba en «Cargando».
+- Sacar y meter dinero: avisa si no cargan los motivos.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.67 — La lupa se ve al pasar a oscuro en la app
 
 En Android, al pasar de claro a oscuro con la app abierta, la lupa de Buscar, Menú y Solicitudes quedaba negra sobre negro. Ahora cambia de color, sin cerrar la app.

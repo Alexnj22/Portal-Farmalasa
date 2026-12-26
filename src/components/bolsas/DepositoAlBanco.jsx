@@ -108,16 +108,20 @@ export default function DepositoAlBanco({ abierto, bolsas, personas, onClose, on
     const [nota, setNota] = useState('');
     const [guardando, setGuardando] = useState(false);
     const [error, setError] = useState(null);
+    const [sinLeer, setSinLeer] = useState(false);
+    const [intento, setIntento] = useState(0);
 
     /* El catálogo se pide al ABRIR y no al montar la vista: son tres filas y
      * sólo hacen falta cuando alguien va a cerrar un depósito. */
     useEffect(() => {
         if (!abierto) return;
         let vivo = true;
-        fetchBancos().then((filas) => { if (vivo) setBancos(filas); });
-        fetchPersonasDeAdministracion().then((filas) => { if (vivo) setAdmins(filas); });
+        Promise.all([fetchBancos(), fetchPersonasDeAdministracion()]).then(([b, a]) => {
+            if (!vivo) return;
+            setSinLeer(!b || !a); setBancos(b || []); setAdmins(a || []);
+        });
         return () => { vivo = false; };
-    }, [abierto]);
+    }, [abierto, intento]);
 
     const contado = useMemo(() => contadoDeBolsas(bolsas), [bolsas]);
 
@@ -200,6 +204,11 @@ export default function DepositoAlBanco({ abierto, bolsas, personas, onClose, on
 
             <LiquidModal.Body className="space-y-4">
                 {error && <Notice variant="danger">{error}</Notice>}
+                {sinLeer && (
+                    <Notice variant="danger" action={<Button variant="secondary" size="sm" onClick={() => setIntento((x) => x + 1)}>Volver a intentar</Button>}>
+                        No se pudieron leer los bancos o las personas de administración.
+                    </Notice>
+                )}
 
                 {/* El total es un hecho, no un campo: sale de las bolsas que se
                     confirmaron y el servidor lo vuelve a sumar al cerrar. */}

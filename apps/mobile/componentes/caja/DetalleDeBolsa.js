@@ -137,6 +137,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
   const [difCorte, setDifCorte] = useState(null);
   const [corte, setCorte] = useState(null);   // { estado, resoluciones }
   const [corteSinLeer, setCorteSinLeer] = useState(false);
+  const [sinLeer, setSinLeer] = useState(null); // 'salidas' | 'eventos' | null
 
   const cargar = useCallback(async () => {
     if (!bolsa) return;
@@ -147,6 +148,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
       fetchDiferenciaDeUnCorte({ corteId: bolsa.corte_id, branchId: bolsa.branch_id, fecha: bolsa.fecha }),
       bolsa.corte_id ? fetchEstadosDeDiferenciaDeCortes({ desde: bolsa.fecha, hasta: bolsa.fecha }) : null,
     ]);
+    setSinLeer(!s ? 'salidas' : !e ? 'eventos' : null);
     setSalidas(s || []); setEventos(e || []);
     setDifCorte(dc); setCorte(est?.get(bolsa.corte_id) || null);
     setCorteSinLeer(!!bolsa.corte_id && est === null);
@@ -157,7 +159,8 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
   const guardado = Number(bolsa?.monto_inicial || 0);
   const saldo = guardado + vivas.reduce((a, s) => a + Number(s.monto || 0), 0);
   const enLaSala = bolsa?.estado === 'ABIERTA';
-  const difConteo = bolsa?.estado === 'CONTADA' ? diferenciaDeBolsa(bolsa) : null;
+  const noSeSabe = sinLeer === 'salidas'; // sin las salidas, el saldo sería inventado
+  const difConteo = bolsa?.estado === 'CONTADA' && !noSeSabe ? diferenciaDeBolsa(bolsa) : null;
   const conDifCorte = Math.abs(difCorte || 0) >= 0.01;
 
   const reimprimir = async (s) => {
@@ -198,7 +201,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
               <Seccion titulo="El dinero">
                 <Dato primero rotulo="Se guardó" valor={formatMoney(guardado)} />
                 {vivas.length ? <Dato rotulo={`Salió en ${vivas.length} ${vivas.length === 1 ? 'vale' : 'vales'}`} valor={`−${formatMoney(Math.abs(saldo - guardado))}`} /> : null}
-                <Dato rotulo="Efectivo que debe haber" valor={formatMoney(saldo)} fuerte />
+                <Dato rotulo="Efectivo que debe haber" valor={noSeSabe ? '—' : formatMoney(saldo)} fuerte />
               </Seccion>
             ) : null}
             {verMontos ? (
@@ -206,7 +209,7 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
                 <Diferencia primero rotulo="Del corte" valor={bolsa.corte_id ? difCorte : null}
                   vacio={bolsa.corte_id ? 'Sin conteo en el corte' : 'Sin corte'} estado={conDifCorte ? corte?.estado : null} />
                 <Diferencia rotulo="Del conteo" valor={difConteo}
-                  vacio={bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'} estado={bolsa.dif_at ? 'resuelto' : 'sin_resolver'} />
+                  vacio={noSeSabe ? 'No se pudo leer' : bolsa.estado === 'ANULADA' ? 'Anulada' : 'Todavía no se cuenta'} estado={bolsa.dif_at ? 'resuelto' : 'sin_resolver'} />
                 {bolsa.dif_causa ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`Por qué no cuadró el conteo: ${bolsa.dif_causa}`}</Text> : null}
               </Seccion>
             ) : null}
@@ -232,7 +235,13 @@ export default function DetalleDeBolsa({ bolsa, sala, verMontos = true, onCerrar
                 ))}
               </Seccion>
             ) : null}
-            {salidas == null ? <Cargando /> : (
+            {sinLeer ? (
+              <View style={{ gap: 8 }}>
+                <Aviso tono="freno" texto={noSeSabe ? 'No se pudo leer lo que salió de esta bolsa.' : 'No se pudo leer el historial de esta bolsa.'} />
+                <BotonGrande texto="Volver a intentar" borde onPress={cargar} />
+              </View>
+            ) : null}
+            {salidas == null ? <Cargando /> : noSeSabe ? null : (
               <View style={{ gap: 10 }}>
                 <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginLeft: 16 }}>Lo que salió de esta bolsa</Text>
                 {salidas.length ? salidas.map((s) => (

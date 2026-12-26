@@ -39,7 +39,7 @@ export default function useCerrarBolsa({ nombreSala = {}, origen = 'inicio' } = 
             fetchSalidasDeBolsa(bolsaId),
             import('../utils/bolsaComprobante'),
         ]);
-        return salidasParaEtiqueta(filas);
+        return filas && salidasParaEtiqueta(filas);
     }, []);
 
     /**
@@ -82,6 +82,11 @@ export default function useCerrarBolsa({ nombreSala = {}, origen = 'inicio' } = 
         // que va adentro es exactamente el papel mudo que esto vino a arreglar.
         // Es un viaje de ~1 ms contra una bolsa que se imprime una vez.
         const cheques = await fetchChequesDeBolsa(bolsa.id);
+        // Una etiqueta sin sus salidas o sin su cheque dice un monto que no es.
+        if (!lista || !cheques) {
+            showToast?.('No se pudo imprimir', 'No se pudo leer lo que hay en la bolsa. Vuelve a intentar.', 'error');
+            return false;
+        }
 
         // La ticketera se carga ANTES de marcar la etiqueta: si el `import()`
         // falla (típico justo después de publicar), la versión no sube y la

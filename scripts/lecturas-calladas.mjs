@@ -42,6 +42,8 @@ function fallaCallada(fn) {
   let callada = false;
   recorrer(fn.body, (m) => {
     if (ts.isIfStatement(m) && /\b\w*[eE]rr(or)?\b|\bfallo\b|={2,3} null/.test(m.expression.getText())) {
+      // El store que guarda el error en su clave sí lo entrega: la pantalla lo lee de ahí.
+      if (/\bset\(\{[^}]*\w*[eE]rror:\s*(?!null\b)\w/.test(m.thenStatement.getText())) return;
       recorrer(m.thenStatement, (x) => { if (ts.isReturnStatement(x) && esVacio(x.expression)) callada = true; });
     } else if (ts.isCatchClause(m)) {
       let sale = false;

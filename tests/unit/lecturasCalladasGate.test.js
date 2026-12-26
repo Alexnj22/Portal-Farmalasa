@@ -10,12 +10,14 @@ describe('lectura-callada', () => {
         ['if con lista vacía', `export async function fetchX() { const { data, error } = await supabase.from('t').select('a'); if (error) { console.error(error); return []; } return data; }`],
         ['objeto de vacíos', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) return { filas: [], total: 0 }; return data; }`],
         ['catch con mapa', `export async function fetchX() { try { return await supabase.rpc('x'); } catch { return new Map(); } }`],
+        ['borra el error del store', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) { set({ xError: null }); return []; } return data; }`],
         ['no mira el error', `export const fetchX = async () => { const { data } = await supabase.from('t').select('a'); return data; };`],
     ])('caza: %s', (_, t) => expect(datos(t)).toBe(1));
     it.each([
         ['entrega el error', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) return { filas: [], error }; return { filas: data, error: null }; }`],
         ['null es una señal', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) return null; return data; }`],
         ['lanza', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) throw error; return data; }`],
+        ['lo guarda en el store', `export async function fetchX() { const { data, error } = await supabase.rpc('x'); if (error) { set({ xs: [], xError: error }); return []; } return data; }`],
         ['escribe', `export async function getX() { const { error } = await supabase.from('t').insert({}); if (error) return []; return [1]; }`],
     ])('deja pasar: %s', (_, t) => expect(datos(t)).toBe(0));
 });

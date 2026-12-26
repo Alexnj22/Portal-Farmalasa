@@ -21,17 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.34 — La recuperación de contraseña cuenta los intentos en la base
+## v2.1670.35 — Los códigos de WhatsApp tienen un tope por persona, no de todos
+
+En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.
+
+Si WhatsApp tarda en contestar, el código que llegó sigue sirviendo.
 
 El tope de intentos por conexión de «¿Olvidaste tu contraseña?» se lleva en la base, igual que el de la entrada con carné: 15 cada 10 minutos.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.33 — Los códigos de WhatsApp tienen un tope por persona, no de todos
+## v2.1670.34 — Precios por lote, archivado con la versión del servidor
 
-En la app de clientes, cada cliente y cada número reciben hasta 6 códigos al día. Lo que pidan otros no cuenta. Si en el día salen 100, sale un aviso y los códigos siguen. Una conexión que pide para muchos números distintos queda anotada; por ahora no se frena. Los números se cambian sin migración.
+Las migraciones 20261226005732 y 20261226005842, y los tipos de la base, como quedaron en producción.
 
-Si WhatsApp tarda en contestar, el código que llegó sigue sirviendo.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.33 — Confirmar precios por lote, en el portal y en la app
+
+Al contar por zonas, cuando se elige el lote aparece el precio impreso que ya se confirmó para él, aquí o en otra sucursal. Si tiene varios, se toca el de la caja. Lo que la persona escribe no se cambia. También funciona sin internet. En la app, el teclado ya no tapa la cantidad ni el precio.
+
+Conteo de inventario tiene una lista nueva, «Precios por lote»: los lotes con existencia de productos que tienen dos precios. Cada lote le toca a una sola sucursal y se contesta tocando el precio que trae la caja. Con «Otro», administración decide. Quien aprueba conteos puede devolver a pendiente un precio ya confirmado, con el motivo: deja de valer en todas las sucursales y queda anotado quién lo hizo. No cambia precios de venta ni existencias. En el portal y en la app.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 

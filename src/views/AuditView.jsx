@@ -117,6 +117,7 @@ const AuditView = ({ openModal }) => {
     const storeAuditLog = useStaff(state => state.auditLog);
     const auditLog = storeAuditLog || EMPTY_ARRAY;
     const fetchAuditLogs = useStaff(state => state.fetchAuditLogs);
+    const sinLeer = useStaff(state => !!state.auditLogError);
 
     // 👇 NUEVO: Traemos empleados y creamos un diccionario rápido de fotos
     const employees = useStaff(state => state.employees) || EMPTY_ARRAY;
@@ -341,6 +342,37 @@ const filtrosCuerpo = (
                 {filtrosCuerpo}
             </div>
 
+            {/* Fuera de la tabla: adentro contaban como filas y «Sin registros» no salía nunca. */}
+            {!filtraEnLaBase && sinLeer && (
+                <Notice variant="danger" icon={AlertCircle} className="mt-3"
+                    action={<Button size="sm" variant="secondary" onClick={() => fetchAuditLogs()}>Volver a intentar</Button>}>
+                    {auditLog.length ? 'No se pudo leer lo más reciente. Lo que ves puede estar atrasado.' : 'No se pudo leer la bitácora.'}
+                </Notice>
+            )}
+            {!filtraEnLaBase && auditLog.length >= 1000 && (
+                <Notice variant="info" icon={Info} className="mt-3">
+                    Se ven las 1,000 entradas más recientes. Para ver anteriores, elige un rango de fechas.
+                </Notice>
+            )}
+            {cargandoRango && (
+                <Notice variant="info" icon={Clock} className="mt-3">Buscando en toda la bitácora…</Notice>
+            )}
+            {rango?.error && (
+                <Notice variant="danger" icon={AlertCircle} className="mt-3">
+                    No se pudo leer todo el rango: faltan entradas. Vuelve a intentarlo.
+                </Notice>
+            )}
+            {rango?.topado && (
+                <Notice variant="warning" icon={AlertTriangle} className="mt-3">
+                    Se muestran las {TOPE_DEL_RANGO.toLocaleString('es-SV')} entradas más recientes del rango. Acota las fechas para ver el resto.
+                </Notice>
+            )}
+            {isLogSearchFuzzy && debouncedSearchTerm && (
+                <Notice variant="warning" icon={Search} className="mt-3">
+                Resultados similares para &ldquo;{debouncedSearchTerm}&rdquo;. No hay coincidencias exactas.
+            </Notice>
+            )}
+
             <DataTable
                 columns={[
                     { key: 'created_at', label: 'Origen / Hora', sortable: true },
@@ -351,7 +383,8 @@ const filtrosCuerpo = (
                 sortKey={sortConfig.key}
                 sortDir={sortConfig.direction}
                 onSort={handleSort}
-                loading={false}
+                loading={cargandoRango}
+                error={filtraEnLaBase ? !!rango?.error : sinLeer && !auditLog.length}
                 empty={{
                     icon: ListFilter,
                     message: 'Sin registros',
@@ -375,29 +408,6 @@ const filtrosCuerpo = (
                     />
                 ) : null}
             >
-                {!filtraEnLaBase && auditLog.length >= 1000 && (
-                    <Notice variant="info" icon={Info} className="mb-3">
-                        Se ven las 1,000 entradas más recientes. Para ver anteriores, elige un rango de fechas.
-                    </Notice>
-                )}
-                {cargandoRango && (
-                    <Notice variant="info" icon={Clock} className="mb-3">Buscando en toda la bitácora…</Notice>
-                )}
-                {rango?.error && (
-                    <Notice variant="danger" icon={AlertCircle} className="mb-3">
-                        No se pudo leer todo el rango: faltan entradas. Vuelve a intentarlo.
-                    </Notice>
-                )}
-                {rango?.topado && (
-                    <Notice variant="warning" icon={AlertTriangle} className="mb-3">
-                        Se muestran las {TOPE_DEL_RANGO.toLocaleString('es-SV')} entradas más recientes del rango. Acota las fechas para ver el resto.
-                    </Notice>
-                )}
-                {isLogSearchFuzzy && debouncedSearchTerm && (
-                    <Notice variant="warning" icon={Search} className="mb-3">
-                    Resultados similares para &ldquo;{debouncedSearchTerm}&rdquo;. No hay coincidencias exactas.
-                </Notice>
-                )}
                 {paginatedLogs.map((log) => {
                     const foundPhoto = employeePhotoMap[log.user_id] || employeePhotoMap[log.target_id];
                     return (

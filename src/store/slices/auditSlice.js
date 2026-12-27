@@ -1,5 +1,6 @@
 import { safeJsonParse, CACHE_KEYS } from '../utils';
 import { anotar, escucharAnotaciones, fetchAuditLogs as fetchAuditLogsData } from '../../data/audit';
+import { mensajeAmigable } from '../../utils/errorMessages';
 import * as almacen from '@plataforma/almacen';
 
 // ==========================================================
@@ -11,7 +12,7 @@ import * as almacen from '@plataforma/almacen';
 
 let lastAuditFetchTime = 0;
 
-export const createAuditSlice = (set) => {
+export const createAuditSlice = (set, get) => {
   // Toda fila anotada —desde una pantalla o desde una función de datos— entra a
   // la lista local, que es la que muestra la bitácora sin volver a pedirla.
   escucharAnotaciones((fila) => set((state) => {
@@ -22,6 +23,9 @@ export const createAuditSlice = (set) => {
 
   return {
   auditLog: safeJsonParse(almacen.leer(CACHE_KEYS.AUDIT), []) || [],
+
+  // La última lectura falló: lo que hay es de antes, o nada.
+  auditLogError: null,
 
   setAuditLog: (updater) =>
     set((state) => {
@@ -48,12 +52,13 @@ export const createAuditSlice = (set) => {
 
       if (error) throw error; // Dispara el error para que el catch lo atrape
 
-      set({ auditLog: data || [] });
+      set({ auditLog: data || [], auditLogError: null });
       almacen.guardar(CACHE_KEYS.AUDIT, JSON.stringify(data || []));
       
     } catch (err) {
-      // ALERTA CRÍTICA: Ahora el sistema te gritará si falta una columna en la DB
-      console.error("🔥 Error crítico en fetchAuditLogs de Supabase:", err.message || err);
+      lastAuditFetchTime = 0; // «Volver a intentar» no espera
+      // «En vivo» relee cada 10 s: a Soporte le llega sólo la primera falla.
+      if (!get().auditLogError) set({ auditLogError: mensajeAmigable(err) });
     }
   },
 };

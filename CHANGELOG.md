@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.107 — La auditoría de sistema avisa si no se pudo leer
+
+- Si la lista no carga, lo dice y deja volver a intentar. Antes salía en blanco o con lo de la última vez, sin aviso. Si un filtro no encuentra nada, ahora sí dice «Sin registros».
+
+Gemelo: auditview — la app ya avisa cuando no puede leer
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.106 — Buscar en una cotización se ve y contesta
 
 - En la app, al buscar un producto para una cotización el teclado tapaba el campo, y si no existía no decía nada. Ahora el campo sube y dice «No se encontró» o que no se pudo buscar.

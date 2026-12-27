@@ -94,6 +94,13 @@ export default function AuditoriaDeTiempos() {
     if (error) mensajeAmigable(error); // avisa a Soporte
     setSinLeer((prev) => (!!prev[que] === !!error ? prev : { ...prev, [que]: !!error }));
   }, []);
+  const refrescar = async () => {
+    setRecargando(true);
+    const ok = await cargarAsistencia?.(35);
+    anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null);
+    if (ok !== false) setVuelta((v) => v + 1); // también las horas y el horario
+    setRecargando(false);
+  };
   const [versionHoras, setVersionHoras] = useState(0); // sube al corregir una marca
 
   useEffect(() => {
@@ -169,7 +176,7 @@ export default function AuditoriaDeTiempos() {
       </FijoArriba>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 10, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
-        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargarAsistencia?.(35); setRecargando(false); }} />}>
+        refreshControl={<Refrescar refreshing={recargando} onRefresh={refrescar} />}>
         {grupos.length ? <FiltrosActivos grupos={grupos} /> : null}
         {vista === 'quincena' ? <Quincena empleados={personas} sucursales={sucursales} puedeEditar={puedeEditar} puedeDescargar={puedeDescargar} usuario={user}
           salaNombre={sala === 'ALL' ? null : (sucursales || []).find((b) => String(b.id) === sala)?.name} /> : (

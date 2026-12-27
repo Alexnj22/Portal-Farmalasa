@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.103 — Auditoría de tiempos se recupera al refrescar
+
+- En la app, después de una lectura fallida, deslizar para refrescar no quitaba el aviso ni mostraba la lista. Ahora sí.
+
+Gemelo: time_audit — el portal no tiene deslizar para refrescar
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.102 — Los ajustes de Mín/Máx se leen completos o avisan
 
 - En una sucursal con más de mil ajustes a mano, si se cortaba la lectura a la mitad, la lista salía corta sin decirlo. Ahora dice que no se pudo leer.

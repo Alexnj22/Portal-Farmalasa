@@ -100,3 +100,31 @@ describe('Pedidos · la fila de MIN·MAX de «Revisar regla de despacho»', () =
         expect(fetchStockParamsForRevision).not.toHaveBeenCalled();
     });
 });
+
+// Sin leer los Mín/Máx los campos salían en 0, y «Restaurar» guardaba 0 / 0:
+// el producto dejaba de entrar en el próximo pedido.
+describe('Pedidos · si no se pudieron leer los Mín/Máx', () => {
+    it('no ofrece editar: avisa, y al volver a intentar aparecen los de verdad', async () => {
+        fetchStockParamsForRevision.mockClear();
+        fetchStockParamsForRevision.mockResolvedValueOnce({ data: null });
+        render(<ItemSections allItems={[ITEM_REGLA]} loading={false} canEditMinMax />);
+        abrirSeccion();
+        await screen.findByText(/No se pudieron leer los Mín\/Máx/);
+        expect(screen.queryByLabelText('Mínimo')).toBeNull();
+        expect(screen.queryByText('Restaurar')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
+        expect(await screen.findByLabelText('Mínimo')).toHaveValue(1);
+        expect(screen.queryByText(/No se pudieron leer/)).toBeNull();
+    });
+
+    it('mientras lee tampoco ofrece campos en 0', async () => {
+        let contesta;
+        fetchStockParamsForRevision.mockReturnValueOnce(new Promise((ok) => { contesta = ok; }));
+        render(<ItemSections allItems={[ITEM_REGLA]} loading={false} canEditMinMax />);
+        abrirSeccion();
+        expect(screen.queryByLabelText('Mínimo')).toBeNull();
+        expect(screen.queryByText('Restaurar')).toBeNull();
+        contesta({ data: [] });   // leído y sin fila: ahí sí es 0
+        expect(await screen.findByLabelText('Mínimo')).toHaveValue(0);
+    });
+});

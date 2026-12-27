@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.98 — Sin leer los Mín/Máx no se pueden cambiar
+
+- En un pedido, «Revisar regla de despacho» mostraba el Mín/Máx en 0 mientras leía o si no se podía leer, y «Restaurar» guardaba ese 0. Ahora los campos salen cuando ya se leyó; si falla, lo dice y deja volver a intentar. En la app se quedaba en «Cargando…».
+- En Mín/Máx, si no se podían leer los ajustes puestos a mano, la lista salía como si no hubiera ninguno, también al publicar. Ahora dice que no se pudo leer y no la muestra.
+
+Gemelo: minmax — la app ya lo hacía
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.97 — Traslados dice lo que no pudo leer
 
 Si no se podía leer qué otras sucursales cubre la tuya, los traslados que te piden salían incompletos y sin aviso. Ahora lo dice. También avisa si no se pudo ver el otro lote que te proponen, y deja volver a intentar.

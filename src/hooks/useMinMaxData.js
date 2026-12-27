@@ -187,8 +187,11 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             ]);
             if (rowsRes.error) throw rowsRes.error;
             if (costRes.error) throw costRes.error;
+            // `null` = no se pudo leer. Sin los ajustes a mano, al publicar no se
+            // avisaría cuáles puso una persona. Igual que la app.
+            if (ajustesRes?.data == null) throw new Error('No se pudieron leer los ajustes a mano. Intenta de nuevo.');
             if (rid !== loadRef.current) return;
-            const ajustes = new Map((ajustesRes?.data || []).map(a => [a.erp_product_id, a]));
+            const ajustes = new Map(ajustesRes.data.map(a => [a.erp_product_id, a]));
             const mapped = (rowsRes.data || []).map(r => {
                 const a = ajustes.get(r.erp_product_id);
                 return {
@@ -213,7 +216,8 @@ export function useMinMaxData({ searchTerm = '', lockedErpId }) {
             setDraftCost(draftRes.data   || null);
             if (cfgRes.data) setAnalysisConfig(cfgRes.data);
         } catch (e) {
-            if (rid === loadRef.current) setNoCargo(true);
+            // Y sin filas: al cambiar de sucursal quedaban las de la anterior.
+            if (rid === loadRef.current) { setNoCargo(true); setData([]); setCostSummary(null); setDraftCost(null); }
             if (rid === loadRef.current) useToastStore.getState().showToast(ERP_NAMES[erpId] ?? 'MinMax', mensajeAmigable(e), 'error');
         } finally {
             if (rid === loadRef.current) setLoading(false);

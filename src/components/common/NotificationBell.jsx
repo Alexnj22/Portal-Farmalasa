@@ -109,6 +109,9 @@ const NotificationBell = ({ variant = 'desktop' }) => {
     const { isDark } = useTheme();
 
     const todasLasNotifs = useStaff(s => s.notifications || []);
+    const sinLeerLaLista = useStaff(s => !!s.notificationsError);
+    const releer = useStaff(s => s.fetchNotifications);
+    const releyendo = useStaff(s => s.isLoadingNotifications);
     const announcements = useStaff(s => s.announcements || []);
     const roles = useStaff(s => s.roles || []);
     const employees = useStaff(s => s.employees || []);
@@ -577,8 +580,11 @@ const NotificationBell = ({ variant = 'desktop' }) => {
                                         <div className={`relative w-14 h-14 rounded-2xl border shadow-[var(--shadow-glass-2)] flex items-center justify-center mb-4 ${cx.emptyIconBox}`}>
                                             <Bell size={22} strokeWidth={1.5} />
                                         </div>
-                                        <p className={`relative text-body-lg font-bold ${cx.emptyTitle}`}>Todo al día</p>
-                                        <p className={`relative text-body-sm font-medium mt-1 ${cx.emptySub}`}>Cuando algo requiera tu atención, aparecerá aquí.</p>
+                                        <p className={`relative text-body-lg font-bold ${cx.emptyTitle}`}>{sinLeerLaLista ? 'No se pudieron leer tus notificaciones' : 'Todo al día'}</p>
+                                        <p className={`relative text-body-sm font-medium mt-1 ${cx.emptySub}`}>{sinLeerLaLista ? 'Puede haber avisos que no ves aquí.' : 'Cuando algo requiera tu atención, aparecerá aquí.'}</p>
+                                        {sinLeerLaLista && (
+                                            <Button size="sm" variant="secondary" className="relative mt-3" loading={releyendo} onClick={() => releer()}>Volver a intentar</Button>
+                                        )}
                                     </div>
                                 ) : (
                                     /* ── Cada aviso es una TARJETA, no una franja (2026-08-11) ──

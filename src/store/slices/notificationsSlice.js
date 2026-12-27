@@ -3,6 +3,7 @@ import {
     markNotificationsReadBulk, markNotificationsReadBefore, deleteNotificationsByIds as deleteNotificationsByIdsData,
     deleteNotificationsBefore, restoreNotificationsByIds as restoreNotificationsByIdsData,
 } from '../../data/notifications';
+import { mensajeAmigable } from '../../utils/errorMessages';
 
 /* Los tipos de aviso que pueden estar esperando una decisión (los que mira
    `avisoEsperaDecision`/`…ConMayoristas` en `utils/accionesDeAviso.js`).
@@ -22,6 +23,8 @@ const TIPOS_QUE_ESPERAN_DECISION = ['REQUEST_PENDING', 'MINMAX_PENDING', 'MAYORI
 export const createNotificationsSlice = (set, get) => ({
     notifications: [],
     isLoadingNotifications: false,
+    // La última lectura falló: la campana no puede decir «Todo al día».
+    notificationsError: null,
 
     fetchNotifications: async () => {
         set({ isLoadingNotifications: true });
@@ -29,11 +32,10 @@ export const createNotificationsSlice = (set, get) => ({
             // RLS filtra por destinatario; 100 más recientes bastan para la campana
             const { data, error } = await fetchNotificationsData();
             if (error) throw error;
-            set({ notifications: data || [], isLoadingNotifications: false });
+            set({ notifications: data || [], isLoadingNotifications: false, notificationsError: null });
             return data || [];
         } catch (err) {
-            console.error('Error cargando notificaciones:', err);
-            set({ isLoadingNotifications: false });
+            set({ isLoadingNotifications: false, notificationsError: mensajeAmigable(err) });
             return [];
         }
     },

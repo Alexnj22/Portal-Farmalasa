@@ -95,6 +95,7 @@ export default function Notificaciones() {
   const avisos = useStaffStore((s) => s.notifications);
   const empleados = useStaffStore((s) => s.employees);
   const recargar = useStaffStore((s) => s.fetchNotifications);
+  const avisosSinLeer = useStaffStore((s) => !!s.notificationsError);
   const marcarLeido = useStaffStore((s) => s.markNotificationRead);
   const marcarTodos = useStaffStore((s) => s.markAllNotificationsRead);
   const eliminar = useStaffStore((s) => s.deleteNotificationsByIds);
@@ -258,6 +259,11 @@ export default function Notificaciones() {
           {visibles.length ? <Enlace texto="Borrar todas" onPress={borrarTodas} /> : null}
         </View>
 
+        {avisosSinLeer ? (
+          <View style={{ marginHorizontal: 16 }}>
+            <Aviso tono="cuidado" texto="No se pudieron leer tus notificaciones. Desliza hacia abajo para intentar de nuevo." />
+          </View>
+        ) : null}
         {decidirSinLeer ? (
           <View style={{ marginHorizontal: 16 }}>
             <Aviso tono="cuidado" texto="No se pudo leer todo lo que tienes por decidir. Desliza hacia abajo para intentar de nuevo." />
@@ -284,7 +290,7 @@ export default function Notificaciones() {
             elimina»). Decidida = la base la dio por leída (read_at): sale de la
             bandeja y queda en el historial, como cualquier aviso leído. */}
 
-        {vacio && !decidirSinLeer ? (
+        {vacio && !decidirSinLeer && !avisosSinLeer ? (
           <Vacio tono="bien" titulo="Todo al día" detalle="No tienes nada por decidir ni notificaciones sin leer." />
         ) : null}
       </ScrollView>

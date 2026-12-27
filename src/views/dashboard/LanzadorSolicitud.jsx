@@ -359,7 +359,7 @@ export default function LanzadorSolicitud({
                                 {parcial && <span role="img" aria-label={parcial} title={parcial} className="shrink-0 self-center text-warning-text"><AlertTriangle size={14} strokeWidth={2.5} /></span>}
                             </>
                         ) : parcial ? (
-                            <span title={parcial} className="min-w-0 flex items-center gap-1.5 text-body-sm font-bold text-warning-text">
+                            <span className="min-w-0 flex items-center gap-1.5 text-body-sm font-bold text-warning-text">
                                 <AlertTriangle size={15} strokeWidth={2.5} className="shrink-0" />
                                 <span className="truncate">No se pudo leer todo</span>
                             </span>

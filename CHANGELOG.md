@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.104 — La baldosa de traslados sin letrero repetido
+
+- Al pasar el mouse sobre «No se pudo leer todo» salía un letrero aparte. El detalle ya se lee al abrirla.
+
+Gemelo: overview — sólo del portal, la app no tiene mouse
+Gemelo: preventa — su baldosa no cambia
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.103 — Auditoría de tiempos se recupera al refrescar
 
 - En la app, después de una lectura fallida, deslizar para refrescar no quitaba el aviso ni mostraba la lista. Ahora sí.

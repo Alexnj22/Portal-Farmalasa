@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.108 — La auditoría de sistema no avisa de más
+
+- Si el navegador ya no tenía espacio para guardar su copia, la lista se leía bien pero decía que no se pudo leer.
+
+Gemelo: auditview — la app no guarda esa copia
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.107 — La auditoría de sistema avisa si no se pudo leer
 
 - Si la lista no carga, lo dice y deja volver a intentar. Antes salía en blanco o con lo de la última vez, sin aviso. Si un filtro no encuentra nada, ahora sí dice «Sin registros».

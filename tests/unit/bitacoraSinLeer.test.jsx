@@ -6,9 +6,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 
 const falla = new Set();
+let filas = [];
+let sinEspacio = null;
+vi.mock('@plataforma/almacen', async (original) => {
+    const real = await original();
+    return { ...real, guardar: (...a) => (sinEspacio ? sinEspacio(...a) : real.guardar(...a)) };
+});
 const consulta = (nombre) => {
     const q = new Proxy(() => {}, { get: (_, k) => (k === 'then'
-        ? (ok, mal) => Promise.resolve(falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: [], error: null, count: 0 }).then(ok, mal)
+        ? (ok, mal) => Promise.resolve(falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: nombre === 'audit_logs' ? filas : [], error: null, count: 0 }).then(ok, mal)
         : () => q) });
     return q;
 };
@@ -24,7 +30,7 @@ let hora = 1e12;
 beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(Date, 'now').mockImplementation(() => (hora += 5000)); // la tienda no relee dos veces en 1.5 s
-    falla.clear();
+    falla.clear(); filas = []; sinEspacio = null;
     useStaffStore.setState({ auditLog: [], auditLogError: null });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -45,4 +51,14 @@ it('con filas de antes, avisa que pueden estar atrasadas', async () => {
     falla.add('audit_logs');
     abrir();
     expect(await screen.findByText(/puede estar atrasado/)).toBeTruthy();
+});
+
+it('si el navegador no tiene espacio para guardar la copia, no dice que falló la lectura', async () => {
+    filas = [{ id: 'a2', action: 'LOGIN', user_name: 'BEATRIZ', created_at: '2026-12-27T12:00:00Z', details: {} }];
+    sinEspacio = vi.fn(() => { throw new DOMException('lleno', 'QuotaExceededError'); });
+    abrir();
+    expect((await screen.findAllByText(/BEATRIZ/i)).length).toBeGreaterThan(0);
+    expect(sinEspacio).toHaveBeenCalled();
+    expect(useStaffStore.getState().auditLogError).toBeNull();
+    expect(screen.queryByText(/No se pudo leer/)).toBeNull();
 });

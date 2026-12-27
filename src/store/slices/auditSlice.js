@@ -53,7 +53,8 @@ export const createAuditSlice = (set, get) => {
       if (error) throw error; // Dispara el error para que el catch lo atrape
 
       set({ auditLog: data || [], auditLogError: null });
-      almacen.guardar(CACHE_KEYS.AUDIT, JSON.stringify(data || []));
+      // Sin espacio en el navegador, `guardar` lanza: la lectura igual fue buena.
+      try { almacen.guardar(CACHE_KEYS.AUDIT, JSON.stringify(data || [])); } catch { /* sin copia local */ }
       
     } catch (err) {
       lastAuditFetchTime = 0; // «Volver a intentar» no espera

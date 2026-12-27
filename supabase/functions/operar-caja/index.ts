@@ -11,6 +11,7 @@ import { conReporte } from "../_shared/errores.ts";
 import { diaDeCaja, fechaDelPanel } from "../_shared/diaDeCaja.ts";
 import { cajaSinResponder } from "../_shared/cajaSinResponder.ts";
 import { ingresoDelCopago } from "../_shared/cobroGuardado.ts";
+import { leerOtrosDelVale, noVaEnElVale, reservasDelVale, sonDeEsaPreventa, textoDelVale, valeDeVarios } from "../_shared/valeDeAnticipos.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Los actos de caja que faltaban en el portal: ABRIR, anotar un INGRESO o una
@@ -544,12 +545,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       const { data: pv, error: errPv } = await supabase.from("preventas")
         .select("id, estado, branch_id, enviada_por, reservas_ids").eq("id", preventaId).maybeSingle();
       if (errPv) return json({ ok: false, error: errPv.message }, 503);
-      const { data: rv, error: errRv } = await supabase.from("app_reservas")
-        .select("id, branch_id, preventa_id").eq("id", reservaId).maybeSingle();
+      // Varias reservas de la MISMA factura (2026-12-26): un solo vale por todas.
+      const ids = reservasDelVale(reservaId, body.reservas);
+      if (!ids) return json({ ok: false, error: "Falta la reserva o la preventa." }, 400);
+      const { data: rvs, error: errRv } = await supabase.from("app_reservas")
+        .select("id, branch_id, preventa_id").in("id", ids);
       if (errRv) return json({ ok: false, error: errRv.message }, 503);
-      if (!pv || pv.estado !== "facturada" || Number(pv.branch_id) !== sala || !rv
-          || Number(rv.preventa_id) !== preventaId || Number(rv.branch_id) !== sala
-          || !(pv.reservas_ids ?? []).map(Number).includes(reservaId)) {
+      if (!pv || !sonDeEsaPreventa(pv, rvs ?? [], ids, sala)) {
         return json({ ok: false, error: "Esa reserva no tiene una preventa facturada en esta sucursal." }, 409);
       }
       const { data: emp, error: errEmp } = await supabase.from("employees")
@@ -557,7 +559,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (errEmp) return json({ ok: false, error: errEmp.message }, 503);
       if (!emp || emp.status !== "ACTIVO") return json({ ok: false, error: "Quien envió la preventa ya no está activo." }, 409);
       quienDelVale = emp as NonNullable<typeof quienDelVale>;
-      body.aplicar = { reserva_id: reservaId };
+      body.aplicar = { reserva_id: reservaId, otros: ids.filter((i) => i !== reservaId).map((i) => ({ reserva_id: i })) };
     }
     /* ── EL COPAGO DE MAPFRE SE ANOTA SOLO (2026-12-24) ─────────────────────
      *
@@ -681,7 +683,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       // él mismo inventó.
       const { data: mov, error: errMov } = await supabase
         .from("caja_movimientos_portal")
-        .select("id, branch_id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, comprobante_total")
+        .select("id, branch_id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, comprobante_total, apartado_previo")
         .eq("id", movId).maybeSingle();
       if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
       if (!mov) return json({ ok: false, error: "Ese movimiento no existe." }, 404);
@@ -699,6 +701,11 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * aprobarse se anulan las dos partes) y se vuelve a registrar. */
       if (mov.bolsa_operacion_id && que === "MONTO") {
         return json({ ok: false, error: "Ese movimiento es la parte de la caja de una salida que también sacó de una bolsa. No se le cambia el monto: se anula entera." }, 409);
+      }
+
+      // El vale de varios anticipos es la suma exacta de cada uno.
+      if (que === "MONTO" && valeDeVarios(mov)) {
+        return json({ ok: false, error: "Ese vale es por varios anticipos. No se le cambia el monto: se anula y se hace de nuevo." }, 409);
       }
 
       /* ── Cambiar CÓMO se pagó (2026-10-17) ──────────────────────────────
@@ -1210,11 +1217,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       }
       // El vale del retiro que sí salió: lo apartado queda entregado.
       if (esValeDeRetiro && idMov) {
-        const ref = mov.reserva_id ? { reserva_id: Number(mov.reserva_id) }
-          : mov.encargo_id ? { encargo_id: Number(mov.encargo_id) } : null;
-        if (ref) {
-          const { error: errEnt } = await supabase.rpc("apartado_marcar_entregado", { p_apartado: ref, p_employee: mov.registrado_por });
-          if (errEnt) console.error(`[operar-caja] sin número mov=${mov.id}: entregar: ${errEnt.message}`);
+        // Todo lo que lleva el vale, sea uno o varios.
+        const { data: ent, error: errEnt } = await supabase.rpc("apartados_entregar_vale", { p_movimiento: mov.id, p_employee: mov.registrado_por });
+        if (errEnt || ent?.sin_entregar?.length) {
+          console.error(`[operar-caja] sin número mov=${mov.id}: entregar: ${errEnt?.message ?? JSON.stringify(ent.sin_entregar)}`);
         }
       }
       // Las aplicaciones de inyección nacen sin confirmar y se confirman cuando
@@ -1587,7 +1593,7 @@ Deno.serve(conReporte("operar-caja", async (req) => {
 
       const { data: mov, error: errMov } = await supabase
         .from("caja_movimientos_portal")
-        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha, envio_intentado_at")
+        .select("id, tipo, monto, concepto, erp_movimiento_id, anulado_at, bolsa_operacion_id, forma_pago, erp_apertura_id, registrado_por, autorizacion, reserva_id, encargo_id, fecha, envio_intentado_at, tipo_codigo, apartado_previo")
         .eq("id", Number(meta.movimiento_portal)).maybeSingle();
       if (errMov) throw new Error(`leyendo el movimiento: ${errMov.message}`);
       if (!mov) return json({ ok: false, error: "Ese movimiento ya no existe." }, 404);
@@ -1862,6 +1868,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (!anular && !(Number.isFinite(montoNuevo) && montoNuevo > 0)) {
         return json({ ok: false, error: "La solicitud no trae un monto válido." }, 400);
       }
+      if (!anular && valeDeVarios(mov)) {
+        return json({ ok: false, error: "Ese vale es por varios anticipos. No se le cambia el monto: se anula y se hace de nuevo." }, 409);
+      }
 
       /* ── La parte del cajón de una salida mixta se anula CON su bolsa ──────
        *
@@ -1931,7 +1940,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * Anulado, vuelve a como estaba (una reserva nacida de ese cobro se
        * borra); con otro monto, el anticipo de la reserva se mueve por la
        * diferencia. Falla visible en el registro: el dinero ya se corrigió. */
-      if (!errPortal && ((mov as { reserva_id?: number }).reserva_id || (mov as { encargo_id?: number }).encargo_id)) {
+      let sinDevolver = false;
+      if (!errPortal && anular && mov.tipo_codigo === "APLICA_ANTICIPO") {
+        // El vale del retiro: todo lo que llevaba vuelve a quedar listo.
+        const { error: errAp } = await supabase.rpc("apartado_vale_deshacer", { p_movimiento: mov.id, p_employee: quien.id });
+        if (errAp) console.error(`[operar-caja] corrección vale mov=${mov.id}: ${errAp.message}`);
+        sinDevolver = !!errAp;
+      } else if (!errPortal && ((mov as { reserva_id?: number }).reserva_id || (mov as { encargo_id?: number }).encargo_id)) {
         const { error: errAp } = anular
           ? await supabase.rpc("apartado_deshacer", { p_movimiento: mov.id, p_anular: false })
           : await supabase.rpc("apartado_cambiar_monto", { p_movimiento: mov.id, p_antes: Number(mov.monto), p_nuevo: Number(dosDecimales(montoNuevo)) });
@@ -1981,6 +1996,10 @@ Deno.serve(conReporte("operar-caja", async (req) => {
       if (errPortal || errCerrar) {
         return json({ ok: true, aplicado: { que: meta.que, movimiento: mov.id },
           aviso: "La caja se corrigió, pero el portal no lo pudo anotar entero. Avísale a Soporte." });
+      }
+      if (sinDevolver) {
+        return json({ ok: true, aplicado: { que: meta.que, movimiento: mov.id },
+          aviso: "El vale se anuló, pero lo que llevaba no volvió a quedar listo. Avísale a Soporte." });
       }
       return json({ ok: true, aplicado: { que: meta.que, movimiento: mov.id,
         monto: anular ? null : Number(dosDecimales(montoNuevo)) } });
@@ -3013,6 +3032,8 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * reserva o encargo: lo frena su índice único. */
       const esAplicaAnticipo = !esEntrada && String(body.tipo ?? "") === "APLICA_ANTICIPO";
       let aplicaRef: { reserva_id?: number; encargo_id?: number; saldo_uso_id?: number } | null = null;
+      // Lo demás del mismo cliente que va en la misma factura (2026-12-26): un solo vale.
+      let aplicaOtros: ({ reserva_id: number } | { encargo_id: number })[] = [];
       if (esAplicaAnticipo) {
         const ref = body.aplicar && typeof body.aplicar === "object" ? body.aplicar as Record<string, unknown> : null;
         if (!ref || !(ref.reserva_id || ref.encargo_id || ref.saldo_uso_id)) return await rechazarSalida({ ok: false, error: "Falta qué se retira." }, 400);
@@ -3026,11 +3047,23 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         if (Number(v.otras_formas) > 0.004 || Number(v.en_linea) > 0.004) {
           return await rechazarSalida({ ok: false, error: "Parte del anticipo no fue en efectivo: se factura al crédito y se abona." }, 409);
         }
-        if (!(Number(v.efectivo) > 0) || Math.abs(Number(v.efectivo) - monto) > 0.004) {
-          return await rechazarSalida({ ok: false, error: `El vale es por el anticipo en efectivo: $${Number(v.efectivo).toFixed(2)}.` }, 409);
+        const leidos = leerOtrosDelVale(aplicaRef, ref.otros);
+        if ("error" in leidos) return await rechazarSalida({ ok: false, error: leidos.error }, 400);
+        aplicaOtros = leidos.otros;
+        const todos = [v];
+        for (const otro of aplicaOtros) {
+          const { data: o, error: errO } = await supabase.rpc("apartado_para_retirar", { p_branch_id: sala, p_apartado: otro });
+          if (errO || !o) return await rechazarSalida({ ok: false, error: errO?.message || "No se pudo leer lo apartado." }, 409);
+          const no = noVaEnElVale(o, v);
+          if (no) return await rechazarSalida({ ok: false, error: no }, 409);
+          todos.push(o);
         }
-        const texto = `Aplica anticipo ${v.codigo} a su factura · ${v.cliente ?? ""}`;
-        concepto = texto.slice(0, 50);
+        const suma = Math.round(todos.reduce((s, x) => s + Number(x.efectivo) * 100, 0)) / 100;
+        if (!(Number(v.efectivo) > 0) || Math.abs(suma - monto) > 0.004) {
+          return await rechazarSalida({ ok: false, error: `El vale es por el anticipo en efectivo: $${suma.toFixed(2)}.` }, 409);
+        }
+        const { corto, texto } = textoDelVale(todos);
+        concepto = corto.slice(0, 50);
         body.detalle = texto;
         body.recibe = String(v.cliente ?? "").slice(0, 60);
       }
@@ -3378,7 +3411,13 @@ Deno.serve(conReporte("operar-caja", async (req) => {
        * por reserva o encargo, también contra el abono al crédito que pudiera
        * estar haciéndose a la vez desde otra pantalla. */
       if (aplicaRef) {
-        const { error: errRec } = await supabase.rpc("apartado_aplicacion_registrar", {
+        // Con varios se reclaman TODOS en una sola operación: o todos, o ninguno.
+        const { error: errRec } = aplicaOtros.length
+          ? await supabase.rpc("apartados_reclamar_vale", {
+            p_branch_id: sala, p_movimiento: fila.id, p_apartados: [aplicaRef, ...aplicaOtros],
+            p_monto: Number(dosDecimales(monto)), p_employee: quien.id,
+          })
+          : await supabase.rpc("apartado_aplicacion_registrar", {
           p_branch_id: sala, p_apartado: aplicaRef, p_modo: "VALE", p_monto: Number(dosDecimales(monto)),
           p_credito: null, p_movimiento: fila.id, p_employee: quien.id, p_entregar: false,
         });
@@ -3389,7 +3428,9 @@ Deno.serve(conReporte("operar-caja", async (req) => {
                       reserva_id: null, encargo_id: null, clave_envio: null, updated_at: new Date().toISOString() })
             .eq("id", fila.id);
           if (errAn) console.error(`[operar-caja] retiro fila=${fila.id}: anular: ${errAn.message}`);
-          return json({ ok: false, error: "El anticipo de esto ya se aplicó. No se movió dinero." }, 409);
+          return json({ ok: false, ...(aplicaOtros.length && !errAn ? { no_salio: true } : {}), error: aplicaOtros.length
+            ? "Uno de los anticipos ya se aplicó o cambió. No se movió dinero. Cierra y vuelve a abrir."
+            : "El anticipo de esto ya se aplicó. No se movió dinero." }, 409);
         }
       }
 
@@ -3661,7 +3702,16 @@ Deno.serve(conReporte("operar-caja", async (req) => {
         /* La aplicación ya se reclamó antes de la caja; la entrega va APARTE:
          * si falla (la reserva venció, alguien la tocó), la aplicación queda
          * y se entrega después con «Entregado», sin otro vale. */
-        const { error: errEnt } = await supabase.rpc("apartado_marcar_entregado", { p_apartado: aplicaRef, p_employee: quien.id });
+        if (aplicaOtros.length) {
+          const { data: ent, error: errEnts } = await supabase.rpc("apartados_entregar_vale", { p_movimiento: fila.id, p_employee: quien.id });
+          const faltan = (ent?.sin_entregar ?? []) as { codigo: string; error: string }[];
+          if (errEnts || faltan.length) {
+            console.error(`[operar-caja] retiro fila=${fila.id}: entregar varios: ${errEnts?.message ?? JSON.stringify(faltan)}`);
+            avisoAplicaciones = `El vale salió, pero ${faltan.length ? faltan.map((f) => f.codigo).join(", ") : "algo"} no se marcó entregado. Márcalo con «Entregado».`;
+          }
+        }
+        const { error: errEnt } = aplicaOtros.length ? { error: null }
+          : await supabase.rpc("apartado_marcar_entregado", { p_apartado: aplicaRef, p_employee: quien.id });
         if (errEnt) {
           console.error(`[operar-caja] retiro fila=${fila.id}: entregar: ${errEnt.message}`);
           avisoAplicaciones = `El vale salió y el anticipo quedó aplicado, pero no se marcó entregado (${errEnt.message}). Márcalo con «Entregado».`;

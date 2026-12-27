@@ -30,13 +30,15 @@ Deno.serve(async (req) => {
   const sala = Number(body.sala);
   const monto = Number(body.monto);
   const codigo = String(body.codigo ?? "").slice(0, 20);
+  // Varias reservas de la misma factura: un solo vale (2026-12-26).
+  const reservas = Array.isArray(body.reservas) ? body.reservas.map(Number) : [];
   // Facturada AL CRÉDITO (2026-11-23): lo pagado se ABONA a ese crédito en
   // `creditos-erp`, en UN solo abono por factura (2026-12-26). Acá sólo viaja
   // qué factura es: las reservas y el monto los decide la base.
   const alCredito = body.modo === "factura";
   const factura = Number(body.sales_invoice_id);
   if (!Number.isInteger(sala) || (alCredito ? !Number.isInteger(factura)
-      : ![reserva, preventa].every(Number.isInteger) || !(monto > 0))) {
+      : ![reserva, preventa, ...reservas].every(Number.isInteger) || !(monto > 0))) {
     return json({ ok: false, error: "Faltan la reserva, la preventa, la sucursal o el monto." }, 400);
   }
   const destino = alCredito ? "creditos-erp" : "operar-caja";
@@ -53,12 +55,12 @@ Deno.serve(async (req) => {
         ? { accion: "aplicar_anticipo", automatico: true, sala, sales_invoice_id: factura }
         : {
           accion: "salida", sala, tipo: "APLICA_ANTICIPO", automatico: true, preventa_id: preventa,
-          aplicar: { reserva_id: reserva }, monto, concepto: `Aplica anticipo ${codigo}`,
+          aplicar: { reserva_id: reserva }, ...(reservas.length > 1 ? { reservas } : {}), monto, concepto: `Aplica anticipo ${codigo}`,
         }),
       signal: AbortSignal.timeout(110_000),
     });
     const res = await r.json().catch(() => null) as Record<string, unknown> | null;
-    const linea = `[aplicar-anticipo-facturado] ${destino} ${alCredito ? `factura=${factura}` : `reserva=${reserva} preventa=${preventa}`} sala=${sala}: ${r.status} ${JSON.stringify(res).slice(0, 400)}`;
+    const linea = `[aplicar-anticipo-facturado] ${destino} ${alCredito ? `factura=${factura}` : `reserva=${reservas.length > 1 ? reservas.join("+") : reserva} preventa=${preventa}`} sala=${sala}: ${r.status} ${JSON.stringify(res).slice(0, 400)}`;
     if (!r.ok || res?.ok !== true) console.error(linea); else console.log(linea);
     return json(res ?? { ok: false, error: `${destino} respondió ${r.status}` }, r.ok ? 200 : r.status);
   } catch (e) {

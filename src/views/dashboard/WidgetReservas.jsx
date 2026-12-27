@@ -498,7 +498,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
         <Suspense fallback={null}>
             <DialogoRetirar key={retirando[0].id} sala={retirando[0].sala} referencia={{ reserva_id: retirando[0].id }}
                 onClose={() => setRetirando([])}
-                onListo={(juntas) => { setRetirando((q) => q.slice(1).filter((x) => !juntas?.includes(x.id))); cargar(); }} />
+                onListo={(juntas) => { setRetirando((q) => q.slice(1).filter((x) => !juntas?.includes(x.id))); if (juntas) setRecargaEncargos((n) => n + 1); cargar(); }} />
         </Suspense>
     ) : aplicando ? (
         <Suspense fallback={null}>
@@ -604,7 +604,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                     {buscandoSaldo && avisoBuscando}
                     {botonNueva && <div className="flex justify-center">{botonNueva}</div>}
                     <WidgetEncargos branchId={salaEncargos} soloLectura={soloLectura} completa={completa}
-                        puedeComprar={puedeComprar} salaDeCobro={salaDeCobro} onCobrar={cobrarEncargo} recarga={recargaEncargos} />
+                        puedeComprar={puedeComprar} salaDeCobro={salaDeCobro} onCobrar={cobrarEncargo} recarga={recargaEncargos} onRetirado={cargar} />
                 </div>
                 {modalNueva}
             </div>
@@ -977,7 +977,7 @@ export default function WidgetReservas({ todas = false, completa = false, soloLe
                 </div>
             )}
             <WidgetEncargos branchId={salaEncargos} soloLectura={soloLectura} completa={completa}
-                puedeComprar={puedeComprar} salaDeCobro={salaDeCobro} onCobrar={cobrarEncargo} recarga={recargaEncargos} />
+                puedeComprar={puedeComprar} salaDeCobro={salaDeCobro} onCobrar={cobrarEncargo} recarga={recargaEncargos} onRetirado={cargar} />
             </div>
             {modalNueva}
             {modalRetirar}

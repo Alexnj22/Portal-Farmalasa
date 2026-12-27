@@ -77,7 +77,7 @@ const estadoDe = (e) => { const x = estadoDeEncargo(e); return { label: x.texto,
 // cambia cuando afuera se cobró: la lista se relee sin esperar los 2 minutos.
 // `completa` (2026-10-22): en la pantalla de Reservas, una tarjeta por encargo
 // como las de las reservas; en la baldosa del Inicio, la fila de siempre.
-export default function WidgetEncargos({ branchId = null, soloLectura = false, puedeComprar = false, completa = false, salaDeCobro = null, onCobrar = null, recarga = 0 }) {
+export default function WidgetEncargos({ branchId = null, soloLectura = false, puedeComprar = false, completa = false, salaDeCobro = null, onCobrar = null, recarga = 0, onRetirado = null }) {
     const showToast = useToastStore((s) => s.showToast);
     const [filas, setFilas] = useState(null);
     // Un error de lectura no es «no hay encargos»: se dice y se ofrece reintentar.
@@ -376,7 +376,7 @@ export default function WidgetEncargos({ branchId = null, soloLectura = false, p
             {retirando && (
                 <Suspense fallback={null}>
                     <DialogoRetirar sala={retirando.branch_id ?? branchId} referencia={{ encargo_id: retirando.id }}
-                        onClose={() => setRetirando(null)} onListo={() => { setRetirando(null); cargar(); }} />
+                        onClose={() => setRetirando(null)} onListo={(juntas) => { setRetirando(null); cargar(); if (juntas) onRetirado?.(); }} />
                 </Suspense>
             )}
             {vinculando && <Vincular encargo={vinculando} onClose={() => setVinculando(null)}

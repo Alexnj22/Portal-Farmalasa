@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.105 — Un solo vale por varios encargos: instalado
+
+El vale de los anticipos en efectivo ya junta todos los encargos y reservas de una
+misma factura. Se archivan las dos migraciones con la versión del servidor.
+
+- `avisos-clientes`, `operar-caja` y `aplicar-anticipo-facturado` desplegadas antes.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.104 — La baldosa de traslados sin letrero repetido
 
 - Al pasar el mouse sobre «No se pudo leer todo» salía un letrero aparte. El detalle ya se lee al abrirla.

@@ -139,20 +139,21 @@ export function ConsultaInventario({ ctx }) {
 // para acá). Con alcance «todas» cuenta todas las salas, como el portal.
 export function Traslados({ ctx }) {
   const todas = ctx.getScope?.('traslados') === 'ALL';
-  const { dato, cargando } = useDato(`traslados:${todas ? 'todas' : ctx.sala}`, async () => {
-    const cubro = todas || !ctx.sala ? [] : await fetchSalasQueCubro(ctx.sala).catch(() => []);
-    const salas = todas ? null : [String(ctx.sala), ...(cubro || []).map((s) => String(s.branch_id ?? s))];
+  const { dato, cargando, error } = useDato(`traslados:${todas ? 'todas' : ctx.sala}`, async () => {
+    const cubro = todas || !ctx.sala ? [] : await fetchSalasQueCubro(ctx.sala);
+    if (!cubro) throw new Error('no se leyó qué sucursales cubre');
+    const salas = todas ? null : [String(ctx.sala), ...cubro.map((s) => String(s.branch_id ?? s))];
     const [c, r] = await Promise.all([
       fetchTrasladosPorConfirmar({ branchIds: salas }),
       fetchTrasladosPorRecibir({ branchId: todas ? null : ctx.sala }),
     ]);
-    if (c.error) throw c.error;
+    if (c.error || r.error) throw c.error || r.error;
     return { porContestar: c.total ?? c.filas?.length ?? 0, porRecibir: (r.filas || []).length };
   });
   const d = dato || { porContestar: 0, porRecibir: 0 };
   return (
     <Widget titulo="Traslados entre sucursales" icono="ArrowLeftRight" color={MARCA.azul} cuenta={d.porContestar} onAbrir={() => ctx.abrir('/traslados')}>
-      {cargando && !dato ? <Esqueleto lineas={2} /> : (
+      {cargando && !dato ? <Esqueleto lineas={2} /> : error ? <Vacio texto="No se pudo cargar." /> : (
         <>
           <Renglon primero titulo="Por contestar" detalle="Lo que otra sucursal pide a la tuya" onPress={() => ctx.abrir('/traslados')}
             izquierda={<Chip icono="ClipboardList" color={MARCA.ambar} tamano={30} />} derecha={<Cuenta n={d.porContestar} color={MARCA.ambar} />} />

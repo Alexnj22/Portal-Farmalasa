@@ -148,7 +148,9 @@ export async function fetchTrasladosPorConfirmar({ branchIds = null } = {}) {
  * horario o el respaldo una de las dos dejaría de coincidir — y la que se
  * equivoque hacia abajo esconde traslados que alguien tiene que atender.
  *
- * Devuelve `[]` cuando no cubre a nadie, que es lo normal en horario.
+ * Devuelve `[]` cuando no cubre a nadie, que es lo normal en horario, y `null`
+ * si no se pudo leer: quien la use tiene que decirlo, porque sin ese dato la
+ * lista sale recortada y parece completa.
  */
 export async function fetchSalasQueCubro(branchId) {
     if (!branchId) return [];
@@ -156,8 +158,8 @@ export async function fetchSalasQueCubro(branchId) {
         p_branch_id: Number(branchId),
     });
     if (error) {
-        console.error('traslados: fetchSalasQueCubro failed:', error.message);
-        return [];
+        mensajeAmigable(error); // queda registrado y avisa a Soporte
+        return null;
     }
     return data ?? [];
 }
@@ -384,11 +386,12 @@ export async function fetchLotesConocidosDeProducto(erpProductId, { lanzar = fal
 /**
  * Las propuestas de lote que la sala de quien mira tiene por contestar
  * (2026-11-05): el lote que la otra sala puede mandar vence antes que el
- * pedido. Nunca lanza: sin la lista, el aviso de la campana sigue llegando.
+ * pedido. Nunca lanza: `null` si no se pudo leer (a las 3 horas se acepta solo,
+ * así que la pantalla tiene que decirlo).
  */
 export async function fetchPropuestasDeMiSala() {
     const { data, error } = await supabase.rpc('traslado_propuestas_de_mi_sala');
-    if (error) { console.error('fetchPropuestasDeMiSala:', error.message); return []; }
+    if (error) { mensajeAmigable(error); return null; }
     return Array.isArray(data) ? data : [];
 }
 

@@ -252,13 +252,15 @@ export async function fetchStockParamsForRevision(productIds, sucursalIds) {
  * `manual_at` y no `manual_motivo` es el filtro correcto: el motivo es opcional
  * —se pide sólo cuando alguien quiere que el cálculo lo respete— y un ajuste sin
  * motivo declarado sigue siendo un ajuste que no hay que pisar.
+ *
+ * `completo`: hay sucursales con más de 1000, y una lista corta parecería entera.
  */
 export async function fetchAjustesManuales(erpSucursalId) {
     const data = await fetchAllRows(() => supabase.from('product_stock_params')
         .select('erp_product_id, manual_at, manual_por, manual_motivo, manual_nota, manual_cliente_unidades, manual_cliente_dias, ajuste_solicitud_id')
         .eq('erp_sucursal_id', erpSucursalId)
         .not('manual_at', 'is', null)
-        .order('id', { ascending: true }));
+        .order('id', { ascending: true }), { completo: true });
     return { data };
 }
 

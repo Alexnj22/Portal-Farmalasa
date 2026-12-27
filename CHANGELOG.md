@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.102 — Los ajustes de Mín/Máx se leen completos o avisan
+
+- En una sucursal con más de mil ajustes a mano, si se cortaba la lectura a la mitad, la lista salía corta sin decirlo. Ahora dice que no se pudo leer.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.101 — Traslados muestra lo que sí leyó
 
 - En Inicio, si sólo faltaba saber qué sucursales cubres, no se veía cuántos traslados esperan respuesta. Ahora sale el número con un aviso de que puede faltar alguno. En la app, igual.

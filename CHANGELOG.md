@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.100 — El vale en duda conserva lo que marcaste
+
+- Al retirar, si la caja no contestaba y la lista de atrás se actualizaba, se borraba lo marcado. Ahora se conserva y el reintento es del mismo vale.
+
+Gemelo: overview — la app ya lee por el número del apartado
+Gemelo: reservas — la app ya lee por el número del apartado
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.99 — La campana dice cuando no pudo leer tus notificaciones
 
 - Si la lectura fallaba, la campana decía «Todo al día» aunque hubiera notificaciones. Ahora dice que no se pudieron leer y deja volver a intentar. En la app, igual.

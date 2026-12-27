@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CreditCard, Receipt, Wallet } from 'lucide-react';
 import Button from '../common/Button';
 import Checkbox from '../common/Checkbox';
@@ -35,7 +35,12 @@ import { aplicarDelRetiro, claveDeRetiro, sumaDelRetiro } from '@nucleo/utils/va
  * Un saldo a favor apartado (2026-11-21) se aplica igual: es un pago que ya
  * entró, y la compra se factura completa. No hay nada que entregar.
  */
-export default function DialogoRetirar({ sala, referencia, onClose, onListo }) {
+export default function DialogoRetirar({ sala, referencia: pedida, onClose, onListo }) {
+    // Quien llama arma la referencia en cada dibujo: sin fijarla por su número,
+    // un refresco de atrás volvía a leer y borraba lo marcado con el vale en duda.
+    const { reserva_id: reservaId, encargo_id: encargoId, saldo_uso_id: saldoId } = pedida;
+    const referencia = useMemo(() => (saldoId ? { saldo_uso_id: saldoId } : encargoId ? { encargo_id: encargoId } : { reserva_id: reservaId }),
+        [reservaId, encargoId, saldoId]);
     const showToast = useToastStore((s) => s.showToast);
     const [v, setV] = useState(null);
     const [error, setError] = useState(null);

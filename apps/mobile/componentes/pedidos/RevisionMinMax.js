@@ -15,7 +15,7 @@ import * as Haptics from 'expo-haptics';
 import { effectiveMinMaxPair, fetchStockParamsForRevision, guardarMinMaxDesdePedido } from '@nucleo/data/stockParams';
 import { mensajeDeMinMax, validarMinMax } from '@nucleo/utils/minmaxDesdePedido';
 import { colorSistema } from '../Formulario';
-import { Campo } from '../formulario/Piezas';
+import { Aviso, Campo } from '../formulario/Piezas';
 import { MARCA } from '../inicio/marca';
 import { fallo, listo } from '../Progreso';
 
@@ -82,25 +82,34 @@ function Accion({ texto, color = MARCA.azulClaro, onPress, deshabilitado }) {
 export default function RevisionMinMax({ items }) {
   const revisar = (items ?? []).filter((i) => i.revision_minmax);
   const [psp, setPsp] = useState(null);
+  const [sinLeer, setSinLeer] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   const claveDeLista = revisar.map((r) => r.id).join(',');
   useEffect(() => {
     if (!revisar.length) return undefined;
     let vigente = true;
     Promise.resolve(fetchStockParamsForRevision([...new Set(revisar.map((r) => r.erp_product_id))], [...new Set(revisar.map((r) => r.erp_sucursal_id))]))
       .then(({ data }) => {
-        if (!vigente || !data) return;
+        if (!vigente) return;
+        setSinLeer(!data);
+        if (!data) { setPsp(null); return; }
         const m = {};
         for (const p of data) m[`${p.erp_product_id}_${p.erp_sucursal_id}`] = p;
         setPsp(m);
-      }).catch(() => {});
+      }).catch(() => { if (vigente) { setSinLeer(true); setPsp(null); } });
     return () => { vigente = false; };
-  }, [claveDeLista]); // eslint-disable-line react-hooks/exhaustive-deps -- la lista cambia por sus ids
+  }, [claveDeLista, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps -- la lista cambia por sus ids
   if (!revisar.length) return null;
   const alGuardar = (row, min, max) => setPsp((m) => ({ ...m, [clave(row)]: { ...(m?.[clave(row)] ?? {}), min_units: min, max_units: max, manual_min: null, manual_max: null } }));
   return (
     <View style={{ gap: 4 }}>
       <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>No se despacharon por la regla o por la existencia de bodega. Ajusta su Mín/Máx en esta sucursal.</Text>
-      {psp == null ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Cargando…</Text>
+      {sinLeer ? (
+        <>
+          <Aviso tono="cuidado" texto="No se pudieron leer los Mín/Máx. Sin eso no se pueden ajustar." />
+          <Accion texto="Volver a intentar" onPress={() => { setSinLeer(false); setVuelta((n) => n + 1); }} />
+        </>
+      ) : psp == null ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>Cargando…</Text>
         : revisar.map((r) => <Fila key={`${r.id}-${psp[clave(r)]?.min_units ?? ''}-${psp[clave(r)]?.max_units ?? ''}`} row={r} psp={psp[clave(r)]} onGuardado={alGuardar} />)}
     </View>
   );

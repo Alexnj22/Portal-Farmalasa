@@ -12,7 +12,10 @@ export async function leerReportePrivado(clave) {
     if (!/^[a-z0-9-]{20,60}$/.test(String(clave || ''))) return { html: null, error: null };
     const { data, error } = await supabase.storage.from('reportes-privados').download(`${clave}.html`);
     if (error) {
-        const estado = Number(error.status ?? error.statusCode ?? error.originalError?.status);
+        // Al bajar un archivo, el almacén a veces trae el estado sólo en la
+        // respuesta original, que los tipos no declaran.
+        const e = /** @type {any} */ (error);
+        const estado = Number(e.status ?? e.statusCode ?? e.originalError?.status);
         const noEsta = [400, 403, 404].includes(estado);
         return { html: null, error: noEsta ? null : error };
     }

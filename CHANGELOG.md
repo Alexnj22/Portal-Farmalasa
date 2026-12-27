@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.92 — Aviso de tipos en los reportes de administración
+
+Se aclara el tipo del error al bajar un reporte. No cambia nada en pantalla.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.91 — Página para reportes de administración
 
 Una página nueva abre por su enlace un reporte suelto que sólo ve administración. Pide iniciar sesión, vuelve al reporte después de entrar y no sale en los buscadores. El archivo queda en un almacén privado y la base decide quién lo lee.

@@ -1430,6 +1430,7 @@ export const AREAS = [
         archivos: [
             'src/views/AuditView.jsx', 'src/views/SyncHealthView.jsx', 'src/views/OrphanObjectsView.jsx',
             'src/views/IOSTestView.jsx', 'src/views/RawTestView.jsx', 'src/views/NotFoundView.jsx',
+            'src/views/ReportePrivadoView.jsx', 'src/data/reportesPrivados.js',
             'src/data/audit.js', 'src/data/syncHealth.js', 'src/data/orphanObjects.js',
             'src/data/bannerPortal.js',
             'src/store/slices/auditSlice.js',

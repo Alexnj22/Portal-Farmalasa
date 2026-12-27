@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.91 — Página para reportes de administración
+
+Una página nueva abre por su enlace un reporte suelto que sólo ve administración. Pide iniciar sesión, vuelve al reporte después de entrar y no sale en los buscadores. El archivo queda en un almacén privado y la base decide quién lo lee.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.90 — Nómina no ofrece generar mientras lee
 
 Mientras la nómina se está leyendo ya no se ofrece «Generar la planilla»: parecía que la quincena no tenía planilla cuando todavía no se sabía. Igual en la app.

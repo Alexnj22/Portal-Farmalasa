@@ -72,6 +72,7 @@ const SesionesView = lazy(IMPORTADORES.SesionesView);
 const OrphanObjectsView = lazy(IMPORTADORES.OrphanObjectsView);
 const MaintenanceView = lazy(IMPORTADORES.MaintenanceView);
 const RawTestView = lazy(IMPORTADORES.RawTestView);
+const ReportePrivadoView = lazy(IMPORTADORES.ReportePrivadoView);
 const RequestsView = lazy(IMPORTADORES.RequestsView);
 const VacationPlanView = lazy(IMPORTADORES.VacationPlanView);
 const PayrollView = lazy(IMPORTADORES.PayrollView);
@@ -816,6 +817,11 @@ function MainApp() {
                 <Route key={p} path={p} element={<SoloComputadoraView telefono={telefono} />} />
             ))}
             <Route path="/raw-test" element={<RawTestView />} />
+            {/* Un reporte suelto de administración, por su enlace. Pide sesión
+                y vuelve aquí después de entrar; quién lo ve lo decide la base. */}
+            <Route path="/reporte/:clave" element={
+                isAuthenticated ? <ReportePrivadoView /> : <Navigate to="/login" replace state={{ reporte: location.pathname }} />
+            } />
             {/* La vista previa del kiosco de caja: a pantalla completa, fuera
                 del marco del portal, como se ve en la sucursal. */}
             <Route path="/preventa/kiosco" element={
@@ -844,7 +850,7 @@ function MainApp() {
                             <LoginView setView={setView} setActiveEmployee={setActiveEmployee} />
                         </div>
                     </div>
-                ) : vuelveAlInventario() ? <IrAInventarioInicial /> : <Navigate to={defaultRedirect} replace />
+                ) : vuelveAlInventario() ? <IrAInventarioInicial /> : <Navigate to={location.state?.reporte || defaultRedirect} replace />
             } />
 
             {/* ── La foto que llega del teléfono ────────────────────────────
@@ -1261,6 +1267,7 @@ export default function App() {
 // Faltaban además 19 rutas, que caían al genérico «Portal FarmaSalud».
 const ROUTE_TITLES = {
     '/inicio':            'Inicio',
+    '/reporte':           'Reporte',
     '/personal':          'Gestión de personal',
     '/monitor':           'Monitor en tiempo real',
     '/auditoria-de-tiempos':             'Auditoría de tiempos',

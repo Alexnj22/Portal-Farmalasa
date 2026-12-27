@@ -49512,6 +49512,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      puede_ver_reportes_privados: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       puntos_acumular: {
         Args: {
           p_desde: string

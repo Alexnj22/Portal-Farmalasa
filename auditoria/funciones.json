@@ -3458,6 +3458,11 @@
    "area": "facturacion-dte",
    "por": "código"
   },
+  "puede_ver_reportes_privados": {
+   "area": "sistema",
+   "por": "manual",
+   "manual": true
+  },
   "empleado_es_de_administracion": {
    "area": "acceso",
    "por": "manual",

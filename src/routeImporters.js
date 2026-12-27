@@ -33,6 +33,7 @@ export const IMPORTADORES = {
     OrphanObjectsView: () => import("./views/OrphanObjectsView"),
     MaintenanceView: () => import("./views/MaintenanceView"),
     RawTestView: () => import("./views/RawTestView"),
+    ReportePrivadoView: () => import("./views/ReportePrivadoView"),
     RequestsView: () => import("./views/RequestsView"),
     VacationPlanView: () => import("./views/VacationPlanView"),
     PayrollView: () => import("./views/PayrollView"),
@@ -208,6 +209,7 @@ export const IMPORTADOR_POR_RUTA = {
     'mi-perfil': IMPORTADORES.EmployeeProfileView,
     'proveedores': IMPORTADORES.ProveedoresView,
     'raw-test': IMPORTADORES.RawTestView,
+    'reporte': IMPORTADORES.ReportePrivadoView,
     'solicitudes': IMPORTADORES.RequestsView,
     // Misma vista, otro ámbito y otro permiso — comparte el importador para que
     // el prefetch de una sirva a la otra.

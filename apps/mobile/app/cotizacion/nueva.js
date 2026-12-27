@@ -14,7 +14,7 @@
 // la sesión se cierra por inactividad y diez renglones son varios minutos.
 // Editando no: la fila de la base es la verdad.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { ActionSheetIOS, Alert, Keyboard, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import Indicador from '../../componentes/Indicador';
 import Interruptor from '../../componentes/Interruptor';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -122,28 +122,39 @@ function Renglon({ item, idx, presentaciones: leidas, niveles, esCCF, onCambiar,
   );
 }
 
+const SIN_BUSCAR = { filas: [], cargando: false, parecidos: false, de: '', fallo: null };
 // Buscar con resultados debajo: clientes o productos, contra el servidor.
 // `aLaVista`: sube el buscador para que el teclado no lo tape, ni sus resultados.
 function Buscador({ placeholder, buscar, render, onElegir, aLaVista }) {
   const [texto, setTexto] = useState('');
   const termino = useTextoRebotado(texto).trim();
-  const [res, setRes] = useState({ filas: [], cargando: false, parecidos: false });
+  // `de`: a qué texto contesta. Sin eso, «No se encontró» saldría antes de buscar.
+  const [res, setRes] = useState(SIN_BUSCAR);
   const peticion = useRef(0);
   useEffect(() => {
-    if (termino.length < 2) { setRes({ filas: [], cargando: false, parecidos: false }); return; }
+    if (termino.length < 2) { peticion.current++; setRes(SIN_BUSCAR); return; }
     const mia = ++peticion.current;
     setRes((r) => ({ ...r, cargando: true }));
-    buscar(termino).then(({ data, aproximado }) => {
-      if (mia === peticion.current) setRes({ filas: data || [], cargando: false, parecidos: !!aproximado });
+    Promise.resolve(buscar(termino)).catch((error) => ({ error })).then(({ data, error, aproximado }) => {
+      if (mia !== peticion.current) return;
+      setRes({ filas: data || [], cargando: false, parecidos: !!aproximado, de: termino, fallo: error ? mensajeAmigable(error, 'No se pudo buscar.') : null });
     });
   }, [termino, buscar]);
   const enfocado = useRef(false);
   useEffect(() => { if (enfocado.current && res.filas.length) aLaVista?.(); }, [res.filas, aLaVista]);
+  // Al terminar de subir el teclado la lista ya se encogió: antes de eso no había a dónde subir.
+  useEffect(() => {
+    const s = Keyboard.addListener('keyboardDidShow', () => { if (enfocado.current) aLaVista?.(); });
+    return () => s.remove();
+  }, [aLaVista]);
+  const contesto = !res.cargando && !!res.de && res.de === texto.trim();
   return (
     <View style={{ gap: 6 }}>
       <Campo multiline={false} value={texto} onChangeText={setTexto} placeholder={placeholder} autoCorrect={false}
         onFocus={() => { enfocado.current = true; aLaVista?.(); }} onBlur={() => { enfocado.current = false; }} />
       {res.cargando ? <Indicador /> : null}
+      {contesto && res.fallo ? <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{res.fallo}</Text>
+        : contesto && !res.filas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`No se encontró «${res.de}».`}</Text> : null}
       {res.parecidos && res.filas.length ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>Sin coincidencia exacta. Se muestran los parecidos.</Text> : null}
       {res.filas.slice(0, 8).map((f, i) => (
         <Tocable key={f.id} onPress={() => { Haptics.selectionAsync().catch(() => {}); onElegir(f); setTexto(''); }}

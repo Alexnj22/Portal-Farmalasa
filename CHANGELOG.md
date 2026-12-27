@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.106 — Buscar en una cotización se ve y contesta
+
+- En la app, al buscar un producto para una cotización el teclado tapaba el campo, y si no existía no decía nada. Ahora el campo sube y dice «No se encontró» o que no se pudo buscar.
+
+Gemelo: cotizaciones — el portal ya dice «Sin resultados» y no tiene teclado en pantalla
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.105 — Un solo vale por varios encargos: instalado
 
 El vale de los anticipos en efectivo ya junta todos los encargos y reservas de una

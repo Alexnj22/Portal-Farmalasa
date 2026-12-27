@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.94 — Al volver a la app no se pierde lo que se estaba haciendo
+
+- **App del personal (Android): la foto del comprobante ya no se pierde.** En
+  claro, la primera vez que se salía de la app y se volvía (cámara, galería,
+  otra app, un enlace), todas las pantallas abiertas se montaban de nuevo: la
+  foto elegida se perdía, el cobro volvía a empezar, las listas se cargaban otra
+  vez y el buscador dejaba de filtrar.
+- Causa: `refrescarPaleta` comparaba la paleta oscura con una que nunca se había
+  leído y creía que había cambiado. La comparación vive en `cambioDePaleta.js`,
+  con su prueba. Es un defecto anterior al arreglo de la lupa (v2.1670.67).
+- Visto en el emulador contra pruebas, sin y con el arreglo: cobro por
+  transferencia con foto de la galería, volver a la lista con una búsqueda
+  escrita, y el buscador al entrar por enlace. El escáner de comprobantes no
+  abre en el emulador; al cancelarlo se vio el mismo defecto.
+
 ## v2.1670.93 — Los reportes de administración se ven en la app
 
 El enlace de un reporte abre en la app del personal, con el mismo permiso que en el

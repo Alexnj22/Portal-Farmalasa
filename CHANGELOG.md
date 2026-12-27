@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.104 — Buscar en una cotización se ve y contesta
+
+- En la app, al buscar un producto para una cotización el teclado tapaba el campo, y si no existía no decía nada. Ahora el campo sube y dice «No se encontró» o que no se pudo buscar.
+
+Gemelo: cotizaciones — el portal ya dice «Sin resultados» y no tiene teclado en pantalla
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.103 — Auditoría de tiempos se recupera al refrescar
 
 - En la app, después de una lectura fallida, deslizar para refrescar no quitaba el aviso ni mostraba la lista. Ahora sí.

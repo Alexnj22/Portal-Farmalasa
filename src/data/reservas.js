@@ -330,6 +330,15 @@ export async function fetchParaRetirar(branchId, ref) {
     return sinError(await supabase.rpc('apartado_para_retirar', { p_branch_id: Number(branchId), p_apartado: ref }));
 }
 
+/** Lo demás que ese cliente tiene listo en la sucursal y pagado todo en
+ *  efectivo: puede ir en la misma factura y en el mismo vale (2026-12-26).
+ *  Cada uno viene como lo contesta `fetchParaRetirar`. `null`: no se pudo leer. */
+export async function fetchJuntosAlRetirar(branchId, ref) {
+    const { data, error } = await supabase.rpc('apartado_juntos', { p_branch_id: Number(branchId), p_apartado: ref });
+    if (error) { console.error('fetchJuntosAlRetirar:', error.message); return null; }
+    return data ?? [];
+}
+
 /** Entregar lo apartado sin anticipo, o con el anticipo ya aplicado. */
 export async function entregarApartado(branchId, ref) {
     return sinError(await supabase.rpc('apartado_entregar', { p_branch_id: Number(branchId), p_apartado: ref }));

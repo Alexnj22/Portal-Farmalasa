@@ -451,6 +451,8 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
     const [envios,       setEnvios]       = useState(null);
     const [pendientes,   setPendientes]   = useState(null);
     const [error,        setError]        = useState('');
+    // Se leyó, pero puede faltar algo: el número se muestra y el aviso va aparte.
+    const [parcial,      setParcial]      = useState(null);
 
     /* Cada lista mira UN extremo del traslado: «te piden» es donde está el
      * producto y «en camino» es lo que llega a mi sala. El RLS deja ver los dos
@@ -480,8 +482,9 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
         if (a.error || b.error || c.error) {
             setError(mensajeAmigable(a.error ?? b.error ?? c.error, 'No se pudo leer.'));
         } else {
-            setError(cubiertas === null ? 'No se pudo ver qué otras sucursales cubres ahora. Puede faltar algún traslado.' : null);
+            setError(null);
         }
+        setParcial(cubiertas === null ? 'No se pudo ver qué otras sucursales cubres ahora. Puede faltar algún traslado.' : null);
         setPorConfirmar(a.filas);
         setPorRecibir(b.filas);
         setEnvios(c.envios);
@@ -523,6 +526,7 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
             label="Traslados entre sucursales"
             pendientes={pendientes === null ? null : pendientes + porDecidir}
             error={error}
+            parcial={parcial}
             etiquetaPendientes="por contestar"
             etiquetaPendientesPlural="por contestar"
             vacio="Sin traslados"
@@ -550,7 +554,7 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
                     porConfirmar={porConfirmar}
                     porRecibir={porRecibir}
                     envios={envios}
-                    error={error}
+                    error={error || parcial}
                     onCambio={cargar}
                 />
             )}

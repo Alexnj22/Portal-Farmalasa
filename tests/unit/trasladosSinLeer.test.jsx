@@ -6,9 +6,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 
 const falla = new Set();
+let cuenta = 0;
 const consulta = (nombre) => {
     const q = new Proxy(() => {}, { get: (_, k) => (k === 'then'
-        ? (ok, mal) => Promise.resolve(falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: [], error: null, count: 0 }).then(ok, mal)
+        ? (ok, mal) => Promise.resolve(falla.has(nombre) ? { data: null, error: { message: 'Failed to fetch' } } : { data: [], error: null, count: nombre === 'approval_requests' ? cuenta : 0 }).then(ok, mal)
         : () => q) });
     return q;
 };
@@ -21,7 +22,7 @@ const { default: WidgetTransferRequests } = await import('../../src/views/dashbo
 const { default: PropuestasDeLote } = await import('../../src/views/traslados/PropuestasDeLote');
 const { fetchSalasQueCubro } = await import('@nucleo/data/traslados');
 
-beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); falla.clear(); });
+beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); falla.clear(); cuenta = 0; });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('traslados sin leer', () => {
@@ -36,6 +37,14 @@ describe('traslados sin leer', () => {
         const { container } = render(<MemoryRouter><WidgetTransferRequests /></MemoryRouter>);
         await waitFor(() => expect(container.textContent).toMatch(/No se pudo/));
         expect(container.textContent).not.toMatch(/Sin traslados/);
+    });
+
+    it('si sólo faltó la cobertura, el número que sí se leyó se ve con su aviso', async () => {
+        cuenta = 3;
+        falla.add('salas_que_cubre_ahora');
+        const { container } = render(<MemoryRouter><WidgetTransferRequests /></MemoryRouter>);
+        await waitFor(() => expect(container.textContent).toMatch(/3.*por contestar/));
+        expect(screen.getByLabelText(/Puede faltar algún traslado/)).toBeTruthy();
     });
 
     it('con todo leído y nada pendiente, la baldosa sigue como antes', async () => {

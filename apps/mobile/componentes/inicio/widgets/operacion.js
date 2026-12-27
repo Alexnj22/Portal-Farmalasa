@@ -9,6 +9,7 @@ import { fetchFaltantesConStockEnOtraSala } from '@nucleo/data/inventory';
 import { contarPorVencer } from '@nucleo/data/inventoryMovements';
 import { BRANCH_A_ERP } from '@nucleo/constants/erp';
 import { fetchBitacoraDia, fetchLibro, pendientesDelDia } from '@nucleo/data/bitacoras';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { diasEntre, fechaTexto, hoySV, sumarDias } from '@nucleo/utils/fecha';
 import Widget, { Chip, Cuenta, Esqueleto, Renglon, Vacio } from '../Widget';
 import { Avance } from '../Kpi';
@@ -141,14 +142,14 @@ export function Traslados({ ctx }) {
   const todas = ctx.getScope?.('traslados') === 'ALL';
   const { dato, cargando, error } = useDato(`traslados:${todas ? 'todas' : ctx.sala}`, async () => {
     const cubro = todas || !ctx.sala ? [] : await fetchSalasQueCubro(ctx.sala);
-    if (!cubro) throw new Error('no se leyó qué sucursales cubre');
-    const salas = todas ? null : [String(ctx.sala), ...cubro.map((s) => String(s.branch_id ?? s))];
+    const salas = todas ? null : [String(ctx.sala), ...(cubro ?? []).map((s) => String(s.branch_id ?? s))];
     const [c, r] = await Promise.all([
       fetchTrasladosPorConfirmar({ branchIds: salas }),
       fetchTrasladosPorRecibir({ branchId: todas ? null : ctx.sala }),
     ]);
-    if (c.error || r.error) throw c.error || r.error;
-    return { porContestar: c.total ?? c.filas?.length ?? 0, porRecibir: (r.filas || []).length };
+    if (c.error) throw c.error;
+    if (r.error) mensajeAmigable(r.error); // avisa a Soporte
+    return { porContestar: c.total ?? c.filas?.length ?? 0, porRecibir: r.error ? null : (r.filas || []).length, parcial: !cubro };
   });
   const d = dato || { porContestar: 0, porRecibir: 0 };
   return (
@@ -158,7 +159,8 @@ export function Traslados({ ctx }) {
           <Renglon primero titulo="Por contestar" detalle="Lo que otra sucursal pide a la tuya" onPress={() => ctx.abrir('/traslados')}
             izquierda={<Chip icono="ClipboardList" color={MARCA.ambar} tamano={30} />} derecha={<Cuenta n={d.porContestar} color={MARCA.ambar} />} />
           <Renglon titulo="En camino" detalle="Lo que viene para tu sucursal" onPress={() => ctx.abrir('/traslados')}
-            izquierda={<Chip icono="Truck" color={MARCA.azul} tamano={30} />} derecha={d.porRecibir ? `${d.porRecibir}` : '—'} />
+            izquierda={<Chip icono="Truck" color={MARCA.azul} tamano={30} />} derecha={d.porRecibir === null ? 'Sin leer' : d.porRecibir ? `${d.porRecibir}` : '—'} />
+          {d.parcial ? <Vacio texto="No se pudo ver qué otras sucursales cubres. Puede faltar algún traslado." /> : null}
         </>
       )}
     </Widget>

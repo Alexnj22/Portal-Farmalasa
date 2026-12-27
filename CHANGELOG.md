@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.101 — Traslados muestra lo que sí leyó
+
+- En Inicio, si sólo faltaba saber qué sucursales cubres, no se veía cuántos traslados esperan respuesta. Ahora sale el número con un aviso de que puede faltar alguno. En la app, igual.
+
+Gemelo: preventa — su baldosa no usa el aviso nuevo, no cambia
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.100 — El vale en duda conserva lo que marcaste
 
 - Al retirar, si la caja no contestaba y la lista de atrás se actualizaba, se borraba lo marcado. Ahora se conserva y el reintento es del mismo vale.

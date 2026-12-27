@@ -234,6 +234,9 @@ export default function LanzadorSolicitud({
     // «Sin vencidos» con su check verde. O sea que afirmaba algo que nadie
     // midió. Con `error` la baldosa lo dice, sin check y sin figura.
     error = null,
+    // Se leyó, pero puede faltar algo: va el número con su aviso, y sin número
+    // no se afirma que no hay nada.
+    parcial = null,
     // El número salió de una lista con TOPE: si llegó al tope, el real puede
     // ser mayor, y se muestra «40+» en vez de presentar el corte como el total.
     tope = null,
@@ -353,7 +356,13 @@ export default function LanzadorSolicitud({
                             <>
                                 <span className={`shrink-0 font-black leading-none tabular-nums ${alto ? 'text-display-lg' : 'text-display'} ${acento.texto}`}>{cifra}</span>
                                 <span className={`min-w-0 truncate text-caption font-semibold ${acento.texto}`}>{etiqueta}</span>
+                                {parcial && <span role="img" aria-label={parcial} title={parcial} className="shrink-0 self-center text-warning-text"><AlertTriangle size={14} strokeWidth={2.5} /></span>}
                             </>
+                        ) : parcial ? (
+                            <span title={parcial} className="min-w-0 flex items-center gap-1.5 text-body-sm font-bold text-warning-text">
+                                <AlertTriangle size={15} strokeWidth={2.5} className="shrink-0" />
+                                <span className="truncate">No se pudo leer todo</span>
+                            </span>
                         ) : (
                             // En calma el renglón no puede ser una nota al pie
                             // perdida: dice «al día» con su check, al tamaño

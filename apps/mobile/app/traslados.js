@@ -39,7 +39,7 @@ import { useComposicionTraslado } from '@nucleo/store/composicionTraslado';
 import { fetchBolsaAjena, reportarBolsaPorError } from '@nucleo/data/rutaBolsas';
 import { fetchEstadoDeGrupos, fetchSalasQueCubro, fetchTrasladosHistorial, fetchTrasladosPorConfirmar, fetchTrasladosPorRecibir, fetchTrasladoPorCodigo, recibirTraslado } from '@nucleo/data/traslados';
 import { fallo, listo, trabajando } from '../componentes/Progreso';
-import { BotonGrande, Vacio } from '../componentes/formulario/Piezas';
+import { Aviso, BotonGrande, Vacio } from '../componentes/formulario/Piezas';
 import { fetchEnviosHistorial, fetchEnviosVivos, momentoDelEnvio } from '@nucleo/data/envios';
 import { buscadorDePersonas, motivoDeRechazoCorto } from '@nucleo/utils/movimientoTexto';
 import { textoBuscable } from '@nucleo/utils/trasladoTexto';
@@ -128,7 +128,7 @@ export default function Traslados() {
   const persona = useMemo(() => buscadorDePersonas(empleados), [empleados]);
 
   const cargar = useCallback(async () => {
-    const cubro = todas || !miSala ? [] : await fetchSalasQueCubro(miSala).catch(() => []);
+    const cubro = todas || !miSala ? [] : await fetchSalasQueCubro(miSala).catch(() => null);
     const salas = todas ? null : [String(miSala), ...(cubro || []).map((s) => String(s.branch_id ?? s))];
     const [c, r, e] = await Promise.all([
       decide ? fetchTrasladosPorConfirmar({ branchIds: salas }) : { filas: [] },
@@ -137,7 +137,7 @@ export default function Traslados() {
       fetchTrasladosPorRecibir({ branchId: todas ? salaRecibir : miSala }),
       fetchEnviosVivos(),
     ]);
-    setDatos({ piden: c.filas || [], recibir: r.filas || [], envios: e.envios || [], fallos: { piden: c.error, recibir: r.error, envios: e.error } });
+    setDatos({ piden: c.filas || [], recibir: r.filas || [], envios: e.envios || [], fallos: { piden: c.error, cubro: decide && cubro === null, recibir: r.error, envios: e.error } });
     // El estado de los grupos va después y sólo por los que aparecen: es adorno;
     // si falla, las tarjetas se ven igual, sin el encabezado.
     const ids = (r.filas || []).map((f) => f.metadata?.grupo_id).filter(Boolean);
@@ -354,11 +354,16 @@ export default function Traslados() {
         refreshControl={<Refrescar refreshing={recargando} onRefresh={recargar} />}>
         <FiltrosActivos grupos={filtrosDeVista} />
 
+        {vista === 'piden' && datos?.fallos.cubro && !datos.fallos.piden ? (
+          <View style={{ marginHorizontal: 16 }}>
+            <Aviso tono="cuidado" texto="No se pudo ver qué otras sucursales cubres ahora. Puede faltar algún traslado. Desliza hacia abajo para intentar de nuevo." />
+          </View>
+        ) : null}
         {vista === 'piden' ? (
           piden.length ? piden.map((f) => (
             <TarjetaTraslado key={f.id} fila={f} persona={persona(f.employee_id)} onPress={() => abrir(f)}
               estado={{ texto: 'Por contestar', color: MARCA.ambar }} />
-          )) : datos?.fallos.piden && !datos.piden.length ? <NoCargo /> : datos ? <Vacio titulo="Nadie te está pidiendo nada" detalle="Lo que otra sucursal le pida a la tuya aparece aquí." /> : null
+          )) : datos?.fallos.piden && !datos.piden.length ? <NoCargo /> : datos && !datos.fallos.cubro ? <Vacio titulo="Nadie te está pidiendo nada" detalle="Lo que otra sucursal le pida a la tuya aparece aquí." /> : null
         ) : null}
 
         {vista === 'recibir' ? (

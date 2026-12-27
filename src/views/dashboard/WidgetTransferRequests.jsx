@@ -473,14 +473,14 @@ export default function WidgetTransferRequests({ irA = null } = {}) {
         // pedirlos aparte haría que la baldosa se dibuje dos veces, una con la
         // mitad del contenido. Su alcance lo decide el RLS, no `branchId`.
         const [a, b, c] = await Promise.all([
-            fetchTrasladosPorConfirmar({ branchIds: branchId ? [branchId, ...cubiertas] : null }),
+            fetchTrasladosPorConfirmar({ branchIds: branchId ? [branchId, ...(cubiertas ?? [])] : null }),
             fetchTrasladosPorRecibir({ branchId }),
             fetchEnviosVivos(),
         ]);
         if (a.error || b.error || c.error) {
             setError(mensajeAmigable(a.error ?? b.error ?? c.error, 'No se pudo leer.'));
         } else {
-            setError(null);
+            setError(cubiertas === null ? 'No se pudo ver qué otras sucursales cubres ahora. Puede faltar algún traslado.' : null);
         }
         setPorConfirmar(a.filas);
         setPorRecibir(b.filas);

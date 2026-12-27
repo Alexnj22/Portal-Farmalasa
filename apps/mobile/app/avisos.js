@@ -49,7 +49,7 @@ import Tocable from '../componentes/Tocable';
 import { MARCA } from '../componentes/inicio/marca';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
-import { Vacio } from '../componentes/formulario/Piezas';
+import { Aviso, Vacio } from '../componentes/formulario/Piezas';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
 // El detalle se pide para los avisos que nombran una solicitud todavía abierta.
@@ -110,6 +110,7 @@ export default function Notificaciones() {
   const { hasPermission } = auth;
   const porDecidir = usePorDecidir((s) => s.items);
   const cargarPorDecidir = usePorDecidir((s) => s.cargar);
+  const decidirSinLeer = usePorDecidir((s) => s.sinLeer);
   const persona = useMemo(() => buscadorDePersonas(empleados), [empleados]);
   // Con la persona como dependencia, no con `auth` entero: `useAuth` devuelve
   // un objeto nuevo en cada dibujo y la lista se releería sin parar.
@@ -257,6 +258,12 @@ export default function Notificaciones() {
           {visibles.length ? <Enlace texto="Borrar todas" onPress={borrarTodas} /> : null}
         </View>
 
+        {decidirSinLeer ? (
+          <View style={{ marginHorizontal: 16 }}>
+            <Aviso tono="cuidado" texto="No se pudo leer todo lo que tienes por decidir. Desliza hacia abajo para intentar de nuevo." />
+          </View>
+        ) : null}
+
         {totalPorDecidir ? (
           <>
             <Seccion texto={`Por decidir · ${totalPorDecidir}`} nota="Siguen aquí hasta que las apruebes o las rechaces." />
@@ -277,7 +284,7 @@ export default function Notificaciones() {
             elimina»). Decidida = la base la dio por leída (read_at): sale de la
             bandeja y queda en el historial, como cualquier aviso leído. */}
 
-        {vacio ? (
+        {vacio && !decidirSinLeer ? (
           <Vacio tono="bien" titulo="Todo al día" detalle="No tienes nada por decidir ni notificaciones sin leer." />
         ) : null}
       </ScrollView>

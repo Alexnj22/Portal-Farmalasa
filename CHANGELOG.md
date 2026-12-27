@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.97 — Traslados dice lo que no pudo leer
+
+Si no se podía leer qué otras sucursales cubre la tuya, los traslados que te piden salían incompletos y sin aviso. Ahora lo dice. También avisa si no se pudo ver el otro lote que te proponen, y deja volver a intentar.
+
+En la app, además, «Notificaciones» e Inicio ya no dicen «Todo al día» cuando no se pudo leer lo que tienes por decidir.
+
+Gemelo: notificaciones — el portal no junta ahí lo que está por decidir
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.96 — Asistencia avisa si faltan las marcaciones
 
 En la auditoría de asistencia, si no se podían leer las marcaciones, el día se veía sin marcas y sin aviso. Ahora lo dice, deja volver a intentar, y sin ellas no muestra totales ni faltas ni deja cerrar la quincena. Igual en la app.

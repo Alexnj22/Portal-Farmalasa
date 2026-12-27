@@ -58,7 +58,7 @@
     "modulo:entrevistas": "próximamente: no tiene pantalla en ningún lado (EXCEPCIONES de scripts/app-nativa-gate.mjs)",
     "modulo:ios_test": "diagnóstico del dispositivo: el portal prueba el navegador y la app prueba el teléfono; cada lado mide lo suyo",
     "src/components/asistencia/PorDecidirPanel.jsx": "en la app la pérdida del descanso semanal se decide en el portal, junto a la planilla; las horas de más, las marcaciones con alerta y las correcciones sí están en `personas/Quincena.js`",
-    "src/views/ReportePrivadoView.jsx": "reporte suelto por enlace, sólo para administración y en computadora (pedido del usuario 2026-12-27)",
+    "src/views/ReportePrivadoView.jsx": "reporte suelto por enlace, sólo para administración: no es un módulo. Su gemela en la app es `apps/mobile/app/reporte/[clave].js`",
     "src/views/SoloComputadoraView.jsx": "la pantalla que en un teléfono manda del portal a la app: en la app no tiene sentido",
     "modulo:trazabilidad": "informe impreso para auditoría, en hoja carta: sólo admin y Compras, en el portal (decisión del usuario 2026-12-02)",
     "src/views/TrazabilidadView.jsx": "módulo trazabilidad: sólo en el portal (decisión del usuario 2026-12-02)",
@@ -68,6 +68,7 @@
   "soloApp": {
     "apps/mobile/app/pestana-rapida.js": "pestañas propias de la app (Menú, Buscar, Rápida, Yo): en el portal eso es la barra lateral y el menú del usuario, que son chasis",
     "apps/mobile/app/portal.js": "el portal incrustado dentro de la app (estrategia mixta): pieza de la plataforma",
+    "apps/mobile/app/reporte/[clave].js": "reporte suelto por enlace, sólo para administración: no es un módulo. Su gemela en el portal es `src/views/ReportePrivadoView.jsx`",
     "apps/mobile/app/ventas-hoy.js": "«Ventas de hoy» no existe en el portal: es una pantalla nativa (pantallas.js)",
     "apps/mobile/app/(tabs)/buscar/index.js": "pestañas propias de la app (Menú, Buscar, Rápida, Yo): en el portal eso es la barra lateral y el menú del usuario, que son chasis",
     "apps/mobile/app/(tabs)/menu/index.js": "pestañas propias de la app (Menú, Buscar, Rápida, Yo): en el portal eso es la barra lateral y el menú del usuario, que son chasis",

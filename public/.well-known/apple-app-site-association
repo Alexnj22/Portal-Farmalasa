@@ -27,6 +27,10 @@
           {
             "/": "/foto/*",
             "comment": "El QR de la computadora para mandar una foto: con la app del personal la abre; sin ella, la pagina /foto de siempre."
+          },
+          {
+            "/": "/reporte/*",
+            "comment": "Un reporte de administracion: en el telefono se ve en la app."
           }
         ]
       }

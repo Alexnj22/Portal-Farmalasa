@@ -122,6 +122,9 @@ export function destinoDeRuta(url) {
   // ficha nativa, no el directorio entero.
   const persona = url.match(/^\/personal\/empleado\/([^/?#]+)/) || (ruta === '/personal' ? url.match(/[?&]empleado=([^&#]+)/) : null);
   if (persona) return { pathname: '/empleado/[id]', params: { id: decodeURIComponent(persona[1]) } };
+  // Un reporte suelto de administración, por su enlace.
+  const reporte = url.match(/^\/reporte\/([^/?#]+)/);
+  if (reporte) return { pathname: '/reporte/[clave]', params: { clave: decodeURIComponent(reporte[1]) } };
   // La pantalla nativa recibe la misma dirección con sus parámetros
   // (`/ventas-hoy?sala=3` abre esa sala).
   const nativa = nativaDe(ruta);

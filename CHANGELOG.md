@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.93 — Los reportes de administración se ven en la app
+
+El enlace de un reporte abre en la app del personal, con el mismo permiso que en el
+portal: sólo administración. Se puede guardar o compartir la tabla de productos.
+
+- App: pantalla nueva `reporte/[clave]`; la burbuja del chat no sale ahí.
+- iPhone: el enlace `/reporte/…` se agrega a los que abren la app.
+- En un teléfono sin abrir la app, la página ofrece «Abrir el reporte en la app».
+
+Gemelo: chat_clientes — la burbuja flotante sólo existe en la app; en el portal el reporte va a pantalla completa
+Gemelo: auditview — sólo se agrega una función para guardar la tabla de un reporte; la exportación de la bitácora no cambia
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.92 — Aviso de tipos en los reportes de administración
 
 Se aclara el tipo del error al bajar un reporte. No cambia nada en pantalla.

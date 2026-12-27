@@ -13,6 +13,7 @@
 // Las tablets y las rutas públicas (foto por QR, puntos, encuestas) no pasan
 // por aquí.
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Mail, Monitor, Play, Smartphone, BellRing, CircleAlert, Check, IdCard } from 'lucide-react';
 import Button from '../components/common/Button';
 import Notice from '../components/common/Notice';
@@ -129,6 +130,9 @@ function ConDui({ telefono }) {
 }
 
 export default function SoloComputadoraView({ telefono }) {
+    // El enlace de un reporte: con la app instalada, se abre ahí mismo.
+    const { pathname } = useLocation();
+    const reporte = /^\/reporte\/[a-z0-9-]+$/.test(pathname) ? pathname.slice(1) : null;
     return (
         <main className="min-h-[100dvh] w-full bg-surface-page flex items-center justify-center px-4 pt-[calc(var(--sa-top)+1.5rem)] pb-[calc(var(--sa-bottom)+1.5rem)]">
             <section data-surface="card" className="w-full max-w-md overflow-hidden">
@@ -147,6 +151,11 @@ export default function SoloComputadoraView({ telefono }) {
                             El portal solo se usa en computadora. En el teléfono, descarga la app y entra con tu usuario y contraseña del portal.
                         </p>
                     </div>
+                    {reporte && (
+                        <Button icon={Smartphone} className="w-full" onClick={() => globalThis.location?.assign(`farmalasa://${reporte}`)}>
+                            Abrir el reporte en la app
+                        </Button>
+                    )}
                     <div className="flex items-center gap-2 text-body-sm font-semibold text-content">
                         {telefono === 'iphone'
                             ? <><LogoApple size={16} /> iPhone</>

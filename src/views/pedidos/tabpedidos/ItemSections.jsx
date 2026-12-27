@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
+import Notice from '../../../components/common/Notice';
 import { SkeletonText, LoadingState } from '../../../components/common/StateViews';
 import { AnimatePresence, m as motion } from 'framer-motion';
 import { ChevronDown, ChevronRight, Search, X, Check, RotateCcw, ShieldAlert } from 'lucide-react';
@@ -344,6 +345,8 @@ export default function ItemSections({ allItems, loading, canEditMinMax = false 
     const [savedId,         setSavedId]         = React.useState(null);
     const [errorMap,        setErrorMap]        = React.useState({});
     const [resetZeroTarget, setResetZeroTarget] = React.useState(null);
+    const [sinLeer,         setSinLeer]         = React.useState(false);
+    const [vuelta,          setVuelta]          = React.useState(0);
     const debounceRef = React.useRef({});
 
     // Stable key so the effect only refires when the set of revision_minmax products changes
@@ -376,7 +379,9 @@ export default function ItemSections({ allItems, loading, canEditMinMax = false 
             // dejó el motivo en consola. No devuelve `error` porque un fallo a
             // media paginación no es un error de una sola consulta.
             const { data } = await fetchStockParamsForRevision(productIds, sucursalIds);
-            if (!data || !vigente) return;
+            if (!vigente) return;
+            setSinLeer(!data);
+            if (!data) return;
             const map = {};
             for (const psp of data) map[`${psp.erp_product_id}_${psp.erp_sucursal_id}`] = psp;
             const em = {};
@@ -393,7 +398,7 @@ export default function ItemSections({ allItems, loading, canEditMinMax = false 
             setOrigMap({ ...em });
         })();
         return () => { vigente = false; };
-    }, [revisionKey, canEditMinMax]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [revisionKey, canEditMinMax, vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Must be defined BEFORE any early return — hooks cannot be called conditionally
     const revertToOrig = React.useCallback((rowId) => {
@@ -490,7 +495,12 @@ export default function ItemSections({ allItems, loading, canEditMinMax = false 
     const renderMinMaxRow = (row, colCount) => {
         if (!row.revision_minmax || !canEditMinMax) return null;
         const psp      = pspMap[`${row.erp_product_id}_${row.erp_sucursal_id}`];
-        const edit     = editMap[row.id] ?? { min: '0', max: '0' };
+        const edit     = editMap[row.id];
+        // Sin leer no hay campos: salían en 0 y «Restaurar» guardaba 0 / 0, o sea
+        // sacaba el producto del próximo pedido. Si falló, el aviso va arriba.
+        if (!edit) return sinLeer ? null : (
+            <tr key={`mm_${row.id}`}><td colSpan={colCount} className="px-4 pb-2.5 pt-0"><LoadingState variant="inline" size="sm" /></td></tr>
+        );
         const isSaving = savingId === row.id;
         const isSaved  = savedId  === row.id;
         const err      = errorMap[row.id] ?? null;
@@ -564,7 +574,12 @@ export default function ItemSections({ allItems, loading, canEditMinMax = false 
             <ItemSection
                 label="Revisar regla de despacho" count={porRegla.length} variante="danger" rows={porRegla} columns={colsRegla(canEditMinMax)}
                 renderRowExtra={renderMinMaxRow}
-                noteEl={<div className="flex items-start gap-2 text-caption text-danger-text/80 bg-danger/10 border border-danger/30 rounded-xl px-3 py-2"><ShieldAlert size={12} className="mt-0.5 shrink-0 text-danger" />Estos productos no se despacharon. Lo que se necesitaba no llegó al mínimo de la regla, o bodega ya lo había asignado a otras sucursales. Revisa la columna «Motivo»{canEditMinMax ? ' y ajusta el Mín/Máx.' : '.'}</div>}
+                noteEl={<>{sinLeer && canEditMinMax && (
+                    <Notice variant="warning" compact className="mb-2"
+                        action={<Button size="sm" variant="secondary" onClick={() => { setSinLeer(false); setVuelta(n => n + 1); }}>Volver a intentar</Button>}>
+                        No se pudieron leer los Mín/Máx. Sin eso no se pueden ajustar.
+                    </Notice>
+                )}<div className="flex items-start gap-2 text-caption text-danger-text/80 bg-danger/10 border border-danger/30 rounded-xl px-3 py-2"><ShieldAlert size={12} className="mt-0.5 shrink-0 text-danger" />Estos productos no se despacharon. Lo que se necesitaba no llegó al mínimo de la regla, o bodega ya lo había asignado a otras sucursales. Revisa la columna «Motivo»{canEditMinMax ? ' y ajusta el Mín/Máx.' : '.'}</div></>}
             />
             <ConfirmModal
                 isOpen={!!resetZeroTarget}

@@ -86,7 +86,7 @@ export async function fetchQuincenaTimesheets(startDate, endDate) {
 /** Lo de asistencia que no se pudo leer, en palabras. `null` si se leyó todo. */
 export const avisoAsistenciaSinLeer = (/** @type {Record<string, boolean>} */ falla) => {
     const que = Object.entries({
-        horas: 'las horas', horarios: 'los horarios', turnos: 'los turnos extra', resolver: 'lo que falta resolver',
+        horas: 'las horas', marcas: 'las marcaciones', horarios: 'los horarios', turnos: 'los turnos extra', resolver: 'lo que falta resolver',
     }).filter(([k]) => falla?.[k]).map(([, v]) => v);
     if (!que.length) return null;
     return `No se pudo leer: ${que.join(', ')}. Lo que ves aquí puede estar incompleto.`;

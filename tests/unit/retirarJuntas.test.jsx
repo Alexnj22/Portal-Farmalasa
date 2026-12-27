@@ -8,7 +8,7 @@ const aplicar = vi.fn();
 vi.mock('@nucleo/data/creditos', () => ({ aplicarAnticipoACredito: (...a) => aplicar(...a) }));
 vi.mock('@nucleo/data/bolsas', () => ({ anotarSalida: vi.fn() }));
 vi.mock('@nucleo/data/reservas', () => ({
-    entregarApartado: vi.fn(),
+    entregarApartado: vi.fn(), fetchJuntosAlRetirar: async () => [],
     fetchParaRetirar: async () => ({ codigo: 'R-000001', producto: 'A', cliente: 'ANA', total: 2.1, pagado: 2.1, saldo: 0, efectivo: 0, otras_formas: 0, en_linea: 2.1, listo: true }),
 }));
 

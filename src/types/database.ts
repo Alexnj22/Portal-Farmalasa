@@ -40996,6 +40996,10 @@ export type Database = {
         Args: { p_apartado: Json; p_branch_id: number }
         Returns: Json
       }
+      apartado_juntos: {
+        Args: { p_apartado: Json; p_branch_id: number }
+        Returns: Json
+      }
       apartado_marcar_entregado: {
         Args: { p_apartado: Json; p_employee: string }
         Returns: undefined
@@ -41020,6 +41024,25 @@ export type Database = {
       apartado_traslados_pedidos: {
         Args: { p_apartado: Json }
         Returns: string[]
+      }
+      apartado_va_por_vale: { Args: { p: Json }; Returns: boolean }
+      apartado_vale_deshacer: {
+        Args: { p_employee: string; p_movimiento: number }
+        Returns: number
+      }
+      apartados_entregar_vale: {
+        Args: { p_employee: string; p_movimiento: number }
+        Returns: Json
+      }
+      apartados_reclamar_vale: {
+        Args: {
+          p_apartados: Json
+          p_branch_id: number
+          p_employee: string
+          p_monto: number
+          p_movimiento: number
+        }
+        Returns: Json
       }
       aperturas_de_la_manana: { Args: { p_fecha?: string }; Returns: Json }
       aplicar_barrido_proveedores: {
@@ -49107,6 +49130,16 @@ export type Database = {
           p_monto: number
           p_preventa: number
           p_reserva: number
+        }
+        Returns: number
+      }
+      preventa_pedir_vale_de_anticipos: {
+        Args: {
+          p_branch: number
+          p_codigo: string
+          p_monto: number
+          p_preventa: number
+          p_reservas: number[]
         }
         Returns: number
       }

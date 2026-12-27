@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.99 — La campana dice cuando no pudo leer tus notificaciones
+
+- Si la lectura fallaba, la campana decía «Todo al día» aunque hubiera notificaciones. Ahora dice que no se pudieron leer y deja volver a intentar. En la app, igual.
+
+Gemelo: notificaciones — mismo cambio del portal en la campana (src/components/common/NotificationBell.jsx), en este commit
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.98 — Sin leer los Mín/Máx no se pueden cambiar
 
 - En un pedido, «Revisar regla de despacho» mostraba el Mín/Máx en 0 mientras leía o si no se podía leer, y «Restaurar» guardaba ese 0. Ahora los campos salen cuando ya se leyó; si falla, lo dice y deja volver a intentar. En la app se quedaba en «Cargando…».

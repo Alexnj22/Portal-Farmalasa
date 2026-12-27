@@ -18,8 +18,11 @@ export default function PropuestasDeLote() {
     const [lista, setLista] = useState([]);
     const [ocupado, setOcupado] = useState(null);
     const [error, setError] = useState('');
+    const [sinLeer, setSinLeer] = useState(false);
 
-    const cargar = useCallback(() => fetchPropuestasDeMiSala().then(setLista), []);
+    // Si no se pudo leer se queda lo que había y se dice: callado parecía que no
+    // había nada por contestar, y a las 3 horas se acepta solo.
+    const cargar = useCallback(() => fetchPropuestasDeMiSala().then((l) => { setSinLeer(l === null); if (l) setLista(l); }), []);
     useEffect(() => {
         cargar();
         // Sólo con la pestaña a la vista (2026-12-21): oculta, nadie mira el resultado.
@@ -36,9 +39,14 @@ export default function PropuestasDeLote() {
         cargar();
     };
 
-    if (!lista.length) return null;
+    if (!lista.length && !sinLeer) return null;
     return (
         <div className="flex flex-col gap-2 px-4 md:px-5 pt-4">
+            {sinLeer && (
+                <Notice variant="warning" compact action={<Button size="sm" variant="secondary" onClick={cargar}>Volver a intentar</Button>}>
+                    No se pudo ver si te propusieron otro lote.
+                </Notice>
+            )}
             {lista.map((p) => (
                 <Notice key={p.id} variant="warning">
                     <span className="block font-semibold">

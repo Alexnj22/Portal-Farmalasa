@@ -38,6 +38,8 @@ const TRASLADOS = new Set(['INVENTORY_TRANSFER_REQUEST', 'INVENTORY_TRANSFER_PUS
 export const usePorDecidir = create((set, get) => ({
   items: [],
   mayoristasSolicitados: null,
+  /** Algo no se pudo leer: la lista puede estar corta y la pantalla lo dice. */
+  sinLeer: false,
   cargando: false,
   cargadoEn: 0,
 
@@ -60,8 +62,8 @@ export const usePorDecidir = create((set, get) => ({
       const [solicitudes, minmax, cubro, envios, mayoristas] = await Promise.all([
         fetchSolicitudesPendientes().catch(() => null),
         hasPermission('requests_minmax', 'can_approve') ? fetchMinMaxPendientes().catch(() => null) : [],
-        decideTraslados && miSala ? fetchSalasQueCubro(miSala).catch(() => []) : [],
-        decideTraslados ? fetchEnviosVivos().catch(() => ({ envios: [] })) : { envios: [] },
+        decideTraslados && miSala ? fetchSalasQueCubro(miSala).catch(() => null) : [],
+        decideTraslados ? fetchEnviosVivos().catch((error) => ({ envios: [], error })) : { envios: [] },
         // Un cliente pidió ser mayorista desde la app (aviso `MAYORISTA_SOLICITUD`):
         // espera hasta que su estado deja de ser 'solicitado'. Si la lectura
         // falla queda `null` y el aviso no se da por pendiente (no se traba).
@@ -101,7 +103,8 @@ export const usePorDecidir = create((set, get) => ({
       // El conjunto de clientes todavía solicitados: con él la bandeja sabe si
       // un aviso MAYORISTA_SOLICITUD sigue esperando (`null` = no se pudo leer).
       const mayoristasSolicitados = mayoristas ? new Set(mayoristas.map((m) => String(m.customer_id))) : null;
-      set({ items, mayoristasSolicitados, cargadoEn: Date.now() });
+      const sinLeer = [solicitudes, minmax, cubro, mayoristas].includes(null) || !!envios.error;
+      set({ items, mayoristasSolicitados, sinLeer, cargadoEn: Date.now() });
     } finally {
       set({ cargando: false });
     }

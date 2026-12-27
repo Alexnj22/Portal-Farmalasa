@@ -84,6 +84,7 @@ export function Hoy({ pestana, datos, ctx }) {
 // ── Pendiente para ti ───────────────────────────────────────────────────────
 export function Pendientes({ datos, ctx }) {
   const porDecidir = usePorDecidir((s) => s.items);
+  const sinLeer = usePorDecidir((s) => s.sinLeer);
   const filas = [
     { id: 'solicitudes', n: porDecidir.filter((i) => i.tipo === 'solicitud' || i.tipo === 'minmax').length, icono: 'ClipboardList', texto: 'Solicitudes por decidir', ruta: '/solicitudes', color: MARCA.ambar },
     { id: 'traslados', n: porDecidir.filter((i) => i.tipo === 'traslado' || i.tipo === 'envio').length, icono: 'ArrowLeftRight', texto: 'Traslados por contestar', ruta: '/traslados', color: MARCA.azul },
@@ -96,7 +97,7 @@ export function Pendientes({ datos, ctx }) {
         <Renglon key={f.id} primero={!i} titulo={f.texto} onPress={() => ctx.abrir(f.ruta)}
           izquierda={<Chip icono={f.icono} color={f.color} tamano={30} />}
           derecha={<Cuenta n={f.n} color={f.color} />} />
-      )) : <Vacio texto="Todo al día" bien />}
+      )) : sinLeer ? <Vacio texto="No se pudo cargar." /> : <Vacio texto="Todo al día" bien />}
     </Widget>
   );
 }

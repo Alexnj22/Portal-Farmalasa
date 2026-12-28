@@ -2,7 +2,7 @@
 // `employeeSlice.js` y se baja al primer uso (ver `porcionesDiferidas.js`).
 import { safeJsonParse, CACHE_KEYS, persistEmployees } from '../utils';
 import {
-    fetchAttendanceSince, insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails,
+    fetchAttendanceSince, fetchMarcasDespuesDe, insertAttendancePunch, deleteAttendancePunch, fetchAttendancePunchDetails,
     updateAttendancePunch,
 } from '../../data/employees';
 import { recalcularPorMarcas } from '../../data/recalculoDeHoras';
@@ -30,6 +30,33 @@ export function conservarMarcas(nuevas, state) {
     });
 }
 
+// Una relectura corta sobre una copia más larga: de `desde` en adelante manda lo
+// recién leído (también lo borrado o corregido) y lo anterior se queda. Quien no
+// cambió conserva su ficha, y si no cambió nadie no se repinta nada.
+function juntarMarcas(state, byEmp, desde, dias) {
+    const corte = +new Date(desde);
+    const huella = (l) => l.map((a) => `${a.id}|${a.timestamp}|${a.type}|${JSON.stringify(a.details ?? null)}`).join();
+    const viejas = (l) => (l || []).filter((a) => +new Date(a.timestamp) < corte);
+    let cambio = false;
+    const next = (state.employees || []).map((e) => {
+        const junta = [...viejas(e.attendance), ...(byEmp.get(String(e.id)) || [])];
+        if (huella(junta) === huella(e.attendance || [])) return e;
+        cambio = true;
+        return { ...e, attendance: junta };
+    });
+    const attendanceDias = Math.max(state.attendanceDias || 0, dias);
+    if (!cambio) return { attendanceDias };
+    persistEmployees(next);
+    const marcasCargadas = { ...state.marcasCargadas };
+    for (const [k, l] of byEmp) marcasCargadas[k] = [...viejas(marcasCargadas[k]), ...l];
+    return { employees: next, attendanceDias, marcasCargadas };
+}
+
+// El número de la última marca LEÍDA. No sale de las fichas: ahí entra también la
+// que uno mismo agrega, y puede haber otras anteriores sin leer.
+let ultimaLeida = 0;
+const anotarUltima = (filas) => { for (const f of filas || []) if (Number(f.id) > ultimaLeida) ultimaLeida = Number(f.id); };
+
 export const createEmployeeArranque = (set, get) => ({
     employees: safeJsonParse(almacen.leer(CACHE_KEYS.EMPLOYEES), []) || [],
     attendanceLoaded: false,
@@ -47,14 +74,18 @@ export const createEmployeeArranque = (set, get) => ({
     // `attendanceDias` recuerda cuántos días cubre la copia cargada. Antes
     // bastaba `attendanceLoaded`: el Inicio cargaba 14 días y Auditoría de
     // asistencia, que pide 62, recibía esos 14 (auditoría 2026-10-21).
-    loadAttendanceLastDays: async (days = 15) => {
+    //
+    // `releer`: para lo que se mira en vivo. Sin eso, con la copia ya cargada
+    // no vuelve a la base y las marcas se quedan como al entrar.
+    loadAttendanceLastDays: async (days = 15, { releer = false } = {}) => {
         const state = get();
-        if (state.attendanceLoaded && (state.attendanceDias || 0) >= days) return true;
+        if (!releer && state.attendanceLoaded && (state.attendanceDias || 0) >= days) return true;
         try {
             const sinceISO = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
             const { data: attData, error } = await fetchAttendanceSince(sinceISO);
             if (error) return false;
 
+            anotarUltima(attData);
             const byEmp = new Map();
             (attData || []).forEach((a) => {
                 const k = String(a.employee_id);
@@ -62,6 +93,11 @@ export const createEmployeeArranque = (set, get) => ({
                 byEmp.get(k).push(a);
             });
             byEmp.forEach((lista) => lista.sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp)));
+
+            if (releer && get().attendanceLoaded) {
+                set((state) => juntarMarcas(state, byEmp, sinceISO, days));
+                return true;
+            }
 
             set((state) => {
                 const next = state.employees.map((e) => ({
@@ -76,6 +112,20 @@ export const createEmployeeArranque = (set, get) => ({
                     marcasCargadas: Object.fromEntries(byEmp),
                 };
             });
+            return true;
+        } catch { return false; }
+    },
+
+    // Sólo lo que entró desde la última lectura. No ve una marca corregida ni
+    // borrada: para eso, de vez en cuando, `loadAttendanceLastDays` con `releer`.
+    leerMarcasNuevas: async (days = 2) => {
+        if (!get().attendanceLoaded || !ultimaLeida) return get().loadAttendanceLastDays(days, { releer: true });
+        try {
+            const desde = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+            const { data, error } = await fetchMarcasDespuesDe(ultimaLeida, desde);
+            if (error) return false;
+            anotarUltima(data);
+            get().mergeKioskAttendance(data);
             return true;
         } catch { return false; }
     },

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Badge from '../components/common/Badge';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import Button from '../components/common/Button';
+import Notice from '../components/common/Notice';
 import { EmptyState } from '../components/common/StateViews';
 import ViewTabBar from '../components/common/ViewTabBar';
 import {
@@ -39,6 +40,7 @@ import { toLocalISODate } from "@nucleo/utils/timeClock.helpers";
 import { compararAsistencia, estadoDeAsistencia } from "@nucleo/utils/estadoDeAsistencia";
 import { hora12 } from "@nucleo/utils/hora";
 import { useAuth } from '@nucleo/context/AuthContext';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 
 import TituloDeSeccion from '../components/common/TituloDeSeccion';
 import PuntoDeEstado from '../components/common/PuntoDeEstado';
@@ -82,7 +84,6 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
   const employees = useStaff(s => s.employees) || EMPTY_ARRAY;
   const branches = useStaff(s => s.branches) || EMPTY_ARRAY;
   const shifts = useStaff(s => s.shifts) || EMPTY_ARRAY;
-  const loadAttendanceLastDays = useStaff(s => s.loadAttendanceLastDays);
   const { user, getScope } = useAuth();
 
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -117,12 +118,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
   };
 
 
-  // ✅ Cargar asistencia últimos N días (si existe la función en tu StaffContext)
-  useEffect(() => {
-    if (typeof loadAttendanceLastDays === "function") {
-      loadAttendanceLastDays(15);
-    }
-  }, [loadAttendanceLastDays]);
+  const { alDia, sinLeer: sinMarcas, refrescar } = useMarcasEnVivo();
 
   // Reloj
   useEffect(() => {
@@ -474,10 +470,20 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
   );
 
   return (
-    <GlassViewLayout icon={Clock} title="Monitor en tiempo real" liveIndicator filtersContent={filtersContent} transparentBody>
+    <GlassViewLayout icon={Clock} title="Monitor en tiempo real" liveIndicator={!sinMarcas} filtersContent={filtersContent} transparentBody>
       <div className="p-4 md:p-6 lg:p-8 space-y-5">
 
-      {filtrosCuerpo && <div className="flex justify-end">{filtrosCuerpo}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-caption font-semibold text-content-3">{alDia ? `Actualizado a las ${hora12(alDia)}` : ''}</span>
+        {filtrosCuerpo}
+      </div>
+
+      {sinMarcas && (
+        <Notice variant="danger" icon={AlertTriangle}
+          action={<Button size="sm" variant="secondary" onClick={refrescar}>Volver a intentar</Button>}>
+          {alDia ? 'No se pudieron leer las marcas nuevas. Lo que ves puede estar atrasado.' : 'No se pudieron leer las marcas.'}
+        </Notice>
+      )}
 
       {/* STATS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">

@@ -9,17 +9,18 @@
 // el almuerzo y la lactancia del día y sus tres últimas marcas.
 //
 // El estado de cada persona sale del núcleo (`estadoDeAsistencia`), el mismo
-// cálculo del portal; las marcaciones, de `loadAttendanceLastDays`. Se relee
+// cálculo del portal; las marcaciones, de `useMarcasEnVivo`. Se relee
 // cada 30 segundos mientras la pantalla está a la vista (punto «En vivo»).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect, useIsFocused } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { COLUMNAS_DE_ASISTENCIA, compararAsistencia, estadoDeAsistencia, ROTULO_ESTADO_ASISTENCIA } from '@nucleo/utils/estadoDeAsistencia';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
@@ -32,7 +33,7 @@ import Avatar from '../componentes/Avatar';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
 import { Contadores, Encabezado, Marcas, PildoraDeCargo } from '../componentes/personas/Piezas';
-import { Vacio } from '../componentes/formulario/Piezas';
+import { Aviso, Vacio } from '../componentes/formulario/Piezas';
 
 const COLOR = { working: MARCA.verde, pause: MARCA.ambar, get pending() { return colorSistema.texto2; }, get finished() { return MARCA.azulClaro; } };
 const columnaDe = (estado) => COLUMNAS_DE_ASISTENCIA.find((c) => c.estados.includes(estado))?.id ?? 'pending';
@@ -53,7 +54,6 @@ export default function Monitor() {
   const empleados = useStaffStore((s) => s.employees);
   const sucursales = useStaffStore((s) => s.branches);
   const turnos = useStaffStore((s) => s.shifts);
-  const cargarAsistencia = useStaffStore((s) => s.loadAttendanceLastDays);
   const todas = getScope?.('monitor') === 'ALL';
   const [salaElegida, setSala] = useState('ALL');
   const sala = todas ? salaElegida : String(user?.branchId ?? '');
@@ -62,12 +62,12 @@ export default function Monitor() {
   const [ahora, setAhora] = useState(() => new Date());
   const [recargando, setRecargando] = useState(false);
 
-  // En vivo mientras se mira: marcas cada 30 s y el reloj cada 30 s.
+  // En vivo mientras se mira: las marcas las relee el núcleo; aquí, el reloj.
+  const { alDia, sinLeer, refrescar } = useMarcasEnVivo({ activo: useIsFocused() });
   useFocusEffect(useCallback(() => {
-    cargarAsistencia?.(2);
-    const t = setInterval(() => { cargarAsistencia?.(2); setAhora(new Date()); }, 30_000);
+    const t = setInterval(() => setAhora(new Date()), 30_000);
     return () => clearInterval(t);
-  }, [cargarAsistencia]));
+  }, []));
   useEffect(() => { setAhora(new Date()); }, [empleados]);
 
   const filas = useMemo(() => (empleados || [])
@@ -116,12 +116,14 @@ export default function Monitor() {
       {grupos.length ? <MenuDeFiltros grupos={grupos} /> : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
-        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargarAsistencia?.(2); setAhora(new Date()); setRecargando(false); }} />}>
+        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await refrescar(); setAhora(new Date()); setRecargando(false); }} />}>
         {grupos.length ? <FiltrosActivos grupos={grupos} /> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 20 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: MARCA.verde }} />
-          <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{`En vivo · ${hora12(ahora)}`}</Text>
-        </View>
+        {sinLeer ? <View style={{ marginHorizontal: 16 }}><Aviso tono="freno" texto={`${alDia ? `No se pudieron leer las marcas nuevas. Lo que ves es de las ${hora12(alDia)}.` : 'No se pudieron leer las marcas.'} Desliza hacia abajo para volver a intentar.`} /></View> : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 20 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: MARCA.verde }} />
+            <Text style={{ color: colorSistema.texto2, fontSize: 13 }}>{alDia ? `En vivo · actualizado a las ${hora12(alDia)}` : 'Leyendo las marcas…'}</Text>
+          </View>
+        )}
         <Contadores items={contadores} activo={filtro ?? 'ALL'} onElegir={(id) => setFiltro(id && id !== 'ALL' ? id : null)} />
 
         {secciones.map((s) => (

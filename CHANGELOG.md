@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.110 — El Monitor en tiempo real se actualiza solo
+
+- Quien marcaba después de abrir el Monitor no aparecía hasta volver a entrar. Ahora las marcas nuevas llegan cada 30 segundos, dice a qué hora se actualizó y avisa si no pudo leer. En la app, deslizar para refrescar siempre trae lo último, también en Auditoría de tiempos.
+
+Gemelo: time_audit — el portal no tiene el gesto de refrescar
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.109 — App: el contrato temporal deja elegir el motivo
 
 Al registrar o editar a una persona con contrato temporal, en la app, «Por qué es temporal» salía sin opciones y no se podía completar. Ya se puede elegir, igual que en el portal.

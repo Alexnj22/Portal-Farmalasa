@@ -96,7 +96,7 @@ export default function AuditoriaDeTiempos() {
   }, []);
   const refrescar = async () => {
     setRecargando(true);
-    const ok = await cargarAsistencia?.(35);
+    const ok = await cargarAsistencia?.(35, { releer: true });
     anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null);
     if (ok !== false) setVuelta((v) => v + 1); // también las horas y el horario
     setRecargando(false);

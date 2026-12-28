@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.135 — iPhone: una hora sin elegir ya no parece elegida
+
+- App en iPhone: una hora que nadie ha elegido dice «Elegir hora». Antes decía «8:00 a. m.», y el formulario no dejaba guardar sin explicar por qué.
+- «Listo» acepta la hora que marca la rueda aunque no se mueva.
+
+Gemelo: schedules — el selector de hora del portal ya muestra «--» cuando está vacío
+Gemelo: vacation_plan — el selector de hora del portal ya muestra «--» cuando está vacío
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.134 — Base al día: el cambio de turno ya instalado
 
 - Se archivan las dos migraciones del cambio de turno, con sus tipos y su registro. La foto del formulario de ingreso en vacaciones usa el tamaño del diseño.

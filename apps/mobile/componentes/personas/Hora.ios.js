@@ -14,7 +14,7 @@ const aTexto = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMi
 export default function Hora({ valor, onCambiar }) {
   const d = aFecha(valor);
   return (
-    <SelectorEnHoja texto={hora12(aTexto(d))} fecha={d} componentes={['hourAndMinute']} estilo="wheel"
+    <SelectorEnHoja texto={valor ? hora12(valor) : 'Elegir hora'} vacio={!valor} fecha={d} componentes={['hourAndMinute']} estilo="wheel"
       onElegir={(x) => onCambiar(aTexto(x))} />
   );
 }

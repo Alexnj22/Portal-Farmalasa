@@ -22,11 +22,13 @@ import { datePickerStyle, padding } from '@expo/ui/swift-ui/modifiers';
 import { colorSistema } from '../Formulario';
 import { FONDO_CONTROL } from '../inicio/marca';
 
-export default function SelectorEnHoja({ texto, fecha, componentes, estilo, range, onElegir }) {
+export default function SelectorEnHoja({ texto, fecha, componentes, estilo, range, vacio = false, onElegir }) {
   const [abierta, setAbierta] = useState(false);
   const [borrador, setBorrador] = useState(fecha);
   const abrir = () => { Haptics.selectionAsync().catch(() => {}); setBorrador(fecha); setAbierta(true); };
-  const listo = () => { setAbierta(false); if (borrador && borrador.getTime() !== fecha.getTime()) onElegir(borrador); };
+  const cerrar = () => { setAbierta(false); if (borrador && borrador.getTime() !== fecha.getTime()) onElegir(borrador); };
+  // Sin nada elegido, «Listo» acepta lo que marca la rueda aunque no se haya movido.
+  const listo = () => { if (vacio && borrador && borrador.getTime() === fecha.getTime()) { setAbierta(false); onElegir(borrador); } else cerrar(); };
   return (
     <>
       <Pressable onPress={abrir} hitSlop={6} accessibilityRole="button" accessibilityHint="Abre el selector"
@@ -34,7 +36,7 @@ export default function SelectorEnHoja({ texto, fecha, componentes, estilo, rang
         <Text style={{ color: colorSistema.texto, fontSize: 17 }}>{texto}</Text>
       </Pressable>
       <Host style={{ position: 'absolute', width: 0, height: 0 }} pointerEvents="none">
-        <BottomSheet isPresented={abierta} onIsPresentedChange={(v) => { if (!v) listo(); }} fitToContents>
+        <BottomSheet isPresented={abierta} onIsPresentedChange={(v) => { if (!v) cerrar(); }} fitToContents>
           <VStack spacing={8} modifiers={[padding({ horizontal: 16, top: 20, bottom: 12 })]}>
             <HStack><Spacer /><Button label="Listo" onPress={listo} /></HStack>
             <DatePicker selection={borrador} displayedComponents={componentes} range={range}

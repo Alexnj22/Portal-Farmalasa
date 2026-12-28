@@ -16,7 +16,7 @@ describe('misDocumentos', () => {
         expect(sols.map((s) => s.id)).toEqual([1, 3]);
     });
     it('pestañas con cuenta, sin las vacías', () => {
-        expect(pestanasDeDocumentos([...exp, ...sols]).map((t) => [t.key, t.cuenta])).toEqual([['ALL', 3], ['EXPEDIENTE', 1], ['DISABILITY', 1], ['CERTIFICATE', 1]]);
+        expect(pestanasDeDocumentos([...exp, ...sols]).map((t) => [t.key, t.cuenta])).toEqual([['ALL', 3], ['EXPEDIENTE', 1], ['DISABILITY', 1], ['CERTIFICATE', 1], ['SOLICITUDES', 0]]);
     });
     it('filtra por pestaña, estado y búsqueda', () => {
         const todos = [...exp, ...sols];

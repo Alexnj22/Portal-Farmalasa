@@ -50,9 +50,10 @@ export function documentosDelExpediente(empleado) {
 }
 
 const SIEMPRE = new Set(['ALL', 'SOLICITUDES']);
-/** Cuántos hay por pestaña; una sin documentos no se muestra (salvo «Todos» y «Mis solicitudes»). */
-export function pestanasDeDocumentos(todos) {
-    const cuenta = (k) => (k === 'ALL' ? todos.length : todos.filter((d) => d.type === k).length);
+/** Cuántos hay por pestaña; una sin documentos no se muestra (salvo «Todos» y «Mis solicitudes»).
+ *  La de «Mis solicitudes» cuenta las que esperan la respuesta de uno. */
+export function pestanasDeDocumentos(todos, porContestar = 0) {
+    const cuenta = (k) => (k === 'ALL' ? todos.length : k === 'SOLICITUDES' ? porContestar : todos.filter((d) => d.type === k).length);
     return PESTANAS_DOCS.map((t) => ({ ...t, cuenta: cuenta(t.key) })).filter((t) => t.cuenta > 0 || SIEMPRE.has(t.key));
 }
 

@@ -18,6 +18,20 @@ export function textoDelAlmuerzo(turno) {
     return inicio ? `Almuerzo ${hora12(inicio)}, ${minutos}\u00a0min` : null;
 }
 
+/**
+ * Por qué ese día no se puede cambiar, o `null`. Los mismos textos con que la
+ * base lo frena al aprobar: sin horario publicado, o los dos con el día libre.
+ * Si no se pudo leer el horario de ninguno y se pide por otra persona, no se
+ * afirma nada: puede ser que quien pide no vea esos horarios.
+ */
+export function motivoDelDia(dias, { nombrePropio, nombreCompanero, esPropia }) {
+    if (!dias || (!dias.propio && !dias.companero && !esPropia)) return null;
+    const falta = !dias.propio ? nombrePropio : !dias.companero ? nombreCompanero : null;
+    if (falta) return `El horario de ${falta} para ese día no está publicado.`;
+    if (!dias.propio.trabaja && !dias.companero.trabaja) return 'Los dos tienen libre ese día: no hay turno que cambiar.';
+    return null;
+}
+
 /** De la vista previa, el antes y el después de una persona. */
 export const cambioDe = (plan, empleadoId) =>
     (plan?.personas || []).find((p) => String(p.employee_id) === String(empleadoId)) ?? null;

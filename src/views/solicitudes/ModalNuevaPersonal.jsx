@@ -29,7 +29,8 @@ import { REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import { fetchEmployeeEventsByTypes } from '@nucleo/data/employeeSelfService';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
-import { textoDelDia } from '@nucleo/utils/cambioDeTurno';
+import { useAuth } from '@nucleo/context/AuthContext';
+import { motivoDelDia, textoDelDia } from '@nucleo/utils/cambioDeTurno';
 import { useTurnosDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { asuetosDeSucursal } from '@nucleo/utils/asuetos';
 import { diaSV, fechaTexto, hoySV } from '@nucleo/utils/fecha';
@@ -228,6 +229,11 @@ export default function ModalNuevaPersonal({
     // Del horario publicado de la semana elegida, no de la de hoy.
     const turnos = useStaffStore(s => s.shifts);
     const delCambio = useTurnosDelCambio({ empleadoId, companeroId: tipo === 'SHIFT_CHANGE' ? payload.targetEmployeeId : null, fecha: payload.date, turnos });
+    const { user } = useAuth();
+    const diaSinCambio = motivoDelDia(delCambio.data, {
+        nombrePropio: shortEmployeeName(sujeto), nombreCompanero: shortEmployeeName(companero),
+        esPropia: String(user?.id ?? '') === String(empleadoId),
+    });
 
     // Si el compañero está incapacitado / de permiso / de vacaciones ese día.
     const [companeroOcupado, setCompaneroOcupado] = useState(null);
@@ -269,7 +275,7 @@ export default function ModalNuevaPersonal({
         const f = faltaParaEnviar({
             empleadoId, tipo, payload, nota, antiguedad,
             vacacionAprobada: !!vacacionExistente.aprobada,
-            incapacidades, companeroOcupado,
+            incapacidades, companeroOcupado, diaSinCambio,
         });
         if (!f) return null;
         const enPantalla = { monto: 'sol-monto', horas: 'sol-horas', dias: 'sol-dias' }[f.campo] ?? f.campo;
@@ -277,7 +283,7 @@ export default function ModalNuevaPersonal({
         const sinCampo = (f.campo === 'empleado' && !puedeElegirEmpleado)
             || (f.campo === 'periodo' && (!antiguedad?.habilitado || vacacionExistente.aprobada));
         return { texto: f.texto, campo: sinCampo ? null : enPantalla };
-    }, [empleadoId, tipo, payload, nota, antiguedad, vacacionExistente, incapacidades, companeroOcupado, puedeElegirEmpleado]);
+    }, [empleadoId, tipo, payload, nota, antiguedad, vacacionExistente, incapacidades, companeroOcupado, diaSinCambio, puedeElegirEmpleado]);
 
     // ── El resumen del encabezado ────────────────────────────────────────────
     // Lo que se va a mandar, en una línea, siempre a la vista. No es adorno: el

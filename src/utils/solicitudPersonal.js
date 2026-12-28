@@ -103,11 +103,11 @@ export const choqueEnRango = (incapacidades, desde, hasta) =>
  * La pantalla la usa para decirlo al lado del botón y llevar hasta el campo.
  *
  * @param {object} ctx — empleadoId, tipo, payload, nota, antiguedad,
- *   vacacionAprobada, incapacidades, companeroOcupado, anioActual
+ *   vacacionAprobada, incapacidades, companeroOcupado, diaSinCambio, anioActual
  */
 export function faltaParaEnviar({
     empleadoId, tipo, payload = {}, nota = '', antiguedad, vacacionAprobada = false,
-    incapacidades = [], companeroOcupado = null, anioActual = new Date().getFullYear(),
+    incapacidades = [], companeroOcupado = null, diaSinCambio = null, anioActual = new Date().getFullYear(),
 }) {
     const f = (texto, campo = null) => ({ texto, campo });
     if (!empleadoId) return f('Elige a nombre de quién va la solicitud.', 'empleado');
@@ -133,6 +133,7 @@ export function faltaParaEnviar({
         const propio = choqueEnDia(incapacidades, payload.date);
         if (propio) return f(`Hay una incapacidad del ${periodoDe(propio)} — no se puede cambiar turno esa fecha.`, 'fecha');
         if (companeroOcupado) return f(`El compañero está ${companeroOcupado.motivo} en esa fecha.`, 'companero');
+        if (diaSinCambio) return f(diaSinCambio, 'fecha');
     }
     if (tipo === 'ADVANCE' && (!payload.amount || Number(payload.amount) <= 0)) return f('Ingresa el monto del anticipo.', 'monto');
     if (tipo === 'CERTIFICATE' && !payload.certificateType) return f('Selecciona el tipo de constancia.', 'constancia');
@@ -155,7 +156,7 @@ export function faltaParaEnviar({
  * texto de `faltaParaEnviar`.
  *
  * @param {object} ctx — empleadoId, tipo, payload, nota, antiguedad,
- *   vacacionAprobada, incapacidades, companeroOcupado, anioActual
+ *   vacacionAprobada, incapacidades, companeroOcupado, diaSinCambio, anioActual
  */
 export function motivoParaNoEnviar(ctx) {
     return faltaParaEnviar(ctx)?.texto ?? null;

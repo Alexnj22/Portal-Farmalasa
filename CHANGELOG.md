@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.7 — Mis documentos: detalles de la revisión de diseño
+
+- En «Mis documentos», cada solicitud dice qué días, con quién o cuánto, igual en el portal y en la app. La pestaña «Mis solicitudes» muestra cuántas esperan tu respuesta. Un cambio de turno en un día sin horario publicado se frena al pedirlo. En la app, las vacaciones dicen desde cuándo es el próximo período y el rechazo se confirma al primer toque.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.6 — Talento Humano aprueba las solicitudes personales
 
 - Vacaciones, permisos, incapacidades, anticipos, constancias y horas extra se cierran con una sola aprobación, la de Talento Humano. Si está ausente o es quien la pide, la aprueba el Administrador y después Supervisión de Ventas. A quien no le toca, la solicitud le dice quién la aprueba.

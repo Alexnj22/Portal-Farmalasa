@@ -154,7 +154,7 @@ export default function MisSolicitudes() {
             <ConfirmModal isOpen={!!cancelarId} onClose={() => setCancelarId(null)} onConfirm={cancelar}
                 title="Cancelar solicitud"
                 message="¿Seguro que quieres cancelar esta solicitud? No se puede deshacer."
-                confirmText="Sí, cancelar" isDestructive={true} />
+                confirmText="Sí, cancelar" cancelText="No" isDestructive={true} />
 
             {nueva && (
                 <Suspense fallback={null}>

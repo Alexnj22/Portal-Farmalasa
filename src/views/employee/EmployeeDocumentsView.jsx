@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import Badge from '../../components/common/Badge';
-import { EmptyState } from '../../components/common/StateViews';
+import { EmptyState, SkeletonText } from '../../components/common/StateViews';
 import Button from '../../components/common/Button';
 import Notice from '../../components/common/Notice';
 import ViewTabBar from '../../components/common/ViewTabBar';
@@ -11,10 +11,10 @@ import {
     FileText, Palmtree, RefreshCw,
     AlertCircle, CheckCircle2, Clock, XCircle, Paperclip,
 } from 'lucide-react';
+import { useCambiosPorContestar } from '@nucleo/hooks/useCambiosPorContestar';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchOwnApprovalRequests } from '@nucleo/data/employeeSelfService';
-import MisSolicitudes from './MisSolicitudes';
 import GlassViewLayout from '../../components/GlassViewLayout';
 import PeriodPicker from '../../components/common/PeriodPicker';
 import OjoDeTarjeta from '../../components/common/OjoDeTarjeta';
@@ -29,6 +29,8 @@ import { datosDelDocumento, documentosDelExpediente, filtrarDocumentos, PESTANAS
 // El visor se baja al ABRIR un documento, no al entrar (2026-10-24): la lista
 // se mira entera sin él. Es lo mismo que ya hace la ficha de la persona.
 const VisorDeDocumento = lazy(() => import('../../components/common/VisorDeDocumento'));
+// Sólo se carga al abrir su pestaña.
+const MisSolicitudes = lazy(() => import('./MisSolicitudes'));
 
 // ─── Configuración por tipo ────────────────────────────────────────────────
 //
@@ -233,6 +235,7 @@ const DocCard = ({ doc, alAbrir }) => {
 // ─── Vista principal ───────────────────────────────────────────────────────
 const EmployeeDocumentsView = () => {
     const { user } = useAuth();
+    const { cuantos: porContestar } = useCambiosPorContestar(user?.id);
     const employees = useStaffStore(s => s.employees);
 
     const [allDocs, setAllDocs]       = useState([]);
@@ -309,7 +312,7 @@ const EmployeeDocumentsView = () => {
     // `Contador` devuelve `null` en cero, así que una pestaña vacía no dibuja
     // un «0»: es la misma burbuja que usa el resto del portal (§16.2), en vez
     // del `· N` pegado al rótulo que había acá.
-    const counts = useMemo(() => Object.fromEntries(pestanasDeDocumentos(todos).map(t => [t.key, t.cuenta])), [todos]);
+    const counts = useMemo(() => Object.fromEntries(pestanasDeDocumentos(todos, porContestar).map(t => [t.key, t.cuenta])), [todos, porContestar]);
 
     // Una pestaña vacía no se dibuja, así que la lista que se le pasa al hook
     // tiene que ser ÉSA y no `TABS`: su contrato es «las visibles AHORA». Con la
@@ -408,7 +411,7 @@ const EmployeeDocumentsView = () => {
         >
             <div className="p-4 md:p-6 space-y-4">
 
-                {enSolicitudes ? <MisSolicitudes /> : <>
+                {enSolicitudes ? <Suspense fallback={<SkeletonText lines={6} />}><MisSolicitudes /></Suspense> : <>
                 {/* Barra de filtros: cuerpo, a la derecha (§17) */}
                 <div className="flex justify-end">{filtrosCuerpo}</div>
 

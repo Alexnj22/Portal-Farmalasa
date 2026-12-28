@@ -137,7 +137,7 @@ export async function decidirSolicitud({ req, modo, nota, aceptadas, userId }) {
         return {
             ok: true,
             aviso,
-            ...propio,
+            titulo: propio?.titulo ?? null,
             mensaje: propio ? propio.mensaje : modo === 'approve'
                 ? (aceptadas ? `Se aplicaron ${aceptadas.length} productos. El resto quedó rechazado.` : 'Solicitud aprobada.')
                 : 'Solicitud rechazada.',

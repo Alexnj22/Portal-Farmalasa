@@ -239,7 +239,7 @@ export function fetchBranchActiveEmployeeIds(branchId) {
 async function conQuienLeToca(filas) {
     const ids = (filas ?? []).filter(r => r?.status === 'PENDING' && LAS_APRUEBA_TALENTO_HUMANO.has(r.type)).map(r => r.id);
     if (!ids.length) return filas;
-    const { data, error } = await supabase.rpc('a_quien_le_tocan', { p_solicitudes: ids });
+    const { data, error } = await supabase.rpc(/** @type {any} */ ('a_quien_le_tocan'), { p_solicitudes: ids });
     if (error) {
         console.error('a_quien_le_tocan:', error.message);
         return filas;
@@ -700,7 +700,7 @@ export function resolverApprovalRequest(requestId, patch, desdeNivel = null) {
  * que sólo sabe hacer eso: PENDING → CANCELLED, y sólo sobre lo suyo.
  * Devuelve `{ data: { ok, ya_resuelta, estado }, error }`.
  */
-/** @typedef {{ ok?: boolean, ya_resuelta?: boolean, estado?: string } | null} ResultadoDeDecision */
+/** @typedef {{ ok?: boolean, ya_resuelta?: boolean, estado?: string, siguiente?: string, avisado?: boolean } | null} ResultadoDeDecision */
 
 export async function cancelarMiSolicitud(requestId) {
     const { data, error } = await supabase.rpc('cancelar_mi_solicitud', { p_solicitud: requestId });
@@ -732,6 +732,16 @@ export async function fetchApprovalRequestById(requestId) {
 // derivado del cargo — el propio y el secundario.
 export function fetchEmployeeRango(employeeId) {
     return supabase.from('employees_safe').select('rango').eq('id', employeeId).maybeSingle();
+}
+
+/** Cuántos cambios de turno esperan la respuesta de `miId`. `null` si no se pudo leer. */
+export async function contarCambiosPorContestar(miId) {
+    const { count, error } = await supabase.from('approval_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('type', 'SHIFT_CHANGE').eq('status', 'PENDING').eq('current_level', 1)
+        .eq('approver_id', miId).neq('employee_id', miId);
+    if (error) { console.error('contarCambiosPorContestar:', error.message); return null; }
+    return count ?? 0;
 }
 
 // ── Cambio de turno ────────────────────────────────────────────────────────

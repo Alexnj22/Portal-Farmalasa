@@ -2,6 +2,8 @@ import { QUIEN_RESUELVE } from '../constants/solicitudModulos';
 import { hora12 } from './hora';
 import { fechaTexto } from './fecha';
 import { loQueNoSalio } from './trasladoTexto';
+import { shortEmployeeName } from './nameUtils';
+import { formatMoney } from './formatNumber';
 
 // Cómo se lee una solicitud que MUEVE PRODUCTO: carga, descarte y traslado.
 //
@@ -143,6 +145,39 @@ export function textoBuscableMovimiento(req) {
 // por la que este archivo existe.
 export const fmtDiaMes = (iso) => !iso ? '—'
     : fechaTexto(iso, { day: '2-digit', month: 'short' });
+
+const tramo = (desde, hasta) => `${fmtDiaMes(desde)}${hasta && hasta !== desde ? ` – ${fmtDiaMes(hasta)}` : ''}`;
+
+/**
+ * Lo que distingue una solicitud PERSONAL de otra, en una línea: qué días, con
+ * quién o cuánto. La misma en la tarjeta del portal y en la de la app.
+ * `miId`: a la otra persona del cambio de turno no se le repite su nombre.
+ */
+export function resumenDePersonal(req, miId = null) {
+    const m = typeof req?.metadata === 'object' && req.metadata ? req.metadata : {};
+    switch (req?.type) {
+        case 'VACATION': return m.startDate ? tramo(m.startDate, m.endDate) : '';
+        case 'DISABILITY': {
+            if (!m.startDate) return '';
+            const dias = Number(m.days) || (m.endDate
+                ? Math.max(1, Math.round((Date.parse(`${m.endDate}T00:00:00`) - Date.parse(`${m.startDate}T00:00:00`)) / 86400000) + 1) : 0);
+            return `${tramo(m.startDate, m.endDate)}${dias ? ` · ${dias} día${dias === 1 ? '' : 's'}` : ''}`;
+        }
+        case 'PERMIT': {
+            const dias = [...(m.permissionDates || [])].sort();
+            if (!dias.length) return '';
+            return dias.length <= 3 ? dias.map(fmtDiaMes).join(', ') : `${dias.length} días, desde ${fmtDiaMes(dias[0])}`;
+        }
+        case 'SHIFT_CHANGE': {
+            const conOtra = m.targetEmployeeName && !(miId && String(m.targetEmployeeId) === String(miId));
+            return [conOtra && `Con ${shortEmployeeName({ name: m.targetEmployeeName })}`, m.date && fmtDiaMes(m.date)].filter(Boolean).join(' · ');
+        }
+        case 'ADVANCE': return m.amount ? formatMoney(Number(m.amount)) : '';
+        case 'OVERTIME': return [m.date && fmtDiaMes(m.date), m.hours && `${m.hours} h`].filter(Boolean).join(' · ');
+        case 'CERTIFICATE': return ({ LABORAL: 'Laboral', SALARIO: 'Salario', BANCARIA: 'Bancaria' })[m.certificateType] || m.certificateType || '';
+        default: return '';
+    }
+}
 
 export const fmtDateFull = (iso) => !iso ? '—'
     : fechaTexto(iso, { day: '2-digit', month: 'short', year: 'numeric' });

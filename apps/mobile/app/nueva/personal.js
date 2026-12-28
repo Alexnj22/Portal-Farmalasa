@@ -25,7 +25,7 @@ import {
 } from '@nucleo/utils/solicitudPersonal';
 import { subirArchivo } from '@nucleo/utils/storageFiles';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
-import { textoDelDia } from '@nucleo/utils/cambioDeTurno';
+import { motivoDelDia, textoDelDia } from '@nucleo/utils/cambioDeTurno';
 import { useTurnosDelCambio } from '@nucleo/hooks/useCambioDeTurno';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -127,8 +127,12 @@ export default function NuevaPersonal() {
 
   const turnos = useStaffStore((s) => s.shifts);
   const delCambio = useTurnosDelCambio({ empleadoId, companeroId: tipo === 'SHIFT_CHANGE' ? payload.targetEmployeeId : null, fecha: payload.date, turnos });
+  const diaSinCambio = motivoDelDia(delCambio.data, {
+    nombrePropio: shortEmployeeName(sujeto), nombreCompanero: shortEmployeeName(companeros.find((e) => String(e.id) === String(payload.targetEmployeeId))),
+    esPropia: String(user?.id ?? '') === String(empleadoId),
+  });
 
-  const motivo = motivoParaNoEnviar({ empleadoId, tipo, payload, nota, antiguedad, vacacionAprobada, incapacidades, companeroOcupado });
+  const motivo = motivoParaNoEnviar({ empleadoId, tipo, payload, nota, antiguedad, vacacionAprobada, incapacidades, companeroOcupado, diaSinCambio });
 
   const enviar = async () => {
     setEnviando(true); trabajando('Enviando la solicitud…');
@@ -198,7 +202,9 @@ export default function NuevaPersonal() {
             <Seccion titulo="Las vacaciones">
               {antiguedad && !antiguedad.habilitado ? <Aviso tono="freno" texto={`Faltan ${antiguedad.faltan} días para cumplir un año en la empresa.`} /> : null}
               {antiguedad?.habilitado ? <Dato primero rotulo="Antigüedad" valor={`${antiguedad.anios} año${antiguedad.anios === 1 ? '' : 's'} y ${antiguedad.meses} mes${antiguedad.meses === 1 ? '' : 'es'}`} /> : null}
-              {antiguedad?.habilitado ? <Dato rotulo="Ventana para tomarlas" valor={`${largo(antiguedad.inicioVentana)} – ${largo(antiguedad.finVentana)}`} /> : null}
+              {antiguedad?.habilitado ? (antiguedad.enVentana
+                ? <Dato rotulo="Ventana para tomarlas" valor={`${largo(antiguedad.inicioVentana)} – ${largo(antiguedad.finVentana)}`} />
+                : <Dato rotulo="Próximo período" valor={`Desde el ${largo(antiguedad.proxAniv)}`} />) : null}
               {vacacionAprobada ? <Aviso tono="freno" texto="Ya hay vacaciones aprobadas." /> : null}
               <Fila rotulo="Desde"><Fecha valor={payload.startDate} desde={hoySV()} onCambiar={(v) => setPayload((p) => ({ ...p, startDate: v, endDate: p.endDate && p.endDate >= v ? p.endDate : masDias(v, 14) }))} /></Fila>
               <Fila rotulo="Hasta"><Fecha valor={payload.endDate} desde={payload.startDate || hoySV()} onCambiar={(v) => set('endDate', v)} /></Fila>

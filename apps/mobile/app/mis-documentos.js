@@ -17,8 +17,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useCambiosPorContestar } from '@nucleo/hooks/useCambiosPorContestar';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { fetchOwnApprovalRequests } from '@nucleo/data/employeeSelfService';
@@ -65,6 +66,10 @@ function rangoDelPeriodo(periodo, libreDesde, libreHasta) {
 export default function MisDocumentos() {
   const { user } = useAuth();
   const empleados = useStaffStore((s) => s.employees);
+  const fetchRequests = useStaffStore((s) => s.fetchRequests);
+  const { cuantos: porContestar, contar } = useCambiosPorContestar(user?.id);
+  // Al volver de contestar una, el número ya cambió.
+  useFocusEffect(useCallback(() => { contar(); }, [contar]));
   const [solicitudes, setSolicitudes] = useState(null);
   const [sinLeer, setSinLeer] = useState(false);
   const { tab } = useLocalSearchParams();
@@ -86,7 +91,7 @@ export default function MisDocumentos() {
 
   const yo = (empleados || []).find((e) => String(e.id) === String(user?.id));
   const todos = useMemo(() => [...documentosDelExpediente(yo), ...(solicitudes || [])], [yo, solicitudes]);
-  const pestanas = useMemo(() => pestanasDeDocumentos(todos), [todos]);
+  const pestanas = useMemo(() => pestanasDeDocumentos(todos, porContestar), [todos, porContestar]);
   const activa = pestanas.some((t) => t.key === pestana) ? pestana : 'ALL';
   const enSolicitudes = activa === 'SOLICITUDES';
   const [desde, hasta] = rangoDelPeriodo(periodo, libreDesde, libreHasta);
@@ -120,12 +125,12 @@ export default function MisDocumentos() {
       {pestanas.length > 1 ? (
         <FijoArriba>
           <Segmentos activa={activa} onCambiar={setPestana}
-            opciones={pestanas.map((t) => ({ id: t.key, label: t.label.replace('Del expediente', 'Expediente') }))} />
+            opciones={pestanas.map((t) => ({ id: t.key, label: `${t.label.replace('Del expediente', 'Expediente')}${t.key === 'SOLICITUDES' && t.cuenta ? ` (${t.cuenta})` : ''}` }))} />
         </FijoArriba>
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12, gap: 12, paddingBottom: 48 }}
         contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag"
-        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}>
+        refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await (enSolicitudes ? Promise.all([fetchRequests({ soloMiasId: String(user?.id ?? '') }), contar()]) : cargar()); setRecargando(false); }} />}>
         {enSolicitudes ? <MisSolicitudes /> : <>
         <FiltrosActivos grupos={grupos} />
         {periodo === 'libre' ? (

@@ -90,7 +90,7 @@ export default function Fotos({ fotos, onCambiar, max = 3, pdf = false, document
     const tinta = principal ? tintaSobre(MARCA.azul) : colorSistema.texto;
     return (
       <Pressable onPress={() => agregar(camara)} disabled={lleno} accessibilityRole="button"
-        style={({ pressed }) => ({ flex: 1, minHeight: 52, borderRadius: 16, paddingHorizontal: 10, flexDirection: 'row', gap: 8,
+        style={({ pressed }) => ({ ...(pdf ? { flexGrow: 1, flexShrink: 1 } : { flex: 1 }), minHeight: 52, borderRadius: 16, paddingHorizontal: 10, flexDirection: 'row', gap: 8,
           alignItems: 'center', justifyContent: 'center', backgroundColor: fondo,
           opacity: lleno ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <IconoFijo name={iconoDe(icono)} size={20} color={principal ? tinta : MARCA.azulClaro} />

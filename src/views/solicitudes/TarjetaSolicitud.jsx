@@ -12,8 +12,8 @@ import { ICONO_POR_TIPO } from '../../components/common/catalogos/tiposDeAviso';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { CaraPersona, ChipPersona } from './PersonasSolicitud';
 import {
-    resumenMovimiento, esMovimiento, esParcial, lineasDe,
-    fmtDiaMes as fmtDate, fmtHora, fmtFechaHora, desdeHace,
+    resumenDePersonal, resumenMovimiento, esMovimiento, esParcial, lineasDe,
+    fmtHora, fmtFechaHora, desdeHace,
     personasDe, cuandoSeDecidio, salaQueEspera, areaQueDecide, motivoDeRechazoCorto,
 } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -64,29 +64,10 @@ const DecisionTraslado = lazy(() =>
 const TYPE_ICONS = ICONO_POR_TIPO;
 
 export const CompactSummary = ({ req }) => {
+    const { user } = useAuth();
     const meta = typeof req.metadata === 'object' && req.metadata ? req.metadata : {};
-    if (req.type === 'VACATION' && meta.startDate)
-        return <span className="text-caption text-content-3">{fmtDate(meta.startDate)}{meta.endDate && meta.endDate !== meta.startDate ? ` — ${fmtDate(meta.endDate)}` : ''}</span>;
-    if (req.type === 'SHIFT_CHANGE' && meta.targetEmployeeName)
-        return <span className="text-caption text-content-3">↔ {meta.targetEmployeeName.split(' ')[0]}{meta.date ? ` · ${fmtDate(meta.date)}` : ''}</span>;
-    if (req.type === 'DISABILITY' && meta.startDate) {
-        const days = meta.days || (meta.endDate ? Math.max(1, Math.round((new Date(meta.endDate+'T00:00:00') - new Date(meta.startDate+'T00:00:00')) / 86400000) + 1) : null);
-        return <span className="text-caption text-content-3">{fmtDate(meta.startDate)}{meta.endDate && meta.endDate !== meta.startDate ? ` — ${fmtDate(meta.endDate)}` : ''}{days ? ` · ${days}d` : ''}</span>;
-    }
-    if (req.type === 'PERMIT') {
-        const dates = meta.permissionDates || [];
-        if (dates.length) return <span className="text-caption text-content-3">{dates.length === 1 ? fmtDate(dates[0]) : `${dates.length} días`}</span>;
-    }
-    if (req.type === 'ADVANCE' && meta.amount)
-        return <span className="text-caption text-content-3">${Number(meta.amount).toLocaleString('es-SV')}</span>;
-    // Horas Extra caía al `req.note`: la lista mostraba el texto libre y no la
-    // fecha ni las horas, que es lo único que distingue una de otra.
-    if (req.type === 'OVERTIME' && (meta.date || meta.hours))
-        return <span className="text-caption text-content-3">{[meta.date && fmtDate(meta.date), meta.hours && `${meta.hours} h`].filter(Boolean).join(' · ')}</span>;
-    if (req.type === 'CERTIFICATE' && meta.certificateType) {
-        const labels = { LABORAL: 'Laboral', SALARIO: 'Salario', BANCARIA: 'Bancaria' };
-        return <span className="text-caption text-content-3">{labels[meta.certificateType] || meta.certificateType}</span>;
-    }
+    const personal = resumenDePersonal(req, user?.id);
+    if (personal) return <span className="text-caption text-content-3">{personal}</span>;
     if (req.type === 'ANNULMENT_REQUEST' && meta.correlativo)
         return <span className="text-caption text-content-3">{meta.correlativo}{meta.reason ? ` · ${meta.reason}` : ''}</span>;
     if (req.type === 'PAYMENT_CHANGE_REQUEST' && meta.correlativo)

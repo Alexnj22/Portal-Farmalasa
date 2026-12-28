@@ -830,6 +830,7 @@ const RequestsView = ({ ambito = 'sucursal' }) => {
                 title="Cancelar solicitud"
                 message="¿Seguro que quieres cancelar esta solicitud? No se puede deshacer."
                 confirmText="Sí, cancelar"
+                cancelText="No"
                 isDestructive={true}
             />
 

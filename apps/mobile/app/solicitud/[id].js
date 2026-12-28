@@ -69,7 +69,7 @@ function Boton({ texto, color, relleno, onPress, deshabilitado, icono }) {
         backgroundColor: relleno ? color : 'transparent', borderWidth: relleno ? 0 : 1.5, borderColor: color,
         opacity: deshabilitado ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       {icono ? <IconoFijo name={icono} size={16} color={relleno ? tintaSobre(color) : color} /> : null}
-      <Text style={{ color: relleno ? tintaSobre(color) : color, fontSize: 17, fontWeight: '700' }}>{texto}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1, color: relleno ? tintaSobre(color) : color, fontSize: 17, fontWeight: '700' }}>{texto}</Text>
     </Pressable>
   );
 }
@@ -212,7 +212,7 @@ export default function Solicitud() {
       <Stack.Screen options={{ ...BARRA_NATIVA, title: titulo }} />
       <ScrollView style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 48 }}
-        contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets
+        contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setVuelta((v) => v + 1); setRecargando(false); }} />}>
         {fila === undefined || redirige ? (
           <Cargando />

@@ -11,8 +11,7 @@ import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { REQUEST_STATUS, rotuloDeSolicitud } from '@nucleo/store/slices/requestsSlice';
 import { misSolicitudes } from '@nucleo/utils/misDocumentos';
-import { detalleDeSolicitud } from '@nucleo/utils/tarjetaDeSolicitud';
-import { fmtFechaHora, motivoDeRechazoCorto } from '@nucleo/utils/movimientoTexto';
+import { fmtFechaHora, motivoDeRechazoCorto, resumenDePersonal } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { nombreDelIconoDeTipo } from '@nucleo/constants/tipoIconos';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
@@ -31,8 +30,8 @@ function Titulo({ children }) {
   return <Text style={{ color: colorSistema.texto2, fontSize: 13, fontWeight: '600', textTransform: MAYUSCULAS, letterSpacing: 0.4, marginLeft: 32 }}>{children}</Text>;
 }
 
-function Ficha({ r, deOtro, persona }) {
-  const contexto = detalleDeSolicitud(r)?.contexto;
+function Ficha({ r, miId, deOtro, persona }) {
+  const contexto = resumenDePersonal(r, miId);
   const motivo = motivoDeRechazoCorto(r);
   return (
     <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/solicitud/[id]', params: { id: String(r.id) } }); }}
@@ -87,9 +86,9 @@ export default function MisSolicitudes() {
       ) : (
         <>
           {porContestar.length ? <Titulo>Esperan tu respuesta</Titulo> : null}
-          {porContestar.map((r) => <Ficha key={r.id} r={r} deOtro persona={quien(r)} />)}
+          {porContestar.map((r) => <Ficha key={r.id} r={r} miId={miId} deOtro persona={quien(r)} />)}
           {mias.length ? <Titulo>Lo que pediste</Titulo> : null}
-          {mias.map((r) => <Ficha key={r.id} r={r} />)}
+          {mias.map((r) => <Ficha key={r.id} r={r} miId={miId} />)}
         </>
       )}
     </View>

@@ -582,6 +582,7 @@ const GRUPOS_CRUDOS = [
             { key: 'branches',     label: 'Sucursales',             desc: 'Gestión de sucursales, contratos y datos operativos',       icono: 'Building2',     hasApprove: false, sub: [
                 { key: 'branches_descargar', label: 'Descargar el historial (CSV)', tipo: 'cap' },
             ]},
+            { key: 'reportes_privados', label: 'Reportes',          desc: 'Los reportes sueltos de administración. Darle este permiso a otro cargo no le deja abrirlos: eso lo decide la base', icono: 'FileText', hasApprove: false },
             { key: 'roles',        label: 'Cargos / Organigrama',   desc: 'Estructura organizacional, jerarquías y cargos',            icono: 'ShieldCheck',   hasApprove: false },
         ],
     },

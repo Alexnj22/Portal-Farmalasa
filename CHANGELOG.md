@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.1 — Unión: ingreso en vacaciones, filtros en Android e histórico
+
+- Se juntan los reportes de administración con lo que venía de la .131 a la .137: los filtros de la app en Android, el ingreso en vacaciones y la corrección de unidades del histórico.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1671.0 — Los reportes de administración salen en el menú
+
+- Portal y app: «Reportes» en el menú, con los reportes que se pueden abrir, por fecha. Lo ve sólo administración. Antes sólo se abrían por su enlace.
+- App: abrir un reporte decía «No se pudo abrir el reporte» aunque el archivo sí bajaba. Ya se lee.
+- Portal en un teléfono: el enlace de un reporte muestra otra vez el botón para abrirlo en la app. Sin sesión, mandaba al inicio y el botón no salía.
+
+Novedades: no — el usuario (2026-12-28), preguntado si se publicaba «sin anunciarlo en Novedades»: «Si»
+
 ## v2.1670.137 — Histórico: corregir una unidad ajusta sus ventas
 
 - En el histórico de sólo consulta, al corregir la unidad de un producto, sus ventas sueltas se ajustan a la nueva. Antes quedaban con la anterior.

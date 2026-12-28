@@ -129,6 +129,7 @@ const SIN_NOVEDAD_POR_DECISION = {
     trazabilidad: 'el usuario, al pedirlo (2026-12-02): «3. no» — informe para auditoría, sólo admin y Compras',
     inventario_inicial: 'el usuario (2026-12-15): módulo para un equipo reducido, sin anuncio',
     datos_anteriores: 'el usuario: «nada va a novedades; luego se revisa el listado» — sólo administración',
+    reportes_privados: 'el usuario (2026-12-28), preguntado si se publicaba «sin anunciarlo en Novedades»: «Si» — sólo administración',
     aguinaldo: 'el usuario (2026-12-18), preguntado por Integración con título y pasos: «sin novedades»',
 };
 for (const k of [...vigilados].sort()) {

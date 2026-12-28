@@ -140,6 +140,8 @@ export const MODULE_MAP = {
     // Liga los productos del histórico con el catálogo. Sólo
     // administración: los datos los cuida la base.
     datos_anteriores:  { path: '/datos-anteriores',   label: 'Datos anteriores',         icono: 'History' },
+    // Sólo administración: cuáles salen y quién los abre lo cuida la base.
+    reportes_privados: { path: '/reportes',           label: 'Reportes',                 icono: 'FileText' },
     // Vecindario: el conteo. Las dos describen el estado FÍSICO de lo que hay
     // guardado —una cuenta unidades, la otra vigila las condiciones en que se
     // guardan— y las dos se llenan de pie, en la sala, con el teléfono.

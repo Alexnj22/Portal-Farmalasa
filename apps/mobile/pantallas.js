@@ -75,6 +75,7 @@ export const PANTALLAS_DE_LA_APP = {
   '/cumplimiento': true, // tablero, vencimientos, registros (crear, cerrar, anular, imprimir el papel) y acreditaciones
   '/inyecciones': true, // por cobrar, pendientes, bitácora (con el libro del CSSP) y ajustes
   '/facturas-compra': true, // los documentos del mes; la ficha con productos, PDF, paquete ZIP, revisión y vincular
+  '/reportes': true, // los reportes sueltos de administración; tocar uno lo abre
   '/corte-z': true, // el Gran Z mensual con su cotejo y el PDF
   '/puntos': true, // resumen, consulta del saldo, avisos, cuentas y traspasos
   '/bolsas': true, // el circuito de administración: recibir, contar y confirmar (la sala va a /bolsas-sala)

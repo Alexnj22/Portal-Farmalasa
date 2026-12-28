@@ -1487,6 +1487,74 @@
    "area": "inventario",
    "por": "código"
   },
+  "historico_codigo": {
+   "area": "ventas",
+   "por": "llamada"
+  },
+  "historico_compra_detalle": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_compras_lista": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_compras_productos": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_ligar": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_minmax_corregir": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_minmax_lista": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_poner_liga": {
+   "area": "ventas",
+   "por": "tablas"
+  },
+  "historico_producto_detalle": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_productos_lista": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_recalcular": {
+   "area": "ventas",
+   "por": "tablas"
+  },
+  "historico_resumen": {
+   "area": "ventas",
+   "por": "tablas"
+  },
+  "historico_venta_detalle": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_ventas_lista": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_ventas_productos": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_ventas_resumen": {
+   "area": "ventas",
+   "por": "código"
+  },
+  "historico_ventas_vendedores": {
+   "area": "ventas",
+   "por": "código"
+  },
   "registrar_promerica_del_voucher": {
    "area": "cortes-efectivo",
    "por": "tablas"

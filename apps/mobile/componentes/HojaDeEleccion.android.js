@@ -32,7 +32,8 @@ export default function HojaDeEleccion({ titulo, opciones, valor, onElegir, onCe
   const elegir = (id) => { onElegir(id); onCerrar(); };
   return (
     <Host seedColor={SEMILLA} style={{ position: 'absolute', width: 1, height: 1 }}>
-      <ModalBottomSheet onDismissRequest={onCerrar} containerColor={colorSistema.fila} contentColor={colorSistema.texto}>
+      {/* Abre completa: a media altura, si la lista llena justo la pantalla, los toques dejan de llegar. */}
+      <ModalBottomSheet skipPartiallyExpanded onDismissRequest={onCerrar} containerColor={colorSistema.fila} contentColor={colorSistema.texto}>
         <LazyColumn contentPadding={{ bottom: 24 }}>
           {[
             <Text key="t" color={colorSistema.texto} style={{ fontSize: 18, fontWeight: '600' }} modifiers={[padding(24, 4, 24, 8)]}>{titulo}</Text>,

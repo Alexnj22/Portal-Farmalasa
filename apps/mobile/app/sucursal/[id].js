@@ -26,7 +26,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, Share, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import Indicador from '../../componentes/Indicador';
-import { abrirEnPestanaNueva } from '../../plataforma/descargas';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -456,7 +455,7 @@ function Historial({ b, empleados }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {persona ? <Avatar empleado={persona} tamano={20} /> : null}
               <Text style={{ flex: 1, color: colorSistema.texto2, fontSize: 13 }}>{persona ? shortEmployeeName(persona) : 'Sistema'}</Text>
-              {l.archivo ? <Boton texto="Ver documento" onPress={() => abrirEnPestanaNueva(l.archivo).catch(() => {})} /> : null}
+              {l.archivo ? <Boton texto="Ver documento" onPress={() => openStoredFile(l.archivo).catch((e) => fallo('No se pudo abrir el documento', mensajeAmigable(e)))} /> : null}
             </View>
           </Seccion>
         );

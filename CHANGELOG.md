@@ -21,6 +21,21 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.3 — App: se abre el PDF de una incapacidad
+
+- Al abrir una incapacidad, el PDF adjunto salía como un hueco vacío. Ahora sale su nombre y «Abrir».
+- En el historial de una sucursal, «Ver documento» no abría los archivos privados.
+- Android: al pedir algo, el teclado ya no tapa el motivo.
+- Android: las hojas para elegir abren completas.
+- Mín/Máx: la pastilla decía «d datos», sin el número. Ahora dice los días, o «Poca venta» si no se sabe cuántos.
+
+Gemelo: notificaciones — en el portal se corrigió con la 2.1672.2
+Gemelo: requests — el teclado sólo tapa en el teléfono
+Gemelo: branches — el portal abre ese documento en su visor
+Gemelo: minmax — el portal ya muestra los días y no pinta la pastilla cuando faltan
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.2 — La boleta de una incapacidad se puede abrir desde la solicitud
 
 - Solicitudes: la boleta adjunta a una incapacidad ya se abre en la computadora. El enlace iba al archivo privado sin permiso y daba error.

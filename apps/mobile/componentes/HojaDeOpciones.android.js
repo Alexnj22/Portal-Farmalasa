@@ -9,7 +9,8 @@ export default function HojaDeOpciones({ hoja, fondo, tinta, tenue, cerrar, canc
   const visibles = hoja.opciones.filter((o) => !o.cancelar);
   return (
     <Host seedColor={SEMILLA} style={{ position: 'absolute', width: 1, height: 1 }}>
-      <ModalBottomSheet onDismissRequest={cancelar} containerColor={fondo} contentColor={tinta}>
+      {/* Abre completa: a media altura, si la lista llena justo la pantalla, los toques dejan de llegar. */}
+      <ModalBottomSheet skipPartiallyExpanded onDismissRequest={cancelar} containerColor={fondo} contentColor={tinta}>
         <LazyColumn contentPadding={{ bottom: 24 }}>
           {[
             hoja.titulo ? <TextoCompose key="t" color={tinta} style={{ fontSize: 18, fontWeight: '600' }} modifiers={[padding(24, 4, 24, 4)]}>{hoja.titulo}</TextoCompose> : null,

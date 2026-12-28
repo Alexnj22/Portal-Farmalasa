@@ -8,8 +8,8 @@
 //
 // Con alcance «todas» en `requests_personales` se puede pedir a nombre de otra
 // persona, como en el portal.
-import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../../componentes/Tocable';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -81,6 +81,15 @@ export default function NuevaPersonal() {
   const [companeroOcupado, setCompaneroOcupado] = useState(null);
   const [companeroSinLeer, setCompaneroSinLeer] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  // Android: el motivo va de último y el teclado lo tapaba. Al terminar de
+  // subir, la lista ya se encogió y se puede bajar hasta él.
+  const lista = useRef(null);
+  const enMotivo = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const s = Keyboard.addListener('keyboardDidShow', () => { if (enMotivo.current) lista.current?.scrollToEnd({ animated: true }); });
+    return () => s.remove();
+  }, []);
   const set = (k, v) => setPayload((p) => ({ ...p, [k]: v }));
 
   // Borrador: la sesión se cierra sola y el formulario vive en memoria.
@@ -169,7 +178,7 @@ export default function NuevaPersonal() {
     <>
       <Stack.Screen options={{ ...BARRA_NATIVA, title: REQUEST_TYPES[tipo]?.label ?? 'Solicitud' }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
+        <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 48 }}
           contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
 
@@ -291,7 +300,8 @@ export default function NuevaPersonal() {
           ) : null}
 
           <Seccion titulo="Motivo (obligatorio)">
-            <Campo value={nota} onChangeText={setNota} placeholder="Por qué lo pides" />
+            <Campo value={nota} onChangeText={setNota} placeholder="Por qué lo pides"
+              onFocus={() => { enMotivo.current = true; }} onBlur={() => { enMotivo.current = false; }} />
           </Seccion>
 
           {motivo && (nota.trim() || Object.keys(payload).length) ? <Aviso tono="cuidado" texto={motivo} /> : null}

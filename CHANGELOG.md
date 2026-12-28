@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.134 — Base al día: el cambio de turno ya instalado
+
+- Se archivan las dos migraciones del cambio de turno, con sus tipos y su registro. La foto del formulario de ingreso en vacaciones usa el tamaño del diseño.
+
+Gemelo: staff_list — sólo el tamaño de la foto del formulario del portal
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.133 — Ingreso en vacaciones: se cuenta lo que la persona marque
 
 - Las horas a favor salen de lo marcado ese día, hasta la hora de salida prevista y sin el almuerzo. Al autorizar sólo se ve lo previsto. Si falta una marca, queda por revisar. Si no vino, ese día sigue de vacaciones. El historial lo dice.

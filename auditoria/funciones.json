@@ -569,6 +569,11 @@
    "area": "app-clientes",
    "por": "trigger"
   },
+  "aprobar_cambio_de_turno": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
+  },
   "asistencia_anotar_marca_borrada": {
    "area": "asistencia",
    "por": "manual",
@@ -586,6 +591,26 @@
   "autorizar_horas_extra": {
    "area": "nomina",
    "por": "código"
+  },
+  "cambio_de_turno_aplicar": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
+  },
+  "cambio_de_turno_nace_pendiente": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
+  },
+  "cambio_de_turno_plan": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
+  },
+  "cambio_de_turno_puede_cerrar": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
   },
   "cliente_dui_visto": {
    "area": "app-clientes",
@@ -8855,6 +8880,11 @@
   "ventas_por_mes_de_producto": {
    "area": "plataforma",
    "por": "código"
+  },
+  "ver_cambio_de_turno": {
+   "area": "solicitudes",
+   "por": "manual",
+   "manual": true
   },
   "verificar_facturas_reclamadas": {
    "area": "compras",

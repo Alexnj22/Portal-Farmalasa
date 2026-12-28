@@ -41778,6 +41778,10 @@ export type Database = {
         Args: { p_aprobar?: boolean; p_nota?: string; p_semestre: string }
         Returns: Json
       }
+      aprobar_cambio_de_turno: {
+        Args: { p_nivel: number; p_nota?: string; p_solicitud: string }
+        Returns: Json
+      }
       aprobar_conteo_inventario: {
         Args: { p_conteo_id: string; p_nota?: string }
         Returns: Json
@@ -42642,6 +42646,15 @@ export type Database = {
           p_tipo: string
         }
         Returns: Json
+      }
+      cambio_de_turno_aplicar: {
+        Args: { p_aprobaciones: Json; p_nota: string; p_solicitud: string }
+        Returns: Json
+      }
+      cambio_de_turno_plan: { Args: { p_solicitud: string }; Returns: Json }
+      cambio_de_turno_puede_cerrar: {
+        Args: { p_empleado: string }
+        Returns: boolean
       }
       cancelar_envio: {
         Args: { p_motivo: string; p_request_id: string }
@@ -52419,6 +52432,7 @@ export type Database = {
         Args: { p_branch_id: number; p_erp_product_id: number }
         Returns: Json
       }
+      ver_cambio_de_turno: { Args: { p_solicitud: string }; Returns: Json }
       verificar_facturas_reclamadas: {
         Args: { p_ventana_dias?: number }
         Returns: number

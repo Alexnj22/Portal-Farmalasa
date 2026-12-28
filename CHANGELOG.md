@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.6 — App: el teclado ya no tapa el motivo de una solicitud
+
+- Android: al escribir el motivo de una solicitud, la pantalla baja sola y se ven el campo y «Enviar solicitud». El arreglo de la 2.1672.3 no alcanzaba.
+
+Gemelo: requests — el teclado sólo tapa en el teléfono
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.5 — Las sucursales salen siempre en el mismo orden, con Bodega al final
 
 - La Popular, Salud 1, 2, 3…, cualquier otra, Bodega y Administración: el mismo orden en selectores, filtros, columnas, tarjetas y archivos, en el portal y en la app. Se decide en un solo sitio (`ordenarSucursales`, en `src/constants/erp.js`) y una prueba falla si alguien escribe otra lista a mano. No cambian el reparto de Pedidos, el recálculo de Mín/Máx ni las listas ordenadas por resultado. Queda pendiente lo que ordena la base, como la lista de Inventario, donde Bodega todavía sale primero.

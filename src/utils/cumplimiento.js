@@ -17,6 +17,7 @@
 //   capacitacion       RTS §6.3.2-6.3.4
 //
 // Puro: sin navegador, sin base.
+import { ordenDeSala } from '../constants/erp';
 
 export const GRAVEDADES = Object.freeze([
     { value: 'no_grave', label: 'No grave (30 días)' },
@@ -330,7 +331,7 @@ export function calendarioDeVencimientos(branches, documentosDeSucursal, hoyIso)
             filas.push({ branchId: b.id, sala: b.name, docId: 'extintores', documento: 'Recarga de extintores', vence: iso, dias: diasHasta(iso, hoyIso), tieneArchivo: true });
         }
     }
-    return filas.sort((x, y) => x.vence.localeCompare(y.vence) || String(x.sala).localeCompare(String(y.sala)));
+    return filas.sort((x, y) => x.vence.localeCompare(y.vence) || ordenDeSala(x.sala) - ordenDeSala(y.sala));
 }
 
 /** El tono de una fila del calendario (mismos umbrales que el aviso: 60/30/7). */

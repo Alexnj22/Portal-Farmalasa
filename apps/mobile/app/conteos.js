@@ -33,6 +33,7 @@ import { Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Vidrio from '../componentes/Vidrio';
 import { MARCA } from '../componentes/inicio/marca';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 
 // «· 2 productos con diferencia · 10 cambios de lote». Por producto (2026-11-07):
 // lo que sólo cambió de lote no es una diferencia. El resumen vivo (`r`) manda
@@ -79,7 +80,7 @@ export default function Conteos() {
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [mios, foco, busca]);
-  const salasConConteo = useMemo(() => [...new Set((conteos || []).map((c) => String(c.branch_id)))], [conteos]);
+  const salasConConteo = useMemo(() => ordenarSucursales(new Set((conteos || []).map((c) => String(c.branch_id)))), [conteos]);
   const grupos = todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaFiltro, porDefecto: 'todas', onCambiar: setSalaFiltro,
     opciones: [{ id: 'todas', label: 'Todas' }, ...salasConConteo.map((b) => ({ id: b, label: nombreDeSala(b) }))] }] : [];
   const eliminar = (c) => {

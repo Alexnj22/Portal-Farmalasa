@@ -1,5 +1,5 @@
 // Personal, NATIVO — el directorio del portal (`EquiposView.jsx`): una sección
-// por sala, en el orden del negocio (`pesoDeSucursal`), con su estructura de
+// por sala, en el orden del negocio (`ordenDeSala`), con su estructura de
 // mando —la jefatura y su segundo arriba y destacados, el «Puesto sin cubrir»
 // cuando falta el segundo, «Sin jefatura» cuando no hay, el equipo, y aparte
 // «También en esta sala» los que trabajan acá y responden a otro— y el pulso de
@@ -40,7 +40,6 @@ import { useStaffStore } from '@nucleo/store/staffStore';
 import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { soloNoEmpleados, soloPersonalEnPlanilla, esFichaQueNoEsEmpleado } from '@nucleo/utils/tipoDeFicha';
 import { estadoDePersona, estaAusenteHoy } from '@nucleo/utils/estadoDePersona';
-import { pesoDeSucursal } from '@nucleo/utils/alertasDePersona';
 import { repartirSala } from '@nucleo/utils/mandoDeSala';
 import { contratosVencidos } from '@nucleo/utils/reingresoYRecontratacion';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -63,6 +62,7 @@ import { fallo } from '../componentes/Progreso';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import IconoFijo from '../componentes/IconoFijo';
 import { MAYUSCULAS } from '../tema/mayusculas';
+import { ordenDeSala, ordenarSucursales } from '@nucleo/constants/erp';
 
 const INACTIVOS = ['INACTIVO', 'Inactivo', 'LIQUIDADO', 'Liquidado'];
 const salaDe = (e) => Number(e.branchId ?? e.branch_id) || 0;
@@ -185,7 +185,7 @@ export default function Personal() {
       const m = new Map();
       lista.forEach((p) => { const k = Number(p.branch_id) || 0; if (!m.has(k)) m.set(k, []); m.get(k).push(p); });
       return [...m.entries()].map(([id, l]) => ({ id, titulo: nombreDe.get(id) || 'Sin sucursal', pulso: `${l.length} practicante${l.length === 1 ? '' : 's'}`, data: l.map((p) => ({ k: `p${p.id}`, practicante: p })) }))
-        .sort((a, b) => pesoDeSucursal(a.titulo) - pesoDeSucursal(b.titulo));
+        .sort((a, b) => ordenDeSala(a.titulo) - ordenDeSala(b.titulo));
     }
     let personas = (tipo === 'externos' ? soloNoEmpleados(base) : soloPersonalEnPlanilla(base))
       .filter((e) => (vista === 'activos' ? !estaAusenteHoy(e) && !INACTIVOS.includes(e.status) : vista === 'ausentes' ? estaAusenteHoy(e) : true))
@@ -217,16 +217,16 @@ export default function Personal() {
         pulso: `${pulso(gente)}${bajas.length ? ` · ${bajas.length} de baja` : ''}`, sinJefatura: !r.jefe && !sinSede && gente.length > 0,
         soloCuentas: todosEnSala.length > 0 && todosEnSala.every(esFichaQueNoEsEmpleado), data: filas,
       };
-    }).sort((a, b) => (a.sinSede !== b.sinSede ? (a.sinSede ? 1 : -1) : pesoDeSucursal(a.titulo) - pesoDeSucursal(b.titulo) || a.titulo.localeCompare(b.titulo)));
+    }).sort((a, b) => (a.sinSede !== b.sinSede ? (a.sinSede ? 1 : -1) : ordenDeSala(a.titulo) - ordenDeSala(b.titulo) || a.titulo.localeCompare(b.titulo)));
   }, [tipo, practicantes, todas, user?.branchId, sala, texto, nombreDe, base, vista, plantilla, roles]);
 
   const salas = useMemo(() => [...new Set(plantilla.map(salaDe))].filter(Boolean)
     .map((id) => ({ id: String(id), label: nombreDe.get(id) || 'Sin sucursal' }))
-    .sort((a, b) => pesoDeSucursal(a.label) - pesoDeSucursal(b.label) || a.label.localeCompare(b.label)), [plantilla, nombreDe]);
+    .sort((a, b) => ordenDeSala(a.label) - ordenDeSala(b.label) || a.label.localeCompare(b.label)), [plantilla, nombreDe]);
   const grupos = [
     ...(tipo === 'personal' ? [{ id: 'estado', titulo: 'Ver', activa: vista, porDefecto: 'todos', onCambiar: setVista,
       opciones: [{ id: 'todos', label: 'Todos' }, { id: 'activos', label: 'Activos' }, { id: 'ausentes', label: 'Ausentes' }] }] : []),
-    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: sala, porDefecto: 'todas', onCambiar: setSala, opciones: [{ id: 'todas', label: 'Todas' }, ...salas, ...historicos.map((h) => ({ id: h.value, label: h.label }))] }] : []),
+    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: sala, porDefecto: 'todas', onCambiar: setSala, opciones: [{ id: 'todas', label: 'Todas' }, ...ordenarSucursales([...salas, ...historicos.map((h) => ({ id: h.value, label: h.label }))], (o) => o.label)] }] : []),
   ];
   // Quién entra en la póliza: la misma lista que usa la vista del seguro.
   const enPlanilla = useMemo(() => soloPersonalEnPlanilla((empleados || []).filter((e) => e.status === 'ACTIVO')), [empleados]);

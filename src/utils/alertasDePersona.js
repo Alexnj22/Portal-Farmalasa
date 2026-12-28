@@ -168,14 +168,3 @@ export function antiguedadDePersona(emp, hoy = hoySV()) {
     const tramo = anios >= 16 ? 'platino' : anios >= 11 ? 'oro' : anios >= 6 ? 'plata' : 'bronce';
     return { anios, tramo, desde: String(ingreso).slice(0, 10) };
 }
-
-/** El orden de los grupos del directorio: La Popular, las Salud, Bodega, el resto, Administración, externos. */
-export const pesoDeSucursal = (nombre) => {
-    const b = (nombre || '').toUpperCase();
-    if (b.includes('POPULAR')) return 1;
-    if (b.includes('SALUD')) return 2;
-    if (b.includes('BODEGA')) return 3;
-    if (b.includes('ADMIN')) return 5;
-    if (b.includes('EXTERNO')) return 99;
-    return 4;
-};

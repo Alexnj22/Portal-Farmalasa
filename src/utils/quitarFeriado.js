@@ -4,6 +4,7 @@
 // contesta la base (`asueto_base_legal`), no esta pantalla.
 import { esAsuetoLocal, sucursalesDelAsueto } from './asuetos';
 import { fechaTexto } from './fecha';
+import { ordenarSucursales } from '../constants/erp';
 
 const DIA = { day: 'numeric', month: 'long', year: 'numeric' };
 const CONSECUENCIAS = [
@@ -29,7 +30,7 @@ export function textoDeQuitarFeriado(f, cambio = null) {
         : f.personas === 1 ? 'Afecta a 1 persona con turno ese día.'
             : `Afecta a ${f.personas} personas con turno ese día.`;
     return {
-        cuando: `${fechaTexto(f.fecha, DIA)} · ${f.sucursales ? f.sucursales.join(', ') || 'Sin sucursales' : 'Todas las sucursales'}`,
+        cuando: `${fechaTexto(f.fecha, DIA)} · ${f.sucursales ? ordenarSucursales(f.sucursales).join(', ') || 'Sin sucursales' : 'Todas las sucursales'}`,
         repite: cambio ? `Quedaría: ${cambio}.` : f.se_repite ? 'Se quita de todos los años.' : null,
         personas,
         frenado: !f.usado_el ? null : f.usado_en === 'planilla'

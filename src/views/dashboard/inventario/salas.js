@@ -13,13 +13,7 @@
 // había una copia idéntica de cada uno.
 export { ERP_NAMES as ERP_BRANCH_MAP, BRANCH_A_ERP as MI_ERP_POR_BRANCH } from '@nucleo/constants/erp';
 
-// Bodega SIEMPRE primero (pedido del usuario, 2026-08-07). Venía última, con el
-// orden de despacho que usa el resto del tablero — y acá ese orden no aplica:
-// esta pantalla no reparte, contesta «dónde hay». Lo primero que se mira antes
-// de pedirle a otra sala es si Bodega lo tiene, porque de ahí sale sin dejar a
-// ninguna sala corta. Estando al final había que recorrer las seis para llegar.
-//
-// Es el único orden de salas del widget, así que alcanza con cambiarlo acá: el
-// detalle y las alternativas se arman recorriendo lo que devuelve
-// `groupInventory`, que sale ordenado por esta lista.
-export const BRANCH_ORDER = [6, 5, 1, 2, 3, 4, 7];
+// El orden de sucursales del portal: Bodega al final (usuario, 2026-12-28). Es
+// el único orden del widget: el detalle y las alternativas recorren lo que
+// devuelve `groupInventory`, que sale ordenado por esta lista.
+export { ERP_ORDEN as BRANCH_ORDER } from '@nucleo/constants/erp';

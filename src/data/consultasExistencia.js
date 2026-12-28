@@ -1,6 +1,6 @@
 import { supabase } from '../supabaseClient';
 import { solicitudDeAjuste, OPERACIONES_AJUSTE } from '../utils/ajusteInventario';
-import { ERP_UBICACION_POR_SUCURSAL } from '../constants/erp';
+import { ERP_UBICACION_POR_SUCURSAL, ordenarSucursales } from '../constants/erp';
 import { insertMovimientoInventario } from './inventoryMovements';
 import { nuevoUuid } from '../utils/distribucionComercial';
 
@@ -45,15 +45,15 @@ function conMensaje(error) {
 
 export async function fetchConsultasExistencia() {
     const { data, error } = await supabase.rpc('consultas_existencia_lista');
-    return { data: Array.isArray(data) ? data : [], error: conMensaje(error) };
+    const filas = /** @type {any[]} */ (Array.isArray(data) ? data : []);
+    return { data: filas.map((c) => ({ ...c, salas: ordenarSucursales(c.salas, (s) => s.sala) })), error: conMensaje(error) };
 }
 
 /** Las salas con inventario (son siete: no hace falta paginar). */
 export async function fetchSalasConInventario() {
     const { data, error } = await supabase.from('erp_sucursal_map')
-        .select('erp_sucursal_id, branch_id, nombre, es_bodega')
-        .order('es_bodega').order('nombre');
-    return { data: data ?? [], error };
+        .select('erp_sucursal_id, branch_id, nombre, es_bodega');
+    return { data: ordenarSucursales(data), error };
 }
 
 /** `salas`: los `erp_sucursal_id` a los que se pregunta. */
@@ -89,7 +89,11 @@ export async function fetchGruposDeConsultas() {
  */
 export async function fetchInformeDeGrupo(grupo) {
     const { data, error } = await supabase.rpc('consulta_existencia_grupo_informe', { p_grupo: grupo });
-    return { data, error: conMensaje(error) };
+    const informe = /** @type {any} */ (data);
+    return {
+        data: informe ? { ...informe, productos: (informe.productos ?? []).map((p) => ({ ...p, salas: ordenarSucursales(p.salas, (s) => s.sala) })) } : informe,
+        error: conMensaje(error),
+    };
 }
 
 /** Qué parece haber pasado con un producto del informe, dicho para quien lo lee. */
@@ -189,7 +193,7 @@ export function agruparPorProducto(consultas) {
         }
     }
     return [...m.values()].map(({ porSala, ...g }) => ({
-        ...g, salas: [...porSala.values()].sort((a, b) => String(a.sala).localeCompare(String(b.sala))),
+        ...g, salas: ordenarSucursales(porSala.values(), (s) => s.sala),
     }));
 }
 

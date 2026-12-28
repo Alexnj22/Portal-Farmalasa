@@ -21,6 +21,27 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.5 — Las sucursales salen siempre en el mismo orden, con Bodega al final
+
+- La Popular, Salud 1, 2, 3…, cualquier otra, Bodega y Administración: el mismo orden en selectores, filtros, columnas, tarjetas y archivos, en el portal y en la app. Se decide en un solo sitio (`ordenarSucursales`, en `src/constants/erp.js`) y una prueba falla si alguien escribe otra lista a mano. No cambian el reparto de Pedidos, el recálculo de Mín/Máx ni las listas ordenadas por resultado. Queda pendiente lo que ordena la base, como la lista de Inventario, donde Bodega todavía sale primero.
+
+Gemelo: bolsas — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: conteo_inventario — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: cortes_caja — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: cotizaciones — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: facturacion — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: inventario — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: inyecciones — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: libros_iva — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: overview — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: payroll — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: productos — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: time_audit — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: traslados — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+Gemelo: ventas — el otro lado ya toma el orden de src/constants/erp.js; la prueba revisa los dos
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.4 — Los avisos de fallas dejan de dar falsas alarmas
 
 - Las lecturas que se cortan porque la página se actualiza ya no se reportan como falla, y una lectura suelta que se recupera al reintentar tampoco. Vale para el portal y la app.

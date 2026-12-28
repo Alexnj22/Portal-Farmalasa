@@ -44,6 +44,7 @@
  * Es lógica pura, sin navegador: la prueban `tests/unit/diferenciasDeCaja.test.js`.
  */
 
+import { ordenDeSala } from '../constants/erp';
 export const ESTADOS_DIFERENCIA = ['sin_resolver', 'por_confirmar', 'con_saldo', 'por_registrar', 'acumulado', 'resuelto'];
 
 /** Cómo se dice cada estado en pantalla (Cortes de caja y Bolsas: una sola lista). */
@@ -305,7 +306,7 @@ export function ordenarDias(dias) {
     return [...(dias || [])].sort((a, b) => (
         ORDEN_URGENCIA.indexOf(a.estadoDif) - ORDEN_URGENCIA.indexOf(b.estadoDif)
         || String(b.fecha).localeCompare(String(a.fecha))
-        || Number(a.branch_id) - Number(b.branch_id)
+        || ordenDeSala(a.branch_id) - ordenDeSala(b.branch_id)
     ));
 }
 

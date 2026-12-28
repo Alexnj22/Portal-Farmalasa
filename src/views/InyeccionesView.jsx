@@ -10,6 +10,7 @@ import TabPorCobrar from './inyecciones/TabPorCobrar';
 import TabPendientes from './inyecciones/TabPendientes';
 import TabBitacora from './inyecciones/TabBitacora';
 import TabAjustes from './inyecciones/TabAjustes';
+import { SALAS_VENTA } from '@nucleo/constants/erp';
 
 /*
  * Inyecciones — vista propia (2026-10-02).
@@ -31,8 +32,6 @@ import TabAjustes from './inyecciones/TabAjustes';
  * fija en la propia, y las funciones de la base lo vuelven a imponer.
  */
 
-// Las salas que venden. Misma lista que Ventas.
-const SALAS_QUE_VENDEN = [4, 25, 27, 28, 29, 2];
 
 const TODAS = [
     { key: 'por-cobrar', label: 'Por cobrar', icon: HandCoins },
@@ -67,7 +66,7 @@ export default function InyeccionesView() {
     const [rawSearch, setRawSearch, debouncedSearch] = useBusqueda();
 
     const branchOptions = useMemo(
-        () => (branches || []).filter((b) => SALAS_QUE_VENDEN.includes(b.id)).map((b) => ({ value: String(b.id), label: b.name })),
+        () => (branches || []).filter((b) => SALAS_VENTA.includes(b.id)).map((b) => ({ value: String(b.id), label: b.name })),
         [branches],
     );
     const nombreSala = useCallback((id) => (branches || []).find((b) => b.id === id)?.name || '—', [branches]);

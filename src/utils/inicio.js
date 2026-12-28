@@ -11,7 +11,7 @@ import { hora12 } from './hora';
 
 // Las salas siempre en el orden del negocio (La Popular, Salud 1…), nunca por
 // venta: así cada una está donde uno la busca todos los días.
-const enOrdenDeSala = (a, b) => ordenDeSala(a.branchId) - ordenDeSala(b.branchId) || Number(a.branchId) - Number(b.branchId);
+const enOrdenDeSala = (a, b) => ordenDeSala(a.branchId) - ordenDeSala(b.branchId);
 
 // El día en El Salvador: en hora universal, desde las 6 p. m. ya es «mañana».
 const diaDe = (a) => a?.date || (a?.timestamp ? diaSV(a.timestamp) : null);

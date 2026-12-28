@@ -19,6 +19,7 @@ import { formatQty } from '@nucleo/utils/formatNumber';
 import { fechaNumerica, venceDelMes, mesDelVence } from '@nucleo/utils/fecha';
 
 import TituloDeSeccion from '../../components/common/TituloDeSeccion';
+import { ordenarSucursales } from '@nucleo/constants/erp';
 // Pedirle a la sala que cuente antes de corregir. Diferido: sólo hace falta al
 // apretar el botón.
 const NuevaConsultaExistencia = lazy(() => import('../../components/inventario/NuevaConsultaExistencia'));
@@ -73,7 +74,7 @@ export default function TabRevisionFactor() {
             if (!m.has(f.erp_product_id)) m.set(f.erp_product_id, { erp_product_id: f.erp_product_id, nombre: f.nombre, filas: [] });
             m.get(f.erp_product_id).filas.push(f);
         }
-        return [...m.values()];
+        return [...m.values()].map((g) => ({ ...g, filas: ordenarSucursales(g.filas, (f) => f.sala) }));
     }, [datos]);
     // Cuántas salas de cada cambio siguen arriba, en «Existencia por corregir».
     const salasPorCambio = useMemo(() => {

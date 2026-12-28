@@ -50,8 +50,8 @@ import IconoEnCaja from '../components/common/IconoEnCaja';
 import BotonReimprimir from './ventas/BotonReimprimir';
 import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import StatCard from '../components/common/StatCard';
+import { SALAS_VENTA } from '@nucleo/constants/erp';
 // ─── Constants ────────────────────────────────────────────────────────────────
-const SALES_BRANCH_IDS = [4, 25, 27, 28, 29, 2];
 const PAGE_SIZE = 50;
 // Los códigos que no son personas: `CODIGOS_ESPECIALES` del núcleo.
 
@@ -2789,7 +2789,7 @@ export default function VentasView() {
     const [privacyMode, setPrivacyMode] = useState(false);
 
     const salesBranches = useMemo(() =>
-        (branches || []).filter(b => SALES_BRANCH_IDS.includes(b.id)),
+        (branches || []).filter(b => SALAS_VENTA.includes(b.id)),
         [branches]
     );
 

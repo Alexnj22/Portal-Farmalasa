@@ -167,8 +167,7 @@ export default function PreventaView({ openModal, enKiosco = false, cobrando = n
     const puedeApartar = hasPermission('reservas', 'can_edit') || hasPermission('dash_reservas', 'can_edit');
     const miSala = user?.branchId ?? user?.branch_id ?? null;
     const branches = useStaff((st) => st.branches);
-    const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA')
-        .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true })), [branches]);
+    const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA'), [branches]);
 
     const [pestana, setPestana] = usePestanaEnUrl(PESTANAS, 'nueva', 'tab');
     const opcionesSala = salas.map((b) => ({ value: String(b.id), label: b.name }));

@@ -41,7 +41,7 @@ import {
 import { fmtMoney, formatUnits, hasDispatchRisk, parParaLaRegla, sortedPres, sugerenciaParaLaRegla } from '@nucleo/utils/minmaxTabla';
 import { planDeGuardadoMinMax, planDePonerEnCeroMinMax, planDeRestaurarMinMax } from '@nucleo/utils/minmaxGuardar';
 import { ALERTA_ETIQUETA, ESTADOS_DE_AJUSTE, ESTADOS_DE_STOCK, MOTIVO_AJUSTE } from '@nucleo/constants/minmax';
-import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constants/erp';
+import { BRANCH_A_ERP, ERP_BODEGA, ERP_ORDEN, ordenarSucursales } from '@nucleo/constants/erp';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
@@ -128,14 +128,17 @@ export default function MinMaxSala() {
   if (!historica) return <MinMaxDeSucursales historicos={opciones} extras={extras} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} texto={texto} setTexto={setTexto} />;
   const grupoSucursal = [{ id: 'sala', titulo: 'Sucursal', activa: HISTORICO + elegido, porDefecto: '',
     onCambiar: (v) => { if (v.startsWith(HISTORICO)) setElegido(v.slice(HISTORICO.length)); else { if (v) setSalaDeAntes(Number(v)); setElegido(''); } },
-    opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesExtra(extras), ...opcionesDeHistorico(opciones, extras)] }];
+    opciones: opcionesDeSala(extras, opciones) }];
   return <Historico key={historica.id} historico={historica} grupoSucursal={grupoSucursal} texto={texto} setTexto={setTexto} />;
 }
 
 // El número de un histórico no es el de una sucursal: se distinguen en la lista.
 const HISTORICO = 'historico:';
-const opcionesDeHistorico = (lista, extras) => lista.map((o) => ({ id: HISTORICO + o.value, label: extras.some((e) => String(e.branch_id) === o.value) ? `${o.label} · Histórico` : o.label }));
-const opcionesExtra = (extras) => extras.map((e) => ({ id: String(e.erp), label: e.nombre }));
+const opcionesDeSala = (extras, historicos) => ordenarSucursales([
+  ...ERP_ORDEN.map((e) => ({ id: String(e), label: nombreDeSala(e, extras) })),
+  ...extras.map((e) => ({ id: String(e.erp), label: e.nombre })),
+  ...historicos.map((o) => ({ id: HISTORICO + o.value, label: extras.some((e) => String(e.branch_id) === o.value) ? `${o.label} · Histórico` : o.label })),
+], (o) => o.label);
 
 function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, texto, setTexto }) {
   const { sala: salaParam, abc: abcParam, xyz: xyzParam } = useLocalSearchParams();
@@ -237,7 +240,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
   ];
   const grupos = [
     ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: String(sala), porDefecto: String(miErp ?? ERP_ORDEN[0]), onCambiar: (v) => (v.startsWith(HISTORICO) ? onHistorico(v.slice(HISTORICO.length), sala) : setSala(Number(v))),
-      opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: nombreDe(e) })), ...opcionesExtra(extras), ...opcionesDeHistorico(historicos, extras)] }] : []),
+      opciones: opcionesDeSala(extras, historicos) }] : []),
     { id: 'estado', titulo: 'Estado', activa: estado, porDefecto: '', onCambiar: setEstado, opciones: opcionesEstado },
     { id: 'abc', titulo: 'ABC', activa: abc, porDefecto: 'all', onCambiar: setAbc, opciones: [{ id: 'all', label: 'Todas las clases' }, ...['A', 'B', 'C', 'D'].map((x) => ({ id: x, label: `Clase ${x}` }))] },
     { id: 'xyz', titulo: 'XYZ', activa: xyz, porDefecto: 'all', onCambiar: setXyz, opciones: [{ id: 'all', label: 'Toda variabilidad' }, ...['X', 'Y', 'Z'].map((x) => ({ id: x, label: x }))] },

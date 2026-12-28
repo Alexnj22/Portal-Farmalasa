@@ -190,8 +190,7 @@ export default function Preventa() {
   const puedeApartar = hasPermission('reservas', 'can_edit') || hasPermission('dash_reservas', 'can_edit');
   const miSala = user?.branchId ?? user?.branch_id ?? null;
   const branches = useStaffStore((s) => s.branches);
-  const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA')
-    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { numeric: true })), [branches]);
+  const salas = useMemo(() => (branches || []).filter((b) => b.type === 'FARMACIA'), [branches]);
   const [salaElegida, setSalaElegida] = useState(null);
   const sala = todas ? Number(salaElegida ?? miSala ?? salas[0]?.id) || null : miSala;
   const nombreSala = salas.find((b) => Number(b.id) === Number(sala))?.name ?? '';

@@ -1,6 +1,7 @@
 import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
 import { signPhotosDeep } from '../utils/storageFiles';
+import { ordenarSucursales } from '../constants/erp';
 
 /**
  * Encuestas a clientes — migración `encuestas_clientes_base`.
@@ -28,8 +29,8 @@ const CAMPOS_DISENO = [
 
 /** Las sucursales donde se atiende clientes (no bodega ni administración). */
 export async function fetchSalas() {
-    const data = sinError(await supabase.from('branches').select('id, name').eq('type', 'FARMACIA').order('name'));
-    return data || [];
+    const data = sinError(await supabase.from('branches').select('id, name').eq('type', 'FARMACIA'));
+    return ordenarSucursales(data);
 }
 
 export async function fetchDimensiones() {

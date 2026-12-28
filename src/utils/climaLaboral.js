@@ -7,6 +7,7 @@
  * lleva a la misma escala (9–10 = 4, 7–8 = 3, 5–6 = 2, 1–4 = 1). Una pregunta
  * INVERTIDA se puntúa al revés (5 − valor).
  */
+import { ordenarSucursales } from '../constants/erp';
 export const PUNTAJE_DE_OPCION = { A: 4, B: 3, C: 2, D: 1 };
 
 export function valorDeRespuesta(v) {
@@ -211,8 +212,7 @@ export function autocalificacion(filas, idx) {
 export function filasPorSucursal(filas) {
     const map = {};
     (filas || []).forEach((row) => { const k = row.sucursal || 'Sin sucursal'; (map[k] ||= []).push(row); });
-    return Object.entries(map)
-        .sort((a, b) => a[0].localeCompare(b[0]))
+    return ordenarSucursales(Object.entries(map), ([sala]) => sala)
         .map(([name, rows]) => [name, [...rows].sort((a, b) => (b.isJefe ? 1 : 0) - (a.isJefe ? 1 : 0))]);
 }
 

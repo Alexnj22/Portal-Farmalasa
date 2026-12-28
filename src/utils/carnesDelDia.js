@@ -4,6 +4,7 @@
  * muestre la misma lista.
  */
 import { shortEmployeeName } from './nameUtils';
+import { ordenDeSala } from '../constants/erp';
 
 export const SIN_SUCURSAL = 'Sin sucursal';
 
@@ -42,5 +43,5 @@ export function carnesPorSala(filas) {
     }
     return [...mapa.entries()]
         .map(([sala, items]) => ({ sala, items: [...items].sort((a, b) => a.nombre.localeCompare(b.nombre)) }))
-        .sort((a, b) => Number(a.sala === SIN_SUCURSAL) - Number(b.sala === SIN_SUCURSAL) || a.sala.localeCompare(b.sala));
+        .sort((a, b) => Number(a.sala === SIN_SUCURSAL) - Number(b.sala === SIN_SUCURSAL) || ordenDeSala(a.sala) - ordenDeSala(b.sala));
 }

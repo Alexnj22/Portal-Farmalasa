@@ -80,12 +80,10 @@ describe('las baldosas por sucursal siguen al widget del que dependen', () => {
 });
 
 describe('el orden de las salas del buscador', () => {
-    it('Bodega SIEMPRE primero', () => {
-        // Pedido del usuario (2026-08-07). Venía última, con el orden de
-        // despacho del resto del tablero, y acá ese orden no aplica: esta
-        // pantalla no reparte, contesta «dónde hay». Lo primero que se mira
-        // antes de pedirle a otra sala es si Bodega lo tiene.
-        expect(BRANCH_ORDER[0]).toBe(6);
+    it('Bodega SIEMPRE al final', () => {
+        // Regla del usuario para todo el portal (2026-12-28). Reemplaza la del
+        // 2026-08-07, que en esta pantalla la ponía primero.
+        expect(BRANCH_ORDER.at(-1)).toBe(6);
         expect(ERP_BRANCH_MAP[6]).toBe('Bodega');
     });
 

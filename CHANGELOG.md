@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.2 — La boleta de una incapacidad se puede abrir desde la solicitud
+
+- Solicitudes: la boleta adjunta a una incapacidad ya se abre en la computadora. El enlace iba al archivo privado sin permiso y daba error.
+
+Gemelo: requests — la app se corrige aparte, con la 2.1672.3
+Gemelo: traslados — el archivo es compartido; los traslados no cambian
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.1 — Mín/Máx en la app: menos avisos repetidos
 
 - En la app, al revisar una sucursal que no recibe pedidos, cada producto ya no repite «Sin existencia» ni «borrador sin cambio». Al descartar un borrador se avisa que no se puede recuperar.

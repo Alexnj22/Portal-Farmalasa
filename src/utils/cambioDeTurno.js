@@ -15,7 +15,7 @@ export function textoDelAlmuerzo(turno) {
     if (!turno?.trabaja) return null;
     const inicio = turno.pausa?.inicio ?? turno.pausa_inicio;
     const minutos = turno.pausa?.minutos ?? turno.pausa_minutos;
-    return inicio ? `Almuerzo ${hora12(inicio)}, ${minutos} min` : null;
+    return inicio ? `Almuerzo ${hora12(inicio)}, ${minutos}\u00a0min` : null;
 }
 
 /** De la vista previa, el antes y el después de una persona. */

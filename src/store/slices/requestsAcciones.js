@@ -6,7 +6,7 @@
 import { useToastStore } from '../toastStore';
 import { notifyEmployees } from '../../utils/notify';
 import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchTurnosDelCambio, aprobarCambioDeTurno, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
-import { MODULO_QUE_DECIDE } from '../../constants/solicitudModulos';
+import { moduloQueDecide } from '../../constants/solicitudModulos';
 import { mensajeAmigable } from '../../utils/errorMessages';
 import { guardarDiaDeHorario } from '../../data/schedules';
 import { signStorageUrls } from '../../utils/storageFiles';
@@ -199,10 +199,6 @@ const avisarSinEscribir = async (get, requestId, desdeNivel = null) => {
     } catch { /* sin la relectura, el aviso de siempre */ }
     return avisarYaDecidida(get);
 };
-
-/** El módulo cuyo permiso hace falta para decidir este tipo. Espejo de
- *  `modulo_de_aprobacion()`; lo que no es operativo es de la persona. */
-const moduloQueDecide = (type) => MODULO_QUE_DECIDE[type] || 'requests_personales';
 
 /**
  * ¿Esta persona puede, de verdad, decidir? Si la base no contesta se asume que

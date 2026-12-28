@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.127 — En la app, cada solicitud se decide con el permiso de su tipo
+
+- App: «Aprobar» y «Rechazar» salen según el permiso del tipo de solicitud, igual que en el portal. En vacaciones, permisos, incapacidades, anticipos, constancias, horas extra y cambios de turno no salían.
+- App: a quien le piden un cambio de turno puede aceptarlo o rechazarlo desde la solicitud.
+- Portal y app: el cambio de turno se decide abriéndolo, donde se ven los dos horarios, y no desde la tarjeta del aviso.
+- Nadie ve el botón para decidir su propia solicitud cuando la tiene que decidir otra persona.
+- Los minutos del almuerzo ya no se parten en dos líneas.
+
+Gemelo: requests — el portal ya lo hacía bien y el detalle de la app se iguala
+Gemelo: notificaciones — el portal cambia igual en la pieza compartida de los avisos
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.126 — El aviso del cambio de turno dice quién aceptó
 
 - El aviso a quien da la aprobación final dice si la otra persona ya aceptó o si todavía falta.

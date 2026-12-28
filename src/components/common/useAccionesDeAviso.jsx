@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState, lazy, Suspense } from 'react';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useToastStore } from '@nucleo/store/toastStore';
-import { puedeDecidirAviso, trasladoPorResolver as trasladoPorResolverRegla } from '@nucleo/utils/accionesDeAviso';
+import { seDecideEnLaTarjeta, trasladoPorResolver as trasladoPorResolverRegla } from '@nucleo/utils/accionesDeAviso';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useDecidirSolicitud } from '@nucleo/hooks/useDecidirSolicitud';
 import useCortesDeAvisos, { corteResolubleDelAviso } from '@nucleo/hooks/useCortesDeAvisos';
@@ -52,7 +52,7 @@ export function useAccionesDeAviso({ avisos = [], activo = true, alAbrirDialogo 
 
     /* Quién puede decidir qué: la regla vive en el núcleo
      * (`utils/accionesDeAviso.js`) porque la usa también la app del teléfono. */
-    const puedeDecidir = useCallback((n) => puedeDecidirAviso(n, hasPermission), [hasPermission]);
+    const puedeDecidir = useCallback((n) => seDecideEnLaTarjeta(n, hasPermission), [hasPermission]);
     const trasladoPorResolver = useCallback((n) => trasladoPorResolverRegla(n, hasPermission), [hasPermission]);
 
     const [decidiendoId, setDecidiendoId] = useState(null);

@@ -18,6 +18,7 @@ import { conBitacora, anotar } from './audit';
 import { claveDeDia } from '../utils/scheduleHelpers';
 import { lunesDe } from '../utils/fecha';
 import { resolverTurnoDelDia } from '../utils/turnoDelDia';
+import { LAS_APRUEBA_TALENTO_HUMANO } from '../utils/bandejaDeSolicitudes';
 
 export const REQUEST_SIMPLE_SELECT = 'id, type, status, note, metadata, approver_note, created_at, updated_at, employee_id, approver_id, current_level, approvals';
 
@@ -232,7 +233,26 @@ export function fetchBranchActiveEmployeeIds(branchId) {
  * sello. Con la clave primaria de segundo criterio la pregunta no se vuelve a
  * plantear.
  */
-export function fetchApprovalRequestsList({ employeeId, branchId = null, branchEmpIds, soloMiasId, ventana = null }) {
+/* A quién le toca cada solicitud que aprueba Talento Humano, en `le_toca`. Si la
+ * pregunta falla, la fila va sin el dato: la base igual frena a quien no le toca
+ * y le dice quién la resuelve. */
+async function conQuienLeToca(filas) {
+    const ids = (filas ?? []).filter(r => r?.status === 'PENDING' && LAS_APRUEBA_TALENTO_HUMANO.has(r.type)).map(r => r.id);
+    if (!ids.length) return filas;
+    const { data, error } = await supabase.rpc('a_quien_le_tocan', { p_solicitudes: ids });
+    if (error) {
+        console.error('a_quien_le_tocan:', error.message);
+        return filas;
+    }
+    const porId = new Map((Array.isArray(data) ? data : []).map(x => [x.id, { a_mi: !!x.a_mi, quien: x.quien, nombre: x.nombre }]));
+    return filas.map(r => (porId.has(r.id) ? { ...r, le_toca: porId.get(r.id) } : r));
+}
+
+export async function fetchApprovalRequestsList(filtros) {
+    return conQuienLeToca(await bajarSolicitudes(filtros));
+}
+
+function bajarSolicitudes({ employeeId, branchId = null, branchEmpIds, soloMiasId, ventana = null }) {
     // El cuerpo va DENTRO de `fetchAllRows` —y no en un `const construir` que
     // se pasa después— porque así lo lee también el detector de `gate:data`,
     // que busca la llamada en las líneas de arriba del `.from(`. Con el cierre
@@ -702,8 +722,10 @@ export async function decidirCambioDeTurnoComoPar(requestId, { aprobar, nota = n
     return { data: /** @type {ResultadoDeDecision} */ (data), error };
 }
 
-export function fetchApprovalRequestById(requestId) {
-    return supabase.from('approval_requests').select(REQUEST_SIMPLE_SELECT).eq('id', requestId).single();
+export async function fetchApprovalRequestById(requestId) {
+    const r = await supabase.from('approval_requests').select(REQUEST_SIMPLE_SELECT).eq('id', requestId).single();
+    if (r.error || !r.data) return r;
+    return { ...r, data: (await conQuienLeToca([r.data]))[0] };
 }
 
 // El escalón de una persona concreta. Sale de `employees_safe`, que lo publica

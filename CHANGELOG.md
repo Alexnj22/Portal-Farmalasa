@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.6 — Talento Humano aprueba las solicitudes personales
+
+- Vacaciones, permisos, incapacidades, anticipos, constancias y horas extra se cierran con una sola aprobación, la de Talento Humano. Si está ausente o es quien la pide, la aprueba el Administrador y después Supervisión de Ventas. A quien no le toca, la solicitud le dice quién la aprueba.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1671.5 — Quien aprueba un anticipo ve que falta anotarlo en la planilla
 
 - Al aprobar un anticipo, el detalle recuerda en una línea que falta anotarlo en la planilla. Está en el portal y en la app.

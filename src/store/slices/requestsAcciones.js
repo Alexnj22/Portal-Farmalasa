@@ -5,6 +5,7 @@
 
 import { useToastStore } from '../toastStore';
 import { notifyEmployees } from '../../utils/notify';
+import { LAS_APRUEBA_TALENTO_HUMANO } from '../../utils/bandejaDeSolicitudes';
 import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchTurnosDelCambio, aprobarCambioDeTurno, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
 import { moduloQueDecide } from '../../constants/solicitudModulos';
 import { mensajeAmigable } from '../../utils/errorMessages';
@@ -172,6 +173,14 @@ const avisarYaDecidida = (get) => {
         'Alguien la decidió antes, desde otra pestaña o desde otra cuenta. No se volvió a aplicar. Se actualizó la pantalla.',
         'error');
     get().fetchNotifications?.();
+    emitir('requests-updated');
+    return YA_AVISADO;
+};
+
+/** Una frase escrita en la base para quien decide («Esta solicitud la resuelve …») se muestra tal cual. */
+const avisarLoQueDijoLaBase = (err, titulo) => {
+    if (err?.code !== 'P0001') return false;
+    useToastStore.getState().showToast(titulo, mensajeAmigable(err), 'error');
     emitir('requests-updated');
     return YA_AVISADO;
 };
@@ -1397,6 +1406,8 @@ export const createRequestsSlice = (set, get) => ({
                 if (!nextApprover) {
                     return await get()._cerrarCambioDeTurno(requestId, req, approverId, approverNote, newApprovals);
                 }
+                let sigue = nextApprover;
+                let avisado = false;
                 if (esElCompanero) {
                     const { data: r, error: rpcErr } = await decidirCambioDeTurnoComoPar(requestId,
                         { aprobar: true, nota: approverNote, siguiente: nextApprover });
@@ -1405,6 +1416,8 @@ export const createRequestsSlice = (set, get) => ({
                         return YA_AVISADO;
                     }
                     if (!r?.ok) return avisarYaDecidida(get);
+                    sigue = r.siguiente ?? nextApprover;
+                    avisado = !!r.avisado;
                 } else {
                     // El nivel va en el candado además del estado: una solicitud que
                     // ya avanzó sigue PENDING, así que sin comparar el nivel la
@@ -1416,13 +1429,14 @@ export const createRequestsSlice = (set, get) => ({
                     if (filasAdv === 0) return avisarSinEscribir(get, requestId, currentLevel);
                 }
 
+                // A quién pasó lo decide la base, y ella misma le avisa.
                 const persona = parseMeta(req.metadata).targetEmployeeName || 'la otra persona';
                 set(state => ({
                     requests: state.requests.map(r =>
-                        r.id === requestId ? { ...r, current_level: 2, approver_id: nextApprover, approvals: newApprovals } : r
+                        r.id === requestId ? { ...r, current_level: 2, approver_id: sigue, approvals: newApprovals } : r
                     ),
                 }));
-                await notifyEmployees([String(nextApprover)], {
+                if (!avisado) await notifyEmployees([String(sigue)], {
                     type: 'REQUEST_PENDING',
                     title: 'Solicitud pendiente de aprobación final',
                     body: esElCompanero
@@ -1437,7 +1451,7 @@ export const createRequestsSlice = (set, get) => ({
             }
 
             const maxLevels = req.type === 'SHIFT_CHANGE' ? 2
-                : req.type === 'DISABILITY' ? 1
+                : LAS_APRUEBA_TALENTO_HUMANO.has(req.type) ? 1
                 : REQUEST_TYPES_QUE_SE_APLICAN.has(req.type) ? 1   // Supervisión decide y cierra
                 : 3;
 
@@ -1483,7 +1497,7 @@ export const createRequestsSlice = (set, get) => ({
 
         } catch (err) {
             console.error('Error aprobando solicitud:', err);
-            return false;
+            return avisarLoQueDijoLaBase(err, 'No se pudo aprobar');
         }
     },
 
@@ -1620,7 +1634,7 @@ export const createRequestsSlice = (set, get) => ({
             return true;
         } catch (err) {
             console.error('Error rechazando solicitud:', err);
-            return false;
+            return avisarLoQueDijoLaBase(err, 'No se pudo rechazar');
         }
     },
 

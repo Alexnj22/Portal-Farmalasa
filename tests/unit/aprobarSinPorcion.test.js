@@ -47,3 +47,21 @@ describe('aprobar cuando lo del expediente no baja', () => {
             expect(evento).toHaveBeenCalledTimes(1);
         });
 });
+
+describe('una sola aprobación, de Talento Humano', () => {
+    beforeEach(() => { vi.clearAllMocks(); });
+
+    it.each(['VACATION', 'PERMIT', 'DISABILITY', 'ADVANCE', 'CERTIFICATE', 'OVERTIME'])('%s queda aprobada a la primera', async (type) => {
+        const get = armar(async () => () => ({ registerEmployeeEvent: vi.fn(async () => 'ev') }));
+        expect(await get().approveRequest(1, 'th', '', { ...incapacidad, type })).toBe(true);
+        expect(datos.resolverApprovalRequest).toHaveBeenCalledTimes(1);
+        expect(datos.resolverApprovalRequest.mock.calls[0][1]).toMatchObject({ status: 'APPROVED', approver_id: 'th' });
+    });
+
+    it('si la base dice que le toca a otra persona, se muestra', async () => {
+        const get = armar(async () => () => ({ registerEmployeeEvent: vi.fn(async () => 'ev') }));
+        datos.resolverApprovalRequest.mockResolvedValueOnce({ error: { code: 'P0001', message: 'Esta solicitud la resuelve Marta Ruiz.' } });
+        expect(await get().approveRequest(1, 'admin', '', { ...incapacidad, type: 'VACATION' })).toBe(YA_AVISADO);
+        expect(useToastStore.getState().message).toContain('Marta Ruiz');
+    });
+});

@@ -12,6 +12,7 @@
  */
 import { BRANCH_A_ERP } from '../constants/erp';
 import { moduloQueDecide } from '../constants/solicitudModulos';
+import { shortEmployeeName } from './nameUtils';
 
 /** El camino de vuelta: sucursal del sistema de origen → `branch_id` del portal. */
 const BRANCH_POR_ERP = Object.fromEntries(
@@ -69,6 +70,21 @@ export const sePuedeCancelarPropia = (r, yo) =>
  * En los demás (personales, caja, cuentas por cobrar, distribución) la base
  * exige a otra persona. */
 const LO_PROPIO_SE_DECIDE = new Set(['requests_facturacion', 'requests_inventario', 'requests_minmax']);
+
+/* Las que aprueba Talento Humano, con una sola aprobación. Si está ausente o es
+ * quien la pide, la suple el Administrador y después Supervisión de Ventas. A
+ * quién le toca lo contesta la base (`a_quien_le_tocan`) y llega en `le_toca`.
+ * Espejo de `la_aprueba_talento_humano()`. */
+export const LAS_APRUEBA_TALENTO_HUMANO = new Set([
+    'VACATION', 'PERMIT', 'PERMISSION', 'DISABILITY', 'SICK_LEAVE', 'ADVANCE', 'CERTIFICATE', 'OVERTIME',
+]);
+
+/** La línea para quien podría aprobar pero no le toca: «La aprueba Fulano de Tal.» */
+export function aQuienLeToca(req, miId = null) {
+    if (req?.status !== 'PENDING' || !req.le_toca || req.le_toca.a_mi || deQuienEs(req) === String(miId ?? '')) return '';
+    const nombre = shortEmployeeName({ name: req.le_toca.nombre ?? '' });
+    return req.le_toca.nombre ? `Esta solicitud la aprueba ${nombre}.` : 'Esta solicitud la aprueba Talento Humano.';
+}
 
 export const paraQuien = (r) => String(r?.approver_id ?? r?.approver?.id ?? '');
 
@@ -152,6 +168,7 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
         const modulo = moduloQueDecide(req.type);
         // Lo propio lo decide otra persona: la base lo rechaza.
         if (deQuienEs(req) === yo && !LO_PROPIO_SE_DECIDE.has(modulo)) return false;
+        if (req.status === 'PENDING' && req.le_toca && !req.le_toca.a_mi) return false;
         /* `!soloMio` va también acá: con alcance «sólo míos» la policy contesta
          * false pase lo que pase, así que ofrecer el botón sería prometer algo
          * que la base rechaza. Mismo motivo que en `canApprove`. */
@@ -210,6 +227,8 @@ export function reglasDeBandeja({ miId, soloMio, canApprove, hasPermission }) {
          * familia: ve lo que le enrutaron y lo huérfano, y nada más. Ampliarlo
          * sería repartir poder sin querer. */
         if (puedeDecidir(r)) return true;
+        // Quien la suple la ve, sin botones: puede tocarle si Talento Humano se ausenta.
+        if (r.le_toca && canApprove) return true;
         if (r.status === 'PENDING') return !r.approver || paraQuien(r) === yo;
         return paraQuien(r) === yo;
     };

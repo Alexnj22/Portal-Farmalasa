@@ -34,7 +34,7 @@ import { cargarFilaDeAviso } from '@nucleo/data/solicitudDeAviso';
 import { detalleDeMinMax, detalleDeSolicitud } from '@nucleo/utils/tarjetaDeSolicitud';
 import { REQUEST_STATUS, REQUEST_TYPES, adaptarMinMax } from '@nucleo/store/slices/requestsSlice';
 import { buscadorDePersonas, esParcial, fmtFechaHora } from '@nucleo/utils/movimientoTexto';
-import { puedeDecidirSolicitud, sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
+import { aQuienLeToca, puedeDecidirSolicitud, sePuedeCancelarPropia } from '@nucleo/utils/bandejaDeSolicitudes';
 import {
   acotarCantidad, ajustesPosibles, cantidadesIniciales, esAbonoPorConfirmar, faltaMotivo,
   lineasDeDecision, resumenDeDecision, rotulosDeDecision, seleccionInicial,
@@ -48,6 +48,7 @@ import { colorSistema } from '../../componentes/Formulario';
 import { Campo, Cargando, Vacio } from '../../componentes/formulario/Piezas';
 import { usePorDecidir } from '../../componentes/porDecidir';
 import DetalleDeAviso from '../../componentes/avisos/DetalleDeAviso';
+import { Advertencia } from '../../componentes/avisos/Piezas';
 import PersonasDeSolicitud from '../../componentes/solicitudes/Personas';
 import ExtrasDelDetalle, { QueSignificaDecidir } from '../../componentes/solicitudes/ExtrasDelDetalle';
 import QueEntra from '../../componentes/solicitudes/QueEntra';
@@ -162,6 +163,7 @@ export default function Solicitud() {
   const { editable = false, conCantidad = false, porLinea = false } = req ? ajustesPosibles(req, { decidible, rechazando }) : {};
   const resumen = resumenDeDecision({ req, lineas, seleccion: vigente.seleccion, cantidades: vigente.cantidades, editable, conCantidad, porLinea });
   const rotulos = rotulosDeDecision(req, resumen.parcial, user?.id);
+  const leToca = aQuienLeToca(req, user?.id);
   const sinMotivo = faltaMotivo({ rechazando, parcial: resumen.parcial, nota });
   const abono = esAbonoPorConfirmar(req);
 
@@ -240,6 +242,8 @@ export default function Solicitud() {
 
             <ExtrasDelDetalle req={req} />
             <QueSignificaDecidir req={req} />
+
+            {leToca ? <Advertencia texto={leToca} /> : null}
 
             {editable ? (
               <QueEntra esAbono={abono} lineas={lineas} seleccion={vigente.seleccion} cantidades={vigente.cantidades}

@@ -17,6 +17,7 @@ import {
     personasDe, cuandoSeDecidio, salaQueEspera, areaQueDecide, motivoDeRechazoCorto,
 } from '@nucleo/utils/movimientoTexto';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
+import { aQuienLeToca } from '@nucleo/utils/bandejaDeSolicitudes';
 import { lotesPorRenglon } from '@nucleo/utils/trasladoTexto';
 import LotesConFuente from '../../components/common/LotesConFuente';
 import { rotuloCampo } from '@nucleo/utils/rotuloDeCampo';
@@ -434,6 +435,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
         req, lineas, seleccion, cantidades, editable, conCantidad, porLinea });
 
     const rotulos = rotulosDeDecision(req, parcial, user?.id);
+    const leToca = aQuienLeToca(req, user?.id);
 
     const faltaMotivo = faltaMotivoDe({ rechazando: modo === 'reject', parcial, nota });
 
@@ -547,6 +549,8 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                             onCantidad={conCantidad ? fijarCantidad : undefined}
                             cantidades={conCantidad ? cantidades : undefined} />
                     </Suspense>
+
+                    {leToca && <Notice variant="info">{leToca}</Notice>}
 
                     {editable && aviso && (
                         <div>

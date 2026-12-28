@@ -646,7 +646,7 @@ function ContextoMinMax({ meta, rechazada }) {
     );
 }
 
-export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cantidades, employeesById, enCampana = false }) => {
+export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cantidades, employeesById, enCampana = false, onPuede }) => {
     const t = req.type;
 
     /* Los tres que mueven producto de verdad. */
@@ -787,7 +787,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                         </div>
                     </div>
                 )}
-                <HorariosDelCambio req={req} meta={meta} />
+                <HorariosDelCambio req={req} meta={meta} onPuede={onPuede} />
             </div>
         );
     }
@@ -1348,7 +1348,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
  * ya dice quién la pide, la venta —fecha, monto, documento, pago, cliente— y
  * el motivo. Acá se muestra sólo lo que falta: quién atendió, Hacienda, el
  * estado y los productos. En la bandeja y en el historial no cambia nada. */
-export default function DetalleSolicitud({ req, employeesById, seleccion, onToggle, onCantidad, cantidades, enCampana = false }) {
+export default function DetalleSolicitud({ req, employeesById, seleccion, onToggle, onCantidad, cantidades, enCampana = false, onPuede }) {
     const meta = (typeof req.metadata === 'object' && req.metadata) ? req.metadata : {};
     const isRejected = req.status === 'REJECTED';
     const motivoRechazo = motivoDeRechazo(req);
@@ -1362,7 +1362,7 @@ export default function DetalleSolicitud({ req, employeesById, seleccion, onTogg
 
             <BloquePorTipo req={req} meta={meta} seleccion={seleccion} onToggle={onToggle}
                 onCantidad={onCantidad} cantidades={cantidades} employeesById={employeesById}
-                enCampana={enCampana} />
+                enCampana={enCampana} onPuede={onPuede} />
 
             <BloqueAplicado req={req} aplicado={meta.erp_aplicado ?? meta.erp_traslado}
                 employeesById={employeesById} />

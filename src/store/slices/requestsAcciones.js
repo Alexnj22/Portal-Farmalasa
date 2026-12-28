@@ -1419,6 +1419,7 @@ export const createRequestsSlice = (set, get) => ({
                     if (filasAdv === 0) return avisarSinEscribir(get, requestId, currentLevel);
                 }
 
+                const persona = parseMeta(req.metadata).targetEmployeeName || 'la otra persona';
                 set(state => ({
                     requests: state.requests.map(r =>
                         r.id === requestId ? { ...r, current_level: 2, approver_id: nextApprover, approvals: newApprovals } : r
@@ -1427,11 +1428,13 @@ export const createRequestsSlice = (set, get) => ({
                 await notifyEmployees([String(nextApprover)], {
                     type: 'REQUEST_PENDING',
                     title: 'Solicitud pendiente de aprobación final',
-                    body: `Cambio de turno de ${req.employee?.name} aprobado por el compañero. Falta tu aprobación final.`,
+                    body: esElCompanero
+                        ? `${persona} aceptó el cambio de turno de ${req.employee?.name}. Falta tu aprobación final.`
+                        : `Cambio de turno de ${req.employee?.name}: falta que ${persona} acepte y tu aprobación final.`,
                     link: '/solicitudes-personales',
                     push: true,
                 });
-                useToastStore.getState().showToast('Aprobado en el nivel 1', 'El compañero aprobó. Enviado al jefe de sucursal.', 'success');
+                useToastStore.getState().showToast(esElCompanero ? 'Aceptaste el cambio' : 'Aprobado', 'Falta la aprobación final.', 'success');
                 emitir('requests-updated');
                 return true;
             }

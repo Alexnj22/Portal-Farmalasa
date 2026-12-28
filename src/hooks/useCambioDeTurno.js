@@ -31,8 +31,15 @@ export function useTurnosDelCambio({ empleadoId, companeroId, fecha, turnos }) {
     return useLectura(clave, () => fetchTurnosDelCambio(empleadoId, companeroId, fecha, turnos));
 }
 
-/** Cómo quedan los dos si se aprueba. Sólo mientras está pendiente. */
-export function useVistaDelCambio(req) {
+/**
+ * Cómo quedan los dos si se aprueba. Sólo mientras está pendiente.
+ * `onPuede`: avisa si se puede aprobar, para apagar el botón. Sin respuesta
+ * (cargando o sin leer) se queda en que sí: la base vuelve a decidir.
+ */
+export function useVistaDelCambio(req, onPuede) {
     const clave = req?.type === 'SHIFT_CHANGE' && req.status === 'PENDING' ? String(req.id) : null;
-    return useLectura(clave, () => verCambioDeTurno(req.id));
+    const vista = useLectura(clave, () => verCambioDeTurno(req.id));
+    const puede = /** @type {any} */ (vista.data)?.puede !== false;
+    useEffect(() => { onPuede?.(puede); }, [puede]); // eslint-disable-line react-hooks/exhaustive-deps
+    return vista;
 }

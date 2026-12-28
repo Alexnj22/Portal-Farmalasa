@@ -10,8 +10,8 @@ const oRaya = (texto) => (texto && texto !== 'No especificado' ? texto : '—');
  * El día de cada quien en un cambio de turno. Pendiente: cómo está y cómo queda
  * si se aprueba, o por qué no se puede. Resuelto: los turnos que se cambiaron.
  */
-export default function HorariosDelCambio({ req, meta }) {
-    const { data: plan, sinLeer, leyendo, reintentar } = useVistaDelCambio(req);
+export default function HorariosDelCambio({ req, meta, onPuede }) {
+    const { data: plan, sinLeer, leyendo, reintentar } = useVistaDelCambio(req, onPuede);
     const personas = [
         { id: req.employee_id ?? req.employee?.id, nombre: shortEmployeeName(req.employee), antes: meta.myShift },
         { id: meta.targetEmployeeId, nombre: shortEmployeeName(meta.targetEmployeeName), antes: meta.targetShift },

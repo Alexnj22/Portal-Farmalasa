@@ -273,8 +273,8 @@ function ContextoMinMax({ meta, rechazada }) {
 }
 
 /** El día de cada quien: cómo está y cómo queda si se aprueba, o por qué no se puede. */
-function HorariosDelCambio({ req, meta }) {
-  const { data: plan, sinLeer, reintentar } = useVistaDelCambio(req);
+function HorariosDelCambio({ req, meta, onPuede }) {
+  const { data: plan, sinLeer, reintentar } = useVistaDelCambio(req, onPuede);
   const personas = [
     { id: req.employee_id ?? req.employee?.id, nombre: shortEmployeeName(req.employee) || 'Quien pide', antes: meta.myShift },
     { id: meta.targetEmployeeId, nombre: shortEmployeeName(meta.targetEmployeeName) || 'Con quién', antes: meta.targetShift },
@@ -442,7 +442,7 @@ function IdVenta({ meta }) {
 
 // ── El bloque de cada tipo ───────────────────────────────────────────────────
 
-function BloquePorTipo({ req, meta, empleados }) {
+function BloquePorTipo({ req, meta, empleados, onPuede }) {
   const t = req.type;
   if (t === 'INVENTORY_LOAD_REQUEST' || t === 'INVENTORY_DISCARD_REQUEST' || t === 'INVENTORY_TRANSFER_REQUEST') {
     return (
@@ -463,7 +463,7 @@ function BloquePorTipo({ req, meta, empleados }) {
             {meta.date ? <Tenue>{fechaTexto(meta.date, { weekday: 'long', day: '2-digit', month: 'long' })}</Tenue> : null}
           </Caja>
         ) : null}
-        <HorariosDelCambio req={req} meta={meta} />
+        <HorariosDelCambio req={req} meta={meta} onPuede={onPuede} />
       </>
     );
   }
@@ -704,7 +704,7 @@ function BloqueRecibido({ req, recibido, despachado, porId }) {
 
 // ── El detalle ───────────────────────────────────────────────────────────────
 
-export default function DetalleDeAviso({ n, suelto = false }) {
+export default function DetalleDeAviso({ n, suelto = false, onPuede }) {
   const empleados = useStaffStore((s) => s.employees);
   const personasDeSolicitudes = useStaffStore((s) => s.personasDeSolicitudes);
   const resolverPersonas = useStaffStore((s) => s.resolverPersonasDeSolicitudes);
@@ -761,7 +761,7 @@ export default function DetalleDeAviso({ n, suelto = false }) {
   return (
     <Suelto.Provider value={suelto}>
     <View style={{ gap: suelto ? 14 : 8 }}>
-      <BloquePorTipo req={req} meta={meta} empleados={empleados} />
+      <BloquePorTipo req={req} meta={meta} empleados={empleados} onPuede={onPuede} />
       <BloqueAplicado req={req} aplicado={meta.erp_aplicado ?? meta.erp_traslado} porId={porId} />
       <BloqueRecibido req={req} recibido={meta.erp_recibido} despachado={meta.erp_traslado} porId={porId} />
       {motivoRechazo ? (

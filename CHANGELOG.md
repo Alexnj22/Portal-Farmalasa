@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.126 — El aviso del cambio de turno dice quién aceptó
+
+- El aviso a quien da la aprobación final dice si la otra persona ya aceptó o si todavía falta.
+- Portal y app: si el cambio de turno no se puede, «Aprobar» sale apagado y «Rechazar» sigue activo.
+- Se archivan tres cambios de la base: las solicitudes nuevas nacen pendientes, el turno declarado en el marcador se guarda y le llega a Talento Humano, y el plan de vacaciones lo cambia quien lo administra.
+
+Gemelo: notificaciones — el portal lo muestra en Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.125 — La ficha de una persona muestra su horario de la semana
 
 - «Turnos de la Semana» muestra la entrada, la salida y el almuerzo de cada día. Antes salía toda la semana como libre. Si el horario no está publicado, lo dice.

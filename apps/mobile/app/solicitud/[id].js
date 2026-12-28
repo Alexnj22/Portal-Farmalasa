@@ -88,6 +88,7 @@ export default function Solicitud() {
   const [recargando, setRecargando] = useState(false);
   const [rechazando, setRechazando] = useState(false);
   const [nota, setNota] = useState('');
+  const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
   const [ajuste, setAjuste] = useState(null);   // { lineas, seleccion, cantidades }
   const [vuelta, setVuelta] = useState(0);      // remonta el cuerpo al recargar
 
@@ -235,7 +236,7 @@ export default function Solicitud() {
 
             {/* Cada bloque es su propia tarjeta (`suelto`): sin un marco común
                 que quedaba vacío en los tipos sin bloque propio. */}
-            <DetalleDeAviso key={vuelta} n={aviso} suelto />
+            <DetalleDeAviso key={vuelta} n={aviso} suelto onPuede={setSePuede} />
 
             <ExtrasDelDetalle req={req} />
             <QueSignificaDecidir req={req} />
@@ -262,7 +263,7 @@ export default function Solicitud() {
             {decidible && !rechazando ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Boton texto={rotulos.aprobar} color={MARCA.verde} relleno icono={ICONO.marcado}
-                  deshabilitado={ocupado || sinMotivo || resumen.nadaSeleccionado} onPress={() => decidir('approve')} />
+                  deshabilitado={ocupado || sinMotivo || resumen.nadaSeleccionado || !sePuede} onPress={() => decidir('approve')} />
                 <Boton texto={rotulos.rechazar} color={MARCA.rojo} icono={ICONO.cancelar} deshabilitado={ocupado}
                   onPress={() => { Haptics.selectionAsync().catch(() => {}); setRechazando(true); }} />
               </View>

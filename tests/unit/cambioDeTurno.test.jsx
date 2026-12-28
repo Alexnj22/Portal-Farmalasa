@@ -13,6 +13,7 @@ const datos = vi.hoisted(() => ({
 }));
 const notifyEmployees = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@nucleo/data/requests', async (orig) => ({ ...(await orig()), ...datos }));
+vi.mock('@nucleo/context/AuthContext', async (orig) => ({ ...(await orig()), useAuth: () => ({ user: { id: 'jefe' }, hasPermission: () => true }) }));
 vi.mock('@nucleo/utils/notify', async (orig) => ({ ...(await orig()), notifyEmployees }));
 
 import { createRequestsSlice } from '@nucleo/store/slices/requestsAcciones';
@@ -20,7 +21,9 @@ import { YA_AVISADO } from '@nucleo/store/slices/requestsSlice';
 import { useToastStore } from '@nucleo/store/toastStore';
 import { textoDelAlmuerzo, textoDelDia } from '@nucleo/utils/cambioDeTurno';
 import { resolverTurnoDelDia } from '@nucleo/utils/turnoDelDia';
+import { MemoryRouter } from 'react-router-dom';
 import HorariosDelCambio from '../../src/views/solicitudes/HorariosDelCambio';
+import { ModalSolicitud } from '../../src/views/solicitudes/TarjetaSolicitud';
 
 const manana = { trabaja: true, inicio: '07:00', fin: '16:00', pausa_inicio: '12:00', pausa_minutos: 60 };
 const libre = { trabaja: false };
@@ -105,6 +108,16 @@ describe('cómo queda el día antes de aprobar', () => {
         datos.verCambioDeTurno.mockResolvedValue({ data: { puede: false, motivo: 'Ana está de vacaciones ese día.' }, error: null });
         render(<HorariosDelCambio req={req} meta={req.metadata} />);
         expect(await screen.findByText(/Ana está de vacaciones ese día/)).toBeTruthy();
+    });
+    it.each([
+        ['no se puede: apagado', { data: { puede: false, motivo: 'Ana está de vacaciones ese día.' }, error: null }, true, /No se puede aprobar/],
+        ['no se pudo leer: encendido, decide la base', { data: null, error: { message: 'x' } }, false, /No se pudo ver/],
+    ])('«Aprobar» si %s', async (_, vista, apagado, aviso) => {
+        datos.verCambioDeTurno.mockResolvedValue(vista);
+        render(<MemoryRouter><ModalSolicitud req={req} canApprove employeesById={new Map()} onCerrar={() => {}} onDecidir={() => {}} /></MemoryRouter>);
+        await screen.findByText(aviso, {}, { timeout: 8000 });
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Aprobar' }).disabled).toBe(apagado));
+        expect(screen.getByRole('button', { name: 'Rechazar' }).disabled).toBe(false);
     });
     it('si no se pudo leer lo dice, y se recupera al reintentar', async () => {
         datos.verCambioDeTurno.mockResolvedValueOnce({ data: null, error: { message: 'x' } }).mockResolvedValue({ data: plan, error: null });

@@ -48,7 +48,6 @@ import BuscadorConFoto from '../componentes/inventarioInicial/BuscadorConFoto';
 import AntesDeCerrar from '../componentes/inventarioInicial/AntesDeCerrar';
 import EquipoDeConteo from '../componentes/inventarioInicial/EquipoDeConteo';
 import ProductoNuevo from '../componentes/producto/ProductoNuevo';
-import TopeDeFoco from '../componentes/inventarioInicial/TopeDeFoco';
 import HojaDeConteo from '../componentes/inventarioInicial/HojaDeConteo';
 import LoContado, { ListaContada } from '../componentes/inventarioInicial/LoContado';
 import { MARCA } from '../componentes/inventarioInicial/piel/marca';
@@ -525,7 +524,6 @@ export default function InventarioInicial() {
         {inventario && !otro && abierto && seccion === 'contar' && escrito.trim().length < 2 && permisos?.puede_resolver ? <BotonGrande texto="Quiénes cuentan" borde onPress={() => setEquipo(true)} /> : null}
         {inventario && !otro && permisos?.puede_resolver && (seccion === 'contado' || (seccion === 'contar' && escrito.trim().length < 2))
           ? <BotonGrande texto="Abrir otro inventario" borde onPress={() => { setEscrito(''); setOtro(true); }} /> : null}
-        <TopeDeFoco />
       </ScrollView>
 
       <ElegirDeLista visible={eligiendo} titulo="Inventario" valor={id}

@@ -1,0 +1,63 @@
+// La 3.0 no se sube a `origin`, que es público. Antes lo decidía el número de
+// versión, y la 2.1671 terminó siendo también de main (2026-12-28). Ahora:
+//   1. por historia: ningún commit entre `origin/main` y el que se sube puede
+//      estar en una rama de la 3.0 de `respaldo`;
+//   2. por contenido, aunque la historia sea limpia (una copia aplastada): el
+//      árbol no puede traer las marcas de la 3.0, ni archivos que en main no
+//      existen y en la 3.0 sí.
+// Si no se puede leer alguno de los dos remotos, frena: no medir no es pasar.
+//
+// La página del inventario inicial sí puede ir a main (`PUEDE_IR`).
+// Lo que no ve: un cambio de la 3.0 copiado en un archivo que main ya tiene.
+//   node scripts/freno-3-0.mjs [commit]
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+export const MARCAS = ['docs/PLAN-3.0.md', 'docs/DISENO-MOSTRADOR.md', 'docs/borradores-2.0', 'src/views/catalogoDiseno', 'src/components/timeclock/pantallas'];
+export const PUEDE_IR = /^(src\/views\/InventarioInicialView\.jsx$|src\/views\/inventarioInicial\/|src\/inventario-inicial\/|vite\.inventario\.config\.js$)/;
+export const ES_DE_LA_3_0 = (rama) => rama === 'sesion/portal-2-0' || /(^|[/-])3-0($|[/-])/.test(rama);
+
+const gitEn = (cwd) => (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, timeout: 180_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
+const ramasDe = (git, remoto) => git('ls-remote', '--heads', remoto).split('\n').filter(Boolean)
+    .map((l) => l.split(/\s+/)).map(([sha, ref]) => ({ sha, rama: ref.replace('refs/heads/', '') }));
+
+/** El motivo por el que `commit` no puede ir a `origin`, o `null` si puede. */
+export function motivoParaFrenar(commit = 'HEAD', { cwd = process.cwd() } = {}) {
+    const git = gitEn(cwd);
+    let sha, marcas;
+    try {
+        sha = git('rev-parse', '--verify', `${commit}^{commit}`);
+        marcas = git('ls-tree', '--full-tree', '--name-only', sha, '--', ...MARCAS).split('\n').filter(Boolean);
+    } catch { return `no se pudo leer el commit «${commit}»`; }
+    if (marcas.length) return `trae lo que sólo existe en la 3.0: ${marcas.join(', ')}`;
+
+    let principal, ramas;
+    try {
+        principal = ramasDe(git, 'origin').find((r) => r.rama === 'main');
+        ramas = ramasDe(git, 'respaldo').filter((r) => ES_DE_LA_3_0(r.rama));
+    } catch { return 'no se pudieron leer las ramas de origin y respaldo'; }
+    if (!principal) return 'no se encontró main en origin';
+    const central = ramas.find((r) => r.rama === 'sesion/portal-2-0');
+    if (!central) return 'no se encontró sesion/portal-2-0 en respaldo';
+    try {
+        // Con los números que dijo el remoto, no con las ramas guardadas aquí: pueden estar viejas.
+        git('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', principal.sha);
+        git('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'respaldo', ...new Set(ramas.map((r) => r.sha)));
+        const propios = git('rev-list', sha, `^${principal.sha}`).split('\n').filter(Boolean);
+        const ajenos = new Set(git('rev-list', ...ramas.map((r) => r.sha), `^${principal.sha}`).split('\n').filter(Boolean));
+        const comunes = propios.filter((c) => ajenos.has(c));
+        if (comunes.length) return `${comunes.length} de sus ${propios.length} commits están en la 3.0 (${comunes[0].slice(0, 9)})`;
+        // `--no-renames`: un archivo movido también cuenta como nuevo.
+        const nuevos = git('diff', '--no-renames', '--diff-filter=A', '--name-only', '-z', principal.sha, sha).split('\0').filter(Boolean);
+        const suyos = new Set(git('ls-tree', '-r', '--full-tree', '--name-only', '-z', central.sha).split('\0'));
+        const copiados = nuevos.filter((f) => suyos.has(f) && !PUEDE_IR.test(f));
+        if (copiados.length) return `trae archivos (${copiados.length}) que están en la 3.0 y no en main (${copiados[0]})`;
+    } catch { return 'no se pudo comparar con las ramas de la 3.0'; }
+    return null;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const motivo = motivoParaFrenar(process.argv[2]);
+    console.log(motivo ? `✗ No va a origin: ${motivo}.` : '✓ No es de la 3.0: puede ir a origin.');
+    process.exit(motivo ? 1 : 0);
+}

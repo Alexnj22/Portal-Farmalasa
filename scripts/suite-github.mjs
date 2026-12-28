@@ -3,6 +3,7 @@
 // `suite/…`, espera, dice qué falló y borra la rama. La 3.0 sólo va a
 // `respaldo`: `origin` es público.
 import { execFileSync } from 'node:child_process';
+import { motivoParaFrenar } from './freno-3-0.mjs';
 
 const correr = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }).trim();
 const git = (...a) => correr('git', a);
@@ -10,8 +11,10 @@ const esperar = (s) => new Promise((r) => { setTimeout(r, s * 1000); });
 
 const remoto = process.argv[2] ?? 'origin';
 const sha = git('rev-parse', 'HEAD');
-const version = git('show', 'HEAD:src/version.js').match(/APP_VERSION = '([\d.]+)'/)?.[1] ?? '';
-if (remoto === 'origin' && version.startsWith('2.1671.')) { console.error('✗ La 3.0 no se sube a origin. Usa: npm run suite:github -- respaldo'); process.exit(1); }
+const version = git('show', `${sha}:src/version.js`).match(/APP_VERSION = '([\d.]+)'/)?.[1] ?? '';
+// Lo que no sea exactamente `respaldo` se mira como si fuera público.
+const motivo = remoto === 'respaldo' ? null : motivoParaFrenar(sha);
+if (motivo) { console.error(`✗ No se sube a ${remoto}: ${motivo}. Si es de la 3.0, usa: npm run suite:github -- respaldo`); process.exit(1); }
 if (git('status', '--porcelain', '--untracked-files=no')) console.log('⚠ Hay cambios sin commitear: se prueba el commit, no la carpeta.');
 
 const repo = git('remote', 'get-url', remoto).replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
@@ -21,7 +24,7 @@ try { encendido = JSON.parse(correr('gh', ['api', `repos/${repo}/actions/permiss
 if (encendido === false) { console.error(`✗ GitHub Actions está apagado en «${remoto}»: NO se midió. Encenderlo lo decide el usuario; mientras, la suite va en la Mac con --maxWorkers=3.`); process.exit(1); }
 const rama = `suite/${sha.slice(0, 9)}`;
 const inicio = Date.now();
-git('push', '--no-verify', '-q', '-f', remoto, `HEAD:refs/heads/${rama}`);
+git('push', '--no-verify', '-q', '-f', remoto, `${sha}:refs/heads/${rama}`);
 console.log(`Corriendo en GitHub: ${sha.slice(0, 9)} (v${version}).`);
 
 let bien = false;

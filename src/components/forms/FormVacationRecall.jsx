@@ -49,7 +49,7 @@ const FormVacationRecall = ({ formData, setFormData }) => {
             {/* Info empleado */}
             {emp && (
                 <div data-surface="card" className="p-4 flex items-center gap-3">
-                    <AvatarConEstado emp={emp} px={44} marco="" />
+                    <AvatarConEstado emp={emp} px={48} marco="" />
                     <div>
                         <p className="text-body font-black text-content">{shortEmployeeName(emp)}</p>
                         <div className="flex items-center gap-2 mt-0.5">

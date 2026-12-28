@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.124 — El aviso del cambio de turno dice quién aceptó
+
+- El aviso a quien da la aprobación final dice si la otra persona ya aceptó o si todavía falta.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.123 — Ingreso en vacaciones: entrada, salida y almuerzo
 
 - Al autorizar el ingreso de alguien en vacaciones se escriben la entrada, la salida y el almuerzo, y se ve cuántas horas quedan debidas. Las horas, el horario de ese día y el historial se guardan juntos: si algo falla, no se guarda nada. Un ingreso ya no se edita: se cancela, se restan las horas y el día vuelve a como estaba.

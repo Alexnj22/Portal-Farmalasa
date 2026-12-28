@@ -37,7 +37,7 @@ import GlassViewLayout from "../components/GlassViewLayout";
 import LiquidSelect from "../components/common/LiquidSelect";
 import FilterBar from "../components/common/FilterBar";
 import { toLocalISODate } from "@nucleo/utils/timeClock.helpers";
-import { compararAsistencia, estadoDeAsistencia } from "@nucleo/utils/estadoDeAsistencia";
+import { compararAsistencia, estadoDeAsistencia, sinEstado } from "@nucleo/utils/estadoDeAsistencia";
 import { hora12 } from "@nucleo/utils/hora";
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
@@ -118,7 +118,10 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
   };
 
 
-  const { alDia, sinLeer: sinMarcas, refrescar } = useMarcasEnVivo();
+  const { alDia, sinLeer: sinMarcas, vencida, refrescar } = useMarcasEnVivo();
+  // Sin marcas que sirvan no se cuenta ni se juzga a nadie.
+  const sinDato = vencida || !alDia;
+  const pestana = sinDato ? "ALL" : statusTab;
 
   // Reloj
   useEffect(() => {
@@ -170,7 +173,8 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
 
     const processed = (employees || [])
       .map((emp) => {
-        const data = evaluateEmployeeStatus(emp);
+        const evaluado = evaluateEmployeeStatus(emp);
+        const data = sinDato ? sinEstado(evaluado) : evaluado;
 
         const matchesBranch =
           filterBranch === "ALL" || String(emp.branchId) === String(filterBranch);
@@ -195,13 +199,13 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
       .filter(Boolean);
 
     const finalFiltered = processed.filter((row) => {
-      if (statusTab === "ALL") return true;
-      if (statusTab === "LATE") return row.isLate && row.status !== "FINISHED";
-      if (statusTab === "PENDING") return row.status === "PENDING";
-      if (statusTab === "WORKING") return row.status === "WORKING";
-      if (statusTab === "PAUSE") return row.status === "LUNCH" || row.status === "LACTATION" || row.status === "BUSINESS_OUT";
-      if (statusTab === "EXTRA") return row.status === "EXTRA_WORKING";
-      if (statusTab === "FINISHED") return row.status === "FINISHED";
+      if (pestana === "ALL") return true;
+      if (pestana === "LATE") return row.isLate && row.status !== "FINISHED";
+      if (pestana === "PENDING") return row.status === "PENDING";
+      if (pestana === "WORKING") return row.status === "WORKING";
+      if (pestana === "PAUSE") return row.status === "LUNCH" || row.status === "LACTATION" || row.status === "BUSINESS_OUT";
+      if (pestana === "EXTRA") return row.status === "EXTRA_WORKING";
+      if (pestana === "FINISHED") return row.status === "FINISHED";
       return true;
     });
 
@@ -209,7 +213,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
     finalFiltered.sort(compararAsistencia);
 
     return { employeeDataList: finalFiltered, stats: st };
-  }, [employees, filterBranch, searchTerm, statusTab, evaluateEmployeeStatus]);
+  }, [employees, filterBranch, searchTerm, pestana, sinDato, evaluateEmployeeStatus]);
 
   const statCards = [
     { id: "ALL", label: "Total", count: stats.total, color: "text-content", border: "border-border-card", bg: "bg-surface-card" },
@@ -371,7 +375,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
         </div>
       </button>
 
-      <div className="mb-2.5">{getStatusBadge(status, isLate, lateText, scheduleDetails?.esJornadaPartida)}</div>
+      {status && <div className="mb-2.5">{getStatusBadge(status, isLate, lateText, scheduleDetails?.esJornadaPartida)}</div>}
 
       <div className="flex items-center gap-1.5 text-caption font-semibold text-content-3 mb-2 px-0.5">
         <MapPin size={11} className="shrink-0" />
@@ -401,7 +405,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-caption pt-2 border-t border-divider">
+      {status && <div className="flex items-center justify-between text-caption pt-2 border-t border-divider">
         <span className="text-content-3 font-bold uppercase tracking-wider flex items-center gap-1">
           <Timer size={11} /> Último
         </span>
@@ -413,7 +417,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
         >
           {lastActionTime || "--:--"}
         </span>
-      </div>
+      </div>}
 
       {punches?.length > 0 && (
         <div className="mt-2 pt-2 border-t border-divider flex flex-wrap gap-1.5">
@@ -481,14 +485,14 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
       {sinMarcas && (
         <Notice variant="danger" icon={AlertTriangle}
           action={<Button size="sm" variant="secondary" onClick={() => refrescar()}>Volver a intentar</Button>}>
-          {alDia ? 'No se pudieron leer las marcas nuevas. Lo que ves puede estar atrasado.' : 'No se pudieron leer las marcas.'}
+          {!sinDato ? 'No se pudieron leer las marcas nuevas. Lo que ves puede estar atrasado.' : 'No se pudieron leer las marcas.'}
         </Notice>
       )}
 
       {/* STATS */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
         {statCards.map((card) => {
-          const isActive = statusTab === card.id;
+          const isActive = pestana === card.id;
           const Icon = card.icon;
 
           return (
@@ -496,6 +500,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
               key={card.id}
               type="button"
               aria-pressed={isActive}
+              disabled={sinDato}
               onClick={() => setStatusTab(card.id)}
               className={[
                 "text-left p-5 rounded-modal border transition-all duration-[var(--dur-slow)] group relative overflow-hidden",
@@ -503,11 +508,11 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
                 // de la vista y en el teléfono se tocan, donde `hover:` no
                 // existe. `0.99` porque son tarjetas grandes — y va afuera del
                 // ternario para que también acuse la que ya está activa.
-                "active:scale-[0.99]",
+                sinDato ? "" : "active:scale-[0.99]",
                 card.bg, card.border,
                 isActive
                   ? "shadow-[var(--shadow-glow-brand)] ring-2 ring-brand/45 scale-[1.02] -translate-y-0.5"
-                  : "hover:shadow-lg hover:scale-[1.02] hover:translate-y-[var(--lift-card)]",
+                  : sinDato ? "" : "hover:shadow-lg hover:scale-[1.02] hover:translate-y-[var(--lift-card)]",
               ].join(" ")}
             >
               {Icon && (
@@ -530,7 +535,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
                   isActive ? "text-brand-text" : card.color,
                 ].join(" ")}
               >
-                {card.count}
+                {sinDato && card.id !== "ALL" ? '—' : card.count}
               </p>
 
               {isActive && (
@@ -550,6 +555,22 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
           title="Sin empleados en esta categoría"
           subtitle="Intenta cambiar el filtro o seleccionar otra tarjeta."
         />
+      ) : sinDato ? (
+        groupRowsByBranch(employeeDataList).map((group) => {
+          const clave = `sin:${group.branchId ?? "flat"}`;
+          const visibles = visibleCounts[clave] ?? PAGE_SIZE;
+          return (
+            <section key={clave} className="flex flex-col gap-3">
+              {group.branchName && <TituloDeSeccion nivel="seccion">{group.branchName}</TituloDeSeccion>}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                {group.rows.slice(0, visibles).map((row) => renderEmployeeCard(row))}
+              </div>
+              {group.rows.length > visibles && (
+                <Button onClick={() => showMoreInSection(clave)}>Ver más ({group.rows.length - visibles} restantes)</Button>
+              )}
+            </section>
+          );
+        })
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-5">
           {KANBAN_COLUMNS.map((col) => {

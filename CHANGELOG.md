@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.120 — El Monitor sin marcas y la ficha de empleado a 1024
+
+- **Monitor, portal y app:** si no hay marcas que sirvan (no se pudieron leer o ya vencieron), los contadores que dependen de ellas dicen «—» y las personas salen por sucursal, sin estado. Antes decía «Pendientes 11» y «Sin marcar» en cada una. Los filtros quedan apagados hasta que se lean.
+- **App, Monitor:** a igual estado, las personas van por nombre.
+- **Ficha de empleado, portal:** las pestañas caben a 1024 y a 1366. «Acciones», «Sanción» e «Ingreso en vacaciones» pasan a la tarjeta de la persona, junto a «Editar».
+
+Gemelo: staff_list — sólo visual: era el ancho del encabezado del portal, que la app no tiene.
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.119 — El marcador conserva sus marcas cuando alguien cierra sesión
 
 - Cerrar la sesión limpia las marcas que veía esa persona, pero no las del marcador abierto en otra pestaña: con ellas decide si toca entrada o salida.

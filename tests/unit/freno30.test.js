@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ES_DE_LA_3_0, motivoParaFrenar } from '../../scripts/freno-3-0.mjs';
 
@@ -61,6 +61,14 @@ describe('la 3.0 no va a origin', () => {
         expect(con('origin', join(base, 'vacio'), () => freno(c.mia))).toMatch(/no se encontró main/);
         expect(freno('no-existe')).toMatch(/no se pudo leer el commit/);
     });
+    it('el pre-push frena un `git push origin` de la 3.0, y deja lo demás', () => {
+        const empujar = (...a) => { try { git('-c', `core.hooksPath=${resolve('.githooks')}`, 'push', '-q', ...a); return true; } catch { return false; } };
+        expect(empujar('origin', `${c.sinMarca}:refs/heads/otra`)).toBe(false);
+        expect(empujar('origin', `${c.mia}:refs/heads/mia`, `${c.copiado}:refs/heads/copiado`)).toBe(false);
+        expect(git('ls-remote', '--heads', 'origin').split('\n')).toHaveLength(1);
+        expect(empujar('origin', `${c.mia}:refs/heads/mia`)).toBe(true);
+        expect(empujar('origin', ':refs/heads/mia')).toBe(true);
+    }, 30_000);
     it('reconoce las ramas de la 3.0 por su nombre', () => {
         for (const r of ['sesion/portal-2-0', 'sesion/3-0-diseno', 'integrar/3-0-cobro-y-diseno', 'sesion/cobro-3-0', 'integrar/union-3-0']) expect(ES_DE_LA_3_0(r)).toBe(true);
         for (const r of ['main', 'sesion/ingreso-132', 'sesion/v13-0']) expect(ES_DE_LA_3_0(r)).toBe(false);

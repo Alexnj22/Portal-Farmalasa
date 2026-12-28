@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.4 — Los avisos de fallas dejan de dar falsas alarmas
+
+- Las lecturas que se cortan porque la página se actualiza ya no se reportan como falla, y una lectura suelta que se recupera al reintentar tampoco. Vale para el portal y la app.
+- Un guardado que se corta sí queda anotado, también si lo corta la recarga de la página.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.3 — App: se abre el PDF de una incapacidad
 
 - Al abrir una incapacidad, el PDF adjunto salía como un hueco vacío. Ahora sale su nombre y «Abrir».

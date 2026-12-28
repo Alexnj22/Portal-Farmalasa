@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, ALMACEN_DE_SESION } from '@plataforma/config';
 import { conPlazoAlCerrar } from './utils/plazoDelCierre';
+import { conGuardadosCortados } from './utils/guardadosCortados';
 
 // La URL, la llave y dónde se guarda la sesión los pone cada app: la web los
 // lee de Vite y guarda en `localStorage` (el default de auth-js, por eso
@@ -18,7 +19,7 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     detectSessionInUrl: false,
     ...(ALMACEN_DE_SESION ? { storage: ALMACEN_DE_SESION } : {}),
   },
-  global: { fetch: conPlazoAlCerrar((url, opciones) => fetch(url, opciones)) },
+  global: { fetch: conGuardadosCortados(conPlazoAlCerrar((url, opciones) => fetch(url, opciones))) },
 });
 
 // La clave de `localStorage` donde auth-js guarda la sesión (access token +

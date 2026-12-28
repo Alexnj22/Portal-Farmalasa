@@ -18,8 +18,21 @@ export function vacacionEnCurso(empleado, hoy) {
 /** ¿La fecha del ingreso cae fuera del período de vacaciones? */
 export const ingresoFueraDelPeriodo = (fecha, inicio, fin) => !!(fecha && inicio && fin && (fecha < inicio || fecha > fin));
 
+/** Los turnos que se pueden asignar: un turno archivado no se ofrece. */
+export const turnosParaIngreso = (turnos) => (turnos || []).filter((t) => t.is_active !== false);
+
 /** Fecha, turno y motivo son obligatorios. */
 export const ingresoCompleto = (f = {}) => !!(f.recall_date && f.recall_shift_id && f.recall_reason?.trim());
+
+/**
+ * Por qué no se puede autorizar el ingreso, o `null`. Suma horas debidas: sin
+ * vacaciones en curso, o en un día fuera de ellas, no hay nada que deber.
+ */
+export function faltaParaIngreso(f = {}, vacacion = null) {
+    if (!vacacion) return 'Esta persona no está de vacaciones hoy.';
+    if (ingresoFueraDelPeriodo(f.recall_date, vacacion.date, vacacion.metadata?.endDate)) return 'La fecha debe estar dentro de sus vacaciones.';
+    return ingresoCompleto(f) ? null : 'Fecha, turno y motivo son obligatorios.';
+}
 
 /** Los tipos de contrato que ofrece la recontratación (incluye medio tiempo). */
 export const CONTRATOS_DE_RECONTRATACION = [

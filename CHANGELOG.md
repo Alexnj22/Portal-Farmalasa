@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.111 — Ingreso en vacaciones: sólo si la persona está de vacaciones
+
+Autorizar el ingreso de alguien en vacaciones suma horas debidas a su favor. Ahora no deja guardar si la persona no está de vacaciones hoy o si la fecha cae fuera de ellas; antes sólo avisaba. Tampoco ofrece turnos archivados. Igual en el portal y en la app.
+
+- Vuelve la prueba que busca archivos que la app importa y no existen; la de los nombres que faltan queda aparte.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.110 — El Monitor en tiempo real se actualiza solo
 
 - Quien marcaba después de abrir el Monitor no aparecía hasta volver a entrar. Ahora las marcas nuevas llegan cada 30 segundos, dice a qué hora se actualizó y avisa si no pudo leer. En la app, deslizar para refrescar siempre trae lo último, también en Auditoría de tiempos.

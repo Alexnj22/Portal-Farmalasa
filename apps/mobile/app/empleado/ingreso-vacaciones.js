@@ -9,7 +9,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'r
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
-import { ingresoCompleto, ingresoFueraDelPeriodo, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
+import { faltaParaIngreso, ingresoFueraDelPeriodo, turnosParaIngreso, vacacionEnCurso } from '@nucleo/utils/reingresoYRecontratacion';
 import { fechaTexto, hoySV } from '@nucleo/utils/fecha';
 import { hora12 } from '@nucleo/utils/hora';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
@@ -57,9 +57,9 @@ export default function IngresoEnVacaciones() {
       <Stack.Screen options={{ ...BARRA_NATIVA, title: 'Ingreso en vacaciones', headerLargeTitle: false }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled">
-          <Aviso tono="cuidado" texto="Esta persona está de vacaciones. Al autorizar su ingreso, las horas trabajadas quedan registradas como horas debidas a su favor." />
+          <Aviso tono="cuidado" texto={vac ? 'Esta persona está de vacaciones. Al autorizar su ingreso, las horas trabajadas quedan registradas como horas debidas a su favor.' : 'Esta persona no está de vacaciones hoy.'} />
           <Text style={{ color: colorSistema.texto, fontSize: 16, fontWeight: '700' }}>{shortEmployeeName(emp)}</Text>
-          <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`Vacaciones: ${larga(inicio)} → ${larga(fin)}`}</Text>
+          {vac ? <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`Vacaciones: ${larga(inicio)} → ${larga(fin)}`}</Text> : null}
           <Seccion titulo="Fecha de ingreso">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
               <Text style={{ color: colorSistema.texto, fontSize: 16 }}>Trabaja el</Text>
@@ -69,13 +69,13 @@ export default function IngresoEnVacaciones() {
           </Seccion>
           <Seccion titulo="Turno a asignar">
             <Opciones valor={f.recall_shift_id} onCambiar={(v) => setF((p) => ({ ...p, recall_shift_id: v }))}
-              opciones={(turnos || []).map((t) => ({ id: String(t.id), label: t.name, detalle: `${hora12(t.start)} – ${hora12(t.end)}` }))} />
+              opciones={turnosParaIngreso(turnos).map((t) => ({ id: String(t.id), label: t.name, detalle: `${hora12(t.start)} – ${hora12(t.end)}` }))} />
           </Seccion>
           <Seccion titulo="Motivo">
             <Campo value={f.recall_reason} onChangeText={(t) => setF((p) => ({ ...p, recall_reason: t }))} style={{ minHeight: 80 }}
               placeholder="Ej.: urgencia operativa, cobertura de sucursal, evento especial…" />
           </Seccion>
-          <BotonGrande texto={enviando ? 'Registrando…' : 'Autorizar el ingreso'} color={MARCA.ambar} deshabilitado={!ingresoCompleto(f) || enviando} onPress={guardar} />
+          <BotonGrande texto={enviando ? 'Registrando…' : 'Autorizar el ingreso'} color={MARCA.ambar} deshabilitado={!!faltaParaIngreso(f, vac) || enviando} onPress={guardar} />
         </ScrollView>
       </KeyboardAvoidingView>
     </>

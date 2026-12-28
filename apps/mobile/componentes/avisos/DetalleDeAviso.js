@@ -32,7 +32,7 @@ import {
 } from '@nucleo/utils/movimientoTexto';
 import { ajusteSinCambio, fmtUltimaVenta } from '@nucleo/utils/minmaxSolicitud';
 import { leerDespacho, leerMeses, leerPresentaciones, maxNoAlcanzaParaDespachar } from '@nucleo/utils/avisosDeOperacion';
-import { getSignedFileUrl } from '@nucleo/utils/storageFiles';
+import { getSignedFileUrl, openStoredFile } from '@nucleo/utils/storageFiles';
 import { formatMoney } from '@nucleo/utils/formatNumber';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -45,6 +45,9 @@ import { colorSistema } from '../Formulario';
 import { MARCA } from '../inicio/marca';
 import { Advertencia, FONDO, Fichas, Pildora, Rotulo } from './Piezas';
 import { MAYUSCULAS } from '../../tema/mayusculas';
+import { iconoDe } from '../../tema/iconos';
+import IconoFijo from '../IconoFijo';
+import { fallo } from '../Progreso';
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fmtDate = (iso) => (!iso ? '—' : fechaTexto(iso, { day: '2-digit', month: 'short' }));
@@ -110,6 +113,25 @@ function Persona({ persona, foto, nombre, vacio = 'Sin asignar', tamano = 28 }) 
       <Avatar empleado={conFoto} tamano={tamano} />
       <Text style={{ flexShrink: 1, color: colorSistema.texto, fontSize: 14, fontWeight: '700' }}>{persona ? shortEmployeeName(persona) : (nombre || vacio)}</Text>
     </View>
+  );
+}
+
+const esPdf = (url) => /\.pdf(\?|$)/i.test(String(url || ''));
+
+/** Un PDF adjunto: como foto quedaba un hueco vacío. Tocarlo lo abre. */
+function Archivo({ url, nombre }) {
+  const abrir = () => openStoredFile(url).catch((e) => fallo('No se pudo abrir el archivo', mensajeAmigable(e)));
+  return (
+    <Pressable onPress={abrir} accessibilityRole="button" accessibilityLabel={`Abrir ${nombre}`}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      <Caja>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>
+          <IconoFijo name={iconoDe('FileText')} size={22} color={MARCA.azulClaro} />
+          <Text numberOfLines={2} style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>{nombre}</Text>
+          <Text style={{ color: MARCA.azulClaro, fontSize: 15, fontWeight: '600' }}>Abrir</Text>
+        </View>
+      </Caja>
+    </Pressable>
   );
 }
 
@@ -484,7 +506,7 @@ function BloquePorTipo({ req, meta, empleados, onPuede }) {
             {Number(meta.days) > 3 ? <Text style={{ color: MARCA.ambar, fontSize: 12, fontWeight: '700' }}>Requiere boleta ISSS</Text> : null}
           </Caja>
         ) : null}
-        {meta.docUrl ? <Fotos urls={[meta.docUrl]} titulo={meta.docName || 'Certificado adjunto'} /> : <Advertencia color={MARCA.ambar} texto="Sin certificado adjunto." />}
+        {esPdf(meta.docUrl) ? <Archivo url={meta.docUrl} nombre={meta.docName || 'Certificado adjunto'} /> : meta.docUrl ? <Fotos urls={[meta.docUrl]} titulo={meta.docName || 'Certificado adjunto'} /> : <Advertencia color={MARCA.ambar} texto="Sin certificado adjunto." />}
       </>
     );
   }

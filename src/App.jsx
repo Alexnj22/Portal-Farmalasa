@@ -73,6 +73,7 @@ const OrphanObjectsView = lazy(IMPORTADORES.OrphanObjectsView);
 const MaintenanceView = lazy(IMPORTADORES.MaintenanceView);
 const RawTestView = lazy(IMPORTADORES.RawTestView);
 const ReportePrivadoView = lazy(IMPORTADORES.ReportePrivadoView);
+const ReportesPrivadosView = lazy(IMPORTADORES.ReportesPrivadosView);
 const RequestsView = lazy(IMPORTADORES.RequestsView);
 const VacationPlanView = lazy(IMPORTADORES.VacationPlanView);
 const PayrollView = lazy(IMPORTADORES.PayrollView);
@@ -814,7 +815,7 @@ function MainApp() {
                 inicio de sesión y el portal muestran la pantalla de la app.
                 Las rutas públicas de abajo (foto por QR, `/e/`, puntos,
                 kiosco, Torogoz) siguen abriendo. */}
-            {telefono && ['/login', '/no-access', '/*'].map((p) => (
+            {telefono && ['/login', '/no-access', '/reporte/:clave', '/*'].map((p) => (
                 <Route key={p} path={p} element={<SoloComputadoraView telefono={telefono} />} />
             ))}
             <Route path="/raw-test" element={<RawTestView />} />
@@ -1073,6 +1074,7 @@ function MainApp() {
                                     <Route path="pedidos" element={<PermissionGuard moduleKey="pedidos"><PedidosView /></PermissionGuard>} />
                                     <Route path="gestion-stock" element={<PermissionGuard moduleKey="gestion_stock"><GestionStockView /></PermissionGuard>} />
                                     <Route path="inventario" element={<PermissionGuard moduleKey="inventario"><InventarioView /></PermissionGuard>} />
+                                    <Route path="reportes" element={<PermissionGuard moduleKey="reportes_privados"><ReportesPrivadosView /></PermissionGuard>} />
                                     <Route path="datos-anteriores" element={<PermissionGuard moduleKey="datos_anteriores"><DatosAnterioresView /></PermissionGuard>} />
                                     <Route path="minmax" element={<PermissionGuard moduleKey="minmax"><MinMaxView /></PermissionGuard>} />
                                     <Route path="traslados" element={<PermissionGuard moduleKey="traslados"><TrasladosView /></PermissionGuard>} />
@@ -1270,6 +1272,7 @@ export default function App() {
 const ROUTE_TITLES = {
     '/inicio':            'Inicio',
     '/reporte':           'Reporte',
+    '/reportes':          'Reportes de administración',
     '/personal':          'Gestión de personal',
     '/monitor':           'Monitor en tiempo real',
     '/auditoria-de-tiempos':             'Auditoría de tiempos',

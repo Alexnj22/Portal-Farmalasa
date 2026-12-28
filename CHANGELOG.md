@@ -21,6 +21,12 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.0 — Los reportes de administración salen en el menú
+
+- Portal y app: «Reportes» en el menú, con los reportes que se pueden abrir, por fecha. Lo ve sólo administración. Antes sólo se abrían por su enlace.
+- App: abrir un reporte decía «No se pudo abrir el reporte» aunque el archivo sí bajaba. Ya se lee.
+- Portal en un teléfono: el enlace de un reporte muestra otra vez el botón para abrirlo en la app. Sin sesión, mandaba al inicio y el botón no salía.
+
 ## v2.1670.130 — Prueba de Personal al día con el histórico
 
 - Sólo pruebas: la de Personal conoce la lectura del histórico. No cambia nada de lo que se ve.

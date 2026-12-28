@@ -135,6 +135,9 @@ export const MENU_GROUPS = [
     // es de lo que trata el resto de ese grupo. Y aquí nace Libros IVA, que se
     // apoya en el mismo dato fiscal desde el otro lado del mostrador.
     { key: 'contabilidad', label: 'Datos contables', icono: 'BookOpen',    modules: ['facturas_compra', 'libros_iva', 'libro_compras_completo', 'cierre_periodo', 'resumen_fiscal', 'corte_z'] },
+    // Los reportes sueltos de administración (2026-12-28, pedido del usuario:
+    // «agréguelo al menú, solo para admin»): antes se abrían sólo por su enlace.
+    { key: 'reportes',      label: 'Reportes',      icono: 'FileText',      modules: ['reportes_privados']                   },
     { key: 'estructura',    label: 'Estructura',    icono: 'Building2',     modules: ['branches', 'roles']                   },
     { key: 'sistema',       label: 'Sistema',       icono: 'Lock',          modules: ['permissions', 'maintenance', 'auditview', 'ios_test', 'impresion', 'carne_temporal', 'sync_health', 'orphan_objects', 'sesiones'] },
 ];

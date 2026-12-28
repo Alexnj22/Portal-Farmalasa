@@ -37,6 +37,7 @@ import { iconoDe } from '../tema/iconos';
 import { colorDeVariante } from '../componentes/colorDeVariante';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { soloNoEmpleados, soloPersonalEnPlanilla, esFichaQueNoEsEmpleado } from '@nucleo/utils/tipoDeFicha';
 import { estadoDePersona, estaAusenteHoy } from '@nucleo/utils/estadoDePersona';
 import { pesoDeSucursal } from '@nucleo/utils/alertasDePersona';
@@ -57,6 +58,9 @@ import { Pildora } from '../componentes/avisos/Piezas';
 import { MARCA } from '../componentes/inicio/marca';
 import Vidrio from '../componentes/Vidrio';
 import TarjetaPersona, { PuestoVacante, TarjetaPracticante } from '../componentes/personas/TarjetaPersona';
+import VendedoresHistoricos from '../componentes/personas/VendedoresHistoricos';
+import { fallo } from '../componentes/Progreso';
+import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import IconoFijo from '../componentes/IconoFijo';
 import { MAYUSCULAS } from '../tema/mayusculas';
 
@@ -160,6 +164,7 @@ export default function Personal() {
   const [vista, setVista] = useState('todos');
   const [tipo, setTipo] = useState('personal');
   const [sala, setSala] = useState('todas');
+  const { opciones: historicos, historica } = useHistoricos(sala, todas);
   // Las salas que se contraen (2026-11-12, usuario: «que se puedan minimizar las
   // sucursales»). Con una búsqueda escrita se abren todas: lo encontrado no
   // puede quedar escondido en una sala cerrada.
@@ -221,7 +226,7 @@ export default function Personal() {
   const grupos = [
     ...(tipo === 'personal' ? [{ id: 'estado', titulo: 'Ver', activa: vista, porDefecto: 'todos', onCambiar: setVista,
       opciones: [{ id: 'todos', label: 'Todos' }, { id: 'activos', label: 'Activos' }, { id: 'ausentes', label: 'Ausentes' }] }] : []),
-    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: sala, porDefecto: 'todas', onCambiar: setSala, opciones: [{ id: 'todas', label: 'Todas' }, ...salas] }] : []),
+    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: sala, porDefecto: 'todas', onCambiar: setSala, opciones: [{ id: 'todas', label: 'Todas' }, ...salas, ...historicos.map((h) => ({ id: h.value, label: h.label }))] }] : []),
   ];
   // Quién entra en la póliza: la misma lista que usa la vista del seguro.
   const enPlanilla = useMemo(() => soloPersonalEnPlanilla((empleados || []).filter((e) => e.status === 'ACTIVO')), [empleados]);
@@ -232,13 +237,15 @@ export default function Personal() {
     const { headers, rows, nombre } = tablaDelDirectorio(visibles, nombreDe, {
       identidad: !!hasPermission?.('staff_detail', 'can_view'),
     });
-    Promise.resolve(compartirCsv({ headers, rows, nombre, modulo: 'personal' })).catch(() => {});
+    compartirCsv({ headers, rows, nombre, modulo: 'personal' }).catch((e) => fallo('No se pudo descargar', mensajeAmigable(e)));
   };
 
   // Los contratos vencidos del alcance (y de la sala elegida), sólo en Planilla.
   const vencidos = useMemo(() => (tipo === 'personal'
     ? contratosVencidos(soloPersonalEnPlanilla(plantilla).filter((e) => sala === 'todas' || cubreLaSala(e, sala)))
     : []), [tipo, plantilla, sala]);
+  if (historica) return <VendedoresHistoricos key={historica.id} historico={historica} grupos={grupos.filter((g) => g.id === 'sala')} />;
+
   const buscando = !!texto.trim();
   const todasPlegadas = secciones.length > 0 && secciones.every((s) => plegadas.has(s.id));
   const Cabecera = (

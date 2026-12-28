@@ -21,6 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.125 — Personal con histórico de sólo consulta
+
+- En Personal, en el portal y en la app, administración puede elegir el histórico de sólo consulta: los nombres de quienes vendieron, con su primera y su última venta. No son fichas de empleados y no hay nada que las cree.
+- En la app, si no se puede descargar el directorio de personal, ahora se dice.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.124 — App: los archivos sí salen al compartir en Android
 
 - En Android, compartir un CSV, un PDF, un ZIP o una imagen desde la app mandaba sólo el nombre, sin el archivo. Ahora sale el archivo, con su nombre y su tipo.

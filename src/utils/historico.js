@@ -178,3 +178,12 @@ export const csvDeProductosPorLigar = (filas) => ({
             ligado && f.product_id ? textoDeUnidad(f.factor) : '', f.unidades_mes, f.venta_mes, f.ultima_venta || '', f.costo ?? '', f.precio ?? '', f.proveedor || '', f.ultima_compra || ''];
     }),
 });
+
+/** Quiénes vendieron, y desde y hasta cuándo. Primero quien vendió más recientemente. */
+export function vendedoresDelHistorico(filas, texto) {
+    const lista = (filas || []).map((v) => {
+        const fechas = v.dias.map((d) => d.fecha).sort();
+        return { id: v.id, nombre: v.nombre, primera: fechas[0], ultima: fechas[fechas.length - 1] };
+    }).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.nombre.localeCompare(b.nombre, 'es'));
+    return texto ? filtrar(texto, lista, (v) => [v.nombre], { orden: 'original' }).resultados : lista;
+}

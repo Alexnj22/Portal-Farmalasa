@@ -22,11 +22,13 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 // techo. Diferido vuelve a entrar.
 // El seguro de vida colectivo: póliza, pago anual y quién está solvente.
 const SeguroDeVidaColectivo = lazy(() => import('./SeguroDeVidaColectivo'));
+const VendedoresHistoricos = lazy(() => import('./VendedoresHistoricos'));
 import { EmptyState } from '../../components/common/StateViews';
 import Button from '../../components/common/Button';
 
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useAuth } from '@nucleo/context/AuthContext';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { clickable } from '@nucleo/utils/clickable';
 import { estadoResuelto, hayQuePreguntar, pedirEstado, suscribirse, versionDeEstados } from '@nucleo/data/estadosDePersonas';
 import { getRoleTheme } from '@nucleo/utils/scheduleHelpers';
@@ -822,6 +824,10 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
   const deletePracticante = useStaff(s => s.deletePracticante);
   const { user, getScope, hasPermission } = useAuth();
   const canEdit = hasPermission('staff_list', 'can_edit');
+  // El histórico elegido vive aparte: `selectedBranch` lo comparten otras vistas
+  // y nunca lleva ese número.
+  const [elegido, setElegido] = useState('');
+  const { opciones: historicos, historica } = useHistoricos(elegido, getScope('staff_list') === 'ALL');
   // El CSV se lleva el padrón fuera del portal — permiso aparte de consultarlo
   // en pantalla (canon 2026-08-03).
   const canDownload = hasPermission('staff_list_descargar');
@@ -1184,7 +1190,13 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
   const opcionesDeSucursal = useMemo(() => ([
     { value: 'ALL', label: 'Todas las sucursales' },
     ...(branches || []).map(b => ({ value: String(b.id), label: b.name })),
-  ]), [branches]);
+    ...historicos,
+  ]), [branches, historicos]);
+  const elegirSucursal = (val) => {
+    const esHistorico = historicos.some(h => h.value === val);
+    setElegido(esHistorico ? val : '');
+    if (!esHistorico) setSelectedBranch?.(val);
+  };
 
   // Las acciones de la vista, en la píldora del cuerpo (§17).
   const acciones = [
@@ -1213,6 +1225,25 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
       label: 'Exportar', soloIcono: true,
       onClick: () => exportarDirectorio(visibles, nombreDeSucursal, llavesDelDirectorio) }] : []),
   ];
+
+  if (historica) return (
+    <GlassViewLayout
+      icon={Users}
+      title="Gestión de personal"
+      filtersContent={<ViewTabBar searchValue={searchTerm} onSearchChange={setSearchTerm} placeholder="Buscar por nombre..." />}
+    >
+      <div className="space-y-6 p-4 md:p-6 lg:p-8">
+        <div className="flex justify-end">
+          <FilterBar onClear={() => setElegido('')} activeCount={1}>
+            <FilterBar.Section active onClear={() => setElegido('')} label="sucursal">
+              <FilterBar.Sucursal value={elegido} onChange={elegirSucursal} options={opcionesDeSucursal} />
+            </FilterBar.Section>
+          </FilterBar>
+        </div>
+        <Suspense fallback={null}><VendedoresHistoricos historico={historica} busqueda={busqueda} /></Suspense>
+      </div>
+    </GlassViewLayout>
+  );
 
   return (
     <GlassViewLayout
@@ -1250,7 +1281,7 @@ export default function EquiposView({ searchTerm, setSearchTerm, selectedBranch,
               <FilterBar.Section active={selectedBranch && selectedBranch !== 'ALL'} label="sucursal">
                 <FilterBar.Sucursal
                   value={selectedBranch || 'ALL'}
-                  onChange={val => setSelectedBranch?.(val)}
+                  onChange={elegirSucursal}
                   options={opcionesDeSucursal}
                 />
               </FilterBar.Section>

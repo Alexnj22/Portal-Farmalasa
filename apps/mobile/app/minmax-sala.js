@@ -68,7 +68,7 @@ const COLOR_ALERTA = {
 const COLOR_AJUSTE = { get a_mano() { return colorSistema.texto2; }, en_conflicto: MARCA.ambar, volvio_a_moverse: MARCA.violetaClaro, respetado: MARCA.verde };
 const ETIQUETA_AJUSTE = Object.fromEntries(ESTADOS_DE_AJUSTE.map((a) => [a.key, a.label]));
 
-function Fila({ r, esBodega, porAgregar, onAbrir, onMantener }) {
+function Fila({ r, esBodega, porAgregar, sinAlerta, todoEnBorrador, onAbrir, onMantener }) {
   const pendiente = r.draft_status === 'pending';
   const cambia = pendiente && (r.draft_min !== r.effective_min || r.draft_max !== r.effective_max);
   const abc = r.draft_abc_class || r.abc_class;
@@ -84,13 +84,13 @@ function Fila({ r, esBodega, porAgregar, onAbrir, onMantener }) {
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
             <Text style={{ flex: 1, color: colorSistema.texto, fontSize: 15, fontWeight: '700' }}>{r.product_name}</Text>
             {abc ? <Pildora texto={abc} color={MARCA.violetaClaro} /> : null}
-            <Pildora texto={ALERTA_ETIQUETA[r.alert_status] ?? r.alert_status} color={COLOR_ALERTA[r.alert_status] ?? colorSistema.texto2} />
+            {sinAlerta ? null : <Pildora texto={ALERTA_ETIQUETA[r.alert_status] ?? r.alert_status} color={COLOR_ALERTA[r.alert_status] ?? colorSistema.texto2} />}
           </View>
           {r.laboratorio_nombre ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{r.laboratorio_nombre}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14, flexWrap: 'wrap' }}>
             <Text style={{ color: colorSistema.texto, fontSize: 14 }}>{`Hay ${formatQty(stock)}`}</Text>
             <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>{`Mín/Máx ${r.effective_min ?? 0} · ${r.effective_max ?? 0}`}</Text>
-            {pendiente ? (
+            {pendiente && (cambia || !todoEnBorrador) ? (
               <Text style={{ color: cambia ? MARCA.azulClaro : colorSistema.texto2, fontSize: 14, fontWeight: '700' }}>
                 {cambia ? `→ ${r.draft_min ?? 0} · ${r.draft_max ?? 0}` : 'borrador sin cambio'}
               </Text>
@@ -154,6 +154,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
   const extra = extras.find((e) => e.erp === Number(sala)) || null;
   const porAgregar = useMemo(() => new Set(extra?.por_agregar || []), [extra]);
   const [filas, setFilas] = useState(null);
+  const todoEnBorrador = !!extra && !filas?.some((r) => Number(r.pub_max) > 0);
   const [costo, setCosto] = useState(null);
   const [error, setError] = useState(null);
   const [vista, setVista] = useState('todos');
@@ -460,7 +461,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
           { text: 'Cancelar', style: 'cancel' }, { text: 'Publicar', onPress: () => publicar([r.erp_product_id]) },
         ]);
       } else if (accion === 'desc') {
-        Alert.alert('Descartar el borrador', `${r.product_name} vuelve a ${r.effective_min ?? 0} · ${r.effective_max ?? 0} y queda sin borrador.`, [
+        Alert.alert('Descartar el borrador', `${r.product_name} vuelve a ${r.effective_min ?? 0} · ${r.effective_max ?? 0} y queda sin borrador.${extra ? ' El borrador no se puede recuperar.' : ''}`, [
           { text: 'Cancelar', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: () => descartarUno(r) },
         ]);
       } else if (accion === 'ocultar') {
@@ -614,7 +615,7 @@ function MinMaxDeSucursales({ historicos, extras, onHistorico, salaInicial, text
           refreshControl={<Refrescar refreshing={recargando} onRefresh={async () => { setRecargando(true); await cargar(); setRecargando(false); }} />}
           ListEmptyComponent={error ? null : <Vacio icono="Filtro" titulo="Ningún producto con este filtro" />}
           renderItem={({ item: r }) => (
-            <Fila r={r} esBodega={esBodega} porAgregar={!!extra && esPorAgregar(r, porAgregar)}
+            <Fila r={r} esBodega={esBodega} porAgregar={!!extra && esPorAgregar(r, porAgregar)} sinAlerta={!!extra} todoEnBorrador={todoEnBorrador}
               onAbrir={() => { Haptics.selectionAsync().catch(() => {}); router.push({ pathname: '/minmax-producto', params: { producto: String(r.erp_product_id), nombre: r.product_name } }); }}
               onMantener={() => menuDeFila(r)} />
           )} />

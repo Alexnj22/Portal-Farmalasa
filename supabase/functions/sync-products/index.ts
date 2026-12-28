@@ -102,6 +102,11 @@ async function avisarFueraDeCatalogo(
   // —una fila por sucursal y por área— así que acotar la entrada no acota la
   // salida, y el corte de 1000 filas de PostgREST no avisa cuando muerde.
   const idsFuera = fuera.map((p: any) => Number(p.id));
+  // Cuenta sólo las sucursales que ve quien recibe el aviso.
+  const { data: noVisibles, error: resErr } = await supabase.rpc('erp_ocultas_para_mi');
+  if (resErr) { console.error('[fuera-de-catalogo] sucursales:', resErr.message); return { fuera: fuera.length, con_existencia: 0, avisados: 0, motivo: 'sucursales_ilegibles' }; }
+  const fueraDelAviso = new Set(((noVisibles ?? []) as number[]).map(Number));
+
   const existencias: any[] = [];
   for (let i = 0; i < idsFuera.length; i += CHUNK) {
     const tanda = idsFuera.slice(i, i + CHUNK);
@@ -116,7 +121,7 @@ async function avisarFueraDeCatalogo(
         .range(from, from + CHUNK - 1);
       if (error) { console.error('[fuera-de-catalogo] inventario:', error.message); return { fuera: fuera.length, con_existencia: 0, avisados: 0, motivo: 'inventario_ilegible' }; }
       if (!data || data.length === 0) break;
-      existencias.push(...data);
+      existencias.push(...data.filter((r: any) => !fueraDelAviso.has(Number(r.erp_sucursal_id))));
       if (data.length < CHUNK) break;
       from += CHUNK;
     }

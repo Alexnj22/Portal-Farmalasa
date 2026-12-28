@@ -564,7 +564,8 @@ console.log(`\n  ${DIR}/: baseline + ${post.length} migración(es) post-baseline
 console.log(`  ${LEGACY}/: ${(sqls(LEGACY) ?? []).length} archivo(s) de historia pre-baseline`);
 
 // Aplicadas cuyo archivo falta subir. Declararlas no las perdona: el cruce falla igual.
-const ARCHIVO_PENDIENTE = { 20261228154939: 'archivo pendiente' };
+const ARCHIVO_PENDIENTE = Object.fromEntries(
+  ['20261228154939', '20261228161958', '20261228162044', '20261228162652'].map(v => [v, 'archivo pendiente']));
 
 // ── 6. Cruce contra el registro de prod (--remote) ──────────────────────────────
 let cruceHecho = false;

@@ -21,6 +21,16 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.1 — Mín/Máx en la app: menos avisos repetidos
+
+- En la app, al revisar una sucursal que no recibe pedidos, cada producto ya no repite «Sin existencia» ni «borrador sin cambio». Al descartar un borrador se avisa que no se puede recuperar.
+- El aviso de un producto que salió del catálogo cuenta sólo las sucursales que puede ver quien lo recibe.
+- Saber quién es de administración cuesta menos de la mitad.
+
+Gemelo: minmax — el portal ya lo muestra así
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.0 — Mín/Máx: revisar sucursales que no reciben pedidos
 
 - En Mín/Máx, administración puede revisar una sucursal que no recibe pedidos: corregir los borradores, publicarlos y ver su histórico. Su Mín/Máx no suma a Bodega ni se recalcula, y la pantalla lo dice.

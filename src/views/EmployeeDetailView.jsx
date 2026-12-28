@@ -26,7 +26,7 @@ import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { fetchEmployeeApprovalRequestsDetail } from '@nucleo/data/requests';
 import { fetchEmployeeTimeline, fetchCredenciales } from '@nucleo/data/employees';
 import { descuentoDeSuspension } from '@nucleo/utils/quincena';
-import { historialDeFicha, ausenciasFiltradas, diasDeAusencia, varianteDeEvento, eventoVigente, datosParaCorregir, soporteDe, esSancion } from '@nucleo/utils/historialDeFicha';
+import { historialDeFicha, ausenciasFiltradas, diasDeAusencia, varianteDeEvento, eventoVigente, eventoCorregible, textoDeCancelado, datosParaCorregir, soporteDe, esSancion } from '@nucleo/utils/historialDeFicha';
 // `lazy`: el carné del día arrastra el selector de sala y su diálogo, y esta
 // vista la abre TODO el personal para mirar su propio expediente. Sólo lo baja
 // quien tiene el permiso — y sólo cuando el bloque llega a pintarse.
@@ -208,7 +208,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
         if (!corregir || !timeline.length || typeof openModal !== 'function') return;
         const ev = timeline.find(e => String(e.eventoId) === String(corregir));
         setParams(p => { const q = new URLSearchParams(p); q.delete('corregir'); return q; }, { replace: true });
-        if (ev && eventoVigente(ev) && canEdit) openModal('newEvent', datosParaCorregir(ev, emp.id));
+        if (ev && eventoCorregible(ev) && canEdit) openModal('newEvent', datosParaCorregir(ev, emp.id));
     }, [corregir, timeline]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // `?accion=prorroga|baja`: llega desde «Contratos vencidos» de Personal y
@@ -816,7 +816,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                                                     ) : esSancion(ev) ? null : (
                                                                         <Button tone="chart-4" icon={Paperclip} disabled={!canEdit || !ev.eventoId} onClick={() => openModal('uploadDocument', {}, ev.eventoId)}>Adjuntar respaldo</Button>
                                                                     )}
-                                                                    {canEdit && eventoVigente(ev) && (
+                                                                    {canEdit && eventoCorregible(ev) && (
                                                                         <Button tone="chart-1" icon={Pencil} disabled={!canEdit} onClick={() => openModal('newEvent', datosParaCorregir(ev, emp.id))}>Editar</Button>
                                                                     )}
                                                                     {/* `destructive` a propósito, y por eso lleva `Ban` y no `X`: acá
@@ -1333,8 +1333,8 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                 const { cancelEmployeeEvent } = useStaffStore.getState();
                                 // El store relanza: un fallo se dice, no se cierra el diálogo en silencio.
                                 try {
-                                    await cancelEmployeeEvent(cancelingEventId, cancelReason.trim());
-                                    useToastStore.getState().showToast('Acción cancelada', 'El evento quedó cancelado.', 'success');
+                                    const r = await cancelEmployeeEvent(cancelingEventId, cancelReason.trim());
+                                    useToastStore.getState().showToast('Acción cancelada', textoDeCancelado(r), 'success');
                                 } catch (err) {
                                     useToastStore.getState().showToast('No se canceló', mensajeAmigable(err, 'Intenta de nuevo.'), 'error');
                                 }

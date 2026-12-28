@@ -27,7 +27,7 @@ import { analizarDocumento } from '@nucleo/data/ia';
 import { problemaDelPago, registroDelPago } from '@nucleo/utils/pagoDeSucursal';
 import { ajustesConDocumentoPropio, documentoPropio, fechaLeidaQueSeAplica, problemaDelDocumentoPropio, rutaDelDocumentoPropio } from '@nucleo/utils/papelesDeSucursal';
 import { hoySV } from '@nucleo/utils/fecha';
-import { faltaParaRecontratar, datosDeRecontratacion, faltaParaIngreso, vacacionEnCurso, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
+import { faltaParaRecontratar, datosDeRecontratacion, faltaParaIngreso, textoDeIngresoAutorizado, vacacionEnCurso, contratoVencido } from '@nucleo/utils/reingresoYRecontratacion';
 
 // -------------------------
 // CARGA DIFERIDA
@@ -983,17 +983,11 @@ const UnifiedModal = ({ isOpen, onClose, type, formData, setFormData, handleSubm
             setIsSaving(true);
             try {
                 const { vacationRecallEmployee } = useStaff.getState();
-                const user = JSON.parse(localStorage.getItem('sb_user') || 'null');
-                const result = await vacationRecallEmployee(formData.employee.id, {
-                    date: formData.recall_date,
-                    shift_id: formData.recall_shift_id,
-                    reason: formData.recall_reason,
-                    approved_by: user?.id || null,
-                });
+                const result = await vacationRecallEmployee(formData.employee.id, formData);
                 const { showToast } = useToastStore.getState();
                 showToast(
                     "Ingreso Autorizado",
-                    `${shortEmployeeName(formData.employee)} · ${result.hoursWorked}h trabajadas. Total debidas: ${result.newOwed}h`,
+                    `${shortEmployeeName(formData.employee)} · ${textoDeIngresoAutorizado(result)}`,
                     "success"
                 );
                 onClose();

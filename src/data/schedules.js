@@ -108,3 +108,10 @@ export function upsertScheduleCoverage(entry) {
         sucursal_id: entry?.coverage_branch_id ?? null, semana: entry?.week_start_date ?? null, dia: entry?.day_of_week ?? null,
     });
 }
+
+// Ingreso durante las vacaciones: el evento, las horas debidas y el horario de
+// ese día van juntos en la base, y cancelar deshace los tres.
+export const autorizarIngresoEnVacaciones = (empleadoId, fecha, dia, motivo) =>
+    supabase.rpc(/** @type {any} */ ('autorizar_ingreso_en_vacaciones'), { p_employee_id: empleadoId, p_fecha: fecha, p_dia: dia, p_motivo: motivo });
+export const cancelarIngresoEnVacaciones = (eventoId, motivo) =>
+    supabase.rpc(/** @type {any} */ ('cancelar_ingreso_en_vacaciones'), { p_evento: eventoId, p_motivo: motivo });

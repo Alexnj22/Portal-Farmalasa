@@ -39,7 +39,7 @@ import LiquidToast from './components/common/LiquidToast';
 import PreguntaDiaDeCaja from './components/common/PreguntaDiaDeCaja';
 import { EmptyState, LoadingState } from './components/common/StateViews';
 import { hoySV } from '@nucleo/utils/fecha';
-import { contratoVencido, contratoNuevoInicial, recontratacionInicial } from '@nucleo/utils/reingresoYRecontratacion';
+import { contratoVencido, contratoNuevoInicial, HORAS_DE_INGRESO, recontratacionInicial } from '@nucleo/utils/reingresoYRecontratacion';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { quincenaPorDefecto } from '@nucleo/utils/quincena';
 import { useColasEnEspera } from '@nucleo/hooks/useColasEnEspera';
@@ -559,7 +559,7 @@ function MainApp() {
                 ...(contratoVencido(data) ? contratoNuevoInicial(data, hoySV()) : recontratacionInicial(hoySV())),
             });
         } else if (type === "vacationRecall") {
-            setFormData({ employee: data?.employee || data || {} });
+            setFormData({ ...HORAS_DE_INGRESO, recall_date: hoySV(), employee: data?.employee || data || {} });
         } else if (type === "newPayrollPeriod") {
             // La quincena que corre hoy: núcleo (`quincenaPorDefecto`), la misma de la app.
             setFormData({ ...quincenaPorDefecto(hoySV()), pay_date: '', ...(data || {}) });

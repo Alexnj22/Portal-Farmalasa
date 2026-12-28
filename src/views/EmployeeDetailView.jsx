@@ -16,7 +16,7 @@ import {
     Copy, Printer
 } from 'lucide-react';
 import { REQUEST_TYPES, REQUEST_STATUS } from '@nucleo/store/slices/requestsSlice';
-import { EVENT_TYPES, WEEK_DAYS, SIN_ASIGNAR } from '../components/common/catalogos/constantes';
+import { EVENT_TYPES, SIN_ASIGNAR } from '../components/common/catalogos/constantes';
 import { formatDate, formatTime12h, getEffectiveStatus } from '@nucleo/utils/helpers';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { departamentoDeCargo, respondeA as aQuienResponde } from '@nucleo/utils/roles';
@@ -44,7 +44,7 @@ const VisorDeDocumento = lazy(() => import('../components/common/VisorDeDocument
 // Historial. Viajaba en la carga de todos (~5 kB gzip, 2026-10-24).
 const EmployeeDocumentsList = lazy(() => import('../components/common/EmployeeDocumentsList'));
 import AvatarConEstado from '../components/common/AvatarConEstado';
-import { tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
+import { diasDeLaFicha, tieneHorarioPublicado, tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ConfirmModal from '../components/common/ConfirmModal';
 import PortalTextarea from '../components/common/PortalTextarea';
@@ -241,23 +241,11 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
         }]));
     }, [timeline]);
 
-    // Shift hours per Spanish day name, for tooltip "horas de turno"
-    const shiftHoursMap = useMemo(() => {
-        const map = {};
-        const scheduleMap = emp.weeklySchedule || {};
-        WEEK_DAYS.forEach(wd => {
-            const shiftId = scheduleMap[wd.id];
-            if (!shiftId || shiftId === 'LIBRE') return;
-            const shift = shifts.find(s => String(s.id) === String(shiftId));
-            if (!shift?.start || !shift?.end) return;
-            const [sh, sm] = shift.start.split(':').map(Number);
-            const [eh, em] = shift.end.split(':').map(Number);
-            let mins = (eh * 60 + em) - (sh * 60 + sm);
-            if (mins < 0) mins += 24 * 60;
-            map[wd.name] = Math.round(mins / 6) / 10;
-        });
-        return map;
-    }, [emp?.weeklySchedule, shifts]);
+    // Con `resolverTurnoDelDia`: el horario usa horas propias, no sólo turnos del
+    // catálogo, y mirando sólo el catálogo salía toda la semana libre.
+    const diasDelHorario = useMemo(() => diasDeLaFicha(emp?.weeklySchedule, shifts), [emp?.weeklySchedule, shifts]);
+    const shiftHoursMap = useMemo(() => Object.fromEntries(
+        diasDelHorario.filter(d => d.trabaja).map(d => [d.dia, d.horas])), [diasDelHorario]);
 
     const ausenciasCalDays = useMemo(() => {
         const y = ausenciasCalMonth.getFullYear(), m = ausenciasCalMonth.getMonth();
@@ -299,24 +287,6 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
     const latePunches = useMemo(() => {
         return (emp?.attendance || []).filter(a => a.type === 'LATE').length;
     }, [emp?.attendance]);
-
-    const scheduleData = useMemo(() => {
-        const scheduleMap = emp?.weeklySchedule || {};
-        return WEEK_DAYS.map(wd => {
-            const shiftId = scheduleMap[wd.id];
-            if (!shiftId || shiftId === 'LIBRE') {
-                return { day: wd.name, active: false, start: '-', end: '-', break: '-' };
-            }
-            const assignedShift = shifts.find(s => String(s.id) === String(shiftId));
-            if (!assignedShift) {
-                return { day: wd.name, active: false, start: '-', end: '-', break: '-' };
-            }
-            return {
-                day: wd.name, active: true, start: formatTime12h(assignedShift.start),
-                end: formatTime12h(assignedShift.end), break: 'Definido por Ley'
-            };
-        });
-    }, [emp?.weeklySchedule, shifts]);
 
     const todayName = useMemo(() => {
         const days = { 0: 'Domingo', 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado' };
@@ -1154,38 +1124,40 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                             
                                             <div data-surface="card" className="overflow-hidden">
                                                 <div className="grid grid-cols-1 divide-y divide-divider">
-                                                    {scheduleData.map((dia, idx) => {
-                                                        const isToday = dia.day === todayName; 
+                                                    {!tieneHorarioPublicado(emp?.weeklySchedule) ? (
+                                                        <p className="p-5 text-body-sm text-content-2">El horario de esta semana todavía no está publicado.</p>
+                                                    ) : diasDelHorario.map((dia, idx) => {
+                                                        const isToday = dia.dia === todayName; 
 
                                                         return (
-                                                            <div key={idx} className={`relative p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${dia.active ? 'hover:bg-surface-card' : 'opacity-50 grayscale bg-surface-card-hover/50'} ${isToday ? 'bg-chart-1/10 ring-1 ring-brand/30 shadow-[var(--shadow-shine)]' : ''}`}>
+                                                            <div key={idx} className={`relative p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${dia.trabaja ? 'hover:bg-surface-card' : 'opacity-50 grayscale bg-surface-card-hover/50'} ${isToday ? 'bg-chart-1/10 ring-1 ring-brand/30 shadow-[var(--shadow-shine)]' : ''}`}>
                                                                 
                                                                 {isToday && (
                                                                     <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-brand shadow-[var(--shadow-glow-brand-md)]"></div>
                                                                 )}
 
                                                                 <div className="flex items-center gap-3 w-32 shrink-0 relative">
-                                                                    <PuntoDeEstado className={dia.active ? 'bg-success shadow-[var(--shadow-glow-chart-9-md)]' : 'bg-content-3'} />
-                                                                    <span className={`text-body-sm font-black uppercase tracking-widest ${dia.active ? 'text-content-2' : 'text-content-2'}`}>{dia.day}</span>
+                                                                    <PuntoDeEstado className={dia.trabaja ? 'bg-success shadow-[var(--shadow-glow-chart-9-md)]' : 'bg-content-3'} />
+                                                                    <span className={`text-body-sm font-black uppercase tracking-widest ${dia.trabaja ? 'text-content-2' : 'text-content-2'}`}>{dia.dia}</span>
                                                                     {isToday && (
                                                                         <span className="ml-2 px-1.5 py-0.5 rounded text-micro font-black uppercase tracking-widest bg-brand text-white shadow-sm animate-pulse">Hoy</span>
                                                                     )}
                                                                 </div>
                                                                 
-                                                                {dia.active ? (
+                                                                {dia.trabaja ? (
                                                                     <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-4 w-full">
                                                                         <div>
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Entrada</p>
-                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{dia.start}</p>
+                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{formatTime12h(dia.inicio)}</p>
                                                                         </div>
                                                                         <div>
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Salida</p>
-                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{dia.end}</p>
+                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{formatTime12h(dia.fin)}</p>
                                                                         </div>
                                                                         <div className="col-span-2 md:col-span-1">
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Almuerzo / Receso</p>
-                                                                            <p className="text-label font-bold text-chart-4-text flex items-center gap-1.5 bg-chart-4/10 px-3 py-1.5 rounded-xl border border-chart-4/30 w-max">
-                                                                                <Coffee size={12} strokeWidth={3}/> {dia.break}
+                                                                            <p className="text-label font-bold text-chart-4-text flex items-center gap-1.5 bg-chart-4/10 px-3 py-1.5 rounded-xl border border-chart-4/30 w-max max-w-full">
+                                                                                <Coffee size={12} strokeWidth={3} className="flex-shrink-0"/> {dia.almuerzo ? `${formatTime12h(dia.almuerzo.inicio)}, ${dia.almuerzo.minutos} min` : 'Sin almuerzo'}
                                                                             </p>
                                                                         </div>
                                                                     </div>

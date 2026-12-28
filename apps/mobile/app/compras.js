@@ -68,14 +68,17 @@ export default function Compras() {
   const tab = pestanas.some((t) => t.id === tabElegida) ? tabElegida : (pestanas[0]?.id ?? null);
   const periodo = usePeriodo();
   const [elegido, setElegido] = useState('');
+  // La caja de búsqueda es una sola para la pantalla y el histórico: al pasar de
+  // uno al otro conserva lo escrito, así que el texto vive aquí.
+  const [texto, setTexto] = useState('');
   const { opciones, historica } = useHistoricos(elegido, true);
   const grupoSucursal = opciones.length ? [{ id: 'sucursal', titulo: 'Sucursal', activa: elegido, porDefecto: '', onCambiar: setElegido,
     opciones: [{ id: '', label: 'Bodega' }, ...opciones.map((o) => ({ id: o.value, label: o.label }))] }] : [];
-  const comun = { tab, pestanas, setTab, grupoSucursal, periodo, verMontos };
+  const comun = { tab, pestanas, setTab, grupoSucursal, periodo, verMontos, texto, setTexto };
   return historica && tab ? <Historico key={historica.id} historico={historica} {...comun} /> : <ComprasDeBodega {...comun} />;
 }
 
-function ComprasDeBodega({ tab, pestanas, setTab, grupoSucursal, periodo, verMontos }) {
+function ComprasDeBodega({ tab, pestanas, setTab, grupoSucursal, periodo, verMontos, texto, setTexto }) {
   const { libre, desde, hasta } = periodo;
   const [proveedorId, setProveedorId] = useState('todos');
   const [sinProveedor, setSinProveedor] = useState(false);
@@ -83,7 +86,6 @@ function ComprasDeBodega({ tab, pestanas, setTab, grupoSucursal, periodo, verMon
   const [sinVincular, setSinVincular] = useState(0);
   const [origen, setOrigen] = useState('todas');
   const [delPortal, setDelPortal] = useState({});
-  const [texto, setTexto] = useState('');
   const busqueda = useTextoRebotado(texto, 350).trim();
   const [datos, setDatos] = useState({ filas: [], total: 0 });
   const [pagina, setPagina] = useState(0);

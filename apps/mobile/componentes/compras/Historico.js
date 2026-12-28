@@ -22,8 +22,7 @@ import Periodo from './Periodo';
 const cantidad = (n) => formatQty(n || 0, { decimalesMax: 2 });
 const cuantos = (n, que) => `${formatQty(n)} ${que}${Number(n) === 1 ? '' : 's'}`;
 
-export default function Historico({ historico, tab, pestanas, setTab, grupoSucursal, periodo, verMontos }) {
-  const [texto, setTexto] = useState('');
+export default function Historico({ historico, tab, pestanas, setTab, grupoSucursal, periodo, verMontos, texto, setTexto }) {
   const busqueda = useTextoRebotado(texto, 350).trim();
   const [proveedor, setProveedor] = useState('');
   const [proveedores, setProveedores] = useState([]);

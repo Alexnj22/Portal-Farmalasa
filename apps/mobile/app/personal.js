@@ -244,7 +244,7 @@ export default function Personal() {
   const vencidos = useMemo(() => (tipo === 'personal'
     ? contratosVencidos(soloPersonalEnPlanilla(plantilla).filter((e) => sala === 'todas' || cubreLaSala(e, sala)))
     : []), [tipo, plantilla, sala]);
-  if (historica) return <VendedoresHistoricos key={historica.id} historico={historica} grupos={grupos.filter((g) => g.id === 'sala')} />;
+  if (historica) return <VendedoresHistoricos key={historica.id} historico={historica} grupos={grupos.filter((g) => g.id === 'sala')} texto={texto} setTexto={setTexto} />;
 
   const buscando = !!texto.trim();
   const todasPlegadas = secciones.length > 0 && secciones.every((s) => plegadas.has(s.id));

@@ -37,8 +37,7 @@ const ORDENES = {
   productos: [{ id: 'total|desc', label: 'Más venta' }, { id: 'unidades|desc', label: 'Más unidades' }, { id: 'ventas|desc', label: 'Más facturas' }, { id: 'nombre|asc', label: 'Nombre (A–Z)' }],
 };
 
-export default function Historico({ historico, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado }) {
-  const [texto, setTexto] = useState('');
+export default function Historico({ historico, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado, texto, setTexto }) {
   const busqueda = useTextoRebotado(texto, 350).trim();
   const [ordenes, setOrdenes] = useState({ facturas: 'fecha|desc', productos: 'total|desc' });
   const [vuelta, setVuelta] = useState(0);

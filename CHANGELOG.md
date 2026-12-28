@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1671.2 — App: la búsqueda sigue al cambiar de sucursal
+
+- En la app, al buscar algo y poner o quitar el histórico de sólo consulta, la caja conservaba lo escrito y la lista salía sin filtrar. Ahora la lista sigue a la caja.
+- Corregido en Ventas, Compras, Mín/Máx y Personal.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+Gemelo: ventas — sólo la app: en el portal la búsqueda ya se comparte
+Gemelo: compras — sólo la app: en el portal la búsqueda ya se comparte
+Gemelo: minmax — sólo la app: en el portal la búsqueda ya se comparte
+Gemelo: staff_list — sólo la app: en el portal la búsqueda ya se comparte
+
 ## v2.1671.1 — Unión: ingreso en vacaciones, filtros en Android e histórico
 
 - Se juntan los reportes de administración con lo que venía de la .131 a la .137: los filtros de la app en Android, el ingreso en vacaciones y la corrección de unidades del histórico.

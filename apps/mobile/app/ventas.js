@@ -148,6 +148,9 @@ export default function Ventas() {
   const [periodo, setPeriodo] = useState('mes');
   const [rango, setRango] = useState(() => ({ desde: `${hoySV().slice(0, 7)}-01`, hasta: hoySV() }));
   const [salaElegida, setSala] = useState('todas');
+  // La caja de búsqueda es una sola para la pantalla y el histórico: al pasar de
+  // uno al otro conserva lo escrito, así que el texto vive aquí.
+  const [texto, setTexto] = useState('');
   const [fini, ffin] = useMemo(() => rangoDe(periodo, hoySV(), rango), [periodo, rango]);
   const rangoTexto = fini === ffin ? fechaTexto(fini, { weekday: 'long', day: 'numeric', month: 'long' })
     : `${fechaTexto(fini, { day: 'numeric', month: 'short' })} – ${fechaTexto(ffin, { day: 'numeric', month: 'short' })}`;
@@ -159,11 +162,11 @@ export default function Ventas() {
     ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: salaElegida, porDefecto: 'todas', onCambiar: setSala,
       opciones: [{ id: 'todas', label: 'Todas' }, ...salas.map((b) => ({ id: String(b.id), label: b.name })), ...historicos.map((h) => ({ id: h.value, label: h.label }))] }] : []),
   ];
-  const comun = { vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado };
+  const comun = { vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado, texto, setTexto };
   return historica ? <Historico key={historica.id} historico={historica} {...comun} /> : <VentasDeSucursales salaElegida={salaElegida} {...comun} />;
 }
 
-function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado }) {
+function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComunes, fini, ffin, periodo, rango, setRango, rangoTexto, verCifras, privado, setPrivado, texto, setTexto }) {
   const { user, getScope } = useAuth();
   const sucursales = useStaffStore((s) => s.branches);
   const empleados = useStaffStore((s) => s.employees);
@@ -178,7 +181,6 @@ function VentasDeSucursales({ salaElegida, vista, vistas, setVista, gruposComune
   const [estadoPuntos, setEstadoPuntos] = useState('todos');
   const [sinProducto, setSinProducto] = useState(null);
   const [mostrar, setMostrar] = useState('todas');
-  const [texto, setTexto] = useState('');
   const busqueda = useTextoRebotado(texto, 350).trim();
   const buscando = busqueda.length >= MIN_LETRAS;
   const corta = busqueda.length > 0 && !buscando;

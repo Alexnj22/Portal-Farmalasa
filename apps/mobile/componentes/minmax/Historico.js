@@ -32,10 +32,9 @@ const CORTO = { agregar: 'Por agregar' };
 const LISTAS = LISTAS_DE_MINMAX.map((l) => ({ id: l.value, label: CORTO[l.value] || l.label }));
 const cifra = (n) => (n == null ? '—' : formatQty(n));
 
-export default function Historico({ historico, grupoSucursal }) {
+export default function Historico({ historico, grupoSucursal, texto, setTexto }) {
   const puedeDescargar = useAuth().hasPermission('minmax_descargar');
   const [cual, setCual] = useState('si');
-  const [texto, setTexto] = useState('');
   const busqueda = useTextoRebotado(texto).trim();
   const [abierto, setAbierto] = useState(null);
   const { data, error, cargando, reintentar } = useLectura(async () => {

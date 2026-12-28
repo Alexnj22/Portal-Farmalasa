@@ -1,7 +1,6 @@
 // Quiénes vendieron en el histórico de sólo consulta — el gemelo de
 // `VendedoresHistoricos.jsx` del portal. No son fichas de empleados: sólo el
 // nombre con que vendieron, y desde y hasta cuándo.
-import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { leerVendedoresHistoricos } from '@nucleo/data/historico';
@@ -16,8 +15,7 @@ import { Fallo, Renglon, Tarjeta } from '../historico/Piezas';
 
 const DESDE_EL_PRINCIPIO = '2000-01-01';
 
-export default function VendedoresHistoricos({ historico, grupos }) {
-  const [texto, setTexto] = useState('');
+export default function VendedoresHistoricos({ historico, grupos, texto, setTexto }) {
   const { data, error, cargando, reintentar } = useLectura(() => leerVendedoresHistoricos(historico.id, DESDE_EL_PRINCIPIO, hoySV()), [historico.id]);
   const lista = vendedoresDelHistorico(data, texto.trim());
   return (

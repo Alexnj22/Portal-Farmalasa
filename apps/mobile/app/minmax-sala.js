@@ -118,20 +118,23 @@ function Fila({ r, esBodega, onAbrir, onMantener }) {
 export default function MinMaxSala() {
   const { getScope } = useAuth();
   const [elegido, setElegido] = useState('');
+  // La caja de búsqueda es una sola para la pantalla y el histórico: al pasar de
+  // uno al otro conserva lo escrito, así que el texto vive aquí.
+  const [texto, setTexto] = useState('');
   const { opciones, historica } = useHistoricos(elegido, getScope?.('minmax') === 'ALL');
   const [salaDeAntes, setSalaDeAntes] = useState(null);
-  if (!historica) return <MinMaxDeSucursales historicos={opciones} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} />;
+  if (!historica) return <MinMaxDeSucursales historicos={opciones} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} texto={texto} setTexto={setTexto} />;
   const grupoSucursal = [{ id: 'sala', titulo: 'Sucursal', activa: HISTORICO + elegido, porDefecto: '',
     onCambiar: (v) => { if (v.startsWith(HISTORICO)) setElegido(v.slice(HISTORICO.length)); else { if (v) setSalaDeAntes(Number(v)); setElegido(''); } },
     opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesDeHistorico(opciones)] }];
-  return <Historico key={historica.id} historico={historica} grupoSucursal={grupoSucursal} />;
+  return <Historico key={historica.id} historico={historica} grupoSucursal={grupoSucursal} texto={texto} setTexto={setTexto} />;
 }
 
 // El número de un histórico no es el de una sucursal: se distinguen en la lista.
 const HISTORICO = 'historico:';
 const opcionesDeHistorico = (lista) => lista.map((o) => ({ id: HISTORICO + o.value, label: o.label }));
 
-function MinMaxDeSucursales({ historicos, onHistorico, salaInicial }) {
+function MinMaxDeSucursales({ historicos, onHistorico, salaInicial, texto, setTexto }) {
   const { sala: salaParam, abc: abcParam, xyz: xyzParam } = useLocalSearchParams();
   const { user, hasPermission, getScope, moduleLock } = useAuth();
   const todas = getScope?.('minmax') === 'ALL';
@@ -152,7 +155,6 @@ function MinMaxDeSucursales({ historicos, onHistorico, salaInicial }) {
   const [alerta, setAlerta] = useState('all');
   const [estado, setEstado] = useState('');
   const [orden, setOrden] = useState('');
-  const [texto, setTexto] = useState('');
   const busca = useTextoRebotado(texto).trim();
   const [ocupado, setOcupado] = useState(false);
   const [recargando, setRecargando] = useState(false);

@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.121 — Aprobar un cambio de turno cambia los dos horarios
+
+- Al pedirlo se ven los turnos de los dos en la semana elegida, y no deja elegir un día que ya pasó. Antes de aprobar se ve cómo queda el día de cada uno, o por qué no se puede. También avisa si falta que la otra persona acepte o si alguien se queda sin día de descanso esa semana.
+
+Gemelo: notificaciones — el portal lo muestra en Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.120 — Mín/Máx: histórico de sólo consulta
 
 - Mín/Máx puede mostrar el histórico de sólo consulta en tres listas: los que tenemos, los que no tenemos (con su costo, último proveedor y última compra) y los nuestros que conviene agregar. Con búsqueda y descarga. Lo ve sólo administración y no cambia el de ninguna sucursal.

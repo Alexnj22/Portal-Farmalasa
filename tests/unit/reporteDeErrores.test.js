@@ -79,6 +79,47 @@ describe('lo que se corta no siempre es una falla', () => {
     });
 });
 
+// Las palabras reales de cada teléfono (iPhone, medidas el 2026-12-28).
+const IPHONE = 'Error: fetch failed: UnexpectedException: La conexión de red se perdió. (at ExpoModulesCore/Promise.swift:56)';
+const ANDROID = 'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host "x.supabase.co": No address associated with hostname';
+
+describe.each([['iPhone', IPHONE], ['Android', ANDROID]])('en la app, con las palabras de %s', (_, texto) => {
+    const guardar = () => cortes.conGuardadosCortados(() => Promise.reject(new Error(texto.replace('Error: ', ''))))(
+        'https://x.supabase.co/rest/v1/approval_requests', { method: 'POST', headers: { Authorization: 'Bearer s' } },
+    ).catch(() => {
+        mensajeAmigable(new Error(texto));
+        mensajeAmigable({ message: texto, details: texto });
+    });
+
+    it('un corte suelto no se reporta', () => {
+        mensajeAmigable(new Error(texto));
+        vi.advanceTimersByTime(60_000);
+        expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('un guardado cortado deja UNA anotación, también si antes hubo otro corte', async () => {
+        await guardar();
+        vi.advanceTimersByTime(60_000);
+        await guardar();
+        vi.advanceTimersByTime(60_000);
+        expect(enviados()).toHaveLength(2);
+        expect(enviados().every((m) => m.startsWith('Guardado cortado: POST approval_requests'))).toBe(true);
+    });
+
+    it('al volver del fondo es una sola, avise primero el teléfono o el corte', async () => {
+        seVa();
+        await guardar();
+        oyentes.visible.forEach((f) => f());
+        vi.advanceTimersByTime(60_000);
+        expect(rpc).not.toHaveBeenCalled(); // salió directo, al irse
+        seVa();
+        oyentes.visible.forEach((f) => f());
+        await guardar();
+        vi.advanceTimersByTime(60_000);
+        expect(rpc).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('un guardado que se corta sí se anota', () => {
     const base = 'https://x.supabase.co';
     const headers = { apikey: 'k', Authorization: 'Bearer s' };

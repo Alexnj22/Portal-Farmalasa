@@ -21,7 +21,7 @@ import { Host, Icon } from '@expo/ui';
 import Vidrio from './Vidrio';
 import { colorSistema } from './Formulario';
 import IconoFijo from './IconoFijo';
-import { esTextoTecnico, mensajeAmigable } from '@nucleo/utils/errorMessages';
+import { mensajeAmigable, textoLegible } from '@nucleo/utils/errorMessages';
 
 const OK = Icon.select({ ios: 'checkmark.circle.fill', android: require('@expo/material-symbols/check_circle.xml') });
 
@@ -47,12 +47,10 @@ export function listo(titulo, texto) {
 
 // Lo que llega a la alerta lo lee una persona: un texto en inglés, un código o
 // un volcado pasa por el traductor (regla del usuario, 2026-12-21: ningún
-// error en inglés). Una frase propia en español sale igual. El largo no se
-// juzga acá: hay avisos escritos por el portal que pasan de 240 caracteres.
+// error en inglés). Una frase propia en español sale igual.
 function legible(texto) {
   if (texto == null || texto === '') return undefined;
-  if (typeof texto === 'string' && !esTextoTecnico(texto.slice(0, 240))) return texto;
-  return mensajeAmigable(texto);
+  return typeof texto === 'string' ? textoLegible(texto) : mensajeAmigable(texto);
 }
 
 /** Termina mal: la alerta del sistema, que se cierra con «Aceptar». */

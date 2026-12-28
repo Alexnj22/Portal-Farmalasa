@@ -8,7 +8,7 @@ import { notifyEmployees } from '../../utils/notify';
 import { LAS_APRUEBA_TALENTO_HUMANO } from '../../utils/bandejaDeSolicitudes';
 import { fetchEmployeeUnavailable, fetchAllRolesHierarchy, fetchRolesByNamePattern, fetchActiveEmployeesInRoleAndBranch, fetchBranchAdmins, fetchGlobalAdmins, fetchAnyActiveAdmin, fetchApprovalRolePermissions, fetchActiveEmployeesInRoles, fetchActiveEmployeesByRangoConditional, RANGO, fetchActiveEmployeesByRoleIdConditional, fetchActiveBranchEmployeesExcluding, fetchRostersForWeekByEmployees, fetchBranchActiveEmployeeIds, fetchApprovalRequestsList, fetchEmployeesByIds, fetchEmployeeApprovalInfo, fetchEmployeeName, insertApprovalRequest, resolverApprovalRequest, fetchApprovalRequestById, fetchEmployeeRango, fetchTurnosDelCambio, aprobarCambioDeTurno, aplicarSolicitudEnErp, aplicarMovimientoInventarioEnErp, aplicarCorreccionDeCaja, rechazarCorreccionDeCaja, fetchPersonasDeSolicitudes, fetchPuedeAprobarModulo, cancelarMiSolicitud, decidirCambioDeTurnoComoPar } from '../../data/requests';
 import { moduloQueDecide } from '../../constants/solicitudModulos';
-import { mensajeAmigable } from '../../utils/errorMessages';
+import { mensajeAlGuardar, mensajeAmigable } from '../../utils/errorMessages';
 import { guardarDiaDeHorario } from '../../data/schedules';
 import { signStorageUrls } from '../../utils/storageFiles';
 import { formatMoney } from '../../utils/formatNumber';
@@ -832,7 +832,7 @@ export const createRequestsSlice = (set, get) => ({
             return enriched;
         } catch (err) {
             console.error('createRequest error:', err);
-            useToastStore.getState().showToast('No se envió la solicitud', mensajeAmigable(err), 'error');
+            useToastStore.getState().showToast('No se envió la solicitud', mensajeAlGuardar(err), 'error');
             return null;
         }
     },

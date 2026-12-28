@@ -1,3 +1,5 @@
+import { esErrorDeConexion } from './errorDeRed';
+
 // ¿Este error de PostgREST puede dar otro resultado si se repite?
 //
 // Nació en el kiosco (auditoría 2026-10-21). Ahí la regla era «un error con
@@ -28,7 +30,7 @@ const CODIGOS_TRANSITORIOS = new Set([
     '40P01',    // deadlock_detected
 ]);
 
-const TEXTO_DE_RED = /Failed to fetch|NetworkError|Load failed|ECONNRESET|network request failed|timed out|timeout/i;
+const TARDO = /timed out|timeout/i;
 
 /**
  * @param {{ code?: string|number, message?: string, name?: string } | null | undefined} error
@@ -42,5 +44,5 @@ export function esFalloTransitorio(error) {
     if (CODIGOS_TRANSITORIOS.has(codigo)) return true;
     if (/^08/.test(codigo)) return true;      // clase 08: excepción de conexión
     if (/^5\d\d$/.test(codigo)) return true;  // 5xx del gateway
-    return TEXTO_DE_RED.test(String(error.message || error.name || ''));
+    return esErrorDeConexion(error) || TARDO.test(String(error.message || error.name || ''));
 }

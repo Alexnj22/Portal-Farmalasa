@@ -7,6 +7,7 @@ import Firma from './Firma';
 import { ResumenDePuntos } from './PuntosDeLimpieza';
 import { fueraDeRango, registrarLectura, registrarLimpieza, rotularRango, soloLimpieza } from '@nucleo/data/bitacoras';
 import { hora12, rango12 } from '@nucleo/utils/hora';
+import { textoLegible } from '@nucleo/utils/errorMessages';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // La matriz del día — áreas en las filas, momentos en las columnas.
@@ -76,7 +77,7 @@ function Celda({ area, franja, fecha, puedeAnotar, cerrado, onRecargar, onCorreg
             temperatura: Number(t), humedad: area.mide_humedad ? hum : null,
         });
         setGuardando(false);
-        if (res.error) { setError(res.error); return; }
+        if (res.error) { setError(textoLegible(res.error)); return; }
         setTemp(''); setHum('');
         onRecargar?.();
     };

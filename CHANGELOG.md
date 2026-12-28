@@ -21,6 +21,19 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.7 — Ningún error en inglés cuando falla el internet
+
+- Sin internet, la app y el portal lo dicen en palabras simples. En la app podía salir un texto técnico, parte en inglés.
+- Al pedir un permiso o una incapacidad sin internet: «Sin internet. Lo que escribiste sigue aquí; inténtalo de nuevo.»
+- Un texto técnico o en inglés ya no llega a los avisos de la app ni a seis formularios del portal: sale una frase amable y a Soporte le llega el original.
+- Un guardado que se corta con la app en segundo plano queda anotado una sola vez.
+
+Gemelo: bitacoras — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: pedidos — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: productos — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Gemelo: traslados — la app ya lo hace en sus avisos (`componentes/formulario/Piezas.js` y `Progreso.js`)
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.6 — App: el teclado ya no tapa el motivo de una solicitud
 
 - Android: al escribir el motivo de una solicitud, la pantalla baja sola y se ven el campo y «Enviar solicitud». El arreglo de la 2.1672.3 no alcanzaba.

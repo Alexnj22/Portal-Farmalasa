@@ -2,6 +2,7 @@ import { supabase } from '../supabaseClient';
 import { anotar } from './audit';
 import { signPhotosDeep } from '../utils/storageFiles';
 import { ordenarSucursales } from '../constants/erp';
+import { esErrorDeConexion } from '../utils/errorDeRed';
 
 /**
  * Encuestas a clientes — migración `encuestas_clientes_base`.
@@ -233,8 +234,6 @@ export async function fetchPersonas(ids) {
 // cuestionario aprobado. El error que lanzan ya viene en palabras del cliente
 // («Ese teléfono ya respondió esta encuesta este mes»), así que se pasa tal cual.
 
-const SIN_RED = /failed to fetch|load failed|networkerror|network request failed/i;
-
 /**
  * El error en palabras de quien lo lee. Sin red, postgrest-js arma
  * «TypeError: Failed to fetch» (o «Load failed» en Safari): eso no se le
@@ -242,7 +241,7 @@ const SIN_RED = /failed to fetch|load failed|networkerror|network request failed
  */
 export const mensajeDe = (error) => {
     const crudo = String(error?.message || error || '');
-    if (SIN_RED.test(crudo)) return new Error('Sin conexión. Revisa el internet e intenta de nuevo.');
+    if (esErrorDeConexion(crudo)) return new Error('Sin conexión. Revisa el internet e intenta de nuevo.');
     return new Error((crudo || 'No se pudo enviar').replace(/^.*?:\s(?=[A-ZÁÉÍÓÚ¡¿])/, ''));
 };
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mensajeAmigable, MENSAJE_GENERICO, esTextoTecnico } from '@nucleo/utils/errorMessages.js';
+import { mensajeAlGuardar, mensajeAmigable, MENSAJE_GENERICO, esTextoTecnico, textoLegible } from '@nucleo/utils/errorMessages.js';
 
 // `mensajeAmigable` compara contra una tira que junta message + details + hint +
 // code, porque varias reglas matchean por CÓDIGO (`23505`, `22P02`). Lo que se
@@ -154,5 +154,51 @@ describe('mensajeAmigable · inglés y códigos sueltos', () => {
         'Total $1,250.00',
     ])('una frase propia sale tal cual: «%s»', (t) => {
         expect(mensajeAmigable({ message: t, code: 'P0001' })).toBe(t);
+    });
+});
+
+// La persona leyó «Error: fetch failed: UnexpectedException: La conexión de red
+// se perdió» en la app (2026-12-28): el motivo venía en español y pasaba.
+describe('sin internet, cada equipo lo dice a su manera', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    const TEXTOS = [
+        'Error: fetch failed: UnexpectedException: La conexión de red se perdió. (at ExpoModulesCore/Promise.swift:56)',
+        'fetch failed: UnexpectedException: The Internet connection appears to be offline.',
+        'Error: fetch failed: java.net.UnknownHostException: Unable to resolve host "x.supabase.co": No address associated with hostname',
+        'fetch failed: java.net.ConnectException: Failed to connect to /10.0.2.2:443',
+        'fetch failed: java.net.SocketException: Software caused connection abort',
+        'TypeError: Network request failed', 'TypeError: Failed to fetch', 'TypeError: Load failed',
+        'TypeError: NetworkError when attempting to fetch resource.',
+    ];
+    it.each(TEXTOS)('%s', (t) => {
+        expect(mensajeAmigable(new Error(t))).toMatch(/^No se pudo conectar\. Revisa el internet/);
+        expect(mensajeAmigable({ message: t, details: t, code: '' })).toMatch(/^No se pudo conectar/);
+        expect(mensajeAlGuardar(new Error(t))).toBe('Sin internet. Lo que escribiste sigue aquí; inténtalo de nuevo.');
+        expect(textoLegible(`No se pudieron leer los cortes. ${t}`)).toMatch(/^No se pudo conectar/);
+    });
+
+    it('el que tardó de más en Android tampoco sale crudo', () => {
+        expect(mensajeAmigable(new Error('fetch failed: java.net.SocketTimeoutException: timeout'))).toMatch(/^La operación tardó demasiado/);
+    });
+
+    it('una regla del portal no se vuelve «sin internet» al guardar', () => {
+        expect(mensajeAlGuardar({ message: 'Ese día ya está cerrado.', code: 'P0001' })).toBe('Ese día ya está cerrado.');
+    });
+});
+
+describe('textoLegible · la red de lo que pinta un texto ajeno', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    it.each([
+        'La cámara no abrió: CameraUnavailableException', 'No se guardó. Lector.kt:88',
+        'There is no route to host', 'The network connection was lost.', 'Something could not be expected con un no',
+    ])('no deja pasar «%s»', (t) => { expect(textoLegible(t)).not.toBe(t); });
+
+    it('una frase propia sale igual, aunque pase de 240 letras o nombre un producto en inglés', () => {
+        const larga = 'La caja no aceptó el movimiento. Revisa el monto. '.repeat(8);
+        for (const t of [larga, 'No hay existencia de VITAMINA FOR MEN AND WOMEN.', 'Hubo un error al leer. Intenta de nuevo.', '', null]) expect(textoLegible(t)).toBe(t);
     });
 });

@@ -3303,7 +3303,7 @@ const DashboardView = ({ openModal }) => {
                  era. El número de sucursales activas ya lo dice la baldosa de
                  arriba, así que no se pierde nada al pasar a la línea. */
               alertasError
-                ? <EmptyState linea icon={AlertTriangle} title="No se pudieron leer las alertas" action={<Button size="sm" variant="secondary" onClick={cargarAlertasOp}>Reintentar</Button>} />
+                ? <EmptyState linea icon={AlertTriangle} title="No se pudieron leer las alertas" />
                 : <EmptyState linea icon={CheckCircle2} title="Todo en orden" />
             ):(
               displayBranchAlerts.map(b=>{

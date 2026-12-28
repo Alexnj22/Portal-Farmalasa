@@ -21,6 +21,15 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.111 — La tarjeta de alertas de Inicio se lee completa
+
+Con la pantalla en 1024, el aviso de que no se pudieron leer las alertas salía
+cortado porque el botón le quitaba el lugar. Queda sólo el texto, igual que en
+las otras tarjetas.
+
+Gemelo: overview — la app no tiene ese botón y su tarjeta ya se lee completa
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.110 — Inicio dice si algo no se pudo leer
 
 - En la app, «Solicitudes» decía «0 · Al día» cuando no se había podido leer. Ahora dice «—» y «No se pudo cargar».

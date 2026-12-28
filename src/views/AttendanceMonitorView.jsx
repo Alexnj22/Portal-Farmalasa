@@ -480,7 +480,7 @@ const AttendanceMonitorView = ({ setView, setActiveEmployee }) => {
 
       {sinMarcas && (
         <Notice variant="danger" icon={AlertTriangle}
-          action={<Button size="sm" variant="secondary" onClick={refrescar}>Volver a intentar</Button>}>
+          action={<Button size="sm" variant="secondary" onClick={() => refrescar()}>Volver a intentar</Button>}>
           {alDia ? 'No se pudieron leer las marcas nuevas. Lo que ves puede estar atrasado.' : 'No se pudieron leer las marcas.'}
         </Notice>
       )}

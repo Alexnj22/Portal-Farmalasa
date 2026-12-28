@@ -14,11 +14,11 @@
 // se dan por revisadas (`marcarMarcajesRevisados`) y se CORRIGEN agregando una
 // marca con su motivo (`componentes/personas/CorregirMarcas`, la acción del
 // portal). Cerrar la quincena está en la vista de Quincena.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
-import { Stack } from 'expo-router';
+import { Stack, useIsFocused } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
@@ -29,6 +29,7 @@ import { fmtTimeCSTStr } from '@nucleo/utils/quincena';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { hora12 } from '@nucleo/utils/hora';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 import { fechaTexto, hoySV, lunesDe, sumarDias } from '@nucleo/utils/fecha';
 import { ordenDeSala } from '@nucleo/constants/erp';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
@@ -77,7 +78,6 @@ export default function AuditoriaDeTiempos() {
   const empleados = useStaffStore((s) => s.employees);
   const sucursales = useStaffStore((s) => s.branches);
   const turnos = useStaffStore((s) => s.shifts);
-  const cargarAsistencia = useStaffStore((s) => s.loadAttendanceLastDays);
   const todas = getScope?.('time_audit') === 'ALL';
   const [salaElegida, setSala] = useState('ALL');
   const sala = todas ? salaElegida : String(user?.branchId ?? '');
@@ -90,25 +90,28 @@ export default function AuditoriaDeTiempos() {
   const [sinLeer, setSinLeer] = useState({}); // `{ horas, horarios, marcas }`
   const sinCuentas = !!(sinLeer.horas || sinLeer.marcas);
   const [vuelta, setVuelta] = useState(0);
+  const { dia: diaDeMarcas, completaEn, vencida, refrescar: releerMarcas } = useMarcasEnVivo({ activo: useIsFocused(), dias: 35 });
   const anotarLectura = useCallback((que, error) => {
     if (error) mensajeAmigable(error); // avisa a Soporte
     setSinLeer((prev) => (!!prev[que] === !!error ? prev : { ...prev, [que]: !!error }));
   }, []);
   const refrescar = async () => {
     setRecargando(true);
-    const ok = await cargarAsistencia?.(35, { releer: true });
-    anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null);
+    const ok = await releerMarcas(35);
     if (ok !== false) setVuelta((v) => v + 1); // también las horas y el horario
     setRecargando(false);
   };
   const [versionHoras, setVersionHoras] = useState(0); // sube al corregir una marca
 
+  // Sin las marcas, a todos les saldrían faltas.
+  useEffect(() => { setSinLeer((prev) => (!!prev.marcas === vencida ? prev : { ...prev, marcas: vencida })); }, [vencida]);
+  // Al cambiar el día, también las horas y el horario; y quien miraba hoy sigue en hoy.
+  const diaVisto = useRef(null);
   useEffect(() => {
-    let vivo = true;
-    // `false` = no se pudo leer: sin las marcas, a todos les saldrían faltas.
-    Promise.resolve(cargarAsistencia?.(35)).then((ok) => { if (vivo) anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null); });
-    return () => { vivo = false; };
-  }, [cargarAsistencia, vuelta, anotarLectura]);
+    const antes = diaVisto.current;
+    if (diaDeMarcas && antes && antes !== diaDeMarcas) { setVuelta((v) => v + 1); setDia((d) => (d === antes ? diaDeMarcas : d)); }
+    if (diaDeMarcas) diaVisto.current = diaDeMarcas;
+  }, [diaDeMarcas]);
   useEffect(() => {
     let vivo = true;
     setTs(null);
@@ -130,7 +133,7 @@ export default function AuditoriaDeTiempos() {
   const branchNameById = useMemo(() => new Map((sucursales || []).map((b) => [String(b.id), b.name])), [sucursales]);
   const filas = useMemo(() => {
     if (!ts) return [];
-    const now = new Date();
+    const now = completaEn || new Date(); // la hora de los datos, no la del reloj
     return (empleados || [])
       .filter((e) => (e.status || '').toUpperCase() !== 'INACTIVO')
       .filter((e) => sala === 'ALL' || String(e.branchId ?? e.branch_id) === sala)
@@ -140,7 +143,7 @@ export default function AuditoriaDeTiempos() {
         return { e, a, s: senales(a) };
       })
       .sort((x, y) => (y.s.length - x.s.length) || (ordenDeSala(Number(x.e.branchId)) - ordenDeSala(Number(y.e.branchId))) || String(x.e.name).localeCompare(String(y.e.name)));
-  }, [empleados, ts, horarios, dia, sala, texto, shiftById, branchNameById, revisados]);
+  }, [empleados, ts, horarios, dia, sala, texto, shiftById, branchNameById, revisados, completaEn]);
   // Las personas de la sala (para la quincena, sin el cálculo del día).
   const personas = useMemo(() => (empleados || [])
     .filter((e) => (e.status || '').toUpperCase() !== 'INACTIVO')
@@ -264,7 +267,7 @@ export default function AuditoriaDeTiempos() {
         )}
       </ScrollView>
       <CorregirMarcas objetivo={corrigiendo} usuario={user}
-        onCerrar={(guardo) => { setCorrigiendo(null); if (guardo) { cargarAsistencia?.(35); setVersionHoras((v) => v + 1); } }} />
+        onCerrar={(guardo) => { setCorrigiendo(null); if (guardo) { setVersionHoras((v) => v + 1); } }} />
     </>
   );
 }

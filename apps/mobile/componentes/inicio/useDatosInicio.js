@@ -1,13 +1,15 @@
 // Lo que el Inicio necesita, leído con las funciones del núcleo (las mismas
 // del tablero del portal) y sólo lo que el cargo puede ver: una sección sin
 // permiso no pide nada.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { contarSolicitudesPendientes, fetchAlertasOperativas, fetchAusenciasDeHoy, fetchCotizacionesActivas, fetchSalesBranchIdsSince, fetchTodayHourlySales, fetchTodayInvoicesSummary } from '@nucleo/data/dashboard';
 import { contarCortesPorConfirmar } from '@nucleo/data/cortes';
 import { fetchMetaSala } from '@nucleo/data/metas';
 import { conTodasLasSalas, empleadosActivos, ventasPorSala } from '@nucleo/utils/inicio';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 
@@ -57,7 +59,6 @@ async function leerAusenciasDeHoy(ids) {
 
 export default function useDatosInicio() {
   const { user, hasPermission, getScope } = useAuth();
-  const cargarAsistencia = useStaffStore((s) => s.loadAttendanceLastDays);
   const empleados = useStaffStore((s) => s.employees);
   // Los activos, como el portal: de ellos se pregunta quién falta.
   const idsActivos = useMemo(() => empleadosActivos(empleados || []).map((e) => e.id).sort().join(','), [empleados]);
@@ -83,14 +84,12 @@ export default function useDatosInicio() {
       // Cortes sin confirmar, caja de un día anterior sin cerrar, sala sin
       // ventas en 2 h. El juez y el alcance viven en la base.
       puede('dash_branches') || puede('dash_kpi') ? suave(conError(fetchAlertasOperativas()).then(({ data }) => (Array.isArray(data) ? data : []))) : null,
-      // Siete días: los usa «Asistencia de la semana».
-      suave(cargarAsistencia?.(7)),
     ]);
     // Con alcance TODAS la meta la lee el widget, por la sala que se elija.
     const metaTodas = puede('dash_meta_sala') && getScope?.('dash_meta_sala') === 'ALL';
     setDatos((d) => ({ ...d, hoy, ventas, solicitudes, traslados, cortes, meta, metaTodas, facturas, cotizaciones, alertasOp }));
     setCargando(false);
-  }, [user, puede, getScope, cargarAsistencia]);
+  }, [user, puede, getScope]);
 
   // Las ausencias esperan a la plantilla: sin ids no hay a quién preguntar.
   // `undefined` = leyendo; `null` = no se pudo leer.
@@ -103,6 +102,16 @@ export default function useDatosInicio() {
 
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => { cargarAusencias(); }, [cargarAusencias]);
-  const recargar = useCallback(() => Promise.all([cargar(), cargarAusencias()]), [cargar, cargarAusencias]);
-  return { datos, cargando, recargar, puede };
+  // Las marcas, al día mientras se mira. Siete días: los usa «Asistencia de la semana».
+  const { dia, vencida, refrescar } = useMarcasEnVivo({
+    activo: useIsFocused(), dias: 7, enVivo: puede('dash_kpi') || puede('dash_shifts') || puede('dash_trend'),
+  });
+  const recargar = useCallback(() => Promise.all([cargar(), cargarAusencias(), refrescar()]), [cargar, cargarAusencias, refrescar]);
+  // Cambió el día con la app abierta: lo «de hoy» ya es de ayer.
+  const diaVisto = useRef(null);
+  useEffect(() => {
+    if (dia && diaVisto.current && diaVisto.current !== dia) { cargar(); cargarAusencias(); }
+    if (dia) diaVisto.current = dia;
+  }, [dia, cargar, cargarAusencias]);
+  return { datos: useMemo(() => ({ ...datos, marcasSinLeer: vencida }), [datos, vencida]), cargando, recargar, puede };
 }

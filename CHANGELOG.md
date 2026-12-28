@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.112 — Las marcas del día se actualizan solas en Auditoría de tiempos e Inicio
+
+- Con el portal o la app abiertos desde ayer, no salían las marcas de hoy y podía verse una falta que no era. Ahora se releen solas y al cambiar el día, y Auditoría de tiempos tiene un botón «Actualizar». «Presentes hoy» y «Equipo hoy» ya cuentan las marcas de después de las 6 de la tarde.
+
+Gemelo: monitor — la app ya usa la misma lectura compartida
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.111 — El Monitor no pierde marcas al releer
 
 - Si una lectura tardaba y mientras llegaba otra marca, esa marca podía desaparecer de la pantalla hasta 5 minutos. En la base nunca se perdió nada.

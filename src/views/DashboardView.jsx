@@ -45,6 +45,7 @@ import {
 } from '@nucleo/constants/erp';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 import { REQUEST_TYPES } from '@nucleo/store/slices/requestsSlice';
 import GlassViewLayout from '../components/GlassViewLayout';
 import SearchInput from '../components/common/SearchInput';
@@ -1052,7 +1053,6 @@ const DashboardView = ({ openModal }) => {
   const announcements    = useStaff(s => s.announcements);
   const rolesDelStore    = useStaff(s => s.roles);
   const attendanceLoaded = useStaff(s => s.attendanceLoaded);
-  const loadAttendance   = useStaff(s => s.loadAttendanceLastDays);
 
   // ── Config & order ─────────────────────────────────────────────────────────
   // ── Entrar al tablero es entrar a General (2026-08-13) ─────────────────────
@@ -1983,7 +1983,6 @@ const DashboardView = ({ openModal }) => {
   const [factError,      setFactError]      = useState(false);
   const [cotizError,     setCotizError]     = useState(false);
   const [topProdError,   setTopProdError]   = useState(false);
-  const [attError,       setAttError]       = useState(false);
   const [alertasOp,      setAlertasOp]      = useState([]);
   // Widgets hijos que avisan que están vacíos (para bajarlos a una fila en el
   // teléfono). Un setter estable por id para no re-renderizar en bucle.
@@ -2046,12 +2045,11 @@ const DashboardView = ({ openModal }) => {
     });
   }, [salesBranches, user, widgetSizes]);
 
-  // Si la lectura falla, `attendanceLoaded` se queda en false y el esqueleto
-  // giraba para siempre: ahora se dice.
-  useEffect(() => {
-    if (attendanceLoaded) return;
-    Promise.resolve(loadAttendance(14)).then(ok => setAttError(ok === false)).catch(() => setAttError(true));
-  }, [attendanceLoaded, loadAttendance]);
+  // Las marcas, al día para quien ve alguna baldosa de asistencia. Si no se
+  // pueden leer, se dice: el esqueleto giraba para siempre.
+  const { dia: diaDeMarcas, vencida: attError } = useMarcasEnVivo({
+    dias: 14, enVivo: canSee('dash_kpi') || canSee('dash_trend') || canSee('dash_shifts'),
+  });
 
   useEffect(() => {
     // El error ya no se convierte en «Sin solicitudes» y una red caída ya no
@@ -2375,9 +2373,9 @@ const DashboardView = ({ openModal }) => {
     : employees), [trendScopeIsBranch, userBranchStr, employees]);
 
   const trendData = useMemo(()=>{
-    const base=new Date(); base.setDate(base.getDate()+trendOffset*7);
+    const base=new Date(`${today}T12:00:00`); base.setDate(base.getDate()+trendOffset*7);
     return Array.from({length:7},(_,i)=>{ const d=new Date(base); d.setDate(d.getDate()-(6-i)); const ds=localDateStr(d); const ids=new Set(); trendEmployees.forEach(e=>(e.attendance||[]).forEach(a=>{if((a.date||(a.timestamp&&diaSV(a.timestamp)))===ds) ids.add(e.id);})); return {day:d.toLocaleDateString('es-SV',{weekday:'short'}).replace('.',''),date:ds,total:ids.size}; });
-  },[trendEmployees,trendOffset]);
+  },[trendEmployees,trendOffset,today]);
 
   // ── Una semana sin marcaciones NO es una semana de cero asistencia ────────
   //
@@ -2405,7 +2403,8 @@ const DashboardView = ({ openModal }) => {
   const currentShiftBranch = getScope('dash_shifts') !== 'ALL' && userBranchStr
     ? userBranchStr
     : (shiftBranch || String(activeBranches[0]?.id||''));
-  const shiftStatusData    = useMemo(()=>activeEmployees.filter(e=>String(e.branchId)===currentShiftBranch).map(e=>({...e,currentStatus:getTodayAttendanceStatus(e)})),[activeEmployees,currentShiftBranch]);
+  // `diaDeMarcas`: al cambiar el día se vuelve a juzgar aunque nadie haya marcado.
+  const shiftStatusData    = useMemo(()=>(void diaDeMarcas, activeEmployees).filter(e=>String(e.branchId)===currentShiftBranch).map(e=>({...e,currentStatus:getTodayAttendanceStatus(e)})),[activeEmployees,currentShiftBranch,diaDeMarcas]);
   const shiftGroups        = useMemo(()=>{ const g={}; shiftStatusData.forEach(e=>{const s=e.currentStatus?.status||'ABSENT'; if(!g[s])g[s]=[]; g[s].push(e);}); return g; },[shiftStatusData]);
 
   const calendarEvents = useMemo(()=>{
@@ -4410,7 +4409,7 @@ const DashboardView = ({ openModal }) => {
                 {/* `0% del total` cuando nadie marcó todavía se lee como un
                     cálculo que falló, no como la hora del día. Un cero con
                     motivo tiene que decir el motivo. */}
-                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones?kpiPresent:'—'}              color="var(--success)" sub={!hayMarcaciones?'Aún sin marcaciones':kpiPresent===0?'Sin marcaciones hoy':(kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:undefined)}/>
+                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones&&!attError?kpiPresent:'—'}              color="var(--success)" sub={attError?'No se pudo leer':!hayMarcaciones?'Aún sin marcaciones':kpiPresent===0?'Sin marcaciones hoy':(kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:undefined)}/>
                 {/* Solicitudes y Sucursales tienen su widget en esta misma
                     pestaña: acá se decía lo mismo dos veces. Quien ve ventas
                     tiene en su lugar lo que ningún widget dice de un vistazo;
@@ -4446,7 +4445,7 @@ const DashboardView = ({ openModal }) => {
             ? <div key="kpi-rrhh-skel" className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0,1,2,3].map(i=><KpiCardSkeleton key={i}/>)}</div>
             : <div key="kpi-rrhh" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard icon={Users}         label="Empleados activos"     value={kpiEmps.length}          color="var(--brand)"/>
-                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones?kpiPresent:'—'}              color="var(--success)" sub={!hayMarcaciones?'Aún sin marcaciones':kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:'0%'}/>
+                <KpiCard icon={UserCheck}     label="Presentes hoy"         value={hayMarcaciones&&!attError?kpiPresent:'—'}              color="var(--success)" sub={attError?'No se pudo leer':!hayMarcaciones?'Aún sin marcaciones':kpiEmps.length>0?`${Math.round(kpiPresent/kpiEmps.length*100)}% del total`:'0%'}/>
                 <KpiCard icon={UserX}         label="Ausencias activas"     value={kpiAbsCount}             color="var(--danger)" sub={kpiAbsCount===0?'Sin ausencias':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
                 <KpiCard icon={ClipboardList} label="Solicitudes pendientes" value={kpiPending}              color="var(--warning)" sub={kpiPending===0?'Al día':undefined} onClick={puedeAbrir('/solicitudes')?()=>navigate('/solicitudes'):undefined}/>
               </div>

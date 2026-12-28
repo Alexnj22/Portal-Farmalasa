@@ -6,14 +6,15 @@
 
 import { ordenDeSala } from '../constants/erp';
 import { afluencia, horarioDeSala } from './afluencia';
-import { fechaTexto } from './fecha';
+import { diaSV, fechaTexto } from './fecha';
 import { hora12 } from './hora';
 
 // Las salas siempre en el orden del negocio (La Popular, Salud 1…), nunca por
 // venta: así cada una está donde uno la busca todos los días.
 const enOrdenDeSala = (a, b) => ordenDeSala(a.branchId) - ordenDeSala(b.branchId) || Number(a.branchId) - Number(b.branchId);
 
-const diaDe = (a) => a?.date || a?.timestamp?.split('T')[0];
+// El día en El Salvador: en hora universal, desde las 6 p. m. ya es «mañana».
+const diaDe = (a) => a?.date || (a?.timestamp ? diaSV(a.timestamp) : null);
 const salaDe = (e) => String(e?.branchId ?? e?.branch_id ?? '');
 
 /** Quienes siguen en planilla (ni inactivos ni liquidados). */

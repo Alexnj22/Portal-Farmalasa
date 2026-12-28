@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect } from "react";
+import React, { useMemo, useRef, useState, useCallback, useEffect } from "react";
 import CuerpoDialogo from '../components/common/CuerpoDialogo';
 import AvatarConEstado from '../components/common/AvatarConEstado';
 import CarrilCards from '../components/common/CarrilCards';
@@ -14,8 +14,10 @@ import {
   Bot, ShieldAlert, Pencil, Building2, X, Plus, ArrowRightLeft,
   Palmtree, CheckCircle2, LogIn, LogOut, Clock, Calendar, Check,
   Baby, Coffee, Loader2, ShieldCheck, LockKeyhole, CalendarRange,
-  Users, TrendingUp, Download,
+  Users, TrendingUp, Download, RefreshCw,
 } from "lucide-react";
+import { hora12 } from '@nucleo/utils/hora';
+import { useMarcasEnVivo } from '@nucleo/hooks/useMarcasEnVivo';
 import { useStaffStore as useStaff } from '@nucleo/store/staffStore';
 import { useAuth } from "@nucleo/context/AuthContext";
 import { useToastStore } from "@nucleo/store/toastStore";
@@ -310,9 +312,8 @@ function DayCorrectionModal({ isOpen, onClose, emp, dateStr, dayPunches, turno, 
 }
 
 // ── DayCard ───────────────────────────────────────────────────────────────────
-function DayCard({ dateStr, emp, horario, shiftById, timesheets, homeBranchId, branchNameById, onCorrect, onMarkReviewed, reviewedPunchIds }) {
+function DayCard({ dateStr, emp, horario, shiftById, timesheets, homeBranchId, branchNameById, onCorrect, onMarkReviewed, reviewedPunchIds, now }) {
   // Qué pasó ese día: `auditarDia` (núcleo, la misma regla que la app).
-  const now = useMemo(() => new Date(), []);
   const {
     dayD, dow, isFuture, isToday, dayConfig, isNoSchedule, isOff, trabajoSinHorario, turno, shiftStart, shiftEnd,
     dayPunches, entryPunch, exitPunch, lunchOut, lunchIn, ts, inconsistencies,
@@ -511,9 +512,8 @@ function DayCard({ dateStr, emp, horario, shiftById, timesheets, homeBranchId, b
 }
 
 // ── EmployeeAuditRow ──────────────────────────────────────────────────────────
-function EmployeeAuditRow({ emp, quinceaDates, horarios, shiftById, timesheets, branchNameById, onCorrect, onApproveAll, onMarkReviewed, reviewedPunchIds }) {
+function EmployeeAuditRow({ emp, quinceaDates, horarios, shiftById, timesheets, branchNameById, onCorrect, onApproveAll, onMarkReviewed, reviewedPunchIds, now }) {
   const [expanded, setExpanded] = useState(false);
-  const now = useMemo(() => new Date(), []);
 
   // Alert counts across the quincena
   const alerts = useMemo(() => {
@@ -693,6 +693,7 @@ function EmployeeAuditRow({ emp, quinceaDates, horarios, shiftById, timesheets, 
                   </div>
                 )}
                 <DayCard
+                  now={now}
                   dateStr={dateStr}
                   emp={emp}
                   horario={horarioDeLaSemana(horarios, emp.id, dateStr)}
@@ -713,6 +714,8 @@ function EmployeeAuditRow({ emp, quinceaDates, horarios, shiftById, timesheets, 
   );
 }
 
+const DIAS_DE_MARCAS = 62;
+
 // ── Main view ─────────────────────────────────────────────────────────────────
 const AttendanceAuditView = () => {
   const navigate  = useNavigate();
@@ -724,7 +727,6 @@ const AttendanceAuditView = () => {
   const storeEmployees = useStaff(s => s.employees);
   const storeBranches = useStaff(s => s.branches);
   const storeShifts = useStaff(s => s.shifts);
-  const loadAttendanceLastDays = useStaff(s => s.loadAttendanceLastDays);
   const insertAttendancePunchAt = useStaff(s => s.insertAttendancePunchAt);
 
   // ── Demo mode (auto — activates only when no real employees exist) ─────────
@@ -775,14 +777,27 @@ const AttendanceAuditView = () => {
   const [editEnd,           setEditEnd]           = useState('');
 
 
-  // Load attendance once — 62 days covers ~4 quincenas back
+  // Las marcas, al día mientras se mira: 62 días cubren ~4 quincenas. Lo que
+  // falta se juzga con la hora de la última lectura (`ahora`), no con la del
+  // reloj: con el portal abierto desde ayer saldrían faltas que no son.
+  const { alDia, dia, completaEn, vencida, refrescar: releerMarcas } = useMarcasEnVivo({ activo: !isDemoMode, dias: DIAS_DE_MARCAS });
+  const [abiertoEn] = useState(() => new Date());
+  const ahora = completaEn || abiertoEn;
+  useEffect(() => { setSinLeerQ(prev => (!!prev.marcas === vencida ? prev : { ...prev, marcas: vencida })); }, [vencida]);
+  const releerTodo = useCallback(() => { setVueltaQ(v => v + 1); refrescarPendientes(); }, [refrescarPendientes]);
+  // Cambió el día: también las horas y los horarios.
+  const diaVisto = useRef(null);
   useEffect(() => {
-    if (isDemoMode) return undefined;
-    let vivo = true;
-    // `false` = no se pudo leer: sin las marcas, a todos les saldrían faltas.
-    Promise.resolve(loadAttendanceLastDays?.(62)).then((ok) => { if (vivo) anotarLectura('marcas', ok === false ? new Error('No se pudieron leer las marcas') : null); });
-    return () => { vivo = false; };
-  }, [isDemoMode, loadAttendanceLastDays, vueltaQ, anotarLectura]);
+    if (dia && diaVisto.current && diaVisto.current !== dia) releerTodo();
+    if (dia) diaVisto.current = dia;
+  }, [dia, releerTodo]);
+  const [releyendo, setReleyendo] = useState(false);
+  const actualizar = async () => {
+    setReleyendo(true);
+    releerTodo();
+    await releerMarcas(DIAS_DE_MARCAS);
+    setReleyendo(false);
+  };
 
   // ── Load SHIFT_EXCEPTION requests for the quincena ──────────────────────
   useEffect(() => {
@@ -1187,11 +1202,17 @@ const AttendanceAuditView = () => {
       <div className="px-4 md:px-6 pt-5 pb-8 space-y-4">
 
         {/* Barra de filtros: cuerpo, a la derecha (§17) */}
-        <div className="flex justify-end">{filtrosCuerpo}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {!isDemoMode && <Button size="sm" variant="secondary" icon={RefreshCw} onClick={actualizar} disabled={releyendo}>{releyendo ? 'Actualizando…' : 'Actualizar'}</Button>}
+            {alDia && <span className="text-caption font-semibold text-content-3">Marcas de las {hora12(alDia)}</span>}
+          </div>
+          {filtrosCuerpo}
+        </div>
 
         {!isDemoMode && avisoAsistenciaSinLeer(sinLeerQ) && (
           <Notice variant="danger" icon={AlertTriangle}
-            action={<Button size="sm" variant="secondary" onClick={() => { setVueltaQ(v => v + 1); refrescarPendientes(); }}>Volver a intentar</Button>}>
+            action={<Button size="sm" variant="secondary" onClick={actualizar} disabled={releyendo}>Volver a intentar</Button>}>
             {avisoAsistenciaSinLeer(sinLeerQ)}
           </Notice>
         )}
@@ -1345,6 +1366,7 @@ const AttendanceAuditView = () => {
                       {branchEmployees.map(emp => (
                         <EmployeeAuditRow
                           key={emp.id}
+                          now={ahora}
                           emp={emp}
                           quinceaDates={quinceaDates}
                           horarios={horariosQ}

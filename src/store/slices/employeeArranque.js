@@ -142,9 +142,8 @@ export const createEmployeeArranque = (set, get) => ({
     leerMarcasNuevas: async (days = 2) => {
         if (!get().attendanceLoaded || !ultimaLeida) return get().loadAttendanceLastDays(days, { releer: true });
         try {
-            const desde = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
             const antes = get().employees;
-            const { data, error } = await fetchMarcasDespuesDe(ultimaLeida, desde);
+            const { data, error } = await fetchMarcasDespuesDe(ultimaLeida);
             if (error) return false;
             anotarUltima(data);
             if (data.length) set((st) => juntarMarcas(st, porEmpleado(data), { corte: Infinity, antes, dias: 0 }));

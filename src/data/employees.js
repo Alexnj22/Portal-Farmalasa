@@ -285,9 +285,9 @@ export async function fetchAttendanceSince(sinceIso) {
 /** Las que entraron después de la última leída. Por `id` y no por hora: usa la
  *  clave primaria, así que cuesta lo mismo con cien marcas que con cien mil, y
  *  trae también la que un quiosco sin internet manda tarde. */
-export async function fetchMarcasDespuesDe(ultimoId, desdeIso) {
+export async function fetchMarcasDespuesDe(ultimoId) {
     const filas = await fetchAllRows(() => supabase.from('attendance').select('*')
-        .gt('id', ultimoId).gte('timestamp', desdeIso).order('id'), { completo: true });
+        .gt('id', ultimoId).order('id'), { completo: true });
     if (!filas) return { data: null, error: new Error('No se pudieron leer las marcas nuevas.') };
     return { data: filas, error: null };
 }

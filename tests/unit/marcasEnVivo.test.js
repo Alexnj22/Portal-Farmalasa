@@ -12,8 +12,9 @@ vi.mock('@nucleo/utils/errorMessages', async (orig) => ({ ...(await orig()), men
 vi.mock('@nucleo/data/employees', async (orig) => ({ ...(await orig()), fetchAttendanceSince: leer, fetchMarcasDespuesDe: leerNuevas }));
 
 const { useStaffStore } = await import('@nucleo/store/staffStore');
-const { useMarcasEnVivo } = await import('@nucleo/hooks/useMarcasEnVivo');
+const { reiniciarMarcasEnVivo, useMarcasEnVivo } = await import('@nucleo/hooks/useMarcasEnVivo');
 const { mensajeAmigable } = await import('@nucleo/utils/errorMessages');
+const { presentesEl } = await import('@nucleo/utils/inicio');
 const { createEmployeeSlice } = await import('@nucleo/store/slices/employeeSlice');
 
 const hace = (horas) => new Date(Date.now() - horas * 3600_000).toISOString();
@@ -68,6 +69,12 @@ describe('releer las marcas', () => {
         await get().loadAttendanceLastDays(2);
         expect(leer).not.toHaveBeenCalled();
     });
+});
+
+it('una marca de las 7 p. m. cuenta como de hoy, no de mañana', () => {
+    const e = [{ id: 7, attendance: [{ id: 1, timestamp: '2026-12-28T01:00:00+00:00' }] }];
+    expect(presentesEl(e, '2026-12-27')).toBe(1);
+    expect(presentesEl(e, '2026-12-28')).toBe(0);
 });
 
 describe('sólo las nuevas', () => {
@@ -126,6 +133,7 @@ describe('useMarcasEnVivo', () => {
     let ver = 'visible';
     beforeEach(() => {
         vi.useFakeTimers();
+        reiniciarMarcasEnVivo();
         error = null; ver = 'visible';
         filas = [marca(200, 7, 3)];
         vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => ver);
@@ -161,6 +169,53 @@ describe('useMarcasEnVivo', () => {
         expect(leer).toHaveBeenCalledTimes(1);
         expect(tope).toBe(1);
         leer.mockImplementation(async () => (error ? { data: null, error } : { data: filas, error: null }));
+        h.unmount();
+    });
+
+    it('con dos pantallas abiertas hay una sola lectura', async () => {
+        const a = renderHook(() => useMarcasEnVivo());
+        const b = renderHook(() => useMarcasEnVivo());
+        await pasar(4 * min);
+        expect(contar()[0]).toBe(1);
+        expect(contar()[1]).toBeLessThanOrEqual(8);
+        expect(b.result.current.alDia).toBe(a.result.current.alDia);
+        a.unmount(); b.unmount();
+    });
+
+    it('quien necesita más días los pide, y las demás siguen con lo mismo', async () => {
+        const a = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        const b = renderHook(() => useMarcasEnVivo({ dias: 62 }));
+        await pasar(0);
+        expect(leer).toHaveBeenCalledTimes(2);
+        expect(Date.now() - +new Date(leer.mock.calls[1][0])).toBeGreaterThan(61 * 24 * 60 * min);
+        a.unmount(); b.unmount();
+    });
+
+    it('abierto desde hace tres días: al volver relee todo el hueco y recién ahí cambia el día', async () => {
+        const h = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        const dia = h.result.current.dia;
+        ver = 'hidden';
+        vi.setSystemTime(Date.now() + 3 * 24 * 60 * min);
+        await pasar(5000);
+        expect(h.result.current.dia).toBe(dia);
+        ver = 'visible';
+        await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+        expect(leer).toHaveBeenCalledTimes(2);
+        expect(Date.now() - +new Date(leer.mock.calls[1][0])).toBeGreaterThanOrEqual(4 * 24 * 60 * min);
+        expect(h.result.current.dia).not.toBe(dia);
+        h.unmount();
+    });
+
+    it('un corte corto no invalida lo leído; uno largo, sí', async () => {
+        const h = renderHook(() => useMarcasEnVivo());
+        await pasar(0);
+        error = new Error('sin red');
+        await pasar(min);
+        expect(h.result.current).toMatchObject({ sinLeer: true, vencida: false });
+        await pasar(16 * min);
+        expect(h.result.current.vencida).toBe(true);
         h.unmount();
     });
 

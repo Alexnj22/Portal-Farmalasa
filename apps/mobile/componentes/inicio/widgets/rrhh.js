@@ -38,7 +38,7 @@ const DIAS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 // Como el portal, se puede ir a semanas anteriores (‹ ›): esas no están en la
 // copia del store (trae los últimos días), así que se leen de la base
 // (`fetchPresentesPorDia`, paginada).
-export function Tendencia({ ctx }) {
+export function Tendencia({ ctx, datos: d0 }) {
   const emps = deLaSala(ctx, 'dash_trend');
   const [atras, setAtras] = useState(0);
   const hoy = hoySV();
@@ -72,7 +72,7 @@ export function Tendencia({ ctx }) {
         </Pressable>
         {flecha('›', () => setAtras((n) => Math.max(0, n - 1)), !atras)}
       </View>
-      {atras && cargando && !viejas ? <Esqueleto lineas={3} /> : vacia ? <Vacio texto={atras ? 'Sin marcaciones en esa semana' : 'Sin marcaciones esta semana'} /> : (
+      {atras && cargando && !viejas ? <Esqueleto lineas={3} /> : !atras && d0?.marcasSinLeer ? <Vacio texto="No se pudieron leer las marcas" /> : vacia ? <Vacio texto={atras ? 'Sin marcaciones en esa semana' : 'Sin marcaciones esta semana'} /> : (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
           {dias.map((d, i) => {
             const esHoy = d === hoy;
@@ -103,7 +103,7 @@ const ESTADOS = [
   { id: 'ABSENT', rotulo: 'Sin marcar', color: MARCA.rojo },
 ];
 
-export function Turnos({ ctx }) {
+export function Turnos({ ctx, datos: d }) {
   const turnos = useStaffStore((s) => s.shifts);
   const emps = deLaSala(ctx, 'dash_shifts');
   const grupos = useMemo(() => {
@@ -114,9 +114,9 @@ export function Turnos({ ctx }) {
   const [abierto, setAbierto] = useState(null);
   const conGente = ESTADOS.filter((e) => grupos[e.id].length);
   return (
-    <Widget titulo="Estado de turnos" icono="Users" color={MARCA.verde} cuenta={grupos.WORKING.length}
+    <Widget titulo="Estado de turnos" icono="Users" color={MARCA.verde} cuenta={d?.marcasSinLeer ? null : grupos.WORKING.length}
       onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
-      {conGente.length ? (
+      {d?.marcasSinLeer ? <Vacio texto="No se pudieron leer las marcas" /> : conGente.length ? (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {conGente.map((e) => (

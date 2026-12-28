@@ -13,6 +13,7 @@ import { SALAS_VENTA } from '@nucleo/utils/metasUtils';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { cumplenEl, empleadosActivos, presentesEl, problemasPorSala, sumarSalas } from '@nucleo/utils/inicio';
+import { diaSV } from '@nucleo/utils/fecha';
 import { Titulo } from './Tarjeta';
 import Widget, { Chip, Cuenta, Esqueleto, Renglon, Vacio } from './Widget';
 import SelectorDeSala, { salasDeVenta } from './SelectorDeSala';
@@ -56,8 +57,8 @@ export function Hoy({ pestana, datos, ctx }) {
   const K = {
     ventas: <Kpi key="v" icono="TrendingUp" rotulo="Ventas hoy" valor={dinero(ventasTotal)} color={MARCA.verde} onPress={() => abrir('/ventas-hoy')}
       visual={<Curva valores={porHora} color={MARCA.verde} />} />,
-    presentes: <Kpi key="p" icono="UserCheck" rotulo="Presentes" valor={`${presentes}`} apoyo={emps.length ? `de ${emps.length}` : null} color={MARCA.azul} onPress={puede('monitor') ? () => abrir('/monitor') : null}
-      visual={emps.length ? <Avance parte={presentes} total={emps.length} color={MARCA.azul} /> : null} />,
+    presentes: <Kpi key="p" icono="UserCheck" rotulo="Presentes" valor={datos.marcasSinLeer ? '—' : `${presentes}`} apoyo={datos.marcasSinLeer ? 'no se pudo leer' : emps.length ? `de ${emps.length}` : null} color={MARCA.azul} onPress={puede('monitor') ? () => abrir('/monitor') : null}
+      visual={emps.length && !datos.marcasSinLeer ? <Avance parte={presentes} total={emps.length} color={MARCA.azul} /> : null} />,
     solicitudes: <Kpi key="s" icono="ClipboardList" rotulo="Solicitudes" valor={`${solicitudes}`} apoyo={solicitudes ? 'por decidir' : 'Al día'} color={MARCA.ambar} pide={solicitudes > 0} onPress={() => abrir('/solicitudes')} />,
     alertas: <Kpi key="a" icono="Building2" rotulo="Sucursales" valor={alertas ? `${alertas}` : '✓'} apoyo={alertas ? `alerta${alertas > 1 ? 's' : ''}` : 'Sin alertas'} color={alertas ? MARCA.rojo : MARCA.verde} pide={alertas > 0} onPress={puede('branches') ? () => abrir('/sucursales') : null} />,
     activos: <Kpi key="ac" icono="Users" rotulo="Activos" valor={`${emps.length}`} color={MARCA.azul} onPress={puede('staff_list') ? () => abrir('/personal') : null} />,
@@ -220,19 +221,19 @@ function MetaDe({ m, ctx, selector = null, cargando = false }) {
 // ── Equipo ahora ────────────────────────────────────────────────────────────
 export function Equipo({ datos, ctx }) {
   const emps = empleadosActivos(ctx.empleados).filter((e) => !ctx.alcanceSala || String(e.branchId ?? e.branch_id ?? '') === String(ctx.sala));
-  const presentes = emps.filter((e) => (e.attendance || []).some((a) => (a.date || a.timestamp?.split('T')[0]) === datos.hoy));
+  const presentes = emps.filter((e) => (e.attendance || []).some((a) => (a.date || (a.timestamp && diaSV(a.timestamp))) === datos.hoy));
   const cumple = cumplenEl(emps, datos.hoy);
   const ausentes = (datos.ausencias || []).length;
   return (
-    <Widget titulo="Equipo hoy" icono="Users" color={MARCA.azul} cuenta={presentes.length} onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
+    <Widget titulo="Equipo hoy" icono="Users" color={MARCA.azul} cuenta={datos.marcasSinLeer ? null : presentes.length} onAbrir={ctx.puede('monitor') ? () => ctx.abrir('/monitor') : null}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {presentes.slice(0, 6).map((e, i) => (
+        {(datos.marcasSinLeer ? [] : presentes).slice(0, 6).map((e, i) => (
           <View key={e.id} style={{ marginLeft: i ? -6 : 0 }}>
             <Avatar empleado={e} tamano={36} />
           </View>
         ))}
         <Text style={{ marginLeft: presentes.length ? 12 : 0, color: colorSistema.texto, fontSize: 15, fontWeight: '600' }}>
-          {presentes.length ? `${presentes.length} en turno` : 'Nadie ha marcado aún'}
+          {datos.marcasSinLeer ? 'No se pudieron leer las marcas' : presentes.length ? `${presentes.length} en turno` : 'Nadie ha marcado aún'}
         </Text>
       </View>
       <Text style={{ color: colorSistema.texto2, fontSize: 14, marginTop: 10 }}>

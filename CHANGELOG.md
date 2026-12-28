@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.129 — App: un error de carga ya no dice también que no hay vendedores
+
+- En la app, si el histórico de Personal no se puede leer, sale sólo el error y no «Sin vendedores».
+- Al compartir un archivo, un nombre que no se puede leer también da el aviso en español.
+
+Gemelo: staff_list — en el portal el error ya va antes que la lista vacía
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.128 — App: histórico de sólo consulta y archivos que sí salen en Android
 
 - En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.

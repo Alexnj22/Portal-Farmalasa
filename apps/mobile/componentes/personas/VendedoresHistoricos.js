@@ -35,7 +35,7 @@ export default function VendedoresHistoricos({ historico, grupos }) {
         {cargando && !data ? <Cargando /> : null}
         {error && !cargando ? <Fallo texto="No se pudo cargar la lista de vendedores." /> : null}
         {lista.map((v) => <Tarjeta key={v.id}><Renglon fuerte titulo={v.nombre} detalle={`Vendió del ${fechaNumerica(v.primera)} al ${fechaNumerica(v.ultima)}`} /></Tarjeta>)}
-        {data && !lista.length ? <Vacio>{texto.trim() ? 'Nadie con ese nombre' : 'Sin vendedores'}</Vacio> : null}
+        {!error && data && !lista.length ? <Vacio>{texto.trim() ? 'Nadie con ese nombre' : 'Sin vendedores'}</Vacio> : null}
       </ScrollView>
     </>
   );

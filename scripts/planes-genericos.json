@@ -1,8 +1,8 @@
 {
  "_comment": "Funciones LANGUAGE sql con parámetros y CTEs SIN plan_cache_mode. Producción exponiendo una que no esté acá FALLA gate:perf. Ver docs/planes-cerrados/PLAN-PLANES-GENERICOS-2026-08-25.md. `ms: null` es deuda declarada — NO se rellena con un número estimado.",
- "actualizado": "2026-12-25",
- "medidas": 69,
- "sin_medir": 38,
+ "actualizado": "2026-12-28",
+ "medidas": 71,
+ "sin_medir": 39,
  "funciones": {
   "_bolsa_por_codigo": {
    "ms": null,
@@ -15,6 +15,12 @@
    "casos": "20 días y casi 7 años",
    "divergencia": null,
    "nota": "medida el 2026-12-22: función 6.0-7.4 ms; con literales 0.3-6.7 ms más 2.5-3.2 ms de planificar. Mismo resultado con rango corto y largo: entra por los pocos retiros que hay. La diferencia es arranque, no plan"
+  },
+  "anticipos_sin_abonar": {
+   "ms": "16.9",
+   "casos": "sin factura y con una factura cualquiera · 1,944 y 1,219 bloques",
+   "divergencia": null,
+   "nota": "medida el 2026-12-28 llamando a la función: 16.9 ms sin factura; con factura 67 ms en la primera llamada, que carga el plan. Entra por las preventas facturadas de 3 días y por las reservas pendientes de abonar, tablas de menos de 100 filas: el argumento sólo recorta. No se comparó contra literales"
   },
   "asistencia_marcas_para_mirar": {
    "ms": "10.6",
@@ -93,6 +99,12 @@
    "casos": "producción, 2026-12-24, una llamada",
    "divergencia": null,
    "nota": "809 bloques con el conteo más grande (5,860 renglones). Filtra por un solo conteo."
+  },
+  "conteo_caja_inicial_ver": {
+   "ms": null,
+   "casos": null,
+   "divergencia": null,
+   "nota": "SIN MEDIR — al 2026-12-28 no hay en producción ningún conteo inicial que medir. Deuda declarada, no un número inventado."
   },
   "conteo_caja_medidos_despues": {
    "ms": "7.2",
@@ -549,6 +561,12 @@
    "casos": "reserva_plazos(now()) junto con reservas_v2_rige(now()), primera llamada · 282 bloques",
    "divergencia": null,
    "nota": "medida el 2026-10-26: 2.72 ms en total, los bloques son de la primera llamada de la sesión (catálogo y `saldo_favor_dias`). Sin CTE ni tablas propias: elige entre los plazos v1 y v2 según la fecha. El plan NO puede depender del argumento —sólo entra en una comparación de fechas—, así que forzar el personalizado sólo agregaría replanificar."
+  },
+  "reservas_pagadas_sin_abono": {
+   "ms": "13.0",
+   "casos": "2 y 400 días · 2,791 y 2,807 bloques",
+   "divergencia": null,
+   "nota": "medida el 2026-12-28 llamando a la función: 10.7 ms con 2 días y 13.0 con 400. Los días no cambian el trabajo: recorre las reservas, menos de 100. No se comparó contra literales"
   },
   "reservas_v2_rige": {
    "ms": "0.01",

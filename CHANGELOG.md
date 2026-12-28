@@ -27,6 +27,8 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 - App: abrir un reporte decía «No se pudo abrir el reporte» aunque el archivo sí bajaba. Ya se lee.
 - Portal en un teléfono: el enlace de un reporte muestra otra vez el botón para abrirlo en la app. Sin sesión, mandaba al inicio y el botón no salía.
 
+Novedades: no — el usuario (2026-12-28), preguntado si se publicaba «sin anunciarlo en Novedades»: «Si»
+
 ## v2.1670.130 — Prueba de Personal al día con el histórico
 
 - Sólo pruebas: la de Personal conoce la lectura del histórico. No cambia nada de lo que se ve.

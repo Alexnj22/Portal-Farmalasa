@@ -453,6 +453,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                 `role="radiogroup"` que decía "1 de 5". */}
             <SegmentedControl
                 label="Sección del perfil"
+                size="sm"
                 value={currentTab}
                 onChange={setCurrentTab}
                 options={[
@@ -463,51 +464,6 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                     { value: 'requests',    label: 'Solicitudes', icon: ClipboardList },
                 ]}
             />
-
-            {canEdit && <div className="w-px h-6 bg-divider mx-1 shrink-0"></div>}
-
-            {canEdit && getEffectiveStatus(emp) === 'En Vacaciones' && (
-                <Button tone="warning" size="sm" icon={Palmtree} disabled={!canEdit} onClick={handleVacationRecall} aria-label="Ingreso en vacaciones"><span className="hidden sm:inline">Ingreso en Vacaciones</span></Button>
-            )}
-            {/* En el teléfono el rótulo es `hidden sm:inline`: sin `aria-label`
-                el botón quedaba como un ícono mudo para el lector de pantalla
-                (prueba en vivo, 2026-10-22). */}
-            {canEdit && (
-                <Button size="sm" tone="warning" icon={AlertTriangle} disabled={!canEdit} onClick={handleNewHRAction} aria-label="Acciones de personal: traslado, ascenso, salario, incapacidad o baja" title="Traslado, ascenso, salario, incapacidad, baja…"><span className="hidden sm:inline">Acciones</span></Button>
-            )}
-            {/* Sanciona quien puede editar la ficha — el mismo permiso que exige
-                `registrar_sancion` en la base. Que los dos coincidan importa: un
-                botón visible que la base rechaza enseña a desconfiar del portal. */}
-            {canEdit && (
-                <Button tone="warning" size="sm" icon={ShieldAlert} onClick={() => setSancionAbierta(true)} aria-label="Registrar una sanción"><span className="hidden sm:inline">Sanción</span></Button>
-            )}
-            {/* Sólo se monta cuando se abre: montarlo siempre traería el chunk
-                al entrar al expediente, que es exactamente lo que el `lazy`
-                viene a evitar. */}
-            {sancionAbierta && (
-                <Suspense fallback={null}>
-                    <SancionModal
-                        open={sancionAbierta}
-                        onClose={() => setSancionAbierta(false)}
-                        empleado={emp}
-                        sala={branch?.name}
-                        firmante={user?.name}
-                        // Sin esto la sanción recién puesta no aparecía en el
-                        // historial —ni la etiqueta «Suspendido»— hasta recargar.
-                        onGuardado={(eventoId) => {
-                            window.dispatchEvent(new CustomEvent('force-history-refresh'));
-                            if (eventoId) useStaffStore.getState().traerEventoAlHistorial(emp.id, eventoId);
-                        }}
-                    />
-                </Suspense>
-            )}
-            {respaldoViendo && (
-                <Suspense fallback={null}>
-                    <VisorDeDocumento url={respaldoViendo.url}
-                        nombre={respaldoViendo.file_name || respaldoViendo.name || 'Respaldo'}
-                        alCerrar={() => setRespaldoViendo(null)} />
-                </Suspense>
-            )}
         </div>
     );
 
@@ -531,7 +487,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                         />
                     )}
 
-                    <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl md:rounded-2xl bg-brand text-white flex items-center justify-center shadow-[var(--shadow-glow-brand)] shrink-0">
+                    <div className="w-10 h-10 md:w-12 md:h-12 lg:hidden xl:flex rounded-2xl md:rounded-2xl bg-brand text-white flex items-center justify-center shadow-[var(--shadow-glow-brand)] shrink-0">
                         <User size={20} className="md:w-6 md:h-6" strokeWidth={2} />
                     </div>
 
@@ -633,9 +589,15 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                             </div>
                                         )}
                                         {canEdit && (
-                                            <div className="flex gap-2 mt-3 justify-center animate-in fade-in duration-[var(--dur-slow)]">
+                                            <div className="flex flex-wrap gap-2 mt-3 justify-center animate-in fade-in duration-[var(--dur-slow)]">
                                                 <Button icon={Pencil} disabled={!canEdit} onClick={handleEditProfile}>Editar</Button>
                                                 <Button tone="warning" icon={KeyRound} onClick={handleResetPassword}>Contraseña</Button>
+                                                <Button size="sm" variant="secondary" icon={AlertTriangle} onClick={handleNewHRAction} aria-label="Acciones de personal: traslado, ascenso, salario, incapacidad o baja" title="Traslado, ascenso, salario, incapacidad, baja…">Acciones</Button>
+                                                {/* El mismo permiso que exige `registrar_sancion` en la base. */}
+                                                <Button size="sm" variant="secondary" icon={ShieldAlert} onClick={() => setSancionAbierta(true)} aria-label="Registrar una sanción">Sanción</Button>
+                                                {getEffectiveStatus(emp) === 'En Vacaciones' && (
+                                                    <Button size="sm" variant="secondary" icon={Palmtree} onClick={handleVacationRecall}>Ingreso en vacaciones</Button>
+                                                )}
                                             </div>
                                         )}
                                         {puedeImprimirCarne && (
@@ -1301,6 +1263,34 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                 isDestructive={false}
                 isProcessing={isResetting}
             />
+        )}
+
+        {/* Sólo se monta cuando se abre: montarlo siempre traería el chunk
+            al entrar al expediente, que es exactamente lo que el `lazy`
+            viene a evitar. */}
+        {sancionAbierta && (
+            <Suspense fallback={null}>
+                <SancionModal
+                    open={sancionAbierta}
+                    onClose={() => setSancionAbierta(false)}
+                    empleado={emp}
+                    sala={branch?.name}
+                    firmante={user?.name}
+                    // Sin esto la sanción recién puesta no aparecía en el
+                    // historial —ni la etiqueta «Suspendido»— hasta recargar.
+                    onGuardado={(eventoId) => {
+                        window.dispatchEvent(new CustomEvent('force-history-refresh'));
+                        if (eventoId) useStaffStore.getState().traerEventoAlHistorial(emp.id, eventoId);
+                    }}
+                />
+            </Suspense>
+        )}
+        {respaldoViendo && (
+            <Suspense fallback={null}>
+                <VisorDeDocumento url={respaldoViendo.url}
+                    nombre={respaldoViendo.file_name || respaldoViendo.name || 'Respaldo'}
+                    alCerrar={() => setRespaldoViendo(null)} />
+            </Suspense>
         )}
 
         {/* ModalShell aporta scrim, Escape, role="dialog"/aria-modal y bloqueo

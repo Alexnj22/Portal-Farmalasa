@@ -146,6 +146,9 @@ export function estadoDeAsistencia(emp, shifts, currentTime, todayStr = toLocalI
     };
 }
 
+/** Una fila cuando no hay marcas que sirvan: queda la persona y su horario, sin juzgarla. */
+export const sinEstado = (fila) => ({ ...fila, status: null, isLate: false, lateText: '', punches: [], lastActionTime: null });
+
 const ORDEN = { PENDING: 1, WORKING: 2, LUNCH: 3, LACTATION: 3, EXTRA_WORKING: 4, EARLY_EXIT: 5, BUSINESS_OUT: 5, FINISHED: 6, OFF_DAY: 7, NO_MARCA: 7 };
 
 /**

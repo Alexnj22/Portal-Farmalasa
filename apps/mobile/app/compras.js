@@ -13,7 +13,7 @@
 // Todo el dinero, sólo con `compras_ver_montos`. El portal no vincula el
 // proveedor desde Compras: se vincula en la ficha del proveedor
 // («Registrado como»), que en la app es `proveedor/[id]`.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Presionable as Pressable } from '../componentes/Tocable';
 import Refrescar from '../componentes/Refrescar';
@@ -24,19 +24,19 @@ import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { fechaHora12 } from '@nucleo/utils/hora';
 import Avatar from '../componentes/Avatar';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { formatMoney } from '@nucleo/utils/formatNumber';
-import { fechaTexto, mesSV, rangoDelMes } from '@nucleo/utils/fecha';
+import { fechaTexto } from '@nucleo/utils/fecha';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
 import { colorSistema } from '../componentes/Formulario';
 import { Aviso, BotonGrande, Cargando, Vacio } from '../componentes/formulario/Piezas';
 import { Pildora } from '../componentes/avisos/Piezas';
 import Vidrio from '../componentes/Vidrio';
-import PasoDeMes from '../componentes/PasoDeMes';
-import Fecha from '../componentes/formulario/Fecha';
-import Tocable from '../componentes/Tocable';
 import { MARCA } from '../componentes/inicio/marca';
 import { guardarCompras } from '../componentes/compras/compras';
+import Historico from '../componentes/compras/Historico';
+import Periodo, { usePeriodo } from '../componentes/compras/Periodo';
 import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import { FiltrosActivos, MenuDeFiltros } from '../componentes/Filtros';
@@ -52,6 +52,11 @@ const ORIGENES = [
   { id: 'mano', label: 'A mano' },
 ];
 
+/**
+ * Lo que comparten las compras de siempre y el histórico: la pestaña y el
+ * período. Con un histórico elegido la pantalla de siempre ni se monta, así
+ * que ninguna de sus lecturas sale con ese número.
+ */
 export default function Compras() {
   // Sin `compras_ver_montos` la lista no lleva dinero (igual que el portal).
   const { hasPermission } = useAuth();
@@ -61,7 +66,17 @@ export default function Compras() {
     .filter((t) => hasPermission(`compras_tab_${t.id}`));
   const [tabElegida, setTab] = useState(null);
   const tab = pestanas.some((t) => t.id === tabElegida) ? tabElegida : (pestanas[0]?.id ?? null);
-  const [mes, setMes] = useState(mesSV);
+  const periodo = usePeriodo();
+  const [elegido, setElegido] = useState('');
+  const { opciones, historica } = useHistoricos(elegido, true);
+  const grupoSucursal = opciones.length ? [{ id: 'sucursal', titulo: 'Sucursal', activa: elegido, porDefecto: '', onCambiar: setElegido,
+    opciones: [{ id: '', label: 'Bodega' }, ...opciones.map((o) => ({ id: o.value, label: o.label }))] }] : [];
+  const comun = { tab, pestanas, setTab, grupoSucursal, periodo, verMontos };
+  return historica && tab ? <Historico key={historica.id} historico={historica} {...comun} /> : <ComprasDeBodega {...comun} />;
+}
+
+function ComprasDeBodega({ tab, pestanas, setTab, grupoSucursal, periodo, verMontos }) {
+  const { libre, desde, hasta } = periodo;
   const [proveedorId, setProveedorId] = useState('todos');
   const [sinProveedor, setSinProveedor] = useState(false);
   const [proveedores, setProveedores] = useState([]);
@@ -76,15 +91,6 @@ export default function Compras() {
   const [error, setError] = useState(null);
   const [recargando, setRecargando] = useState(false);
   const pedido = useRef(0);
-  // Mes a mes, o un rango libre desde/hasta como el `LiquidDatePicker` del
-  // portal. El rango arranca en el mes que se estaba mirando.
-  const [libre, setLibre] = useState(null);
-  const [desde, hasta] = useMemo(() => (libre ? [libre.desde, libre.hasta] : rangoDelMes(mes)), [mes, libre]);
-  const ponerLibre = (cambio) => setLibre((r) => {
-    const n = { ...(r || { desde, hasta }), ...cambio };
-    return n.desde > n.hasta ? ('desde' in cambio ? { ...n, hasta: n.desde } : { ...n, desde: n.hasta }) : n;
-  });
-
   useEffect(() => { setPagina(0); }, [desde, hasta, busqueda, proveedorId, sinProveedor, origen]);
   useEffect(() => {
     fetchSuppliersBasic().then(({ data }) => setProveedores(data || []));
@@ -118,12 +124,12 @@ export default function Compras() {
   useEffect(() => { cargar(); }, [cargar]);
 
   const totalMes = datos.filas.reduce((s, r) => s + Number(r.total || 0), 0);
-  const grupos = tab === 'facturas' ? [{
+  const grupos = [...grupoSucursal, ...(tab === 'facturas' ? [{
     id: 'prov', titulo: 'Proveedor', activa: proveedorId, porDefecto: 'todos', onCambiar: (v) => { setProveedorId(v); setSinProveedor(false); },
     opciones: [{ id: 'todos', label: 'Todos' }, ...proveedores.map((p) => ({ id: String(p.id), label: p.nombre }))],
   }, {
     id: 'origen', titulo: 'Cómo entró', activa: origen, porDefecto: 'todas', onCambiar: setOrigen, opciones: ORIGENES,
-  }] : [];
+  }] : [])];
 
   return (
     <>
@@ -147,17 +153,7 @@ export default function Compras() {
         {!tab ? <Text style={{ marginHorizontal: 20, color: colorSistema.texto2, fontSize: 15 }}>No tienes acceso a ninguna pestaña de Compras.</Text> : null}
         {tab === 'productos' ? <ProductosComprados busqueda={busqueda} verMontos={verMontos} /> : null}
         {tab === 'facturas' ? (<>
-        {libre ? (
-          <View style={{ marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>Desde</Text>
-            <Fecha valor={libre.desde} onCambiar={(v) => ponerLibre({ desde: v })} />
-            <Text style={{ color: colorSistema.texto2, fontSize: 14 }}>hasta</Text>
-            <Fecha valor={libre.hasta} onCambiar={(v) => ponerLibre({ hasta: v })} />
-          </View>
-        ) : <PasoDeMes mes={mes} onCambiar={setMes} />}
-        <Tocable onPress={() => setLibre((r) => (r ? null : { desde, hasta }))} hitSlop={8} style={{ alignSelf: 'center', minHeight: 36, justifyContent: 'center' }}>
-          <Text style={{ color: MARCA.azulClaro, fontSize: 14, fontWeight: '600' }}>{libre ? 'Volver a mes por mes' : 'Elegir un rango de fechas'}</Text>
-        </Tocable>
+        <Periodo {...periodo} />
         <FiltrosActivos grupos={grupos} />
         {sinVincular > 0 ? (
           <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); setSinProveedor((v) => !v); setProveedorId('todos'); }} style={{ marginHorizontal: 16 }}>

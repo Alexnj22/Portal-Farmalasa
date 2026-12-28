@@ -45,6 +45,7 @@ import { BRANCH_A_ERP, ERP_BODEGA, ERP_NAMES, ERP_ORDEN } from '@nucleo/constant
 import { salaDelUsuario } from '@nucleo/utils/salaDelUsuario';
 import { tokenMatch } from '@nucleo/utils/searchUtils';
 import { useTextoRebotado } from '@nucleo/hooks/useBusqueda';
+import { useHistoricos } from '@nucleo/hooks/useHistoricos';
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { formatQty } from '@nucleo/utils/formatNumber';
 import { BARRA_FIJA } from '../componentes/PilaDePestana';
@@ -56,6 +57,7 @@ import Segmentos from '../componentes/Segmentos';
 import FijoArriba from '../componentes/FijoArriba';
 import Vidrio from '../componentes/Vidrio';
 import Kpi, { FilaDeKpis } from '../componentes/inicio/Kpi';
+import Historico from '../componentes/minmax/Historico';
 import { MARCA } from '../componentes/inicio/marca';
 import { cerrarProgreso, fallo, listo, trabajando } from '../componentes/Progreso';
 
@@ -109,7 +111,27 @@ function Fila({ r, esBodega, onAbrir, onMantener }) {
   );
 }
 
+/**
+ * Con un histórico de sólo consulta elegido, la pantalla de siempre ni se
+ * monta: ninguna de sus lecturas ni de sus acciones sale con ese número.
+ */
 export default function MinMaxSala() {
+  const { getScope } = useAuth();
+  const [elegido, setElegido] = useState('');
+  const { opciones, historica } = useHistoricos(elegido, getScope?.('minmax') === 'ALL');
+  const [salaDeAntes, setSalaDeAntes] = useState(null);
+  if (!historica) return <MinMaxDeSucursales historicos={opciones} onHistorico={(id, sala) => { setSalaDeAntes(sala); setElegido(id); }} salaInicial={salaDeAntes} />;
+  const grupoSucursal = [{ id: 'sala', titulo: 'Sucursal', activa: HISTORICO + elegido, porDefecto: '',
+    onCambiar: (v) => { if (v.startsWith(HISTORICO)) setElegido(v.slice(HISTORICO.length)); else { if (v) setSalaDeAntes(Number(v)); setElegido(''); } },
+    opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesDeHistorico(opciones)] }];
+  return <Historico key={historica.id} historico={historica} grupoSucursal={grupoSucursal} />;
+}
+
+// El número de un histórico no es el de una sucursal: se distinguen en la lista.
+const HISTORICO = 'historico:';
+const opcionesDeHistorico = (lista) => lista.map((o) => ({ id: HISTORICO + o.value, label: o.label }));
+
+function MinMaxDeSucursales({ historicos, onHistorico, salaInicial }) {
   const { sala: salaParam, abc: abcParam, xyz: xyzParam } = useLocalSearchParams();
   const { user, hasPermission, getScope, moduleLock } = useAuth();
   const todas = getScope?.('minmax') === 'ALL';
@@ -119,7 +141,7 @@ export default function MinMaxSala() {
   const puedeCeroEnTodas = puede && (todas || hasPermission('minmax_cero_en_todas'));
   const candado = moduleLock?.('minmax');
   const miErp = BRANCH_A_ERP[Number(salaDelUsuario(user))] ?? null;
-  const [sala, setSala] = useState(salaParam ? Number(salaParam) : (miErp ?? ERP_ORDEN[0]));
+  const [sala, setSala] = useState(salaInicial ?? (salaParam ? Number(salaParam) : (miErp ?? ERP_ORDEN[0])));
   const esBodega = Number(sala) === ERP_BODEGA;
   const [filas, setFilas] = useState(null);
   const [costo, setCosto] = useState(null);
@@ -202,8 +224,8 @@ export default function MinMaxSala() {
     ...ESTADOS_DE_AJUSTE.filter((a) => conteos.ajustes[a.key]).map((a) => ({ id: `ajuste:${a.key}`, label: `${conteos.ajustes[a.key]} · ${a.label}` })),
   ];
   const grupos = [
-    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: String(sala), porDefecto: String(miErp ?? ERP_ORDEN[0]), onCambiar: (v) => setSala(Number(v)),
-      opciones: ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })) }] : []),
+    ...(todas ? [{ id: 'sala', titulo: 'Sucursal', activa: String(sala), porDefecto: String(miErp ?? ERP_ORDEN[0]), onCambiar: (v) => (v.startsWith(HISTORICO) ? onHistorico(v.slice(HISTORICO.length), sala) : setSala(Number(v))),
+      opciones: [...ERP_ORDEN.map((e) => ({ id: String(e), label: ERP_NAMES[e] })), ...opcionesDeHistorico(historicos)] }] : []),
     { id: 'estado', titulo: 'Estado', activa: estado, porDefecto: '', onCambiar: setEstado, opciones: opcionesEstado },
     { id: 'abc', titulo: 'ABC', activa: abc, porDefecto: 'all', onCambiar: setAbc, opciones: [{ id: 'all', label: 'Todas las clases' }, ...['A', 'B', 'C', 'D'].map((x) => ({ id: x, label: `Clase ${x}` }))] },
     { id: 'xyz', titulo: 'XYZ', activa: xyz, porDefecto: 'all', onCambiar: setXyz, opciones: [{ id: 'all', label: 'Toda variabilidad' }, ...['X', 'Y', 'Z'].map((x) => ({ id: x, label: x }))] },

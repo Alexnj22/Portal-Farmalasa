@@ -9,7 +9,6 @@ import { Presionable as Pressable } from '../Tocable';
 import { colorSistema } from '../Formulario';
 import { Aviso, BotonGrande, Cargando, Vacio } from '../formulario/Piezas';
 import Vidrio from '../Vidrio';
-import { MARCA } from '../inicio/marca';
 
 const POR_PAGINA = 30;
 export const tocar = (hacer) => () => { Haptics.selectionAsync().catch(() => {}); hacer(); };
@@ -22,7 +21,8 @@ export function Tarjeta({ onPress, children }) {
   );
 }
 
-export function Renglon({ titulo, detalle, monto, fuerte = false }) {
+/** `color`: el del monto (el verde es de la venta). `bajo`: qué es ese número. */
+export function Renglon({ titulo, detalle, monto, bajo = null, fuerte = false, color = colorSistema.texto }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -30,7 +30,10 @@ export function Renglon({ titulo, detalle, monto, fuerte = false }) {
         {detalle ? <Text style={{ color: colorSistema.texto2, fontSize: 13 }} numberOfLines={2}>{detalle}</Text> : null}
       </View>
       {monto != null ? (
-        <Text style={{ color: fuerte ? MARCA.verde : colorSistema.texto, fontSize: fuerte ? 18 : 14, fontWeight: fuerte ? '800' : '600', fontVariant: ['tabular-nums'] }}>{monto}</Text>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={{ color, fontSize: fuerte ? 18 : 14, fontWeight: fuerte ? '800' : '600', fontVariant: ['tabular-nums'] }}>{monto}</Text>
+          {bajo ? <Text style={{ color: colorSistema.texto2, fontSize: 12 }}>{bajo}</Text> : null}
+        </View>
       ) : null}
     </View>
   );

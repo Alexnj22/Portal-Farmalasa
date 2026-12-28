@@ -21,6 +21,17 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.123 — App: Compras y Mín/Máx con histórico de sólo consulta
+
+- En la app, Compras y Mín/Máx de la sucursal también dejan elegir el histórico de sólo consulta. Lo ve sólo administración.
+- Compras: las facturas con sus productos, y cada producto con su último costo y cuánto cambió. Al pasar de Bodega al histórico se conservan las fechas.
+- Mín/Máx: las mismas tres listas del portal, con búsqueda y descarga. No cambia el de ninguna sucursal.
+
+Gemelo: compras — el portal ya lo tiene desde la v2.1670.111
+Gemelo: minmax — el portal ya lo tiene desde la v2.1670.120
+Gemelo: ventas — sólo se ordenó una pieza compartida; no cambia lo que se ve
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.122 — App: Ventas con histórico de sólo consulta
 
 - En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.

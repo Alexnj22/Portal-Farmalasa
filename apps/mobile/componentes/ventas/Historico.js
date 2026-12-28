@@ -102,7 +102,7 @@ const Facturas = ({ historico, fini, ffin, busqueda, orden, privado }) => {
       pedir={(limite, salto) => leerVentasHistoricas({ branchId: historico.id, fini, ffin, texto: busqueda, orden: col, asc: sentido === 'asc', limite, salto })}>
       {(v) => (
         <Tarjeta key={v.id} onPress={tocar(() => setAbierta((x) => (x === v.id ? null : v.id)))}>
-          <Renglon fuerte titulo={`#${v.numero}`} monto={montoPrivado(formatMoney(v.total), privado)}
+          <Renglon fuerte color={MARCA.verde} titulo={`#${v.numero}`} monto={montoPrivado(formatMoney(v.total), privado)}
             detalle={[dia(v.fecha), v.hora ? hora12(v.hora) : null, v.vendedor].filter(Boolean).join(' · ')} />
           {abierta === v.id ? (
             <DetalleAbierto leer={() => leerVentaHistorica(v.id)} deps={[v.id]} falla="No se pudieron cargar los productos.">
@@ -132,7 +132,7 @@ function Vendedores({ historico, fini, ffin, busqueda, privado }) {
     <>
       {lista.map((v) => (
         <Tarjeta key={v.id} onPress={privado ? undefined : tocar(() => setAbierto((x) => (x === v.id ? null : v.id)))}>
-          <Renglon fuerte titulo={`${v.puesto}. ${v.nombre}`} monto={montoPrivado(formatMoney(v.total, { decimales: 0 }), privado)}
+          <Renglon fuerte color={MARCA.verde} titulo={`${v.puesto}. ${v.nombre}`} monto={montoPrivado(formatMoney(v.total, { decimales: 0 }), privado)}
             detalle={`${formatQty(v.ventas)} fact. · ticket ${montoPrivado(formatMoney(v.ventas ? v.total / v.ventas : 0), privado)}`} />
           {abierto === v.id && !privado ? (
             <Desplegado>{v.dias.map((d) => <Renglon key={d.fecha} titulo={dia(d.fecha)} detalle={`${formatQty(d.ventas)} fact.`} monto={formatMoney(d.total)} />)}</Desplegado>
@@ -160,7 +160,7 @@ function Productos({ historico, fini, ffin, busqueda, orden, privado }) {
       <Linea>{`${formatQty(lista.length)} producto${lista.length === 1 ? '' : 's'}`}</Linea>
       {lista.slice(0, cuantos).map((p) => (
         <Tarjeta key={p.id}>
-          <Renglon fuerte titulo={p.nombre} monto={montoPrivado(formatMoney(p.total), privado)}
+          <Renglon fuerte color={MARCA.verde} titulo={p.nombre} monto={montoPrivado(formatMoney(p.total), privado)}
             detalle={[`${formatQty(p.unidades, { decimalesMax: 2 })} unidades`, `${formatQty(p.ventas)} fact.`, p.servicio ? 'Servicio' : p.laboratorio].filter(Boolean).join(' · ')} />
         </Tarjeta>
       ))}

@@ -225,6 +225,8 @@
       "app": [
         "apps/mobile/app/compra/[id].js",
         "apps/mobile/app/compras.js",
+        "apps/mobile/componentes/compras/Historico.js",
+        "apps/mobile/componentes/compras/Periodo.js",
         "apps/mobile/componentes/compras/compras.js",
         "apps/mobile/componentes/fiscal/ProductosComprados.js"
       ]

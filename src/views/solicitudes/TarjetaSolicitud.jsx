@@ -369,6 +369,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
      * desde que se abre el detalle, que es donde se mira. */
     const [modo, setModo]   = useState(accionInicial === 'reject' ? 'reject' : null);   // null | 'reject'
     const [nota, setNota]   = useState('');
+    const [sePuede, setSePuede] = useState(true); // un cambio de turno puede no poderse
     const bloqueDecision    = useRef(null);
     const { hasPermission } = useAuth();
 
@@ -485,7 +486,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                     {decidible && modo === null && (
                         <>
                             <Button tone="success" icon={Check} loading={ocupado}
-                                disabled={faltaMotivo || nadaSeleccionado}
+                                disabled={faltaMotivo || nadaSeleccionado || !sePuede}
                                 onClick={() => confirmar('approve')}>
                                 {esAbonoPorConfirmar
                                     ? (parcial ? 'Confirmar lo marcado' : 'Confirmar')
@@ -541,7 +542,7 @@ export const ModalSolicitud = ({ req, canApprove, employeesById, onCerrar, onDec
                     24px del diálogo. */}
                 <div className="space-y-3 text-left max-h-[60vh] overflow-y-auto px-3 -mx-3 py-3">
                     <Suspense fallback={null}>
-                        <DetalleSolicitud req={req} employeesById={employeesById}
+                        <DetalleSolicitud req={req} employeesById={employeesById} onPuede={setSePuede}
                             seleccion={porLinea ? seleccion : undefined}
                             onToggle={porLinea ? alternar : undefined}
                             onCantidad={conCantidad ? fijarCantidad : undefined}

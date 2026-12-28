@@ -21,21 +21,25 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.125 — Personal con histórico de sólo consulta
+## v2.1670.128 — App: histórico de sólo consulta y archivos que sí salen en Android
 
-- En Personal, en el portal y en la app, administración puede elegir el histórico de sólo consulta: los nombres de quienes vendieron, con su primera y su última venta. No son fichas de empleados y no hay nada que las cree.
-- En la app, si no se puede descargar el directorio de personal, ahora se dice.
-
-Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
-
-## v2.1670.124 — App: los archivos sí salen al compartir en Android
-
+- En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.
+- Con el histórico elegido, la pantalla de siempre no se abre ni consulta nada.
+- En el portal y en la app, el resumen de ese histórico dice «—» mientras carga, en vez del número del período anterior.
+- En la app, Compras y Mín/Máx de la sucursal también dejan elegir el histórico de sólo consulta. Lo ve sólo administración.
+- Compras: las facturas con sus productos, y cada producto con su último costo y cuánto cambió. Al pasar de Bodega al histórico se conservan las fechas.
+- Mín/Máx: las mismas tres listas del portal, con búsqueda y descarga. No cambia el de ninguna sucursal.
 - En Android, compartir un CSV, un PDF, un ZIP o una imagen desde la app mandaba sólo el nombre, sin el archivo. Ahora sale el archivo, con su nombre y su tipo.
 - La salida queda anotada cuando el archivo se entregó, no antes. En iPhone, si se cierra la hoja sin compartir, no se anota.
 - Si no se puede compartir, la app lo dice en español.
 - Todo pasa por una sola función, y un control nuevo (`gate:app-compartir`) no deja volver al camino que fallaba.
 - Galería: el enlace del diseño también sale en Android.
+- En Personal, en el portal y en la app, administración puede elegir el histórico de sólo consulta: los nombres de quienes vendieron, con su primera y su última venta. No son fichas de empleados y no hay nada que las cree.
+- En la app, si no se puede descargar el directorio de personal, ahora se dice.
 
+Gemelo: ventas — el portal ya lo tiene desde la v2.1670.110
+Gemelo: compras — el portal ya lo tiene desde la v2.1670.111
+Gemelo: minmax — el portal ya lo tiene desde la v2.1670.120
 Gemelo: auditview — en el portal el archivo se descarga y ya salía bien
 Gemelo: datos_personales — en el portal el archivo se descarga y ya salía bien
 Gemelo: distribucion — en el portal el archivo se descarga y ya salía bien
@@ -44,27 +48,60 @@ Gemelo: galeria — en el portal el archivo se descarga y ya salía bien
 Gemelo: libros_iva — en el portal el archivo se descarga y ya salía bien
 Gemelo: payroll — en el portal el archivo se descarga y ya salía bien
 Gemelo: roles — en el portal el archivo se descarga y ya salía bien
-Gemelo: ventas — en el portal el archivo se descarga y ya salía bien
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.123 — App: Compras y Mín/Máx con histórico de sólo consulta
+## v2.1670.127 — En la app, cada solicitud se decide con el permiso de su tipo
 
-- En la app, Compras y Mín/Máx de la sucursal también dejan elegir el histórico de sólo consulta. Lo ve sólo administración.
-- Compras: las facturas con sus productos, y cada producto con su último costo y cuánto cambió. Al pasar de Bodega al histórico se conservan las fechas.
-- Mín/Máx: las mismas tres listas del portal, con búsqueda y descarga. No cambia el de ninguna sucursal.
+- App: «Aprobar» y «Rechazar» salen según el permiso del tipo de solicitud, igual que en el portal. En vacaciones, permisos, incapacidades, anticipos, constancias, horas extra y cambios de turno no salían.
+- App: a quien le piden un cambio de turno puede aceptarlo o rechazarlo desde la solicitud.
+- Portal y app: el cambio de turno se decide abriéndolo, donde se ven los dos horarios, y no desde la tarjeta del aviso.
+- Nadie ve el botón para decidir su propia solicitud cuando la tiene que decidir otra persona.
+- Los minutos del almuerzo ya no se parten en dos líneas.
 
-Gemelo: compras — el portal ya lo tiene desde la v2.1670.111
-Gemelo: minmax — el portal ya lo tiene desde la v2.1670.120
-Gemelo: ventas — sólo se ordenó una pieza compartida; no cambia lo que se ve
+Gemelo: requests — el portal ya lo hacía bien y el detalle de la app se iguala
+Gemelo: notificaciones — el portal cambia igual en la pieza compartida de los avisos
+
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.122 — App: Ventas con histórico de sólo consulta
+## v2.1670.126 — El aviso del cambio de turno dice quién aceptó
 
-- En la app, Ventas también deja elegir el histórico de sólo consulta: facturas, vendedores y productos, con búsqueda y orden. Lo ve sólo administración.
-- Con el histórico elegido, la pantalla de siempre no se abre ni consulta nada.
-- En el portal y en la app, el resumen de ese histórico dice «—» mientras carga, en vez del número del período anterior.
+- El aviso a quien da la aprobación final dice si la otra persona ya aceptó o si todavía falta.
+- Portal y app: si el cambio de turno no se puede, «Aprobar» sale apagado y «Rechazar» sigue activo.
+- Se archivan tres cambios de la base: las solicitudes nuevas nacen pendientes, el turno declarado en el marcador se guarda y le llega a Talento Humano, y el plan de vacaciones lo cambia quien lo administra.
 
-Gemelo: ventas — el portal ya lo tiene desde la v2.1670.110
+Gemelo: notificaciones — el portal lo muestra en Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.125 — La ficha de una persona muestra su horario de la semana
+
+- «Turnos de la Semana» muestra la entrada, la salida y el almuerzo de cada día. Antes salía toda la semana como libre. Si el horario no está publicado, lo dice.
+
+Gemelo: staff_list — la ficha de la app ya leía bien el horario
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.124 — Aprobar un cambio de turno cambia los dos horarios
+
+- Al pedirlo se ven los turnos de los dos en la semana elegida, y no deja elegir un día que ya pasó. Antes de aprobar se ve cómo queda el día de cada uno, o por qué no se puede. También avisa si falta que la otra persona acepte o si alguien se queda sin día de descanso esa semana.
+
+Gemelo: notificaciones — el portal lo muestra en Solicitudes
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.123 — El marcador avisa si no guardó el horario declarado
+
+- Al marcar en un día libre y declarar las horas, si el horario no se guarda el marcador lo dice. La entrada queda marcada igual.
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.122 — El Monitor sin marcas y la ficha de empleado a 1024
+
+- **Monitor, portal y app:** si no hay marcas que sirvan (no se pudieron leer o ya vencieron), los contadores que dependen de ellas dicen «—» y las personas salen por sucursal, sin estado. Antes decía «Pendientes 11» y «Sin marcar» en cada una. Los filtros quedan apagados hasta que se lean.
+- **App, Monitor:** a igual estado, las personas van por nombre.
+- **Ficha de empleado, portal:** las pestañas caben a 1024 y a 1366. «Acciones», «Sanción» e «Ingreso en vacaciones» pasan a la tarjeta de la persona, junto a «Editar».
+
+Gemelo: staff_list — sólo visual: era el ancho del encabezado del portal, que la app no tiene.
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.121 — Datos anteriores: ligar productos con el catálogo

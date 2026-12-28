@@ -8,6 +8,7 @@
 import { tokenMatch } from './searchUtils';
 import { diasEntre, hoySV, sumarDias } from './fecha';
 import { resolverTurnoDelDia } from './turnoDelDia';
+import { WEEK_DAYS } from '../data/constants';
 
 /**
  * «2 años 3 meses», «5 meses», «12 días», «Primer día» o «—».
@@ -93,6 +94,14 @@ export function semanaDelPerfil(weeklySchedule, turnos = [], hoy = hoySV()) {
             minutos: resuelto.trabaja ? resuelto.minutosPagados : 0 };
     });
 }
+
+/** Los siete días para la ficha: horas de cada uno, almuerzo y horas pagadas. */
+export const diasDeLaFicha = (weeklySchedule, turnos = []) => WEEK_DAYS.map(({ id, name }) => {
+    const raw = weeklySchedule?.[id] ?? weeklySchedule?.[String(id)];
+    const r = resolverTurnoDelDia(raw && typeof raw === 'object' ? raw : (raw ? { shiftId: raw } : null), turnos);
+    return { dia: name, trabaja: r.trabaja, inicio: r.inicio, fin: r.fin, almuerzo: r.pausa,
+        horas: Math.round(r.minutosPagados / 6) / 10 };
+});
 
 /** ¿Hay horario publicado esta semana? Sin él, «Libre» sería mentir: no es que
  *  no trabaje, es que todavía no se sabe. */

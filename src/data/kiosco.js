@@ -165,7 +165,7 @@ export async function kioscoDeclararTurno({ employeeId, inicio, fin, metadata = 
     const cred = credenciales();
     if (!cred) return { ok: false };
 
-    const { error } = await supabase.rpc('kiosco_declarar_turno', {
+    const { data, error } = await supabase.rpc('kiosco_declarar_turno', {
         p_device_id: cred.deviceId,
         p_device_token: cred.deviceToken,
         p_employee_id: employeeId,
@@ -175,7 +175,9 @@ export async function kioscoDeclararTurno({ employeeId, inicio, fin, metadata = 
     });
 
     if (error) console.error('kiosco: no se pudo declarar el turno:', error.message);
-    return { ok: !error };
+    // La función contesta `ok: false` cuando no lo guardó: no es un error de red
+    // y ya se lo anotó a Soporte.
+    return { ok: !error && /** @type {any} */ (data)?.ok !== false };
 }
 
 // La cola de preventas que esperan cobro en la sucursal del equipo. Sólo la ve

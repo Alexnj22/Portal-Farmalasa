@@ -16,7 +16,7 @@ import {
     Copy, Printer
 } from 'lucide-react';
 import { REQUEST_TYPES, REQUEST_STATUS } from '@nucleo/store/slices/requestsSlice';
-import { EVENT_TYPES, WEEK_DAYS, SIN_ASIGNAR } from '../components/common/catalogos/constantes';
+import { EVENT_TYPES, SIN_ASIGNAR } from '../components/common/catalogos/constantes';
 import { formatDate, formatTime12h, getEffectiveStatus } from '@nucleo/utils/helpers';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { departamentoDeCargo, respondeA as aQuienResponde } from '@nucleo/utils/roles';
@@ -44,7 +44,7 @@ const VisorDeDocumento = lazy(() => import('../components/common/VisorDeDocument
 // Historial. Viajaba en la carga de todos (~5 kB gzip, 2026-10-24).
 const EmployeeDocumentsList = lazy(() => import('../components/common/EmployeeDocumentsList'));
 import AvatarConEstado from '../components/common/AvatarConEstado';
-import { tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
+import { diasDeLaFicha, tieneHorarioPublicado, tiempoEnLaEmpresa } from '@nucleo/utils/miPerfil';
 import GlassViewLayout from '../components/GlassViewLayout';
 import ConfirmModal from '../components/common/ConfirmModal';
 import PortalTextarea from '../components/common/PortalTextarea';
@@ -241,23 +241,11 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
         }]));
     }, [timeline]);
 
-    // Shift hours per Spanish day name, for tooltip "horas de turno"
-    const shiftHoursMap = useMemo(() => {
-        const map = {};
-        const scheduleMap = emp.weeklySchedule || {};
-        WEEK_DAYS.forEach(wd => {
-            const shiftId = scheduleMap[wd.id];
-            if (!shiftId || shiftId === 'LIBRE') return;
-            const shift = shifts.find(s => String(s.id) === String(shiftId));
-            if (!shift?.start || !shift?.end) return;
-            const [sh, sm] = shift.start.split(':').map(Number);
-            const [eh, em] = shift.end.split(':').map(Number);
-            let mins = (eh * 60 + em) - (sh * 60 + sm);
-            if (mins < 0) mins += 24 * 60;
-            map[wd.name] = Math.round(mins / 6) / 10;
-        });
-        return map;
-    }, [emp?.weeklySchedule, shifts]);
+    // Con `resolverTurnoDelDia`: el horario usa horas propias, no sólo turnos del
+    // catálogo, y mirando sólo el catálogo salía toda la semana libre.
+    const diasDelHorario = useMemo(() => diasDeLaFicha(emp?.weeklySchedule, shifts), [emp?.weeklySchedule, shifts]);
+    const shiftHoursMap = useMemo(() => Object.fromEntries(
+        diasDelHorario.filter(d => d.trabaja).map(d => [d.dia, d.horas])), [diasDelHorario]);
 
     const ausenciasCalDays = useMemo(() => {
         const y = ausenciasCalMonth.getFullYear(), m = ausenciasCalMonth.getMonth();
@@ -299,24 +287,6 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
     const latePunches = useMemo(() => {
         return (emp?.attendance || []).filter(a => a.type === 'LATE').length;
     }, [emp?.attendance]);
-
-    const scheduleData = useMemo(() => {
-        const scheduleMap = emp?.weeklySchedule || {};
-        return WEEK_DAYS.map(wd => {
-            const shiftId = scheduleMap[wd.id];
-            if (!shiftId || shiftId === 'LIBRE') {
-                return { day: wd.name, active: false, start: '-', end: '-', break: '-' };
-            }
-            const assignedShift = shifts.find(s => String(s.id) === String(shiftId));
-            if (!assignedShift) {
-                return { day: wd.name, active: false, start: '-', end: '-', break: '-' };
-            }
-            return {
-                day: wd.name, active: true, start: formatTime12h(assignedShift.start),
-                end: formatTime12h(assignedShift.end), break: 'Definido por Ley'
-            };
-        });
-    }, [emp?.weeklySchedule, shifts]);
 
     const todayName = useMemo(() => {
         const days = { 0: 'Domingo', 1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado' };
@@ -453,6 +423,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                 `role="radiogroup"` que decía "1 de 5". */}
             <SegmentedControl
                 label="Sección del perfil"
+                size="sm"
                 value={currentTab}
                 onChange={setCurrentTab}
                 options={[
@@ -463,51 +434,6 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                     { value: 'requests',    label: 'Solicitudes', icon: ClipboardList },
                 ]}
             />
-
-            {canEdit && <div className="w-px h-6 bg-divider mx-1 shrink-0"></div>}
-
-            {canEdit && getEffectiveStatus(emp) === 'En Vacaciones' && (
-                <Button tone="warning" size="sm" icon={Palmtree} disabled={!canEdit} onClick={handleVacationRecall} aria-label="Ingreso en vacaciones"><span className="hidden sm:inline">Ingreso en Vacaciones</span></Button>
-            )}
-            {/* En el teléfono el rótulo es `hidden sm:inline`: sin `aria-label`
-                el botón quedaba como un ícono mudo para el lector de pantalla
-                (prueba en vivo, 2026-10-22). */}
-            {canEdit && (
-                <Button size="sm" tone="warning" icon={AlertTriangle} disabled={!canEdit} onClick={handleNewHRAction} aria-label="Acciones de personal: traslado, ascenso, salario, incapacidad o baja" title="Traslado, ascenso, salario, incapacidad, baja…"><span className="hidden sm:inline">Acciones</span></Button>
-            )}
-            {/* Sanciona quien puede editar la ficha — el mismo permiso que exige
-                `registrar_sancion` en la base. Que los dos coincidan importa: un
-                botón visible que la base rechaza enseña a desconfiar del portal. */}
-            {canEdit && (
-                <Button tone="warning" size="sm" icon={ShieldAlert} onClick={() => setSancionAbierta(true)} aria-label="Registrar una sanción"><span className="hidden sm:inline">Sanción</span></Button>
-            )}
-            {/* Sólo se monta cuando se abre: montarlo siempre traería el chunk
-                al entrar al expediente, que es exactamente lo que el `lazy`
-                viene a evitar. */}
-            {sancionAbierta && (
-                <Suspense fallback={null}>
-                    <SancionModal
-                        open={sancionAbierta}
-                        onClose={() => setSancionAbierta(false)}
-                        empleado={emp}
-                        sala={branch?.name}
-                        firmante={user?.name}
-                        // Sin esto la sanción recién puesta no aparecía en el
-                        // historial —ni la etiqueta «Suspendido»— hasta recargar.
-                        onGuardado={(eventoId) => {
-                            window.dispatchEvent(new CustomEvent('force-history-refresh'));
-                            if (eventoId) useStaffStore.getState().traerEventoAlHistorial(emp.id, eventoId);
-                        }}
-                    />
-                </Suspense>
-            )}
-            {respaldoViendo && (
-                <Suspense fallback={null}>
-                    <VisorDeDocumento url={respaldoViendo.url}
-                        nombre={respaldoViendo.file_name || respaldoViendo.name || 'Respaldo'}
-                        alCerrar={() => setRespaldoViendo(null)} />
-                </Suspense>
-            )}
         </div>
     );
 
@@ -531,7 +457,7 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                         />
                     )}
 
-                    <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl md:rounded-2xl bg-brand text-white flex items-center justify-center shadow-[var(--shadow-glow-brand)] shrink-0">
+                    <div className="w-10 h-10 md:w-12 md:h-12 lg:hidden xl:flex rounded-2xl md:rounded-2xl bg-brand text-white flex items-center justify-center shadow-[var(--shadow-glow-brand)] shrink-0">
                         <User size={20} className="md:w-6 md:h-6" strokeWidth={2} />
                     </div>
 
@@ -633,9 +559,15 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                             </div>
                                         )}
                                         {canEdit && (
-                                            <div className="flex gap-2 mt-3 justify-center animate-in fade-in duration-[var(--dur-slow)]">
+                                            <div className="flex flex-wrap gap-2 mt-3 justify-center animate-in fade-in duration-[var(--dur-slow)]">
                                                 <Button icon={Pencil} disabled={!canEdit} onClick={handleEditProfile}>Editar</Button>
                                                 <Button tone="warning" icon={KeyRound} onClick={handleResetPassword}>Contraseña</Button>
+                                                <Button size="sm" variant="secondary" icon={AlertTriangle} onClick={handleNewHRAction} aria-label="Acciones de personal: traslado, ascenso, salario, incapacidad o baja" title="Traslado, ascenso, salario, incapacidad, baja…">Acciones</Button>
+                                                {/* El mismo permiso que exige `registrar_sancion` en la base. */}
+                                                <Button size="sm" variant="secondary" icon={ShieldAlert} onClick={() => setSancionAbierta(true)} aria-label="Registrar una sanción">Sanción</Button>
+                                                {getEffectiveStatus(emp) === 'En Vacaciones' && (
+                                                    <Button size="sm" variant="secondary" icon={Palmtree} onClick={handleVacationRecall}>Ingreso en vacaciones</Button>
+                                                )}
                                             </div>
                                         )}
                                         {puedeImprimirCarne && (
@@ -1154,38 +1086,40 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                                             
                                             <div data-surface="card" className="overflow-hidden">
                                                 <div className="grid grid-cols-1 divide-y divide-divider">
-                                                    {scheduleData.map((dia, idx) => {
-                                                        const isToday = dia.day === todayName; 
+                                                    {!tieneHorarioPublicado(emp?.weeklySchedule) ? (
+                                                        <p className="p-5 text-body-sm text-content-2">El horario de esta semana todavía no está publicado.</p>
+                                                    ) : diasDelHorario.map((dia, idx) => {
+                                                        const isToday = dia.dia === todayName; 
 
                                                         return (
-                                                            <div key={idx} className={`relative p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${dia.active ? 'hover:bg-surface-card' : 'opacity-50 grayscale bg-surface-card-hover/50'} ${isToday ? 'bg-chart-1/10 ring-1 ring-brand/30 shadow-[var(--shadow-shine)]' : ''}`}>
+                                                            <div key={idx} className={`relative p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${dia.trabaja ? 'hover:bg-surface-card' : 'opacity-50 grayscale bg-surface-card-hover/50'} ${isToday ? 'bg-chart-1/10 ring-1 ring-brand/30 shadow-[var(--shadow-shine)]' : ''}`}>
                                                                 
                                                                 {isToday && (
                                                                     <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-brand shadow-[var(--shadow-glow-brand-md)]"></div>
                                                                 )}
 
                                                                 <div className="flex items-center gap-3 w-32 shrink-0 relative">
-                                                                    <PuntoDeEstado className={dia.active ? 'bg-success shadow-[var(--shadow-glow-chart-9-md)]' : 'bg-content-3'} />
-                                                                    <span className={`text-body-sm font-black uppercase tracking-widest ${dia.active ? 'text-content-2' : 'text-content-2'}`}>{dia.day}</span>
+                                                                    <PuntoDeEstado className={dia.trabaja ? 'bg-success shadow-[var(--shadow-glow-chart-9-md)]' : 'bg-content-3'} />
+                                                                    <span className={`text-body-sm font-black uppercase tracking-widest ${dia.trabaja ? 'text-content-2' : 'text-content-2'}`}>{dia.dia}</span>
                                                                     {isToday && (
                                                                         <span className="ml-2 px-1.5 py-0.5 rounded text-micro font-black uppercase tracking-widest bg-brand text-white shadow-sm animate-pulse">Hoy</span>
                                                                     )}
                                                                 </div>
                                                                 
-                                                                {dia.active ? (
+                                                                {dia.trabaja ? (
                                                                     <div className="flex-1 grid grid-cols-2 md:grid-cols-3 gap-4 w-full">
                                                                         <div>
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Entrada</p>
-                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{dia.start}</p>
+                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{formatTime12h(dia.inicio)}</p>
                                                                         </div>
                                                                         <div>
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Salida</p>
-                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{dia.end}</p>
+                                                                            <p className="text-body font-bold text-content bg-surface-card px-3 py-1.5 rounded-xl shadow-sm border border-divider w-max">{formatTime12h(dia.fin)}</p>
                                                                         </div>
                                                                         <div className="col-span-2 md:col-span-1">
                                                                             <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-1">Almuerzo / Receso</p>
-                                                                            <p className="text-label font-bold text-chart-4-text flex items-center gap-1.5 bg-chart-4/10 px-3 py-1.5 rounded-xl border border-chart-4/30 w-max">
-                                                                                <Coffee size={12} strokeWidth={3}/> {dia.break}
+                                                                            <p className="text-label font-bold text-chart-4-text flex items-center gap-1.5 bg-chart-4/10 px-3 py-1.5 rounded-xl border border-chart-4/30 w-max max-w-full">
+                                                                                <Coffee size={12} strokeWidth={3} className="flex-shrink-0"/> {dia.almuerzo ? `${formatTime12h(dia.almuerzo.inicio)}, ${dia.almuerzo.minutos} min` : 'Sin almuerzo'}
                                                                             </p>
                                                                         </div>
                                                                     </div>
@@ -1301,6 +1235,34 @@ const EmployeeDetailView = ({ activeEmployee, openModal, setView, activeTab, set
                 isDestructive={false}
                 isProcessing={isResetting}
             />
+        )}
+
+        {/* Sólo se monta cuando se abre: montarlo siempre traería el chunk
+            al entrar al expediente, que es exactamente lo que el `lazy`
+            viene a evitar. */}
+        {sancionAbierta && (
+            <Suspense fallback={null}>
+                <SancionModal
+                    open={sancionAbierta}
+                    onClose={() => setSancionAbierta(false)}
+                    empleado={emp}
+                    sala={branch?.name}
+                    firmante={user?.name}
+                    // Sin esto la sanción recién puesta no aparecía en el
+                    // historial —ni la etiqueta «Suspendido»— hasta recargar.
+                    onGuardado={(eventoId) => {
+                        window.dispatchEvent(new CustomEvent('force-history-refresh'));
+                        if (eventoId) useStaffStore.getState().traerEventoAlHistorial(emp.id, eventoId);
+                    }}
+                />
+            </Suspense>
+        )}
+        {respaldoViendo && (
+            <Suspense fallback={null}>
+                <VisorDeDocumento url={respaldoViendo.url}
+                    nombre={respaldoViendo.file_name || respaldoViendo.name || 'Respaldo'}
+                    alCerrar={() => setRespaldoViendo(null)} />
+            </Suspense>
         )}
 
         {/* ModalShell aporta scrim, Escape, role="dialog"/aria-modal y bloqueo

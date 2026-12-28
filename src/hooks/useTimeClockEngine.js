@@ -225,7 +225,7 @@ export function useTimeClockEngine(props = {}) {
         setIsConfiguring(false);
     }, []);
 
-    const finalizePunch = useCallback(async (employee, rawType, customConfig, metadata = null, kioskData = null, nowDate = new Date()) => {
+    const finalizePunch = useCallback(async (employee, rawType, customConfig, metadata = null, kioskData = null, nowDate = new Date(), avisoExtra = '') => {
         const extendedMetadata = metadata ? { ...metadata } : {};
 
         // La procedencia (sucursal, equipo) la escribe el SERVIDOR dentro de
@@ -329,13 +329,17 @@ export function useTimeClockEngine(props = {}) {
                 .filter(Boolean).join(' — ');
         }
 
+        if (avisoExtra) {
+            normalizedFeedback.subtext = [normalizedFeedback.subtext, avisoExtra].filter(Boolean).join(' — ');
+        }
+
         setFeedback(normalizedFeedback);
         setAuthPrompt(null);
         setSpecialMode(false);
         setScanCode('');
 
         if (!applicableAnnouncement) {
-            scheduleFeedbackClose(4000);
+            scheduleFeedbackClose(avisoExtra ? 9000 : 4000);
         }
     }, [
         announcements,
@@ -489,13 +493,14 @@ export function useTimeClockEngine(props = {}) {
         if (!selfDeclareData) return;
         const { employee, customConfig, kioskData, skipMetadata, punchTime } = selfDeclareData;
 
+        let horarioGuardado = true;
         if (declaredStart && declaredEnd) {
             // La fecha y la sucursal las pone el servidor. Antes esto insertaba
             // directo en `approval_requests`, cuya policy exige que la fila sea
             // del propio usuario: sin sesión el insert se rechazaba y la
             // función ni siquiera miraba el error — se llamaba
             // `insertApprovalRequestSilent`, y silenciosa fue.
-            await kioscoDeclararTurno({
+            const res = await kioscoDeclararTurno({
                 employeeId: employee.id,
                 inicio:     declaredStart,
                 fin:        declaredEnd,
@@ -503,11 +508,13 @@ export function useTimeClockEngine(props = {}) {
                     pinOmitido:   !!skipMetadata,
                     employeeName: employee.name,
                 },
-            });
+            }).catch(() => ({ ok: false }));
+            horarioGuardado = !!res?.ok;
         }
 
         setEarlyPendingData(null);
-        finalizePunch(employee, 'IN_EXTRA', customConfig, skipMetadata, kioskData, punchTime || time);
+        finalizePunch(employee, 'IN_EXTRA', customConfig, skipMetadata, kioskData, punchTime || time,
+            horarioGuardado ? '' : 'Tu horario de hoy no se guardó. Dile a Talento Humano de qué hora a qué hora trabajas.');
         setSelfDeclareData(null);
         setScanCode('');
     }, [selfDeclareData, finalizePunch, time]);

@@ -18,6 +18,7 @@ import { CaraPersona, ChipPersona, BloquePersonas } from './PersonasSolicitud';
 import LaVenta from './VentaDeSolicitud';
 import PuntosDelCambio from './PuntosDelCambio';
 import FaltaAntesDeAprobar from './FaltaAntesDeAprobar';
+import HorariosDelCambio from './HorariosDelCambio';
 import { shortEmployeeName } from '@nucleo/utils/nameUtils';
 import { ajusteSinCambio, fmtUltimaVenta } from '@nucleo/utils/minmaxSolicitud';
 import { fechaTexto } from '@nucleo/utils/fecha';
@@ -645,7 +646,7 @@ function ContextoMinMax({ meta, rechazada }) {
     );
 }
 
-export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cantidades, employeesById, enCampana = false }) => {
+export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cantidades, employeesById, enCampana = false, onPuede }) => {
     const t = req.type;
 
     /* Los tres que mueven producto de verdad. */
@@ -786,18 +787,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
                         </div>
                     </div>
                 )}
-                {(meta.myShift || meta.targetShift) && (
-                    <div className="grid grid-cols-2 gap-2">
-                        <Caja>
-                            <p className="text-micro font-black text-content-2 uppercase tracking-widest mb-0.5 truncate" title={req.employee?.name}>{shortEmployeeName(req.employee)}</p>
-                            <p className="text-label font-black text-content-2">{meta.myShift || '—'}</p>
-                        </Caja>
-                        <div className="bg-chart-3/10 border border-chart-3/30 rounded-2xl p-2.5">
-                            <p className="text-micro font-black text-chart-3-text uppercase tracking-widest mb-0.5 truncate" title={meta.targetEmployeeName}>{shortEmployeeName(meta.targetEmployeeName)}</p>
-                            <p className="text-label font-black text-content-2">{meta.targetShift || '—'}</p>
-                        </div>
-                    </div>
-                )}
+                <HorariosDelCambio req={req} meta={meta} onPuede={onPuede} />
             </div>
         );
     }
@@ -1358,7 +1348,7 @@ export const BloquePorTipo = ({ req, meta, seleccion, onToggle, onCantidad, cant
  * ya dice quién la pide, la venta —fecha, monto, documento, pago, cliente— y
  * el motivo. Acá se muestra sólo lo que falta: quién atendió, Hacienda, el
  * estado y los productos. En la bandeja y en el historial no cambia nada. */
-export default function DetalleSolicitud({ req, employeesById, seleccion, onToggle, onCantidad, cantidades, enCampana = false }) {
+export default function DetalleSolicitud({ req, employeesById, seleccion, onToggle, onCantidad, cantidades, enCampana = false, onPuede }) {
     const meta = (typeof req.metadata === 'object' && req.metadata) ? req.metadata : {};
     const isRejected = req.status === 'REJECTED';
     const motivoRechazo = motivoDeRechazo(req);
@@ -1372,7 +1362,7 @@ export default function DetalleSolicitud({ req, employeesById, seleccion, onTogg
 
             <BloquePorTipo req={req} meta={meta} seleccion={seleccion} onToggle={onToggle}
                 onCantidad={onCantidad} cantidades={cantidades} employeesById={employeesById}
-                enCampana={enCampana} />
+                enCampana={enCampana} onPuede={onPuede} />
 
             <BloqueAplicado req={req} aplicado={meta.erp_aplicado ?? meta.erp_traslado}
                 employeesById={employeesById} />

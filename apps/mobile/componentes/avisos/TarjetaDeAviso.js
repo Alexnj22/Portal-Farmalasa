@@ -33,7 +33,7 @@ import * as Haptics from 'expo-haptics';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useStaffStore } from '@nucleo/store/staffStore';
 import { cuandoLlego, etiquetaDeAccion, RESUELTA_LABEL, severidadDelTitulo, tituloSinEmoji } from '@nucleo/utils/notificacionTexto';
-import { puedeDecidirAviso, trasladoPorResolver } from '@nucleo/utils/accionesDeAviso';
+import { seDecideEnLaTarjeta, trasladoPorResolver } from '@nucleo/utils/accionesDeAviso';
 import { esAvisoDeMinMax } from '@nucleo/data/solicitudDeAviso';
 import { reimprimirImpresion } from '@nucleo/data/impresion';
 import { useToastStore } from '@nucleo/store/toastStore';
@@ -126,7 +126,7 @@ export default function TarjetaDeAviso({ n, detalle, onAbrir, pie = null, sinAcc
 
   // Decidir desde la tarjeta: la misma regla de quién puede que el portal.
   // En la papelera del historial no se decide: un aviso quitado se lee.
-  const decidible = !sinAcciones && !resuelta && puedeDecidirAviso(n, hasPermission);
+  const decidible = !sinAcciones && !resuelta && seDecideEnLaTarjeta(n, hasPermission);
   const traslado = !sinAcciones && !resuelta && trasladoPorResolver(n, hasPermission);
   const dif = datosDeDiferencia(n);
   // La tarjeta ya trae la persona (o la sala va en el título): el pie no la repite.

@@ -39,6 +39,8 @@ describe('solicitudPersonal', () => {
         expect(faltaParaEnviar({ ...base, tipo: 'SHIFT_CHANGE', payload: { date: '2026-10-03' } })?.campo).toBe('companero');
         expect(faltaParaEnviar({ ...base, tipo: 'SHIFT_CHANGE', payload: { targetEmployeeId: '2' } })?.campo).toBe('fecha');
         expect(faltaParaEnviar({ ...base, tipo: 'DISABILITY', payload: { startDate: '2026-10-03' } })?.campo).toBe('dias');
+        expect(faltaParaEnviar({ ...base, tipo: 'SHIFT_CHANGE', payload: { targetEmployeeId: '2', date: '2020-01-01' } }))
+            .toEqual({ texto: 'La fecha del cambio ya pasó.', campo: 'fecha' });
         // Sin campo que lo arregle: la antigüedad.
         expect(faltaParaEnviar({ ...base, tipo: 'VACATION', antiguedad: { habilitado: false }, payload: { startDate: '2026-11-01', endDate: '2026-11-15' } }))
             .toEqual({ texto: motivoParaNoEnviar({ ...base, tipo: 'VACATION', antiguedad: { habilitado: false }, payload: { startDate: '2026-11-01', endDate: '2026-11-15' } }), campo: null });

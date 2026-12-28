@@ -21,6 +21,20 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1672.4 — App: inventario inicial, varias presentaciones y lotes sin volver a escanear
+
+- Al contar un producto con varias presentaciones, cada una tiene su casilla: se escriben todas juntas y se ve el total en unidades.
+- «Otro lote» guarda y deja el mismo producto, sin volver a escanear.
+- La viñeta dice de qué presentación es y se puede dejar vacía.
+- Si un producto no tiene presentación de una unidad, la hoja lo avisa.
+- Un producto sin presentaciones activas se puede contar ahora e identificar después.
+- Si una de las cantidades no se puede guardar, las demás quedan guardadas y la hoja dice cuál falta.
+- Los botones quedan fijos abajo, siempre a la vista.
+
+Gemelo: inventario_inicial — la página de la computadora va después, en otra versión
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1672.3 — App: se abre el PDF de una incapacidad
 
 - Al abrir una incapacidad, el PDF adjunto salía como un hueco vacío. Ahora sale su nombre y «Abrir».

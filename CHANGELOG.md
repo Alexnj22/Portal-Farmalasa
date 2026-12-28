@@ -21,6 +21,14 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
+## v2.1670.121 — La ficha de una persona muestra su horario de la semana
+
+- «Turnos de la Semana» muestra la entrada, la salida y el almuerzo de cada día. Antes salía toda la semana como libre. Si el horario no está publicado, lo dice.
+
+Gemelo: staff_list — la ficha de la app ya leía bien el horario
+
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
 ## v2.1670.120 — Aprobar un cambio de turno cambia los dos horarios
 
 - Al pedirlo se ven los turnos de los dos en la semana elegida, y no deja elegir un día que ya pasó. Antes de aprobar se ve cómo queda el día de cada uno, o por qué no se puede. También avisa si falta que la otra persona acepte o si alguien se queda sin día de descanso esa semana.

@@ -47807,6 +47807,31 @@ export type Database = {
         Returns: boolean
       }
       historico_codigo: { Args: { p: string }; Returns: string }
+      historico_compra_detalle: {
+        Args: { p_branch: number; p_compra: number }
+        Returns: Json
+      }
+      historico_compras_lista: {
+        Args: {
+          p_branch: number
+          p_ffin: string
+          p_fini: string
+          p_limite?: number
+          p_proveedor?: string
+          p_salto?: number
+          p_texto?: string
+        }
+        Returns: Json
+      }
+      historico_compras_productos: {
+        Args: {
+          p_branch: number
+          p_limite?: number
+          p_salto?: number
+          p_texto?: string
+        }
+        Returns: Json
+      }
       historico_ligar: {
         Args: {
           p_equivalente?: boolean

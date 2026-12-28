@@ -16,6 +16,7 @@ import { DataTable, DataRow, DataCell } from '../../components/common/DataTable'
 import { fetchIndicadoresDePedidos, fetchRazonesDePausa } from '@nucleo/data/pedidos';
 import { indicadoresDePedidos, minutosLegibles } from '@nucleo/utils/tableroDePedidos';
 import { PAUSE_REASONS } from '@nucleo/constants/pedidos';
+import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 
 // Rediseño 2026-10-06 — la pestaña no seguía el canon de las demás vistas:
 // un encabezado propio («Métricas de eficiencia» + «Refrescar» suelto), el
@@ -54,10 +55,6 @@ const RANGES = [
     { key: '90d', label: '90 días', days: 90 },
 ];
 
-function toDateStr(date) {
-    return date.toISOString().split('T')[0];
-}
-
 // El formato de minutos y los promedios son del núcleo (`indicadoresDePedidos`):
 // la app nativa muestra las mismas métricas.
 const fmtMin = minutosLegibles;
@@ -84,10 +81,8 @@ export default function TabMetricas({ searchTerm = '' }) {
         setRefreshing(true);
         setErrorCarga(false);
         try {
-            const hasta  = toDateStr(new Date());
-            const desdeD = new Date();
-            desdeD.setDate(desdeD.getDate() - days);
-            const desde = toDateStr(desdeD);
+            const hasta = hoySV();
+            const desde = sumarDias(hasta, -days);
 
             const [{ data: kData, error: e1 }, { data: rData, error: e2 }] = await Promise.all([
                 fetchIndicadoresDePedidos({ p_desde: desde, p_hasta: hasta }),

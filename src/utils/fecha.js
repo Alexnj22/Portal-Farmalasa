@@ -72,6 +72,9 @@ export function sumarDias(dia, n) {
     return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
+/** Los últimos `n` días de El Salvador, hoy incluido: `inicio|fin`, como el selector de período. */
+export const ultimosDias = (n) => `${sumarDias(hoySV(), 1 - n)}|${hoySV()}`;
+
 /** El lunes de la semana de un día `YYYY-MM-DD` (la semana arranca el lunes). */
 export function lunesDe(dia) {
     const [y, m, d] = String(dia).slice(0, 10).split('-').map(Number);

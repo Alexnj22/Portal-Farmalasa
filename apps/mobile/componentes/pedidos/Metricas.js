@@ -11,6 +11,7 @@ import { Text, View } from 'react-native';
 import { fetchIndicadoresDePedidos, fetchRazonesDePausa } from '@nucleo/data/pedidos';
 import { indicadoresDePedidos, minutosLegibles } from '@nucleo/utils/tableroDePedidos';
 import { ERP_NAMES } from '@nucleo/constants/erp';
+import { hoySV, sumarDias } from '@nucleo/utils/fecha';
 import Subfiltro from '../Subfiltro';
 import Kpi, { FilaDeKpis } from '../inicio/Kpi';
 import { colorSistema } from '../Formulario';
@@ -26,7 +27,6 @@ const TRAMOS = [
   { k: 'transito', rotulo: 'Tránsito', color: MARCA.violetaClaro },
   { k: 'recuento', rotulo: 'Recuento', color: MARCA.verde },
 ];
-const dia = (d) => d.toISOString().slice(0, 10);
 
 function Tarjeta({ titulo, children }) {
   return (
@@ -48,10 +48,11 @@ export default function Metricas() {
 
   const cargar = useCallback(async (dias) => {
     setDatos(null);
-    const desde = new Date(); desde.setDate(desde.getDate() - dias);
+    const hoy = hoySV();
+    const plazo = { p_desde: sumarDias(hoy, -dias), p_hasta: hoy };
     const [k, r] = await Promise.all([
-      fetchIndicadoresDePedidos({ p_desde: dia(desde), p_hasta: dia(new Date()) }),
-      fetchRazonesDePausa({ p_desde: dia(desde), p_hasta: dia(new Date()) }),
+      fetchIndicadoresDePedidos(plazo),
+      fetchRazonesDePausa(plazo),
     ]);
     if (k.error || r.error) { setError('No se pudieron cargar los tiempos.'); setDatos({ ind: indicadoresDePedidos([]), razones: [] }); return; }
     setError(null);

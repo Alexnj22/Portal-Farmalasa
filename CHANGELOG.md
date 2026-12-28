@@ -21,13 +21,13 @@ solo la constante, y `npm run gate:version` lo verifica en cada commit.
 
 ---
 
-## v2.1670.117 — Las marcas de asistencia avisan si la lectura no contesta
+## v2.1670.118 — Las marcas de asistencia avisan si la lectura no contesta
 
 - Si la lectura de las marcas no contesta en 30 segundos, se dice y se vuelve a intentar sola. Al cerrar la sesión ya no quedan en la computadora las marcas que veía esa persona.
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.116 — La tarjeta de alertas de Inicio se lee completa
+## v2.1670.117 — La tarjeta de alertas de Inicio se lee completa
 
 Con la pantalla en 1024, el aviso de que no se pudieron leer las alertas salía
 cortado porque el botón le quitaba el lugar. Queda sólo el texto, igual que en
@@ -36,7 +36,7 @@ las otras tarjetas.
 Gemelo: overview — la app no tiene ese botón y su tarjeta ya se lee completa
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.115 — Inicio dice si algo no se pudo leer
+## v2.1670.116 — Inicio dice si algo no se pudo leer
 
 - En la app, «Solicitudes» decía «0 · Al día» cuando no se había podido leer. Ahora dice «—» y «No se pudo cargar».
 - Lo mismo en las demás baldosas y tarjetas de Inicio, en la app y en el portal: ventas, presentes, ausencias, facturas, cotizaciones, traslados, cortes, alertas, reservas, bitácoras y recetas.
@@ -46,7 +46,7 @@ Gemelo: monitor — sólo un punto de más en el aviso de la app
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.114 — Ingreso en vacaciones: sólo si la persona está de vacaciones
+## v2.1670.115 — Ingreso en vacaciones: sólo si la persona está de vacaciones
 
 Autorizar el ingreso de alguien en vacaciones suma horas debidas a su favor. Ahora no deja guardar si la persona no está de vacaciones hoy o si la fecha cae fuera de ellas; antes sólo avisaba. Tampoco ofrece turnos archivados. Igual en el portal y en la app.
 
@@ -54,7 +54,7 @@ Autorizar el ingreso de alguien en vacaciones suma horas debidas a su favor. Aho
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.113 — Las marcas del día se actualizan solas en Auditoría de tiempos e Inicio
+## v2.1670.114 — Las marcas del día se actualizan solas en Auditoría de tiempos e Inicio
 
 - Con el portal o la app abiertos desde ayer, no salían las marcas de hoy y podía verse una falta que no era. Ahora se releen solas y al cambiar el día, y Auditoría de tiempos tiene un botón «Actualizar». «Presentes hoy» y «Equipo hoy» ya cuentan las marcas de después de las 6 de la tarde.
 
@@ -62,7 +62,7 @@ Gemelo: monitor — la app ya usa la misma lectura compartida
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.112 — El Monitor no pierde marcas al releer
+## v2.1670.113 — El Monitor no pierde marcas al releer
 
 - Si una lectura tardaba y mientras llegaba otra marca, esa marca podía desaparecer de la pantalla hasta 5 minutos. En la base nunca se perdió nada.
 
@@ -70,12 +70,25 @@ Gemelo: monitor — el arreglo es del núcleo, vale para los dos
 
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
-## v2.1670.111 — El Monitor en tiempo real se actualiza solo
+## v2.1670.112 — El Monitor en tiempo real se actualiza solo
 
 - Quien marcaba después de abrir el Monitor no aparecía hasta volver a entrar. Ahora las marcas nuevas llegan cada 30 segundos, dice a qué hora se actualizó y avisa si no pudo leer. En la app, deslizar para refrescar siempre trae lo último, también en Auditoría de tiempos.
 
 Gemelo: time_audit — el portal no tiene el gesto de refrescar
 
+Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
+
+## v2.1670.111 — Compras: histórico de sólo consulta
+
+- Compras puede mostrar el histórico de sólo consulta: facturas con su detalle y productos comprados, con búsqueda, proveedor, período y descarga.
+- Lo ve sólo administración; lo decide la base. No hay nada que escriba.
+- Las pantallas del histórico se bajan sólo al elegirlo, también en Ventas.
+- El período de Compras se elige en un solo control. Ya no se puede dejar vacía una de las dos fechas.
+- Después de las 6 p. m., el período de Compras y el de las métricas de pedidos terminaban mañana: ahora terminan hoy. En la app, igual en las métricas y en la fecha que propone el libro de inyecciones.
+
+Gemelo: compras — la app va después, en su propia entrega
+Gemelo: ventas — sólo se ordenó el código; no cambia lo que se ve
+Gemelo: inyecciones — el portal no propone esa fecha: se elige a mano
 Novedades: no — el usuario: "nada va a novedades; luego se revisa el listado"
 
 ## v2.1670.110 — Ventas: histórico de sólo consulta

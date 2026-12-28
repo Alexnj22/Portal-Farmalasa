@@ -21,3 +21,9 @@ export const leerResumenHistorico = (branchId, fini, ffin) => leer('historico_ve
 export const leerVentaHistorica = (id) => leer('historico_venta_detalle', { p_venta: id });
 export const leerVendedoresHistoricos = (branchId, fini, ffin) => leer('historico_ventas_vendedores', { p_branch: branchId, p_fini: fini, p_ffin: ffin });
 export const leerProductosHistoricos = (branchId, fini, ffin) => leer('historico_ventas_productos', { p_branch: branchId, p_fini: fini, p_ffin: ffin });
+
+export const leerComprasHistoricas = ({ branchId, fini, ffin, texto, proveedor, limite, salto }) =>
+    leer('historico_compras_lista', { p_branch: branchId, p_fini: fini, p_ffin: ffin, p_texto: texto || null, p_proveedor: proveedor || null, p_limite: limite, p_salto: salto });
+export const leerCompraHistorica = (branchId, compra) => leer('historico_compra_detalle', { p_branch: branchId, p_compra: compra });
+export const leerProductosComprados = ({ branchId, texto, limite, salto }) =>
+    leer('historico_compras_productos', { p_branch: branchId, p_texto: texto || null, p_limite: limite, p_salto: salto });

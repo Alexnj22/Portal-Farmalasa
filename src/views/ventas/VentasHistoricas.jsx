@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Download, Eye, EyeOff, FileText, Package, Star, TrendingUp, Trophy, Users } from 'lucide-react';
 import { leerProductosHistoricos, leerResumenHistorico, leerVendedoresHistoricos, leerVentaHistorica, leerVentasHistoricas } from '@nucleo/data/historico';
-import { csvDeProductosHistoricos, csvDeVendedoresHistoricos, csvDeVentasHistoricas } from '@nucleo/utils/historico';
+import { csvDeProductosHistoricos, csvDeVendedoresHistoricos, csvDeVentasHistoricas, todasLasFilas } from '@nucleo/utils/historico';
 import { filtrar } from '@nucleo/utils/busqueda';
 import { exportCsv } from '@nucleo/utils/csvExport';
 import { formatMoney, formatQty } from '@nucleo/utils/formatNumber';
@@ -10,6 +10,7 @@ import { mesEnCurso, montoPrivado, periodoAnterior, diasDelRango, variacionPorDi
 import { mensajeAmigable } from '@nucleo/utils/errorMessages';
 import { useAuth } from '@nucleo/context/AuthContext';
 import { useToastStore } from '@nucleo/store/toastStore';
+import { useLectura } from '@nucleo/hooks/useLectura';
 import Badge from '../../components/common/Badge';
 import CarrilCards from '../../components/common/CarrilCards';
 import ExpedienteMovil from '../../components/common/ExpedienteMovil';
@@ -23,22 +24,9 @@ import { SkeletonText } from '../../components/common/StateViews';
 import { DataTable, DataRow, DataCell } from '../../components/common/DataTable';
 import { useExpedienteMovil } from '../../components/common/usarExpediente';
 
-const TOPE_DE_DESCARGA = 500;
 const PANEL = 'px-5 py-4 bg-gradient-to-br from-chart-1/10 via-surface-card to-surface-card-hover';
 const unidades = (n) => formatQty(n, { decimalesMax: 2 });
 const nombreDeArchivo = (que, fini, ffin) => `${que}_${fini}_${ffin}.csv`;
-
-/** Lee y guarda sólo la última respuesta: cambiar el período no mezcla dos. */
-function useLectura(leer, deps) {
-    const [estado, setEstado] = useState({ data: null, error: null, cargando: true });
-    useEffect(() => {
-        let vivo = true;
-        setEstado((e) => ({ ...e, cargando: true })); // eslint-disable-line react-hooks/set-state-in-effect -- otro período, otra lectura
-        leer().then(({ data, error }) => { if (vivo) setEstado({ data: error ? null : data, error, cargando: false }); });
-        return () => { vivo = false; };
-    }, deps); // eslint-disable-line react-hooks/exhaustive-deps -- las dependencias las da quien llama
-    return estado;
-}
 
 /**
  * El histórico de sólo consulta: la misma pantalla, con su propia lectura. Sólo para ver y descargar; aquí no hay nada que escriba.
@@ -141,13 +129,7 @@ function ListaDeVentas({ historico, fini, ffin, texto, privado, setDescarga }) {
     const { enTelefono, abierto } = useExpedienteMovil(filas, abiertaId);
 
     const descargar = useMemo(() => async () => {
-        const { showToast } = useToastStore.getState();
-        const todas = [];
-        for (let salto = 0; salto < cuantas; salto += TOPE_DE_DESCARGA) {
-            const r = await leerVentasHistoricas({ branchId: historico.id, fini, ffin, texto, orden: orden.col, asc: orden.asc, limite: TOPE_DE_DESCARGA, salto });
-            if (r.error) { showToast('No se descargó', mensajeAmigable(r.error, 'Intenta otra vez.'), 'error'); return; }
-            todas.push(...r.data.filas);
-        }
+        const todas = await todasLasFilas((limite, salto) => leerVentasHistoricas({ branchId: historico.id, fini, ffin, texto, orden: orden.col, asc: orden.asc, limite, salto }), cuantas);
         const c = csvDeVentasHistoricas(todas);
         exportCsv(c.headers, c.rows, nombreDeArchivo('ventas', fini, ffin), 'ventas');
     }, [historico.id, fini, ffin, texto, orden, cuantas]);
